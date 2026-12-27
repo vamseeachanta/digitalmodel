@@ -207,3 +207,29 @@ def test_failed_summary_publication_restores_both_csvs(cfg, monkeypatch):
     with pytest.raises(PermissionError):
         router(cfg)
     assert [p.read_bytes() for p in paths] == previous
+
+
+def test_failed_restore_keeps_previous_detail_and_names_it(cfg, monkeypatch):
+    # Review round 2, point 4: publishing the summary and restoring the
+    # backup named "previous" both fail; the backup must survive cleanup.
+    from pathlib import Path
+    import os
+
+    result = router(deepcopy(cfg))[MODULE]
+    paths = [Path(result[k]) for k in ("results_csv", "summary_csv")]
+    previous = [p.read_bytes() for p in paths]
+    replace = os.replace
+
+    def deny(source, target):
+        if Path(target) == paths[1] or Path(source).name == "previous":
+            raise PermissionError("locked")
+        replace(source, target)
+
+    monkeypatch.setattr(os, "replace", deny)
+    _line(cfg)["tension_range_bins"][0]["n_cycles"] = 1200
+    with pytest.raises(OSError, match="previous detail table is kept at") as caught:
+        router(cfg)
+    kept = list(paths[0].parent.glob(paths[0].name + ".previous-*.csv"))
+    assert len(kept) == 1 and str(kept[0]) in str(caught.value)
+    assert kept[0].read_bytes() == previous[0]
+    assert paths[1].read_bytes() == previous[1]

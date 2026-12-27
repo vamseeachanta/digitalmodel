@@ -101,6 +101,20 @@ def _girting_inputs(curve, lever, displacement, edge):
               for angle, gz in curve]
     if len(points) < 2 or any(b[0] <= a[0] for a, b in zip(points, points[1:])):
         raise ValueError("gz_curve needs at least two strictly increasing heel angles")
+    # The towline heels the tug to positive angles only; the deck edge on that
+    # side bounds the screen. Negative (opposite-side) heels are dropped, so a
+    # curve signed for port and starboard is read on the towline side only.
+    if points[0][0] > 0 or points[-1][0] <= 0:
+        raise ValueError(
+            "gz_curve must cover upright: first heel <= 0 deg and last heel > 0 deg, "
+            f"got {points[0][0]!r} to {points[-1][0]!r}"
+        )
+    if points[0][0] < 0:
+        points = [(0.0, _interp(points, 0.0))] + [p for p in points if p[0] > 0]
+    # A positive upright GZ lists the tug away from the towline, outside the
+    # towline-side domain, and leaves no rising crossing for small loads.
+    if points[0][1] > 0:
+        raise ValueError(f"gz_curve upright GZ must be <= 0 m, got {points[0][1]!r}")
     if points[0][0] < edge < points[-1][0]:
         points = [(h, gz) for h, gz in points if h < edge] + [(edge, _interp(points, edge))]
     return points, lever, displacement, edge
@@ -150,8 +164,11 @@ def critical_towline_force(
     evaluated at the curve knots and the interpolated deck edge.
 
     Args:
-        gz_curve: righting-arm curve as (heel_deg, gz_m) pairs.
-        tow_point_lever_m: heeling lever, m.
+        gz_curve: righting-arm curve as (heel_deg, gz_m) pairs: finite reals,
+            heels strictly increasing, first heel <= 0 and last heel > 0,
+            upright GZ <= 0. Negative heels (the side away from the towline)
+            are ignored.
+        tow_point_lever_m: heeling lever, m (finite, > 0).
         displacement_t: displacement, tonnes.
         deck_edge_angle_deg: heel at which the deck edge immerses / down-flooding.
 
@@ -179,8 +196,10 @@ def assess_girting(
     stable equilibrium and the tug capsizes.
 
     Args:
-        gz_curve: righting-arm curve (heel_deg, gz_m).
-        towline_force_t: transverse towline load, tonnes-force.
+        gz_curve: righting-arm curve (heel_deg, gz_m), same domain as in
+            :func:`critical_towline_force`; only towline-side (positive) heels
+            are searched, so the margin is to the deck edge on that side.
+        towline_force_t: transverse towline load, tonnes-force (finite, >= 0).
         tow_point_lever_m: heeling lever, m.
         displacement_t: displacement, tonnes.
         deck_edge_angle_deg: deck-edge immersion / down-flooding angle.

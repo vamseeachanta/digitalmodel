@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import csv
 import math
+import os
 import shutil
 import sys
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkstemp
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
@@ -549,12 +550,36 @@ def _publish_csvs(detail: Path, rows: list[dict], summary: Path, summaries: list
         (staged / detail.name).replace(detail)
         try:
             (staged / summary.name).replace(summary)
-        except OSError:
-            if backup.exists():
-                backup.replace(detail)
-            else:
-                detail.unlink()
+        except OSError as publish_error:
+            try:
+                if backup.exists():
+                    backup.replace(detail)
+                else:
+                    detail.unlink()
+            except OSError as restore_error:
+                # The staging folder is removed on exit; keep the only copy of
+                # the previous detail table beside it and name it.
+                kept = _keep_backup(backup, detail) if backup.exists() else None
+                where = (f"the previous detail table is kept at {kept}" if kept
+                         else "no previous detail table existed")
+                raise OSError(
+                    f"synthetic_rope_mooring_fatigue could not publish {summary} "
+                    f"({publish_error}) nor restore {detail} ({restore_error}); "
+                    f"{detail} holds the new detail table and {where}"
+                ) from publish_error
             raise
+
+
+def _keep_backup(backup: Path, detail: Path) -> Path:
+    """Move (or, failing that, copy) ``backup`` to a new file beside ``detail``."""
+    fd, name = mkstemp(prefix=f"{detail.name}.previous-", suffix=".csv", dir=detail.parent)
+    os.close(fd)
+    kept = Path(name)
+    try:
+        backup.replace(kept)
+    except OSError:
+        shutil.copy2(backup, kept)
+    return kept
 
 
 def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:

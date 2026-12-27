@@ -4,8 +4,10 @@ Synthetic criteria and curves only: no current standard limit or material
 strength is asserted. Closed-form comparators are noted on each test.
 """
 
+import datetime as dt
 import math
 
+import numpy as np
 import pytest
 from pydantic import ValidationError
 
@@ -345,6 +347,16 @@ def test_bad_wall_inputs_refused(changes):
         dict(start_delay_s=0.0, duration_s=0.0),
         dict(start_delay_s=0.0, duration_s=60.0, time_step_s=120.0),
         dict(start_delay_s=math.inf, duration_s=60.0),
+        dict(start_delay_s=math.nan, duration_s=60.0),
+        dict(start_delay_s=None, duration_s=60.0),
+        dict(start_delay_s=True, duration_s=60.0),
+        dict(start_delay_s=np.bool_(False), duration_s=60.0),
+        dict(start_delay_s=np.timedelta64(1, "s"), duration_s=60.0),
+        dict(start_delay_s=dt.timedelta(seconds=1), duration_s=60.0),
+        dict(start_delay_s=1j, duration_s=60.0),
+        dict(start_delay_s="1", duration_s=60.0),
+        dict(start_delay_s=np.ma.masked, duration_s=60.0),
+        dict(start_delay_s=0.0, duration_s=np.datetime64("2026-01-01")),
     ],
 )
 def test_bad_run_settings_refused(kwargs):
@@ -378,7 +390,7 @@ def test_coarse_step_resolves_convective_rupture():
         thin, rupture(), FLUX, start_delay_s=180, duration_s=60, time_step_s=60
     )
     # Capacity/h = 24 s. At 320 C the wall has risen 300 of 500 K.
-    assert result.time_to_rupture_s == pytest.approx(24 * math.log(2.5), rel=1e-4)
+    assert result.time_to_rupture_s == pytest.approx(24 * math.log(2.5), rel=1e-8)
 
 
 @pytest.mark.parametrize("initial", [20.2, 19.0])
@@ -397,3 +409,35 @@ def test_initial_strength_boundary_and_peak(initial):
 def test_positive_inventory_needs_volume():
     with pytest.raises(ValueError, match="volume"):
         screen_blowdown_need(need(normally_unmanned=True, hydrocarbon_volume_m3=0), criteria())
+
+
+@pytest.mark.parametrize("step", [1.0, 0.25])
+def test_rupture_inside_a_step_with_both_ends_below_strength(step):
+    # Review round 2, point 1. Stress - strength =
+    # 250 - 200 t/24 - 255.37 + 250 (1 - exp(-t/24)) MPa; it peaks at
+    # t = 24 ln 1.25 = 5.3554 s with +0.00129 MPa, first zero 5.2693058 s.
+    thin = wall(wall_thickness_m=0.0012, outside_diameter_m=0.0612,
+                density_kg_m3=8000, convection_coefficient_w_m2_k=200)
+    result = screen_time_to_rupture(
+        thin, rupture(curve=((0.0, 10.0), (24.0, 2.0)), strength=((20.0, 255.37), (520.0, 5.37))),
+        FLUX, start_delay_s=0, duration_s=30, time_step_s=step,
+    )
+
+    def gap(t):
+        return -5.37 - 200 * t / 24 + 250 * (1 - math.exp(-t / 24))
+
+    lo, hi = 5.0, 24 * math.log(1.25)
+    for _ in range(80):
+        lo, hi = ((lo + hi) / 2, hi) if gap((lo + hi) / 2) < 0 else (lo, (lo + hi) / 2)
+    assert result.status == "rupture"
+    assert result.time_to_rupture_s == pytest.approx(hi, abs=1e-5)
+    assert result.time_to_rupture_s <= result.stop_time_s <= 24 * math.log(1.25) + 1e-6
+
+
+def test_numpy_integer_run_settings_match_floats():
+    plain = screen_time_to_rupture(wall(), rupture(), FLUX, start_delay_s=117.9, duration_s=200.0)
+    numpy = screen_time_to_rupture(
+        wall(), rupture(), FLUX, start_delay_s=np.float64(117.9), duration_s=np.int32(200),
+        time_step_s=np.int64(1),
+    )
+    assert numpy.time_to_rupture_s == plain.time_to_rupture_s

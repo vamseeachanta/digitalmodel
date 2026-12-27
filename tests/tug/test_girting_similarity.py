@@ -123,3 +123,35 @@ def test_unusable_righting_curve(curve):
 def test_boolean_lever_has_no_capacity():
     with pytest.raises(ValueError, match="tow_point_lever_m"):
         assess_girting([(0, 0), (10, .15), (20, .30)], 24, True, 400, 10)
+
+
+def test_signed_heel_curve_uses_towline_side_deck_edge():
+    # Review round 2, point 2: a port/starboard curve mirrored about the
+    # origin. Equilibrium 10 + 5/3 deg, margin 20 - 11.667 = 8.333 deg.
+    one_side = [(0, 0), (5, -.02), (10, -.01), (15, .02), (20, .06)]
+    curve = [(-a, -b) for a, b in one_side[:0:-1]] + one_side
+    result = assess_girting(curve, 0, 4, 400, 20)
+    assert result.equilibrium_heel_deg == pytest.approx(10 + 5 / 3)
+    assert result.margin_deg == pytest.approx(20 - (10 + 5 / 3))
+    # 400 / 4 * 0.06 / cos(20 deg) = 6.385 tf
+    assert result.critical_towline_t == pytest.approx(100 * .06 / math.cos(math.radians(20)))
+
+
+def test_signed_curve_interpolates_upright():
+    # Knots at -10 and +10 deg: upright GZ interpolates to 0.
+    result = assess_girting([(-10, -.15), (10, .15), (20, .30)], 24, 4, 400, 18)
+    plain = assess_girting([(0, 0), (10, .15), (20, .30)], 24, 4, 400, 18)
+    assert result.equilibrium_heel_deg == pytest.approx(plain.equilibrium_heel_deg)
+    assert result.critical_towline_t == pytest.approx(plain.critical_towline_t)
+
+
+@pytest.mark.parametrize("curve", [
+    [(5, .3), (10, .2), (15, .1), (20, 0)],   # point 3: no upright coverage
+    [(-20, -.3), (-5, -.1)],                  # towline side missing
+    [(0, .05), (10, .15), (20, .30)],         # positive upright GZ
+])
+def test_curve_without_towline_side_upright_is_refused(curve):
+    with pytest.raises(ValueError, match="gz_curve"):
+        critical_towline_force(curve, 4, 400, 20)
+    with pytest.raises(ValueError, match="gz_curve"):
+        assess_girting(curve, 10, 4, 400, 20)
