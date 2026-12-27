@@ -48,7 +48,8 @@ LEGACY_EQUIVALENCE = "atlases/fingerprint-equivalence.json"
 STANDARDS: dict[str, list[dict[str, str]]] = {
     "mooring_fatigue": [{"id": "DNVGL-OS-E301", "edition": "2018-07"}],
     "synthetic_rope_mooring_fatigue": [{"id": "DNV-OS-E301", "edition": "2018-07"}],
-    "code_check": [{"id": "API-RP-2RD", "edition": "2013"}],
+    # API Standard 2RD, 2nd edition, Sept 2013 (API notice); the workflow id keeps "rp".
+    "code_check": [{"id": "API-STD-2RD", "edition": "2013"}],
     "rao_tabulation": [],
     "free_span": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
     "span_rectification": [{"id": "DNV-RP-F105", "edition": "2006-02"}],

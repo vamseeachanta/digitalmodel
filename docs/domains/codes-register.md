@@ -93,7 +93,7 @@ Its lookup key remains unchanged.
 | Location | Stated label / edition | Disposition |
 |---|---|---|
 | `src/digitalmodel/codes.py` / RP row above | RP 2RD; 2013 | Restored unchanged from main; title and edition not verified; STD row unchanged |
-| `src/digitalmodel/parametric/refresh.py:34` | API-RP-2RD; 2013 | Left: fingerprint input and identifier; generator is `src/digitalmodel/parametric/refresh.py` |
+| `src/digitalmodel/parametric/refresh.py:52` | API-STD-2RD; 2013 | Corrected to API Standard 2RD, second edition, September 2013 (API publication notice); atlas `code_check/a79057cd64ef` regenerated; workflow id `api-rp-2rd-riser` unchanged |
 | `docs/api/structural/wall-thickness-explorer.json:59` | API RP 2RD (2013) | Unchanged from main; generator is `scripts/capabilities/build_wall_thickness_explorer.py` |
 | `docs/api/structural/wall-thickness-explorer.html:76` | API RP 2RD (2013) | Unchanged from main; same generator and embedded dataset |
 | `tests/fixtures/test_vectors/structural/wall_thickness.yaml:197` | API RP 2RD:2013 | Left: extracted fixture; generator not identified in the worktree |
