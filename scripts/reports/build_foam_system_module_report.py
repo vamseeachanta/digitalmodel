@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
     package=PACKAGE,
-    reviewed_revision="87afd5a3a9509138f7e35e883f37c5684d321db2",
+    reviewed_revision="a20f3bca06fc561352323e9592c0fadabb29dbc8",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -65,7 +65,11 @@ SPEC = kit.ReportSpec(
               "commit on main. No earlier reported value changes."},
              {"revision": "G", "date": "2026-12-26", "change":
               "Binds revision F to main commit 31423c7e (#8528), which holds the reviewed "
-              "criteria library and all other bound sources (#8557). No reported value changes."}],
+              "criteria library and all other bound sources (#8557). No reported value changes."},
+             {"revision": "H", "date": "2026-12-27", "change":
+              "FIX 081 applies the monitor minimum and corrects its source and the other deck rate "
+              "references. It checks injection, hose duration, solution density and duplicate "
+              "category or library keys. The synthetic duties are unchanged."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
@@ -305,7 +309,7 @@ def sections(data):
             ("FP-D", "3000 L/min at 140 m; power gen-3, room-D, caisson-4", "Synthetic"),
             ("Criteria library", "rows deck 6.5 L/min/m², 10 min and spill 4.1 L/min/m², 15 min; deck selected for 300 m²", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[Z] The area flow is the area times the application rate, and the solution volume is that flow times the discharge time. Under the max policy, the largest area flow governs and the hose flow is added on top. The concentrate is the largest area volume plus the hose flow × count × duration, times the concentration; the reserve is a percentage of that base. The injection rate is the design flow times the concentration. Utilisation is the design flow divided by the proportioner's maximum. The Hazen-Williams loss is h = 10.67 L Q^1.852 / (C^1.852 d^4.87), with Q in m³/s and d in m. The Darcy-Weisbach loss uses the Swamee-Jain friction factor 0.25 / log₁₀(ε/(3.7 d) + 5.74/Re^0.9)². The pressure head is p / (ρ g) with g = 9.80665 m/s². [P] A pump system qualifies when f × Q_demand ≤ Q_i and H_demand ≤ H_i, with Q_i the flow it delivers at H_i. Two systems are independent when they differ in every declared common-mode category (here power, fire area and suction). The screen returns the largest pairwise-independent set of qualifying systems; the requirement is met when that set holds at least N systems. [L] The library loader reads a YAML file of cited rows, refuses a row without standard, edition and clause, and returns the row named by key as a <code>FoamCriterion</code>.</p>",
+        "<p>[Z] Area flow is the larger of the criterion minimum and area times application rate. Solution volume is that flow times discharge time. Under the max policy, the largest area flow governs and the hose flow is added on top. The concentrate is the largest area volume plus the hose flow × count × duration, times the concentration; the reserve is a percentage of that base. The injection rate is the design flow times the concentration. Utilisation is the design flow divided by the proportioner's maximum. The Hazen-Williams loss is h = 10.67 L Q^1.852 / (C^1.852 d^4.87), with Q in m³/s and d in m. The Darcy-Weisbach loss uses the Swamee-Jain friction factor 0.25 / log₁₀(ε/(3.7 d) + 5.74/Re^0.9)². The pressure head is p / (ρ g) with g = 9.80665 m/s². [P] A pump system qualifies when f × Q_demand ≤ Q_i and H_demand ≤ H_i, with Q_i the flow it delivers at H_i. Two systems are independent when they differ in every declared common-mode category (here power, fire area and suction). The screen returns the largest pairwise-independent set of qualifying systems; the requirement is met when that set holds at least N systems. [L] The library loader reads a YAML file of cited rows, refuses a row without standard, edition and clause, and returns the row named by key as a <code>FoamCriterion</code>.</p>",
         "<p>[H1] Helideck: 300 × 6.5 = 1950 L/min. Drill floor: 400 × 6.5 = 2600 L/min, which governs. Hose: 2 × 400 = 800 L/min. Design flow: 2600 + 800 = 3400 L/min. Under the sum policy: 1950 + 2600 + 800 = 5350 L/min.</p>"
         "<p>[H2] The largest area volume is 2600 × 15 = 39 000 L, which gives 39 000 × 0.03 = 1170 L of concentrate. Hose: 800 × 20 × 0.03 = 480 L. The base is 1650 L, the reserve is 1650 L and the total is 3300 L. Injection: 3400 × 0.03 = 102 L/min.</p>"
         "<p>[H3] 3400 lies in [500, 4000] L/min and 102 ≤ 150 L/min. Utilisation: 3400/4000 = 85 %.</p>"

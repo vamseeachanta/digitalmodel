@@ -75,7 +75,7 @@ def detect_utm_zone(longitude: float, latitude: float) -> tuple[int, str]:
         )
     if not (-80.0 <= latitude < 84.0):
         raise ValueError(
-            f"Latitude must be in the UTM range [-80, 84), got {latitude}"
+            f"Latitude must be between -80 (inclusive) and 84 (exclusive) for UTM, got {latitude}"
         )
 
     zone_number = int(math.floor((longitude + 180.0) / 6.0)) + 1

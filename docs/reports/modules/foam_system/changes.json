@@ -33,5 +33,10 @@
     "change": "Binds revision F to main commit 31423c7e (#8528), which holds the reviewed criteria library and all other bound sources (#8557). No reported value changes.",
     "date": "2026-12-26",
     "revision": "G"
+  },
+  {
+    "change": "FIX 081 applies the monitor minimum and corrects its source and the other deck rate references. It checks injection, hose duration, solution density and duplicate category or library keys. The synthetic duties are unchanged.",
+    "date": "2026-12-27",
+    "revision": "H"
   }
 ]
