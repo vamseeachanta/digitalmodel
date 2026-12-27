@@ -607,7 +607,7 @@
         "north_of_lat_deg": 40.258,
         "south_of_lat_deg": 40.258
       },
-      "basis": "single-station operational statistics at one buoy (a point, not a regional field)",
+      "basis": "single-station operational wind and wave statistics at one buoy (a point, not a regional field)",
       "citation_id": "ndbc_44025_stdmet_2015_2022",
       "locator": "data/wave_scatter row ndbc-44025-2015-2022: columns WVHT, DPD and MWD, hourly extracts data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv and ndbc_44025_2015_2022_hourly_mwd.csv",
       "applicability": {
@@ -624,7 +624,27 @@
         }
       ],
       "current_profiles": [],
-      "not_established": "extremes by return period (no public extreme table read; eight years of hourly waves do not establish them), wind statistics (WSPD of the same files not counted) and current profiles (no record read for this site), years before 2015 and after 2022 (not counted), the BOEM New York Bight lease areas themselves and transfer of the 40.2 m station waves to other water depths"
+      "not_established": "extremes by return period (no public extreme table read; eight years of hourly waves do not establish them), current profiles (no record read for this site), years before 2015 and after 2022 (not counted), the BOEM New York Bight lease areas themselves and transfer of the 40.2 m station waves to other water depths",
+      "wind_resource": {
+        "citation_id": "ndbc_44025_stdmet_2015_2022_wind",
+        "locator": "file data/regional_metocean/ndbc_44025_2015_2022_wind_hourly.csv.gz, columns wspd_ms and wdir_deg (stdmet WSPD and WDIR); processing in scripts/data/ndbc_stdmet_wind_hourly.py",
+        "series_file": "data/regional_metocean/ndbc_44025_2015_2022_wind_hourly.csv.gz",
+        "height_m": null,
+        "height_status": "not established: the stdmet files give no anemometer height; the NDBC station page read on 26 Dec 2026 gives 4.1 m above site elevation for the present buoy, which is not established as the height of the 2015-2022 deployments",
+        "averaging": "eight-minute average for buoys (NDBC Measurement Descriptions and Units, WSPD); each hour keeps the record nearest its top within 30 minutes",
+        "speed_resolution_m_s": 0.1,
+        "years_used": [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022],
+        "record_hours": 66155,
+        "calm_hours": 84,
+        "mean_m_s": 6.655,
+        "std_m_s": 3.425,
+        "max_m_s": 25.1,
+        "weibull_mle_non_calm": {"k": 2.0365, "scale_m_s": 7.517},
+        "weibull_moments_all": {"k": 2.0349, "scale_m_s": 7.511},
+        "direction_sector_count": 12,
+        "sector_frequencies": [0.0635, 0.0636, 0.0815, 0.0677, 0.0455, 0.0488, 0.08, 0.1602, 0.1037, 0.0887, 0.1077, 0.089],
+        "not_established": "hub-height or 10 m wind (no shear measured at the buoy), turbulence intensity (hourly values only), extremes by return period, a joint wind-wave distribution, and the direction of 16,290 non-calm hours (WDIR missing: 27 in 2019, 2,527 in 2020, 4,984 in 2021 and 8,752 of 8,759 in 2022), so the sector frequencies describe mainly 2015 to 2021; 2015 holds 6,044 hours (the record starts on 23 April)"
+      }
     }
   ],
   "not_established": {
