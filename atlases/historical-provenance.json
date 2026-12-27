@@ -15163,8 +15163,8 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/mudmat-bearing-capacity.yaml": "45209609655c9ee3b60f26c4530c869a0544db87ae26a14ee3e3b2d1dfaeea7f",
-        "src/digitalmodel/parametric/refresh.py": "64efc733d8df543750506a38e10e7f397b78e2a26ced74e6519f7403f6ecb9d9",
-        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "src/digitalmodel/parametric/refresh.py": "bc934139723e36f8d23a7f2c2840149f27953dcea59e5e8721208fc2b31a3182",
+        "src/digitalmodel/parametric/generate.py": "32cadf1f5ad66b30c95bf285a6b8251b1bc7b7216173b7a47feeb1be231fbbd1",
         "examples/workflows/mudmat-bearing-capacity/input.yml": "896f57a1fa4a817ba25a4863791cc8afe7ed46a67734a24adbeb3066391ed24d",
         "src/digitalmodel/geotechnical/mudmat.py": "373ed2bea64e63c6be661fd0071042fdc915d681660efcb6415ee50f460f7a95",
         "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
