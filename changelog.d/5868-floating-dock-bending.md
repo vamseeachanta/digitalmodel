@@ -1,0 +1,1 @@
+- Added a floating-dock still-water bending screen (largest hogging and sagging moments from uniform load blocks and trapezoidal box buoyancy) with hand-worked beam checks (#5868).

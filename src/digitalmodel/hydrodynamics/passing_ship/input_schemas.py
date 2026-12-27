@@ -48,9 +48,9 @@ class _DerivedDisplacement(BaseModel):
         if name == "displacement_tonnes":
             super().__setattr__("displacement_derived", False)
 
-    def _derive_displacement(self, water_density: float) -> None:
+    def _derive_displacement(self, water_density: float, draft: float | None = None) -> None:
         """Set displacement = L·B·T·Cb·rho, in tonnes."""
-        volume = self.loa * self.beam * self.draft * self.block_coefficient
+        volume = self.loa * self.beam * (self.draft if draft is None else draft) * self.block_coefficient
         self.displacement_tonnes = volume * (water_density / 1000.0)
         self.displacement_derived = True
 
@@ -103,6 +103,9 @@ class MooringLineSpec(BaseModel):
     )
     length: float = Field(..., gt=0, description="Unstretched line length (m)")
     pretension: float = Field(..., ge=0, description="Pretension (kN)")
+    horizontal_pretension_n: Optional[StrictFloat] = Field(
+        None, ge=0, allow_inf_nan=False, description="Horizontal component after catenary sizing (N)"
+    )
     horizontal_stiffness_n_m: Optional[StrictFloat] = Field(
         None, gt=0, allow_inf_nan=False,
         description="Effective horizontal tangent stiffness (N/m); required for response",
@@ -506,7 +509,7 @@ class PassingShipSpec(BaseModel):
         density = self.environment.water_density
         if self.moored_vessel.hull.displacement_derived:
             hull = self.moored_vessel.hull.model_copy()
-            hull._derive_displacement(density)
+            hull._derive_displacement(density, self.moored_vessel.effective_draft())
             self.moored_vessel = self.moored_vessel.model_copy(update={"hull": hull})
         if self.passing_ship.dimensions.displacement_derived:
             size = self.passing_ship.dimensions.model_copy()

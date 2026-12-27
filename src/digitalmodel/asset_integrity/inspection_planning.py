@@ -119,6 +119,13 @@ def api570_corrosion_rates(
 
     long_term = (initial_mm - current_mm) / years_since_initial
     short_term = (previous_mm - current_mm) / years_since_previous
+    return _governing_rates(long_term, short_term)
+
+
+def _governing_rates(long_term: float, short_term: float) -> CorrosionRates:
+    """Apply the same rate selection and wall-gain rule to dated and elapsed inputs."""
+    long_term = _v.finite("long-term rate", long_term)
+    short_term = _v.finite("short-term rate", short_term)
     notes: list[str] = []
     for label, rate in (("long-term", long_term), ("short-term", short_term)):
         if rate < 0.0:
@@ -200,8 +207,22 @@ def plan_inspection(
     if corrosion_rate is not None and (not math.isfinite(corrosion_rate) or corrosion_rate < 0.0):
         raise ValueError("corrosion_rate must be finite and non-negative (metal loss)")
 
-    notes: list[str] = list(rate_notes)
-    allowance_remaining = current_mm - required_mm
+    return _plan_from_margin(
+        current_mm - required_mm, code_max_interval_years, corrosion_rate,
+        required_remaining_life_years, rate_notes, unresolved_gain,
+    )
+
+
+def _plan_from_margin(
+    allowance_remaining: float,
+    code_max_interval_years: float,
+    corrosion_rate: float | None,
+    required_remaining_life_years: float | None,
+    rate_notes: list[str],
+    unresolved_gain: bool,
+) -> InspectionPlan:
+    """Apply the inspection rules to a validated margin and rate history."""
+    notes = list(rate_notes)
 
     if allowance_remaining <= 0.0:
         # Already at or below the minimum required thickness.

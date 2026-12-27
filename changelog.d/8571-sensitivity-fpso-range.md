@@ -1,0 +1,1 @@
+- The sensitivity index quotes the current FPSO mooring atlas range, 6.75–11.75 MN peak line tension, in place of 5.16–8.56 MN from an atlas built before the surge current force moved to length × draft (#6099). A test ties the row to the default atlas and both extreme nodes to the live workflow (#8571 item 2).
