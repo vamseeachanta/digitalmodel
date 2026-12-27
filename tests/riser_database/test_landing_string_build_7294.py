@@ -163,3 +163,18 @@ def test_inclination_carries_on_across_joint_types():
     assert two["torque_at_bottom_n_m"] == pytest.approx(one["torque_at_bottom_n_m"], rel=1e-9)
     loss = _quad_loss(100, 0.25, 40.0, 1.0)
     assert 40000.0 * LBF_FT - two["torque_at_bottom_n_m"] == pytest.approx(loss, rel=1e-9)
+
+
+def test_turn_at_build_cancellation_exhausts_surface_torque():
+    # DP-6.625-04, integrated by composite Simpson over 65536 equal intervals.
+    contact = {"inclination_deg": 2.0, "friction_factor": 0.25,
+               "build_rate_deg_per_30m": 2.0, "turn_rate_deg_per_30m": 0.2}
+
+    def screen(torque):
+        return lsj.tension_screen([(_row_id(), 1)], **(INPUTS | {"payload_n": 22000.0}),
+                                  surface_torque_n_m=torque, wall_contact=contact)
+
+    stalled = screen(1.23)
+    assert stalled["wall_contact"]["torque_reaches_bottom"] is False
+    assert stalled["torque_at_bottom_n_m"] == 0.0
+    assert 2.0 - screen(2.0)["torque_at_bottom_n_m"] == pytest.approx(1.230034072858, abs=1e-10)
