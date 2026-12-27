@@ -71,6 +71,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 from pathlib import Path
 from typing import Any, Iterable
@@ -97,10 +98,34 @@ _CONNECTION = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzi
                "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, "
                "ConnectionzRelativeTo")
 _SECTIONS = "LineType, Length, TargetSegmentLength"
+# Largest buoy-frame x or y gap (m) between an upper line's End B and its
+# lower line's End A. The cited pairs differ by at most 5.3e-17 m (A01
+# pliant-wave detailed, export rounding); the A02 East and West points are
+# 4 m apart.
+_PAIR_XY_TOL_M = 1e-6
+
+
+class _IncludeLoader(_UniqueSafeLoader):
+    """Keep YAML 1.1 base-60 and underscored tokens as text for validation."""
+
+
+def _include_number(loader: _IncludeLoader, node: yaml.ScalarNode) -> object:
+    token = node.value
+    if ":" in token or "_" in token:
+        return token
+    if node.tag == "tag:yaml.org,2002:int":
+        # OrcaFlex decimal lengths with leading zeros are not octal.
+        return int(token, 10) if re.fullmatch(r"[-+]?[0-9]+", token) else token
+    return loader.construct_yaml_float(node)
+
+
+_IncludeLoader.add_constructor("tag:yaml.org,2002:int", _include_number)
+_IncludeLoader.add_constructor("tag:yaml.org,2002:float", _include_number)
 
 
 def _include(source_dir: Path, name: str) -> Any:
-    return yaml.safe_load((source_dir / "includes" / name).read_text(encoding="utf-8"))
+    return yaml.load((source_dir / "includes" / name).read_text(encoding="utf-8"),
+                     Loader=_IncludeLoader)
 
 
 def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
@@ -144,13 +169,45 @@ def extract_row(source_dir: str | Path, line_name: str, *,
     needs ``lower_line_name``: the line from that buoy to the seabed. The
     row then also holds ``arch_buoy`` and ``lower_line``; ``end_b`` is the
     upper line's End B in the buoy frame.
+
+    Accepted inputs: ``source_dir`` a non-empty ``str`` or ``os.PathLike``;
+    ``line_name`` a non-empty ``str`` naming a line in the example;
+    ``lower_line_name`` ``None`` (no lower line) or a non-empty ``str``
+    naming a line in the example. Anything else (a boolean, a number of any
+    kind including NumPy integers and ``np.timedelta64``, NaN, a datetime,
+    a complex value, bytes) is refused with TypeError, and an empty or
+    unknown name with ValueError.
+
+    The lower line's End A must be on the same buoy as the upper line's
+    End B, at the same buoy-frame x and y (within ``_PAIR_XY_TOL_M``); a
+    lower line that starts elsewhere on the buoy belongs to another riser
+    (#7516 after-merge read). z is not compared: the cited A02 Steep S West
+    pair meets the buoy at z 0.178 and 0.127, 0.051 m apart. The two
+    connection points must be finite numbers (``validate.finite_values``).
+    A detailed lazy-S model whose up and down lines meet the arch on
+    opposite sides of its gutter (A02 Lazy S detailed, x -0.5 and +0.5) is
+    therefore refused; no such row is catalogued.
     """
+    for name, value in (("source_dir", source_dir), ("line_name", line_name),
+                        ("lower_line_name", lower_line_name)):
+        if name == "lower_line_name" and value is None:
+            continue
+        if name == "source_dir" and isinstance(value, os.PathLike):
+            value = os.fspath(value)
+        if not isinstance(value, str):
+            raise TypeError(f"extract_row {name} must be text, got {value!r}")
+        if not value.strip():
+            raise ValueError(f"extract_row {name} must not be empty")
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
     if general.get("UnitsSystem") != "SI":
         raise ValueError("extract_row reads SI examples only")
     env = _include(source_dir, "03_environment.yml")["Environment"]
     lines = _include(source_dir, "07_lines.yml")["Lines"]
+    line_names = [item["Name"] for item in lines]
+    for name in (line_name, lower_line_name):
+        if name is not None and name not in line_names:
+            raise ValueError(f"extract_row: no line named {name!r} in {source_dir}")
     line = _named(lines, line_name)
     types = _include(source_dir, "05_line_types.yml")["LineTypes"]
     var = _include(source_dir, "02_var_data.yml").get("VariableData", {})
@@ -172,6 +229,14 @@ def extract_row(source_dir: str | Path, line_name: str, *,
         if lower_a[0] != end_b[0]:
             raise ValueError(f"End A of {lower_line_name!r} is not on the same buoy "
                              f"{end_b[0]!r} as End B of {line_name!r}")
+        upper_xy = validate.finite_values(f"End B x, y of {line_name!r}", end_b[1:3])
+        lower_xy = validate.finite_values(f"End A x, y of {lower_line_name!r}", lower_a[1:3])
+        gap = float(np.max(np.abs(upper_xy - lower_xy)))
+        if gap > _PAIR_XY_TOL_M:
+            raise ValueError(
+                f"End A of {lower_line_name!r} at buoy-frame x, y {lower_xy.tolist()} is not "
+                f"where End B of {line_name!r} meets buoy {end_b[0]!r} "
+                f"({upper_xy.tolist()}): the lines belong to different risers")
         if lower_b[0] != "Anchored":
             raise ValueError(f"End B of {lower_line_name!r} must be anchored")
     elif end_b[0] != "Anchored":
@@ -573,21 +638,22 @@ def _seabed_tether(source_dir: Path, line: dict[str, Any]) -> dict[str, Any] | N
     if (validate.finite("tether line x", _yaml12(on_line[1])) != 0.0
             or validate.finite("tether line y", _yaml12(on_line[2])) != 0.0):
         raise ValueError("extract_row reads a tether on the line axis from End A only")
-    length = sum(validate.positive("line section length", _yaml12(s[1])) for s in line[_SECTIONS])
-    arclength = validate.in_range("tether arclength from End A", _yaml12(on_line[3]), 0.0, length)
+    length = math.fsum(validate.positive("line section length", _yaml12(s[1]))
+                       for s in line[_SECTIONS])
+    arclength = validate.in_range("tether arclength from End A", _yaml12(on_line[3]),
+                                  0.0, math.nextafter(length, math.inf))
     unstretched = validate.positive("tether UnstretchedLength",
                                     _yaml12(link.get("UnstretchedLength")))
     stiffness = validate.positive("tether Stiffness", _yaml12(link.get("Stiffness")))
-    clamps = []
-    for a in line.get(_ATTACHMENTS) or []:
-        x = validate.finite("attachment x", _yaml12(a[1]))
-        y = validate.finite("attachment y", _yaml12(a[2]))
-        z = validate.finite("attachment z", _yaml12(a[3]))
-        if a[4] == "End A" and math.isclose(z, arclength, abs_tol=1e-6):
-            clamps.append((a, x, y, z))
-    if len(clamps) != 1:
+    attachments = line.get(_ATTACHMENTS) or []
+    if len(attachments) != 1:
+        raise ValueError("extract_row needs one clump attachment on the tethered line")
+    (clamp,) = attachments
+    x = validate.finite("attachment x", _yaml12(clamp[1]))
+    y = validate.finite("attachment y", _yaml12(clamp[2]))
+    z = validate.finite("attachment z", _yaml12(clamp[3]))
+    if clamp[4] != "End A" or not math.isclose(z, arclength, abs_tol=1e-6):
         raise ValueError("extract_row needs one clump attachment at the tether arclength")
-    ((clamp, x, y, z),) = clamps
     if x != 0.0 or y != 0.0:
         raise ValueError("extract_row reads a clamp attachment at x = y = 0 only; "
                          "the bridge writes no attachment offset")

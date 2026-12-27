@@ -558,6 +558,7 @@ def post_scour_vertical_stress_kpa(
         ("depth_below_scour_base_m", depth_below_scour_base_m),
         ("scour_depth_m", scour_depth_m),
     ):
+        _real(name, value)
         if not math.isfinite(value) or value < 0.0:
             raise ValueError(f"{name} must be nonnegative and finite")
     _positive("effective_unit_weight_kn_m3", effective_unit_weight_kn_m3)

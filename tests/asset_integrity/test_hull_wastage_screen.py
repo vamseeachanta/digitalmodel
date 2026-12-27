@@ -235,3 +235,14 @@ def test_missing_citation_fails_closed(citation_root, scope):
             voluntary_addition_mm=0, scope=scope, citation=citation,
             wiki_root=root,
         )
+
+
+@pytest.mark.parametrize("missing", ["plate", "scope", "citation"])
+def test_missing_survey_record(citation_root, scope, missing):
+    citation, root = citation_root
+    with pytest.raises(ValueError, match=missing):
+        screen_global_corrosion(
+            (None,) if missing == "plate" else plates(), depth_m=2,
+            zones_confirmed=True, scope=None if missing == "scope" else scope,
+            citation=None if missing == "citation" else citation, wiki_root=root,
+        )

@@ -13,8 +13,10 @@ density 7.85 te/m3, and 03_environment.yml water density 1.025 te/m3.
 from __future__ import annotations
 
 import math
+import shutil
 
 import pytest
+import yaml
 
 from digitalmodel.riser_database.flexible_jumper_cases import (
     DATABASE_DIR,
@@ -101,10 +103,6 @@ def test_catalogue_rows_name_the_extracted_can():
 
 
 def test_refuses_a_buoy_that_is_not_a_spar_buoy(tmp_path):
-    import shutil
-
-    import yaml
-
     copy = tmp_path / "A03"
     shutil.copytree(A03, copy)
     path = copy / "includes" / "08_buoys.yml"
@@ -133,3 +131,56 @@ def test_tower_weight_requires_physical_pipe(tower, field):
 def test_water_density_is_numeric(tower, check):
     with pytest.raises((TypeError, ValueError), match="water density"):
         check(tower, water_density_kg_m3=True)
+
+
+def _alter_include(tmp_path, filename, key, name, change):
+    folder = tmp_path / "includes"
+    shutil.copytree(A03 / "includes", folder)
+    path = folder / filename
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    change(next(row for row in data[key] if row["Name"] == name))
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+
+@pytest.mark.parametrize("layer", ["Coating", "Lining"])
+def test_tower_refuses_unmodelled_layers(tmp_path, layer):
+    def add_layer(pipe):
+        pipe[layer + "Thickness"] = 0.01
+        pipe[layer + "MaterialDensity"] = 1.5
+
+    _alter_include(tmp_path, "05_line_types.yml", "LineTypes", "Support", add_layer)
+    with pytest.raises(ValueError, match=layer):
+        extract_tower(tmp_path, "Top Can")
+
+
+@pytest.mark.parametrize("end,name", [(1, None), (0, " ")])
+def test_tower_refuses_missing_connection_before_filtering(tmp_path, end, name):
+    def remove_name(line):
+        key = next(k for k in line if k.startswith("Connection,"))
+        line[key][end][0] = name
+
+    _alter_include(tmp_path, "07_lines.yml", "Lines", "Product Riser4", remove_name)
+    with pytest.raises(ValueError, match="connection"):
+        extract_tower(tmp_path, "Top Can")
+
+
+@pytest.mark.parametrize("field,value", [(None, None), ("CylinderLength", 0),
+                                         ("CylinderOuterDiameter", math.nan)])
+def test_tower_refuses_incomplete_can(tmp_path, field, value):
+    def invalidate(can):
+        if field is None:
+            can["Cylinders"] = []
+        else:
+            can["Cylinders"][2][field] = value
+
+    _alter_include(tmp_path, "08_buoys.yml", "6DBuoys", "Top Can", invalidate)
+    with pytest.raises(ValueError, match="cylinder"):
+        extract_tower(tmp_path, "Top Can")
+
+
+@pytest.mark.parametrize("stack", [[], [{"length_m": 0, "outer_diameter_m": 10}],
+                                   [{"length_m": 8, "outer_diameter_m": math.inf}]])
+def test_buoyancy_rechecks_supplied_stack(tower, stack):
+    can = dict(tower["can"], cylinders=stack)
+    with pytest.raises(ValueError, match="cylinder"):
+        can_net_buoyancy_n({"can": can}, water_density_kg_m3=1025)

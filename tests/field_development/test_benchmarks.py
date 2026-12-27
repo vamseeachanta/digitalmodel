@@ -844,3 +844,26 @@ class TestCaseStudyValidation:
         )
         # Decision tree should override historical data for tieback cases
         assert "Subsea Tieback" in result.probabilities
+
+
+def test_host_enum_value_gets_tieback_adjustment():
+    projects = load_projects([dict(name=host, water_depth_m=1000, concept_type=host)
+                              for host in ("Subsea_Tieback", "Semi")])
+    result = predict_concept_type(projects, 1000, 300, 80)
+    assert result.predicted_concept == "Semi"
+    assert result.probabilities["Semi"] == pytest.approx(0.55 / (0.55 + 0.5 * 0.2 * 0.3))
+
+
+@pytest.mark.parametrize("args", [(float("nan"), 100, 30), (True, 100, 30), (900, True, 30),
+                                  (900, 100, -1), (900, 100, float("inf"))])
+def test_invalid_prospect_has_no_prediction(args):
+    with pytest.raises((ValueError, TypeError)):
+        predict_concept_type([SubseaProject("A", water_depth_m=900, concept_type="Semi")], *args)
+
+
+@pytest.mark.parametrize("key,bad", [("tieback_distance_km", -1), ("flowline_diameter_in", 0),
+                                     ("num_trees", -1), ("num_manifolds", 1.5),
+                                     ("num_wells", True), ("water_depth_m", float("nan"))])
+def test_impossible_observations_excluded(key, bad):
+    for project in (load_projects([{"name": "A", key: bad}])[0], SubseaProject("A", **{key: bad})):
+        assert getattr(project, key) is None
