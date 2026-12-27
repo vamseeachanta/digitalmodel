@@ -578,11 +578,17 @@ def test_reflection_preserves_fan_volume():
     assert areas[:, 2] @ centres[:, 2] == pytest.approx(2.4)
 
 
-def test_dat_refuses_symmetry_loss(tmp_path):
+@pytest.mark.parametrize("symmetry,flags", [("yz", "1 0"), ("xz", "0 1"), ("xz+yz", "1 1")])
+def test_dat_preserves_symmetry_volume(tmp_path, symmetry, flags):
+    from digitalmodel.hydrodynamics.diffraction.mesh_orientation import orientation_report
     from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
-    box_spec(tmp_path, "yz", "1 0", partial=True)
-    with pytest.raises(ValueError, match="symmetry"):
-        MeshPipeline().prepare_for_solver(tmp_path / "box.gdf", "aqwa", tmp_path)
+    box_spec(tmp_path, symmetry, flags, partial=True)
+    pipeline = MeshPipeline()
+    path = pipeline.prepare_for_solver(tmp_path / "box.gdf", "aqwa", tmp_path)
+    full = pipeline.load(path)
+    report = orientation_report(full)
+    assert full.symmetry_plane is None and report.ok
+    assert report.volume == pytest.approx(8)  # 4 x 2 x 1 m
 
 
 def test_negative_sector_refused():
