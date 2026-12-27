@@ -607,6 +607,27 @@ def _reject_buoy_boolean(value):
 _BuoyNumber = Annotated[float, BeforeValidator(_reject_buoy_boolean)]
 
 
+def _buoy_scalar(check):
+    """Check a buoy scalar with ``digitalmodel.common.validate`` before pydantic.
+
+    Pydantic's strict float mode still turns a NumPy boolean into 0.0 or 1.0,
+    so the real-scalar check runs first. Accepted: a Python or NumPy integer or
+    float (a zero-dimensional numeric array too) that is finite and passes
+    ``check``. Refused: bool, numpy.bool_, None, text, complex, NaN, infinity,
+    datetime, timedelta and numpy.timedelta64/datetime64.
+    """
+    def _check(value, info):
+        try:
+            return check(f"buoy {info.field_name}", value)
+        except TypeError as exc:  # pydantic reports ValueError only
+            raise ValueError(str(exc)) from exc
+    return BeforeValidator(_check)
+
+
+_BuoyNonNegative = Annotated[float, _buoy_scalar(_v.non_negative)]
+_BuoyPositive = Annotated[float, _buoy_scalar(_v.positive)]
+
+
 class RiserBuoy(BaseModel):
     """Lumped 6D buoy for buoy-supported risers, hybrid towers and arches.
 
@@ -674,12 +695,12 @@ class RiserBuoy(BaseModel):
     connection: str = Field(default="Free", min_length=1, description="Connection")
     position: list[float] = Field(..., description="Initial position [x, y, z] (m)")
     attitude: list[float] = Field(default=[0, 0, 0], description="Attitude [rx, ry, rz] (deg)")
-    mass: float = Field(..., strict=True, ge=0, description="Mass (te)")
+    mass: _BuoyNonNegative = Field(..., strict=True, ge=0, description="Mass (te)")
     moments_of_inertia: list[float] = Field(..., description="Moments of inertia (te.m2)")
     centre_of_mass: list[float] = Field(default=[0, 0, 0], description="CoM (m)")
-    volume: float = Field(..., strict=True, ge=0, description="Displaced volume (m3)")
+    volume: _BuoyNonNegative = Field(..., strict=True, ge=0, description="Displaced volume (m3)")
     non_displacing: bool = Field(default=False, strict=True)
-    height: float = Field(..., strict=True, gt=0, description="Height (m)")
+    height: _BuoyPositive = Field(..., strict=True, gt=0, description="Height (m)")
     centre_of_volume: list[float] = Field(default=[0, 0, 0], description="CoV (m)")
     drag_area: list[float] = Field(..., description="Drag area [x, y, z] (m2)")
     drag_coefficient: list[float] = Field(..., description="Cd [x, y, z]")

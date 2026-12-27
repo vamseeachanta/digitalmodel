@@ -16,6 +16,7 @@ Hand checks (closed form, not a solver result):
 
 import math
 
+import numpy as np
 import pytest
 import yaml
 
@@ -419,3 +420,24 @@ def test_invalid_line_properties_stop_generation(field, bad):
     case["line_types"][0][field] = bad
     with pytest.raises(ValueError):
         bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+
+@pytest.mark.parametrize(("field", "bad"), [
+    ("mass", np.bool_(True)), ("volume", np.bool_(False)), ("height", np.bool_(True)),
+    ("mass", np.timedelta64(1, "s")), ("height", np.int32(0)),
+])
+def test_generated_ring_refuses_numpy_booleans_before_conversion(tmp_path, field, bad):
+    """Second-reader round 2: numpy.bool_ was read as 1.0 t, 0 m3 or 1 m."""
+    spec = bridge_mod.to_modular_spec(drs.base_case_spec(ROW), bridge=_bridge())
+    spec["riser"]["buoys"][0][field] = bad
+    with pytest.raises(ValueError, match=field):
+        ModularModelGenerator.from_spec(ProjectInputSpec(**spec)).generate(tmp_path)
+    assert not (tmp_path / "includes" / "06_riser_buoys.yml").exists()
+
+
+def test_generated_ring_accepts_numpy_integer_height(tmp_path):
+    spec = bridge_mod.to_modular_spec(drs.base_case_spec(ROW), bridge=_bridge())
+    spec["riser"]["buoys"][0]["height"] = np.int32(6)
+    ModularModelGenerator.from_spec(ProjectInputSpec(**spec)).generate(tmp_path)
+    ring, = yaml.safe_load((tmp_path / "includes" / "06_riser_buoys.yml").read_text())["6DBuoys"]
+    assert ring["Height"] == 6 and ring["Mass"] == 0.001 and ring["Volume"] == 0
