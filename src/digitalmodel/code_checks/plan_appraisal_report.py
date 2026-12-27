@@ -430,7 +430,13 @@ def appraisal_markdown(result: dict[str, Any], *, title: str | None = None) -> s
         "Demand and capacity are stresses in MPa."
         if result["code"] == "DNVGL-ST-N001" else
         "Table 1: Recomputed checks against submitted ratios. Utilisation is "
-        "factor x demand / capacity; demand and capacity in the packet's units.",
+        "factor x demand / capacity; demand and capacity in the packet's units."
+        + (
+            " local_buckling is the combined utilisation of Eq. 5.20 or 5.28 "
+            "(no single demand or capacity)."
+            if any(r["check"] == "local_buckling" for r in rows)
+            else ""
+        ),
         "",
         "## References",
         "",

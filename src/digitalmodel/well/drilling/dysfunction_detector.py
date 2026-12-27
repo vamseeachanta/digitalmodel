@@ -28,11 +28,14 @@ pandas (required). rop_models / hydraulics imported with graceful ImportError fa
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
 import pandas as pd
+
+from digitalmodel.common.validate import finite
 
 # ---------------------------------------------------------------------------
 # Optional sibling imports — graceful stub fallback
@@ -98,6 +101,8 @@ _REQUIRED_COLS = [
     "time_s", "wob", "rpm", "torque", "rop",
     "flow_in", "flow_out", "pit_volume", "string_weight",
 ]
+_WASHOUT_COLS = ["wob", "rpm", "rop", "time_s"]
+_BIT_BALLING_COLS = [*_WASHOUT_COLS, "torque"]
 
 
 # ---------------------------------------------------------------------------
@@ -116,14 +121,14 @@ class DysfunctionDetector:
 
     Parameters
     ----------
-    stick_slip_window_s : rolling window size in seconds for torque CV (default 30)
+    stick_slip_window_s : torque CV window in rows, non-overlapping; s at 1 Hz (default 30)
     stick_slip_threshold : CV threshold — std(torque)/mean(torque) (default 0.20)
     stick_slip_consecutive_windows : number of consecutive windows that must exceed
         threshold before flagging (default 3)
     washout_rop_ratio : ratio actual_ROP/baseline_ROP that triggers washout (default 1.30)
     washout_param_tol : fractional tolerance for WOB/RPM "unchanged" check (default 0.05)
     bit_balling_mse_ratio : MSE / baseline_MSE ratio that triggers bit balling (default 2.0)
-    bit_balling_baseline_s : initial seconds used to compute baseline MSE (default 60)
+    bit_balling_baseline_s : initial rows for baseline MSE, at most half; s at 1 Hz (default 60)
     kick_flow_diff_pct : (flow_out-flow_in)/flow_in threshold for kick (default 0.05)
     kick_pit_gain_pct : pit_volume gain / initial_pit_volume threshold (default 0.05)
     bit_dia_in : bit diameter in inches used for MSE calculation (default 8.5)
@@ -166,6 +171,10 @@ class DysfunctionDetector:
         df : DataFrame with columns as defined in _REQUIRED_COLS.
              Rows sorted by time_s in ascending order.
              May be empty — returns [] in that case.
+             Invalid WOB, RPM, ROP, time or torque samples raise a warning.
+             Washout and bit balling each need five complete baseline rows
+             within their original windows. A missing torque sample affects
+             bit balling but leaves washout, flow and pit checks intact.
 
         Returns
         -------
@@ -181,9 +190,46 @@ class DysfunctionDetector:
 
         events: list[DysfunctionEvent] = []
 
+        # Preserve the time window and all independent flow and pit readings.
+        baseline_end = min(n // 2, 60)
+        bit_end = min(n // 2, self.bit_balling_baseline_s)
+        invalid = []
+        for column in _BIT_BALLING_COLS:
+            values = []
+            for sample in df[column]:
+                try:
+                    values.append(finite(column, sample))
+                except (TypeError, ValueError):
+                    values.append(math.nan)
+                    if column not in invalid:
+                        invalid.append(column)
+            df[column] = values
+
+        washout = bit_balling = df
+        if invalid:
+            washout = df.dropna(subset=_WASHOUT_COLS)
+            baseline_end = int((washout.index < baseline_end).sum())
+            bit_balling = washout.dropna(subset=["torque"])
+            bit_end = int((bit_balling.index < bit_end).sum())
+            statuses = []
+            for name, end, rows in (
+                ("washout", baseline_end, washout),
+                ("bit balling", bit_end, bit_balling),
+            ):
+                if len(rows) == n:
+                    continue
+                if end < 5 or end == len(rows):
+                    statuses.append(f"{name} not evaluated")
+                else:
+                    statuses.append(f"{name} uses complete rows only")
+            warnings.warn(
+                f"Invalid samples in {', '.join(invalid)}: {', '.join(statuses)}",
+                RuntimeWarning, stacklevel=2,
+            )
+
         events.extend(self._detect_stick_slip(df))
-        events.extend(self._detect_washout(df))
-        events.extend(self._detect_bit_balling(df))
+        events.extend(self._detect_washout(washout, baseline_end=baseline_end))
+        events.extend(self._detect_bit_balling(bit_balling, baseline_end=bit_end))
         events.extend(self._detect_wellbore_instability(df))
         events.extend(self._detect_kick(df))
 
@@ -257,15 +303,22 @@ class DysfunctionDetector:
             )
         ]
 
-    def _detect_washout(self, df: pd.DataFrame) -> list[DysfunctionEvent]:
+    def _detect_washout(
+        self, df: pd.DataFrame, *, baseline_end: int | None = None
+    ) -> list[DysfunctionEvent]:
         """
-        Washout: actual ROP > washout_rop_ratio × rolling baseline ROP,
+        Washout: actual ROP > washout_rop_ratio × fixed initial baseline ROP,
         while WOB and RPM remain within washout_param_tol of their baseline values.
 
-        Baseline is the mean of the first half of the window (or first 60 rows).
+        At least five complete rows from the first half (at most 60 rows)
+        are needed. detect() supplies their count after screening the window.
         """
         n = len(df)
-        baseline_end = min(n // 2, 60)
+        if baseline_end is None:
+            baseline_end = min(n // 2, 60)
+            for column in _WASHOUT_COLS:
+                for sample in df[column]:
+                    finite(column, sample)
         if baseline_end < 5:
             return []
 
@@ -307,7 +360,9 @@ class DysfunctionDetector:
 
         return events
 
-    def _detect_bit_balling(self, df: pd.DataFrame) -> list[DysfunctionEvent]:
+    def _detect_bit_balling(
+        self, df: pd.DataFrame, *, baseline_end: int | None = None
+    ) -> list[DysfunctionEvent]:
         """
         Bit balling: MSE > bit_balling_mse_ratio × baseline MSE,
         with WOB and RPM constant (within washout_param_tol).
@@ -316,7 +371,8 @@ class DysfunctionDetector:
         A_bit = pi/4 * d_bit^2
         """
         n = len(df)
-        baseline_end = min(self.bit_balling_baseline_s, n // 2)
+        if baseline_end is None:
+            baseline_end = min(self.bit_balling_baseline_s, n // 2)
         if baseline_end < 5:
             return []
 

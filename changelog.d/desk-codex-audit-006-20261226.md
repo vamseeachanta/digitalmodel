@@ -1,0 +1,1 @@
+- Part 9 inspection intake flags wall contact at decimal sizing bounds and rejects malformed workflow inputs. The FFS catalog checks workflow and validation evidence separately and flags invalid status and damage-mechanism data.

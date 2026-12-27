@@ -206,6 +206,13 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
 
 
+@pytest.mark.parametrize("step", [
+    "m, n &lt; 801", "i, j &lt; 12", "q a⁴ = 0.02 × 800⁴ = 8.192 × 10⁹ N·mm²",
+])
+def test_rendered_bending_method_and_units(step):
+    assert step in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
 def test_rendered_hand_steps_match_independent_values():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     section = page.split('<h2 id="s5">', 1)[1].split('<h2 id="s6">', 1)[0]
