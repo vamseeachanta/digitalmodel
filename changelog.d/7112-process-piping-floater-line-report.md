@@ -1,0 +1,1 @@
+- The process_piping module report (revision Y) binds `floater_screen.py` and checks `line_pressure_drop` against hand calculation H20 on a synthetic seawater line (200 m³/h, 0.2 m bore, 50 m): Colebrook-White f 0.016495, Swamee-Jain f 0.016562, total pressure drop 52.426 kPa (#7112).

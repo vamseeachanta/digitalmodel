@@ -62,9 +62,12 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Mapping, Optional, Union
 
+import numpy as np
+
 from digitalmodel.asset_integrity.applicability import Applicability, merge
-from digitalmodel.units import Q_, ureg
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
+from digitalmodel.units import Q_, ureg
 
 Number = Union[int, float]
 QuantityLike = Union[Number, "ureg.Quantity"]
@@ -218,18 +221,16 @@ def _dimensionless(x: QuantityLike, what: str) -> float:
     if _is_quantity(x):
         if not x.dimensionless:
             raise UnitTagError(f"{what} is a ratio and must be dimensionless, got {x.units}")
-        return float(x.to("dimensionless").magnitude)
-    if isinstance(x, (int, float)):
-        return float(x)
-    raise UnitTagError(f"{what} must be a number or dimensionless Quantity, got {type(x).__name__}")
+        validate.real(what, x.magnitude)
+        x = x.to("dimensionless").magnitude
+    return validate.real(what, x)
 
 
 def _years(x: QuantityLike, what: str = "remaining_life_yr") -> float:
     if _is_quantity(x):
-        return float(_require(x, "[time]", what).to("year").magnitude)
-    if isinstance(x, (int, float)):
-        return float(x)
-    raise UnitTagError(f"{what} must be a number of years or a time Quantity, got {type(x).__name__}")
+        validate.real(what, x.magnitude)
+        x = _require(x, "[time]", what).to("year").magnitude
+    return validate.real(what, x)
 
 
 def remaining_life(t_mm: "ureg.Quantity", t_min: "ureg.Quantity",
@@ -244,10 +245,9 @@ def remaining_life(t_mm: "ureg.Quantity", t_min: "ureg.Quantity",
     t_min = _require(t_min, "[length]", "t_min")
     rate = _require(rate, "[length]/[time]", "corrosion rate")
     for name, value in (("t_mm", t_mm), ("t_min", t_min), ("corrosion rate", rate)):
-        magnitude = float(value.magnitude)
-        if not math.isfinite(magnitude) or magnitude < 0.0:
-            raise ValueError(f"{name} must be finite and nonnegative; got {magnitude!r}")
-    if t_mm <= t_min:
+        validate.non_negative(name, value.magnitude)
+    # Conversion roundoff at equal walls must not create unlimited life.
+    if within_limit(t_mm.magnitude, t_min.to(t_mm.units).magnitude):
         return 0.0
     if rate.magnitude == 0.0:
         return float("inf")
@@ -286,15 +286,24 @@ def scaled_limit(limit: "ureg.Quantity", dimension: str, *, label: str = "limit_
 
     The limit must be a unit-tagged Quantity of ``dimension`` (e.g. ``[force]``
     for a mooring tension limit).  The callable returns ``None`` when the
-    allowable is non-positive (no meaningful ratio).
+    allowable is non-positive or either ratio input is non-finite.
     """
     limit = _require(limit, dimension, "limit")
+    validate.positive("limit", limit.magnitude)
 
     def _derate(margin: float, allowable: float) -> Optional[Derating]:
-        if allowable <= 0 or not math.isfinite(margin):
+        margin = validate.real("margin", margin)
+        allowable = validate.real("allowable", allowable)
+        if not math.isfinite(allowable) or allowable <= 0 or not math.isfinite(margin):
             return None
         value = limit * min(1.0, max(0.0, margin) / allowable)
-        note = f"{label}={value.magnitude:.0f} {value.units:~} ({reference})."
+        # Keep whole-unit wording only when it neither raises the limit
+        # nor loses more than 0.1% of the calculated rating.
+        magnitude = float(value.magnitude)
+        whole = round(magnitude)
+        shown = (str(whole) if within_limit(whole, magnitude)
+                 and math.isclose(whole, magnitude, rel_tol=0.001) else f"{magnitude:.15g}")
+        note = f"{label}={shown} {value.units:~} ({reference})."
         return Derating(value, note)
 
     return _derate
@@ -405,8 +414,12 @@ def decide(
             ``None`` means "no flags" so existing callers are unaffected.
     """
     policy = _policy(asset_class)
-    app = applicability if applicability is not None else Applicability()
-    b = bands or policy.bands
+    app = merge(applicability)
+    b = policy.bands if bands is None else bands
+    if not isinstance(b, DecisionBands):
+        raise TypeError("bands must be DecisionBands or None")
+    if screening_pass is not None and not isinstance(screening_pass, (bool, np.bool_)):
+        raise TypeError("screening_pass must be boolean or None")
     m = _dimensionless(margin, "margin")
     m_a = _dimensionless(margin_allowable, "margin_allowable")
     life = float("nan") if remaining_life_yr is None else _years(remaining_life_yr)
@@ -588,12 +601,13 @@ class FFSDecision:
         and ``asset_class``.
 
         Args:
-            level1_verdict: ``'ACCEPT'`` or ``'FAIL_LEVEL_1'``.
+            level1_verdict: ``ACCEPT`` or ``FAIL_LEVEL_1``. Either level can also
+                report ``REJECT`` (legacy failure) or ``NOT_EVALUATED`` (no rating).
             level2_verdict: ``'ACCEPT'`` or ``'FAIL_LEVEL_2'``.
             rsf: Computed remaining strength factor from Level 2 engine.
             rsf_a: Allowable remaining strength factor threshold.
             t_mm_in: Minimum measured wall thickness (inches).
-            t_min_in: Code-required minimum wall thickness (inches).
+            t_min_in: Positive code-required minimum wall thickness (inches).
             corrosion_rate_in_per_yr: Future corrosion rate (inches/year).
                 None means unknown. Use an explicit 0.0 assumption for no
                 further degradation. Above t_min an unknown life cannot
@@ -632,6 +646,28 @@ class FFSDecision:
                 applicability (dict): ``{ok, flags, notes}`` echo of the
                     validity record (all-clear when none was supplied).
         """
+        for level, verdict in ((1, level1_verdict), (2, level2_verdict)):
+            if verdict not in ("ACCEPT", f"FAIL_LEVEL_{level}", "REJECT", "NOT_EVALUATED"):
+                raise ValueError(f"Invalid level{level}_verdict: {verdict!r}")
+        # Level 2 reports fractions. Other asset classes can use ratios above one.
+        rsf = _dimensionless(rsf, "rsf")
+        rsf_a = _dimensionless(rsf_a, "rsf_a")
+        if math.isfinite(rsf) and rsf > 1:
+            raise ValueError("rsf cannot exceed 1")
+        if math.isfinite(rsf_a) and rsf_a > 1:
+            raise ValueError("rsf_a cannot exceed 1")
+        t_mm_in = validate.real("t_mm_in", t_mm_in)
+        t_min_in = validate.real("t_min_in", t_min_in)
+        if math.isfinite(t_mm_in) and t_mm_in < 0:
+            raise ValueError("t_mm_in must be nonnegative")
+        if math.isfinite(t_min_in) and t_min_in <= 0:
+            raise ValueError("t_min_in must be positive")
+        if corrosion_rate_in_per_yr is not None:
+            corrosion_rate_in_per_yr = validate.real(
+                "corrosion_rate_in_per_yr", corrosion_rate_in_per_yr,
+            )
+        if design_pressure_psi is not None:
+            design_pressure_psi = validate.positive("design_pressure_psi", design_pressure_psi)
         finite_walls = math.isfinite(t_mm_in) and math.isfinite(t_min_in)
         wall_at_or_below_minimum = finite_walls and t_mm_in <= t_min_in
         invalid_inputs = []
@@ -671,6 +707,12 @@ class FFSDecision:
                     ok=False, flags=["ffs.remaining_life_not_evaluated"],
                     notes=["Remaining life at a positive corrosion rate must be finite"],
                 ))
+        # Screen availability affects the rating, not the wall projection.
+        if "NOT_EVALUATED" in (level1_verdict, level2_verdict):
+            invalid_inputs.append(Applicability(
+                ok=False, flags=["ffs.screen_not_evaluated"],
+                notes=["A screening level was not evaluated"],
+            ))
         if invalid_inputs:
             applicability = merge(applicability, *invalid_inputs)
         derate = (
