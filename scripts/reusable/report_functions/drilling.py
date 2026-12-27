@@ -1,7 +1,15 @@
-"""Reviewed scalar calls for static well screens, including the F1 and F2 probes."""
+"""Reviewed scalar calls for static well screens, the F1 and F2 probes and the
+revision C casing-seat and kick-tolerance case (#7856)."""
 
 from dataclasses import asdict
 
+from digitalmodel.well.drilling.casing_seats import (
+    CasingPressureProfile,
+    compare_seat_methods,
+    kick_tolerance,
+    select_casing_seats,
+)
+from digitalmodel.well.drilling.dual_gradient import DrillingWindow, DualGradientScreen
 from digitalmodel.well.drilling.masp import bottom_hole_pressure, masp_screen, masp_shoe
 
 UNITS = {
@@ -46,6 +54,92 @@ def overbalance_probe(MW, TD, dMW_ob):
     raise ValueError("Expected refusal of overbalance at or above MW")
 
 
+SEAT_BASIS = "assumed, synthetic #3842 profile from the mudline"
+SEATS = ("deep", "shallow", "top")
+KICKS = ("swab", "tight", "design")
+TOP_DOWN = ("1", "2", "3")
+
+
+def casing_seats_case(D_h, D_p, rho_i):
+    """Bottom-up and top-down seats and deep-section kick tolerance, flattened.
+
+    The profile is the part of public issue #3842 at and below a 1000 ft mudline
+    (925 ft water and 75 ft air gap). Trip and kick margins are 0.5 ppg each.
+    """
+    profile = CasingPressureProfile((1000, 6000, 12000), (9, 9, 15), (11.6, 14.6, 17.6), SEAT_BASIS)
+    selection = select_casing_seats(
+        profile, td_ft=profile.depths_ft[-1], trip_margin_ppg=0.5, kick_margin_ppg=0.5,
+        trip_margin_basis=SEAT_BASIS, kick_margin_basis=SEAT_BASIS,
+    )
+    window = DrillingWindow(
+        depths_ft=list(profile.depths_ft), pore_emw_ppg=list(profile.pore_ppg),
+        fracture_emw_ppg=list(profile.fracture_ppg),
+    )
+    screen_ = DualGradientScreen(
+        window=window, water_depth_ft=925, air_gap_ft=75,
+        kick_margin_ppg=selection.trip_margin_ppg, fracture_margin_ppg=selection.kick_margin_ppg,
+    )
+    comparison = compare_seat_methods(selection, screen_, step_ft=250)
+    deep = selection.sections[0]
+
+    def kick(intensity, minimum):
+        return kick_tolerance(
+            deep, influx_density_ppg=rho_i, hole_diameter_in=D_h, pipe_diameter_in=D_p,
+            design_kick_intensity_ppg=intensity, minimum_volume_bbl=minimum,
+            influx_density_basis=SEAT_BASIS, kick_intensity_basis=SEAT_BASIS,
+            minimum_volume_basis="assumed volume screen",
+        )
+
+    kicks = (kick(0, 10), kick(0, 15), kick(0.5, 10))
+    values = {
+        "seat_step_ft": comparison.step_ft,
+        "shoe_margin_psi": kicks[0].shoe_margin_psi,
+        "ki0_ppg": kicks[0].zero_volume_kick_intensity_ppg,
+        "capacity_bbl_ft": kicks[0].annular_capacity_bbl_ft,
+    }
+    for name, section in zip(SEATS, selection.sections, strict=True):
+        values |= {
+            f"seat_{name}_ft": section.shoe_ft,
+            f"seat_{name}_criterion": section.criterion,
+            f"seat_{name}_mw_ppg": section.mud_weight_ppg,
+            f"seat_{name}_required_fg_ppg": section.required_fracture_ppg,
+            f"seat_{name}_fg_ppg": section.fracture_at_shoe_ppg,
+        }
+    for name, result in zip(KICKS, kicks, strict=True):
+        values |= {
+            f"kick_{name}_intensity_ppg": result.design_kick_intensity_ppg,
+            f"kick_{name}_minimum_bbl": result.minimum_volume_bbl,
+            f"kick_{name}_height_ft": result.influx_height_ft,
+            f"kick_{name}_volume_bbl": result.volume_bbl,
+            f"kick_{name}_margin_bbl": result.volume_bbl - result.minimum_volume_bbl,
+            f"kick_{name}_status": result.status,
+            f"kick_{name}_passes": result.passes,
+        }
+    for name, row in zip(TOP_DOWN, comparison.top_down, strict=True):
+        values |= {
+            f"top_down_{name}_ft": row.seat_ft,
+            f"top_down_{name}_criterion": row.criterion,
+            f"top_down_{name}_mw_ppg": row.mud_weight_ppg,
+        }
+    return values
+
+
+SEAT_UNITS = {
+    "seat_step_ft": "ft",
+    "shoe_margin_psi": "psi",
+    "ki0_ppg": "ppg",
+    "capacity_bbl_ft": "bbl/ft",
+    **{f"seat_{n}_{k}": u for n in SEATS for k, u in (
+        ("ft", "ft"), ("criterion", "criterion"), ("mw_ppg", "ppg"),
+        ("required_fg_ppg", "ppg"), ("fg_ppg", "ppg"))},
+    **{f"kick_{n}_{k}": u for n in KICKS for k, u in (
+        ("intensity_ppg", "ppg"), ("minimum_bbl", "bbl"), ("height_ft", "ft"),
+        ("volume_bbl", "bbl"), ("margin_bbl", "bbl"), ("status", "decision"),
+        ("passes", "flag"))},
+    **{f"top_down_{n}_{k}": u for n in TOP_DOWN for k, u in (
+        ("ft", "ft"), ("criterion", "criterion"), ("mw_ppg", "ppg"))},
+}
+
 RESULT_UNITS = {
     "masp_psi": "psi",
     "governing_case": "case",
@@ -64,6 +158,7 @@ RESULT_UNITS = {
     "f2_overbalance_refusal": "exception",
     "masp_shoe": "psi",
     "bottom_hole_pressure": "psi",
+    **SEAT_UNITS,
 }
 
 FUNCTIONS = {
@@ -72,4 +167,5 @@ FUNCTIONS = {
     "masp_screen": screen,
     "shoe_probe": shoe_probe,
     "overbalance_probe": overbalance_probe,
+    "casing_seats_case": casing_seats_case,
 }
