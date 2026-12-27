@@ -54,11 +54,13 @@ import yaml
 
 from digitalmodel.common.validate import in_range, non_negative, positive
 
+from ._yaml import UniqueKeyLoader
+
 _INT_TAG = "tag:yaml.org,2002:int"
 _FLOAT_TAG = "tag:yaml.org,2002:float"
 
 
-class _DecimalSafeLoader(yaml.SafeLoader):
+class _DecimalSafeLoader(UniqueKeyLoader):
     """SafeLoader reading plain decimal integers and dotted floats, no YAML 1.1 forms."""
 
 
