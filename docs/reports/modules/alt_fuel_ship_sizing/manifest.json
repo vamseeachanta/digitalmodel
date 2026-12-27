@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "f87a7afb008a1d040519431df3a8e4518a393f83073375362d75a6287b1b36d6",
     "changes.json": "687c4b50873c557fb98056ef06d217940ff071e3e8e6cb86676eb85316186ab2",
-    "index.html": "06d2cc9e92ee703c36df6e7412722d865f5008ca9b5b56fa937aefb7d8d36d9f",
+    "index.html": "65898b2a0cd04e7167a1c008a781dd99dafba60221463dfb7f84b0832b7fcf1f",
     "results.json": "24878edfa3db420842223ee2d59c00c0cc08bab4797ceadc7a937fe9e902d848"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -14,7 +14,7 @@
     "src/digitalmodel/alt_fuel_ship_sizing/__init__.py": "9460eee9cca796c692a2ef5353cc9b7cd95b6a044d8a2f441ac42dd1af539912",
     "src/digitalmodel/alt_fuel_ship_sizing/constants.py": "7a7211e6997272c86a76e80db0217afe3d056d40a67be5d1489c635df1767b3d",
     "src/digitalmodel/alt_fuel_ship_sizing/docs/agent-pack.md": "884299defe51f1db2a11d59508700c4a43b36e40fd6350281da5ec83fb4ef103",
-    "src/digitalmodel/alt_fuel_ship_sizing/lh2_fuel_chain.py": "2b873cd28875476ea7da89d0788349565d1ba759b2e9992c876631dcb7186db4",
+    "src/digitalmodel/alt_fuel_ship_sizing/lh2_fuel_chain.py": "12fdbc2accfb8443ad14a653bb518bd06a1cd73c6132f4a43ff113c8bb2d0385",
     "src/digitalmodel/alt_fuel_ship_sizing/sail_forces.py": "28c8a444c01444ba79348cc32ab05ae824df42aea2fd53dbfb0eac3c05b3b2e8",
     "src/digitalmodel/alt_fuel_ship_sizing/tonnage.py": "89edfd8d05ac3811c3f1b18102150ee16f628f07e5e6bcf497485f1b17724b9a",
     "src/digitalmodel/alt_fuel_ship_sizing/trade_study.py": "4c0b6f4b1b9fb6d630f10178d1b0918012355fb17024b1b81ced3d5d6ac3dc71",

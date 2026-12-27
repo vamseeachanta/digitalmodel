@@ -451,7 +451,7 @@ def size_fuel_chain_voyage(
     tank: TankParameters,
     fuel: FuelProperties = FuelProperties(),
     fuel_margin_fraction: float = 0.10,
-    max_iterations: int = 50,
+    max_iterations: int = 100,
     tolerance_kg: float = 1e-6,
 ) -> VoyageFuelChainResult:
     """Size the fuel chain over an ordered voyage profile of legs.
@@ -526,17 +526,6 @@ def size_fuel_chain_voyage(
         if abs(new_required - required) <= tolerance_kg:
             required = new_required
             break
-        # At high heat flux ordinary iteration can take more than 50 passes.
-        # Vented generation scales as M**(2/3). Its fixed point alone is
-        # a lower bound because remaining burn and reserve are nonnegative.
-        if tank.bog_handling == "consumed":
-            venting = sum(
-                bog.bog_kg_per_day * hours / HOURS_PER_DAY
-                for hours, burn in zip(durations_h, burns_kg)
-                if bog.bog_kg_per_day * hours / HOURS_PER_DAY > burn
-            )
-            if venting > required:
-                new_required = max(new_required, required * (venting / required) ** 3)
         required = new_required
     else:
         raise RuntimeError(
@@ -626,7 +615,7 @@ def size_fuel_chain(
     tank: TankParameters,
     fuel: FuelProperties = FuelProperties(),
     fuel_margin_fraction: float = 0.10,
-    max_iterations: int = 50,
+    max_iterations: int = 100,
     tolerance_kg: float = 1e-6,
 ) -> FuelChainResult:
     """Compose the fuel chain into required fuel mass and tank volumes.

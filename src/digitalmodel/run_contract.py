@@ -95,7 +95,9 @@ class RunVerdict:
         # SKIPPED is exempt: an explicitly requested dry run legitimately
         # produces no solve artifacts, and D4 keeps unlicensed development
         # possible.
-        if self.verdict != VERDICT_SKIPPED and not self.artifacts:
+        if self.verdict != VERDICT_SKIPPED and not any(
+            isinstance(path, str) and path.strip() for path in self.artifacts
+        ):
             return True
         return False
 

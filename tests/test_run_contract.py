@@ -209,6 +209,12 @@ def test_completion_needs_a_nonblank_path(outputs):
     assert exit_status_for(from_cfg({"diffraction": section})) == 1
 
 
+def test_direct_verdict_needs_a_path():
+    from digitalmodel.run_contract import RunVerdict, exit_status_for
+
+    assert exit_status_for(RunVerdict("PASS", "diffraction", artifacts=[True, " "])) == 1
+
+
 def test_null_verdict_refuses_run():
     from digitalmodel.run_contract import exit_status_for, from_cfg
 
