@@ -47,7 +47,7 @@
   {
     "revision": "J",
     "date": "2026-12-18",
-    "change": "The spectral engine now builds the wave spectrum with a step of at most 1% of the peak frequency instead of one point per response sample, so the result no longer depends on the number of response samples; the example results are recalculated."
+    "change": "The spectral engine now builds the wave spectrum with a step of at most 1% of the peak frequency instead of one point per response sample, and the example results are recalculated. The response sample count can still affect numerical integration near a criterion."
   },
   {
     "revision": "K",

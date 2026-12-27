@@ -1060,10 +1060,10 @@ def assert_liquefaction_oracle(data):
     # Revision R, synthetic three layers, a_max 0.25 g, Mw 7.0 (Seed-Idriss as held,
     # Youd et al. 2001): rd by depth branch, CSR = 0.65 a sv/sv' rd,
     # CRR7.5 = 1/(34-N) + N/135 + 50/(10N+45)^2 - 1/200 (cap 2.0 at N >= 30),
-    # MSF = 174 / Mw^2.56, FS = CRR / CSR x MSF.
+    # MSF = 10**2.24 / Mw^2.56, FS = CRR / CSR x MSF.
     lq = data["liquefaction"]
     s = lq["inputs"]
-    msf = 174.0 / s["magnitude"] ** 2.56
+    msf = 10**2.24 / s["magnitude"] ** 2.56
     assert lq["msf"] == pytest.approx(msf, rel=1e-12)
     rd_hand = {6.0: 1 - 0.00765 * 6, 12.0: 1.174 - 0.0267 * 12, 25.0: 0.744 - 0.008 * 25}
     for given, got in zip(s["layers"], lq["layers"]):
@@ -1076,7 +1076,7 @@ def assert_liquefaction_oracle(data):
         assert got["crr75"] == pytest.approx(crr, rel=1e-12)
         assert got["factor_of_safety"] == pytest.approx(crr / csr * msf, rel=1e-12)
         assert got["liquefies"] is (crr / csr * msf < s["required_factor_of_safety"])
-    assert lq["governing_factor_of_safety"] == pytest.approx(0.784572, abs=5e-7)
+    assert lq["governing_factor_of_safety"] == pytest.approx(0.783580, abs=5e-7)
     assert lq["screening_status"] == "fail"
     for key, text in lq["refusals"].items():
         assert text.startswith("ValueError: "), key
@@ -1107,7 +1107,7 @@ def test_rendered_liquefaction_edges_from_saved_json():
 
 def test_rendered_msf_uses_unrounded_power():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert f"MSF = 174 / 7<sup>2.56</sup> = {174 / 7**2.56:.6f}" in page
+    assert f"MSF = 10<sup>2.24</sup> / 7<sup>2.56</sup> = {10**2.24 / 7**2.56:.6f}" in page
 
 
 def test_f35_history_records_positive_infinity_cap():
@@ -1118,14 +1118,15 @@ def test_f35_history_records_positive_infinity_cap():
     assert "CRR 2.0 for positive infinite N" in page.split("<b>F35, fixed")[1].split("</li>")[0]
 
 
-def test_f36_source_is_unverified():
+def test_f36_cites_magnitude_scaling_equation():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert "assumed comparison formula is 10<sup>2.24</sup>" in page
+    assert "Youd et al. (2001), equation 24" in page
+    assert "Caltrans, Liquefaction Evaluation, Appendix B, step 7" in page
 
 
 def test_report_records_revision_r_f35_and_f36():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    for marker in ("<b>F35, fixed (revision R).</b>", "<b>F36, open (revision R).</b>",
+    for marker in ("<b>F35, fixed (revision R).</b>", "<b>F36, fixed (revision AC).</b>",
                    "Table 4ad.", "Table 4ae.", "<td>R</td>", "assess_liquefaction"):
         assert marker in page
 
@@ -1563,3 +1564,9 @@ def test_committed_spudcan_match_hand_values():
 
 def test_api_replay_spudcan_match_hand_values():
     assert_spudcan_oracle(builder().calculate())
+
+
+def test_scour_branches_cite_both_coefficients():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for branch in ("lower", "upper"):
+        assert f"{branch} branch (equations 15 and 16)" in page

@@ -11,7 +11,7 @@ liquefaction triggering:
     FS     = (CRR7.5 / CSR) * MSF * K_sigma
 
 with the depth stress-reduction factor rd (Liao & Whitman 1986), the magnitude
-scaling factor MSF (Idriss) = 174 / Mw^2.56, and the overburden factor K_sigma
+scaling factor MSF (Idriss) = 10^2.24 / Mw^2.56, and the overburden factor K_sigma
 (taken 1.0 for screening). Clean sand with (N1)60cs >= 30 is treated as
 non-liquefiable. The layer liquefies when FS < the required factor of safety.
 
@@ -92,9 +92,9 @@ def stress_reduction_factor(depth_m: float) -> float:
 
 
 def magnitude_scaling_factor(magnitude: float) -> float:
-    """Magnitude scaling factor MSF = 174 / Mw^2.56 (Idriss; ~1.0 at Mw 7.5)."""
+    """Magnitude scaling factor MSF = 10^2.24 / Mw^2.56 (Youd et al. 2001, Eq. 24)."""
     magnitude = _number("magnitude", magnitude, minimum=0.0, strict=True)
-    return 174.0 / magnitude**2.56
+    return 10**2.24 / magnitude**2.56
 
 
 def cyclic_stress_ratio(

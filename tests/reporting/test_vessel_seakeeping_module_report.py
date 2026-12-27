@@ -63,7 +63,7 @@ def test_rebuild_and_every_worked_value(tmp_path):
         assert actual["operable"] == (row["operable"] == "True")
         for key in ("dof", "unit"):
             assert actual[key] == row[key]
-        assert build.result_row(actual) in html
+        assert build.result_row(actual, 1.0) in html
     for summary in data["summary"]:
         assert build.summary_row(summary) in html
     assert 'class="hs-doc"' in html
@@ -190,3 +190,23 @@ def test_delivered_manifest_rejects_altered_hashes(tmp_path, fault):
     manifest.write_text(json.dumps(damaged) + "\n", encoding="utf-8", newline="\n")
     with pytest.raises(AssertionError, match="Delivered manifest has drifted"):
         assert_delivered_manifest_matches(fresh, delivered)
+
+
+def test_grid_description_allows_sample_dependence():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "no longer depends on the number of response samples" not in page
+    assert "response sample count can still affect" in page
+
+
+def test_occurrence_display_uses_normalized_weights(tmp_path, monkeypatch):
+    build = builder()
+    cfg = yaml.safe_load((ROOT / build.EXAMPLE).read_text())
+    for state, weight in zip(cfg["vessel_seakeeping"]["sea_states"], [1, 1, 0.5], strict=True):
+        state["probability"] = weight
+    source = tmp_path / "input.yml"
+    source.write_text(yaml.safe_dump(cfg))
+    monkeypatch.setattr(build, "EXAMPLE", source)
+    page = build.render(tmp_path / "work")
+    assert page.count("<td>40.0%</td>") == 6
+    assert page.count("<td>20.0%</td>") == 3
+    assert "row.probability / totalWeight" in page

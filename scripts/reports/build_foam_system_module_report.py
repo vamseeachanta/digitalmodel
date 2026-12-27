@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
     package=PACKAGE,
-    reviewed_revision="d2d91cec673be4fd658ffeea2fe3f48134e43f57",
+    reviewed_revision="b60c73e953d0948e2f31f1f53547b1fb5cfad5da",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -70,7 +70,10 @@ SPEC = kit.ReportSpec(
               "Binds the report to main commit d2d91cec (#8824), which holds all bound sources. "
               "#8824 made the F7 match ignore every inner space (gen- 1 and gen-1 are one generator) "
               "and named 87afd5a3, a pull request branch commit the squash merge left out of main "
-              "(#8876). No reported value changes."}],
+              "(#8876). No reported value changes."},
+             {"revision": "I", "date": "2026-12-27", "change":
+              "Retain hose streams supplied by an iterator for concentrate storage. "
+              "Refuse null standard, edition or clause fields in the criteria library."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"

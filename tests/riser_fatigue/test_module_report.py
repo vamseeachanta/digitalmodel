@@ -423,3 +423,27 @@ def test_report_sources_include_the_deterministic_power_module():
     """PR 3803 review round 3: the report's allowable cycles come from
     fatigue._deterministic, so its digest must be part of the page record."""
     assert "src/digitalmodel/fatigue/_deterministic.py" in generator().SOURCE_PATHS
+
+
+def test_displayed_damage_tracks_each_bin_and_chart(built):
+    _, _, html = built
+    parser = Metrics()
+    parser.feed(html)
+    for attrs, visible in parser.metrics:
+        if "damage" in attrs["data-metric"]:
+            assert float(visible.replace("−", "-")) == pytest.approx(
+                float(attrs["data-value"]), rel=0.005
+            )
+    assert "demand: 1.34e−02" in html
+
+
+def test_calendar_conversion_reproduces_vibration_cycles(built):
+    _, _, html = built
+    assert ">31,557,600</span> seconds per year" in html
+    assert 0.42 * 0.020 * 25 * 31557600 == pytest.approx(6627096)
+
+
+def test_direct_touchdown_factor_is_explicit(built):
+    _, _, html = built
+    assert "direct touchdown interface requires an explicit" in html
+    assert "touchdown interface has a default" not in html

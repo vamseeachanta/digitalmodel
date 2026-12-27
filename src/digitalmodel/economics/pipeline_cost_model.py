@@ -16,7 +16,7 @@ The circular annulus area is pi/4 * (OD^2 - ID^2), where ID = OD - 2*wall.
 The equivalent pi*wall*(OD-wall) avoids subtracting nearly equal squares.
 Coating covers pi*OD*length, excluding ends, field-joint coating and allowances.
 Section count is ceil(length/joint_length); the final section may be cut short.
-Boundaries use the exact ratios of the supplied floating-point lengths.
+Boundaries use the decimal representations of the validated lengths.
 Connecting weld count is section count minus one; end connections are excluded.
 Consequently weld costs change in steps, while steel and coating scale with length.
 Positive geometry and density, a positive bore, and nonnegative rates are required.
@@ -67,6 +67,7 @@ from __future__ import annotations
 
 import inspect
 from dataclasses import dataclass
+from decimal import Decimal
 from math import isfinite, pi
 from numbers import Real
 
@@ -205,8 +206,8 @@ def estimate_pipeline_cost(
         )
         mass = area * inputs.length_m * inputs.steel_density_kg_m3
         coating_area = pi * inputs.outer_diameter_m * inputs.length_m
-        length_num, length_den = inputs.length_m.as_integer_ratio()
-        joint_num, joint_den = inputs.joint_length_m.as_integer_ratio()
+        length_num, length_den = Decimal(str(inputs.length_m)).as_integer_ratio()
+        joint_num, joint_den = Decimal(str(inputs.joint_length_m)).as_integer_ratio()
         # For positive integer ratios, ceil(n/d) - 1 equals (n - 1) // d.
         welds = (length_num * joint_den - 1) // (length_den * joint_num)
         steel = mass * inputs.steel_rate_per_kg

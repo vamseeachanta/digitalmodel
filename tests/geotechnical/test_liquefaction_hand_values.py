@@ -14,7 +14,7 @@ Formulas (Youd et al. 2001, NCEER summary paper, Eqs. 1, 2a-b, 4, 23, 24):
     rd = 1.174 - 0.0267 z         9.15 < z <= 23 m (Youd Eq. 2b)
     CSR = 0.65 (a_max/g) (sigma_v / sigma_v') rd
     CRR7.5 = 1/(34 - N) + N/135 + 50/(10 N + 45)**2 - 1/200
-    MSF = 174 / Mw**2.56 (the module's rounding of 10**2.24)
+    MSF = 10**2.24 / Mw**2.56 (Youd Eq. 24)
 Youd et al. stop Eq. 2 at 23 m and place deeper use outside the verified
 range of the simplified procedure. The module's two deeper branches are an
 extension, taken from Utah DOT report UT-21.20 (2021), Eq. 13:
@@ -57,12 +57,12 @@ def test_layer_csr_uses_total_over_effective_stress():
 
 def test_layer_factor_of_safety_hand_value():
     # CRR7.5(8) = 1/26 + 8/135 + 50/125**2 - 0.005 = 0.0959208
-    # MSF(7.0)  = 174 / 7**2.56 = 1.194258
-    # FS        = 0.0959208 / 0.2521651 * 1.194258 = 0.454283
+    # MSF(7.0)  = 10**2.24 / 7**2.56 = 1.192749
+    # FS        = 0.0959208 / 0.2521651 * 1.192749 = 0.453708
     res, layer = _layer()
     assert layer.crr75 == pytest.approx(0.0959207977, rel=1e-9)
-    assert layer.msf == pytest.approx(1.1942582933, rel=1e-9)
-    assert layer.factor_of_safety == pytest.approx(0.4542825455, rel=1e-9)
+    assert layer.msf == pytest.approx(1.1927488804, rel=1e-9)
+    assert layer.factor_of_safety == pytest.approx(0.4537083816, rel=1e-9)
     assert layer.liquefies is True
     assert res.screening_status == "fail"
 
