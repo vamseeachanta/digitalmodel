@@ -120,9 +120,12 @@ def test_ambiguous_selection_is_refused(bad):
         _cases(**bad)
 
 
-@pytest.mark.parametrize("density", [None, 0, -1, True, "3400", float("nan"), float("inf")])
-def test_caller_coating_requires_a_positive_density(density):
-    with pytest.raises(ValueError, match="coating_density_kgm3"):
+@pytest.mark.parametrize("density, error", [
+    (None, TypeError), (0, ValueError), (-1, ValueError), (True, TypeError),
+    ("3400", TypeError), (float("nan"), ValueError), (float("inf"), ValueError),
+])
+def test_caller_coating_requires_a_positive_density(density, error):
+    with pytest.raises(error, match="coating_density_kgm3"):
         _cases(assumed_weight_coat_ids=None, pipe_coating="concrete",
                coating_thicknesses_m=[0.05], coating_density_kgm3=density)
 

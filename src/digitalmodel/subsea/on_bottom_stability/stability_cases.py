@@ -51,6 +51,7 @@ the near-bed current and the seabed wave velocity of each hydrodynamic set.
 from __future__ import annotations
 
 import itertools
+import math
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -492,7 +493,7 @@ def expand_cases(
         coatings = [(row["concrete_m"] + row["corrosion_coating_m"], row)
                     for row in _weight_coats(assumed_weight_coat_ids)]
     else:
-        if coating_thicknesses_m is None or coating_density_kgm3 is None:
+        if coating_thicknesses_m is None:
             raise ValueError("give coating_thicknesses_m and coating_density_kgm3")
         thicknesses = _numbers("coating_thicknesses_m", coating_thicknesses_m, positive=False)
         _numbers("coating_density_kgm3", [coating_density_kgm3], positive=any(thicknesses))
