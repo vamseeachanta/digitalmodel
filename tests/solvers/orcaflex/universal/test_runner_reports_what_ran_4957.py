@@ -546,3 +546,27 @@ def test_restart_model_with_default_ramp_refuses_override(api, tmp_path):
     with pytest.raises(ModelError):
         wrapper.run_dynamic_simulation(duration=40.0)
     assert wrapper.model.general.StageDuration == [10.0, 100.0]
+
+
+def test_batch_restart_model_with_default_ramp_refuses_override(api, tmp_path):
+    path = tmp_path / "child.yml"
+    path.write_text("RestartingFrom: parent.sim\n" + MODEL_TEXT, encoding="utf-8")
+    result = solve_model(path, tmp_path, "dynamic", simulation_time=50.0)
+    assert not result["success"] and "restart" in str(result["error"]) + repr(result)
+    assert api.made[0].general.StageDuration == [10.0, 100.0]
+    assert not (tmp_path / "child.sim").exists()
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("RestartingFrom: parent.sim\nGeneral: {}\n", True),
+    ("General: {}\nRestartingFrom: parent.sim\n", True),
+    ("General:\n  RestartingFrom: x\n", False),          # not a top-level key
+    ("# RestartingFrom: parent.sim\nGeneral: {}\n", False),
+])
+def test_declares_restart(tmp_path, text, expected):
+    from digitalmodel.solvers.orcaflex.simulation_stages import declares_restart
+
+    path = tmp_path / "m.yml"
+    path.write_text(text, encoding="utf-8")
+    assert declares_restart(path) is expected
+    assert declares_restart(tmp_path / "m.dat") is False and declares_restart(None) is False

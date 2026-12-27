@@ -6,7 +6,6 @@ offering consistent error handling, progress tracking, and mock support for test
 """
 
 import os
-import re
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union, Callable, Iterator
@@ -37,7 +36,9 @@ from .configuration import OrcaFlexConfig, AnalysisType
 from ..orcaflex_api import available as _orcaflex_available
 from ..orcaflex_api import lazy_api as _lazy_orcaflex_api
 from ..run_state import check_simulation, check_statics, state_name
-from ..simulation_stages import has_build_up, set_main_stage_duration, stage_durations
+from ..simulation_stages import (
+    declares_restart, has_build_up, set_main_stage_duration, stage_durations,
+)
 
 ORCFXAPI_AVAILABLE = _orcaflex_available()
 OrcFxAPI = _lazy_orcaflex_api() if ORCFXAPI_AVAILABLE else None
@@ -453,18 +454,6 @@ class OrcaFlexModelWrapper(LoggerMixin):
             
             return results
     
-    def _is_restart(self) -> bool:
-        """True when the loaded text data file is a restart analysis.
-
-        OrcaFlex text data names the parent model with a top-level
-        ``RestartingFrom`` key. A binary .dat file is not inspected.
-        """
-        path = self._file_path
-        if path is None or path.suffix.lower() not in {'.yml', '.yaml'}:
-            return False
-        text = path.read_text(encoding='utf-8', errors='replace')
-        return re.search(r'^RestartingFrom[ \t]*:', text, re.MULTILINE) is not None
-
     def run_dynamic_simulation(self,
                               duration: Optional[float] = None,
                               time_step: Optional[float] = None,
@@ -514,7 +503,7 @@ class OrcaFlexModelWrapper(LoggerMixin):
             else:
                 # Real dynamic simulation
                 # Set simulation parameters
-                restart = self._is_restart()
+                restart = declares_restart(self._file_path)
                 if duration is not None:
                     set_main_stage_duration(self._model.general, duration, restart)
                 if time_step is not None:

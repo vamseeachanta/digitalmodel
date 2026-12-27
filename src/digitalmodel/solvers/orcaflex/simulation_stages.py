@@ -24,7 +24,9 @@ with a build-up stage and one main stage. Anything else is refused.
 from __future__ import annotations
 
 import math
-from typing import Any, List, Optional
+import re
+from pathlib import Path
+from typing import Any, List, Optional, Union
 
 from digitalmodel.common import validate
 
@@ -41,6 +43,22 @@ def stage_durations(general: Any) -> List[float]:
     except TypeError as exc:
         raise ValueError("General.StageDuration is not a list of stages") from exc
     return [validate.positive(f"General.StageDuration[{i}]", values[i]) for i in range(count)]
+
+
+def declares_restart(path: Union[str, Path, None]) -> bool:
+    """True when ``path`` is OrcaFlex text data for a restart analysis.
+
+    OrcaFlex text data names the parent model with a top-level
+    ``RestartingFrom`` key. Binary .dat and .sim files are not inspected and
+    return False.
+    """
+    if path is None:
+        return False
+    path = Path(path)
+    if path.suffix.lower() not in {".yml", ".yaml"}:
+        return False
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return re.search(r"^RestartingFrom[ \t]*:", text, re.MULTILINE) is not None
 
 
 _UNSET = object()
