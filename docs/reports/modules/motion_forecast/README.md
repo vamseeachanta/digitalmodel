@@ -42,6 +42,11 @@ resampling of t squared gives roll bias -3/7, worked by hand. F22 is fixed
 (`min_overlap_samples` shall be an integer >= 1); F23 (NaN residuals without
 a warning) stays open.
 
+Revision K fixes F23: `overlap_error` drops a non-finite measured or forecast
+sample from its DOF and counts it in `dropped_samples`. With the heave sample
+at 5 s lost, the heave bias is 33 / 6 = 5.5 m and the RMSE sqrt(209.5 / 6),
+worked by hand.
+
 Rebuild from the repository root:
 
 ```sh
