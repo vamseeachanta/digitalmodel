@@ -35,6 +35,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 SQRT3 = math.sqrt(3.0)
@@ -100,10 +101,27 @@ def pressure_containment_resistance(
 
 
 def _require_pipe_inputs(diameter: float, t: float, **positive: float) -> None:
-    """Reject geometry, strengths and factors that cannot support a resistance."""
+    """Reject geometry, strengths and factors that cannot support a resistance.
+
+    Accepted domain: every input is a finite real scalar above zero (Python or
+    NumPy integer or float); ``alpha_fab`` is also at most 1, the largest
+    fabrication factor of DNV-OS-F101 (Oct 2013) Table 5-5; and
+    ``diameter > 2 t``. Booleans, NaN, None, text, complex, masked and time
+    values are refused with ``ValueError`` naming the input.
+    """
     for name, value in {"diameter": diameter, "t": t, **positive}.items():
-        if isinstance(value, (bool, np.bool_)) or not math.isfinite(value) or value <= 0.0:
-            raise ValueError(f"{name} must be finite and positive")
+        try:
+            validate.positive(name, value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{name} must be finite and positive ({exc})") from exc
+        if name == "alpha_fab":
+            try:
+                validate.in_range(name, value, 0.0, 1.0)
+            except ValueError as exc:
+                raise ValueError(
+                    f"alpha_fab must be finite and positive and at most 1, the "
+                    f"Table 5-5 maximum ({exc})"
+                ) from exc
     if diameter <= 2.0 * t:
         raise ValueError("diameter must exceed twice the wall thickness")
 
@@ -258,7 +276,7 @@ def plastic_collapse_pressure(
     """Plastic (yield) collapse pressure ``Pp = fy * alpha_fab * 2 (t/D)``.
 
     ``alpha_fab`` is the fabrication (manufacturing-process) factor (1.0 for
-    seamless, < 1 for welded; supplied by the caller).
+    seamless, < 1 for welded; supplied by the caller); a factor above 1 is refused.
     """
     _require_pipe_inputs(diameter, t, f_y=f_y, alpha_fab=alpha_fab)
     return float(f_y) * float(alpha_fab) * 2.0 * (float(t) / float(diameter))
@@ -296,7 +314,7 @@ def collapse_pressure(
     poisson_ratio : float, optional
         Poisson's ratio. Default 0.3.
     alpha_fab : float, optional
-        Fabrication factor. Default 1.0.
+        Fabrication factor, 0 < alpha_fab <= 1 (Table 5-5 maximum). Default 1.0.
 
     Returns
     -------
@@ -435,7 +453,7 @@ def propagation_pressure(
     f_y : float
         Yield strength [stress].
     alpha_fab : float, optional
-        Fabrication factor. Default 1.0.
+        Fabrication factor, 0 < alpha_fab <= 1 (Table 5-5 maximum). Default 1.0.
 
     Returns
     -------
@@ -446,9 +464,10 @@ def propagation_pressure(
     ------
     ValueError
         If ``diameter``, ``t``, ``f_y`` or ``alpha_fab`` is not finite and
-        positive, or the wall fills the section (``diameter <= 2 t``). The
-        message starts with the name of the input. These are domain checks on
-        the formula, not limits taken from DNV-OS-F101 or DNV-ST-F101.
+        positive, ``alpha_fab`` exceeds 1, or the wall fills the section
+        (``diameter <= 2 t``). The message starts with the name of the input.
+        The alpha_fab ceiling is the largest factor of DNV-OS-F101 (Oct 2013)
+        Table 5-5; the other checks are domain checks on the formula.
 
     Warns
     -----
@@ -506,7 +525,7 @@ def propagation_check(
     diameter, t, f_y : float
         Outer diameter, wall thickness and yield strength.
     alpha_fab : float, optional
-        Fabrication factor. Default 1.0.
+        Fabrication factor, 0 < alpha_fab <= 1 (Table 5-5 maximum). Default 1.0.
     gamma_m, gamma_sc : float, optional
         Material and safety-class resistance factors. Defaults 1.15 / 1.14.
 
