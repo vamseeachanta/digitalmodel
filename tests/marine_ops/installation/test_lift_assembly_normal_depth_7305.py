@@ -10,11 +10,11 @@ wetted volume is (1 - PW) h/2 from the centre of volume, on that axis.
 
 Comparator: a hand calculation from the F01 Manifold block inputs, written
 out here without importing the code under test. Block B: centre of volume
-x 1.7 m, z -1.0 m in the Main Buoy axes, height 4 m. With the surface
+x 1.7 m, y -1.8 m, z -1.0 m in the Main Buoy axes, height 4 m. With the surface
 eta = 0.1 x and the parent 0.5 m above still water, the vertical depth of
 Block B is -0.5 + 1.0 + 0.17 = 0.67 m. The tangent plane at x = 1.7 m has
 the upward unit normal n = (-0.1, 0, 1) / sqrt(1.01); the distance from the
-centre to that plane along n is 0.67 / sqrt(1.01) = 0.666683 m.
+centre to that plane along n is 0.67 / sqrt(1.01) = 0.666675 m.
 """
 
 from __future__ import annotations
@@ -48,14 +48,14 @@ def _block_b(hydro):
 def test_normal_depth_of_block_b_by_hand():
     hydro = _sloped(surface_slope=lambda x, y: (0.1, 0.0))
     depth = 0.67 / NORM
-    assert depth == pytest.approx(0.666683, abs=1e-6)
+    assert depth == pytest.approx(0.666675, abs=1e-6)
     wet = (2.0 + depth) / 4.0
     assert hydro["proportion_wet_by_part"]["Block B"] == pytest.approx(wet, abs=1e-12)
     assert hydro["surface_slope_by_part"]["Block B"] == [0.1, 0.0]
     # Centre of wetted volume: (1 - PW) h/2 from the centre, along -n.
     offset = (1.0 - wet) * 2.0
     point = _block_b(hydro)["load_point_m"]
-    assert point == pytest.approx([1.7 + offset * 0.1 / NORM, 0.0, -1.0 - offset / NORM],
+    assert point == pytest.approx([1.7 + offset * 0.1 / NORM, -1.8, -1.0 - offset / NORM],
                                   abs=1e-12)
 
 
