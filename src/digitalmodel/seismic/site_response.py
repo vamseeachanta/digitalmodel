@@ -203,15 +203,7 @@ def _padded_record(record, time_step_s, thickness_m, shear_wave_speed_m_s, dampi
     column = _column(thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
     thickness, speed = column[0], column[1]
     with np.errstate(over="ignore"):
-        # Each round trip of a layer multiplies its echo by the interface
-        # reflection coefficient. Allow at least ten trips, and enough for
-        # the strongest reflection to decay below two parts in a hundred thousand.
-        impedance = speed * column[3]
-        reflection = np.max(np.abs(np.diff(impedance)) / (impedance[1:] + impedance[:-1]))
-        if reflection >= 1:
-            raise ValueError("reflection decay requires excessive padding")
-        trips = max(10, math.ceil(math.log(2e-5) / math.log(reflection))) if reflection else 10
-        pad = max(float(samples.size), 2 * trips * float(np.sum(thickness / speed[:-1])) / step)
+        pad = max(float(samples.size), 20.0 * float(np.sum(thickness / speed[:-1])) / step)
     if not math.isfinite(pad):  # h/vs or 20*sum/dt overflowed: far over the limit
         raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
     if math.isclose(pad, round(pad), rel_tol=1e-9):
@@ -219,7 +211,42 @@ def _padded_record(record, time_step_s, thickness_m, shear_wave_speed_m_s, dampi
     if samples.size + pad > _MAX_FFT_SIZE:
         raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
     size = 1 << (samples.size + math.ceil(pad) - 1).bit_length()
+    size = _converged_size(size, samples.size, step, column)
     return samples, step, size, column
+
+
+_WRAP_FRACTION = 1e-6
+
+
+def _converged_size(size, length, step, column):
+    """Return the first FFT size, doubling from ``size``, whose wrap-around is negligible.
+
+    With an FFT of size N, output sample n < ``length`` also receives the
+    impulse response h at lags m = n - j +/- N, so |m| lies between
+    N - length + 1 and N + length - 1. The response is computed on a grid
+    of 2N, tapered by cos**2 towards the Nyquist frequency so that the
+    band-limit ripple of a fractional delay does not count as ringing, and
+    N is accepted when the lags N - length + 1 .. N + length - 1 hold at
+    most ``_WRAP_FRACTION`` of sum|h|. The wrapped error in the kept
+    samples is then at most about 1e-6 * max|record| * sum|h|. This tracks
+    the decay of the whole column, trapped multiple reflections included,
+    which no single interface reflection bounds.
+    """
+    thickness, speed, damping, density = column
+    while True:
+        frequency = np.fft.rfftfreq(2 * size, step)
+        transfer = layered_column_transfer(
+            frequency, thickness_m=thickness, shear_wave_speed_m_s=speed,
+            damping_ratio=damping, density_kg_m3=density)
+        taper = np.cos(0.5 * np.pi * frequency / frequency[-1]) ** 2
+        response = np.abs(np.fft.irfft(transfer * taper, 2 * size))
+        wrapped = float(np.sum(response[size - length + 1: size + length]))
+        if wrapped <= _WRAP_FRACTION * float(np.sum(response)):
+            return size
+        size *= 2
+        if size > _MAX_FFT_SIZE:
+            raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples "
+                             "before the column response decays")
 
 
 def _scale(samples: np.ndarray) -> tuple[np.ndarray, int]:
@@ -245,11 +272,13 @@ def propagate_outcrop_record(
 ) -> np.ndarray:
     """Return the surface motion of a layered column for a rock-outcrop record.
 
-    Padding covers at least one record and ten round trips through the
-    column. The strongest interface reflection sets a longer decay time
-    for high impedance contrasts (amplitude ratio 2e-5). The surface
-    record is the first ``len(record)`` samples. The Nyquist bin, when
-    present, keeps only its real part.
+    Padding starts at the longer of the record and ten two-way travel
+    times of the column (20*sum(h/vs)), rounded up to a power of two, and
+    doubles until the column's own impulse response, trapped reverberation
+    included, has decayed: the lags that wrap onto the kept samples hold at
+    most 1e-6 of sum|h| (``_converged_size``). The surface record is the
+    first ``len(record)`` samples. The Nyquist bin, when present, keeps
+    only its real part.
 
     Args:
         record: 1-D, at least two finite real samples (acceleration, velocity

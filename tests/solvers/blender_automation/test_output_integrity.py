@@ -52,6 +52,19 @@ def test_merge_saves_after_linking(wrapper, tmp_path):
     assert _options(script, "save_as_mainfile")["filepath"] == str(dest)
 
 
+def test_failed_first_import_never_saves_over_existing_assembly(wrapper, tmp_path):
+    prior = tmp_path / "prior.blend"
+    prior.write_bytes(b"BLENDER-prior")
+    ok = tmp_path / "ok.obj"
+    ok.touch()
+    result = CADImporter(wrapper).batch_import([tmp_path / "missing.obj", ok], prior)
+    assert (result["successful"], result["failed"]) == (0, 2)
+    scripts = [c.args[0] for c in wrapper.run_script.call_args_list]
+    assert not any("save_as_mainfile" in s or "libraries.load" in s for s in scripts)
+    assert all(c.kwargs.get("blend_file") != prior for c in wrapper.run_script.call_args_list)
+    assert prior.read_bytes() == b"BLENDER-prior"
+
+
 def test_duplicate_exports_refused_before_write(wrapper, tmp_path):
     with pytest.raises(ValueError):
         MeshExporter(wrapper).batch_export([Path("a/x.blend"), Path("b/x.blend")], tmp_path, "fbx")

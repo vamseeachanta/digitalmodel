@@ -748,3 +748,41 @@ def test_delayed_strain_counts_toward_convergence():
     assert final["converged"]
     assert final["shear_wave_speed_m_s"][0] == pytest.approx(144.338, rel=.001)
     assert final["strain"].shape == (1, len(a))
+
+
+def test_trapped_reverberation_does_not_wrap_onto_first_arrival():
+    """Soft-stiff-soft column on stiff rock: each interface reflects 2/3.
+
+    Impedances 3e5, 1.5e6, 3e5, 1.5e6 kg/m2/s, so every interface has
+    |r| = 1.2/1.8 = 2/3, yet the trapped reverberation decays more slowly
+    than (2/3)**n. Upgoing transmissions 2*Z_below/(Z_below+Z_above) are
+    5/3, 1/3 and 5/3 (rock -> layer 3 -> layer 2 -> layer 1), and the free
+    surface doubles the incident wave while the outcrop is twice the
+    incident rock wave, so the first arrival at the surface is
+    (5/3)*(1/3)*(5/3) = 25/27 of the outcrop pulse. Travel time 3/150 +
+    15/750 + 3/150 = 0.06 s = 15 samples, so the peak at sample 13 of the
+    pulse lands at 28. A padding sized by one reflection wraps the tail
+    onto the record and gives 0.89043.
+    """
+    a = np.zeros(256)
+    a[8:28] = np.sin(np.arange(20) * np.pi / 10)
+    surface = propagate_outcrop_record(
+        a, 0.004, thickness_m=[3, 15, 3], shear_wave_speed_m_s=[150, 750, 150, 750],
+        density_kg_m3=[2000] * 4, damping_ratio=[0] * 4)
+    assert int(np.argmax(surface)) == 28
+    assert surface[28] == pytest.approx(25 / 27, rel=1e-8)
+    assert surface[:23] == pytest.approx(np.zeros(23), abs=1e-8)
+
+
+def test_trapped_reverberation_accepts_numpy_integer_column():
+    a = np.zeros(256)
+    a[8:28] = np.sin(np.arange(20) * np.pi / 10)
+    surface = propagate_outcrop_record(
+        a.astype(np.float32), np.float64(0.004), thickness_m=np.array([3, 15, 3], dtype=np.int32),
+        shear_wave_speed_m_s=np.array([150, 750, 150, 750], dtype=np.int32),
+        density_kg_m3=np.full(4, 2000, dtype=np.int32), damping_ratio=np.zeros(4, dtype=np.int32))
+    assert surface[28] == pytest.approx(25 / 27, rel=1e-6)
+    with pytest.raises((ValueError, TypeError)):
+        propagate_outcrop_record(a, 0.004, thickness_m=[3, np.nan, 3],
+                                 shear_wave_speed_m_s=[150, 750, 150, 750],
+                                 density_kg_m3=[2000] * 4, damping_ratio=[0] * 4)

@@ -201,7 +201,17 @@ def _agreement(rows: list) -> dict:
                     f"in {where}; with different solver versions this is reported, "
                     f"not counted as a disagreement.")
             else:
-                sentences.append(f"{names} ran the same solver version and differ in {where}.")
+                unknown = [r["machine"] for r in (a, b)
+                           if not compare.version_recorded(r["solver_version"])]
+                if unknown:
+                    sentences.append(
+                        f"{names} differ in {where}. The solver version is "
+                        f"{_MISSING} for {' and '.join(unknown)}, so a version "
+                        f"change is not established and the difference is counted "
+                        f"as a disagreement.")
+                else:
+                    sentences.append(f"{names} ran the same solver version "
+                                     f"({a['solver_version']}) and differ in {where}.")
     result["differing_keys"] = _unique(keys)
 
     compared = ", ".join(result["machines"])

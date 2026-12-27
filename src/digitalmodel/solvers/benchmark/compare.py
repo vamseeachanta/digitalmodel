@@ -71,6 +71,11 @@ def differing_keys(new: dict, base: dict) -> list:
             or not _matches({key: fn[key]}, {key: fb[key]}, rel, ab)]
 
 
+def version_recorded(version) -> bool:
+    """True for a nonblank solver-version string; None, numbers and blanks are unknown."""
+    return isinstance(version, str) and bool(version.strip())
+
+
 def fingerprint_status(new: dict, base: dict) -> str:
     """FAILED, INPUT_CHANGED, MATCH, VERSION_CHANGED or MISMATCH for two entries."""
     for entry in (new, base):
@@ -86,7 +91,7 @@ def fingerprint_status(new: dict, base: dict) -> str:
     if _matches(new["fingerprint"], base["fingerprint"], rel, ab):
         return "MATCH"
     versions = new.get("solver_version"), base.get("solver_version")
-    if all(isinstance(v, str) and v.strip() for v in versions) and versions[0] != versions[1]:
+    if all(map(version_recorded, versions)) and versions[0] != versions[1]:
         return "VERSION_CHANGED"
     return "MISMATCH"
 
