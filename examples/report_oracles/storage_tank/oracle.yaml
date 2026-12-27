@@ -1,0 +1,9 @@
+builder: scripts/reports/build_code_checks_module_report.py
+results: docs/reports/modules/code_checks/results.json
+checks:
+  # API 650 11th, 5.6.3.2, synthetic bottom course in test_code_checks_module_report.py.
+  # 4.9 * 30 * (18 - 0.3) * 0.9 / 173 + 1.5, rounded to six decimal places.
+  - path: [worked, courses, 0, design_mm]
+    expected: 15.035896
+    abs: 5.0e-7
+    multiply: 1.001
