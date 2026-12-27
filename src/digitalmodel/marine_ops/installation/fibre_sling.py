@@ -103,6 +103,15 @@ def axial_stiffness_from_strain(tension: float, strain: float) -> float:
     return _finite("tension", tension) / _nonzero("strain", strain)
 
 
+def _fraction(name: str, value: float) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be numeric")
+    value = _positive(name, value)
+    if value > 1:
+        raise ValueError(f"{name} must not exceed 1")
+    return value
+
+
 def axial_stiffness_from_break_fraction(break_load: float, load_fraction_of_break: float, strain: float) -> float:
     """Axial stiffness from a catalogue strain at a fraction of the break load.
 
@@ -111,8 +120,8 @@ def axial_stiffness_from_break_fraction(break_load: float, load_fraction_of_brea
     """
     return (
         _positive("break_load", break_load)
-        * _finite("load_fraction_of_break", load_fraction_of_break)
-        / _nonzero("strain", strain)
+        * _fraction("load_fraction_of_break", load_fraction_of_break)
+        / _positive("strain", strain)
     )
 
 
@@ -141,7 +150,7 @@ def rope_effective_area(diameter: float, parts: float = 1.0, fill_factor: float 
     property of the rope construction and is supplied by the caller.
     """
     parts = _positive("parts", parts)
-    fill_factor = _positive("fill_factor", fill_factor)
+    fill_factor = _fraction("fill_factor", fill_factor)
     return fill_factor * parts * rope_nominal_area(diameter)
 
 

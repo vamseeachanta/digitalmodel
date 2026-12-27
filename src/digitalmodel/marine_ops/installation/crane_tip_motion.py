@@ -210,7 +210,7 @@ def crane_tip_significant_motion(
     float
         Significant single-amplitude motion [m].
     """
-    _validate_amplitudes(tip_rao_amplitude)
+    tip_rao_amplitude, frequencies = _validate_amplitudes(tip_rao_amplitude, frequencies)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
 
     # Response spectrum
@@ -230,7 +230,7 @@ def crane_tip_significant_velocity(
 
     v_sig = 2 * sqrt(m2) where m2 = integral of w^2 * RAO^2 * S(w) dw.
     """
-    _validate_amplitudes(tip_rao_amplitude)
+    tip_rao_amplitude, frequencies = _validate_amplitudes(tip_rao_amplitude, frequencies)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
     m2 = _trapezoid(frequencies**2 * tip_rao_amplitude**2 * S, frequencies)
     return 2.0 * np.sqrt(m2)
@@ -248,7 +248,7 @@ def crane_tip_significant_acceleration(
 
     a_sig = 2 * sqrt(m4) where m4 = integral of w^4 * RAO^2 * S(w) dw.
     """
-    _validate_amplitudes(tip_rao_amplitude)
+    tip_rao_amplitude, frequencies = _validate_amplitudes(tip_rao_amplitude, frequencies)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
     m4 = _trapezoid(frequencies**4 * tip_rao_amplitude**2 * S, frequencies)
     return 2.0 * np.sqrt(m4)
@@ -287,6 +287,9 @@ def response_statistics(
     omega = np.asarray(frequencies, dtype=float)
     rao = np.abs(np.asarray(rao_amplitude))
     s_wave = np.asarray(wave_spectrum, dtype=float)
+    _validate_amplitudes(rao, omega)
+    if s_wave.shape != omega.shape:
+        raise ValueError("wave_spectrum must match frequencies")
     moments = {f"m{k}": float(_trapezoid(omega**k * rao**2 * s_wave, omega))
                for k in (0, 2, 4)}
     out = {"moments": moments, "duration_s": float(duration_s),
@@ -312,14 +315,20 @@ def point_motion_statistics(
     gamma: float = 3.3,
 ) -> dict:
     """``response_statistics`` for a JONSWAP or PM sea on the RAO frequency grid."""
-    _validate_amplitudes(tip_rao_amplitude)
+    tip_rao_amplitude, frequencies = _validate_amplitudes(tip_rao_amplitude, frequencies)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
     return response_statistics(tip_rao_amplitude, frequencies, S, duration_s)
 
 
-def _validate_amplitudes(tip_rao_amplitude: np.ndarray) -> None:
+def _validate_amplitudes(tip_rao_amplitude, frequencies):
+    tip_rao_amplitude = np.asarray(tip_rao_amplitude)
+    frequencies = np.asarray(frequencies, dtype=float)
+    if (frequencies.ndim != 1 or frequencies.size < 2 or tip_rao_amplitude.shape != frequencies.shape
+            or not np.isfinite(frequencies).all() or frequencies[0] < 0 or np.any(np.diff(frequencies) <= 0)):
+        raise ValueError("RAOs need at least two matching, increasing nonnegative frequencies")
     if not np.all(np.isfinite(tip_rao_amplitude) & (tip_rao_amplitude >= 0)):
         raise ValueError("tip_rao_amplitude must contain finite values >= 0")
+    return tip_rao_amplitude, frequencies
 
 
 def _wave_spectrum(

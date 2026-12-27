@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from digitalmodel.lifting_lug.code_checks import n001_dynamic_factor
+from digitalmodel.common.validate import finite, positive
 from digitalmodel.common.limits import display_round, within_limit
 
 
@@ -90,12 +91,12 @@ def _check_criterion(name, value, limit, unit, *,
     """Check a single Go/No-Go criterion."""
     if above_is_safe:
         margin = value - limit
-        if within_limit(limit, value):
-            state = CriterionState.PASS
-        elif margin >= -(limit * (1 - warning_factor)):
-            state = CriterionState.WARNING
-        else:
+        if not within_limit(limit, value):
             state = CriterionState.FAIL
+        elif within_limit(limit, warning_factor * value):
+            state = CriterionState.PASS
+        else:
+            state = CriterionState.WARNING
     else:
         margin = limit - value
         if within_limit(value, limit):
@@ -149,7 +150,7 @@ def _total_weight_te(results: Dict) -> float:
             "Go/No-Go refused: the results carry no total lift weight "
             "(weight_check grand_total_kg); a lift cannot be cleared without it"
         )
-    weight_te = float(weight_kg) / 1000.0
+    weight_te = finite("grand_total_kg", weight_kg) / 1000.0
     if not weight_te > 0.0:
         raise ValueError(
             f"Go/No-Go refused: total lift weight must be positive, got "
@@ -281,8 +282,7 @@ def evaluate_go_no_go(
         dynamic_factor: Dynamic factor applied to the static load, both cranes.
         sling_mbl_te: Minimum breaking load of the most loaded sling (t).
         sling_static_load_te: Static load in the most loaded sling (t).
-            Defaults to the total lift weight, the upper bound with the whole
-            load on one sling.
+            Required for clearance. Inclined legs can exceed the lift weight.
         lift_location: "onshore", "inshore" or "offshore", for Table 16-1. Defaults to
             ``lift_location`` of the job config. Without it and without ``daf_min``
             the dynamic factor criterion FAILs (#5243).
@@ -309,8 +309,6 @@ def evaluate_go_no_go(
                         ("crane_sz_swl_te",), sz_crane, ("swl_te",))
     dz_swl = _job_value("DZ crane SWL", dz_crane_swl_te, results,
                         ("crane_dz_swl_te",), dz_crane, ("swl_te",))
-    # The crane table holds the workbook's factor whatever the job is, so it only
-    # serves results that carry no job config.
     daf = _job_value("dynamic factor", dynamic_factor, results, ("ddf",),
                      sz_crane if results.get("config") is None else None, ("ddf",))
     if daf < 1.0:
@@ -323,25 +321,22 @@ def evaluate_go_no_go(
     sling_mbl = _job_value("sling breaking load", sling_mbl_te, results,
                            ("sling_mbl_te",))
     config = results.get("config")
-    sling_elongation = float(_lookup(config, "sling_elongation") or 0.045)
+    elongation = _lookup(config, "sling_elongation")
+    sling_elongation = .045 if elongation is None else positive("sling_elongation", elongation)
     spreader_ft = _lookup(config, "spreader_bar_length_ft")
     spreader_bar_length_m = (
         float(spreader_ft) * 0.3048 if spreader_ft is not None else 33.528
     )
 
-    # Pipe properties (BarePipeProperties dataclass exposes lowercase od_m /
-    # bend_radius_m — checking uppercase "OD_m" here previously made the
-    # dataclass branch dead and the bend-radius criteria insensitive to the
-    # actual analysed pipe).
-    if isinstance(pipe, dict):
-        pipe_od_m = pipe.get("od_m", pipe.get("OD_m", 0.27305))
-        bend_radius_m = pipe.get("bend_radius_m", 1.27)
-    elif hasattr(pipe, "od_m") and hasattr(pipe, "bend_radius_m"):
-        pipe_od_m = pipe.od_m
-        bend_radius_m = pipe.bend_radius_m
-    else:
-        pipe_od_m = 0.27305
-        bend_radius_m = 1.27
+    def dimension(metric, inches, *aliases):
+        value = _lookup(pipe, metric, *aliases)
+        if value is not None:
+            return positive(metric, value)
+        value = _lookup(config, inches)
+        return positive(inches, value) * 0.0254 if value is not None else math.nan
+
+    pipe_od_m = dimension("od_m", "pipe_od_inch", "OD_m")
+    bend_radius_m = dimension("bend_radius_m", "pipe_bend_radius_inch")
 
     # Geometry
     if isinstance(ga, dict):
@@ -397,40 +392,33 @@ def evaluate_go_no_go(
     ))
 
     # 4. Sling safety factor on the static load in the most loaded sling
-    sling_load_te = (
-        float(sling_static_load_te) if sling_static_load_te is not None
-        else total_weight_te
-    )
-    if not sling_load_te > 0.0:
-        raise ValueError(
-            f"Go/No-Go refused: static sling load must be positive, got {sling_load_te} t"
-        )
+    sling_load_te = (positive("sling_static_load_te", sling_static_load_te)
+                     if sling_static_load_te is not None else math.nan)
     sling_safety = sling_mbl / sling_load_te
-    load_basis = (
-        "most loaded sling" if sling_static_load_te is not None
-        else "total lift, all on one sling"
-    )
+    missing_leg = "Static tension in the most loaded sling is not established"
     criteria.append(_check_criterion(
         name="Sling safety factor (MBL / static sling load)",
         value=sling_safety, limit=sling_wll_margin_limit, unit="ratio",
         above_is_safe=True,
         description=(
             f"Sling MBL {sling_mbl:.0f} Te / static load {sling_load_te:.1f} Te "
-            f"({load_basis}) = {_v(sling_safety, 2, sling_wll_margin_limit)}"
+            f"(most loaded sling) = {_v(sling_safety, 2, sling_wll_margin_limit)}"
+            if sling_static_load_te is not None else missing_leg
         ),
         reference=_SLING_REF,
     ))
 
     # 5. Sling stiffness adequacy (EA >> load as force)
     sling_ea_kn = sling_mbl / sling_elongation * 9.81  # kN
-    sling_load_kn = total_weight_te * 9.81  # Total load as force in kN
+    sling_load_kn = sling_load_te * 9.81
     sling_ea_adequacy = sling_ea_kn / sling_load_kn
 
     criteria.append(_check_criterion(
         name="Sling stiffness adequacy (EA/Load)",
         value=sling_ea_adequacy, limit=100, unit="ratio",
         above_is_safe=True,
-        description=f"Sling EA {sling_ea_kn:.0f} kN / load {sling_load_kn:.1f} kN = {sling_ea_adequacy:.1f}",
+        description=(f"Sling EA {sling_ea_kn:.0f} kN / load {sling_load_kn:.1f} kN = {sling_ea_adequacy:.1f}"
+                     if sling_static_load_te is not None else missing_leg),
         reference=PROJECT_LIMIT,
     ))
 
@@ -461,7 +449,7 @@ def evaluate_go_no_go(
     # 7b. Minimum Bend Radius as multiple of OD (issue #472: >= 50 x OD)
     # Marine-warranty / jumper-spec convention: the routed bend radius must be
     # at least min_bend_radius_factor times the pipe outside diameter.
-    mbr_factor_actual = bend_radius_m / pipe_od_m if pipe_od_m > 0 else 0.0
+    mbr_factor_actual = bend_radius_m / pipe_od_m
     criteria.append(_check_criterion(
         name="Minimum bend radius factor (R/OD)",
         value=mbr_factor_actual, limit=min_bend_radius_factor, unit="x OD",
@@ -490,7 +478,7 @@ def evaluate_go_no_go(
         ))
         splash_zone_hs_m = float("nan")
     else:
-        splash_zone_hs_m = float(conditions["hs_m"])
+        splash_zone_hs_m = finite("hs_m", conditions["hs_m"])
         if splash_zone_hs_m < 0.0:
             raise ValueError(
                 f"Go/No-Go refused: splash-zone Hs must be non-negative, got {splash_zone_hs_m} m"

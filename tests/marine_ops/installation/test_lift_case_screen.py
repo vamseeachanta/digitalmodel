@@ -269,3 +269,12 @@ def test_reversed_extrema_are_rejected(key):
         row[key].reverse()
     with pytest.raises(ValueError, match=key):
         screen_lift_cases(cases, STATICS_KN, LIMITS)
+
+
+def test_text_is_not_two_sling_ends():
+    case = _base_case(2, 90, 8)
+    case["tension_kn"]["sling3"] = {"min": [5, 5], "max": "99"}
+    with pytest.raises(ValueError, match="sling3"):
+        screen_lift_cases([case], STATICS_KN, LIMITS)
+    case["tension_kn"]["sling3"]["max"] = [99, 99]  # 10.09 t exceeds 6 t
+    assert screen_lift_cases([case], STATICS_KN, LIMITS).groups[(8,)].allowable_hs == 0

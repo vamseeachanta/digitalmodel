@@ -14,11 +14,13 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from digitalmodel.common.validate import positive
+
 from .basis import aggregate
 from .geometry import analytical_volume
 from .hydrodynamics import coefficient_arrays, solve_hydrodynamics
 from .mooring import equilibrate, forces, line_results, mooring_system, stiffness
-from .response import mass_matrix, natural_periods, response_operators, spectrum, wave_statistics
+from .response import _real_array, _unmasked, mass_matrix, natural_periods, response_operators, spectrum, wave_statistics
 
 
 def load_basis(root: Path, input_path: Path | None = None) -> dict:
@@ -36,14 +38,22 @@ def load_basis(root: Path, input_path: Path | None = None) -> dict:
 
 def interpolate_hydrodynamics(data: dict, omega: np.ndarray) -> dict:
     """Interpolate coefficients before solving the dense impedance equation."""
-    if omega[0] < data["omega"][0] or omega[-1] > data["omega"][-1]:
+    source = _real_array(data["omega"], "Source frequencies")
+    omega = _real_array(omega, "Target frequencies")
+    if (source.ndim != 1 or source.size < 2 or not np.isfinite(source).all()
+            or np.any(np.diff(source) <= 0)):
+        raise ValueError("Source frequencies must be finite and strictly increasing")
+    if omega.ndim != 1 or not np.isfinite(omega).all():
+        raise ValueError("Target frequencies must be a finite vector")
+    if np.any((omega < source[0]) | (omega > source[-1])):
         raise ValueError("Hydrodynamic extrapolation is not permitted")
     result = {"omega": omega}
     for key in ("added", "radiation", "excitation"):
-        values = data[key]
-        columns = values.reshape(len(data["omega"]), -1).T
-        interpolated = [np.interp(omega, data["omega"], col.real)
-                        + 1j*np.interp(omega, data["omega"], col.imag) for col in columns]
+        values = _unmasked(data[key], key)
+        if values.shape[0] != source.size or not np.isfinite(values).all():
+            raise ValueError(f"{key} needs finite coefficients at each source frequency")
+        columns = values.reshape(source.size, -1).T
+        interpolated = [np.interp(omega, source, col) for col in columns]
         array = np.asarray(interpolated).T.reshape((len(omega), *values.shape[1:]))
         result[key] = array if np.iscomplexobj(values) else array.real
     return result
@@ -52,6 +62,11 @@ def interpolate_hydrodynamics(data: dict, omega: np.ndarray) -> dict:
 def constraint_reaction(residual: np.ndarray, mass: float, cg: np.ndarray,
                          volume: float, cob: np.ndarray, rho: float, gravity: float) -> list:
     """Balance residual loads, weight and buoyancy at fixed draft and attitude."""
+    mass, volume = positive("mass", mass), positive("volume", volume)
+    rho, gravity = positive("rho", rho), positive("gravity", gravity)
+    for name, vector, size in (("residual", residual, 6), ("cg", cg, 3), ("cob", cob, 3)):
+        if np.shape(vector) != (size,) or not np.isfinite(_real_array(vector, name)).all():
+            raise ValueError(f"{name} requires {size} finite components")
     weight, buoyancy = np.array([0., 0., -mass*gravity]), np.array([0., 0., volume*rho*gravity])
     total = residual + np.r_[weight+buoyancy, np.cross(cg, weight)+np.cross(cob, buoyancy)]
     reaction: list = (-total[2:]).tolist()
@@ -200,7 +215,7 @@ def _case(basis: dict, data: dict, hydro: dict, heading_index: int,
 def load_cases(basis: dict, data: dict, hydro: dict, reading: str | None = None) -> list:
     """Evaluate heading/sea envelopes intact and after removing the loaded line."""
     cases = []
-    for heading in range(3):
+    for heading, _ in enumerate(basis["analysis"]["headings"]["value"]):
         for sea in ("operating", "extreme"):
             intact = _case(basis, data, hydro, heading, sea, None, reading=reading)
             removed = intact["governing"]["line"]-1
@@ -209,8 +224,12 @@ def load_cases(basis: dict, data: dict, hydro: dict, reading: str | None = None)
     return cases
 
 
-def convergence(coarse: dict, fine: dict) -> list:
+def convergence(coarse: dict, fine: dict, headings=(0, 30, 60)) -> list:
     """Compare common-frequency values at each finer-grid quantity peak."""
+    if not np.array_equal(coarse["omega"], fine["omega"]):
+        raise ValueError("Convergence requires identical frequency grids")
+    if any(data["excitation"].shape[1] != len(headings) for data in (coarse, fine)):
+        raise ValueError("Excitation columns must match the headings")
     rows = []
     for label, key, axis in (("Heave added mass", "added", 2), ("Pitch added mass", "added", 4)):
         values = fine[key][:, axis, axis]
@@ -225,7 +244,7 @@ def convergence(coarse: dict, fine: dict) -> list:
         reference = values[peak_index]
         difference = 100*abs(abs(coarse["excitation"][peak_index[0], peak_index[1], axis])-reference)/reference
         rows.append({"quantity": label, "omega": float(fine["omega"][peak_index[0]]),
-                     "heading": float(peak_index[1]*30), "fine": float(reference),
+                     "heading": float(headings[peak_index[1]]), "fine": float(reference),
                      "difference_percent": float(difference)})
     return rows
 
@@ -244,33 +263,41 @@ def summarise(root: Path, scratch: Path) -> dict:
     system = mooring_system(basis)
     k0 = stiffness(system, np.zeros(6))
     total = np.array(hydro["stiffness"])+k0
-    response, sensitivity, periods = {}, [], {}
+    sensitivity, periods = [], {}
+    headings = basis["analysis"]["headings"]["value"]
+    if 0 not in headings:
+        raise ValueError("The symmetry check requires a zero-degree heading")
+    head_on = headings.index(0)
+    configured = basis["analysis"]["additional_damping"]["value"]
+    reading_used = basis["system"]["adopted_reading"]
+    if reading_used not in ("at_tower_top", "at_cg") or not np.isfinite(configured):
+        raise ValueError("Invalid adopted_reading or additional_damping")
     dense = interpolate_hydrodynamics(fine, np.unique(np.r_[fine["omega"][fine["omega"] >= 0.05],
                                                           np.linspace(0.05, 2, 10001)]))
     for reading in ("at_cg", "at_tower_top"):
         mass = mass_matrix(basis, reading)
         periods[reading] = natural_periods(fine["omega"], fine["added"], mass, total).tolist()
-        for damping in (0.02, 0.05, 0.10):
+        for damping in dict.fromkeys((0.02, 0.05, 0.10, configured)):
             rao = response_operators(dense["omega"], dense["added"], dense["radiation"],
                                      dense["excitation"], mass, total, damping)
             sensitivity.append({"reading": reading, "damping": damping,
                                  "surge_peak": float(abs(rao[:, :, 0]).max()),
                                  "heave_peak": float(abs(rao[:, :, 2]).max()),
                                  "pitch_peak": float(abs(rao[:, :, 4]).max())})
-            if damping == 0.05:
-                response[reading] = rao
-    adopted = response["at_tower_top"]
-    scale = abs(adopted[:, 0, :]).max()
-    symmetry = float(abs(adopted[:, 0, [1, 3, 5]]).max()/scale)
+            if damping == configured and reading == reading_used:
+                adopted = rao
+    scale = abs(adopted[:, head_on, :]).max()
+    symmetry = float(abs(adopted[:, head_on, [1, 3, 5]]).max()/scale)
     if symmetry >= 1e-6:
         raise ValueError("Reflection-symmetric RAO response exceeds the stated tolerance")
+    comparison_rows = convergence(coarse, fine, headings)
     cases = load_cases(basis, dense, hydro)
     comparison = _case_inertia_sensitivity(basis, dense, hydro, cases)
     equilibrium = aggregate(basis, basis["system"]["adopted_reading"])
     selected = _plot_indices(adopted)
     return {"hydrostatics": hydro, "coarse_hydrostatics": json.loads((scratch/"coarse-hydrostatics.json").read_text()),
             "bem_provenance": provenance,
-            "analytical_volume": analytical_volume(basis), "convergence": convergence(coarse, fine),
+            "analytical_volume": analytical_volume(basis), "convergence": comparison_rows,
             "periods": periods, "sensitivity": sensitivity, "cases": cases,
             "omega": dense["omega"][selected].tolist(), "rao_amplitude": abs(adopted[selected]).tolist(),
             "rao_phase": np.angle(adopted[selected]).tolist(), "symmetry_ratio": symmetry,
@@ -285,7 +312,7 @@ def summarise(root: Path, scratch: Path) -> dict:
 def _plot_indices(operators: np.ndarray) -> np.ndarray:
     """Retain a compact plotting grid plus each local governing peak."""
     indices = list(np.linspace(0, len(operators)-1, 320, dtype=int))
-    for heading in range(3):
+    for heading in range(operators.shape[1]):
         for axis in range(6):
             peak = int(abs(operators[:, heading, axis]).argmax())
             indices.extend(range(max(0, peak-2), min(len(operators), peak+3)))
@@ -300,7 +327,9 @@ def _case_inertia_sensitivity(basis: dict, data: dict, hydro: dict, cases: list)
         index = basis["analysis"]["headings"]["value"].index(case["heading"])
         final = case.get("solution", case)
         alternative.append(_case(basis, data, hydro, index, case["sea"], removed,
-                                  final["length_change"], "at_cg"))
+                                  final["length_change"],
+                                  "at_cg" if basis["system"]["adopted_reading"] == "at_tower_top"
+                                  else "at_tower_top"))
     result: dict = {}
     for label, entries in (("adopted", cases), ("alternative", alternative)):
         result[label] = {state: max(c.get("solution", c)["governing"]["utilisation"]

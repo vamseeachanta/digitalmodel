@@ -176,7 +176,8 @@ def _validate_limits(limits: LiftLimits, statics: Mapping[str, float]) -> None:
 def _tension_extrema(item, ends):
     count = 1 if item in ("hook", "tip") else 2
     lows, highs = ends.get("min"), ends.get("max")
-    if lows is None or highs is None or len(lows) != count or len(highs) != count:
+    if any(isinstance(seq, (str, bytes, Mapping)) or not hasattr(seq, "__len__") or len(seq) != count
+           for seq in (lows, highs)):
         raise ValueError(f"{item} needs paired tension extrema for {count} end(s)")
     lows = [_finite(f"{item} min", v) for v in lows]
     highs = [_finite(f"{item} max", v) for v in highs]

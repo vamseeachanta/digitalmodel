@@ -1,0 +1,1 @@
+- Correct floating wind response, lifting limits and monopile resonance estimates. Carry jumper dimensions, weights, crane ratings and signed bends into calculations and generated models. Reject invalid measurements, incomplete models and J-tube compression.

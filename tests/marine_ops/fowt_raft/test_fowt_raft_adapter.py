@@ -139,3 +139,9 @@ def test_import_does_not_load_raft_or_pyplot():
             "assert not {'raft', 'matplotlib.pyplot'} & set(sys.modules)")
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+def test_empty_load_cases_refused_before_solver(fake):
+    with pytest.raises(ValueError, match="cases"):
+        run_raft({"cases": {"data": []}}, cases=True)
+    assert "analyzeCases" not in fake.calls

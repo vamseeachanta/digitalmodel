@@ -10,9 +10,8 @@ previously had no schema validation -- the spec audit only flagged them as a
 This module mirrors the convention of
 ``digitalmodel.hydrodynamics.passing_ship.input_schemas`` and
 ``digitalmodel.hydrodynamics.diffraction.input_schemas`` (Pydantic v2,
-``from_yaml``/``from_dict`` constructors, composable sub-models). Extra keys
-are ignored (the repo norm; these models are not ``extra="forbid"``) so the
-two real specs -- which differ in their optional sections -- both validate.
+``from_yaml``/``from_dict`` constructors, composable sub-models). Extra top-level
+keys are ignored. The jumper block retains calculation overrides.
 
 Example usage::
 
@@ -90,7 +89,7 @@ class WindSpec(BaseModel):
 class WaveSpec(BaseModel):
     """Wave metocean data within ``environment.metocean.wave``."""
 
-    significant: float = Field(..., ge=0, description="Significant wave height Hs (m)")
+    significant: float = Field(..., strict=True, allow_inf_nan=False, ge=0, description="Significant wave height Hs (m)")
     period: float = Field(..., gt=0, description="Peak/zero-up period (s)")
     direction: Optional[float] = Field(
         None, description="Wave direction (deg, from-convention)"
@@ -128,8 +127,8 @@ class PipeSpec(BaseModel):
     """``pipe`` block: jumper steel-pipe geometry and material."""
 
     name: str = Field(..., description="Pipe identifier")
-    outer_diameter: float = Field(..., gt=0, description="Steel OD (m)")
-    wall_thickness: float = Field(..., gt=0, description="Wall thickness (m)")
+    outer_diameter: float = Field(..., strict=True, allow_inf_nan=False, gt=0, description="Steel OD (m)")
+    wall_thickness: float = Field(..., strict=True, allow_inf_nan=False, gt=0, description="Wall thickness (m)")
     bend_radius: Optional[float] = Field(
         None, gt=0, description="Bend radius (m)"
     )
@@ -149,6 +148,18 @@ class PipeSpec(BaseModel):
 
 class JumperGeometrySpec(BaseModel):
     """``jumper`` block: segment lengths and module counts (JumperConfig)."""
+
+    # Retain all JumperConfig overrides across YAML round trips.
+    # parse_jumper_config checks the keys against the calculation dataclass.
+    model_config = {"extra": "allow", "allow_inf_nan": False}
+    sling_mbl_te: Optional[float] = Field(None, strict=True, gt=0)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_boolean_measurement(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("Jumper measurements must be numeric")
+        return value
 
     config_name: str = Field(..., description="Jumper config name")
     seg_a_inch: float = Field(..., gt=0, description="Segment A length (in)")

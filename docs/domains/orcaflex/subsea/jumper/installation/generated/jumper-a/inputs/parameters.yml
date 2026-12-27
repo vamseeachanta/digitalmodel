@@ -8,5 +8,5 @@ stage_durations:
 time_step: 0.1
 water_density: 1.025
 water_depth: 1400.0
-wave_direction: 180.0
+wave_direction: 0.0
 wind_speed: 25.0

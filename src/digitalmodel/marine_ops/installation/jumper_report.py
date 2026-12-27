@@ -2,7 +2,7 @@
 import math
 import warnings
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, is_dataclass, replace
+from dataclasses import asdict, dataclass, is_dataclass
 from datetime import datetime
 from enum import Enum
 from html import escape
@@ -127,9 +127,6 @@ def build_installation_report(output: "PipelineOutput") -> OrcaFlexAnalysisRepor
     weight = payload["weight_check"]
     lift_te = weight["grand_total_kg"] / 1000.0
     for name, crane in results["cranes"].items():
-        # Dynamic factor on the load, not on the crane SWL (#5226). It is the factor of the
-        # job, as in the Go/No-Go evaluation: the crane table holds the workbook's 1.3.
-        crane = replace(crane, ddf=results["config"].ddf)
         payload["cranes"][name].update(
             ddf=crane.ddf, lift_te=lift_te,
             dynamic_utilisation=compute_crane_dynamic_utilisation(crane, lift_te),

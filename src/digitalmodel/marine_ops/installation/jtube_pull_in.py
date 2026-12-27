@@ -367,7 +367,16 @@ def _arc(arc: Arc, tension0: float, weight: float, mu: float) -> dict:
         def demand(p, solution=solution, sigma=sigma):
             return sigma * (eps * solution(p) / radius - weight * math.cos(p))
 
+        def slope(p):
+            return weight * math.sin(p) + mu * demand(p)
+
         grid = [phi + (phi1 - phi) * k / _SAMPLES_PER_ARC for k in range(_SAMPLES_PER_ARC + 1)]
+        # Between zeros of cos(p) + mu*sigma*sin(p) the integrating
+        # factor times dT/ds is monotone. Include 0 to bracket contact changes.
+        shift = math.atan(mu * sigma)
+        grid.extend(p for p in (0, shift - math.pi/2, shift + math.pi/2)
+                    if min(phi, phi1) < p < max(phi, phi1))
+        grid.sort(reverse=eps < 0)
         switch = None
         for left, right in zip(grid, grid[1:]):
             if demand(right) < -1e-12 * max(abs(solution(right)) / radius, abs(weight), 1e-300):
@@ -378,11 +387,21 @@ def _arc(arc: Arc, tension0: float, weight: float, mu: float) -> dict:
                         low = mid
                     else:
                         high = mid
-                switch = 0.5 * (low + high)
-                break
+                right = switch = 0.5 * (low + high)
+            if slope(left) < 0 < slope(right):
+                low, high = left, right
+                for _ in range(60):
+                    mid = (low + high) / 2
+                    if slope(mid) < 0:
+                        low = mid
+                    else:
+                        high = mid
+                min_t = min(min_t, solution(mid))
             q = abs(eps * solution(right) / radius - weight * math.cos(right))
             max_q = max(max_q, q, abs(eps * solution(left) / radius - weight * math.cos(left)))
             min_t = min(min_t, solution(right))
+            if switch is not None:
+                break
         if eps * sigma > 0:
             intrados = True
         else:

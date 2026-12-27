@@ -112,7 +112,9 @@ class TestWeatherWindowOperability:
         )
         decision = evaluate_go_no_go(
             "Synthetic lift",
-            {"weight_check": {"grand_total_kg": 40_000.0}},
+            {"weight_check": {"grand_total_kg": 40_000.0},
+             "pipe_properties": {"od_m": .3, "bend_radius_m": 1.5}},
+            sling_static_load_te=40.0,
             conditions={"hs_m": hs_m[0]},
             splash_zone_hs_limit_m=envelope.tp_limits_s[0],
             sz_crane_swl_te=curve.capacity_at_radius(radius_m),

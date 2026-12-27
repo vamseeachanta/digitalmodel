@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import math
 import datetime
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -34,8 +34,11 @@ except ImportError:
     HAS_YAML = False
 
 from digitalmodel.marine_ops.installation.jumper_lift import (
+    INCH_TO_M,
     JumperConfig,
+    _positive_dimension,
     KNOWN_JUMPER_CONFIGS,
+    compute_crane_configs,
     run_jumper_analysis,
     generate_orcaflex_line_sections_yaml,
 )
@@ -143,7 +146,7 @@ def parse_jumper_config(spec: Dict) -> JumperConfig:
     base = KNOWN_JUMPER_CONFIGS.get(config_name, JumperConfig())
     unknown = sorted(
         k for k in jumper_data
-        if k != "config_name" and not hasattr(base, k)
+        if k != "config_name" and k not in JumperConfig.__dataclass_fields__
     )
     if unknown:
         raise ValueError(
@@ -155,12 +158,31 @@ def parse_jumper_config(spec: Dict) -> JumperConfig:
     for key, value in overrides.items():
         if isinstance(value, float) and not math.isfinite(value):
             raise ValueError(f"jumper.{key} must be finite, got {value}")
-    for key in ("pipe_od_inch", "pipe_bend_radius_inch"):
-        value = overrides.get(key)
-        if value is not None and not (math.isfinite(value) and value > 0):
-            raise ValueError(f"jumper.{key} must be finite and > 0, got {value}")
 
-    from dataclasses import replace
+    def assign(key, value, source):
+        _positive_dimension(source, value)
+        if key in overrides:
+            _positive_dimension(key, overrides[key])
+            if not math.isclose(overrides[key], value):
+                raise ValueError(f"Conflicting {source} and jumper.{key}")
+        overrides[key] = value
+
+    pipe = spec.get("pipe", {})
+    for field, key in (("outer_diameter", "pipe_od_inch"), ("wall_thickness", "pipe_wt_inch"),
+                       ("bend_radius", "pipe_bend_radius_inch"), ("insulated_od", "pipe_insul_od_inch")):
+        if key in overrides:
+            _positive_dimension(key, overrides[key])
+        if field in pipe and not (pipe[field] is None and field in ("bend_radius", "insulated_od")):
+            _positive_dimension(field, pipe[field])
+            assign(key, pipe[field] / INCH_TO_M, f"pipe.{field}")
+
+    for name in ("SZ", "DZ"):
+        crane = spec.get("crane_configuration", {}).get(name, {})
+        for field in ("radius_m", "swl_te", "ddf"):
+            if field in crane and not (field == "ddf" and crane[field] is None):
+                key = field if field == "ddf" else f"crane_{name.lower()}_{field}"
+                assign(key, crane[field], f"{name}.{field}")
+
     return replace(base, **overrides)
 
 
@@ -195,7 +217,7 @@ def extract_metocean_conditions(spec: Dict) -> Dict:
     Maps ``environment.metocean.wave.significant`` (m) onto the ``hs_m`` key
     consumed by :func:`evaluate_go_no_go` for the DNV-ST-N001 splash-zone Hs
     criterion. Specs without a metocean block (e.g. gom_tieback_plet_plem,
-    pending workbook data) return an empty dict, keeping the benign default.
+    pending workbook data) return an empty dict and fail the weather check.
 
     Args:
         spec: Parsed spec.yml data.
@@ -207,6 +229,8 @@ def extract_metocean_conditions(spec: Dict) -> Dict:
     wave = metocean.get("wave") or {}
     conditions: Dict[str, float] = {}
     if wave.get("significant") is not None:
+        if isinstance(wave["significant"], bool):
+            raise ValueError("wave.significant must be a measured height")
         conditions["hs_m"] = float(wave["significant"])
     return conditions
 
@@ -305,10 +329,10 @@ def stage_5_write_outputs(output_dir: str, output: PipelineOutput) -> List[str]:
                 {
                     "name": c.name,
                     "state": c.state.value,
-                    "value": c.value,
-                    "limit": c.limit,
+                    "value": c.value if math.isfinite(c.value) else None,
+                    "limit": c.limit if math.isfinite(c.limit) else None,
                     "unit": c.unit,
-                    "margin": c.margin,
+                    "margin": c.margin if math.isfinite(c.margin) else None,
                     "reference": c.reference,
                 }
                 for c in output.go_no_go.criteria
@@ -374,6 +398,14 @@ def run_pipeline(spec_path: str, output_dir: str = "./output",
     # Stage 2: Calculate jumper properties
     print(f"[Pipeline] Stage 2/5: Running jumper analysis ({config_name})")
     results = stage_2_calculate(spec)
+    # Keep explicit decision inputs and the reported job ratings together.
+    if run_go_no_go and go_no_go_criteria:
+        overrides = {field: go_no_go_criteria[key] for key, field in (
+            ("dynamic_factor", "ddf"), ("sz_crane_swl_te", "crane_sz_swl_te"),
+            ("dz_crane_swl_te", "crane_dz_swl_te")) if go_no_go_criteria.get(key) is not None}
+        if overrides:
+            results["config"] = replace(results["config"], **overrides)
+            results["cranes"] = compute_crane_configs(results["config"])
     output.jumper_analysis = results
     # Stage 3: Go/No-Go Decision — evaluated at the spec's own metocean
     # conditions (splash-zone Hs), not the benign default.

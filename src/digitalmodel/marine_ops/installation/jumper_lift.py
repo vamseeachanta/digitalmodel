@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import math
+from numbers import Real
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple, Optional
 
@@ -182,6 +183,16 @@ KNOWN_JUMPER_CONFIGS: Dict[str, JumperConfig] = {
 #  DATA-CLASSES – INPUT GROUPS
 # ──────────────────────────────────────────────────────────────────────
 
+def _positive_dimension(name, value):
+    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be finite and positive")
+
+
+def _dry_mass(name, value):
+    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value < 0:
+        raise ValueError(f"{name} must be finite and nonnegative")
+
+
 @dataclass
 class BarePipeProperties:
     """Jumper pipe cross-section properties.
@@ -206,6 +217,12 @@ class BarePipeProperties:
     steel_linear_mass_kg_m: float = field(init=False, default=0.0)
 
     def __post_init__(self) -> None:
+        for name in ("od_inch", "wall_thickness_inch", "insulation_od_inch", "bend_radius_inch"):
+            _positive_dimension(name, getattr(self, name))
+        if 2 * self.wall_thickness_inch >= self.od_inch:
+            raise ValueError("wall_thickness_inch must be less than half the pipe OD")
+        if self.insulation_od_inch < self.od_inch:
+            raise ValueError("insulation_od_inch must cover the pipe OD")
         # Source: Bare pipe!C5 -- ID = OD - 2*wall
         self.id_inch = self.od_inch - self.wall_thickness_inch * 2
         # Source: Bare pipe!C9 -- insulation thickness
@@ -267,7 +284,7 @@ class BuoyancyModuleProperties:
     Source: Sheet 'Bouyancy', rows 4-9.
     """
     length_m: float = 1.016            # Bouyancy!C4
-    id_m: float = 0.0                  # computed from insulation OD (16.75" → m)
+    id_m: float = 16.75 * INCH_TO_M    # default insulation OD
     od_drag_m: float = 1.5403          # Bouyancy!C6
     od_contact_m: float = 1.5403       # Bouyancy!C7 = C6
     dry_weight_lbs: float = 1287.0     # Bouyancy!E8
@@ -283,9 +300,6 @@ class BuoyancyModuleProperties:
     density_te_m3: float = field(init=False, default=0.0)
 
     def __post_init__(self) -> None:
-        # ID from insulation OD  Source: Bouyancy!C5 = 16.75*0.0254
-        self.id_m = 16.75 * INCH_TO_M
-
         self.dry_weight_kg = LB_TO_KG * self.dry_weight_lbs       # Bouyancy!C8
         self.wet_weight_kg = LB_TO_KG * self.wet_weight_lbs       # Bouyancy!C9
         self.displaced_kg = self.dry_weight_kg - self.wet_weight_kg  # Bouyancy!C12
@@ -306,7 +320,7 @@ class StrakeProperties:
     Source: Sheet 'Strake', rows 4-9.
     """
     length_m: float = 2.159            # Strake!C4
-    id_m: float = 0.0                  # computed from insulation OD (16.75" → m)
+    id_m: float = 16.75 * INCH_TO_M    # default insulation OD
     od_drag_m: float = 0.653           # Strake!C6
     od_contact_m: float = 0.653        # Strake!C7 = C6
     dry_weight_lbs_total: float = 38.01  # Strake!E8 = 36.12 + 0.63*3
@@ -322,8 +336,6 @@ class StrakeProperties:
     density_te_m3: float = field(init=False, default=0.0)
 
     def __post_init__(self) -> None:
-        self.id_m = 16.75 * INCH_TO_M  # same as buoyancy module ID
-
         self.dry_weight_kg = LB_TO_KG * self.dry_weight_lbs_total    # Strake!C8
         self.wet_weight_kg = LB_TO_KG * self.wet_weight_lbs_total    # Strake!C9
         self.displaced_kg = self.dry_weight_kg - self.wet_weight_kg   # Strake!C12
@@ -445,6 +457,7 @@ class KitWeightInsulated:
 def compute_pipe_geometry(
     sections: PipeSectionLengths,
     bend_radius_inch: float = 50.0,
+    bank_difference_m: float = 0.0,
 ) -> Dict:
     """Compute straight lengths, bend arcs, clamp locations, and total length.
 
@@ -457,6 +470,7 @@ def compute_pipe_geometry(
 
     Args:
         sections: raw section lengths in inches.
+        bank_difference_m: length of D bank A less bank B.
         bend_radius_inch: bend radius in inches (default 50, from Bare pipe!C7).
 
     Returns:
@@ -516,13 +530,14 @@ def compute_pipe_geometry(
     # Clamp locations (cumulative arc lengths)  Source: GA!C37-C41
     # Clamp 1: A_str + bend_arc + (62 - R)   Source: GA!C37
     clamp_1 = A_str + bend_arc_inch + (62.0 - R)
-    # Clamp 2: sum(A_str + bend + B_str + bend + C_str + bend) + (62-50)  Source: GA!C38
-    clamp_2 = A_str + bend_arc_inch + B_str + bend_arc_inch + C_str + bend_arc_inch + (62.0 - 50.0)
-    # Clamp 3: clamp_2 + 461.15  Source: GA!C39
-    clamp_3 = clamp_2 + 461.15
+    # Clamps 2 and 4 are offset from the ends of D (GA!C38, C40).
+    d_start = A_str + B_str + C_str + 3 * bend_arc_inch
+    clamp_2 = d_start + (62.0 - 50.0)
+    # Midpoint of D for equal banks. An odd count adds one module on side A.
+    clamp_3 = d_start + D_str / 2 + bank_difference_m / (2 * INCH_TO_M)
     # Clamp 4: =SUM(C18:C24)-(62-50)  Source: GA!C40
     # C18..C24 = A_str, bend, B_str, bend, C_str, bend, D_str  (4 straights + 3 bends)
-    clamp_4 = (A_str + B_str + C_str + D_str + 3 * bend_arc_inch - (62.0 - 50.0))
+    clamp_4 = d_start + D_str - (62.0 - 50.0)
     # Clamp 5: =SUM(C18:C28)-(62-50)  Source: GA!C41
     # C18..C28 = A through F straight with 5 interleaved bends (6 straights + 5 bends)
     clamp_5 = (A_str + B_str + C_str + D_str + E_str + F_str
@@ -704,7 +719,7 @@ def compute_rigging_sling_lengths(rigging: RiggingProperties | None = None) -> D
     }
 
 
-def compute_crane_configs() -> Dict[str, CraneConfig]:
+def compute_crane_configs(config: JumperConfig | None = None) -> Dict[str, CraneConfig]:
     """Return crane configurations for the two cranes on the vessel.
 
     Source: Sheet 'Crane Configuration'.
@@ -714,19 +729,21 @@ def compute_crane_configs() -> Dict[str, CraneConfig]:
     Returns:
         dict mapping crane name → CraneConfig.
     """
+    if config is None:
+        config = JumperConfig(ddf=1.3)
     sz = CraneConfig(
         name="SZ",
-        radius_m=18.0,          # Crane Configuration!C2
-        swl_te=77.5,            # Crane Configuration!C3 = 70 + 30/4
-        ddf=1.3,                # Crane Configuration!C4
+        radius_m=config.crane_sz_radius_m,
+        swl_te=config.crane_sz_swl_te,
+        ddf=config.ddf,
         hook_height_m=33.0,     # Crane Configuration!C9
         tip_height_m=39.0,      # Crane Configuration!C10
     )
     dz = CraneConfig(
         name="DZ",
-        radius_m=12.0,          # Crane Configuration!D2
-        swl_te=100.0,           # Crane Configuration!D3
-        ddf=1.3,                # Crane Configuration!D4
+        radius_m=config.crane_dz_radius_m,
+        swl_te=config.crane_dz_swl_te,
+        ddf=config.ddf,
         hook_height_m=21.0,     # Crane Configuration!D9
         tip_height_m=27.0,      # Crane Configuration!D10
     )
@@ -844,10 +861,12 @@ def compute_orcaflex_sections(
 
     # Section C sub-breakdown  Source: GA!D53-D59
     c_bare_start = 2.311 - R_m                        # GA!D53 = 2.311 - E14
-    c_strake_1 = 2.159                                 # GA!D54 (strake length)
+    # Split the configured strakes between the two GA locations, extra on the first.
+    _positive_dimension("strake_length_m", config.strake_length_m)
+    c_strake_1 = ((config.num_strakes + 1) // 2) * config.strake_length_m
     c_bare_mid = 5.652 - 2.311 - c_strake_1            # GA!D55
     c_buoy = buoy_module_m * config.num_buoy_modules_in_c  # GA!D56 (2 modules)
-    c_strake_2 = 2.159                                 # GA!D58 = D54
+    c_strake_2 = (config.num_strakes // 2) * config.strake_length_m
     c_bare_end = 2.311 - R_m                           # GA!D59 = 2.311 - E14
 
     # c_remaining closes the C straight:
@@ -906,7 +925,15 @@ def compute_orcaflex_sections(
             f"({buoy_module_m} m)."
         )
 
-    return sections
+    # Clamps are measured from the pipe end, excluding the connector.
+    start = 0.0
+    for section in sections[1:-1]:
+        end = start + section["length_m"]
+        if section["line_type"].endswith(("wBuoy", "wStrake")) and end > start:
+            if any(start <= clamp <= end for clamp in pipe_geom["clamp_locations_m"]):
+                raise ValueError(f"Clamp interferes with {section['name']}")
+        start = end
+    return [section for section in sections if section["length_m"] > 0]
 
 
 def compute_weight_check(
@@ -977,6 +1004,11 @@ def compute_weight_check(
         # Source: Weight Check!C25 = 2 * Strake!C8
         num_strake_modules = 2
 
+    for name, mass in kit_weights_kg.items():
+        _dry_mass(name, mass)
+    _dry_mass("clamp_weight_kg", clamp.weight_kg)
+    _dry_mass("buoyancy dry mass", buoy.dry_weight_kg)
+    _dry_mass("strake dry mass", strake.dry_weight_kg)
     total_buoy_kg = num_buoy_modules * buoy.dry_weight_kg
     total_strake_kg = num_strake_modules * strake.dry_weight_kg
 
@@ -1002,7 +1034,7 @@ def compute_weight_check(
     }
 
 
-def compute_weight_check_uninsulated() -> Dict:
+def compute_weight_check_uninsulated(config: JumperConfig | None = None) -> Dict:
     """Compute total uninsulated kit weights.
 
     Source: Sheet 'Weight Check', rows 6-14.
@@ -1012,12 +1044,10 @@ def compute_weight_check_uninsulated() -> Dict:
     Returns:
         dict with kit_weights, total_kg.
     """
-    kit_weights_kg = {
-        "KIT1": 7438.0,
-        "KIT2": 6333.0,
-        "KIT3": 4684.0,
-        "KIT4": 8189.0,
-    }
+    config = config or JumperConfig()
+    kit_weights_kg = {f"KIT{i}": getattr(config, f"kit{i}_wo_insul_kg") for i in range(1, 5)}
+    for name, mass in kit_weights_kg.items():
+        _dry_mass(name, mass)
     total_kg = sum(kit_weights_kg.values())
     return {"kit_weights_kg": kit_weights_kg, "total_kg": total_kg}
 
@@ -1214,7 +1244,7 @@ def run_all() -> Dict:
     sling_geom = compute_sling_geometry()
     sling_lengths = compute_rigging_sling_lengths()
     cranes = compute_crane_configs()
-    weight_check = compute_weight_check(buoy, strake, clamp)
+    weight_check = compute_weight_check(buoy, strake, clamp, JumperConfig())
     weight_uninsulated = compute_weight_check_uninsulated()
     cog_uninsulated = compute_cog_uninsulated()
     cog_insulated = compute_cog_insulated()
@@ -1270,6 +1300,14 @@ def run_jumper_analysis(config: JumperConfig | None = None) -> Dict:
     if config is None:
         config = KNOWN_JUMPER_CONFIGS["gom_tieback_mf_plet"]
 
+    for name in ("clamp_weight_kg", "connector_weight_kg", "buoyancy_dry_lbs",
+                 "strake_dry_lbs_base", "strake_lbs_per_joint"):
+        _dry_mass(name, getattr(config, name))
+    for name in ("num_strakes", "num_buoy_modules_in_c", "num_buoy_modules_in_d",
+                 "num_buoy_modules_in_e", "strake_joints_per_module"):
+        value = getattr(config, name)
+        if type(value) is not int or value < 0:
+            raise ValueError(f"{name} must be a nonnegative integer")
     # Pipe properties (stage 2: compute) — built FROM the config so that
     # spec.yml overrides (pipe_od_inch, pipe_bend_radius_inch, buoyancy_*,
     # strake_*, clamp_*) actually reach the generated model and weight check.
@@ -1281,6 +1319,7 @@ def run_jumper_analysis(config: JumperConfig | None = None) -> Dict:
         insulation_density_lb_ft3=config.pipe_insul_density_lb_ft3,
     ))
     buoy = compute_buoyancy(BuoyancyModuleProperties(
+        id_m=pipe.insulation_od_m,
         length_m=config.buoyancy_length_m,
         od_drag_m=config.buoyancy_od_drag_m,
         od_contact_m=config.buoyancy_od_drag_m,
@@ -1291,6 +1330,7 @@ def run_jumper_analysis(config: JumperConfig | None = None) -> Dict:
     # Strake!E9 likewise for wet weight.
     n_joints = config.strake_joints_per_module
     strake = compute_strake(StrakeProperties(
+        id_m=pipe.insulation_od_m,
         length_m=config.strake_length_m,
         od_drag_m=config.strake_od_drag_m,
         od_contact_m=config.strake_od_drag_m,
@@ -1320,7 +1360,8 @@ def run_jumper_analysis(config: JumperConfig | None = None) -> Dict:
         F_inch=config.seg_f_inch,
         G_inch=config.seg_g_inch,
     )
-    pipe_geom = compute_pipe_geometry(sections, pipe.bend_radius_inch)
+    pipe_geom = compute_pipe_geometry(sections, pipe.bend_radius_inch,
+                                      (config.num_buoy_modules_in_d % 2) * config.buoyancy_length_m)
 
     # OrcaFlex sections (stage 3)
     orcaflex = compute_orcaflex_sections(pipe_geom, pipe, config)
@@ -1328,10 +1369,10 @@ def run_jumper_analysis(config: JumperConfig | None = None) -> Dict:
 
     # Weight tally and crane
     weight_check = compute_weight_check(buoy, strake, clamp, config)
-    weight_uninsulated = compute_weight_check_uninsulated()
+    weight_uninsulated = compute_weight_check_uninsulated(config)
     cog_uninsulated = compute_cog_uninsulated()
     cog_insulated = compute_cog_insulated()
-    cranes = compute_crane_configs()
+    cranes = compute_crane_configs(config)
 
     return {
         "config": config,
@@ -1376,7 +1417,7 @@ if __name__ == "__main__":
     wc = results["weight_check_insulated"]
     print(f"\nTotal lift weight:     {wc['grand_total_kg']:.6f} kg")
     print(f"  Kits:                {sum(wc['kit_weights_kg'].values()):.0f} kg")
-    print(f"  Buoys (22×):         {wc['total_buoy_kg']:.6f} kg")
+    print(f"  Buoys ({wc['num_buoy_modules']}×):         {wc['total_buoy_kg']:.6f} kg")
     print(f"  Strakes (2×):        {wc['total_strake_kg']:.6f} kg")
     print(f"  Clamps (5×):         {wc['total_clamp_kg']:.0f} kg")
 

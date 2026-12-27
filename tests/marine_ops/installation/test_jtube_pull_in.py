@@ -376,3 +376,9 @@ def test_fixed_width_integer_line_lengths_do_not_wrap():
     line = [LineSection("a", np.uint8(200), np.uint8(1)), LineSection("b", np.uint8(200), 1.0)]
     result = _bend(arc, line)
     assert result["top_tension_kn"] == pytest.approx(203.999250, abs=1e-6)
+
+
+def test_compression_between_samples():
+    # At horizontal, T = 1.3397 + 10*(cos(30 deg) - 1) = -0.000046 kN.
+    with pytest.raises(ValueError, match="compression"):
+        run([Arc(10, -DEG30, math.radians(89))], 1, 0, 1.3397)

@@ -32,7 +32,7 @@ class TestGoNoGoDecision:
         cfg = _config_with_the_table_factor()
         self.results = jl.run_jumper_analysis(cfg)
         self.decision = gng.evaluate_go_no_go(
-            "GoM tieback Manifold-to-PLET", self.results,
+            "GoM tieback Manifold-to-PLET", self.results, sling_static_load_te=47.2,
             conditions={"hs_m": 0.5},
         )
 
@@ -212,7 +212,7 @@ class TestIssue472Criteria:
     def test_go_all_within_limits(self):
         """Calm weather window (Hs 0.5 m) -> splash-zone PASS, no FAILs."""
         decision = gng.evaluate_go_no_go(
-            "calm-window", self.results, conditions={"hs_m": 0.5}
+            "calm-window", self.results, sling_static_load_te=47.2, conditions={"hs_m": 0.5}
         )
         splash = self._criterion(decision, "Splash zone Hs")
         assert splash.state == gng.CriterionState.PASS
@@ -226,7 +226,7 @@ class TestIssue472Criteria:
     def test_no_go_splash_zone_exceeded_is_governing(self):
         """Hs 1.5 m > 1.0 m limit -> NO_GO with splash-zone the governing FAIL."""
         decision = gng.evaluate_go_no_go(
-            "rough-window", self.results, conditions={"hs_m": 1.5}
+            "rough-window", self.results, sling_static_load_te=47.2, conditions={"hs_m": 1.5}
         )
         assert decision.overall_state == gng.DecisionState.NO_GO
         fails = [c for c in decision.criteria if c.state == gng.CriterionState.FAIL]
@@ -330,7 +330,7 @@ class TestPipePropertiesSensitivity:
         decision = self._decision_for(pipe)
         crit = self._criterion(decision, "Minimum bend radius compliance")
         assert crit.value == pytest.approx(1.27, abs=1e-6)
-        assert crit.state == gng.CriterionState.PASS
+        assert crit.state == gng.CriterionState.WARNING
 
 
 class TestIssue5143DynamicFactorOnLoad:
@@ -427,7 +427,7 @@ class TestIssue5143DynamicFactorOnLoad:
                         "Sling safety factor (MBL / static sling load)")
         assert ok.limit == 4.0
         assert ok.value == pytest.approx(200.0 / 46.0)  # 4.35
-        assert ok.state.name == "PASS"
+        assert ok.state.name == "WARNING"
         low = self._crit(self._decision(46.0, sling_mbl_te=150.0,
                                         sling_static_load_te=46.0),
                          "Sling safety factor (MBL / static sling load)")
@@ -490,7 +490,8 @@ class TestIssue5243LeastDynamicFactor:
     def test_workbook_jumper_factor_is_below_the_table(self):
         """47.2 t offshore: 1 + 0.25 sqrt(100 / 47.2) = 1.364, above the workbook's 1.3."""
         cfg = jl.KNOWN_JUMPER_CONFIGS["gom_tieback_mf_plet"]
-        decision = gng.evaluate_go_no_go("cfg", jl.run_jumper_analysis(cfg), conditions={"hs_m": 0.5})
+        decision = gng.evaluate_go_no_go("cfg", jl.run_jumper_analysis(cfg), conditions={"hs_m": 0.5},
+                                           sling_static_load_te=47.2)
         failed = [c for c in decision.criteria if c.state == gng.CriterionState.FAIL]
         assert [c.name for c in failed] == ["DAF minimum"]
         assert failed[0].limit == pytest.approx(1.364, abs=5e-4)

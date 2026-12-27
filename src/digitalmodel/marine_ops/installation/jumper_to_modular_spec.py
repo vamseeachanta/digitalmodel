@@ -30,6 +30,8 @@ from typing import Any, Dict, List, Tuple
 
 from digitalmodel.marine_ops.installation.jumper_lift import (
     BarePipeProperties,
+    BuoyancyModuleProperties,
+    StrakeProperties,
     compute_bare_pipe,
     compute_buoyancy,
     compute_strake,
@@ -106,9 +108,9 @@ def build_line_types(
     if pipe is None:
         pipe = compute_bare_pipe()
     if buoy is None:
-        buoy = compute_buoyancy()
+        buoy = compute_buoyancy(BuoyancyModuleProperties(id_m=pipe.insulation_od_m))
     if strake is None:
-        strake = compute_strake()
+        strake = compute_strake(StrakeProperties(id_m=pipe.insulation_od_m))
 
     def _homogeneous(name: str, coating_t: float, coating_rho: float,
                      cdn: float, drag_od: float) -> Dict[str, Any]:
@@ -307,14 +309,19 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
         connection = lift["vessel"]["name"]
         objects = {"vessels": [lift["vessel"]], "vessel_types": [lift["vessel_type"]]}
 
+    # About local y, +90 degrees takes +Z to +X in the assumed M-profile.
+    # OrcaFlex line data, Pre-bend: curvature is defined by section.
+    turns = iter((1, 1, -1, -1, 1, 1))
     target_seg = 0.5
     section_rows = [
-        [sec["line_type"], round(sec["length_m"], 6), target_seg]
+        [sec["line_type"], round(sec["length_m"], 6), target_seg, 0,
+         next(turns) / pipe.bend_radius_m if sec["name"].endswith(" bend") else 0]
         for sec in sections
     ]
 
     line_properties: Dict[str, Any] = {
-        "IncludeTorsion": False,
+        "IncludeTorsion": True,
+        "PreBendSpecifiedBy": "Curvature",
         "TopEnd": "End A",
         "LengthAndEndOrientations": "Explicit",
         "Representation": "Finite element",
@@ -334,7 +341,7 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
             ["Infinity", None],
             ["Infinity", None],
         ],
-        "LineType, Length, TargetSegmentLength": section_rows,
+        "LineType, Length, TargetSegmentLength, PreBendCurvaturex, PreBendCurvaturey": section_rows,
         "ContentsMethod": "Uniform",
         "IncludeAxialContentsInertia": True,
         "ContentsDensity": 0.0,  # air-filled during installation lift
@@ -351,6 +358,9 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
         ],
     }
 
+    # Incoming clockwise bearing from north to propagation angle from +X.
+    north = float(spec.get("simulation", {}).get("north_direction", 0))
+    direction = (north + 180 - float(wave["direction"])) % 360 if "direction" in wave else 0
     meta_in = spec.get("metadata", {})
     name = meta_in.get("name", config.name)
 
@@ -391,7 +401,7 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
                 "type": "airy",
                 "height": float(wave.get("significant", 0)),
                 "period": float(wave.get("period", 8)),
-                "direction": float(wave.get("direction", 0)),
+                "direction": direction,
             },
             "current": {"direction": 0},
             "wind": {
