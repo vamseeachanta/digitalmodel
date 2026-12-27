@@ -13,7 +13,7 @@ Checks per case (tensions converted kN -> te by ``T/g``):
 * ``<item>_overload`` for each sling, ``hook`` and ``tip``: passes when
   ``T_max <= L`` with ``L = min(C, DAF_max * T_0/g)``; ``C`` is the sling
   SWL, the hook capacity, or ``SWL_crane * f_hoist`` for the tip.
-* ``<item>_slack``: passes when ``T_min >= slack_ratio * T_0/g``.
+* ``<item>_slack``: passes when ``T_min > slack_ratio * T_0/g``.
 * ``off_lead`` / ``side_lead``: ``max(|min|, |max|) <= limit``.
 * ``landing``: ``r*v_max - v_lower <= v_lim`` and ``r*v_min - v_lower >= -v_lim``.
 
@@ -23,9 +23,8 @@ stop at the first level where any case of the group fails or is missing.
 The allowable Hs is the level below it, 0 if that level is under
 ``hs_floor`` or if the first level fails. Passing cases above the first
 failure do not raise the result. With no failure the top analysed Hs is
-returned with ``capped=True``. Every comparison uses
-``common.limits.within_limit``, so a value equal to its limit passes (the
-legacy workbook comparisons were strict).
+returned with ``capped=True``. Under ``common.limits.within_limit`` equality
+passes the upper limits and fails the strict slack minimum.
 
 References (screening basis; edition and clause numbers not established,
 the standards were not opened for this port):
@@ -46,6 +45,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 __all__ = [
@@ -98,7 +98,10 @@ class LiftLimits:
 
 @dataclass(frozen=True)
 class CheckOutcome:
-    """One check of one case. ``utilisation`` is demand/limit (> 1 fails)."""
+    """Utilisation is demand/limit for upper limits. For slack it is
+    limit/demand (required/minimum tension), infinite for nonpositive
+    tension. Equality fails the slack check.
+    """
 
     passed: bool
     utilisation: float
@@ -152,6 +155,36 @@ def _finite(name: str, value) -> float:
     return value
 
 
+def _validate_limits(limits: LiftLimits, statics: Mapping[str, float]) -> None:
+    for name in ("hook_capacity_te", "crane_swl_te", "hoist_factor", "daf_max",
+                 "off_lead_deg", "side_lead_deg", "landing_speed_m_s", "velocity_reduction", "g"):
+        validate.positive(name, getattr(limits, name))
+    validate.non_negative("lowering_speed_m_s", limits.lowering_speed_m_s)
+    for item, swl in limits.sling_swl_te.items():
+        if item in ("hook", "tip"):
+            raise ValueError(f"sling_swl_te cannot use reserved item {item}")
+        validate.positive(f"sling_swl_te {item}", swl)
+    items = {"hook", "tip", *limits.sling_swl_te}
+    if items != statics.keys():
+        raise ValueError(f"statics and lift items differ: {items ^ statics.keys()}")
+    for item, daf in limits.daf_max_per_item.items():
+        if item not in items:
+            raise ValueError(f"daf_max_per_item has unknown item {item}")
+        validate.positive(f"daf_max_per_item {item}", daf)
+
+
+def _tension_extrema(item, ends):
+    count = 1 if item in ("hook", "tip") else 2
+    lows, highs = ends.get("min"), ends.get("max")
+    if lows is None or highs is None or len(lows) != count or len(highs) != count:
+        raise ValueError(f"{item} needs paired tension extrema for {count} end(s)")
+    lows = [_finite(f"{item} min", v) for v in lows]
+    highs = [_finite(f"{item} max", v) for v in highs]
+    if any(lo > hi for lo, hi in zip(lows, highs)):
+        raise ValueError(f"{item} minimum tension exceeds maximum at an end")
+    return min(lows), max(highs)
+
+
 def _overload(item, t_max, t0, limits) -> CheckOutcome:
     cap = limits.capacity_te(item)
     daf_max = limits.daf_max_per_item.get(item, limits.daf_max)
@@ -166,19 +199,23 @@ def _screen_case(case, statics_te, limits, slack_ratio) -> CaseRow:
     g = limits.g
     checks: dict[str, CheckOutcome] = {}
     tension = case["tension_kn"]
+    if tension.keys() != statics_te.keys():
+        raise ValueError(f"case (Hs {hs}, Tp {tp}, heading {hd}) tension items differ: "
+                         f"{tension.keys() ^ statics_te.keys()}")
     for item, t0 in statics_te.items():
-        if item not in tension:
-            raise ValueError(f"case (Hs {hs}, Tp {tp}, heading {hd}) has no tension for {item}")
-        t_max = max(_finite(f"{item} max", v) for v in tension[item]["max"]) / g
-        t_min = min(_finite(f"{item} min", v) for v in tension[item]["min"]) / g
+        lo, hi = _tension_extrema(item, tension[item])
+        t_min, t_max = lo / g, hi / g
         checks[f"{item}_overload"] = _overload(item, t_max, t0, limits)
         required = slack_ratio * t0
         util = required / t_min if t_min > 0 else math.inf
-        checks[f"{item}_slack"] = CheckOutcome(within_limit(required, t_min), util, t_min, required)
+        checks[f"{item}_slack"] = CheckOutcome(not within_limit(t_min, required), util, t_min, required)
     pairs = {}
     for key in _PAIRS:
         lo, hi = case[key]
-        pairs[key] = (_finite(key, lo), _finite(key, hi))
+        lo, hi = _finite(key, lo), _finite(key, hi)
+        if lo > hi:
+            raise ValueError(f"{key} minimum exceeds maximum")
+        pairs[key] = (lo, hi)
     for name, key, lim in (("off_lead", "off_lead_deg", limits.off_lead_deg),
                            ("side_lead", "side_lead_deg", limits.side_lead_deg)):
         demand = max(abs(v) for v in pairs[key])
@@ -219,21 +256,23 @@ def screen_lift_cases(
     "max": [ends]}} in kN, items as in ``statics``), ``off_lead_deg``,
     ``side_lead_deg`` and ``velocity_m_s`` (each ``[min, max]``).
     ``statics`` gives the static tension [kN] of every sling (end A),
-    ``hook`` and ``tip``. Raises ``ValueError`` for an empty table, a
-    duplicate case, a non-finite value or an unknown ``group_by`` field.
+    ``hook`` and ``tip``. Each sling needs both ends in the same order for
+    min and max. Hook and tip each have one end. Limits and factors must
+    be positive. Lowering speed, slack ratio and Hs floor may be zero.
+    Raises ``ValueError`` for invalid limits, missing or reversed extrema,
+    an empty table, duplicates, non-finite values or unknown grouping fields.
     """
     if not cases:
         raise ValueError("case table is empty")
     group_by = tuple(group_by)
     if not group_by or any(f not in _GROUP_FIELDS for f in group_by) or len(set(group_by)) != len(group_by):
         raise ValueError(f"group_by must be drawn from {_GROUP_FIELDS}, got {group_by!r}")
-    for item in ("hook", "tip", *limits.sling_swl_te):
-        if item not in statics:
-            raise ValueError(f"statics has no static tension for {item}")
+    _validate_limits(limits, statics)
     statics_te = {k: _finite(f"statics {k}", v) / limits.g for k, v in statics.items()}
     if any(v <= 0 for v in statics_te.values()):
         raise ValueError("statics must be > 0")
-    hs_floor, slack_ratio = _finite("hs_floor", hs_floor), _finite("slack_ratio", slack_ratio)
+    hs_floor = validate.non_negative("hs_floor", hs_floor)
+    slack_ratio = validate.non_negative("slack_ratio", slack_ratio)
 
     rows = [_screen_case(c, statics_te, limits, slack_ratio) for c in cases]
     by_key: dict[tuple[float, float, float], CaseRow] = {}

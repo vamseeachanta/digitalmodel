@@ -760,7 +760,7 @@ def _item(text, anchor):
 
 
 def _slip_ring_kn(length_m, seawater=1025.0, drill_floor_m=25.0):
-    """Eq. (3.1) slip-ring tension by hand for the revision Q foam string [kN]."""
+    """Eq. (3.2) slip-ring tension by hand for the revision Q foam string [kN]."""
     g = 9.80665
     sub = 480.0 * g * (1.0 - seawater / 7850.0)
     wet = 1017.0 - 18.0
@@ -821,3 +821,25 @@ def test_report_revision_q_states_the_current_profile_checks_it_had():
         assert "CurrentProfileShape</code> checked no inputs" not in body
         assert "at least two entries and increasing depths" in body
     assert "<td>T</td>" in text
+
+
+def test_report_revision_q_records_missing_type_checks_and_f36_booleans():
+    """Revision T: Q lacked finiteness and type checks; F36 booleans by value."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    changes = (REPORT / "changes.json").read_text(encoding="utf-8")
+    for body in (text, changes):
+        assert "only finiteness was missing" not in body
+        assert "but not finiteness" not in body
+        assert "invalid types (booleans" in body
+    f36 = _item(text, "<b>F36, fixed (revision Q).</b>")
+    assert "read booleans as 1.0" not in f36
+    assert "<code>False</code> diameter was refused" in f36
+    assert "<code>True</code> Strouhal number raised <code>TypeError</code>" in f36
+    assert "made a 1,501 m string" in _item(text, "<b>F42, fixed (revision Q).</b>")
+
+
+def test_slip_ring_helper_cites_abs_eq_3_2():
+    """ABS 2017 Eq. (3.2) is the slip-ring tension TSRmin; Eq. (3.1) is TMIN."""
+    assert "Eq. (3.2) slip-ring tension" in _slip_ring_kn.__doc__
+    # TMIN = TSRmin N / ((N - n) Rf): 1,721.464 * 6 / 5 / 0.95 = 2,174.480 kN.
+    assert round(_slip_ring_kn(1000.0) * 6 / 5 / 0.95, 3) == 2174.480

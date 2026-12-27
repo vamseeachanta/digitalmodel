@@ -95,3 +95,14 @@ def test_original_is_not_changed_by_a_copy(tmp_path):
     before = copy.deepcopy(rows())
     _copy(tmp_path, lambda d: d["records"][0].update(water_depth_m=1.0))
     assert rows() == before
+
+
+def test_readme_keeps_the_flex_joint_axial_stiffness_as_printed():
+    """Table 3 (p. 36) prints 'Axial Stiffness 4.73 x 10^6 kN/m'. EA is E (kN/m2)
+    times A (m2), a force in kN, so the README shall not call the kN/m value EA
+    (after-merge read of #8306)."""
+    text = " ".join((DATA / "README.md").read_text(encoding="utf-8").split())
+    assert "axial stiffness 4.73e6 kN/m, as printed" in text
+    assert "EA 4.73e6" not in text
+    for row in rows().values():
+        assert row["flex_joint"]["axial_stiffness_kn_per_m"] == 4.73e6
