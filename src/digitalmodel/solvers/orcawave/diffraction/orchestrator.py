@@ -220,9 +220,11 @@ class OrcaWaveOrchestrator:
         logger.info("=" * 60)
         
         self.failure_kind = None
+        # S006 (#2738): the flag records a solver run only; a dry run or a
+        # failed run leaves it False, also after an earlier successful run.
+        self.workflow_state['orcawave_executed'] = False
         if self.dry_run:
             logger.info("DRY RUN: Skipping actual OrcaWave execution")
-            self.workflow_state['orcawave_executed'] = True
             return True
         
         # Execute batch script
@@ -385,20 +387,26 @@ class OrcaWaveOrchestrator:
         # Get geometry path from config
         geometry_path = self.config.get('analysis', {}).get('vessel', {}).get('geometry_path', '')
         
-        if not geometry_path:
-            logger.warning("Geometry path not specified in configuration")
-            return True  # Continue without validation
-        
+        # G0-GEOMETRY (issue 2738, S011/S012): the setting must be non-blank
+        # text naming an existing directory; anything else fails validation.
+        if not isinstance(geometry_path, str) or not geometry_path.strip():
+            logger.error(
+                "Geometry path not specified as text in configuration: "
+                f"{geometry_path!r}")
+            return False
+        if "${" in geometry_path:
+            logger.error(f"Geometry path placeholder not substituted: {geometry_path}")
+            return False
+
         # Resolve path relative to repo root if not absolute
         geometry_path = Path(geometry_path)
         if not geometry_path.is_absolute():
             repo_root = self._find_repo_root()
             geometry_path = repo_root / geometry_path
-        
-        if not geometry_path.exists():
-            logger.warning(f"Geometry path does not exist: {geometry_path}")
-            logger.info("Attempting to continue without validation")
-            return True
+
+        if not geometry_path.is_dir():
+            logger.error(f"Geometry directory does not exist: {geometry_path}")
+            return False
         
         try:
             # Run validation script with geometry path and vessel name

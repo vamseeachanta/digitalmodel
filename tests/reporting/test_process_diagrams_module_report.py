@@ -109,3 +109,9 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
         module.kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_report_describes_the_inline_sheet():
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "inline SVG" in html
+    assert "standalone SVG" not in html

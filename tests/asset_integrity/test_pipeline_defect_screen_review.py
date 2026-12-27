@@ -3,6 +3,7 @@
 from copy import deepcopy
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -174,3 +175,27 @@ def test_report_reads_geometry_from_saved_assessment(reference):
     reference["nominal_od_in"] = 99.0
     report = render_report(reference, result)
     assert "<td>OD (in)</td><td>30.000</td>" in report
+
+
+def test_missing_defect_case():
+    with pytest.raises(ValueError, match="inputs"):
+        assess(None)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("axial_positions_in", [0, True, 8]),
+    ("grid", [[1.0], [True], [1.0]]),
+    ("grid", [[0.225], [0.225 + 1j], [0.225]]),
+])
+def test_screen_requires_real_measurements(reference, key, value):
+    # An invalid measurement cannot count as a one-inch reading or a coordinate.
+    reference.update(nominal_wt_in=1.0)
+    reference[key] = value
+    with pytest.raises(ValueError, match=key):
+        assess(reference)
+
+
+def test_screen_rejects_missing_thickness_even_with_valid_backing_data(reference):
+    reference["grid"] = np.ma.array(reference["grid"], mask=[[0, 0], [1, 0], [0, 0]])
+    with pytest.raises(ValueError, match="grid"):
+        assess(reference)
