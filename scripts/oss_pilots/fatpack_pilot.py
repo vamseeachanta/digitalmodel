@@ -10,7 +10,7 @@ into the test environment only:
 
     uv run --no-project --python 3.12 --no-sources \
         --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' \
-        --with 'wkhtmltopdf==0.2' --with-editable '.[test]' --with fatpack==0.8.3 \
+        --with 'wkhtmltopdf==0.2' --with-editable '.[test]' --with fatpack==1.3.0 \
         python scripts/oss_pilots/fatpack_pilot.py
 
 Conventions compared:
@@ -18,8 +18,8 @@ Conventions compared:
 * ``digitalmodel.fatigue.rainflow_count`` (pyLife FourPointDetector) retains
   the residue as half cycles on exact (unclassified) turning points.
 * ``fatpack.find_rainflow_ranges`` classifies the signal into ``k`` load
-  classes (default 64) and closes the residue as full cycles (repeating
-  history). Those two choices are reported separately below.
+  classes (default 5000 since fatpack 1.0, 64 before; the row below passes
+  k = 64) and closes the residue as full cycles (repeating history). Those two choices are reported separately below.
 * :func:`fatpack_cycle_count` uses fatpack's rainflow core on exact turning
   points and keeps the residue as half cycles, matching our convention.
 
@@ -51,7 +51,7 @@ from digitalmodel.fatigue.counting_contract import (
     ResidualPolicy,
 )
 
-FATPACK_VERSION_TESTED = "0.8.3"
+FATPACK_VERSION_TESTED = "1.3.0"
 
 
 def _fatpack():
@@ -170,9 +170,9 @@ def run_pilot() -> list[Row]:
                     d_ours, d_mixed, _rel(d_ours, d_mixed)))
     rows.append(Row("broadband 1e5 pts, D air", "Miner D (exact reversals, half residue)",
                     d_ours, d_fp, _rel(d_ours, d_fp)))
-    s_k64 = fp.find_rainflow_ranges(y)  # default: 64 classes, residue closed as full cycles
+    s_k64 = fp.find_rainflow_ranges(y, k=64)  # 64 classes, residue closed as full cycles
     d_k64 = fatpack_damage(dnv_c203_air_curve("D"), s_k64, np.ones_like(s_k64))
-    rows.append(Row("broadband 1e5 pts, D air", "Miner D (fatpack default k=64, full residue)",
+    rows.append(Row("broadband 1e5 pts, D air", "Miner D (fatpack k=64, full residue)",
                     d_ours, d_k64, _rel(d_ours, d_k64)))
     return rows
 
