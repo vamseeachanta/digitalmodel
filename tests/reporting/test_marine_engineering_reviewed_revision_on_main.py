@@ -57,3 +57,26 @@ def test_reviewed_revision_is_on_main_and_holds_the_bound_bytes():
     revision = manifest["reviewed_source_revision"]
     assert kit._git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"
+
+
+def test_reviewed_revision_is_in_this_branch_and_binds_every_source_and_the_builder():
+    """Checked on the pull request too, where the on-main test skips (#8848).
+
+    The reviewed revision must be an ancestor of HEAD and hold every SPEC
+    source byte for byte. The manifest's generator and kit digests must match
+    the merged builder and kit, so the delivered report comes from this tree.
+    """
+    module = builder()
+    kit = module.kit
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    if kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+        pytest.skip("shallow checkout cannot prove ancestry")
+    revision = manifest["reviewed_source_revision"]
+    assert kit._git("merge-base", "--is-ancestor", revision, "HEAD").returncode == 0, \
+        f"{revision} is not an ancestor of HEAD"
+    kit.check_reviewed_revision(module.SPEC, manifest)
+    assert set(module.SPEC.sources) <= set(manifest["sources"])
+    assert manifest["generator"] == module.SPEC.builder
+    for key, path in (("generator_sha256", manifest["generator"]), ("kit_sha256", manifest["kit"])):
+        digest = hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+        assert digest == manifest[key], f"{path} has SHA-256 {digest[:12]}, manifest binds {manifest[key][:12]}"

@@ -1,0 +1,1 @@
+- The direct-to-chip loop screen supports 25% and 50% propylene glycol by mass at 15–60 °C and withholds pump points with unequal branch drops (#8058).

@@ -1,0 +1,9 @@
+{
+  "name": "report_from_config",
+  "need": "Use this when a module needs a reproducible report from checked engineering calls.",
+  "replaces": "Writing a separate Python builder for inputs, calculations, hand checks, charts and evidence for each module.",
+  "input": "One module YAML file and an output directory.",
+  "output": "Offline index.html, results.json, changes.json, README.md and manifest.json.",
+  "example": "python scripts/reusable/report_from_config.py examples/reporting/modules/drilling.yaml --output-dir build/drilling",
+  "minutes_saved_per_use": 45
+}
