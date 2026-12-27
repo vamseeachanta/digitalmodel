@@ -11,6 +11,7 @@ from dataclasses import replace
 from itertools import accumulate, permutations
 from random import Random
 
+import numpy as np
 import pytest
 
 from digitalmodel.wind_propulsion.aero import AngleCoefficients, Rig
@@ -146,13 +147,43 @@ def test_count_weights_match_integer_cutoff():
         assert available_effective_power(cells, 12).q == expected_q
 
 
-def test_real_probability_gaps_are_preserved():
+def test_normalised_decimal_weights():
+    # MEPC.1/Circ.896 para 2.3.1. The first two cells carry 4/7 of the
+    # probability and have mean force 15 kN, giving 6.43 * 15 = 96.45 kW.
+    weights = [0.2, 0.2, 0.3]
+    total = sum(weights)
+    cells = [ForceCell(5, i, w / total, f, 0) for i, (w, f) in enumerate(zip(weights, [20, 10, 0]))]
+    out = available_effective_power(cells, 10, 0.8)
+    assert out.q == 2
+    assert out.probability_used == pytest.approx(4 / 7, rel=1e-15)
+    assert out.feff_peff_kw == pytest.approx(96.45, rel=1e-12)
+
+
+@pytest.mark.parametrize("size", [20, 100, 300])
+def test_normalised_numpy_weights_match_raw_cutoff(size):
+    rng = np.random.default_rng(7994)
+    for _ in range(10):
+        weights = rng.random(size)
+        probabilities = weights / weights.sum()
+        cells = [ForceCell(5, i, p, size - i, 0) for i, p in enumerate(probabilities)]
+        expected_q = np.searchsorted(weights.cumsum(), weights.sum() / 2) + 1
+        assert available_effective_power(cells, 12).q == expected_q
+
+
+def test_half_weight_gap_is_preserved():
     cells = [ForceCell(5, 0, 0.25, 20, 0), ForceCell(5, 90, 0.25 - 1e-14, 10, 0)]
     with pytest.raises(ValueError, match="below"):
         available_effective_power(cells, 12)
     assert available_effective_power(cells + [ForceCell(5, 180, 0.5, 0, 0)], 12).q == 3
+
+
+def test_total_roundoff_does_not_change_selected_cells():
+    cells = [ForceCell(5, 0, 0.5, 20, 0)]
+    expected = available_effective_power(cells, 12)
+    for excess in (1e-14, 9e-10):
+        assert available_effective_power(cells + [ForceCell(5, 90, 0.5 + excess, 0, 0)], 12) == expected
     with pytest.raises(ValueError, match="above"):
-        available_effective_power(cells + [ForceCell(5, 180, 0.5 + 2e-14, 0, 0)], 12)
+        available_effective_power(cells + [ForceCell(5, 90, 0.5 + 1.1e-9, 0, 0)], 12)
 
 
 @pytest.mark.parametrize("w, expected_kw", [(0.28, 36.708), (0.29, 36.794)])

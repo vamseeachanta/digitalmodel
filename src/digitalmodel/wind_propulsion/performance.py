@@ -329,18 +329,19 @@ class AvailableEffectivePower:
 
 def _probability_cutoff(ordered: Sequence[ForceCell]) -> tuple[int, float]:
     """Find the first half-weight prefix and validate the entire matrix."""
-    # A count/total ratio can round by half an ulp when stored as a float.
-    # Sum the supplied values and their error bounds exactly so the tolerance
-    # covers input rounding only, even for long prefixes of small weights.
+    # Sum exactly so a long prefix incurs no additional rounding at 1/2.
     half = Fraction(1, 2)
     total = roundoff = Fraction(0)
     selected = None
     for q, cell in enumerate(ordered, start=1):
         total += Fraction(cell.probability)
-        roundoff += Fraction(math.ulp(cell.probability)) / 2
-        if selected is None and total + roundoff >= half:
-            selected = q, float(max(half, total))
-    if total - roundoff > 1:
+        if selected is None:
+            roundoff += Fraction(math.ulp(cell.probability)) / 2
+            if total + roundoff >= half:
+                selected = q, float(max(half, total))
+    # Normalizing by a floating-point sum also rounds the shared divisor.
+    # Allow that error only at the upper limit, never when selecting q.
+    if total - 1 > 1e-9:
         raise ValueError("matrix probabilities sum above 1")
     if selected is None:
         raise ValueError("matrix probabilities sum below 1/2")
@@ -354,7 +355,8 @@ def available_effective_power(
 
     Elements sorted by force, descending; q is the smallest count with
     cumulative W >= 1/2 (and the cumulative W of q-1 elements < 1/2).
-    The comparisons at 1/2 and 1 allow half an ulp per supplied weight.
+    The cutoff at 1/2 allows half an ulp per supplied weight. The matrix
+    total may exceed 1 by up to 1e-9 to allow for normalization roundoff.
     For exactly equal forces the module assumes ascending wind speed,
     angle, probability and drive power. An IMO tie rule is not established.
     """
