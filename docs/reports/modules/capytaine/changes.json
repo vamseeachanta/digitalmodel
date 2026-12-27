@@ -18,5 +18,10 @@
     "change": "Distinguish four band edges from two centres and pair flags by natural period after JSON reload. Correct property access and check tolerances. Reject malformed synthetic inputs and invalid results. Computed values are unchanged.",
     "date": "2026-12-26",
     "revision": "D"
+  },
+  {
+    "change": "Refresh the reviewed source after corrections to motion units, coefficient ordering, lid area, wave inputs and screening checks. The worked cases retain their previous values.",
+    "date": "2026-12-27",
+    "revision": "E"
   }
 ]

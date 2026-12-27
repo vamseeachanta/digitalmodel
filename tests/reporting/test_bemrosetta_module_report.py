@@ -104,6 +104,7 @@ def test_open_box_area_against_hand_value(committed):
     hand = length * beam + 2 * draft * (length + beam)  # bottom + two sides + two ends
     assert hand == 20.0 and committed["box_hand_area_m2"] == hand
     outward, inward = committed["mesh"]
+    assert outward["rewritten_gravity_m_s2"] == 9.80665
     for row in (outward, inward):
         assert (row["n_panels"], row["n_vertices"]) == (5, 8)
         assert row["total_area_m2"] == pytest.approx(hand, rel=1e-12)
@@ -132,7 +133,8 @@ def test_damping_counterexample_has_negative_eigenvalue(committed):
     psd = committed["damping_definiteness"]
     # Eigenvalues of [[1, 2], [2, 1]] are 1 +/- 2.
     assert psd["min_eigenvalue"] == -1.0
-    assert psd["valid"] is True and psd["errors"] == []
+    assert psd["valid"] is False
+    assert any("Negative damping" in error for error in psd["errors"])
 
 
 def test_report_has_ten_sections_and_no_nonfinite_values(committed):

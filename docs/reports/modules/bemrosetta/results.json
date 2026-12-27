@@ -11,9 +11,11 @@
         1.0
       ]
     ],
-    "errors": [],
+    "errors": [
+      "Negative damping at freq=0.500"
+    ],
     "min_eigenvalue": -1.0,
-    "valid": true
+    "valid": false
   },
   "gdf_symmetry": [
     {
@@ -80,6 +82,7 @@
       "n_vertices": 8,
       "quality_score": 100.0,
       "rewritten_area_m2": 20.0,
+      "rewritten_gravity_m_s2": 9.80665,
       "total_area_m2": 20.0,
       "warnings": [],
       "winding": "outward"
@@ -91,6 +94,7 @@
       "n_vertices": 8,
       "quality_score": 80.0,
       "rewritten_area_m2": 20.0,
+      "rewritten_gravity_m_s2": 9.80665,
       "total_area_m2": 20.0,
       "warnings": [
         "Inconsistent panel normals detected"

@@ -40,6 +40,10 @@ CHANGES = [
      "The GDF reader stores the mirrored axes as the symmetry label (x, y or xy) "
      "and refuses malformed vertex lines and panel-count mismatches (issue #4979, "
      "AQ-20). Section 5.3 and the findings give the corrected labels."},
+    {"revision": "D", "date": "2026-12-27", "change":
+     "The damping check rejects the coupled example with eigenvalue -1. "
+     "GDF export preserves the supplied reference length and gravity. "
+     "The orientation check evaluates each connected surface separately."},
 ]
 SOURCES = {
     "A": (f"{PACKAGE}/validators/causality_checker.py",
@@ -55,7 +59,7 @@ SOURCES = {
           "ratio, normal orientation, validity and the 0-100 score."),
     "E": (f"{PACKAGE}/validators/coefficient_validator.py",
           "Added-mass and damping checks: symmetry, diagonal sign with a "
-          "per-block tolerance, and non-finite values."),
+          "per-block tolerance, radiation passivity and non-finite values."),
     "F": ("src/digitalmodel/hydrodynamics/diffraction/mesh_orientation.py",
           "Repository convention for GDF flags: ISX mirrors about x = 0 and "
           "ISY about y = 0 (comment at the ISX/ISY record parser)."),
@@ -169,10 +173,12 @@ def calculate(scratch):
         quality = handler.validate_mesh(mesh)
         out = scratch / f"box_{label.replace(' ', '_')}_rewritten.gdf"
         handler.write(mesh, out)
+        rewritten = handler.read(out)
         mesh_rows.append({
+            "rewritten_gravity_m_s2": rewritten.metadata["grav"],
             "winding": label, "n_panels": mesh.n_panels, "n_vertices": mesh.n_vertices,
             "total_area_m2": sig(mesh.total_area),
-            "rewritten_area_m2": sig(handler.read(out).total_area),
+            "rewritten_area_m2": sig(rewritten.total_area),
             "aspect_ratio_max": sig(quality.aspect_ratio_max),
             "consistent_normals": bool(quality.has_consistent_normals),
             "quality_score": sig(quality.quality_score),
@@ -262,7 +268,7 @@ def render(data):
           "[H] synthetic input"],
          ["Box wetted area by hand (m2)", f'{data["box_hand_area_m2"]:.3f}',
           "[H] L B + 2 T (L + B)"],
-         ["Gravity written to GDF headers (m/s2)", "9.80665 (input); 9.81 (writer)",
+         ["Gravity written to GDF headers (m/s2)", f'{data["mesh"][0]["rewritten_gravity_m_s2"]:.5f}',
           "[B, H]"],
          ["Damping minimum eigenvalue, counterexample", f'{psd["min_eigenvalue"]:.3f}',
           "[H] eigenvalues of [[1, 2], [2, 1]] are 3 and -1"]],
@@ -295,7 +301,7 @@ def render(data):
 <li>The Kramers-Kronig causality indicator reproduces the accuracy statements in its own documentation: {k1["indicator"]:.4f} against the documented 0.007 on the 0.05-5 rad/s grid and {k2["indicator"]:.4f} against the documented 0.15 on the 0.3-1.5 rad/s grid, for an exactly causal pair. The second value exceeds the 0.10 tolerance, so an exceedance on a short grid is not evidence of non-causal data; the module reports it as a warning [A, H].</li>
 <li>The open-box mesh area is {m_out["total_area_m2"]:.3f} m2 against the hand value {data["box_hand_area_m2"]:.3f} m2, and is unchanged after a GDF write and re-read [B, C, H].</li>
 <li>The GDF reader stores ISX = 1 as the label <code>{data["gdf_symmetry"][0]["reader_label"]}</code> and ISY = 1 as <code>{data["gdf_symmetry"][1]["reader_label"]}</code>. The label names the mirrored axis, as <code>mesh_orientation</code> and <code>curvature_screen</code> read it [B, F, G]. Revision B recorded a different mapping as a defect (AQ-20 of issue #4979); it is corrected.</li>
-<li>The coefficient validator checks diagonal signs only. A damping matrix with a negative eigenvalue ({psd["min_eigenvalue"]:.3f}) and positive diagonal passes without error [E, H].</li>
+<li>The damping example has positive diagonal entries and a minimum eigenvalue of {psd["min_eigenvalue"]:.3f}. The validator rejects it [E, H].</li>
 <li>Physical accuracy of parsed coefficients against an independent solver is not established; no solver output or measured data is used in this report.</li>
 </ul>
 
@@ -308,8 +314,8 @@ def render(data):
 {numbers}
 
 <h2 id="s4">4. Analysis Methodology</h2>
-<p>Causality [A]. For K(t) = e<sup>-at</sup>(cos bt + c sin bt), B(&omega;) = &int; K(t) cos &omega;t dt and A(&omega;) - A(&infin;) = -(1/&omega;) &int; K(t) sin &omega;t dt over t &ge; 0. Both integrals have closed forms from &int; e<sup>-at</sup> e<sup>ist</sup> dt = 1/(a - is). The module evaluates (2/&pi;) P.V. &int; B(&omega;')/(&omega;'<sup>2</sup> - &omega;<sup>2</sup>) d&omega;' on the tabulated grid with assumed tails, fits A(&infin;) as the mean offset, and divides the largest residual by the variation of A. End frequencies are excluded.</p>
-<p>Mesh [B-D]. A quadrilateral area is the sum of the triangles (v0, v1, v2) and (v0, v2, v3); the normal is the unit cross product of the first two edges from v0. The normal check requires that adjacent panels traverse each shared edge in opposite directions and that the enclosed volume is positive; a mesh that fails is reported as invalid. The hand area of the open box is L B + 2 T (L + B).</p>
+<p>Causality [A]. For K(t) = e<sup>-at</sup>(cos bt + c sin bt), B(&omega;) = &int; K(t) cos &omega;t dt and A(&omega;) - A(&infin;) = -(1/&omega;) &int; K(t) sin &omega;t dt over t &ge; 0. Both integrals have closed forms from &int; e<sup>-at</sup> e<sup>ist</sup> dt = 1/(a - is). The module evaluates (2/&pi;) P.V. &int; B(&omega;')/(&omega;'<sup>2</sup> - &omega;<sup>2</sup>) d&omega;' on the tabulated grid with assumed tails, fits A(&infin;) as the mean offset, and divides the largest absolute residual by the largest of the variations in added mass and the integral and a floor for coefficients with matching units. End frequencies are excluded.</p>
+<p>Mesh [B-D]. A quadrilateral area is the sum of the triangles (v0, v1, v2) and (v0, v2, v3); the normal is the unit cross product of the first two edges from v0. The normal check requires that adjacent panels traverse each shared edge in opposite directions and that each connected body with a defined volume encloses a positive signed volume; a mesh that fails is reported as invalid. The hand area of the open box is L B + 2 T (L + B).</p>
 <p>Coefficients [E]. A diagonal entry is an error when it is below minus the tolerance times the largest absolute entry of its own 3 by 3 block: translations (surge, sway, heave) or rotations (roll, pitch, yaw). Symmetry uses <code>numpy.allclose</code> with the same relative tolerance and gives a warning.</p>
 
 <h2 id="s5">5. Detailed Results</h2>
@@ -328,8 +334,8 @@ def render(data):
 <ol>
 <li>GDF symmetry label (AQ-20 in #4979, corrected). ISX = 1 is stored as <code>x</code>, ISY = 1 as <code>y</code> and both as <code>xy</code>. The earlier labels <code>xz</code> and <code>yz</code> made consumers mirror a half-body mesh about z as well. The GDF writer uses the same convention, so a GDF to GDF round trip keeps the flags.</li>
 <li>GDF reader (AQ-20 in #4979, corrected). A malformed vertex line, or a vertex count that does not match the declared panels, raises an error that names the file.</li>
-<li>Code review, coefficient validator. The check named positive definiteness tests diagonal entries only (Table 4 and section 5.4).</li>
-<li>Code review, GDF writer. The writer records gravity as 9.81 m/s2 and unit length 1.0 regardless of the source file [B].</li>
+<li>Code review, coefficient validator. The damping check uses the symmetric part of the matrix and tests its smallest eigenvalue after applying the local tolerance and scaling the axes (Table 4 and section 5.4).</li>
+<li>Code review, GDF writer. The writer retains the input gravity and reference length [B].</li>
 <li>The causality indicator behaves as documented. Its value depends on the assumed tails and grid extent (Table 1).</li>
 <li>Existing tests in <code>tests/hydrodynamics/bemrosetta/</code> cover parsing of synthetic listings, error paths, the fail-open findings of the PRO-05 audit and mesh round trips; the tests added with this report assert the numbers in Tables 1 to 4 against independent values.</li>
 </ol>
@@ -339,8 +345,6 @@ def render(data):
 
 <h2 id="s8">8. Recommendations</h2>
 <ul>
-<li>The damping check should test the smallest eigenvalue of the symmetric part, since non-negative radiated power requires a positive semi-definite damping matrix, and should keep the diagonal test as a fallback message.</li>
-<li>The GDF writer should carry ULEN and gravity from the source mesh when they are known.</li>
 <li>Causality exceedances on grids shorter than about 20 points should be reported with the grid extent, so that a user can tell a tail effect from a data defect.</li>
 </ul>
 
