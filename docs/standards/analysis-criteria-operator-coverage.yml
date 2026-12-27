@@ -17,7 +17,17 @@
 # openfoam is enumerated by sub-package (enumerated_paths). Of its 84 top-level modules,
 # 31 have search hits. Five gate modules are enumerated one file each (an enumerated
 # path may name one module): ladder_mesh_gate.py, vent_runup.py, phase_volume_gate.py,
-# convergence_guard.py and heat_run_monitor.py. The other 26 are not yet read.
+# convergence_guard.py and heat_run_monitor.py. Three more are read one file each:
+# near_wall_acceptance.py, convergence_audit.py and grid_convergence.py. grid_convergence.py
+# has no row: its hit (line 61) computes the two-window drift of a coefficient mean,
+# which is reported and compared with no limit. Five more are read one file each:
+# force_cycle_average.py (row), domain_builder.py, hull_placement.py, partial_fill.py
+# and results_models.py. The last four have no row: domain_builder.py takes abs() of
+# bounding-box extents (lines 105-106), hull_placement.py checks that a refinement box
+# contains the hull to a relative geometric tolerance (line 160, a mesh input check),
+# partial_fill.py flags a fill level snapped to the cell grid (line 100) and
+# results_models.py reports force maxima (lines 75-85); none compares a response with
+# a limit. The other 18 are not yet read.
 # warm_start also excludes
 # time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
 # validation also excludes modules that only compute an error or record a tolerance in a
@@ -118,6 +128,14 @@ packages:
       - src/digitalmodel/solvers/openfoam/phase_volume_gate.py
       - src/digitalmodel/solvers/openfoam/convergence_guard.py
       - src/digitalmodel/solvers/openfoam/heat_run_monitor.py
+      - src/digitalmodel/solvers/openfoam/near_wall_acceptance.py
+      - src/digitalmodel/solvers/openfoam/convergence_audit.py
+      - src/digitalmodel/solvers/openfoam/grid_convergence.py
+      - src/digitalmodel/solvers/openfoam/force_cycle_average.py
+      - src/digitalmodel/solvers/openfoam/domain_builder.py
+      - src/digitalmodel/solvers/openfoam/hull_placement.py
+      - src/digitalmodel/solvers/openfoam/partial_fill.py
+      - src/digitalmodel/solvers/openfoam/results_models.py
 rows:
   - module: src/digitalmodel/solvers/calculix/stress_linearization.py
     line: 96
@@ -462,11 +480,11 @@ rows:
       Severe and error face counts are non-negative integers against a one-sided upper
       limit; fewer faces is the pass, so the signed comparison is the magnitude comparison.
   - module: src/digitalmodel/solvers/openfoam/vent_runup.py
-    line: 100
+    line: 129
     operator: >-
-      max(abs(d)) <= tolerance_pct, d = 100 (v - V0) / V0 (local relative deviation, line 95)
-    class: gap
-    follow_up: 8980
+      Criterion(operator=relative_error, comparator=<=).evaluate(V, V0) per sample in m3,
+      limit tolerance_pct / 100; the record is returned as volume_criterion (#8980)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/phase_volume_gate.py
     line: 258
     operator: >-
@@ -487,3 +505,31 @@ rows:
       residual, line 275)
     class: gap
     follow_up: 8984
+  - module: src/digitalmodel/solvers/openfoam/force_cycle_average.py
+    line: 386
+    operator: >-
+      agreement <= 2.0, agreement = abs(aitken_total - fit_total) / max(abs(fit_total),
+      1e-9) * 100 (lines 375 and 380; local relative error in percent, inclusive). The
+      cycle power gate (line 300) is abs(...) / abs(...) * 100, non-negative, one-sided
+      against the caller gate.
+    class: gap
+    follow_up: 9030
+  - module: src/digitalmodel/solvers/openfoam/near_wall_acceptance.py
+    line: 92
+    operator: >-
+      lower <= y+_min <= y+_max <= upper, lower and upper = target (1 -/+ tol) (exact rational
+      band, lines 88-91); coverage >= minimum (line 98) and spread <= maximum (line 138)
+    class: signed-by-design
+    reason: >-
+      The y+ check is a two-sided band about the target, written as signed bounds on the
+      measured range so that both ends are held; it compares exact decimal inputs as
+      rationals so that no floating-point slack is added at an inclusive boundary (comment,
+      lines 85-87). Coverage and spread are one-sided against caller limits.
+  - module: src/digitalmodel/solvers/openfoam/convergence_audit.py
+    line: 54
+    operator: >-
+      ASYMPTOTE_AGREEMENT = Criterion(operator=relative_error, comparator=<, limit 0.02,
+      reference_floor 1E-9 N).evaluate(aitken_total, fit_total); the record is kept in
+      each row (#9017). The cycle change (line 86) is abs(...) / abs(...) * 100 from
+      force_cycle_average.py:299, non-negative, one-sided against the caller gate.
+    class: shared-operator
