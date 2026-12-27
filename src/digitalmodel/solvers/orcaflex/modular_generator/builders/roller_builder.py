@@ -28,7 +28,7 @@ def roller_types(equipment):
     result = []
     for i, station in enumerate(arrangement.stations, 1):
         base = station.support_type
-        if "diameter" not in station.model_fields_set and base in geometry:
+        if base in geometry and "diameter" not in station.model_fields_set:
             station = station.model_copy(update={"diameter": geometry[base]})
         key = (base, station.diameter, station.friction_coefficient)
         if key not in types:
