@@ -1,1 +1,0 @@
-- `process_piping` module report: revision Y rebinds the reviewed source revision to main commit 5d4c5dcd (the merge of #8812), the first main commit that holds the bound bytes, and records #8812's change to `flexibility_screen.py`; branch commit 670b9868, named by #8812, is not on main (#8610).

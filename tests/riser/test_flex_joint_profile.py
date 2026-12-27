@@ -182,6 +182,26 @@ def test_nonlinear_golden_with_pre_run_joint_stiffness(row):
     assert r.profile.top_moment / 1e3 == pytest.approx(x["prof_M0"], rel=1e-6)
 
 
+@pytest.mark.parametrize("row, moment_knm", [(NONLINEAR[0], 100.063966), (NONLINEAR[1], 247.308276)])
+def test_explicit_riser_stiffness_allows_pinned_reference(row, moment_knm):
+    # Series springs with k_0 = 0 give corrected rotation theta * K / (K + k).
+    _, gc, _, th_s, th_d, k_ref, alpha, x = row
+    rot, stiff = _table(k_ref, alpha)
+    r = static_dynamic_joint_rotation(**GEOM[gc], E=E, T=TENSION[gc], k_0=0.0,
+                                      theta_s=th_s * DEG, theta_d=th_d * DEG,
+                                      rotations=rot, stiffnesses=stiff, steps=STEPS,
+                                      riser_stiffness=x["K"] * KNM_PER_DEG)
+    assert r.joint_moment / 1e3 == pytest.approx(moment_knm, abs=1e-6)
+
+
+def test_zero_explicit_riser_stiffness_is_refused_before_rotation_correction():
+    rot, stiff = _table(100, 0.3)
+    with pytest.raises(ValueError, match="riser_stiffness"):
+        static_dynamic_joint_rotation(**GEOM[1], E=E, T=TENSION[1], k_0=40 * KNM_PER_DEG,
+                                      theta_s=5 * DEG, theta_d=3 * DEG, rotations=rot,
+                                      stiffnesses=stiff, steps=STEPS, riser_stiffness=0.0)
+
+
 def test_pre_run_joint_stiffness_must_be_positive():
     rot, stiff = _table(100, 0.3)
     with pytest.raises(ValueError):
