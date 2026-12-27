@@ -2495,17 +2495,17 @@ families:
     signals: *ac227a1b9d3
     relation: example
     module: examples
-    file_sha256: 2ef4dce7ff548d79fa1180ea039a91f557e1ef56afc66838afb6efdd0a23eb03
-    body_sha256: 3ffaf468aed7204461e27fcdf1f8fa982f8b12085a414f55e5751926e1685c92
+    file_sha256: bc21b380e63256416cc1566f60ba40cfac322bf514cfb2ea6fe6e52f1ef13473
+    body_sha256: da43be456ef9ef0633d09aceedb6d95b6f8c98546f9dd83b55d1e1eb9056109b
   - path: *af24e4a2fb3
     symbol: _assemble_row
-    line: 219
+    line: 222
     kind: function
     what: *aa3f1a161a8
     signals: *ab91de4efe6
     relation: example
     module: examples
-    file_sha256: 2ef4dce7ff548d79fa1180ea039a91f557e1ef56afc66838afb6efdd0a23eb03
+    file_sha256: bc21b380e63256416cc1566f60ba40cfac322bf514cfb2ea6fe6e52f1ef13473
     delegates_to:
     - {path: &a9658be31f4 src/digitalmodel/drilling_riser/assembly.py, symbol: minimum_top_tension_16q}
     body_sha256: 93437bef831e676bc502f918d1e61e4d66e1a8ce402ce7f010bb237dcee932b3
@@ -3013,7 +3013,7 @@ families:
     signals: *ac227a1b9d3
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 04c3d1b7daaaaeb427854f08eeb7b158a950cb670e5ae7ff1e2b9ebea2e88f2e
+    file_sha256: ce7bc30be093978110cd9712d9aa9b3855ed4cf4b16e4164eb4da3edcab0f4b2
     body_sha256: 56f9492af2c8a437dd3492ba51f2abb617af4f9c6e2337c5991b1f1472e0b6c6
   - path: *a90f71a9b68
     symbol: tension_references
@@ -3023,7 +3023,7 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 04c3d1b7daaaaeb427854f08eeb7b158a950cb670e5ae7ff1e2b9ebea2e88f2e
+    file_sha256: ce7bc30be093978110cd9712d9aa9b3855ed4cf4b16e4164eb4da3edcab0f4b2
     delegates_to: &abbbcd541bc
     - {path: *a90f71a9b68, symbol: effective_tension_chain}
     body_sha256: af36b280d72a4b97f4292063a7f9936277f243239dc7a07de1c5027dd5fc3d75
@@ -3035,7 +3035,7 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 04c3d1b7daaaaeb427854f08eeb7b158a950cb670e5ae7ff1e2b9ebea2e88f2e
+    file_sha256: ce7bc30be093978110cd9712d9aa9b3855ed4cf4b16e4164eb4da3edcab0f4b2
     body_sha256: a93609d13169bf72dbfbdc4f71b9d154c2d6441ba84c55e6c3bce31e4acf41e9
   - path: *a90f71a9b68
     symbol: reference_periods
@@ -3045,7 +3045,7 @@ families:
     signals: *ab91de4efe6
     relation: caller
     module: *ae969bad8c6
-    file_sha256: 04c3d1b7daaaaeb427854f08eeb7b158a950cb670e5ae7ff1e2b9ebea2e88f2e
+    file_sha256: ce7bc30be093978110cd9712d9aa9b3855ed4cf4b16e4164eb4da3edcab0f4b2
     delegates_to:
     - {path: *a90f71a9b68, symbol: *abeda77a1ef}
     body_sha256: b19ba7a14184c6d19d4d588ad739c2e89831fbcae688331085b9cfeefae27259
@@ -3057,9 +3057,9 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 5fddca2955274aebb8ccdb7bc7b2be653ef4adedd41466ef336f90d563088a35
+    file_sha256: 2d5f7a2460c504c78a0effe21803a1136d734ca7c873c2318b2e10c75706b3ec
     delegates_to: *abbbcd541bc
-    body_sha256: 5f5bcf3441ac8c564874ea29951cad1fbf2999e67ba9463312c3214a09c55742
+    body_sha256: edeb267c69ddc810e593264005e08595ce6c27da5c557ec30a76791cf03df436
   - path: &aa0480af587 src/digitalmodel/drilling_riser/global_model/open_water.py
     symbol: OpenWaterRiserSpec._closes
     line: 115
@@ -3068,7 +3068,7 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 164de19a89b3cb7dd5f5734253560d9e0baad8c953f900d54331ed63e29a36ee
+    file_sha256: 46bca718a27fce0a15237460b4eec3d6751c8f8b0e523fb4fe7f74b119dd075a
     body_sha256: 52caf73355ae69c1e0d6e7f5e0f580a3396135ea404249fcf0ebc6159b11413a
   - path: *aa0480af587
     symbol: &a5d7744fb0a build_open_water_generic_spec
@@ -3078,7 +3078,7 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 164de19a89b3cb7dd5f5734253560d9e0baad8c953f900d54331ed63e29a36ee
+    file_sha256: 46bca718a27fce0a15237460b4eec3d6751c8f8b0e523fb4fe7f74b119dd075a
     body_sha256: 32e6d190102b8dec6b5c687de9fe58d937be9b7edc1fa2f0bd55fd7923086041
   - path: *aa0480af587
     symbol: tension_references
@@ -3088,51 +3088,51 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 164de19a89b3cb7dd5f5734253560d9e0baad8c953f900d54331ed63e29a36ee
+    file_sha256: 46bca718a27fce0a15237460b4eec3d6751c8f8b0e523fb4fe7f74b119dd075a
     delegates_to: *abbbcd541bc
     body_sha256: 43c97db6b3c99e954bb40fab4ccbd8efc3cccab331878cad0eaed865b3aa25e1
   - path: *aa0480af587
     symbol: reference_periods
-    line: 274
+    line: 276
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 164de19a89b3cb7dd5f5734253560d9e0baad8c953f900d54331ed63e29a36ee
+    file_sha256: 46bca718a27fce0a15237460b4eec3d6751c8f8b0e523fb4fe7f74b119dd075a
     body_sha256: ad3edf965fa4e9a60ea58f343503e4ab61813b96aafbeb9962cef1c0a5082ffa
   - path: *aa0480af587
     symbol: release_reference
-    line: 295
+    line: 299
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 164de19a89b3cb7dd5f5734253560d9e0baad8c953f900d54331ed63e29a36ee
+    file_sha256: 46bca718a27fce0a15237460b4eec3d6751c8f8b0e523fb4fe7f74b119dd075a
     delegates_to:
     - {path: *aa0480af587, symbol: tension_references}
-    body_sha256: 65931f7803b3ba1112d80f3b64730f343a660b63a9b2fc4fed6016122913e4c8
+    body_sha256: fe68d67a62f442d341ab690708399b6783335e7092d2b3bc02f304c3d0d22c73
   - path: &afd66c09c02 src/digitalmodel/drilling_riser/global_model/orcaflex_run.py
     symbol: ring_vertical_residual_n
-    line: 183
+    line: 192
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: b6816b43b3455d794122c186f36e99a14712868d58bcded5a2174655009dcdbe
+    file_sha256: 6d2c3d134a87e73781d5c08b49ba39a1e42b92c6c9ffaf129f66988b7223c5a1
     body_sha256: b220acacc04ac1a1a7b12ae9a58adede654e9fc0c10d14ea554150d9c1f9c530
   - path: *afd66c09c02
     symbol: open_water_physical_checks
-    line: 311
+    line: 320
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: b6816b43b3455d794122c186f36e99a14712868d58bcded5a2174655009dcdbe
-    body_sha256: 27b817f386e4b3e9071eca3a902da75cea85b67b784f553b0ef8782959e856dd
+    file_sha256: 6d2c3d134a87e73781d5c08b49ba39a1e42b92c6c9ffaf129f66988b7223c5a1
+    body_sha256: add92f54de2b361dfd7c63a55b541935fc35c9196a0a2e0b8b6273d7cbb7c9b0
   - path: &a228a01fbad src/digitalmodel/drilling_riser/global_model/spec.py
     symbol: Tensioners._failed
     line: 161
@@ -3141,120 +3141,120 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 6a0fdcc1815eff78926e1d5467bfc639e2a418a06d32aa7c7726724a1e8fd4db
+    file_sha256: 2c7bfacd1d64d45c3918e594640c0852ca1b0fa638ec00e722460669fa0a9865
     body_sha256: bf206ec715a9f1b8462e845c7e0addefb57dfdf2bafac5b58e70cd92dd267010
   - path: *a228a01fbad
     symbol: RiserGlobalModelSpec._geometry_closes
-    line: 420
+    line: 435
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 6a0fdcc1815eff78926e1d5467bfc639e2a418a06d32aa7c7726724a1e8fd4db
-    body_sha256: a3c6f41dad98b8ed9c3e3ed51eb602021ac63b866d44b18be36b486291dc82a0
+    file_sha256: 2c7bfacd1d64d45c3918e594640c0852ca1b0fa638ec00e722460669fa0a9865
+    body_sha256: 4f169fdfdd4cbc616444d5adbbf77f9f0a53dca2dd6b52e8908f8af3be69c1c6
   - path: &afcc3e87d37 src/digitalmodel/drilling_riser/global_model/w5_channels.py
     symbol: _missing_open_water
-    line: 153
+    line: 160
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 5f531c77c1862434f513ed4e52204da77ce02b52c7e52197111d7a75da6808ea
+    file_sha256: dd70b44f89338177bdd587a415d650c93e0c71aaa17061d802acad06f54403d2
     body_sha256: 57f056a7689b76b4936353e588d3b13f916c2cdb90e9dd35a69470e8f9df695b
   - path: *afcc3e87d37
     symbol: missing_channels
-    line: 201
+    line: 208
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 5f531c77c1862434f513ed4e52204da77ce02b52c7e52197111d7a75da6808ea
+    file_sha256: dd70b44f89338177bdd587a415d650c93e0c71aaa17061d802acad06f54403d2
     delegates_to:
     - {path: *afcc3e87d37, symbol: _missing_open_water}
-    body_sha256: fe4d6537db7fcfbb2a76d867c76d1729e6f7c658bbd2cb2404beb1a046bd849e
+    body_sha256: 422c8a2d6965dba6011dcdc8f91a43741f6be0a1d91e2316d065f7a12af737ba
   - path: *afcc3e87d37
     symbol: extract
-    line: 330
+    line: 361
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 5f531c77c1862434f513ed4e52204da77ce02b52c7e52197111d7a75da6808ea
-    body_sha256: da6830732812a54e3252c05c20401cf786459bf84cc1535e07dfbe5f3a97ed7f
+    file_sha256: dd70b44f89338177bdd587a415d650c93e0c71aaa17061d802acad06f54403d2
+    body_sha256: 63b22179f04e01b06a690b23a078095f4f79d1d4dd59bde88d33553325689531
   - path: *afcc3e87d37
     symbol: extract_open_water
-    line: 422
+    line: 456
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 5f531c77c1862434f513ed4e52204da77ce02b52c7e52197111d7a75da6808ea
+    file_sha256: dd70b44f89338177bdd587a415d650c93e0c71aaa17061d802acad06f54403d2
     body_sha256: 340e8c86bf8b5a804374d6d7f0afac0b0b0c26461adfb8ac777b18d9bfaa82bc
   - path: &a24aaed6e8a src/digitalmodel/drilling_riser/postprocess/checks.py
     symbol: t_min
-    line: 188
-    kind: function
-    what: *a4cbd82cf2b
-    signals: *ac227a1b9d3
-    relation: independent
-    module: &a5488ae855a drilling_riser/postprocess
-    file_sha256: b05662bb44e3bb1a64a74af15b9051e710d0ab09f12fb5ec74effb437528c175
-    body_sha256: 083f71e0e3221b35b9905592ae65b9f65b64c4f2c55f603c84dd279972f8a42e
-  - path: *a24aaed6e8a
-    symbol: tension_setting_max
     line: 193
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
+    module: &a5488ae855a drilling_riser/postprocess
+    file_sha256: 1546143ac464fab7f0bb8be6f151f51ee3dfd11adf570f8e4f792f9c42eedbab
+    body_sha256: 083f71e0e3221b35b9905592ae65b9f65b64c4f2c55f603c84dd279972f8a42e
+  - path: *a24aaed6e8a
+    symbol: tension_setting_max
+    line: 198
+    kind: function
+    what: *a4cbd82cf2b
+    signals: *ac227a1b9d3
+    relation: independent
     module: *a5488ae855a
-    file_sha256: b05662bb44e3bb1a64a74af15b9051e710d0ab09f12fb5ec74effb437528c175
+    file_sha256: 1546143ac464fab7f0bb8be6f151f51ee3dfd11adf570f8e4f792f9c42eedbab
     body_sha256: 6a739fd9e5c9dd62f6472825507c2f4f313de461d4c9a44a42d5647e96b85192
   - path: *a24aaed6e8a
     symbol: tensioner_stroke
-    line: 214
+    line: 224
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *a5488ae855a
-    file_sha256: b05662bb44e3bb1a64a74af15b9051e710d0ab09f12fb5ec74effb437528c175
+    file_sha256: 1546143ac464fab7f0bb8be6f151f51ee3dfd11adf570f8e4f792f9c42eedbab
     body_sha256: 0a5c79f8af66b3e0b87791251054cb939eda2e3eb742fc9222c8c429e19a59a6
   - path: &ade8fbd954c src/digitalmodel/drilling_riser/schedule_assembly.py
     symbol: ScheduleAssembly.minimum_top_tension_16q_kn
-    line: 196
+    line: 193
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: &a9f8a8349c9 drilling_riser/schedule_assembly.py
-    file_sha256: 404d42ed10c8cefa22fd6861cfeeb2d759213d8ae0f6bb934566fa6f952230e3
-    body_sha256: 143a991b622046419f08c0d5d3c4332083ebc7262c8df7c7c343c444fbd2306a
+    file_sha256: cc799eb55e58a4fa192421edc6889d0d3a1760115b673251a4f1beb6f759e91e
+    body_sha256: cf8d6763d55a134a22e124c3b757c27279f4454905bf9a326f87ce1418ba2398
   - path: *ade8fbd954c
     symbol: _load_oc_assembly
-    line: 532
+    line: 529
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *a9f8a8349c9
-    file_sha256: 404d42ed10c8cefa22fd6861cfeeb2d759213d8ae0f6bb934566fa6f952230e3
+    file_sha256: cc799eb55e58a4fa192421edc6889d0d3a1760115b673251a4f1beb6f759e91e
     body_sha256: c97d387c3df517eeba4329d8c51ee1f1ac91ba8ac06432d97c0c049b9443c1b8
   - path: &ac49bbe02c0 src/digitalmodel/drilling_riser/stackup.py
     symbol: effective_tension
-    line: 86
+    line: 90
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: drilling_riser/stackup.py
-    file_sha256: d093b6c06f09d2e0af2e22d2d91ef1b412399d00935bc71c9afffc6255a6ff23
-    body_sha256: 7437c50453171c40c63d25704f137032de7a9314e56b2dc9c240cf913dd8a7a1
+    file_sha256: fd150100bdeb9631042a00a3581edc71aec253e6775b6265ca812b045a1cffb3
+    body_sha256: eee8eadc58a8f98cf61990ac5aa09781136a74a8cb9713af74870c5f80d3480e
   - path: &a275974c9ce src/digitalmodel/drilling_riser/telemetry_inputs.py
     symbol: parse_snapshots
     line: 136
@@ -3283,54 +3283,54 @@ families:
     signals: *a323f369cf7
     relation: independent
     module: &a74c9ab96f7 drilling_riser/tsj_workflow.py
-    file_sha256: 73feab94e13064f18d07ec8c7c4410944f9a89993eacbe185f077880b193ffe1
+    file_sha256: b86c43c5435e2dfefe7d31ea71a692f7890d6411f7d3cc52afdb77626d7ac95d
     delegates_to:
     - {path: *a3cfdfac8f0, symbol: _effective_tension_n}
     - {path: *a3cfdfac8f0, symbol: _section_result}
-    body_sha256: bdcf4119364b2935aade0cda1c1e9cc4bc7a3c36c6680b9f015eab6ed02a39b2
+    body_sha256: c012095c30d0cd463fc52ec83d9f9328728396bb9d556dcc4b2317378983e9fa
   - path: *a3cfdfac8f0
     symbol: _section_result
-    line: 76
+    line: 78
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: *a74c9ab96f7
-    file_sha256: 73feab94e13064f18d07ec8c7c4410944f9a89993eacbe185f077880b193ffe1
-    body_sha256: 27ee81eb28df68e65616822e752dd44b22a3725f01afaa6a4415263c50cc8dc9
+    file_sha256: b86c43c5435e2dfefe7d31ea71a692f7890d6411f7d3cc52afdb77626d7ac95d
+    body_sha256: 6a4b54401e0fc3698a2a0c88ba181ddb9bcfc6e82a863a58d2d1d39b9b7df75f
   - path: *a3cfdfac8f0
     symbol: _effective_tension_n
-    line: 148
+    line: 153
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *a74c9ab96f7
-    file_sha256: 73feab94e13064f18d07ec8c7c4410944f9a89993eacbe185f077880b193ffe1
+    file_sha256: b86c43c5435e2dfefe7d31ea71a692f7890d6411f7d3cc52afdb77626d7ac95d
     body_sha256: 244950c6d836e09f0bee49f730c328e80af6c4fd1b92bf0417bf9569c74bd8be
   - path: &a5b2999ef64 src/digitalmodel/drilling_riser/workflow.py
     symbol: router
-    line: 32
+    line: 33
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: caller
     module: &a7067f19883 drilling_riser/workflow.py
-    file_sha256: 0c7e4197b9ca194151d37fbb1bdeb56af03693ee50dc4471a3bdada7c411304c
+    file_sha256: f510373b18e6778c7c38905ea87c47c5fd523e7821b1262e9559b522f213630e
     delegates_to:
     - {path: *ac49bbe02c0, symbol: effective_tension}
     - {path: *a5b2999ef64, symbol: _write_profile_csv}
-    body_sha256: 568f60ef6171766104405910bb097cd3046e2f3b1dd3a9a09da756325574b828
+    body_sha256: 668972071985a04817b0dd3d92f2a845d297995e07ba7419d3730a29a4d7d48f
   - path: *a5b2999ef64
     symbol: _write_profile_csv
-    line: 154
+    line: 159
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *a7067f19883
-    file_sha256: 0c7e4197b9ca194151d37fbb1bdeb56af03693ee50dc4471a3bdada7c411304c
-    body_sha256: c88b75c99932dc0987a4c41f2b3a2f42e4f59a2cb65424fa5833a62165a3bac2
+    file_sha256: f510373b18e6778c7c38905ea87c47c5fd523e7821b1262e9559b522f213630e
+    body_sha256: ea32b8a4996b39ca349fecee25a13a828685518ef5fe9e1fce1ac74a9ab63df8
   - path: &a7352b16f04 src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis_components.py
     symbol: FatigueAnalysisComponents.add_riser_length_to_shear7_result
     line: 263
@@ -4752,7 +4752,7 @@ families:
     signals: *ab91de4efe6
     relation: test_helper
     module: tests
-    file_sha256: 2e86bf7e72e2f4fbc99faa3cd6fa086e5b4f5ba740f56d2eb74bc6ede3174060
+    file_sha256: f7a5b2d979472a36f6e946f10a9c40555086eb91e063f1c24ec3412a76cbd035
     body_sha256: 612a85528d81ae657b1e64ce62a031a1d4e369ec5a59920c348b37e67f83dcaf
   - path: tests/drilling_riser/global_model/test_open_water_campaign.py
     symbol: _doc
@@ -4762,8 +4762,8 @@ families:
     signals: *ac227a1b9d3
     relation: test_helper
     module: tests
-    file_sha256: 6edcb582e2bf9ed83b0a3150f76bab0d3609afa2267fabe932baa83b4f0744fb
-    body_sha256: 59ae2571f7f750ac5734ec4faaed8a7809e2afc07785b44156598098b7f1f66b
+    file_sha256: 6a7b298ca7b1c7c36cea4009e3d18fb833cbea88d41eb06f5bb4078b402efb35
+    body_sha256: 7561cec13c9aa53df3052bc0af000f4210fec510232679a3cd494952f91014dd
   - path: &ad09923b9b2 tests/drilling_riser/global_model/test_orcaflex_solver.py
     symbol: test_statics_tension_and_modes_agree_with_hand_checks
     line: 17
@@ -4833,14 +4833,14 @@ families:
     body_sha256: 0b741d1596a6cd10a1f1ecd84279754fa11ebacb4ea154ff679a6a764266b208
   - path: tests/drilling_riser/test_schedule_assembly.py
     symbol: _deltas
-    line: 57
+    line: 64
     kind: function
     what: *a7503bcdb06
     signals: *ac227a1b9d3
     relation: test_helper
     module: tests
-    file_sha256: ca5e3dca296a1f7c3b7513501a7d3ccfcebdc2daabde154bad345297dd47734d
-    body_sha256: 5e82a8fd0e52bec6deed9eaace6b61ac78a246d1797f88241985bbc724b14c7e
+    file_sha256: 9d0e77982a183a28f4a21ba7ee06caed77ac61ed028f22953645dc40b9767e1e
+    body_sha256: 454a5e619aaaaec7ef51e768cc7c7c9aa4fc289785824dcbede462d9a115c24e
   - path: &af83aca5fdc tests/infrastructure/unit/test_pipe_capacity_codes.py
     symbol: _base_cfg
     line: 6
@@ -6316,7 +6316,7 @@ families:
     signals: *a4abe3763d9
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 04c3d1b7daaaaeb427854f08eeb7b158a950cb670e5ae7ff1e2b9ebea2e88f2e
+    file_sha256: ce7bc30be093978110cd9712d9aa9b3855ed4cf4b16e4164eb4da3edcab0f4b2
     body_sha256: b19ba7a14184c6d19d4d588ad739c2e89831fbcae688331085b9cfeefae27259
   - path: *aa0480af587
     symbol: *a5d7744fb0a
@@ -6326,38 +6326,38 @@ families:
     signals: *a4abe3763d9
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 164de19a89b3cb7dd5f5734253560d9e0baad8c953f900d54331ed63e29a36ee
+    file_sha256: 46bca718a27fce0a15237460b4eec3d6751c8f8b0e523fb4fe7f74b119dd075a
     body_sha256: 32e6d190102b8dec6b5c687de9fe58d937be9b7edc1fa2f0bd55fd7923086041
   - path: &aef5cfa2189 src/digitalmodel/drilling_riser/postprocess/stress_range.py
     symbol: extract
-    line: 76
+    line: 99
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: *a5488ae855a
-    file_sha256: 4fd27aaa6b9dd0a4b3c97f4ae05a5f56efd834621296d26b557d3d55932b7502
-    body_sha256: f7b4bfd099685f319324ddeeac7133b1b78bd59de1af5defe3e14d471a495310
+    file_sha256: b07426851502c5fbf243efa813af676d72980e54c8acba1b20f1355e18fed95c
+    body_sha256: 81ade05ffc75793daf04ccf11ff4804fd2a59345bcd012a92093b4df783128fd
   - path: *aef5cfa2189
     symbol: merge_stress_range
-    line: 98
+    line: 125
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: *a5488ae855a
-    file_sha256: 4fd27aaa6b9dd0a4b3c97f4ae05a5f56efd834621296d26b557d3d55932b7502
-    body_sha256: 3f78276c5d00d6bec37bcf9caeb1ebd5a7578a121de1591e6dee01869a31b650
+    file_sha256: b07426851502c5fbf243efa813af676d72980e54c8acba1b20f1355e18fed95c
+    body_sha256: b5b19382c11bf31ac5350f97a4e6d333bb272cafd65eca85fc9793253eb48757
   - path: *aef5cfa2189
     symbol: extract_significant
-    line: 374
+    line: 410
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: *a5488ae855a
-    file_sha256: 4fd27aaa6b9dd0a4b3c97f4ae05a5f56efd834621296d26b557d3d55932b7502
-    body_sha256: e3d8ef9f8211822aefec387ceb1d1b5ffce85861ee05c0c6de35b87f16e981a9
+    file_sha256: b07426851502c5fbf243efa813af676d72980e54c8acba1b20f1355e18fed95c
+    body_sha256: 40834553bd3e659ce4ddc1267413767c9fbc52e31911fa3051619734ef462ada
   - path: &a299291a79b src/digitalmodel/floating_wind/solver_tier.py
     symbol: prepare_variant
     line: 293
@@ -8966,7 +8966,7 @@ families:
     signals: *a4abe3763d9
     relation: test_helper
     module: tests
-    file_sha256: 220f3fa63054ec8218f0e35157b9f6a330d48a62cc0f1bec2b3a47d6b2065796
+    file_sha256: 96257bc7ba9bf1ead8124187f5b066b8909757f52eedee8d6204efb0d39c4be8
     delegates_to:
     - {path: *a3b59c6c98d, symbol: build_generic_spec}
     body_sha256: b6e3713ab4d1edd6d7a1bdffa061cc4ab7f55f0b2d195310f26c5277f6efa01b
@@ -8978,7 +8978,7 @@ families:
     signals: *aeef24b049b
     relation: test_helper
     module: tests
-    file_sha256: 220f3fa63054ec8218f0e35157b9f6a330d48a62cc0f1bec2b3a47d6b2065796
+    file_sha256: 96257bc7ba9bf1ead8124187f5b066b8909757f52eedee8d6204efb0d39c4be8
     body_sha256: 61f8a3ef8bd3273cd7016d0ba6a32c9d9c0ded1093fa83c27e53198a84357ab7
   - path: *ab5d8ee4b60
     symbol: _ow_case
@@ -8988,7 +8988,7 @@ families:
     signals: *aeef24b049b
     relation: test_helper
     module: tests
-    file_sha256: 2e86bf7e72e2f4fbc99faa3cd6fa086e5b4f5ba740f56d2eb74bc6ede3174060
+    file_sha256: f7a5b2d979472a36f6e946f10a9c40555086eb91e063f1c24ec3412a76cbd035
     body_sha256: 0815ca21bd9afc617acdf28e673835065a59260535a759ceb19c90b621246fb0
   - path: *ac0409fee1c
     symbol: base_spec
@@ -9028,10 +9028,10 @@ families:
     signals: *a4abe3763d9
     relation: test_helper
     module: tests
-    file_sha256: bcf7278232193096a7334f80ac71e970470b844504101c3460d69ad603a08cda
+    file_sha256: 8ec8083f8f85318d2f919ac90ed951bc5795b0fa67a8b6fd1f8d117af030d106
     delegates_to:
     - {path: *aef5cfa2189, symbol: merge_stress_range}
-    body_sha256: b688a8bf4d0b3bc3dae199da4cfb6b565ffd824728123799a718c5d96009d96d
+    body_sha256: 9db6f4b856993ec9aaa420d314d549261f41dd2446aea1ed864df48a20d7fc5a
   - path: tests/legal/test_sanitize_s7_audit_private.py
     symbol: setup
     line: 46
@@ -10617,16 +10617,18 @@ families:
     body_sha256: 66d95e9c18b24843d5775b3e0281de80e13132896f3c0f83a3664b19e86e947e
   - path: &aad7ea52734 src/digitalmodel/drilling_riser/global_model/raos.py
     symbol: &a65c2027ce1 parse_direction_grouped_rao_text
-    line: 29
+    line: 30
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *ae969bad8c6
-    file_sha256: d66d3bf7aca447596991f15340dd8bef6f72ba45306d313beefd6b588c850512
+    file_sha256: d424518ebfb60765ca6aec625fdff941ff267918662f170eb5a24f8d238f920d
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/drilling_riser/global_model/raos.py:L29-L56'}
-    body_sha256: 4bfcb214eb73a3424aecb7e50bc59db4981ee6b30ae82a3e4271e02333da73bc
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/drilling_riser/global_model/raos.py:L30-L64'
+    body_sha256: 7d9ce5d3322795021c4814444453de1be7ea3617851d62bed386b254a35d18ef
   - path: &aee1a92189f src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_raos.py
     symbol: AqwaRAOs.get_natural_period_from_lis_file
     line: 271
@@ -12970,7 +12972,7 @@ families:
     signals: *a84f1a640dd
     relation: test_helper
     module: tests
-    file_sha256: 0fb6538f692d028729197ccb3b948eb7b218c7f08f26e01f7deb41c2afb9b4a0
+    file_sha256: 4bb124d1ca9525cffda5110f00a36cb879010402a70720f45591c9416ededb60
     defects:
     - {issue: 2107, affected: not_checked, evidence: 'tests/drilling_riser/global_model/test_nonlinear_vessel_foundation.py:L116-L119'}
     delegates_to:
@@ -16219,13 +16221,13 @@ families:
     body_sha256: 739f55f58c1f25cde5ff2c5cd75fdd65fbba3dccacbbe6b13e98375dd3ae7b08
   - path: *afd66c09c02
     symbol: as_analysed_sections
-    line: 250
+    line: 259
     kind: function
     what: *a7ae0a82610
     signals: *a8877cfaafb
     relation: independent
     module: *ae969bad8c6
-    file_sha256: b6816b43b3455d794122c186f36e99a14712868d58bcded5a2174655009dcdbe
+    file_sha256: 6d2c3d134a87e73781d5c08b49ba39a1e42b92c6c9ffaf129f66988b7223c5a1
     body_sha256: f2f9493f3be9e6313faeae5257d994b648be3fa08b8f729682ffcf492c576d9f
   - path: &a327a46b0a0 src/digitalmodel/dynmoor_mooring/workflow.py
     symbol: router
@@ -26945,7 +26947,7 @@ families:
     what: Evaluates a Gumbel quantile from explicit location, scale and probability.
     relation: independent
     module: drilling_riser/postprocess/extremes.py
-    file_sha256: 2121411e3ccfd5eadacd858086879339e9d57b4633b8bb39865c12366b7ea4f4
+    file_sha256: be4b277426af4f09aed41e3eef1f628feedb5e764ca9b64d0b94e12e3209ff76
     body_sha256: 1ac64c3fc2f56028fc51c566f3ab74b1725963c19a6346b14ba9c3c482c7ae82
     signals: []
   - path: src/digitalmodel/drilling_riser/postprocess/extremes.py
@@ -26955,8 +26957,8 @@ families:
     what: Fits maxima or sign-transformed minima and estimates confidence bounds.
     relation: independent
     module: drilling_riser/postprocess/extremes.py
-    file_sha256: 2121411e3ccfd5eadacd858086879339e9d57b4633b8bb39865c12366b7ea4f4
-    body_sha256: 60620ad75b031880b1c5a1572ef6e7e45fb64ebd3b379ca11ea1a049cc2a8006
+    file_sha256: be4b277426af4f09aed41e3eef1f628feedb5e764ca9b64d0b94e12e3209ff76
+    body_sha256: 6b60db6c780144a0515f10030d850f901681dc17b2b2c9d80265341188973d38
     signals: []
   - path: src/digitalmodel/orcawave/motion_statistics.py
     symbol: short_term_statistics
@@ -29785,7 +29787,7 @@ rejected_candidates:
   reason: *aba6a311013
 - path: *afd66c09c02
   symbol: end_effective_tensions
-  line: 150
+  line: 159
   reason: *a0957e52299
   families: [*ad7fa84c98c]
 - path: *a228a01fbad
@@ -29807,7 +29809,7 @@ rejected_candidates:
   families: [*ad7fa84c98c]
 - path: *ac49bbe02c0
   symbol: effective_tension
-  line: 86
+  line: 90
   reason: *a0957e52299
   families: [*a07dc977c19]
 - path: src/digitalmodel/drilling_riser/stackup_drawing/__init__.py
@@ -38345,7 +38347,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *afd66c09c02
   symbol: tensioner_vertical_sum_n
-  line: 166
+  line: 175
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -38394,14 +38396,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/drilling_riser/screening.py
   symbol: gardner_top_tension
-  line: 74
+  line: 68
   families:
   - *ad7fa84c98c
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/drilling_riser/screening.py
   symbol: berner_riser_effective_tension
-  line: 405
+  line: 401
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -50266,7 +50268,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/drilling_riser/screening.py
   symbol: grant_faired_drag_coefficient
-  line: 218
+  line: 214
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -59030,7 +59032,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/drilling_riser/postprocess/evaluate.py
   symbol: evaluate_case
-  line: 82
+  line: 84
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59051,7 +59053,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ade8fbd954c
   symbol: ScheduleAssembly.buoyancy_net_lift_kn
-  line: 186
+  line: 183
   families:
   - *a07dc977c19
   disposition: needs_review
