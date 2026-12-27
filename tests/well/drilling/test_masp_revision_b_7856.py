@@ -35,10 +35,15 @@ def test_screen_flags_shoe_broken_down_below_mud_weight():
     assert s.shoe_broken_down is True
 
 
-def test_screen_flags_shoe_broken_down_with_negative_margin():
-    # FG 14.5 with dFG -1.0 gives 13.5 ppg < MW 14
-    s = masp_screen(**{**WELL, "FG": 14.5, "dFG": -1.0})
-    assert s.shoe_broken_down is True
+@pytest.mark.parametrize("fg, offset, adjusted, broken", [
+    (13.5, 1.0, 390.0, True),
+    (14.5, -1.0, -390.0, False),
+])
+def test_shoe_breakdown_uses_unadjusted_fracture_gradient(fg, offset, adjusted, broken):
+    # #7826: 0.052 * 15000 * 0.5 = 390 psi. The offset reverses the sign.
+    s = masp_screen(**{**WELL, "FG": fg, "dFG": offset})
+    assert s.masp_shoe_psi == pytest.approx(adjusted)
+    assert s.shoe_broken_down is broken
 
 
 def test_screen_does_not_flag_shoe_at_or_above_mud_weight():

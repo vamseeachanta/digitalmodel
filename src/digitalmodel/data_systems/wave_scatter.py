@@ -175,7 +175,13 @@ NDBC_44008_2023 = (
 DOTWA_ROTTNEST_02 = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_rottnest_island_02_2005_2010_hourly.csv"
 )
+DOTWA_ROTTNEST_02_COMPONENTS = (
+    _ROOT / "data" / DATABASE / "series" / "dotwa_rottnest_island_02_2005_2010_components_hourly.csv"
+)
 DOTWA_EXMOUTH = _ROOT / "data" / DATABASE / "series" / "dotwa_exmouth_2006_2009_hourly.csv"
+DOTWA_EXMOUTH_COMPONENTS = (
+    _ROOT / "data" / DATABASE / "series" / "dotwa_exmouth_2006_2009_components_hourly.csv"
+)
 DOTWA_CAPE_NATURALISTE_02 = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_cape_naturaliste_02_2011_2020_hourly.csv"
 )
@@ -398,6 +404,45 @@ def direction_distribution(rows: Sequence[dict[str, Any]],
     }
 
 
+def component_direction_distribution(path: str | Path, rows: Sequence[dict[str, Any]],
+                                     citation_id: str) -> dict[str, Any]:
+    """Swell and wind-sea Hs-by-direction tables of a WA DoT Waverider extract.
+
+    ``path`` holds ``swell_hs_m``, ``swell_dir_deg``, ``wind_sea_hs_m`` and
+    ``wind_sea_dir_deg`` per hour (SWSSH, SWPD, WWSSH, WWPD of the FV01 files).
+    The directions are the from-direction at each part's spectral peak,
+    referenced to magnetic north as the files state; no declination is applied.
+    The extract must list the hours of ``rows`` and hold values in exactly the
+    hours where ``rows`` holds Hs and Tp.
+    """
+    with open(path, encoding="utf-8", newline="") as handle:
+        parts = list(csv.DictReader(handle))
+    if [_parse_time(p["time_utc"]) for p in parts] != [r["time_utc"] for r in rows]:
+        raise ValueError("component file hours differ from the Hs/Tp file")
+    swell_hs, swell_deg, wind_hs, wind_deg = [], [], [], []
+    for part, row in zip(parts, rows):
+        held = row["hs_m"] is not None and row["tp_s"] is not None
+        if bool(part["swell_hs_m"]) != held:
+            raise ValueError("component file hours with values differ from the Hs/Tp hours")
+        if held:
+            swell_hs.append(float(part["swell_hs_m"]))
+            swell_deg.append(float(part["swell_dir_deg"]))
+            wind_hs.append(float(part["wind_sea_hs_m"]))
+            wind_deg.append(float(part["wind_sea_dir_deg"]))
+    sectors = round(360.0 / DIRECTION_SECTOR_WIDTH_DEG)
+    return {
+        "basis": "spectral_peak_from_direction_swpd_wwpd_magnetic_north",
+        "citation_id": citation_id,
+        "sector_width_deg": DIRECTION_SECTOR_WIDTH_DEG,
+        "sector_centres_deg": [DIRECTION_SECTOR_WIDTH_DEG * k for k in range(sectors)],
+        "hs_edges_m": list(HS_EDGES_M),
+        "valid_hours": len(swell_hs),
+        "missing_hours": len(rows) - len(swell_hs),
+        "swell_counts": count_direction_table(swell_hs, swell_deg),
+        "wind_sea_counts": count_direction_table(wind_hs, wind_deg),
+    }
+
+
 def _parse_time(text: str) -> datetime:
     return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
@@ -505,33 +550,45 @@ def _dotwa_record(path: str | Path, row_id: str, station: dict[str, Any],
     }
 
 
-def build_dotwa_rottnest_record(path: str | Path = DOTWA_ROTTNEST_02) -> dict[str, Any]:
+def build_dotwa_rottnest_record(path: str | Path = DOTWA_ROTTNEST_02,
+                                components: str | Path = DOTWA_ROTTNEST_02_COMPONENTS,
+                                ) -> dict[str, Any]:
     """Catalogue row of the WA DoT Rottnest Island 02 buoy, 2005-2010, from the held file.
 
     Station position and depth are the global attributes of the source files
-    (``geospatial_lat_min``, ``geospatial_lon_min``, ``water_depth``).
+    (``geospatial_lat_min``, ``geospatial_lon_min``, ``water_depth``). The
+    swell and wind-sea direction tables come from the Waverider FV01 files of
+    deployment RDW47 (``components``).
     """
-    return _dotwa_record(
+    record = _dotwa_record(
         path, "dotwa-rottnest-island-02-2005-2010",
         {"publisher_id": "ROTTNEST-ISLAND-02", "latitude_deg": -32.0942,
          "longitude_deg": 115.4078, "water_depth_m": 48.0},
         [
             "long-term statistics beyond 2005-2010: later years of the buoy are not counted",
-            "wave direction distribution: the source files hold no direction variable",
+            "total-sea wave direction: the WAVE-PARAMETERS files hold no direction"
+            " variable; component_direction counts the swell and wind-sea peak"
+            " directions of the Waverider FV01 files, referenced to magnetic north"
+            " (the magnetic declination at the buoy is not applied)",
             "deep-water conditions: the buoy lies in 48 m water depth off the south-west"
             " coast of Western Australia, outside the North West Shelf",
         ],
     )
+    record["component_direction"] = component_direction_distribution(
+        components, read_hourly(path), "dotwa-rottnest-island-02-waverider-fv01-2005-2010")
+    return record
 
 
-def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH) -> dict[str, Any]:
+def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH,
+                               components: str | Path = DOTWA_EXMOUTH_COMPONENTS,
+                               ) -> dict[str, Any]:
     """Catalogue row of the WA DoT Exmouth buoy, Oct 2006 to Aug 2009, from the held file.
 
     Station position and depth are the global attributes of the source files
     (``geospatial_lat_min`` -21.699431, ``geospatial_lon_min`` 114.098621,
     ``water_depth`` 54.0).
     """
-    return _dotwa_record(
+    record = _dotwa_record(
         path, "dotwa-exmouth-2006-2009",
         {"publisher_id": "EXMOUTH", "latitude_deg": -21.6994,
          "longitude_deg": 114.0986, "water_depth_m": 54.0},
@@ -540,11 +597,17 @@ def build_dotwa_exmouth_record(path: str | Path = DOTWA_EXMOUTH) -> dict[str, An
             " the 2011 file of the buoy is not counted",
             "tropical cyclone extremes: a 2.9-year record does not establish return-period"
             " values; the largest hourly Hs in the record is 5.66 m",
-            "wave direction distribution: the source files hold no direction variable",
+            "total-sea wave direction: the WAVE-PARAMETERS files hold no direction"
+            " variable; component_direction counts the swell and wind-sea peak"
+            " directions of the Waverider FV01 files, referenced to magnetic north"
+            " (the magnetic declination at the buoy is not applied)",
             "deep-water conditions: the buoy lies in 54 m water depth off North West Cape,"
             " Western Australia",
         ],
     )
+    record["component_direction"] = component_direction_distribution(
+        components, read_hourly(path), "dotwa-exmouth-waverider-fv01-2006-2009")
+    return record
 
 
 def build_dotwa_cape_naturaliste_record(
@@ -1164,6 +1227,14 @@ def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[st
         citation = citations[row["citation_id"]]
         _citation_address(citation["url"])
         _check_row(row)
+        _check_components(row)
+        components = row.get("component_direction")
+        if components is not None:
+            # Resolved here; the row's own ``citation`` stays the only one attached.
+            if components["citation_id"] not in citations:
+                raise CatalogueValidationError("unresolved component direction citation")
+            used.add(components["citation_id"])
+            _citation_address(citations[components["citation_id"]]["url"])
         result.append({**row, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
@@ -1215,6 +1286,22 @@ def _check_row(row: dict[str, Any]) -> None:
         ):
             raise CatalogueValidationError(
                 "Tp-by-direction table total differs from the direction table's valid hours")
+
+
+def _check_components(row: dict[str, Any]) -> None:
+    table = row.get("component_direction")
+    if table is None:
+        return
+    if table["valid_hours"] + table["missing_hours"] != row["record"]["record_hours"]:
+        raise CatalogueValidationError("component direction hours do not sum to the record")
+    for key in ("swell_counts", "wind_sea_counts"):
+        counts = table[key]
+        if len(counts) != len(table["hs_edges_m"]) - 1 or any(
+            len(line) != len(table["sector_centres_deg"]) for line in counts
+        ):
+            raise CatalogueValidationError("component direction table shape does not match its bins")
+        if sum(map(sum, counts)) != table["valid_hours"]:
+            raise CatalogueValidationError("component direction table total differs from its valid hours")
 
 
 def scatter_row(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
