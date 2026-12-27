@@ -1,5 +1,5 @@
 {
-  "basis_sha256": "5698b6763c05bf5543a9751fb4fadbd2f408b9c01e41d57e8ff971560ce0a7e5",
+  "basis_sha256": "cd21436ab5aa182ab64b470031d43d1bedc35a55373fa349b1b8ba9455dfa2f0",
   "criteria_receipt": {
     "criteria_sha256": "283f494cc5a0d8c645463c7a422863c287f22ee36b59b0834e785ec5b9c06d28",
     "recorded_at": "2026-12-21T23:57:16.377675+00:00"
@@ -11,7 +11,7 @@
     "basis.json": {
       "record_count": 16,
       "retrieved_on": "2026-12-26",
-      "sha256": "5698b6763c05bf5543a9751fb4fadbd2f408b9c01e41d57e8ff971560ce0a7e5",
+      "sha256": "cd21436ab5aa182ab64b470031d43d1bedc35a55373fa349b1b8ba9455dfa2f0",
       "source_url": "basis.json"
     },
     "criteria.json": {
@@ -31,19 +31,19 @@
   "outputs": {
     "convergence-native.json": {
       "bytes": 49082,
-      "sha256": "45fbbc2b2e1c2464e868b7fb7a5f64462134d49ddf41676e34bc3b433b82541e"
+      "sha256": "bce1a510a280a49e71c6ce75468b8d6b2e2f66df519d5c152f863956d456095c"
     },
     "lookup.html": {
       "bytes": 91888,
       "sha256": "12ec642e3ad93f33aaa9d37b12f6b726225fcb5d3bc335691dbc3d68d8826ad7"
     },
     "pilot.parquet": {
-      "bytes": 45012,
-      "sha256": "bb67a3b342c2dfdce0b5c64b9b517233d669fb94679687075ef9d1e05e5fe528"
+      "bytes": 44995,
+      "sha256": "de39af74381da79f7cbc29bbf60a580ca24beaa7f2dbcb59d0a29d63811ee099"
     },
     "results.json": {
       "bytes": 505497,
-      "sha256": "d837b08316ed5c7cbe3b77d00b679e7245a432a91f14b4b29f330528caa838f3"
+      "sha256": "b726ffb0e09d0d3db483ddef2195eb614220606df12f1704bec82de1d42adfb0"
     }
   },
   "qualification": "Open-source reproduction and head-sea heave panel sensitivity only",
@@ -84,7 +84,7 @@
       "repository_path": "src/digitalmodel/hydrodynamics/hull_library/parametric_form.py",
       "retrieved_on": "2026-10-15",
       "rights": "Existing public repository source under its repository license",
-      "sha256": "92e0c728eb09980cec8c29207c61ce8eee3aa8256ae6baa3595038bde1a46f8a",
+      "sha256": "56eff07a3f38dcebce64f55f736a040a40559299d1ce0ce20304b6589c498256",
       "source_id": "public-benchmark-hulls",
       "source_url": "../../../../../../blob/9eb8fd630d7297d8b0d082c4be9a3d425f84f957/src/digitalmodel/hydrodynamics/hull_library/parametric_form.py"
     },
