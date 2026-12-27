@@ -309,6 +309,14 @@ class AQWABackend:
         self, spec: DiffractionSpec
     ) -> list[tuple[int, list[str]]]:
         """Return (deck_number, cards) pairs in canonical order."""
+        bodies = spec.get_bodies()
+        if len(bodies) != 1:
+            raise ValueError("AQWA deck generation requires a single body")
+        vessel = bodies[0].vessel
+        if vessel.geometry.length_units != "m":
+            raise ValueError("AQWA mesh length_units must be m")
+        if vessel.fixed_dofs:
+            raise ValueError("AQWA fixed_dofs are unsupported")
         decks = [
             (0, self.build_deck0(spec)),
             (1, self.build_deck1(spec)),
@@ -791,14 +799,22 @@ class AQWABackend:
                 raise ValueError(
                     f"inertia_tensor is missing principal moment {exc.args[0]!r}"
                 ) from None
-            return (
-                ixx,
-                iyy,
-                izz,
-                t.get("Ixy", 0.0),
-                t.get("Ixz", 0.0),
-                t.get("Iyz", 0.0),
-            )
+            ixy, ixz, iyz = (t.get(key, 0.0) for key in ("Ixy", "Ixz", "Iyz"))
+            if inertia.inertia_tensor_origin == "body_origin":
+                # Parallel-axis theorem, translating the tensor to the PMAS node.
+                x, y, z = inertia.centre_of_gravity
+                m = inertia.mass
+                ixx -= m * (y*y + z*z)
+                iyy -= m * (x*x + z*z)
+                izz -= m * (x*x + y*y)
+                ixy += m * x*y
+                ixz += m * x*z
+                iyz += m * y*z
+            elif inertia.inertia_tensor_origin != "centre_of_mass":
+                raise ValueError("Unknown inertia_tensor_origin")
+            if min(ixx, iyy, izz) <= 0 or max(ixx, iyy, izz) * 2 > ixx + iyy + izz:
+                raise ValueError("Invalid inertia at the centre of mass")
+            return ixx, iyy, izz, ixy, ixz, iyz
         # Compute from radii of gyration: I = m * k^2
         mass = inertia.mass
         kxx, kyy, kzz = inertia.radii_of_gyration  # type: ignore[misc]
@@ -963,6 +979,9 @@ class AQWABackend:
             raise ValueError("AQWA frequencies must be finite and greater than zero")
         if len(freqs_hz) != len(set(freqs_hz)):
             raise ValueError("AQWA frequencies must be unique")
+        # AQWA Reference Manual 2025 R1, sections 10.3 and 10.4.
+        if len(freqs_hz) > 100:
+            raise ValueError("AQWA supports at most 100 frequencies")
         freqs_hz.sort()
         freq_strings = [f"{freq_hz:g}" for freq_hz in freqs_hz]
         if any(len(value) > 10 for value in freq_strings):
@@ -986,6 +1005,8 @@ class AQWABackend:
             body.vessel.geometry.symmetry == "xz" for body in bodies
         )
         aqwa_headings = self._expand_headings_for_aqwa(headings, symmetry=symmetry)
+        if len(aqwa_headings) > 41:
+            raise ValueError("AQWA supports at most 41 headings after expansion")
         heading_strings = [f"{heading:g}" for heading in aqwa_headings]
         if any(len(value) > 10 for value in heading_strings):
             raise ValueError("AQWA DIRN value exceeds ten columns")

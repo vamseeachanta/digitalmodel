@@ -274,7 +274,7 @@ class TestGenerateDofObservations:
             "no consensus" in html,
         ) == (True, True, False)
 
-    def test_virtually_identical_amplitude(self):
+    def test_high_correlation_reports_error(self):
         html = generate_dof_observations(
             dof_name="Heave",
             consensus="FULL",
@@ -284,7 +284,7 @@ class TestGenerateDofObservations:
             max_phase_diff=5.0,
             unit="m/m",
         )
-        assert "virtually identical" in html
+        assert "identical" not in html and "0.001 m/m" in html
 
     def test_excellent_amplitude(self):
         html = generate_dof_observations(
@@ -388,7 +388,7 @@ class TestGenerateDofObservations:
             phase_diff_at_visible_heading=False,
         )
         assert "omitted" in html
-        assert "negligible" in html.lower() or "good phase" in html
+        assert "negligible" not in html.lower() and "good phase" not in html
 
     def test_returns_string(self):
         result = generate_dof_observations(

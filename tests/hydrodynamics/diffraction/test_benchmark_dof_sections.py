@@ -455,3 +455,14 @@ class TestBuildDofReportSections:
         # Should contain solver names somewhere in the output
         for name in names:
             assert name in html
+
+
+def test_correlation_is_not_equality():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_correlation import build_hydro_coefficients_html
+    from digitalmodel.hydrodynamics.diffraction.benchmark_helpers import generate_dof_observations
+
+    results = _two_solver_dict()
+    html = build_hydro_coefficients_html(_make_benchmark_report(results))
+    assert "identical coefficients" not in html
+    obs = generate_dof_observations("Surge", "SPLIT", 1., 1., 5., 0., "m/m")
+    assert "identical" not in obs and "5 m/m" in obs

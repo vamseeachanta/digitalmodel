@@ -139,7 +139,14 @@ class AQWABatchRunner:
     def __init__(self, config: AQWABatchConfig) -> None:
         self._config = config
 
+    def _destination(self, job: AQWABatchJobConfig) -> Path:
+        name = job.job_name or job.spec_path.stem
+        return Path(job.output_dir or self._config.base_output_dir / name)
+
     def run(self) -> AQWABatchReport:
+        destinations = [self._destination(job).resolve() for job in self._config.jobs]
+        if len(set(destinations)) != len(destinations):
+            raise ValueError("Duplicate AQWA output directory")
         start = datetime.now()
         if self._config.execution_mode == AQWAExecutionMode.PARALLEL:
             job_results = self._run_parallel()
@@ -172,22 +179,18 @@ class AQWABatchRunner:
         job_start = time.monotonic()
         job_name = job.job_name or job.spec_path.stem
 
-        output_dir = job.output_dir or (self._config.base_output_dir / job_name)
-        output_dir = Path(output_dir)
-        output_dir.mkdir(parents=True, exist_ok=True)
-
         try:
+            output_dir = self._destination(job)
+            output_dir.mkdir(parents=True, exist_ok=True)
             spec = DiffractionSpec.from_yaml(job.spec_path)
+            run_result = self._run_solver(spec, job, output_dir)
         except Exception as exc:
             return AQWABatchJobResult(
                 job_name=job_name,
                 status="error",
                 execution_time=time.monotonic() - job_start,
-                error_message=f"Failed to load spec: {exc}",
+                error_message=f"Failed to load spec or prepare run: {exc}",
             )
-
-        # Run solver
-        run_result = self._run_solver(spec, job, output_dir)
 
         # Dry-run shortcut. D1-05: no solver ran, so any .LIS file in the
         # output directory belongs to another run and is not extracted.

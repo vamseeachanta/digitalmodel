@@ -10893,92 +10893,92 @@ families:
     body_sha256: d698ec319b288ee71aa7c46f2167e1f043602686e984c3b6c805504d55b51d34
   - path: &a7492f6ee8b src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py
     symbol: &a68a40f9091 AQWAConverter._extract_rao_data
-    line: 240
+    line: 238
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: caller
     module: *a37c5301771
-    file_sha256: e7691550d592257288e894c4115e553b821f39bb728e2381472261d19813b2d4
+    file_sha256: 04288161c167b66416d803172300c677843241a308aa0e15b6a23f70c144ff62
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L240-L311'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L238-L309'
     delegates_to: &ae9e805f6a2
     - {path: &af596d56e68 src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py, symbol: parse_aqwa_lis_file}
     body_sha256: f1ab3144366d4c2ef49661938eb5d108f63343e47d3b32bebc3f8c06a0fa8ec7
   - path: *a7492f6ee8b
     symbol: &a932db7b5f2 AQWAConverter._extract_added_mass_data
-    line: 313
+    line: 311
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: caller
     module: *a37c5301771
-    file_sha256: e7691550d592257288e894c4115e553b821f39bb728e2381472261d19813b2d4
+    file_sha256: 04288161c167b66416d803172300c677843241a308aa0e15b6a23f70c144ff62
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L313-L349'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L311-L347'
     delegates_to: *ae9e805f6a2
     body_sha256: f72f44a9a5781b0a021d4b92c1994a9cf451cb73cb1d94fcd8cc39703d887c2c
   - path: *a7492f6ee8b
     symbol: &ab1eb1ba66f AQWAConverter._extract_damping_data
-    line: 351
+    line: 349
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: caller
     module: *a37c5301771
-    file_sha256: e7691550d592257288e894c4115e553b821f39bb728e2381472261d19813b2d4
+    file_sha256: 04288161c167b66416d803172300c677843241a308aa0e15b6a23f70c144ff62
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L351-L383'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L349-L381'
     delegates_to: *ae9e805f6a2
     body_sha256: 2c618ff8299b5cb42be7892adde83ff7306d655ef992ca0c1f3232ddf0a2a376
   - path: *a7492f6ee8b
     symbol: &a99e3430df6 AQWAConverter._build_rao_set
-    line: 385
+    line: 383
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a37c5301771
-    file_sha256: e7691550d592257288e894c4115e553b821f39bb728e2381472261d19813b2d4
+    file_sha256: 04288161c167b66416d803172300c677843241a308aa0e15b6a23f70c144ff62
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L385-L437'
-    body_sha256: cb8d5db3b9df88badb3acf9a47ecf44e4362c873a8eb9ed7eab55e5f6f867ec3
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L383-L433'
+    body_sha256: eeba2717e3f32683a98b8938faa0ec9eb15031dbac3f340d84ce00498a431560
   - path: *a7492f6ee8b
     symbol: &a7697964d46 AQWAConverter._build_added_mass_set
-    line: 439
+    line: 435
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: e7691550d592257288e894c4115e553b821f39bb728e2381472261d19813b2d4
+    file_sha256: 04288161c167b66416d803172300c677843241a308aa0e15b6a23f70c144ff62
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L439-L480'
-    body_sha256: e6e9caa585850b3071a7ee3d7c9e1bbffc1ed483fc3840f5022fe643d2ac1655
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L435-L467'
+    body_sha256: 588ad2ae0eb358f11fd0f9a5791c49963ceffd5ae836c71e8d41c2d4f4e958a4
   - path: *a7492f6ee8b
     symbol: &ae45d0182cb AQWAConverter._build_damping_set
-    line: 482
+    line: 469
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: e7691550d592257288e894c4115e553b821f39bb728e2381472261d19813b2d4
+    file_sha256: 04288161c167b66416d803172300c677843241a308aa0e15b6a23f70c144ff62
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L482-L519'
-    body_sha256: 1707a7c37b168230d62208ef2cc9f62ef300fe92357cf7225125760c62e0a2a8
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py:L469-L501'
+    body_sha256: 7f4e2380d34ac27456b1180a2d260dc84541ef5a9880feab5937ee8bd24f7951
   - path: *af596d56e68
     symbol: &a15b452ea9d AQWALISParser.extract_frequencies_and_periods
     line: 67
@@ -10987,7 +10987,7 @@ families:
     signals: *a968cdae6e9
     relation: independent
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: 'no'
@@ -11001,7 +11001,7 @@ families:
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: 'yes'
@@ -11015,7 +11015,7 @@ families:
     signals: *aa78a02b006
     relation: independent
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: 'no'
@@ -11023,151 +11023,151 @@ families:
     body_sha256: abb59da8cb51661f4fb77dab79eb07de0a811ec737b62d7f109f3834b38f7dc2
   - path: *af596d56e68
     symbol: &aa72ac7dfc8 AQWALISParser.parse_added_mass_table
-    line: 177
+    line: 187
     kind: reader
     what: *aaa8e7d5515
     signals: *a968cdae6e9
     relation: caller
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: 'no'
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L177-L237'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L187-L231'
     delegates_to: &ab78774e85a
     - {path: *af596d56e68, symbol: *a70b3eae002}
-    body_sha256: 27f1b099df1bff03f1849688c9b208338c3d5cad1c7a30f83ee8c62e7db4d582
+    body_sha256: db7d184dd79fff930107963523f1346a9bc239c518005faee58188f55fb795c3
   - path: *af596d56e68
     symbol: &ae239a4631d AQWALISParser.parse_damping_table
-    line: 239
+    line: 233
     kind: reader
     what: *aaa8e7d5515
     signals: *aa78a02b006
     relation: caller
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: 'no'
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L239-L297'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L233-L277'
     delegates_to: *ab78774e85a
-    body_sha256: 9dc5635a47eed656f7227dfb4b8dd9de2cb59edb0401fc90a00a7d3034a4bf34
+    body_sha256: 847a92597e101385e948a9e1f998b55fa171d49bde87472b20e4b65d3e1396b3
   - path: *af596d56e68
     symbol: &a890ff4de56 AQWALISParser.parse_rao_table
-    line: 299
+    line: 279
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: 'yes'
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L299-L466'
-    body_sha256: 38fd0e01c1180f3b3fbc02959dc3312e69e5331e490939876e4a49802db19b5f
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L279-L337'
+    body_sha256: 29c816405bbc064b6657915c6883585b28b3c3eb2ed73f0d6aac752bd6ade766
   - path: *af596d56e68
     symbol: AQWALISParser.parse_all
-    line: 474
+    line: 345
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: wrapper
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L474-L574'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L345-L459'
     delegates_to:
     - {path: *af596d56e68, symbol: *a15b452ea9d}
     - {path: *af596d56e68, symbol: *aa72ac7dfc8}
     - {path: *af596d56e68, symbol: *ae239a4631d}
     - {path: *af596d56e68, symbol: *a890ff4de56}
-    body_sha256: c4067f50da3792a7c8e6e32e91b77d9d7c412edf51068472b62a3eadd897b017
+    body_sha256: dbaab0c8498d48258ea8f97a3c4f7f21a21813f347ac9d279d463546eaed9fdf
   - path: *af596d56e68
     symbol: parse_aqwa_lis_file
-    line: 632
+    line: 517
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L632-L660'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L517-L545'
     body_sha256: 1b32d99d3c2f440fb905eafc1723b52a174c70017da813cf285942aab189587a
   - path: *af596d56e68
     symbol: extract_aqwa_frequencies
-    line: 663
+    line: 548
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L663-L666'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L548-L551'
     body_sha256: 5ea9e8494ef6620b67e550c52c07279e1420f945aabe5409c594c0cea9146f31
   - path: *af596d56e68
     symbol: extract_aqwa_headings
-    line: 669
+    line: 554
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L669-L672'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L554-L557'
     body_sha256: 43383da7903fe3880204740b1b6514b8bc15244e1129f72b7bfb0abf0137de81
   - path: *af596d56e68
     symbol: extract_aqwa_added_mass
-    line: 675
+    line: 560
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L675-L678'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L560-L563'
     body_sha256: bdad8a764edd00b09ada04620b90a931c4d83202ab434b3b759cd9aed60eec8a
   - path: *af596d56e68
     symbol: extract_aqwa_damping
-    line: 681
+    line: 566
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L681-L684'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L566-L569'
     body_sha256: 594244bdd7e57f2139d08d286e893b381ad8b361cdba42d42e12b0101afab854
   - path: *af596d56e68
     symbol: extract_aqwa_raos
-    line: 687
+    line: 572
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a37c5301771
-    file_sha256: 4f0d7e2fb7fe45b109fe03bea4e5eb80a73c047d043303fc2c6431d135533eb4
+    file_sha256: 8ec047b4c42a79aa1b1be37dfec5c6ff0e79799863a959ba18e5716f0db8182e
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L687-L690'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_lis_parser.py:L572-L575'
     body_sha256: f4f7658fac79192a642b68900c4a22b33c62b242b0f20dde8c9dd7f72b487cba
   - path: &aa0ce050d00 src/digitalmodel/hydrodynamics/diffraction/aqwa_result_extractor.py
     symbol: &a0078e154ab AQWAResultExtractor.extract
@@ -11177,26 +11177,26 @@ families:
     signals: *a84c9fb2c69
     relation: independent
     module: *a37c5301771
-    file_sha256: b99a35b9c171a132d34f5ef6ef63ae01eda0266f6526da7704c7430f330f88cc
+    file_sha256: b9614888c52b3d48ae4502a0987636129ad0b498a88ea46f1b3189dd21e2d180
     defects:
     - issue: 2107
       affected: not_checked
       evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_result_extractor.py:L51-L115'
-    body_sha256: c9445ffcaee8c5482ed1a53eec924d9193481971b8d856503d1c9d1b6fad19f7
+    body_sha256: 731e5cda9f2d608496485fc1ce760d4fb6e0cf480f8d790327ee4324ac493066
   - path: &ac38e8cfa4f src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
     symbol: AQWARunner._capture_lis_file
-    line: 937
+    line: 961
     kind: reader
     what: *aaa8e7d5515
     signals: *aa78a02b006
     relation: independent
     module: *a37c5301771
-    file_sha256: 033d734723a60ddf920f4794d1e2ebce30f060c125ad22f2a955b9196166553c
+    file_sha256: c45d5da8cfaa450f52a4488978e255b40654736ec714f7f97e4b069a91c61fbf
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py:L937-L972'
-    body_sha256: 9e2cbe9489a31c0107595da1e30983047ab93661ac3ed8ac48942299d75e666e
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py:L961-L1003'
+    body_sha256: 1c6a9c58b18f2d24fd15f4e206d062eac250e56d40c9f854bf45a754f134d81a
   - path: &ae259dd3d76 src/digitalmodel/hydrodynamics/diffraction/cli.py
     symbol: convert_aqwa
     line: 126
@@ -13098,17 +13098,17 @@ families:
     - {issue: 2107, affected: not_checked, evidence: 'tests/hydrodynamics/diffraction/test_aqwa_parser.py:L19-L257'}
   - path: &af8b6445fd6 tests/hydrodynamics/diffraction/test_aqwa_runner.py
     symbol: _patch_extract
-    line: 706
+    line: 703
     kind: reader
     what: *a7503bcdb06
     signals: *a721041d87f
     relation: test_helper
     module: tests
-    file_sha256: 4093b8e52af1e79c75e5055a8d104ff683b0a78d3d40ae1b42ebc921b1d99cb5
+    file_sha256: b446ab7aba5b1d88c288c8a5c4bbc998a2ef343fae129675057419bdb5d8c126
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'tests/hydrodynamics/diffraction/test_aqwa_runner.py:L706-L712'
+      evidence: 'tests/hydrodynamics/diffraction/test_aqwa_runner.py:L703-L709'
     body_sha256: 59be650d52e156eae86fe595e815adad3e6a8586dc1575050a5fb0404cc727ed
   - path: tests/hydrodynamics/diffraction/test_matrix_unit_completeness.py
     symbol: _fake_diffraction
@@ -13640,23 +13640,23 @@ families:
     body_sha256: 460be9202293655f8568fcfd47b368dd6d6dc8e317324b9cb53a522c8573a827
   - path: &a655c3f9f03 src/digitalmodel/hydrodynamics/diffraction/aqwa_backend.py
     symbol: &a516e2d3534 AQWABackend._build_options
-    line: 526
+    line: 534
     kind: function
     what: *a1df6f6ab14
     signals: *a3c0cecf927
     relation: independent
     module: *a37c5301771
-    file_sha256: 010e5f0d5f765965d6e2be27e9b6f92d862e34794f4628638f5d956f33436e4c
+    file_sha256: bc281fe84464d4d457e1214719db7dcc27baae36b4feaaa050c7aaabf5c07689
     body_sha256: 58ed82d18b3aca29711261909b934312adf950b5c47139f7c53882e3813ba840
   - path: *a655c3f9f03
     symbol: AQWABackend.build_deck2
-    line: 633
+    line: 641
     kind: function
     what: *a1df6f6ab14
     signals: *a1913a0a2f4
     relation: independent
     module: *a37c5301771
-    file_sha256: 010e5f0d5f765965d6e2be27e9b6f92d862e34794f4628638f5d956f33436e4c
+    file_sha256: bc281fe84464d4d457e1214719db7dcc27baae36b4feaaa050c7aaabf5c07689
     body_sha256: d2900ef908826a60e51d597b4b3f7b49837d75182fdd1aa449724dd1b7bab1c4
   - path: *a2a48750ade
     symbol: SolverOptions._migrate_irregular_frequency_fields
@@ -25330,24 +25330,24 @@ families:
     body_sha256: f56fd31f30c10c74e11dc94039a4f30f137822e8dc4101e57bd50957f82395c0
   - path: &a9d6a95c19f src/digitalmodel/hydrodynamics/diffraction/aqwa_batch_runner.py
     symbol: &a4170351eaa AQWABatchRunner._run_parallel
-    line: 158
+    line: 165
     kind: function
     what: *a5d0238fa9b
     signals: *a53b704c3ea
     relation: independent
     module: *a37c5301771
-    file_sha256: d65fe651fdfb3cbf2f8872a928e643edccc48fba1848c189666c02c002549408
+    file_sha256: d1069b417a815d945d5836e3c1dcea51b83233852e70fc8b3934e2d3922ddeaf
     body_sha256: 57545e6643c82a917666e71241b2de9b3e57688ccd118d0490b1784f0689a1df
   - path: *a9d6a95c19f
     symbol: &a3ca5bab168 AQWABatchRunner._process_single_job
-    line: 171
+    line: 178
     kind: function
     what: *a5d0238fa9b
     signals: *a89bab1ad0e
     relation: independent
     module: *a37c5301771
-    file_sha256: d65fe651fdfb3cbf2f8872a928e643edccc48fba1848c189666c02c002549408
-    body_sha256: 2c7677bce1ded40e7115a7c5e567e5c6f31dc56a4dd7bbddcc1eb4a79959412e
+    file_sha256: d1069b417a815d945d5836e3c1dcea51b83233852e70fc8b3934e2d3922ddeaf
+    body_sha256: ba1075c735370e6a3783cc3dac54a6cb3dc636f6795c086bae14c7df93b167b3
   - path: &a8cf3eb3548 src/digitalmodel/hydrodynamics/diffraction/orcawave_batch_runner.py
     symbol: OrcaWaveBatchRunner._process_single_job
     line: 171
@@ -25851,13 +25851,13 @@ families:
     body_sha256: adea4f235591cd6cdd473e2fd04089671bf8e4761bb1385235c5e7f0c3874560
   - path: *af8b6445fd6
     symbol: _run_solver_success
-    line: 695
+    line: 692
     kind: function
     what: *a7503bcdb06
     signals: *a53b704c3ea
     relation: test_helper
     module: tests
-    file_sha256: 4093b8e52af1e79c75e5055a8d104ff683b0a78d3d40ae1b42ebc921b1d99cb5
+    file_sha256: b446ab7aba5b1d88c288c8a5c4bbc998a2ef343fae129675057419bdb5d8c126
     body_sha256: 4eeebdc24ac7138c7ee5231fbe27a771fc56836f0ef37c9595b23db944833229
   - path: *aeb6d3cd099
     symbol: test_models_validate_and_reproduce
@@ -30245,52 +30245,52 @@ rejected_candidates:
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *a655c3f9f03
   symbol: AQWABackend._make_filename
-  line: 328
+  line: 336
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *a655c3f9f03
   symbol: AQWABackend._resolve_mesh_path
-  line: 334
+  line: 342
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *a655c3f9f03
   symbol: AQWABackend._load_mesh
-  line: 343
+  line: 351
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *a655c3f9f03
   symbol: AQWABackend._parse_gdf
-  line: 476
+  line: 484
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: *a655c3f9f03
   symbol: AQWABackend.build_deck0
-  line: 493
+  line: 501
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *a655c3f9f03
   symbol: *a516e2d3534
-  line: 526
+  line: 534
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *a655c3f9f03
   symbol: AQWABackend._build_ah1_option
-  line: 537
+  line: 545
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *a655c3f9f03
   symbol: AQWABackend.build_deck2
-  line: 633
+  line: 641
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *a655c3f9f03
   symbol: AQWABackend.build_deck5
-  line: 818
+  line: 834
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *a655c3f9f03
   symbol: AQWABackend.build_deck6
-  line: 953
+  line: 969
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *a9d6a95c19f
@@ -30315,57 +30315,57 @@ rejected_candidates:
   families: *a4e9ab42df0
 - path: *a9d6a95c19f
   symbol: AQWABatchRunner.run
-  line: 142
+  line: 146
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *a9d6a95c19f
   symbol: AQWABatchRunner._run_sequential
-  line: 152
+  line: 159
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *a9d6a95c19f
   symbol: *a4170351eaa
-  line: 158
+  line: 165
   reason: *a0957e52299
   families: [*a453a1f09d6]
 - path: *a9d6a95c19f
   symbol: *a3ca5bab168
-  line: 171
+  line: 178
   reason: *a0957e52299
   families: *acfbf4d8720
 - path: *a9d6a95c19f
   symbol: AQWABatchRunner._run_solver
-  line: 230
+  line: 233
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *a9d6a95c19f
   symbol: AQWABatchRunner._extract_results
-  line: 240
+  line: 243
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *a9d6a95c19f
   symbol: AQWABatchRunner._validate_results
-  line: 270
+  line: 273
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: *a9d6a95c19f
   symbol: AQWABatchRunner._build_report
-  line: 312
+  line: 315
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *a9d6a95c19f
   symbol: AQWABatchRunner.export_report
-  line: 339
+  line: 342
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: *a9d6a95c19f
   symbol: run_aqwa_batch
-  line: 371
+  line: 374
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *a9d6a95c19f
   symbol: run_aqwa_batch_from_specs
-  line: 378
+  line: 381
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *a7492f6ee8b
@@ -30380,37 +30380,37 @@ rejected_candidates:
   families: *a4e9ab42df0
 - path: *a7492f6ee8b
   symbol: *a68a40f9091
-  line: 240
+  line: 238
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *a7492f6ee8b
   symbol: *a932db7b5f2
-  line: 313
+  line: 311
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *a7492f6ee8b
   symbol: *ab1eb1ba66f
-  line: 351
+  line: 349
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *a7492f6ee8b
   symbol: *a99e3430df6
-  line: 385
+  line: 383
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *a7492f6ee8b
   symbol: *a7697964d46
-  line: 439
+  line: 435
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *a7492f6ee8b
   symbol: *ae45d0182cb
-  line: 482
+  line: 469
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *a7492f6ee8b
   symbol: convert_aqwa_results
-  line: 547
+  line: 529
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: &a3c32e7066b src/digitalmodel/hydrodynamics/diffraction/aqwa_deck_basis.py
@@ -30420,12 +30420,12 @@ rejected_candidates:
   families: *a4e9ab42df0
 - path: *a3c32e7066b
   symbol: read_aqwa_basis
-  line: 322
+  line: 320
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *a3c32e7066b
   symbol: read_aqwa_basis
-  line: 322
+  line: 320
   reason: *a3f2430ac9e
   families: [*a453a1f09d6]
 - path: *af596d56e68
@@ -30435,37 +30435,37 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf, *a453a1f09d6]
 - path: *af596d56e68
   symbol: AQWALISParser.parse_all
-  line: 474
+  line: 345
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *af596d56e68
   symbol: parse_aqwa_lis_file
-  line: 632
+  line: 517
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *af596d56e68
   symbol: extract_aqwa_frequencies
-  line: 663
+  line: 548
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *af596d56e68
   symbol: extract_aqwa_headings
-  line: 669
+  line: 554
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *af596d56e68
   symbol: extract_aqwa_added_mass
-  line: 675
+  line: 560
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *af596d56e68
   symbol: extract_aqwa_damping
-  line: 681
+  line: 566
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *af596d56e68
   symbol: extract_aqwa_raos
-  line: 687
+  line: 572
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *aa0ce050d00
@@ -30500,57 +30500,57 @@ rejected_candidates:
   families: *a4e9ab42df0
 - path: *ac38e8cfa4f
   symbol: AQWARunner.execute
-  line: 394
+  line: 403
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *ac38e8cfa4f
   symbol: AQWARunner._extract_and_validate
-  line: 541
+  line: 561
   reason: *a0957e52299
   families: [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
 - path: *ac38e8cfa4f
   symbol: AQWARunner._run_validation
-  line: 584
+  line: 604
   reason: *a0957e52299
   families: [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
 - path: *ac38e8cfa4f
   symbol: AQWARunner._apply_strict_mode
-  line: 615
+  line: 635
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *ac38e8cfa4f
   symbol: AQWARunner._mark_validation_skipped
-  line: 642
+  line: 662
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: *ac38e8cfa4f
   symbol: AQWARunner._detect_executable
-  line: 656
+  line: 676
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *ac38e8cfa4f
   symbol: AQWARunner._copy_mesh_files
-  line: 748
+  line: 772
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *ac38e8cfa4f
   symbol: AQWARunner._invoke_solver
-  line: 811
+  line: 835
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *ac38e8cfa4f
   symbol: AQWARunner._detect_aqwa_error
-  line: 880
+  line: 904
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *ac38e8cfa4f
   symbol: AQWARunner._derive_spec_name
-  line: 991
+  line: 1022
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *ac38e8cfa4f
   symbol: run_aqwa
-  line: 1007
+  line: 1038
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: &a4a4243e3a0 src/digitalmodel/hydrodynamics/diffraction/batch_processor.py
@@ -30559,7 +30559,7 @@ rejected_candidates:
   families: [*ada1ca9f368]
 - path: *a4a4243e3a0
   symbol: BatchProcessor._process_aqwa
-  line: 206
+  line: 211
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_input_comparison.py
@@ -34542,47 +34542,47 @@ rejected_candidates:
   families: *a4e9ab42df0
 - path: *af8b6445fd6
   symbol: TestAQWARunnerExecute
-  line: 269
+  line: 267
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *af8b6445fd6
   symbol: TestAQWARunnerRun
-  line: 405
+  line: 403
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *af8b6445fd6
   symbol: TestAQWARunnerDetectExecutable
-  line: 478
+  line: 475
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *af8b6445fd6
   symbol: TestRunAqwaConvenience
-  line: 571
+  line: 568
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *af8b6445fd6
   symbol: TestAQWARunResultContract611
-  line: 617
+  line: 614
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *af8b6445fd6
   symbol: TestAQWARunConfigValidationToggles
-  line: 649
+  line: 646
   reason: *a0957e52299
   families: [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
 - path: *af8b6445fd6
   symbol: TestAQWASkippedWiring
-  line: 663
+  line: 660
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *af8b6445fd6
   symbol: TestAQWAExtractionAndValidation
-  line: 715
+  line: 712
   reason: *a0957e52299
   families: [*ada1ca9f368, *a7fa80f5c67, *a453a1f09d6]
 - path: *af8b6445fd6
   symbol: TestAQWAStrictMode
-  line: 758
+  line: 755
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: &adf3991aade tests/hydrodynamics/diffraction/test_batch_processor.py
@@ -34842,7 +34842,7 @@ rejected_candidates:
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: *af6474d170e
   symbol: TestCLIConvertSpec
-  line: 218
+  line: 216
   reason: *a0957e52299
   families: [*ada1ca9f368, *a453a1f09d6]
 - path: tests/hydrodynamics/diffraction/test_spec_converter_mesh_preflight.py
@@ -40277,7 +40277,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a655c3f9f03
   symbol: AQWABackend._expand_headings_for_aqwa
-  line: 923
+  line: 939
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -40368,7 +40368,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_correlation.py
   symbol: build_raw_rao_data_html
-  line: 327
+  line: 328
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -44246,14 +44246,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac38e8cfa4f
   symbol: AQWARunner._validate_mesh_references
-  line: 782
+  line: 806
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_abscissa.py
   symbol: _validated_abscissa
-  line: 320
+  line: 322
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -50392,7 +50392,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/aqwa_deck_writer.py
   symbol: write_ocimf_blocks
-  line: 124
+  line: 128
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -54830,14 +54830,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a655c3f9f03
   symbol: AQWABackend._resolve_water_depth
-  line: 912
+  line: 928
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a655c3f9f03
   symbol: AQWABackend._expand_headings_for_aqwa
-  line: 923
+  line: 939
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -54914,7 +54914,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac38e8cfa4f
   symbol: AQWARunner._solver_command
-  line: 530
+  line: 550
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -54928,14 +54928,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_abscissa.py
   symbol: order_solver_data
-  line: 147
+  line: 165
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_dof_tables.py
   symbol: _build_solver_column_table
-  line: 77
+  line: 78
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -54956,14 +54956,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_rao_helpers.py
   symbol: get_solver_style
-  line: 32
+  line: 69
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/benchmark_rao_helpers.py
   symbol: add_solver_traces
-  line: 125
+  line: 160
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -62271,7 +62271,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/aqwa_backend.py
   symbol: AQWABackend._resolve_water_depth
-  line: 912
+  line: 928
   families:
   - linear-wave-kinematics
   disposition: needs_review
@@ -62285,7 +62285,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/aqwa_runner.py
   symbol: AQWARunner._spec_water_depth
-  line: 633
+  line: 653
   families:
   - linear-wave-kinematics
   disposition: needs_review

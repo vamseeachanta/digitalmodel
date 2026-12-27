@@ -7,6 +7,7 @@ import numpy as np
 
 from digitalmodel.hydrodynamics.diffraction.benchmark_abscissa import (
     AbscissaGapError, AbscissaOrderError, AbscissaOverlapError, InsufficientSampling,
+    numeric_samples,
 )
 from digitalmodel.hydrodynamics.diffraction.benchmark_matrix_alignment import align_matrix_sets
 
@@ -32,12 +33,12 @@ def matrix_diagnostic(first, second, first_axis, second_axis, config=None):
     def collection(axis, values):
         if axis is None:
             raise AbscissaOrderError("explicit frequency axes are required")
-        axis = np.asarray(axis, dtype=float)
-        values = np.asarray(values, dtype=float)
+        axis = numeric_samples(axis)
+        values = numeric_samples(values)
         if axis.ndim != 1 or values.shape != (axis.size, 6, 6):
             raise AbscissaOrderError("matrix samples must match a six-DOF axis")
         return SimpleNamespace(
-            frequencies=SimpleNamespace(values=axis, count=axis.size),
+            frequencies=SimpleNamespace(values=axis, count=axis.size, unit="rad/s"),
             matrices=[SimpleNamespace(frequency=f, matrix=m) for f, m in zip(axis, values)],
         )
 

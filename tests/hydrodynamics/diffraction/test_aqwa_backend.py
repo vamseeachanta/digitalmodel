@@ -201,8 +201,7 @@ class TestWaterDepthMapping:
 
         spec = _load_fpso_turret_spec()
         backend = AQWABackend()
-        result_path = backend.generate_single(spec, tmp_path)
-        content = result_path.read_text()
+        content = "\n".join(backend.build_deck5(spec))
 
         dpth_lines = [
             line for line in content.splitlines() if "DPTH" in line
@@ -480,7 +479,14 @@ class TestMassInertiaDeck:
 
 
 class TestMultiBodySpec:
-    """Test multi-body spec generates correct structure count."""
+    """Individual card builders cannot establish a multi-body layout."""
+
+    def test_refuse_multiple_bodies(self, tmp_path):
+        from digitalmodel.hydrodynamics.diffraction.aqwa_backend import AQWABackend
+
+        with pytest.raises(ValueError, match="single body"):
+            AQWABackend().generate_single(_load_fpso_turret_spec(), tmp_path)
+        assert not list(tmp_path.glob("*.dat"))
 
     def test_multi_body_structure_count(self, tmp_path: Path):
         """FPSO turret spec with 2 bodies generates 2 STRC markers."""
@@ -488,8 +494,8 @@ class TestMultiBodySpec:
 
         spec = _load_fpso_turret_spec()
         backend = AQWABackend()
-        result_path = backend.generate_single(spec, tmp_path)
-        content = result_path.read_text()
+        backend._spec_dir = spec._source_dir
+        content = "\n".join(backend.build_deck1(spec))
 
         strc_lines = [
             line for line in content.splitlines() if "STRC" in line
@@ -504,8 +510,7 @@ class TestMultiBodySpec:
 
         spec = _load_fpso_turret_spec()
         backend = AQWABackend()
-        result_path = backend.generate_single(spec, tmp_path)
-        content = result_path.read_text()
+        content = "\n".join(backend.build_deck3(spec))
 
         # Should contain mass for both FPSO (250000000) and turret (5000000)
         found_fpso_mass = False
@@ -913,3 +918,33 @@ class TestAH1Option:
         backend = AQWABackend()
         cards = backend.build_deck0(default_spec)
         assert not any("OPTIONS AHD1" in c for c in cards)
+
+
+@pytest.mark.parametrize("case", ["length_units", "fixed_dofs", "100 frequencies", "41 headings"])
+def test_unrepresentable_deck(case, tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.aqwa_backend import AQWABackend
+
+    spec = _load_ship_spec()
+    if case == "length_units":
+        spec.vessel.geometry.length_units = "mm"
+    elif case == "fixed_dofs":
+        spec.vessel.fixed_dofs = ["heave"]
+    elif case == "100 frequencies":
+        spec.frequencies.values = [0.1 + i * 0.02 for i in range(101)]
+    else:
+        spec.vessel.geometry.symmetry = "none"
+        spec.wave_headings.values = list(range(0, 181, 5))
+    with pytest.raises(ValueError, match=case):
+        AQWABackend().generate_single(spec, tmp_path)
+
+
+def test_parallel_axis_at_mass_node():
+    from digitalmodel.hydrodynamics.diffraction.aqwa_backend import AQWABackend
+
+    inertia = _load_semisub_spec().vessel.inertia
+    inertia.inertia_tensor_origin = 'body_origin'
+    inertia.mass = 8200
+    inertia.centre_of_gravity = [0, 0, -0.5]
+    inertia.inertia_tensor = dict(Ixx=6050, Iyy=14050, Izz=13000)
+    # Parallel-axis shift m*z² = 2050 kg m² on the two transverse axes.
+    assert AQWABackend._compute_inertia(inertia) == (4000, 12000, 13000, 0, 0, 0)

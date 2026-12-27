@@ -14,6 +14,7 @@ vessel:
   inertia:
     mass: 13473000.0
     centre_of_gravity: [0.0, 0.0, -13.46]
+    inertia_tensor_origin: centre_of_mass
     inertia_tensor:
       Ixx: 6.827e9
       Iyy: 6.827e9

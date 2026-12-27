@@ -304,15 +304,10 @@ def generate_dof_observations(
             f"{dof_name} response -- review recommended.</p>"
         )
 
-    if mag_corr > 0.999:
+    if mag_corr > 0.99:
         lines.append(
-            "<p>Amplitude curves are virtually identical "
-            f"(r={mag_corr:.4f}).</p>"
-        )
-    elif mag_corr > 0.99:
-        lines.append(
-            f"<p>Amplitude agreement is excellent (r={mag_corr:.4f}), "
-            f"with max diff of {max_mag_diff:.4g} {unit}.</p>"
+            f"<p>Amplitude correlation is excellent (r={mag_corr:.4f}). "
+            f"Maximum difference is {max_mag_diff:.4g} {unit}.</p>"
         )
     elif mag_corr > 0.95:
         lines.append(
@@ -330,9 +325,7 @@ def generate_dof_observations(
     if not phase_diff_at_visible_heading and max_phase_diff > 20:
         lines.append(
             f"<p>Max phase difference of {max_phase_diff:.1f}&deg; "
-            "occurs at a heading omitted from the plot (negligible "
-            "response). Displayed headings show good phase "
-            "agreement.</p>"
+            "occurs at a heading omitted from the plot.</p>"
         )
     elif max_phase_diff > 90 and not all(
         value is not None and math.isfinite(value)

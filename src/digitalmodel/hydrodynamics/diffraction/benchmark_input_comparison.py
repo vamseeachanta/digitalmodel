@@ -58,10 +58,16 @@ def summarize_semantic_equivalence(
     match_count = sem_data.get("match_count", 0)
     cosmetic_count = sem_data.get("cosmetic_count", 0)
     convention_count = sem_data.get("convention_count", 0)
-    significant_count = sem_data.get("significant_count", 0)
+    significant_diffs = [
+        diff for diff in diffs if diff.get("level") == "significant"
+        or diff.get("category") in ("physics_significant", "solver_mode_significant")
+    ]
+    significant_count = max(
+        len(significant_diffs), sem_data.get("significant_count", 0),
+        taxonomy_counter["physics_significant"] + taxonomy_counter["solver_mode_significant"],
+    )
     total = match_count + cosmetic_count + convention_count + significant_count
 
-    significant_diffs = [d for d in diffs if d.get("level") == "significant"]
     convention_diffs = [d for d in diffs if d.get("level") == "convention"]
     cosmetic_diffs = [d for d in diffs if d.get("level") == "cosmetic"]
 
@@ -201,7 +207,7 @@ def build_input_comparison_html(
             elif source == "_raw_phase":
                 val = meta.get(
                     "raw_phase_convention",
-                    "ISO 6954 (lead)" if dr.analysis_tool == "AQWA"
+                    "AQWA (lag)" if dr.analysis_tool == "AQWA"
                     else "Orcina (lag)",
                 )
             elif source == "_norm_phase":
@@ -305,7 +311,10 @@ def build_semantic_equivalence_html(
     taxonomy_counts = summary["taxonomy_counts"]
     total = summary["total"]
 
-    if sig_count == 0:
+    if total == 0 and not (summary["convention_diffs"] or summary["cosmetic_diffs"]):
+        badge_color = "#7f8c8d"
+        badge_text = "NOT ESTABLISHED"
+    elif sig_count == 0:
         badge_color = "#27ae60"
         badge_text = "EQUIVALENT"
     elif sig_count <= 5:
@@ -453,8 +462,8 @@ def build_semantic_equivalence_html(
                 rows += (
                     f"<tr>"
                     f"<td><code>{html_mod.escape(d['key'])}</code></td>"
-                    f"<td>{html_mod.escape(d['owd'])}</td>"
-                    f"<td>{html_mod.escape(d['spec'])}</td>"
+                    f"<td>{html_mod.escape(str(d['owd']))}</td>"
+                    f"<td>{html_mod.escape(str(d['spec']))}</td>"
                     f"<td style='color:#777;font-style:italic;'>"
                     f"{comment}</td>"
                     f"</tr>"

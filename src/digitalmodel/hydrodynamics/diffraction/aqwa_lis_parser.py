@@ -174,6 +174,16 @@ class AQWALISParser:
             offset += len(line)
         return rest if page_boundary is None else rest[:page_boundary]
 
+    @staticmethod
+    def _coefficient_rows(table_text):
+        for line in table_text.splitlines():
+            if not re.match(r"^\s*[\d.]+\s+[\d.]+\s+", line) or "E" not in line.upper():
+                continue
+            fields = line.split()
+            if len(fields) != 14:
+                raise ValueError("Expected twelve coefficients on one AQWA row")
+            yield float(fields[1]), [float(v) for v in fields[2:]]
+
     def parse_added_mass_table(self) -> Dict[float, np.ndarray]:
         """
         Parse added mass table from .LIS file.
@@ -190,24 +200,8 @@ class AQWALISParser:
 
         table_text = self._table_span(section_marker)
 
-        # Pattern for data rows: period, freq, then 12 matrix values in scientific notation
-        # Format: " 62.83   0.100  1.95E+06  2.60E+07  1.80E+08..."
-        # Must contain 'E' to distinguish from divider lines
-        pattern = r'^\s+([\d.]+)\s+([\d.]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)'
-
         added_mass_dict = {}
-
-        for match in re.finditer(pattern, table_text, re.MULTILINE):
-            # Check if line contains scientific notation (E format)
-            line = match.group(0)
-            if 'E' not in line.upper():
-                continue
-
-            freq = float(match.group(2))
-
-            # Extract 12 coefficients: M11, M22, M33, M44, M55, M66, M13, M15, M24, M26, M35, M46
-            coeffs = [float(match.group(i)) for i in range(3, 15)]
-
+        for freq, coeffs in self._coefficient_rows(table_text):
             # Build 6x6 symmetric matrix
             matrix = np.zeros((6, 6))
 
@@ -252,22 +246,8 @@ class AQWALISParser:
 
         table_text = self._table_span(section_marker)
 
-        # Same pattern as added mass - must contain scientific notation
-        pattern = r'^\s+([\d.]+)\s+([\d.]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)\s+([\d.E+-]+)'
-
         damping_dict = {}
-
-        for match in re.finditer(pattern, table_text, re.MULTILINE):
-            # Check if line contains scientific notation (E format)
-            line = match.group(0)
-            if 'E' not in line.upper():
-                continue
-
-            freq = float(match.group(2))
-
-            # Extract 12 coefficients: C11, C22, C33, C44, C55, C66, C13, C15, C24, C26, C35, C46
-            coeffs = [float(match.group(i)) for i in range(3, 15)]
-
+        for freq, coeffs in self._coefficient_rows(table_text):
             # Build 6x6 symmetric matrix
             matrix = np.zeros((6, 6))
 
@@ -328,140 +308,31 @@ class AQWALISParser:
         # Repeated displacement titles continue the current heading below.
         table_text = "\n".join(self._table_span(section_marker, pos) for pos in positions)
 
-        # Pattern for RAO data rows
-        # AQWA format: Direction is only listed once per heading group!
-        # First row: "  22.00   0.286   -180.00    0.8926  -90.20..."
-        # Next rows: "  19.00   0.331              0.8277  -90.29..." (no direction!)
-
-        # Pattern for row WITH direction
-        pattern_with_dir = r'\s+([\d.]+)\s+([\d.]+)\s+([-\d.]+)\s+' + \
-                           r'([\d.]+)\s+([-\d.]+)\s+' + \
-                           r'([\d.]+)\s+([-\d.]+)\s+' + \
-                           r'([\d.]+)\s+([-\d.]+)\s+' + \
-                           r'([\d.]+)\s+([-\d.]+)\s+' + \
-                           r'([\d.]+)\s+([-\d.]+)\s+' + \
-                           r'([\d.]+)\s+([-\d.]+)'
-
-        # Pattern for row WITHOUT direction (just period, freq, then RAOs)
-        pattern_no_dir = r'\s+([\d.]+)\s+([\d.]+)\s+' + \
-                         r'([\d.]+)\s+([-\d.]+)\s+' + \
-                         r'([\d.]+)\s+([-\d.]+)\s+' + \
-                         r'([\d.]+)\s+([-\d.]+)\s+' + \
-                         r'([\d.]+)\s+([-\d.]+)\s+' + \
-                         r'([\d.]+)\s+([-\d.]+)\s+' + \
-                         r'([\d.]+)\s+([-\d.]+)'
-
         rao_dict = {}
         current_heading = None
-
-        # Split into lines for sequential processing
-        lines = table_text.split('\n')
-        logger.info(f"Processing {len(lines)} lines from displacement RAO sections")
-
-        matched_with_dir = 0
-        matched_no_dir = 0
-        skipped_lines = 0
-        unmatched_data_lines = []
-
-        for line in lines:
-            # Skip header/separator/page number lines
-            stripped = line.strip()
-            if not stripped or '---' in line or 'PERIOD' in line or 'SECS' in line:
-                skipped_lines += 1
+        dofs = ("surge", "sway", "heave", "roll", "pitch", "yaw")
+        for line in table_text.splitlines():
+            if not re.match(r"^\s*[\d.]+\s+[\d.]+\s+", line):
                 continue
-
-            # Skip page numbers (lines with just a single digit or small number)
-            if stripped.isdigit() and len(stripped) <= 3:
-                skipped_lines += 1
-                continue
-
-            # Try pattern WITH direction first
-            match = re.match(pattern_with_dir, line)
-            if match:
-                period = float(match.group(1))
-                freq = float(match.group(2))
-                heading = float(match.group(3))
-
-                # Sanity checks. A rejected direction row is not skipped
-                # (D1-01): its continuation rows carry no direction and would
-                # otherwise be attributed to the previous heading.
-                if not (0.01 < freq < 100 and -180 <= heading <= 180):
-                    raise ValueError(
-                        "RAO direction row outside the accepted range "
-                        f"(0.01 < frequency < 100, -180 <= heading <= 180): "
-                        f"frequency={freq}, heading={heading}; "
-                        f"line: {line.strip()[:100]!r}"
-                    )
-
-                current_heading = heading  # Update current heading
-
-                # Extract RAO data
-                x_amp, x_phase = float(match.group(4)), float(match.group(5))
-                y_amp, y_phase = float(match.group(6)), float(match.group(7))
-                z_amp, z_phase = float(match.group(8)), float(match.group(9))
-                rx_amp, rx_phase = float(match.group(10)), float(match.group(11))
-                ry_amp, ry_phase = float(match.group(12)), float(match.group(13))
-                rz_amp, rz_phase = float(match.group(14)), float(match.group(15))
-
-                # Store in dictionary
-                key = (freq, current_heading)
-                rao_dict[key] = {
-                    'surge': (x_amp, x_phase),
-                    'sway': (y_amp, y_phase),
-                    'heave': (z_amp, z_phase),
-                    'roll': (rx_amp, rx_phase),
-                    'pitch': (ry_amp, ry_phase),
-                    'yaw': (rz_amp, rz_phase)
-                }
-                matched_with_dir += 1
-
-            else:
-                # Try pattern WITHOUT direction (use current_heading)
-                match = re.match(pattern_no_dir, line)
-                if match and current_heading is not None:
-                    period = float(match.group(1))
-                    freq = float(match.group(2))
-
-                    # Sanity check
-                    if not (0.01 < freq < 100):
-                        continue
-
-                    # Extract RAO data
-                    x_amp, x_phase = float(match.group(3)), float(match.group(4))
-                    y_amp, y_phase = float(match.group(5)), float(match.group(6))
-                    z_amp, z_phase = float(match.group(7)), float(match.group(8))
-                    rx_amp, rx_phase = float(match.group(9)), float(match.group(10))
-                    ry_amp, ry_phase = float(match.group(11)), float(match.group(12))
-                    rz_amp, rz_phase = float(match.group(13)), float(match.group(14))
-
-                    # Store in dictionary with current heading
-                    key = (freq, current_heading)
-                    rao_dict[key] = {
-                        'surge': (x_amp, x_phase),
-                        'sway': (y_amp, y_phase),
-                        'heave': (z_amp, z_phase),
-                        'roll': (rx_amp, rx_phase),
-                        'pitch': (ry_amp, ry_phase),
-                        'yaw': (rz_amp, rz_phase)
-                    }
-                    matched_no_dir += 1
-                else:
-                    # Check if this looks like a data line that we failed to match
-                    if stripped and stripped[0].isdigit():
-                        unmatched_data_lines.append(line[:100])
+            fields = line.split()
+            if len(fields) not in (14, 15):
+                raise ValueError(f"Incomplete RAO row: {line!r}")
+            values = [float(field) for field in fields]
+            if not np.isfinite(values).all():
+                raise ValueError(f"Nonfinite RAO row: {line!r}")
+            freq = values[1]
+            if len(values) == 15:
+                current_heading = values[2]
+            if current_heading is None or not (0.01 < freq < 100 and -180 <= current_heading <= 180):
+                raise ValueError(f"RAO direction row outside the accepted range: {line!r}")
+            key = (freq, current_heading)
+            if key in rao_dict:
+                raise ValueError(f"Ambiguous repeated RAO row at {key}")
+            pairs = values[-12:]
+            rao_dict[key] = dict(zip(dofs, zip(pairs[::2], pairs[1::2])))
 
         if not rao_dict:
             raise ValueError("No valid RAO data found")
-
-        logger.info(f"Parsed {matched_with_dir} lines with direction, {matched_no_dir} without direction")
-        logger.info(f"Skipped {skipped_lines} header/blank lines from {len(lines)} total lines")
-
-        if unmatched_data_lines:
-            logger.warning(f"Found {len(unmatched_data_lines)} data-like lines that didn't match patterns:")
-            for i, unmatched in enumerate(unmatched_data_lines[:5]):  # Show first 5
-                logger.warning(f"  Unmatched line {i+1}: {unmatched}")
-
-        logger.info(f"Parsed RAO data for {len(rao_dict)} frequency-heading combinations")
 
         return rao_dict
 
@@ -518,10 +389,24 @@ class AQWALISParser:
                 "expected_frequency_count and expected_frequencies_rad_s declarations "
                 f"disagree: {expected_frequency_count} against {len(declared_frequencies)}")
 
+        # The coefficient reader has no structure selector or unit converter.
+        structures = re.findall(
+            r"\bSTRUCTURE\s+(?:NO\.?|NUMBER)?\s*[:=#]?\s*(\d+)\b", self.content, re.I)
+        names = re.findall(r"STRUCTURE NAME\s*[:=]\s*(.+)", self.content, re.I)
+        if len(set(structures)) > 1 or len(set(names)) > 1:
+            raise ValueError("Multiple structures in AQWA listing")
+        for units in re.findall(r"(?:UNIT SYSTEM|WATER DENSITY)\s*[:=](.*)", self.content, re.I):
+            if re.search(r"\b(?:tonnes?|tons?|t|lb[sf]?|ft|slug[s]?|kn|mm|cm)\b", units, re.I):
+                raise ValueError("Unsupported non-SI AQWA listing units")
+
         logger.info(f"Parsing AQWA .LIS file: {self.lis_file.name}")
 
         try:
             frequencies, periods = self.extract_frequencies_and_periods()
+            for freq, period in zip(frequencies, periods):
+                # Half a printed place in T (0.01 s) and omega (0.001 rad/s).
+                if abs(period*freq - 2*np.pi) > 0.005*freq + 0.0005*period + 0.005*0.0005:
+                    raise ValueError(f"Inconsistent period {period} s at {freq} rad/s")
             if (expected_frequency_count is not None
                     and len(frequencies) != expected_frequency_count):
                 raise ValueError(

@@ -192,9 +192,7 @@ class AQWAConverter:
         damping = self._build_damping_set(damping_data, water_depth)
 
         notes = (
-            "Converted from AQWA analysis results. The sign of the sway-roll "
-            "terms M24/M42 of added mass and damping is reversed; this is an "
-            "empirical match to a barge benchmark, not a validated convention."
+            "AQWA phase lags and matrix signs, including M24/M42, are preserved."
         )
         if self.deck_check is not None:
             notes += " " + describe_deck_check(self.deck_check) + "."
@@ -406,14 +404,12 @@ class AQWAConverter:
         for dof in DOF:
             dof_name = dof.name.lower()
             if dof_name in rao_data:
-                # Normalize from ISO 6954 (phase lead: A*cos(wt+phi))
-                # to Orcina convention (phase lag: A*cos(wt-phi))
-                # Fix: phi_Orcina = -phi_ISO
-                normalized_phase = -rao_data[dof_name]['phase']
+                # AQWA Theory Manual 2025 R2, p. 17 and Orcina RAO checklist
+                # both describe positive phase as a lag.
                 component = RAOComponent(
                     dof=dof,
                     magnitude=rao_data[dof_name]['magnitude'],
-                    phase=normalized_phase,
+                    phase=rao_data[dof_name]['phase'],
                     frequencies=frequencies,
                     headings=headings,
                     unit=""  # Will be set by __post_init__
@@ -449,17 +445,8 @@ class AQWAConverter:
 
         matrices = []
         for freq, matrix_data in zip(am_data['frequencies'], am_data['matrices']):
-            # Negate Sway-Roll coupling (M24/M42) to match OrcaWave convention.
-            # Empirically determined from barge benchmark data: AQWA produces
-            # negative M24 values where OrcaWave produces positive.
-            # Only M24/M42 is corrected — other roll-coupling terms (M14, M34,
-            # M46) are near-zero for the barge geometry and cannot be verified.
-            # TODO: Validate against AQWA Theory Manual Section 4.3.
-            corrected = matrix_data.copy()
-            corrected[1, 3] = -corrected[1, 3]  # M24 (Sway-Roll)
-            corrected[3, 1] = -corrected[3, 1]  # M42 (Roll-Sway)
             matrix = HydrodynamicMatrix(
-                matrix=corrected,
+                matrix=matrix_data.copy(),
                 frequency=freq,
                 matrix_type="added_mass",
                 units=self._get_added_mass_units(),
@@ -492,13 +479,8 @@ class AQWAConverter:
 
         matrices = []
         for freq, matrix_data in zip(damp_data['frequencies'], damp_data['matrices']):
-            # Negate Sway-Roll coupling (M24/M42) — same convention fix as
-            # added mass. See _build_added_mass_set docstring for rationale.
-            corrected = matrix_data.copy()
-            corrected[1, 3] = -corrected[1, 3]  # M24 (Sway-Roll)
-            corrected[3, 1] = -corrected[3, 1]  # M42 (Roll-Sway)
             matrix = HydrodynamicMatrix(
-                matrix=corrected,
+                matrix=matrix_data.copy(),
                 frequency=freq,
                 matrix_type="damping",
                 units=self._get_damping_units(),

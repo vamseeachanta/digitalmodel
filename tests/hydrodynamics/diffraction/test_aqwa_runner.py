@@ -239,9 +239,8 @@ class TestAQWARunnerPrepare:
         spec = _load_spec(fpso_turret_spec_path)
         config = AQWARunConfig(output_dir=tmp_path, dry_run=True)
         runner = AQWARunner(config)
-        result = runner.prepare(spec)
-        assert result.input_file is not None
-        assert result.input_file.exists()
+        with pytest.raises(ValueError, match="single body"):
+            runner.prepare(spec)
 
     def test_prepare_multibody_copies_all_meshes(
         self, fpso_turret_spec_path, tmp_path
@@ -251,8 +250,7 @@ class TestAQWARunnerPrepare:
             output_dir=tmp_path, dry_run=True, copy_mesh_files=True,
         )
         runner = AQWARunner(config)
-        result = runner.prepare(spec, spec_path=fpso_turret_spec_path)
-        assert len(result.mesh_files) >= 2
+        assert len(runner._copy_mesh_files(spec, tmp_path, fpso_turret_spec_path.parent)) >= 2
 
     def test_prepare_stores_output_dir(self, ship_raos_spec_path, tmp_path):
         spec = _load_spec(ship_raos_spec_path)
@@ -426,9 +424,8 @@ class TestAQWARunnerRun:
         spec = _load_spec(fpso_turret_spec_path)
         config = AQWARunConfig(output_dir=tmp_path, dry_run=True)
         runner = AQWARunner(config)
-        result = runner.run(spec)
-        assert result.status == AQWARunStatus.DRY_RUN
-        assert result.input_file is not None
+        with pytest.raises(ValueError, match="single body"):
+            runner.run(spec)
 
     def test_run_stores_result_property(self, ship_raos_spec_path, tmp_path):
         spec = _load_spec(ship_raos_spec_path)
@@ -849,12 +846,13 @@ class TestAQWAMeshCopyCollisions5004:
         runner = AQWARunner(
             AQWARunConfig(output_dir=out, dry_run=True, copy_mesh_files=True)
         )
-        result = runner.prepare(spec, spec_path=spec_path)
+        out.mkdir(exist_ok=True)
+        meshes = runner._copy_mesh_files(spec, out, spec_path.parent)
 
-        assert [p.name for p in result.mesh_files] == ["mesh.gdf", "mesh_2.gdf"]
+        assert [p.name for p in meshes] == ["mesh.gdf", "mesh_2.gdf"]
         assert (out / "mesh.gdf").read_bytes() == content_a
         assert (out / "mesh_2.gdf").read_bytes() == content_b
-        assert result.error_message is None
+        assert not runner._validate_mesh_references(spec, out, spec_path.parent)
 
     def test_same_source_for_two_bodies_is_copied_once(
         self, fpso_turret_spec_path, tmp_path
@@ -870,11 +868,12 @@ class TestAQWAMeshCopyCollisions5004:
         runner = AQWARunner(
             AQWARunConfig(output_dir=out, dry_run=True, copy_mesh_files=True)
         )
-        result = runner.prepare(spec, spec_path=spec_path)
+        out.mkdir(exist_ok=True)
+        meshes = runner._copy_mesh_files(spec, out, spec_path.parent)
 
-        assert result.mesh_files == [out / "mesh.gdf", out / "mesh.gdf"]
+        assert meshes == [out / "mesh.gdf", out / "mesh.gdf"]
         assert sorted(p.name for p in out.glob("*.gdf")) == ["mesh.gdf"]
-        assert result.error_message is None
+        assert not runner._validate_mesh_references(spec, out, spec_path.parent)
 
     def test_source_inside_output_dir_is_not_overwritten(
         self, fpso_turret_spec_path, tmp_path
@@ -893,12 +892,13 @@ class TestAQWAMeshCopyCollisions5004:
         runner = AQWARunner(
             AQWARunConfig(output_dir=out, dry_run=True, copy_mesh_files=True)
         )
-        result = runner.prepare(spec, spec_path=spec_path)
+        out.mkdir(exist_ok=True)
+        meshes = runner._copy_mesh_files(spec, out, spec_path.parent)
 
         assert (out / "mesh.gdf").read_bytes() == gdf
         assert (out / "mesh_2.gdf").read_bytes() == gdf + b"\n"
-        assert [p.name for p in result.mesh_files] == ["mesh_2.gdf", "mesh.gdf"]
-        assert result.error_message is None
+        assert [p.name for p in meshes] == ["mesh_2.gdf", "mesh.gdf"]
+        assert not runner._validate_mesh_references(spec, out, spec_path.parent)
 
     def test_validation_checks_claimed_names(
         self, fpso_turret_spec_path, tmp_path
@@ -914,7 +914,8 @@ class TestAQWAMeshCopyCollisions5004:
         runner = AQWARunner(
             AQWARunConfig(output_dir=out, dry_run=True, copy_mesh_files=True)
         )
-        runner.prepare(spec, spec_path=spec_path)
+        out.mkdir(exist_ok=True)
+        runner._copy_mesh_files(spec, out, spec_path.parent)
         (out / "mesh_2.gdf").unlink()
 
         # On main the check looked only for ``mesh.gdf`` and passed here.
@@ -923,3 +924,47 @@ class TestAQWAMeshCopyCollisions5004:
         assert len(warnings) == 1
         assert "mesh_2.gdf" in warnings[0]
         assert "Turret" in warnings[0]
+
+
+def test_recent_unchanged_listing(tmp_path, ship_raos_spec_path):
+    runner = AQWARunner(AQWARunConfig(output_dir=tmp_path, validation_strict=True))
+    prepared = runner.prepare(_load_spec(ship_raos_spec_path))
+    prepared.input_file.with_suffix(".LIS").write_text("old")
+    with patch.object(runner, "_detect_executable", return_value=Path("aqwa.exe")), \
+            patch.object(runner, "_invoke_solver", return_value=(0, "", "")):
+        result = runner.execute()
+    assert result.status == AQWARunStatus.FAILED and result.lis_file is None
+
+
+def test_retry_clears_results(tmp_path, ship_raos_spec_path, dense_diffraction_results):
+    runner = AQWARunner(AQWARunConfig(output_dir=tmp_path))
+    runner.prepare(_load_spec(ship_raos_spec_path))
+    with _patch_extract(AQWAExtractionResult(success=True, results=dense_diffraction_results)):
+        assert _run_solver_success(runner).validation_verdict == "PASS"
+    with patch.object(runner, "_detect_executable", return_value=Path("aqwa.exe")), \
+            patch.object(runner, "_invoke_solver", return_value=(1, "", "")):
+        result = runner.execute()
+    assert result.status == AQWARunStatus.FAILED
+    assert result.diffraction_results is result.validation_report is result.validation_report_path is None
+
+
+@pytest.mark.parametrize("local", [True, False])
+def test_deck_mesh_collision(tmp_path, ship_raos_spec_path, local):
+    out = tmp_path / "run"
+    out.mkdir()
+    spec = _load_spec(ship_raos_spec_path)
+    spec.metadata.project = "run"
+    mesh = (out if local else tmp_path) / "run.dat"
+    mesh.write_bytes(b"source mesh")
+    spec.vessel.geometry.mesh_file = str(mesh)
+    runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+    if local:
+        with pytest.raises(ValueError, match="overwrite"):
+            runner.prepare(spec)
+    else:
+        with patch.object(runner, "_generate_input_file", return_value=out / "run.dat"):
+            (out / "run.dat").write_bytes(b"deck")
+            result = runner.prepare(spec)
+        assert result.input_file.read_bytes() == b"deck"
+        assert result.mesh_files[0].read_bytes() == b"source mesh"
+    assert mesh.read_bytes() == b"source mesh"

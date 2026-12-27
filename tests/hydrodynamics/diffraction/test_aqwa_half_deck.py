@@ -292,6 +292,13 @@ def test_none_decks_match_base_bytes_and_half_builds_repeat(tmp_path, fixture):
     for resolved, digest in enumerate(_NONE_DIGESTS[fixture]):
         backend = AQWABackend()
         backend._spec_dir = fixtures if resolved else None
+        if len(spec.get_bodies()) == 2:
+            with pytest.raises(ValueError, match="single body"):
+                backend._assemble_all_decks(spec)
+            assert backend.build_deck7(spec)[-4:] == [
+                "          WFS1", " END", "          WFS2", " END",
+            ]
+            continue
         if not resolved:
             with pytest.raises(ValueError, match="loaded and verified"):
                 backend._assemble_all_decks(spec)
@@ -299,10 +306,6 @@ def test_none_decks_match_base_bytes_and_half_builds_repeat(tmp_path, fixture):
         first = ("\r\n".join(backend._assemble_all_decks(spec)) + "\r\n").encode()
         second = ("\r\n".join(backend._assemble_all_decks(spec)) + "\r\n").encode()
         assert first == second
-        if len(spec.get_bodies()) == 2:
-            assert backend.build_deck7(spec)[-4:] == [
-                "          WFS1", " END", "          WFS2", " END",
-            ]
         assert hashlib.sha256(first).hexdigest() == digest, (
             "Rebuild and inspect with: python -m pytest "
             "tests/hydrodynamics/diffraction/test_aqwa_half_deck.py "

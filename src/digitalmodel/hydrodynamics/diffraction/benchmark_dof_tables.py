@@ -15,9 +15,9 @@ import numpy as np
 from digitalmodel.hydrodynamics.diffraction.benchmark_helpers import (
     _AMPLITUDE_UNITS,
 )
-from digitalmodel.hydrodynamics.diffraction.output_schemas import (
-    DOF,
-    RAOComponent,
+from digitalmodel.hydrodynamics.diffraction.output_schemas import DOF
+from digitalmodel.hydrodynamics.diffraction.benchmark_rao_helpers import (
+    heading_column, report_component,
 )
 
 
@@ -31,11 +31,11 @@ def _compute_dof_amplitude_rows(
     dof_name = dof.name.lower()
     rows: List[Dict[str, Any]] = []
     for solver in solver_names:
-        comp: RAOComponent = getattr(
-            solver_results[solver].raos, dof_name,
-        )
+        comp = report_component(solver_results[solver], dof_name)
         periods = comp.frequencies.periods
-        for hi in h_indices:
+        reference = getattr(solver_results[solver_names[0]].raos, dof_name)
+        for index in h_indices:
+            hi = heading_column(comp, reference.headings.values[index])
             mag = comp.magnitude[:, hi]
             peak_idx = int(np.argmax(mag))
             rows.append({
@@ -43,7 +43,7 @@ def _compute_dof_amplitude_rows(
                 "solver": solver,
                 "peak_amp": f"{mag[peak_idx]:.4g}",
                 "peak_period": f"{periods[peak_idx]:.2f}",
-                "long_period_amp": f"{mag[0]:.4g}",
+                "long_period_amp": f"{mag[np.argmax(periods)]:.4g}",
             })
     return rows
 
@@ -58,18 +58,19 @@ def _compute_dof_phase_rows(
     dof_name = dof.name.lower()
     rows: List[Dict[str, Any]] = []
     for solver in solver_names:
-        comp: RAOComponent = getattr(
-            solver_results[solver].raos, dof_name,
-        )
-        for hi in h_indices:
+        comp = report_component(solver_results[solver], dof_name)
+        reference = getattr(solver_results[solver_names[0]].raos, dof_name)
+        for index in h_indices:
+            hi = heading_column(comp, reference.headings.values[index])
             mag = comp.magnitude[:, hi]
             phase = comp.phase[:, hi]
             peak_idx = int(np.argmax(mag))
             rows.append({
                 "heading": f"{comp.headings.values[hi]:.0f}",
                 "solver": solver,
-                "phase_at_peak": f"{float(phase[peak_idx]):.1f}",
-                "long_period_phase": f"{float(phase[0]):.1f}",
+                "phase_at_peak": (f"{phase[peak_idx]:.1f}" if np.isfinite(mag).all()
+                                  and mag[peak_idx] > 0 and np.isfinite(phase[peak_idx]) else "unavailable"),
+                "long_period_phase": f"{float(phase[np.argmax(comp.frequencies.periods)]):.1f}",
             })
     return rows
 

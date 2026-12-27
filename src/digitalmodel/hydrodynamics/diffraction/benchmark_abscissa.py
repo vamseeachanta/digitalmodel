@@ -144,9 +144,27 @@ class InsufficientSampling:
 AlignmentResult = AlignedResponses | InsufficientSampling
 
 
+def numeric_samples(values: ArrayLike) -> NDArray[np.float64]:
+    """Check before coercion since mixed lists promote booleans to numbers."""
+    if not isinstance(values, np.ndarray) or values.dtype.kind in "bO":
+        if any(isinstance(v, (bool, np.bool_)) for v in np.asarray(values, dtype=object).flat):
+            raise AbscissaOrderError("Boolean samples are not measurements")
+    return np.asarray(values, dtype=float)
+
+
+def _response_samples(magnitude, phase_degrees, count):
+    mag = numeric_samples(magnitude)
+    phase = numeric_samples(phase_degrees)
+    if not mag.ndim or not mag.size or mag.shape != phase.shape or mag.shape[0] != count:
+        raise AbscissaOrderError("magnitude and phase must share the frequency leading dimension")
+    if not np.isfinite(mag).all() or not np.isfinite(phase).all() or np.any(mag < 0):
+        raise AbscissaOrderError("Expected finite phase and finite nonnegative magnitude")
+    return mag, phase
+
+
 def order_solver_data(frequencies: ArrayLike, raos: ArrayLike) -> OrderedSolverData:
     """Sort frequencies and their RAO rows together at ingestion."""
-    frequency_array = np.asarray(frequencies, dtype=float)
+    frequency_array = numeric_samples(frequencies)
     rao_array = np.asarray(raos)
     if frequency_array.ndim != 1:
         raise ValueError("frequencies must be one-dimensional")
@@ -212,16 +230,8 @@ def interpolate_complex_response(
 ) -> ComplexResponse:
     """Interpolate real and imaginary transfer-function components."""
     source = _validated_abscissa(frequencies, "source")
-    target = np.asarray(evaluation_grid, dtype=float)
-    magnitude_array = np.asarray(magnitude, dtype=float)
-    phase_array = np.asarray(phase_degrees, dtype=float)
-    if (
-        magnitude_array.shape != phase_array.shape
-        or magnitude_array.shape[0] != source.size
-    ):
-        raise ValueError(
-            "magnitude and phase must share the frequency leading dimension"
-        )
+    target = numeric_samples(evaluation_grid)
+    magnitude_array, phase_array = _response_samples(magnitude, phase_degrees, source.size)
     if target.ndim != 1 or np.any(target < source[0]) or np.any(target > source[-1]):
         raise ValueError("evaluation grid must remain inside the source abscissa")
 
@@ -305,20 +315,12 @@ def _response_on_grid(
     if not np.array_equal(frequencies, grid):
         return interpolate_complex_response(frequencies, magnitude, phase_degrees, grid)
 
-    magnitude_array = np.asarray(magnitude, dtype=float)
-    phase_array = np.asarray(phase_degrees, dtype=float)
-    if (
-        magnitude_array.shape != phase_array.shape
-        or magnitude_array.shape[0] != grid.size
-    ):
-        raise ValueError(
-            "magnitude and phase must share the frequency leading dimension"
-        )
+    magnitude_array, phase_array = _response_samples(magnitude, phase_degrees, grid.size)
     return ComplexResponse(magnitude_array.copy(), phase_array.copy())
 
 
 def _validated_abscissa(values: ArrayLike, label: str) -> NDArray[np.float64]:
-    array = np.asarray(values, dtype=float)
+    array = numeric_samples(values)
     if array.ndim != 1 or array.size < 2 or not np.all(np.isfinite(array)):
         raise AbscissaOrderError(f"{label} abscissa must be strictly increasing")
     if np.any(np.diff(array) <= 0.0):

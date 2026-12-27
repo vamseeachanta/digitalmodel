@@ -164,3 +164,47 @@ def test_long_constants_stay_readable(tmp_path):
 def test_no_heading_extrapolation():
     with pytest.raises(ValueError):
         write_ocimf_blocks(replace(BARGE, headings_deg=(181,)), **HULL)
+
+
+def test_impossible_principal_moments():
+    with pytest.raises(ValueError, match="triangle"):
+        write_decks_3_4_5(replace(BARGE, inertia=(1e9, 0, 0, 2e9, 0, 4e9)))
+
+
+def test_mass_property_groups_are_not_nodes(tmp_path):
+    deck = tmp_path / "mass.dat"
+    deck.write_text(
+        "          COOR\n     198000                  2         0         5\n"
+        "     1   20                 30         0        -4\n END\n"
+        "          ELM1\n     1PMAS        19(1)(98000)(10)(20)\n END\n"
+        "          MATE\n     1             9 1.0\n     1            10 8200\n END\n"
+        "          GEOM\n     1PMAS        20" + "".join(f"{x:10}" for x in BARGE.inertia)
+        + "\n     1PMAS        21" + f"{1:10}" * 6 + "\n END\n"
+    )
+    b = read_aqwa_basis(deck)
+    assert (b.cog_node, b.centre_of_gravity) == (98000, (2, 0, 5))
+    assert (b.mass, b.inertia) == (8200, BARGE.inertia)
+
+
+def test_trailing_dot_exponent(tmp_path):
+    deck = tmp_path / "power.dat"
+    deck.write_text("          MATE\n     1         98000 1.E+07\n END\n      DPTH 6.D+01\n")
+    b = read_aqwa_basis(deck)
+    assert (b.mass, b.water_depth) == (10_000_000, 60)
+
+
+def test_waterline_by_body(tmp_path):
+    deck = tmp_path / "lines.dat"
+    deck.write_text("          ELM1\n      ZLWL (8)\n END\n          ELM2\n      ZLWL (2)\n END\n")
+    assert read_aqwa_basis(deck, structure=1).waterline_z == 8
+
+
+def test_generated_grid_and_direction_list(tmp_path):
+    from math import pi
+
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n     1HRTZ    0    3       0.1       0.3\n"
+                    "     1DIRN    1    3         0        45        90\n END\n")
+    b = read_aqwa_basis(deck)
+    assert b.frequencies_rad_s == pytest.approx([2*pi*f for f in (0.1, 0.2, 0.3)])
+    assert b.headings_deg == (0, 45, 90)

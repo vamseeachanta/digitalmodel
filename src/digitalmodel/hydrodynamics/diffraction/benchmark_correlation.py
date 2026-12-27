@@ -29,6 +29,7 @@ from digitalmodel.hydrodynamics.diffraction.benchmark_helpers import (
 )
 from digitalmodel.hydrodynamics.diffraction.benchmark_rao_plots import (
     add_solver_traces,
+    report_component,
     apply_layout,
     get_heading_indices,
     get_significant_heading_indices,
@@ -209,7 +210,7 @@ def build_hydro_coefficients_html(
         '<h2 id="hydro-coefficients">Hydrodynamic Coefficients</h2>'
         "<p>Pairwise correlation of frequency-dependent added-mass "
         "and radiation-damping matrices (6&times;6 DOF). Values "
-        "near 1.000 indicate identical coefficients. Cells marked "
+        "near 1.000 indicate strong positive correlation. Magnitudes can differ. Cells marked "
         "<em>n/a</em> had nothing to compare; cells marked "
         "<em>refused</em> had something and could not be compared.</p>",
     ]
@@ -341,61 +342,28 @@ def build_raw_rao_data_html(
         dof_cap = dof.name.capitalize()
         unit = _AMPLITUDE_UNITS[dof]
 
-        first_comp: RAOComponent = getattr(
-            solver_results[solver_names[0]].raos, dof_name,
-        )
-        h_indices = get_heading_indices(first_comp, headings)
-        periods = first_comp.frequencies.periods
-
-        parts.append(
-            f"<details><summary><strong>{dof_cap}</strong> "
-            f"({len(periods)} freq &times; {len(h_indices)} hdg)"
-            f"</summary>"
-        )
-
-        tbl: List[str] = ['<div style="overflow-x:auto;">'
-                          '<table class="solver-table">']
-        tbl.append("<tr><th>T (s)</th>")
-        for hi in h_indices:
-            hdg_val = first_comp.headings.values[hi]
-            for solver in solver_names:
-                short = (
-                    solver.split("(")[-1].rstrip(")")
-                    if "(" in solver else solver
-                )
-                tbl.append(
-                    f"<th>{hdg_val:.0f}&deg; {short}<br>"
-                    f"Mag ({unit})</th>"
-                    f"<th>{hdg_val:.0f}&deg; {short}<br>"
-                    f"Phase (&deg;)</th>"
-                )
-        tbl.append("</tr>")
-
-        n_freq = min(len(periods), 100)
-        for fi in range(n_freq):
-            tbl.append(f"<tr><td>{periods[fi]:.4f}</td>")
+        parts.append(f"<details><summary><strong>{dof_cap}</strong></summary>")
+        # Keep every solver on its own measured grid, including unmatched rows.
+        for solver in solver_names:
+            comp = report_component(solver_results[solver], dof_name)
+            h_indices = get_heading_indices(comp, headings)
+            periods = comp.frequencies.periods
+            parts.append(f'<div style="overflow-x:auto;"><table class="solver-table">'
+                         f'<caption>{html_mod.escape(solver)}</caption><tr><th>T (s)</th>')
             for hi in h_indices:
-                for solver in solver_names:
-                    comp: RAOComponent = getattr(
-                        solver_results[solver].raos, dof_name,
-                    )
-                    mag_val = float(comp.magnitude[fi, hi])
-                    phase_val = float(comp.phase[fi, hi])
-                    tbl.append(
-                        f"<td>{mag_val:.6g}</td>"
-                        f"<td>{phase_val:.1f}</td>"
-                    )
-            tbl.append("</tr>")
-
-        if len(periods) > 100:
-            tbl.append(
-                f'<tr><td colspan="99" style="text-align:center;'
-                f'font-style:italic;">... truncated at 100 of '
-                f'{len(periods)} frequencies</td></tr>'
-            )
-
-        tbl.append("</table></div>")
-        parts.append("\n".join(tbl))
+                label = f"{comp.headings.values[hi]:.0f}&deg;"
+                parts.append(f"<th>{label} Mag ({unit})</th><th>{label} Phase (&deg;)</th>")
+            parts.append("</tr>")
+            for fi, period in enumerate(periods[:100]):
+                parts.append(f"<tr><td>{period:.4f}</td>")
+                for hi in h_indices:
+                    parts.append(f"<td>{comp.magnitude[fi, hi]:.6g}</td>"
+                                 f"<td>{comp.phase[fi, hi]:.1f}</td>")
+                parts.append("</tr>")
+            if len(periods) > 100:
+                parts.append(f'<tr><td colspan="99">... truncated at 100 of '
+                             f'{len(periods)} frequencies</td></tr>')
+            parts.append("</table></div>")
         parts.append("</details>")
 
     return "\n".join(parts)

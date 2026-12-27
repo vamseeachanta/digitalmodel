@@ -527,3 +527,20 @@ def test_d2_23_missing_dimension_gives_no_inertia(missing, displacement):
 @pytest.mark.parametrize("draft", [NAN, -12.0])
 def test_d2_23_unusable_dimension_gives_no_deck(tmp_path, draft):
     assert build_deck(_record(draft_m=draft), tmp_path) is None
+
+
+def test_aqwa_phase_is_lag(tmp_path):
+    data = _aqwa_data()
+    data["rao_data"]["heave"]["phase"][:] = 90
+    result = _convert(tmp_path, **data)
+    assert result.phase_convention == "orcina_lag"
+    assert result.raos.heave.phase[0, 0] == 90
+
+
+def test_aqwa_passive_coupling(tmp_path):
+    data = _aqwa_data()
+    u = [0, 1, 0, 1, 0, 1]
+    v = np.array([0, 1, 0, 1, 0, -1])
+    data["damping_data"]["matrices"] = [100*np.eye(6) + 400*np.outer(u, u)] * 3
+    result = _convert(tmp_path, **data)
+    assert v @ result.damping.matrices[0].matrix @ v == 700  # 100*3 + 400*1²

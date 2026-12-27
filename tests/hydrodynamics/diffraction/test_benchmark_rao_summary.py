@@ -295,3 +295,127 @@ class TestRenderHtmlWithTable:
         path = render_html_with_table(fig, summary, "phase_render", "Phase", tmp_path)
         content = path.read_text()
         assert "Phase@Peak" in content
+
+
+def _grid_results(names="AB"):
+    results = {s: _make_solver_results(s) for s in names}
+    for result in results.values():
+        for dof in DOF:
+            comp = getattr(result.raos, dof.name.lower())
+            comp.frequencies.values = np.array([0.8, 0.85, 0.9, 0.95, 1])
+            comp.frequencies.periods = 2*np.pi / comp.frequencies.values
+            comp.frequencies.count = 5
+            comp.headings.values = np.array([0., 90.])
+            comp.headings.count = 2
+            comp.magnitude = np.arange(1., 6.)[:, None] * np.ones((1, 2))
+            comp.phase = np.zeros((5, 2))
+    return results
+
+
+def test_report_rotation_units():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_correlation import build_raw_rao_data_html
+
+    results = _grid_results()
+    roll = results["B"].raos.roll
+    roll.unit = "rad/m"
+    roll.magnitude[:] = 0.01
+    html = build_raw_rao_data_html(results, list(results))
+    assert "<td>0.572958</td>" in html
+    roll.magnitude[:] = np.pi / 180
+    results["A"].raos.roll.magnitude[:] = 1
+    row = compute_amplitude_summary(results, list(results), [0])[3]["rows"][1]
+    assert float(row["peak_amp"]) == 1 and float(row["diff_pct"]) == 0
+
+
+def test_raw_grids_independent():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_correlation import build_raw_rao_data_html
+
+    results = _grid_results()
+    comp = results["B"].raos.surge
+    comp.frequencies.values = np.array([0.9, 0.925, 0.95, 1.025, 1.1])
+    comp.frequencies.periods = 2*np.pi / comp.frequencies.values
+    comp.magnitude[:, 0] = [1, 1.5, 2, 3.5, 5]
+    html = build_raw_rao_data_html(results, list(results), [0])
+    assert "<td>6.6139</td><td>2</td>" in html.replace("\n", "")
+
+
+def test_report_phase_sign():
+    results = _grid_results()
+    results["A"].phase_convention = "iso_lead"
+    results["B"].phase_convention = "orcina_lag"
+    results["A"].raos.surge.phase[:] = 60
+    results["B"].raos.surge.phase[:] = -60
+    row = compute_phase_summary(results, list(results), [0])[0]["rows"][1]
+    assert float(row["phase_diff"]) == 0
+
+
+@pytest.mark.parametrize("bad", [np.nan, 0])
+def test_no_peak_phase(bad):
+    results = _grid_results()
+    mag = results["B"].raos.surge.magnitude
+    if np.isnan(bad):
+        mag[2] = bad
+    else:
+        mag[:] = 0
+    row = compute_phase_summary(results, list(results), [0])[0]["rows"][1]
+    assert row["phase_at_peak"] == row["phase_diff"] == "unavailable"
+
+
+def test_longest_period():
+    results = _grid_results()
+    comp = results["A"].raos.surge
+    comp.frequencies.values = comp.frequencies.values[::-1]
+    comp.frequencies.periods = comp.frequencies.periods[::-1]
+    comp.phase[:, 0] = [80, 50, 20, 15, 10]
+    amp = compute_amplitude_summary(results, list(results), [0])[0]["rows"][0]
+    phase = compute_phase_summary(results, list(results), [0])[0]["rows"][0]
+    assert float(amp["long_period_amp"]) == 5 and float(phase["long_period_phase"]) == 10
+
+
+@pytest.mark.parametrize("case", ["rotation", "frequency", "heading", "axis"])
+def test_difference_coordinates(case, tmp_path, monkeypatch):
+    from digitalmodel.hydrodynamics.diffraction import benchmark_rao_plots as plots
+
+    results = _grid_results()
+    first, second = (r.raos.surge for r in results.values())
+    if case == "rotation":
+        results["B"].raos.roll.unit = "rad/m"
+        results["B"].raos.roll.magnitude *= np.pi / 180
+    elif case == "frequency":
+        second.frequencies.values = np.array([0.8, 0.825, 0.85, 0.925, 1])
+        second.frequencies.periods = 2*np.pi / second.frequencies.values
+        for comp in (first, second):
+            comp.magnitude[:, 0] = 2 * comp.frequencies.values
+    elif case == "heading":
+        first.magnitude[:, 1] = 0.2
+        second.headings.values = first.headings.values[::-1]
+        second.magnitude = first.magnitude[:, ::-1]
+    monkeypatch.setattr(plots, "save_figure", lambda fig, *args: fig)
+    fig = plots.plot_difference("A", results, list(results), tmp_path, "period", True, [0])
+    if case == "axis":
+        assert fig.layout.xaxis6.title.text == "Period (s)"
+    trace = fig.data[3 if case == "rotation" else 0]
+    assert trace.y == pytest.approx(np.zeros(5), abs=1e-12)
+
+
+def test_worst_pair_report():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+    from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import MultiSolverComparator
+
+    results = _grid_results("ABC")
+    results["C"].raos.surge.magnitude *= 2
+    report = MultiSolverComparator(results).generate_report()
+    html = build_dof_report_sections(report, results, list(results), "period", False)
+    assert "3.3166</td>" in html and "5.0000 m/m" in html
+
+
+def test_filtered_phase_report():
+    from digitalmodel.hydrodynamics.diffraction.benchmark_dof_sections import build_dof_report_sections
+    from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import MultiSolverComparator
+
+    results = _grid_results()
+    results["B"].raos.surge.phase[:] = [100, 120]
+    report = MultiSolverComparator(results).generate_report()
+    html = build_dof_report_sections(report, results, list(results), "period", False, [0])
+    assert "displayed headings 100.0&deg;" in html and "120.0 deg" in html
+    assert "good phase agreement" not in html

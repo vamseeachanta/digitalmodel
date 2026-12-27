@@ -66,7 +66,7 @@ class AQWAResultExtractor:
             return AQWAExtractionResult(
                 success=False,
                 error_message=(
-                    f"Run status is {run_result.status.value}; extraction "
+                    f"Run status is {getattr(run_result.status, 'value', run_result.status)}; extraction "
                     "requires a completed AQWA run"
                 ),
             )
@@ -94,7 +94,7 @@ class AQWAResultExtractor:
 
         try:
             converter = AQWAConverter(
-                analysis_folder=run_result.output_dir,
+                analysis_folder=Path(run_result.output_dir),
                 vessel_name=vessel_name,
                 lis_file=lis_file,
                 run_deck=self._select_deck(run_result, lis_file),
@@ -119,14 +119,14 @@ class AQWAResultExtractor:
         """Return the run's input deck, else the ``.dat`` beside the listing.
 
         The runner records ``input_file``; a relative one is resolved
-        against ``output_dir`` when it is not found as given. Raises
+        against the run directory for bare names. Raises
         ValueError when the recorded deck is missing, so a run is never
         reported as unchecked because its deck path was wrong.
         """
         if run_result.input_file is not None:
             deck = Path(run_result.input_file)
-            if not deck.is_absolute() and not deck.is_file():
-                deck = run_result.output_dir / deck
+            if deck.parent == Path('.') or (not deck.is_absolute() and not deck.is_file()):
+                deck = Path(run_result.output_dir) / deck
             if deck.suffix.casefold() == ".dat":
                 if not deck.is_file():
                     raise ValueError(f"Recorded AQWA input deck not found: {deck}")
@@ -143,13 +143,13 @@ class AQWAResultExtractor:
         known, and a single unambiguous listing is required when it is not.
         Returns ``(path, None)`` or ``(None, reason)``.
         """
-        output_dir = run_result.output_dir
+        output_dir = Path(run_result.output_dir)
         if run_result.lis_file is not None:
             # The runner captures the listing as output_dir / name, so a
             # relative output directory is already part of the path; only a
             # bare name is resolved against output_dir.
             lis_file = Path(run_result.lis_file)
-            if not lis_file.is_absolute() and not lis_file.is_file():
+            if lis_file.parent == Path('.') or (not lis_file.is_absolute() and not lis_file.is_file()):
                 lis_file = output_dir / lis_file
             if not lis_file.is_file():
                 return None, f"Captured .LIS file not found: {lis_file}"

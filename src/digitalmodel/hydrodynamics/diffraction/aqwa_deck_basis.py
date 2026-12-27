@@ -126,8 +126,6 @@ class AqwaBasis:
         return "\n".join(lines)
 
 
-_NUM = r"[-+]?\d*\.?\d+(?:[eEdD][-+]?\d+)?"
-
 #: An AQWA data record is column positional, not whitespace delimited: six
 #: columns of structure number, four of keyword, then seven fields of ten.
 #: A value that fills its field abuts the one before it -- the shipped
@@ -153,7 +151,7 @@ class AmbiguousDeck(ValueError):
 def _floats(text: str) -> list[float]:
     """Free-form numbers, for the single-value records that are not columnar."""
     out = []
-    for token in re.findall(_NUM, text):
+    for token in text.replace("(", " ").replace(")", " ").split():
         try:
             out.append(float(token.replace("d", "e").replace("D", "E")))
         except ValueError:
@@ -206,7 +204,7 @@ _BODY_KEYWORDS = frozenset({"PMAS", "FIDP", "FISK", "SSTF"})
 
 #: Records read per structure. A blank-owner one of these that no block
 #: assigns cannot be credited to a body in a multi-structure deck.
-_PER_STRUCTURE = _BODY_KEYWORDS | {"HRTZ", "DIRN"}
+_PER_STRUCTURE = _BODY_KEYWORDS | {"HRTZ", "DIRN", "ZLWL"}
 
 
 def _keyword_of(raw: str) -> str:
@@ -357,7 +355,10 @@ def read_aqwa_basis(
             f"structure={structure}"
         )
 
+    from digitalmodel.hydrodynamics.aqwa.dat_frequency import record_values
+
     mass = inertia = cog = cog_node = None
+    material = geometry = None
     depth = density = gravity = waterline = None
     unit_system = None
     freqs: list[float] = []
@@ -411,13 +412,22 @@ def read_aqwa_basis(
                 f"structure and sits in no numbered block, in a deck defining "
                 f"structures {present}; it cannot be assigned to a body")
 
-        if keyword == "PMAS" and mine and "(" not in line:
+        # AQWA Reference Manual 2025 R2, sections 6.3 and 8.3.
+        if keyword == "PMAS" and mine and "(" in line:
+            refs = re.findall(r"\(\s*(\d+)\s*\)", line)
+            if stray or len(refs) != 4 or material is not None:
+                raise AmbiguousDeck("Cannot resolve a single PMAS topology")
+            _, cog_node, material, geometry = map(int, refs)
+        elif keyword == "PMAS" and mine:
             # node, then six inertia terms, in ten-column fields.
             fields = _column_fields(raw, 7)
             if fields is not None:
                 if stray:
                     refuse()
-                cog_node = int(fields[0])
+                if geometry is not None and fields[0] != geometry:
+                    continue
+                if cog_node is None:
+                    cog_node = int(fields[0])
                 inertia = tuple(fields[1:7])
         if token == "DPTH":  # nosec B105 # Input-deck grammar keyword, not authentication data.
             v = _floats(body)
@@ -428,24 +438,23 @@ def read_aqwa_basis(
         elif token == "ACCG":  # nosec B105 # Input-deck grammar keyword, not authentication data.
             v = _floats(body)
             gravity = v[0] if v else None
-        elif token == "ZLWL":  # nosec B105 # Input-deck grammar keyword, not authentication data.
+        elif keyword == "ZLWL" and mine:  # nosec B105 # Input-deck grammar keyword, not authentication data.
             v = _floats(body)
-            waterline = v[0] if v else None
-        elif keyword in ("HRTZ", "DIRN") and mine:
-            # Two five-column index fields, then the value in columns 21-30.
-            chunk = raw[20:30].strip()
-            if chunk:
-                try:
-                    value = float(chunk.replace("d", "e").replace("D", "E"))
-                except ValueError:
-                    value = None
-                if value is not None:
-                    if stray:
-                        refuse()
+            if stray:
+                refuse()
+            waterline = v[-1] if v else None
+        elif keyword in ("HRTZ", "FREQ", "PERD", "DIRN") and mine and raw[20:].strip():
+            if stray:
+                refuse()
+            if keyword == "DIRN":
+                headings.extend(record_values(raw, len(headings)))
+            else:
+                for value in record_values(raw, len(freqs)):
                     if keyword == "HRTZ":
-                        freqs.append(2.0 * math.pi * value)
-                    else:
-                        headings.append(value)
+                        value *= 2 * math.pi
+                    elif keyword == "PERD":
+                        value = 2 * math.pi / value
+                    freqs.append(value)
         # SSTF: AQWA Reference Manual 2025 R1, section 11.7.1. Retain
         # legacy FISK readback for existing repository evidence only.
         elif keyword in ("FIDP", "FISK", "SSTF") and mine:
@@ -474,7 +483,7 @@ def read_aqwa_basis(
                     f"{keyword} record could not be read and was not applied: "
                     f"{raw.strip()!r}")
 
-    # Mass sits on a bare MATE data card: structure, node, mass. The scan stops
+    # MATE fields give structure, material group and mass. The scan stops
     # at the deck's END so it cannot run on into the next deck and take the
     # first number it finds there as a mass.
     in_mate = False
@@ -492,7 +501,7 @@ def read_aqwa_basis(
         if owner not in (None, structure):
             continue
         v = _floats(body)
-        if len(v) >= 3:
+        if len(v) >= 3 and (material is None or v[1] == material):
             mass = v[2]
             if cog_node is None:
                 cog_node = int(v[1])

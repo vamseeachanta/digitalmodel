@@ -392,3 +392,21 @@ class TestAQWABatchValidationDedup:
 
         mock_run_validation.assert_called_once()
         assert report == {"overall_status": "PASS"}
+
+
+def test_duplicate_destinations_before_write(ship_raos_spec_path, tmp_path):
+    jobs = [AQWABatchJobConfig(spec_path=tmp_path / str(i) / "spec.yml", dry_run=True)
+            for i in (1, 2)]
+    with pytest.raises(ValueError, match="Duplicate"):
+        AQWABatchRunner(AQWABatchConfig(jobs=jobs, base_output_dir=tmp_path)).run()
+    assert not (tmp_path / "spec").exists()
+
+
+def test_prepare_error_is_local(ship_raos_spec_path, tmp_path):
+    data = yaml.safe_load(ship_raos_spec_path.read_text())
+    data["frequencies"]["values"] = [0]
+    bad = tmp_path / "bad.yml"
+    bad.write_text(yaml.safe_dump(data))
+    jobs = [AQWABatchJobConfig(spec_path=p, dry_run=True) for p in (bad, ship_raos_spec_path)]
+    report = AQWABatchRunner(AQWABatchConfig(jobs=jobs, base_output_dir=tmp_path)).run()
+    assert [r.status for r in report.job_results] == ["error", "dry_run"]

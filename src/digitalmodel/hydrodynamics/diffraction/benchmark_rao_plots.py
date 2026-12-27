@@ -12,12 +12,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 # --- backward-compat re-exports from extracted sub-modules ---
 from digitalmodel.hydrodynamics.diffraction.benchmark_rao_helpers import (  # noqa: F401
     add_solver_traces,
+    aligned_heading,
+    report_component,
     apply_layout,
     get_heading_indices,
     get_significant_heading_indices,
@@ -176,7 +179,6 @@ def plot_difference(
     headings: Optional[List[float]] = None,
 ) -> Path:
     """Plot magnitude difference relative to a reference solver."""
-    from digitalmodel.hydrodynamics.diffraction.output_schemas import RAOComponent
     if reference_solver not in solver_results:
         raise ValueError(
             f"Reference solver '{reference_solver}' not found. "
@@ -197,18 +199,19 @@ def plot_difference(
 
     for row, dof in enumerate(DOF_ORDER, start=1):
         dof_name = dof.name.lower()
-        ref_comp: RAOComponent = getattr(ref_results.raos, dof_name)
+        ref_comp = report_component(ref_results, dof_name)
         h_indices = get_heading_indices(ref_comp, headings)
-        x_vals = get_x_values(ref_comp, x_axis)
 
         for si, solver in enumerate(other_solvers):
             style = get_solver_style(si)
-            comp: RAOComponent = getattr(
-                solver_results[solver].raos, dof_name,
-            )
+            comp = report_component(solver_results[solver], dof_name)
             for hi in h_indices:
                 heading_label = f"{ref_comp.headings.values[hi]:.0f}"
-                diff = comp.magnitude[:, hi] - ref_comp.magnitude[:, hi]
+                grid, reference, current, _, _ = aligned_heading(
+                    ref_comp, comp, ref_comp.headings.values[hi],
+                )
+                x_vals = grid if x_axis == "frequency" else 2 * np.pi / grid
+                diff = current - reference
                 trace_name = f"{solver} H{heading_label}"
                 fig.add_trace(
                     go.Scatter(
@@ -228,7 +231,7 @@ def plot_difference(
                 )
 
     fig.update_xaxes(
-        title_text=x_axis_label(x_axis, heading_x_axis), row=6, col=1,
+        title_text=x_axis_label(x_axis, False), row=6, col=1,
     )
     apply_layout(
         fig, f"Benchmark Difference (ref: {reference_solver})",

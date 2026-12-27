@@ -413,3 +413,88 @@ def test_shipped_example_finds_its_deck_and_checks():
     check = parse_listing_with_deck(SHIP_LIS, deck)["deck_check"]
     assert check["status"] == CHECKED
     assert (check["listed_frequency_count"], check["listed_heading_count"]) == (8, 9)
+
+
+def test_titled_structures(tmp_path):
+    deck = _deck(tmp_path, deck2=["          ELM1 Hull", " END", "          ELM2 Float", " END"],
+                 deck6=["          FDR1 Hull", *_fdr(1, FREQUENCIES, HEADINGS)[1:],
+                        "          FDR2 Float", *_fdr(2, (0.2,), HEADINGS)[1:]])
+    assert deck_layout(deck)["structures"] == [1, 2]
+    assert parse_listing_with_deck(_listing(tmp_path), deck)["deck_check"]["status"] == NOT_CHECKED
+
+
+@pytest.mark.parametrize("status", [None, "pending", AQWARunStatus.COMPLETED])
+def test_run_metadata(tmp_path, status):
+    _listing(tmp_path)
+    run = _run(str(tmp_path))
+    run.status = status
+    assert AQWAResultExtractor(water_depth=100).extract(run).success == (status == AQWARunStatus.COMPLETED)
+
+
+@pytest.mark.parametrize("name", ["RUN.LIS", "RUN.dat"])
+def test_local_run_file_wins(tmp_path, monkeypatch, name):
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / "batch"
+    folder.mkdir()
+    _listing(folder)
+    _deck(folder, name="RUN.dat")
+    (tmp_path / name).write_text("stale")
+    run = _run(folder, Path("RUN.dat"))
+    run.lis_file = Path("RUN.LIS")
+    result = AQWAResultExtractor(water_depth=100).extract(run)
+    assert result.success and result.deck_check["status"] == CHECKED
+    assert result.lis_file == folder / "RUN.LIS"
+
+
+def test_overlapping_exports(tmp_path):
+    configs = [BatchConfiguration("RUN", "aqwa", tmp_path, depth, tmp_path / "out", ["summary"])
+               for depth in (30, 75)]
+    with pytest.raises(ValueError, match="Duplicate"):
+        BatchProcessor(configs).run(parallel=False)
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("formats", [[], ["raos_csv"]])
+def test_empty_or_unknown_exports(tmp_path, formats):
+    _listing(tmp_path)
+    _deck(tmp_path)
+    config = BatchConfiguration("RUN", "aqwa", tmp_path, 30, tmp_path / "out", formats)
+    result = BatchProcessor([config]).process_configuration(config)
+    assert result.status == "error" and "export_formats" in result.error_message
+
+
+def _sample_listing(tmp_path):
+    sample = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_aqwa.lis"
+    path = tmp_path / "RUN.LIS"
+    path.write_bytes(sample.read_bytes())
+    return path
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    ("1025.00 KG/M**3", "1.025 TONNE/M**3"),
+    ("0.0010  180.00", "0.0010  NaN"),
+    ("8.30E+07", "\n1"),
+    ("20.94   0.300", "10.00   0.300"),
+])
+def test_corrupt_or_non_si_listing(tmp_path, old, new):
+    path = _sample_listing(tmp_path)
+    text = path.read_text()
+    assert old in text
+    path.write_text(text.replace(old, new, 1))
+    assert not AQWAResultExtractor(water_depth=100).extract(_run(tmp_path)).success
+
+
+def test_ambiguous_listing(tmp_path):
+    path = _sample_listing(tmp_path)
+    text = path.read_text()
+    second = text.replace("2.50E+07", "5.00E+07").replace("0.8800", "0.2200")
+    path.write_text("STRUCTURE 1\n" + text + "\nSTRUCTURE 2\n" + second)
+    assert not AQWAResultExtractor(water_depth=100).extract(_run(tmp_path)).success
+
+
+def test_complete_phase_exponent(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.aqwa_lis_parser import AQWALISParser
+
+    path = _sample_listing(tmp_path)
+    path.write_text(path.read_text().replace("-24.00", "-2.40E+01"))
+    assert AQWALISParser(path).parse_all()["raos"][0.4, 90]["yaw"][1] == -24

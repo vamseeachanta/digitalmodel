@@ -125,6 +125,11 @@ class BatchProcessor:
             print(f"\nProcessing: {config.vessel_name} ({config.source_type})")
             print("-" * 60)
 
+            supported = {"all", "vessel_type", "rao_csv", "added_mass_csv",
+                         "damping_csv", "excel", "summary"}
+            if not config.export_formats or not set(config.export_formats) <= supported:
+                raise ValueError(f"Invalid export_formats: {config.export_formats}")
+
             # Convert based on source type
             self._deck_check = None
             if config.source_type == 'aqwa':
@@ -259,6 +264,10 @@ class BatchProcessor:
         print(f"Max workers: {self.max_workers if parallel else 1}")
         print()
 
+        destinations = [(Path(c.output_dir).resolve(), c.vessel_name.casefold())
+                        for c in self.configurations]
+        if len(set(destinations)) != len(destinations):
+            raise ValueError("Duplicate vessel export destination")
         start = datetime.now()
         self.report.start_time = start.strftime("%Y-%m-%d %H:%M:%S")
 

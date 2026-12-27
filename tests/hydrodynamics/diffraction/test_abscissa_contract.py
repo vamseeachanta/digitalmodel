@@ -496,3 +496,47 @@ def test_config_nonfinite_gap_prevents_matrix_caller(value, two_identical_result
             config=_api().AbscissaConfig(max_relative_gap=value, justification="probe"),
         )
     caller.assert_not_called()
+
+
+@pytest.mark.parametrize("invalid", ["negative", "nan", "boolean axis", "boolean value", "empty"])
+def test_invalid_source_samples(invalid):
+    axis = [0.9, 0.95, 1, 1.05, 1.1]
+    other = axis.copy()
+    mag = [1, 2, 3, 2, 1]
+    if invalid in ("negative", "nan"):
+        other = [0.9, 0.95, 0.96, 1.04, 1.05, 1.1]
+        mag = [1, 2, -3 if invalid == "negative" else np.nan, 3, 2, 1]
+    elif invalid == "boolean axis":
+        other[2] = True
+    elif invalid == "boolean value":
+        mag[0] = True
+    else:
+        mag = np.empty((5, 0))
+    with pytest.raises(ValueError):
+        _api().align_responses(axis, np.ones(5), np.zeros(5), other, mag, np.zeros_like(mag))
+
+
+@pytest.mark.parametrize("boolean_axis", [True, False])
+def test_boolean_matrix_evidence(boolean_axis):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_evidence import matrix_diagnostic
+
+    axis = [0.9, 0.95, 1, 1.05, 1.1]
+    other = axis.copy()
+    matrices = np.arange(1, 6)[:, None, None] * np.eye(6)
+    values = matrices.tolist()
+    if boolean_axis:
+        other[2] = True
+    else:
+        values[0][0][0] = True
+    evidence = matrix_diagnostic(matrices, values, axis, other)
+    assert evidence["comparison_status"] == "REFUSED"
+    assert evidence["correlation"][0][0] is None
+
+
+def test_matrix_frequency_units(two_identical_results):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_matrix_alignment import align_matrix_sets
+
+    first, second = [r.added_mass for r in two_identical_results.values()]
+    second.frequencies.unit = "Hz"
+    with pytest.raises(ValueError, match="rad/s"):
+        align_matrix_sets(first, second)

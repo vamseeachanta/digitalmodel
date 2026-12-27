@@ -9,6 +9,7 @@ No circular dependencies.
 from __future__ import annotations
 
 import html
+from copy import copy
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -27,6 +28,42 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DOF,
     RAOComponent,
 )
+
+
+def report_component(result, dof_name: str) -> RAOComponent:
+    """Display rotations in deg/m and declared phases as lags without mutating data."""
+    component = copy(getattr(result.raos, dof_name))
+    if component.unit == "rad/m" and dof_name in ("roll", "pitch", "yaw"):
+        component.magnitude = np.rad2deg(component.magnitude)
+        component.unit = "deg/m"
+    if getattr(result, "phase_convention", None) == "iso_lead":
+        component.phase = -component.phase
+    return component
+
+
+def heading_column(component, heading):
+    indices = np.flatnonzero(np.isclose(component.headings.values, heading, atol=1e-6, rtol=0))
+    if len(indices) != 1:
+        raise ValueError(f"Expected one response at heading {heading} degrees")
+    return int(indices[0])
+
+
+def aligned_heading(first, second, heading):
+    """Match the physical heading before interpolating complex responses."""
+    from digitalmodel.hydrodynamics.diffraction.benchmark_abscissa import (
+        InsufficientSampling, align_responses,
+    )
+
+    i, j = heading_column(first, heading), heading_column(second, heading)
+    a, b = first.frequencies.values, second.frequencies.values
+    if np.array_equal(a, b):
+        return a, first.magnitude[:, i], second.magnitude[:, j], first.phase[:, i], second.phase[:, j]
+    aligned = align_responses(a, first.magnitude[:, i], first.phase[:, i],
+                              b, second.magnitude[:, j], second.phase[:, j])
+    if isinstance(aligned, InsufficientSampling):
+        raise ValueError("Insufficient sampling for RAO differences")
+    return (aligned.frequencies, aligned.first.magnitude, aligned.second.magnitude,
+            aligned.first.phase_degrees, aligned.second.phase_degrees)
 
 
 def get_solver_style(solver_idx: int) -> dict:
@@ -97,11 +134,10 @@ def get_significant_heading_indices(
 
     overall_peak = 0.0
     for solver in solver_names:
-        comp: RAOComponent = getattr(
-            solver_results[solver].raos, dof_name,
-        )
+        comp = report_component(solver_results[solver], dof_name)
         for hi in candidate_indices:
-            peak = float(np.max(np.abs(comp.magnitude[:, hi])))
+            column = heading_column(comp, first_comp.headings.values[hi])
+            peak = float(np.max(np.abs(comp.magnitude[:, column])))
             if peak > overall_peak:
                 overall_peak = peak
 
@@ -112,10 +148,9 @@ def get_significant_heading_indices(
     significant: List[int] = []
     for hi in candidate_indices:
         for solver in solver_names:
-            comp = getattr(
-                solver_results[solver].raos, dof_name,
-            )
-            if float(np.max(np.abs(comp.magnitude[:, hi]))) > cutoff:
+            comp = report_component(solver_results[solver], dof_name)
+            column = heading_column(comp, first_comp.headings.values[hi])
+            if float(np.max(np.abs(comp.magnitude[:, column]))) > cutoff:
                 significant.append(hi)
                 break
 
@@ -151,9 +186,7 @@ def add_solver_traces(
     if heading_x_axis:
         for si, solver in enumerate(solver_names):
             style = get_solver_style(si)
-            comp: RAOComponent = getattr(
-                solver_results[solver].raos, dof_name,
-            )
+            comp = report_component(solver_results[solver], dof_name)
             x_vals = comp.headings.values
             nfreqs = len(comp.frequencies.values)
             for fi in range(nfreqs):
@@ -185,14 +218,13 @@ def add_solver_traces(
             heading_label = f"{first_comp.headings.values[hi]:.0f}"
             for si, solver in enumerate(solver_names):
                 style = get_solver_style(si)
-                comp = getattr(
-                    solver_results[solver].raos, dof_name,
-                )
+                comp = report_component(solver_results[solver], dof_name)
+                column = heading_column(comp, first_comp.headings.values[hi])
                 x_vals = get_x_values(comp, x_axis)
                 y_vals = (
-                    comp.magnitude[:, hi]
+                    comp.magnitude[:, column]
                     if value_type == "amplitude"
-                    else comp.phase[:, hi]
+                    else comp.phase[:, column]
                 )
                 trace_name = f"{solver} H{heading_label}"
                 fig.add_trace(

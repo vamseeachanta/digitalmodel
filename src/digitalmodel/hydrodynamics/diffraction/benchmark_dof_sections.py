@@ -23,6 +23,8 @@ from digitalmodel.hydrodynamics.diffraction.benchmark_helpers import (
 )
 from digitalmodel.hydrodynamics.diffraction.benchmark_rao_plots import (
     add_solver_traces,
+    aligned_heading,
+    report_component,
     apply_layout,
     get_heading_indices,
     get_significant_heading_indices,
@@ -74,9 +76,7 @@ def _add_phase_annotations(
         x_val = max_pd_freq
 
     dof_name = dof.name.lower()
-    first_comp: RAOComponent = getattr(
-        solver_results[solver_names[0]].raos, dof_name,
-    )
+    first_comp = report_component(solver_results[solver_names[0]], dof_name)
     freq_idx = int(np.argmin(
         np.abs(first_comp.frequencies.values - max_pd_freq),
     ))
@@ -141,11 +141,6 @@ def build_dof_report_sections(
     headings: Optional[List[float]] = None,
 ) -> str:
     """Build per-DOF two-column HTML sections (text left, plot right)."""
-    pair_data = {}
-    if report.pairwise_results:
-        first_pair = next(iter(report.pairwise_results.values()))
-        pair_data = first_pair.rao_comparisons
-
     parts: List[str] = []
     for dof in DOF_ORDER:
         dof_name = dof.name.lower()
@@ -180,12 +175,18 @@ def build_dof_report_sections(
             "REFUSED": "#7f8c8d",
         }.get(consensus_level, "#999")
 
-        rao_comp = pair_data.get(dof_name)
-        mag_corr = rao_comp.magnitude_stats.correlation if rao_comp else None
-        mag_rms = rao_comp.magnitude_stats.rms_error if rao_comp else 0
-        phase_corr = rao_comp.phase_stats.correlation if rao_comp else None
-        max_mag_diff = rao_comp.max_magnitude_diff if rao_comp else 0
+        comparisons = [pair.rao_comparisons[dof_name] for pair in report.pairwise_results.values()
+                       if dof_name in pair.rao_comparisons]
+        rao_comp = max(comparisons, key=lambda c: c.max_phase_diff, default=None)
+        mag_rms = max((c.magnitude_stats.rms_error for c in comparisons), default=0)
+        max_mag_diff = max((c.max_magnitude_diff for c in comparisons), default=0)
         max_phase_diff = rao_comp.max_phase_diff if rao_comp else 0
+        mag_corr = min((c.magnitude_stats.correlation for c in comparisons
+                        if c.magnitude_stats.correlation is not None), default=None)
+        phase_corr = min((c.phase_stats.correlation for c in comparisons
+                          if c.phase_stats.correlation is not None), default=None)
+        scope = ("<caption>Worst pair per metric across all solvers</caption>"
+                 if len(comparisons) > 1 else "")
         mag_at_max_pd = (
             rao_comp.magnitude_at_max_phase_diff if rao_comp else 0
         )
@@ -303,6 +304,23 @@ def build_dof_report_sections(
                 phase_diff_at_visible_heading=pd_heading_visible,
             )
 
+        if headings is not None and not heading_x_axis and len(sig_indices) < first_comp.headings.count:
+            visible = []
+            for comparison in comparisons:
+                first = report_component(solver_results[comparison.solver_a], dof_name)
+                second = report_component(solver_results[comparison.solver_b], dof_name)
+                for hi in sig_indices:
+                    try:
+                        _, a, b, pa, pb = aligned_heading(first, second, first_comp.headings.values[hi])
+                    except ValueError:
+                        continue
+                    valid = (a > 0) & (b > 0) & np.isfinite(pa) & np.isfinite(pb)
+                    if valid.any():
+                        visible.append(np.max(np.abs((pa[valid] - pb[valid] + 180) % 360 - 180)))
+            if visible:
+                obs += f"<p>Maximum phase difference at displayed headings {max(visible):.1f}&deg;.</p>"
+            skipped_note += "<p>Heading filter applied.</p>"
+
         parts.append(f"""
 <div class="dof-section" id="dof-{dof_name}">
   <h3 class="dof-title">{dof_cap}</h3>
@@ -312,6 +330,7 @@ def build_dof_report_sections(
         {consensus_level}
       </div>
       <table class="stats-table">
+        {scope}
         <tr><th>Metric</th><th>Value</th></tr>
         <tr><td>Magnitude correlation</td><td>{format_optional_correlation(mag_corr, magnitude_quality)}</td></tr>
         <tr><td>Phase correlation</td><td>{format_optional_correlation(phase_corr, phase_quality)}</td></tr>

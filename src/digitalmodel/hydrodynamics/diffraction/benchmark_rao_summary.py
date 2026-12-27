@@ -21,8 +21,8 @@ from digitalmodel.hydrodynamics.diffraction.benchmark_rao_helpers import (
     get_heading_indices,
     get_x_values,
 )
-from digitalmodel.hydrodynamics.diffraction.output_schemas import (
-    RAOComponent,
+from digitalmodel.hydrodynamics.diffraction.benchmark_rao_helpers import (
+    report_component,
 )
 
 
@@ -69,9 +69,7 @@ def compute_amplitude_summary(
         rows: List[Dict[str, Any]] = []
         solver_peaks: Dict[str, Dict[float, float]] = {}
         for solver in solver_names:
-            comp: RAOComponent = getattr(
-                solver_results[solver].raos, dof_name,
-            )
+            comp = report_component(solver_results[solver], dof_name)
             h_indices = get_heading_indices(comp, headings)
             periods = comp.frequencies.periods
             solver_peaks[solver] = {}
@@ -86,7 +84,7 @@ def compute_amplitude_summary(
                     "solver": solver,
                     "peak_amp": f"{mag[peak_idx]:.4g}",
                     "peak_period": f"{periods[peak_idx]:.2f}",
-                    "long_period_amp": f"{mag[0]:.4g}",
+                    "long_period_amp": f"{mag[np.argmax(periods)]:.4g}",
                 })
         ref_solver = solver_names[0]
         for row in rows:
@@ -115,9 +113,7 @@ def compute_phase_summary(
         rows: List[Dict[str, Any]] = []
         solver_phase_at_peak: Dict[str, Dict[float, float]] = {}
         for solver in solver_names:
-            comp: RAOComponent = getattr(
-                solver_results[solver].raos, dof_name,
-            )
+            comp = report_component(solver_results[solver], dof_name)
             h_indices = get_heading_indices(comp, headings)
             solver_phase_at_peak[solver] = {}
             for hi in h_indices:
@@ -125,14 +121,15 @@ def compute_phase_summary(
                 phase = comp.phase[:, hi]
                 peak_idx = int(np.argmax(mag))
                 heading_val = float(comp.headings.values[hi])
-                phase_peak = float(phase[peak_idx])
+                phase_peak = (float(phase[peak_idx]) if np.isfinite(mag).all()
+                              and mag[peak_idx] > 0 else np.nan)
                 solver_phase_at_peak[solver][heading_val] = phase_peak
                 rows.append({
                     "heading": f"{heading_val:g}",
                     "_heading": heading_val,
                     "solver": solver,
-                    "phase_at_peak": f"{phase_peak:.1f}",
-                    "long_period_phase": f"{float(phase[0]):.1f}",
+                    "phase_at_peak": f"{phase_peak:.1f}" if np.isfinite(phase_peak) else UNAVAILABLE,
+                    "long_period_phase": f"{float(phase[np.argmax(comp.frequencies.periods)]):.1f}",
                 })
         ref_solver = solver_names[0]
         for row in rows:
