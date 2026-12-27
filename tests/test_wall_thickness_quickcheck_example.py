@@ -246,3 +246,167 @@ def test_from_cache_is_deterministic():
     a = module.run_from_cache()
     b = module.run_from_cache()
     assert a == b
+
+
+@pytest.mark.parametrize("key, value", [
+    ("selection", {}), ("governing_utilisation", False),
+    ("governing_utilisation", float("nan")), ("governing_utilisation", 1.2),
+    ("selected_standard_wall_in", 0.5),  # 17.475 / 25.4 rounds to 0.688.
+    ("nonstandard_minimum_wall_mm", -1), ("selected_standard_wall_mm", None),
+    ("selected_standard_wall_mm", 12.7), ("arrestor_wall_mm", 0),
+    ("pipe_wall_mm", 10), ("arrestor_length_m", False), ("additional_wall_mm", -10),
+    ("crossover_pressure_mpa", 0), ("arrestor_wall_mm", 10),
+    ("external_pressure_mpa", float("nan")), ("water_depth_m", -10),
+    ("both_inch_fields", 0.5), ("checks", {}),
+    ("collapse", False), ("collapse", 1.4), ("collapse", None), ("collapse", []),
+])
+def test_router_refuses_invalid_cached_wall_before_reporting(tmp_path, key, value):
+    from digitalmodel.structural.wall_thickness_quickcheck import WallThicknessQuickCheck
+
+    payload = json.loads(CACHE.read_text())
+    if key == "selection":
+        payload[key] = value
+    elif key == "external_pressure_mpa":
+        payload[key] = value
+    elif key == "water_depth_m":
+        payload["case"][key] = value
+    elif key == "both_inch_fields":
+        payload["selection"]["with_arrestors"]["selected_standard_wall_in"] = value
+        _load_module().find_sweep_point(payload, 17.475)["wall_thickness_in"] = value
+    elif key == "checks":
+        _load_module().find_sweep_point(payload, 17.475)["codes"][1][key] = value
+    elif key in payload["buckle_arrestor_sizing"]:
+        payload["buckle_arrestor_sizing"][key] = value
+    elif key == "collapse":
+        point = _load_module().find_sweep_point(payload, 17.475)
+        point["codes"][0]["checks"][key] = value
+    else:
+        payload["selection"]["with_arrestors"][key] = value
+    (tmp_path / "input.json").write_text(json.dumps(payload))
+    params = dict(cache="input.json", output_html="out.html",
+                  output_json="out.json", output_csv="out.csv")
+    with pytest.raises(ValueError):
+        WallThicknessQuickCheck().router({
+            "_config_dir_path": tmp_path, "wall_thickness": {"quickcheck": params},
+        })
+    assert not list(tmp_path.glob("out.*"))
+
+
+def _route(tmp_path, payload):
+    from digitalmodel.structural.wall_thickness_quickcheck import WallThicknessQuickCheck
+
+    (tmp_path / "input.json").write_text(json.dumps(payload))
+    params = dict(cache="input.json", output_html="out.html",
+                  output_json="out.json", output_csv="out.csv")
+    return WallThicknessQuickCheck().router({
+        "_config_dir_path": tmp_path, "wall_thickness": {"quickcheck": params},
+    })
+
+
+def _drop_propagation(payload, module):
+    for point in payload["sweep"]:
+        for code in point["codes"]:
+            for name in module.PROPAGATION_CHECKS[code["code_label"]]:
+                code["checks"].pop(name)
+    payload["selection"]["without_arrestors"] = module.select_standard_wall(
+        payload, include_propagation=True, nonstandard_minimum_mm=17.102,
+    )
+
+
+def _depth_2000_with_matching_pressure(payload, module):
+    payload["case"]["water_depth_m"] = 2000.0
+    pa = module.external_pressure_from_depth(2000.0)  # 1025 * 9.81 * 2000 = 20110500 Pa
+    payload["external_pressure_pa"] = round(pa, 3)
+    payload["external_pressure_mpa"] = round(pa / 1e6, 6)
+
+
+# Second-reader round 2: each mutation published a passing report before.
+ROUND2_MUTATIONS = {
+    # Engine collapse U = 1.608716 at 14.909 mm; sweep walls 15.0-17.0 mm fail.
+    "unsafe_minimum": lambda p, m: p["selection"]["with_arrestors"].update(
+        nonstandard_minimum_wall_mm=14.909),
+    # Crossover 4.848 MPa < external 15.082875 MPa.
+    "insufficient_arrestor": lambda p, m: p["buckle_arrestor_sizing"].update(
+        arrestor_wall_mm=17.475, additional_wall_mm=0, crossover_pressure_mpa=4.848),
+    "missing_propagation_checks": _drop_propagation,
+    # 1025 * 9.81 * 2000 / 1e6 = 20.1105 MPa, not the cached 15.082875 MPa.
+    "depth_only": lambda p, m: p["case"].update(water_depth_m=2000.0),
+    # Consistent pressure, but the sweep was computed at 1500 m.
+    "depth_and_pressure": _depth_2000_with_matching_pressure,
+    "pressure_pa_only": lambda p, m: p.update(external_pressure_pa=20110500.0),
+    "pressure_pa_nan": lambda p, m: p.update(external_pressure_pa=float("nan")),
+    "pressure_pa_missing": lambda p, m: p.pop("external_pressure_pa"),
+    "collapse_missing_everywhere": lambda p, m: [
+        point["codes"][0]["checks"].pop("collapse") for point in p["sweep"]],
+    "code_missing": lambda p, m: [point["codes"].pop() for point in p["sweep"]],
+    "empty_sweep": lambda p, m: p.update(sweep=[]),
+}
+
+
+@pytest.mark.parametrize("name", sorted(ROUND2_MUTATIONS))
+def test_router_refuses_round2_false_passes(tmp_path, name):
+    payload = json.loads(CACHE.read_text())
+    ROUND2_MUTATIONS[name](payload, _load_module())
+    with pytest.raises(ValueError):
+        _route(tmp_path, payload)
+    assert not list(tmp_path.glob("out.*"))
+
+
+def test_unmodified_cache_still_routes(tmp_path):
+    cfg = _route(tmp_path, json.loads(CACHE.read_text()))
+    assert cfg["wall_thickness"]["quickcheck"]["selection"]["with_arrestors"][
+        "nonstandard_minimum_wall_mm"] == 17.102
+    assert cfg["wall_thickness"]["quickcheck"]["buckle_arrestor_sizing"][
+        "crossover_pressure_mpa"] == 15.095
+
+
+def test_validator_accepts_numpy_integers_and_refuses_timedelta():
+    import numpy as np
+
+    from digitalmodel.structural.wall_thickness_quickcheck import _validate_cache
+
+    module = _load_module()
+    payload = json.loads(CACHE.read_text())
+    payload["case"]["water_depth_m"] = np.int32(1500)
+    _validate_cache(payload, module)
+    for bad in (np.timedelta64(15), np.True_, None, "15.082875", complex(15.082875, 0)):
+        payload = json.loads(CACHE.read_text())
+        payload["external_pressure_mpa"] = bad
+        with pytest.raises(ValueError):
+            _validate_cache(payload, module)
+
+
+def _digitalmodel_imports(path):
+    """Module files (not packages) a file imports by absolute ``digitalmodel`` imports, at any depth."""
+    import ast
+
+    src = REPO_ROOT / "src"
+    found = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        names = []
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and (node.module or "").startswith("digitalmodel"):
+            names = [node.module] + [f"{node.module}.{alias.name}" for alias in node.names]
+        elif isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names if alias.name.startswith("digitalmodel")]
+        for name in names:
+            base = src.joinpath(*name.split("."))
+            # Package __init__ files load at collection, which the record does not see.
+            if base.with_suffix(".py").is_file():
+                found.add(base.with_suffix(".py").relative_to(REPO_ROOT).as_posix())
+    return found
+
+
+def test_workflow_source_record_matches_router_imports():
+    """The fast gate runs this workflow's reference test when a file in its record changes.
+
+    Each module the router imports must be in the record, and each ``common/``
+    module in the record must be imported by some file of the record (a stale
+    entry left ``common/_screening.py`` in place of ``common/validate.py``)."""
+    record = json.loads((REPO_ROOT / "scripts/ci/workflow_sources.json").read_text(encoding="utf-8"))
+    entry = set(record["workflows"]["wall-thickness-quickcheck"])
+    router = "src/digitalmodel/structural/wall_thickness_quickcheck.py"
+    assert router in entry
+    assert _digitalmodel_imports(REPO_ROOT / router) <= entry
+    imported = set().union(*(_digitalmodel_imports(REPO_ROOT / f) for f in entry if f.endswith(".py")))
+    stale = {f for f in entry if f.startswith("src/digitalmodel/common/") and f not in imported}
+    assert not stale, f"record lists modules nothing in it imports: {sorted(stale)}"

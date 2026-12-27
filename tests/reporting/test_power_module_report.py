@@ -213,7 +213,8 @@ def test_report_has_ten_sections_and_revision_table():
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
     assert "<b>F13, fixed in revision E.</b>" in text and "<b>F13, open.</b>" not in text
-    assert "<b>F10, fixed in revision F except PV reactive limits.</b>" in text
+    assert "<b>F10, fixed in revisions F and K.</b>" in text
+    assert "F10, fixed in revision F except PV reactive limits" not in text
     assert "<b>F7, fixed in revisions G and H.</b>" in text and "57.9 Hz" in text
     assert "<b>F10, open.</b>" not in text
     assert "<b>F14, fixed in revision J.</b>" in text and "<b>F14, open.</b>" not in text and "IAEI Magazine" in text
@@ -263,3 +264,14 @@ def test_zero_droop_replay_uses_two_1000_kw_units(monkeypatch):
     monkeypatch.setattr(dc, "parallel_load_sharing", record)
     builder().calculate()
     assert cases == [(1500, [1000, 1000])]
+
+
+def test_f10_pv_bus_past_q_max_is_held_at_the_limit():
+    held = builder().calculate()["load_flow"]["f10_q_limit"]
+    # By hand: 10 V2 (V2 - 1) = 0.3 - 0.5, so V2 = (1 + 0.92**0.5) / 2 = 0.979583 pu.
+    v2 = (1.0 + 0.92 ** 0.5) / 2.0
+    assert held["v_pu"] == pytest.approx(v2, abs=1e-9)
+    assert held["q_gen_pu"] == pytest.approx(0.3, abs=1e-9)
+    assert held["q_limit"] == "max"
+    assert held["slack_q_pu"] == pytest.approx(10.0 * (1.0 - v2), abs=1e-9)
+    assert held["q_limited_buses"] == [2]
