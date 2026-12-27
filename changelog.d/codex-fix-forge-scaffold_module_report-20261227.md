@@ -1,0 +1,1 @@
+- `scaffold_module_report` creates a draft report builder and a pytest delivery check from `report.yaml` using the shared module report kit.
