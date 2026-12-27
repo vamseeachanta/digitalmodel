@@ -32,6 +32,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
+from digitalmodel.common import validate
+
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -83,6 +85,17 @@ class SubseaProject:
     year_feed: Optional[int] = None
     year_fid: Optional[int] = None
     year_first_oil: Optional[int] = None
+
+    def __post_init__(self) -> None:
+        """Exclude invalid observations as missing, keeping other fields usable."""
+        self.water_depth_m = _opt_float(self.water_depth_m)
+        self.tieback_distance_km = _opt_float(self.tieback_distance_km)
+        self.flowline_diameter_in = _opt_float(self.flowline_diameter_in) or None
+        self.num_trees = _opt_int(self.num_trees)
+        self.num_manifolds = _opt_int(self.num_manifolds)
+        self.num_wells = _opt_int(self.num_wells)
+        if self.concept_type == "Subsea_Tieback":
+            self.concept_type = "Subsea Tieback"
 
 
 @dataclass
@@ -139,15 +152,15 @@ def load_projects(records: list[dict]) -> list[SubseaProject]:
             SubseaProject(
                 name=str(rec["name"]),
                 operator=rec.get("operator"),
-                water_depth_m=_opt_float(rec.get("water_depth_m")),
+                water_depth_m=rec.get("water_depth_m"),
                 concept_type=rec.get("concept_type"),
-                tieback_distance_km=_opt_float(rec.get("tieback_distance_km")),
-                num_wells=_opt_int(rec.get("num_wells")),
-                num_trees=_opt_int(rec.get("num_trees")),
-                num_manifolds=_opt_int(rec.get("num_manifolds")),
+                tieback_distance_km=rec.get("tieback_distance_km"),
+                num_wells=rec.get("num_wells"),
+                num_trees=rec.get("num_trees"),
+                num_manifolds=rec.get("num_manifolds"),
                 fluid_type=rec.get("fluid_type"),
                 region=rec.get("region"),
-                flowline_diameter_in=_opt_float(rec.get("flowline_diameter_in")),
+                flowline_diameter_in=rec.get("flowline_diameter_in"),
                 flowline_material=rec.get("flowline_material"),
                 layout_type=rec.get("layout_type"),
                 year_concept=_opt_int(rec.get("year_concept")),
@@ -346,14 +359,10 @@ def predict_concept_type(
             "projects list must not be empty — need benchmark data "
             "to derive probabilities."
         )
-    if water_depth <= 0:
-        raise ValueError(
-            f"water_depth must be positive, got {water_depth!r}."
-        )
-    if reservoir_size_mmbbl <= 0:
-        raise ValueError(
-            f"reservoir_size_mmbbl must be positive, got {reservoir_size_mmbbl!r}."
-        )
+    water_depth = validate.positive("water_depth", water_depth)
+    reservoir_size_mmbbl = validate.positive("reservoir_size_mmbbl", reservoir_size_mmbbl)
+    if distance_to_infra_km is not None:
+        distance_to_infra_km = validate.non_negative("distance_to_infra_km", distance_to_infra_km)
 
     # --- Step 1: Classify depth band ---
     depth_band = _classify_depth(water_depth)
@@ -574,16 +583,13 @@ def _opt_float(val) -> Optional[float]:
     if val is None:
         return None
     try:
-        return float(val)
+        number = float(val) if isinstance(val, str) else val
+        return validate.non_negative("observation", number)
     except (TypeError, ValueError):
         return None
 
 
 def _opt_int(val) -> Optional[int]:
     """Convert to int if not None.  Returns None for unparseable values."""
-    if val is None:
-        return None
-    try:
-        return int(float(val))
-    except (TypeError, ValueError):
-        return None
+    number = _opt_float(val)
+    return int(number) if number is not None and number.is_integer() else None
