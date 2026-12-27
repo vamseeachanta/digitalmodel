@@ -28,23 +28,22 @@ import math
 import os
 import re
 import warnings
-from decimal import (
-    Context,
-    Decimal,
-    DivisionByZero,
-    InvalidOperation,
-    Overflow,
-    ROUND_HALF_EVEN,
-    localcontext,
-)
+from decimal import Decimal
+from fractions import Fraction
 from typing import IO, Optional, Sequence, Union
 
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common import validate as _v
-
-from .rbi_screening import RBIParameters, cof_category, risk_band
+from .rbi_screening import (
+    RBIParameters,
+    check_risk_band_edges,
+    cof_category,
+    exact_category,
+    exact_edges,
+    exact_value,
+    risk_band,
+)
 
 REQUIRED_COLUMNS: tuple[str, ...] = (
     "asset_id", "asset_class", "condition_rating", "consequence_class",
@@ -64,23 +63,70 @@ OPTIONAL_NUMERIC_COLUMNS: tuple[str, ...] = ("age_yr", "effective_inspections")
 DEFAULT_CONDITION_EDGES: tuple[float, float, float, float] = (7.0, 6.0, 5.0, 4.0)
 
 
-def _checked_condition_edges(edges: Sequence[float]) -> tuple[float, ...]:
-    """Four finite edges in [0, 9], strictly descending, or ValueError.
+def _exact_in_scale(name: str, value: object) -> Fraction:
+    """Exact value within the 0-9 condition scale, else ValueError."""
+    exact = exact_value(name, value)
+    if not 0 <= exact <= 9:
+        raise ValueError(f"{name} must be in [0, 9], got {value!r}")
+    return exact
 
-    Empty edges mapped every rating, even 0 (failed), to PoF 1; short or
-    ascending edges gave some ratings too low a PoF category, so a bad value
-    would hide high risk.
+
+def check_condition_edges(edges: object) -> tuple[Fraction, ...]:
+    """Four finite, strictly descending edges within the 0-9 scale.
+
+    Returns the exact supplied values, so ``Decimal("4.0000000000000001")``
+    stays above a rating of 4 and ``Decimal("9.0000000000000001")`` is
+    rejected as off the scale.
     """
-    if isinstance(edges, (str, bytes)):
-        raise TypeError(f"condition_edges must be a sequence of numbers, got {edges!r}")
-    arr = _v.finite_values("condition_edges", list(edges))
-    if arr.shape != (4,):
-        raise ValueError(f"condition_edges must hold 4 edges, got {list(edges)!r}")
-    if np.any((arr < 0.0) | (arr > 9.0)):
-        raise ValueError(f"condition_edges must lie in [0, 9], got {list(edges)!r}")
-    if np.any(np.diff(arr) >= 0):
-        raise ValueError(f"condition_edges must be strictly descending, got {list(edges)!r}")
-    return tuple(float(e) for e in arr)
+    values = exact_edges("condition_edges", edges)
+    if (
+        len(values) != 4
+        or any(not 0 <= edge <= 9 for edge in values)
+        or any(a <= b for a, b in zip(values, values[1:]))
+    ):
+        raise ValueError(
+            "condition_edges must be four finite, strictly descending values "
+            f"in [0, 9], got {edges!r}"
+        )
+    return values
+
+
+def _exact_amount(name: str, value: object) -> Fraction:
+    """Exact non-negative quantity, with no float or Decimal-context rounding.
+
+    Integers (Python or NumPy) and Decimals keep their exact value; floats
+    use their shortest decimal in their own dtype, so 0.1 + 0.2 == 0.3 and
+    float32(1000000.10) is 1000000.1. Fraction arithmetic does not depend on
+    the caller's Decimal precision.
+    """
+    exact = exact_value(name, value)
+    if exact < 0:  # Decimal("-1e-400") is negative though it floats to -0.0
+        raise ValueError(f"{name} must be finite and nonnegative, got {value!r}")
+    return exact
+
+
+def _display_float(value: Fraction) -> float:
+    """Float for the display columns; a total beyond the float range is inf."""
+    try:
+        return float(value)
+    except OverflowError:
+        return math.inf
+
+
+def _missing_text(value: object) -> bool:
+    """Reject missing or non-scalar labels before conversion to text."""
+    seen = set()
+    while isinstance(value, np.ndarray) and value.ndim == 0:
+        # An object array can hold itself instead of a scalar.
+        if id(value) in seen or np.ma.is_masked(value):
+            return True
+        seen.add(id(value))
+        value = value[()]
+    if isinstance(value, (str, bytes)):
+        return not value.strip()
+    if isinstance(value, Decimal):
+        return value.is_nan()
+    return not pd.api.types.is_scalar(value) or bool(pd.isna(value))
 
 
 def condition_pof_category(
@@ -92,25 +138,25 @@ def condition_pof_category(
     >= edges[i] gives category i + 1, below the last edge 5. Fractional
     ratings (an averaged rating such as 6.5) are accepted on purpose, though
     NBI codes themselves are whole numbers.
+    The comparison uses the exact supplied rating and edges.
     """
-    checked = _checked_condition_edges(edges)
-    value = _v.in_range("condition_rating", rating, 0.0, 9.0)
-    for i, edge in enumerate(checked):
+    edges = check_condition_edges(edges)
+    value = _exact_in_scale("condition_rating", rating)
+    for i, edge in enumerate(edges):
         if value >= edge:
             return i + 1
-    return len(checked) + 1
+    return len(edges) + 1
 
 
 def _edge_steps(name: str, value: object, edges: Sequence[float]) -> int:
     """Number of ascending ``edges`` that ``value`` reaches (>=)."""
-    if isinstance(edges, (str, bytes)):
-        raise TypeError(f"{name} edges must be a sequence of numbers, got text")
-    arr = _v.non_negative_values(f"{name} edges", list(edges))
-    if arr.size == 0:
+    cutoffs = exact_edges(f"{name} edges", edges)
+    if not cutoffs:
         return 0
-    if np.any(np.diff(arr) <= 0):
-        raise ValueError(f"{name} edges must be strictly ascending, got {list(edges)}")
-    return int(np.sum(_v.non_negative(name, value) >= arr))
+    if any(edge < 0 for edge in cutoffs) or any(a >= b for a, b in zip(cutoffs, cutoffs[1:])):
+        raise ValueError(f"{name} edges must be nonnegative and strictly ascending")
+    measured = _exact_amount(name, value)
+    return sum(measured >= edge for edge in cutoffs)
 
 
 def adjusted_pof_category(
@@ -132,13 +178,10 @@ def adjusted_pof_category(
     None, text, complex and time values refused). ``base`` must be a whole
     number 1-5; edges must be non-negative and strictly ascending.
     """
-    cat = _v.in_range("pof_category", base, 1.0, 5.0)
-    if not cat.is_integer():
-        raise ValueError(f"pof_category must be a whole number 1-5, got {base!r}")
-    cat += _edge_steps("age_yr", age_yr, age_edges) if len(age_edges) else 0
-    if len(inspection_edges):
-        cat -= _edge_steps("effective_inspections", effective_inspections, inspection_edges)
-    return int(min(5.0, max(1.0, cat)))
+    cat = exact_category("pof_category", base)
+    cat += _edge_steps("age_yr", age_yr, age_edges)
+    cat -= _edge_steps("effective_inspections", effective_inspections, inspection_edges)
+    return min(5, max(1, cat))
 
 
 # read_csv's name for the Nth exact repeat of a header name X: "X.N".
@@ -248,34 +291,6 @@ def load_asset_register(
     return df
 
 
-def _missing_text(value: object) -> bool:
-    """True for None, NaN, pd.NA, NaT or blank text in a scalar cell."""
-    if isinstance(value, str):
-        return not value.strip()
-    try:
-        return bool(pd.isna(value))
-    except (TypeError, ValueError):  # array-like cell: not a scalar label
-        return False
-
-
-# Every float's shortest repr has at most 17 digits between 10**308 and
-# 10**-324, so a sum of floats spans fewer than 700 digits: 800 digits keep the
-# budget sums exact whatever decimal context the caller has set.
-_SUM_CONTEXT = Context(
-    prec=800,
-    rounding=ROUND_HALF_EVEN,
-    Emin=-999999,
-    Emax=999999,
-    traps=[InvalidOperation, DivisionByZero, Overflow],
-    flags=[],
-)
-
-
-def _exact(value: float) -> Decimal:
-    """Decimal value of a float's shortest repr: 1.1 -> Decimal('1.1')."""
-    return Decimal(repr(float(value)))
-
-
 def prioritize_backlog(
     register_df: pd.DataFrame,
     *,
@@ -294,47 +309,70 @@ def prioritize_backlog(
     asset. ``consequence_class`` must be A-E or a finite whole number 1-5
     (not a bool). ``condition_edges`` must be four finite, strictly
     descending edges in [0, 9]. ``budget=None`` funds every row; costs and
-    budget share one (caller-chosen) currency unit. The budget test sums the
-    decimal values of the costs (shortest float repr), so costs 1.1 and 2.2
-    exactly fit a budget of 3.3; the sums are exact (an 800-digit local
-    decimal context) whatever decimal context the caller has set.
+    budget share one (caller-chosen) currency unit. Exact fractions preserve
+    integers and Decimals and use each float's shortest decimal in its own
+    type, independent of the caller's Decimal context. Risk band edges must
+    be three finite, strictly ascending values.
 
     Non-empty ``age_edges`` / ``inspection_edges`` also need column
     ``age_yr`` / ``effective_inspections`` and step ``pof_category`` as in
     :func:`adjusted_pof_category`; the defaults leave the result unchanged.
     """
+    if not isinstance(register_df, pd.DataFrame):
+        raise TypeError("register_df must be a pandas DataFrame")
     needed = list(REQUIRED_COLUMNS)
     needed += ["age_yr"] if len(age_edges) else []
     needed += ["effective_inspections"] if len(inspection_edges) else []
     missing = [c for c in needed if c not in register_df.columns]
     if missing:
         raise ValueError(f"asset register is missing columns {missing}")
+    repeated = [c for c in needed if list(register_df.columns).count(c) > 1]
+    if repeated:
+        raise ValueError(f"asset register repeats columns {repeated}")
     if register_df.empty:
         raise ValueError("asset register has no rows")
-    cap = None if budget is None else _exact(_v.non_negative("budget", budget))
-    edges = _checked_condition_edges(condition_edges)
+    cap = None if budget is None else _exact_amount("budget", budget)
+    condition_edges = check_condition_edges(condition_edges)
+    check_risk_band_edges(params.risk_band_edges)
 
     rows = []
-    for index, rec in register_df.iterrows():
+    # Read every value from its own column: iterrows() builds each row as one
+    # Series, which upcasts an all-numeric row to float64 and turns the ID
+    # 2**53 + 1 into 9007199254740992.0.
+    cols = {c: register_df[c] for c in needed}
+    for pos in range(len(register_df)):
+        rec = {c: col.iloc[pos] for c, col in cols.items()}
+        # Check identity before str(): str(nan) is "nan", a real-looking ID.
         if _missing_text(rec["asset_id"]):
-            raise ValueError(f"row {index!r}: asset_id is missing, got {rec['asset_id']!r}")
+            label = register_df.index[pos]
+            raise ValueError(f"row {pos} by position, index row {label!r}: asset_id is missing")
+        # Keep the ID as given: trimming would merge "A" and " A ".
         asset = str(rec["asset_id"])
         if _missing_text(rec["asset_class"]):
-            raise ValueError(
-                f"asset {asset!r}: asset_class is missing, got {rec['asset_class']!r}"
-            )
+            raise ValueError(f"asset {asset!r}: asset_class is missing")
         try:
+            rating = _exact_in_scale("condition_rating", rec["condition_rating"])
             pof = adjusted_pof_category(
-                condition_pof_category(rec["condition_rating"], edges),
+                condition_pof_category(rec["condition_rating"], condition_edges),
                 age_yr=rec.get("age_yr"),
                 age_edges=age_edges,
                 effective_inspections=rec.get("effective_inspections"),
                 inspection_edges=inspection_edges,
             )
             cof, cof_cls = cof_category(rec["consequence_class"])
-            since = _v.non_negative("years_since_inspection", rec["years_since_inspection"])
-            interval = _v.positive("statutory_interval_yr", rec["statutory_interval_yr"])
-            cost = _v.non_negative("est_cost", rec["est_cost"])
+            since = exact_value("years_since_inspection", rec["years_since_inspection"])
+            if since < 0:
+                raise ValueError(
+                    "years_since_inspection must be finite and nonnegative, "
+                    f"got {rec['years_since_inspection']!r}"
+                )
+            interval = exact_value("statutory_interval_yr", rec["statutory_interval_yr"])
+            if interval <= 0:
+                raise ValueError(
+                    "statutory_interval_yr must be finite and positive, "
+                    f"got {rec['statutory_interval_yr']!r}"
+                )
+            amount = _exact_amount("est_cost", rec["est_cost"])
         except (TypeError, ValueError) as exc:
             raise ValueError(f"asset {asset!r}: {exc}") from exc
         score, band = risk_band(pof, cof, params)
@@ -342,37 +380,38 @@ def prioritize_backlog(
             {
                 "asset_id": asset,
                 "asset_class": rec["asset_class"],
-                "condition_rating": float(rec["condition_rating"]),
+                "condition_rating": float(rating),
                 "pof_category": pof,
                 "cof_category": cof,
                 "cof_class": cof_cls,
                 "risk_score": score,
                 "risk_band": band,
+                # Exact: Decimal("3.0000000000000001") years is overdue on 3.
                 "statutory_overdue": since > interval,
-                "years_overdue": max(0.0, since - interval),
-                "est_cost": cost,
+                "years_overdue": float(max(Fraction(0), since - interval)),
+                "est_cost": _display_float(amount),
+                "_rating": rating,
+                "_amount": amount,
             }
         )
 
-    out = (
-        pd.DataFrame(rows)
-        .sort_values(
-            ["statutory_overdue", "risk_score", "condition_rating"],
-            ascending=[False, False, True],
-            kind="mergesort",
-        )
-        .reset_index(drop=True)
-    )
-    # Exact decimal sums: in floats 1.1 + 2.2 is 3.3000000000000003 > 3.3.
-    # A local 800-digit context keeps them exact under any caller context.
-    spent, funded, cumulative = Decimal(0), [], []
-    with localcontext(_SUM_CONTEXT):
-        for cost in out["est_cost"]:
-            exact = _exact(cost)
-            fits = cap is None or spent + exact <= cap
-            spent += exact if fits else Decimal(0)
-            funded.append(fits)
-            cumulative.append(float(spent))
+    # Stable sort on the exact rating: float() ties Decimal("4.0000000000000001")
+    # with 4. Python's sort is stable, so equal keys keep register order.
+    rows.sort(key=lambda r: (not r["statutory_overdue"], -r["risk_score"], r["_rating"]))
+    # Extract classes before pandas can round mixed integers or overflow
+    # while inferring a float column. Keep the original column order.
+    classes = pd.Series([row.pop("asset_class") for row in rows], dtype=object)
+    out = pd.DataFrame(rows).drop(columns="_rating")
+    out.insert(1, "asset_class", classes)
+    # Exact running total: binary floats give 0.1 + 0.2 > 0.3 and would skip
+    # an exact fit; Decimal sums round to the caller's context precision.
+    spent, funded, cumulative = Fraction(0), [], []
+    for amount in out.pop("_amount"):
+        fits = cap is None or spent + amount <= cap
+        if fits:
+            spent += amount
+        funded.append(fits)
+        cumulative.append(_display_float(spent))
     out["funded"] = funded
     out["cumulative_funded_cost"] = cumulative
     out.insert(0, "rank", range(1, len(out) + 1))
