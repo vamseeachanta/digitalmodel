@@ -65,6 +65,10 @@ SPEC = kit.ReportSpec(
               "source revision to 63d50dde, the #8848 branch commit that holds every bound source byte; "
               "a rebind to the squash commit follows the merge. No reported value changes. F2 stays open."},
              {"revision": "H", "date": "2026-12-27", "change":
+              "Rebinds the reviewed source revision to main commit 6fb22c38 (the squash merge of #8848), "
+              "which holds every bound source byte. Revision G named 63d50dde, a #8848 branch commit "
+              "that the squash merge left off main. No reported value changes. F2 stays open."},
+             {"revision": "I", "date": "2026-12-27", "change":
               "Correct catenary sources and H3 tolerances. Retain a converged Newton solution if refinement leaves the line domain. Round transverse noise to zero."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
