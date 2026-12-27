@@ -178,6 +178,32 @@ def test_wrong_fault_value_fails_oracle():
         assert_fault_oracle(case)
 
 
+def assert_island_oracle(il):
+    """H18: least-squares ROCOF and the wrapped vector shift, by hand (revision L)."""
+    t, f = il["inputs"]["timestamps_s"], il["inputs"]["frequencies_hz"]
+    tm, fm = sum(t) / len(t), sum(f) / len(f)
+    slope = sum((a - tm) * (b - fm) for a, b in zip(t, f, strict=True)) / sum((a - tm) ** 2 for a in t)
+    assert slope == pytest.approx(-0.95, rel=1e-9)
+    assert il["rocof_hz_per_s"] == pytest.approx(slope, rel=1e-9)
+    assert il["vector_shift_deg"] == pytest.approx(20.0, abs=1e-12)
+    assert il["rocof_tripped"] is False and il["vector_shift_tripped"] is True and il["tripped"] is True
+    assert il["f15_unequal_lengths"].startswith("ValueError: timestamps and frequencies must have the same length")
+    for key in ("f16_nan_frequency", "f16_equal_times", "f16_nan_angle"):
+        assert il[key].startswith("ValueError: "), key
+
+
+def test_island_oracle_on_committed_and_replayed_results():
+    assert_island_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["island"])
+    assert_island_oracle(builder().calculate()["island"])
+
+
+def test_wrong_island_value_fails_oracle():
+    case = builder().calculate()["island"]
+    case["vector_shift_deg"] = 340.0  # the unwrapped angle
+    with pytest.raises(AssertionError):
+        assert_island_oracle(case)
+
+
 def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
@@ -213,7 +239,8 @@ def test_report_has_ten_sections_and_revision_table():
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
     assert "<b>F13, fixed in revision E.</b>" in text and "<b>F13, open.</b>" not in text
-    assert "<b>F10, fixed in revision F except PV reactive limits.</b>" in text
+    assert "<b>F10, fixed in revisions F and K.</b>" in text
+    assert "F10, fixed in revision F except PV reactive limits" not in text
     assert "<b>F7, fixed in revisions G and H.</b>" in text and "57.9 Hz" in text
     assert "<b>F10, open.</b>" not in text
     assert "<b>F14, fixed in revision J.</b>" in text and "<b>F14, open.</b>" not in text and "IAEI Magazine" in text
@@ -263,3 +290,14 @@ def test_zero_droop_replay_uses_two_1000_kw_units(monkeypatch):
     monkeypatch.setattr(dc, "parallel_load_sharing", record)
     builder().calculate()
     assert cases == [(1500, [1000, 1000])]
+
+
+def test_f10_pv_bus_past_q_max_is_held_at_the_limit():
+    held = builder().calculate()["load_flow"]["f10_q_limit"]
+    # By hand: 10 V2 (V2 - 1) = 0.3 - 0.5, so V2 = (1 + 0.92**0.5) / 2 = 0.979583 pu.
+    v2 = (1.0 + 0.92 ** 0.5) / 2.0
+    assert held["v_pu"] == pytest.approx(v2, abs=1e-9)
+    assert held["q_gen_pu"] == pytest.approx(0.3, abs=1e-9)
+    assert held["q_limit"] == "max"
+    assert held["slack_q_pu"] == pytest.approx(10.0 * (1.0 - v2), abs=1e-9)
+    assert held["q_limited_buses"] == [2]
