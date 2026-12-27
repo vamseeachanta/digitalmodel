@@ -394,3 +394,19 @@ def test_router_reports_flow_and_concentrate_from_different_areas(tmp_path):
     assert conc["area_concentrate_l"] == pytest.approx(1170.0)
     assert len(conc["warnings"]) == 1
     assert "helideck" in conc["warnings"][0] and "drill floor" in conc["warnings"][0]
+
+
+def test_proportioner_needs_full_concentrate_flow():
+    result = proportioner_check(Proportioner(100, 1500, 20, 3), 1000, 10, 3)
+    assert not result.ok and not result.concentrate_flow_ok
+    assert result.injection_rate_lpm == 30  # 3% of 1000 L/min
+
+
+@pytest.mark.parametrize("density", [math.inf, math.nan])
+def test_terminal_pressure_needs_finite_density(density):
+    args = Pump("P", 1200, 50), [PipeRun("P", "T", 10, 100)], [Terminal("T", 1000, 7)]
+    with pytest.raises(ValueError, match="density"):
+        solve_tree_network(*args, density_kg_m3=density)
+    result = solve_tree_network(*args, density_kg_m3=1000)
+    assert result.required_pump_head_m == pytest.approx(71.948, abs=0.001)
+    assert not result.pump_head_ok

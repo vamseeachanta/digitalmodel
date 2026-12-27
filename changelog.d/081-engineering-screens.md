@@ -1,0 +1,1 @@
+- Correct LNG and pipeline estimates, nozzle and plate qualification, foam demand and pump checks, and GIS station and imagery selection. Reject duplicate imagery outputs before writing.

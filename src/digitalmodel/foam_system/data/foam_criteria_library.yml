@@ -110,11 +110,10 @@ criteria:
     citation:
       standard: "SOLAS FSS Code"
       edition: "Res. MSC.98(73) as amended (2015 consolidated edition)"
-      clause: "Ch. 14 (fixed deck foam systems), para. 2.2.2.1"
+      clause: "Ch. 14 (fixed deck foam systems), para. 2.2.1.1, item 1"
       note: >
-        0.6 L/min per m2 of cargo tanks deck area. Duration basis: at least
-        20 min of foam generation for tankers fitted with an inert gas
-        installation (30 min when not fitted), same chapter.
+        Deck basis, 0.6 L/min/m2. MSC.339(91).
+        Sizing duration with inert gas is 20 min. Without it use 30 min.
 
   fss_deck_foam_largest_tank_section:
     application: >
@@ -127,14 +126,13 @@ criteria:
     citation:
       standard: "SOLAS FSS Code"
       edition: "Res. MSC.98(73) as amended (2015 consolidated edition)"
-      clause: "Ch. 14 (fixed deck foam systems), para. 2.2.2.2"
+      clause: "Ch. 14 (fixed deck foam systems), para. 2.2.1.1, item 2"
       note: >
-        6 L/min per m2 of the horizontal sectional area of the single
-        largest cargo tank. Duration basis: at least 20 min of foam
-        generation for tankers fitted with an inert gas installation
-        (30 min when not fitted), same chapter.
+        Tank section basis, 6 L/min/m2. MSC.339(91).
+        Sizing duration with inert gas is 20 min. Without it use 30 min.
 
   fss_deck_foam_largest_monitor_area:
+    minimum_flow_lpm: 1250.0
     application: >
       Tanker fixed deck foam system, rate basis 3: area protected by the
       largest monitor (area entirely forward of the monitor). Each monitor
@@ -146,12 +144,10 @@ criteria:
     citation:
       standard: "SOLAS FSS Code"
       edition: "Res. MSC.98(73) as amended (2015 consolidated edition)"
-      clause: "Ch. 14 (fixed deck foam systems), para. 2.2.2.3"
+      clause: "Ch. 14 (fixed deck foam systems), para. 2.2.1.1, item 3"
       note: >
-        3 L/min per m2 of the area protected by the largest monitor, with a
-        minimum monitor capacity of 1250 L/min. Duration basis: at least
-        20 min of foam generation for tankers fitted with an inert gas
-        installation (30 min when not fitted), same chapter.
+        Monitor basis, 3 L/min/m2, minimum 1250 L/min. MSC.339(91).
+        Sizing duration with inert gas is 20 min. Without it use 30 min.
 
   imo_modu_helideck_foam:
     application: >

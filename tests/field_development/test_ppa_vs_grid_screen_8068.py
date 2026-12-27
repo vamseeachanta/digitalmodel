@@ -136,3 +136,10 @@ def test_domain_edges_are_accepted():
     assert hourly_cfe_match([1.0, 1.0, 1.0], [0.0, 1.0, 0.0])["match_pct"] == pytest.approx(
         100.0 / 3.0
     )
+
+
+@pytest.mark.parametrize("buffer", [bytearray(b"0" * 24), memoryview(b"0" * 24)])
+def test_ascii_zero_is_not_48_mwh(buffer):
+    with pytest.raises((ValueError, TypeError)):
+        hourly_cfe_match([10] * 24, buffer)
+    assert hourly_cfe_match([10] * 24, [0] * 24)["matched_mwh"] == 0

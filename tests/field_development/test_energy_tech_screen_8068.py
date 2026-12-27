@@ -282,3 +282,11 @@ def test_screen_accepts_numpy_integer_inputs_on_the_limits():
     assert ets.energy_tech_screen(wacc=0.07, trl=np.int64(1), **_PLANT)["trl"] == 1
     # i = 0, CF 1: 1000 / 30 / 8.76 + 20 / 8.76 + 2.
     assert math.isclose(out["lcoe_usd_per_mwh"], 1000 / 30 / 8.76 + 20 / 8.76 + 2, rel_tol=1e-12)
+
+
+def test_decimal_wind_costs():
+    from decimal import Decimal
+
+    costs = map(Decimal, ("1000", "20", "2", "0"))
+    row = ets.energy_tech_screen("wind", 0.4, *costs, 0.07, 30)
+    assert row["lcoe_usd_per_mwh"] == pytest.approx((0.0805864 * 1000 + 20) / 3.504 + 2)

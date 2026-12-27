@@ -86,13 +86,17 @@ class FoamCriterion:
     application_rate_lpm_per_m2: float
     discharge_time_min: float
     citation: Citation
+    minimum_flow_lpm: float = 0.0
 
     def __post_init__(self) -> None:
         _require_finite(
             f"criterion '{self.key}'",
             application_rate_lpm_per_m2=self.application_rate_lpm_per_m2,
             discharge_time_min=self.discharge_time_min,
+            minimum_flow_lpm=self.minimum_flow_lpm,
         )
+        if self.minimum_flow_lpm < 0:
+            raise ValueError("minimum_flow_lpm must be nonnegative")
         if self.application_rate_lpm_per_m2 <= 0.0:
             raise ValueError(
                 f"criterion '{self.key}': application_rate_lpm_per_m2 must be > 0"
@@ -114,7 +118,8 @@ class ProtectedArea:
 
     @property
     def solution_flow_lpm(self) -> float:
-        return self.area_m2 * self.criterion.application_rate_lpm_per_m2
+        return max(self.area_m2 * self.criterion.application_rate_lpm_per_m2,
+                   self.criterion.minimum_flow_lpm)
 
     @property
     def solution_volume_l(self) -> float:
@@ -138,8 +143,8 @@ class HoseStream:
             raise ValueError(f"{label}: count must be an integer, got {self.count!r}")
         if self.flow_lpm <= 0.0 or self.count < 1:
             raise ValueError(f"{label}: flow_lpm > 0, count >= 1")
-        if self.duration_min < 0.0:
-            raise ValueError(f"{label}: duration_min must be >= 0")
+        if self.duration_min <= 0.0:
+            raise ValueError(f"{label}: duration_min must be > 0")
 
     @property
     def total_flow_lpm(self) -> float:
@@ -350,9 +355,15 @@ def proportioner_check(
             f"{proportioner.max_solution_flow_lpm:.0f}] L/min"
         )
     conc_ok = True
+    if concentration_percent is not None:
+        required = design_solution_flow_lpm * (concentration_percent / 100.0)
+        if not math.isclose(injection_rate_lpm, required, rel_tol=1e-12):
+            conc_ok = False
+            messages.append(f"injection rate disagrees with required {required:g} L/min")
+        injection_rate_lpm = max(injection_rate_lpm, required)
     if proportioner.max_concentrate_flow_lpm is not None:
-        conc_ok = within_limit(injection_rate_lpm, proportioner.max_concentrate_flow_lpm)
-        if not conc_ok:
+        if not within_limit(injection_rate_lpm, proportioner.max_concentrate_flow_lpm):
+            conc_ok = False
             messages.append(
                 f"concentrate injection {injection_rate_lpm:.1f} L/min exceeds "
                 f"proportioner limit {proportioner.max_concentrate_flow_lpm:.1f} L/min"
@@ -616,6 +627,7 @@ def solve_tree_network(
         raise ValueError("hydraulics method must be 'hazen_williams' or 'darcy_weisbach'")
     if not runs or not terminals:
         raise ValueError("hydraulics needs at least one pipe run and one terminal")
+    _require_finite("hydraulics", density_kg_m3=density_kg_m3)
     if density_kg_m3 <= 0.0:
         raise ValueError("density_kg_m3 must be > 0")
 

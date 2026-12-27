@@ -11,6 +11,8 @@ from itertools import pairwise
 from math import isfinite
 from typing import Literal
 
+import numpy as np
+
 from digitalmodel.verification import GridConvergence, grid_convergence
 
 
@@ -74,7 +76,10 @@ def _assess_quantity(
     error = None
     for level in levels:
         value = level.values.get(name)
-        if value is None or not isfinite(value):
+        if isinstance(value, (bool, np.bool_)):
+            error = "boolean_result"
+            value = None
+        elif value is None or not isfinite(value):
             error = "missing_result" if value is None else "nonfinite_result"
             value = None
         if value is None or previous is None:

@@ -161,10 +161,10 @@ def energy_tech_screen(
     name = technology.strip()
     if not name:
         raise ValueError("technology must name the technology being screened")
-    _v.non_negative("capex_usd_per_kw", capex_usd_per_kw)
-    _v.non_negative("fixed_om_usd_per_kw_yr", fixed_om_usd_per_kw_yr)
-    _v.non_negative("variable_om_usd_per_mwh", variable_om_usd_per_mwh)
-    _v.non_negative("fuel_usd_per_mwh", fuel_usd_per_mwh)
+    capex_usd_per_kw = _v.non_negative("capex_usd_per_kw", capex_usd_per_kw)
+    fixed_om_usd_per_kw_yr = _v.non_negative("fixed_om_usd_per_kw_yr", fixed_om_usd_per_kw_yr)
+    variable_om_usd_per_mwh = _v.non_negative("variable_om_usd_per_mwh", variable_om_usd_per_mwh)
+    fuel_usd_per_mwh = _v.non_negative("fuel_usd_per_mwh", fuel_usd_per_mwh)
     if cost_basis is not None and not isinstance(cost_basis, str):
         raise TypeError(f"cost_basis must be text or None, got {cost_basis!r}")
     source = cost_basis.strip() if cost_basis is not None else ""

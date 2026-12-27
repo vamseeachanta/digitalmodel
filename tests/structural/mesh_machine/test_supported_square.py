@@ -215,6 +215,7 @@ def test_screen_requires_both_changes_and_independent_balance(case):
         {"reaction_my_n_mm": -10001},
         {"reaction_my_n_mm": np.nan},
         {"strain_energy_n_mm": 0},
+        {"strain_energy_n_mm": 100, "load_work_n_mm": 50},
         {"load_work_n_mm": -1},
     ):
         with pytest.raises(ValueError):

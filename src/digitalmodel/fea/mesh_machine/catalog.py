@@ -1,5 +1,6 @@
 """Nozzle neck collection targets and separate remaining-wall assumptions."""
 
+from math import isclose, ulp
 from typing import Literal, Self
 
 from pydantic import Field, model_validator
@@ -68,7 +69,7 @@ class DesignSection(_Record):
 
     @model_validator(mode="after")
     def check_remaining_wall(self) -> Self:
-        if self.design_wall_mm <= 0:
+        if self.design_wall_mm <= ulp(self.nominal.nominal_wall_mm):
             raise ValueError("design wall must be positive")
         return self
 
@@ -94,6 +95,13 @@ class PublicDimensions(NominalSection):
     wall_in: float = Field(gt=0)
     source: EvidenceText
     independent_review: Literal["not established"] = "not established"
+
+    @model_validator(mode="after")
+    def check_units(self) -> Self:
+        if not (isclose(self.od_mm, self.od_in * MM_PER_INCH)
+                and isclose(self.nominal_wall_mm, self.wall_in * MM_PER_INCH)):
+            raise ValueError("inch and metric dimensions disagree")
+        return self
 
 
 def public_row(

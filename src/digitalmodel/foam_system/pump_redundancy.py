@@ -271,12 +271,12 @@ class FireWaterPumpSystem:
         object.__setattr__(self, "head_m", _positive(self.head_m, "head_m"))
         if not isinstance(self.common_mode, Mapping) or not self.common_mode:
             raise ValueError(f"{self.name}: common_mode must be a non-empty mapping")
-        modes = {
-            _text(k, f"{self.name}: common_mode category"): _text(
-                v, f"{self.name}: common_mode[{k!r}]"
-            )
-            for k, v in self.common_mode.items()
-        }
+        modes = {}
+        for k, v in self.common_mode.items():
+            category = _text(k, f"{self.name}: common_mode category")
+            if category in modes:
+                raise ValueError(f"{self.name}: duplicate common_mode category {category!r}")
+            modes[category] = _text(v, f"{self.name}: common_mode[{k!r}]")
         object.__setattr__(self, "common_mode", MappingProxyType(modes))
         _citation(self.citation, f"{self.name} citation")
 

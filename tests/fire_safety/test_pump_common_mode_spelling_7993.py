@@ -73,3 +73,9 @@ def test_category_names_stay_exact_and_fail_closed():
         independent(first, second)
     with pytest.raises(ValueError, match="declares common-mode categories"):
         screen_pump_redundancy(DEMAND, [first, second], CRITERIA)
+
+
+def test_duplicate_category_cannot_erase_shared_power():
+    with pytest.raises(ValueError, match="duplicate"):
+        FireWaterPumpSystem(name="A", flow_lpm=1000, head_m=80, citation=CITE,
+                            common_mode={"power": "BUS A", "power ": "BUS B"})

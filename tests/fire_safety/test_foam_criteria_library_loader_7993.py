@@ -59,3 +59,9 @@ def test_null_note_is_empty_not_none(tmp_path):
                                        {"key": "b", "note": "null", "verify": "true"}))
     assert lib["a"].criterion.citation.note == ""
     assert lib["b"].criterion.citation.note == f"[{VERIFY_MARKER}]"
+
+
+def test_integer_key_cannot_overwrite_text_rate(tmp_path):
+    path = _write(tmp_path, {"key": '"1"', "rate": 6}, {"key": 1, "rate": 3})
+    with pytest.raises(ValueError, match="key"):
+        load_criteria_library(path)

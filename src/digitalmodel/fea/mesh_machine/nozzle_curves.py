@@ -14,6 +14,7 @@ from typing import ClassVar
 
 import numpy as np
 
+from digitalmodel.common.validate import positive
 from digitalmodel.solvers.calculix.stress_linearization import equivalent
 
 from .catalog import PublicDimensions
@@ -84,27 +85,36 @@ class NativePoint:
     stations: tuple[StationResponse, ...]
 
     def __post_init__(self):
-        if not (isfinite(self.pressure_mpa) and self.pressure_mpa > 0):
-            raise ValueError("Positive finite pressure required")
+        object.__setattr__(self, "pressure_mpa", positive("pressure_mpa", self.pressure_mpa))
         if tuple(s.station for s in self.stations) != SizeResult.STATIONS:
             raise ValueError("Supply the three SCLs in plan order")
 
 
 def linearity_pct(points) -> float:
-    """Largest change of SI/p against the highest-pressure point, in percent."""
+    """Worst relative change in intensity or signed tensor per unit pressure."""
     points = sorted(points, key=lambda pt: pt.pressure_mpa)
+    if len({pt.pressure_mpa for pt in points}) < 2:
+        return float("inf")
     top = points[-1]
 
     def per_mpa(pt):
-        return (
-            np.array([(s.membrane_si, s.combined_si) for s in pt.stations])
-            / pt.pressure_mpa
-        )
+        for station in pt.stations:
+            yield np.array([station.membrane_si]) / pt.pressure_mpa
+            yield np.array([station.combined_si]) / pt.pressure_mpa
+            for tensor in (station.membrane, *station.faces):
+                yield tensor / pt.pressure_mpa
 
-    ref = per_mpa(top)
+    reference = list(per_mpa(top))
     worst = 0.0
     for pt in points[:-1]:
-        worst = max(worst, float(np.max(np.abs(per_mpa(pt) - ref) / ref)))
+        for value, ref in zip(per_mpa(pt), reference, strict=True):
+            scale = np.max(np.abs(ref))
+            delta = np.max(np.abs(value - ref))
+            if scale == 0:
+                if delta != 0:
+                    return float("inf")
+            else:
+                worst = max(worst, float(delta / scale))
     return 100 * worst
 
 
@@ -128,7 +138,7 @@ class SizeResult:
     def status(self) -> str:
         if (
             self.study_status == EvidenceStatus.REFERENCE_MATCH
-            and len(self.points) >= 2
+            and self.diagnostics.get("balanced", True)
             and linearity_pct(self.points) <= LINEARITY_PCT
         ):
             return EvidenceStatus.REFERENCE_MATCH
@@ -149,14 +159,15 @@ class SizeResult:
         }
 
     def to_dict(self) -> dict:
+        deviation = linearity_pct(self.points)
         return {
             "row": self.row.model_dump(),
             "nominal_id_mm": self.row.nominal_id_mm,
             "study_status": str(self.study_status),
             "status": str(self.status),
-            "linearity_pct": linearity_pct(self.points) if self.points else None,
+            "linearity_pct": deviation if isfinite(deviation) else None,
             "diagnostics": self.diagnostics,
-            "validity": self.validity,
+            "validity": self.validity if self.points else None,
             "points": [
                 {
                     "pressure_mpa": pt.pressure_mpa,
@@ -206,7 +217,9 @@ class UtilizationCurve:
             raise ValueError("Supply a stated allowable with provenance")
         if self.size.study_status != EvidenceStatus.REFERENCE_MATCH:
             raise ValueError("Mesh study not established; no curve")
-        if len(self.size.points) < 2:
+        if not self.size.diagnostics.get("balanced", True):
+            raise ValueError("Pressure equilibrium not established")
+        if len({pt.pressure_mpa for pt in self.size.points}) < 2:
             raise ValueError("Need at least two native pressures")
         if self.check_linearity and self.size.status != EvidenceStatus.REFERENCE_MATCH:
             raise ValueError("Native responses are not linear in pressure")
@@ -252,7 +265,9 @@ def run_size(
     directory: Path, row: PublicDimensions, pressures=PRESSURES_MPA
 ) -> SizeResult:
     """Ladder at the highest pressure, then the finest mesh at the others."""
-    pressures = sorted(float(p) for p in pressures)
+    pressures = sorted({positive("pressure", p) for p in pressures})
+    if len(pressures) < 2:
+        raise ValueError("Need at least two distinct pressures")
     vessel = nozzle_vessel(row)
     top = pressures[-1]
     study = run_pressure_study(directory, vessel, Pressure(value=top, unit="MPa"))
@@ -276,7 +291,7 @@ def run_size(
     diagnostics = {
         "ladder_pressure_mpa": top,
         "remote_error_max_pct": float(np.max(study.remote_error_pct)),
-        "balanced": all(row.balance.balanced for row in study.levels),
+        "balanced": all(level.balance.balanced for level in (*study.levels[:-1], *levels.values())),
         "global_scl": str(study.global_scl.status),
         "local_scl": str(study.local_scl.status),
         "local_scl_stop_reason": study.local_scl.stop_reason,

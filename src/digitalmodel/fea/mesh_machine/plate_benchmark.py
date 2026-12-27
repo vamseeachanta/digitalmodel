@@ -179,6 +179,9 @@ def check_ladder(case: PlateCase, results: list[PlateResult]) -> ConvergenceResu
             raise ValueError(f"moment imbalance at {r.divisions}")
         if not (0 < r.strain_energy_n_mm < np.inf and 0 < r.load_work_n_mm < np.inf):
             raise ValueError(f"invalid energy at {r.divisions}")
+        # Apply the same 1% balance limit to U versus ramped external work.
+        if abs(r.strain_energy_n_mm - r.load_work_n_mm) > 0.01 * r.load_work_n_mm:
+            raise ValueError(f"energy imbalance at {r.divisions}")
         values = {"w": r.w_mm, "mx": r.mx, "my": r.my}
         if ref.edge_mx_n_mm_per_mm is not None:
             if r.edge_mx is None or not (r.mx * r.edge_mx < 0 and r.my * r.edge_mx < 0):

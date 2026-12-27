@@ -55,7 +55,7 @@ def detect_utm_zone(longitude: float, latitude: float) -> tuple[int, str]:
     longitude:
         Longitude in decimal degrees (``-180`` to ``180``).
     latitude:
-        Latitude in decimal degrees (``-90`` to ``90``).
+        UTM latitude in decimal degrees, -80 inclusive to 84 exclusive.
 
     Returns
     -------
@@ -73,14 +73,19 @@ def detect_utm_zone(longitude: float, latitude: float) -> tuple[int, str]:
         raise ValueError(
             f"Longitude must be between -180 and 180, got {longitude}"
         )
-    if not (-90.0 <= latitude <= 90.0):
+    if not (-80.0 <= latitude < 84.0):
         raise ValueError(
-            f"Latitude must be between -90 and 90, got {latitude}"
+            f"Latitude must be in the UTM range [-80, 84), got {latitude}"
         )
 
     zone_number = int(math.floor((longitude + 180.0) / 6.0)) + 1
     # Clamp to the valid 1..60 range (longitude == 180 yields 61)
     zone_number = min(zone_number, 60)
+    # GeographicLib UTMUPS::StandardZone, Norway and Svalbard exceptions.
+    if 56 <= latitude < 64 and 3 <= longitude < 12:
+        zone_number = 32
+    elif latitude >= 72 and 0 <= longitude < 42:
+        zone_number = 31 + 2 * int((longitude + 3) // 12)
 
     hemisphere = "N" if latitude >= 0.0 else "S"
     return zone_number, hemisphere
@@ -188,7 +193,7 @@ class CRSDefinition:
         longitude:
             Longitude in decimal degrees (``-180`` to ``180``).
         latitude:
-            Latitude in decimal degrees (``-90`` to ``90``).
+            UTM latitude in decimal degrees, -80 inclusive to 84 exclusive.
 
         Returns
         -------

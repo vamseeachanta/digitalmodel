@@ -152,3 +152,31 @@ class TestBoundingBoxOverlap:
         b1 = GeoBoundingBox(0.0, 0.0, 1.0, 1.0)
         b2 = GeoBoundingBox(1.0, 0.0, 2.0, 1.0)
         assert SpatialQuery.bounding_box_overlap(b1, b2) is True
+
+
+def test_nan_cannot_change_nearest_station():
+    origin = GeoPoint(0, 0)
+    far, near = GeoPoint(2, 0), GeoPoint(1, 0)
+    with pytest.raises(ValueError):
+        SpatialQuery.nearest_neighbors(origin, [far, GeoPoint(float("nan"), 0), near])
+    assert SpatialQuery.nearest_neighbors(origin, [far, near])[0][1] == pytest.approx(111194.93)
+
+
+@pytest.mark.parametrize("radius", [-1, float("nan"), float("inf")])
+def test_invalid_search_radius(radius):
+    import pandas as pd
+    from digitalmodel.gis.layers.feature_layer import FeatureLayer
+
+    origin = GeoPoint(0, 0)
+    layer = FeatureLayer(data=pd.DataFrame({"longitude": [0], "latitude": [0]}), name="points")
+    with pytest.raises(ValueError):
+        SpatialQuery.points_within_radius(origin, [origin], radius)
+    with pytest.raises(ValueError):
+        SpatialQuery.filter_layer_by_proximity(layer, origin, radius)
+    assert SpatialQuery.points_within_radius(origin, [origin], 0) == [(origin, 0)]
+
+
+@pytest.mark.parametrize("east,north", [(float("nan"), 1), (-1, 1), (1, -1)])
+def test_overlap_requires_ordered_finite_bounds(east, north):
+    with pytest.raises(ValueError):
+        SpatialQuery.bounding_box_overlap(GeoBoundingBox(0, 0, east, north), GeoBoundingBox(10, 0, 11, 1))

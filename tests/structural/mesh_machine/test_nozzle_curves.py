@@ -202,3 +202,69 @@ def test_native_nps4_sch80(tmp_path):
     # Remote Tresca membrane: hoop 101 MPa minus mean radial -1 MPa, within 5%.
     assert far == pytest.approx(1.02, rel=0.05)
     assert curve.governing(2.0)[:2] == ("junction", "membrane+bending")
+
+
+def test_reversal_fails_despite_equal_intensity_per_pressure():
+    size = _size(points=(_point(1, -0.5), _point(2, 1)))
+    assert linearity_pct(size.points) == pytest.approx(200)
+    with pytest.raises(ValueError):
+        UtilizationCurve(size, S100)
+
+
+def test_zero_reference_does_not_hide_crown_error():
+    def point(p, scales):
+        return NativePoint(p, tuple(_station(n, s) for n, s in zip(SizeResult.STATIONS, scales)))
+
+    points = (point(1, (0.5, 1, 0)), point(2, (1, 1, 0)))
+    assert linearity_pct(points) == pytest.approx(100)
+    assert _size(points=points).status == "NOT_ESTABLISHED"
+    assert np.isinf(linearity_pct((point(1, (0.5, 0.5, 1)), points[1])))
+
+
+def test_balance_required_at_lower_pressure(monkeypatch, tmp_path):
+    from types import SimpleNamespace as Record
+    from digitalmodel.fea.mesh_machine import nozzle_curves as curves
+    from digitalmodel.fea.mesh_machine.nozzle_study import Balance
+
+    def level(p, residual):
+        scale = p * np.pi * 500**2 / 2
+        balance = Balance(np.array([residual, 0, 0]), np.zeros(3), scale, scale * 1200)
+        s = _station("far", p / 2)
+        station = Record(line=Record(membrane=s.membrane, membrane_bending=s.faces))
+        return Record(balance=balance, elements=1, far=station, crown=station, junction=station)
+
+    scl = Record(status="NUMERICALLY_CONVERGED", stop_reason="", quantities={})
+    study = Record(status="REFERENCE_MATCH", levels=[level(2, 0)], remote_error_pct=[0],
+                   global_scl=scl, local_scl=scl, corner_order=None)
+    monkeypatch.setattr(curves, "run_pressure_study", lambda *args: study)
+    monkeypatch.setattr(curves.QuarterNozzle, "build", lambda *args, **kwargs: None)
+    monkeypatch.setattr(curves, "_solve", lambda *args: level(1, 39269.91))
+    size = run_size(tmp_path, _size().row, (1, 2))
+    assert not size.diagnostics["balanced"]
+    assert size.status == "NOT_ESTABLISHED"
+    with pytest.raises(ValueError):
+        UtilizationCurve(size, S100)
+
+
+@pytest.mark.parametrize("field,value", [("nominal_wall_mm", 5.5372), ("od_in", 2.5)])
+def test_inconsistent_dimension_units(field, value):
+    data = _size().to_dict()
+    data["row"][field] = value
+    with pytest.raises(ValueError):
+        SizeResult.from_dict(data)
+
+
+def test_duplicate_pressures_cannot_qualify():
+    size = _size(points=(_point(2, 1), _point(2, 1)))
+    assert size.status == "NOT_ESTABLISHED"
+    with pytest.raises(ValueError):
+        UtilizationCurve(size, S100, check_linearity=False)
+
+
+@pytest.mark.parametrize("pressures", [[], [1], [2, 2], [0, 1], [1, np.nan], [1, np.inf]])
+def test_invalid_pressures_rejected_before_solver(monkeypatch, tmp_path, pressures):
+    from digitalmodel.fea.mesh_machine import nozzle_curves as curves
+
+    monkeypatch.setattr(curves, "run_pressure_study", lambda *args: pytest.fail("solver called"))
+    with pytest.raises(ValueError):
+        run_size(tmp_path, _size().row, pressures)

@@ -237,7 +237,7 @@ def test_workflow_selects_library_entries_by_key(tmp_path):
     ))
     assert rows[0]["criterion"] == "fss_deck_foam_cargo_deck_area"
     assert "SOLAS FSS Code (Res. MSC.98(73)" in rows[0]["citation"]
-    assert "para. 2.2.2.1" in rows[0]["citation"]
+    assert "para. 2.2.1.1, item 1" in rows[0]["citation"]
 
 
 def test_workflow_mixes_library_and_inline_criteria(tmp_path):
@@ -298,3 +298,20 @@ def test_verify_marker_flows_into_demand_csv(tmp_path):
         (tmp_path / "results" / "foam_system_sizing_foam_demand.csv").open()
     ))
     assert VERIFY_MARKER in rows[0]["citation"]
+
+
+def test_monitor_minimum_governs_flow_and_volume():
+    from digitalmodel.foam_system.sizing import ProtectedArea, concentrate_quantity, foam_demand
+
+    # IMO MSC.339(91), chapter 14, 2.2.1.1. Area products give 720, 900 and 900.
+    sizes = {"cargo_deck_area": 1200, "largest_tank_section": 150, "largest_monitor_area": 300}
+    demand = foam_demand([ProtectedArea(k, a, get_criterion("fss_deck_foam_" + k))
+                          for k, a in sizes.items()])
+    assert demand.design_solution_flow_lpm == 1250
+    assert concentrate_quantity(demand, 3).total_concentrate_l == 750
+
+
+def test_deck_rate_sources():
+    for i, basis in enumerate(("cargo_deck_area", "largest_tank_section", "largest_monitor_area"), 1):
+        source = get_criterion("fss_deck_foam_" + basis).citation
+        assert f"para. 2.2.1.1, item {i}" in source.clause

@@ -65,6 +65,10 @@ def _whole_years(term_years: object) -> int:
 
 
 def _shape(name: str, values: object) -> np.ndarray:
+    if isinstance(values, (bytes, bytearray)) or (
+        isinstance(values, memoryview) and values.itemsize == 1
+    ):
+        raise TypeError(f"{name} must be a numeric series, not a byte buffer")
     shape = _v.non_negative_values(name, values)
     if shape.ndim != 1 or shape.size == 0:
         raise ValueError(f"{name} must be a non-empty 1-D hourly series")

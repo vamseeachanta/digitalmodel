@@ -1,11 +1,12 @@
 """Pressure-only radial nozzle on a closed cylinder. Dimensions in mm."""
 
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common.validate import positive
 from digitalmodel.solvers.calculix import nozzle as ccx
 
 from ..paths import StraightSCL
@@ -20,6 +21,11 @@ class Vessel:
     tn: float = 10
     projection: float = 100
     half_length: float = 1200
+
+    def __post_init__(self):
+        for field in fields(self):
+            value = positive(field.name, getattr(self, field.name))
+            object.__setattr__(self, field.name, value)
 
     @property
     def a(self):
@@ -133,6 +139,12 @@ def near(x, value):
 
 def pressure_faces(v, xyz, cells, pressure):
     """Internal faces and the two open cuts, with tensile end tractions."""
+    pressure = positive("pressure", pressure)
+    if xyz.ndim != 2 or xyz.shape[1] != 3 or not np.isfinite(xyz).all():
+        raise ValueError("require finite xyz coordinates")
+    if (cells.ndim != 2 or cells.shape[1] < 8 or cells.dtype.kind not in "iu"
+            or np.any(cells < 0) or np.any(cells >= len(xyz))):
+        raise ValueError("invalid cell connectivity")
     x, y, z = xyz.T
     faces = [
         (1, [0, 1, 2, 3], near(np.hypot(y, z), v.a), pressure),
@@ -158,7 +170,7 @@ def pressure_faces(v, xyz, cells, pressure):
 
 
 def pressure_cards(v, xyz, cells, pressure):
-    yield from ccx.pressure_cards(pressure_faces(v, xyz, cells, pressure))
+    yield from ccx.pressure_cards(tuple(pressure_faces(v, xyz, cells, pressure)))
 
 
 def pressure_restraints(v, xyz):
