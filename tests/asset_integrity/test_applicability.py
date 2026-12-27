@@ -362,17 +362,22 @@ def test_assess_component_escalates_on_flag_and_exposes_applicability():
                            row_spacing_in=1.0)
     assert res.t_min_in > res.t_measured_min_in
     assert res.applicability.ok is False
-    assert res.applicability.flags == [API579_FOLIAS_LAMBDA_FLAG]
+    # Beyond the assumed lambda range Level 2 is NOT_EVALUATED (#7851), and the
+    # decision records that screen as not evaluated as well.
+    flags = [API579_FOLIAS_LAMBDA_FLAG, "ffs.screen_not_evaluated"]
+    assert res.level2["verdict"] == "NOT_EVALUATED"
+    assert res.applicability.flags == flags
     assert res.verdict == "ESCALATE"
     assert res.passes is False
     assert res.decision["applicability"] == res.applicability.to_dict()
     payload = res.to_dict()
-    assert payload["applicability"]["flags"] == [API579_FOLIAS_LAMBDA_FLAG]
+    assert payload["applicability"]["flags"] == flags
     assert set(payload) == _INDEXED_KEYS | {"applicability"}
     # the same case without the flag would have been a numeric verdict
     numeric = FFSDecision.decide(
         level1_verdict=res.level1["verdict"],
-        level2_verdict=res.level2["verdict"],
+        # The RSF comparison the cap withholds, not the withheld verdict.
+        level2_verdict="ACCEPT" if res.rsf >= res.rsf_a else "FAIL_LEVEL_2",
         rsf=res.rsf,
         rsf_a=res.rsf_a,
         t_mm_in=res.t_measured_min_in,
