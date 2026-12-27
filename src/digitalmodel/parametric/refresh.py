@@ -211,6 +211,14 @@ EXCUSED_SOURCE_FILES: dict[str, str] = {
         "are unchanged. Its file writers and self-check print are not called by "
         "the response"
     ),
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": (
+        "catenary/solver.py calls only its _finite input guard: return the given "
+        "number as float or raise; no value is changed"
+    ),
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/utils.py": (
+        "catenary/solver.py calls only validate_catenary_inputs, which reports "
+        "invalid inputs and changes no value"
+    ),
 }
 
 # Expected state of each licensed-solver library (#801/#831). A library is NOT
