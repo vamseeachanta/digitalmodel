@@ -67,7 +67,7 @@ def test_loss_budget():
 
 
 def test_axial_compression():
-    section = TubularSection(24, 0.5, 50)
+    section = TubularSection(24, 0.5, 50, effective_length=0.0)
     result = axial_compression_uc(section, 40)
     assert result.unity_check == pytest.approx(40 / (0.6 * 50))
     assert not result.passes

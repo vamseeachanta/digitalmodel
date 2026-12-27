@@ -9,7 +9,6 @@ from typing import Any
 import numpy as np
 
 from digitalmodel.common import validate
-
 from digitalmodel.infrastructure.base_solvers.structural.elements.beam_element import (
     BeamElement,
 )
@@ -143,6 +142,15 @@ def _node_coords(value: Any, workflow_name: str) -> np.ndarray:
     return np.array([float(coords[0]), float(coords[1])], dtype=float)
 
 
+def _beam_value(name: str, value: Any) -> float:
+    # YAML may load scientific notation such as 2.10e11 as a string.
+    if isinstance(value, str):
+        value = float(value)
+    if name == "magnitude":
+        return validate.finite(name, value)
+    return validate.positive(name, value)
+
+
 def _elements(
     raw_elements: Any,
     nodes: dict[int, np.ndarray],
@@ -173,9 +181,9 @@ def _elements(
                 node2=node2,
                 coord1=nodes[node1],
                 coord2=nodes[node2],
-                E=validate.positive("E", item.get("E", material["E"])),
-                I=validate.positive("I", item["I"]),
-                A=validate.positive("A", item["A"]),
+                E=_beam_value("E", item.get("E", material["E"])),
+                I=_beam_value("I", item["I"]),
+                A=_beam_value("A", item["A"]),
             )
         )
     return elements
@@ -235,7 +243,7 @@ def _loads(
             {
                 "node": node,
                 "direction": direction,
-                "magnitude": validate.finite("magnitude", item["magnitude"]),
+                "magnitude": _beam_value("magnitude", item["magnitude"]),
             }
         )
     return loads
@@ -255,7 +263,7 @@ def _required_float(source: dict[str, Any], name: str, workflow_name: str) -> fl
     if source.get(name) is None:
         raise ValueError(f"{workflow_name} material.{name} is required")
     if name in ("E", "sigma_y"):
-        return validate.positive(name, source[name])
+        return _beam_value(name, source[name])
     return float(source[name])
 
 
