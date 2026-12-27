@@ -37,10 +37,12 @@ from fractions import Fraction
 from importlib import resources
 from typing import Sequence
 
+import numpy as np
+
 from digitalmodel.wind_propulsion.aero import (
     RHO_AIR_CIRC896,
     Rig,
-    _finite,
+    _finite as _aero_finite,
     fold_angle,
     sail_forces_true_wind,
     side_sign,
@@ -52,6 +54,13 @@ KNOT_MPS = 1852.0 / 3600.0
 KNOT_MPS_CIRC896 = 0.5144
 #: Default eta_D, MEPC.1/Circ.896 para 2.3.1.4.
 ETA_D_CIRC896 = 0.7
+
+
+def _finite(name: str, value: float, *, minimum: float | None = None, strict: bool = False) -> float:
+    # NumPy treats timedelta64 as an integer, so check the scalar's dtype.
+    if isinstance(value, np.generic) and value.dtype.kind in "iuf":
+        value = float(value)
+    return _aero_finite(name, value, minimum=minimum, strict=strict)
 
 
 @dataclass(frozen=True)
@@ -152,8 +161,11 @@ class WindBin:
     def __post_init__(self) -> None:
         _finite("tws10_mps", self.tws10_mps, minimum=0)
         _finite("twa_deg", self.twa_deg)
-        if _finite("probability", self.probability, minimum=0) > 1.0:
+        probability = _finite("probability", self.probability, minimum=0)
+        if probability > 1.0:
             raise ValueError("probability must be in [0, 1]")
+        # Fraction needs a Python float for single-precision NumPy weights.
+        object.__setattr__(self, "probability", probability)
 
 
 @dataclass(frozen=True)
@@ -286,7 +298,9 @@ class ForceCell(WindMatrixCell):
     def _order_key(self) -> tuple[float, ...]:
         # Assumed tie order follows Appendix 2 rows then columns. The last
         # two fields distinguish caller cells with identical coordinates.
-        return (-self.force_kn, self.tws10_mps, self.twa_deg, self.probability, self.power_kw)
+        # Negate in Python to avoid wraparound for unsigned NumPy forces.
+        force = int(self.force_kn) if isinstance(self.force_kn, np.integer) else self.force_kn
+        return (-force, self.tws10_mps, self.twa_deg, self.probability, self.power_kw)
 
 
 def force_matrix(

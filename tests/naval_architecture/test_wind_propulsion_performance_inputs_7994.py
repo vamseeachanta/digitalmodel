@@ -69,6 +69,26 @@ def test_valid_inputs_still_accepted():
     assert out.feff_peff_kw == pytest.approx(0.5144 * 12.0 / 0.7 * 10.0, rel=1e-12)
 
 
+@pytest.mark.parametrize("scalar", [np.int32, np.int64, np.uint32, np.float32])
+def test_numpy_wind_inputs(scalar):
+    assert WindBin(scalar(10), scalar(90), 0.5) == WindBin(10, 90, 0.5)
+    cell = ForceCell(scalar(10), scalar(90), np.float32(0.5), scalar(10), scalar(2))
+    calm = ForceCell(0, 0, 0.5, scalar(0), 0)
+    out = available_effective_power([calm, cell], scalar(10), 0.8)
+    # MEPC.1/Circ.896 para 2.3.1, top cell only: 0.5144 * 10 / 0.8 * 10 - 2 kW.
+    assert (out.q, out.probability_used) == (1, 0.5)
+    assert out.feff_peff_kw == pytest.approx(62.3, rel=1e-12)
+
+
+@pytest.mark.parametrize("bad", [
+    np.bool_(True), np.timedelta64(1, "s"), np.complex64(1), np.ma.masked,
+    np.float32(NAN), np.float32(INF),
+])
+def test_wind_bin_refuses_invalid_numpy_scalars(bad):
+    with pytest.raises(ValueError, match="tws10_mps"):
+        WindBin(bad, 90, 0.5)
+
+
 def test_equal_force_at_half_weight_in_every_order():
     # H11, MEPC.1/Circ.896 (14 Dec 2021) para 2.3.1, synthetic weights.
     # The assumed angle order selects 135 degrees. Sum FW = 8, sum PW = 1.
