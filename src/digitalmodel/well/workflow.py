@@ -142,13 +142,13 @@ def run_swab_surge(cfg: dict[str, Any]) -> dict[str, Any]:
             "plastic_viscosity", "yield_point",
         )
     }
-    numeric_section["clinging_constant"] = float(section.get("clinging_constant", 0.45))
     trip_speed = float(trip.get("trip_speed_ft_min", 60.0))
     if not all(math.isfinite(value) for value in (*numeric_section.values(), trip_speed)):
         raise ValueError("Swab/surge section and trip inputs must be finite.")
 
     calc = SwabSurge(
         **numeric_section,
+        clinging_constant=section.get("clinging_constant", 0.45),
         pipe_config=section.get("pipe_config", "closed"),
     )
 
@@ -404,6 +404,8 @@ def run_casing_design(cfg: dict[str, Any]) -> dict[str, Any]:
             row[f"{mode}_passes"] = res.passes
         rows.append(row)
 
+    if not rows:
+        raise ValueError("casing_design requires at least one product")
     summary: dict[str, Any] = {
         "calculation": "casing_design",
         "reference": ("Hansen (Devon Energy), EPA HF workshop 2011; "

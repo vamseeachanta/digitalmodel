@@ -134,6 +134,8 @@ UNVERIFIED: U1 — normative correctness, edition selection and clause/table att
 
 The downstream atlas refresh metadata selects API RP 2GEO edition 2011, DNV-RP-E303 edition 2005 and DNV-RP-C212 edition 2021-09; those are consumer metadata, not editions established by the calculator docstrings; qualify the association under issue pending (1). [src/digitalmodel/parametric/refresh.py:L42-L50]
 
+The atlas refresh metadata now records DNV-RP-C212 as edition 2019-09 with amendment 2021-09 (assumed: DNV's public page lists only Edition 2026-09 and the edition history needs a DNV sign-in), also consumer metadata to be qualified under issue pending (1). [src/digitalmodel/parametric/refresh.py:L70-L72] (rev 519cb8e022)
+
 The calculator result schemas and summary writers carry string standard tags but no per-formula Citation objects or citation sidecar; reference qualification is part of issue pending (1). [src/digitalmodel/geotechnical/piles.py:L71-L104] [src/digitalmodel/geotechnical/anchors.py:L40-L58] [src/digitalmodel/geotechnical/mudmat.py:L27-L42] [src/digitalmodel/geotechnical/workflow.py:L93-L115] [src/digitalmodel/geotechnical/cfg_workflows.py:L311-L328]
 
 ## 4. Validated worked examples
