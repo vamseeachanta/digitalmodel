@@ -34,6 +34,8 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 SPECTRUM_STEP_PER_PEAK = 0.01
 """Largest spectrum grid step in an operability check, as a fraction of the peak frequency."""
+MAX_SPECTRUM_REFINEMENTS = 11
+"""Interval doublings allowed while m0 converges (2**11 = 2,048 times the start)."""
 
 
 def compute_response_spectrum(
@@ -285,9 +287,16 @@ def operability_analysis(
         intervals = max(len(rao_freqs) - 1, math.ceil((freq_max - freq_min) / step))
         try:
             # Resolving the wave peak alone can miss steep spectral gradients
-            # at a narrow response peak. Double the intervals until m0 settles.
+            # at a narrow response peak. Double the intervals until m0 settles
+            # to 0.001 % relative, with up to MAX_SPECTRUM_REFINEMENTS
+            # doublings. Linear interpolation of S converges at second order
+            # (each doubling cuts the change about fourfold), so a far tail
+            # can need more doublings than a response near its limit. If the
+            # last doubling still moves m0 by more than that, the result is
+            # kept only when the change in significant amplitude is at most
+            # 1e-6 of the criterion, so it cannot alter the verdict.
             previous = None
-            for _ in range(9):
+            for _ in range(MAX_SPECTRUM_REFINEMENTS + 1):
                 omega, S_wave = spectrum(
                     hs=hs, tp=tp, freq_min=freq_min, freq_max=freq_max,
                     n_points=intervals + 1, **options,
@@ -295,10 +304,14 @@ def operability_analysis(
                 m0 = _response_variance(omega, S_wave, rao_freqs, rao_amplitudes)
                 if previous is not None and math.isclose(m0, previous, rel_tol=1e-5):
                     break
+                last_change = None if previous is None else abs(
+                    significant_amplitude(m0) - significant_amplitude(previous))
                 previous = m0
                 intervals *= 2
             else:
-                raise ValueError(f"Response variance did not converge for hs={hs}, tp={tp}")
+                if last_change is None or last_change > 1e-6 * criterion_value:
+                    raise ValueError(
+                        f"Response variance did not converge for hs={hs}, tp={tp}")
         except SpectrumBandCoverageError as exc:
             not_evaluated_weight += prob
             sea_state_results.append({

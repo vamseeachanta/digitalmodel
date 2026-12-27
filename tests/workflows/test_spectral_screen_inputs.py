@@ -114,3 +114,34 @@ def test_roll_resonance_below_wave_peak(vessel):
     # CDF exp(-1.25 (2π/(4.5ω))^4), normalized over [0.2, 4] rad/s.
     assert amplitude == pytest.approx(.09966547, abs=2e-6)
     assert result["screening_status"] == "pass"
+
+
+def _narrow_roll(vessel, hs, tp):
+    vessel.update(spectrum_type="bretschneider", sea_states=[dict(hs=hs, tp=tp)],
+                  rao_frequency_rad_s=[.2, .7, .75, .8, .85, .9, 4],
+                  dofs=[dict(name="roll", rao_amplitude=[0, 0, 5, 20, 5, 0, 0],
+                             criterion=.1)])
+    result = motions.router(dict(vessel_seakeeping=vessel))
+    with open(result["vessel_seakeeping"]["results_csv"], newline="", encoding="utf-8") as stream:
+        return result, float(next(csv.DictReader(stream))["significant_amplitude"])
+
+
+def test_far_tail_roll_converges_with_more_refinement(vessel):
+    # Tp = 3.5 s puts the 0.8 rad/s roll peak far below the wave peak. The
+    # eighth doubling changes m0 by 0.0011725 %, the ninth by 0.0002931 %.
+    result, amplitude = _narrow_roll(vessel, 1, 3.5)
+    assert amplitude == pytest.approx(3.9640676e-05, rel=1e-6)
+    assert result["screening_status"] == "pass"
+
+
+def test_unconverged_variance_kept_only_when_verdict_is_settled(vessel, monkeypatch):
+    from digitalmodel.hydrodynamics import seakeeping
+    # Four doublings: significant amplitude moves 6e-8° < 1e-6 × 0.1°.
+    monkeypatch.setattr(seakeeping, "MAX_SPECTRUM_REFINEMENTS", 4)
+    result, amplitude = _narrow_roll(vessel, 1, 3.5)
+    assert amplitude == pytest.approx(3.9661e-05, rel=1e-4)
+    assert result["screening_status"] == "pass"
+    # Three doublings: the last move, 2.4e-7°, exceeds 1e-7°.
+    monkeypatch.setattr(seakeeping, "MAX_SPECTRUM_REFINEMENTS", 3)
+    with pytest.raises(ValueError, match="did not converge"):
+        _narrow_roll(vessel, 1, 3.5)
