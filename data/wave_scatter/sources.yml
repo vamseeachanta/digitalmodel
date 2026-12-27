@@ -31,6 +31,13 @@
 # read by digitalmodel.data_systems.spectral_partition. Method: NDBC WVHT = 4 sqrt(m0) applied
 # to each part, https://www.ndbc.noaa.gov/faq/wavecalc.shtml. The separation frequency is a
 # caller input; NDBC's rule for it is not established.
+# Reported separation frequency (#7313): data/wave_scatter/series/ndbc_44008_data_spec_20261227.txt
+# and ndbc_44008_spec_20261227.txt hold the first 24 rows of
+# https://www.ndbc.noaa.gov/data/realtime2/44008.data_spec and 44008.spec (fetched 27 Dec 2026
+# 16:37 UTC; whole-file sha256 e59525639cfa583f860bad972a444dbf2937ce078b278c7166b0ec7dbfeeceb0
+# and 0f0a8a1f22d282500cc15bed25e0e06e7509cd07aeb575a12a1e9f11cdafab13; public domain). Sep_Freq
+# is defined at https://www.ndbc.noaa.gov/faq/measdes.shtml ("Spectral Wave Data"). The split at
+# Sep_Freq equals NDBC's SwH and WWH in 18 and 14 of 23 hours: agreement not established.
 # Not established (#7313): NDBC multi-year (long-term) scatter, wave direction
 # distributions, other buoys; NDBC was not reachable from the run that built this
 # slice.
