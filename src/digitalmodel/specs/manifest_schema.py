@@ -20,20 +20,42 @@ Identifier = Annotated[str, StringConstraints(strip_whitespace=True, min_length=
 
 
 class _ManifestLoader(yaml.SafeLoader):
-    """Reject repeated keys before construction can overwrite source metadata."""
+    """Reject repeated keys before construction can overwrite source metadata.
 
-    def construct_mapping(self, node, deep=False):
-        seen = set()
-        for key_node, _ in node.value:
-            if key_node.tag == "tag:yaml.org,2002:merge":
-                continue  # Let SafeLoader apply inherited defaults.
-            key = self.construct_object(key_node)
-            if not isinstance(key, str):
-                raise yaml.YAMLError("manifest keys must be strings")
-            if key in seen:
-                raise yaml.YAMLError(f"duplicate manifest key {key!r}")
-            seen.add(key)
-        return super().construct_mapping(node, deep=deep)
+    Every mapping's own keys are checked once over the composed tree, before
+    SafeLoader flattens merges. Flattening copies an inline merge source's
+    pairs without constructing that mapping, and rewrites shared anchored
+    mappings in place, so a later check would miss ``<<: {id: A, id: B}``
+    or misread a legitimate override. An explicit key that overrides an
+    inherited one remains allowed (YAML merge key type, yaml.org/type/merge).
+    """
+
+    def construct_document(self, node):
+        self._check_unique_keys(node)
+        return super().construct_document(node)
+
+    def _check_unique_keys(self, root):
+        stack, visited = [root], set()
+        while stack:
+            node = stack.pop()
+            if id(node) in visited:
+                continue
+            visited.add(id(node))
+            if isinstance(node, yaml.SequenceNode):
+                stack.extend(node.value)
+            elif isinstance(node, yaml.MappingNode):
+                seen = set()
+                for key_node, value_node in node.value:
+                    stack.append(value_node)
+                    if key_node.tag == "tag:yaml.org,2002:merge":
+                        continue  # Its source mappings are checked as nodes.
+                    key = (self.construct_object(key_node)
+                           if isinstance(key_node, yaml.ScalarNode) else None)
+                    if not isinstance(key, str):
+                        raise yaml.YAMLError("manifest keys must be strings")
+                    if key in seen:
+                        raise yaml.YAMLError(f"duplicate manifest key {key!r}")
+                    seen.add(key)
 
 
 class StandardRef(BaseModel):

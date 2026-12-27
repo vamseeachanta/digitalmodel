@@ -193,6 +193,40 @@ def _add_source_issues(result, source_issues, filename):
             result.add(Severity(severity), message, file=filename, prop=prop, line=line)
 
 
+def _scalar_name(value: Any) -> str | None:
+    """Return a native object name (text or number) as text; None otherwise."""
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        return None
+    return str(value)
+
+
+def _line_type_references(line: dict) -> list[str]:
+    """Names in a Line's LineType key or in the LineType column of a combined table.
+
+    Orcina's text data files allow a table whose key lists its columns, for
+    example ``LineType, Length, TargetSegmentLength``, in any order, with one
+    row per section.
+    """
+    names: list[str] = []
+    for key, value in line.items():
+        if not isinstance(key, str):
+            continue
+        columns = [column.strip() for column in key.split(",")]
+        if "LineType" not in columns:
+            continue
+        if len(columns) == 1:
+            cells = value if isinstance(value, list) else [value]
+        else:
+            position = columns.index("LineType")
+            rows = value if isinstance(value, list) else []
+            if rows and not any(isinstance(row, list) for row in rows):
+                rows = [rows]
+            cells = [row[position] for row in rows
+                     if isinstance(row, list) and len(row) > position]
+        names.extend(name for name in map(_scalar_name, cells) if name is not None)
+    return names
+
+
 class OrcaFlexYAMLValidator:
     """Validates OrcaFlex YAML files for structural correctness."""
 
@@ -759,8 +793,8 @@ class OrcaFlexYAMLValidator:
         lt_section = data.get("LineTypes")
         if isinstance(lt_section, list):
             for lt in lt_section:
-                if isinstance(lt, dict) and "Name" in lt:
-                    known_line_types.add(lt["Name"])
+                if isinstance(lt, dict) and _scalar_name(lt.get("Name")) is not None:
+                    known_line_types.add(_scalar_name(lt["Name"]))
 
         for idx, line in enumerate(lines):
             if not isinstance(line, dict):
@@ -778,15 +812,10 @@ class OrcaFlexYAMLValidator:
                     file=filename, prop="Lines",
                 )
 
-            # Check LineType reference
-            lt_ref = line.get("LineType")
-            if lt_ref is not None:
-                lt_names: list[str] = []
-                if isinstance(lt_ref, str):
-                    lt_names = [lt_ref]
-                elif isinstance(lt_ref, list):
-                    lt_names = [n for n in lt_ref if isinstance(n, str)]
-
+            # Check LineType references, from a LineType key or from the
+            # LineType column of a combined table in any column order.
+            lt_names = _line_type_references(line)
+            if lt_names:
                 if known_line_types:
                     for name in lt_names:
                         if forward and name in known_line_types:

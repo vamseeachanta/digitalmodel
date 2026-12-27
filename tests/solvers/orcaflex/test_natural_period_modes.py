@@ -181,3 +181,70 @@ def test_failed_mass_update_retains_consistent_periods(vessel):
         assert vessel.calculate_natural_periods(coupled).surge == pytest.approx(
             2 * np.pi * np.sqrt(24e6 / 25000)
         )
+
+
+def test_independent_restrained_direction_keeps_finite_compliance(vessel):
+    """Second-reader round 2, point 3. Yaw is twice surge, so the free vector is
+    proportional to [-2, 0, 0, 0, 0, 1]; sway is uncoupled and keeps 1/30000 m/N."""
+    stiffness = np.diag([25000., 30000., 2e6, 1e8, 2e9, 5e7])
+    stiffness[0, 4] = stiffness[4, 0] = 20000
+    stiffness[5, :] = 2 * stiffness[0, :]
+    stiffness[:, 5] = 2 * stiffness[:, 0]
+    vessel.set_stiffness_matrix(stiffness)
+    _, response = vessel.calculate_frequency_response((0, 0), 1)
+    assert response["sway"][0] == pytest.approx(1 / 30000)
+    assert response["heave"][0] == pytest.approx(1 / 2e6)
+    assert response["roll"][0] == pytest.approx(1 / 1e8)
+    assert np.isinf(response["surge"][0]) and np.isinf(response["yaw"][0])
+    # Pitch has no share of the free vector. With y = x0 + 2 x5, row 0 gives
+    # y = -0.8 x4 and row 4 gives x4 (2e9 - 16000) = 1.
+    assert response["pitch"][0] == pytest.approx(1 / (2e9 - 16000))
+
+
+@pytest.mark.parametrize("cell", [(0, 0), (0, 1)])
+def test_masked_stiffness_entry_is_refused(vessel, cell):
+    """Point 4. np.asarray would drop the mask and read the hidden value."""
+    stiffness = np.ma.array(np.diag([25000., 30000., 2e6, 1e8, 2e9, 5e7]), mask=False)
+    stiffness.mask[cell] = True
+    with pytest.raises((TypeError, ValueError), match="Stiffness"):
+        vessel.set_stiffness_matrix(stiffness)
+
+
+@pytest.mark.parametrize("bad", [
+    np.bool_(True), np.timedelta64(5, "s"), 1 + 0j, "25000",
+])
+def test_non_real_stiffness_entry_is_refused(vessel, bad):
+    stiffness = np.diag([25000., 30000., 2e6, 1e8, 2e9, 5e7]).astype(object)
+    stiffness[0, 1] = bad
+    with pytest.raises((TypeError, ValueError), match="Stiffness"):
+        vessel.set_stiffness_matrix(stiffness)
+
+
+def test_int32_stiffness_is_accepted(vessel):
+    vessel.set_stiffness_matrix(np.diag([25000, 30000, 2000000, 100000000, 2000000000, 50000000]).astype(np.int64))
+    vessel.set_stiffness_matrix(np.diag([25000, 30000, 2000000, 100000000, 2000000000, 50000000]).astype(np.int32))
+    assert vessel.calculate_natural_periods(False).surge == pytest.approx(2 * np.pi * np.sqrt(1e7 / 25000))
+
+
+@pytest.mark.parametrize("coupled", [False, True])
+@pytest.mark.parametrize("band", [
+    (float("nan"), 0.1), (0.05, float("nan")), (0.05, None), (None, 0.1),
+    (0.1, 0.05), (-0.01, 0.1), (0.05, float("inf")), (True, 0.1),
+    (np.timedelta64(1, "s"), 0.1), ("0.05", 0.1), (0.05,), (0.05, 0.1, 0.2),
+])
+def test_frequency_band_bounds_checked(vessel, coupled, band):
+    """Point 5. A missing bound used to remove every stable mode."""
+    with pytest.raises((TypeError, ValueError), match="frequency_range"):
+        vessel.calculate_natural_periods(coupled, band)
+
+
+@pytest.mark.parametrize("coupled", [False, True])
+def test_numpy_frequency_band_accepted(vessel, coupled):
+    result = vessel.calculate_natural_periods(coupled, (np.int32(0), np.float32(0.1)))
+    assert result.heave == pytest.approx(2 * np.pi * np.sqrt(1e7 / 2e6))
+
+
+def test_zero_stiffness_leaves_every_direction_free(vessel):
+    vessel.set_stiffness_matrix(np.zeros((6, 6)))
+    _, response = vessel.calculate_frequency_response((0, 0), 1)
+    assert all(np.isinf(values[0]) for values in response.values())

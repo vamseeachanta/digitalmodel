@@ -251,6 +251,16 @@ def _depth_source_issue(node, repeated_environment):
     return None
 
 
+def _before_general(root):
+    """Root assignments that precede the General section, in source order."""
+    preceding = []
+    for key, value in root.value:
+        if _key(key) == "General":
+            break
+        preceding.append((key, value))
+    return preceding
+
+
 def inspect_source(raw_text, sections, invalid_properties, *, strict_profile=False):
     """Return source diagnostics and halt flag, with optional strict preflight."""
     root = yaml.compose(raw_text, Loader=yaml.SafeLoader)
@@ -287,9 +297,11 @@ def inspect_source(raw_text, sections, invalid_properties, *, strict_profile=Fal
         if path and path[0] in sections and placement != "general" and KEY_EDGE not in path:
             placement = "wrong"
         ambiguous = _ambiguous(node, counts) or duplicate_general
+        # Orcina, Text data files: data are read in source order, so only a
+        # base or include that precedes General can supply its active method.
         initial_implicit = placement == "general" and not duplicate_general and not any(
             _key(key) in {"BaseFile", "IncludeFile", "includefile", "<<"}
-            for key, _ in root.value
+            for key, _ in _before_general(root)
         )
         issues.extend(_mapping_issues(node, placement, ambiguous, initial_implicit=initial_implicit))
     if failure:

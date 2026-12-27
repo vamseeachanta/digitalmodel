@@ -192,6 +192,23 @@ class NaturalPeriods:
         return validation
 
 
+def _frequency_band(frequency_range):
+    """Return None or (low, high) in Hz, finite, nonnegative and low <= high."""
+    if frequency_range is None:
+        return None
+    if isinstance(frequency_range, (str, bytes, dict)) or np.ndim(frequency_range) != 1 \
+            or len(frequency_range) != 2:
+        raise ValueError(f"frequency_range must be a (low, high) pair in Hz, got {frequency_range!r}")
+    try:
+        low = validate.non_negative("frequency_range low", frequency_range[0])
+        high = validate.non_negative("frequency_range high", frequency_range[1])
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if low > high:
+        raise ValueError(f"frequency_range low {low} Hz exceeds high {high} Hz")
+    return low, high
+
+
 class NaturalPeriodAnalyzer:
     """
     Analyzer for calculating natural periods of moored vessel systems.
@@ -240,12 +257,15 @@ class NaturalPeriodAnalyzer:
             raise ValueError(
                 f"Unknown stiffness units {units!r}; expected one of {sorted(STIFFNESS_UNITS)}"
             )
-        stiffness = np.asarray(stiffness)
+        # Accepted domain: a 6x6 array of finite real numbers (Python or NumPy
+        # integers and floats). Booleans, masked, NaN, infinite, complex, time
+        # and text entries are refused before any float cast.
+        try:
+            stiffness = validate.finite_values("Stiffness matrix", stiffness)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Stiffness matrix must contain finite real values: {exc}") from exc
         if stiffness.shape != (6, 6):
             raise ValueError(f"Stiffness matrix must be 6x6, got {stiffness.shape}")
-        
-        if stiffness.dtype.kind not in "iuf" or not np.isfinite(stiffness).all():
-            raise ValueError("Stiffness matrix must contain finite real values")
         self.stiffness_matrix = stiffness * STIFFNESS_UNITS[units]
         logger.info(f"Set 6x6 stiffness matrix ({units} input, stored in SI)")
         
@@ -257,7 +277,9 @@ class NaturalPeriodAnalyzer:
         
         Args:
             include_coupling: Include cross-coupling terms in calculation
-            frequency_range: Optional frequency range for filtering (Hz)
+            frequency_range: None, or a (low, high) pair in Hz of finite
+                nonnegative real scalars with low <= high. Modes outside the
+                band report an infinite period. Anything else raises ValueError.
             
         Returns:
             Natural periods for all DOF
@@ -266,7 +288,8 @@ class NaturalPeriodAnalyzer:
             raise ValueError("Stiffness matrix not set")
         if self.mass_matrix is None:
             raise ValueError("Mass matrix not set")
-        
+        frequency_range = _frequency_band(frequency_range)
+
         if include_coupling:
             return self._calculate_coupled_periods(frequency_range)
         return self._calculate_uncoupled_periods(frequency_range)
@@ -349,7 +372,7 @@ class NaturalPeriodAnalyzer:
 
             # Keep all mode shapes for DOF assignment. An out-of-band mode
             # reports an infinite period, while an instability retains its NaN.
-            if frequency_range:
+            if frequency_range is not None:
                 min_omega, max_omega = 2 * np.pi * np.asarray(frequency_range)
                 in_band = (natural_frequencies >= min_omega) & (natural_frequencies <= max_omega)
                 natural_frequencies[~in_band & ~np.isnan(natural_frequencies)] = 0.0
@@ -455,8 +478,16 @@ class NaturalPeriodAnalyzer:
                 u, singular, vh = np.linalg.svd(dynamic_stiffness)
                 tol = len(singular) * np.finfo(singular.dtype).eps
                 rank = np.count_nonzero(singular > tol * singular[0])
-                unbounded = (np.linalg.norm(u[:, rank:], axis=1) > tol) | (
-                    np.linalg.norm(vh[rank:], axis=0) > tol
+                # Rounding E with ||E|| ~ tol s_0 tilts the computed null space
+                # by up to ||E|| / gap (Wedin's sin-theta bound), with gap the
+                # smallest retained singular value. Only a share above that
+                # tilt marks a participating direction; an independent
+                # restrained direction keeps its finite compliance. The cap at
+                # sqrt(tol) reports an ill-conditioned share as unbounded, and
+                # a zero matrix (rank 0) leaves every direction free.
+                leak = min(tol * singular[0] / singular[rank - 1], np.sqrt(tol)) if rank else 0.0
+                unbounded = (np.linalg.norm(u[:, rank:], axis=1) > leak) | (
+                    np.linalg.norm(vh[rank:], axis=0) > leak
                 )
                 finite = (vh[:rank].T / singular[:rank]) @ u[:, :rank].T
                 for j, dof in enumerate(dof_names):

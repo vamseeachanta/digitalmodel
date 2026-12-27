@@ -172,3 +172,40 @@ def test_malformed_manifest_reports_path(tmp_path):
     path.write_text("functions: [", encoding="utf-8")
     with pytest.raises(ValueError, match="manifest.yaml"):
         validate_manifest_file(path)
+
+
+_MERGE_FUNCTIONS = """\
+functions:
+  - name: f
+    clause: S1
+    description: d
+"""
+
+
+@pytest.mark.parametrize("standard", [
+    "  <<: {id: A, id: B}\n  edition: 2021\n  title: Example\n",
+    "  <<: [{edition: 2021}, {id: A, id: B}]\n  title: Example\n",
+    "  <<: {<<: {title: T}, id: A, id: B}\n  edition: 2021\n",
+])
+def test_duplicate_key_inside_merge_source_rejected(tmp_path, standard):
+    """Second-reader round 2, point 6. SafeLoader flattens an inline merge source
+    without constructing it, so its repeated id used to return standard B."""
+    path = tmp_path / "manifest.yaml"
+    path.write_text(f"module: m\ndescription: d\nprimary_standard:\n{standard}{_MERGE_FUNCTIONS}",
+                    encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate.*id"):
+        validate_manifest_file(path)
+
+
+def test_explicit_key_overrides_merged_default(tmp_path):
+    """A merge supplies defaults; an explicit key, including one in an anchored
+    mapping that is itself reused as a merge source, overrides them."""
+    path = tmp_path / "manifest.yaml"
+    path.write_text(
+        "module: m\ndescription: d\n"
+        "defaults: &base {<<: {id: OLD, edition: 2011}, id: DNV-RP-C203, title: Fatigue}\n"
+        "primary_standard:\n  <<: *base\n  edition: 2021\n" + _MERGE_FUNCTIONS,
+        encoding="utf-8",
+    )
+    standard = validate_manifest_file(path).primary_standard
+    assert (standard.id, standard.edition, standard.title) == ("DNV-RP-C203", 2021, "Fatigue")

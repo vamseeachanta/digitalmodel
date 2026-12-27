@@ -573,6 +573,14 @@ class TestValidationResultAPI:
      "ImplicitConstantTimeStep"),
     ("Lines: [{Name: L, LineType: [Chain], Length: [100]}]\nLineTypes: [{Name: Chain}]",
      "LineType"),
+    # Second-reader round 2, point 1: native combined tables, any column order,
+    # and numeric names all need a preceding LineTypes definition.
+    ("Lines:\n  - Name: L\n    LineType, Length, TargetSegmentLength:\n"
+     "      - [Chain, 100, 5]\nLineTypes:\n  - Name: Chain", "LineType"),
+    ("Lines:\n  - Name: L\n    Length, TargetSegmentLength, LineType:\n"
+     "      - [100, 5, Chain]\n      - [50, 2, Rope]\nLineTypes: [{Name: Rope}]", "LineType"),
+    ("Lines: [{Name: L, LineType: [7], Length: [100]}]\nLineTypes: [{Name: 7}]", "LineType"),
+    ("Lines: [{Name: L, 'LineType,Length': [[7, 100]]}]\nLineTypes: [{Name: 7}]", "LineType"),
     ("VesselTypes: [{Name: Hull, IncludeFile: missing.yml}]", "IncludeFile"),
     ('- includefile: ""', "includefile"),
     ("- includefile: .", "includefile"),
@@ -598,3 +606,36 @@ def test_active_method_local_type_and_nested_file(tmp_path, tmp_yaml):
         Lines: [{Name: L, LineType: [Chain], Length: [100]}]
     """)
     assert validate_orcaflex_yaml(path, strict_profile=True).valid
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_combined_line_table_after_definition_is_valid(tmp_yaml, strict):
+    path = tmp_yaml("""\
+        LineTypes: [{Name: Chain}, {Name: 7}]
+        Lines:
+          - Name: L
+            Length, LineType, TargetSegmentLength:
+              - [100, Chain, 5]
+              - [50, 7, 2]
+    """)
+    result = validate_orcaflex_yaml(path, strict_profile=strict)
+    assert result.valid, result.errors
+    assert not any(issue.property == "LineType" for issue in result.issues)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("directive", ["BaseFile: hull.yml", "IncludeFile: hull.yml"])
+def test_later_base_file_cannot_change_earlier_active_method(tmp_path, tmp_yaml, strict, directive):
+    """Second-reader round 2, point 2. The 0.01 s inner step is read while the
+    default implicit method is active; a later base file cannot change that."""
+    (tmp_path / "hull.yml").write_text("Draughts: []\n", encoding="utf-8")
+    later = tmp_yaml(
+        "General: {InnerTimeStep: 0.01, DynamicsSolutionMethod: Explicit}\n" + directive
+    )
+    result = validate_orcaflex_yaml(later, strict_profile=strict)
+    assert any(issue.property == "InnerTimeStep" for issue in result.errors)
+    earlier = tmp_yaml(
+        directive + "\nGeneral: {InnerTimeStep: 0.01, DynamicsSolutionMethod: Explicit}"
+    )
+    result = validate_orcaflex_yaml(earlier, strict_profile=strict)
+    assert not any(issue.property == "InnerTimeStep" for issue in result.errors)
