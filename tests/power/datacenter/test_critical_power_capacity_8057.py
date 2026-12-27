@@ -19,6 +19,8 @@ from __future__ import annotations
 import datetime
 import math
 from collections import defaultdict
+from decimal import Decimal
+from fractions import Fraction
 from itertools import product
 
 import numpy as np
@@ -482,3 +484,28 @@ def test_refuse_fully_missing_column():
         power_path_availability([1, 1], [None, None], 1)
     with pytest.raises(ValueError, match="forced_outage_rates"):
         power_path_availability([1, 1], [math.nan, math.nan], 1)
+
+
+_JUST_ABOVE_ONE = [
+    1 + Fraction(1, 10**20),
+    Decimal("1.00000000000000000001"),
+]
+
+
+@pytest.mark.parametrize("above", _JUST_ABOVE_ONE, ids=repr)
+def test_refuse_exact_probability_or_derating_just_above_one(above):
+    # float(1 + 1e-20) is 1.0, so a float range check alone lets it through and
+    # the outage table then holds a probability of 1 - q = -1e-20.
+    with pytest.raises(ValueError, match="forced_outage_rates"):
+        capacity_outage_table([100], [above])
+    with pytest.raises(ValueError, match="forced_outage_rates"):
+        power_path_availability([100, 100], [above, 0], 100, 1)
+    with pytest.raises(ValueError, match="derating"):
+        critical_power_capacity_screen(100, "N", [100], above)
+    with pytest.raises(ValueError, match="derating"):
+        critical_power_capacity_screen(100, "N", [100], {"ambient": above})
+    # exactly 1 stays accepted for both
+    rows = capacity_outage_table([100], [Fraction(1)])
+    assert [(r["capacity_out"], r["probability"]) for r in rows] == [(0.0, 0.0), (100.0, 1.0)]
+    exact_one = critical_power_capacity_screen(100, "N", [100], Decimal("1"))
+    assert exact_one["worst_single_failure"]["shortfall_kw"] == 100.0

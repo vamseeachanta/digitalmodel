@@ -126,7 +126,12 @@ def _finite(
             validate.non_negative(name, value)
     except TypeError as exc:
         raise ValueError(str(exc)) from exc
-    return Fraction(str(value))
+    exact = Fraction(str(value))
+    # validate compares float(value); a Decimal or Fraction just above
+    # ``high`` rounds to it, so check the exact value too.
+    if high is not None and exact > Fraction(str(high)):
+        raise ValueError(f"{name} must be in {'(0' if positive else '[0'}, {high}], got {value}")
+    return exact
 
 
 def _sequence(name: str, values: Sequence[float]) -> None:
