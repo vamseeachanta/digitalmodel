@@ -408,3 +408,37 @@ def test_openfoam_modules_read_with_no_row(register):
         assert module not in listed, module
         assert module.rsplit("/", 1)[1] in header, module
         assert text in (ROOT / module).read_text(encoding="utf-8"), module
+
+
+OPENFOAM_THIRD_READ_GAPS = {
+    "src/digitalmodel/solvers/openfoam/study_archive.py": (9146, "if rel_pct > spread_pct:"),
+    "src/digitalmodel/solvers/openfoam/benchmark_registry.py": (9148, 'return abs(value) <= check["max_abs"]'),
+    "src/digitalmodel/solvers/openfoam/effective_time_controls.py": (9150, "if difference <= limit:"),
+}
+OPENFOAM_THIRD_READ_NO_ROW = {
+    "src/digitalmodel/solvers/openfoam/gravity_conduit.py": "if self.volume > capacity + _VOLUME_TOL:",
+    "src/digitalmodel/solvers/openfoam/hull_manifest.py": "if abs(bbox_min[2]) > _KEEL_TOLERANCE * draft:",
+}
+
+
+def test_openfoam_third_read_gap_rows(register):
+    """Three more top-level openfoam modules compare a local error with a limit (part of #6960)."""
+    rows = {row["module"]: row for row in register["rows"]}
+    for module, (follow_up, text) in OPENFOAM_THIRD_READ_GAPS.items():
+        assert module in enumerated_roots(register), module
+        row = rows[module]
+        assert row["class"] == "gap" and row["follow_up"] == follow_up, row
+        line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert text in line, (module, line)
+
+
+def test_openfoam_third_read_modules_with_no_row(register):
+    """gravity_conduit.py and hull_manifest.py check inputs and state only (part of #6960)."""
+    listed = {row["module"] for row in register["rows"]}
+    header = " ".join(REGISTER.read_text(encoding="utf-8").split("schema_version:")[0]
+                      .replace("#", "").split())
+    for module, text in OPENFOAM_THIRD_READ_NO_ROW.items():
+        assert module in enumerated_roots(register), module
+        assert module not in listed, module
+        assert module.rsplit("/", 1)[1] in header, module
+        assert text in (ROOT / module).read_text(encoding="utf-8"), module
