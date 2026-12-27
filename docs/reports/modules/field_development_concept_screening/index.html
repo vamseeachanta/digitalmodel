@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: four-axis concept screening</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: four-axis concept screening</h1>
+<p>Schedule, rig-day, CAPEX and intervention axes for six offshore host types, through the public API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For an invented prospect at 1500 m with 8 wells, 300 MMbbl of oil, 120 000 bopd capacity and infrastructure 80 km away, <code>screen_concepts</code> ranks TLP 73.81, Spar 64.53, Dry_Tree_Unit 61.25, Subsea_Tieback 59.87, Semi 39.37, FPSO 23.92, selects TLP and names <code>capex</code> as the governing axis. The schedule, rig-day and intervention values of all six hosts, the TLP CAPEX split and the TLP and Subsea_Tieback composites equal the hand calculation in section 5 [H, S, T].</p>
+<p>The parameter table <code>data/concept_params.yml</code> gives generic Gulf of Mexico defaults with no locators, so the composite is a screening aid and not a concept decision (finding F1). Scores are relative to the candidate set: a gated host still moves the others (F2), and unchecked weights take the composite outside 0 to 100 (F3, F4). No code change; six open findings are recorded in section 8.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-27</td><td>Initial module report for field_development/concept_screening.py: public API review of ProspectSpec, screen_concepts and the four axis estimators, with the six-host screen for an invented 1500 m, 8-well, 300 MMbbl, 120 000 bopd, 80 km oil prospect worked by hand (TLP composite 73.81, governing axis capex). No code change and no published value change; six open findings are recorded.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>This report covers <code>concept_screening.py</code> in <code>src/digitalmodel/field_development</code>, one of the follow-up groups listed for issue #7104. It reuses the suitability score of <code>concept_selection.py</code> (report <code>field_development_concept_selection</code>) and the base CAPEX of <code>capex_estimator.estimate_capex</code> (report <code>field_development_cost_estimators</code>); both are taken here as reviewed inputs. No reservoir, flow or structural model is run.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All prospect inputs are invented [H] and match the module's docstring example: water depth 1500 m, 8 wells, 300 MMbbl, 120 000 bopd, oil, 80 km. The default weights are capex 0.35, schedule 0.25, rig_days 0.15 and intervention 0.25. Parameters come from <code>data/concept_params.yml</code> (basis <code>generic_gom_2024</code>), and the rig-day source is the generic GoM default [S].</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Per host: schedule = 260 × concept multiplier + wells × 9 weeks; rig-days = wells × 95 × concept factor; intervention = access factor × 1.5 workovers per well per decade × wells; CAPEX = the <code>estimate_capex</code> base split by concept fractions, plus 4 % engineering and project management and 15 % contingency on the sum. Each axis is mapped linearly from its candidate-set minimum (100) to maximum (0). The weighted axis score is the weight-averaged sum of the four normalised values divided by the sum of all weights. The composite is 0.85 × weighted + 0.15 × suitability, set to 0 when the suitability is 0 (gated). The governing axis is the one with the largest weight × normalised gap between the first two ungated hosts [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>ProspectSpec</code></td><td>name; water_depth_m [m, &gt; 0]; well_count [integer, &gt; 0]; reservoir_size_mmbbl [MMbbl, &gt; 0]; production_capacity_bopd [bbl/d, &gt; 0]; fluid_type; distance_to_infra_km [km, &gt;= 0, or None]; workover_frequency_per_well_decade [per well per decade, &gt;= 0, or None].</td><td>Validated prospect inputs; nothing is solved. [S]</td></tr><tr><td><code>AxisScores</code></td><td>-</td><td>Raw axis values (weeks, rig-days, USD bn, index), normalised 0 to 100 values (higher is better), CAPEX line items and the CAPEX source. [S]</td></tr><tr><td><code>ConceptScreenResult</code></td><td>-</td><td>host_type, suitability prior, gated flag, axes, weighted axis score and composite (0 when gated). [S]</td></tr><tr><td><code>ScreeningResult</code></td><td>-</td><td>prospect, weights, ranked results, governing axis, parameter basis, rig-day source and the selected (first ungated) host. [S]</td></tr><tr><td><code>load_params</code></td><td>params_path (optional YAML path).</td><td>Parameter table; default data/concept_params.yml. [S]</td></tr><tr><td><code>estimate_schedule_weeks</code></td><td>host, spec, params.</td><td>base_phase_weeks x concept mult + wells x per_well_weeks [weeks], 0.1. [S]</td></tr><tr><td><code>estimate_rig_days</code></td><td>host, spec, params, bsee_benchmark [rig-days per well, &gt; 0, optional].</td><td>wells x per-well rig-days x concept factor [rig-days], 0.1. [S]</td></tr><tr><td><code>capex_line_items</code></td><td>host, spec, params, capex_override (host to total USD bn, optional).</td><td>Line items as fractions of estimate_capex base, eng/PM 4 % and contingency 15 % uplifts [USD bn], 0.0001; or the override total. [S]</td></tr><tr><td><code>intervention_index</code></td><td>host, spec, params.</td><td>access factor x workover frequency x wells [-], 0.001. [S]</td></tr><tr><td><code>screen_concepts</code></td><td>spec, weights, params_path, candidates, bsee_benchmark, capex_override.</td><td>Min-max normalised axes, weighted sum, 0.85 axes + 0.15 suitability; ranked best first. [S]</td></tr></tbody></table>
+<p class="caption">Table 2. Top-level public names of concept_screening.py.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Schedule, TLP: 260 × 1.00 + 8 × 9 = 332.0 weeks; Subsea_Tieback 260 × 0.55 + 72 = 215.0; FPSO 260 × 1.20 + 72 = 384.0. Rig-days, TLP: 8 × 95 × 1.00 = 760.0; Dry_Tree_Unit 8 × 95 × 0.98 = 744.8; Subsea_Tieback 8 × 95 × 1.15 = 874.0. Intervention, TLP: 1.00 × 1.5 × 8 = 12.000; Subsea_Tieback 1.70 × 1.5 × 8 = 20.400 [H].</p>
+<p>CAPEX, TLP: the <code>estimate_capex</code> base is 4.462 USD bn. Hull 0.22 × base = 0.9816, topsides 0.30 × base = 1.3386, SURF 0.18 × base = 0.8032, drilling and completion 0.25 × base = 1.1155, installation 0.05 × base = 0.2231; the fractions sum to 1. Engineering and project management 0.04 × 4.462 = 0.1785; contingency 0.15 × (4.462 + 0.1785) = 0.6961; total 5.3366 USD bn [H].</p>
+<p>Normalised TLP values: schedule 100 × (1 − (332 − 215)/(384 − 215)) = 30.77; rig-days 100 × (1 − (760 − 744.8)/(874 − 744.8)) = 88.24; capex 68.99; intervention 100 (lowest, shared with Dry_Tree_Unit). Weighted 0.35 × 68.99 + 0.25 × 30.77 + 0.15 × 88.24 + 0.25 × 100 = 70.07. Suitability 0.40 × 100 + 0.30 × 100 + 0.20 × 80 + 0.10 × 90 = 95. Composite 0.85 × 70.07 + 0.15 × 95 = 73.81 [H].</p>
+<p>Subsea_Tieback is best on schedule and CAPEX and worst on rig-days and intervention, so weighted = 0.35 × 100 + 0.25 × 100 = 60. Its suitability is 0.40 × 100 + 0.30 × 35 + 0.20 × 3 + 0.10 × 80 = 59.1 (reservoir 50 − (300 − 150)/10 = 35; distance 5 − 0.1 × (80 − 60) = 3), so the composite is 0.85 × 60 + 0.15 × 59.1 = 59.865, reported 59.87 [H].</p>
+<table><thead><tr><th>Host</th><th>Schedule, weeks</th><th>Rig-days</th><th>CAPEX, USD bn</th><th>Intervention index</th><th>Suitability</th><th>Weighted</th><th>Composite</th></tr></thead><tbody><tr><td>TLP</td><td>332.0</td><td>760.0</td><td>5.3366</td><td>12.000</td><td>95.00</td><td>70.07</td><td>73.81</td></tr><tr><td>Spar</td><td>345.0</td><td>775.2</td><td>6.6711</td><td>12.600</td><td>94.50</td><td>59.24</td><td>64.53</td></tr><tr><td>Dry_Tree_Unit</td><td>371.0</td><td>744.8</td><td>8.0061</td><td>12.000</td><td>94.80</td><td>55.33</td><td>61.25</td></tr><tr><td>Subsea_Tieback</td><td>215.0</td><td>874.0</td><td>2.6373</td><td>20.400</td><td>59.10</td><td>60.00</td><td>59.87</td></tr><tr><td>Semi</td><td>358.0</td><td>798.0</td><td>9.3397</td><td>17.400</td><td>94.50</td><td>29.65</td><td>39.37</td></tr><tr><td>FPSO</td><td>384.0</td><td>836.0</td><td>11.3416</td><td>18.000</td><td>94.00</td><td>11.55</td><td>23.92</td></tr></tbody></table>
+<p class="caption">Table 3. Axis values and scores from the API for the invented case, best first.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_concept_screening_module_report.py</code> writes the parameter values out independently and checks every host's schedule, rig-days and intervention, the TLP CAPEX split and the TLP and Subsea_Tieback scores against the API replay and the committed <a href="results.json">results.json</a>. A misread per-well schedule must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. <code>tests/field_development/test_concept_screening.py</code> covers input refusals and the ranking contract [T]. The comparator is a hand calculation of the same formulas; no published concept decision is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Probe</th><th>Composites, best first</th></tr></thead><tbody><tr><td>896 m, all six hosts (Spar and Dry_Tree_Unit gated)</td><td>TLP 73.81, Subsea_Tieback 59.87, Semi 38.75, FPSO 23.92, Dry_Tree_Unit 0.00, Spar 0.00</td></tr><tr><td>896 m, Dry_Tree_Unit left out</td><td>TLP 75.31, Subsea_Tieback 59.87, Semi 39.75, FPSO 24.42, Spar 0.00</td></tr><tr><td>weights {cost: 0.5} (unknown key)</td><td>TLP 53.96, Spar 47.74, Dry_Tree_Unit 45.58, Subsea_Tieback 42.87, Semi 30.97, FPSO 20.65</td></tr><tr><td>weights {capex: -1.0}</td><td>Subsea_Tieback 191.01, TLP 70.26, Spar 46.24, Semi 17.59, Dry_Tree_Unit 5.47, FPSO -13.96</td></tr><tr><td>candidates [TLP] only</td><td>TLP 99.25</td></tr></tbody></table>
+<p class="caption">Table 4. API probes behind findings F2 to F5.</p>
+<p><a href="results.json">results.json</a> keeps every axis value, line item, normalised value and score.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, open.</b> Every value in <code>data/concept_params.yml</code> (260 phase weeks, 9 weeks and 95 rig-days per well, the concept multipliers and factors, the line-item fractions, the 4 % and 15 % uplifts, the access factors and 1.5 workovers per decade) and the 0.85/0.15 blend and default weights are not established against a published source; the file names its basis without locators, and the Dry_Tree_Unit values are labelled engineering assumptions [S].</li>
+<li><b>F2, open.</b> Gated hosts stay in the normalisation spans. At 896 m Dry_Tree_Unit is gated but has the fewest rig-days, so leaving it out raises TLP from 73.81 to 75.31 [T].</li>
+<li><b>F3, open.</b> A weight under an unknown key is added to the divisor but scores nothing: <code>{"cost": 0.5}</code> divides every weighted score by 1.5 (Subsea_Tieback 60 to 40.00) without a warning [T].</li>
+<li><b>F4, open.</b> Negative weights are accepted: <code>{"capex": -1.0}</code> gives Subsea_Tieback a composite of 191.01, outside the documented 0 to 100 [T].</li>
+<li><b>F5, open.</b> A single candidate scores 100 on every axis (the span is zero), so TLP alone gets 99.25; the axis score is relative, not absolute [T].</li>
+<li><b>F6, open.</b> The <code>intervention_index</code> docstring and the YAML header give access factor × workover frequency, but the code also multiplies by the well count [S].</li>
+<li>NOT_EVALUATED: the CAPEX base values (unsourced by their own docstring); a <code>bsee_benchmark</code> per-well rig-day value (none bundled); the private parameter overlay path.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>Cited per-well rig-days and schedule durations, with a locator for each value, should replace the generic defaults before a screen is quoted. F2 to F4 and F6 are small code or docstring changes, each with a test. The remaining #7104 groups include <code>screening.py</code>, the layout and schematic modules, <code>benchmarks.py</code> and the subsea modules.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for field_development/concept_screening.py: public API review of ProspectSpec, screen_concepts and the four axis estimators, with the six-host screen for an invented 1500 m, 8-well, 300 MMbbl, 120 000 bopd, 80 km oil prospect worked by hand (TLP composite 73.81, governing axis capex). No code change and no published value change; six open findings are recorded.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Invented inputs and the arithmetic in section 5.</li>
+<li>[S] Module source and parameter file; digests below.</li>
+<li>[T] The test files named in section 6 and the probes in Table 4.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/concept_screening.py</code>; SHA-256: <code>9a282aad1b0ee4cdbbf233529d04ac7262bd80efe5afdfd652443c24d125334f</code></li><li><code>src/digitalmodel/field_development/data/concept_params.yml</code>; SHA-256: <code>f9c7312e4a557ebc542110c6536755a0a2ec9d45b7bbde5836e6d8fa969b4374</code></li><li><code>src/digitalmodel/field_development/concept_selection.py</code>; SHA-256: <code>9fe4ead2a859e82e47252614b3ab7399a702a4ad5283a7b3c35e74121d65526f</code></li><li><code>src/digitalmodel/field_development/capex_estimator.py</code>; SHA-256: <code>ed0bff55177e0a5e6d33ac629384f9f1af125a0e7a1e913bbc81e1f0bcf35ff5</code></li><li><code>tests/field_development/test_concept_screening.py</code>; SHA-256: <code>db8b616b38951ba17190e7daeef553ea1dd0162cfc71e3746cf25eac7651475f</code></li><li><code>scripts/reports/build_field_development_concept_screening_module_report.py</code>; SHA-256: <code>1809b3a6c3785ee016a019925380d8f8cdcf64ed01f2fad602380b6b2e4a4a35</code></li><li><code>tests/reporting/test_field_development_concept_screening_module_report.py</code>; SHA-256: <code>4ac595a4d63b674d98f98868e94fe49bc41c9d3e89d250ac6bdf397390bf043d</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"base": {"capex_base_from_estimate_capex_usd_bn": {"Dry_Tree_Unit": 6.694, "FPSO": 9.483, "Semi": 7.809, "Spar": 5.578, "Subsea_Tieback": 2.205, "TLP": 4.462}, "governing_axis": "capex", "hosts": {"Dry_Tree_Unit": {"capex_line_items_usd_bn": {"contingency": 1.0443, "drilling_completion": 1.7404, "eng_pm": 0.2678, "hull": 1.7404, "installation": 0.3347, "surf": 0.9372, "topsides": 1.9413, "total": 8.0061}, "capex_source": "derived_fraction_of_base", "capex_usd_bn": 8.0061, "composite": 61.25, "gated": false, "intervention_index": 12.0, "norm": {"capex": 38.32, "intervention": 100.0, "rig_days": 100.0, "schedule": 7.69}, "rig_days": 744.8, "schedule_weeks": 371.0, "suitability": 94.8, "weighted_axis_score": 55.33}, "FPSO": {"capex_line_items_usd_bn": {"contingency": 1.4793, "drilling_completion": 1.4224, "eng_pm": 0.3793, "hull": 2.8449, "installation": 0.4742, "surf": 2.0863, "topsides": 2.6552, "total": 11.3416}, "capex_source": "derived_fraction_of_base", "capex_usd_bn": 11.3416, "composite": 23.92, "gated": false, "intervention_index": 18.0, "norm": {"capex": 0.0, "intervention": 28.57, "rig_days": 29.41, "schedule": 0.0}, "rig_days": 836.0, "schedule_weeks": 384.0, "suitability": 94.0, "weighted_axis_score": 11.55}, "Semi": {"capex_line_items_usd_bn": {"contingency": 1.2182, "drilling_completion": 1.7961, "eng_pm": 0.3124, "hull": 1.5618, "installation": 0.3905, "surf": 1.5618, "topsides": 2.4989, "total": 9.3397}, "capex_source": "derived_fraction_of_base", "capex_usd_bn": 9.3397, "composite": 39.37, "gated": false, "intervention_index": 17.4, "norm": {"capex": 23.0, "intervention": 35.71, "rig_days": 58.82, "schedule": 15.38}, "rig_days": 798.0, "schedule_weeks": 358.0, "suitability": 94.5, "weighted_axis_score": 29.65}, "Spar": {"capex_line_items_usd_bn": {"contingency": 0.8701, "drilling_completion": 1.3387, "eng_pm": 0.2231, "hull": 1.3945, "installation": 0.2789, "surf": 1.004, "topsides": 1.5618, "total": 6.6711}, "capex_source": "derived_fraction_of_base", "capex_usd_bn": 6.6711, "composite": 64.53, "gated": false, "intervention_index": 12.6, "norm": {"capex": 53.66, "intervention": 92.86, "rig_days": 76.47, "schedule": 23.08}, "rig_days": 775.2, "schedule_weeks": 345.0, "suitability": 94.5, "weighted_axis_score": 59.24}, "Subsea_Tieback": {"capex_line_items_usd_bn": {"contingency": 0.344, "drilling_completion": 0.6174, "eng_pm": 0.0882, "hull": 0.0, "installation": 0.1544, "surf": 1.2128, "topsides": 0.2205, "total": 2.6373}, "capex_source": "derived_fraction_of_base", "capex_usd_bn": 2.6373, "composite": 59.87, "gated": false, "intervention_index": 20.4, "norm": {"capex": 100.0, "intervention": 0.0, "rig_days": 0.0, "schedule": 100.0}, "rig_days": 874.0, "schedule_weeks": 215.0, "suitability": 59.1, "weighted_axis_score": 60.0}, "TLP": {"capex_line_items_usd_bn": {"contingency": 0.6961, "drilling_completion": 1.1155, "eng_pm": 0.1785, "hull": 0.9816, "installation": 0.2231, "surf": 0.8032, "topsides": 1.3386, "total": 5.3366}, "capex_source": "derived_fraction_of_base", "capex_usd_bn": 5.3366, "composite": 73.81, "gated": false, "intervention_index": 12.0, "norm": {"capex": 68.99, "intervention": 100.0, "rig_days": 88.24, "schedule": 30.77}, "rig_days": 760.0, "schedule_weeks": 332.0, "suitability": 95.0, "weighted_axis_score": 70.07}}, "order": ["TLP", "Spar", "Dry_Tree_Unit", "Subsea_Tieback", "Semi", "FPSO"], "params_basis": "generic_gom_2024", "rig_day_source": "generic GoM default", "selected": "TLP", "weights": {"capex": 0.35, "intervention": 0.25, "rig_days": 0.15, "schedule": 0.25}}, "case": {"distance_to_infra_km": 80.0, "fluid_type": "oil", "name": "Demo", "production_capacity_bopd": 120000.0, "reservoir_size_mmbbl": 300.0, "water_depth_m": 1500.0, "well_count": 8}, "probes": {"gated_dtu_in": {"composite": {"Dry_Tree_Unit": 0.0, "FPSO": 23.92, "Semi": 38.75, "Spar": 0.0, "Subsea_Tieback": 59.87, "TLP": 73.81}, "gated": {"Dry_Tree_Unit": true, "FPSO": false, "Semi": false, "Spar": true, "Subsea_Tieback": false, "TLP": false}, "governing_axis": "intervention", "order": ["TLP", "Subsea_Tieback", "Semi", "FPSO", "Dry_Tree_Unit", "Spar"], "weighted": {"Dry_Tree_Unit": 55.33, "FPSO": 11.55, "Semi": 29.65, "Spar": 59.24, "Subsea_Tieback": 60.0, "TLP": 70.07}}, "gated_dtu_out": {"composite": {"FPSO": 24.42, "Semi": 39.75, "Spar": 0.0, "Subsea_Tieback": 59.87, "TLP": 75.31}, "gated": {"FPSO": false, "Semi": false, "Spar": true, "Subsea_Tieback": false, "TLP": false}, "governing_axis": "intervention", "order": ["TLP", "Subsea_Tieback", "Semi", "FPSO", "Spar"], "weighted": {"FPSO": 12.14, "Semi": 30.82, "Spar": 60.77, "Subsea_Tieback": 60.0, "TLP": 71.84}}, "negative_capex_weight": {"composite": {"Dry_Tree_Unit": 5.47, "FPSO": -13.96, "Semi": 17.59, "Spar": 46.24, "Subsea_Tieback": 191.01, "TLP": 70.26}, "gated": {"Dry_Tree_Unit": false, "FPSO": false, "Semi": false, "Spar": false, "Subsea_Tieback": false, "TLP": false}, "governing_axis": "intervention", "order": ["Subsea_Tieback", "TLP", "Spar", "Semi", "Dry_Tree_Unit", "FPSO"], "weighted": {"Dry_Tree_Unit": -10.29, "FPSO": -33.01, "Semi": 4.01, "Spar": 37.73, "Subsea_Tieback": 214.29, "TLP": 65.89}}, "single_candidate": {"composite": {"TLP": 99.25}, "gated": {"TLP": false}, "governing_axis": "n/a (single candidate)", "order": ["TLP"], "weighted": {"TLP": 100.0}}, "unknown_weight_key": {"composite": {"Dry_Tree_Unit": 45.58, "FPSO": 20.65, "Semi": 30.97, "Spar": 47.74, "Subsea_Tieback": 42.87, "TLP": 53.96}, "gated": {"Dry_Tree_Unit": false, "FPSO": false, "Semi": false, "Spar": false, "Subsea_Tieback": false, "TLP": false}, "governing_axis": "capex", "order": ["TLP", "Spar", "Dry_Tree_Unit", "Subsea_Tieback", "Semi", "FPSO"], "weighted": {"Dry_Tree_Unit": 36.89, "FPSO": 7.7, "Semi": 19.76, "Spar": 39.49, "Subsea_Tieback": 40.0, "TLP": 46.72}}}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for field_development/concept_screening.py: public API review of ProspectSpec, screen_concepts and the four axis estimators, with the six-host screen for an invented 1500 m, 8-well, 300 MMbbl, 120 000 bopd, 80 km oil prospect worked by hand (TLP composite 73.81, governing axis capex). No code change and no published value change; six open findings are recorded.", "date": "2026-12-27", "revision": "A"}]</script></body></html>
