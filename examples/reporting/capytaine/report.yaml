@@ -1,0 +1,17 @@
+slug: capytaine_draft
+title: Capytaine module analysis
+package: src/digitalmodel/hydrodynamics/capytaine
+sources:
+  - src/digitalmodel/hydrodynamics/capytaine/__init__.py
+  - src/digitalmodel/hydrodynamics/capytaine/models.py
+  - src/digitalmodel/hydrodynamics/capytaine/mesh_adapter.py
+  - src/digitalmodel/hydrodynamics/capytaine/lid.py
+  - src/digitalmodel/hydrodynamics/capytaine/solver.py
+  - src/digitalmodel/hydrodynamics/capytaine/rao.py
+  - src/digitalmodel/hydrodynamics/capytaine/results.py
+  - src/digitalmodel/hydrodynamics/capytaine/mean_drift.py
+  - src/digitalmodel/hydrodynamics/capytaine/screening.py
+  - src/digitalmodel/hydrodynamics/capytaine/screening_io.py
+  - src/digitalmodel/hydrodynamics/capytaine/cylinder_benchmark.py
+  - src/digitalmodel/hydrodynamics/capytaine/cylinder_benchmark_report.py
+entry_point: scripts.reports.build_capytaine_module_report:calculate
