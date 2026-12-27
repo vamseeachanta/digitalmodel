@@ -27,7 +27,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever, and one floater line pressure drop",
     package=PACKAGE,
-    reviewed_revision="8575654132cd31d9b64277852196205243e1fc5e",
+    reviewed_revision="9e739ff388a67121b3fb93aba2873c0cb02f3c9c",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -213,7 +213,10 @@ SPEC = kit.ReportSpec(
              {"revision": "AB", "date": "2026-12-27", "change":
               "H19 now requires formal analysis because the displacement factor is assumed. "
               "The screen caps displacement allowables, checks inverse pressure limits, "
-              "preserves contraction and withholds the exemption for a straight run."}],
+              "preserves contraction and withholds the exemption for a straight run."},
+             {"revision": "AC", "date": "2026-12-27", "change":
+              "Keep the continuous Hazen-Williams power law for loop balancing when "
+              "the rising-main screen rejects laminar inputs. The worked results stay the same."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"

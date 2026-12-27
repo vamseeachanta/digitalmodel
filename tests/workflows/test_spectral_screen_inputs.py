@@ -141,10 +141,12 @@ def test_interrupt_after_publish_keeps_new_pair(stress, tmp_path, monkeypatch):
     (detail,) = [p for p in tmp_path.glob("*.csv") if not p.name.endswith("_summary.csv")]
     (summary,) = tmp_path.glob("*_summary.csv")
     # S-N intercept 13 is ten times 12, so annual damage falls tenfold.
-    assert float(next(csv.DictReader(detail.open()))["damage_per_year_weighted"]) == \
-        pytest.approx(0.0091836024)
-    assert float(next(csv.DictReader(summary.open()))["annual_damage"]) == \
-        pytest.approx(0.0091836024)
+    with detail.open(newline="", encoding="utf-8") as stream:
+        damage = float(next(csv.DictReader(stream))["damage_per_year_weighted"])
+    with summary.open(newline="", encoding="utf-8") as stream:
+        annual = float(next(csv.DictReader(stream))["annual_damage"])
+    assert damage == pytest.approx(0.0091836024)
+    assert annual == pytest.approx(0.0091836024)
     assert not list(tmp_path.glob(".*.previous"))
 
 

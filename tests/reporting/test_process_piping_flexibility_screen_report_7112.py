@@ -89,5 +89,5 @@ def test_report_binds_flexibility_screen_as_revision_x():
     assert "<code>flexibility_screen.py</code> and <code>floater_screen.py</code> are outside" not in html
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     revisions = [entry["revision"] for entry in changes]
-    assert "X" in revisions and revisions[-1] == "AB"
+    assert "X" in revisions and revisions[-2:] == ["AB", "AC"]
     assert "requires formal stress analysis because the factor" in html
