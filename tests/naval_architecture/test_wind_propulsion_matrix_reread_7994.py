@@ -103,3 +103,24 @@ def test_f2_operational_domain_basis_is_recorded():
     assert ref.status == "confirmed"
     assert "2.4.4.2" in ref.locator and "Annex page 16" in ref.locator
     assert "operations manual" in ref.note
+
+
+@pytest.mark.parametrize("defect", ["lower", "upper", "missing_column", "duplicate", "missing", "top"])
+def test_csv_speed_bins_must_match_the_printed_intervals(tmp_path, defect):
+    rows = CSV.read_text(encoding="utf-8").splitlines()
+    if defect == "lower":
+        rows[6] = rows[6].replace("<6,5,6,", "<6,6,6,")
+    elif defect == "upper":
+        rows[6] = rows[6].replace("<6,5,6,", "<6,5,7,")
+    elif defect == "missing_column":
+        rows = [",".join(row.split(",")[:1] + row.split(",")[2:]) for row in rows]
+    elif defect == "duplicate":
+        rows.append(rows[6])
+    elif defect == "missing":
+        del rows[6]
+    else:
+        rows[-1] = rows[-1].replace(">=25,25,,", ">=25,25,26,")
+    path = tmp_path / "matrix.csv"
+    path.write_text("\n".join(rows), encoding="utf-8")
+    with pytest.raises(ValueError, match="speed bin"):
+        _script().read_csv_cells(path)

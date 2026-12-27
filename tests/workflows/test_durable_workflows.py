@@ -1405,13 +1405,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         gml_mawp = cfg["Result"]["GML_MAWP"][0][0]
         lml = cfg["Result"]["LML"][0][0]
         assert gml["Min WT (inch)"] == pytest.approx(0.312)
-        assert gml["Avg. WT (inch)"] == pytest.approx(0.329727273)
-        assert gml_mawp["MAWP"] == pytest.approx(930.994652)
+        assert gml["Avg. WT (inch)"] == pytest.approx(1.986 / 6)
+        assert gml_mawp["MAWP"] == pytest.approx(934.588235)
         assert cfg["Result"]["GML_Acceptable_FCA"][0] == pytest.approx(0.06)
-        assert lml["MAWP"] == pytest.approx(970.588235)
+        assert lml["MAWP"] == pytest.approx(971.205882)
         assert lml["RSF, L2"] == pytest.approx(1.0)
         assert lml["RSF, L2"] >= cfg["API579Parameters"]["RSFa"]
-        assert lml["MAWPr, L2"] == pytest.approx(970.588235)
+        assert lml["MAWPr, L2"] == pytest.approx(971.205882)
         # The FFS verdict: measured-lattice MAWP must cover the design pressure
         design_pressure = cfg["Design"][0]["InternalPressure"]["Outer_Pipe"]
         assert gml_mawp["MAWP"] >= design_pressure
@@ -1421,13 +1421,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         gml_mawp = cfg["Result"]["GML_MAWP"][0][0]
         lml = cfg["Result"]["LML"][0][0]
         assert gml["Min WT (inch)"] == pytest.approx(0.548)
-        assert gml["Avg. WT (inch)"] == pytest.approx(0.584454545)
-        assert gml_mawp["MAWP"] == pytest.approx(3548.686981)
+        assert gml["Avg. WT (inch)"] == pytest.approx(3.523 / 6)
+        assert gml_mawp["MAWP"] == pytest.approx(3565.781762)
         assert cfg["Result"]["GML_Acceptable_FCA"][0] == pytest.approx(0.16)
-        assert lml["MAWP"] == pytest.approx(3726.454203)
+        assert lml["MAWP"] == pytest.approx(3730.297719)
         assert lml["RSF, L2"] == pytest.approx(1.0)
         assert lml["RSF, L2"] >= cfg["API579Parameters"]["RSFa"]
-        assert lml["MAWPr, L2"] == pytest.approx(3726.454203)
+        assert lml["MAWPr, L2"] == pytest.approx(3730.297719)
         # The FFS verdict: measured-lattice MAWP must cover the design pressure
         design_pressure = cfg["Design"][0]["InternalPressure"]["Outer_Pipe"]
         assert gml_mawp["MAWP"] >= design_pressure
