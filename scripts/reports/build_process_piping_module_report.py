@@ -27,7 +27,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever",
     package=PACKAGE,
-    reviewed_revision="428b2eb2ea9824948039d5546f8994d394ab677d",
+    reviewed_revision="670b986834467e89b5fffae1545ac4d921f34ce3",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -868,7 +868,7 @@ def sections(data):
         f"<li>[X] {kit.source_link(PACKAGE + '/pipe_flexibility.py')}: ASME B31.3-2024 304.1.2(a) eq. (3a), 302.3.5(d) eq. (1a) and (1b), 319.4.1, and the fixed-guided beam M = 6 E I δ/L², as the module cites them (K1 is caller input).</li>"
         f"<li>[C] {kit.source_link(PACKAGE + '/_basis.py')}: public citation register and scalar checks.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
-        f"<li>[Y] {kit.source_link(PACKAGE + '/flexibility_screen.py')}: ASME B31.3-2024 304.1.2(a) eq. (3a) through pressure_thickness, 302.3.5(d) eq. (1a) and (1c) and 319.4.1(c) eq. (16) (edition not checked), and the Kellogg (1956) guided cantilever, as the module cites them.</li>"
+        f"<li>[Y] {kit.source_link(PACKAGE + '/flexibility_screen.py')}: ASME B31.3-2024 304.1.2(a) eq. (3a) through pressure_thickness, 302.3.5(d) eq. (1a) and (1c) and 319.4.1(c) eq. (16) (U and SI limit assumed pending edition check), and the Kellogg (1956) guided cantilever, as the module cites them.</li>"
         "<li>[H1] to [H19]: hand calculations and the cross-solver check in section 5.</li></ul>",
     ]
 
