@@ -172,6 +172,9 @@ def generate_time_history(
                     the combined half-beams.
         TypeError:  If ``n_points`` is not a real scalar (bool refused).
     """
+    for value in (speed_ms, separation_m, dt, x_start_factor, x_end_factor):
+        if isinstance(value, (bool, np.bool_)):
+            raise TypeError("history inputs must be real numbers")
     if n_points is not None:
         if dt is not None:
             raise ValueError("give dt or n_points, not both")

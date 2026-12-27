@@ -213,3 +213,146 @@ def test_damage_under_scaled_tension_hand_values(processor):
     # 0.5 (80^3 + 160^3) / 1.04e12 = 2.215385e-6, and 64 times that
     assert base == pytest.approx(2.215385e-6, rel=1e-6, abs=0.0)
     assert doubled == pytest.approx(64 * base, rel=1e-12, abs=0.0)
+
+
+def test_signed_headings_do_not_beat_an_exact_match(processor):
+    p = processor()
+    p.reference_metadata.loc[:1, "Wind Dir [deg]"] = [-90, 300]
+    p.reference_metadata.loc[2:, "Wave Dir [deg]"] = [-90, 300]
+    p.reference_metadata.loc[2:, "Tp [s]"] = 3
+    p.fatigue_seastates.loc[0, ["Wind Dir (deg)", "Wave Dir (deg)"]] = 300
+    # -90 is 270 degrees, 30 degrees away. Both exact matches are row 02.
+    case = p.apply_scaling("cfg", 0, 1)
+    # 0.25 * [200,220,180] + 0.5 * [30,20,10] kN.
+    np.testing.assert_allclose(case.scaled_tension, [65, 65, 50])
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("Wind Dir (deg)", True), ("Wave Dir (deg)", np.nan), ("Tp (s)", -1),
+    ("Tp (s)", 0), ("Tp (s)", None),
+])
+def test_invalid_match_target(processor, field, bad):
+    state = FATIGUE.iloc[0].astype(object)
+    state[field] = bad
+    with pytest.raises(ValueError):
+        processor().select_reference_conditions(state)
+
+
+@pytest.mark.parametrize("field", ["Wind Dir [deg]", "Wave Dir [deg]", "Tp [s]"])
+@pytest.mark.parametrize("bad", [np.nan, True])
+def test_no_valid_candidate(processor, field, bad):
+    p = processor()
+    p.reference_metadata[field] = bad
+    with pytest.raises(ValueError):
+        p.select_reference_conditions(FATIGUE.iloc[0])
+
+
+@pytest.mark.parametrize("field", ["Wind Speed (m/s)", "Hs (m)"])
+@pytest.mark.parametrize("bad", [-1, True, np.nan, np.inf, None])
+def test_invalid_target_magnitude(processor, field, bad):
+    state = FATIGUE.iloc[0].astype(object)
+    state[field] = bad
+    with pytest.raises(ValueError):
+        processor().calculate_scaling_factors(state, "wind01", "wave01")
+
+
+@pytest.mark.parametrize("field", ["Vw [m/s]", "Hs [m]"])
+@pytest.mark.parametrize("bad", [0, -1, np.nan, np.inf, True])
+def test_invalid_divisor(processor, field, bad):
+    p = processor()
+    p.reference_metadata[field] = bad
+    with pytest.raises(ValueError):
+        p.calculate_scaling_factors(FATIGUE.iloc[0], "wind01", "wave01")
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("min_wind_scaling_factor", 11), ("max_wave_scaling_factor", -1),
+    ("max_wind_scaling_factor", True), ("min_wave_scaling_factor", np.nan),
+])
+def test_invalid_clip_limits(processor, field, bad):
+    p = processor()
+    p.config["load_scaling"]["validation"][field] = bad
+    with pytest.raises(ValueError):
+        p.apply_scaling("cfg", 0, 1)
+
+
+@pytest.mark.parametrize("bad", [0, -1, True, None, np.nan])
+def test_invalid_step(processor, bad):
+    p = processor()
+    p.config["processing"]["time_series"]["time_step_seconds"] = bad
+    with pytest.raises(ValueError):
+        p.apply_scaling("cfg", 0, 1)
+
+
+def test_negative_index_cannot_label_last_case_fc000(processor):
+    with pytest.raises(ValueError):
+        processor().apply_scaling("cfg", -1, 1)
+
+
+@pytest.mark.parametrize("values", [[100], [100, np.nan, 90], [True, False, True], []])
+def test_invalid_reference_history(processor, tmp_path, values):
+    p = processor()
+    pd.DataFrame({"Effective Tension (kN)": values}).to_csv(
+        tmp_path / "refs/cfg_mwl_wind01_Strut1.csv", index=False
+    )
+    with pytest.raises(ValueError, match="sample"):
+        p.apply_scaling("cfg", 0, 1)
+
+
+@pytest.mark.parametrize("column,values", [
+    ("Effective Tension (N)", [100000, 110000, 90000]),
+    ("Tension [N]", [100000, 110000, 90000]),
+    ("Effective Tension (MN)", [0.1, 0.11, 0.09]),
+])
+def test_reference_units_converted_to_kn(processor, tmp_path, column, values):
+    p = processor()
+    p.config["input_data"]["reference_seastate"]["tension_column"] = column
+    pd.DataFrame({column: values}).to_csv(
+        tmp_path / "refs/cfg_mwl_wind01_Strut1.csv", index=False
+    )
+    # First point is 0.25 * 100000 / 1000 + 0.5 * 50 = 50 kN.
+    np.testing.assert_allclose(p.apply_scaling("cfg", 0, 1).scaled_tension, [50, 47.5, 52.5])
+
+
+def test_negative_reference_period_cannot_win(processor):
+    p = processor()
+    p.reference_metadata.loc[2:, "Tp [s]"] = [-1, 10]
+    # At 3 s the only physical candidate is 10 s, despite the smaller gap to -1.
+    assert p.select_reference_conditions(FATIGUE.iloc[0]) == ("wind01", "wave02")
+
+
+def test_documented_rainflow_hand_off_reads_the_written_tension_files(processor, tmp_path):
+    """LOAD_SCALING_DOCUMENTATION.md 'Integration with Pipeline' runs as written.
+
+    The bundled writer puts ``tension_data/*_tension.csv`` under
+    ``output.base_folder``; the old ``*.npz`` pattern found no file and the
+    summary raised ``KeyError: 'total_cycles'``.
+    """
+    import re
+    from pathlib import Path
+
+    from digitalmodel.structural.fatigue_apps import rainflow_counting
+
+    doc = (Path(rainflow_counting.__file__).parent / "LOAD_SCALING_DOCUMENTATION.md").read_text(
+        encoding="utf-8"
+    )
+    block = doc.split("## Integration with Pipeline", 1)[1].split("## References", 1)[0]
+    call = re.search(r'process_batch\("([^"]+)", pattern="([^"]+)"\)', block)
+    assert call, block
+    folder, pattern = call.groups()
+    assert folder == "output/scaled_loads/tension_data" and pattern == "*_tension.csv"
+
+    p = processor()
+    base = tmp_path / "output" / "scaled_loads"
+    p.config["output"] = {"base_folder": str(base)}
+    p.results = [p.apply_scaling("cfg", 1, 1)]
+    p.save_outputs()
+
+    counter = rainflow_counting.RainflowCounter(output_dir=str(tmp_path / "cycles"))
+    with pytest.raises(KeyError, match="total_cycles"):
+        counter.process_batch(base, pattern="*.npz")
+    summary = counter.process_batch(tmp_path / folder, pattern=pattern)
+    assert list(summary["file"]) == ["cfg_FC002_Strut1_tension.csv"]
+    # [860, 920, 740] kN: half cycles of 60 and 180 kN
+    assert summary["total_cycles"].iloc[0] == pytest.approx(1.0)
+    assert summary["max_range"].iloc[0] == pytest.approx(180.0)

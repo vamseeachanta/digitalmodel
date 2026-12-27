@@ -308,3 +308,21 @@ def test_lbnl_requires_retrieval_date(bad):
 def test_lbnl_requires_workbook_path(bad):
     with pytest.raises(ValueError, match="path"):
         queue.read_lbnl_nyiso_queue(bad, retrieval_date="2026-12-26")
+
+
+def test_county_name_in_two_states_withholds_headroom():
+    """F10 (#8241 revision I): a county name shared by two states is not one place."""
+    entries = [
+        dict(iso="X", state="A", county="Washington", resource_type="solar", mw=10,
+             status="active", queue_date="2020-01-01"),
+        dict(iso="X", state="B", county="Washington", resource_type="solar", mw=20,
+             status="active", queue_date="2020-01-01"),
+    ]
+    out = interconnection_queue_screen("X", "Washington", 5, "solar", queue_entries=entries,
+                                       headroom_mw=100)
+    assert out["remaining_headroom_mw"] is None
+    assert out["headroom_flag"] == "not established: county name in more than one state"
+    assert any("2 states (a, b)" in w for w in out["warnings"])
+    one_state = interconnection_queue_screen("X", "Washington", 5, "solar",
+                                             queue_entries=entries[:1], headroom_mw=100)
+    assert one_state["remaining_headroom_mw"] == 90

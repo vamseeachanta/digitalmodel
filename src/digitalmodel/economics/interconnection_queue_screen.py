@@ -199,7 +199,9 @@ def interconnection_queue_screen(
     all resource types in the same ISO and place. Any incomplete active
     request there leaves headroom not established. For a county selection,
     an active request without a county in the same ISO and state also
-    leaves headroom not established. Only confirmed matches enter the totals.
+    leaves headroom not established, and so does a county name found in more
+    than one state of the ISO (add the state to the records' county to tell
+    them apart). Only confirmed matches enter the totals.
     """
     region = _text("iso", iso).lower()
     place = _text("state_or_county", state_or_county).lower()
@@ -251,9 +253,17 @@ def interconnection_queue_screen(
         warnings.append("active MW across all resource types is incomplete because a component capacity is unknown")
     if missing_county:
         warnings.append("an active request in the same ISO and state has no county and may affect headroom")
+    if len(county_states) > 1:
+        warnings.append(
+            f"the county name matches entries in {len(county_states)} states "
+            f"({', '.join(sorted(county_states))}); the sample spans separate places"
+        )
     if headroom is None:
         remaining = None
         flag = f"{NOT_ESTABLISHED}: no headroom_mw given"
+    elif len(county_states) > 1:
+        remaining = None
+        flag = f"{NOT_ESTABLISHED}: county name in more than one state"
     elif missing_county and matched:
         remaining = None
         flag = f"{NOT_ESTABLISHED}: missing county for an active request"
