@@ -244,3 +244,35 @@ def test_register_lists_the_hybrid_riser_tower_dataset_with_its_row_count():
                          .read_text(encoding="utf-8"))["records"]
     assert (entry["count"], entry["status"]) == (len(records), "populated") == (1, "populated")
     assert entry["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+@pytest.mark.parametrize("density", [True, -1000, math.nan])
+def test_invalid_contents_cannot_create_uplift(rows, density):
+    with pytest.raises((TypeError, ValueError), match="contents"):
+        tower_balance(rows[0], density)
+
+
+@pytest.mark.parametrize("key,value", [("inner_diameter_m", 0.32), ("inner_diameter_m", -0.1),
+                                       ("length_m", 0)])
+def test_impossible_riser_cannot_create_uplift(rows, key, value):
+    riser = {**rows[0]["risers"][0], "outer_diameter_m": 0.30, key: value}
+    with pytest.raises(ValueError):
+        tower_balance({**rows[0], "risers": [riser]})
+
+
+def test_only_dean_stream_is_extracted_as_dean(rows, tmp_path):
+    row = rows[0]
+    shutil.copytree(ROOT / row["source_dir"] / "includes", tmp_path / "includes")
+    env = tmp_path / "includes/03_environment.yml"
+    env.write_text(env.read_text().replace("WaveType: Dean stream", "WaveType: Airy"))
+    with pytest.raises(ValueError, match="WaveType"):
+        extract_row(tmp_path, row["can_name"], row["tower_line"], row["riser_lines"])
+
+
+def test_tower_output_names_preserve_wave_and_density(rows):
+    states = [{"name": name, "trains": [{"height_m": 5, "period_s": 12, "direction_deg": d}]}
+              for name, d in [("H5.0", 90), ("H5p0", 180)]]
+    cases = expand_cases(rows, sea_states=states, riser_contents_kg_m3=[1025, 1025.001])
+    assert len({c["case_id"] for c in cases}) == 4
+    with pytest.raises(ValueError, match="duplicate"):
+        expand_cases(rows * 2, sea_states=states, riser_contents_kg_m3=[1025])
