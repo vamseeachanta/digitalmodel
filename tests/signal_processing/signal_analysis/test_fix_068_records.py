@@ -295,3 +295,28 @@ def test_recursive_pattern(tmp_path, monkeypatch, capsys):
     ranges = [pd.read_csv(p)["range"].max() for p in (tmp_path / "out").rglob("rainflow_*.csv")]
     assert sorted(ranges) == [20, 80]
     assert "Processed 2 files successfully" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("values", [[0, np.nan, 10, 0] * 64, [np.nan] * 256,
+                                    [True, False] * 128])
+def test_failed_rainflow_plots(tmp_path, values):
+    path = tmp_path / "load.csv"
+    pd.DataFrame({"Time": np.arange(256) / 20, "Tension": values}).to_csv(path, index=False)
+    out = tmp_path / "out"
+    config = {"analysis": {"fft": {"enable": False}}, "output": {"summary": {"create": False}}}
+    result = TimeSeriesAnalyzer(config).process_file(path, output_dir=out)
+    assert not result["analysis_complete"]
+    assert not list(out.rglob("analysis_*.png"))  # no plot of a failed analysis
+
+
+def test_summary_text_unavailable():
+    from digitalmodel.signal_processing.signal_analysis.orcaflex.analyzer import summary_text
+    failed = {"statistics": {"mean": np.nan, "std": None, "max": True},
+              "rainflow": {"statistics": {"total_cycles": None, "max_range": None}}}
+    text = summary_text(failed)
+    assert "0.00" not in text and "Cycles: 0" not in text
+    assert text.count("unavailable") == 7
+    done = {"statistics": {"mean": np.int32(5), "std": 1.0, "max": 10, "min": -10},
+            "rainflow": {"statistics": {"total_cycles": 64.0, "max_range": 20.0,
+                                        "mean_range": 20.0}}}
+    assert "Mean: 5.00" in summary_text(done) and "Cycles: 64.0" in summary_text(done)

@@ -13,7 +13,7 @@ from typing import Dict, List, Optional, Union, Any
 import logging
 from datetime import datetime
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite, positive
 from ..core.rainflow import RainflowCounter
 from ..core.spectral import SpectralAnalyzer
 from ..core.timeseries import TimeSeriesProcessor
@@ -46,6 +46,36 @@ def file_errors(results: Dict) -> List[str]:
     if not results.get("columns"):
         errors.append("No measured column was analysed")
     return errors
+
+
+def _shown(value: Any, digits: int = 2) -> str:
+    """A finite real number to ``digits`` places; anything else as unavailable.
+
+    None, NaN, infinities, booleans, complex and time values, text and a
+    missing entry are not results, so they never print as a number or zero.
+    """
+    try:
+        number = finite("value", value)
+    except (TypeError, ValueError):
+        return "unavailable"
+    return f"{number:.{digits}f}"
+
+
+def summary_text(col_results: Dict) -> str:
+    """Plot panel text; a value that was not computed shows as unavailable."""
+    stats = col_results.get('statistics') or {}
+    rainflow_stats = (col_results.get('rainflow') or {}).get('statistics') or {}
+    cycles = rainflow_stats.get('total_cycles')
+    return f"""Statistics:
+Mean: {_shown(stats.get('mean'))}
+Std: {_shown(stats.get('std'))}
+Max: {_shown(stats.get('max'))}
+Min: {_shown(stats.get('min'))}
+
+Rainflow:
+Cycles: {_shown(cycles, 1)}
+Max Range: {_shown(rainflow_stats.get('max_range'))}
+Mean Range: {_shown(rainflow_stats.get('mean_range'))}"""
 
 
 class TimeSeriesAnalyzer:
@@ -408,8 +438,10 @@ class TimeSeriesAnalyzer:
                     spectrum.to_csv(csv_path, index=False)
                     logger.info(f"Exported FFT spectrum: {csv_path}")
             
-            # Generate plots if configured
-            if self.config.get('output', {}).get('plots', {}).get('enable', True):
+            # Generate plots if configured. An incomplete analysis has no
+            # valid result to draw, so it gets no plot.
+            if (self.config.get('output', {}).get('plots', {}).get('enable', True)
+                    and col_results.get('analysis_complete')):
                 self._generate_plots(col_name, col_results, output_dir)
     
     def _generate_plots(self, col_name: str, col_results: Dict, output_dir: Path):
@@ -463,21 +495,7 @@ class TimeSeriesAnalyzer:
         # Statistics summary
         ax = axes[1, 1]
         ax.axis('off')
-        stats = col_results.get('statistics', {})
-        rainflow_stats = col_results.get('rainflow', {}).get('statistics', {})
-        
-        summary_text = f"""Statistics:
-Mean: {stats.get('mean', 0):.2f}
-Std: {stats.get('std', 0):.2f}
-Max: {stats.get('max', 0):.2f}
-Min: {stats.get('min', 0):.2f}
-
-Rainflow:
-Cycles: {rainflow_stats.get('total_cycles', 0)}
-Max Range: {rainflow_stats.get('max_range', 0):.2f}
-Mean Range: {rainflow_stats.get('mean_range', 0):.2f}"""
-        
-        ax.text(0.1, 0.9, summary_text, transform=ax.transAxes,
+        ax.text(0.1, 0.9, summary_text(col_results), transform=ax.transAxes,
                fontsize=10, verticalalignment='top', fontfamily='monospace')
         
         plt.tight_layout()
