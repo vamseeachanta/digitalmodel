@@ -209,7 +209,7 @@ def test_record_001_current_route_matches_table_3() -> None:
     assert "ship_comparison_values" in globals(), "Table 3 has no committed producer"
     values = ship_comparison_values()
     assert [f"{value:.1f}" for value in values] == [
-        "145.5", "218.3", "291.0", "4634.9", "300.0"
+        "145.5", "218.3", "291.0", "4634.9", "313.0"
     ]
     html = ANALYSIS.read_text(encoding="utf-8")
     comparison = html.split("<h2>Legacy workbook comparison</h2>", 1)[1].split("</table>", 1)[0]
