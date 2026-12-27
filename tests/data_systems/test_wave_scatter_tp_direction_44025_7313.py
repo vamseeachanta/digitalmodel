@@ -103,3 +103,26 @@ def test_loader_refuses_a_table_whose_total_differs(row):
     bad["wave_direction_tp"]["counts"][5][0] += 1
     with pytest.raises(CatalogueValidationError, match="Tp-by-direction"):
         _check_row(bad)
+
+
+NDBC_MWD_ROWS = ["ndbc-44008-2019-2023", "ndbc-42002-2019-2023", "ndbc-44008-2015-2018",
+                 "ndbc-44008-2008-2013", "ndbc-42001-2019-2023", "ndbc-42040-2019-2023",
+                 "ndbc-44017-2015-2022", ROW]
+
+
+def test_every_ndbc_row_with_mwd_holds_a_tp_direction_table():
+    rows = {r["id"]: r for r in load_wave_scatter()}
+    with_tp = sorted(rid for rid, r in rows.items() if r.get("wave_direction_tp"))
+    assert with_tp == sorted(NDBC_MWD_ROWS)
+    for rid in NDBC_MWD_ROWS:
+        row = rows[rid]
+        table, hs_table = row["wave_direction_tp"], row["wave_direction"]
+        assert table["tp_edges_s"] == row["tp_edges_s"], rid
+        assert sum(map(sum, table["counts"])) == table["valid_hours"] == hs_table["valid_hours"], rid
+        assert [sum(c) for c in zip(*table["counts"])] == [sum(c) for c in zip(*hs_table["counts"])], rid
+        # Per Tp bin, the table totals equal the Hs-Tp scatter's column totals
+        # when every valid hour holds MWD.
+        if hs_table["missing_direction_hours"] == 0:
+            assert [sum(line) for line in table["counts"]] == [
+                sum(c) for c in zip(*row["counts"])], rid
+        assert not any("Tp-by-direction" in item for item in row["not_established"]), rid
