@@ -16,10 +16,12 @@ Hand-checked values (arithmetic shown beside each assertion):
 
 from __future__ import annotations
 
+import datetime
 import math
 from collections import defaultdict
 from itertools import product
 
+import numpy as np
 import pytest
 
 from digitalmodel.power.datacenter.critical_power_capacity import (
@@ -367,3 +369,116 @@ def test_refuse_bad_controls_and_overflow():
         power_path_availability([1e308, 1e308], [0, 0], 1)
     with pytest.raises(ValueError, match="unit_ratings"):
         capacity_outage_table([1e20, 1], [0.5, 0.5])
+
+
+# After-merge read of #8646: the screen and power_path_availability give one
+# verdict for caller-derated ratings. 700 * 0.7 is 489.99999999999994 in
+# binary64, 6e-14 kW (half of one float step at 980 kW) below 490 kW.
+DERATED = 700 * 0.7
+
+
+def test_screen_n_plus_1_agrees_with_availability_for_derated_modules():
+    screen = critical_power_capacity_screen(980, "N+1", [DERATED] * 3)
+    availability = power_path_availability([DERATED] * 3, [0.02] * 3, 980, n_plus_k=1)
+    assert availability["meets_n_plus_k"] is True
+    # Two survivors hold 2 * 489.99999999999994 = 979.99999999999988 kW,
+    # within one float step of 980 kW, the same allowance as availability.
+    assert screen["worst_single_failure"]["shortfall_kw"] == 0.0
+    assert screen["concurrently_maintainable"] is True
+    assert not any("N+1 fails" in w for w in screen["warnings"])
+    assert not any(s.startswith("module") for s in screen["single_points_of_failure"])
+    # Derating passed separately is exact and gives the same verdict.
+    exact = critical_power_capacity_screen(980, "N+1", [700] * 3, 0.7)
+    assert exact["concurrently_maintainable"] is True
+
+
+def test_screen_declared_reserve_check_uses_same_allowance():
+    # N+2: the two smallest of four modules hold 979.99999999999988 kW.
+    screen = critical_power_capacity_screen(980, "N+2", [DERATED] * 4)
+    assert not any("N+2 fails" in w for w in screen["warnings"])
+
+
+@pytest.mark.parametrize(
+    "load, topology, ratings",
+    [
+        (490, "2N", [DERATED] * 2),  # one path, 489.99999999999994 kW, carries 490 kW
+        (980, "block_redundant", [DERATED] * 3),  # 490 kW share per block
+    ],
+)
+def test_screen_derated_2n_and_block_carry_boundary_load(load, topology, ratings):
+    screen = critical_power_capacity_screen(load, topology, ratings)
+    assert screen["normal_shortfall_kw"] == 0.0
+    assert screen["worst_single_failure"]["shortfall_kw"] == 0.0
+    assert screen["concurrently_maintainable"] is True
+    assert screen["fault_tolerant"] is True
+
+
+def test_screen_derated_numpy_types_agree():
+    ratings = [np.float64(700) * np.float64(0.7)] * 3
+    assert critical_power_capacity_screen(np.int64(980), "N+1", ratings)["concurrently_maintainable"]
+    exact = critical_power_capacity_screen(np.int64(980), "N+1", [np.int64(700)] * 3, np.float64(0.7))
+    assert exact["usable_kw_per_path"] == [490.0] * 3
+
+
+def test_screen_beyond_one_float_step_is_still_short():
+    rating = math.nextafter(DERATED, 0.0)
+    screen = critical_power_capacity_screen(980, "N+1", [rating] * 3)
+    availability = power_path_availability([rating] * 3, [0.02] * 3, 980, n_plus_k=1)
+    assert availability["meets_n_plus_k"] is False
+    assert screen["concurrently_maintainable"] is False
+    assert screen["worst_single_failure"]["shortfall_kw"] > 0
+    assert any("N+1 fails" in w for w in screen["warnings"])
+
+
+_TIME_AND_HIDDEN = [
+    np.timedelta64(1),
+    np.timedelta64("NaT"),
+    np.datetime64("2020-01-01"),
+    datetime.timedelta(seconds=1),
+    datetime.datetime(2020, 1, 1),
+    np.ma.masked,
+    np.ma.array(1.0, mask=True),
+    1 + 0j,
+    np.complex128(1),
+    np.True_,
+    np.float64("nan"),
+    "1 kW",
+]
+
+
+@pytest.mark.filterwarnings("ignore:Warning. converting a masked element")
+@pytest.mark.parametrize("bad", _TIME_AND_HIDDEN, ids=repr)
+def test_refuse_time_masked_complex_and_text_everywhere(bad):
+    calls = [
+        lambda: critical_power_capacity_screen(bad, "N", [1]),
+        lambda: critical_power_capacity_screen(1, "N", [bad]),
+        lambda: critical_power_capacity_screen(1, "N", [1], bad),
+        lambda: critical_power_capacity_screen(1, "N", [1], {"ambient": bad}),
+        lambda: critical_power_capacity_screen(1, bad, [1]),
+        lambda: critical_power_capacity_screen(1, "2N", [1, 1], maintenance_mode=bad),
+        lambda: power_path_availability([bad], [0.1], 1),
+        lambda: power_path_availability([1], [bad], 1),
+        lambda: power_path_availability([1], [0.1], bad),
+        lambda: power_path_availability([1], [0.1], 1, bad),
+        lambda: capacity_outage_table([bad], [0.1]),
+        lambda: capacity_outage_table([1], [bad]),
+    ]
+    for call in calls:
+        with pytest.raises(ValueError):
+            call()
+
+
+def test_n_plus_k_refuses_timedelta_and_accepts_numpy_integer():
+    # np.timedelta64 subclasses np.signedinteger, so an Integral test passes it.
+    with pytest.raises(ValueError, match="n_plus_k"):
+        power_path_availability([1, 1], [0.1, 0.1], 1, np.timedelta64(1))
+    assert power_path_availability([1, 1], [0.1, 0.1], 1, np.int64(1))["meets_n_plus_k"] is True
+
+
+def test_refuse_fully_missing_column():
+    with pytest.raises(ValueError, match="path_ratings_kw"):
+        critical_power_capacity_screen(1, "N", [None, None, None])
+    with pytest.raises(ValueError, match="forced_outage_rates"):
+        power_path_availability([1, 1], [None, None], 1)
+    with pytest.raises(ValueError, match="forced_outage_rates"):
+        power_path_availability([1, 1], [math.nan, math.nan], 1)

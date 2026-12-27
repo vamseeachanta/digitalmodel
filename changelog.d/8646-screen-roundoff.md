@@ -1,0 +1,1 @@
+- The critical power capacity screen now allows the same one floating-point step of rounding in caller-derated capacity as the availability check, so both give one N+k verdict for pre-derated ratings. Every numeric input of the critical power functions is checked with `digitalmodel.common.validate`; `n_plus_k` now refuses `np.timedelta64` (follow-up to #8646).
