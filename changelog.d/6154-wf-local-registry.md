@@ -1,1 +1,1 @@
-- Structural model registry: entry for the WF and local-offset SACS deck (#6154).
+- SACS reader: SECT WF cards and GRUP cards that name them (area, Iy, Iz, J, mass per metre) (#6154).
