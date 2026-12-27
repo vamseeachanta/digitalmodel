@@ -63,7 +63,7 @@ def add_scale_bar(
     label = ax.text(
         x + bar_frac / 2,
         y + 0.012,
-        f"{length_km:.0f} km",
+        f"{length_km:g} km",
         transform=ax.transAxes,
         ha="center",
         va="bottom",
@@ -103,7 +103,7 @@ def add_depth_label(
     txt = ax.text(
         x,
         y,
-        f"WD: {depth_m:.0f} m",
+        f"WD: {depth_m:g} m",
         transform=ax.transAxes,
         ha="center",
         va="center",
