@@ -49109,9 +49109,9 @@ rejected_candidates:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/subsea/viv_analysis/screening.py
+- path: src/digitalmodel/subsea/viv_analysis/models.py
   symbol: _require_valid_speeds
-  line: 474
+  line: 128
   families:
   - *a7fa80f5c67
   disposition: needs_review

@@ -279,7 +279,8 @@ class TestScreeningCommand:
         mock_result.lock_in_status = 'moderate_risk'
         mock_result.safety_factor = 1.14
         mock_result.recommendation = "VIV suppression devices recommended"
-        mock_screening_instance.screen_member.return_value = mock_result
+        mock_result.details = {"mode": 1}
+        mock_screening_instance.screen_multiple_modes.return_value = [mock_result]
 
         result = cli_runner.invoke(cli, [
             'screening',
@@ -318,7 +319,8 @@ class TestScreeningCommand:
         mock_result.lock_in_status = 'high_risk'
         mock_result.safety_factor = 1.05
         mock_result.recommendation = "Immediate VIV mitigation required"
-        mock_screening_instance.screen_member.return_value = mock_result
+        mock_result.details = {"mode": 1}
+        mock_screening_instance.screen_multiple_modes.return_value = [mock_result]
 
         result = cli_runner.invoke(cli, [
             'screening',
@@ -349,7 +351,8 @@ class TestScreeningCommand:
         mock_result.lock_in_status = 'safe'
         mock_result.safety_factor = 2.33
         mock_result.recommendation = "No VIV mitigation required"
-        mock_screening_instance.screen_member.return_value = mock_result
+        mock_result.details = {"mode": 1}
+        mock_screening_instance.screen_multiple_modes.return_value = [mock_result]
 
         result = cli_runner.invoke(cli, [
             'screening',
@@ -380,7 +383,8 @@ class TestScreeningCommand:
         mock_result.lock_in_status = 'moderate_risk'
         mock_result.safety_factor = 1.14
         mock_result.recommendation = "VIV suppression devices recommended"
-        mock_screening_instance.screen_member.return_value = mock_result
+        mock_result.details = {"mode": 1}
+        mock_screening_instance.screen_multiple_modes.return_value = [mock_result]
 
         output_file = temp_output_dir / "viv_screening.json"
 

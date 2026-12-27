@@ -15040,6 +15040,78 @@
         "atlases/inspection_planning/ac2232bce62f/surrogate.json": "52eabac8d509c7769d85b0c3d2cac9eabe8d03183db5e29a5164b2d21000a049",
         "atlases/inspection_planning/ac2232bce62f/validation.json": "5e04dc98e8a60fe324248d752e0cda282bd1ccdfc3908051dd0865c8f488db8a"
       }
+    },
+    {
+      "manifest": "atlases/viv_analysis/8a8ae66b478a/manifest.yaml",
+      "workflow_id": "viv-analysis",
+      "recorded_code_version": "5d8e8acb7",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "8a8ae66b478ae77f474175f3bddabe5e9b61fbee227c41a86443787aec0ce22a",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "log_log",
+          "response": "safety_factor_inline",
+          "axes": [
+            {
+              "name": "span_length_ft",
+              "scale": "log",
+              "grid": [
+                40,
+                60,
+                80,
+                100,
+                120
+              ]
+            },
+            {
+              "name": "current_speed_in_s",
+              "scale": "log",
+              "grid": [
+                12,
+                24,
+                36,
+                48,
+                72
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNV-RP-F105",
+            "edition": "2017-06"
+          },
+          {
+            "id": "DNV-RP-C205",
+            "edition": "2010-10"
+          }
+        ],
+        "input": "examples/workflows/viv-analysis/input.yml",
+        "response_sources": [
+          "src/digitalmodel/subsea/viv_analysis/viv_analysis.py",
+          "src/digitalmodel/subsea/viv_analysis/viv_tubular_members.py",
+          "src/digitalmodel/infrastructure/base_solvers/marine/pipe_properties.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/viv-analysis.yaml": "8d052c8dbd771bdc76a4a1236309521f4d0961073b79f41cb2bf5782de0979e2",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "examples/workflows/viv-analysis/input.yml": "86f1a3647134df34f9fc684e4b846e0b1e5291530ba5e0c264908c4c03e297e4",
+        "src/digitalmodel/subsea/viv_analysis/viv_analysis.py": "0ab3a0781531370e091b8ba0aa96a8d80149c0f9de77f20429abdcf844039c09",
+        "src/digitalmodel/subsea/viv_analysis/viv_tubular_members.py": "279a6e84f876a12bbc77baa68c15180ae5a235c5e5f44f01201074bfae6847c6",
+        "src/digitalmodel/infrastructure/base_solvers/marine/pipe_properties.py": "9ad1dad03e72f75dc26038e9ef5af192b79035d2521263fb7ff65e4ca912ae88"
+      },
+      "artifacts": {
+        "atlases/viv_analysis/8a8ae66b478a/manifest.yaml": "2bc70e844d5f6e1a60c45f93630649b0417b508c45a2afc84168252300f3ec39",
+        "atlases/viv_analysis/8a8ae66b478a/grid.parquet": "f5dfe4df17165ac7dd0f4d6c3d12909bb39ef88e94987e45b8354e1d9cee0e85",
+        "atlases/viv_analysis/8a8ae66b478a/surrogate.json": "d7deaf9fc7d38a19ade26463e45eb3104140325e3bd053ec744fece66f1b10b0",
+        "atlases/viv_analysis/8a8ae66b478a/validation.json": "6e425107706d9267031086eb66eec26605560e44b43d248ac9c0aee34f80a421"
+      }
     }
   ]
 }
