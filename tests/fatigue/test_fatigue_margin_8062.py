@@ -49,12 +49,29 @@ def _base(**kw):
     return fatigue_margin_screen(**args)
 
 
-@pytest.mark.parametrize("amplitude, mean, kt", [(350, 350, 1), (300, 300, 1), (100, 100, 3)])
+@pytest.mark.parametrize("amplitude, mean, kt", [(350, 350, 1), (300, 300, 1), (300, 300, 3)])
 def test_tensile_peak_reaches_ultimate_strength(amplitude, mean, kt):
     with pytest.raises(ValueError, match="Sut"):
         _base(stress_amplitude_mpa=amplitude, mean_stress_mpa=mean, kt=kt, notch_sensitivity=0)
     # Reversing the mean puts the large peak in compression.
     _base(stress_amplitude_mpa=amplitude, mean_stress_mpa=-mean, kt=kt)
+
+
+def test_notched_peak_warns_of_local_yield_and_keeps_goodman_margin():
+    # Shigley Ch. 6: Kf = 1 + 0.6 (3 - 1) = 2.2. The nominal peak is 145 MPa.
+    result = fatigue_margin_screen(
+        stress_amplitude_mpa=25, mean_stress_mpa=120, ultimate_strength_mpa=430,
+        yield_strength_mpa=275, endurance_limit_mpa=172, kt=3, notch_sensitivity=0.6,
+    )
+    assert result["factor_of_safety"]["goodman"] == pytest.approx(1 / (55 / 172 + 264 / 430))
+    assert result["elastic_peak_stress_mpa"] == 435
+    assert any("local yielding" in warning for warning in result["warnings"])
+
+
+def test_notched_mean_reaching_sut_invalidates_goodman_correction():
+    # The nominal peak is 300 MPa, but Kf x mean = 3 x 200 = Sut.
+    with pytest.raises(ValueError, match="Sut"):
+        _base(mean_stress_mpa=200, kt=3)
 
 
 @pytest.mark.parametrize("history", [[0, 700, 0], [600, 600], [600]])

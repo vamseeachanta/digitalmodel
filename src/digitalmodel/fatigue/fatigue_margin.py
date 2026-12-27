@@ -196,8 +196,10 @@ def fatigue_margin_screen(
     if sa == 0.0:
         raise ValueError("stress_amplitude_mpa must be > 0 for a fatigue screen")
 
-    if kt_v * (sm_nom + sa_nom) >= sut:
-        raise ValueError("elastic tensile peak reaches Sut: fatigue life is not established")
+    if sm_nom + sa_nom >= sut:
+        raise ValueError("nominal tensile peak reaches Sut: fatigue life is not established")
+    if sm >= sut:
+        raise ValueError("mean stress (with Kf) reaches Sut: fatigue life is not established")
 
     if sm <= 0.0:
         # Shigley Ch. 6: for a compressive mean the fatigue factor is Se/sigma_a.
