@@ -1,0 +1,1 @@
+- CFD benchmark registry max_abs evidence checks use the shared absolute_residual operator; each check records the unit and whether the record stores a signed error or its magnitude. A NaN or infinite value fails its check instead of stopping verify.
