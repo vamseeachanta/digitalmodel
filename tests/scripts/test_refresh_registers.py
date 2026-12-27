@@ -1,12 +1,14 @@
 """Run refreshes in isolated copies. The checked-in gates and pins stay untouched."""
 
 import ast
+from datetime import datetime
 import json
 from pathlib import Path
 import re
 import shutil
 import sys
 
+import numpy as np
 import pytest
 import yaml
 
@@ -94,6 +96,7 @@ def test_calls_and_inline_evidence(call, monkeypatch):
     monkeypatch.setattr(refresh, "previous", lambda rev, path: original)
     module = Path("solver.py")
     module.write_text("\n" + original, encoding="utf-8")
+    Path("other.py").write_text(original, encoding="utf-8")  # unchanged evidence file
     register = Path("solver.yml")
     before = (
         "rows:\n- module: solver.py\n  calls: [4]  # assessed\n"
@@ -311,3 +314,104 @@ def test_real_offline_rebuild(previous_id):
     review(dict(atlas=name, previous_default="229487678a1a", retain="all", grid="unchanged"))
     assert refresh.main(["atlas", "review.yml"]) == 1
     assert refresh.read(pointer) == current
+
+
+def orchestrator(monkeypatch):
+    """Shift the real OrcaWave orchestrator by one line; return its recorded launch lines."""
+    module = copy("src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py")
+    original = refresh.read(module)
+    monkeypatch.setattr(refresh, "previous", lambda rev, path: original)
+    module.write_text("\n" + original, encoding="utf-8")
+    return module, sorted(refresh.launches(original))
+
+
+def solver_register(module, calls, evidence):
+    rows = [{"module": str(module), "calls": calls, "C1_evidence": evidence}]
+    Path("solver.yml").write_text(yaml.safe_dump({"rows": rows}), encoding="utf-8")
+    return ["locators", "solver.yml", "--revision", "HEAD"]
+
+
+@pytest.mark.parametrize("calls_moved", [True, False])
+def test_stale_evidence_moves_even_when_calls_are_current(monkeypatch, calls_moved):
+    module, recorded = orchestrator(monkeypatch)
+    assert len(recorded) == 3
+    moved = [n + 1 for n in recorded]
+    calls = moved if calls_moved else recorded
+    args = solver_register(module, calls, [{"file": str(module), "line": n} for n in recorded])
+    assert refresh.main(args) == refresh.main(args) == 0
+    row = yaml.safe_load(refresh.read(Path("solver.yml")))["rows"][0]
+    assert row["calls"] == moved
+    assert [e["line"] for e in row["C1_evidence"]] == moved
+    current = refresh.launches(refresh.read(module))
+    assert all(e["line"] in current for e in row["C1_evidence"])
+
+
+def test_unverifiable_or_ambiguous_evidence_is_refused(monkeypatch):
+    module, recorded = orchestrator(monkeypatch)
+    moved = [n + 1 for n in recorded]
+    for line in [recorded[0] + 10, 10**6, 0, -1, True, 1.5, float("nan"), None, "5"]:
+        args = solver_register(module, moved, [{"file": str(module), "line": line}])
+        before = Path("solver.yml").read_bytes()
+        assert refresh.main(args) == 1, line
+        assert Path("solver.yml").read_bytes() == before
+    # Line 3 is the first launch now and the second launch when recorded.
+    original = "import subprocess\nsubprocess.run(a)\nsubprocess.call(b)\n"
+    monkeypatch.setattr(refresh, "previous", lambda rev, path: original)
+    Path("solver.py").write_text("\n" + original, encoding="utf-8")
+    for calls in ([2, 3], [3, 4]):
+        args = solver_register("solver.py", calls, [{"file": "solver.py", "line": 3}])
+        before = Path("solver.yml").read_bytes()
+        assert refresh.main(args) == 1
+        assert Path("solver.yml").read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        np.int32(4),
+        np.timedelta64(4),
+        np.bool_(True),
+        np.float64("nan"),
+        4 + 0j,
+        datetime(2026, 1, 4),
+    ],
+)
+def test_evidence_line_domain(monkeypatch, line):
+    original = "import subprocess\nsubprocess.run(a)\n" * 2
+    monkeypatch.setattr(refresh, "previous", lambda rev, path: original)
+    Path("solver.py").write_text(original, encoding="utf-8")
+    assert refresh.line_target(Path("solver.py"), 4, "HEAD", {}) == 4
+    with pytest.raises((TypeError, ValueError)):
+        refresh.line_target(Path("solver.py"), line, "HEAD", {})
+
+
+def test_row_update_keeps_comments_of_the_next_row():
+    register = copy("docs/standards/analysis-criteria-operator-coverage.yml")
+    elbow = "src/digitalmodel/solvers/calculix/elbow_response.py"
+    copy(elbow)
+    text = refresh.read(register)
+    row = next(r for r in yaml.safe_load(text)["rows"] if r["module"] == elbow)
+    assert row["line"] == 119
+    start = text.index(f"- module: {elbow}")
+    following = text.index("  - module:", start)
+    note = "  # Review note for src/digitalmodel/ansys/cylinder_agreement.py (line 38).\n\n"
+    stale = text[:start] + text[start:following].replace("line: 119", "line: 118") + note
+    register.write_text(stale + text[following:], encoding="utf-8")
+    item = {k: row[k] for k in ("module", "operator", "class", "reason")}
+    review(
+        {
+            "register": str(register),
+            "tests": "tests/test_reviewed.py",
+            "rows": [dict(item, expression="drop > tol")],
+        }
+    )
+    assert refresh.main(["criteria", "review.yml"]) == 0
+    result = refresh.read(register)
+    assert note in result
+    assert yaml.safe_load(result) == yaml.safe_load(text)
+    # A comment inside the row being rewritten would be lost, so the rewrite stops.
+    inside = stale.replace("line: 118", "line: 118  # checked by hand", 1)
+    register.write_text(inside + text[following:], encoding="utf-8")
+    Path("tests/test_reviewed.py").unlink()
+    assert refresh.main(["criteria", "review.yml"]) == 1
+    assert refresh.read(register) == inside + text[following:]

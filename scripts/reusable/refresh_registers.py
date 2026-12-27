@@ -25,6 +25,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "scripts/docs"), str(ROOT / "src")]
 import check_agent_pack_functions as checker  # noqa: E402
+from digitalmodel.common.validate import positive  # noqa: E402
 from build_orcaflex_pin_spans import definition_spans  # noqa: E402
 
 
@@ -86,6 +87,52 @@ class ReviewLoader(yaml.SafeLoader):
     def compose_node(self, parent, index):
         require(not self.check_event(yaml.AliasEvent), "YAML aliases are unsupported")
         return super().compose_node(parent, index)
+
+
+class CommentLoader(ReviewLoader):
+    """Record the character index of every YAML comment the scanner skips."""
+
+    def __init__(self, stream):
+        self.comments = []
+        super().__init__(stream)
+
+    def scan_to_next_token(self):
+        # PyYAML's scanner loop, recording each comment before skipping it.
+        if self.index == 0 and self.peek() == "\ufeff":
+            self.forward()
+        while True:
+            while self.peek() == " ":
+                self.forward()
+            if self.peek() == "#":
+                self.comments.append(self.index)
+                while self.peek() not in "\0\r\n\x85\u2028\u2029":
+                    self.forward()
+            if self.scan_line_break():
+                if not self.flow_level:
+                    self.allow_simple_key = True
+            else:
+                return
+
+    def scan_block_scalar_ignored_line(self, start_mark):
+        index = self.index
+        while self.peek(index - self.index) == " ":
+            index += 1
+        if self.peek(index - self.index) == "#":
+            self.comments.append(index)
+        return super().scan_block_scalar_ignored_line(start_mark)
+
+
+def compose_with_comments(text):
+    loader = CommentLoader(text)
+    try:
+        return loader.get_single_node(), loader.comments
+    finally:
+        loader.dispose()
+
+
+def comment_texts(text):
+    _, comments = compose_with_comments(text)
+    return Counter(text[i:].split("\n", 1)[0].rstrip("\r") for i in comments)
 
 
 def load(text):
@@ -251,73 +298,112 @@ def previous(revision, path):
         raise ValueError(f"cannot read {path} at {revision}") from exc
 
 
-def launch_edits(rows, revision, selected):
-    require(
-        revision and re.fullmatch(r"[\w./~^+-]+", revision) and not revision.startswith("-"),
-        "provide --revision for the recorded calls",
-    )
-    moves, seen = {}, set()
-    for row in rows:
-        module = field(row, "module")
-        require(module not in seen, f"duplicate module {module}")
-        seen.add(module)
-        if selected and module not in selected:
-            continue
-        path = path_for(module)
+def relocation(path, revision, cache):
+    """Return (current line count, map of every recorded launch line to its current line).
+
+    The map is None when the file is unchanged since ``revision``. A changed file needs
+    the same launches, each unique, in the same order; otherwise review is required.
+    """
+    if path not in cache:
         old_source, source = previous(revision, path), read(path)
         old, current = launches(old_source), launches(source)
-        lines = row["calls"]
+        mapping = None
+        if old_source != source:
+            require(
+                Counter(old.values()) == Counter(current.values()),
+                f"{path}: changed launch, review required",
+            )
+            targets = {key: line for line, key in current.items()}
+            require(len(targets) == len(old), f"{path}: ambiguous launches, review required")
+            mapping = {line: targets[old[line]] for line in sorted(old)}
+            require(
+                list(mapping.values()) == sorted(current),
+                f"{path}: reordered launches, review required",
+            )
+        cache[path] = len(source.splitlines()), old, current, mapping
+    return cache[path]
+
+
+def line_target(path, line, revision, cache):
+    """Return the current line for one recorded citation, checked on its own.
+
+    Accepted domain: a positive Python int (YAML integer) no larger than the current file.
+    A changed file accepts only launch lines: a line recorded at ``revision`` moves to its
+    launch's current line, and a line that is already current stays. A line that is a
+    launch in both versions but would move is ambiguous and refused.
+    """
+    positive(f"{path} line", line)
+    require(type(line) is int, f"{path}: line must be an integer, got {line!r}")
+    count, old, current, mapping = relocation(path, revision, cache)
+    require(line <= count, f"{path}: line {line} is beyond the file's {count} lines")
+    if mapping is None:
+        return line
+    if line in current:
         require(
-            old and lines in (sorted(old), sorted(current)) and all(type(n) is int for n in lines),
-            f"{module}: unrecorded lines, review calls",
+            mapping.get(line, line) == line,
+            f"{path}: line {line} may be recorded or current, review required",
         )
-        if old_source == source:
-            continue
-        require(
-            Counter(old.values()) == Counter(current.values()),
-            f"{module}: changed launch, review required",
-        )
-        targets = {key: line for line, key in current.items()}
-        require(len(targets) == len(old), f"{module}: ambiguous launches, review required")
-        mapping = {line: targets[old[line]] for line in sorted(old)}
-        require(
-            list(mapping.values()) == sorted(current),
-            f"{module}: reordered launches, review required",
-        )
-        if lines != sorted(current):
-            moves[module] = mapping
-    require(not set(selected) - seen, f"unknown modules: {sorted(set(selected) - seen)}")
-    return moves
+        return line
+    require(line in old, f"{path}: line {line} is not a launch and the file changed, review")
+    return mapping[line]
 
 
 def solver(path, text, args):
     data = load(text)
     rows = data["rows"]
     require(isinstance(rows, list) and rows, "missing launch rows")
-    moves = launch_edits(rows, args.revision, args.module)
+    revision, selected = args.revision, args.module
+    require(
+        revision and re.fullmatch(r"[\w./~^+-]+", revision) and not revision.startswith("-"),
+        "provide --revision for the recorded calls",
+    )
     # Patch only integer tokens. Preserve assessment prose, YAML styles and comments.
     nodes = yaml.compose(text, Loader=ReviewLoader)
 
     def mapping(node):
         return {key.value: value for key, value in node.value}
 
-    replacements = []
+    cache, seen, replacements = {}, set(), []
 
-    def relocate(module, line, node):
-        if module in moves and line in moves[module]:
-            require(type(line) is int and node.value == str(line), f"invalid line in {module}")
-            replacements.append(
-                (node.start_mark.index, node.end_mark.index, str(moves[module][line]))
-            )
+    def relocate(module, line, node, target):
+        require(node.value == str(line), f"invalid line in {module}")
+        if target != line:
+            replacements.append((node.start_mark.index, node.end_mark.index, str(target)))
 
     for row, node in zip(rows, mapping(nodes)["rows"].value, strict=True):
+        require(isinstance(row, dict), "expected launch rows as mappings")
+        module = field(row, "module")
+        require(module not in seen, f"duplicate module {module}")
+        seen.add(module)
+        if selected and module not in selected:
+            continue
+        module = path_for(module)
         fields = mapping(node)
-        for line, token in zip(row["calls"], fields["calls"].value, strict=True):
-            relocate(row["module"], line, token)
+        _, old, current, moves = relocation(module, revision, cache)
+        lines = row["calls"]
+        require(isinstance(lines, list), f"{module}: expected a list of calls")
+        for line in lines:
+            positive(f"{module} call", line)
+        require(
+            old and lines in (sorted(old), sorted(current)) and all(type(n) is int for n in lines),
+            f"{module}: unrecorded lines, review calls",
+        )
+        stale = moves is not None and lines == sorted(old)
+        for line, token in zip(lines, fields["calls"].value, strict=True):
+            relocate(module, line, token, moves[line] if stale else line)
+        # Evidence is checked entry by entry, independent of the calls' state.
         for key, items in row.items():
             if key == "evidence" or key.endswith("_evidence"):
+                require(isinstance(items, list), f"{module}: expected a list for {key}")
                 for entry, token in zip(items, fields[key].value, strict=True):
-                    relocate(entry["file"], entry["line"], mapping(token)["line"])
+                    require(
+                        isinstance(entry, dict) and {"file", "line"} <= entry.keys(),
+                        f"{module}: {key} entries need file and line",
+                    )
+                    cited = path_for(field(entry, "file"))
+                    target = line_target(cited, entry["line"], revision, cache)
+                    relocate(cited, entry["line"], mapping(token)["line"], target)
+    require(not set(selected) - seen, f"unknown modules: {sorted(set(selected) - seen)}")
     candidate = edits(text, replacements)
     load(candidate)
     return {path: candidate}
@@ -483,7 +569,7 @@ def criteria(path, text, args):
             "include every previously generated case or choose a new test file",
         )
     # Keep the register's search notes and all rows outside the review intact.
-    nodes = yaml.compose(original, Loader=ReviewLoader)
+    nodes, comments = compose_with_comments(original)
     sequence = one((v for k, v in nodes.value if k.value == "rows"), "coverage rows")
     require(
         not sequence.flow_style or not data["rows"], "expected a block sequence of coverage rows"
@@ -500,6 +586,18 @@ def criteria(path, text, args):
         if old != new:
             start = token.start_mark.index - token.start_mark.column
             end = token.end_mark.index - token.end_mark.column
+            # PyYAML ends a row at the next row, so its span includes the comment and
+            # blank lines between them. Keep those lines; refuse comments inside the row.
+            lines = original[start:end].splitlines(True)
+            while lines:
+                body = lines[-1].lstrip(" ")
+                if body.strip() and end - len(body) not in comments:
+                    break
+                end -= len(lines.pop())
+            require(
+                not any(start <= i < end for i in comments),
+                f"{old['module']}: comment inside a rewritten row, review required",
+            )
             changes.append((start, end, render(new)))
     added = list(existing.values())[len(data["rows"]) :]
     if added:
@@ -517,6 +615,9 @@ def criteria(path, text, args):
     candidate = edits(original, changes)
     require(
         load(candidate) == dict(data, rows=list(existing.values())), "unexpected coverage layout"
+    )
+    require(
+        not comment_texts(original) - comment_texts(candidate), "a register comment would be lost"
     )
     code = GENERATED + textwrap.dedent(f"""\
         import ast
@@ -779,7 +880,11 @@ def atlas(path, text, args):
 
 
 COMMANDS = {
-    "locators": (locators, "Refresh agent-pack.md spans or solver-control-register.yml calls."),
+    "locators": (
+        locators,
+        "Refresh agent-pack.md spans or solver-control-register.yml calls and evidence. "
+        "Each evidence line is checked alone; in a changed file it must be a launch.",
+    ),
     "inventory": (
         inventory,
         "Read package and definitions mapping 'file.py:symbol' to "
