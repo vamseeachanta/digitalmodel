@@ -6,9 +6,12 @@ screen hole clearance from a bend and cutter fit at an internal pocket corner.
 Shop applicability is assumed. Tool access, material behaviour, draft by depth
 and process qualification are not established.
 
-Protolabs recommendations and practical limits are warnings. Required limits
-and both clearance checks are errors. Equality meets a minimum. The clearance
-checks compare the supplied mm directly, without a CAD modelling tolerance.
+Errors come only from the sheet flange length, notch and tab width and
+length, and the two clearance checks. Every other rule is a warning, which
+does not stop a feasible verdict. This includes the moulding draft minima in
+``DRAFT_MIN_DEG``, so a draft below its texture minimum stays advisory.
+Equality meets a minimum. The clearance checks compare the supplied mm
+directly, without a CAD modelling tolerance.
 """
 
 from __future__ import annotations

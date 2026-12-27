@@ -231,3 +231,46 @@ def test_empty_or_overflowing_screen_cannot_pass():
             [{"type": "hole", "diameter": 1e308, "thickness": 1e308,
               "bend_tangent_distance": 1e308}], "sheet_metal"
         )
+
+
+def test_module_doc_names_exactly_the_error_rules_and_draft_is_advisory():
+    """Review round 2: the public description must match which rules fail."""
+    import digitalmodel.specialized.manufacturing.dfm_check as mod
+
+    cases = {
+        "sheet_metal": [
+            {"type": "hole", "diameter": 1, "thickness": 3, "edge_distance": 1,
+             "bend_tangent_distance": 0},
+            {"type": "flange", "length": 1, "thickness": 3},
+            {"type": "notch", "width": 1, "length": 9, "thickness": 3},
+            {"type": "tab", "width": 1, "length": 9, "thickness": 3},
+        ],
+        "injection_moulding": [
+            {"type": "wall", "thickness": 0.1, "material": "abs"},
+            {"type": "draft", "angle_deg": 2, "texture": "heavy"},
+            {"type": "rib", "thickness": 2, "wall_thickness": 2},
+            {"type": "boss", "thickness": 2, "wall_thickness": 2},
+        ],
+        "machining": [
+            {"type": "hole", "diameter": 1, "depth": 9},
+            {"type": "wall", "thickness": 0.1},
+            {"type": "pocket", "depth": 60, "corner_radius": 0, "tool_diameter": 3},
+        ],
+    }
+    severity = {}
+    for process, feats in cases.items():
+        for v in cad_feature_feasibility_check(feats, process)["violations"]:
+            severity[v["rule"]] = v["severity"]
+    errors = {r for r, s in severity.items() if s == "error"}
+    assert errors == {"flange_length_min", "notch_width_min", "notch_length_max",
+                      "tab_width_min", "tab_length_max", "hole_to_bend_min",
+                      "pocket_corner_radius_min"}
+    doc = " ".join(mod.__doc__.split())
+    assert "Errors come only from the sheet flange length, notch and tab width and length, " \
+           "and the two clearance checks." in doc
+    assert "Required limits" not in doc
+    assert "draft below its texture minimum stays advisory" in doc
+    heavy = cad_feature_feasibility_check(
+        [{"type": "draft", "angle_deg": 2, "texture": "heavy"}], "injection_moulding")
+    assert heavy["feasible"] is True
+    assert [(v["severity"], v["limit"]) for v in heavy["violations"]] == [("warning", 5.0)]
