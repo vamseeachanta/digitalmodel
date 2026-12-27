@@ -109,6 +109,7 @@ def apply_reliability(
     """
     # model_copy(update=...) bypasses field and assignment validation.
     scenario = ReliabilityScenario.model_validate(scenario)
+    econ = ProjectEconomics.model_validate(econ.model_dump())
     new_opex = econ.opex_per_kw_year * scenario.opex_multiplier
     new_cf = min(1.0, econ.capacity_factor * (1.0 + scenario.availability_gain))
     return econ.model_copy(

@@ -1,0 +1,1 @@
+- `power.analysis.load_flow` applies optional PV-bus generator reactive limits (`q_min_pu`, `q_max_pu`): a PV bus that would leave its limits is held at the limit as a PQ bus (F10, #7106).

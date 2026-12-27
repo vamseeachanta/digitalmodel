@@ -336,7 +336,7 @@ def test_orcaflex_modular_input_validation_is_enumerated_with_no_criterion_rows(
 
 OPENFOAM_TOP_LEVEL_ROWS = {
     "src/digitalmodel/solvers/openfoam/ladder_mesh_gate.py": ("signed-by-design", "passed = record.severe_faces <= limit"),
-    "src/digitalmodel/solvers/openfoam/vent_runup.py": ("gap", 'checks["volume"] = "PASS" if max_deviation <= tolerance_pct'),
+    "src/digitalmodel/solvers/openfoam/vent_runup.py": ("shared-operator", 'statuses = {criterion.evaluate(Quantity(_exact(v), "m3"), reference).status'),
     "src/digitalmodel/solvers/openfoam/phase_volume_gate.py": ("gap", "passed = drifts[i_max] <= tol"),
     "src/digitalmodel/solvers/openfoam/convergence_guard.py": ("gap", "if worst > DT_RATIO_TOL:"),
     "src/digitalmodel/solvers/openfoam/heat_run_monitor.py": ("gap", '"pass" if last <= tol else "fail"'),
@@ -358,7 +358,7 @@ OPENFOAM_READ_ROWS = {
     "src/digitalmodel/solvers/openfoam/near_wall_acceptance.py": (
         "signed-by-design", "y_pass = (lower <= Fraction(str(measurement.y_plus_min))"),
     "src/digitalmodel/solvers/openfoam/convergence_audit.py": (
-        "gap", 'abs(row["aitken_total"] - row["fit_total"]) / max(abs(row["fit_total"]), 1e-9) < 0.02'),
+        "shared-operator", "return ASYMPTOTE_AGREEMENT.evaluate(_force(aitken_total), _force(fit_total))"),
 }
 
 
@@ -378,3 +378,33 @@ def test_openfoam_grid_convergence_is_read_with_no_row(register):
     module = "src/digitalmodel/solvers/openfoam/grid_convergence.py"
     assert module in enumerated_roots(register)
     assert module not in {row["module"] for row in register["rows"]}
+
+
+def test_openfoam_force_cycle_average_is_a_gap_row(register):
+    """force_cycle_average.py's settling agreement is a local relative error (part of #6960)."""
+    module = "src/digitalmodel/solvers/openfoam/force_cycle_average.py"
+    assert module in enumerated_roots(register)
+    row = {row["module"]: row for row in register["rows"]}[module]
+    assert row["class"] == "gap" and row["follow_up"] == 9030, row
+    line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+    assert "agreement <= 2.0" in line, line
+
+
+OPENFOAM_READ_NO_ROW = {
+    "src/digitalmodel/solvers/openfoam/domain_builder.py": "geo_depth = abs(bb_min[2])",
+    "src/digitalmodel/solvers/openfoam/hull_placement.py": "if short_lo <= tol and short_hi <= tol:",
+    "src/digitalmodel/solvers/openfoam/partial_fill.py": "adjusted = abs(snapped_level - fill_level) > 1e-9",
+    "src/digitalmodel/solvers/openfoam/results_models.py": "return float(np.max(np.abs(self.total_fx)))",
+}
+
+
+def test_openfoam_modules_read_with_no_row(register):
+    """Four more top-level openfoam modules are read and set no response verdict (part of #6960)."""
+    listed = {row["module"] for row in register["rows"]}
+    header = " ".join(REGISTER.read_text(encoding="utf-8").split("schema_version:")[0]
+                      .replace("#", "").split())
+    for module, text in OPENFOAM_READ_NO_ROW.items():
+        assert module in enumerated_roots(register), module
+        assert module not in listed, module
+        assert module.rsplit("/", 1)[1] in header, module
+        assert text in (ROOT / module).read_text(encoding="utf-8"), module
