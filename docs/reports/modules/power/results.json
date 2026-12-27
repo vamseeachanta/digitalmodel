@@ -131,6 +131,29 @@
       "x_over_r": null
     }
   },
+  "grading": {
+    "downstream_time_s": 0.6890808080808081,
+    "f17_nan_margin": "ValueError: min_margin_s must be finite",
+    "f17_negative_margin": "ValueError: min_margin_s must not be negative",
+    "f18_nan_minimum_operate": "ValueError: minimum_operate_current_A must be finite",
+    "f18_negative_restraint": "ValueError: restraint_current_A must not be negative",
+    "f18_zero_instantaneous": "ValueError: instantaneous_pickup_A must be positive",
+    "inputs": {
+      "downstream": {
+        "pickup_a": 200.0,
+        "tds": 1.0
+      },
+      "fault_current_a": 2000.0,
+      "upstream": {
+        "pickup_a": 400.0,
+        "tds": 2.0
+      }
+    },
+    "margin_s": 1.9270858585858583,
+    "min_margin_s": 0.3,
+    "pass": true,
+    "upstream_time_s": 2.6161666666666665
+  },
   "inputs": {
     "a": {
       "droop_pct": 4.0,
