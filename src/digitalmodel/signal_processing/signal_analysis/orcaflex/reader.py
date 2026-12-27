@@ -19,6 +19,7 @@ from typing import List, Dict, Union, Optional, Tuple
 import logging
 from datetime import date
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.signal_processing.time_axis import elapsed_seconds as _elapsed_seconds
 
 logger = logging.getLogger(__name__)
@@ -62,11 +63,17 @@ def column_required(col_spec) -> bool:
 def uniform_steps(times: np.ndarray) -> bool:
     """True when every interval equals the mean interval.
 
-    Accepted domain: finite, strictly increasing float seconds with at least
-    two samples (``validate_data`` checks this first). The tolerance is a
-    relative 1e-6 of the mean interval plus 1 µs, the resolution of
+    Accepted domain: finite, strictly increasing real seconds with at least
+    two samples (``validate_data`` checks the order first). Entries are
+    checked by ``digitalmodel.common.validate.finite_values``, which refuses
+    NaN, infinities, None, booleans, complex values, text and masked
+    entries; fewer than two samples raise ``ValueError``. The tolerance is
+    a relative 1e-6 of the mean interval plus 1 µs, the resolution of
     datetime values read from Excel.
     """
+    times = finite_values("time", times)
+    if times.size < 2:
+        raise ValueError("time needs at least two samples")
     steps = np.diff(times)
     mean = (times[-1] - times[0]) / steps.size
     return bool(np.allclose(steps, mean, rtol=1e-6, atol=1e-6))

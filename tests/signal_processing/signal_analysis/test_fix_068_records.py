@@ -460,3 +460,12 @@ def test_preprocess_unusual_inputs(tmp_path, time, tension, valid):
     pd.DataFrame({"Time": time, "Tension": tension}).to_csv(path, index=False)
     config = {**PREPROCESS, "analysis": {"fft": {"enable": False}}}
     assert TimeSeriesAnalyzer(config).process_file(path)["analysis_complete"] is valid
+
+
+def test_uniform_steps_domain():
+    from digitalmodel.signal_processing.signal_analysis.orcaflex.reader import uniform_steps
+    assert uniform_steps(np.arange(5, dtype=np.int32))
+    assert not uniform_steps(np.array([0, 0.12, 0.24, 0.3]))
+    for bad in ([0, np.nan, 2], [0], [True, False], [0, 1j], np.ma.masked_array([0, 1, 2], [0, 1, 0])):
+        with pytest.raises((TypeError, ValueError)):
+            uniform_steps(bad)
