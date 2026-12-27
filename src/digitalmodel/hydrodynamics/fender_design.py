@@ -486,7 +486,8 @@ def berth_configuration(
         return Coefficient("cc", 1.0, "tfadm-2024",
                            f"{where}: 1.0 with the keel-clearance Cm (TFADM p. 27 'usually assumed'; SFT p. 18)")
     if basis == "pianc2002":
-        if structure == "closed" and ratio < CC_SOLID_QUAY_KCD_LIMIT:
+        if (structure == "closed" and ratio < CC_SOLID_QUAY_KCD_LIMIT
+                and not math.isclose(ratio, CC_SOLID_QUAY_KCD_LIMIT, rel_tol=1e-14)):
             return Coefficient("cc", 0.9, "pianc2002-cc",
                                f"{where}, KC/D {ratio:.3f} below {CC_SOLID_QUAY_KCD_LIMIT:g}: solid quay, "
                                "parallel approach, 'generally 0.9' (PIANC 2002 4.2.7, p. 22; KC/D limit "
@@ -804,8 +805,10 @@ def _brolsma(case: Case, basis: str) -> Coefficient:
 
 def _abnormal(case: Case, position: str, note: str = "") -> Coefficient:
     f = abnormal_factor(case.ship.ship_type, position)
-    return Coefficient("abnormal_factor", f, "pianc2002",
-                       f"PIANC 2002 Table 4.2.5, {case.ship.ship_type}, {position} ships{note}")
+    basis = ABNORMAL_FACTOR[case.ship.ship_type][2]
+    source = "sft-2026" if basis.startswith("SFT") else "pianc2002"
+    return Coefficient("abnormal_factor", f, source,
+                       f"{basis}, {case.ship.ship_type}, {position} ships{note}")
 
 
 def _common(case: Case, cm_method: str):
@@ -899,6 +902,10 @@ WG211_GAMMA_M = 1.10
 
 def wg211_gamma_eref(condition: str, cov_m: str, consequence_class: str, multiple_contact: bool) -> float:
     """Reference partial energy factor, R24A Table 8 (background-paper values)."""
+    if not isinstance(multiple_contact, bool):
+        raise ValueError("multiple_contact must be true or false")
+    if consequence_class not in ("A", "B", "C", "D"):
+        raise ValueError("consequence_class must be A, B, C or D")
     row = WG211_GAMMA_EREF[(condition, cov_m)]
     return row["ABCD".index(consequence_class) + (4 if multiple_contact else 0)]
 
@@ -1098,6 +1105,8 @@ def rom_velocity(displacement_t: float, condition: str, tugs: bool = True) -> fl
         raise ValueError(
             f"ROM 2.0-11 velocity digitized only from {ROM_VELOCITY_TUGS[0][0]:,} t, "
             f"got displacement_t = {m:g}")
+    if not isinstance(tugs, bool):
+        raise ValueError(f"tugs must be true or false, got {tugs!r}")
     tab = ROM_VELOCITY_TUGS if tugs else ROM_VELOCITY_NO_TUGS
     j = _ROM_CLASS[condition]
     xs = [math.log(r[0]) for r in tab]
@@ -1244,7 +1253,9 @@ METHODS: dict[str, MethodSpec] = {
 
 def _as_case(ship_or_case, berth=None, **case_kw) -> Case:
     if isinstance(ship_or_case, Case):
-        return ship_or_case
+        if berth is not None:
+            case_kw["berth"] = berth
+        return replace(ship_or_case, **case_kw) if case_kw else ship_or_case
     return Case(ship_or_case, berth, **case_kw)
 
 
@@ -1410,7 +1421,8 @@ def energy_by_method(
 ) -> MethodResult:
     """Normal and design berthing energy by ``method`` (a key of :data:`METHODS`).
 
-    Accepts a :class:`Case`, or a Ship and Berth (with :class:`Case` keywords).
+    Accepts a :class:`Case`, or a Ship and Berth. Explicit berth and
+    :class:`Case` keywords override the corresponding fields of a supplied case.
     ``velocity_m_s``, ``cc`` and ``factor`` override the method's own values;
     the result then names "caller" as their source. A velocity override is
     applied before the method derives its velocity-dependent coefficients
@@ -1452,6 +1464,8 @@ def compare_methods(ship_or_case, berth=None, methods=None, *, allow_skip: bool 
     method without a trace (HY-20). ``allow_skip=True`` leaves such methods out;
     report them with :func:`compare_methods_skipped`.
     """
+    if not isinstance(allow_skip, bool):
+        raise ValueError("allow_skip must be true or false")
     out, skipped = [], {}
     for key in methods or METHODS:
         try:
@@ -1898,7 +1912,7 @@ _KCD_BREAKS = (0.1, 0.15, 0.5)
 
 def sweep_break_points(case: Case, method: str, key: str) -> tuple[float, ...]:
     """Values of the swept input ``key`` at which a coefficient of ``method``
-    changes its rule (a step or a kink), in the units of the sweep.
+    changes its rule or reaches a contact peak, in the units of the sweep.
 
     :func:`standard_sweeps` adds each, with a value just either side, to the
     swept values, so a step is located exactly and a narrow band over
@@ -1912,8 +1926,16 @@ def sweep_break_points(case: Case, method: str, key: str) -> tuple[float, ...]:
         return tuple(s.draft_m * (1.0 + r) for r in _KCD_BREAKS)
     if key == "berthing_angle_deg":
         return (-5.0, 5.0)           # Cc: the cushion effect stops above 5 deg
-    if key == "contact_x_over_lbp" and method == "ufc":
-        return (0.25, 0.75)          # Cg: 0.95 at or beyond the quarter points
+    if key == "contact_x_over_lbp":
+        if method == "ufc":
+            return (0.25, 0.5, 0.75)  # Cg steps and peak Ce
+        if method == "is4651":
+            return (0.5,)
+        # PIANC geometry: Ce peaks at 1 when the contact arm is parallel
+        # to the velocity. The opposite half of the ship is excluded.
+        angle = math.radians(case.berth.berthing_angle_deg)
+        peak = 0.5 - 0.5 * s.beam_m * math.tan(angle) / s.lbp_m
+        return (0.5, peak) if angle else (0.5,)
     return ()
 
 
@@ -2027,9 +2049,9 @@ def parameter_sweep(
     with all other inputs at base. Energy per fender = design energy /
     ``fenders_in_contact``; utilisation = energy per fender / capacity
     (default rated energy: this bare function knows no method, so a method
-    with a capacity divisor, WG211 gamma_m, needs ``capacity_knm``;
-    :func:`standard_sweeps` derives it). Reaction = largest curve reaction reached up to
-    that energy (a curve may fall after buckling) x
+    with a capacity divisor, WG211 gamma_m, needs ``capacity_knm``).
+    Reaction = largest curve reaction reached up to that energy (a curve
+    may fall after buckling) x
     ``reaction_factor`` (1 + reaction tolerance, times any velocity and
     temperature factors: :class:`DesignPerformance` reaction / rated
     reaction). The curve is the nominal one, read at energy per fender /
@@ -2242,11 +2264,10 @@ def standard_sweeps(
     with no value in the method's limits, raises ValueError.
 
     ``capacity_knm`` is the design energy capacity per fender, used as
-    given. When it is omitted, the capacity is the rated energy divided by
-    the method's ``capacity_divisor`` (WG211 gamma_m; 1.0 for the other
-    methods), so a WG211 utilisation is never taken against the
-    characteristic energy. Tolerances and the angular factor are not known
-    here; a caller that applies them passes the capacity.
+    given. WG211 requires this input with the applicable resistance factor
+    and reductions already applied. The R24B worked example alone does
+    not establish gamma_m for the selected fender. Other methods default
+    to rated energy when the caller omits the capacity.
 
     ``velocity_m_s`` and ``factor`` are the caller's overrides of the base
     case (as in :func:`energy_by_method`). ``reaction_factor`` multiplies the
@@ -2294,9 +2315,8 @@ def standard_sweeps(
     v0, f0 = base.velocity_m_s.value, base.factor.value
     cs0, cc0 = base.cs.value, base.cc.value
     e0 = base.design_energy_knm
-    if capacity_knm is None:
-        # the method's divisor applies to the default as to a caller's capacity
-        capacity_knm = fender.rated_energy_knm / base.capacity_divisor
+    if method == "wg211" and capacity_knm is None:
+        raise ValueError("WG211 requires capacity_knm with the applicable resistance factor")
     m0 = ship.displacement_t
     limits = sweep_coefficient_limits(method, case.cc_basis)
     base_keys = set(checked)

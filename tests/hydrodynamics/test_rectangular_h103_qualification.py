@@ -737,3 +737,11 @@ def test_beyond_table_accepts_numpy_integer_types_everywhere():
         limit_value=np.int16(2), sentinel_ratio=np.int64(1000),
     )
     assert result["legacy_linear_value"] == pytest.approx(1.1)
+
+
+def test_uint8_dimensions_preserve_projected_area_and_heave():
+    result = qualify_rectangular_h103(length_m=np.uint8(20), width_m=np.uint8(15), height_m=np.uint8(3))
+    # Legacy heave expression with lambda = sqrt(300) / (3 + sqrt(300)).
+    assert result["axes"]["z"]["projected_area_m2"] == 300
+    assert result["axes"]["z"]["heave_correction_factor"] == pytest.approx(1.281420008)
+    assert result == qualify_rectangular_h103(length_m=20.0, width_m=15.0, height_m=3.0)

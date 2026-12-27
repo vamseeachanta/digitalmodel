@@ -318,12 +318,9 @@ def qualify_rectangular_h103(
     These synthetic dimensions define geometry only; no engineering properties
     or applicability limits are assumed. Inspect status and each axis record.
     """
-    for name, value in (
-        ("length_m", length_m),
-        ("width_m", width_m),
-        ("height_m", height_m),
-    ):
-        _positive(name, value)
+    length_m = _positive("length_m", length_m)
+    width_m = _positive("width_m", width_m)
+    height_m = _positive("height_m", height_m)
     faces = {
         "x": (width_m, height_m, length_m),
         "y": (length_m, height_m, width_m),
