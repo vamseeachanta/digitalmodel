@@ -35,8 +35,13 @@
     "revision": "G"
   },
   {
-    "change": "Audit 035 binds the spectral source at 046ae6d. Static spectra give zero cyclic range. Spectral bins and modal inputs are checked before calculation. The worked example results are unchanged.",
+    "change": "The reviewed revision is 3767fce, the squash merge of #6818 on main. It holds the source files for revision G. All calculated results are unchanged.",
     "date": "2026-12-26",
     "revision": "H"
+  },
+  {
+    "change": "Audit 035 binds the spectral source at 046ae6d. Static spectra give zero cyclic range. Spectral bins and modal inputs are checked before calculation. The worked example results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "I"
   }
 ]
