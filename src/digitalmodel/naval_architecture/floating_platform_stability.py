@@ -21,6 +21,7 @@ from typing import Optional
 import numpy as np
 
 from digitalmodel.naval_architecture._checks import finite, positive
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.naval_architecture.reference_constants import IMO_AREA_30_40_MIN
 
@@ -341,19 +342,25 @@ def compute_wind_heel(
     """
     # NA-05: a negative load term or GM gives a negative heel that passes the
     # 16 deg limit; inputs are checked for finiteness and sign first.
-    for name, value in (
-        ("wind_pressure_kpa", wind_pressure_kpa),
-        ("projected_area_m2", projected_area_m2),
-        ("heeling_arm_m", heeling_arm_m),
-    ):
-        if not math.isfinite(value) or value < 0.0:
-            raise ValueError(f"{name} must be finite and non-negative, got {value}")
-    for name, value in (("displacement_t", displacement_t), ("gm_m", gm_m)):
-        if not math.isfinite(value) or value <= 0.0:
-            raise ValueError(f"{name} must be finite and positive, got {value}")
+    # Accepted domain: pressure, area and arm finite and >= 0; displacement,
+    # GM and (when given) draught and deck-edge angle finite and > 0.
+    # Booleans (True is not a 1 m draught), NaN, timedelta, complex and text
+    # are refused for every input.
+    try:
+        wind_pressure_kpa = validate.non_negative("wind_pressure_kpa", wind_pressure_kpa)
+        projected_area_m2 = validate.non_negative("projected_area_m2", projected_area_m2)
+        heeling_arm_m = validate.non_negative("heeling_arm_m", heeling_arm_m)
+        displacement_t = validate.positive("displacement_t", displacement_t)
+        gm_m = validate.positive("gm_m", gm_m)
+        if draught_m is not None:
+            draught_m = validate.positive("draught_m", draught_m)
+        if deck_edge_immersion_deg is not None:
+            deck_edge_immersion_deg = validate.positive(
+                "deck_edge_immersion_deg", deck_edge_immersion_deg)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
     if draught_m is not None:
-        positive(draught_m=draught_m)
         heeling_arm_m += draught_m / 2
     wind_load_n = wind_pressure_kpa * projected_area_m2 * 1e3  # convert kPa to N
     heeling_moment_nm = wind_load_n * heeling_arm_m

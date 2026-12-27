@@ -3,6 +3,7 @@
 """Tests for floating_platform_stability."""
 
 import math
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.floating_platform_stability import (
@@ -270,3 +271,51 @@ def test_intact_requires_stable_wind_intersection():
 def test_wind_pass_is_boolean(flag):
     with pytest.raises(ValueError, match="passing"):
         check_intact_stability("barge", 1, WIND_CURVE, WindHeelResult(11.859, .504, 10, flag))
+
+
+def _wind_workflow(draught):
+    # Second-reader case (PR #9212): barge, GM = KB + I/V - KG = 4 + 3 - 6 = 1 m.
+    from digitalmodel.naval_architecture.workflow_calculations import run_platform_stability
+    return run_platform_stability(dict(
+        platform_type="barge",
+        vessel=dict(displacement_t=5000, kg_m=6, kb_m=4, waterplane_area_m2=1000,
+                    waterplane_inertia_m4=15000 / 1.025),
+        gz_curve=dict(heel_angles_deg=[0, 10, 20, 30, 40, 50, 60]),
+        wind=dict(wind_pressure_kpa=.504, projected_area_m2=2000, heeling_arm_m=10,
+                  draught_m=draught),
+    ))
+
+
+def test_workflow_wind_draught_fails_at_8m():
+    # Lever 10 + 8/2 = 14 m: sin = 504 x 2000 x 14 / (5000 x 9810 x 1) -> 16.721 deg.
+    r = _wind_workflow(8)
+    assert r["heeling_arm_m"] == 14
+    assert r["wind_heel_angle_deg"] == pytest.approx(16.721, abs=.001)
+    assert not r["intact"]
+
+
+@pytest.mark.parametrize("draught", [True, False, np.bool_(True), float("nan"), 0, -8,
+                                     np.timedelta64(8, "s"), 8j, "8"])
+def test_wind_draught_domain(draught):
+    # True was read as 1 m: lever 10.5 m, 12.461 deg and an intact PASS.
+    with pytest.raises(ValueError, match="draught_m"):
+        _wind_workflow(draught)
+    with pytest.raises(ValueError, match="draught_m"):
+        compute_wind_heel(.504, 2000, 10, 5000, 1, draught_m=draught)
+
+
+@pytest.mark.parametrize("name, index", [("wind_pressure_kpa", 0), ("projected_area_m2", 1),
+                                         ("heeling_arm_m", 2), ("displacement_t", 3),
+                                         ("gm_m", 4)])
+@pytest.mark.parametrize("bad", [True, np.timedelta64(1, "s"), None, 1j])
+def test_wind_heel_refuses_non_real_inputs(name, index, bad):
+    args = [.504, 2000, 10, 5000, 1]
+    args[index] = bad
+    with pytest.raises(ValueError, match=name):
+        compute_wind_heel(*args)
+
+
+def test_wind_heel_accepts_numpy_integers():
+    wind = compute_wind_heel(np.float64(.504), np.int32(2000), np.int64(10), np.int32(5000),
+                             np.int32(1), draught_m=np.int32(8))
+    assert wind.heel_angle_deg == pytest.approx(16.721, abs=.001)
