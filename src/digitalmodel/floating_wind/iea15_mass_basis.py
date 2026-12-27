@@ -40,6 +40,8 @@ def mass_basis(spec: dict, basis: dict) -> dict:
     """Still-water equilibrium at the model's and at the published system mass (SI)."""
     model = model_from_spec(spec)
     published = basis["published"]["system_mass"]["value"]
+    if published != sum(ALLEN_TABLE_1.values()):
+        raise ValueError("published system mass differs from the Allen Table 1 component sum")
     still = equilibrium(model)
     at_published = equilibrium(dataclasses.replace(model, mass=published))
     undisplaced = mooring_loads(model, np.zeros(6))[1]

@@ -31,7 +31,8 @@
   "stress_joint": "length_m, target_segment_length_m, arc_length_m (from the section start at End A), od_m, id_m and coating_thickness_m in m",
   "flex_joint_section": "length_m, target_segment_length_m, od_m, id_m and coating_thickness_m in m (first section at End A)",
   "flowline_section": "length_m, od_m, id_m and coating_thickness_m in m; coating_density_kg_per_m3 in kg/m^3 (last run of sections at End B)",
-  "straked_section": "start_arc_length_m (from End A), length_m, od_m, id_m and coating_layers thickness_m in m; coating_layers density_kg_per_m3 in kg/m^3, inner layer first; cdn and cdz dimensionless (run of Straked sections after the End A section)"
+  "straked_section": "start_arc_length_m (from End A), length_m, od_m, id_m and coating_layers thickness_m in m; coating_layers density_kg_per_m3 in kg/m^3, inner layer first; cdn and cdz dimensionless (run of Straked sections after the End A section)",
+  "source_sections": "length_m and target_segment_length_m in m, in order from End A to End B"
  },
  "records": [
   {
@@ -251,7 +252,104 @@
     "id_m": 0.1905254,
     "coating_thickness_m": 0.005999988,
     "coating_density_kg_per_m3": 922.663490340104
-   }
+   },
+   "source_sections": [
+    {
+     "line_type": "Flexjoint",
+     "length_m": 2.7432,
+     "target_segment_length_m": 0.54864
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 3.3528,
+     "target_segment_length_m": 0.762
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 15.24,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 12.192,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 1164.336,
+     "target_segment_length_m": 4.572
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 12.192,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 12.192,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 12.192,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 15.24,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 944.88,
+     "target_segment_length_m": 6.096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 15.24,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 9.144,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 249.936,
+     "target_segment_length_m": 0.6096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 9.144,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 51.816,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 152.4,
+     "target_segment_length_m": 6.096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 124.968,
+     "target_segment_length_m": 12.192
+    },
+    {
+     "line_type": "Flowline",
+     "length_m": 182.88,
+     "target_segment_length_m": 24.384
+    },
+    {
+     "line_type": "Flowline",
+     "length_m": 243.84,
+     "target_segment_length_m": 24.384
+    }
+   ]
   },
   {
    "id": "a05-semisub-tsj",
@@ -410,7 +508,104 @@
     "id_m": 0.1905254,
     "coating_thickness_m": 0.005999988,
     "coating_density_kg_per_m3": 922.663490340104
-   }
+   },
+   "source_sections": [
+    {
+     "line_type": "TSJ",
+     "length_m": 9.144,
+     "target_segment_length_m": 0.54864
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 3.048,
+     "target_segment_length_m": 0.762
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 15.24,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 12.192,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 1158.24,
+     "target_segment_length_m": 6.096
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 12.192,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 12.192,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 12.192,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 15.24,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 944.88,
+     "target_segment_length_m": 6.096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 15.24,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 9.144,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 249.936,
+     "target_segment_length_m": 0.6096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 9.144,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 51.816,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 152.4,
+     "target_segment_length_m": 6.096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 124.968,
+     "target_segment_length_m": 12.192
+    },
+    {
+     "line_type": "Flowline",
+     "length_m": 182.88,
+     "target_segment_length_m": 24.384
+    },
+    {
+     "line_type": "Flowline",
+     "length_m": 243.84,
+     "target_segment_length_m": 24.384
+    }
+   ]
   },
   {
    "id": "a05-spar-flexjoint",
@@ -619,7 +814,174 @@
     "id_m": 0.187325,
     "coating_thickness_m": 0.005999988,
     "coating_density_kg_per_m3": 922.663490340104
-   }
+   },
+   "source_sections": [
+    {
+     "line_type": "Flexjoint",
+     "length_m": 2.7432,
+     "target_segment_length_m": 0.3048
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 0.3048,
+     "target_segment_length_m": 0.3048
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 3.048,
+     "target_segment_length_m": 0.6096
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 6.096,
+     "target_segment_length_m": 1.2192
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 3.048,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 6.096,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 12.192,
+     "target_segment_length_m": 6.096
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 1158.24,
+     "target_segment_length_m": 12.192
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 12.192,
+     "target_segment_length_m": 6.096
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 6.096,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 3.048,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 6.096,
+     "target_segment_length_m": 1.2192
+    },
+    {
+     "line_type": "Straked",
+     "length_m": 3.048,
+     "target_segment_length_m": 0.6096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 3.048,
+     "target_segment_length_m": 0.6096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 6.096,
+     "target_segment_length_m": 1.2192
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 3.048,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 15.24,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 30.48,
+     "target_segment_length_m": 6.096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 335.28,
+     "target_segment_length_m": 6.096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 30.48,
+     "target_segment_length_m": 6.096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 15.24,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 3.048,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 6.096,
+     "target_segment_length_m": 1.2192
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 3.048,
+     "target_segment_length_m": 0.6096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 243.84,
+     "target_segment_length_m": 0.6096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 3.048,
+     "target_segment_length_m": 0.6096
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 6.096,
+     "target_segment_length_m": 1.2192
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 3.048,
+     "target_segment_length_m": 1.524
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 15.24,
+     "target_segment_length_m": 3.048
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 36.576,
+     "target_segment_length_m": 3.6576
+    },
+    {
+     "line_type": "Riser Pipe",
+     "length_m": 396.24,
+     "target_segment_length_m": 6.096
+    },
+    {
+     "line_type": "Flowline",
+     "length_m": 124.968,
+     "target_segment_length_m": 12.192
+    },
+    {
+     "line_type": "Flowline",
+     "length_m": 487.68,
+     "target_segment_length_m": 24.384
+    }
+   ]
   }
  ]
 }
