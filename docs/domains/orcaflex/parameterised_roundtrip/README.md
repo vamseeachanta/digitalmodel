@@ -8,8 +8,8 @@ text models (`.yml`) only and needs no OrcaFlex licence.
 
 A model is split into a **spec** and a **base model**. The spec is a named set of
 parameters for environment (with wave trains and currents), line types, vessels,
-6D buoys and lines. The base model is the parsed source file. It holds everything the
-spec does not, and the keys it holds are reported as the **residual**.
+6D buoys, 3D buoys and lines. The base model is the parsed source file. It
+holds everything the spec does not, and the keys it holds are reported as the **residual**.
 
 For each model, four checks are recorded:
 
@@ -27,7 +27,7 @@ differ. `Yes`, `No`, `On` and `Off` stay as text, so OrcaFlex enumerations are
 unchanged. No OrcaFlex load, statics or dynamics run is part of these checks; a
 model that round-trips here is not shown to load in OrcaFlex.
 
-## Result, 2026-12-24
+## Result, 2026-12-27
 
 508 text models under `docs/domains/orcaflex/` and `docs/benchmarks/` hold
 top-level `Environment` and `Lines` sections. All 508 pass the four checks. 417
@@ -42,6 +42,7 @@ resolved, so their spec holds only the values set in the file itself.
 | Line types | 4,340 | 133,374 | 96,157 | 72.1 % |
 | Vessels | 466 | 9,622 | 3,526 | 36.6 % |
 | 6D buoys | 2,656 | 79,532 | 56,609 | 71.2 % |
+| 3D buoys | 613 | 8,975 | 8,460 | 94.3 % |
 | Lines | 6,720 | 378,889 | 131,562 | 34.7 % |
 
 Key-level coverage by object type. A key is one property of one object; each
@@ -52,7 +53,15 @@ For 6D buoys, the spec holds placement, mass, inertia, volume, damping, drag
 and added-mass properties. Wire-frame drawing tables, slam data, stacked-buoy
 cylinders, wings, supports and applied loads stay in the residual.
 
-Object types outside the spec (shapes, 3D buoys, constraints, links,
+For 3D buoys, the spec holds placement, mass, volume, contact, drag and
+added-mass properties. The older template spelling (`DragAreaX`, `DragAreaY`,
+`DragAreaZ`, `DragCoefficient`, `AddedMassCoefficient`) is read too; `Cd` and
+`DragCoefficient` share the spec name `drag_coefficient`, and `Ca` and
+`AddedMassCoefficient` share `added_mass_coefficient`, so an object that
+carries both spellings is refused. Pen, visibility, label colour, `Locked`,
+`CharacteristicLength` and `CharacteristicForce` stay in the residual.
+
+Object types outside the spec (shapes, constraints, links,
 vessel types, winches, clump types, variable data and others) are counted
 under `out_of_scope_objects` in `summary.json`. They are carried by the base
 model and are not parameterised.
@@ -66,7 +75,7 @@ and two keys or table columns that map to one spec parameter. A spec that names
 an object, key or column absent from the base, or that resizes a table holding
 residual columns, is also refused. None of the 508 models was refused.
 
-A blank or `~` object section (`6DBuoys:`, `Lines:`, `LineTypes:`,
+A blank or `~` object section (`6DBuoys:`, `3DBuoys:`, `Lines:`, `LineTypes:`,
 `Vessels:`) is read as an empty section, the same as `[]`; it gives an
 empty spec entry and round-trips. A section holding a scalar (`0`, `false`,
 text) is refused.
@@ -80,7 +89,7 @@ it. The finding is recorded in the row for each such model.
 - Adding or removing objects, and adding keys absent from the base model.
   OrcaFlex applies keys in order, and the insertion position is not established.
 - 6D buoy slam data, cylinders, wings, supports and applied loads.
-- Vessel types, 3D buoys, shapes, links, winches, constraints, clump
+- Vessel types, shapes, links, winches, constraints, clump
   types, flex joints, supports, line contact, VIV data and variable data.
 - Resolving `BaseFile` and `IncludeFile` references.
 - Binary `.dat` models. `convert_dat_to_yml` is an optional path that needs

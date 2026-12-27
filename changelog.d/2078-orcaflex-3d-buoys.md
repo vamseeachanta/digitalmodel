@@ -1,0 +1,1 @@
+- Add 3D buoys to the parameterised OrcaFlex model spec (`buoys_3d`): placement, mass, volume, contact, drag and added-mass properties round-trip model -> spec -> model, and the corpus report measures their residual.

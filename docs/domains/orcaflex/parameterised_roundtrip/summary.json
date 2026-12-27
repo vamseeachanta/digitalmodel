@@ -1,7 +1,7 @@
 {
   "generator": "src/digitalmodel/solvers/orcaflex/parameterised_model.py",
   "table": "roundtrip.jsonl",
-  "table_sha256": "95825113658f58ed6f5919fa6f3e2e032ec85c355d319cf2c030ee08f600f1c4",
+  "table_sha256": "3a69da8f5e5fc10ebc5ed04ad0eeefd4666436a215eed4108c65886a5fe47f9c",
   "schema": "digitalmodel.orcaflex.parameterised-model/0.1",
   "models": 508,
   "status": {
@@ -9,6 +9,22 @@
   },
   "self_contained": 417,
   "coverage_by_type": {
+    "3DBuoys": {
+      "objects": 613,
+      "keys": 8975,
+      "keys_in_spec": 8460,
+      "fraction": 0.9426,
+      "residual": {
+        "Pen": 461,
+        "Hidden": 24,
+        "<operation New>": 6,
+        "CharacteristicForce": 6,
+        "CharacteristicLength": 6,
+        "Locked": 6,
+        "NameLabelColour": 3,
+        "NameLabelColourMode": 3
+      }
+    },
     "6DBuoys": {
       "objects": 2656,
       "keys": 79532,
@@ -4216,7 +4232,6 @@
     "Shapes": 3080,
     "Constraints": 636,
     "Links": 619,
-    "3DBuoys": 613,
     "General": 492,
     "VesselTypes": 491,
     "WingTypes": 433,
