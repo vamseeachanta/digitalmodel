@@ -4156,13 +4156,13 @@ families:
     body_sha256: 0f249543911ceee267e07d5ad063923bc44401a05ac07f25a0795df50abc4797
   - path: src/digitalmodel/structural/analysis/wall_thickness_compare_workflow.py
     symbol: run_wall_thickness_compare
-    line: 43
+    line: 46
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 61695a384273e52b93868a8ea9709ae44a428d11b7248ed02c3477563249198e
+    file_sha256: 8772413525a70765f16228c44a5258722801f6cc4b522501f485dde534ad063b
     body_sha256: 8542764c1e989fee01a52f66a290a14cdc20f549da088d8861c2ebcb464b580b
   - path: src/digitalmodel/structural/analysis/wall_thickness_lookup.py
     symbol: MTLookupGenerator.generate
@@ -5044,13 +5044,13 @@ families:
     body_sha256: 74c4dcf62b033364df1cb86831a58033fbb46d333c13f48496c8aad75a605117
   - path: tests/test_wall_thickness_compare_workflow.py
     symbol: _cfg
-    line: 22
+    line: 29
     kind: function
     what: *a7503bcdb06
     signals: *a323f369cf7
     relation: test_helper
     module: tests
-    file_sha256: c44b62a25b8bc5958937dc4d2421d2972be4c238cd0eb83050e629fd97852f31
+    file_sha256: ccae612164507c368313cd73c7a17f0eda816d7e4828353607ff63abfa81a84a
     body_sha256: cbcb63f42a08cf3d06af87d6f5d2a771e2e850c5bf738efc85daa805aa0f8d7c
   - path: &a659aa83b10 tests/workflows/test_durable_workflows.py
     symbol: test_workflow_registry
