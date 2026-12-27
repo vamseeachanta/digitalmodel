@@ -142,7 +142,10 @@ def test_audit_invalid_depth_edge(edge):
 
 
 @pytest.mark.parametrize("times", [
+    [round(20000 + i / 24, 4) for i in range(48)],
+    [round(20000 + i / 24, 6) for i in range(48)],
     [round(20000 + i / 24, 8) for i in range(48)],          # rounded fractional days
+    [20000 + i / 24 + (-1)**i / 86400 for i in range(48)],  # alternating +/-1 s
     [round(20000 + (i + 0.5) / 24, 8) for i in range(48)],  # rounded half hours
     [20000 + i / 48 for i in range(96)],                    # two samples per hour
 ])
@@ -152,6 +155,15 @@ def test_audit_r2_rounded_days_keep_hourly_coverage(times):
                                             bin_edges_m=[0, 10], min_coverage=1)
     assert hours == 48
     assert bins[0]["samples"] == n and bins[0]["mean_m_s"] == 0.5
+
+
+@pytest.mark.parametrize(("early_s", "hours"), [(5, 2), (6, 1)])
+def test_hour_boundary_tolerance(early_s, hours):
+    # 01:00 UTC and a sample just before 02:00 UTC.
+    _, count = summarise_current_profile(
+        [1 / 24, 2 / 24 - early_s / 86400], [5, 5], [0.3, 0.3], [0.4, 0.4],
+        bin_edges_m=[0, 10])
+    assert count == hours
 
 
 def test_audit_r2_one_shot_edges_and_numpy_integers():

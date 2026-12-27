@@ -352,9 +352,9 @@ def summarise_current_profile(
     near-surface bins (side-lobe rejection) carry no statistic.
 
     Args:
-        time_days: Sample times (days); used only to count distinct hours,
-            each time taken to the nearest second (float64 days; float32
-            days near epoch day 20000 are only exact to about 84 s).
+        time_days: Sample times (float64 days) used only to count distinct
+            hours. Times up to 5 s before an hour count toward that hour.
+            Float32 days near epoch day 20000 can err by about 84 s.
         depth_m: Sample depth below the surface (m).
         u_m_s: East velocity (m/s); NaN or masked means no data.
         v_m_s: North velocity (m/s); NaN or masked means no data.
@@ -415,11 +415,9 @@ def summarise_current_profile(
     time, depth, u, v = arrays
     speed = np.hypot(u, v)
     valid = np.isfinite(speed) & np.isfinite(depth) & np.isfinite(time)
-    # Snap each time to the nearest whole second, then count the hour that
-    # second falls in: fractional-day storage of an exact hour (rounded to
-    # 8 decimals, error <= 5e-9 day = 0.43 ms) stays in that hour, and a
-    # half-hour sample stays in its own hour rather than rounding to the next.
-    seconds = np.round(time[valid] * 86400.0)
+    # Rounding days to four decimals can shift an hour by 0.00005 d = 4.32 s.
+    # Allow 5 s before flooring, plus one float step at the inclusive limit.
+    seconds = np.nextafter(time[valid] * 86400.0 + 5.0, np.inf)
     record_hours = int(np.unique(np.floor_divide(seconds, 3600.0)).size)
     groups = []
     for lower, upper in zip(edges[:-1], edges[1:]):
