@@ -9,7 +9,9 @@ revision I reviews protection/fault_current against a published example;
 revision J fixes F14 (the rating check uses within_limit); revision K
 completes F10 with PV reactive limits in the load flow; revision L reviews
 microgrid/island_detector and fixes F15 and F16; revision M reviews
-protection/relay_coordination and fixes F17 and F18."""
+protection/relay_coordination and fixes F17 and F18; revision N reports
+the 30,000 A rating as unresolved between the fault estimate and the
+infinite-bus bound (FIX 028)."""
 
 import argparse
 import ast
@@ -173,6 +175,16 @@ CHANGES = [{
         "current, and OvercurrentRelay a zero, negative or NaN instantaneous "
         "pickup (F18). Each is now refused with ValueError. Valid inputs give "
         "the same results."
+    ),
+}, {
+    "revision": "N", "date": "2026-12-27",
+    "change": (
+        "fault_current_point_to_point no longer passes a rating that lies between "
+        "the equal-angle estimate and the infinite-bus bound, because the unknown "
+        "utility angle could raise the current above the estimate (FIX 028). The "
+        "assumed 30,000 A rating lies between 26,834.880 A and 31,377.732 A, so "
+        "rating_satisfied is now null (unresolved) with a warning. The margin of "
+        "3,165.120 A and every current are unchanged."
     ),
 }]
 SOURCES = [
@@ -649,7 +661,7 @@ nav a {{ margin-right: 1em; }}
 <p>Isochronous A: B gives 0 kW at 60 Hz, so A carries {iso['gen_outputs'][0]['power_kw']:.3f} kW at {iso['frequency_hz']:.1f} Hz. Recommended droop for a 0.6 / 0.4 split of two 1000 kW machines: raw values 1000 / 0.6 = 1666.67 and 1000 / 0.4 = 2500, scale (1666.67 + 2500) / (2 &times; 5) = 416.667, droops {w['recommended_droop_pct'][0]:.3f} % and {w['recommended_droop_pct'][1]:.3f} % [H].</p>
 <p>Load flow: with r = 0, the received power at bus 2 is P = V<sub>2</sub> sin &delta; / x and the received reactive power is Q<sub>2</sub> = (V<sub>2</sub> cos &delta; − V<sub>2</sub>²) / x, with &delta; the angle of bus 1 over bus 2 and V<sub>1</sub> = 1. Unity power factor sets Q<sub>2</sub> = 0, so V<sub>2</sub> = cos &delta; and P = sin 2&delta; / (2x) = 5 sin 2&delta;. Hence &delta; = 0.5 asin(P / 5), and with C = cos 2&delta; = (1 − (P/5)²)<sup>0.5</sup>, V<sub>2</sub> = ((1 + C) / 2)<sup>0.5</sup>. The slack supplies Q<sub>1</sub> = (1 − V<sub>2</sub> cos &delta;) / x = 10 sin² &delta; = 5 (1 − C), which is also the series loss |I|² x [H]. At P = 3 pu, C = 0.8, V<sub>2</sub> = 0.9<sup>0.5</sup> = 0.948683 pu and Q<sub>1</sub> = 1 pu; at P = 4 pu, C = 0.6, V<sub>2</sub> = 0.8<sup>0.5</sup> = 0.894427 pu and Q<sub>1</sub> = 2 pu. The transfer limit is 1 / (2x) = 5 pu at &delta; = 45°. Below it a second, low-voltage root exists (for 3 pu, C = −0.8 and V<sub>2</sub> = 0.1<sup>0.5</sup> = 0.316228 pu); the flat start reaches the high-voltage root. At 5.5 pu no real solution exists [H].</p>
 <p>Battery: at 0.12 SOC the discharge margin is 0.02, so the limit is 50 &times; 0.02 / 0.05 = 20 kW; in island mode the floor is 0.30, so 0.32 SOC also gives 20 kW. At 0.87 SOC the charge margin is 0.03, so the limit is 30 kW and an 80 kW charge request becomes {bw['charge_request_kw']:.3f} kW. From 0.50 SOC an 80 kW request is clamped to 50 kW; 50 kW for 0.5 h is 25 kWh, or 0.25 of 100 kWh, so SOC falls to 0.25 [H].</p>
-<p>[H17] Fault current (revision I): I<sub>FL</sub> = 1,500,000 / (√3 × 480) = {fs['full_load_current_a']:.3f} A. kVA<sub>SC</sub> = √3 × 13,200 × 6740 / 1000 = {fs['short_circuit_kva']:,.1f} kVA, so %Z<sub>source</sub> = 100 × 1500 / {fs['short_circuit_kva']:,.1f} = {fs['source_percent_impedance']:.5f} %. The total is {fs['total_percent_impedance']:.5f} %, and I<sub>SC</sub> = 100 × {fs['full_load_current_a']:.3f} / {fs['total_percent_impedance']:.5f} = {fs['fault_current_a']:,.1f} A. The article prints 26,845 A because it carries 0.97 % and 1,804 A; the difference is 0.04 %. On an infinite bus I<sub>SC</sub> = 100 × {fs['full_load_current_a']:.3f} / 5.75 = {fi['fault_current_a']:,.1f} A against 31,374 A printed. A 30,000 A rating leaves {fs['rating_margin_a']:,.1f} A.</p>
+<p>[H17] Fault current (revision I): I<sub>FL</sub> = 1,500,000 / (√3 × 480) = {fs['full_load_current_a']:.3f} A. kVA<sub>SC</sub> = √3 × 13,200 × 6740 / 1000 = {fs['short_circuit_kva']:,.1f} kVA, so %Z<sub>source</sub> = 100 × 1500 / {fs['short_circuit_kva']:,.1f} = {fs['source_percent_impedance']:.5f} %. The total is {fs['total_percent_impedance']:.5f} %, and I<sub>SC</sub> = 100 × {fs['full_load_current_a']:.3f} / {fs['total_percent_impedance']:.5f} = {fs['fault_current_a']:,.1f} A. The article prints 26,845 A because it carries 0.97 % and 1,804 A; the difference is 0.04 %. On an infinite bus I<sub>SC</sub> = 100 × {fs['full_load_current_a']:.3f} / 5.75 = {fi['fault_current_a']:,.1f} A against 31,374 A printed. A 30,000 A rating leaves {fs['rating_margin_a']:,.1f} A against the estimate, but it is below the infinite-bus bound, so its adequacy is unresolved (revision N): an unknown utility angle could raise the current above the estimate.</p>
 <p>[H18] Island detection (revision L): for t = 0, 0.1, 0.2, 0.3 s and f = 60.00, 59.90, 59.85, 59.70 Hz, the means are 0.15 s and 59.8625 Hz. The deviations give S<sub>tt</sub> = 0.15² + 0.05² + 0.05² + 0.15² = 0.05 s² and S<sub>tf</sub> = −0.15 × 0.1375 − 0.05 × 0.0375 + 0.05 × (−0.0125) + 0.15 × (−0.1625) = −0.0475 Hz s, so ROCOF = −0.0475 / 0.05 = −0.95 Hz/s; the module gives {il['rocof_hz_per_s']:.6f} Hz/s. |−0.95| is below the 1.0 Hz/s default, so ROCOF does not trip. From 350° to 10°: (10 − 350) mod 360 = 20°, at or above the 10° default, so the vector shift trips; the module gives {il['vector_shift_deg']:.3f}° [H, S].</p>
 <p>[H19] Relay grading (revision M), very inverse (A = 19.61, B = 0.491, p = 2 in the module) at 2000 A: the downstream relay, 200 A pickup and TDS 1, sees M = 10, so t = 19.61 / 99 + 0.491 = 0.689081 s; the module gives {gr['downstream_time_s']:.6f} s. The upstream relay, 400 A pickup and TDS 2, sees M = 5, so t = 2 × (19.61 / 24 + 0.491) = 2.616167 s; the module gives {gr['upstream_time_s']:.6f} s. The margin, 1.927086 s, is above the 0.3 s default, so the pair passes [H, S].</p>
 <h2 id="s6">6. Checks</h2>
@@ -766,6 +778,11 @@ infinite bus. No code change; F14 (the rating check does not use
 Revision J fixes F14: the interrupting-rating check uses `within_limit`, so a
 rating equal to the computed fault current within 1e-9 relative is satisfied.
 The reported margin is unchanged.
+
+Revision N: a rating between the equal-angle estimate and the infinite-bus
+bound is unresolved, because the utility angle is unknown. The assumed
+30,000 A rating lies between 26,835 A and 31,378 A, so the check reports null;
+the margin is unchanged.
 
 Revision L reviews `{MODULE_L}`: a four-sample least-squares ROCOF of
 -0.95 Hz/s and a 350 to 10 degree vector shift of 20 degrees are worked by
