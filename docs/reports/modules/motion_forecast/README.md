@@ -31,6 +31,11 @@ itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
 fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
 refused instead of returning NaN in a bin with samples).
 
+Revision `I` reviews `recalibrate`: a measured heave of 2 x + 0.5 against the
+forecast x gives gain 2 and bias 0.5, worked by hand, and F21 is fixed (a DOF
+with no finite measured and forecast pair is refused instead of giving NaN
+gain, bias and RMSE).
+
 Rebuild from the repository root:
 
 ```sh
