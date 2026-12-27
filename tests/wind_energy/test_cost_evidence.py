@@ -111,3 +111,19 @@ def test_stored_quantity_share_matches_rerun_with_evidence():
 
 def test_switches_are_not_quantities():
     assert list(numeric_inputs({"enabled": True, "n": 2})) == [("n", 2)]
+
+
+def test_combined_load_factor_cites_the_uls_combination_section():
+    # Arany et al. (2017) Section 3.3 applies 1.35 to the wind moment alone,
+    # before wave loads exist; Section 3.4.3 sets it for the E-2 and E-3
+    # wind and wave combinations (Table 10).
+    wind = Path(__file__).resolve().parents[2] / "examples" / "wind_energy"
+    config = wind.parents[1] / "src/digitalmodel/base_configs/modules/wind_energy/fixed_bottom_reference.yml"
+    source = yaml.safe_load(config.read_text())["input_evidence"]["foundation.structure.gamma_f"]
+    assert source["value"] == 1.35
+    assert source["locator"].startswith("Section 3.4.3,")
+    for name in ("reference_results", "quantities_results", "multiyear_results", "cost_share_evidence"):
+        record = json.loads((wind / f"fixed_bottom_{name}.json").read_text())
+        rows = record.get("cost", record)["input_evidence"]
+        (row,) = [r for r in rows if r["input"] == "foundation.structure.gamma_f"]
+        assert row["locator"] == source["locator"], name

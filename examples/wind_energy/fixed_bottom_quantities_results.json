@@ -1823,7 +1823,7 @@
     "input": "foundation.structure.gamma_f",
     "status": "public source cited",
     "source": "https://research-information.bris.ac.uk/files/89440297/OA_Arany_10_STEP_design_Monopile.pdf",
-    "locator": "Section 3.3, ultimate environmental load factor applied to wind and wave moments"
+    "locator": "Section 3.4.3, partial load factor for ULS environmental loads in the E-2 and E-3 wind and wave combinations (Table 10)"
    },
    {
     "input": "foundation.structure.cd",

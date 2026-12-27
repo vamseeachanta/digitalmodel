@@ -475,7 +475,7 @@ input_evidence:
   foundation.structure.gamma_f:
     value: 1.35
     url: *arany
-    locator: "Section 3.3, ultimate environmental load factor applied to wind and wave moments"
+    locator: "Section 3.4.3, partial load factor for ULS environmental loads in the E-2 and E-3 wind and wave combinations (Table 10)"
   foundation.structure.cd:
     value: 1
     url: *ecn
