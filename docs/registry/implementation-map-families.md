@@ -22,6 +22,8 @@ Membership establishes neither numerical correctness nor design suitability.
 | 9 | 2026-12-24 | `run_reel_lay` now adds the reeling-cycle ECA inputs on request (#5870), so its body digest, the `pipelay/workflow.py` file digest and five member lines were refreshed. No member was added or removed. |
 | 10 | 2026-12-26 | `api650_convective_period` now refuses NaN, infinity, bool and an underflowed H/D ratio (#6297), so its body digest, the `hydrodynamics/sloshing.py` file digest and five member lines were refreshed. No member was added or removed. |
 | 11 | 2026-12-26 | The regeneration at `fdeec718a` (#8397) added `gumbel_mpm` as an extreme-statistics name awaiting review; the text now states it apart from the 30 names that were read (#8510). No member was added or removed. |
+| 12 | 2026-12-26 | `LayerFriction` in `geotechnical/pile_capacity.py` (#8553) was read and rejected as a result record, so 31 other matching names were read, not 30 (#8584). No member was added or removed. |
+| 13 | 2026-12-26 | Refresh sloshing digests and definition lines after rejecting temporal dimensions (#8140). Membership is unchanged. |
 
 ## Scope and method
 
@@ -66,12 +68,12 @@ A full regeneration can rebuild groups across all families.
 | `pipelay-screening` | 9 | Five delegates connect the router to four calculations for sagbend, residual curvature, lay rate and stinger radius. Numerical and native solver qualification are not established. |
 | `riser-database-tables-and-lookups` | 12 | Bounded table loading and its manifest delegate, two unit-converting catalogue extractors in the table generator, seven cited factor lookups and one wiki-side criteria lookup. Factor values and clause text are not checked against the licensed standards. |
 
-The inventory holds 82 members. The 30 other matching names in the same source
+The inventory holds 82 members. The 31 other matching names in the same source
 files were read and are not members: they are result records, classes that hold a
 mapped method, configuration adapters, input checks and simple accessors. One
 more name, `gumbel_mpm` in `drilling_riser/postprocess/extremes.py`, was found by
 the regeneration at `fdeec718a` (#8397) and awaits review
-(`disposition: needs_review`), so it is not among the 30 or the members. These
+(`disposition: needs_review`), so it is not among the 31 or the members. These
 counts cover the listed files only.
 
 ## Pipelay screening routes
