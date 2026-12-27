@@ -7,10 +7,10 @@
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_umbilicals_module_report.py",
-  "generator_sha256": "cb05641dd4a2879ebbc6ecfcf82f2d4a70c82c17df729c83b10c006f84c0fc80",
+  "generator_sha256": "3acde35898ebb2c764951a7d7ce959c4df1b7168c29c380db2f61c05e5baba2f",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "8e4e608bad4349b46b8ed649ee9acd420868db93",
+  "reviewed_source_revision": "2c4265fc3b302d6b2470a97d0aac1525122f0e27",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
