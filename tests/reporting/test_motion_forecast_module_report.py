@@ -200,3 +200,54 @@ def test_committed_wave_forecast_results_match_hand_case():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     assert data["wave_forecast"]["dpz_two_components"]["horizon_s"] == pytest.approx(
         101.971621, abs=5e-7)
+
+
+def test_rao_mirror_hand_case_and_refusals():
+    """Revision F (F7): the xz-plane mirror negates sway and yaw at -beta, keeps heave."""
+    rm = builder().calculate_rao_mirror()
+    assert rm["sway_270"]["amplitude"] == pytest.approx(0.6, rel=1e-12)
+    assert rm["sway_270"]["phase_deg"] == pytest.approx(40.0 - 180.0, abs=1e-9)
+    assert rm["yaw_270"]["amplitude"] == pytest.approx(0.2, rel=1e-12)
+    assert rm["yaw_270"]["phase_deg"] == pytest.approx(100.0 - 180.0, abs=1e-9)
+    assert rm["heave_270"]["amplitude"] == pytest.approx(1.0, rel=1e-12)
+    assert rm["heave_270"]["phase_deg"] == pytest.approx(0.0, abs=1e-9)
+    assert "outside the RAO grid" in rm["unmirrored_270_refusal"]
+    assert "0 to 180" in rm["quarter_grid_refusal"]
+
+
+def test_committed_rao_mirror_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert data["rao_mirror"]["yaw_270"]["phase_deg"] == pytest.approx(-80.0, abs=1e-9)
+
+
+def test_measured_hand_cases_and_refusals():
+    """Revision G: 20 s window keeps 160 - 140 + 1 = 21 samples; CSV now is the last row."""
+    me = builder().calculate_measured()
+    assert me["window"]["n_samples"] == 21
+    assert me["window"]["first_t_s"] == 140.0 and me["window"]["now_s"] == 160.0
+    assert me["window"]["heave_now_m"] == pytest.approx(1.6, abs=1e-12)
+    assert (me["csv"]["now_s"], me["csv"]["heave_now_m"], me["csv"]["roll_now_deg"]) == (10.5, 0.75, 1.5)
+    assert "finite" in me["infinite_time_refusal"]
+    assert "window seconds" in me["nan_window_refusal"] and "window seconds" in me["bool_window_refusal"]
+    assert "noise_std" in me["negative_noise_refusal"] and "noise_std" in me["nan_noise_refusal"]
+
+
+def test_committed_measured_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert data["measured"]["window"]["n_samples"] == 21
+    assert data["measured"]["csv"]["now_s"] == 10.5
+
+
+def test_reference_compare_hand_cases_and_refusals():
+    """Revision H: a reference of s x a 1 m cosine over whole periods gives nrmse = |1 - s|."""
+    rc = builder().calculate_reference_compare()
+    assert rc["count"] == [40, 40] and rc["lead_s"] == [10.0, 30.0]
+    for case in rc["cases"].values():
+        assert case["nrmse"] == pytest.approx([abs(1 - case["scale"])] * 2, abs=1e-12)
+    assert "phase" in rc["nan_phase_refusal"] and "heading" in rc["nan_heading_refusal"]
+    assert "amplitude" in rc["infinite_amplitude_refusal"] and "amplitude" in rc["bool_amplitude_refusal"]
+
+
+def test_committed_reference_compare_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert data["reference_compare"]["cases"]["negative"]["nrmse"] == pytest.approx([2.0, 2.0], abs=1e-12)

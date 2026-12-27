@@ -156,6 +156,7 @@ class RigAssessment:
     fit_score: float = 0.0
     dimension_scores: dict[str, float] = field(default_factory=dict)
     source: str = ""
+    rank: int | None = None  # 1 = best fit among qualified rigs; None if disqualified
 
 
 def _as_bool(value: Any) -> bool:
@@ -211,7 +212,11 @@ def derive_required_capability(cfg: dict[str, Any]) -> RequiredCapability:
 
 
 def resolve_rig(spec: dict[str, Any]) -> dict[str, Any]:
-    """Stage 2 — merge a candidate's bundled class defaults with per-rig overrides."""
+    """Stage 2 — merge a candidate's bundled class defaults with per-rig overrides.
+
+    A ``source`` that is not a key of ``RIG_CLASS_DEFAULTS`` raises ValueError; a
+    candidate without ``source`` is built from its overrides alone.
+    """
     # #5364: a NaN or negative track record gave a rig.
     overrides = spec.get("overrides") or {}
     for record in (spec.get("ht_track_record"), overrides.get("ht_track_record")):
@@ -219,7 +224,13 @@ def resolve_rig(spec: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"ht_track_record must be finite and >= 0, got {record!r}")
     source_key = spec.get("source")
     base: dict[str, Any] = {}
-    if source_key and source_key in RIG_CLASS_DEFAULTS:
+    if source_key:
+        # #7104 F4: an unknown key gave a rig with no values that failed every gate at 0.
+        if source_key not in RIG_CLASS_DEFAULTS:
+            raise ValueError(
+                f"unknown rig class source {source_key!r}; known: "
+                + ", ".join(sorted(RIG_CLASS_DEFAULTS))
+            )
         base = dict(RIG_CLASS_DEFAULTS[source_key])
     overrides = spec.get("overrides") or {}
     merged = {**base, **overrides}
@@ -289,19 +300,27 @@ def score_rig(
     ht_readiness = max(0.0, min(1.0, float(rig.get("ht_track_record", 0.0))))
 
     dims = {
-        "capability_margin": round(capability_margin, 4),
-        "pad_mobility": round(pad_mobility, 4),
-        "automation_digital": round(automation_digital, 4),
-        "power_emissions": round(power_emissions, 4),
-        "ht_readiness": round(ht_readiness, 4),
+        "capability_margin": capability_margin,
+        "pad_mobility": pad_mobility,
+        "automation_digital": automation_digital,
+        "power_emissions": power_emissions,
+        "ht_readiness": ht_readiness,
     }
     total_w = sum(weights.values()) or 1.0
+    # #7104 F5: the fit was taken from scores already rounded to 4 decimals.
     fit = sum(weights.get(k, 0.0) * v for k, v in dims.items()) / total_w
-    return round(fit, 4), dims
+    return round(fit, 4), {k: round(v, 4) for k, v in dims.items()}
 
 
 def assess(cfg_params: dict[str, Any]) -> dict[str, Any]:
-    """Run stages 1-4 and return a JSON-able summary."""
+    """Run stages 1-4 and return a JSON-able summary.
+
+    Each ``ranked_rigs`` entry holds ``qualified``, ``rank`` (1 = best fit among
+    the qualified rigs, ``None`` if disqualified), ``fit_score`` in [0, 1] (the
+    weighted mean of the unrounded dimension scores, rounded to 4 decimals),
+    ``dimension_scores`` (the five scores in [0, 1], each rounded to 4 decimals;
+    empty if disqualified), ``fail_reasons`` and ``source``.
+    """
     req = derive_required_capability(cfg_params)
     weights = {**DEFAULT_SCORING_WEIGHTS, **(cfg_params.get("scoring_weights") or {})}
     # #7104 F3: a NaN, infinite or negative weight gave a NaN or unbounded fit score.
@@ -333,8 +352,9 @@ def assess(cfg_params: dict[str, Any]) -> dict[str, Any]:
     ranked = sorted(
         results, key=lambda r: (r.qualified, r.fit_score), reverse=True
     )
+    # #7104 F7: the rank was put into dimension_scores as "_rank", next to the 0-1 scores.
     for rank, r in enumerate((x for x in ranked if x.qualified), start=1):
-        r.dimension_scores = {"_rank": rank, **r.dimension_scores}
+        r.rank = rank
 
     return {
         "calculation": "rig_capability_assessment",
@@ -357,6 +377,7 @@ def assess(cfg_params: dict[str, Any]) -> dict[str, Any]:
                 "model": r.model,
                 "contractor": r.contractor,
                 "qualified": r.qualified,
+                "rank": r.rank,
                 "fit_score": r.fit_score,
                 "fail_reasons": r.fail_reasons,
                 "dimension_scores": r.dimension_scores,

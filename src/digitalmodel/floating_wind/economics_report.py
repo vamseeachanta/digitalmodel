@@ -262,6 +262,15 @@ def lcoe_data_sheet(
     Raises ``ValueError`` when ``result`` is not ``compute_lcoe(econ)``.
     """
     _check_result(econ, result)
+    base = result.lcoe_usd_per_mwh
+    for row in sweep_rows or []:
+        delta = row.lcoe_usd_per_mwh - base
+        if (not math.isfinite(delta)
+                or not math.isclose(row.delta_vs_base, delta, rel_tol=1e-9, abs_tol=1e-9)
+                or not base
+                or not math.isclose(row.pct_vs_base, 100 * delta / base,
+                                    rel_tol=1e-9, abs_tol=1e-9)):
+            raise ValueError(f"sensitivity {row.name!r} does not match base LCOE")
     data = LCOEDataSheetData(
         econ=econ,
         result=result,

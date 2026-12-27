@@ -6,7 +6,7 @@ the steel, coating and weld base and the eight installed-cost categories,
 and sweeps the wall thickness. It records two fixed defects (F1, F2: an
 input whose category was not evaluated was dropped) and two open findings;
 revision D fixes one of them (F3: a misspelt `capex_sensitivity` key raised
-TypeError) and leaves F4 open.
+TypeError), and revision H fixes F4 (the concrete bore).
 
 Revision B reviews `lng_terminal_cost` on a synthetic reference class of
 ten rows built on chosen multipliers: the fit, the 10 mtpa estimate and the
@@ -35,6 +35,17 @@ of capital: CRF 1 / 20, (60 + 27.6) / 4.38 = 20 USD/MWh of capital and fixed
 O&M, 3 USD/MWh variable and 7.5 x 4 = 30 USD/MWh fuel give 53.000 USD/MWh;
 the capacity-factor and WACC rows span 43.000 to 73.000 USD/MWh. No code
 changed.
+
+Revision H fixes F4: `estimate_pipeline_capex` takes an optional
+`anticorrosion_coating_thickness_m` and places the concrete coat on the bore
+OD + 2 t_ac (8.369 m3 against 8.294 m3 for 0.1 m of concrete over a 0.005 m
+coat on the synthetic 1.0 m pipe). Unset, every earlier result is unchanged.
+
+Revision `I` reviews `interconnection_queue_screen` on a synthetic queue of
+eight records: five solar matches, a withdrawal share of 2 / 3 of exited
+records, a median study duration of 365 days and 500 - 370 = 130 MW of
+remaining headroom. It fixes F10: a county name found in two states of the
+ISO was screened as one place; headroom is now not established there.
 
 Rebuild from the repository root:
 

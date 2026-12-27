@@ -7,7 +7,6 @@
         {
           "contractor": "Patterson-UTI",
           "dimension_scores": {
-            "_rank": 1,
             "automation_digital": 1.0,
             "capability_margin": 0.0,
             "ht_readiness": 0.2,
@@ -18,6 +17,7 @@
           "fit_score": 0.59,
           "model": "Patterson-UTI APEX XC",
           "qualified": true,
+          "rank": 1,
           "rig_id": "pten_apex",
           "source": "patenergy.com/services/apex-fleet; 10-K (CIK 0000889900). AC/TD rating not disclosed; assumed AC for XC."
         },
@@ -30,6 +30,7 @@
           "fit_score": 0.0,
           "model": "H&P FlexRig (Flex3/Flex5 class)",
           "qualified": false,
+          "rank": null,
           "rig_id": "hp_flexrig",
           "source": "hpinc.com/drilling-automation/flexrig-solutions; FY2025 10-K (CIK 0000046765). Marketing-grade."
         },
@@ -42,6 +43,7 @@
           "fit_score": 0.0,
           "model": "Precision Super Triple ST-1500",
           "qualified": false,
+          "rank": null,
           "rig_id": "precision_st1500",
           "source": "iadc.org/.../2020_Super_Triple_1500HP.pdf (ST-1500 spec sheet). Marketing-grade."
         },
@@ -55,6 +57,7 @@
           "fit_score": 0.0,
           "model": "Nabors PACE-X800",
           "qualified": false,
+          "rank": null,
           "rig_id": "nabors_pace_x800",
           "source": "nabors.com/.../pace-x/ (PACE-X800: X-Y skid, 2x1500 HP, 7,500 psi, SmartROS). Marketing-grade."
         }
@@ -84,7 +87,6 @@
         {
           "contractor": "Helmerich & Payne",
           "dimension_scores": {
-            "_rank": 1,
             "automation_digital": 1.0,
             "capability_margin": 0.0,
             "ht_readiness": 0.5,
@@ -95,13 +97,13 @@
           "fit_score": 0.65,
           "model": "H&P FlexRig (Flex3/Flex5 class)",
           "qualified": true,
+          "rank": 1,
           "rig_id": "hp_flexrig",
           "source": "hpinc.com/drilling-automation/flexrig-solutions; FY2025 10-K (CIK 0000046765). Marketing-grade."
         },
         {
           "contractor": "Patterson-UTI",
           "dimension_scores": {
-            "_rank": 2,
             "automation_digital": 1.0,
             "capability_margin": 0.2222,
             "ht_readiness": 0.2,
@@ -112,13 +114,13 @@
           "fit_score": 0.6456,
           "model": "Patterson-UTI APEX XC",
           "qualified": true,
+          "rank": 2,
           "rig_id": "pten_apex",
           "source": "patenergy.com/services/apex-fleet; 10-K (CIK 0000889900). AC/TD rating not disclosed; assumed AC for XC."
         },
         {
           "contractor": "Precision Drilling",
           "dimension_scores": {
-            "_rank": 3,
             "automation_digital": 1.0,
             "capability_margin": 0.0667,
             "ht_readiness": 0.3,
@@ -129,6 +131,7 @@
           "fit_score": 0.6267,
           "model": "Precision Super Triple ST-1500",
           "qualified": true,
+          "rank": 3,
           "rig_id": "precision_st1500",
           "source": "iadc.org/.../2020_Super_Triple_1500HP.pdf (ST-1500 spec sheet). Marketing-grade."
         },
@@ -141,6 +144,7 @@
           "fit_score": 0.0,
           "model": "Nabors PACE-X800",
           "qualified": false,
+          "rank": null,
           "rig_id": "nabors_pace_x800",
           "source": "nabors.com/.../pace-x/ (PACE-X800: X-Y skid, 2x1500 HP, 7,500 psi, SmartROS). Marketing-grade."
         }
@@ -170,7 +174,6 @@
         {
           "contractor": "Helmerich & Payne",
           "dimension_scores": {
-            "_rank": 1,
             "automation_digital": 1.0,
             "capability_margin": 0.0,
             "ht_readiness": 0.5,
@@ -181,13 +184,13 @@
           "fit_score": 0.65,
           "model": "H&P FlexRig (Flex3/Flex5 class)",
           "qualified": true,
+          "rank": 1,
           "rig_id": "hp_flexrig",
           "source": "hpinc.com/drilling-automation/flexrig-solutions; FY2025 10-K (CIK 0000046765). Marketing-grade."
         },
         {
           "contractor": "Patterson-UTI",
           "dimension_scores": {
-            "_rank": 2,
             "automation_digital": 1.0,
             "capability_margin": 0.2222,
             "ht_readiness": 0.2,
@@ -198,13 +201,13 @@
           "fit_score": 0.6456,
           "model": "Patterson-UTI APEX XC",
           "qualified": true,
+          "rank": 2,
           "rig_id": "pten_apex",
           "source": "patenergy.com/services/apex-fleet; 10-K (CIK 0000889900). AC/TD rating not disclosed; assumed AC for XC."
         },
         {
           "contractor": "Precision Drilling",
           "dimension_scores": {
-            "_rank": 3,
             "automation_digital": 1.0,
             "capability_margin": 0.0667,
             "ht_readiness": 0.3,
@@ -215,13 +218,13 @@
           "fit_score": 0.6267,
           "model": "Precision Super Triple ST-1500",
           "qualified": true,
+          "rank": 3,
           "rig_id": "precision_st1500",
           "source": "iadc.org/.../2020_Super_Triple_1500HP.pdf (ST-1500 spec sheet). Marketing-grade."
         },
         {
           "contractor": "Nabors",
           "dimension_scores": {
-            "_rank": 4,
             "automation_digital": 1.0,
             "capability_margin": 0.0,
             "ht_readiness": 0.2,
@@ -232,6 +235,7 @@
           "fit_score": 0.39,
           "model": "Nabors PACE-X800",
           "qualified": true,
+          "rank": 4,
           "rig_id": "nabors_pace_x800",
           "source": "nabors.com/.../pace-x/ (PACE-X800: X-Y skid, 2x1500 HP, 7,500 psi, SmartROS). Marketing-grade."
         }
@@ -291,6 +295,7 @@
   },
   "refused_inputs": {
     "mud_psi_negative": "ValueError: mud_max_circulating_psi must be finite and positive, got -5.0",
+    "source_unknown": "ValueError: unknown rig class source 'hp_flexrg'; known: hp_flexrig, nabors_pace_x800, precision_st1500, pten_apex",
     "walk_speed_nan": "ValueError: walk_speed_ft_hr must be finite, got nan",
     "weight_nan": "ValueError: scoring_weights.pad_mobility must be finite, got nan"
   }

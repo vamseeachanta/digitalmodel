@@ -5,7 +5,9 @@
 revision B, lng_terminal_cost; revision C, lng_export_economics;
 revision D, the capex_sensitivity key check (F3); revision E, the
 lng_terminal_cost prediction interval; revision F, ppa_vs_grid_screen;
-revision G, energy_tech_screen."""
+revision G, energy_tech_screen; revision H, the concrete bore over the
+anti-corrosion coating (F4); revision I, interconnection_queue_screen and the
+county name shared by two states (F10)."""
 
 import argparse
 import ast
@@ -23,6 +25,7 @@ MODULE_B = f"{PACKAGE}/lng_terminal_cost.py"
 MODULE_C = f"{PACKAGE}/lng_export_economics.py"
 MODULE_D = f"{PACKAGE}/ppa_vs_grid_screen.py"
 MODULE_G = f"{PACKAGE}/energy_tech_screen.py"
+MODULE_I = f"{PACKAGE}/interconnection_queue_screen.py"
 PAYMENT_SOURCE = "https://github.com/numpy/numpy-financial/blob/v1.0.0/numpy_financial/_financial.py"
 OUT = "docs/reports/modules/economics"
 CHANGES = [{
@@ -96,6 +99,28 @@ CHANGES = [{
         "with the capacity-factor and WACC sensitivity rows (43.000 to 73.000 USD/MWh). "
         "No code change; the review found no defect."
     ),
+}, {
+    "revision": "H", "date": "2026-12-27",
+    "change": (
+        "Fixes F4: estimate_pipeline_capex placed the concrete coat on the steel OD, "
+        "leaving out the anti-corrosion coating. The new optional "
+        "anticorrosion_coating_thickness_m sets the concrete bore to OD + 2 t_ac: on the "
+        "synthetic 1.0 m pipe, 0.1 m of concrete over a 0.005 m coat is "
+        "pi x 0.1 x 1.11 x 24 = 8.369 m3 against 8.294 m3 on the bare OD. Unset, it is "
+        "0 and every earlier result is unchanged; given without the concrete group, "
+        "or negative or not finite, it is refused."
+    ),
+}, {
+    "revision": "I", "date": "2026-12-27",
+    "change": (
+        "Adds interconnection_queue_screen: public API inventory and a synthetic "
+        "queue of eight records checked by hand (five solar matches, withdrawal share "
+        "2 / 3 of exited entries, median study duration 365 days from 365, 365 and "
+        "547, remaining headroom 500 - 370 = 130 MW). Fixes F10: a county name found "
+        "in two states of the ISO was screened as one place, so active requests of "
+        "both states were taken off one headroom with no warning. The screen now "
+        "warns and leaves headroom not established; every other result is unchanged."
+    ),
 }]
 SOURCES = [
     MODULE,
@@ -103,6 +128,7 @@ SOURCES = [
     MODULE_C,
     MODULE_D,
     MODULE_G,
+    MODULE_I,
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/field_development/lng_train_energy.py",
     "tests/field_development/test_lng_export_economics.py",
@@ -113,6 +139,7 @@ SOURCES = [
     "tests/field_development/test_lng_terminal_cost_interval_8241.py",
     "tests/field_development/test_ppa_vs_grid_screen_8068.py",
     "tests/field_development/test_energy_tech_screen_8068.py",
+    "tests/field_development/test_interconnection_queue_screen_8068.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -326,6 +353,7 @@ def calculate():
         "export": calculate_export(),
         "ppa": calculate_ppa(),
         "tech": calculate_tech(),
+        "queue": calculate_queue(),
     })
 
 
@@ -393,6 +421,65 @@ def calculate_tech():
             "lcoe_usd_per_mwh", "sensitivity", "lcoe_band_usd_per_mwh", "cost_basis", "trl")
     return {"inputs": {**TECH_INPUTS, **TECH_FUEL}, "fuel_usd_per_mwh": fuel,
             "screen": {k: out[k] for k in keys}}
+
+
+INVENTORY_I = {
+    "NOT_ESTABLISHED": ("-", "Text returned for a basis, date or headroom that is not established."),
+    "STATUSES": ("-", "active, withdrawn, operational."),
+    "SCREENING_NOTICE": ("-", "Screening notice returned with every result."),
+    "read_lbnl_nyiso_queue": ("Path of the May 2026 LBNL workbook (SHA-256 pinned), retrieval date.",
+                              "NYISO queue records, basis and date, as keyword arguments of the screen."),
+    "interconnection_queue_screen": ("ISO, state or county, requested MW, resource type, queue records [MW, dates], optional headroom [MW], basis and date.",
+                                     "Counts, active MW, withdrawal shares, study durations [days] and median, remaining headroom [MW], flag, warnings and notice."),
+}
+# [H] revision I: synthetic queue in one ISO; not a published queue record.
+QUEUE_ENTRIES = [
+    {"iso": "Synthetic ISO", "state": "SY", "county": "North", "resource_type": "solar", "mw": 200.0,
+     "status": "active", "queue_date": "2020-01-01"},
+    {"iso": "Synthetic ISO", "state": "SY", "county": "South", "resource_type": "solar", "mw": 50.0,
+     "status": "active", "queue_date": "2021-01-01", "agreement_date": "2022-01-01"},
+    {"iso": "Synthetic ISO", "state": "SY", "county": "North", "resource_type": "solar", "mw": 300.0,
+     "status": "withdrawn", "queue_date": "2019-01-01", "agreement_date": "2020-01-01"},
+    {"iso": "Synthetic ISO", "state": "SY", "county": "South", "resource_type": "solar", "mw": 100.0,
+     "status": "operational", "queue_date": "2018-01-01", "agreement_date": "2019-07-02"},
+    {"iso": "Synthetic ISO", "state": "SY", "county": "North", "resource_type": "solar", "mw": 80.0,
+     "status": "withdrawn", "queue_date": "2022-01-01"},
+    {"iso": "Synthetic ISO", "state": "SY", "county": "South", "resource_type": "wind", "mw": 120.0,
+     "status": "active", "queue_date": "2021-06-01"},
+    {"iso": "Synthetic ISO", "state": "ZZ", "county": "East", "resource_type": "solar", "mw": 999.0,
+     "status": "active", "queue_date": "2020-01-01"},
+    {"iso": "Other ISO", "state": "SY", "county": "North", "resource_type": "solar", "mw": 999.0,
+     "status": "active", "queue_date": "2020-01-01"},
+]
+QUEUE_CASE = {"iso": "Synthetic ISO", "state_or_county": "SY", "resource_type": "solar",
+              "headroom_mw": 500.0}
+# [H] revision I, F10: one county name in two states of one ISO.
+QUEUE_F10 = [
+    {"iso": "Synthetic ISO", "state": "SY", "county": "Twin", "resource_type": "solar", "mw": 10.0,
+     "status": "active", "queue_date": "2020-01-01"},
+    {"iso": "Synthetic ISO", "state": "ZZ", "county": "Twin", "resource_type": "solar", "mw": 20.0,
+     "status": "active", "queue_date": "2020-01-01"},
+]
+
+
+def calculate_queue():
+    """Revision I: the synthetic queue at 100 and 150 MW, all types, and the F10 case [H]."""
+    from digitalmodel.economics.interconnection_queue_screen import interconnection_queue_screen
+
+    keys = ("matched_entries", "active_entries", "active_mw", "withdrawn_entries",
+            "withdrawal_share_of_exited", "withdrawal_share_of_matched", "study_durations_days",
+            "median_study_duration_days", "active_mw_any_type", "remaining_headroom_mw",
+            "headroom_flag", "queue_basis", "retrieval_date", "warnings")
+
+    def run(mw, entries=QUEUE_ENTRIES, **overrides):
+        out = interconnection_queue_screen(mw_requested=mw, queue_entries=entries,
+                                           **{**QUEUE_CASE, **overrides})
+        return {k: out[k] for k in keys}
+
+    return {"inputs": {"case": QUEUE_CASE, "entries": QUEUE_ENTRIES, "f10_entries": QUEUE_F10},
+            "at_100_mw": run(100.0), "at_150_mw": run(150.0),
+            "all_types": run(100.0, same_resource_type_only=False),
+            "f10": run(5.0, QUEUE_F10, state_or_county="Twin", headroom_mw=100.0)}
 
 
 # [H] revision E: id, region, development type, concept, scope, ln(capacity / 10), residual
@@ -488,7 +575,7 @@ def inventory_rows(module=MODULE, inventory=INVENTORY):
 # module files differ from these keys, so the scope text cannot go stale.
 MODULE_SCOPE = {
     "energy_tech_screen": "G",
-    "interconnection_queue_screen": "#8068",
+    "interconnection_queue_screen": "I",
     "lng_export_economics": "C",
     "lng_terminal_cost": "B",
     "pipeline_cost_model": "A",
@@ -514,9 +601,11 @@ def scope_text():
     """Section 2 scope sentence and the count of modules not reviewed here."""
     names = package_modules()
     screens = [f"<code>{html.escape(n)}</code>" for n in names if MODULE_SCOPE[n] == "#8068"]
+    if not screens:
+        return count_word(len(names)), "Every module of the package is reviewed here.", None
     listed = screens[0] if len(screens) == 1 else ", ".join(screens[:-1]) + " and " + screens[-1]
     other = f"{count_word(len(screens))} module{'' if len(screens) == 1 else 's'}"
-    return count_word(len(names)), listed, other
+    return count_word(len(names)), f"{listed} is under issue #8068 and is not reviewed here.", other
 
 
 def money(value):
@@ -577,6 +666,29 @@ def render(data):
         f"<tr><td>{esc(k)}</td><td>{money(v)}</td><td>{hand[k]}</td><td>{c['category_status'][k]}</td></tr>"
         for k, v in c["breakdown"].items())
     n_modules, screens, n_other = scope_text()
+    other_text = "" if n_other is None else f", and the other {n_other} of the package"
+    qg = data["queue"]
+    q1, q2, qa, qf = qg["at_100_mw"], qg["at_150_mw"], qg["all_types"], qg["f10"]
+    queue_rows = "".join(
+        f"<tr><td>{i}</td><td>{esc(e['iso'])}; {esc(e['state'])}; {esc(e['county'])}</td>"
+        f"<td>{esc(e['resource_type'])}; {e['mw']:,.3f}</td><td>{esc(e['status'])}</td>"
+        f"<td>{esc(e['queue_date'])}; {esc(e.get('agreement_date') or '-')}</td></tr>"
+        for i, e in enumerate(qg["inputs"]["entries"], start=1))
+    queue_results = "".join(
+        f"<tr><td>{label}</td><td>{value}</td><td>{check}</td></tr>" for label, value, check in (
+            ("Matched solar entries", q1["matched_entries"], "rows 1 to 5 [H17]"),
+            ("Active solar [MW]", f"{q1['active_mw']:,.3f}", "200 + 50 [H17]"),
+            ("Withdrawal share of exited", f"{q1['withdrawal_share_of_exited']:.3f}", "2 / (2 + 1) [H17]"),
+            ("Withdrawal share of matched", f"{q1['withdrawal_share_of_matched']:.3f}", "2 / 5 [H17]"),
+            ("Study durations [days]", ", ".join(str(d) for d in q1["study_durations_days"]), "365, 365, 365 + 182 [H17]"),
+            ("Median study duration [days]", f"{q1['median_study_duration_days']:.3f}", "median of 365, 365, 547 [H17]"),
+            ("Active, all types [MW]", f"{q1['active_mw_any_type']:,.3f}", "250 + 120 [H18]"),
+            ("Remaining headroom [MW]", f"{q1['remaining_headroom_mw']:,.3f}", "500 − 370 [H18]"),
+            ("Flag at 100 MW", esc(q1["headroom_flag"]), "100 ≤ 130 [H18]"),
+            ("Flag at 150 MW", esc(q2["headroom_flag"]), "150 &gt; 130 [H18]"),
+            ("All types: matched; active [MW]", f"{qa['matched_entries']}; {qa['active_mw']:,.3f}", "6; 370 [H18]"),
+            ("F10: two states named Twin", esc(qf["headroom_flag"]), "SY and ZZ [H19]"),
+        ))
     export = data["export"]
     route = export["routes"][0]
     base_fee, low_fee = export["payback"]
@@ -637,7 +749,7 @@ pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
 <header><h1>Economics module report</h1>
-<p>Revision A: the caller-priced pipeline cost model. Revision B covers LNG terminal costs. Revision C covers LNG export economics. Revision F covers the PPA against grid screen. Revision G covers the technology LCOE screen. Draft for technical review.</p></header>
+<p>Revision A: the caller-priced pipeline cost model. Revision B covers LNG terminal costs. Revision C covers LNG export economics. Revision F covers the PPA against grid screen. Revision G covers the technology LCOE screen. Revision I covers the interconnection queue screen. Draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
@@ -647,10 +759,11 @@ nav a {{ margin-right: 1em; }}
 <p>Revision B checks <code>lng_terminal_cost</code> on a synthetic reference class of ten rows built on chosen multipliers. The fit gives back a base of {g['base_usd_per_tpa']:,.3f} USD/tpa and a scale exponent of {g['scale_exponent']:.3f}; the 10 mtpa North American greenfield case is {g['typical']['total_usd_bn']:,.3f} USD bn, and the like-for-like growth quantiles of five completed rows are P50 {q['P50']:.3f} % and P90 {q['P90']:.3f} % [H, S, T]. The review found one defect, now fixed: <code>load_reference_class</code> read a NaN or infinite capacity, and a NaN, zero or negative cost or escalation factor, as given (F5). It now raises ValueError naming the project and the column. No number in revision B is a market cost; the committed public reference class is not re-read here.</p>
 <p>Revision F checks <code>ppa_vs_grid_screen</code> on a synthetic two-year contract: 40 USD/MWh escalating 10 % a year at a 10 % real rate levelises to {ps['levelised_contract_usd_per_mwh']:.3f} USD/MWh (88 / 2.1), {abs(ps['premium_over_grid_usd_per_mwh']):.3f} USD/MWh below a flat 50 USD/MWh grid price; the four-hour shapes match {ps['match_pct']:.3f} % of the load and avoid {ps['avoided_tco2e']:.3f} t CO2e at an assumed 0.4 t/MWh [H, S, T]. The review found one defect, now fixed: <code>levelised_escalating_price</code> returned NaN or inf where its direct sums overflowed, so a 2000-year term at 50 % escalation and a 60 % rate, whose geometric series gives 240 USD/MWh, came back as NaN (F9). No price or emission factor in revision F is market data.</p>
 <p>Revision G checks <code>energy_tech_screen</code> on a synthetic plant at a zero cost of capital, where the capital recovery factor is 1 / 20 exactly. 1200 USD/kW of capital and 27.6 USD/kW-yr of fixed O&amp;M over 4.38 MWh/kW a year give 20 USD/MWh. With 3 USD/MWh variable O&amp;M and 7.5 × 4 = 30 USD/MWh of fuel, the LCOE is {ts['lcoe_usd_per_mwh']:.3f} USD/MWh. The capacity-factor and WACC rows span {ts['lcoe_band_usd_per_mwh']['low']:.3f} to {ts['lcoe_band_usd_per_mwh']['high']:.3f} USD/MWh [H, S, T]. The review found no defect. No cost in revision G is market data; the cost basis reads "{esc(ts['cost_basis'])}".</p>
+<p>Revision I checks <code>interconnection_queue_screen</code> on a synthetic queue of eight records. Five solar records match the state; two of the three that left the queue withdrew, a share of {q1['withdrawal_share_of_exited']:.3f}, and the median study duration is {q1['median_study_duration_days']:.3f} days from three dated agreements. Active requests of all types total {q1['active_mw_any_type']:,.3f} MW, so a 500 MW headroom leaves {q1['remaining_headroom_mw']:,.3f} MW: 100 MW is within it and 150 MW exceeds it [H, S, T]. The review found one defect, now fixed: a county name found in two states of the ISO was screened as one place (F10). No queue record in revision I is published data; the queue basis reads "{esc(q1['queue_basis'])}".</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds {n_modules} modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. Revision B covers <code>lng_terminal_cost</code>: a log-linear least-squares fit of unit cost on public LNG projects, with a prediction interval and the cost growth after FID of completed projects [S]. Revision C reviews <code>lng_export_economics</code> from plant output through delivery and fee recovery. Revision F reviews <code>ppa_vs_grid_screen</code> (issue #8068): the levelised price of an escalating contract, the hourly carbon-free match and avoided emissions, all from caller inputs [S]. Revision G reviews <code>energy_tech_screen</code> (issue #8068): the annualised levelised cost of one technology from caller costs [S]. {screens} is under issue #8068 and is not reviewed here.</p>
+<p>The package <code>{PACKAGE}</code> holds {n_modules} modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. Revision B covers <code>lng_terminal_cost</code>: a log-linear least-squares fit of unit cost on public LNG projects, with a prediction interval and the cost growth after FID of completed projects [S]. Revision C reviews <code>lng_export_economics</code> from plant output through delivery and fee recovery. Revision F reviews <code>ppa_vs_grid_screen</code> (issue #8068): the levelised price of an escalating contract, the hourly carbon-free match and avoided emissions, all from caller inputs [S]. Revision G reviews <code>energy_tech_screen</code> (issue #8068): the annualised levelised cost of one technology from caller costs [S]. Revision I reviews <code>interconnection_queue_screen</code> (issue #8068): counts, withdrawal shares, study durations and a headroom flag from caller queue records [S]. {screens}</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All project inputs are synthetic and assumed [H]. Section 6 identifies the separate published annuity check [P].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -683,6 +796,8 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Grid emission factor</td><td>0.4 t CO2e/MWh</td><td>[H13]</td></tr>
 <tr><td>Long term (F9)</td><td>40 USD/MWh, 2000 years, 50 %/y, 60 %</td><td>[H14]</td></tr>
 </tbody></table><p class="caption">Table 3b. Assumed PPA inputs chosen for arithmetic [H]; none is a market price or a published emission rate.</p>
+<table><thead><tr><th>Queue record</th><th>ISO; state; county</th><th>Type; MW</th><th>Status</th><th>Queue date; agreement date</th></tr></thead><tbody>{queue_rows}</tbody></table>
+<p class="caption">Table 3c. Synthetic queue records of revision I [H17, H18]; request 100 and 150 MW of solar in state SY against a 500 MW headroom. Records 7 and 8 lie in another state and another ISO.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Steel area is π t (OD − t), equal to π/4 (OD² − ID²) with ID = OD − 2t; mass is area × length × density. Coating area is π OD L, without ends or field joints. Sections are ceil(L / joint length); connecting welds are one fewer, computed on exact ratios of the floats. Concrete volume is π t<sub>c</sub> (OD + t<sub>c</sub>) L over the steel OD. Lay days are L / lay rate; installation is days × day rate + mobilisation. Survey is fixed + per-km × L / 1000. Tie-in is per-end × ends. Total and cost per km sum the evaluated categories only [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
@@ -699,6 +814,9 @@ nav a {{ margin-right: 1em; }}
 <p><code>energy_tech_screen</code> annualises capital with the capital recovery factor CRF = i (1 + i)<sup>n</sup> / ((1 + i)<sup>n</sup> − 1), or 1 / n at i = 0. Energy is E = 8760 CF / 1000 MWh per kW a year, and LCOE = (CRF × capex + fixed O&amp;M) / E + variable O&amp;M + fuel, real and before tax. Each sensitivity row repeats the screen at a low, reference and high capacity factor or WACC, and the band spans every row [S]. Synthetic inputs (revision G): capacity factor 0.5, 1200 USD/kW, 27.6 USD/kW-yr, 3 USD/MWh variable, heat rate 7.5 MMBtu/MWh at 4 USD/MMBtu, WACC 0, 20 years, TRL 6, ranges 0.25 to 1.0 and 0 to 0.1 [H15].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_G, INVENTORY_G)}</tbody></table>
 <p class="caption">Table 5c. Public names of <code>energy_tech_screen</code>.</p>
+<p><code>interconnection_queue_screen</code> selects the caller's records in the same ISO whose state or county equals the place given, case ignored, and by default of the same resource type. Active MW sums the active records; the withdrawal share of exited records is withdrawn / (withdrawn + operational); a study duration is agreement date − queue date in days, and the median is taken over the records that have both. Remaining headroom is the caller's headroom less the active MW of all resource types in that ISO and place. Headroom is not established without a match, with an incomplete active capacity, with an active request of the same state that has no county, and, from revision I, with a county name found in more than one state [S]. These are the screen's own definitions, not those of a published queue statistic.</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_I, INVENTORY_I)}</tbody></table>
+<p class="caption">Table 5d. Public names of <code>interconnection_queue_screen</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>[H1] ID = 1 − 2 × 0.1 = 0.8 m; area = π/4 (1 − 0.64) = 0.09 π m². Mass = 24 × 1000 × 0.09 π = 2160 π = 6,785.840 kg; at 2 USD/kg the steel costs 4320 π = 13,571.680 USD.</p>
 <p>[H2] Coating area = π × 1 × 24 = 24 π m²; at 3 USD/m² it costs 72 π = 226.195 USD. Two 12 m sections give one weld, 100 USD. Subtotal = 4392 π + 100 = 13,897.875 USD; per metre 183 π + 100/24 = 579.078 USD/m.</p>
@@ -716,11 +834,15 @@ nav a {{ margin-right: 1em; }}
 <p>[H14] With q = 1.5 / 1.6 = 0.9375 and d = 1 / 1.6 = 0.625, both sums are geometric series: L = 40 [(1 − q<sup>N</sup>) / (1 − q)] / [(1 − d<sup>N</sup>) / (1 − d)]. At N = 2000, q<sup>N</sup> is below 1e-55, so L = 40 × 16 / (8 / 3) = 240 USD/MWh. Before F9 the module returned NaN: 1.5<sup>1999</sup> and 1.6<sup>2000</sup> overflow, and inf × 0 is NaN.</p>
 <p>[H15] At i = 0, CRF = 1 / 20 = 0.05, so capital is 1200 × 0.05 = 60 USD/kW a year. E = 8760 × 0.5 / 1000 = 4.38 MWh/kW. Capital and fixed O&amp;M give (60 + 27.6) / 4.38 = 87.6 / 4.38 = 20 USD/MWh. Fuel is 7.5 × 4 = 30 USD/MWh, so LCOE = 20 + 3 + 30 = 53 USD/MWh.</p>
 <p>[H16] At CF 0.25, E = 2.19 and 87.6 / 2.19 = 40, so 73 USD/MWh; at CF 1.0, E = 8.76 and 87.6 / 8.76 = 10, so 43 USD/MWh. At 10 % over 20 years, CRF = 0.1 × 1.1<sup>20</sup> / (1.1<sup>20</sup> − 1) = 0.117460, so (1200 × 0.117460 + 27.6) / 4.38 + 33 = 71.482 USD/MWh. The band is 43 to 73 USD/MWh.</p>
+<p>[H17] Records 1 to 5 are solar in state SY of the synthetic ISO; record 6 is wind, record 7 is in state ZZ and record 8 in another ISO. Active solar is 200 + 50 = 250 MW. Records 3 and 5 withdrew and record 4 is operational, so the share of exited records is 2 / 3 = 0.667 and of matched records 2 / 5 = 0.400. Durations: record 2, 1 Jan 2021 to 1 Jan 2022, 365 days; record 3, 1 Jan 2019 to 1 Jan 2020, 365 days; record 4, 1 Jan 2018 to 2 Jul 2019, 365 + 182 = 547 days (31 + 28 + 31 + 30 + 31 + 30 + 1 = 182). The median of 365, 365 and 547 is 365 days, and the screen warns that it rests on 3 entries.</p>
+<p>[H18] All active requests in SY of the ISO are 200 + 50 + 120 = 370 MW, so a 500 MW headroom leaves 130 MW. A 100 MW request is within it; a 150 MW request exceeds it. With every resource type, 6 records match and active MW is 370; the withdrawal share is unchanged at 2 / 3.</p>
+<p>[H19] F10 case: county Twin holds a 10 MW request in state SY and a 20 MW request in state ZZ. Before the fix the screen took 100 − 30 = 70 MW of headroom for a place that is two places. It now warns and returns headroom not established.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/field_development/test_pipeline_cost_model.py</code> covers the base arithmetic, input refusals, weld-count boundaries, the category groups and the sensitivity helper; it now also refuses F1, F2 and F3. <code>tests/reporting/test_economics_module_report.py</code> repeats H1 to H4 on the committed <a href="results.json">results.json</a> and on a fresh run, checks that a wrong value fails, rebuilds the report byte for byte and reads back the manifest digests [T]. For revision B it repeats H5 to H7, and <code>tests/field_development/test_lng_terminal_cost.py</code> covers the fit, the interval, the exclusions, the overrun reference, the sensitivity bars and, new, the F5 refusals [T]. The comparator is hand arithmetic; no second cost model is compared.</p>
 <p>Revision C checks H8 to H10 to relative 1e-12 [T]. The independent payment check uses 200,000 USD principal, 180 monthly payments and 7.5% / 12 per period [P]. With assumed unit volume per period and zero operating cost, the fee equals the magnitude of the published payment. This checks the annuity only. <code>tests/field_development/test_lng_export_economics.py</code> checks refusal paths, the term boundary and missing port charges.</p>
 <p>Revision F checks H12 to H14 to relative 1e-12, and H14 to 1e-9, on a fresh run and on the committed results [T]. <code>tests/field_development/test_ppa_vs_grid_screen_8068.py</code> covers the docstring hand check, the refusals and, new, F9: the 2000-year case against its geometric series, a 100,000-year term against the perpetuity ratio 400 / 9, refusal of a levelised price above the largest float and a zero price that stays zero [T]. The comparator is hand arithmetic; no second implementation is compared.</p>
 <p>Revision G checks H15 and H16 to relative 1e-12 on a fresh run and on the committed results [T]. <code>tests/field_development/test_energy_tech_screen_8068.py</code> covers the docstring hand check (30.706 USD/MWh at 7 % over 30 years), the capital recovery factor near a zero rate and the refusals [T]. The comparator is hand arithmetic; no second implementation is compared.</p>
+<p>Revision I checks H17 to H19 exactly (counts and days) and to relative 1e-12 (shares and MW) on a fresh run and on the committed results [T]. <code>tests/field_development/test_interconnection_queue_screen_8068.py</code> covers the docstring hand check, the refusals, the LBNL workbook reader on a fixture and, new, F10 [T]. The comparator is hand arithmetic; no second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Category</th><th>Cost [USD]</th><th>Hand form [USD]</th><th>Status</th></tr></thead><tbody>{breakdown}
 <tr><td>Total</td><td>{money(c['total_cost'])}</td><td>4418.4 π + 3974</td><td>-</td></tr>
@@ -736,23 +858,27 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 10. PPA against grid screen [H12 to H14, S]. Price and emission bases read "{esc(ps['price_basis'])}" because the inputs name no source.</p>
 <table><thead><tr><th>LCOE quantity</th><th>Module</th><th>Hand form</th></tr></thead><tbody>{tech_results}</tbody></table>
 <p class="caption">Table 11. Technology LCOE screen [H15, H16, S]; TRL {ts['trl']} is echoed and not scored.</p>
+<table><thead><tr><th>Queue quantity</th><th>Module</th><th>Hand form</th></tr></thead><tbody>{queue_results}</tbody></table>
+<p class="caption">Table 12. Interconnection queue screen [H17 to H19, S].</p>
 <p>Displayed values are rounded to three decimals; <a href="results.json">results.json</a> keeps 13 significant digits.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>estimate_pipeline_capex</code> read <code>mobilisation_cost</code> only inside the vessel group. Given without <code>vessel_day_rate</code> and <code>lay_rate_m_per_day</code>, a mobilisation of 500 USD, or a NaN, was dropped without a note and installation stayed NOT_EVALUATED. A nonzero value is now refused with ValueError [S, T].</li>
 <li><b>F2, fixed.</b> <code>tie_in_ends</code> was read only with <code>tie_in_cost_per_end</code>. A count of 4, or of −1, without the per-end cost was dropped. A count other than the default 2 is now refused without the per-end cost [S, T].</li>
 <li><b>F3, fixed.</b> <code>capex_sensitivity</code> passed case keys through; a misspelt key such as <code>vesel_day_rate</code> raised TypeError from <code>estimate_pipeline_cost</code>, not the ValueError the other refusals use. A key that neither <code>estimate_pipeline_capex</code> nor <code>estimate_pipeline_cost</code> accepts, in a case or in the common inputs, now raises ValueError naming the key and the case index [S, T].</li>
-<li><b>F4, open.</b> Concrete volume is taken over the steel OD, so the anti-corrosion coating thickness is left out of the concrete inner diameter; the docstring states this [S].</li>
+<li><b>F4, fixed in revision H.</b> Concrete volume was taken over the steel OD, so the anti-corrosion coating thickness was left out of the concrete inner diameter. <code>estimate_pipeline_capex</code> now takes an optional <code>anticorrosion_coating_thickness_m</code> and places the concrete on the bore OD + 2 t<sub>ac</sub>: 0.1 m of concrete over a 0.005 m coat on the synthetic 1.0 m pipe is π × 0.1 × 1.11 × 24 = 8.369 m³, against 8.294 m³ on the bare OD. The default 0 keeps every earlier result; a thickness given without the concrete group, or negative or not finite, is refused [S, T].</li>
 <li><b>F5, fixed.</b> <code>load_reference_class</code> refused a capacity only when it was blank or <code>&lt;= 0</code>; NaN passes that test, and costs, escalation factors and growth were read with no check. A NaN capacity or cost gave NaN coefficients with no error, and a zero or negative cost a log domain error that named no row. Capacity, FID and latest cost and escalation must now be positive and finite, and growth finite; the error names the project and the column [S, T].</li>
 <li><b>F6, fixed.</b> Numeric text, booleans, fractional terms and excess contracted shares could enter the calculation. Missing source text and partial grid inputs are now refused too [S, T].</li>
 <li><b>F7, fixed.</b> The zero-rate path ignored the horizon and fee cases used default years. Recovery at expiry counts. The calculation compares simple payback with the term and discounted receipts with capital, using a relative rounding tolerance of 1e-9 at expiry [S]. The assumed implementation limit of 10,000 periods bounds the cash series [S, T].</li>
 <li><b>F8, fixed.</b> An omitted port charge left a potentially positive margin. The margin is now NOT_EVALUATED and the cost excludes that charge [S, T].</li>
 <li><b>F9, fixed.</b> <code>levelised_escalating_price</code> summed P<sub>t</sub> (1 + r)<sup>−t</sup> and (1 + r)<sup>−t</sup> directly. A long or steeply escalating term overflowed: 2000 years at 50 % and 60 % returned NaN where the series gives 240 USD/MWh, and 2000 years at 50 % and 0 % returned inf. The direct result is kept wherever it is finite, so every earlier value is unchanged; otherwise the ratio is taken in log space, and a levelised price above the largest float raises ValueError [S, T].</li>
+<li><b>F10, fixed in revision I.</b> A county was selected by name alone, so a county name found in two states of the ISO, such as a Washington County in each, merged both into one sample and took the active requests of both off one headroom with no warning. The screen now warns, naming the states, and leaves headroom not established; samples within one state are unchanged [S, T].</li>
+<li>NOT_EVALUATED for revision I: any queue record, status mapping or headroom (all caller inputs), the LBNL workbook itself (its reader is covered by a fixture test only) and comparison with any published completion or withdrawal rate.</li>
 <li>NOT_EVALUATED for revision G: any capital, operating or fuel cost, capacity factor or cost of capital (all caller inputs), degradation, tax and the cost effect of technology readiness, which the module echoes and does not score.</li>
 <li>NOT_EVALUATED for revision F: the basis-risk band (the module needs node and hub price series it does not read), and any market price or published emission rate.</li>
 <li>Revision C is an assumed screen. Market validity, construction finance, tax and regulatory compliance are NOT_EVALUATED. A project decision is not established without dated route and contract evidence [H].</li>
 <li>NOT_EVALUATED for revision B: the committed public reference class is not re-read against its sources here. The prediction interval is checked by hand in H11 (revision E) on synthetic rows only.</li>
-<li>NOT_EVALUATED: every rate and density (the module supplies arithmetic only), waste, procurement allowance, tax, escalation and contingency, field-joint coating, and the other {n_other} of the package.</li>
+<li>NOT_EVALUATED: every rate and density (the module supplies arithmetic only), waste, procurement allowance, tax, escalation and contingency, field-joint coating{other_text}.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>Project estimates need cited, dated rates.</p>
@@ -760,7 +886,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
-<li>[S] Module sources <code>{MODULE}</code>, <code>{MODULE_B}</code>, <code>{MODULE_C}</code> and <code>{MODULE_D}</code>. The rounding tolerance comes from <code>src/digitalmodel/common/limits.py</code>. Digests appear below.</li>
+<li>[S] Module sources <code>{MODULE}</code>, <code>{MODULE_B}</code>, <code>{MODULE_C}</code>, <code>{MODULE_D}</code>, <code>{MODULE_G}</code> and <code>{MODULE_I}</code>. The rounding tolerance comes from <code>src/digitalmodel/common/limits.py</code>. Digests appear below.</li>
 <li>[P] <a href="{PAYMENT_SOURCE}">NumPy Financial v1.0.0, <code>pmt</code>, Examples</a>, end-of-period payment. No design standard applies to this arithmetic.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
@@ -779,7 +905,7 @@ the steel, coating and weld base and the eight installed-cost categories,
 and sweeps the wall thickness. It records two fixed defects (F1, F2: an
 input whose category was not evaluated was dropped) and two open findings;
 revision D fixes one of them (F3: a misspelt `capex_sensitivity` key raised
-TypeError) and leaves F4 open.
+TypeError), and revision H fixes F4 (the concrete bore).
 
 Revision B reviews `lng_terminal_cost` on a synthetic reference class of
 ten rows built on chosen multipliers: the fit, the 10 mtpa estimate and the
@@ -808,6 +934,17 @@ of capital: CRF 1 / 20, (60 + 27.6) / 4.38 = 20 USD/MWh of capital and fixed
 O&M, 3 USD/MWh variable and 7.5 x 4 = 30 USD/MWh fuel give 53.000 USD/MWh;
 the capacity-factor and WACC rows span 43.000 to 73.000 USD/MWh. No code
 changed.
+
+Revision H fixes F4: `estimate_pipeline_capex` takes an optional
+`anticorrosion_coating_thickness_m` and places the concrete coat on the bore
+OD + 2 t_ac (8.369 m3 against 8.294 m3 for 0.1 m of concrete over a 0.005 m
+coat on the synthetic 1.0 m pipe). Unset, every earlier result is unchanged.
+
+Revision `I` reviews `interconnection_queue_screen` on a synthetic queue of
+eight records: five solar matches, a withdrawal share of 2 / 3 of exited
+records, a median study duration of 365 days and 500 - 370 = 130 MW of
+remaining headroom. It fixes F10: a county name found in two states of the
+ISO was screened as one place; headroom is now not established there.
 
 Rebuild from the repository root:
 

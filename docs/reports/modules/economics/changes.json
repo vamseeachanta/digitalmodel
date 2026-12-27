@@ -33,5 +33,15 @@
     "change": "Adds energy_tech_screen: public API inventory and a synthetic plant checked by hand at a zero cost of capital (CRF 1 / 20, (60 + 27.6) / 4.38 = 20 USD/MWh of capital and fixed O&M, 3 variable and 7.5 x 4 = 30 fuel: 53.000 USD/MWh), with the capacity-factor and WACC sensitivity rows (43.000 to 73.000 USD/MWh). No code change; the review found no defect.",
     "date": "2026-12-27",
     "revision": "G"
+  },
+  {
+    "change": "Fixes F4: estimate_pipeline_capex placed the concrete coat on the steel OD, leaving out the anti-corrosion coating. The new optional anticorrosion_coating_thickness_m sets the concrete bore to OD + 2 t_ac: on the synthetic 1.0 m pipe, 0.1 m of concrete over a 0.005 m coat is pi x 0.1 x 1.11 x 24 = 8.369 m3 against 8.294 m3 on the bare OD. Unset, it is 0 and every earlier result is unchanged; given without the concrete group, or negative or not finite, it is refused.",
+    "date": "2026-12-27",
+    "revision": "H"
+  },
+  {
+    "change": "Adds interconnection_queue_screen: public API inventory and a synthetic queue of eight records checked by hand (five solar matches, withdrawal share 2 / 3 of exited entries, median study duration 365 days from 365, 365 and 547, remaining headroom 500 - 370 = 130 MW). Fixes F10: a county name found in two states of the ISO was screened as one place, so active requests of both states were taken off one headroom with no warning. The screen now warns and leaves headroom not established; every other result is unchanged.",
+    "date": "2026-12-27",
+    "revision": "I"
   }
 ]
