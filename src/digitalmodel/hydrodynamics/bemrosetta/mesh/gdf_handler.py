@@ -132,7 +132,12 @@ class GDFHandler(BaseMeshHandler):
             if not lines[index].strip():
                 continue
             # WAMIT 7.4 section 6.1 permits line breaks within a panel.
-            for field in lines[index].split():
+            if not coordinates:
+                record_start = index
+            for position, field in enumerate(lines[index].split()):
+                # Some exports annotate the fourth vertex with "end of panel N".
+                if position and not coordinates and len(corners) % 4 == 0 and field.lower() == "end":
+                    break
                 if len(corners) == 4 * npan:
                     raise fail(f"Data after the declared {npan} panels", index)
                 try:
@@ -151,7 +156,7 @@ class GDFHandler(BaseMeshHandler):
                     vertices.append(vertex)
                 corners.append(vertex_map[vertex])
         if coordinates:
-            raise fail("Incomplete vertex", len(lines) - 1)
+            raise fail("Incomplete vertex", record_start)
         if len(corners) != 4 * npan:
             raise MeshError(
                 f"GDF file declares {npan} panels but holds {len(corners)} vertices",
