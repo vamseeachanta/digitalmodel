@@ -309,16 +309,17 @@ def solve_power_flow(
     g = ybus.real
     b = ybus.imag
 
-    # Initial voltage vector
-    v = np.array([bus.voltage_pu for bus in network.buses])
-    theta = np.array([bus.angle_rad for bus in network.buses])
+    # Initial voltage vector. dtype=float: integer bus values must not make
+    # integer arrays, which would truncate the updates and a held Q limit.
+    v = np.array([bus.voltage_pu for bus in network.buses], dtype=float)
+    theta = np.array([bus.angle_rad for bus in network.buses], dtype=float)
 
     # Scheduled power injections (generation - load)
     p_sched = np.array(
-        [bus.p_gen_pu - bus.p_load_pu for bus in network.buses]
+        [bus.p_gen_pu - bus.p_load_pu for bus in network.buses], dtype=float
     )
     q_sched = np.array(
-        [bus.q_gen_pu - bus.q_load_pu for bus in network.buses]
+        [bus.q_gen_pu - bus.q_load_pu for bus in network.buses], dtype=float
     )
 
     # Index sets
