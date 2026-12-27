@@ -396,6 +396,39 @@ def test_ideal_energy(ctx, fillage):
     assert card.ideal_surface_card_area == pytest.approx(4000 * 100 * fillage)
 
 
+@pytest.mark.parametrize("fillage", [0.5, 0.37, np.float32(0.25), np.int32(1)])
+def test_ideal_partial_fillage_keeps_fluid_load(ctx, fillage):
+    # Submerged rod weight (490 - 62.4) * pi * 3000 / 576 = 6,996.59 lbf.
+    # Partial fillage moves the transfer to fillage * 100 in; the plunger
+    # still lifts the full 4,000 lbf, so the polished-rod peak is 10,996.59.
+    card = generate_ideal_card(ctx, fillage, 4000, raise_on_error=True)
+    weight = (490 - 62.4) * math.pi * 3000 / 576
+    assert card.ideal_peak_load == pytest.approx(4000)
+    assert card.ideal_surface_peak_load == pytest.approx(weight + 4000)
+    assert card.ideal_surface_card_area == pytest.approx(4000 * 100 * float(fillage))
+    loads = np.asarray(card.ideal_pump_load)
+    positions = np.asarray(card.ideal_pump_position)
+    downstroke = slice(len(loads) // 2, None)
+    unloaded = positions[downstroke][loads[downstroke] == 0]
+    assert unloaded.max() == pytest.approx(100 * float(fillage))
+
+
+@pytest.mark.parametrize(
+    "fillage",
+    [-0.1, 1.1, np.nan, None, True, np.bool_(True), "0.5", 0.5 + 0j,
+     np.timedelta64(1), np.ma.masked],
+)
+def test_ideal_fillage_domain(ctx, fillage):
+    with pytest.raises(ValidationError):
+        generate_ideal_card(ctx, fillage, 4000, raise_on_error=True)
+
+
+@pytest.mark.parametrize("fluid_load", [-1, np.nan, np.inf, True, "4000"])
+def test_ideal_fluid_load_domain(ctx, fluid_load):
+    with pytest.raises(ValidationError):
+        generate_ideal_card(ctx, 0.5, fluid_load, raise_on_error=True)
+
+
 def test_fiberglass_weight(ctx):
     ctx.rod_string = [RodSection(diameter=1, length=4000, density=125)]
     weight = np.pi * 4000 * (125 - 62.4) / 576
@@ -611,6 +644,19 @@ def test_transfer_stops_before_lower_branch():
     # Transfer 13,000 -> 5,500 lbf ends at 50 in; the branch below drifts
     # 125 lbf a sample to the bottom of the stroke. Fillage 50 / 100 in.
     card = polygon([(0, 3000), (0, 13000), (100, 13000), (55, 13000), (50, 5500)])
+    assert CornerDetector(card).detect_corners() == [0, 20, 40, 80]
+    assert calculations.calculate_pump_fillage(card).fillage == pytest.approx(50)
+
+
+@pytest.mark.parametrize("step", [50, -50, 150, -150])
+def test_transfer_ignores_interrupted_drift(step):
+    # The second reader's case: a 75 lbf step two samples from the bottom
+    # stopped the old search at 5 in (5% fillage). Transfer still ends at
+    # 50 in, so fillage stays 50 / 100 in.
+    card = polygon([(0, 3000), (0, 13000), (100, 13000), (55, 13000), (50, 5500)])
+    load = np.asarray(card.load, dtype=float)
+    load[-1] += step
+    card = CardData(position=card.position, load=load)
     assert CornerDetector(card).detect_corners() == [0, 20, 40, 80]
     assert calculations.calculate_pump_fillage(card).fillage == pytest.approx(50)
 

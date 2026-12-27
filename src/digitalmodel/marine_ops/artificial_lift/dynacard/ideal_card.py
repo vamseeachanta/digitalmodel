@@ -3,6 +3,7 @@
 
 from typing import Optional, Tuple
 import numpy as np
+from digitalmodel.common import validate
 from digitalmodel.marine_ops._checks import non_negative, positive
 
 from .models import (
@@ -11,7 +12,7 @@ from .models import (
     IdealCardAnalysis,
 )
 from .base import BaseCalculator
-from .exceptions import DynacardException, invalid_value_error
+from .exceptions import DynacardException, ValidationError, invalid_value_error
 
 
 # Number of samples used when resampling a card branch onto a common
@@ -335,11 +336,21 @@ class IdealCardCalculator(BaseCalculator[IdealCardAnalysis]):
         Raises:
             ValidationError: If fillage or num_points are invalid.
         """
-        if not 0.0 <= fillage <= 1.0:
-            raise invalid_value_error("fillage", fillage, "must be between 0 and 1")
-
-        if num_points < 4:
-            raise invalid_value_error("num_points", num_points, "must be at least 4")
+        # Domain: fillage in [0, 1]; fluid_load finite >= 0 lbf when given;
+        # num_points a whole number >= 4. Booleans, NaN, None, text, complex,
+        # masked values and np.timedelta64 are refused.
+        try:
+            fillage = validate.in_range("fillage", fillage, 0, 1)
+            if fluid_load is not None:
+                fluid_load = validate.non_negative("fluid_load (lbf)", fluid_load)
+            count = validate.finite("num_points", num_points)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(str(exc), field="ideal_card") from exc
+        if count != int(count) or count < 4:
+            raise invalid_value_error(
+                "num_points", num_points, "must be a whole number of at least 4"
+            )
+        num_points = int(count)
 
         self.result.fillage_assumed = fillage
         self.result.num_time_points = num_points
@@ -436,28 +447,39 @@ class IdealCardCalculator(BaseCalculator[IdealCardAnalysis]):
         - Left: Bottom of stroke
         - Right: Top of stroke
 
-        For incomplete fillage, the card is modified with a transition region.
+        For incomplete fillage the plunger still lifts the full fluid load
+        on the upstroke. On the downstroke it falls through the unfilled
+        barrel with the travelling valve closed, so the load stays on until
+        the plunger meets liquid at ``fillage * stroke_length``; only then does
+        the load transfer to the tubing. Effective travel, and so the card
+        area, scales with fillage; the peak load does not.
         """
-        # Calculate load levels
-        min_load = 0.0  # Unloaded (traveling valve open)
-        max_load = fluid_load * fillage  # Full fluid load
+        max_load = float(fluid_load)
+        transfer = float(fillage) * float(stroke_length)
 
-        # Generate position array (0 to stroke_length)
         positions = np.linspace(0, stroke_length, num_points // 2)
 
-        # Create ideal pump card (rectangular loop)
-        pump_positions = []
-        pump_loads = []
+        pump_positions = [float(pos) for pos in positions]
+        pump_loads = [max_load] * len(pump_positions)
 
-        # Upstroke: Bottom to top, carrying fluid load
-        for pos in positions:
-            pump_positions.append(float(pos))
-            pump_loads.append(float(max_load))
-
-        # Downstroke: Top to bottom, unloaded
-        for pos in reversed(positions):
-            pump_positions.append(float(pos))
-            pump_loads.append(float(min_load))
+        # Downstroke: loaded above the transfer position, unloaded below it,
+        # with an explicit vertical transfer edge so the area is exact.
+        for pos in positions[::-1]:
+            pos = float(pos)
+            if pos > transfer:
+                pump_positions.append(pos)
+                pump_loads.append(max_load)
+            else:
+                if pump_loads[-1] != 0.0:
+                    if pump_positions[-1] != transfer:
+                        pump_positions.append(transfer)
+                        pump_loads.append(max_load)
+                    pump_positions.append(transfer)
+                    pump_loads.append(0.0)
+                    if pos == transfer:
+                        continue
+                pump_positions.append(pos)
+                pump_loads.append(0.0)
 
         # Close the loop
         pump_positions.append(pump_positions[0])

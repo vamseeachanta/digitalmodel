@@ -171,12 +171,17 @@ class CornerDetector:
         knee_offset = self._reject_untransferred_knee(downstroke, knee_offset)
 
         # Follow sustained material transfer to its endpoint; stop at a step
-        # under 1 % of the load span. A run that reaches the bottom of the
-        # stroke is lower-branch drift, not transfer: it would make BR the
-        # BL sample and report a full pump. Such a run is discarded and the
-        # knee is kept.
+        # under 1 % of the load span, or where the lower branch begins. The
+        # lower branch is the rest of the downstroke when it runs straight
+        # to the bottom of the stroke (every sample within 1.5 % of the chord
+        # in normalised position-load space). A flat branch and a uniformly
+        # drifting branch are both straight, so drift after the transfer is
+        # not followed, even when a small step interrupts it short of the
+        # bottom.
         endpoint = knee_offset
         while endpoint + 1 < len(downstroke):
+            if self._straight_to_bottom(downstroke[endpoint:]):
+                break
             taper_drop = (
                 self.load[downstroke[endpoint]]
                 - self.load[downstroke[endpoint + 1]]
@@ -187,6 +192,32 @@ class CornerDetector:
         if self.position[downstroke[endpoint]] > np.min(self.position):
             knee_offset = endpoint
         return int(downstroke[knee_offset])
+
+    #: Largest distance, as a fraction of the unit position-load square, that
+    #: a sample may lie from the chord and still count as the lower branch.
+    #: A 150 lbf step on a 10,000 lbf drifting branch lies 0.013 from it; the
+    #: end of a sloping transfer onto a flat branch lies 0.021 (the 20-sample
+    #: ``test_transfer_endpoint`` polygon) to 0.043 (``test_corners`` partial
+    #: card) from the chord, so 0.015 keeps both apart.
+    _LOWER_BRANCH_TOLERANCE = 0.015
+
+    def _straight_to_bottom(self, indices: np.ndarray) -> bool:
+        """True when the samples at ``indices`` lie on one straight segment.
+
+        Position and load are scaled by their card spans, and each interior
+        sample's perpendicular distance from the chord joining the first and
+        last samples is compared with ``_LOWER_BRANCH_TOLERANCE``.
+        """
+        if len(indices) < 3:
+            return False
+        x = (self.position[indices] - np.min(self.position)) / np.ptp(self.position)
+        y = (self.load[indices] - np.min(self.load)) / np.ptp(self.load)
+        dx, dy = x[-1] - x[0], y[-1] - y[0]
+        length = float(np.hypot(dx, dy))
+        if length <= np.finfo(np.float64).eps:
+            return False
+        distance = np.abs(dx * (y - y[0]) - dy * (x - x[0])) / length
+        return bool(np.max(distance) <= self._LOWER_BRANCH_TOLERANCE)
 
     #: Fraction of the downstroke's available load drop that must have occurred
     #: at the BR corner for it to be a plausible travelling-valve opening.

@@ -98,8 +98,11 @@ class TestIdealCardCalculator:
         result_full = calculator.generate(fillage=1.0)
         result_half = IdealCardCalculator(context).generate(fillage=0.5)
 
-        # Half fillage should have lower peak load
-        assert result_half.ideal_peak_load < result_full.ideal_peak_load
+        # Half fillage keeps the fluid load and halves the effective travel.
+        assert result_half.ideal_peak_load == result_full.ideal_peak_load
+        assert result_half.ideal_card_area == pytest.approx(
+            result_full.ideal_card_area / 2
+        )
         assert result_half.fillage_assumed == 0.5
 
     def test_custom_fluid_load(self):
