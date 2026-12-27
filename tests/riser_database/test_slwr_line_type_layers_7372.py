@@ -18,14 +18,18 @@ from __future__ import annotations
 
 import copy
 import datetime
+import json
 import math
+import shutil
 from pathlib import Path
 
 import numpy as np
 import pytest
 import yaml
 
+from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
 from digitalmodel.riser_database.slwr_cases import (
+    SCHEMA_VERSION,
     SOURCE_FIELDS,
     expand_cases,
     homogeneous_line_properties,
@@ -234,15 +238,94 @@ def test_line_properties_accept_numpy_numbers(rows):
 @pytest.mark.parametrize("direction", ["lateral", "axial"])
 def test_bridge_refuses_bad_friction(case, bad, direction):
     broken = copy.deepcopy(case)
-    broken["materials"]["line_types"]["buoyed"][f"seabed_{direction}_friction"] = bad
+    broken["soil"]["friction"]["buoyed"][direction] = bad
     with pytest.raises((TypeError, ValueError)):
         to_modular_spec(broken)
 
 
 def test_bridge_accepts_numpy_friction(case):
     good = copy.deepcopy(case)
-    good["materials"]["line_types"]["buoyed"]["seabed_axial_friction"] = np.float64(0.5)
-    good["materials"]["line_types"]["bare"]["seabed_axial_friction"] = np.int64(0)
+    good["soil"]["friction"]["buoyed"]["axial"] = np.float64(0.5)
+    good["soil"]["friction"]["bare"]["axial"] = np.int64(0)
     written = _written(good)
     assert written["buoyed"]["seabed_axial_friction"] == 0.5
     assert written["bare"]["seabed_axial_friction"] == 0.0
+
+
+def test_bridge_accepts_int32_friction_and_refuses_a_missing_line_type(case):
+    good = copy.deepcopy(case)
+    good["soil"]["friction"]["straked"]["lateral"] = np.int32(1)
+    assert _written(good)["straked"]["seabed_lateral_friction"] == 1.0
+    del good["soil"]["friction"]["straked"]
+    with pytest.raises(KeyError):
+        to_modular_spec(good)
+
+
+# --- Review round 2 ------------------------------------------------------------
+
+def test_friction_edit_stays_in_its_own_case(rows):
+    """Point 1: one friction record per case, its own copy."""
+    a, b = expand_cases(rows, water_depths_m=[899.16, 950],
+                        waves=[{"name": "s", "height_m": 7.62, "period_s": 18.0}],
+                        contents=[{"name": "op", "density_kg_m3": None}])
+    a["soil"]["friction"]["buoyed"]["axial"] = 0.2
+    assert _written(a)["buoyed"]["seabed_axial_friction"] == 0.2
+    assert b["soil"]["friction"]["buoyed"]["axial"] == 0.5
+    assert _written(b)["buoyed"]["seabed_axial_friction"] == 0.5
+    assert rows[0]["seabed"]["friction"]["buoyed"]["axial"] == 0.5
+    again = expand_cases(rows, water_depths_m=[899.16],
+                         waves=[{"name": "s", "height_m": 7.62, "period_s": 18.0}],
+                         contents=[{"name": "op", "density_kg_m3": None}])[0]
+    assert _written(again)["buoyed"]["seabed_axial_friction"] == 0.5
+    # The line types carry no second copy that could disagree with the soil.
+    assert all("seabed_axial_friction" not in lt for lt in a["materials"]["line_types"].values())
+
+
+def _version_one(target):
+    """The pre-#7372 shape: scalar lining thickness and one friction pair."""
+    data = json.loads((target / "data.json").read_text())
+    schema = json.loads((target / "schema.json").read_text())
+    data["schema_version"] = 1
+    schema["properties"]["schema_version"] = {"const": 1}
+    row = data["records"][0]
+    row["lining"]["thickness_m"] = 0.003048
+    seabed = row["seabed"]
+    seabed.pop("friction")
+    seabed.update(lateral_friction=0.5, axial_friction=0.3)
+    item = schema["$defs"]["record"]["properties"]
+    item["lining"] = {"$ref": "#/$defs/layer"}
+    sb = item["seabed"]
+    sb["required"] = [k for k in sb["required"] if k != "friction"] + ["lateral_friction",
+                                                                        "axial_friction"]
+    sb["properties"].pop("friction")
+    sb["properties"].update(lateral_friction={"$ref": "#/$defs/nonneg"},
+                            axial_friction={"$ref": "#/$defs/nonneg"})
+    (target / "data.json").write_text(json.dumps(data))
+    (target / "schema.json").write_text(json.dumps(schema))
+
+
+def test_version_one_catalogue_is_refused_cleanly(tmp_path):
+    """Point 2: a self-consistent version-1 catalogue gives CatalogueValidationError."""
+    target = tmp_path / "steel_lazy_wave_risers"
+    shutil.copytree(ROOT / "data" / "steel_lazy_wave_risers", target)
+    _version_one(target)
+    from jsonschema import Draft202012Validator
+    Draft202012Validator(json.loads((target / "schema.json").read_text())).validate(
+        json.loads((target / "data.json").read_text()))
+    with pytest.raises(CatalogueValidationError, match="schema version"):
+        load_slwr_rows(target)
+
+
+def test_version_two_data_with_version_one_schema_is_refused(tmp_path):
+    target = tmp_path / "steel_lazy_wave_risers"
+    shutil.copytree(ROOT / "data" / "steel_lazy_wave_risers", target)
+    schema = json.loads((target / "schema.json").read_text())
+    schema["properties"]["schema_version"] = {"const": 1}
+    (target / "schema.json").write_text(json.dumps(schema))
+    with pytest.raises(CatalogueValidationError):
+        load_slwr_rows(target)
+
+
+def test_shipped_catalogue_is_version_two(rows):
+    data = json.loads((ROOT / "data" / "steel_lazy_wave_risers" / "data.json").read_text())
+    assert data["schema_version"] == SCHEMA_VERSION == 2
