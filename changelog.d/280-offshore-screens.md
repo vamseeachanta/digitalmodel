@@ -1,1 +1,1 @@
-- Correct jumper bending, catenary force recovery and grounded stiffness, and sampled motion velocities. Reject invalid lowering speeds, conflicting tension options, missing catenary inputs, invalid damage and thresholds, and jacket damage at its exclusive limit.
+- Correct jumper bending, catenary force recovery and grounded stiffness, and sampled motion velocities. Reject invalid crane ratings and lowering speeds, conflicting tension options, missing catenary inputs, invalid damage and thresholds, and jacket damage at its exclusive limit.

@@ -53,7 +53,7 @@ CHANGES = [{
     "change": "Rebuilt on the current main branch so the source and artifact digests match the inspected implementation; computed example values are unchanged.",
 }, {
     "revision": "E", "date": "2026-12-27",
-    "change": "The jacket installation checklist requires damage below 0.05. The synthetic measurement interval retains both inclusive endpoints.",
+    "change": "Crane capacity must be finite and positive. The jacket installation checklist requires damage below 0.05. The synthetic measurement interval retains both inclusive endpoints.",
 }]
 
 # S1 consists of locally selected illustrative controls defined here, pending
@@ -134,7 +134,7 @@ def method_assessment(module: str, name: str) -> tuple[str, str]:
     if name in hand_checked.get(module, set()):
         return "HAND_CHECKED_SYNTHETIC", "S1 illustrative controls and S6 independent arithmetic only; engineering applicability is NOT_EVALUATED."
     limitations = {
-        "minimum_facility": "Regulatory category criteria, cost basis and lifecycle scoring calibration are missing. Weight, capacity and control-field domain validation is incomplete; invalid and non-finite inputs are unqualified.",
+        "minimum_facility": "Regulatory category criteria, cost basis and lifecycle scoring calibration are missing. Weight and control-field domain validation is incomplete. Invalid and non-finite inputs are unqualified.",
         "installation_checklist": "Factory intervals lack an approved installation basis. Direct items do not validate interval ordering or finiteness; empty-checklist semantics and manual status mutation are unqualified.",
         "lifecycle_planning": "Decommissioning criteria, score weights, score boundaries and tieback calibration require an approved basis. Removal-strategy validation is not enforced.",
         "structural_health": "Sensor locations, sampling and alert criteria require calibration and an approved fatigue basis. Timezone awareness, finite values and positive design life are not fully enforced. Delegated sensor helpers are outside this review.",
