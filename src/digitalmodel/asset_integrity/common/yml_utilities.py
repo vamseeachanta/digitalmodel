@@ -32,6 +32,12 @@ class _InputLoader(yaml.SafeLoader):
     ``<<: [*a, *b]`` (https://yaml.org/type/merge.html).
     """
 
+    def construct_document(self, node):
+        # load_all reuses one loader; the previous document's nodes are freed
+        # and CPython may reuse their ids, so the checked set is per document.
+        self.__dict__.pop('_checked_nodes', None)
+        return super().construct_document(node)
+
     def flatten_mapping(self, node):
         checked = self.__dict__.setdefault('_checked_nodes', set())
         if id(node) not in checked:

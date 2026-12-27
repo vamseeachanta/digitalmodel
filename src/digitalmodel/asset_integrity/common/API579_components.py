@@ -1209,6 +1209,9 @@ class API579_components():
     def getMAWP(self, measured_thickness, cfg_temp):
         import copy
 
+        # Accepted: a real, finite wall > 0 (in); PipeComponents checks t < OD / 2.
+        # Checked here, as None would let the wall fall back to (OD - ID) / 2.
+        measured_thickness = validate.positive('Design_WT', measured_thickness)
         cfg_temp = AttributeDict(copy.deepcopy(cfg_temp))
         geometry = cfg_temp['Outer_Pipe']['Geometry']
         geometry['Design_WT'] = measured_thickness

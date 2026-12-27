@@ -102,6 +102,24 @@ def test_duplicate_design_pressure_refused(tmp_path, where):
         ymlInput(base, update if where == "overlay" else None)
 
 
+def test_duplicate_after_many_same_shaped_documents_refused(tmp_path):
+    # load_all reuses one loader; freed node addresses of earlier documents
+    # must not let a later duplicate skip the check.
+    stream = tmp_path / "stream.yml"
+    for n in range(1, 41):
+        stream.write_text("design: {pressure: 2000, test: 1}\n---\n" * n
+                          + "design: {pressure: 2000, pressure: 1000}\n")
+        with pytest.raises(ValueError, match="pressure"):
+            ymlInput(stream)
+
+
+def test_merge_override_in_every_document_of_a_stream(tmp_path):
+    stream = tmp_path / "stream.yml"
+    doc = "design: &b {pressure: 2000}\ntest: {<<: *b, pressure: 1000}\n"
+    stream.write_text("---\n".join([doc] * 30))
+    assert ymlInput(stream) == {"design": {"pressure": 2000}, "test": {"pressure": 1000}}
+
+
 def pipe_cfg(folder):
     pipe = "Outer_Pipe"
     code = "30 CFR Part 250"
@@ -234,11 +252,13 @@ def test_measured_wall_mawp_below_design_allowance(tmp_path):
 
 
 @pytest.mark.parametrize("wall", [np.nan, None, True, np.bool_(True), 0, -.1, 6.,
-                                  np.timedelta64(1, "D"), 1j, "0.12"])
+                                  np.timedelta64(1, "D"), 1j, "0.12", np.ma.masked])
 def test_measured_wall_domain(tmp_path, wall):
-    # Accepted: real, finite, 0 < t < OD / 2 = 6 in.
+    # Accepted: real, finite, 0 < t < OD / 2 = 6 in. Both diameters are given,
+    # so a missing wall cannot fall back to (OD - ID) / 2 = 0.5 in (3220 psi).
     from digitalmodel.asset_integrity.common.API579_components import API579_components
     cfg = pipe_cfg(tmp_path)
+    cfg["Outer_Pipe"]["Geometry"]["Nominal_ID"] = 11.
     with pytest.raises((TypeError, ValueError), match="Design_WT"):
         API579_components(cfg).getMAWP(wall, cfg)
 
