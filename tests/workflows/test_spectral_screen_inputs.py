@@ -105,6 +105,73 @@ def test_failed_restore_keeps_previous_detail(stress, tmp_path, monkeypatch):
     assert (tmp_path / old_detail).read_bytes() != before[old_detail]
 
 
+@pytest.mark.parametrize("existing", [True, False])
+def test_cancelled_summary_preserves_pair(stress, tmp_path, monkeypatch, existing):
+    # Ctrl+C (KeyboardInterrupt) just before the summary is replaced.
+    if existing:
+        fatigue.router(dict(spectral_fatigue=stress))
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    stress["sn_curve"]["log_intercept"] = 13
+    replace = os.replace
+
+    def interrupted(src, dst):
+        if Path(dst).name.endswith("_summary.csv") and Path(dst).parent == tmp_path:
+            raise KeyboardInterrupt
+        return replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        fatigue.router(dict(spectral_fatigue=stress))
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_interrupt_after_publish_keeps_new_pair(stress, tmp_path, monkeypatch):
+    fatigue.router(dict(spectral_fatigue=stress))
+    stress["sn_curve"]["log_intercept"] = 13
+    replace = os.replace
+
+    def late(src, dst):
+        replace(src, dst)
+        if Path(dst).name.endswith("_summary.csv") and Path(dst).parent == tmp_path:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(os, "replace", late)
+    with pytest.raises(KeyboardInterrupt):
+        fatigue.router(dict(spectral_fatigue=stress))
+    (detail,) = [p for p in tmp_path.glob("*.csv") if not p.name.endswith("_summary.csv")]
+    (summary,) = tmp_path.glob("*_summary.csv")
+    # S-N intercept 13 is ten times 12, so annual damage falls tenfold.
+    assert float(next(csv.DictReader(detail.open()))["damage_per_year_weighted"]) == \
+        pytest.approx(0.0091836024)
+    assert float(next(csv.DictReader(summary.open()))["annual_damage"]) == \
+        pytest.approx(0.0091836024)
+    assert not list(tmp_path.glob(".*.previous"))
+
+
+def test_cancelled_restore_keeps_previous_detail(stress, tmp_path, monkeypatch):
+    fatigue.router(dict(spectral_fatigue=stress))
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    (old_detail,) = [p for p in before if not p.endswith("_summary.csv")]
+    stress["sn_curve"]["log_intercept"] = 13
+    replace = os.replace
+    published = []
+
+    def interrupted(src, dst):
+        if Path(dst) == tmp_path / old_detail:
+            if published:
+                raise KeyboardInterrupt
+            published.append(dst)
+        elif Path(dst).parent == tmp_path and Path(dst).name.endswith("_summary.csv"):
+            raise PermissionError("locked summary")
+        return replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        fatigue.router(dict(spectral_fatigue=stress))
+    (backup,) = tmp_path.glob(f".{old_detail}.*.previous")
+    assert backup.read_bytes() == before[old_detail]
+
+
 @pytest.fixture
 def vessel(tmp_path):
     return dict(output_dir=tmp_path, required_operability_pct=90,

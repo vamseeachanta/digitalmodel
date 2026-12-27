@@ -266,9 +266,12 @@ def _write_pair(detail: Path, rows: list[dict], summary: Path, summaries: list[d
     """Stage both CSVs on the destination filesystem and undo a partial publish.
 
     The previous detail CSV is copied to a hidden backup beside it, outside
-    the staging directory's automatic cleanup. The backup is removed once the
-    pair is published or the previous detail is restored. If the restore
-    also fails, the backup is kept and the raised OSError names its path.
+    the staging directory's automatic cleanup. The backup is removed only
+    after a positive outcome: both files published, the previous detail
+    restored, or publication never started. Any other exit, including an
+    interrupt (KeyboardInterrupt, SystemExit) during publication or
+    restoration, keeps the backup. A failed restore raises an OSError that
+    names the backup path; an interrupt is re-raised unchanged.
     """
     detail.parent.mkdir(parents=True, exist_ok=True)
     backup: Path | None = None
@@ -276,36 +279,43 @@ def _write_pair(detail: Path, rows: list[dict], summary: Path, summaries: list[d
     try:
         with tempfile.TemporaryDirectory(dir=detail.parent) as directory:
             stage = Path(directory)
-            _write_csv(stage / detail.name, rows)
-            _write_csv(stage / summary.name, summaries)
+            staged_detail, staged_summary = stage / detail.name, stage / summary.name
+            _write_csv(staged_detail, rows)
+            _write_csv(staged_summary, summaries)
             if detail.exists():
                 handle, name = tempfile.mkstemp(
                     prefix=f".{detail.name}.", suffix=".previous", dir=detail.parent)
                 os.close(handle)
                 backup = Path(name)
                 shutil.copy2(detail, backup)
-            (stage / detail.name).replace(detail)
+            keep_backup = True
             try:
-                (stage / summary.name).replace(summary)
-            except OSError as failure:
+                staged_detail.replace(detail)
+                staged_summary.replace(summary)
+            except BaseException as failure:
+                if not staged_summary.exists():
+                    # The summary was published before the interrupt arrived.
+                    keep_backup = False
+                    raise
                 try:
                     if backup is not None:
                         os.replace(backup, detail)
                         backup = None
-                    else:
-                        detail.unlink()
-                except OSError as restore_failure:
+                    elif not staged_detail.exists():
+                        detail.unlink(missing_ok=True)
+                except Exception as restore_failure:
                     if backup is not None:
-                        keep_backup = True
                         raise OSError(
-                            f"summary {summary} was not replaced ({failure}) and the "
+                            f"summary {summary} was not replaced ({failure!r}) and the "
                             f"previous detail could not be restored ({restore_failure}); "
                             f"previous detail CSV kept at {backup}") from failure
                     raise OSError(
-                        f"summary {summary} was not replaced ({failure}) and the new "
+                        f"summary {summary} was not replaced ({failure!r}) and the new "
                         f"detail {detail} could not be removed ({restore_failure})"
                     ) from failure
+                keep_backup = False
                 raise
+            keep_backup = False
     finally:
         if backup is not None and not keep_backup:
             backup.unlink(missing_ok=True)
