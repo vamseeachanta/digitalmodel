@@ -55,13 +55,18 @@ HOSTILE_VALUES = [
 ]
 
 
-@pytest.mark.parametrize("value", HOSTILE_VALUES, ids=repr)
+def _id(value):
+    # repr(object()) holds an address, which differs between xdist workers.
+    return type(value).__name__ if type(value) is object else repr(value)
+
+
+@pytest.mark.parametrize("value", HOSTILE_VALUES, ids=_id)
 def test_joint_table_cases_refuses_hostile_cell_values(value):
     with pytest.raises(CaseSpecError, match="cell 0 value 0"):
         joint_table_cases(BASE, _table(([value, 6.0], 1)))
 
 
-@pytest.mark.parametrize("value", HOSTILE_VALUES, ids=repr)
+@pytest.mark.parametrize("value", HOSTILE_VALUES, ids=_id)
 def test_joint_table_sample_refuses_hostile_cell_values(value):
     with pytest.raises(CaseSpecError, match="cell 0 value 0"):
         joint_table_sample(BASE, _table(([value, 6.0], 1)), n_samples=2, seed=0)
@@ -71,7 +76,7 @@ def test_joint_table_sample_refuses_hostile_cell_values(value):
     True, np.bool_(True), None, "1", float("nan"), float("inf"), -1, -0.5,
     np.timedelta64(1, "h"), np.datetime64("2026-01-01"), 1 + 0j,
     np.ma.masked, datetime.timedelta(hours=1), [1],
-], ids=repr)
+], ids=_id)
 def test_joint_table_refuses_hostile_weights(weight):
     with pytest.raises(CaseSpecError, match="cell 0.*weight"):
         joint_table_cases(BASE, _table(([1.0, 6.0], weight)))
