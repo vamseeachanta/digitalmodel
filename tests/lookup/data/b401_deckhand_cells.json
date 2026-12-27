@@ -1,0 +1,598 @@
+{
+ "note": "Deckhand MCP tool cathodic_protection_anode_design (server aceengineer 1.0.0, a JavaScript port of anode_sizing.design_cp_system), called on 2026-12-23 at 12 nodes of the stand-off and flush-mounted tables, with the densities, breakdown factors and utilisation of the table cell. Values are the tool's own output, copied unrounded.",
+ "cells": [
+  {
+   "table": "stand_off",
+   "category": "bare",
+   "inputs": {
+    "area_m2": 1000.0,
+    "design_life_years": 25.0,
+    "depth_m": 100.0,
+    "temperature_c": 7.0
+   },
+   "tool_args": {
+    "component": "structure",
+    "b401_edition": "2010",
+    "surface_area_m2": 1000.0,
+    "initial_current_density_ma_m2": 170.0,
+    "mean_current_density_ma_m2": 80.0,
+    "final_current_density_ma_m2": 110.0,
+    "initial_coating_breakdown_factor": 1.0,
+    "mean_coating_breakdown_factor": 1.0,
+    "final_coating_breakdown_factor": 1.0,
+    "design_life_years": 25.0,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "stand_off",
+    "anode_net_mass_kg": 200.0,
+    "anode_length_m": 2.0,
+    "anode_utilisation_factor": 0.9,
+    "anode_equivalent_radius_m": 0.10758673223096724
+   },
+   "number_of_anodes": 54,
+   "governing_case": "initial",
+   "number_of_anodes_by_case": {
+    "mass": 49,
+    "initial_current": 54,
+    "final_current": 51
+   },
+   "required_total_net_anode_mass_kg": 9733.33,
+   "current_demand_a": {
+    "initial": 170,
+    "mean": 80,
+    "final": 110
+   },
+   "one_anode": {
+    "initial_resistance_ohm": 0.078994,
+    "initial_current_output_a": 3.1648,
+    "final_resistance_ohm": 0.114118,
+    "final_current_output_a": 2.1907
+   },
+   "standard": "DNV-RP-B401 (October 2010, amended April 2011)",
+   "warnings": []
+  },
+  {
+   "table": "stand_off",
+   "category": "I",
+   "inputs": {
+    "area_m2": 1000.0,
+    "design_life_years": 25.0,
+    "depth_m": 100.0,
+    "temperature_c": 7.0
+   },
+   "tool_args": {
+    "component": "structure",
+    "b401_edition": "2010",
+    "surface_area_m2": 1000.0,
+    "initial_current_density_ma_m2": 170.0,
+    "mean_current_density_ma_m2": 80.0,
+    "final_current_density_ma_m2": 110.0,
+    "initial_coating_breakdown_factor": 0.1,
+    "mean_coating_breakdown_factor": 0.725,
+    "final_coating_breakdown_factor": 1.0,
+    "design_life_years": 25.0,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "stand_off",
+    "anode_net_mass_kg": 200.0,
+    "anode_length_m": 2.0,
+    "anode_utilisation_factor": 0.9,
+    "anode_equivalent_radius_m": 0.10758673223096724
+   },
+   "number_of_anodes": 51,
+   "governing_case": "final",
+   "number_of_anodes_by_case": {
+    "mass": 36,
+    "initial_current": 6,
+    "final_current": 51
+   },
+   "required_total_net_anode_mass_kg": 7056.67,
+   "current_demand_a": {
+    "initial": 17,
+    "mean": 58,
+    "final": 110
+   },
+   "one_anode": {
+    "initial_resistance_ohm": 0.078994,
+    "initial_current_output_a": 3.1648,
+    "final_resistance_ohm": 0.114118,
+    "final_current_output_a": 2.1907
+   },
+   "standard": "DNV-RP-B401 (October 2010, amended April 2011)",
+   "warnings": []
+  },
+  {
+   "table": "stand_off",
+   "category": "III",
+   "inputs": {
+    "area_m2": 10000.0,
+    "design_life_years": 20.0,
+    "depth_m": 0.0,
+    "temperature_c": 30.0
+   },
+   "tool_args": {
+    "component": "structure",
+    "b401_edition": "2010",
+    "surface_area_m2": 10000.0,
+    "initial_current_density_ma_m2": 150.0,
+    "mean_current_density_ma_m2": 70.0,
+    "final_current_density_ma_m2": 100.0,
+    "initial_coating_breakdown_factor": 0.02,
+    "mean_coating_breakdown_factor": 0.13999999999999999,
+    "final_coating_breakdown_factor": 0.26,
+    "design_life_years": 20.0,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "stand_off",
+    "anode_net_mass_kg": 200.0,
+    "anode_length_m": 2.0,
+    "anode_utilisation_factor": 0.9,
+    "anode_equivalent_radius_m": 0.10758673223096724
+   },
+   "number_of_anodes": 119,
+   "governing_case": "final",
+   "number_of_anodes_by_case": {
+    "mass": 48,
+    "initial_current": 10,
+    "final_current": 119
+   },
+   "required_total_net_anode_mass_kg": 9538.67,
+   "current_demand_a": {
+    "initial": 30,
+    "mean": 98,
+    "final": 260
+   },
+   "one_anode": {
+    "initial_resistance_ohm": 0.078994,
+    "initial_current_output_a": 3.1648,
+    "final_resistance_ohm": 0.114118,
+    "final_current_output_a": 2.1907
+   },
+   "standard": "DNV-RP-B401 (October 2010, amended April 2011)",
+   "warnings": []
+  },
+  {
+   "table": "stand_off",
+   "category": "IV",
+   "inputs": {
+    "area_m2": 100000.0,
+    "design_life_years": 50.0,
+    "depth_m": 300.0,
+    "temperature_c": 20.0
+   },
+   "tool_args": {
+    "component": "structure",
+    "b401_edition": "2021",
+    "surface_area_m2": 100000.0,
+    "initial_current_density_ma_m2": 160.0,
+    "mean_current_density_ma_m2": 80.0,
+    "final_current_density_ma_m2": 110.0,
+    "initial_coating_breakdown_factor": 0.02,
+    "mean_coating_breakdown_factor": 0.145,
+    "final_coating_breakdown_factor": 0.27,
+    "design_life_years": 50.0,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "stand_off",
+    "anode_net_mass_kg": 200.0,
+    "anode_length_m": 2.0,
+    "anode_utilisation_factor": 0.9,
+    "anode_equivalent_radius_m": 0.10758673223096724
+   },
+   "number_of_anodes": 1412,
+   "governing_case": "mass",
+   "number_of_anodes_by_case": {
+    "mass": 1412,
+    "initial_current": 102,
+    "final_current": 1356
+   },
+   "required_total_net_anode_mass_kg": 282266.67,
+   "current_demand_a": {
+    "initial": 320,
+    "mean": 1160,
+    "final": 2970
+   },
+   "one_anode": {
+    "initial_resistance_ohm": 0.078994,
+    "initial_current_output_a": 3.1648,
+    "final_resistance_ohm": 0.114118,
+    "final_current_output_a": 2.1907
+   },
+   "standard": "DNV-RP-B401 (May 2021)",
+   "warnings": []
+  },
+  {
+   "table": "stand_off",
+   "category": "II",
+   "inputs": {
+    "area_m2": 10.0,
+    "design_life_years": 1.0,
+    "depth_m": 1000.0,
+    "temperature_c": -2.0
+   },
+   "tool_args": {
+    "component": "structure",
+    "b401_edition": "2010",
+    "surface_area_m2": 10.0,
+    "initial_current_density_ma_m2": 220.0,
+    "mean_current_density_ma_m2": 110.0,
+    "final_current_density_ma_m2": 170.0,
+    "initial_coating_breakdown_factor": 0.05,
+    "mean_coating_breakdown_factor": 0.0575,
+    "final_coating_breakdown_factor": 0.065,
+    "design_life_years": 1.0,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "stand_off",
+    "anode_net_mass_kg": 200.0,
+    "anode_length_m": 2.0,
+    "anode_utilisation_factor": 0.9,
+    "anode_equivalent_radius_m": 0.10758673223096724
+   },
+   "number_of_anodes": 1,
+   "governing_case": "mass",
+   "number_of_anodes_by_case": {
+    "mass": 1,
+    "initial_current": 1,
+    "final_current": 1
+   },
+   "required_total_net_anode_mass_kg": 0.31,
+   "current_demand_a": {
+    "initial": 0.11,
+    "mean": 0.0633,
+    "final": 0.1105
+   },
+   "one_anode": {
+    "initial_resistance_ohm": 0.078994,
+    "initial_current_output_a": 3.1648,
+    "final_resistance_ohm": 0.114118,
+    "final_current_output_a": 2.1907
+   },
+   "standard": "DNV-RP-B401 (October 2010, amended April 2011)",
+   "warnings": []
+  },
+  {
+   "table": "stand_off",
+   "category": "I",
+   "inputs": {
+    "area_m2": 100.0,
+    "design_life_years": 100.0,
+    "depth_m": 30.0,
+    "temperature_c": 12.0
+   },
+   "tool_args": {
+    "component": "structure",
+    "b401_edition": "2010",
+    "surface_area_m2": 100.0,
+    "initial_current_density_ma_m2": 170.0,
+    "mean_current_density_ma_m2": 80.0,
+    "final_current_density_ma_m2": 110.0,
+    "initial_coating_breakdown_factor": 0.1,
+    "mean_coating_breakdown_factor": 1.0,
+    "final_coating_breakdown_factor": 1.0,
+    "design_life_years": 100.0,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "stand_off",
+    "anode_net_mass_kg": 200.0,
+    "anode_length_m": 2.0,
+    "anode_utilisation_factor": 0.9,
+    "anode_equivalent_radius_m": 0.10758673223096724
+   },
+   "number_of_anodes": 20,
+   "governing_case": "mass",
+   "number_of_anodes_by_case": {
+    "mass": 20,
+    "initial_current": 1,
+    "final_current": 6
+   },
+   "required_total_net_anode_mass_kg": 3893.33,
+   "current_demand_a": {
+    "initial": 1.7,
+    "mean": 8,
+    "final": 11
+   },
+   "one_anode": {
+    "initial_resistance_ohm": 0.078994,
+    "initial_current_output_a": 3.1648,
+    "final_resistance_ohm": 0.114118,
+    "final_current_output_a": 2.1907
+   },
+   "standard": "DNV-RP-B401 (October 2010, amended April 2011)",
+   "warnings": []
+  },
+  {
+   "table": "stand_off",
+   "category": "III",
+   "inputs": {
+    "area_m2": 100000.0,
+    "design_life_years": 75.0,
+    "depth_m": 1000.0,
+    "temperature_c": 30.0
+   },
+   "tool_args": {
+    "component": "structure",
+    "b401_edition": "2010",
+    "surface_area_m2": 100000.0,
+    "initial_current_density_ma_m2": 180.0,
+    "mean_current_density_ma_m2": 90.0,
+    "final_current_density_ma_m2": 130.0,
+    "initial_coating_breakdown_factor": 0.02,
+    "mean_coating_breakdown_factor": 0.32,
+    "final_coating_breakdown_factor": 0.62,
+    "design_life_years": 75.0,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "stand_off",
+    "anode_net_mass_kg": 200.0,
+    "anode_length_m": 2.0,
+    "anode_utilisation_factor": 0.9,
+    "anode_equivalent_radius_m": 0.10758673223096724
+   },
+   "number_of_anodes": 5256,
+   "governing_case": "mass",
+   "number_of_anodes_by_case": {
+    "mass": 5256,
+    "initial_current": 114,
+    "final_current": 3680
+   },
+   "required_total_net_anode_mass_kg": 1051200,
+   "current_demand_a": {
+    "initial": 360,
+    "mean": 2880,
+    "final": 8060
+   },
+   "one_anode": {
+    "initial_resistance_ohm": 0.078994,
+    "initial_current_output_a": 3.1648,
+    "final_resistance_ohm": 0.114118,
+    "final_current_output_a": 2.1907
+   },
+   "standard": "DNV-RP-B401 (October 2010, amended April 2011)",
+   "warnings": []
+  },
+  {
+   "table": "flush_mount",
+   "category": "II",
+   "inputs": {
+    "area_m2": 100.0,
+    "design_life_years": 40.0,
+    "depth_m": 1000.0,
+    "temperature_c": -2.0
+   },
+   "tool_args": {
+    "component": "structure",
+    "b401_edition": "2010",
+    "surface_area_m2": 100.0,
+    "initial_current_density_ma_m2": 220.0,
+    "mean_current_density_ma_m2": 110.0,
+    "final_current_density_ma_m2": 170.0,
+    "initial_coating_breakdown_factor": 0.05,
+    "mean_coating_breakdown_factor": 0.35,
+    "final_coating_breakdown_factor": 0.65,
+    "design_life_years": 40.0,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "flush_mount",
+    "anode_net_mass_kg": 25.0,
+    "anode_length_m": 1.0,
+    "anode_utilisation_factor": 0.85,
+    "anode_width_m": 0.2,
+    "anode_thickness_m": 0.05
+   },
+   "number_of_anodes": 32,
+   "governing_case": "mass",
+   "number_of_anodes_by_case": {
+    "mass": 32,
+    "initial_current": 2,
+    "final_current": 14
+   },
+   "required_total_net_anode_mass_kg": 793.55,
+   "current_demand_a": {
+    "initial": 1.1,
+    "mean": 3.85,
+    "final": 11.05
+   },
+   "one_anode": {
+    "initial_resistance_ohm": 0.25,
+    "initial_current_output_a": 1,
+    "final_resistance_ohm": 0.311813,
+    "final_current_output_a": 0.8018
+   },
+   "standard": "DNV-RP-B401 (October 2010, amended April 2011)",
+   "warnings": []
+  },
+  {
+   "table": "flush_mount",
+   "category": "bare",
+   "inputs": {
+    "area_m2": 1000.0,
+    "design_life_years": 10.0,
+    "depth_m": 30.0,
+    "temperature_c": 12.0
+   },
+   "tool_args": {
+    "component": "structure",
+    "b401_edition": "2010",
+    "surface_area_m2": 1000.0,
+    "initial_current_density_ma_m2": 170.0,
+    "mean_current_density_ma_m2": 80.0,
+    "final_current_density_ma_m2": 110.0,
+    "initial_coating_breakdown_factor": 1.0,
+    "mean_coating_breakdown_factor": 1.0,
+    "final_coating_breakdown_factor": 1.0,
+    "design_life_years": 10.0,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "flush_mount",
+    "anode_net_mass_kg": 25.0,
+    "anode_length_m": 1.0,
+    "anode_utilisation_factor": 0.85,
+    "anode_width_m": 0.2,
+    "anode_thickness_m": 0.05
+   },
+   "number_of_anodes": 170,
+   "governing_case": "initial",
+   "number_of_anodes_by_case": {
+    "mass": 165,
+    "initial_current": 170,
+    "final_current": 138
+   },
+   "required_total_net_anode_mass_kg": 4122.35,
+   "current_demand_a": {
+    "initial": 170,
+    "mean": 80,
+    "final": 110
+   },
+   "one_anode": {
+    "initial_resistance_ohm": 0.25,
+    "initial_current_output_a": 1,
+    "final_resistance_ohm": 0.311813,
+    "final_current_output_a": 0.8018
+   },
+   "standard": "DNV-RP-B401 (October 2010, amended April 2011)",
+   "warnings": []
+  },
+  {
+   "table": "flush_mount",
+   "category": "III",
+   "inputs": {
+    "area_m2": 10000.0,
+    "design_life_years": 30.0,
+    "depth_m": 100.0,
+    "temperature_c": 20.0
+   },
+   "tool_args": {
+    "component": "structure",
+    "b401_edition": "2010",
+    "surface_area_m2": 10000.0,
+    "initial_current_density_ma_m2": 140.0,
+    "mean_current_density_ma_m2": 70.0,
+    "final_current_density_ma_m2": 90.0,
+    "initial_coating_breakdown_factor": 0.02,
+    "mean_coating_breakdown_factor": 0.13999999999999999,
+    "final_coating_breakdown_factor": 0.26,
+    "design_life_years": 30.0,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "flush_mount",
+    "anode_net_mass_kg": 25.0,
+    "anode_length_m": 1.0,
+    "anode_utilisation_factor": 0.85,
+    "anode_width_m": 0.2,
+    "anode_thickness_m": 0.05
+   },
+   "number_of_anodes": 606,
+   "governing_case": "mass",
+   "number_of_anodes_by_case": {
+    "mass": 606,
+    "initial_current": 29,
+    "final_current": 292
+   },
+   "required_total_net_anode_mass_kg": 15149.65,
+   "current_demand_a": {
+    "initial": 28,
+    "mean": 98,
+    "final": 234
+   },
+   "one_anode": {
+    "initial_resistance_ohm": 0.25,
+    "initial_current_output_a": 1,
+    "final_resistance_ohm": 0.311813,
+    "final_current_output_a": 0.8018
+   },
+   "standard": "DNV-RP-B401 (October 2010, amended April 2011)",
+   "warnings": []
+  },
+  {
+   "table": "flush_mount",
+   "category": "I",
+   "inputs": {
+    "area_m2": 10.0,
+    "design_life_years": 5.0,
+    "depth_m": 0.0,
+    "temperature_c": 7.0
+   },
+   "tool_args": {
+    "component": "structure",
+    "b401_edition": "2010",
+    "surface_area_m2": 10.0,
+    "initial_current_density_ma_m2": 200.0,
+    "mean_current_density_ma_m2": 100.0,
+    "final_current_density_ma_m2": 130.0,
+    "initial_coating_breakdown_factor": 0.1,
+    "mean_coating_breakdown_factor": 0.35,
+    "final_coating_breakdown_factor": 0.6,
+    "design_life_years": 5.0,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "flush_mount",
+    "anode_net_mass_kg": 25.0,
+    "anode_length_m": 1.0,
+    "anode_utilisation_factor": 0.85,
+    "anode_width_m": 0.2,
+    "anode_thickness_m": 0.05
+   },
+   "number_of_anodes": 1,
+   "governing_case": "mass",
+   "number_of_anodes_by_case": {
+    "mass": 1,
+    "initial_current": 1,
+    "final_current": 1
+   },
+   "required_total_net_anode_mass_kg": 9.02,
+   "current_demand_a": {
+    "initial": 0.2,
+    "mean": 0.35,
+    "final": 0.78
+   },
+   "one_anode": {
+    "initial_resistance_ohm": 0.25,
+    "initial_current_output_a": 1,
+    "final_resistance_ohm": 0.311813,
+    "final_current_output_a": 0.8018
+   },
+   "standard": "DNV-RP-B401 (October 2010, amended April 2011)",
+   "warnings": []
+  },
+  {
+   "table": "flush_mount",
+   "category": "IV",
+   "inputs": {
+    "area_m2": 100000.0,
+    "design_life_years": 100.0,
+    "depth_m": 300.0,
+    "temperature_c": -2.0
+   },
+   "tool_args": {
+    "component": "structure",
+    "b401_edition": "2021",
+    "surface_area_m2": 100000.0,
+    "initial_current_density_ma_m2": 220.0,
+    "mean_current_density_ma_m2": 110.0,
+    "final_current_density_ma_m2": 170.0,
+    "initial_coating_breakdown_factor": 0.02,
+    "mean_coating_breakdown_factor": 0.27,
+    "final_coating_breakdown_factor": 0.52,
+    "design_life_years": 100.0,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "flush_mount",
+    "anode_net_mass_kg": 25.0,
+    "anode_length_m": 1.0,
+    "anode_utilisation_factor": 0.85,
+    "anode_width_m": 0.2,
+    "anode_thickness_m": 0.05
+   },
+   "number_of_anodes": 61217,
+   "governing_case": "mass",
+   "number_of_anodes_by_case": {
+    "mass": 61217,
+    "initial_current": 440,
+    "final_current": 11026
+   },
+   "required_total_net_anode_mass_kg": 1530423.53,
+   "current_demand_a": {
+    "initial": 440,
+    "mean": 2970,
+    "final": 8840
+   },
+   "one_anode": {
+    "initial_resistance_ohm": 0.25,
+    "initial_current_output_a": 1,
+    "final_resistance_ohm": 0.311813,
+    "final_current_output_a": 0.8018
+   },
+   "standard": "DNV-RP-B401 (May 2021)",
+   "warnings": []
+  }
+ ]
+}
