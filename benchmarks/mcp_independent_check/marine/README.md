@@ -51,7 +51,7 @@ The replay rebuilds the case table from `capture.json` and requires it to equal 
 | current_drag | ρ 1025 kg/m³, ν 1.19e-6 m²/s | `RHO_SEAWATER`, `NU_SEAWATER` | yes. Warns below Re 10⁶ |
 | wave_number | g default 9.80665 | `wavenumber(..., gravity=9.80665)` | yes |
 | weather_window | step required, 0.5 h multiples | module default 3 h | yes, the tool takes no default |
-| scatter_workability | inclusive Hs limit | `within_limit` | yes. A zero-total diagram gives 0 % with a warning; the module gives 0.0 silently |
+| scatter_workability | inclusive Hs limit | `within_limit` | The capture holds endpoint limits beyond the supplied period range. The module rejects populated bins outside that range. The replay checks refusal and reproduces 58.62069 % with explicit outer limits. The capture warns on a zero total and both return 0 %. |
 | stability_weight | passive resistance default 0 | `F_R_N_m = 0.0` | yes |
 | tank_sloshing_period | m, s | m, s | yes |
 | semisub_heave | 1.025 t/m³, g 9.80665 | `RHO_SEAWATER_T_M3`, `G` | yes |
