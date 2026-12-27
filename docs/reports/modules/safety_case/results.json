@@ -71,7 +71,7 @@
     ],
     "modifier_product": 0.05,
     "requirement": {
-      "message": "SIL 1 band; SIF PFDavg must be <= 0.0667",
+      "message": "SIL 1 band; SIF PFDavg must be <= 0.06666666666666664",
       "required_pfd": 0.06666666666666664,
       "sif_needed": true,
       "sil": 1,
@@ -110,35 +110,35 @@
         "tolerable": 0.0001
       },
       {
-        "message": "risk reduction 1.5 needed, below the SIL 1 band (RRF 10 to 100); SIF PFDavg must be <= 0.667",
+        "message": "risk reduction 1.5 needed, below the SIL 1 band (RRF 10 to 100); SIF PFDavg must be <= 0.6666666666666665",
         "required_pfd": 0.6666666666666665,
         "sif_needed": true,
         "sil": 0,
         "tolerable": 1e-05
       },
       {
-        "message": "SIL 1 band; SIF PFDavg must be <= 0.0667",
+        "message": "SIL 1 band; SIF PFDavg must be <= 0.06666666666666664",
         "required_pfd": 0.06666666666666664,
         "sif_needed": true,
         "sil": 1,
         "tolerable": 1e-06
       },
       {
-        "message": "SIL 2 band; SIF PFDavg must be <= 0.00667",
+        "message": "SIL 2 band; SIF PFDavg must be <= 0.006666666666666664",
         "required_pfd": 0.006666666666666664,
         "sif_needed": true,
         "sil": 2,
         "tolerable": 1e-07
       },
       {
-        "message": "SIL 3 band; SIF PFDavg must be <= 0.000667",
+        "message": "SIL 3 band; SIF PFDavg must be <= 0.0006666666666666664",
         "required_pfd": 0.0006666666666666664,
         "sif_needed": true,
         "sil": 3,
         "tolerable": 1e-08
       },
       {
-        "message": "required PFD 6.67e-06 is beyond SIL 4 (PFD 1e-5 lower edge); one SIF cannot supply it, further layers are needed",
+        "message": "required PFD 6.666666666666664e-06 is beyond SIL 4 (PFD 1e-5 lower edge); one SIF cannot supply it, further layers are needed",
         "required_pfd": 6.666666666666664e-06,
         "sif_needed": true,
         "sil": 4,
@@ -261,6 +261,7 @@
           "side": "mitigative"
         }
       ],
+      "consequence": "Occupied jet-fire exposure with failed deluge",
       "fatalities_per_event": 0.5,
       "ignition_probability": 0.1,
       "occupancy_probability": 0.5,
@@ -286,7 +287,8 @@
           "initiating_elements": []
         }
       },
-      "tolerable_frequency_per_year": 1e-06
+      "tolerable_frequency_per_year": 1e-06,
+      "top_event": "Sustained release after the isolation window"
     },
     "catenary": {
       "line_length": 500.0,

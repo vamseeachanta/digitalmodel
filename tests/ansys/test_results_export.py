@@ -557,9 +557,9 @@ def test_panel_writer_sums_volume_weighted_membrane_stress_per_component():
     assert "('panel_1,DECK_A rsys 11')" in lines and "('panel_2,bhd.2 rsys 0')" in lines
     assert "('panel,volume[mm3],vsx[N.mm],vsy[N.mm],vsxy[N.mm]')" in lines
     # Mid-surface (TOP/BOT average) and the deck's RSYS saved before, restored after.
-    save, mid, open_ = (lines.index(x) for x in ("*GET,DMXPRSYS,ACTIVE,0,RSYS", "SHELL,MID",
-                                                 "*CFOPEN,panel_stress,csv"))
-    assert save < mid < open_
+    save, mid, sabs, open_ = (lines.index(x) for x in (
+        "*GET,DMXPRSYS,ACTIVE,0,RSYS", "SHELL,MID", "SABS,0", "*CFOPEN,panel_stress,csv"))
+    assert save < mid < sabs < open_
     for k, (name, kcn) in enumerate([("DECK_A", 11), ("bhd.2", 0)], start=1):
         start = lines.index(f"! panel {k}: component {name}, results system {kcn}")
         # RSYS before ETABLE: component results are rotated when ETABLE fills the table.
@@ -583,6 +583,20 @@ def test_panel_writer_sums_volume_weighted_membrane_stress_per_component():
     # ETABLE and SMULT labels have at most eight characters (PyMAPDL 0.74.1 etable docstring).
     labels = {line.split(",")[1] for line in lines if line.startswith(("ETABLE", "SMULT"))}
     assert labels and max(map(len, labels)) <= 8
+
+
+def test_panel_writer_sets_algebraic_values_before_every_product_and_sum():
+    # A deck that leaves SABS,1 active would make SMULT and SSUM use absolute
+    # values (PyMAPDL 0.74.1 sabs, smult and ssum docstrings): a compressed
+    # panel would export positive SX/SY and opposite signs would not cancel.
+    deck = "/PREP7\nSABS,1\n/SOLU\nSOLVE\n"
+    lines = rx.append_results_export(deck, "LC1", 0, tables=PAN,
+                                     panels=[("P1", 0), ("P2", 11)]).splitlines()
+    sabs = [i for i, line in enumerate(lines) if line.upper().startswith("SABS")]
+    assert [lines[i] for i in sabs] == ["SABS,1", "SABS,0"]
+    first_op = min(i for i, line in enumerate(lines) if line.startswith(("SMULT", "SSUM")))
+    assert sabs[0] < lines.index("SET,LAST") < sabs[1] < first_op
+    assert lines.index("SHELL,MID") < sabs[1] < lines.index("CMSEL,S,P1")
 
 
 def test_panel_writer_runs_last_after_element_stress_and_linearised_stress():
@@ -677,6 +691,6 @@ def test_panel_mean_stress_refuses_a_missing_table():
 
 def test_panel_block_snapshot_and_unchanged_earlier_blocks():
     pan = rx.results_export_block("LC1", 2, "0" * 64, tables=PAN, panels=[("DECK_A", 11)])
-    assert hashlib.sha256(pan.encode()).hexdigest()[:16] == "d8f489f3d1654597"
+    assert hashlib.sha256(pan.encode()).hexdigest()[:16] == "8774122d6b338335"  # SABS,0 added (#6787)
     default = rx.results_export_block("LC1", 2, "0" * 64)
     assert "panel" not in default and "SHELL" not in default
