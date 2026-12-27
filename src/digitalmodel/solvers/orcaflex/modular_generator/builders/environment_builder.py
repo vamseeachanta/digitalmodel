@@ -15,6 +15,7 @@ from ..schema.environment import (
     DETERMINISTIC_WAVE_TYPES as _DETERMINISTIC_WAVE_TYPES,
     SPECTRAL_WAVE_TYPES as _SPECTRAL_WAVE_TYPES,
     NONLINEAR_MODEL,
+    require_si_soil_units,
     WAVE_TYPE_MAP,  # noqa: F401  (kept importable from this module)
     native_wave_type as _native_wave_type,
 )
@@ -206,6 +207,8 @@ class EnvironmentBuilder(BaseBuilder):
         else:
             if env.seabed.stiffness.normal:
                 raise ValueError("elastic normal stiffness conflicts with nonlinear_soil")
+            generic = getattr(self.spec, "generic", None)
+            require_si_soil_units(getattr(generic, "general_properties", None))
             if soil.density_te_m3 <= env.water.density:
                 raise ValueError("nonlinear soil density must exceed water density")
             environment["SeabedModel"] = NONLINEAR_MODEL

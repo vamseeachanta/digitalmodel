@@ -218,3 +218,38 @@ def test_missing_nonlinear_parameters_never_default(inputs):
     del seabed["nonlinear_soil"]["k_max"]
     with pytest.raises(ValueError, match="k_max"):
         Seabed(**seabed)
+
+
+SI_USER = {"UnitsSystem": "User", "LengthUnits": "m", "MassUnits": "te", "ForceUnits": "kN"}
+
+
+@pytest.mark.parametrize("units", [
+    {**SI_USER, "ForceUnits": "N"}, {**SI_USER, "LengthUnits": "ft"}, {**SI_USER, "MassUnits": "kg"},
+    {k: v for k, v in SI_USER.items() if k != "ForceUnits"}, {**SI_USER, "ForceUnits": None},
+    {**SI_USER, "ForceUnits": 1}, {"UnitsSystem": "US"}, {"UnitsSystem": None},
+])
+def test_non_si_units_refused_before_generation_and_extraction(units, tmp_path):
+    # kPa written into ForceUnits N would be read 1,000 times low (review round 2, point 1).
+    project = ProjectInputSpec.model_validate(MonolithicExtractor(SCR_EXPORT).extract())
+    project.generic.general_properties.update(units)
+    with pytest.raises(ValueError, match="nonlinear_soil requires"):
+        EnvironmentBuilder(project, BuilderContext()).build()
+    data = yaml.safe_load(SCR_EXPORT.read_text(encoding="utf-8-sig"))
+    data["General"].update(units)
+    path = tmp_path / "scr_user.yml"
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match="nonlinear_soil requires"):
+        MonolithicExtractor(path).extract()
+
+
+def test_si_equivalent_user_units_accepted(tmp_path):
+    project = ProjectInputSpec.model_validate(MonolithicExtractor(SCR_EXPORT).extract())
+    project.generic.general_properties.update(SI_USER)
+    env = EnvironmentBuilder(project, BuilderContext()).build()["Environment"]
+    assert env["SoilShearStrengthAtMudline"] == 8  # kPa, scr.yml line 158
+    data = yaml.safe_load(SCR_EXPORT.read_text(encoding="utf-8-sig"))
+    data["General"].update(SI_USER)
+    path = tmp_path / "scr_user.yml"
+    path.write_text(yaml.safe_dump(data))
+    soil = ProjectInputSpec.model_validate(MonolithicExtractor(path).extract()).environment.seabed.nonlinear_soil
+    assert soil.su_mudline_kpa == 8 and soil.su_gradient_kpa_per_m == 12 and soil.density_te_m3 == 1.2804

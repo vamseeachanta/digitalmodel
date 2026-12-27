@@ -48,6 +48,35 @@ class SeabedStiffness(BaseModel):
 
 
 NONLINEAR_MODEL = "Nonlinear soil model"
+# OrcaFlex SI units: m, te, kN. NonlinearSoil holds kPa, kPa/m and te/m3.
+_SI_SOIL_UNITS = {"LengthUnits": "m", "MassUnits": "te", "ForceUnits": "kN"}
+
+
+def require_si_soil_units(general: Any) -> None:
+    """Refuse nonlinear soil values in a model whose units are not kN, m, te.
+
+    Accepted domain: ``None`` or an empty mapping (the generator writes SI),
+    ``UnitsSystem: SI``, or ``UnitsSystem: User`` with LengthUnits ``m``,
+    MassUnits ``te`` and ForceUnits ``kN`` all stated. Any other unit system,
+    a missing or non-text unit, or a non-mapping input raises ValueError: no
+    unit conversion is applied, so a value would otherwise be written or read
+    in the wrong units (e.g. kPa read as Pa with ForceUnits N).
+    """
+    if general is None:
+        return
+    if not isinstance(general, dict):
+        raise ValueError("General properties must be a mapping")
+    system = general.get("UnitsSystem", "SI")
+    if system == "SI":
+        return
+    if system != "User":
+        raise ValueError(f"nonlinear_soil requires SI units (kN, m, te); UnitsSystem is {system!r}")
+    for key, unit in _SI_SOIL_UNITS.items():
+        if general.get(key) != unit:
+            raise ValueError(
+                f"nonlinear_soil requires {key} {unit!r}; the model has {general.get(key)!r} "
+                "and no unit conversion is applied"
+            )
 
 
 class NonlinearSoil(BaseModel):
