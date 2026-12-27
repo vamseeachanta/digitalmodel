@@ -14,6 +14,8 @@ from typing import Any
 from .base import BaseBuilder
 from .registry import BuilderRegistry
 
+_RADIANS_PER_DEGREE = math.pi / 180.0
+
 
 @BuilderRegistry.register("07_riser_lines.yml", order=92)
 class RiserLinesBuilder(BaseBuilder):
@@ -250,9 +252,12 @@ class RiserLinesBuilder(BaseBuilder):
         table = end_conn.bending_stiffness_table
         if table is not None:
             return table
+        if end_conn.bending_stiffness == 0:
+            return end_conn.bending_stiffness  # Preserve the pinned-end YAML representation.
         if math.isinf(end_conn.bending_stiffness):
             return "Infinity"
-        return end_conn.bending_stiffness
+        # EndConnection uses kN.m/rad. OrcaFlex connection rows use kN.m/degree.
+        return end_conn.bending_stiffness * _RADIANS_PER_DEGREE
 
     def _format_connection(self, end_conn) -> list:
         """Format an EndConnection as OrcaFlex connection array.

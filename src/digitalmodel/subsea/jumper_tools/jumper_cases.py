@@ -135,6 +135,11 @@ def bend_geometry(
         radius = validate.positive("bend_radius_m", bend_radius_m)
     except TypeError as exc:
         raise ValueError(str(exc)) from exc
+    # Stacking typed rows can discard masks or turn durations into tick counts.
+    if isinstance(vertices, Sequence):
+        for row in vertices:
+            if hasattr(row, "dtype"):
+                validate.finite_values("vertices", row)
     array = validate.finite_values("vertices", vertices)
     if array.size == 0 or (array.ndim == 2 and len(array) < 2):
         raise ValueError("a centreline needs at least two vertices")
@@ -203,11 +208,12 @@ def mesh_bent_centreline(
     nodes are C - R cos(phi) n + R sin(phi) a for phi = k theta / elements_per_bend.
     A straight left at zero length (two tangents meeting, within 1e-9 of its
     leg length, or within 1e-9 of it plus 4 units in the last place of the
-    largest coordinate when the analytic straight is too) gets no element. A collinear vertex gets no arc, nor does a
-    vertex whose normal part |n| before normalising is 1e-9 or less, since
-    rounding then fixes no bend plane; that arc departs from the chord by at
-    most about R theta^2 / 8. Geometry only: no ovalisation, wall thinning
-    or bend flexibility factor is modelled.
+    largest coordinate when the analytic straight is too) gets no element.
+    A collinear vertex gets no arc. A normal component of at most 1e-9 or
+    a forward turn within the coordinate rounding error of the adjacent
+    leg directions fixes no bend plane and also gets no arc. The model
+    covers geometry only and omits ovalisation, wall thinning and bend
+    flexibility factors.
 
     Raises:
         ValueError: as :func:`bend_geometry` (overlapping bends, reversed line,
@@ -256,7 +262,14 @@ def mesh_bent_centreline(
         along = sum(x * y for x, y in zip(a, b))
         normal = [y - along * x for x, y in zip(a, b)]
         norm = math.sqrt(sum(x * x for x in normal))
-        if theta == 0.0 or norm <= 1e-9:
+        # Each leg can lose one coordinate ulp when subtracting rounded
+        # survey points. Divide by leg length to bound the direction error.
+        resolution = math.hypot(*(
+            max(map(math.ulp, axis)) for axis in zip(*points[i - 1:i + 2])
+            if min(axis) != max(axis)
+        ))
+        angle_error = resolution / legs[i - 1] + resolution / legs[i]
+        if theta == 0.0 or norm <= 1e-9 or (along > 0 and norm <= angle_error):
             straight_to(vertex, i - 1)
             continue
         normal = [x / norm for x in normal]

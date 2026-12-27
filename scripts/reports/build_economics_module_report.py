@@ -2,8 +2,9 @@
 # Licensed under the MIT License. See LICENSE file for details.
 
 """Build the economics module report (#8241): revision A, pipeline_cost_model;
-revision B, lng_terminal_cost; revision C, lng_export_economics and
-revision D, the capex_sensitivity key check (F3)."""
+revision B, lng_terminal_cost; revision C, lng_export_economics;
+revision D, the capex_sensitivity key check (F3); revision E, the
+lng_terminal_cost prediction interval; revision F, ppa_vs_grid_screen."""
 
 import argparse
 import ast
@@ -19,6 +20,7 @@ PACKAGE = "src/digitalmodel/economics"
 MODULE = f"{PACKAGE}/pipeline_cost_model.py"
 MODULE_B = f"{PACKAGE}/lng_terminal_cost.py"
 MODULE_C = f"{PACKAGE}/lng_export_economics.py"
+MODULE_D = f"{PACKAGE}/ppa_vs_grid_screen.py"
 PAYMENT_SOURCE = "https://github.com/numpy/numpy-financial/blob/v1.0.0/numpy_financial/_financial.py"
 OUT = "docs/reports/modules/economics"
 CHANGES = [{
@@ -62,11 +64,33 @@ CHANGES = [{
         "nor estimate_pipeline_cost accepts now raises ValueError naming the "
         "key and the case index."
     ),
+}, {
+    "revision": "E", "date": "2026-12-27",
+    "change": (
+        "Checks the lng_terminal_cost prediction interval by hand on a case with "
+        "known residuals: six one-factor rows and four base rows with residuals "
+        "+0.1, -0.1, +0.1, -0.1 leave 2 degrees of freedom, s^2 = 0.02 and a "
+        "prediction variance of 0.025 at the base case. With the closed-form "
+        "Student t on 2 degrees of freedom (1.885618 at 0.9) the 80 % interval "
+        "is 742.196 to 1347.354 USD/tpa about 1000 USD/tpa. No code change."
+    ),
+}, {
+    "revision": "F", "date": "2026-12-27",
+    "change": (
+        "Adds ppa_vs_grid_screen: public API inventory and a synthetic two-year "
+        "contract checked by hand (levelised 88 / 2.1 = 41.905 USD/MWh against a "
+        "50 USD/MWh grid, a 62.5 % hourly match and 10 t CO2e avoided). "
+        "levelised_escalating_price returned NaN or inf where its direct sums "
+        "overflowed, for example 240 USD/MWh by the geometric series returned as "
+        "NaN for 2000 years at 50 % and 60 % (F9). It now takes the same ratio in "
+        "log space, and a levelised price above the largest float raises ValueError."
+    ),
 }]
 SOURCES = [
     MODULE,
     MODULE_B,
     MODULE_C,
+    MODULE_D,
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/field_development/lng_train_energy.py",
     "tests/field_development/test_lng_export_economics.py",
@@ -74,6 +98,8 @@ SOURCES = [
     "tests/reporting/test_economics_module_report.py",
     "tests/field_development/test_pipeline_cost_model.py",
     "tests/field_development/test_lng_terminal_cost.py",
+    "tests/field_development/test_lng_terminal_cost_interval_8241.py",
+    "tests/field_development/test_ppa_vs_grid_screen_8068.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -283,8 +309,90 @@ def calculate():
                    "steel_mass_kg": r.base.steel_mass_kg, "total_cost": r.total_cost}
                   for case, r in sweep],
         "lng": calculate_lng(),
+        "lng_interval": calculate_lng_interval(),
         "export": calculate_export(),
+        "ppa": calculate_ppa(),
     })
+
+
+INVENTORY_D = {
+    "NOT_ESTABLISHED": ("-", "Text returned for a price or emission basis that is not named."),
+    "SCREENING_NOTICE": ("-", "Screening notice returned with every result."),
+    "levelised_escalating_price": ("Year-one price [USD/MWh], whole years, escalation [%/y], real discount rate [-].",
+                                   "Levelised price [USD/MWh], equal energy each year."),
+    "hourly_cfe_match": ("Hourly load and carbon-free supply [MWh].", "Load and matched energy [MWh], match [%]."),
+    "ppa_vs_grid_cost_screen": ("Contract and optional grid price terms, shapes [MWh], region, optional emission factor [t CO2e/MWh] and bases.",
+                                "Levelised contract and grid prices and premium [USD/MWh], match, avoided t CO2e, bases and notice."),
+}
+# [H] revision F: synthetic contract, grid, shapes and emission factor; not market data.
+PPA_INPUTS = {
+    "contract_price_per_mwh": 40.0, "term_years": 2, "escalation_pct": 10.0,
+    "discount_rate": 0.1, "grid_price_per_mwh": 50.0, "grid_escalation_pct": 0.0,
+    "load_shape_mwh": [10.0, 10.0, 10.0, 10.0], "carbon_free_shape_mwh": [0.0, 5.0, 15.0, 20.0],
+    "emission_factor_t_per_mwh": 0.4, "region": "synthetic",
+}
+# [H] revision F, F9: 2000 years at 50 % escalation and a 60 % real rate.
+PPA_LONG = {"price_per_mwh": 40.0, "term_years": 2000, "escalation_pct": 50.0, "discount_rate": 0.6}
+
+
+def calculate_ppa():
+    """Revision F: the synthetic contract, its zero-rate case and the F9 long term [H]."""
+    from digitalmodel.economics.ppa_vs_grid_screen import (
+        levelised_escalating_price, ppa_vs_grid_cost_screen)
+
+    screen = ppa_vs_grid_cost_screen(**PPA_INPUTS)
+    keys = ("levelised_contract_usd_per_mwh", "levelised_grid_usd_per_mwh",
+            "premium_over_grid_usd_per_mwh", "load_mwh", "matched_mwh", "match_pct",
+            "avoided_tco2e", "price_basis", "emission_basis")
+    return {"inputs": PPA_INPUTS, "screen": {k: screen[k] for k in keys},
+            "zero_rate_usd_per_mwh": levelised_escalating_price(40.0, 2, 10.0, 0.0),
+            "long_term": {"inputs": PPA_LONG,
+                          "usd_per_mwh": round(levelised_escalating_price(**PPA_LONG), 9) + 0.0}}
+
+
+# [H] revision E: id, region, development type, concept, scope, ln(capacity / 10), residual
+LNG_INTERVAL_ROWS = [
+    ("f_brownfield", "north_america", "brownfield", "onshore", "liquefaction_plant", 0.0, None),
+    ("f_floating", "north_america", "greenfield", "floating", "liquefaction_plant", 0.0, None),
+    ("f_integrated", "north_america", "greenfield", "onshore", "integrated_upstream", 0.0, None),
+    ("f_unknown", "north_america", "greenfield", "onshore", "unknown", 0.0, None),
+    ("f_australia", "australia", "greenfield", "onshore", "liquefaction_plant", 0.0, None),
+    ("f_other", "other", "greenfield", "onshore", "liquefaction_plant", 0.0, None),
+    ("b1", "north_america", "greenfield", "onshore", "liquefaction_plant", -1.0, 0.1),
+    ("b2", "north_america", "greenfield", "onshore", "liquefaction_plant", -1.0, -0.1),
+    ("b3", "north_america", "greenfield", "onshore", "liquefaction_plant", 1.0, 0.1),
+    ("b4", "north_america", "greenfield", "onshore", "liquefaction_plant", 1.0, -0.1),
+]
+
+
+def calculate_lng_interval():
+    """Revision E: the prediction interval on a cell-means case with known residuals [H]."""
+    import math
+
+    from digitalmodel.economics.lng_terminal_cost import (
+        ProjectSpec, ReferenceProject, estimate, fit_unit_cost_model)
+
+    projects = []
+    for pid, region, dev, concept, scope, x, e in LNG_INTERVAL_ROWS:
+        capacity = 10.0 * math.exp(x)
+        unit = 1500.0 if e is None else 1000.0 * math.exp(-0.25 * x + e)
+        projects.append(ReferenceProject(
+            project_id=pid, name=f"Synthetic {pid}", country="none", region=region,
+            status="operating", fid_year=2020, capacity_mtpa=capacity, development_type=dev,
+            concept=concept, scope=scope, fid_cost_usd_mm=unit * capacity, latest_cost_usd_mm=None,
+            escalation_to_2026=1.0, cost_growth_pct=None, cost_growth_basis="",
+            schedule_slip_months=None))
+    model = fit_unit_cost_model(projects)
+    base = estimate(model, ProjectSpec("base", 10.0), confidence=0.8)
+    # Rounded so that round-off of order 1e-15, which differs between platforms,
+    # does not reach the committed artifacts (+ 0.0 turns -0.0 into 0.0).
+    def r(v, nd=10):
+        return round(v, nd) + 0.0
+    return {"rows": [list(row) for row in LNG_INTERVAL_ROWS], "n": model.n, "p": model.p,
+            "residuals": {pid: r(e) for pid, e in model.residuals.items()},
+            "residual_variance": r(model.residual_sd ** 2),
+            "usd_per_tpa": r(base.usd_per_tpa, 6), "low_usd_per_tpa": r(base.low_usd_per_tpa, 6),
+            "high_usd_per_tpa": r(base.high_usd_per_tpa, 6), "confidence": base.confidence}
 
 
 def calculate_lng():
@@ -339,7 +447,7 @@ MODULE_SCOPE = {
     "lng_export_economics": "C",
     "lng_terminal_cost": "B",
     "pipeline_cost_model": "A",
-    "ppa_vs_grid_screen": "#8068",
+    "ppa_vs_grid_screen": "F",
 }
 NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven",
                 "eight", "nine", "ten", "eleven", "twelve")
@@ -376,6 +484,21 @@ def render(data):
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
     esc = html.escape
     b, c, g = data["base"], data["capex"], data["lng"]
+    li = data["lng_interval"]
+    pp = data["ppa"]
+    ps = pp["screen"]
+    ppa_results = "".join(
+        f"<tr><td>{label}</td><td>{value:,.3f}</td><td>{check}</td></tr>" for label, value, check in (
+            ("Levelised contract [USD/MWh]", ps["levelised_contract_usd_per_mwh"], "88 / 2.1 [H12]"),
+            ("Levelised grid [USD/MWh]", ps["levelised_grid_usd_per_mwh"], "50 [H12]"),
+            ("Premium over grid [USD/MWh]", ps["premium_over_grid_usd_per_mwh"], "88 / 2.1 − 50 [H12]"),
+            ("Load [MWh]", ps["load_mwh"], "4 × 10 [H13]"),
+            ("Matched [MWh]", ps["matched_mwh"], "0 + 5 + 10 + 10 [H13]"),
+            ("Hourly match [%]", ps["match_pct"], "100 × 25 / 40 [H13]"),
+            ("Avoided [t CO2e]", ps["avoided_tco2e"], "25 × 0.4 [H13]"),
+            ("Zero-rate levelised [USD/MWh]", pp["zero_rate_usd_per_mwh"], "(40 + 44) / 2 [H12]"),
+            ("2000 years, 50 % at 60 % [USD/MWh]", pp["long_term"]["usd_per_mwh"], "40 × 16 / (8 / 3) [H14]"),
+        ))
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
         for r in CHANGES)
@@ -450,7 +573,7 @@ pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
 <header><h1>Economics module report</h1>
-<p>Revision A: the caller-priced pipeline cost model. Revision B covers LNG terminal costs. Revision C covers LNG export economics. Draft for technical review.</p></header>
+<p>Revision A: the caller-priced pipeline cost model. Revision B covers LNG terminal costs. Revision C covers LNG export economics. Revision F covers the PPA against grid screen. Draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
@@ -458,10 +581,11 @@ nav a {{ margin-right: 1em; }}
 <p>For a synthetic 24 m pipe of 1 m outside diameter and 100.000 mm wall, <code>estimate_pipeline_cost</code> gives a steel mass of {b['steel_mass_kg']:,.3f} kg (2160 π) and an evaluated steel, coating and weld/NDT subtotal of {b['total_cost']:,.3f} USD (4392 π + 100). With all eight categories priced, <code>estimate_pipeline_capex</code> gives {c['total_cost']:,.3f} USD (4418.4 π + 3974) over {c['lay_days']:.3f} lay days. Every value equals its hand closed form in section 5 to a relative 1e-12 [H, S, T]. All rates are synthetic; the module holds no price data, and no figure here is a market estimate.</p>
 <p>The code review found two defects, now fixed: <code>estimate_pipeline_capex</code> dropped a <code>mobilisation_cost</code> given without the vessel inputs, and a <code>tie_in_ends</code> given without a per-end cost, so the total left out an input the caller supplied (F1, F2). Both now raise ValueError. Two findings stay open (section 8).</p>
 <p>Revision B checks <code>lng_terminal_cost</code> on a synthetic reference class of ten rows built on chosen multipliers. The fit gives back a base of {g['base_usd_per_tpa']:,.3f} USD/tpa and a scale exponent of {g['scale_exponent']:.3f}; the 10 mtpa North American greenfield case is {g['typical']['total_usd_bn']:,.3f} USD bn, and the like-for-like growth quantiles of five completed rows are P50 {q['P50']:.3f} % and P90 {q['P90']:.3f} % [H, S, T]. The review found one defect, now fixed: <code>load_reference_class</code> read a NaN or infinite capacity, and a NaN, zero or negative cost or escalation factor, as given (F5). It now raises ValueError naming the project and the column. No number in revision B is a market cost; the committed public reference class is not re-read here.</p>
+<p>Revision F checks <code>ppa_vs_grid_screen</code> on a synthetic two-year contract: 40 USD/MWh escalating 10 % a year at a 10 % real rate levelises to {ps['levelised_contract_usd_per_mwh']:.3f} USD/MWh (88 / 2.1), {abs(ps['premium_over_grid_usd_per_mwh']):.3f} USD/MWh below a flat 50 USD/MWh grid price; the four-hour shapes match {ps['match_pct']:.3f} % of the load and avoid {ps['avoided_tco2e']:.3f} t CO2e at an assumed 0.4 t/MWh [H, S, T]. The review found one defect, now fixed: <code>levelised_escalating_price</code> returned NaN or inf where its direct sums overflowed, so a 2000-year term at 50 % escalation and a 60 % rate, whose geometric series gives 240 USD/MWh, came back as NaN (F9). No price or emission factor in revision F is market data.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds {n_modules} modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. Revision B covers <code>lng_terminal_cost</code>: a log-linear least-squares fit of unit cost on public LNG projects, with a prediction interval and the cost growth after FID of completed projects [S]. Revision C reviews <code>lng_export_economics</code> from plant output through delivery and fee recovery. {screens} are under issue #8068 and are not reviewed here.</p>
+<p>The package <code>{PACKAGE}</code> holds {n_modules} modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. Revision B covers <code>lng_terminal_cost</code>: a log-linear least-squares fit of unit cost on public LNG projects, with a prediction interval and the cost growth after FID of completed projects [S]. Revision C reviews <code>lng_export_economics</code> from plant output through delivery and fee recovery. Revision F reviews <code>ppa_vs_grid_screen</code> (issue #8068): the levelised price of an escalating contract, the hourly carbon-free match and avoided emissions, all from caller inputs [S]. {screens} are under issue #8068 and are not reviewed here.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All project inputs are synthetic and assumed [H]. Section 6 identifies the separate published annuity check [P].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -487,6 +611,13 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Gas multiplier, fee, destination price</td><td>1.125, 2.50 and 7.10 USD/MMBtu</td><td>[H9]</td></tr>
 <tr><td>Capital, share, term, rate, lower fee</td><td>144 million USD, 75%, 2 years, 25%, 2.00 USD/MMBtu</td><td>[H10]</td></tr>
 </tbody></table><p class="caption">Table 3a. Assumed export inputs chosen for arithmetic [H].</p>
+<table><thead><tr><th>PPA inputs</th><th>Assumed values with units</th><th>Source</th></tr></thead><tbody>
+<tr><td>Contract price, term, escalation</td><td>40 USD/MWh, 2 years, 10 %/y</td><td>[H12]</td></tr>
+<tr><td>Real discount rate; grid price and escalation</td><td>10 %; 50 USD/MWh, 0 %/y</td><td>[H12]</td></tr>
+<tr><td>Hourly load; carbon-free supply</td><td>10, 10, 10, 10 MWh; 0, 5, 15, 20 MWh</td><td>[H13]</td></tr>
+<tr><td>Grid emission factor</td><td>0.4 t CO2e/MWh</td><td>[H13]</td></tr>
+<tr><td>Long term (F9)</td><td>40 USD/MWh, 2000 years, 50 %/y, 60 %</td><td>[H14]</td></tr>
+</tbody></table><p class="caption">Table 3b. Assumed PPA inputs chosen for arithmetic [H]; none is a market price or a published emission rate.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Steel area is π t (OD − t), equal to π/4 (OD² − ID²) with ID = OD − 2t; mass is area × length × density. Coating area is π OD L, without ends or field joints. Sections are ceil(L / joint length); connecting welds are one fewer, computed on exact ratios of the floats. Concrete volume is π t<sub>c</sub> (OD + t<sub>c</sub>) L over the steel OD. Lay days are L / lay rate; installation is days × day rate + mobilisation. Survey is fixed + per-km × L / 1000. Tie-in is per-end × ends. Total and cost per km sum the evaluated categories only [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
@@ -497,20 +628,28 @@ nav a {{ margin-right: 1em; }}
 <p>Free on board (FOB) includes indexed gas and the fee. Freight spreads round-trip charter, port charges and lost FOB value over the energy remaining after compounded laden losses. Margin subtracts landed cost from the delivered-ex-ship price. The plant retains the fixed fee and pays fixed expenses. The fee calculation discounts level end-of-year cash flows and interpolates recovery within the final year [S, P].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_C, INVENTORY_C)}</tbody></table>
 <p class="caption">Table 5a. Public names of <code>lng_export_economics</code>.</p>
+<p><code>ppa_vs_grid_screen</code> prices year t at P<sub>1</sub> (1 + g)<sup>t − 1</sup> with equal energy each year and end-of-year discounting at the real rate r, and levelises as L = Σ P<sub>t</sub> (1 + r)<sup>−t</sup> / Σ (1 + r)<sup>−t</sup>. The grid price is levelised the same way. The hourly match is 100 Σ min(load<sub>h</sub>, supply<sub>h</sub>) / Σ load<sub>h</sub>, and avoided emissions are the matched energy times the caller's emission factor. Where the direct sums overflow, the ratio is taken in log space with each sum shifted by its largest term [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_D, INVENTORY_D)}</tbody></table>
+<p class="caption">Table 5b. Public names of <code>ppa_vs_grid_screen</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>[H1] ID = 1 − 2 × 0.1 = 0.8 m; area = π/4 (1 − 0.64) = 0.09 π m². Mass = 24 × 1000 × 0.09 π = 2160 π = 6,785.840 kg; at 2 USD/kg the steel costs 4320 π = 13,571.680 USD.</p>
 <p>[H2] Coating area = π × 1 × 24 = 24 π m²; at 3 USD/m² it costs 72 π = 226.195 USD. Two 12 m sections give one weld, 100 USD. Subtotal = 4392 π + 100 = 13,897.875 USD; per metre 183 π + 100/24 = 579.078 USD/m.</p>
 <p>[H3] Concrete volume = π × 0.1 × 1.1 × 24 = 2.64 π m³; at 10 USD/m³, 26.4 π = 82.938 USD. Lay days = 24/12 = 2; installation = 2 × 1000 + 500 = 2500 USD. Survey = 50 + 1000 × 24/1000 = 74 USD. Tie-in = 2 × 300 = 600 USD. Total = 4392 π + 100 + 26.4 π + 2500 + 74 + 700 + 600 = 4418.4 π + 3974 = 17,854.813 USD; per km, total / 0.024.</p>
 <p>[H4] Wall sweep with the base rates only: mass = π t (1 − t) × 24 × 1000 and total = 2 × mass + 72 π + 100, since coating and welds do not depend on the wall.</p>
-<p>[H5] The ten synthetic rows lie exactly on the chosen model, and the eight columns of the design matrix are independent (s04 alone carries floating, s06 alone carries scope not stated). Least squares therefore returns the chosen coefficients: base 1000 USD/tpa, the six multipliers of section 3 and a scale coefficient of −0.25, so m = 0.75. Row s02 is stored at 1000 × 2<sup>−0.25</sup> × 20 ÷ 1.25 USD mm, so the fit only returns 0.75 if the escalation is applied first. The residuals fall below 1e-9; the prediction interval is therefore of zero width and is not evaluated here.</p>
+<p>[H5] The ten synthetic rows lie exactly on the chosen model, and the eight columns of the design matrix are independent (s04 alone carries floating, s06 alone carries scope not stated). Least squares therefore returns the chosen coefficients: base 1000 USD/tpa, the six multipliers of section 3 and a scale coefficient of −0.25, so m = 0.75. Row s02 is stored at 1000 × 2<sup>−0.25</sup> × 20 ÷ 1.25 USD mm, so the fit only returns 0.75 if the escalation is applied first. The residuals fall below 1e-9; the prediction interval is therefore of zero width; H11 checks it on a case with known residuals.</p>
 <p>[H6] Typical case, 10 mtpa North America greenfield onshore: 1000 USD/tpa × 10 mtpa = 10 USD bn. Four trains of 20 mtpa: 1000 × 2<sup>−0.25</sup> = 840.896 USD/tpa, total 20 × 2<sup>−0.25</sup> = 16.818 USD bn.</p>
 <p>[H7] Growth of s01 to s05 is 0, 10, 20, 30 and 40 %. Linear quantiles at (n − 1) q = 0.4, 2, 3.2 and 3.6 give P10 4, P50 20, P80 32 and P90 36 %; the mean is 20 % and four of five rows grew, a share of 0.8. On the 10 USD bn sanction the outcomes are 10.4, 12, 13.2 and 13.6 USD bn. Exclusions: x01 EPC only, x02 no USD cost at FID, x03 development type not stated.</p>
 <p>[H8] Output = 2 million × 0.8 × 50 = 80 million MMBtu/y. Contracted energy = 0.75 × 80 = 60 million MMBtu/y. Fuel = 4 × 0.2 / 0.8 = 1 USD/MMBtu. Fixed expenses = 0.375 × 80 = 30 million USD/y.</p>
 <p>[H9] Load = 100,000 × 0.8 × 500 / 1000 × 50 = 2 million MMBtu. One laden day loses 20,000 MMBtu. FOB = 4 × 1.125 + 2.5 = 7 USD/MMBtu. Freight = (2 × 100,000 + 56,000 + 20,000 × 7) / 1,980,000 = 0.20 USD/MMBtu. The cargo loses 1,980,000 × (7.20 − 7.10) = 198,000 USD.</p>
 <p>[H10] In million USD, annual cash = 60 × 2.5 − 30 = 120. Discount factors are 1 / 1.25 = 0.8 and 0.8² = 0.64. After year one, 144 − 96 = 48 remains against year two's 76.8. At the lower fee, cash = 60 × 2 − 30 = 90 and its present value is 90 × 1.44 = 129.6. The required fee is (144 / A + 30) / 60 for A = 2 simple or 1.44 discounted.</p>
+<p>[H11] Revision E checks the prediction interval on known residuals. Each of the six factors is carried by one row at 10 mtpa, so that row is fitted exactly (leverage 1, residual 0). The intercept and scale term then come only from four base rows at ln(capacity / 10) = −1, −1, +1, +1 with residuals +0.1, −0.1, +0.1, −0.1, which are orthogonal to the intercept and the scale column. So n − p = 10 − 8 = 2 and s² = 4 × 0.01 / 2 = 0.02 (API {li['residual_variance']:.6f}). At the 10 mtpa base case x0′(X′X)<sup>−1</sup>x0 = 1/4, so the prediction variance is 0.02 × 1.25 = 0.025. Student's t on 2 degrees of freedom has the closed form t = (2p − 1) / (2p(1 − p))<sup>0.5</sup>, which is 0.8 / 0.18<sup>0.5</sup> = 1.885618 at p = 0.9. The 80 % half-width is 1.885618 × 0.025<sup>0.5</sup> = 0.298142, so the interval is 1000 e<sup>∓0.298142</sup> = 742.196 to 1347.354 USD/tpa (API {li['low_usd_per_tpa']:.3f} to {li['high_usd_per_tpa']:.3f} USD/tpa about {li['usd_per_tpa']:.3f}).</p>
+<p>[H12] Prices are 40 and 40 × 1.1 = 44 USD/MWh; discount factors are 1 / 1.1 and 1 / 1.21. The numerator is 40 / 1.1 + 44 / 1.21 = 80 / 1.1, the denominator (1.1 + 1) / 1.21 = 2.1 / 1.21, so L = 80 × 1.1 / 2.1 = 88 / 2.1 = 41.905 USD/MWh. The flat grid price levelises to 50, so the premium is 88 / 2.1 − 50 = −8.095 USD/MWh. At a zero rate L is the mean, (40 + 44) / 2 = 42 USD/MWh.</p>
+<p>[H13] By hour, min(load, supply) = 0, 5, 10 and 10 MWh: 25 of 40 MWh, a match of 62.5 %. Avoided emissions are 25 × 0.4 = 10 t CO2e over the four hours.</p>
+<p>[H14] With q = 1.5 / 1.6 = 0.9375 and d = 1 / 1.6 = 0.625, both sums are geometric series: L = 40 [(1 − q<sup>N</sup>) / (1 − q)] / [(1 − d<sup>N</sup>) / (1 − d)]. At N = 2000, q<sup>N</sup> is below 1e-55, so L = 40 × 16 / (8 / 3) = 240 USD/MWh. Before F9 the module returned NaN: 1.5<sup>1999</sup> and 1.6<sup>2000</sup> overflow, and inf × 0 is NaN.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/field_development/test_pipeline_cost_model.py</code> covers the base arithmetic, input refusals, weld-count boundaries, the category groups and the sensitivity helper; it now also refuses F1, F2 and F3. <code>tests/reporting/test_economics_module_report.py</code> repeats H1 to H4 on the committed <a href="results.json">results.json</a> and on a fresh run, checks that a wrong value fails, rebuilds the report byte for byte and reads back the manifest digests [T]. For revision B it repeats H5 to H7, and <code>tests/field_development/test_lng_terminal_cost.py</code> covers the fit, the interval, the exclusions, the overrun reference, the sensitivity bars and, new, the F5 refusals [T]. The comparator is hand arithmetic; no second cost model is compared.</p>
 <p>Revision C checks H8 to H10 to relative 1e-12 [T]. The independent payment check uses 200,000 USD principal, 180 monthly payments and 7.5% / 12 per period [P]. With assumed unit volume per period and zero operating cost, the fee equals the magnitude of the published payment. This checks the annuity only. <code>tests/field_development/test_lng_export_economics.py</code> checks refusal paths, the term boundary and missing port charges.</p>
+<p>Revision F checks H12 to H14 to relative 1e-12, and H14 to 1e-9, on a fresh run and on the committed results [T]. <code>tests/field_development/test_ppa_vs_grid_screen_8068.py</code> covers the docstring hand check, the refusals and, new, F9: the 2000-year case against its geometric series, a 100,000-year term against the perpetuity ratio 400 / 9, refusal of a levelised price above the largest float and a zero price that stays zero [T]. The comparator is hand arithmetic; no second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Category</th><th>Cost [USD]</th><th>Hand form [USD]</th><th>Status</th></tr></thead><tbody>{breakdown}
 <tr><td>Total</td><td>{money(c['total_cost'])}</td><td>4418.4 π + 3974</td><td>-</td></tr>
@@ -522,6 +661,8 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 8. Revision B results on the synthetic reference class [H5 to H7, S]. Excluded: {excluded}.</p>
 <table><thead><tr><th>Export quantity</th><th>Module</th><th>Independent check</th></tr></thead><tbody>{export_results}</tbody></table>
 <p class="caption">Table 9. Export economics [H8 to H10, S, P]. NO_RECOVERY_IN_TERM means discounted receipts fall short by contract expiry.</p>
+<table><thead><tr><th>PPA quantity</th><th>Module</th><th>Hand form</th></tr></thead><tbody>{ppa_results}</tbody></table>
+<p class="caption">Table 10. PPA against grid screen [H12 to H14, S]. Price and emission bases read "{esc(ps['price_basis'])}" because the inputs name no source.</p>
 <p>Displayed values are rounded to three decimals; <a href="results.json">results.json</a> keeps 13 significant digits.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -533,17 +674,19 @@ nav a {{ margin-right: 1em; }}
 <li><b>F6, fixed.</b> Numeric text, booleans, fractional terms and excess contracted shares could enter the calculation. Missing source text and partial grid inputs are now refused too [S, T].</li>
 <li><b>F7, fixed.</b> The zero-rate path ignored the horizon and fee cases used default years. Recovery at expiry counts. The calculation compares simple payback with the term and discounted receipts with capital, using a relative rounding tolerance of 1e-9 at expiry [S]. The assumed implementation limit of 10,000 periods bounds the cash series [S, T].</li>
 <li><b>F8, fixed.</b> An omitted port charge left a potentially positive margin. The margin is now NOT_EVALUATED and the cost excludes that charge [S, T].</li>
+<li><b>F9, fixed.</b> <code>levelised_escalating_price</code> summed P<sub>t</sub> (1 + r)<sup>−t</sup> and (1 + r)<sup>−t</sup> directly. A long or steeply escalating term overflowed: 2000 years at 50 % and 60 % returned NaN where the series gives 240 USD/MWh, and 2000 years at 50 % and 0 % returned inf. The direct result is kept wherever it is finite, so every earlier value is unchanged; otherwise the ratio is taken in log space, and a levelised price above the largest float raises ValueError [S, T].</li>
+<li>NOT_EVALUATED for revision F: the basis-risk band (the module needs node and hub price series it does not read), and any market price or published emission rate.</li>
 <li>Revision C is an assumed screen. Market validity, construction finance, tax and regulatory compliance are NOT_EVALUATED. A project decision is not established without dated route and contract evidence [H].</li>
-<li>NOT_EVALUATED for revision B: the committed public reference class is not re-read against its sources here, and the prediction interval is not checked by hand (the synthetic fit is exact).</li>
+<li>NOT_EVALUATED for revision B: the committed public reference class is not re-read against its sources here. The prediction interval is checked by hand in H11 (revision E) on synthetic rows only.</li>
 <li>NOT_EVALUATED: every rate and density (the module supplies arithmetic only), waste, procurement allowance, tax, escalation and contingency, field-joint coating, and the other {n_other} modules of the package.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>A case with known residuals should check the prediction interval of <code>lng_terminal_cost</code>. Project estimates need cited, dated rates.</p>
+<p>Project estimates need cited, dated rates.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
-<li>[S] Module sources <code>{MODULE}</code>, <code>{MODULE_B}</code> and <code>{MODULE_C}</code>. The rounding tolerance comes from <code>src/digitalmodel/common/limits.py</code>. Digests appear below.</li>
+<li>[S] Module sources <code>{MODULE}</code>, <code>{MODULE_B}</code>, <code>{MODULE_C}</code> and <code>{MODULE_D}</code>. The rounding tolerance comes from <code>src/digitalmodel/common/limits.py</code>. Digests appear below.</li>
 <li>[P] <a href="{PAYMENT_SOURCE}">NumPy Financial v1.0.0, <code>pmt</code>, Examples</a>, end-of-period payment. No design standard applies to this arithmetic.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
@@ -574,6 +717,17 @@ Revision C reviews `lng_export_economics`. An assumed cargo loses
 while the lower fee falls short at expiry. Sections 5 and 6 give the hand
 checks and the NumPy Financial v1.0.0 `pmt` example. F6 to F8 cover invalid
 inputs, term limits and margins without port charges.
+
+Revision E checks the `lng_terminal_cost` prediction interval by hand on a
+case with known residuals (2 degrees of freedom): the 80 % interval is
+742.196 to 1347.354 USD/tpa about 1000 USD/tpa. No code changed.
+
+Revision F reviews `ppa_vs_grid_screen` on a synthetic two-year contract:
+the levelised price is 88 / 2.1 = 41.905 USD/MWh against a flat 50 USD/MWh
+grid, the hourly match is 62.5 % and 10 t CO2e are avoided at an assumed
+0.4 t/MWh. It fixes F9: the levelised price returned NaN or inf where its
+direct sums overflowed; it is now taken in log space there, and a value above
+the largest float is refused.
 
 Rebuild from the repository root:
 
