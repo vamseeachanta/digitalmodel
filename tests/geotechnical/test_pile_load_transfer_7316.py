@@ -8,6 +8,7 @@ t-z: t = tmax at z = 0.1 in (2.54 mm). Q-z: z/D 0.002, 0.013, 0.042, 0.073,
 0.100 at Q/Qp 0.25, 0.50, 0.75, 0.90, 1.00.
 """
 import math
+from pathlib import Path
 
 import pytest
 
@@ -106,3 +107,20 @@ def test_case_curves_add_up_to_the_static_capacity(profile):
     assert first["tz_kpa"][-1][1] == pytest.approx(
         first["t_max_kpa"] * (0.9 if profile is CLAY else 1.0))
     assert "8.4" in result["method"]
+
+
+def test_changelog_states_the_nested_approx_cause_for_each_pytest():
+    # The repository pins pytest>=7.4.3,<9.0.0 (uv.lock: 8.4.2). There a nested list in
+    # pytest.approx is compared exactly; only pytest 9 raises TypeError. Fragments move
+    # into CHANGELOG.md at release, so both places are searched.
+    root = Path(__file__).resolve().parents[2]
+    texts = [p.read_text(encoding="utf-8") for p in sorted((root / "changelog.d").glob("*.md"))]
+    texts.append((root / "CHANGELOG.md").read_text(encoding="utf-8"))
+    entries = [" ".join(e.split()) for t in texts for e in t.split("\n- ")
+               if "(#7316)" in e and "sand t-z test" in e]
+    assert entries, "the #7316 sand t-z changelog entry is missing"
+    for entry in entries:
+        assert "never asserted" not in entry
+        if "TypeError" in entry:
+            assert "pytest 8 compared the tuples exactly" in entry
+            assert "pytest 9 raises TypeError" in entry

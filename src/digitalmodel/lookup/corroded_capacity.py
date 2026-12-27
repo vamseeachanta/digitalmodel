@@ -436,9 +436,9 @@ def range_probes() -> list:
         ("strength zero", D, t, d, L, 0.0, "refuse"),
         ("strength negative", D, t, d, L, -65_000.0, "refuse"),
         ("strength True", D, t, d, L, True, "refuse"),
-        # F101 refuses 2t >= D (#6250); corroded_pipe still accepts 1 < D/t <= 2.
+        # F101 refuses 2t >= D (#6250); corroded_pipe refuses D - 2t <= 0 (no bore).
         ("D/t 1.01", D, D / 1.01, 0.5 * D / 1.01, L, None,
-         {"b31g": "accept", "mb31g": "accept", "dnvb": "refuse", "dnva": "refuse"}),
+         {"b31g": "refuse", "mb31g": "refuse", "dnvb": "refuse", "dnva": "refuse"}),
     ]
 
 

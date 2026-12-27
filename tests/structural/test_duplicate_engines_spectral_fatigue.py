@@ -1,8 +1,9 @@
 """Duplicate engines (#5433 D5): spectral fatigue damage from a stress PSD.
 
-The test compares every member on the same 50 cases: 10 stress PSDs times 5
-single S-N slopes. Members that claim the same method must agree to 1e-9
-relative. The audit note is docs/audits/duplicate-engines-2026-12-20.md,
+The audit covers 10 stress PSDs times 5 single S-N slopes. An extra bimodal
+case checks a reversal of the Dirlik and narrow-band damage ordering.
+Members that claim the same method must agree to 1e-9 relative.
+The audit note is docs/audits/duplicate-engines-2026-12-20.md,
 section "Spectral fatigue (D5)".
 """
 
@@ -38,6 +39,8 @@ PSDS = {
     "flat 0.1-2.0 Hz": np.where(FREQ > 0.1, 4.0, 0.0),
 }
 CASES = [(name, m) for name in PSDS for m in SLOPES]
+WEAK_SECOND_PEAK = "weak second peak"
+PSDS[WEAK_SECOND_PEAK] = _gauss(0.2, 0.02, 10.0) + _gauss(1.6, 0.02, 0.005)
 
 
 def _rel(a: float, b: float) -> float:
@@ -48,7 +51,7 @@ def test_fifty_cases():
     assert len(CASES) == 50
 
 
-@pytest.mark.parametrize("name,m", CASES)
+@pytest.mark.parametrize("name,m", CASES + [(WEAK_SECOND_PEAK, 3.0)])
 def test_spectral_fatigue_members_agree(name, m):
     from digitalmodel.fatigue import spectral_fatigue as sf
     from digitalmodel.structural import spectral_fatigue as ssf
@@ -85,8 +88,11 @@ def test_spectral_fatigue_members_agree(name, m):
     }
     for method, (value, other) in pairs.items():
         assert _rel(other, value) < RTOL, (method, value, other)
-        # A wide-band method never exceeds the narrow-band bound.
-        assert value <= reference * (1 + RTOL), (method, value, reference)
+        # Only the original 50 cases establish this ordering for both methods.
+        if (name, m) in CASES:
+            assert value <= reference * (1 + RTOL), (method, value, reference)
+        elif name == WEAK_SECOND_PEAK and method == "Dirlik":
+            assert value / reference == pytest.approx(1.0291566300, rel=RTOL)
 
 
 @pytest.mark.parametrize("sigma", [0.5, 5.0, 20.0, 60.0, 200.0])

@@ -1,4 +1,4 @@
-"""Re-read the ROM 3.1-99 Table 4.2 C_CT graph (p. 134) from the free PDF (#7718).
+"""Check assumed readings of the ROM 3.1-99 Table 4.2 C_CT graph (p. 134) from the free PDF (#7718).
 
 Reproduce:
     curl -o rom31.pdf "https://www.puertos.es/system/files/2024-04/ROM%203.1-99.pdf"
@@ -10,8 +10,9 @@ The figure is a 532 x 450 px 1-bit image. Grid lines are found as columns and
 rows with long ink runs; axis values 1 to 7 are fitted to them. With the grid
 masked, the stroke centre is read per row on the steep part (C_CT >= 2.6) and
 per column elsewhere, then linearly interpolated at the tabulated abscissae.
-From 5.8 to 7.0 the stroke lies on the C_CT = 1 grid line; only its upper
-edge survives the mask, so those reads are high (the value lies between 1.00
+Outside the sampled stroke the result is None. The value 1.06 at 7.0 is
+an assumed endpoint. From 5.8 the stroke may overlap the C_CT = 1 grid
+line, leaving only its upper edge (the assumed range is between 1.00
 and the read). Needs numpy and Pillow; neither is a package dependency.
 """
 
@@ -37,7 +38,7 @@ def _lines(counts: np.ndarray, threshold: float) -> list[float]:
     return [float(np.mean(g)) for g in groups]
 
 
-def digitise(path: str) -> list[tuple[float, float]]:
+def digitise(path: str) -> list[tuple[float, float | None]]:
     ink = np.array(Image.open(path).convert("L")) < 128
     h, w = ink.shape
     vx = _lines(ink.sum(0), 0.25 * h)
@@ -69,9 +70,13 @@ def digitise(path: str) -> list[tuple[float, float]]:
     pts.sort()
     xs = np.array([p[0] for p in pts])
     ys = np.array([p[1] for p in pts])
-    return [(a, float(np.interp(a, xs, ys))) for a in ABSCISSAE]
+    if not pts:
+        raise ValueError("no stroke samples")
+    return [(a, float(np.interp(a, xs, ys)) if xs[0] <= a <= xs[-1] else None)
+            for a in ABSCISSAE]
 
 
 if __name__ == "__main__":
     for ratio, cct in digitise(sys.argv[1]):
-        print(f"{ratio:4.1f}  {cct:.3f}")
+        label = "outside sampled range" if cct is None else f"{cct:.3f}"
+        print(f"{ratio:4.1f}  {label}")
