@@ -21,7 +21,8 @@ def test_invalid_design_pressure_is_rejected(pressure):
     The geometry and strength are synthetic inputs, not published design data.
     """
     with pytest.raises(ValueError, match="design_pressure_psi.*positive.*finite"):
-        check_ffs_level1(0.500, 0.250, 0.500, pressure, 12000.0, 12.0)
+        check_ffs_level1(0.500, 0.250, 0.500, pressure, 12000.0, 12.0,
+                         design_factor=1.0)
 
 
 @pytest.mark.parametrize(
@@ -32,12 +33,13 @@ def test_positive_design_pressure_preserves_pressure_ratio(pressure, fraction, r
     """Independent hand calculation using synthetic inputs, in inches and psi.
 
     Source: rsf_calculations.check_ffs_level1's documented Barlow relation.
-    Substitution gives P = 2 * 12000 * 1 * 0.500 / 12 = 1000 psi.
+    Substitution with F = E = 1 gives P = 2 * 12000 * 1 * 0.500 / 12 = 1000 psi.
     For design pressures 500, 1000 and 2000 psi, P/P_design is 2, 1 and 0.5;
     only the last case has P < P_design. This checks arithmetic and validation,
     without asserting qualification against an engineering standard.
     """
-    result = check_ffs_level1(0.500, 0.250, 0.500, pressure, 12000.0, 12.0)
+    result = check_ffs_level1(0.500, 0.250, 0.500, pressure, 12000.0, 12.0,
+                         design_factor=1.0)
 
     assert result["mawp_psi"] == pytest.approx(1000.0)
     assert result["remaining_pressure_fraction"] == pytest.approx(fraction)

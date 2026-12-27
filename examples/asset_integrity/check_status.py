@@ -32,11 +32,11 @@ def main():
     print(f"95% SD interval (mm): [{lower:.1f}, {upper:.1f}]")
 
     # Independent substitution into the existing helper's documented relation:
-    # P = 2 * SMYS * E * t / OD = 2 * 12000 * 1 * 0.500 / 12 = 1000 psi.
-    # P/P_design = 1000/1000 = 1; no standard acceptance is inferred.
+    # P = 2 * SMYS * F * E * t / OD = 2 * 12000 * 1 * 1 * 0.500 / 12 = 1000 psi.
+    # F = 1 keeps the synthetic arithmetic; no standard acceptance is inferred.
     pressure_inputs = dict(
         t_measured=0.500, t_required=0.250, t_nominal=0.500,
-        smys_psi=12000.0, outer_diameter_in=12.0,
+        smys_psi=12000.0, outer_diameter_in=12.0, design_factor=1.0,
     )
     result = check_ffs_level1(**pressure_inputs, design_pressure_psi=1000.0)
     print(f"Pressure ratio (synthetic): {result['remaining_pressure_fraction']:.1f}")
