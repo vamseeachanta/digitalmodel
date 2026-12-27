@@ -430,7 +430,9 @@ def test_engine_registers_basename():
 
 def _interior_peak_cfg(tmp_path, wave):
     """Second-reader case (PR #9212): the combined peak lies between knots."""
-    sym = lambda key, v: {"x_m": [0.0, 200.0], key: [v, v], "symmetric": True}
+    def sym(key, v):
+        return {"x_m": [0.0, 200.0], key: [v, v], "symmetric": True}
+
     allowables = {"shear_force": sym("positive_t", 1e4)}
     if wave:
         allowables["bending_moment"] = sym("hogging_t_m", 180_000.0)
