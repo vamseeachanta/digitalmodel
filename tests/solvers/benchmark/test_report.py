@@ -313,3 +313,18 @@ def test_report_subcommand_writes_one_self_contained_file(tmp_path, capsys):
     for external in ("<script", "<link", "<img", "http://", "https://"):
         assert external not in html
     assert "report:" in capsys.readouterr().out
+
+
+def test_html_cannot_replace_receipt(tmp_path):
+    path = tmp_path / "receipt.json"
+    original = json.dumps(_receipt("synthetic", [_entry()]))
+    path.write_text(original)
+    with pytest.raises(ValueError):
+        report.write_report([path], path)
+    assert path.read_text() == original
+
+
+def test_ram_binary_unit():
+    receipt = _receipt("synthetic", [_entry()])
+    receipt["environment"]["ram_gb"] = 16  # 16777216 KiB / 2**20
+    assert "RAM (GiB)" in report.render_html(report.build_report([receipt]))

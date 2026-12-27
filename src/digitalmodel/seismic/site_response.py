@@ -203,7 +203,15 @@ def _padded_record(record, time_step_s, thickness_m, shear_wave_speed_m_s, dampi
     column = _column(thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
     thickness, speed = column[0], column[1]
     with np.errstate(over="ignore"):
-        pad = max(float(samples.size), 20.0 * float(np.sum(thickness / speed[:-1])) / step)
+        # Each round trip of a layer multiplies its echo by the interface
+        # reflection coefficient. Allow at least ten trips, and enough for
+        # the strongest reflection to decay below two parts in a hundred thousand.
+        impedance = speed * column[3]
+        reflection = np.max(np.abs(np.diff(impedance)) / (impedance[1:] + impedance[:-1]))
+        if reflection >= 1:
+            raise ValueError("reflection decay requires excessive padding")
+        trips = max(10, math.ceil(math.log(2e-5) / math.log(reflection))) if reflection else 10
+        pad = max(float(samples.size), 2 * trips * float(np.sum(thickness / speed[:-1])) / step)
     if not math.isfinite(pad):  # h/vs or 20*sum/dt overflowed: far over the limit
         raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
     if math.isclose(pad, round(pad), rel_tol=1e-9):
@@ -237,11 +245,9 @@ def propagate_outcrop_record(
 ) -> np.ndarray:
     """Return the surface motion of a layered column for a rock-outcrop record.
 
-    The record is zero-padded to the first power of two that holds the record
-    plus the longer of its own length and ten two-way travel times of the
-    column (20*sum(h/vs)), so motion delayed past the record end is cut off
-    rather than wrapped onto its start; a lightly damped column that rings
-    beyond that padding can still leave a small wrapped tail. The surface
+    Padding covers at least one record and ten round trips through the
+    column. The strongest interface reflection sets a longer decay time
+    for high impedance contrasts (amplitude ratio 2e-5). The surface
     record is the first ``len(record)`` samples. The Nyquist bin, when
     present, keeps only its real part.
 
@@ -322,6 +328,12 @@ def layer_strain_stress(
             phase overflows, or the strain or stress exceeds the float range.
         TypeError: The time step or a damping ratio is not a real number.
     """
+    return _strain_history(acceleration_m_s2, time_step_s, thickness_m, shear_wave_speed_m_s,
+                           damping_ratio, density_kg_m3, include_tail=False)
+
+
+def _strain_history(acceleration_m_s2, time_step_s, thickness_m, shear_wave_speed_m_s,
+                    damping_ratio, density_kg_m3, *, include_tail):
     samples, step, size, column = _padded_record(
         acceleration_m_s2, time_step_s, thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
     thickness, speed, damping, density = column
@@ -344,8 +356,9 @@ def layer_strain_stress(
                         0.5 * (up * (1.0 - ratio) + down * delay**2 * (1.0 + ratio)))
             delays.append(delay)
         below = np.ones(omega.shape, dtype=complex)
-        strain = np.empty((layers, samples.size))
-        stress = np.empty((layers, samples.size))
+        length = size if include_tail else samples.size
+        strain = np.empty((layers, length))
+        stress = np.empty_like(strain)
         safe = np.where(omega > 0.0, omega, 1.0)
         mass_above = np.cumsum(density[:-1] * thickness) - 0.5 * density[:-1] * thickness
         for m in range(layers - 1, -1, -1):
@@ -356,8 +369,8 @@ def layer_strain_stress(
             # w = 0: quasi-static strain of a constant acceleration, a0*M_m/G*_m.
             gamma[0] = (spectrum[0] * mass_above[m] / modulus).real
             tau[0] = spectrum[0].real * mass_above[m]
-            strain[m] = np.fft.irfft(gamma, size)[: samples.size]
-            stress[m] = np.fft.irfft(tau, size)[: samples.size]
+            strain[m] = np.fft.irfft(gamma, size)[:length]
+            stress[m] = np.fft.irfft(tau, size)[:length]
             below = below * delays[m]
     if not (np.isfinite(strain).all() and np.isfinite(stress).all()):
         raise ValueError("phase 2*pi*f*h/vs exceeds floating-point range")
@@ -414,7 +427,7 @@ def equivalent_linear_column(
 
     Starts from the small-strain column. Each iteration runs
     ``layer_strain_stress`` with the current properties, takes the
-    effective strain of layer m as ``strain_ratio * max|gamma_m|``, and
+    effective strain, including delayed peaks in the padding, of layer m as ``strain_ratio * max|gamma_m|``, and
     reads G/Gmax and the damping ratio from the curves by linear
     interpolation in log10(strain), holding the end values outside the
     curve (a zero strain reads the first point). The new soil speed is
@@ -465,10 +478,10 @@ def equivalent_linear_column(
     xi_used = damping.copy()
     for iteration in range(1, int(count) + 1):
         speed = np.append(speed_max[:-1] * np.sqrt(g_used), speed_max[-1])
-        strain, stress = layer_strain_stress(
-            samples, step, thickness_m=thickness, shear_wave_speed_m_s=speed,
-            damping_ratio=xi_used, density_kg_m3=density)
+        strain, stress = _strain_history(samples, step, thickness, speed, xi_used, density,
+                                         include_tail=True)
         effective = ratio * np.max(np.abs(strain), axis=1)
+        strain, stress = strain[:, :samples.size].copy(), stress[:, :samples.size].copy()
         with np.errstate(divide="ignore"):
             log_effective = np.where(effective > 0.0, np.log10(np.maximum(effective, 1e-300)), -np.inf)
         g_new = np.array([np.interp(log_effective[m], log_strain, g_curve[m]) for m in range(layers)])

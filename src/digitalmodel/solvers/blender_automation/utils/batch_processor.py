@@ -9,7 +9,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import logging
 from datetime import datetime
 
-from ..core.blender_wrapper import BlenderWrapper
+from ..core.blender_wrapper import BlenderWrapper, require_success
+from .file_utils import check_batch_destinations
 
 
 logger = logging.getLogger(__name__)
@@ -60,16 +61,19 @@ class BatchProcessor:
         start_time = datetime.now()
         results = []
 
+        def checked_operation(path):
+            return require_success(operation(path))
+
         if parallel:
             results = self._process_parallel(
                 files,
-                operation,
+                checked_operation,
                 continue_on_error
             )
         else:
             results = self._process_sequential(
                 files,
-                operation,
+                checked_operation,
                 continue_on_error
             )
 
@@ -196,6 +200,8 @@ class BatchProcessor:
 
         logger.info(f"Found {len(files)} {input_format} files to convert")
 
+        check_batch_destinations(files, output_dir, output_format)
+
         def convert_operation(file_path: Path) -> Dict[str, Any]:
             """Convert single file."""
             # Import to temporary .blend
@@ -261,6 +267,8 @@ class BatchProcessor:
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
 
+        check_batch_destinations(blend_files, output_dir, "png")
+
         def render_operation(blend_file: Path) -> Dict[str, Any]:
             """Render single file."""
             output_image = output_dir / f"{blend_file.stem}.png"
@@ -271,8 +279,9 @@ import bpy
 scene = bpy.context.scene
 scene.render.resolution_x = {resolution[0]}
 scene.render.resolution_y = {resolution[1]}
+scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format = 'PNG'
-scene.render.filepath = '{output_image}'
+scene.render.filepath = {str(output_image)!r}
 
 if scene.render.engine == 'CYCLES':
     scene.cycles.samples = {samples}
@@ -318,7 +327,7 @@ bpy.ops.render.render(write_still=True)
             script = operation_script
 
             if save_files:
-                script += f"\nbpy.ops.wm.save_as_mainfile(filepath='{blend_file}')"
+                script += f"\nbpy.ops.wm.save_as_mainfile(filepath={str(blend_file)!r})"
 
             return self.blender.run_script(
                 script,

@@ -17,6 +17,7 @@ from digitalmodel.seismic.inelastic import (
     integrate_elastoplastic_sdof,
 )
 from digitalmodel.seismic.sdof import integrate_sdof
+from digitalmodel.seismic.mdof import integrate_mdof
 
 
 def _free(duration=3.0, dt=1e-4):
@@ -409,3 +410,42 @@ def test_bilinear_constant_ductility_matches_energy_balance(mu, alpha):
     fybar = mu / (2.0 * mu - 1.0 + alpha * (mu - 1.0) ** 2)
     assert s.strength_ratio[0] == pytest.approx(fybar, rel=2e-3)
     assert s.achieved_ductility[0] == pytest.approx(mu, rel=1e-6)
+
+
+def test_resonant_ramps_yield():
+    t = .02 * np.arange(101)
+    w = 10 * np.pi
+    ag = np.sin(w * t)
+    # Ten cycles, with the triangular interpolation kernel's sinc² attenuation.
+    psa = w * np.sinc(.1)**2
+    for r in (integrate_sdof(t, ag, natural_period_s=.2),
+              integrate_mdof(t, ag, mass_kg=[[1]], stiffness_n_m=[[w*w]])):
+        assert float(r.relative_displacement_m.ravel()[-1]) * w*w == pytest.approx(psa, rel=.001)
+    r = integrate_elastoplastic_sdof(t, ag, natural_period_s=.2,
+                                     yield_displacement_m=.025, damping_ratio=0)
+    assert r.ductility_demand == pytest.approx(1.0482, rel=.001)  # 64 subdivisions
+    assert np.any(r.plastic_displacement_m)
+
+
+def test_strongest_crossing():
+    t = .01 * np.arange(501)
+    ag = np.sin(8 * np.pi * t)
+    s = constant_ductility_spectrum(t, ag, [.2], target_ductility=5)
+    assert s.achieved_ductility[0] == pytest.approx(5, rel=1e-6)
+    # A 64-substep scan on [0.15, 0.22] spaced by 0.000025 gives 0.1541.
+    assert s.strength_ratio[0] == pytest.approx(.1541, rel=.001)
+    assert s.yield_pseudo_acceleration_m_s2[0] == pytest.approx(.5711, rel=.001)
+    direct = integrate_elastoplastic_sdof(t, ag, natural_period_s=.2, damping_ratio=.05,
+                                         yield_displacement_m=s.yield_displacement_m[0])
+    assert direct.ductility_demand == pytest.approx(5, rel=1e-6)
+
+
+def test_scan_resolves_narrow_crossing_on_original_step(monkeypatch):
+    # Isolate the search from time refinement. The original one-step
+    # recurrence gives u_peak=0.003603463 at uy=0.000720693.
+    from digitalmodel.seismic import inelastic
+    monkeypatch.setattr(inelastic, "_refine", lambda ground, dt, _: (ground.tolist(), dt))
+    t = .01 * np.arange(501)
+    s = constant_ductility_spectrum(t, np.sin(8*np.pi*t), [.2], target_ductility=5)
+    assert s.strength_ratio[0] == pytest.approx(.188579, abs=1e-6)
+    assert s.yield_pseudo_acceleration_m_s2[0] == pytest.approx(.711295, abs=1e-6)

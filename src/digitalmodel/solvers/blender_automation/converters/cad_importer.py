@@ -115,7 +115,7 @@ class CADImporter:
         result = self.blender.import_file(
             file_path,
             file_path.suffix.lstrip('.'),
-            output_blend
+            output_blend, scale=scale
         )
 
         if cleanup and result["success"]:
@@ -170,7 +170,7 @@ class CADImporter:
             result = self.blender.import_file(
                 temp_stl,
                 "stl",
-                output_blend
+                output_blend, scale=scale
             )
 
             if cleanup and result["success"]:
@@ -269,7 +269,7 @@ import bpy
 import os
 
 # Append all objects from temp blend file
-temp_blend = r'{temp_blend}'
+temp_blend = {str(temp_blend)!r}
 with bpy.data.libraries.load(temp_blend, link=False) as (data_from, data_to):
     data_to.objects = data_from.objects
 
@@ -277,6 +277,7 @@ with bpy.data.libraries.load(temp_blend, link=False) as (data_from, data_to):
 for obj in data_to.objects:
     if obj is not None:
         bpy.context.scene.collection.objects.link(obj)
+bpy.ops.wm.save_as_mainfile(filepath={str(output_blend)!r})
 """
                                 result = self.blender.run_script(
                                     script,

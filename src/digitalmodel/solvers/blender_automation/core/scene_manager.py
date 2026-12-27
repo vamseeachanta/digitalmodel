@@ -47,7 +47,7 @@ bpy.ops.object.light_add(type='SUN', location=(0, 0, 10))
 """
 
         if output_file:
-            script += f"\nbpy.ops.wm.save_as_mainfile(filepath='{output_file}')"
+            script += f"\nbpy.ops.wm.save_as_mainfile(filepath={str(output_file)!r})"
 
         return self.blender.run_script(script, background=True)
 
@@ -104,7 +104,7 @@ obj.scale = {scale}
             script += f"\nobj.name = '{name}'"
 
         if output_file:
-            script += f"\nbpy.ops.wm.save_as_mainfile(filepath='{output_file}')"
+            script += f"\nbpy.ops.wm.save_as_mainfile(filepath={str(output_file)!r})"
 
         return self.blender.run_script(script, background=True, blend_file=blend_file)
 
@@ -150,7 +150,7 @@ bpy.context.scene.camera = camera
 """
 
         if output_file:
-            script += f"\nbpy.ops.wm.save_as_mainfile(filepath='{output_file}')"
+            script += f"\nbpy.ops.wm.save_as_mainfile(filepath={str(output_file)!r})"
 
         return self.blender.run_script(script, background=True, blend_file=blend_file)
 
@@ -190,7 +190,7 @@ light.data.color = {color}
 """
 
         if output_file:
-            script += f"\nbpy.ops.wm.save_as_mainfile(filepath='{output_file}')"
+            script += f"\nbpy.ops.wm.save_as_mainfile(filepath={str(output_file)!r})"
 
         return self.blender.run_script(script, background=True, blend_file=blend_file)
 
@@ -246,7 +246,7 @@ else:
 """
 
         if output_file:
-            script += f"\nbpy.ops.wm.save_as_mainfile(filepath='{output_file}')"
+            script += f"\nbpy.ops.wm.save_as_mainfile(filepath={str(output_file)!r})"
 
         return self.blender.run_script(script, background=True, blend_file=blend_file)
 
@@ -280,8 +280,9 @@ import bpy
 scene = bpy.context.scene
 scene.render.resolution_x = {resolution_x}
 scene.render.resolution_y = {resolution_y}
+scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format = '{file_format}'
-scene.render.filepath = '{output_image}'
+scene.render.filepath = {str(output_image)!r}
 
 # Set samples for Cycles/EEVEE
 if scene.render.engine == 'CYCLES':

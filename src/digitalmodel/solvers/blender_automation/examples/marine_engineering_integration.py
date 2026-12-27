@@ -4,6 +4,7 @@ Demonstrates using blender_automation with marine engineering CAD models.
 """
 
 from pathlib import Path
+from digitalmodel.blender_automation.core.blender_wrapper import require_success
 from digitalmodel.blender_automation import (
     BlenderWrapper,
     SceneManager,
@@ -38,47 +39,47 @@ def example_offshore_platform_visualization():
         print(f"Importing {platform_step}...")
 
         blend_file = output_dir / "platform.blend"
-        result = importer.import_file(
+        result = require_success(importer.import_file(
             platform_step,
             output_blend=blend_file,
             scale=1.0,
             cleanup=True
-        )
+        ))
 
         if result["success"]:
             print("✓ Platform imported successfully")
 
             # Setup industrial lighting (bright, high contrast)
             print("Setting up industrial lighting...")
-            manager.setup_lighting(
+            require_success(manager.setup_lighting(
                 blend_file,
                 light_type="SUN",
                 location=(100, 100, 200),
                 energy=3.0,
                 color=(1.0, 0.98, 0.95),  # Slightly warm
                 output_file=blend_file
-            )
+            ))
 
             # Setup camera for overview shot
             print("Setting up camera...")
-            manager.setup_camera(
+            require_success(manager.setup_camera(
                 blend_file,
                 location=(150, -150, 100),
                 look_at=(0, 0, 20),
                 lens=35.0,  # Wide angle
                 output_file=blend_file
-            )
+            ))
 
             # Render high-quality image
             print("Rendering visualization...")
             render_path = output_dir / "platform_overview.png"
-            manager.render_image(
+            require_success(manager.render_image(
                 blend_file,
                 render_path,
                 resolution_x=3840,  # 4K
                 resolution_y=2160,
                 samples=256
-            )
+            ))
 
             print(f"✓ Visualization saved to {render_path}")
 
@@ -111,11 +112,11 @@ def example_ship_hull_analysis():
         print(f"Importing hull from {hull_file}...")
 
         blend_file = output_dir / "hull.blend"
-        result = importer.import_file(
+        result = require_success(importer.import_file(
             hull_file,
             output_blend=blend_file,
             cleanup=True  # Remove doubles, fix normals
-        )
+        ))
 
         if result["success"]:
             print("✓ Hull imported and cleaned")
@@ -131,11 +132,11 @@ def example_ship_hull_analysis():
                 output_file = output_dir / f"hull.{fmt}"
                 print(f"Exporting {fmt.upper()} for {purpose}...")
 
-                export_result = exporter.export_file(
+                export_result = require_success(exporter.export_file(
                     blend_file,
                     output_file,
                     fmt
-                )
+                ))
 
                 if export_result["success"]:
                     print(f"  ✓ {output_file}")
@@ -179,34 +180,25 @@ def example_mooring_system_visualization():
 
         # Create combined scene
         blend_file = output_dir / "mooring_assembly.blend"
-        manager.create_empty_scene(blend_file)
-
-        # Import each component
-        for name, path in components.items():
-            if Path(path).exists():
-                print(f"Importing {name}...")
-                result = importer.import_file(
-                    Path(path),
-                    output_blend=blend_file
-                )
-
-                if result["success"]:
-                    print(f"  ✓ {name} imported")
+        paths = [Path(components[name]) for name in existing_components]
+        result = importer.batch_import(paths, blend_file, merge=True)
+        if result["failed"]:
+            raise RuntimeError("Mooring assembly incomplete")
 
         # Setup scene
-        manager.setup_camera(
+        require_success(manager.setup_camera(
             blend_file,
             location=(50, -50, 30),
             look_at=(0, 0, -10),
             output_file=blend_file
-        )
+        ))
 
-        manager.setup_lighting(
+        require_success(manager.setup_lighting(
             blend_file,
             light_type="SUN",
             location=(30, 30, 50),
             output_file=blend_file
-        )
+        ))
 
         print(f"✓ Mooring assembly created: {blend_file}")
 
@@ -255,37 +247,37 @@ def example_subsea_equipment_catalog():
 
                 # Import
                 wrapper = BlenderWrapper()
-                wrapper.import_file(
+                require_success(wrapper.import_file(
                     equipment_file,
                     equipment_file.suffix.lstrip('.'),
                     blend_file
-                )
+                ))
 
                 # Setup consistent lighting and camera
-                manager.setup_camera(
+                require_success(manager.setup_camera(
                     blend_file,
                     location=(5, -5, 3),
                     look_at=(0, 0, 0),
                     output_file=blend_file
-                )
+                ))
 
-                manager.setup_lighting(
+                require_success(manager.setup_lighting(
                     blend_file,
                     light_type="AREA",
                     location=(3, -3, 5),
                     energy=100.0,
                     output_file=blend_file
-                )
+                ))
 
                 # Render catalog image
                 render_path = output_dir / f"{equipment_file.stem}_catalog.png"
-                manager.render_image(
+                require_success(manager.render_image(
                     blend_file,
                     render_path,
                     resolution_x=1024,
                     resolution_y=1024,
                     samples=128
-                )
+                ))
 
                 return {"equipment": equipment_file.stem, "render": str(render_path)}
 
@@ -296,6 +288,8 @@ def example_subsea_equipment_catalog():
                 parallel=True
             )
 
+            if result["failed"]:
+                raise RuntimeError(f"Rendered {result['successful']} catalog images, {result['failed']} failed")
             print(f"✓ Rendered {result['successful']} catalog images")
 
         else:
@@ -356,12 +350,12 @@ def example_marine_assembly_export():
 
             print(f"\nExporting {fmt.upper()} ({config['purpose']})...")
 
-            result = exporter.export_file(
+            result = require_success(exporter.export_file(
                 assembly_blend,
                 output_file,
                 fmt,
                 **config["options"]
-            )
+            ))
 
             if result["success"]:
                 print(f"  ✓ {output_file}")
@@ -398,7 +392,9 @@ def main():
         print(f"\n✗ Error: {e}")
         import traceback
         traceback.print_exc()
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

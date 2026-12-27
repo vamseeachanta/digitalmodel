@@ -113,6 +113,8 @@ def read_ascii_accelerogram(
     raw = source_path.read_bytes()
     metadata, rows = _parse_rows(raw.decode("utf-8"))
     resolved_units = _normalise_units(units or metadata.get("units") or "m_s2")
+    if isinstance(dt_s, (bool, np.bool_)):
+        raise ValueError("dt_s must be a positive sample interval")
     if dt_s is None and "dt_s" in metadata:
         dt_s = float(metadata["dt_s"])
     time_s, acceleration = _time_and_acceleration(rows, dt_s)

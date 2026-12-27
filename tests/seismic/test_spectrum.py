@@ -56,9 +56,17 @@ def test_spectrum_equals_direct_integration_at_each_period():
     periods = [0.2, 0.5, 1.0, 3.0]
     spectrum = elastic_response_spectrum(t, ag, periods, damping_ratio=0.02)
     for i, period in enumerate(periods):
-        r = integrate_sdof(t, ag, natural_period_s=period, damping_ratio=0.02)
-        assert spectrum.sd_m[i] == np.max(np.abs(r.relative_displacement_m))
-        assert spectrum.sa_m_s2[i] == np.max(np.abs(r.absolute_acceleration_m_s2))
+        # Direct integration on a fine grid, followed by zero forcing.
+        fine = np.linspace(0, t[-1], (len(t)-1)*32+1)
+        r = integrate_sdof(fine, np.interp(fine, t, ag), natural_period_s=period, damping_ratio=.02)
+        tail = integrate_sdof(np.linspace(0, period, 1025), np.zeros(1025),
+                              natural_period_s=period, damping_ratio=.02,
+                              initial_displacement_m=r.relative_displacement_m[-1],
+                              initial_velocity_m_s=r.relative_velocity_m_s[-1])
+        for peak, attr in [(spectrum.sd_m[i], "relative_displacement_m"),
+                           (spectrum.sa_m_s2[i], "absolute_acceleration_m_s2")]:
+            expected = max(np.max(np.abs(getattr(x, attr))) for x in (r, tail))
+            assert peak == pytest.approx(expected, rel=5e-4)
 
 
 @pytest.mark.parametrize("periods", [[], [0.0], [-1.0], [math.nan]])
@@ -216,3 +224,21 @@ def test_bad_damping_is_refused(damping):
 def test_missing_column_is_refused():
     with pytest.raises((TypeError, ValueError)):
         housner_spectrum_intensity(_T, np.array([]))
+
+
+def test_free_peak_after_half_sine():
+    t = .01 * np.arange(11)
+    s = elastic_response_spectrum(t, np.sin(10*np.pi*t), [1], damping_ratio=0)
+    # Each interior sample contributes a triangular pulse. Its Fourier
+    # amplitude at 1 Hz is dt*sinc(dt)^2 times the sample value.
+    phasor = np.sum(np.sin(10*np.pi*t) * np.exp(2j*np.pi*t))
+    expected = 2*np.pi * .01 * np.sinc(.01)**2 * abs(phasor)
+    assert s.psa_m_s2[0] == pytest.approx(expected, rel=1e-4)
+    assert s.sa_m_s2[0] == pytest.approx(s.psa_m_s2[0])
+
+
+def test_resonant_damped_ramp():
+    t = .01 * np.arange(401)
+    s = elastic_response_spectrum(t, np.sin(20*np.pi*t), [.1])
+    # Ramp particular solution -ag/w² + 2*zeta*ag'/w³ plus free response.
+    assert s.psa_m_s2[0] == pytest.approx(9.675279, rel=.001)

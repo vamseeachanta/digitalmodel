@@ -217,7 +217,8 @@ def create_output_path(
     input_path: Path,
     output_dir: Path,
     new_suffix: str,
-    preserve_structure: bool = False
+    preserve_structure: bool = False,
+    *, input_root: Optional[Path] = None
 ) -> Path:
     """
     Create output path based on input path.
@@ -227,6 +228,8 @@ def create_output_path(
         output_dir: Output directory
         new_suffix: New file suffix/extension
         preserve_structure: Preserve directory structure
+        input_root: Base for preserved paths. Defaults to the current directory
+            for relative inputs and the source parent for absolute inputs.
 
     Returns:
         Output file path
@@ -237,13 +240,25 @@ def create_output_path(
     if not new_suffix.startswith('.'):
         new_suffix = f".{new_suffix}"
 
-    if preserve_structure and input_path.parent != Path('.'):
-        # Recreate directory structure
-        relative_dir = input_path.parent
-        output_subdir = output_dir / relative_dir
-        output_subdir.mkdir(parents=True, exist_ok=True)
-        return output_subdir / f"{input_path.stem}{new_suffix}"
-    else:
-        # Flat output directory
-        output_dir.mkdir(parents=True, exist_ok=True)
-        return output_dir / f"{input_path.stem}{new_suffix}"
+    relative = Path()
+    if preserve_structure:
+        root = input_root or (input_path.parent if input_path.is_absolute() else Path.cwd())
+        relative = input_path.resolve().parent.relative_to(Path(root).resolve())
+    destination = output_dir / relative / f"{input_path.stem}{new_suffix}"
+    if not destination.resolve().is_relative_to(output_dir.resolve()):
+        raise ValueError("destination outside output directory")
+    if (destination.resolve() == input_path.resolve()
+            or (input_path.exists() and destination.exists() and destination.samefile(input_path))):
+        raise ValueError("destination would overwrite source")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    return destination
+
+
+def check_batch_destinations(files, output_dir, suffix):
+    """Reject ambiguous flat outputs before starting any work."""
+    seen = set()
+    for source in files:
+        path = create_output_path(source, output_dir, suffix).resolve()
+        if path in seen:
+            raise ValueError(f"duplicate batch destination: {path.name}")
+        seen.add(path)

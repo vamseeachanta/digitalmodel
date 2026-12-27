@@ -32,6 +32,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
+
 
 @dataclass(frozen=True)
 class SDOFResult:
@@ -48,6 +50,29 @@ class SDOFResult:
     relative_velocity_m_s: np.ndarray
     relative_acceleration_m_s2: np.ndarray
     absolute_acceleration_m_s2: np.ndarray
+
+
+def _ramp_step(stiffness, damping, influence, h):
+    """Compose Newmark steps for a linear ramp without storing the fine grid.
+
+    For state (u, v, ag, slope), trapezoidal integration of z' = A z
+    gives (I - dt A/2)^-1 (I + dt A/2). At h=T/10, 32 subdivisions
+    reduce the relative phase error from 3% to 0.0033%.
+    """
+    n = len(influence)
+    system = np.zeros((2*n + 2, 2*n + 2))
+    system[:n, n:2*n] = np.eye(n)
+    system[n:2*n, :n] = -stiffness
+    system[n:2*n, n:2*n] = -damping
+    system[n:2*n, -2] = -influence
+    system[-2, -1] = 1
+    half = system * (h / 64)
+    eye = np.eye(len(system))
+    # Compose increments to avoid cancellation at static equilibrium.
+    delta = np.linalg.solve(eye - half, 2 * half)
+    for _ in range(5):  # 2**5 = 32 substeps
+        delta = 2 * delta + delta @ delta
+    return (eye + delta)[:-2]
 
 
 def integrate_sdof(
@@ -92,8 +117,8 @@ def integrate_sdof(
     """
     if method != "average_acceleration":
         raise ValueError("method must be average_acceleration")
-    time = np.array(time_s, dtype=float, copy=True)
-    ground = np.array(ground_acceleration_m_s2, dtype=float, copy=True)
+    time = finite_values("time_s", time_s).copy()
+    ground = finite_values("ground_acceleration_m_s2", ground_acceleration_m_s2).copy()
     if time.ndim != 1 or ground.ndim != 1:
         raise ValueError("time_s and ground_acceleration_m_s2 must be one-dimensional")
     if time.size != ground.size:
@@ -128,32 +153,17 @@ def integrate_sdof(
 
     u = np.empty_like(time)
     v = np.empty_like(time)
-    a = np.empty_like(time)
     u[0], v[0] = u0, v0
     h = steps[0]
-    gamma = 1.0 / 2.0  # Endpoint averaging, derived above.
-    beta = gamma * gamma  # Two endpoint averages, derived above.
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             w = 2.0 * np.pi / period
-            stiffness_per_mass = w * w
-            damping_per_mass = 2.0 * damping * w
-            a[0] = -ground[0] - damping_per_mass * v0 - stiffness_per_mass * u0
-            displacement_weight = beta * h * h
-            velocity_weight = gamma * h
-            denominator = (
-                1.0 + damping_per_mass * velocity_weight
-                + stiffness_per_mass * displacement_weight
-            )
+            k, c = w*w, 2.0*damping*w
+            step = _ramp_step(k, c, np.ones(1), h)
             for i in range(1, time.size):
-                u_pred = u[i - 1] + h * v[i - 1] + (gamma - beta) * h * h * a[i - 1]
-                v_pred = v[i - 1] + (1.0 - gamma) * h * a[i - 1]
-                a[i] = (
-                    -ground[i] - damping_per_mass * v_pred
-                    - stiffness_per_mass * u_pred
-                ) / denominator
-                u[i] = u_pred + displacement_weight * a[i]
-                v[i] = v_pred + velocity_weight * a[i]
+                slope = (ground[i] - ground[i-1]) / h
+                u[i], v[i] = step @ (u[i-1], v[i-1], ground[i-1], slope)
+            a = -ground - c*v - k*u
             absolute = a + ground
     except (FloatingPointError, OverflowError) as exc:
         raise ValueError(

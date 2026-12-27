@@ -6,7 +6,7 @@ import pytest
 
 from digitalmodel.engine import engine
 from digitalmodel.reporting import ProvenanceError
-from digitalmodel.seismic.readers.ascii import AccelerogramRecord
+from digitalmodel.seismic.readers.ascii import AccelerogramRecord, read_ascii_accelerogram
 from digitalmodel.seismic.response_spectrum.calculations import compute_kinematics
 from digitalmodel.seismic.response_spectrum.render import render_report
 from digitalmodel.seismic.response_spectrum.workflow import router
@@ -128,3 +128,26 @@ default:
     assert cfg["response_spectrum"]["summary"]["pga_m_s2"] == pytest.approx(1.0)
     assert (tmp_path / "results" / "input_timeseries.csv").exists()
     assert (tmp_path / "results" / "input_report.html").exists()
+
+
+FIXTURE = Path(__file__).parent / "fixtures/single_column_dt_header.asc"
+
+
+def test_router_preserves_input(tmp_path):
+    record = tmp_path / "quake_timeseries.csv"
+    record.write_bytes(FIXTURE.read_bytes())
+    with pytest.raises(ValueError, match="overwrite"):
+        router({"_config_file_path": tmp_path / "quake.yml",
+                "response_spectrum": {"record": {"file": record.name}, "output_dir": "."}})
+    assert record.read_bytes() == FIXTURE.read_bytes()
+
+
+def test_logical_interval_override():
+    with pytest.raises((ValueError, TypeError)):
+        read_ascii_accelerogram(FIXTURE, dt_s=True)
+
+
+@pytest.mark.parametrize("baseline", [{"samples": 2.9}, {"method": "poly", "order": -.5}])
+def test_fractional_baseline_parameters(baseline):
+    with pytest.raises(ValueError, match="integer"):
+        compute_kinematics(read_ascii_accelerogram(FIXTURE), baseline=baseline)

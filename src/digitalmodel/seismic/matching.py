@@ -30,12 +30,11 @@ the record taken as linear between samples, integrated exactly: with the
 state z = (u, u', ag, ag'), z' = M z is linear with constant coefficients
 over each step h, so z(t + h) = expm(M h) z(t). That gives
 (u, u')[k+1] = A (u, u')[k] + B0 ag[k] + B1 ag[k+1], from rest at the first
-sample. The Newmark average-acceleration step of
-:func:`digitalmodel.seismic.sdof.integrate_sdof` shifts the period by about
-3 % at h = T/10, more than the half-bandwidth of a lightly damped
-oscillator, so matching its PSA would leave the record's true PSA off by
-far more than tolerance_ln. The peak is taken at the samples, as in
-:func:`digitalmodel.seismic.spectrum.elastic_response_spectrum`; between
+sample. A single average-acceleration step per interval would shift
+the period by about 3 % at h = T/10, more than the half-bandwidth of
+a lightly damped oscillator. The linear solver now uses substeps.
+Matching uses only the recorded sample times.
+The elastic spectrum also searches free vibration and between samples. Between
 samples the response can peak higher (about 5 % at h = T/10 for a
 harmonic response; not a bound).
 """

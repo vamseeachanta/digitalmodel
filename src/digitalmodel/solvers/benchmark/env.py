@@ -106,7 +106,7 @@ def _proc_stat() -> list[tuple[int, int]]:
         if re.match(r"cpu\d+ ", line):
             values = [int(v) for v in line.split()[1:]]
             idle = values[3] + (values[4] if len(values) > 4 else 0)
-            rows.append((sum(values), idle))
+            rows.append((sum(values[:8]), idle))
     return rows
 
 

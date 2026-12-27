@@ -16,8 +16,8 @@ each step is monotone and piecewise linear in u[n+1]: the elastic trial is
 solved first, and if its force leaves the band the step is solved again on
 the bounding line fs = alpha*k*u +/- (1 - alpha)*fy, which is the exact
 root of that residual. Yield is detected at
-step ends only; the yield point is not located within a step, so the time
-step must be fine relative to T. The ductility demand is max|u| / uy.
+internal step ends. Loads vary linearly between samples. The ductility
+demand is max|u| / uy over all internal steps.
 
 Constant-ductility spectrum (Chopra, Dynamics of Structures, 4th ed., 2012,
 Chapter 7): for each period, u0 is the peak elastic deformation and the
@@ -130,39 +130,17 @@ def integrate_elastoplastic_sdof(
     if abs(u0) > uy:
         raise ValueError("initial_displacement_m must not exceed yield_displacement_m")
 
-    h = float(steps[0])
     w = 2.0 * np.pi / period
-    k = w * w  # stiffness per unit mass
-    c = 2.0 * zeta * w  # damping per unit mass
-    fy = k * uy  # yield force per unit mass
-    gamma, beta = 0.5, 0.25
-    # Effective stiffness of the inertia and damping terms in u[n+1].
-    a_eff = 1.0 / (beta * h * h) + c * gamma / (beta * h)
-
-    n = time.size
-    u, v, a = np.empty(n), np.empty(n), np.empty(n)
-    fs, up = np.empty(n), np.empty(n)
-    u[0], v[0], up[0] = u0, v0, 0.0
-    fs[0] = k * u0
-    a[0] = -ground[0] - c * v0 - fs[0]
-    for i in range(1, n):
-        u_pred = u[i - 1] + h * v[i - 1] + (0.5 - beta) * h * h * a[i - 1]
-        v_pred = v[i - 1] + (1.0 - gamma) * h * a[i - 1]
-        # Residual R(x) = a_eff*(x - u_pred) + c*v_pred + fs(x) + ag = 0.
-        rhs = -ground[i] - c * v_pred + a_eff * u_pred
-        plastic = up[i - 1]
-        x = (rhs + k * plastic) / (a_eff + k)
-        force = k * (x - plastic)
-        offset = force - alpha * k * x
-        if abs(offset) > (1.0 - alpha) * fy:
-            # On the bounding line fs = alpha*k*x + side*(1 - alpha)*fy.
-            side = (1.0 - alpha) * np.copysign(fy, offset)
-            x = (rhs - side) / (a_eff + alpha * k)
-            force = alpha * k * x + side
-            plastic = x - force / k
-        u[i], fs[i], up[i] = x, force, plastic
-        a[i] = (x - u_pred) / (beta * h * h)
-        v[i] = v_pred + gamma * h * a[i]
+    loads, h = _refine(ground, float(steps[0]), period)
+    u, v, a, fs, up = np.empty((5, time.size))
+    peak = _response(loads, h, w, zeta, uy, alpha, u0, v0, (u, v, a, fs, up))
+    if alpha == 1 or peak <= uy:
+        # Keep the linear limit identical to the public linear history.
+        linear = integrate_sdof(time, ground, natural_period_s=period, damping_ratio=zeta,
+                                initial_displacement_m=u0, initial_velocity_m_s=v0)
+        u, v, a = (linear.relative_displacement_m, linear.relative_velocity_m_s,
+                   linear.relative_acceleration_m_s2)
+        fs, up = w*w*u, np.zeros_like(u)
     if not (np.all(np.isfinite(u)) and np.all(np.isfinite(a))):
         raise ValueError("inputs exceed the floating-point range for SDOF response")
     return ElastoplasticResult(
@@ -173,8 +151,60 @@ def integrate_elastoplastic_sdof(
         absolute_acceleration_m_s2=a + ground,
         restoring_force_per_mass_m_s2=fs,
         plastic_displacement_m=up,
-        ductility_demand=float(np.max(np.abs(u)) / uy),
+        ductility_demand=float(peak / uy),
     )
+
+
+def _refine(ground, dt, period):
+    # Newmark advances 2 atan(w*h/2) per step. Limit accumulated phase
+    # lag to 0.01 rad using the upper bound (w*h)^3/12, and resolve yield.
+    angle = 2 * math.pi * dt / period
+    count = math.ceil(max(320 * dt / period, math.sqrt((len(ground)-1)*angle**3 / .12)))
+    if count > 4096:
+        raise ValueError("time step too coarse for converged inelastic response")
+    grid = np.arange((len(ground)-1)*count + 1) / count
+    return np.interp(grid, np.arange(len(ground)), ground).tolist(), dt / count
+
+
+def _response(loads, h, w, zeta, uy, alpha, x=0., v=0., history=None):
+    """Newmark return mapping for a scalar yield or a vector of scan candidates."""
+    k, c = w*w, 2*zeta*w
+    a_eff = 4 / h**2 + 2*c/h
+    half = (1-alpha)*k*uy
+    plastic = 0.
+    a = -loads[0] - c*v - k*x
+    peak = abs(x)
+    vector = isinstance(uy, np.ndarray)
+    if history is not None:
+        stride = (len(loads)-1) // (len(history[0])-1)
+        for row, value in zip(history, (x, v, a, k*x, plastic)):
+            row[0] = value
+    for i, load in enumerate(loads[1:], 1):
+        u_pred = x + h*v + .25*h*h*a
+        v_pred = v + .5*h*a
+        rhs = -load - c*v_pred + a_eff*u_pred
+        trial = (rhs + k*plastic) / (a_eff + k)
+        offset = k*((1-alpha)*trial - plastic)
+        # On yielding, solve again on the bounding line.
+        if vector:
+            x = np.where(abs(offset) > half,
+                         (rhs - np.copysign(half, offset)) / (a_eff + alpha*k), trial)
+            plastic = np.where(abs(offset) > half,
+                               (1-alpha)*x - np.copysign(half, offset)/k, plastic)
+            peak = np.maximum(peak, abs(x))
+        else:
+            x = trial
+            if abs(offset) > half:
+                x = (rhs - math.copysign(half, offset)) / (a_eff + alpha*k)
+                plastic = (1-alpha)*x - math.copysign(half, offset)/k
+            peak = max(peak, abs(x))
+        force = k*(x - plastic)
+        a = (-load - c*v_pred - force) / (1 + .5*h*c)
+        v = v_pred + .5*h*a
+        if history is not None and i % stride == 0:
+            for row, value in zip(history, (x, v, a, force, plastic)):
+                row[i // stride] = value
+    return peak
 
 
 @dataclass(frozen=True)
@@ -217,7 +247,7 @@ def constant_ductility_spectrum(
         damping_ratio: Finite fraction of critical damping, >= 0.
         min_strength_ratio: Lowest fybar scanned, in (0, 1).
         grid_points: Integer scan points from 1 down to min_strength_ratio,
-            at least 2.
+            at least 2. The refined scan uses at least 1191 points.
         post_yield_stiffness_ratio: alpha in [0, 1], as
             integrate_elastoplastic_sdof; 0 is elastoplastic.
 
@@ -254,23 +284,20 @@ def constant_ductility_spectrum(
                 f"time step {dt:g} s exceeds T/10 for the shortest period "
                 f"{periods.min():g} s"
             )
-    grid = np.geomspace(1.0, low, int(grid_points))
+    # Refine each default log interval tenfold before accepting a bracket.
+    grid = np.geomspace(1.0, low, max(1191, int(grid_points)))
+    ground = finite_values("ground_acceleration_m_s2", ground_acceleration_m_s2)
     out = np.empty((5, periods.size))
     for j, period in enumerate(periods):
-        elastic = integrate_sdof(
-            time_s, ground_acceleration_m_s2,
-            natural_period_s=float(period), damping_ratio=zeta,
-        )
-        u0 = float(np.max(np.abs(elastic.relative_displacement_m)))
+        integrate_sdof(time, ground, natural_period_s=float(period), damping_ratio=zeta)
+        loads, h = _refine(ground, dt, float(period))
+        w = 2 * math.pi / float(period)
+        u0 = _response(loads, h, w, zeta, math.inf, 0.)
         if not u0 > 0.0:
             raise ValueError(f"elastic response is zero at period {period:g} s")
 
         def demand(ratio: float) -> float:
-            return integrate_elastoplastic_sdof(
-                time_s, ground_acceleration_m_s2, natural_period_s=float(period),
-                yield_displacement_m=ratio * u0, damping_ratio=zeta,
-                post_yield_stiffness_ratio=alpha,
-            ).ductility_demand
+            return _response(loads, h, w, zeta, ratio*u0, alpha) / (ratio*u0)
 
         def reached(value: float) -> bool:
             return value >= mu or math.isclose(value, mu, rel_tol=1e-9)
@@ -278,18 +305,17 @@ def constant_ductility_spectrum(
         if mu == 1.0:
             ratio, achieved = 1.0, demand(1.0)
         else:
-            hi, lo, found = 1.0, None, None
-            for ratio in grid[1:]:
-                value = demand(float(ratio))
-                if reached(value):
-                    lo, found = float(ratio), value
-                    break
-                hi = float(ratio)
-            if lo is None:
+            strengths = grid * u0
+            demands = _response(loads, h, w, zeta, strengths, alpha) / strengths
+            crossings = np.flatnonzero(demands[1:] >= mu*(1-1e-9))
+            if not crossings.size:
                 raise ValueError(
                     f"target_ductility {mu:g} not reached at period {period:g} s "
                     f"down to strength ratio {low:g}"
                 )
+            index = int(crossings[0])
+            hi, lo = float(grid[index]), float(grid[index+1])
+            found = demand(lo)
             for _ in range(60):  # invariant: demand(lo) >= mu > demand(hi)
                 if hi - lo <= 1e-10 * hi:
                     break

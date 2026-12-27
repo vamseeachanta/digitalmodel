@@ -33,6 +33,9 @@ def router(cfg: dict) -> dict:
     stem = _input_stem(cfg)
     timeseries_csv = output_dir / f"{stem}_timeseries.csv"
     report_html = output_dir / f"{stem}_report.html"
+    for destination in (timeseries_csv, report_html):
+        if destination.exists() and destination.samefile(record_path):
+            raise ValueError("response output would overwrite the input record")
     _write_timeseries(timeseries_csv, result.timeseries)
     render_report(
         result,

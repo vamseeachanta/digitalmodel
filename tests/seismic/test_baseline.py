@@ -2,6 +2,8 @@ import numpy as np
 import pytest
 
 from digitalmodel.seismic.baseline import polynomial_detrend, pre_event_mean
+from digitalmodel.seismic.sdof import integrate_sdof
+from digitalmodel.seismic.spectrum import elastic_response_spectrum
 
 
 def test_pre_event_mean_removes_mean_of_initial_samples():
@@ -140,3 +142,27 @@ def test_pre_event_mean_accepts_other_numpy_integer_widths(samples):
 
     assert offset_m_s2 == pytest.approx(7.0 / 3.0)
     np.testing.assert_allclose(corrected, [-4.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, 5.0 / 3.0])
+
+
+def test_epoch_quadratic():
+    t = np.arange(5)
+    residual, _ = polynomial_detrend(1700000000 + t, .01 * t**2, order=2)
+    np.testing.assert_allclose(residual, 0, atol=1e-14)
+
+
+@pytest.mark.parametrize("bad", [[0, True, 2], [0, "1", 2],
+                                 np.ma.array([0, 6, 2], mask=[0, 1, 0])])
+@pytest.mark.parametrize("operation", [
+    lambda a: pre_event_mean(a, samples=2),
+    lambda a: polynomial_detrend([0, 1, 2], a, order=1),
+    lambda a: integrate_sdof([0, .01, .02], a, natural_period_s=1),
+    lambda a: elastic_response_spectrum([0, .01, .02], a, [1]),
+])
+def test_nonphysical_samples(bad, operation):
+    with pytest.raises((TypeError, ValueError)):
+        operation(bad)
+
+
+def test_no_column_broadcast():
+    with pytest.raises(ValueError):
+        polynomial_detrend([0, .01, .02], np.arange(3)[:, None], order=1)
