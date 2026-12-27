@@ -18375,89 +18375,89 @@ families:
     body_sha256: 6d4c527c0e9e6e28d90569bea666a57a23be03d2b9daabfeb69124763283e501
   - path: &a50abdc887a src/digitalmodel/fatigue/sn_library_api.py
     symbol: _record_to_curve_info
-    line: 152
+    line: 153
     kind: function
     what: *a0b83b0ff16
     signals: *ae576e525ff
     relation: independent
     module: &a68f72d9dd6 fatigue/sn_library_api.py
-    file_sha256: 0bc85f6b6eb23f4a29845e1ecef79e0dcaf0531efef161bf42051d3412b57a21
+    file_sha256: 6e73414edc6365f14bc46972cb7a78b70932b915e1afc74fe9cd7c234b5c9cd5
     body_sha256: 11843e7f6e1fe1b9ad1b1869a71a39affb00d49a49dcc3ddabd14aff44c57ed5
   - path: *a50abdc887a
     symbol: _record_to_sncurve
-    line: 164
+    line: 165
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: *a68f72d9dd6
-    file_sha256: 0bc85f6b6eb23f4a29845e1ecef79e0dcaf0531efef161bf42051d3412b57a21
+    file_sha256: 6e73414edc6365f14bc46972cb7a78b70932b915e1afc74fe9cd7c234b5c9cd5
     body_sha256: 23d297d84efc4e1ce37a753d67b543c4242de659d367a98f0da6a23e24fa94ac
   - path: *a50abdc887a
     symbol: get_curve
-    line: 217
+    line: 218
     kind: function
     what: *a0b83b0ff16
     signals: *a3c15e3ae40
     relation: wrapper
     module: *a68f72d9dd6
-    file_sha256: 0bc85f6b6eb23f4a29845e1ecef79e0dcaf0531efef161bf42051d3412b57a21
+    file_sha256: 6e73414edc6365f14bc46972cb7a78b70932b915e1afc74fe9cd7c234b5c9cd5
     delegates_to:
     - {path: *a50abdc887a, symbol: _record_to_sncurve}
     body_sha256: 30d59a89634906d1115a2de61e812cfeb1069357351ab6cba16333e2055ea5bd
   - path: *a50abdc887a
     symbol: calculate_endurance
-    line: 245
+    line: 246
     kind: function
     what: *a0b83b0ff16
     signals: *ae576e525ff
     relation: wrapper
     module: *a68f72d9dd6
-    file_sha256: 0bc85f6b6eb23f4a29845e1ecef79e0dcaf0531efef161bf42051d3412b57a21
+    file_sha256: 6e73414edc6365f14bc46972cb7a78b70932b915e1afc74fe9cd7c234b5c9cd5
     delegates_to:
     - *a1d49ca139d
     - *aded205a9b2
-    body_sha256: 123e38748b987d46d0cd7cb971646c7aebb7a701f3edf02ac39ea47694965e46
+    body_sha256: 0a4acbd4ef3a03053c72510c57987e82753e6ba2b5e455c5807ef0b782f0c29d
   - path: &ad11d124780 src/digitalmodel/fatigue/spectral_fatigue.py
     symbol: wirsching_light_damage
-    line: 210
+    line: 215
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: &a7a3f1a7cda fatigue/spectral_fatigue.py
-    file_sha256: 8798b3bc1d747cef7e2bca05b54ba409d3e2cc750bd24b0622f91e710ff8ce11
+    file_sha256: f4556173872c867fbdd8154d128300e59cb3d53b4cfe9ee800f2bf9e74605543
     body_sha256: d92ee3cabad5bc4cbf0bafab0db331e7fb84ab8c14d04bcea4e39123de0acef8
   - path: *ad11d124780
     symbol: benasciutti_tovo_damage
-    line: 471
+    line: 480
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a7a3f1a7cda
-    file_sha256: 8798b3bc1d747cef7e2bca05b54ba409d3e2cc750bd24b0622f91e710ff8ce11
-    body_sha256: 96cde090e81b02129a706f9ccb911a80c8442eab308738a79d0b156a19696b38
+    file_sha256: f4556173872c867fbdd8154d128300e59cb3d53b4cfe9ee800f2bf9e74605543
+    body_sha256: a771771cde5dfdc18d43d429baae24679a005ebb23859912d172e81eb9706197
   - path: &ac6d1c5fd7c src/digitalmodel/fatigue/weld_fatigue_quickcheck.py
     symbol: weld_fatigue_quickcheck
-    line: 122
+    line: 124
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: &ae93ee4f975 fatigue/weld_fatigue_quickcheck.py
-    file_sha256: e50ba2c6226503fd8367e3695f59929ec43628fbd81a72f0041b8d1ef8727f18
+    file_sha256: 172a6bb04168a1d8d92af9df1fb37be5e66623da957bed7e7bb620bdac22b281
     delegates_to: *a7bd168c4db
-    body_sha256: bf6fd098f522da9bc491d5a402bf7a727d92b7725fe5642ebc50daec084d386f
+    body_sha256: e9736e11ea2ca94788836c68991d2e467083020dbb24a075c964828f6ba6a499
   - path: *ac6d1c5fd7c
     symbol: main
-    line: 461
+    line: 464
     kind: function
     what: *a0b83b0ff16
     signals: *a3c15e3ae40
     relation: independent
     module: *ae93ee4f975
-    file_sha256: e50ba2c6226503fd8367e3695f59929ec43628fbd81a72f0041b8d1ef8727f18
+    file_sha256: 172a6bb04168a1d8d92af9df1fb37be5e66623da957bed7e7bb620bdac22b281
     body_sha256: d38592a3dc9c534015acee0ad79e6e65edf84fbaf1f7f2b9815bcbbda92fcca7
   - path: &acd2dffa523 src/digitalmodel/fatigue/woehler_fitting.py
     symbol: generate_test_data
@@ -18467,27 +18467,27 @@ families:
     signals: *a811d300025
     relation: independent
     module: &af3ae234e58 fatigue/woehler_fitting.py
-    file_sha256: 9f08df6e1722d78959372a9ab1704fc762f31b8d2a4829d6c49a7393f6330149
+    file_sha256: 3b8bc1532bdc20d251810ec321a0364e4656030dda1e6fdd6b16098cc57cf794
     body_sha256: 8fd35cd1622bbde0a154b830795bac4aa7eec4cf4fc7dc35ea5c171b1b71cf17
   - path: *acd2dffa523
     symbol: _fallback_log_regression
-    line: 137
+    line: 141
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *af3ae234e58
-    file_sha256: 9f08df6e1722d78959372a9ab1704fc762f31b8d2a4829d6c49a7393f6330149
+    file_sha256: 3b8bc1532bdc20d251810ec321a0364e4656030dda1e6fdd6b16098cc57cf794
     body_sha256: d6a1be1e8880e994f03510291ff8dfb4be3ab5f5e8c7c9282aa1a300c2ad3ef9
   - path: *ab060f7218d
     symbol: router
-    line: 16
+    line: 17
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: caller
     module: fatigue/workflow.py
-    file_sha256: 02353ca175662228c4558622e420a6a4ac7b35361aeea34f866a15b623bc517c
+    file_sha256: d20d00e1db867c1cb51c8acfae0f2655cbf4c0acbf85ca09d3d73be470a5392b
     delegates_to:
     - &a9e21bf1c23 {path: *a50abdc887a, symbol: calculate_endurance}
     - &a6cb9e948d2 {path: *a50abdc887a, symbol: get_curve}
@@ -18499,55 +18499,55 @@ families:
     body_sha256: 74087419b8eb9443bcca7c444bb9f7b7cd19a399a5f2be9d78308bb032037965
   - path: *ab060f7218d
     symbol: _curve_ids
-    line: 43
+    line: 44
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: fatigue/workflow.py
-    file_sha256: 02353ca175662228c4558622e420a6a4ac7b35361aeea34f866a15b623bc517c
+    file_sha256: d20d00e1db867c1cb51c8acfae0f2655cbf4c0acbf85ca09d3d73be470a5392b
     body_sha256: e123ea650305389259ef673bb9718de4e18d5c01190d76df971d9e4ce28e6590
   - path: *ab060f7218d
     symbol: _stress_ranges
-    line: 58
+    line: 59
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: fatigue/workflow.py
-    file_sha256: 02353ca175662228c4558622e420a6a4ac7b35361aeea34f866a15b623bc517c
-    body_sha256: 564802b1500e841c931427c1a57aa3beb320e846d12f933ff801f81b5b1e6132
+    file_sha256: d20d00e1db867c1cb51c8acfae0f2655cbf4c0acbf85ca09d3d73be470a5392b
+    body_sha256: 8740116102da4d88b7dc9ca831c17e98a17772b425a8943112d049798d25947d
   - path: *ab060f7218d
     symbol: _curve_summary
-    line: 99
+    line: 100
     kind: function
     what: *a0b83b0ff16
     signals: *ae576e525ff
     relation: independent
     module: fatigue/workflow.py
-    file_sha256: 02353ca175662228c4558622e420a6a4ac7b35361aeea34f866a15b623bc517c
+    file_sha256: d20d00e1db867c1cb51c8acfae0f2655cbf4c0acbf85ca09d3d73be470a5392b
     body_sha256: 9643d59e9a1e1c7e868d22bab33ab992e82238177a876c14a5a3d6b08623e81f
   - path: *ab060f7218d
     symbol: _curve_csv_path
-    line: 114
+    line: 115
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: fatigue/workflow.py
-    file_sha256: 02353ca175662228c4558622e420a6a4ac7b35361aeea34f866a15b623bc517c
+    file_sha256: d20d00e1db867c1cb51c8acfae0f2655cbf4c0acbf85ca09d3d73be470a5392b
     delegates_to:
     - {path: *ab060f7218d, symbol: _input_stem}
     body_sha256: fd07079d8a9336b59ecc3ccf0cb73fda5aeaacdf79966f8a82be7a23707ca289
   - path: *ab060f7218d
     symbol: _input_stem
-    line: 131
+    line: 132
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: fatigue/workflow.py
-    file_sha256: 02353ca175662228c4558622e420a6a4ac7b35361aeea34f866a15b623bc517c
+    file_sha256: d20d00e1db867c1cb51c8acfae0f2655cbf4c0acbf85ca09d3d73be470a5392b
     body_sha256: b802be526d534cb545d9d40b39a953a9fc88a13477e2b78b97b1c776314124e9
   - path: &a960bb4a7b2 src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis.py
     symbol: FatigueAnalysis.router
@@ -27363,92 +27363,92 @@ families:
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: stress_reduction_factor
-    line: 81
+    line: 82
     kind: function
     what: Evaluates the existing depth-dependent stress-reduction approximation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    file_sha256: 548684cd3f5a76e8fb3f4cbb8d0d5e1cca7d421cfe1b7439c2961917855f04cd
     body_sha256: 8d57325e379ecbb7bec60e3c033a52563ffe842e48948f5a020e2c663cfba457
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: magnitude_scaling_factor
-    line: 94
+    line: 95
     kind: function
     what: Evaluates the existing earthquake magnitude adjustment.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    file_sha256: 548684cd3f5a76e8fb3f4cbb8d0d5e1cca7d421cfe1b7439c2961917855f04cd
     body_sha256: db61b8af69733c32d26979c3bc9a309dac9b6584c4c5aa71e20afc98546d68eb
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_stress_ratio
-    line: 100
+    line: 101
     kind: function
     what: Calculates earthquake-induced cyclic stress ratio.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    file_sha256: 548684cd3f5a76e8fb3f4cbb8d0d5e1cca7d421cfe1b7439c2961917855f04cd
     body_sha256: 9e0ab8ee091dc3bd5a0d13313482c9237417d3a656a38ce1d7775a634d0b1e7f
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_resistance_ratio_75
-    line: 112
+    line: 113
     kind: function
     what: Evaluates the stored penetration-resistance correlation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    file_sha256: 548684cd3f5a76e8fb3f4cbb8d0d5e1cca7d421cfe1b7439c2961917855f04cd
     body_sha256: 9056f93621a077c2bc2478d8fe9c4aabd03d67c15f90f4a4d63e78183f9dad1e
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: assess_liquefaction
-    line: 125
+    line: 126
     kind: function
     what: Screens soil layers using cyclic resistance and demand.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
-    body_sha256: aa523a794b6174093cf10a759933c763a840a6dbc010199a34fbd25455558c4d
+    file_sha256: 548684cd3f5a76e8fb3f4cbb8d0d5e1cca7d421cfe1b7439c2961917855f04cd
+    body_sha256: d613d53fa81417d7e493c473d8259b312152b29b5239abb7b382e628038fdab0
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: AnchorCapacityWorkflow.router
-    line: 51
+    line: 52
     kind: function
     what: Routes anchor-capacity configuration to pure calculators.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
-    body_sha256: 1b71a8cb44843bba91351a52ded6c7c0f45b1bb5bd2074c2a5abfd843c4ad6c2
+    file_sha256: feaed41c304757519735643f26f7a3b8ecf742c722b1769399ed73b498851cc1
+    body_sha256: 68df214b4918599cf80211d62a8b74ae1f91ab3ff0f3c292b88abb2647c91fdf
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: PileCapacityWorkflow.router
-    line: 130
+    line: 131
     kind: function
     what: Routes pile-capacity configuration to pure calculators.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
-    body_sha256: 74fa2ae179af3378fb270a127e1f5190521c3f5d3227f753b60a3e1de57279c4
+    file_sha256: feaed41c304757519735643f26f7a3b8ecf742c722b1769399ed73b498851cc1
+    body_sha256: af496b5a3de56feb77200ff4531633e54bf5fe88f95f7cfc64e0a11f4cbefd13
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: MudmatBearingCapacityWorkflow.router
-    line: 230
+    line: 235
     kind: function
     what: Routes foundation-capacity configuration to the mudmat calculator.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
+    file_sha256: feaed41c304757519735643f26f7a3b8ecf742c722b1769399ed73b498851cc1
     body_sha256: b0a1864b4df1809a23f1e2b9c3ed7babc740f92ddb84f13a5e5227719c466a47
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: LiquefactionWorkflow.router
-    line: 331
+    line: 336
     kind: function
     what: Routes soil-layer configuration to liquefaction screening.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
+    file_sha256: feaed41c304757519735643f26f7a3b8ecf742c722b1769399ed73b498851cc1
     body_sha256: a7cdb4964fe9897a0a3b0131184f4fd3eea6b1b2ddb826395b870c0264dc71e2
     signals: []
   - path: src/digitalmodel/geotechnical/workflow.py
@@ -27565,12 +27565,12 @@ families:
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: ScourWorkflow.router
-    line: 194
+    line: 199
     kind: function
     what: Routes configuration to pipeline and monopile scour calculators and records results.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 91cdb6225ca304a92644550c4d835f2d9ac788e0747dc595af2a17a7113aa921
+    file_sha256: feaed41c304757519735643f26f7a3b8ecf742c722b1769399ed73b498851cc1
     body_sha256: 327c48b3d1dca144be65f4fb3ee8b343e68f5cd3ff31d4133a1f56924ef345f3
     signals: []
   identical_groups: []
@@ -29906,12 +29906,12 @@ rejected_candidates:
   families: *adde808aa94
 - path: *a50abdc887a
   symbol: SNCurve
-  line: 73
+  line: 74
   reason: *a0957e52299
   families: *adde808aa94
 - path: *ab060f7218d
   symbol: _validate_environment
-  line: 88
+  line: 89
   families: *adde808aa94
   reason: *aa4e066eaf8
 - path: src/digitalmodel/field_development/screening.py
@@ -37563,31 +37563,31 @@ rejected_candidates:
   reason: Compares a supplied capacity-to-demand ratio with a supplied criterion; no soil or anchor capacity is calculated.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: AnchorCapacityWorkflow
-  line: 48
+  line: 49
   families:
   - geotechnics
   reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: PileCapacityWorkflow
-  line: 127
+  line: 128
   families:
   - geotechnics
   reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: MudmatBearingCapacityWorkflow
-  line: 227
+  line: 232
   families:
   - geotechnics
   reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: LiquefactionWorkflow
-  line: 328
+  line: 333
   families:
   - geotechnics
   reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: LiquefactionResult
-  line: 68
+  line: 69
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
@@ -37629,7 +37629,7 @@ rejected_candidates:
   reason: Configuration adapter that calls mapped capacity functions and writes a summary; no separate method is implemented.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: ScourWorkflow
-  line: 191
+  line: 196
   families:
   - scour
   reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
@@ -43819,7 +43819,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ab060f7218d
   symbol: _validate_environment
-  line: 88
+  line: 89
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -43917,7 +43917,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/gravity_anchor_sliding.py
   symbol: undrained_sliding_resistance
-  line: 164
+  line: 171
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -49783,7 +49783,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad11d124780
   symbol: compute_spectral_moments
-  line: 118
+  line: 120
   families:
   - wave-spectra
   disposition: needs_review
@@ -50350,7 +50350,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ab060f7218d
   symbol: _csv_cycles_value
-  line: 145
+  line: 146
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -50364,14 +50364,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: cyclic_stress_ratio
-  line: 100
+  line: 101
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: cyclic_resistance_ratio_75
-  line: 112
+  line: 113
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51337,7 +51337,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/fatigue/weld_classification.py
   symbol: c203_class_for_gusset_length
-  line: 265
+  line: 274
   families:
   - *a71442a175b
   disposition: needs_review
@@ -54487,7 +54487,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: _resolve_dir
-  line: 16
+  line: 17
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -54508,14 +54508,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: _band_solve
-  line: 501
+  line: 504
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: solve_lateral_pile
-  line: 530
+  line: 533
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -59100,42 +59100,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/crosscheck.py
   symbol: LateralCase
-  line: 117
+  line: 120
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/crosscheck.py
   symbol: LateralHeadResult
-  line: 144
+  line: 146
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/crosscheck.py
   symbol: ours_lateral_head
-  line: 155
+  line: 157
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/crosscheck.py
   symbol: openpile_lateral_head
-  line: 231
+  line: 233
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/gravity_anchor_sliding.py
   symbol: submerged_weight
-  line: 115
+  line: 118
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/lateral_pile_cases.py
   symbol: run_lateral_pile_case
-  line: 604
+  line: 887
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59177,14 +59177,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: LateralPileResult
-  line: 474
+  line: 477
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: solve_lateral_pile
-  line: 530
+  line: 533
   families:
   - *a07dc977c19
   disposition: needs_review
