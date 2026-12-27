@@ -52,6 +52,32 @@ def row():
     return {r["id"]: r for r in load_wave_scatter()}[ROW]
 
 
+@pytest.mark.parametrize("year, pair, reason", [
+    (2024, "1,8", "2023"),
+    (2023, ",8", "valid"),
+    (2023, "1,", "valid"),
+])
+def test_cited_record_requires_2023_wave_pairs(tmp_path, year, pair, reason):
+    # Both extracts agree on the hour, even when the year is wrong.
+    stamp = f"{year}-01-01T00:00:00Z"
+    waves, direction = tmp_path / "waves.csv", tmp_path / "direction.csv"
+    waves.write_text(f"time_utc,wvht_m,dpd_s\n{stamp},{pair}\n")
+    direction.write_text(f"time_utc,mwd_deg\n{stamp},\n")
+    with pytest.raises(ValueError, match=reason):
+        build_record(waves, direction)
+
+
+@pytest.mark.parametrize("axis", [
+    "wave.hs_m", "wave.tp_s", "wave.hs_bin_m.0", "wave.tp_bin_s.1",
+    "occurrence.hours", "occurrence.probability", "occurrence.record_hours_valid",
+    "wave", "occurrence",
+])
+def test_matrix_preserves_measured_bin_and_occurrence(axis):
+    # The 544/8701 modal bin represents Hs 1.25 m and Tp 7.5 s only.
+    with pytest.raises(ValueError, match="measured"):
+        expand_matrix(ROW, {f"environment.{axis}": [5.0]}, min_probability=544 / 8701)
+
+
 def test_record_length_and_conservation(row):
     record = row["record"]
     assert record["record_hours"] == 8760  # 365 days x 24 h, 2023
