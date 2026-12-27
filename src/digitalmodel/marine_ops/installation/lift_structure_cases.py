@@ -212,16 +212,18 @@ def _water_depth(env: dict[str, Any]) -> float:
     after exponent text such as ``'5e2'`` is read as a number: ``WaterDepth``
     or else ``SeabedOriginDepth`` a finite real > 0 (``validate.positive``);
     ``SeabedSlope``, when present, a finite real (``validate.finite``) equal
-    to 0. Python and NumPy integers and floats are accepted. Booleans, NumPy
+    to 0 on either depth branch. Python and NumPy integers and floats are accepted. Booleans, NumPy
     booleans, masked entries, NaN, infinity, None, complex, ``timedelta``,
     ``datetime``, ``np.timedelta64``, ``np.datetime64`` and other text are
     refused with ``TypeError`` or ``ValueError``; a missing depth key raises
     ``KeyError``.
     """
-    if "WaterDepth" in env:
-        return validate.positive("WaterDepth", _yaml_number(env["WaterDepth"]))
+    # The slope is checked before the depth key is chosen, so a sloped or
+    # malformed seabed is refused on the WaterDepth branch too.
     if "SeabedSlope" in env and validate.finite("SeabedSlope", _yaml_number(env["SeabedSlope"])) != 0.0:
         raise ValueError("extract_row reads level seabeds only")
+    if "WaterDepth" in env:
+        return validate.positive("WaterDepth", _yaml_number(env["WaterDepth"]))
     return validate.positive("SeabedOriginDepth", _yaml_number(env["SeabedOriginDepth"]))
 
 

@@ -9,7 +9,8 @@
    z = 29.975, the cap's mid-height (includes/08_buoys.yml).
 2. ``_spar_fields`` refuses invalid cylinder data instead of returning a
    wrong value or crashing with ZeroDivisionError.
-3. ``_water_depth`` refuses a NaN, zero or negative depth.
+3. ``_water_depth`` refuses a NaN, zero or negative depth, and a nonzero or
+   malformed ``SeabedSlope`` whichever depth key is given.
 """
 
 from __future__ import annotations
@@ -232,14 +233,25 @@ def test_bad_depth_refused(key, value):
 
 @pytest.mark.parametrize("slope", [float("nan"), None, False, np.bool_(False), "0 deg",
                                    np.timedelta64(0, "s"), 1e-12], ids=repr)
-def test_bad_or_sloped_seabed_refused(slope):
-    with pytest.raises((TypeError, ValueError)):
-        lsc._water_depth({"SeabedSlope": slope, "SeabedOriginDepth": 500})
+@pytest.mark.parametrize("key", ["SeabedOriginDepth", "WaterDepth"])
+def test_bad_or_sloped_seabed_refused(slope, key):
+    with pytest.raises((TypeError, ValueError), match="SeabedSlope|level seabeds"):
+        lsc._water_depth({"SeabedSlope": slope, key: 500})
+
+
+@pytest.mark.parametrize("slope", [5, 5.0, np.int32(5), np.float64(-5.0)], ids=repr)
+@pytest.mark.parametrize("key", ["SeabedOriginDepth", "WaterDepth"])
+def test_nonzero_slope_refused_on_both_branches(slope, key):
+    # A 5 deg slope over 100 m upslope changes the depth by 100 * tan(5 deg)
+    # = 8.75 m, so a flat 100 m reading would be wrong.
+    with pytest.raises(ValueError, match="level seabeds"):
+        lsc._water_depth({key: 100, "SeabedSlope": slope})
 
 
 @pytest.mark.parametrize("env", [{"SeabedOriginDepth": np.int64(500)},
                                  {"SeabedSlope": np.int64(0), "SeabedOriginDepth": "5e2"},
-                                 {"WaterDepth": np.float32(500)}], ids=repr)
+                                 {"WaterDepth": np.float32(500)},
+                                 {"WaterDepth": np.int32(500), "SeabedSlope": 0.0}], ids=repr)
 def test_good_depth_accepted(env):
     depth = lsc._water_depth(env)
     assert depth == 500.0 and type(depth) is float
