@@ -517,7 +517,7 @@
       "extremes": {},
       "scatter_diagrams": [{"database": "wave_scatter", "record_id": "ndbc-44017-2015-2022"}],
       "current_profiles": [],
-      "not_established": "current profiles, extremes by return period (no public extreme table read; eight years of hourly waves do not establish them), a joint wind-wave record (the ISD wind years 2003 and 2004 and the wave years 2015 to 2022 do not overlap), transfer of the 48 m station waves to other water depths, the wind lease areas themselves",
+      "not_established": "current profiles, extremes by return period (no public extreme table read; eight years of hourly waves do not establish them), transfer of the 48 m station waves to other water depths, the wind lease areas themselves",
       "wind_resource": {
         "citation_id": "isd_996330_44017",
         "locator": "file data/regional_metocean/isd_996330_44017_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_44017_hourly.py; completeness table in sources.yml",
@@ -537,6 +537,35 @@
         "direction_sector_count": 12,
         "sector_frequencies": [0.0592, 0.0731, 0.0897, 0.0627, 0.0456, 0.0494, 0.0824, 0.1186, 0.1156, 0.104, 0.1144, 0.0853],
         "not_established": "hub-height or 10 m wind (anemometer height not established), turbulence intensity (hourly values only), extremes by return period (2 years of record), joint wind-wave distribution, 1991 to 2002 and 2008 (under 70 % of hours in the ISD files), 1993, 1995 to 2000 and 2005 to 2007 (no ISD file)"
+      },
+      "joint_wind_wave": {
+        "wind_citation_id": "ndbc_44017_stdmet_2015_2022_wind",
+        "wave_citation_id": "ndbc_44017_stdmet_2015_2022",
+        "wind_series_file": "data/regional_metocean/ndbc_44017_2015_2022_wind_hourly.csv.gz",
+        "wave_series_file": "data/wave_scatter/series/ndbc_44017_2015_2022_hourly.csv",
+        "pairing": "an hour counts when the wind extract holds WSPD and the wave extract holds WVHT for the same time_utc key; each extract keeps its own record nearest the top of the hour within 30 minutes (scripts/data/ndbc_stdmet_wind_hourly.py and ndbc_stdmet_wave_hourly.py), so the two records of a pair can be up to 60 minutes apart; the wind is from the NDBC stdmet files, not the ISD 2003-2004 record of wind_resource",
+        "wspd_edges_m_s": [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0],
+        "hs_edges_m": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0, 10.5, 11.0, 11.5, 12.0],
+        "joint_hours": 50328,
+        "wind_only_hours": 631,
+        "wave_only_hours": 7792,
+        "pearson_r": 0.6831,
+        "counts": [
+          [364, 1974, 809, 154, 58, 8, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [996, 5582, 2289, 516, 134, 30, 16, 7, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [663, 6786, 3296, 783, 250, 82, 26, 7, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [111, 3776, 3891, 1278, 424, 158, 53, 21, 8, 7, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [5, 985, 3250, 2105, 724, 256, 103, 43, 15, 8, 7, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 80, 1066, 1742, 975, 431, 128, 71, 12, 8, 6, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 2, 104, 641, 751, 451, 250, 107, 44, 28, 9, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 5, 51, 221, 221, 175, 168, 64, 19, 15, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 1, 3, 18, 59, 59, 74, 34, 12, 17, 7, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 2, 4, 16, 8, 22, 21, 12, 4, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 1, 0, 0, 3, 6, 1, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        ],
+        "not_established": "wind speed at 10 m or hub height (the bins are of the buoy WSPD; the anemometer height of the 2015-2022 deployments is not established), wind-sea and swell separation (WVHT is the total Hs), joint Hs-Tp-wind or directional joint tables, and a fitted joint model or contours; the 631 wind-only and 7,792 wave-only hours are not counted; WSPD covers 1,414 hours in 2017, 4,757 in 2020 and 5,556 in 2019, so those years weigh less than the others"
       }
     },
     {
