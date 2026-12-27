@@ -42,6 +42,6 @@ Comparators of the OC3 spec checks; the 2.5e-3 bound is a panel-discretisation t
 - Report values, because the definition report (Jonkman 2010, NREL/TP-500-47535) was not read for this file.
 - Yaw stiffness in the OrcaFlex spec: the HydroDyn AddCLin yaw spring (98.34 MN m/rad) has no field in the hull spec and is not modelled, so the yaw period is not represented.
 - Strip-theory drag in the OrcaFlex spec: `build_oc3_spec` writes the member drag as diagonal hull quadratic damping about the origin at still water level (`member_quadratic_damping`): surge and sway 339.726 kN/(m/s)², roll and pitch 1.498e8 kN·m/(rad/s)², heave and yaw 0. It acts on the hull velocity alone. Drag from wave and current kinematics and the surge-pitch coupling of the drag are not represented.
-- Wave excitation at the negative headings and the 10 deg steps between the seven extracted headings: not extracted (`Spar.3` holds 37 headings from -180 to 180 deg; the axisymmetry check below gives them from heading 0).
+- Of the 37 headings in `Spar.3`, the extraction omits negative headings and intermediate 10 deg steps. The axisymmetry relations estimate amplitudes only. The omitted phases remain unverified. At 125.664 s, the surge phase changes from 89.9997 deg at heading 0 to −90.0003 deg at heading 180 despite equal amplitudes to the test tolerance.
 - Mooring normal drag: the MAP input gives Cdn -1.0 for a quasi-static line; the spec writes 0.
 - Natural periods of the spec: no OC3 comparator is held in the repository (no linearisation file for this case).

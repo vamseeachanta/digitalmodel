@@ -217,17 +217,14 @@ def submerged_string_weight_to_depth(
         raise ValueError("depth is above the top of the string")
     mass = _finite("top_mass", top_mass)
     for section_mass, length in sections:
-        m = _finite("section mass", section_mass)
         if isinstance(length, bool) or not (
             isinstance(length, (int, float)) and (length == math.inf or length >= 0)
         ):
             raise ValueError(f"section length must be >= 0 or inf, got {length!r}")
-        if remaining < length:
-            mass += remaining * m
-            remaining = 0.0
-            break
-        mass += m * length
-        remaining -= length
+        m = _finite("section mass", section_mass)
+        used = min(remaining, length)
+        mass += m * used
+        remaining -= used
     if remaining > 0:
         raise ValueError("depth is below the end of the given sections")
     return mass * _finite("gravity", gravity, positive=True)
