@@ -1216,7 +1216,10 @@ class API579_components():
         import copy
 
         cfg_temp = AttributeDict(copy.deepcopy(cfg_temp))
-        cfg_temp['Outer_Pipe']['Geometry']['Design_WT'] = measured_thickness
+        geometry = cfg_temp['Outer_Pipe']['Geometry']
+        geometry['Design_WT'] = measured_thickness
+        if geometry.get('Nominal_OD') is not None:
+            geometry['Nominal_ID'] = None  # Recompute the bore for the measured wall.
         pc = PipeComponents(cfg_temp)
         pc.evaluate_pipe_capacity()
         design_code = cfg_temp['Design'][0]['Code'][0]['Outer_Pipe']

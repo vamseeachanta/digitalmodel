@@ -153,7 +153,8 @@ class TestRainflowCounter:
         
         assert stats['max_range'] == 100
         assert stats['min_range'] > 0
-        assert stats['total_cycles'] == stats['full_cycles'] + stats['half_cycles']
+        # One full cycle and four half cycles give three cycles.
+        assert stats['total_cycles'] == stats['full_cycles'] + 0.5 * stats['half_cycles'] == 3
     
     def test_export_results(self, tmp_path):
         """Test exporting results to CSV"""
