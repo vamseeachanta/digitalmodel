@@ -47,6 +47,9 @@ References
 from __future__ import annotations
 
 import math
+import struct
+import sys
+import warnings
 from dataclasses import dataclass, field
 from decimal import Decimal
 from numbers import Integral, Real
@@ -106,10 +109,29 @@ class SloshingResult:
 def _require_finite_positive(**values: float) -> None:
     """Raise ValueError unless every named value is a finite number > 0 (HY-01)."""
     for name, value in values.items():
-        if isinstance(value, bool) or not isinstance(value, Real):
+        # NumPy durations satisfy Real but count temporal ticks.
+        kind = getattr(getattr(value, "dtype", None), "kind", None)
+        if kind in ("m", "M") or isinstance(value, bool) or not isinstance(value, Real):
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
-        if not (math.isfinite(value) and value > 0):
+        try:
+            valid = math.isfinite(value) and value > 0
+        except OverflowError:  # integers outside the floating-point range
+            valid = False
+        if not valid:
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
+
+
+def _require_n_modes(n_modes: int, max_modes: int | None = None) -> None:
+    """Raise ValueError unless ``n_modes`` is an integer >= 1 (bool refused) (#6296).
+
+    NumPy integers are accepted. ``max_modes`` bounds families with a fixed
+    number of tabulated roots (the upright cylinder).
+    """
+    if isinstance(n_modes, bool) or not isinstance(n_modes, Integral) or n_modes < 1:
+        span = f"in 1..{max_modes}" if max_modes is not None else ">= 1"
+        raise ValueError(f"n_modes must be an integer {span}, got {n_modes!r}")
+    if max_modes is not None and n_modes > max_modes:
+        raise ValueError(f"n_modes must be <= {max_modes}")
 
 
 def _period_from_omega_sq(omega_sq: float) -> float:
@@ -138,6 +160,7 @@ def rectangular_tank_periods(
     if length <= 0 or fill_depth <= 0:
         raise ValueError("length and fill_depth must be positive")
     _require_finite_positive(length=length, fill_depth=fill_depth, g=g)
+    _require_n_modes(n_modes)
     periods: List[float] = []
     n = 1
     while len(periods) < n_modes:
@@ -157,15 +180,8 @@ def cylindrical_tank_periods(
     Uses the m = 1 (antisymmetric) family; returns the first ``n_modes`` periods
     longest first.
     """
-    if diameter <= 0 or fill_depth <= 0:
-        raise ValueError("diameter and fill_depth must be positive")
     _require_finite_positive(diameter=diameter, fill_depth=fill_depth, g=g)
-    if isinstance(n_modes, bool) or not isinstance(n_modes, Integral) or n_modes < 1:
-        raise ValueError(
-            f"n_modes must be an integer in 1..{len(_BESSEL_J1_PRIME_ROOTS)}, got {n_modes!r}"
-        )
-    if n_modes > len(_BESSEL_J1_PRIME_ROOTS):
-        raise ValueError(f"n_modes must be <= {len(_BESSEL_J1_PRIME_ROOTS)}")
+    _require_n_modes(n_modes, len(_BESSEL_J1_PRIME_ROOTS))
     radius = diameter / 2.0
     periods: List[float] = []
     for eps in _BESSEL_J1_PRIME_ROOTS[:n_modes]:
@@ -180,14 +196,23 @@ def api650_convective_period(diameter: float, fill_height: float) -> float:
 
         Tc = 1.8 * Ks * sqrt(D),   Ks = 0.578 / sqrt(tanh(3.68 * H / D))
     """
-    if diameter <= 0 or fill_height <= 0:
-        raise ValueError("diameter and fill_height must be positive")
-    ks = 0.578 / math.sqrt(math.tanh(3.68 * fill_height / diameter))
+    _require_finite_positive(diameter=diameter, fill_height=fill_height)
+    tanh_term = math.tanh(3.68 * fill_height / diameter)
+    if not tanh_term > 0:
+        # 3.68 H / D underflowed to 0: Ks is undefined, the input is out of range.
+        raise ValueError(
+            f"fill_height / diameter = {fill_height!r} / {diameter!r} is too small "
+            "for this screen to evaluate"
+        )
+    ks = 0.578 / math.sqrt(tanh_term)
     return 1.8 * ks * math.sqrt(diameter)
 
 
 #: Fill fractions accepted by the equivalent-rectangle method.
 OVAL_FILL_LIMITS = (0.02, 0.98)
+
+#: Inclusive screening interval. Accuracy below is for a circle only (#6295).
+OVAL_FILL_VALID = (0.15, 0.75)
 
 
 def _ellipse_equivalent_rectangle(width: float, height: float, fill_fraction: float):
@@ -221,23 +246,45 @@ def oval_tank_periods(
     ``width`` and ``height`` are the full cross-section dimensions; a horizontal
     circular cylinder is the special case ``width == height == diameter``.
 
-    Validity: the equivalent-rectangle approximation is good over the mid-fill
-    range (fill_fraction ~0.15-0.75, within ~10-15% of the exact potential-flow
-    value for a circle at half fill).  Near a full tank the free-surface width
-    ``b_s`` collapses and the approximation over-predicts the frequency — those
-    high-fill / violent cases are the ones a VOF free-surface CFD run resolves.
+    An accepted fill outside ``OVAL_FILL_VALID`` (0.15-0.75 inclusive) issues a
+    UserWarning. For a circle, a Rayleigh-Ritz solution of the linear
+    potential-flow problem (#6295) gives period errors below 7% for modes
+    1-4 at the fills tested in this interval. At half fill the largest
+    error is 1.15% (reference omega^2 R/g = 1.3557, 4.651, 7.820, 10.97).
+    At fill 0.02 the signed period errors are about +10%, -9%, -12%, -12%.
+    At 0.98 the fundamental period is about 11% high (frequency too low).
+    Accuracy for other aspect ratios and higher modes is not established.
+
+    For a circle, the fundamental period falls as fill increases. The rise
+    in periods 2-4 from low fill is physical. Their linear reference peaks
+    occur near fills 0.418, 0.462 and 0.474, earlier than the rectangle
+    predicts. In the shallow-water limit the circular section approaches a
+    parabola and omega^2 R/g tends to n(n + 1)/2 (1, 6, 15, 28 for the odd
+    orders n = 1, 3, 5, 7). Only the fundamental lies below its half-fill
+    eigenvalue in this limit.
+
     A fill outside ``OVAL_FILL_LIMITS`` raises ValueError; it used to return the
     periods of the nearest limit (HY-19).
     """
-    if width <= 0 or height <= 0:
-        raise ValueError("width and height must be positive")
-    _require_finite_positive(width=width, height=height, g=g)
+    _require_finite_positive(width=width, height=height, g=g, fill_fraction=fill_fraction)
     if not OVAL_FILL_LIMITS[0] <= fill_fraction <= OVAL_FILL_LIMITS[1]:
         raise ValueError(
             f"fill_fraction must be in [{OVAL_FILL_LIMITS[0]}, {OVAL_FILL_LIMITS[1]}], "
             f"got {fill_fraction!r}: the free-surface width vanishes towards empty and full"
         )
+    # Each returned list entry needs at least one pointer.
+    _require_n_modes(n_modes, sys.maxsize // struct.calcsize("P"))
+    if not OVAL_FILL_VALID[0] <= fill_fraction <= OVAL_FILL_VALID[1]:
+        warnings.warn(
+            f"fill_fraction {fill_fraction!r} is outside the equivalent-rectangle "
+            f"validity range [{OVAL_FILL_VALID[0]}, {OVAL_FILL_VALID[1]}]; "
+            "the periods may be in error by 10% or more",
+            UserWarning,
+            stacklevel=2,
+        )
     _, b_s, h_eq = _ellipse_equivalent_rectangle(width, height, fill_fraction)
+    if b_s == 0:
+        raise ValueError("width is too small to resolve the free surface")
     periods: List[float] = []
     n = 1
     while len(periods) < n_modes:

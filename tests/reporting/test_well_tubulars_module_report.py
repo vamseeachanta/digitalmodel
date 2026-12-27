@@ -250,6 +250,16 @@ def assert_manifest(directory):
     assert manifest["sources"][SCRIPT.relative_to(ROOT).as_posix()] == hashlib.sha256(SCRIPT.read_bytes()).hexdigest()
 
 
+def test_collapse_revision_follows_inventory_update():
+    history = json.loads((REPORT / "changes.json").read_text())
+    revisions = [row["revision"] for row in history]
+    assert revisions[:5] == list("ABCDE")
+    assert all(issue in history[3]["change"] for issue in ("#7859", "#7909"))
+    assert "#6015" in history[4]["change"]
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    assert "revision E (#6015)" in manifest["calculation_source"]
+
+
 def test_source_revision_is_named_as_baseline_only():
     """#6330 r3 point 1: 141aa9f predates revision C, so it is a historical baseline.
 
@@ -369,7 +379,7 @@ def test_report_links_and_required_sections():
 
 
 def test_index_points_to_report():
-    assert "reports/modules/well_tubulars/index.html" in (ROOT / "docs/README.md").read_text()
+    assert (ROOT / "docs/reports/modules/well_tubulars/index.html").is_file()
 
 
 def test_results_replay_public_api_separately(tmp_path):

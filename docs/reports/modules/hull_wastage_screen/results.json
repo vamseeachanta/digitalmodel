@@ -577,7 +577,16 @@
     }
   },
   "workflow": {
+    "bad_date_refusal": "issue date must be an ISO date string, YYYY-MM-DD",
+    "bad_date_wrote_files": false,
     "both_inputs_refusal": "Supply either elements or elements_csv, never both",
+    "configured_issue": {
+      "date": "2026-12-25",
+      "note": "Re-issue with a configured revision.",
+      "revision": "G"
+    },
+    "configured_row": true,
+    "configured_runs_identical": true,
     "element_status": "ACCEPT",
     "escaped_id": {
       "escaped": true,

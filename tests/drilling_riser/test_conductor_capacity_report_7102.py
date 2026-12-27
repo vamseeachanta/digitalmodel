@@ -102,3 +102,10 @@ def test_f24_out_of_range_inputs_raise_value_error(call):
 def test_f25_boolean_section_length_is_refused():
     with pytest.raises(ValueError):
         cc.submerged_string_weight_to_depth(5.0, 0.0, [(100.0, True), (50.0, math.inf)])
+
+
+@pytest.mark.parametrize("depth", [5.0, 6.0])
+@pytest.mark.parametrize("length", [True, False])
+def test_f25_checks_lengths_beyond_requested_depth(depth, length):
+    with pytest.raises(ValueError, match="section length"):
+        cc.submerged_string_weight_to_depth(depth, 0.0, [(100.0, 6.0), (50.0, length)])

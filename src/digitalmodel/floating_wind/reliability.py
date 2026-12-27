@@ -33,11 +33,9 @@ References
 
 from __future__ import annotations
 
-from typing import Any
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from pydantic import BaseModel, Field, field_validator
-
-from .economics import LCOEResult, ProjectEconomics, compute_lcoe
+from .economics import LCOEResult, ProjectEconomics, _checked_number, compute_lcoe
 
 __all__ = [
     "ReliabilityScenario",
@@ -52,6 +50,9 @@ class ReliabilityScenario(BaseModel):
     The two coefficients are calibrated so the base case reproduces the deck's
     operations sensitivity; both are inputs and can be overridden per project.
     """
+
+    model_config = ConfigDict(allow_inf_nan=False, validate_assignment=True,
+                              revalidate_instances="always")
 
     failure_rate_reduction: float = Field(
         ...,
@@ -72,18 +73,19 @@ class ReliabilityScenario(BaseModel):
         description="Energy fraction lost to failure downtime at base reliability",
     )
 
-    @field_validator(
+    # #7105 F7 and the #7324 after-merge read: True, and then np.True_ and
+    # np.array(True), were read as 1.0, a 100 % failure-rate reduction.
+    # Accepted for each coefficient: a finite Python or NumPy real scalar
+    # (int, float, Decimal, Fraction, NumPy integer or float, or a 0-d array
+    # of one) inside the field's range. Refused: bool and np.bool_, NaN,
+    # infinities, None, text, complex, masked entries, np.timedelta64,
+    # np.datetime64, datetime values and non-scalar arrays (validate.finite).
+    _numbers = field_validator(
         "failure_rate_reduction",
         "failure_related_opex_fraction",
         "base_availability_loss",
         mode="before",
-    )
-    @classmethod
-    def _refuse_bool(cls, value: Any, info: Any) -> Any:
-        """#7105 F7: True was read as 1.0, a 100 % failure-rate reduction."""
-        if isinstance(value, bool):
-            raise ValueError(f"{info.field_name} must be a number, not a boolean")
-        return value
+    )(_checked_number)
 
     @property
     def opex_multiplier(self) -> float:
@@ -105,6 +107,9 @@ def apply_reliability(
     OPEX is scaled down by the failure-related fraction; the capacity factor is
     raised by the recovered availability (capped at 1.0).
     """
+    # model_copy(update=...) bypasses field and assignment validation.
+    scenario = ReliabilityScenario.model_validate(scenario)
+    econ = ProjectEconomics.model_validate(econ.model_dump())
     new_opex = econ.opex_per_kw_year * scenario.opex_multiplier
     new_cf = min(1.0, econ.capacity_factor * (1.0 + scenario.availability_gain))
     return econ.model_copy(

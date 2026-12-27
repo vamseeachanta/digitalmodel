@@ -1,0 +1,57 @@
+[
+  {
+    "change": "Initial module report for the power package core, microgrid droop control: code review, hand-calculated worked example and a load sweep. Four fail-opens are fixed. A NaN load returned 0 kW served with 0 kW unserved. A non-isochronous 0 % droop generator carried nothing while its rating counted as capacity (1500 kW load, 1000 kW served, 0 kW unserved). The droop-only solver returned the midpoint of the next interval instead of the converged point (1500 kW capacity served 1492.45 kW at full load). A NaN target split gave a 10 % droop, and splits not summing to 1 were accepted.",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "Independent review corrected the positive infinity history and the zero-droop replay. The solver rejects invalid records, inconsistent nominal frequencies, negative loads and unconverged balances. Recommendations preserve the split or raise an error. The sweep adds 1450 kW to check operation with only B below rating.",
+    "date": "2026-12-26",
+    "revision": "B"
+  },
+  {
+    "change": "Adds analysis/load_flow: public API inventory and a lossless two-bus case solved in closed form, swept from 1 pu to past the 5 pu transfer limit. A branch to a bus not in the network was accepted and the solve raised KeyError, and a branch with both ends on one bus was accepted and reported a flow (F8). NaN and infinite bus and branch numbers passed the existing checks, so the solve ran on NaN (F9). Both are now refused with ValueError.",
+    "date": "2026-12-26",
+    "revision": "C"
+  },
+  {
+    "change": "Adds microgrid/bess_controller: public API inventory, the SOC derating limits worked by hand at ten SOC values and a clamp-then-step example. A NaN SOC passed both range checks, and zero capacity, negative or infinite power and SOC limits outside 0 to 1 were accepted (F11). A NaN request returned a NaN setpoint, a NaN step set SOC to soc_max and a negative time step was accepted (F12). Both are now refused with ValueError. update_soc clamps SOC without reporting the energy beyond the limit (F13, open).",
+    "date": "2026-12-26",
+    "revision": "D"
+  },
+  {
+    "change": "Fixes F13: update_soc clamped SOC to its limits and returned nothing, so the energy beyond soc_min or soc_max was lost without a report. It now returns the energy actually delivered in kWh (positive = discharge); 50 kW for 2 h from 0.50 SOC returns 40 kWh against the 100 kWh asked.",
+    "date": "2026-12-26",
+    "revision": "E"
+  },
+  {
+    "change": "Fixes F10 in part: a non-converged load flow returned the last iterate as bus and branch values; it now returns none. Each bus result now compares the solved voltage with v_min_pu and v_max_pu (inclusive) and reports v_status low, high or ok, and the result lists the violating buses; at 3 pu the 0.948683 pu load bus is low against a 0.95 pu floor. PV reactive limits are still not applied (F10, open).",
+    "date": "2026-12-27",
+    "revision": "F"
+  },
+  {
+    "change": "Fixes F7 in part: GovernorDroop takes an optional no_load_freq_hz that shifts the droop line, P = rated (f_nl - f) / (f_nom droop/100). Unset, it is the nominal frequency and every earlier result is unchanged. A 1000 kW, 5 % unit set to 61.5 Hz carries 500 kW at 60 Hz; with an isochronous unit it carries 500 kW of a 1200 kW load, and at 300 kW the isochronous unit unloads to 0 kW and the island runs at 60.6 Hz. Demand above isochronous capacity in a mixed group is still unserved (F7, open).",
+    "date": "2026-12-27",
+    "revision": "G"
+  },
+  {
+    "change": "Completes F7: isochronous saturation. A mixed group reported demand above the isochronous rating as unserved at nominal frequency, with droop capacity to spare (500 kW isochronous and a 1000 kW, 5 % droop unit at 1200 kW: 700 kW unserved). The isochronous units now run at their ratings and the droop units carry the excess at a lower frequency: 700 kW at 60 - 3 x 0.7 = 57.9 Hz, or 59.4 Hz with the droop unit set to 61.5 Hz. Load within the isochronous rating is unchanged.",
+    "date": "2026-12-27",
+    "revision": "H"
+  },
+  {
+    "change": "Adds protection/fault_current: public API inventory and the IAEI July/August 2018 worked example by hand (1500 kVA, 5.75 %, 480 V on a 13.2 kV, 6740 A source): 1804.220 A full load, 0.973 % source impedance and 26,835 A at the bus, against 26,845 A published from rounded intermediates; 31,378 A on an infinite bus. No code change; one open finding (F14).",
+    "date": "2026-12-27",
+    "revision": "I"
+  },
+  {
+    "change": "Fixes F14: fault_current_point_to_point set rating_satisfied from margin >= 0, so a rating one floating-point step below the computed 26,834.880 A read as failing. The check now uses common.limits.within_limit (equality to 1e-9 relative), as other code checks in the repository do; a rating 1e-6 relative below the current still fails. The reported margin is unchanged.",
+    "date": "2026-12-27",
+    "revision": "J"
+  },
+  {
+    "change": "Completes F10: PV reactive limits. A Bus takes optional q_min_pu and q_max_pu; a PV bus whose generator would leave them is held at the limit as a PQ bus and the load flow is solved again (MATPOWER pf.enforce_q_lims). A PV bus held at 1 pu through x = 0.1 pu with a 0.5 pu reactive load and q_max 0.3 pu now solves to 0.979583 pu, (1 + 0.92^0.5) / 2 by hand, with 0.3 pu from its generator. Bus results add q_gen_pu and q_limit, and the result lists the held buses. Without limits every earlier result is unchanged.",
+    "date": "2026-12-27",
+    "revision": "K"
+  }
+]

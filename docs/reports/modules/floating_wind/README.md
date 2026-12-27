@@ -42,7 +42,25 @@ and two more fixed defects (F39, F40). Revision V adds those periods with an
 added mass that changes with frequency and a centre of mass off the origin,
 checked against independent determinant roots; no defect was found, and one
 open finding records that the uncoupled yaw leaves out the sway-yaw coupling
-(F41).
+(F41). Revision W completes F1: a NumPy boolean, or a boolean in any
+float field, is now refused too. Revision X fixes F41 with a note in the
+result that names the terms coupling yaw to the other degrees of freedom.
+Revision Y solves the coupled sway-roll-yaw modes beside that note.
+Revision Z adds the full 6x6 coupling of the two blocks.
+Revision AA adds `fowt_flexible_body`, worked by hand, and two more fixed
+defects (F42, F43).
+Revision AB records F44, the unknown-builder refusal of `platform_cases`.
+Revision AC fixes F45, the `iea15_mass_basis` disposition sentence.
+Revision AD completes F7: a NumPy boolean in `ReliabilityScenario` is now
+refused too.
+Revision AE states that the revision H margins are for the operational
+sea state only.
+Revision AF adds the OC3 spar builder `oc3_orcaflex_spec`: its member drag
+worked by hand (H31) and two more fixed defects (F46, F47).
+Revision AG updates TLP and barge pitch, uses the exact section integrals for
+tower bending and holds the Table 1 mass fixed for the comparison cases.
+It keeps a separate beam-based barge roll radius of gyration (H13) and marks
+the 1.0 m GM screening default as assumed.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

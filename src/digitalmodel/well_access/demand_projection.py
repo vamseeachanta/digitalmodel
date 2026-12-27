@@ -201,7 +201,9 @@ def demand_by_pressure_class(
 
     Returns ``{"years": [...], "demand_rig_days": {psi: [...]}}``, the keys
     ``digitalmodel.field_development.hp_modu_supply.run_scenario`` reads. Each
-    class gets ``rig_days * share`` every year.
+    class gets ``rig_days * share`` every year: the demand of that class alone.
+    ``run_scenario`` cumulates it over the classes at or above each class
+    (``demand_at_or_above``) before comparing it with the supply at or above.
 
     The well inventory carries no HPHT or pressure tag (HPHT is not in OGOR),
     so the shares are a caller's [assumption], not data.

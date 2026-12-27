@@ -228,6 +228,7 @@ class MudmatBearingCapacityWorkflow:
     """Run mudmat (shallow foundation) bearing-capacity screening from cfg."""
 
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
+        from digitalmodel.common.validate import finite
         from digitalmodel.geotechnical.mudmat import mudmat_bearing_capacity
 
         workflow_cfg = cfg.get("mudmat_bearing_capacity", {})
@@ -235,48 +236,53 @@ class MudmatBearingCapacityWorkflow:
         soil = workflow_cfg["soil"]
         loads = workflow_cfg["loads"]
 
-        applied_h = float(loads.get("horizontal_kN", 0.0))
-        if not isfinite(applied_h):
-            raise ValueError("horizontal_kN must be a finite number")
+        # Preserve numeric configuration strings without coercing booleans
+        # or other non-real values to apparently valid loads and strengths.
+        def number(key: str, value: Any) -> float:
+            try:
+                return finite(key, float(value) if isinstance(value, str) else value)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"{key} must be a finite number") from exc
+
+        def optional_soil(key: str) -> float | None:
+            value = soil.get(key)
+            return None if value is None else number(key, value)
+
+        applied_h = number("horizontal_kN", loads.get("horizontal_kN", 0.0))
         if applied_h < 0:
             raise ValueError("horizontal_kN must be nonnegative")
-
+        applied_v = number("vertical_kN (vertical_load_kn)", loads["vertical_kN"])
         result = mudmat_bearing_capacity(
-            width_b_m=float(foundation["width_B_m"]),
-            length_l_m=float(foundation["length_L_m"]),
-            embedment_depth_m=float(foundation.get("embedment_depth_m", 0.0)),
-            condition=str(soil["condition"]),
-            submerged_unit_weight_kn_m3=float(soil["submerged_unit_weight_kN_m3"]),
-            vertical_load_kn=float(loads["vertical_kN"]),
-            moment_knm=float(loads.get("moment_kNm", 0.0)),
+            width_b_m=number("width_B_m (width_b_m)", foundation["width_B_m"]),
+            length_l_m=number("length_L_m (length_l_m)", foundation["length_L_m"]),
+            embedment_depth_m=number("embedment_depth_m", foundation.get("embedment_depth_m", 0.0)),
+            condition=soil["condition"],
+            submerged_unit_weight_kn_m3=number(
+                "submerged_unit_weight_kN_m3 (submerged_unit_weight_kn_m3)",
+                soil["submerged_unit_weight_kN_m3"],
+            ),
+            vertical_load_kn=applied_v,
+            moment_knm=number("moment_kNm (moment_knm)", loads.get("moment_kNm", 0.0)),
+            moment_other_axis_knm=number(
+                "moment_other_axis_kNm (moment_other_axis_knm)", loads.get("moment_other_axis_kNm", 0.0)
+            ),
             eccentricity_axis=loads.get("eccentricity_axis", "B"),
             horizontal_load_kn=applied_h,
-            undrained_shear_strength_kpa=(
-                None
-                if soil.get("undrained_shear_strength_kpa") is None
-                else float(soil["undrained_shear_strength_kpa"])
-            ),
-            friction_angle_deg=(
-                None
-                if soil.get("friction_angle_deg") is None
-                else float(soil["friction_angle_deg"])
-            ),
-            effective_cohesion_kpa=float(soil.get("effective_cohesion_kpa", 0.0)),
-            interface_friction_angle_deg=(
-                None
-                if soil.get("interface_friction_angle_deg") is None
-                else float(soil["interface_friction_angle_deg"])
-            ),
+            undrained_shear_strength_kpa=optional_soil("undrained_shear_strength_kpa"),
+            friction_angle_deg=optional_soil("friction_angle_deg"),
+            effective_cohesion_kpa=number("effective_cohesion_kpa", soil.get("effective_cohesion_kpa", 0.0)),
+            interface_friction_angle_deg=optional_soil("interface_friction_angle_deg"),
         )
 
-        fos = float(workflow_cfg.get("design", {}).get("factor_of_safety", 2.0))
-        applied_v = float(loads["vertical_kN"])
-        if not isfinite(fos):
-            raise ValueError("factor_of_safety must be a finite number")
+        fos = number("factor_of_safety", workflow_cfg.get("design", {}).get("factor_of_safety", 2.0))
         if fos <= 0:
             raise ValueError("factor_of_safety must be positive")
         allowable_v = result.vertical_capacity_kn / fos
         allowable_h = result.sliding_capacity_kn / fos
+        if not (isfinite(allowable_v) and isfinite(allowable_h)):
+            raise ValueError(
+                "allowable capacity is not finite: factor_of_safety is too small"
+            )
         bearing_util = applied_v / allowable_v if allowable_v > 0 else float("inf")
         sliding_util = (
             applied_h / allowable_h
@@ -330,13 +336,11 @@ class LiquefactionWorkflow:
         design = workflow_cfg.get("design", {})
 
         result = assess_liquefaction(
-            pga_g=float(seismic["pga_g"]),
-            magnitude=float(seismic["magnitude"]),
+            pga_g=seismic["pga_g"],
+            magnitude=seismic["magnitude"],
             layers=workflow_cfg["layers"],
-            required_factor_of_safety=float(
-                design.get("required_factor_of_safety", 1.2)
-            ),
-            k_sigma=float(design.get("k_sigma", 1.0)),
+            required_factor_of_safety=design.get("required_factor_of_safety", 1.2),
+            k_sigma=design.get("k_sigma", 1.0),
         )
 
         payload = {

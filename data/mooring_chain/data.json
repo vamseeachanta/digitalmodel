@@ -10,14 +10,58 @@
   },
   "records": [
     {
-      "id": "dnvgl-os-e302-2018-t1-break-r4",
+      "id": "dnv-os-e302-2008-c1-break-r3",
       "status": "cited",
-      "citation_id": "dnvgl-os-e302-2018-table-1",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "breaking_load",
+      "grade": "R3",
+      "construction": "any",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0223,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-break-r3s",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "breaking_load",
+      "grade": "R3S",
+      "construction": "any",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0249,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-break-r4",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
       "property": "breaking_load",
       "grade": "R4",
       "construction": "any",
       "formula": "c_d2_44_minus_0p08d",
       "coefficient": 0.0274,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-break-r4s",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "breaking_load",
+      "grade": "R4S",
+      "construction": "any",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.0304,
+      "diameter_range_mm": null
+    },
+    {
+      "id": "dnv-os-e302-2008-c1-break-r5",
+      "status": "cited",
+      "citation_id": "dnv-os-e302-2008-table-c1",
+      "property": "breaking_load",
+      "grade": "R5",
+      "construction": "any",
+      "formula": "c_d2_44_minus_0p08d",
+      "coefficient": 0.032,
       "diameter_range_mm": null
     },
     {

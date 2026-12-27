@@ -2,7 +2,8 @@
 
 Source: Unified Facilities Criteria UFC 4-159-03 *Design: Moorings*, 12 March
 2020 (superseded edition, free from the Whole Building Design Guide). Values and
-equation numbers only:
+equation numbers only. Source readings and moment origins are assumed pending
+publisher verification.
 
 - Eq. 4-2: transverse wind drag coefficient (adapted there from NCEL TN-1628)
 
@@ -10,7 +11,7 @@ equation numbers only:
 
   with the empirical C of Table 4-2 (0.82 hull dominated, 0.92 typical,
   1.02 extensive superstructure; the text gives C = 0.92 +/- 0.1);
-- Eq. 4-3: shape function fyw = (sin t - 0.05 sin 5t)/0.95 (Figure 4-4);
+- Wind shape fyw uses sin(5θ) assumed from Figure 4-4. Printed Eq. 4-3 uses sin(θ) twice.
 - Eq. 4-8 with Table 4-5: normalized wind yaw moment coefficient
   Cxyw = -a1 sin(t 180/tz) for t < tz, a2 sin((t - tz) 180/(180 - tz)) above;
 - Eq. 4-10 (Seelig et al. 1992): transverse current drag coefficient
@@ -26,20 +27,23 @@ waterline length as the ship length.
 Sign mapping (``screen_yaw_moment_coefficient``). UFC 4-159-03 3-5.3 and
 Figure 3-3 use a right-hand system: X forward, Y to port, Z up, with angle and
 moment positive counter-clockwise seen from above (bow to port); Figure 3-4 puts
-X = 0 at midships. The angle is the direction the load blows toward: in the
-4-4.2 example (p. 64) a 40 deg wind "has a longitudinal component on the stern",
-and Eq. 4-3 makes the transverse force positive (to port) for 0 to 180 deg. The
-wind yaw moment of 4-4.3 is about the centre of gravity; the current yaw moment
-of 4-5.4 is about the Z axis. The screen takes the load away from the tugs as
-positive and the moment about midships, bow away from the tugs positive. With
-the tugs to starboard the load blows toward port (90 deg) and the signs agree;
-with the tugs to port (270 deg) both signs flip. A moment about the centre of
+X = 0 at midships. Wind yaw (4-4.3) is taken about the centre of gravity
+and current yaw (4-5.4) about midships. The angle describes the direction
+of the load. Environmental loads act toward the tugs, at 90 deg for
+port tugs and 270 deg for starboard tugs. The resisting moment has the
+opposite physical sign. In screen coordinates positive yaw turns the bow
+away from the tugs, so use the port-load coefficients directly and mirror
+the starboard-load coefficients. A moment about the centre of
 gravity, x_g forward of midships, moves to midships as Cn + (x_g/L) Cy.
 """
 
 from __future__ import annotations
 
 import math
+
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, positive
+from digitalmodel.tug._inputs import _checked
 
 REFERENCE = "UFC 4-159-03 (12 March 2020) Design: Moorings"
 
@@ -81,19 +85,24 @@ K_EXPONENTS = (2.0, 3.0, 5.0)
 
 
 def _pos(name: str, value) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    v = float(value)
-    if not math.isfinite(v) or v <= 0:
-        raise ValueError(f"{name} must be positive and finite, got {value!r}")
-    return v
+    """Finite and positive: a Python or NumPy integer or float, also in a 0-d array.
+
+    Other types are refused with ValueError (``tug._inputs._checked``).
+    """
+    return _checked(positive, name, value)
+
+
+def _finite(name: str, value) -> float:
+    return _checked(finite, name, value)
 
 
 def _angle(theta_deg) -> float:
-    if isinstance(theta_deg, bool) or not isinstance(theta_deg, (int, float)) \
-            or not math.isfinite(theta_deg):
-        raise ValueError(f"angle must be a finite number of degrees, got {theta_deg!r}")
-    return float(theta_deg) % 360.0
+    return _checked(finite, "angle", theta_deg) % 360.0
+
+
+def _all_finite(what: str, *values: float) -> None:
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError(f"{what} is not finite: the inputs overflow a float")
 
 
 def transverse_wind_coefficient(*, empirical_c: float, superstructure_height_m: float,
@@ -107,11 +116,13 @@ def transverse_wind_coefficient(*, empirical_c: float, superstructure_height_m: 
     a_h = _pos("hull_area_m2", hull_area_m2)
     a_y = _pos("longitudinal_area_m2", longitudinal_area_m2)
     hr = REFERENCE_HEIGHT_M
-    return c * ((0.5 * (hs + hh) / hr) ** (2 / 7) * a_s + (0.5 * hh / hr) ** (2 / 7) * a_h) / a_y
+    cyw = c * ((0.5 * (hs + hh) / hr) ** (2 / 7) * a_s + (0.5 * hh / hr) ** (2 / 7) * a_h) / a_y
+    _all_finite("Cyw", cyw)
+    return cyw
 
 
 def transverse_wind_shape(theta_deg: float) -> float:
-    """Eq. 4-3 shape function fyw(theta_w); theta from the bow, degrees."""
+    """Wind shape from bow angle in degrees, with sin(5θ) assumed from Figure 4-4."""
     t = math.radians(_angle(theta_deg))
     return (math.sin(t) - 0.05 * math.sin(5.0 * t)) / 0.95
 
@@ -125,6 +136,7 @@ def wind_yaw_coefficient(theta_deg: float, *, zero_moment_angle_deg: float,
     tz = _pos("zero_moment_angle_deg", zero_moment_angle_deg)
     if tz >= 180.0:
         raise ValueError("zero_moment_angle_deg must be below 180")
+    a1, a2 = _finite("a1", a1), _finite("a2", a2)
     if t <= tz:
         return -a1 * math.sin(math.radians(t * 180.0 / tz))
     return a2 * math.sin(math.radians((t - tz) * 180.0 / (180.0 - tz)))
@@ -138,17 +150,25 @@ def ship_parameter_chi(*, waterline_length_m: float, beam_m: float, draft_m: flo
     t = _pos("draft_m", draft_m)
     cm = _pos("midship_coefficient", midship_coefficient)
     v = _pos("displaced_volume_m3", displaced_volume_m3)
-    return lwl**2 * (cm * b * t) / (b * v)
+    chi = lwl * lwl * (cm * b * t) / (b * v)  # a product, not **, overflows to inf
+    _all_finite("chi", chi)
+    return chi
 
 
 def transverse_current_coefficient(t_over_d: float, *, chi: float,
                                    c1: float = C1_SHALLOW, k: float = 2.0) -> float:
-    """Eq. 4-10 transverse current drag coefficient Cyc for 0 <= T/d <= 1."""
-    if isinstance(t_over_d, bool) or not isinstance(t_over_d, (int, float)) \
-            or not 0.0 <= t_over_d <= 1.0:
+    """Eq. 4-10 transverse current drag coefficient Cyc for 0 <= T/d <= 1.
+
+    A T/d within 1e-9 relative of 1 counts as 1 (``common.limits.within_limit``).
+    """
+    r = _finite("t_over_d", t_over_d)
+    if not (within_limit(0.0, r) and within_limit(r, 1.0)):
         raise ValueError(f"t_over_d must be within 0 to 1, got {t_over_d!r}")
+    r = min(r, 1.0)
     c0 = 0.22 * math.sqrt(_pos("chi", chi))
-    return c0 + (_pos("c1", c1) - c0) * t_over_d ** _pos("k", k)
+    cyc = c0 + (_pos("c1", c1) - c0) * r ** _pos("k", k)
+    _all_finite("Cyc", cyc)
+    return cyc
 
 
 def current_eccentricity_ratio(theta_deg: float, *, hull: str) -> float:
@@ -160,7 +180,7 @@ def current_eccentricity_ratio(theta_deg: float, *, hull: str) -> float:
     return a + b * (t if t <= 180.0 else 360.0 - t)
 
 
-TUG_SIDES = {"starboard": 1.0, "port": -1.0}
+TUG_SIDES = {"starboard": -1.0, "port": 1.0}
 MOMENT_ORIGINS = ("centre_of_gravity", "midships")
 
 
@@ -170,7 +190,7 @@ def screen_yaw_moment_coefficient(*, ufc_yaw_coefficient: float, ufc_lateral_coe
     """UFC signed yaw coefficient to ``tug_push_alongside``'s convention.
 
     Inputs are the UFC values at the load angle (90 deg with the tugs to
-    starboard, 270 deg with the tugs to port), signed as in Figure 3-3. The
+    port, 270 deg with the tugs to starboard), signed as in Figure 3-3. The
     result is about midships, bow away from the tugs positive. ``about`` names
     the UFC moment origin: ``centre_of_gravity`` (wind, 4-4.3) or ``midships``.
     """
@@ -178,21 +198,19 @@ def screen_yaw_moment_coefficient(*, ufc_yaw_coefficient: float, ufc_lateral_coe
         raise ValueError(f"tug_side must be one of {sorted(TUG_SIDES)}, got {tug_side!r}")
     if about not in MOMENT_ORIGINS:
         raise ValueError(f"about must be one of {list(MOMENT_ORIGINS)}, got {about!r}")
-    vals = {"ufc_yaw_coefficient": ufc_yaw_coefficient,
-            "ufc_lateral_coefficient": ufc_lateral_coefficient,
-            "cg_forward_of_midships_m": cg_forward_of_midships_m}
-    for name, v in vals.items():
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
-            raise ValueError(f"{name} must be a finite number, got {v!r}")
+    ufc_yaw_coefficient = _finite("ufc_yaw_coefficient", ufc_yaw_coefficient)
+    ufc_lateral_coefficient = _finite("ufc_lateral_coefficient", ufc_lateral_coefficient)
+    cg_forward_of_midships_m = _finite("cg_forward_of_midships_m", cg_forward_of_midships_m)
     length = _pos("ship_length_m", ship_length_m)
     sign = TUG_SIDES[tug_side]
     if sign * ufc_lateral_coefficient <= 0:
         raise ValueError(
-            f"the UFC lateral coefficient {ufc_lateral_coefficient!r} does not point away from "
+            f"the UFC lateral coefficient {ufc_lateral_coefficient!r} does not point toward "
             f"the tugs on the {tug_side} side (Figure 3-3: Y positive to port)")
-    cn = float(ufc_yaw_coefficient)
+    cn = ufc_yaw_coefficient
     if about == "centre_of_gravity":
-        cn += float(cg_forward_of_midships_m) / length * float(ufc_lateral_coefficient)
+        cn += cg_forward_of_midships_m / length * ufc_lateral_coefficient
+    _all_finite("the yaw coefficient", cn)
     return sign * cn
 
 
@@ -224,13 +242,14 @@ def beam_coefficients(*, wind_ship_type: str, wind_yaw_row: str, current_hull: s
     if cg_forward_of_midships_m is not None:
         cn_w = screen_yaw_moment_coefficient(
             ufc_yaw_coefficient=cn_w, ufc_lateral_coefficient=cyw[wind_ship_type],
-            tug_side="starboard", about="centre_of_gravity",
+            tug_side="port", about="centre_of_gravity",
             cg_forward_of_midships_m=cg_forward_of_midships_m,
             ship_length_m=waterline_length_m)
 
     t_over_d = _pos("draft_m", draft_m) / _pos("water_depth_m", water_depth_m)
-    if t_over_d > 1.0:
-        raise ValueError(f"draft exceeds water depth (T/d = {t_over_d:.3f})")
+    if not within_limit(t_over_d, 1.0):
+        raise ValueError(f"draft exceeds water depth (T/d = {t_over_d!r})")
+    t_over_d = min(t_over_d, 1.0)  # within 1e-9 relative of 1 counts as 1
     chi = ship_parameter_chi(waterline_length_m=waterline_length_m, beam_m=beam_m, draft_m=draft_m,
                              midship_coefficient=midship_coefficient,
                              displaced_volume_m3=displaced_volume_m3)
@@ -239,29 +258,32 @@ def beam_coefficients(*, wind_ship_type: str, wind_yaw_row: str, current_hull: s
     ecc = current_eccentricity_ratio(90.0, hull=current_hull)
     return {
         "wind": {
-            "lateral_area_m2": float(longitudinal_area_m2),
+            "lateral_area_m2": _pos("longitudinal_area_m2", longitudinal_area_m2),
             "lateral_coefficient": cyw[wind_ship_type],
             "yaw_moment_coefficient": cn_w,
+            "moment_origin": "centre_of_gravity" if cg_forward_of_midships_m is None else "midships",
             "spread": {"lateral_coefficient": [min(cyw.values()), max(cyw.values())]},
         },
         "current": {
-            "lateral_area_m2": float(waterline_length_m) * float(draft_m),
+            "lateral_area_m2": _pos("waterline_length_m", waterline_length_m) * _pos("draft_m", draft_m),
             "lateral_coefficient": cyc,
             "yaw_moment_coefficient": cyc * ecc,
+            "moment_origin": "midships",
             "t_over_d": t_over_d,
             "chi": chi,
             "eccentricity_ratio": ecc,
             "spread": {"lateral_coefficient": [min(cyc_k), max(cyc_k)]},
         },
-        "ship_length_m": float(waterline_length_m),
+        "ship_length_m": _pos("waterline_length_m", waterline_length_m),
         "references": [
-            f"{REFERENCE}: Eq. 4-2, 4-3 and Table 4-2 (transverse wind); Eq. 4-8 and Table 4-5 "
+            f"{REFERENCE} (assumed): Eq. 4-2 and Table 4-2 (transverse wind), "
+            "sin(5θ) assumed from Figure 4-4 for the wind shape. Eq. 4-8 and Table 4-5 "
             "(wind yaw); Eq. 4-10 (transverse current, Seelig et al. 1992); Eq. 4-25 and "
             "Table 4-10 (current yaw eccentricity)",
         ],
         "assumptions": [
-            "beam wind and current at 90 deg to the centerline; the screen signs (load away "
-            "from the tugs, bow away from the tugs positive) hold for tugs on either side "
+            "beam wind and current at 90 deg to the centerline; the screen signs (loads toward "
+            "the tugs, bow away from the tugs positive) hold for tugs on either side "
             "(UFC 4-159-03 Figure 3-3 mirrored)",
             "wind yaw uses L = LwL as the ship length",
             f"wind empirical C = {EMPIRICAL_C[wind_ship_type]} ({wind_ship_type}, Table 4-2); "

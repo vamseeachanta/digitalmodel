@@ -18,6 +18,8 @@ Limits: soft-clay and sand local response only; no pile equilibrium solution,
 layered-overburden integration, stiff-clay model or cyclic history model.
 The capacity crossover assumes constant local properties. The cyclic
 transition has a separate minimum depth and must not select ultimate capacity.
+``linear_property_at_depth`` refuses a value below zero, including one reached
+by selected extrapolation of a falling layer.
 
 Input gaps: site strength, effective unit weight, strain, empirical clay J,
 sand C1/C2/C3 and subgrade modulus require qualified caller inputs. Sand
@@ -25,7 +27,6 @@ regression coefficients have no supplied fit accuracy or derivation and are
 required inputs, never embedded constants. No additional standard is claimed
 for those regressions or for the generic property interpolation.
 """
-import math
 
 from dataclasses import dataclass, fields
 from math import atanh, isfinite, tanh
@@ -205,6 +206,8 @@ def sand_coefficients_one(friction_angle_deg: float, fit: SandCoefficientFit) ->
     The angle is evaluated directly; no rounded grid lookup or angle offset
     is imposed. Fit accuracy and the valid angle domain remain caller duties.
     """
+    if not isinstance(fit, SandCoefficientFit):  # #7103 F47
+        raise ValueError("fit must be a SandCoefficientFit")
     check_values(positive=(), nonnegative=(friction_angle_deg,))
     friction_angle_deg = float(friction_angle_deg)
     if not fit.minimum_angle_deg <= friction_angle_deg <= fit.maximum_angle_deg:
@@ -222,17 +225,18 @@ def linear_property_at_depth(
     """v0 + (z-z0)(v1-v0)/(z1-z0), with endpoint values in matching SI units.
 
     No standard clause is stated in the source for this generic interpolation.
-    Extrapolation requires explicit selection; it does not qualify a soil layer.
+    Extrapolation requires explicit selection; it does not qualify a soil layer,
+    and an extrapolated value below zero is refused.
     """
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(start_value_si)
-    if not (math.isfinite(v) and v >= 0):
-        raise ValueError(f"start_value_si must be finite and >= 0, got {start_value_si!r}")
-    v = float(end_value_si)
-    if not (math.isfinite(v) and v >= 0):
-        raise ValueError(f"end_value_si must be finite and >= 0, got {end_value_si!r}")
+    # #7103 F46: the type and finiteness checks run before any float() call, so
+    # None, a list or an integer too large for a float raise ValueError.
     check_values(positive=(), nonnegative=(depth_m, start_depth_m, end_depth_m),
                   signed=(start_value_si, end_value_si))
+    # #5364: refuse values with no physical meaning.
+    if start_value_si < 0:
+        raise ValueError(f"start_value_si must be finite and >= 0, got {start_value_si!r}")
+    if end_value_si < 0:
+        raise ValueError(f"end_value_si must be finite and >= 0, got {end_value_si!r}")
     depth_m, start_depth_m, end_depth_m, start_value_si, end_value_si = map(
         float, (depth_m, start_depth_m, end_depth_m, start_value_si, end_value_si),
     )
@@ -242,5 +246,8 @@ def linear_property_at_depth(
         raise ValueError("layer depth interval must have positive width")
     if not allow_extrapolation and not start_depth_m <= depth_m <= end_depth_m:
         raise ValueError("depth outside layer interval")
-    return start_value_si + (depth_m - start_depth_m) * (
+    value = start_value_si + (depth_m - start_depth_m) * (
         (end_value_si - start_value_si) / (end_depth_m - start_depth_m))
+    if value < 0:  # #7103 F48: a falling layer extrapolated below zero
+        raise ValueError(f"extrapolated value is negative ({value!r}) at depth {depth_m!r} m")
+    return value

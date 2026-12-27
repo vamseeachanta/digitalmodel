@@ -1,0 +1,1 @@
+- Switchgear readiness requires a contact-resistance record. Electrical checklists require compliance with limits and approved delays. The 24-hour trend duration and 5 Ω ground limit are planning assumptions pending project confirmation (#8066).

@@ -129,10 +129,11 @@ def _ready(**kw):
     args = dict(
         equipment_type="switchgear",
         test_records_present=["visual_and_mechanical_inspection", "insulation_resistance",
-                              "protective_device_test", "ground_resistance"],
+                              "contact_resistance", "protective_device_test", "ground_resistance"],
         grounding_resistance_ohm=3.0,
         protection_settings_set=True,
         as_builts=True,
+        safe_work_condition_confirmed=True,
     )
     args.update(kw)
     return energization_readiness_check(**args)
@@ -148,7 +149,7 @@ def test_complete_records_give_a_ready_verdict():
 
 def test_missing_ground_resistance_record_names_that_gap():
     r = _ready(test_records_present=["visual_and_mechanical_inspection",
-                                     "insulation_resistance", "protective_device_test"],
+                                     "insulation_resistance", "contact_resistance", "protective_device_test"],
                grounding_resistance_ohm=None)
     assert r["ready"] is False
     gaps = " ".join(g["gap"] for g in r["gaps"])
@@ -287,3 +288,104 @@ def test_bad_ground_resistance_readings_refused(bad):
 def test_non_bool_flags_refused(bad):
     with pytest.raises(ValueError, match="as_builts"):
         _ready(as_builts=bad)
+
+
+# --- NFPA 70E safe-work-condition gate (remaining item 1 of #8066) ----------
+
+
+def _switchgear_without_gate_flag(**kw):
+    args = dict(
+        equipment_type="switchgear",
+        test_records_present=["visual_and_mechanical_inspection", "insulation_resistance",
+                              "contact_resistance", "protective_device_test", "ground_resistance"],
+        grounding_resistance_ohm=3.0,
+        protection_settings_set=True,
+        as_builts=True,
+    )
+    args.update(kw)
+    return energization_readiness_check(**args)
+
+
+def test_safe_work_gate_defaults_to_not_confirmed_for_electrical_equipment():
+    """Complete records alone do not make switchgear ready: the NFPA 70E gate
+    is an explicit input and its default is not confirmed."""
+    r = _switchgear_without_gate_flag()
+    assert r["ready"] is False
+    assert len(r["gaps"]) == 1
+    gap = r["gaps"][0]
+    assert gap["gap"].startswith("safe_work_condition: not confirmed")
+    assert r["energized_work_gate"] in gap["gap"]
+    assert "NFPA 70E" in gap["source"]
+    assert gap["source"] in r["method_references"]
+    assert r["inputs"]["safe_work_condition_confirmed"] is False
+    assert r["safe_work_gate_applies"] is True
+
+
+def test_confirming_the_safe_work_gate_clears_that_gap_only():
+    r = _switchgear_without_gate_flag(safe_work_condition_confirmed=True)
+    assert r["ready"] is True
+    assert r["inputs"]["safe_work_condition_confirmed"] is True
+    r = _switchgear_without_gate_flag(safe_work_condition_confirmed=True,
+                                      as_builts=False)
+    assert r["ready"] is False
+    assert not any(g["gap"].startswith("safe_work_condition") for g in r["gaps"])
+
+
+def test_safe_work_gate_is_not_applied_to_mechanical_equipment():
+    """The NFPA 70E gate is electrical; a mechanical type is screened on its
+    own records and the result says the gate does not apply."""
+    r = energization_readiness_check(
+        equipment_type="pump",
+        test_records_present=["visual_and_mechanical_inspection",
+                              "motor_insulation_resistance", "rotation_check"],
+        grounding_resistance_ohm=None,
+        protection_settings_set=True,
+        as_builts=True,
+    )
+    assert r["ready"] is True
+    assert r["safe_work_gate_applies"] is False
+    assert not any("NFPA 70E" in g["source"] for g in r["gaps"])
+
+
+@pytest.mark.parametrize("bad", [None, 1, "yes", np.bool_(True)])
+def test_non_bool_safe_work_flag_refused(bad):
+    with pytest.raises(ValueError, match="safe_work_condition_confirmed"):
+        _ready(safe_work_condition_confirmed=bad)
+
+
+def test_switchgear_without_contact_resistance_is_not_ready():
+    r = _ready(test_records_present=["visual_and_mechanical_inspection", "insulation_resistance",
+                                     "protective_device_test", "ground_resistance"])
+    assert r["ready"] is False
+    assert r["missing_records"] == ["contact_resistance"]
+    assert len(r["gaps"]) == 1 and "contact_resistance" in r["gaps"][0]["gap"]
+
+
+@pytest.mark.parametrize("equipment", ["switchgear", "transformer", "ups", "automatic_transfer_switch"])
+def test_electrical_measurements_must_meet_limits(equipment):
+    result = commissioning_script_generator(
+        equipment_list=[{"tag": "E-1", "type": equipment}],
+        system_type="electrical_distribution", phase="construction")
+    criterion, = [item["pass_criteria"] for item in result["prefunctional_checklist"]
+                  if "resistance" in item["step"]]
+    assert "each measurement" in criterion and "meets" in criterion and "limit" in criterion
+    if equipment == "automatic_transfer_switch":
+        assert "each applied delay matches its approved setting" in criterion
+
+
+@pytest.mark.parametrize("script", [_chw, _swgr])
+def test_trend_duration_is_a_planning_assumption(script):
+    result = script()
+    for log in result["trend_logs"]:
+        assert log["minimum_duration_hours"] == 24
+        assert "assumed" in log["source"] and "project confirmation" in log["source"]
+        assert log["source"] in result["method_references"]
+
+
+def test_ground_limit_source_distinguishes_assumption_from_project_limit():
+    default = _ready(grounding_resistance_ohm=6)
+    assert "assumed" in default["ground_resistance_limit_basis"]
+    assert "IEEE 142" not in json.dumps(default)
+    for result in (default, _ready(ground_resistance_limit_ohm=1)):
+        assert result["gaps"][0]["source"] == result["ground_resistance_limit_basis"]
+        assert result["gaps"][0]["source"] in result["method_references"]

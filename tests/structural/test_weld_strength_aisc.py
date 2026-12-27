@@ -1,4 +1,5 @@
 """Hand-worked checks of the AISC elastic-method weld group functions."""
+import numpy as np
 import pytest
 
 from digitalmodel.structural import weld_strength_aisc as A
@@ -49,3 +50,31 @@ def test_invalid_inputs():
         A.resultant_shear_flow([1.0], [1.0, 2.0])
     with pytest.raises(ValueError):
         A.direct_shear_flow(1.0, 0.0)
+
+
+@pytest.mark.parametrize("function, args", [
+    (A.LineSegments, (4, 1.5)), (A.LineSegments, (4, True)),
+    (A.LineSegments, (4, 1, True)), (A.LineSegments, (4, 1, 1, "false")),
+    (A.line_group_length, ([],)), (A.line_group_inertia, ([],)),
+    (A.line_group_length, (None,)), (A.line_group_length, ([None],)),
+    (A.flare_bevel_groove_throat, (1, None)),
+    (A.weld_metal_allowable_shear_flow, (70, 0.25, True)),
+    (A.base_metal_allowable_shear_flow, (42, 0.25, True)),
+    (A.direct_shear_flow, (False, 15)), (A.moment_shear_flow, (1200, False, 48)),
+    (A.resultant_shear_flow, ([], [])), (A.resultant_shear_flow, (None, [])),
+    (A.resultant_shear_flow, ([False, 0, 0], [0, 0, 0])),
+    (A.utilization, (-12, 10)), (A.utilization, (False, 10)),
+    (A.utilization, (float("nan"), 10)),
+])
+def test_invalid_strength_inputs(function, args):
+    with pytest.raises(ValueError):
+        function(*args)
+
+
+def test_integer_shear_flow_products():
+    # Own inertia L³/12, Mc/I, vector magnitude and base strength F t / Omega.
+    length = np.int16(200)
+    assert A.line_group_inertia([A.LineSegments(length, across=True)]) == pytest.approx(200**3 / 12)
+    assert A.moment_shear_flow(np.int16(1000), np.int16(100), 1000) == 100
+    assert A.resultant_shear_flow([length, 0], [0, 0]) == 200
+    assert A.base_metal_allowable_shear_flow(np.int16(500), np.int16(100), 2) == 25000

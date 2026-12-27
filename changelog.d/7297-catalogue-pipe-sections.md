@@ -1,0 +1,1 @@
+- `catalogue_pipe_sections` gives on-bottom stability pipe sections from the ASME B36.10M NPS and schedule catalogue in `materials.line_pipe`, and `expand_cases` carries each section's source as `pipe_source` (#7297).

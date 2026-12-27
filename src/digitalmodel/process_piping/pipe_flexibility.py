@@ -35,15 +35,16 @@ Scope and conservatism, stated because the verdict depends on them:
 No material allowables, stress tables, moduli, expansion coefficients or
 criterion constants are supplied by this module. Every one is caller input.
 
-Import path: ``digitalmodel.process_piping.pipe_flexibility``. The screen is
-not re-exported from the package ``__init__`` yet, because that file's bytes
-are bound by the process_piping module report manifest; the export belongs
-with the next revision of that report.
+Import path: ``digitalmodel.process_piping.pipe_flexibility``; every name in
+``__all__`` is also re-exported from ``digitalmodel.process_piping`` (report
+revision V, #7112). The package-level ``pipe_flexibility_screen`` is this
+module's function, not the one of the same name in ``flexibility_screen``.
 """
 
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
@@ -51,7 +52,7 @@ from digitalmodel.citations.schema import Citation, validate_citation
 from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.pipeline.thermal_expansion import free_thermal_expansion
 
-from ._basis import _BASIS_ROOT, nonnegative, positive
+from ._basis import _BASIS_ROOT, _isfinite, is_real, nonnegative, positive
 from .pressure import PressureDesign, pressure_thickness
 
 __all__ = [
@@ -196,6 +197,48 @@ class FlexibilityScreen:
 MAX_STRESS_RANGE_FACTOR = 1.2
 
 
+_NORMAL_MIN = sys.float_info.min
+
+
+def _normal(name: str, value: float) -> float:
+    """Refuse a positive result outside the normal float range."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} overflows a float")
+    if value < _NORMAL_MIN:
+        raise ValueError(f"{name} underflows a float")
+    return value
+
+
+def _power(name: str, base: float, exponent: int) -> float:
+    """base**exponent, refused with ValueError when it leaves the normal float range."""
+    try:
+        value = float(base)**exponent
+    except OverflowError:
+        raise ValueError(f"{name} overflows a float") from None
+    return _normal(name, value)
+
+
+def _leg_lengths(values: object) -> tuple[float, ...]:
+    """Each leg validated as a number before conversion (#7112, F17).
+
+    A string or bytes value is refused whole: iterated, "6" was one 6 m leg and
+    "60" legs of 6 m and 0 m. A Boolean item is refused rather than read as 1 m.
+    """
+    if isinstance(values, (str, bytes, bytearray)):
+        raise ValueError(
+            "leg_lengths_m must be a sequence of numbers, not a string"
+        )
+    try:
+        legs = tuple(values)
+    except TypeError:
+        raise ValueError("leg_lengths_m must be a sequence of numbers") from None
+    if not legs:
+        raise ValueError("leg_lengths_m must contain at least one leg length")
+    for leg in legs:
+        positive(leg_lengths_m=leg)
+    return tuple(float(leg) for leg in legs)
+
+
 def _fraction(name: str, value: float) -> None:
     positive(**{name: value})
     if value > 1:
@@ -256,6 +299,7 @@ def allowable_displacement_stress_range(
         if liberal > base:
             value = liberal
             liberal_applied = True
+    _normal("stress_range_pa", value)
     return DisplacementStressRange(value, liberal_applied, _citations("flexibility"))
 
 
@@ -285,12 +329,19 @@ def guided_cantilever_leg(
     if 2 * nominal_wall_m >= outside_diameter_m:
         raise ValueError("nominal_wall_m must be less than half the outside diameter")
     inner = outside_diameter_m - 2 * nominal_wall_m
-    inertia = math.pi * (outside_diameter_m**4 - inner**4) / 64
-    numerator = 3 * elastic_modulus_pa * outside_diameter_m * absorbed_growth_m
-    stress = numerator / leg_length_m**2
-    required = math.sqrt(numerator / allowable_stress_range_pa)
-    force = 12 * elastic_modulus_pa * inertia * absorbed_growth_m / leg_length_m**3
-    utilisation = stress / allowable_stress_range_pa
+    outer_fourth = _power("outside_diameter_m to the fourth", outside_diameter_m, 4)
+    inertia = _normal("second_moment_of_area_m4", math.pi * (outer_fourth - inner**4) / 64)
+    # #7112 F15 and F16: a leg of 1e-200 m underflowed L^2 to 0.0 and raised
+    # ZeroDivisionError, and a leg of 1e300 m raised OverflowError in L^3.
+    square = _power("leg_length_m squared", leg_length_m, 2)
+    cube = _power("leg_length_m cubed", leg_length_m, 3)
+    stress = required = force = utilisation = 0.0
+    if absorbed_growth_m:
+        numerator = 3 * elastic_modulus_pa * outside_diameter_m * absorbed_growth_m
+        stress = _normal("bending_stress_range_pa", numerator / square)
+        required = _normal("required_leg_length_m", math.sqrt(numerator / allowable_stress_range_pa))
+        force = _normal("anchor_force_n", 12 * elastic_modulus_pa * inertia * absorbed_growth_m / cube)
+        utilisation = _normal("utilisation", stress / allowable_stress_range_pa)
     return GuidedCantileverLeg(
         leg_length_m=leg_length_m,
         required_leg_length_m=required,
@@ -329,6 +380,11 @@ def mawp_from_wall(
         outside_diameter_m=outside_diameter_m,
         allowable_stress_pa=allowable_stress_pa,
     )
+    _fraction("quality_factor", quality_factor)
+    _fraction("weld_strength_factor", weld_strength_factor)
+    nonnegative(y=y)
+    if y > 1:
+        raise ValueError("y must be <= 1")
     denominator = outside_diameter_m - 2 * y * available_wall_m
     if denominator <= 0:
         raise ValueError("available_wall_m: D - 2 Y t must be positive")
@@ -340,6 +396,7 @@ def mawp_from_wall(
     pressure = (
         2 * allowable_stress_pa * quality_factor * weld_strength_factor * available_wall_m
     ) / denominator
+    _normal("mawp_pa", pressure)
     if not within_limit(pressure / (allowable_stress_pa * quality_factor), 0.385):
         raise ValueError(
             "P/(S E) > 0.385 at this wall: B31.3 304.1.2(b) special "
@@ -350,6 +407,14 @@ def mawp_from_wall(
 
 def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
     """Screen one two-anchor run: wall, growth, leg utilisation and verdict."""
+    if not isinstance(case, FlexibilityCase):
+        raise ValueError("case must be a FlexibilityCase")
+    for name in ("design_temperature_c", "install_temperature_c"):
+        temperature = getattr(case, name)
+        if not is_real(temperature) or not _isfinite(name, temperature):
+            raise ValueError(f"{name} must be a finite number")
+    if case.straight_line_distance_m is not None:
+        positive(straight_line_distance_m=case.straight_line_distance_m)
     positive(
         outside_diameter_m=case.outside_diameter_m,
         nominal_wall_m=case.nominal_wall_m,
@@ -362,11 +427,7 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         corrosion_allowance_m=case.corrosion_allowance_m,
         mechanical_allowance_m=case.mechanical_allowance_m,
     )
-    legs = tuple(float(leg) for leg in case.leg_lengths_m)
-    if not legs:
-        raise ValueError("leg_lengths_m must contain at least one leg length")
-    for leg in legs:
-        positive(leg_lengths_m=leg)
+    legs = _leg_lengths(case.leg_lengths_m)
 
     wall = pressure_thickness(
         PressureDesign(
@@ -410,7 +471,7 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
     growth = free_thermal_expansion(
         case.anchor_spacing_m,
         case.thermal_expansion_coefficient_per_c,
-        case.design_temperature_c - case.install_temperature_c,
+        float(case.design_temperature_c) - float(case.install_temperature_c),
     )
     absorbed = abs(growth)
 
@@ -451,7 +512,6 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
             raise ValueError(
                 "straight_line_distance_m is required with simplified_criterion_constant"
             )
-        positive(straight_line_distance_m=case.straight_line_distance_m)
         span = case.anchor_spacing_m - case.straight_line_distance_m
         if span <= 0:
             raise ValueError(
@@ -460,9 +520,10 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
             )
         # D in mm and the resultant movement y in mm, (L - U) in m, as the
         # criterion is written; the constant K1 carries those units.
-        criterion_value = (
-            case.outside_diameter_m * 1000.0 * absorbed * 1000.0 / span**2
-        )
+        span_squared = _power("span squared", span, 2)
+        criterion_value = case.outside_diameter_m * 1000.0 * absorbed * 1000.0 / span_squared
+        if absorbed:
+            _normal("simplified_criterion_value", criterion_value)
         criterion_satisfied = within_limit(
             criterion_value, case.simplified_criterion_constant
         )
@@ -554,6 +615,20 @@ def pipe_flexibility_screen(
     empty review block when nothing needs an engineer's attention beyond the
     stated notes.
     """
+    # Check the raw inputs before arithmetic turns a Boolean into a number.
+    positive(
+        outside_diameter_mm=outside_diameter_mm,
+        wall_thickness_mm=wall_thickness_mm,
+        design_pressure_barg=design_pressure_barg,
+        elastic_modulus_gpa=elastic_modulus_gpa,
+        allowable_stress_mpa=allowable_stress_mpa,
+        cold_allowable_stress_mpa=cold_allowable_stress_mpa,
+        hot_allowable_stress_mpa=hot_allowable_stress_mpa,
+    )
+    nonnegative(corrosion_allowance_mm=corrosion_allowance_mm,
+                mechanical_allowance_mm=mechanical_allowance_mm)
+    if sustained_longitudinal_stress_mpa is not None:
+        nonnegative(sustained_longitudinal_stress_mpa=sustained_longitudinal_stress_mpa)
     case = FlexibilityCase(
         outside_diameter_m=outside_diameter_mm / 1000.0,
         nominal_wall_m=wall_thickness_mm / 1000.0,
@@ -563,7 +638,7 @@ def pipe_flexibility_screen(
         design_temperature_c=design_temp_c,
         install_temperature_c=install_temp_c,
         anchor_spacing_m=anchor_spacing_m,
-        leg_lengths_m=tuple(leg_lengths_m),
+        leg_lengths_m=_leg_lengths(leg_lengths_m),
         thermal_expansion_coefficient_per_c=thermal_expansion_coefficient_per_c,
         elastic_modulus_pa=elastic_modulus_gpa * 1e9,
         cold_allowable_stress_pa=cold_allowable_stress_mpa * 1e6,

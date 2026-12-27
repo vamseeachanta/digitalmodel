@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -95,6 +96,29 @@ class TestLint:
         sheet.add_instrument(300, 100, "LIC-401", kind="bpcs")
         assert sheet.lint() == ["tag LIC-401 is used 2 times"]
 
+    def test_duplicate_that_differs_only_by_case_is_reported(self, sheet):
+        # F4 (#8197): identity is the parsed letters and loop, not raw text.
+        sheet.add_instrument(100, 100, "LIC-401", kind="bpcs")
+        sheet.add_instrument(300, 100, "lic-401", kind="bpcs")
+        assert sheet.lint() == ["tag LIC-401 is used 2 times"]
+
+    def test_duplicate_that_differs_only_by_sis_suffix_is_reported(self, sheet):
+        sheet.add_instrument(100, 100, "PZHH-102 (SIS)", kind="sis")
+        sheet.add_instrument(300, 100, "PZHH-102", kind="sis")
+        assert sheet.lint() == ["tag PZHH-102 is used 2 times"]
+
+    def test_duplicate_across_instrument_and_valve_with_spacing(self, sheet):
+        sheet.add_instrument(100, 100, " lv-401 ", kind="field")
+        sheet.add_control_valve(200, 100, "LV-401(SIS)", fail="FC")
+        sheet.add_control_valve(300, 100, "LV-401", fail="FC")
+        assert sheet.lint() == ["tag LV-401 is used 3 times"]
+
+    def test_same_loop_different_letters_is_not_a_duplicate(self, sheet):
+        sheet.add_instrument(100, 100, "LIC-401", kind="bpcs")
+        sheet.add_control_valve(200, 100, "LV-401", fail="FC")
+        sheet.add_instrument(300, 100, "LIC-401A", kind="bpcs")
+        assert sheet.lint() == []
+
     def test_fail_open_is_accepted_and_annotated(self, sheet):
         # The anti-surge recycle valve is normally the only FO on a
         # compressor sheet; it must survive lint and appear on the drawing.
@@ -168,3 +192,83 @@ class TestSymbols:
 
     def test_pump_impeller_flips_for_a_right_to_left_run(self):
         assert symbols.pump(100, 100) != symbols.pump(100, 100, flip=True)
+
+
+class TestAgentPackLintClaims:
+    """The public agent pack states what lint does after F4 (#8197).
+
+    process_diagrams is not in tests/docs/test_routed_pack_functions.py, so
+    these are the only checks that the pack's lint statements follow the code.
+    """
+
+    PACK = (Path(__file__).resolve().parents[2]
+            / "src/digitalmodel/process_diagrams/docs/agent-pack.md")
+
+    def test_pack_does_not_state_the_old_raw_spelling_key(self):
+        text = self.PACK.read_text(encoding="utf-8")
+        assert "exact raw duplicate tags only" not in text
+        assert "keys by raw spelling" not in text
+        assert "case variants," not in text
+
+    def test_pack_states_the_parsed_key_and_s08_fixed(self, sheet):
+        sheet.add_instrument(100, 100, "LIC-101", kind="bpcs")
+        sheet.add_instrument(300, 100, "lic-101", kind="bpcs")
+        assert sheet.lint() == ["tag LIC-101 is used 2 times"]
+        text = self.PACK.read_text(encoding="utf-8")
+        assert "duplicate tags keyed on parsed letters and loop" in text
+        s08 = next(line for line in text.splitlines() if line.startswith("| S08 |"))
+        assert "Fixed by F4 (#8197)" in s08
+        assert s08.rstrip().endswith("| fixed (#8197) |")
+
+    def test_pack_sheet_test_count_is_the_pins(self):
+        # 33 is the count at 308950485 and does not change when later PRs
+        # add tests to this file: 26 at the pin + 4 duplicate-lint + 3 pack.
+        text = self.PACK.read_text(encoding="utf-8")
+        row = next(line for line in text.splitlines()
+                   if line.startswith("| `tests/process_diagrams/test_sheet.py` |"))
+        assert "Recount: 33 at `308950485`" in row
+        assert 26 + 4 + 3 == 33
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "", "1"])
+def test_invalid_control_valve_position_leaves_sheet_unchanged(sheet, bad):
+    for x, y in ((bad, 10), (10, bad)):
+        with pytest.raises((ValueError, TypeError)):
+            sheet.add_control_valve(x, y, "FV-101", fail=None)
+    assert sheet.lint() == []
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, True, "", "two words", 0, -1, 1e308])
+def test_sheet_marker_id_requires_nonempty_text_without_spaces(sheet, bad):
+    with pytest.raises((TypeError, ValueError)):
+        sheet.render(marker_id=bad)
+
+
+def test_sheet_marker_id_round_trips_xml_characters(sheet):
+    marker = 'pipe"&arrow'
+    assert ET.fromstring(sheet.render(marker)).find("defs/marker").get("id") == marker
+
+
+@pytest.mark.parametrize("option", [
+    {"actuator": "typo"}, {"actuator": None}, {"actuator": float("nan")},
+    {"vertical_run": "False"}, {"fail": False}, {"fail": 0},
+])
+def test_valve_rejects_options_that_would_draw_the_wrong_symbol(sheet, option):
+    with pytest.raises((TypeError, ValueError)):
+        sheet.add_control_valve(0, -10, "FV-101", **option)
+    assert sheet.lint() == []
+
+
+def test_blank_valve_action_is_missing(sheet):
+    sheet.add_control_valve(10, 20, "FV-101", fail="  ")
+    assert sheet.lint() == ["control valve FV-101 has no fail action annotated"]
+
+
+@pytest.mark.parametrize("coordinate", [10**400, 1e308, -1e308])
+def test_control_valve_requires_distinct_body_edges(sheet, coordinate):
+    # The 24-unit body must not collapse to a single x coordinate.
+    with pytest.raises(ValueError, match="cx"):
+        sheet.add_control_valve(coordinate, 0, "FV-101")
+    with pytest.raises(ValueError, match="cy"):
+        sheet.add_control_valve(0, coordinate, "FV-101", vertical_run=True)
+    assert not sheet.loops()

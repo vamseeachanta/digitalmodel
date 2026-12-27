@@ -249,11 +249,15 @@ def test_citation_source_rejects_non_text_output(monkeypatch):
 # Issue 2738: a row is `fixed` only when a solver-free regression in
 # test_pack_gates.py exercises the corrected behaviour named in its reason.
 FIXED_REGRESSIONS = {
+    "S006": ("test_g5_dry_run_does_not_record_solver_execution",
+             "test_g5_failed_run_clears_stale_solver_execution"),
     "S009": ("test_g5_state_refuses_incomplete_results", "test_quality_state_matches_checks"),
     "S017": ("test_uncomputed_checks_never_pass",),
     "S018": ("test_uncomputed_checks_never_pass",),
     "S019": ("test_uncomputed_checks_never_pass",),
     "S020": ("test_uncomputed_checks_never_pass",),
+    "S011": ("test_g0_geometry_setting_refused_before_subprocess",),
+    "S012": ("test_g0_geometry_setting_refused_before_subprocess",),
     "S033": ("test_g0_components_missing_sources_rejected_before_allocation",),
     "S034": ("test_g0_components_missing_sources_rejected_before_allocation",),
     "S073": ("test_g0_geometry_absence_refused_before_work",),
@@ -261,6 +265,10 @@ FIXED_REGRESSIONS = {
     "S076": ("test_g0_geometry_absence_refused_before_work",
              "test_geometry_results_are_transactional"),
     "S083": ("test_zero_length_edge_aspect_ratio_unbounded",),
+    "S084": ("test_orientation_reported_beside_absolute_volume",
+             "test_orientation_checked_per_shell",
+             "test_orientation_shells_touching_at_vertex",
+             "test_orientation_in_report_and_json"),
     "S085": ("test_duplicate_vertices_use_topology_context",),
 }
 

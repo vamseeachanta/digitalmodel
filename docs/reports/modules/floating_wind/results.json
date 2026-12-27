@@ -18,9 +18,11 @@
       "feasible": true,
       "heave_natural_period_s": 8.296933051708256,
       "notes": [],
-      "pitch_natural_period_s": 20.142509108512325,
-      "pitch_radius_gyration_m": 35.69745103197589,
+      "pitch_natural_period_s": 16.554097776543404,
+      "pitch_radius_gyration_m": 36.95909464322662,
+      "roll_radius_gyration_m": 35.69745103197589,
       "steel_mass_t": 3000.0,
+      "tendon_pretension_kN": 0.0,
       "tendon_stabilised": false,
       "topside_mass_t": 2280.0,
       "total_mass_t": 29212.5,
@@ -249,9 +251,56 @@
       }
     }
   },
-  "f1_boolean_life": "ValidationError: Value error, design_life_years must be an integer, not a boolean",
-  "f6_boolean_count": "ValidationError: Value error, turbine_count must be an integer, not a boolean",
-  "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a number, not a boolean",
+  "f1_boolean_life": "ValidationError: Value error, design_life_years must be a real scalar, got True",
+  "f1_numpy_boolean_capacity_factor": "ValidationError: Value error, capacity_factor must be a real scalar, got True",
+  "f1_numpy_boolean_count": "ValidationError: Value error, turbine_count must be a real scalar, got array(True, dtype=object)",
+  "f1_numpy_boolean_life": "ValidationError: Value error, design_life_years must be a real scalar, got True",
+  "f6_boolean_count": "ValidationError: Value error, turbine_count must be a real scalar, got True",
+  "f7_all_opex_half_reduction": 159.92687000309053,
+  "f7_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a real scalar, got True",
+  "f7_numpy_boolean_opex_fraction": "ValidationError: Value error, failure_related_opex_fraction must be a real scalar, got array(True)",
+  "f7_numpy_boolean_reduction": "ValidationError: Value error, failure_rate_reduction must be a real scalar, got True",
+  "flexible_body": {
+    "centre_m": [
+      3.0,
+      3.0,
+      0.0
+    ],
+    "f42_nan_mass": "ValueError: parts[0] mass must be finite, got nan",
+    "f42_no_parts": "ValueError: parts must hold at least one (mass, centre, inertia) part",
+    "f43_boolean_rotation": "ValueError: hull_rotation must be three angles (rad), not booleans: (True, 0.0, 0.0)",
+    "f43_negative_steps": "ValueError: steps_per_section must be a whole number >= 1, got -3",
+    "inertia_kg_m2": [
+      [
+        25.0,
+        -24.0,
+        0.0
+      ],
+      [
+        -24.0,
+        25.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        49.0
+      ]
+    ],
+    "mass_kg": 8.0,
+    "pitched": {
+      "top_displacement_x": 0.224735729,
+      "top_displacement_y": 0.0,
+      "top_rotation_about_x": 0.0,
+      "top_rotation_about_y": 0.003268883
+    },
+    "rolled": {
+      "top_displacement_x": 0.0,
+      "top_displacement_y": -0.224735729,
+      "top_rotation_about_x": 0.003268883,
+      "top_rotation_about_y": 0.0
+    }
+  },
   "free_thrust": {
     "heave_m": -0.006778124,
     "line_h_n": [
@@ -298,6 +347,69 @@
       0.08,
       0.1
     ],
+    "flexible_body": {
+      "parts": [
+        [
+          2.0,
+          [
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ]
+        ],
+        [
+          6.0,
+          [
+            4.0,
+            4.0,
+            0.0
+          ],
+          [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        ]
+      ],
+      "tower": {
+        "ei_n_m2": 1000000000000.0,
+        "hull_angle_deg": 30.0,
+        "length_m": 100.0,
+        "mass_per_length_kg_per_m": 1000.0,
+        "outer_diameter_m": 8.0,
+        "rna_mass_kg": 100000.0,
+        "steps_per_section": 400
+      }
+    },
     "free_thrust": {
       "g": 9.80665,
       "k33_n_per_m": 1000000.0,
@@ -545,6 +657,7 @@
         110.0,
         130.0
       ],
+      "load_case": "operational",
       "objectives": [
         [
           "steel_mass_t",
@@ -562,6 +675,31 @@
       ]
     }
   },
+  "mass_basis_disposition": {
+    "f45_published_equal_to_model": {
+      "deviation": 0.0,
+      "disposition": "The model's system mass is 0.00 % above Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model sinks 0.004 m, inside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.004 m, also inside it. The sinkage is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
+      "draft_at_published_mass_within_tolerance": true,
+      "published_system_mass": 20093000.0
+    },
+    "f45_published_one_percent_above_model": {
+      "deviation": -0.00990099009901002,
+      "disposition": "The model's system mass is 0.99 % below Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model rises 0.428 m, outside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.004 m, inside it. The rise is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
+      "draft_at_published_mass_within_tolerance": true,
+      "published_system_mass": 20093000.0
+    },
+    "packaged": {
+      "deviation": 0.008652378004657235,
+      "disposition": "The model's system mass is 0.87 % above Allen et al. (2020), NREL/TP-5000-76773 Table 1: the workbook tower integrates to 1,483.1 t against 1,263 t, and the workbook RNA row gives 945.8 t against 991 t. The published design floats at its 20 m draft; the model sinks 0.382 m, outside the 0.05 m draft tolerance. With only the mass set to Table 1 the heave is -0.004 m, inside it. The sinkage is a consequence of the mass basis, not a property of the published design; the source discrepancy is unresolved.",
+      "draft_at_model_mass_within_tolerance": false,
+      "draft_at_published_mass_within_tolerance": true,
+      "draft_tolerance": 0.05,
+      "published_system_mass": 20093000.0,
+      "still_water_heave": -0.381673004,
+      "still_water_heave_at_published_mass": -0.003986895,
+      "system_mass": 20266852.231247578
+    }
+  },
   "natural": {
     "f39_zero_iterations": "ValueError: iterations must be a positive integer, got 0",
     "f40_negative_pitch": "ValueError: pitch stiffness eigenvalue is not positive (-3.30378)",
@@ -576,7 +714,8 @@
       "pitch": 24.052641,
       "surge": 65.33549,
       "yaw": 125.128545
-    }
+    },
+    "volume_m3": 9905.324324
   },
   "natural_frequency": {
     "cog_m": [
@@ -584,6 +723,13 @@
       0.0,
       -8.0
     ],
+    "coupled_6dof_basis": "blocks uncoupled",
+    "coupled_6dof_cross_terms": [],
+    "coupled_periods_s": {
+      "roll": 23.853159,
+      "sway": 66.254462,
+      "yaw": 128.264175
+    },
     "infinite_frequency_periods_s": {
       "heave": 44.49997,
       "pitch": 22.516471,
@@ -597,7 +743,36 @@
       "yaw": 128.155639
     },
     "yaw_coupled_s": 128.264175,
-    "yaw_coupling_gap_pct": 0.0847
+    "yaw_coupled_terms": [
+      "M26",
+      "M46"
+    ],
+    "yaw_coupling_gap_pct": 0.0847,
+    "yaw_coupling_note": "yaw is the uncoupled period from K66 and M66 + A66; M26 and M46 couple yaw with sway and roll, so the coupled mode differs; the sway-roll-yaw solve is in coupled_periods"
+  },
+  "oc3_spec": {
+    "cd": 0.6,
+    "f46_nan_density": "ValueError: water_density_te_m3 must be a finite number > 0; got nan",
+    "f46_negative_cd": "ValueError: SimplCd must be a finite number >= 0; got -0.6",
+    "f46_zero_diameter": "ValueError: member property set 1 diameter must be a finite number > 0; got 0.0",
+    "f47_negative_damping": "ValueError: AddBLin[1,1] must be a finite number >= 0; got -100000.0",
+    "linear_damping": [
+      100.0,
+      100.0,
+      130.0,
+      0.0,
+      0.0,
+      13000.0
+    ],
+    "quadratic_damping": [
+      339.72599999999994,
+      339.72599999999994,
+      0.0,
+      149842138.85759997,
+      149842138.85759997,
+      0.0
+    ],
+    "water_density_te_m3": 1.025
   },
   "packaged_calibration": {
     "reliability_100": 139.5387410391955,
@@ -605,6 +780,18 @@
     "reliability_50": 161.395821059024,
     "scale_20mw_x25": 171.01443036783758,
     "scale_20mw_x33": 161.92727186865835
+  },
+  "platform_builder": {
+    "builders": [
+      "iea15",
+      "oc4"
+    ],
+    "f44_orcaflex_on_oc4": "ValueError: case builder must be one of ['iea15', 'oc4'], got 'orcaflex'",
+    "f44_upper_case_iea15": "ValueError: case builder must be one of ['iea15', 'oc4'], got 'IEA15'",
+    "known_builds": {
+      "iea15": "built",
+      "oc4": "built"
+    }
   },
   "qualification": {
     "criteria": {
@@ -633,10 +820,10 @@
       ],
       "qualified_threshold": 0.7
     },
-    "f27_boolean_trl": "ValueError: TRL must be a number, not a boolean: True",
+    "f27_boolean_trl": "ValueError: TRL must be a real scalar, got True",
     "f27_fractional_trl": "ValueError: TRL must be an integer level, got 3.5",
     "f28_infinite_weight": "ValidationError: Value error, weight must be finite, got inf",
-    "f29_boolean_score": "ValidationError: Value error, score for 'track_record' must be a number, not a boolean: True",
+    "f29_boolean_score": "ValidationError: Value error, score for 'track_record' must be a real scalar, got True",
     "f30_unknown_key": "ValueError: score keys that no criterion reads: ['technology_readines']; criteria are ['cost_confidence', 'supply_chain_readiness', 'technology_readiness', 'track_record']",
     "ranked": [
       {
@@ -692,7 +879,7 @@
   "screening": {
     "checks": [
       {
-        "basis": "intact GM vs caller-set minimum (default 1.0 m, 0030/ND 10.2.4; DNV-OS-C301 states none)",
+        "basis": "intact GM positive without tendons and meets minimum (default 1.0 m, assumed)",
         "limit": 1.0,
         "margin": 21.065711058020455,
         "name": "stability",
@@ -745,7 +932,9 @@
       "notes": [],
       "pitch_natural_period_s": 33.32637466758027,
       "pitch_radius_gyration_m": 69.78667373802772,
+      "roll_radius_gyration_m": null,
       "steel_mass_t": 3000.0,
+      "tendon_pretension_kN": 0.0,
       "tendon_stabilised": false,
       "topside_mass_t": 2280.0,
       "total_mass_t": 21735.894172024382,
@@ -762,7 +951,7 @@
   "semi": {
     "checks": [
       {
-        "basis": "intact GM vs caller-set minimum (default 1.0 m, 0030/ND 10.2.4; DNV-OS-C301 states none)",
+        "basis": "intact GM positive without tendons and meets minimum (default 1.0 m, assumed)",
         "limit": 1.0,
         "margin": 2.9886687937734386,
         "name": "stability",
@@ -814,7 +1003,9 @@
       "notes": [],
       "pitch_natural_period_s": 64.48090121743597,
       "pitch_radius_gyration_m": 54.24522788844167,
+      "roll_radius_gyration_m": null,
       "steel_mass_t": 4000.0,
+      "tendon_pretension_kN": 0.0,
       "tendon_stabilised": false,
       "topside_mass_t": 2280.0,
       "total_mass_t": 15155.670559658281,
@@ -837,7 +1028,9 @@
       "notes": [],
       "pitch_natural_period_s": 59.11327171103581,
       "pitch_radius_gyration_m": 53.227418639327034,
+      "roll_radius_gyration_m": null,
       "steel_mass_t": 4000.0,
+      "tendon_pretension_kN": 0.0,
       "tendon_stabilised": false,
       "topside_mass_t": 2280.0,
       "total_mass_t": 16202.213612385382,
@@ -929,11 +1122,11 @@
       "substructure": 810.0,
       "turbine": 1500.0
     },
-    "f31_boolean_units": "ValueError: cumulative_units must be a number, not a boolean: True",
+    "f31_boolean_units": "ValueError: cumulative_units must be a real scalar, got True",
     "f31_infinite_units": "ValueError: cumulative_units must be finite, got inf",
     "f31_nan_units": "ValueError: cumulative_units must be finite, got nan",
-    "f32_boolean_rate": "ValidationError: Value error, learning_rate must be a number, not a boolean: True",
-    "f32_infinite_reference": "ValidationError: Input should be a finite number",
+    "f32_boolean_rate": "ValidationError: Value error, learning_rate must be a real scalar, got True",
+    "f32_infinite_reference": "ValidationError: Value error, reference_units must be finite, got inf",
     "f33_repeated_component": "ValidationError: Value error, CAPEX component(s) named more than once: ['substructure']",
     "factor": 0.81,
     "lcoe_both": 117.14451516006217,
@@ -967,7 +1160,7 @@
   },
   "sweep": {
     "f17_capacity_factor": "ValidationError: Input should be less than or equal to 1",
-    "f17_infinite_scale": "ValidationError: Value error, must be finite",
+    "f17_infinite_scale": "ValidationError: Value error, scale must be finite, got inf",
     "f17_zero_discount": "ValidationError: Input should be greater than 0",
     "f18_boolean_value": "ValidationError: Value error, must be a number, not a boolean",
     "f19_fractional_life": "ValueError: 'financial.design_life_years' must be a whole number; the change gives 20.2",
@@ -1003,24 +1196,26 @@
     "f14_infinite_ea": "ValidationError: Input should be a finite number",
     "properties": {
       "BM_m": 10.260927597308223,
-      "GM_m": -6.45636572251216,
+      "GM_m": -47.211688080556236,
       "KB_m": 8.341304776680992,
-      "KG_m": 25.058598096501377,
+      "KG_m": 65.81392045454545,
       "archetype": "tlp",
-      "ballast_mass_t": 9038.251692866123,
+      "ballast_mass_t": 0.0,
       "displacement_t": 14318.251692866123,
       "draft_m": 25.0,
       "feasible": true,
       "heave_natural_period_s": 1.5398291338059906,
       "notes": [
-        "tendon-stabilised: heave/pitch periods set by tendon axial stiffness, kept below the wave band by design"
+        "tendon-stabilised: heave/pitch periods set by tendon axial stiffness and light mass without ballast"
       ],
-      "pitch_natural_period_s": 1.9598825202890826,
-      "pitch_radius_gyration_m": 56.070550846128924,
+      "pitch_natural_period_s": 4.947939876795011,
+      "pitch_radius_gyration_m": 68.16448194749965,
+      "roll_radius_gyration_m": null,
       "steel_mass_t": 3000.0,
+      "tendon_pretension_kN": 88634.97096384555,
       "tendon_stabilised": true,
       "topside_mass_t": 2280.0,
-      "total_mass_t": 14318.251692866123,
+      "total_mass_t": 5280.0,
       "waterplane_area_m2": 314.1592653589793
     }
   },
@@ -1066,6 +1261,12 @@
       "motion",
       "motion"
     ],
+    "load_case": {
+      "hs_m": 3.0,
+      "name": "operational",
+      "steady_load_kN": 1500.0,
+      "tp_s": 10.0
+    },
     "records": [
       {
         "GM_m": 17.88273871282282,
@@ -1119,8 +1320,8 @@
   },
   "tradespace_economics": {
     "base_lcoe_usd_per_mwh": 126.9114853189748,
-    "f22_inf_reference": "ValueError: reference_steel_mass_t must be finite and > 0, got inf",
-    "f22_nan_reference": "ValueError: reference_steel_mass_t must be finite and > 0, got nan",
+    "f22_inf_reference": "ValueError: reference_steel_mass_t must be finite, got inf",
+    "f22_nan_reference": "ValueError: reference_steel_mass_t must be finite, got nan",
     "f23_unknown_objective": "ValueError: unknown objective key(s) ['steel_mas']; metric keys are ['GM_m', 'archetype', 'ballast_mass_t', 'case_id', 'displacement_t', 'feasible', 'governing_margin', 'heave_period_s', 'lcoe_usd_per_mwh', 'param_diameter', 'param_draft', 'param_steel_mass_t', 'passed', 'pitch_period_s', 'steel_mass_t']",
     "front": [
       "case_0001",

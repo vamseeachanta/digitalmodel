@@ -1,0 +1,1 @@
+- `solve_power_flow` returns no bus or branch values when it does not converge, and flags each bus voltage against its `v_min_pu`/`v_max_pu` limits (power module report revision F, part of #7106).
