@@ -8,13 +8,14 @@ coefficient set for these buoys and years is held. Misfits and refusals are
 recorded as they are.
 """
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from digitalmodel.data_systems import wave_scatter
-from digitalmodel.parametrics.case_spec import CaseSpecError
+from digitalmodel.parametrics.case_spec import CaseSpecError, hs_tp_conditional_quantile
 from digitalmodel.parametrics.hs_tp_fit import (
     HELD_DIRECTION, HELD_SERIES, fit_hs_tp_record, fit_wave_scatter_row,
 )
@@ -65,12 +66,15 @@ def test_sector_fit_names_its_sectors_and_what_it_does_not_establish():
     assert diag["direction_source"].endswith("ndbc_44008_2019_2023_hourly_mwd.csv")
     assert diag["row_id"] == "ndbc-44008-2019-2023"
     texts = diag["not_established"]
+    assert "whole sea state" not in " ".join(texts)
+    assert "at the dominant wave period (DPD)" in diag["direction_definition"]
+    assert "clockwise from true north" in diag["direction_definition"]
     assert "season: the fit pools all months" in texts
     assert not any(t.startswith("wave direction") for t in texts)
     assert any(t.startswith("direction: sectors centred on 90, 120 degrees only") for t in texts)
 
 
-def test_44008_2019_2023_every_sector_holds_its_hs_quantiles_from_median_to_99_within_5_percent():
+def test_44008_2019_2023_every_sector_within_5_percent_at_50_90_and_99_percent():
     for centre in ALL:
         q = _q(_fit("ndbc-44008-2019-2023", [centre]))
         for p in (0.5, 0.9, 0.99):
@@ -83,8 +87,15 @@ def test_sector_quantiles_are_those_of_the_sector_hours():
     # Sector 180 holds 165 <= MWD < 195 degrees.
     sector = np.array([hs[d["time_utc"]]["hs_m"] for d in mwd
                        if d["mwd_deg"] is not None and 165.0 <= d["mwd_deg"] < 195.0])
-    q = _q(_fit("ndbc-44008-2019-2023", [180]))
+    fit = _fit("ndbc-44008-2019-2023", [180])
+    q = _q(fit)
     assert sector.size == 6542
+    fitted = hs_tp_conditional_quantile(fit["model"], 0.97, 0.5)[0]
+    assert fitted / np.quantile(sector, 0.97) - 1 == pytest.approx(-0.0566, abs=0.0001)
+    fragment = DATA.parents[2] / "changelog.d/7287-directional-hs-tp-fit.md"
+    release = fragment if fragment.exists() else DATA.parents[2] / "CHANGELOG.md"
+    assert "Every sector of NDBC 44008 2019-2023 holds its Hs quantiles at 50 %, 90 % and 99 %" in (
+        release.read_text(encoding="utf-8"))
     assert q[0.5]["record_m"] == pytest.approx(float(np.quantile(sector, 0.5)))
     assert q[0.5]["record_m"] == pytest.approx(1.36, abs=0.005)
 
@@ -138,7 +149,7 @@ def test_bad_sectors_are_refused(sectors):
 
 def test_row_without_a_direction_series_is_refused():
     with pytest.raises(CaseSpecError, match="no held hourly direction series"):
-        _fit("ndbc-44008-2023", [0])
+        _fit("ndbc-44008-1999-2007", [0])
 
 
 def test_record_fit_refuses_sectors_without_a_direction_file():
@@ -150,3 +161,26 @@ def test_direction_file_of_other_hours_is_refused():
     with pytest.raises(CaseSpecError, match="direction file hours differ"):
         fit_hs_tp_record(wave_scatter.NDBC_44008_2019_2023, hs_path=HS, tp_path=TP, sectors=[0],
                          direction_path=wave_scatter.NDBC_44008_2015_2018_MWD)
+
+
+@pytest.mark.parametrize("bad", [999, -1, 361, np.nan, np.inf, "duplicate"])
+def test_bad_direction_cannot_qualify_the_third_bin(tmp_path, bad):
+    # Three synthetic bins of 50 hours. The last bin has only 49 valid
+    # observations in the selected sector. A repeated timestamp used to
+    # assign the last direction to both rows, moving the 180-degree row.
+    waves, directions = tmp_path / "waves.csv", tmp_path / "directions.csv"
+    rows, headings = ["time_utc,hs_m,tp_s"], ["time_utc,mwd_deg"]
+    duplicate = bad == "duplicate"
+    centre = 0 if duplicate else 270
+    for i in range(150):
+        hour = 149 if duplicate and i == 148 else i
+        stamp = datetime(2023, 1, 1) + timedelta(hours=hour)
+        deg = centre
+        if i == 148:
+            deg = 180 if duplicate else bad
+        rows.append(f"{stamp:%Y-%m-%dT%H:%M:%SZ},{0.5 + 0.5 * (i // 50)},{5 + i // 50 + i % 2}")
+        headings.append(f"{stamp:%Y-%m-%dT%H:%M:%SZ},{deg}")
+    waves.write_text("\n".join(rows))
+    directions.write_text("\n".join(headings))
+    with pytest.raises(CaseSpecError, match="duplicate" if duplicate else "direction"):
+        fit_hs_tp_record(waves, hs_path=HS, tp_path=TP, direction_path=directions, sectors=[centre])

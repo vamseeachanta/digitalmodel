@@ -1,0 +1,1 @@
+- `correct_partial_drainage` now returns `NOT_EVALUATED` with no measured or corrected resistance when a CPT row lacks qn (#8222).

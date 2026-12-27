@@ -69,6 +69,42 @@ def assert_oracle(data):
     for load, row in zip(data["inputs"]["load_sweep_kw"], data["load_sweep"], strict=True):
         assert_row(row, load)
     assert_load_flow_oracle(data["load_flow"])
+    assert_bess_oracle(data["bess"])
+
+
+def hand_bess_limits(soc):
+    """100 kWh, 50 kW, SOC 0.10 to 0.90, 0.05 derating band, 0.20 island reserve:
+    (discharge, island discharge, charge) [kW]."""
+    def derate(margin):
+        return 0.0 if margin <= 0 else 50.0 * min(1.0, margin / 0.05)
+    return derate(soc - 0.10), derate(soc - 0.30), derate(0.90 - soc)
+
+
+def assert_bess_oracle(b):
+    assert b["inputs"]["soc_sweep"] == [0.1, 0.12, 0.15, 0.3, 0.32, 0.35, 0.5, 0.85, 0.87, 0.9]
+    for row in b["soc_sweep"]:
+        hand = hand_bess_limits(row["soc"])
+        got = (row["max_discharge_kw"], row["max_discharge_island_kw"], row["max_charge_kw"])
+        assert got == pytest.approx(hand, abs=1e-9), row["soc"]
+    w = b["worked"]
+    assert w["setpoint_kw"] == 50.0  # 80 kW asked, clamped to the 50 kW rating
+    assert w["soc_after"] == pytest.approx(0.5 - 50.0 * 0.5 / 100.0, abs=1e-12)  # 0.25
+    assert w["island_discharge_after_kw"] == 0.0  # 0.25 is below the 0.30 island floor
+    assert w["discharge_after_kw"] == 50.0
+    assert w["charge_request_kw"] == pytest.approx(-30.0, abs=1e-9)  # at SOC 0.87
+    # F13: 50 kW for 2 h asks 100 kWh; 40 kWh lie above soc_min; SOC is clamped.
+    assert w["f13_soc_after"] == 0.1
+    assert w["f13_energy_asked_kwh"] == 100.0 and w["f13_energy_available_kwh"] == pytest.approx(40.0)
+    assert w["f13_energy_delivered_kwh"] == pytest.approx(40.0, abs=1e-9)  # F13 fixed: 40 of 100 kWh
+    for key in ("f11_nan_soc", "f11_zero_capacity", "f12_nan_request", "f12_negative_dt"):
+        assert b[key].startswith("ValueError"), key
+
+
+def test_wrong_bess_value_fails_oracle():
+    data = builder().calculate()
+    data["bess"]["soc_sweep"][1]["max_discharge_kw"] += 1.0
+    with pytest.raises(AssertionError):
+        assert_bess_oracle(data["bess"])
 
 
 def hand_two_bus(p):
@@ -110,6 +146,38 @@ def test_wrong_load_flow_value_fails_oracle():
         assert_load_flow_oracle(data["load_flow"])
 
 
+def assert_fault_oracle(case):
+    # H17, IAEI July/August 2018 example: 1500 kVA, 5.75 %, 480 V on 13.2 kV, 6740 A.
+    rt3 = 3 ** 0.5
+    fla = 1500e3 / (rt3 * 480.0)
+    kva_sc = rt3 * 13200.0 * 6740.0 / 1000.0
+    zs = 100.0 * 1500.0 / kva_sc
+    w, b = case["with_source"], case["infinite_bus"]
+    assert w["full_load_current_a"] == pytest.approx(fla, rel=1e-12)
+    assert w["short_circuit_kva"] == pytest.approx(kva_sc, rel=1e-12)
+    assert w["source_percent_impedance"] == pytest.approx(zs, rel=1e-12)
+    assert w["fault_current_a"] == pytest.approx(100.0 * fla / (5.75 + zs), rel=1e-12)
+    assert b["fault_current_a"] == pytest.approx(100.0 * fla / 5.75, rel=1e-12)
+    assert b["source_percent_impedance"] is None and b["short_circuit_kva"] is None
+    assert w["rating_margin_a"] == pytest.approx(30000.0 - 100.0 * fla / (5.75 + zs), rel=1e-12)
+    assert w["rating_satisfied"] is True and w["x_over_r"] is None
+    # Published values, from the article's rounded intermediates (0.97 %, 1,804 A).
+    assert w["fault_current_a"] == pytest.approx(26845.0, rel=1e-3)
+    assert b["fault_current_a"] == pytest.approx(31374.0, rel=1e-3)
+
+
+def test_fault_oracle_on_committed_and_replayed_results():
+    assert_fault_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["fault"])
+    assert_fault_oracle(builder().calculate()["fault"])
+
+
+def test_wrong_fault_value_fails_oracle():
+    case = builder().calculate()["fault"]
+    case["with_source"]["fault_current_a"] = case["infinite_bus"]["fault_current_a"]  # source left out
+    with pytest.raises(AssertionError):
+        assert_fault_oracle(case)
+
+
 def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
@@ -144,6 +212,23 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+    assert "<b>F13, fixed in revision E.</b>" in text and "<b>F13, open.</b>" not in text
+    assert "<b>F10, fixed in revisions F and K.</b>" in text
+    assert "F10, fixed in revision F except PV reactive limits" not in text
+    assert "<b>F7, fixed in revisions G and H.</b>" in text and "57.9 Hz" in text
+    assert "<b>F10, open.</b>" not in text
+    assert "<b>F14, fixed in revision J.</b>" in text and "<b>F14, open.</b>" not in text and "IAEI Magazine" in text
+
+
+def test_f10_load_flow_flags_low_voltage_and_drops_non_converged_values():
+    lf = builder().calculate()["load_flow"]
+    low = lf["f10_low_voltage"]
+    # Closed form at 3 pu: V2 = 0.9**0.5 = 0.948683 pu, below the 0.95 pu floor.
+    assert low["v_pu"] == pytest.approx(0.9 ** 0.5, abs=1e-5)
+    assert low["v_status"] == "low" and low["voltage_violations"] == [2]
+    past = lf["f10_not_converged"]
+    assert past["converged"] is False
+    assert past["bus_results"] == [] and past["branch_results"] == []
 
 
 def test_sweep_covers_the_single_unsaturated_machine():
@@ -179,3 +264,14 @@ def test_zero_droop_replay_uses_two_1000_kw_units(monkeypatch):
     monkeypatch.setattr(dc, "parallel_load_sharing", record)
     builder().calculate()
     assert cases == [(1500, [1000, 1000])]
+
+
+def test_f10_pv_bus_past_q_max_is_held_at_the_limit():
+    held = builder().calculate()["load_flow"]["f10_q_limit"]
+    # By hand: 10 V2 (V2 - 1) = 0.3 - 0.5, so V2 = (1 + 0.92**0.5) / 2 = 0.979583 pu.
+    v2 = (1.0 + 0.92 ** 0.5) / 2.0
+    assert held["v_pu"] == pytest.approx(v2, abs=1e-9)
+    assert held["q_gen_pu"] == pytest.approx(0.3, abs=1e-9)
+    assert held["q_limit"] == "max"
+    assert held["slack_q_pu"] == pytest.approx(10.0 * (1.0 - v2), abs=1e-9)
+    assert held["q_limited_buses"] == [2]

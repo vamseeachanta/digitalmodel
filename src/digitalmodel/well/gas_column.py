@@ -20,16 +20,19 @@ Method:
   chart; a warning is raised outside ``1.2 <= Tpr <= 3`` or
   ``Ppr > 30``.
 * Density ``rho = p M / (Z 10.732 T_R)``, gradient ``G = rho / 144``.
-* Column, bottom up: ``n = round(TVD / step_ft)`` steps, linear temperature
+* Column, bottom up: ``n = max(1, round(TVD / step_ft))`` steps for positive
+  depth, linear temperature
   from ``T_bh`` to ``T_s``; each step iterates
   ``p2 = p1 exp(-0.01875 gamma_g dz / (T_avg Z_avg))`` from ``p2 = 0.8 p1``
-  (at most 10 passes). A pass whose update is under 0.1 psi stops the step
+  (at most 10 passes). Apply two updates to correct the seed pressure and
+  its Z estimate. From pass three, an update under 0.1 psi stops the step
   and keeps the ``p2`` it started from (test before assign).
 
 Golden-case agreement (issue #7827, synthetic inputs): pseudo-criticals,
-gamma_g and Z agree to 1e-6 relative. The legacy density uses 459.69, so
-density and gradient here sit 2.8e-5 relative above the golden values. The
-wellhead pressure agrees to 3.3e-7 relative at worst (case 3), inside the
+gamma_g and Z agree to 1e-6 relative. Maximum relative errors against the
+rounded values are density 3.0296e-05 and gradient 3.3734e-05 (case 3).
+The legacy temperature offset adds 0.02 degR (0.02 / 709.67 in case 1).
+The wellhead pressure agrees to 3.3e-7 relative at worst (case 3), inside the
 issue's 1e-5; assigning the update before the 0.1 psi test instead gives
 1.7e-5 in case 3. The RK4 integration of ``dp/dh = -rho/144``
 (``shut_in_wellhead_pressure_ode``) sits 1.4e-4 to 1.8e-4 relative above the
@@ -136,9 +139,11 @@ def z_factor(p_psia: float, t_f: float, pc: PseudoCriticals) -> float:
 
 def gas_density(p_psia: float, t_f: float, z: float, mw: float) -> float:
     """Real-gas density ``p M / (Z R T)``, lb/ft3."""
+    p_psia = positive("p_psia", p_psia)
+    t_r = positive("t_f + 459.67", finite("t_f", t_f) + RANKINE_OFFSET)
     positive("z", z)
     positive("mw", mw)
-    return p_psia * mw / (z * R_PSIA_FT3 * (t_f + RANKINE_OFFSET))
+    return p_psia * mw / (z * R_PSIA_FT3 * t_r)
 
 
 def gas_gradient_psi_ft(p_psia: float, t_f: float, pc: PseudoCriticals) -> float:
@@ -159,20 +164,20 @@ def pressure_profile(p_bh: float, t_bh: float, t_s: float, tvd: float,
     z1 = z_factor(p_bh, t_bh, pc)
     p1, t1 = p_bh, t_bh
     out = [ProfilePoint(tvd, p1, t1, z1, gas_density(p1, t1, z1, pc.mw) / 144.0)]
-    n = round(tvd / step_ft)
-    if n == 0:
+    if tvd == 0:
         return out
+    n = max(1, round(tvd / step_ft))
     dz = tvd / n
     for i in range(1, n + 1):
         t2 = t_bh + (t_s - t_bh) * i / n
         t_avg = 0.5 * (t1 + t2) + RANKINE_OFFSET
         p2 = 0.8 * p1
-        for _ in range(10):
+        for iteration in range(10):
             z2 = z_factor(p2, t2, pc)
             p_new = p1 * math.exp(-0.01875 * pc.gamma_g * dz / (t_avg * 0.5 * (z1 + z2)))
             # Test before assign: a converged pass keeps p2 (and its Z), so
             # the step returns the last pressure that Z was evaluated at.
-            if abs(p_new - p2) < 0.1:
+            if iteration >= 2 and abs(p_new - p2) < 0.1:
                 break
             p2 = p_new
         else:

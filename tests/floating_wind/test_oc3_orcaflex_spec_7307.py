@@ -80,6 +80,8 @@ def test_every_value_carries_unit_and_pinned_source(system):
 
 def test_platform_component_spot_values_from_elastodyn(system):
     platform = system["system"]["components"][0]
+    # ElastoDyn lines 94-96 give all three products as zero.
+    assert "PtfmXYIner, PtfmYZIner and PtfmXZIner are zero" in platform["source"]
     assert platform["mass"] == 7466330.0  # PtfmMass, ElastoDyn line 90
     assert platform["centre"] == [0.0, 0.0, -89.9155]  # PtfmCMzt, line 69
     assert platform["inertia"] == [[4.22923e9, 0, 0], [0, 4.22923e9, 0], [0, 0, 164230000.0]]
@@ -251,6 +253,15 @@ def test_surge_and_pitch_damping_match_strip_theory_by_hand(sources):
     assert b[4] == pytest.approx(pitch, rel=1e-6)
     assert b[1] == b[0] and b[3] == b[4]
     assert b[2] == 0.0 and b[5] == 0.0
+
+
+def test_member_drag_adds_to_existing_quadratic_damping(sources):
+    basis, data = copy.deepcopy(sources)
+    data["hydrodynamics"]["additional_quadratic_damping"]["value"][0][0] = 100000
+    spec = build_oc3_spec(basis, data)
+    surge, _ = _hand(spec["environment"]["water"]["density"])
+    damping = spec["fowt"]["hull"]["other_quadratic_damping"]
+    assert damping[:2] == pytest.approx([surge + 100.0, surge])
 
 
 def test_spec_carries_the_member_drag(sources):

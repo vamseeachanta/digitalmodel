@@ -23,8 +23,8 @@ and vessel-motion loads; axial elasticity (the stored EA is not used); the
 seabed (touchdown is a point).
 
 ``reconcile_reference_cable`` sets the 630 mm2 reference cable of
-Janocha et al. (2024) between the two COREWIND sets on outer diameter and
-weight in air, the only properties both sources print.
+Janocha et al. (2024) between the two COREWIND sets on outer diameter,
+weight in air and axial stiffness, the properties both sources print.
 
 ``to_modular_spec`` writes one case as an OrcaFlex modular-generator
 ``ProjectInputSpec`` dictionary (m, te, kN): the cable from a host at mean
@@ -39,12 +39,14 @@ from __future__ import annotations
 import itertools
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any
 
 import jsonschema
 import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.marine_ops.marine_analysis.catenary.simplified import SimplifiedCatenarySolver
 
@@ -117,7 +119,6 @@ def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[s
 # Properties one source holds and the other does not, so no comparison is made.
 _ONE_SIDED = {
     "weight_in_seawater": "COREWIND D3.1 only; the reference cable prints no submerged weight",
-    "axial_stiffness": "COREWIND D3.1 only; the reference cable prints no axial stiffness",
     "terminated_axial_working_load_limit":
         "COREWIND D3.1 only; the reference cable gives a conductor plastic-limit tension, "
         "a different quantity",
@@ -133,38 +134,58 @@ def reconcile_reference_cable(catalogue: str | Path = DEFAULT_CATALOGUE) -> dict
 
     The reference cable (Janocha et al. 2024, a cross-section model, 630 mm2)
     is set between the two COREWIND D3.1 indicative sets (150 and 800 mm2) on
-    the two properties both sources print: outer diameter and weight in air.
-    The weight in N/m is converted to mass per metre with standard gravity.
+    the three properties both sources print: outer diameter, weight in air
+    and axial stiffness (Janocha section 2.4, EA as the slope of the axial
+    force against strain line). The weight in N/m is converted to mass per
+    metre with standard gravity.
     ``interpolated`` is a straight line in conductor area between the two
     sets, an assumption of this comparison; ``difference_pct`` is the
     reference value against that line.
 
-    Raises ValueError when the reference conductor lies outside the two sets
-    or a unit differs from the catalogue's.
+    Input domain: ``catalogue`` is a str or os.PathLike naming a catalogue
+    that passes its JSON Schema. Every conductor size and property value
+    used must be a finite real number greater than zero
+    (``digitalmodel.common.validate.positive``); NaN, infinity, booleans,
+    None, dates and text are refused (the schema refuses the non-numbers,
+    ``validate.positive`` the NaN and infinity that the schema lets
+    through). The two COREWIND sizes must differ.
+
+    Raises ValueError when an input lies outside that domain, the reference
+    conductor lies outside the two sets or a unit differs from the catalogue's.
     """
+    if isinstance(catalogue, bool) or not isinstance(catalogue, (str, os.PathLike)):
+        raise ValueError(f"catalogue must be a str or os.PathLike path, got {catalogue!r}")
     data = _load_catalogue(catalogue)
     sets = sorted(dynamic_cable_sets(catalogue), key=lambda row: row["conductor_mm2"])
     low, high = sets[0], sets[-1]
     ref = data["reference_cable_66kv"]
-    size = ref["conductor_mm2"]
-    if not low["conductor_mm2"] <= size <= high["conductor_mm2"]:
+    low_size = validate.positive("COREWIND conductor_mm2", low["conductor_mm2"])
+    high_size = validate.positive("COREWIND conductor_mm2", high["conductor_mm2"])
+    size = validate.positive("reference conductor_mm2", ref["conductor_mm2"])
+    if not low_size < high_size:
+        raise ValueError(f"the COREWIND sets need two conductor sizes; {NOT_ESTABLISHED}")
+    if not low_size <= size <= high_size:
         raise ValueError(
             f"reference conductor {size} mm2 lies outside the COREWIND sets "
             f"({low['conductor_mm2']} to {high['conductor_mm2']} mm2); {NOT_ESTABLISHED}"
         )
     props = ref["properties"]
-    expected = {"outer_diameter": "mm", "weight_in_air": "N/m"}
+    expected = {"outer_diameter": "mm", "weight_in_air": "N/m", "axial_stiffness": "MN"}
     for name, unit in expected.items():
         if props[name]["unit"] != unit:
             raise ValueError(f"reference {name} must be in {unit}, not {props[name]['unit']}")
+    value_of = {name: validate.positive(f"reference {name}", props[name]["value"])
+                for name in expected}
     reference = {
-        "outer_diameter_m": props["outer_diameter"]["value"] * 1e-3,
-        "mass_in_air_kg_m": props["weight_in_air"]["value"] / GRAVITY_M_S2,
+        "outer_diameter_m": value_of["outer_diameter"] * 1e-3,
+        "mass_in_air_kg_m": value_of["weight_in_air"] / GRAVITY_M_S2,
+        "axial_stiffness_n": value_of["axial_stiffness"] * 1e6,
     }
-    fraction = (size - low["conductor_mm2"]) / (high["conductor_mm2"] - low["conductor_mm2"])
+    fraction = (size - low_size) / (high_size - low_size)
     compared = {}
     for key, value in reference.items():
-        a, b = low[key], high[key]
+        a = validate.positive(f"COREWIND {key}", low[key])
+        b = validate.positive(f"COREWIND {key}", high[key])
         line = a + fraction * (b - a)
         compared[key] = {
             "reference": value,
@@ -176,7 +197,7 @@ def reconcile_reference_cable(catalogue: str | Path = DEFAULT_CATALOGUE) -> dict
     sources = {source["id"]: source["source"] for source in data["sources"]}
     corewind = data["dynamic_cable_66kv"]["descriptor"]
     return {
-        "reference_conductor_mm2": size,
+        "reference_conductor_mm2": ref["conductor_mm2"],
         "bracket_conductor_mm2": [low["conductor_mm2"], high["conductor_mm2"]],
         "interpolation_fraction": fraction,
         "properties": compared,
