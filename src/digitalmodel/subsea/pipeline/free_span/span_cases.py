@@ -84,9 +84,10 @@ from digitalmodel.geotechnical.f105_soil_stiffness import (
 )
 
 from .concrete_stiffening import concrete_stiffness_factor
-from .models import BoundaryConditionF105, PipeSpanInput
+from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
 from .span_allowable_length import SpanAllowableLength
 from .span_natural_frequency import SpanNaturalFrequency
+from .span_onset_screening import SpanOnsetScreening
 from .wave_velocity import compute_wave_velocity, jonswap_gamma
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[5] / "data" / "free_span"
@@ -702,8 +703,10 @@ _SEABED_SPAN_GAPS = (
     _EFFECTIVE_SPAN_GAPS[0],
     f"{NOT_ESTABLISHED}: Table 6-1 C3 (sag term) for a single span on seabed is not "
     "held, so a case with sag is refused",
-    f"{NOT_ESTABLISHED}: the allowable span, onset and fatigue screens still use the "
-    "caller boundary condition and L, not Leff",
+    f"{NOT_ESTABLISHED}: the allowable span length and the fatigue screen still use "
+    "the caller boundary condition and L, not Leff (seabed_span_onset_for_case and "
+    "seabed_span_screen_for_case apply Leff to the onset screen and to the Sec. 2.3.3 "
+    "and 2.3.4 criteria at the case span)",
     f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5",
 )
 
@@ -752,6 +755,81 @@ def seabed_span_frequency_for_case(case: dict[str, Any]) -> dict[str, Any]:
     out["fn_IL_hz"] = out["in_line"]["fn_hz"]
     out["source"] = SEABED_SPAN_SOURCE
     out["gaps"] = list(_SEABED_SPAN_GAPS)
+    return out
+
+
+SEABED_SPAN_ONSET_SOURCE = (f"{STANDARD} Sec. 4.3.5 (in-line) and Sec. 4.4.6 "
+                            f"(cross-flow) onset, fn from {SEABED_SPAN_SOURCE}")
+
+
+def seabed_span_onset_for_case(case: dict[str, Any]) -> dict[str, Any]:
+    """VIV onset screen of a single span on the seabed with the Leff frequencies.
+
+    The onset reduced velocities are those of :class:`SpanOnsetScreening`
+    (Sec. 4.3.5 in-line, Sec. 4.4.6 cross-flow, with the case's gamma_k,
+    gamma_on_IL and gamma_on_CF); ``Ur = (Uc + Uw) / (fn D)`` uses fn,IL and
+    fn,CF of :func:`seabed_span_frequency_for_case`, not the caller boundary
+    condition. That function's refusals (sag, Seff at or beyond Pcr, beta
+    outside Figure 6-1) apply here.
+    """
+    freq = seabed_span_frequency_for_case(case)
+    # Axial stability was checked against the Leff Pcr above; Seff 0 keeps the
+    # caller-BC check of SpanOnsetScreening out (Ks and Ur do not use Seff).
+    unloaded = {**case, "load_case": {**case["load_case"], "effective_axial_force_n": 0.0}}
+    flags = SpanOnsetScreening(_span_input(unloaded), freq["fn_IL_hz"], freq["fn_CF_hz"],
+                               freq["m_effective_kgm"]).screening_flags()
+    return {
+        "case_id": case["case_id"], "status": "incomplete",
+        "boundary_condition": freq["boundary_condition"],
+        "fn_IL_hz": freq["fn_IL_hz"], "fn_CF_hz": freq["fn_CF_hz"],
+        "leff_IL_m": freq["in_line"]["leff_m"], "leff_CF_m": freq["cross_flow"]["leff_m"],
+        "m_effective_kgm": freq["m_effective_kgm"],
+        "Ks": flags.Ks, "Ur_IL": flags.Ur_IL, "Ur_CF": flags.Ur_CF,
+        "Ur_onset_IL": flags.Ur_onset_IL, "Ur_onset_CF": flags.Ur_onset_CF,
+        "il_viv_onset": bool(flags.il_viv_onset), "cf_viv_onset": bool(flags.cf_viv_onset),
+        "source": SEABED_SPAN_ONSET_SOURCE,
+        "gaps": list(freq["gaps"]),
+    }
+
+
+SEABED_SPAN_SCREEN_SOURCE = (f"{STANDARD} Sec. 2.3.3 (in-line) and Sec. 2.3.4 "
+                             f"(cross-flow) screening criteria, fn from {SEABED_SPAN_SOURCE}")
+
+
+def seabed_span_screen_for_case(case: dict[str, Any]) -> dict[str, Any]:
+    """F105 screening criteria at the case span with the Leff seabed frequencies.
+
+    The criteria and onset values are those of :class:`SpanAllowableLength`
+    (Sec. 2.3.3 in-line with VR_onset_IL = 1.0 / gamma_on_IL and the
+    ``1 - (L/D)/250`` factor; Sec. 2.3.4 cross-flow with VR_onset_CF of
+    Sec. 4.4.5), evaluated at the case span L. fn,IL and fn,CF come from
+    :func:`seabed_span_frequency_for_case`, so its refusals apply. No
+    allowable length is solved here: Leff/L depends on L through beta.
+    """
+    from .span_allowable_length import _LD_DIVISOR, _cross_flow_demand, _in_line_demand
+
+    freq = seabed_span_frequency_for_case(case)
+    inp = _span_input(case)
+    velocity = inp.current_velocity_ms + (inp.wave_velocity_ms or 0.0)
+    factor = 1.0 - inp.span_length_m / (_LD_DIVISOR * hydrodynamic_diameter(inp))
+    demands = {
+        "in_line": (_in_line_demand(inp, velocity) * factor if velocity > 0 else 0.0,
+                    freq["fn_IL_hz"] / inp.gamma_IL),
+        "cross_flow": (_cross_flow_demand(inp, velocity) if velocity > 0 else 0.0,
+                       freq["fn_CF_hz"] / inp.gamma_CF),
+    }
+    out: dict[str, Any] = {"case_id": case["case_id"], "status": "incomplete",
+                           "boundary_condition": freq["boundary_condition"],
+                           "span_length_m": inp.span_length_m,
+                           "flow_velocity_ms": velocity, "ld_factor": factor}
+    for direction, (demand, factored) in demands.items():
+        out[direction] = {"leff_m": freq[direction]["leff_m"],
+                          "fn_hz": freq[direction]["fn_hz"],
+                          "factored_frequency_hz": factored, "demand_hz": demand,
+                          "meets_screen": bool(factored > demand)}
+    out["span_within_screen"] = out["in_line"]["meets_screen"] and out["cross_flow"]["meets_screen"]
+    out["source"] = SEABED_SPAN_SCREEN_SOURCE
+    out["gaps"] = list(freq["gaps"])
     return out
 
 

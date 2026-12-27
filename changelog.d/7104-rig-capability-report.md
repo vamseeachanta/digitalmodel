@@ -1,0 +1,1 @@
+- field_development: module report for `rig_capability.py` (required capability, hard-gate screen and weighted fit score of the four bundled rig classes), with synthetic cases checked by hand; walk speed, well-design values and scoring weights are now checked, so a NaN walk speed, a negative mud pressure or a NaN weight is refused (#7104).
