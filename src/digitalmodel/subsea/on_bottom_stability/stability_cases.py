@@ -51,9 +51,11 @@ the near-bed current and the seabed wave velocity of each hydrodynamic set.
 from __future__ import annotations
 
 import itertools
-import math
+from collections import Counter
 from pathlib import Path
 from typing import Any
+
+import numpy as np
 
 from digitalmodel.common import validate as _v
 from digitalmodel.data_systems.engineering_databases import (
@@ -317,24 +319,43 @@ def peak_load_coefficients_from_catalogue(
 
 
 def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
+    """Each value checked by ``digitalmodel.common.validate`` (positive or non_negative).
+
+    Python and NumPy reals are accepted; booleans, NumPy booleans, masked
+    entries, None, text, complex, datetime and timedelta values (including
+    ``np.timedelta64``) raise TypeError; NaN, infinity and values out of
+    range raise ValueError.
+    """
+    # Iterating text gives characters; iterating a masked array drops its mask.
+    masked = np.ma.isMaskedArray(values) and np.ma.getmask(values).any()
+    if isinstance(values, (str, bytes)) or masked:
+        raise TypeError(f"{name} must be a list of real numbers, got {values!r}")
     values = list(values)
     if not values:
         raise ValueError(f"{name} must not be empty")
-    out = []
-    for value in values:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) \
-                or not math.isfinite(value):
-            raise ValueError(f"{name} values must be finite numbers")
-        if value < 0 or (positive and value == 0):
-            raise ValueError(f"{name} values must be {'positive' if positive else 'non-negative'}")
-        out.append(float(value))
-    return out
+    check = _v.positive if positive else _v.non_negative
+    return [check(name, value) for value in values]
+
+
+def _name(kind: str, value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise TypeError(f"{kind} name must be non-blank text, got {value!r}")
+    return value
+
+
+def _unique(kind: str, names: list[str]) -> None:
+    repeated = sorted(name for name, n in Counter(names).items() if n > 1)
+    if repeated:
+        raise ValueError(f"{kind} repeated: {', '.join(repeated)}; each case_id must be unique")
 
 
 def _check_named(kind: str, item: dict[str, Any], keys: tuple[str, ...], positive: bool) -> None:
+    if not isinstance(item, dict):
+        raise TypeError(f"{kind} must be a dict, got {item!r}")
     for key in ("name", *keys):
         if key not in item:
             raise ValueError(f"{kind} needs {key!r}")
+    _name(kind, item["name"])
     _numbers(f"{kind} {', '.join(keys)}", [item[key] for key in keys], positive=positive)
 
 
@@ -433,6 +454,20 @@ def expand_cases(
     ``hydrodynamic_sets`` (from :func:`hydrodynamic_input_sets`) adds a last
     axis: each case takes the set's water depth and carries the set under
     ``environment.hydrodynamic_set``; it excludes ``water_depth_m``.
+
+    Accepted input domain (numbers checked by ``digitalmodel.common.validate``):
+    ``od_m``, ``wt_m``, steel and water densities, ``water_depth_m``, each
+    hydrodynamic set's water depth and the friction coefficients are finite
+    and positive; coating thicknesses, peak loads and the coating and content
+    densities are finite and non-negative. Python and NumPy reals are
+    accepted. Booleans, NumPy booleans, masked entries, None, text, complex,
+    datetime and timedelta values (``np.timedelta64`` too) raise TypeError;
+    NaN, infinity and out-of-range values raise ValueError. Pipe names,
+    load set names and hydrodynamic ``set_id`` values are non-blank text
+    (else TypeError). Pipe names, load set names and soils must not repeat,
+    and the generated ``case_id`` values must all differ (else ValueError):
+    coatings equal to 6 significant figures share a label, so 0.04 and
+    0.04000001 are refused together.
     """
     if not pipes:
         raise ValueError("pipes must not be empty")
@@ -440,11 +475,13 @@ def expand_cases(
         _check_named("pipe", pipe, ("od_m", "wt_m"), positive=True)
         if 2 * pipe["wt_m"] >= pipe["od_m"]:
             raise ValueError(f"pipe {pipe['name']!r}: wall must be less than half the OD")
+    _unique("pipe name", [pipe["name"] for pipe in pipes])
     if not peak_load_sets:
         raise ValueError("peak_load_sets must not be empty")
     for load in peak_load_sets:
         _check_named("load set", load, ("peak_horizontal_n_per_m", "peak_lift_n_per_m"),
                      positive=False)
+    _unique("load set name", [load["name"] for load in peak_load_sets])
     coatings: list[tuple[float, dict[str, Any] | None]]
     if assumed_weight_coat_ids is not None:
         if coating_thicknesses_m is not None or coating_density_kgm3 is not None:
@@ -463,6 +500,7 @@ def expand_cases(
     soils = list(soils)
     if not soils or any(soil not in SOILS for soil in soils):
         raise ValueError(f"soils must be a non-empty list of {SOILS}")
+    _unique("soil", soils)
     friction = _case_friction(soils, [t for t, _ in coatings], friction_coefficients,
                               pipe_coating, friction_catalogue)
     if table not in TABLES:
@@ -479,6 +517,7 @@ def expand_cases(
         for hset in hydrodynamic_sets:
             if "set_id" not in hset or "water_depth_m" not in hset:
                 raise ValueError("each hydrodynamic set needs 'set_id' and 'water_depth_m'")
+            _name("hydrodynamic set", hset["set_id"])
             _v.positive("hydrodynamic set water_depth_m", hset["water_depth_m"])
             for key in ("near_bed_current_m_s", "seabed_wave_velocity_m_s"):
                 gap = hset.get(key)
@@ -540,6 +579,10 @@ def expand_cases(
                          "gamma_SC": {"value": gamma["value"], "source": gamma["source"]}},
             "method": f"{STANDARD} Sec. 3.6.2 Eqs. (3.38)-(3.39), Sec. 3.6.3 Table {table}",
         })
+    # Distinct inputs can still print alike: coatings equal to 6 significant
+    # figures share a {coat:g} label, and a hyphen in a name can rebuild
+    # another case's id. A writer keyed by case_id would drop one silently.
+    _unique("case_id", [case["case_id"] for case in cases])
     return cases
 
 

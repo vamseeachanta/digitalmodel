@@ -106,17 +106,19 @@ def erosional_velocity_api_rp_14e(density_kg_per_m3: float, c_factor: float) -> 
 
         Ve = C / sqrt(rho_m)   [Ve in ft/s, rho_m in lb/ft^3]
 
-    with C = 100 for continuous, non-corrosive, solids-free service (lower C
-    for corrosive or sandy service per the RP). This function converts the
+    Reported screening factors for solids-free service are 100 continuous
+    and 125 intermittent, or 150-200 continuous with corrosion absent or
+    controlled. Applicability with solids is not established by this screen.
+    See Wear 426-427 (2019), doi:10.1016/j.wear.2019.01.119. This function converts the
     field-unit correlation to SI exactly; the C-factor keeps its RP 14E
     field-unit definition and comes from config, never hardcoded.
     """
-    if density_kg_per_m3 <= 0:
-        raise ValueError(f"density must be > 0, got {density_kg_per_m3!r}")
-    if c_factor <= 0:
-        raise ValueError(f"c_factor must be > 0, got {c_factor!r}")
-    density_lb_ft3 = density_kg_per_m3 * _LB_PER_FT3_PER_KG_PER_M3
-    return _M_PER_FT * c_factor / math.sqrt(density_lb_ft3)
+    density = validate.positive("density_kg_per_m3", density_kg_per_m3)
+    c = validate.positive("c_factor", c_factor)
+    # Take square roots separately so subnormal densities do not round to zero.
+    root_density = math.sqrt(density) * math.sqrt(_LB_PER_FT3_PER_KG_PER_M3)
+    # Apply the unit conversion to the denominator so a tiny C survives.
+    return validate.positive("erosional velocity", c / (root_density / _M_PER_FT))
 
 
 # ---------------------------------------------------------------------------
@@ -320,6 +322,8 @@ def flowline_diameter_sweep(
 
     ``selected`` is the smallest passing size (``None`` if none passes).
     """
+    if abs(elevation_change_m) > length_m:
+        raise ValueError("absolute elevation_change_m cannot exceed length_m")
     if inlet_pressure_kpa <= target_arrival_pressure_kpa:
         raise ValueError(
             "inlet_pressure_kpa must exceed target_arrival_pressure_kpa "
@@ -383,12 +387,14 @@ def flowline_diameter_sweep(
     }
 
 
-def _co_located_rate(model: FieldLayoutModel, asset_id: str) -> Optional[float]:
+def _co_located_rate(
+    model: FieldLayoutModel, asset_id: str, connected: set[str]
+) -> Optional[float]:
     """Summed rate of OTHER rated assets at the same plan position, if any."""
     asset = model.asset(asset_id)
     total, found = 0.0, False
     for other in model.assets:
-        if other.asset_id == asset.asset_id or other.rate_m3_per_day is None:
+        if other.asset_id in connected or other.asset_id == asset_id or other.rate_m3_per_day is None:
             continue
         if (
             abs(other.x_m - asset.x_m) <= CO_LOCATION_TOLERANCE_M
@@ -412,15 +418,16 @@ def _asset_throughput(
     ``visiting`` guards against connection-graph cycles.
     """
     asset = model.asset(asset_id)
+    incoming = [c for c in model.connections if c.kind in kinds and c.to_id == asset_id]
     own = asset.rate_m3_per_day
     if own is None:
-        own = _co_located_rate(model, asset_id)
+        own = _co_located_rate(model, asset_id, {c.from_id for c in incoming})
     total = own or 0.0
-    for conn in model.connections:
-        if conn.kind in kinds and conn.to_id == asset_id:
-            inflow = _connection_rate(model, conn, kinds, visiting)
-            if inflow is not None:
-                total += inflow
+    for conn in incoming:
+        inflow = _connection_rate(model, conn, kinds, visiting)
+        if inflow is None:
+            return None
+        total += inflow
     return total if total > 0.0 else None
 
 

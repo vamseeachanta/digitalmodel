@@ -446,6 +446,164 @@
       "s10"
     ]
   },
+  "lng_interval": {
+    "confidence": 0.8,
+    "high_usd_per_tpa": 1347.353633,
+    "low_usd_per_tpa": 742.195646,
+    "n": 10,
+    "p": 8,
+    "residual_variance": 0.02,
+    "residuals": {
+      "b1": 0.1,
+      "b2": -0.1,
+      "b3": 0.1,
+      "b4": -0.1,
+      "f_australia": 0.0,
+      "f_brownfield": 0.0,
+      "f_floating": 0.0,
+      "f_integrated": 0.0,
+      "f_other": 0.0,
+      "f_unknown": 0.0
+    },
+    "rows": [
+      [
+        "f_brownfield",
+        "north_america",
+        "brownfield",
+        "onshore",
+        "liquefaction_plant",
+        0.0,
+        null
+      ],
+      [
+        "f_floating",
+        "north_america",
+        "greenfield",
+        "floating",
+        "liquefaction_plant",
+        0.0,
+        null
+      ],
+      [
+        "f_integrated",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "integrated_upstream",
+        0.0,
+        null
+      ],
+      [
+        "f_unknown",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "unknown",
+        0.0,
+        null
+      ],
+      [
+        "f_australia",
+        "australia",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        0.0,
+        null
+      ],
+      [
+        "f_other",
+        "other",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        0.0,
+        null
+      ],
+      [
+        "b1",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        -1.0,
+        0.1
+      ],
+      [
+        "b2",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        -1.0,
+        -0.1
+      ],
+      [
+        "b3",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        1.0,
+        0.1
+      ],
+      [
+        "b4",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        1.0,
+        -0.1
+      ]
+    ],
+    "usd_per_tpa": 1000.0
+  },
+  "ppa": {
+    "inputs": {
+      "carbon_free_shape_mwh": [
+        0.0,
+        5.0,
+        15.0,
+        20.0
+      ],
+      "contract_price_per_mwh": 40.0,
+      "discount_rate": 0.1,
+      "emission_factor_t_per_mwh": 0.4,
+      "escalation_pct": 10.0,
+      "grid_escalation_pct": 0.0,
+      "grid_price_per_mwh": 50.0,
+      "load_shape_mwh": [
+        10.0,
+        10.0,
+        10.0,
+        10.0
+      ],
+      "region": "synthetic",
+      "term_years": 2
+    },
+    "long_term": {
+      "inputs": {
+        "discount_rate": 0.6,
+        "escalation_pct": 50.0,
+        "price_per_mwh": 40.0,
+        "term_years": 2000
+      },
+      "usd_per_mwh": 240.0
+    },
+    "screen": {
+      "avoided_tco2e": 10.0,
+      "emission_basis": "not established",
+      "levelised_contract_usd_per_mwh": 41.90476190476,
+      "levelised_grid_usd_per_mwh": 50.0,
+      "load_mwh": 40.0,
+      "match_pct": 62.5,
+      "matched_mwh": 25.0,
+      "premium_over_grid_usd_per_mwh": -8.095238095238,
+      "price_basis": "not established"
+    },
+    "zero_rate_usd_per_mwh": 42.0
+  },
   "sweep": [
     {
       "steel_mass_kg": 1837.83170235,
@@ -467,5 +625,75 @@
       "total_cost": 24453.62625063,
       "wall_thickness_m": 0.2
     }
-  ]
+  ],
+  "tech": {
+    "fuel_usd_per_mwh": 30.0,
+    "inputs": {
+      "capacity_factor": 0.5,
+      "capacity_factor_range": [
+        0.25,
+        1.0
+      ],
+      "capex_usd_per_kw": 1200.0,
+      "fixed_om_usd_per_kw_yr": 27.6,
+      "fuel_price_usd_per_mmbtu": 4.0,
+      "heat_rate_mmbtu_per_mwh": 7.5,
+      "life_years": 20.0,
+      "technology": "synthetic thermal plant",
+      "trl": 6,
+      "variable_om_usd_per_mwh": 3.0,
+      "wacc": 0.0,
+      "wacc_range": [
+        0.0,
+        0.1
+      ]
+    },
+    "screen": {
+      "annual_energy_mwh_per_kw": 4.38,
+      "capital_recovery_factor": 0.05,
+      "components_usd_per_mwh": {
+        "capital": 13.69863013699,
+        "fixed_om": 6.301369863014,
+        "fuel": 30.0,
+        "variable_om": 3.0
+      },
+      "cost_basis": "not established",
+      "lcoe_band_usd_per_mwh": {
+        "high": 73.0,
+        "low": 43.0
+      },
+      "lcoe_usd_per_mwh": 53.0,
+      "sensitivity": {
+        "capacity_factor": [
+          {
+            "capacity_factor": 0.25,
+            "lcoe_usd_per_mwh": 73.0
+          },
+          {
+            "capacity_factor": 0.5,
+            "lcoe_usd_per_mwh": 53.0
+          },
+          {
+            "capacity_factor": 1.0,
+            "lcoe_usd_per_mwh": 43.0
+          }
+        ],
+        "wacc": [
+          {
+            "lcoe_usd_per_mwh": 53.0,
+            "wacc": 0.0
+          },
+          {
+            "lcoe_usd_per_mwh": 53.0,
+            "wacc": 0.0
+          },
+          {
+            "lcoe_usd_per_mwh": 71.48208897878,
+            "wacc": 0.1
+          }
+        ]
+      },
+      "trl": 6
+    }
+  }
 }
