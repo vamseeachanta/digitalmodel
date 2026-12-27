@@ -122,3 +122,17 @@ def test_below_ieee_1584_range_is_not_within_it():
         **{**CASE, "system_voltage_kv": 0.207999}
     )
     assert just_below.within_ieee_1584_voltage_range is False
+
+
+def test_lee_voltage_flag_does_not_establish_model_applicability():
+    # 5 MVA, 480 V, 5% impedance on an infinite bus exceeds the 106 kA LV limit.
+    current_ka = 5 / (math.sqrt(3) * 0.48 * 0.05)
+    assert current_ka > 106
+    r = arc_flash_incident_energy_lee(
+        system_voltage_kv=0.48, bolted_fault_current_ka=current_ka,
+        clearing_time_s=0.1, working_distance_mm=457.2,
+    )
+    assert r.incident_energy_j_per_cm2 == pytest.approx(59.1625, abs=0.0001)
+    assert r.within_ieee_1584_voltage_range is True
+    assert any("applicability is not established" in w for w in r.warnings)
+    assert not any("governs" in w for w in r.warnings)
