@@ -815,10 +815,9 @@ def check_production_casing(
 ) -> dict[str, ModeCheckResult]:
     """Run the standard production-casing design checks for one product.
 
-    Returns the governing (lowest-DF) burst check across the tubing-leak and
-    frac screen-out load cases, the full-evacuation collapse check, the
-    buoyed-weight tension check, and the triaxial check on the governing
-    burst case.
+    Burst and triaxial checks independently govern at the lowest ratio
+    of actual to required DF across tubing leak and frac screen-out.
+    Collapse uses full evacuation and tension uses buoyed weight.
     """
     external = burst_external_profile(
         well.mud_ppg, well.toc_ft, well.outer_shoe_ft, well.td_ft,
@@ -829,6 +828,7 @@ def check_production_casing(
         well.td_ft, gas_gradient_psi_ft=well.gas_gradient_psi_ft)
     sicp = shut_in_tubing_pressure(well.reservoir_pressure_psi, well.td_ft,
                                    well.gas_gradient_psi_ft)
+    profiles = [leak]
     burst_cases = [
         check_burst(casing_product, leak, external, well.td_ft, factors,
                     sicp_psi=sicp),
@@ -836,9 +836,18 @@ def check_production_casing(
     if well.frac_surface_pressure_psi > 0.0:
         frac = injection_internal_profile(well.frac_surface_pressure_psi,
                                           well.frac_fluid_ppg, well.td_ft)
+        profiles.append(frac)
         burst_cases.append(
             check_burst(casing_product, frac, external, well.td_ft, factors))
-    governing_burst = min(burst_cases, key=lambda r: r.min_design_factor)
+    governing_burst = min(
+        burst_cases,
+        key=lambda r: r.min_design_factor / _v.positive("burst minimum", r.required_design_factor),
+    )
+    triaxial_cases = [
+        check_triaxial(casing_product, profile, external, weight_ppf, well.td_ft,
+                       well.mud_ppg, factors=factors)
+        for profile in profiles
+    ]
 
     collapse_external = fluid_column_profile(well.mud_ppg, well.td_ft,
                                              label="mud to surface")
@@ -848,9 +857,6 @@ def check_production_casing(
                                    well.td_ft, factors=factors),
         "tension": check_tension(casing_product, weight_ppf, well.td_ft,
                                  well.mud_ppg, factors=factors),
-        "triaxial": check_triaxial(
-            casing_product,
-            leak, external, weight_ppf, well.td_ft, well.mud_ppg,
-            factors=factors),
+        "triaxial": min(triaxial_cases, key=lambda r: r.min_design_factor),
     }
     return results
