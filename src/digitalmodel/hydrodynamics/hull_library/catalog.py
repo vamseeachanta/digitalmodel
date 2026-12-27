@@ -590,7 +590,24 @@ class HullCatalog:
         """Interpolate RAO amplitudes onto *target_frequencies*.
 
         Uses linear interpolation with zero fill outside the RAO range.
+        Input domain: *rao_frequencies* are finite and non-negative (checked
+        by ``_response_grid`` with ``validate.non_negative_values``) and may
+        repeat only with an identical transfer; a repeat is merged into one
+        sample, because a zero-width interval divides by zero in the
+        interpolant. A repeat with a different transfer raises ValueError.
         """
+        rao_frequencies, first, inverse = np.unique(
+            np.asarray(rao_frequencies, dtype=float),
+            return_index=True,
+            return_inverse=True,
+        )
+        rao_amplitudes = np.asarray(rao_amplitudes)
+        if len(rao_frequencies) < len(rao_amplitudes):
+            if np.any(rao_amplitudes != rao_amplitudes[first][inverse.ravel()]):
+                raise ValueError(
+                    "RAO frequencies repeat with different transfers"
+                )
+            rao_amplitudes = rao_amplitudes[first]
         if len(rao_frequencies) == 1:
             on_sample = np.equal(target_frequencies, rao_frequencies[0])
             return np.where(on_sample, rao_amplitudes[0], 0.0)

@@ -190,3 +190,16 @@ def test_nonfinite_rao_frequency_refused(bad, unit):
 def test_int32_rao_frequencies_accepted():
     # Integer band [1, 8] rad/s with unit heave gives a positive response.
     assert response(np.array([1, 8], dtype=np.int32), limit=1) > 0
+
+
+@pytest.mark.parametrize("unit", [None, "rad/m"])
+@pytest.mark.parametrize("freq", [[0.21, 0.21, 8], [0.21, 8, 8], [0.21, 3, 3, 8]])
+def test_repeated_identical_frequency_consolidated(freq, unit):
+    # A repeated sample with the same transfer is the same table as [0.21, 8].
+    assert response(freq, unit=unit) == pytest.approx(response([0.21, 8], unit=unit))
+
+
+@pytest.mark.parametrize("unit", [None, "rad/m"])
+def test_repeated_conflicting_frequency_refused(unit):
+    with pytest.raises(ValueError, match="repeat"):
+        response([0.21, 0.21, 8], heave=np.array([1.0, 2.0, 1.0]), unit=unit)
