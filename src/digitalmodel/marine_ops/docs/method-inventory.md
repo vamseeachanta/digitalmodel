@@ -27,6 +27,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 17 | 2026-12-25 | Add the `dp_thrust_allocation.py` helper `_frank_wolfe` (least cost in the last widened pass when SLSQP fails) and the moved `_rate_rows`, `_least_cost` and `allocate_thrust` lines (after-merge read of #7632); correct the stated total to 160 definitions. |
 | 18 | 2026-12-26 | Add `response_evidence` for RAO conventions and out-of-band sensitivity (#2768). Refresh envelope line numbers and include the missing `floating_hosts.py` check from #8410. |
 | 19 | 2026-12-26 | Refresh thrust allocation lines after aligning the feasibility and cost constraints (#8154). |
+| 20 | 2026-12-27 | Refresh definition lines after the marine screening and monitoring corrections. |
 
 ## Evidence and search scope
 

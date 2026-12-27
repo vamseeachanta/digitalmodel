@@ -48,7 +48,21 @@ def test_single_pass_criteria():
     assert frame.hs_limit_m[0] == pytest.approx(1)  # 2 * limit / gain
 
 
-def test_wind_square():
+@pytest.fixture
+def weak_promotion():
+    """Exercise narrow scalar arithmetic on NumPy 1.x as well as 2.x."""
+    if not hasattr(np, "_set_promotion_state"):
+        yield
+        return
+    previous = np._get_promotion_state()
+    try:
+        np._set_promotion_state("weak")
+        yield
+    finally:
+        np._set_promotion_state(previous)
+
+
+def test_wind_square(weak_promotion):
     assert barge.abs_wind_pressure(np.uint8(32)) == pytest.approx(0.0623 * 32**2)
 
 
@@ -59,7 +73,7 @@ def test_rectangle_bounds(fn, args):
         fn(*args)
 
 
-def test_constant_rate_volume():
+def test_constant_rate_volume(weak_promotion):
     assert arps_cumulative(np.uint16(1000), 0, .5, 365) == 365000
 
 
@@ -166,7 +180,7 @@ def test_boolean_heading():
         opposed([False, 180])
 
 
-def test_byte_headings():
+def test_byte_headings(weak_promotion):
     assert opposed(np.array([0, 180], dtype=np.uint8))["residual"] == 0
 
 
