@@ -14,6 +14,7 @@ import math
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -153,6 +154,51 @@ def test_float_wall_stress(lazy_wave_floats):
     od, bore = lazy_wave_floats["StressOD"], lazy_wave_floats["StressID"]
     assert (od, bore) == (0.3556, 0.254)
     assert 4 / (math.pi * (od**2 - bore**2)) == pytest.approx(20.55755)
+
+
+def _floats_case(rows, **stress):
+    case, = expand_cases([rows[1]], waves=WAVES[:1], vessel_offsets_m=[0])
+    props = case["materials"]["line_types"]['10"+Floats']
+    # Float OD 0.8073851720213842 m, bore 0.254 m, stress OD/ID 0.3556/0.254 m.
+    assert props["outer_diameter_m"] == pytest.approx(0.8073851720213842)
+    assert props["inner_diameter_m"] == 0.254
+    assert (props["stress_od_m"], props["stress_id_m"]) == (0.3556, 0.254)
+    props.update(stress)
+    return case
+
+
+@pytest.mark.parametrize("stress_od, stress_id", [
+    (0.254, None),      # null ID is the line ID 0.254 m: zero wall area
+    (None, 0.81),       # null OD is the float OD 0.8073851720213842 m < 0.81 m
+    (0.254, 0.3556),    # reversed: 0.254**2 - 0.3556**2 < 0
+    (0.3, 0.3),
+])
+def test_stress_diameters_without_wall_are_refused(rows, stress_od, stress_id):
+    case = _floats_case(rows, stress_od_m=stress_od, stress_id_m=stress_id)
+    with pytest.raises(ValueError, match="stress ID .* must be less than stress OD"):
+        to_modular_spec(case)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("stress_od_m", float("nan")), ("stress_od_m", 0.0), ("stress_od_m", -0.3556),
+    ("stress_od_m", True), ("stress_od_m", np.bool_(True)), ("stress_od_m", "0.3556"),
+    ("stress_od_m", np.timedelta64(1, "s")), ("stress_od_m", 0.3556 + 0j),
+    ("stress_id_m", float("nan")), ("stress_id_m", -0.1), ("stress_id_m", False),
+    ("stress_id_m", np.ma.masked), ("stress_id_m", np.datetime64("2026-01-01")),
+])
+def test_bad_stress_diameter_is_refused(rows, field, value):
+    case = _floats_case(rows, **{field: value})
+    with pytest.raises((TypeError, ValueError)):
+        to_modular_spec(case)
+
+
+@pytest.mark.parametrize("stress_od, stress_id", [
+    (None, None), (0.3556, 0.254), (None, 0.0), (np.int32(1), np.float32(0.25)),
+])
+def test_stress_diameters_with_wall_are_kept(rows, stress_od, stress_id):
+    spec = to_modular_spec(_floats_case(rows, stress_od_m=stress_od, stress_id_m=stress_id))
+    entry = next(lt for lt in spec["riser"]["line_types"] if lt["description"] == '10"+Floats')
+    assert (entry["stress_od"], entry["stress_id"]) == (stress_od, stress_id)
 
 
 def test_case_anchor_is_independent(rows):

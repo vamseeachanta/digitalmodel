@@ -20,6 +20,10 @@ Limits:
   Reynolds-number drag table. Where the example computes drag on a diameter
   other than the line OD, the bridge scales normal and axial Cd by their
   respective drag diameter / OD to preserve force per unit length.
+- Stress OD and ID are forwarded as written; a null one means the line's own
+  OD or ID (OrcaFlex default). ``to_modular_spec`` refuses an effective
+  stress OD that is not finite and positive, a stress ID that is not finite
+  and non-negative, and a stress ID at or above the stress OD.
 - The lazy-S row (A02 Lazy S simple) carries its mid-water arch as cited
   data: 6D buoy mass, volume and position, the clamp and its arclengths. The
   bridge refuses it, because it builds no 6D buoy, constraint, bridle or
@@ -1053,6 +1057,17 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
     line_types = []
     for name, props in materials["line_types"].items():
         od = props["outer_diameter_m"]
+        # OrcaFlex takes a null stress diameter as the line's own OD or ID, so
+        # resolve each one on its own and require a positive wall area.
+        stress_od = validate.positive(
+            f"{name} stress OD",
+            od if props["stress_od_m"] is None else props["stress_od_m"])
+        stress_id = validate.non_negative(
+            f"{name} stress ID",
+            props["inner_diameter_m"] if props["stress_id_m"] is None else props["stress_id_m"])
+        if stress_id >= stress_od:
+            raise ValueError(f"{name}: stress ID {stress_id} m must be less than "
+                             f"stress OD {stress_od} m")
         entry = {
             "name": names[name],
             "description": name,
