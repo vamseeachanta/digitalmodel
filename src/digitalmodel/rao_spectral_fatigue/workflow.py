@@ -31,8 +31,11 @@ from digitalmodel.fatigue.spectral_fatigue import _MAX_LOG10_INTERCEPT
 from digitalmodel.spectral_fatigue.workflow import router as spectral_fatigue_router
 
 _SPECTRA = {"jonswap", "pierson_moskowitz", "bretschneider"}
-# Points per RAO interval on the response grid; the spacing check doubles it.
+# Points per RAO interval on the response grid at the first level. The router
+# doubles them until the damage changes by less than RESOLUTION_TOLERANCE.
 KNOT_SUBDIVISIONS = 16
+MAX_KNOT_SUBDIVISIONS = 1024
+RESOLUTION_TOLERANCE = 0.001  # relative damage change between successive levels
 
 
 def router(cfg: dict) -> dict:
@@ -58,15 +61,16 @@ def router(cfg: dict) -> dict:
         extrapolated_fractions = []
         grid_changes: list[float] = []
         for sea_state in _sea_states(location, location_id):
-            grid_changes.append(_grid_doubling_change(
-                rao_freq, rao_stress, _wave_spectrum(sea_state, location_id),
-                location_id, slope, _method_name(settings),
-            ))
+            wave = _wave_spectrum(sea_state, location_id)
+            method = _method_name(settings)
+            parts, resolution_change = _resolved_subdivisions(
+                rao_freq, rao_stress, wave, location_id, slope, method,
+            )
+            grid_changes.append(max(resolution_change, _grid_doubling_change(
+                rao_freq, rao_stress, wave, location_id, slope, method, parts,
+            )))
             frequency_hz, stress_psd, extrapolated_fraction = _stress_psd_from_rao(
-                rao_freq,
-                rao_stress,
-                _wave_spectrum(sea_state, location_id),
-                location_id,
+                rao_freq, rao_stress, wave, location_id, knot_subdivisions=parts,
             )
             state: dict[str, Any] = {"frequency_Hz": frequency_hz, "stress_psd_MPa2_Hz": stress_psd}
             if "occurrence_fraction" in sea_state:
@@ -104,12 +108,13 @@ def router(cfg: dict) -> dict:
         "freq_max_rad_s": RESPONSE_FREQ_MAX,
         "n_points": RESPONSE_N_POINTS,
         "doubling_damage_change_limit": GRID_TOLERANCE,
+        "rao_subdivision_change_limit": RESOLUTION_TOLERANCE,
     }
     for summary, location, fractions, changes in zip(
         result["locations"], sf_locations, coverage_by_location, grid_by_location, strict=True
     ):
         summary["extrapolated_stress_variance_fractions"] = fractions
-        # Maximum of the spacing and cutoff changes for each sea state.
+        # Maximum of the resolution, spacing and cutoff changes per sea state.
         summary["grid_doubling_damage_changes"] = changes
         summary["grid_qualified"] = location["grid_qualified"]
     cfg["rao_spectral_fatigue"] = result
@@ -137,7 +142,14 @@ def _stress_psd_from_rao(
     factor that renormalises the wave grid to Hs; Hs is therefore set on the
     wave grid, and the trapezoidal
     wave m0 on the merged grid can differ from Hs**2/16 by the wave grid's
-    quadrature error. The router checks convergence per sea state.
+    quadrature error. The router picks ``knot_subdivisions`` per sea state
+    (``_resolved_subdivisions``) and checks the grid convergence.
+
+    Accepted input domain: the router has already checked the RAO (finite,
+    non-negative, strictly increasing frequencies; finite, non-negative gains)
+    and S-N inputs; Hs and Tp are checked here as positive finite numbers and
+    gamma as a finite number, all with ``digitalmodel.common.validate.finite``.
+    ``knot_subdivisions`` is an internal positive integer.
 
     Follows ``parametric.generate._spectral_fatigue_annual_damage`` with the
     constant ``stress_gain_MPa_per_m`` replaced by the interpolated RAO H(f).
@@ -258,6 +270,65 @@ def _rao_points(rao_freq: list[float], rao_stress: list[float], parts: int):
 GRID_TOLERANCE = 0.01  # maximum relative damage change for either refinement
 
 
+def _damage_per_year(
+    rao_freq: list[float],
+    rao_stress: list[float],
+    wave_spectrum: dict[str, Any],
+    location_id: str,
+    sn_slope: float,
+    method: str,
+    **grid: Any,
+) -> float:
+    """Annual damage on one response grid, for intercept log10(a) = 12.
+
+    Only ratios of this damage are used, and the damage is proportional to 1/a.
+    """
+    import numpy as np
+
+    from digitalmodel.fatigue.spectral_fatigue import compute_spectral_moments
+    from digitalmodel.spectral_fatigue.workflow import METHODS
+
+    f_hz, psd, _ = _stress_psd_from_rao(rao_freq, rao_stress, wave_spectrum, location_id, **grid)
+    moments = compute_spectral_moments(np.asarray(f_hz), np.asarray(psd))
+    return METHODS[method](moments, sn_slope=sn_slope, sn_intercept=12.0).damage_per_year
+
+
+def _resolved_subdivisions(
+    rao_freq: list[float],
+    rao_stress: list[float],
+    wave_spectrum: dict[str, Any],
+    location_id: str,
+    sn_slope: float,
+    method: str = "dirlik",
+) -> tuple[int, float]:
+    """Subdivisions per RAO interval at which the damage is resolved, and its last change.
+
+    Starting at KNOT_SUBDIVISIONS, the subdivisions are doubled on the fixed
+    wave grid (so the Hs normalisation does not move) until two successive
+    levels differ by less than RESOLUTION_TOLERANCE, or MAX_KNOT_SUBDIVISIONS is
+    reached. The finer level is returned. A single comparison of two coarse
+    levels can agree while both are wrong: for a 25 MPa/m resonance on a
+    gamma-7 JONSWAP, 16 subdivisions gave a life 1.70 % above quadrature
+    while halving the spacing changed it by only 0.79 % (#8919 review round 5).
+    The router adds the last change to the grid changes, so an unresolved RAO is
+    not qualified.
+    """
+    parts = KNOT_SUBDIVISIONS
+    previous = _damage_per_year(rao_freq, rao_stress, wave_spectrum, location_id,
+                                sn_slope, method, knot_subdivisions=parts)
+    while True:
+        damage = _damage_per_year(rao_freq, rao_stress, wave_spectrum, location_id,
+                                  sn_slope, method, knot_subdivisions=2 * parts)
+        change = abs(damage / previous - 1.0)
+        parts *= 2
+        if change < RESOLUTION_TOLERANCE or parts >= MAX_KNOT_SUBDIVISIONS:
+            return parts, change
+        previous = damage
+
+
+GRID_TOLERANCE = 0.01  # maximum relative damage change for either refinement
+
+
 def _grid_doubling_change(
     rao_freq: list[float],
     rao_stress: list[float],
@@ -265,12 +336,14 @@ def _grid_doubling_change(
     location_id: str,
     sn_slope: float,
     method: str = "dirlik",
+    knot_subdivisions: int = KNOT_SUBDIVISIONS,
 ) -> float:
     """Larger damage change from halving spacing or doubling cutoff independently.
 
     Halving the spacing halves both the wave spacing and the RAO interval
-    sampling, so an RAO peak that the response grid does not resolve shows as
-    a change and refuses qualification.
+    sampling (``knot_subdivisions``, the resolved level from
+    ``_resolved_subdivisions`` in the router), so a wave grid too coarse for
+    the Hs normalisation shows as a change and refuses qualification.
 
     The RAO is continued at its endpoint value above its band. If that value is
     not small, the stress PSD keeps the omega**-5 wave tail and the damage grows
@@ -278,27 +351,18 @@ def _grid_doubling_change(
     qualified. A constant stress gain at high frequency is not physical; a stress
     RAO that rolls off within its band converges on the response grid.
     """
-    import numpy as np
-
-    from digitalmodel.fatigue.spectral_fatigue import compute_spectral_moments
     from digitalmodel.hydrodynamics.wave_spectra import RESPONSE_FREQ_MAX, RESPONSE_N_POINTS
-    from digitalmodel.spectral_fatigue.workflow import METHODS
 
-    estimator = METHODS[method]  # the router has already refused an unknown name
-
-    damage = []
     # The first point is 0.02 rad/s. Halve the wave spacing and the RAO
     # interval sampling at fixed cutoff, then double the cutoff at the
     # original spacing and sampling.
-    n, k = RESPONSE_N_POINTS, KNOT_SUBDIVISIONS
-    for cutoff, points, parts in ((1, n, k), (1, 2 * n - 1, 2 * k), (2, 2 * n, k)):
-        f_hz, psd, _ = _stress_psd_from_rao(
-            rao_freq, rao_stress, wave_spectrum, location_id,
-            freq_max=RESPONSE_FREQ_MAX * cutoff, n_points=points,
-            knot_subdivisions=parts,
-        )
-        moments = compute_spectral_moments(np.asarray(f_hz), np.asarray(psd))
-        damage.append(estimator(moments, sn_slope=sn_slope, sn_intercept=12.0).damage_per_year)
+    n, k = RESPONSE_N_POINTS, knot_subdivisions
+    damage = [
+        _damage_per_year(rao_freq, rao_stress, wave_spectrum, location_id, sn_slope, method,
+                         freq_max=RESPONSE_FREQ_MAX * cutoff, n_points=points,
+                         knot_subdivisions=parts)
+        for cutoff, points, parts in ((1, n, k), (1, 2 * n - 1, 2 * k), (2, 2 * n, k))
+    ]
     return max(abs(d / damage[0] - 1.0) for d in damage[1:])
 
 

@@ -115,8 +115,9 @@ def test_dirlik_matches_time_domain_rainflow(tmp_path):
     baseline, standard_error = _time_domain_annual_damage()
     assert standard_error / baseline < 0.01  # sampling noise well inside the criterion
     assert dirlik == pytest.approx(baseline, rel=0.05)
-    # Recorded with the RAO knots on the response grid and S_wave evaluated
-    # there (PR 8919): Dirlik 0.420731 /yr (0.42061 without the knots, 0.42076
-    # with S_wave interpolated); time domain 0.42372 /yr. Gauss-Legendre
-    # quadrature of the continuous JONSWAP gives 0.42053 /yr.
-    assert dirlik == pytest.approx(0.420731, rel=1e-5)
+    # Recorded with the RAO knots on the response grid, S_wave evaluated there
+    # and the RAO intervals subdivided until resolved (PR 8919): Dirlik
+    # 0.420740 /yr (0.420731 with 16 fixed subdivisions, 0.42061 without the
+    # knots, 0.42076 with S_wave interpolated); time domain 0.42372 /yr.
+    # Gauss-Legendre quadrature of the continuous JONSWAP gives 0.42053 /yr.
+    assert dirlik == pytest.approx(0.420740, rel=1e-5)
