@@ -1,0 +1,9 @@
+{
+  "name": "oracle_tests",
+  "need": "Use this when a report has an independent hand check and you need to prove it catches a wrong result.",
+  "replaces": "Writing individual negative-control tests that replay a calculation, change one result or verdict and expect the hand check to fail.",
+  "input": "Reviewed oracle_mutations.yml with a unique id, calculation, assertion, result path and one of replace, add or multiply per row.",
+  "output": "One pytest file with a negative control per row. Run it from the repository root with python -m pytest.",
+  "example": "python scripts/reusable/oracle_tests.py generate_report_oracle_mutations examples/oracle_tests/oracle_mutations.yml --output test_oracle_mutations.py",
+  "minutes_saved_per_use": 5
+}

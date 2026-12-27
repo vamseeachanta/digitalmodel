@@ -1,0 +1,1 @@
+- `replay_regression_tests` runs the same committed pytest files on two local revisions and writes their outcomes as Markdown for pull requests.

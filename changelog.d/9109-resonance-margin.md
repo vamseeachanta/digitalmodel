@@ -1,0 +1,1 @@
+- Add `resonance_margin` to seakeeping: it compares a natural period of stated basis (dry, added inertia or solver) with the encounter-shifted wave peak period against the caller's operating margin.
