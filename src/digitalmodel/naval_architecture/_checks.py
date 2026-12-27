@@ -6,26 +6,28 @@ import math
 from numbers import Real
 
 
+def _finite_number(value: float) -> bool:
+    return isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def finite(**values: float) -> None:
     """Raise ValueError naming the first value that is NaN or infinite."""
     for name, value in values.items():
-        if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+        if not _finite_number(value):
             raise ValueError(f"{name} must be finite, got {value}")
 
 
 def positive(**values: float) -> None:
     """Raise ValueError naming the first value that is not finite and > 0."""
-    finite(**values)
     for name, value in values.items():
-        if value <= 0.0:
+        if not (_finite_number(value) and value > 0.0):
             raise ValueError(f"{name} must be finite and > 0, got {value}")
 
 
 def non_negative(**values: float) -> None:
     """Raise ValueError naming the first value that is not finite and >= 0."""
-    finite(**values)
     for name, value in values.items():
-        if value < 0.0:
+        if not (_finite_number(value) and value >= 0.0):
             raise ValueError(f"{name} must be finite and >= 0, got {value}")
 
 
