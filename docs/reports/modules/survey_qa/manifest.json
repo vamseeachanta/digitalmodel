@@ -2,15 +2,15 @@
   "artifacts": {
     "README.md": "710e32d1e1fcb56da04aa6c548e160f7dbe57f192982ce4dd9629df541be1252",
     "changes.json": "29b69f38fbf2374de79043d6551a517b6e4ef7621597ce70b3b3485f2c130f3c",
-    "index.html": "95d28e39e40e0a5300a9f27a63a74f2ad749503d12813e6a76edd450d8d76651",
+    "index.html": "00849cc8d7a664117f6de50aca7e8add4f16aff574cf647059c62f29672c9172",
     "results.json": "a4e7a9895a862ad6b0f547485e161aeb14046ffed274e8f9adfb26548296b32f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_survey_qa_module_report.py",
-  "generator_sha256": "6a9d0aeeb11dedbfe8c769878def5fb893bfbeec7bd23c9dd6b0e7c0f449fe8d",
+  "generator_sha256": "6f737648fe440e299f531b86aa25d534bc74547123880acc3b2b95e3fffeff72",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "e4865e17f14d5ca9a4d31d74630362821a3a2933",
+  "reviewed_source_revision": "f20f55701c1194f46b8d461a9362f83caafd90c9",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -18,7 +18,7 @@
     "docs/domains/subsea/survey_qa/patch_test_example.md": "21e3b205a148fcc539894927c9f6d1c415bdf162a204d235e18128069270c31e",
     "src/digitalmodel/subsea/survey_qa/__init__.py": "40c6c94b3edd1130aae7c473533844fc6f5938cdb1933506b1b4f83545045e0a",
     "src/digitalmodel/subsea/survey_qa/patch_test.py": "82323456528d332026429508585b250e34ae3c16fb379c8a26d39e1087a36d17",
-    "tests/reporting/test_survey_qa_module_report.py": "b6e1a57ff86de5962f137d4a3a4dcfecdcbef6b6ac4331960216f3d78e051b59",
+    "tests/reporting/test_survey_qa_module_report.py": "4827d5bc4e0ad94f7aeb3edc7b156d22d7ee818a3354b22a10225dbb8217bc6f",
     "tests/subsea/survey_qa/test_patch_test.py": "e1fdab1f600945bfd7e2020b23067bb3b38636f3ad9c53e497e5ffd38235ad35"
   }
 }
