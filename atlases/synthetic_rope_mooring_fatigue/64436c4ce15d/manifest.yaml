@@ -34,7 +34,7 @@ validation:
   passes: true
 provenance:
   basename: synthetic_rope_mooring_fatigue
-  code_version: 1e89feb74
+  code_version: cc9b3f48f
   standards:
   - id: DNV-OS-E301
     edition: 2018-07
