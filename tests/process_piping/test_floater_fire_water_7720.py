@@ -145,3 +145,19 @@ def test_supplied_remote_pressure_checked_without_ring(pressure):
     with pytest.raises(ValueError, match="remote_pressure_required_kpa"):
         fire_water_demand(deluge_zones=ZONES, rate_basis=BASIS,
                           remote_pressure_required_kpa=pressure)
+
+
+def test_duplicate_power_category_cannot_hide_shared_supply():
+    case = _pump_case()
+    case["pump_systems"][0]["common_mode"] = {"power": "2", "power ": "backup"}
+    with pytest.raises(ValueError, match="common_mode"):
+        fire_water_demand(**case)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("ring_main", {}), ("ring_main", {"segments": []}), ("ring_main", {"pipes": []}),
+    ("pump_systems", [None]),
+])
+def test_invalid_nested_duty(key, value):
+    with pytest.raises(ValueError, match=key):
+        fire_water_demand(**{**_pump_case(), key: value})

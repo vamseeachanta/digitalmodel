@@ -188,3 +188,10 @@ def test_conflicting_elevations_cannot_remove_twenty_metres_of_head(levels):
     with pytest.raises(ValueError, match="node_elevations_m"):
         ring_main_network(segments=[_seg(100), _seg(100)], offtakes_m3_h={1: 240},
                           node_elevations_m=levels, **PIPE)
+
+
+@pytest.mark.parametrize("levels", ["10", []])
+def test_node_elevations_require_mapping(levels):
+    with pytest.raises(ValueError, match="node_elevations_m"):
+        ring_main_network(segments=[_seg(100), _seg(100)], offtakes_m3_h={1: 60},
+                          node_elevations_m=levels, **PIPE)

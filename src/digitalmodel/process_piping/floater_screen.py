@@ -82,6 +82,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Mapping
 from typing import Any
 
 from digitalmodel.common import validate as _v
@@ -767,6 +768,8 @@ def ring_main_network(
         raise ValueError("offtakes_m3_h must carry a positive total flow")
     z = [0.0] * n
     seen = set()
+    if node_elevations_m is not None and not isinstance(node_elevations_m, Mapping):
+        raise ValueError("node_elevations_m must be a mapping")
     for key, value in (node_elevations_m or {}).items():
         node = _node_index("node_elevations_m", key, n)
         elevation = _number(f"node_elevations_m[{node}]", value, allow_negative=True)
@@ -1285,6 +1288,16 @@ def fire_water_demand(
     if ring_main is not None:
         if not isinstance(ring_main, dict):
             raise ValueError("ring_main must be a mapping")
+        required = {"inner_diameter_m", "roughness_m", "density_kg_m3",
+                    "kinematic_viscosity_m2_s"}
+        if "pipes" in ring_main:
+            required.update(("offtakes_m3_h", "supply_node"))
+        elif "segments" in ring_main:
+            required.add("offtakes_m3_h")
+        else:
+            required.update(("path_a_length_m", "path_b_length_m"))
+        if missing := required - ring_main.keys():
+            raise ValueError(f"ring_main missing {sorted(missing)}")
         if "pipes" in ring_main or "segments" in ring_main:
             ring = (ring_main_mesh if "pipes" in ring_main else ring_main_network)(**ring_main)
             if not math.isclose(ring["total_offtake_m3_h"], demand, rel_tol=1e-9):
@@ -1327,6 +1340,16 @@ def fire_water_demand(
             required_independent_systems=redundancy.get("required_independent_systems"),
             capacity_fraction=redundancy.get("capacity_fraction"),
             citation=_basis("redundancy", redundancy))
+        if not isinstance(pump_systems, list):
+            raise ValueError("pump_systems must be a list of mappings")
+        for i, pump in enumerate(pump_systems):
+            if not isinstance(pump, Mapping):
+                raise ValueError(f"pump_systems[{i}] must be a mapping")
+            modes = pump.get("common_mode")
+            if isinstance(modes, Mapping):
+                keys = [key.strip() for key in modes if isinstance(key, str)]
+                if len(set(keys)) != len(keys):
+                    raise ValueError(f"pump_systems[{i}] has duplicate common_mode categories")
         systems = [FireWaterPumpSystem.from_units(
             name=p.get("name"), flow=p.get("flow_m3_h"), flow_unit="m3/h", head=p.get("head_m"),
             head_unit="m", common_mode=p.get("common_mode"),
