@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
+
+import digitalmodel.process_diagrams as process_diagrams
 
 from digitalmodel.process_diagrams.tags import (
     LineNumber,
@@ -159,3 +167,40 @@ def test_numpy_text_parses_like_str():
     np = pytest.importorskip("numpy")
     assert parse_tag(np.str_("PT-101")).loop == "101"
     assert parse_line_number(np.str_('2"-PG-1001-A1A')).size_in == 2.0
+
+
+# Import set of the package (#8505): the package docstring and report section 2
+# say it uses the standard library plus NumPy, which digitalmodel.common.validate
+# loads for the tag input checks, and no plotting or CAD library.
+IMPORT_ROOT = Path(__file__).resolve().parents[2]
+PROBE = (
+    "import json, sys\n"
+    "import digitalmodel.process_diagrams\n"
+    "print(json.dumps(sorted({m.split('.')[0] for m in sys.modules})))\n"
+)
+
+
+def loaded_top_level_modules():
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(IMPORT_ROOT / "src")] + [p for p in [env.get("PYTHONPATH")] if p])
+    out = subprocess.run([sys.executable, "-c", PROBE], check=True,
+                         capture_output=True, text=True, cwd=IMPORT_ROOT, env=env)
+    return set(json.loads(out.stdout.strip().splitlines()[-1]))
+
+
+def test_import_loads_numpy_and_no_plotting_or_cad_library():
+    loaded = loaded_top_level_modules()
+    assert "numpy" in loaded
+    assert not loaded & {"matplotlib", "plotly", "cadquery", "OCP", "ezdxf", "pandas"}
+
+
+def test_docstring_names_numpy():
+    assert "Standard library plus NumPy" in process_diagrams.__doc__
+    assert "Pure standard library" not in process_diagrams.__doc__
+
+
+def test_report_section_2_names_numpy():
+    html = (IMPORT_ROOT / "docs/reports/modules/process_diagrams/index.html").read_text(encoding="utf-8")
+    assert "standard library plus NumPy" in html
+    assert "standard library only" not in html
