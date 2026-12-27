@@ -187,9 +187,16 @@ def test_reported_out_of_band_stress_variance(tmp_path, band, gains):
         rows = list(csv.DictReader(stream))
     for share, period, row in zip(shares, periods, rows, strict=True):
         omega, wave = WaveSpectra().jonswap(hs=4, tp=period, gamma=3.3, freq_max=8.0, n_points=400)
-        f = omega / (2 * np.pi)
-        stress = np.interp(f, band, gains) ** 2 * wave * (2 * np.pi)
-        assert f[[0, -1]] == pytest.approx([0.003183, 1.273240], abs=0.0000005)
+        grid = omega / (2 * np.pi)
+        assert grid[[0, -1]] == pytest.approx([0.003183, 1.273240], abs=0.0000005)
+        # A sloped two-knot RAO adds both knots and 15 interior points.
+        if gains[0] != gains[1]:
+            extra = np.linspace(band[0], band[1], 17)
+            grid_wave = np.interp(f := np.union1d(
+                grid, extra[(extra > grid[0]) & (extra < grid[-1])]), grid, wave)
+        else:
+            f, grid_wave = grid, wave
+        stress = np.interp(f, band, gains) ** 2 * grid_wave * (2 * np.pi)
         total = trapezoid(stress, f)
         assert float(row["rms_stress_MPa"]) ** 2 == pytest.approx(total, rel=1e-12)
         if gains == (1.0, 1.0):
@@ -225,8 +232,8 @@ def _pm_screen(tmp_path):
 
 
 @pytest.mark.parametrize("freq,gains,hs,tp,years,change", [
-    # Independent PM quadrature gives lives 24.83 and 20.73 years respectively.
-    ([0, 0.124, 0.126, 0.128, 0.4], [10, 10, 80, 10, 0], 2, 8, 30, 0.89055),
+    # Independent PM quadrature gives 20.73 years. The RAO peak lies mostly
+    # above the 1.273 Hz wave cutoff, so the cutoff doubling refuses the grid.
     ([0, 1.25, 1.5, 1.75], [18, 18, 90, 0], 1, 3, 25, 0.23915),
 ])
 def test_unqualified_rao_never_publishes_pass(tmp_path, freq, gains, hs, tp, years, change):
@@ -267,3 +274,28 @@ def test_rao_refuses_invalid_fields_before_screening(tmp_path, field, bad):
     with pytest.raises(ValueError, match=field):
         rao_router({RAO: settings})
     assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("freq,years,life", [
+    # Review case of round 2: a resonance narrower than the 0.00318 Hz wave
+    # spacing. The wave grid alone gave 84.8683 years and a false pass.
+    # Independent integration of the piecewise-linear RAO on 20000 points per
+    # knot interval, PM normalised on 0.02-8 rad/s, gives 49.1317 years.
+    ([0, 0.1243, 0.125, 0.1257, 0.4], 75, 49.12423),
+    # Round 1 case; it was refused as unconverged (0.89 damage change). With
+    # the knots on the grid it converges; independent quadrature 24.8281 years.
+    ([0, 0.124, 0.126, 0.128, 0.4], 30, 24.82506),
+])
+def test_rao_peak_between_wave_points_is_resolved(tmp_path, freq, years, life):
+    settings = _pm_screen(tmp_path)
+    settings["design_life_years"] = years
+    loc = settings["locations"][0]
+    loc.update(rao_frequency_Hz=freq, rao_stress_MPa_per_m=[10, 10, 80, 10, 0])
+    result = rao_router({RAO: settings})[RAO]
+    (summary,) = result["locations"]
+    assert summary["fatigue_life_years"] == pytest.approx(life, abs=0.0001)
+    assert summary["grid_qualified"] and max(summary["grid_doubling_damage_changes"]) < 0.01
+    assert summary["passes"] is False
+    with open(result["summary_csv"], encoding="utf-8", newline="") as stream:
+        (row,) = list(csv.DictReader(stream))
+    assert row["passes"] == "False"
