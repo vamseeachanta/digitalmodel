@@ -2,7 +2,7 @@
 
 **Answer (batch c135, 2026-12-22).** Three open-source additions are recommended; none replaces an existing calculation:
 
-1. **ADD MoorDyn** (BSD-3-Clause) as an optional dynamic mooring-line adapter. The pilot reproduces the repository catenary solver to within 0.083 % in horizontal tension on two existing worked examples at 40 segments. A prescribed 5 m, 10 s fairlead surge gives a peak tension 2.03 times the quasi-static value. The current quasi-static chain cannot produce that figure.
+1. **ADD MoorDyn** (BSD-3-Clause) as an optional dynamic mooring-line adapter. The pilot reproduces the repository catenary solver to within 0.083 % in horizontal tension on two existing worked examples at 40 segments. A prescribed 5 m, 10 s fairlead surge gives a peak tension 1.92 times the quasi-static value. The current quasi-static chain cannot produce that figure.
    Adapter since #5778: `src/digitalmodel/subsea/mooring_analysis/moordyn_adapter.py` (fairlead tension history in kN, static-residual and 20/40/80 segment-convergence guards, coefficients required with their basis); test `tests/subsea/mooring_analysis/test_moordyn_adapter.py`. Optional extra `mooring-dynamics` (`moordyn==2.7.2`). Matched cases against hand calculations and the published Low and Langley (OMAE 2006) fairlead-oscillation curves: [moordyn-matched-cases.md](moordyn-matched-cases.md).
 2. **ADD pyHAMS/HAMS** (Apache-2.0) as a second, independent open boundary element method (BEM) solver. It cross-checks the existing Capytaine wrapper without an AQWA or OrcaWave licence. On the case 2.1 cylinder it is within 0.87 % of the held OrcaWave reference, against 2.45 % for Capytaine, but takes 10.5 s against 2.1 s.
 3. **ADD OpenFAST** (Apache-2.0) as an external program called by subprocess. It is the coupled floating-wind chain (HydroDyn + MoorDyn + ElastoDyn) behind the existing RAFT and quasi-static screening.
@@ -53,16 +53,16 @@ Script: `scripts/oss_pilots/moordyn_catenary_pilot.py`. Test: `tests/scripts/tes
 | | T fairlead, N | 1 288 794.0 | 1 265 581.0 (−1.801 %) | 1 288 698.3 (−0.007 %) | 1 288 775.0 (−0.001 %) | |
 | Grounded line: a = z = 100 m, w 100 N/m, 200 m on a frictionless bed, EA 1e9 N (`test_solver_seabed_contact.py`; closed form H 10 000 N, T 20 000 N for EA → ∞) | H, N | 9 997.2 | 9 983.8 (−0.134 %) | 10 005.5 (+0.083 %) | 9 994.8 (−0.023 %) | 0.67 ms / 11.24 s |
 | | T fairlead, N | 19 997.0 | 19 984.6 (−0.062 %) | 20 007.3 (+0.051 %) | 19 994.4 (−0.013 %) | |
-| Grounded line with prescribed fairlead surge, 5 m amplitude and 10 s period | Peak T, N | 23 744.9 quasi-static at +5 m | 48 433.1 (×2.040) | 48 168.8 (×2.029) | 49 074.9 (×2.067) | 0.4 ms / 10.00 s |
+| Grounded line with prescribed fairlead surge, 5 m amplitude and 10 s period | Peak T, N | 23 744.9 quasi-static at +5 m | 46 809.5 (×1.971) | 45 555.0 (×1.919) | 45 692.5 (×1.924) | 7.5 ms / 140.4 s |
 
-Table 2. Pilot results. Percentages are MoorDyn relative to the repository solver. The ratio in the surge row is MoorDyn's peak dynamic tension over the third cycle divided by the quasi-static tension at maximum offset. Run times are wall-clock on the sandbox CPU.
+Table 2. Pilot results. Percentages are MoorDyn relative to the repository solver. The ratio in the surge row is MoorDyn's peak dynamic tension over the third cycle divided by the quasi-static tension at maximum offset. The revised surge run uses the starting position and mean velocity of each 0.05 s interval. Its wall times include concurrent test workloads.
 
 **Findings.**
 
 - The static results agree to within 0.083 % at 40 and 80 segments in both cases. The difference falls as segments are added, which is consistent with lumped-mass discretisation error. Static agreement confirms the input mapping (weight, EA, seabed). It does not validate MoorDyn's dynamics.
 - At 20 segments the stiff suspended line (EA 6.4e10 N) had not settled. The initial-condition stage ended in 0.06 s, and the result is 1.9 % low. Right after `Init`, the first `Step` returned about 0.2 % of the converged tension with no error code. The adapter therefore holds the line and averages the force. A production adapter shall check the static residual and segment convergence, and shall not trust the return code alone.
-- The dynamic amplification of 2.03 depends on the assumed drag coefficients (normal Cd 1.2, tangential 0.2, normal Ca 1.0) and on the light 100 N/m line. It is a capability demonstration, not a design value. Dynamic amplification for a project line is **not established**; that needs project line properties, sourced hydrodynamic coefficients and fairlead motions from the vessel RAOs.
-- No existing engineering number changes. The pilot only adds a script and a test.
+- The dynamic amplification of 1.92 depends on the assumed drag coefficients (normal Cd 1.2, tangential 0.2, normal Ca 1.0) and on the light 100 N/m line. It is a capability demonstration, not a design value. Dynamic amplification for a project line is **not established**; that needs project line properties, sourced hydrodynamic coefficients and fairlead motions from the vessel RAOs.
+- The corrected surge peak at 40 segments is 5.4% below the earlier result. Increasing the resolution to 80 segments changes the peak by 0.3%.
 
 ### 3a. Pilot: pyHAMS against the analytical heave solution (#5779)
 
@@ -113,7 +113,7 @@ Script: `scripts/oss_pilots/time_packages.py`. Test: `tests/scripts/test_oss_tim
 | Static catenary, grounded (closed form H 10 kN for EA → ∞) | repository `CatenarySolver` | H 9 997.2 N | — | 2.19 ms |
 | | MoorPy 1.3.0 `catenary` | H 9 997.2 N | repository to 1e-8 relative | 0.39 ms |
 | | MoorDyn 2.7.2, 40 segments | H 10 005.5 N | +0.083 % | 9.5 s |
-| Line dynamics, grounded line, 5 m and 10 s surge | MoorDyn 2.7.2, 40 segments | peak T 48 168.8 N (2.03 × quasi-static) | no open comparator | 11.2 s |
+| Line dynamics, grounded line, 5 m and 10 s surge | MoorDyn 2.7.2, 40 segments | peak T 45 555.0 N (1.92 × quasi-static) | no open comparator | not remeasured as a median |
 | BEM, case 2.1 cylinder, 1024 panels, 10 frequencies (held OrcaWave reference) | Capytaine 3.1.0 | A33 at 0.5 rad/s 2 419.8 kg (reference 2 475.1 kg) | max error 2.42 % (A11), 2.23 % (A33), 2.45 % (B33) of peak | 2.1 s (first run in a fresh environment 20 s) |
 | | pyHAMS 1.3.1, 1 thread | A33 at 0.5 rad/s 2 478.2 kg | max error 0.11 % (A11), 0.19 % (A33), 0.87 % (B33) of peak | 11.3 s |
 | | pyHAMS 1.3.1, 4 threads | same | same | 10.5 s |
@@ -140,7 +140,7 @@ Table 4. Cold import time of each package in a fresh interpreter (median of 3).
 |---|---|---|---|
 | Single-line static catenary in a report | repository `CatenarySolver` | MoorDyn | Sourced equations and test vectors already exist. 1–2 ms is not a bottleneck. MoorDyn is 4 300–4 900 times slower for the same static answer. |
 | Static sweeps, mooring-system equilibrium and offset–tension curves | MoorPy (existing adapter) | MoorDyn, the repository solver in a Python loop | MoorPy agrees with the repository to 1e-8 and is 5.6–6.8 times faster per line. It also solves multi-line systems. |
-| Dynamic line tension for fatigue and extremes | MoorDyn (#5778) | quasi-static tools | Only MoorDyn includes line inertia and drag. Peak tension was 2.03 times quasi-static in the pilot. |
+| Dynamic line tension for fatigue and extremes | MoorDyn (#5778) | quasi-static tools | Only MoorDyn includes line inertia and drag. Peak tension was 1.92 times quasi-static in the pilot. |
 | Routine diffraction and RAOs | Capytaine (existing wrapper) | pyHAMS | 5 times faster than pyHAMS on the cylinder, and it adds lid, mean drift and mesh tools. |
 | Independent BEM cross-check before issuing coefficients | pyHAMS (#5779) | a second Capytaine run | A second Green-function code. On this case it is closer to the OrcaWave reference (0.87 % against 2.45 %). |
 | Parametric spectra (JONSWAP, PM) | repository `WaveSpectra` | wavespectra | 3.6 times faster with no 0.6 s import, and Hs is renormalised to the input. |

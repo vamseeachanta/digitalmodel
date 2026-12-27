@@ -7,7 +7,7 @@ w = 100 N/m, 200 m on the bed, horizontal touchdown. H = w a with a = z =
 100 m gives H = 10 kN and T_top = H + w z = 20 kN. EA = 1e6 kN (strain about
 2e-5). Dynamic reference: the pilot run recorded in
 docs/oss-landscape/hydro-mooring.md Table 2 (5 m, 10 s surge, 20 segments,
-peak over the third cycle 48 433.1 N). Drag and added-mass coefficients are
+peak over the third cycle 46 809.5 N). Drag and added-mass coefficients are
 the pilot's test assumptions, not design values.
 MoorDyn tests skip when the optional package is absent.
 """
@@ -90,7 +90,7 @@ def test_surge_history_reproduces_the_pilot_peak():
     hist = md.fairlead_tension_history(grounded_line(), times, surge, segments=20)
     assert hist["tension_kn"][0] == hist["T_kn"]
     third_cycle = hist["tension_kn"][401:]
-    assert max(third_cycle) == pytest.approx(48.4331, rel=0.01)
+    assert max(third_cycle) == pytest.approx(46.8095, rel=0.01)
 
 
 def test_prescribed_intervals(monkeypatch):

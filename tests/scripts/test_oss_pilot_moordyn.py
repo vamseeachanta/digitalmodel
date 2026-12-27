@@ -50,6 +50,21 @@ def test_missing_moordyn_raises_import_error(pilot, monkeypatch):
         pilot.run_moordyn_line(pilot.CASES["grounded"], segments=10)
 
 
+def test_pilot_coupling_intervals(pilot, tmp_path):
+    import math
+    from unittest.mock import Mock
+
+    solver = Mock()
+    solver.Init.return_value = 0
+    solver.Step.return_value = [0, 0, 0]
+    case = pilot.CASES["grounded_surge"]
+    start = [case.span_x, 0, 0]
+    pilot._simulate(solver, case, tmp_path / "pilot.txt", start, 2e-4, 1, 2)
+    first = solver.Step.call_args_list[40]
+    assert first.args[1] == start
+    assert first.args[2][0] * first.args[4] == pytest.approx(5 * math.sin(2 * math.pi / 200))
+
+
 def test_moordyn_grounded_line_matches_closed_form(pilot):
     pytest.importorskip("moordyn")
     md = pilot.run_moordyn_line(pilot.CASES["grounded"], segments=20)
