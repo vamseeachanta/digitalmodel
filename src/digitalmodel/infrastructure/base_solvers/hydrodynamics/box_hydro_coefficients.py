@@ -84,9 +84,8 @@ and ``rotation_branch_ratio`` finite and positive; ``perforation_pct`` in
 numeric arrays are accepted. A bool, None, text, complex, datetime, timedelta or
 masked value raises TypeError; NaN, an infinity or a value outside its domain
 raises ValueError. A value within ``math.isclose(rel_tol=1e-9)`` of a table end,
-of the perforation limits 5, 34 and 50 or of the rotation threshold counts as on
-it, so ratios built from decimals (L/sqrt(W H) = 0.6/sqrt(0.4 * 0.9)) are not
-refused or moved to the other branch by a rounding step.
+of the perforation limits 5, 34 and 50 or of the default rotation threshold
+1.6 counts as on that edge. Other rotation thresholds use a strict comparison.
 """
 
 from __future__ import annotations
@@ -310,7 +309,7 @@ def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: fl
         a_half = d[axis] / 2.0
         b_eq = math.sqrt(d[j] * d[k] / math.pi)
         r = b_eq / a_half
-        if r < threshold and not _on(r, threshold):
+        if r < threshold and not (threshold == 1.6 and _on(r, threshold)):
             carot = _poly(_P_UP, r)
         else:
             carot = _poly(_P_LO, 1.0 / r) * 2.0 * b_eq**3 / (a_half * (a_half**2 + b_eq**2))

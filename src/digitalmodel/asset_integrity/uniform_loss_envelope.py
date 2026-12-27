@@ -168,7 +168,10 @@ def prepare_envelope_study(cases: Iterable[Mapping[str, float]]) -> dict:
     Repeated requests are retained as supplied, not counted as qualified cases.
     The digest covers canonical input JSON only, not sources or qualification.
     """
-    cells = [prepare_envelope_cell(**case) for case in cases]
+    try:
+        cells = [prepare_envelope_cell(**case) for case in cases]
+    except TypeError as exc:
+        raise ValueError("cases must contain complete envelope input mappings") from exc
     if not cells:
         raise ValueError("At least one envelope request is required")
     canonical = json.dumps(

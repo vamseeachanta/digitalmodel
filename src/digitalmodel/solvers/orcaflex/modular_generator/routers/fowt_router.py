@@ -338,7 +338,10 @@ class FowtRouter(BaseRouter):
     def _hub_load_point(self, spec: FowtSpec) -> dict[str, Any]:
         thrust = spec.rotor_thrust
         tilt = math.radians(thrust.shaft_tilt)
-        force = [thrust.thrust * math.cos(tilt), 0.0, -thrust.thrust * math.sin(tilt)]
+        heading = math.radians(thrust.heading_deg)
+        c, s = math.cos(heading), math.sin(heading)
+        horizontal = thrust.thrust * math.cos(tilt)
+        force = [horizontal * c, horizontal * s, -thrust.thrust * math.sin(tilt)]
         if spec.representation == "flexible":
             host = spec.rna.name
             top = spec.tower.top_elevation
@@ -347,6 +350,8 @@ class FowtRouter(BaseRouter):
         else:
             host = spec.hull.name
             position = list(thrust.hub_position)
+        x, y = position[:2]
+        position[:2] = [x * c - y * s, x * s + y * c]
         return {
             "name": thrust.name,
             "properties": {

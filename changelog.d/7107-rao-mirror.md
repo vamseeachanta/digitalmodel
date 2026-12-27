@@ -1,0 +1,1 @@
+- Motion forecast: `GridRAO(..., mirror_xz=True)` mirrors a 0-180 deg RAO grid to the port side by the xz-plane sign rule (sway, roll and yaw change sign); module report revision F (#7107 F7).

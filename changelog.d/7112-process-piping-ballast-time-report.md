@@ -1,0 +1,1 @@
+- The process_piping module report revision Z checks `ballast_time` of `floater_screen.py` against hand calculation H21: duty time, flow for a target time and the suction NPSHa (#7112). The new results.json entries are the H21 values; no earlier reported value changes.
