@@ -292,6 +292,23 @@ rows:
   C4_evidence: [{file: src/digitalmodel/solvers/calculix/nozzle.py, line: 77}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
+- module: src/digitalmodel/solvers/elmer/coaxial.py
+  calls:
+  - 236
+  - 241
+  C1: not-assessed
+  C2: absent
+  finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
+    or job containment found for the ElmerGrid and ElmerSolver launches
+  evidence:
+  - file: src/digitalmodel/solvers/elmer/coaxial.py
+    line: 235
+  C3: not-assessed
+  C4: present
+  C4_note: 'SaveData columns are read by the labels in the .names file and a missing label raises; an empty table, an invalid column number, a sample count other than divisions + 1 or a scalars table without exactly one row is refused'
+  C4_evidence: [{file: src/digitalmodel/solvers/elmer/coaxial.py, line: 271}, {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 248}]
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/ghs/_sentinel.py
   calls:
   - 33
@@ -486,32 +503,32 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
   calls:
-  - 241
-  - 405
-  - 479
+  - 245
+  - 415
+  - 489
   C1: absent
   C1_note: 'a batch script runs with the config path as its argument (no shell=True since #6978; on Windows cmd.exe still parses the .bat line); no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 241
+    line: 245
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 242
+    line: 246
   C2: absent
   finding: batch script and Python helper scripts run with no timeout; no containment found
   evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 241
+    line: 245
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 405
+    line: 415
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 479
+    line: 489
   C3: absent
   C3_note: 'the installation check looks for the executable at fixed paths only; the launched batch script runs orcawave.exe -check-license but offers "Continue anyway? (Y/N)" when it fails, so the check does not fail closed; a licence denial in stdout or stderr is classed as its own failure kind ahead of the exit code (#7050)'
   C3_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 350
+    line: 360
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 258
+    line: 267
   - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
     line: 55
   - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
@@ -663,7 +680,7 @@ rows:
   C5_evidence: [{file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 124}, {file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 129}, {file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 359}]
 - module: src/digitalmodel/hydrodynamics/passing_ship/benchmark_report.py
   calls:
-  - 97
+  - 96
   C1: not-assessed
   C2: not-applicable
   reason: git rev-parse for the report header; not a solver launch
