@@ -220,9 +220,11 @@ class OrcaWaveOrchestrator:
         logger.info("=" * 60)
         
         self.failure_kind = None
+        # S006 (#2738): the flag records a solver run only; a dry run or a
+        # failed run leaves it False, also after an earlier successful run.
+        self.workflow_state['orcawave_executed'] = False
         if self.dry_run:
             logger.info("DRY RUN: Skipping actual OrcaWave execution")
-            self.workflow_state['orcawave_executed'] = True
             return True
         
         # Execute batch script

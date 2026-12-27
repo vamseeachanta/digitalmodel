@@ -77,6 +77,13 @@
     "n_wells_string": "n_wells must be a whole number of wells, got '4'",
     "n_wells_true": "n_wells must be a whole number of wells, got True"
   },
+  "field_ooip": {
+    "field_code": "SYN001",
+    "lower_bound": true,
+    "ooip_bbl": 100000000.0,
+    "reported_sands": 3,
+    "unreported_sands": 2
+  },
   "inputs": {
     "calibration": {
       "base_rates": {
@@ -130,6 +137,15 @@
       "end_year": 2026,
       "new_wells_per_year": 2.0,
       "start_year": 2023
+    },
+    "field_ooip": {
+      "field_code": "SYN001",
+      "sand_oip_bbl": [
+        60000000.0,
+        25000000.0,
+        15000000.0
+      ],
+      "unreported_sands": 2
     },
     "multipliers": {
       "dry_tree_tlp": {
@@ -273,6 +289,7 @@
       "Play P": 1.285714285714
     }
   },
+  "recovery_table": "| Field | Architecture | Play | Cumulative oil (MMbbl) | Wells (wells) | Oil per well (MMbbl) | Oil per well-year (MMbbl/yr) | Recovery factor |\n|---|---|---|---:|---:|---:|---:|---:|\n| A | dry_tree_tlp | Play P | 30.00 | 10 | 3.00 | 0.30 | 30.0% |\n| B | subsea_hub_spoke | Play P | 8.00 | 4 | 2.00 | 0.20 | 20.0% |\n| C | subsea_hub_spoke | Play Q | 5.00 | 5 | 1.00 | 0.10 | 10.0% |\n| D | dry_tree_spar | Play P | 6.00 | 4 | 1.50 | 0.15 | 20.0% |\n\nTable: dry-tree vs subsea recovery comparison, cumulative oil per well counted as wells, per field.\n\nWithin-play dry/subsea ratio of oil per well: Play P: 1.29\n\nCaveats:\n- architecture and play are confounded in Play Q: each holds one architecture only, so its per-well difference against another play mixes architecture with reservoir quality\n",
   "subsea": {
     "events": {
       "light_well_intervention": [

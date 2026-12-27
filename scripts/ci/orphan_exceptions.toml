@@ -21,6 +21,7 @@ paths = [
     "tests/riser_database/test_flexible_jumper_bridge_7302.py",
     "tests/riser_database/test_flexible_jumper_cases_7302.py",
     "tests/riser_database/test_flexible_jumper_lumped_can_7302.py",
+    "tests/riser_database/test_flexible_jumper_lumped_can_8207_followup.py",
     "tests/riser_database/test_flexible_jumper_shared_can_7302.py",
     "tests/riser_database/test_flexible_jumper_tower_7302.py",
     "tests/riser_database/test_flexible_riser_arch_moorings_7291.py",
