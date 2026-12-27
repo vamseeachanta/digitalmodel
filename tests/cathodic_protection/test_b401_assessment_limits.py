@@ -30,15 +30,6 @@ def _sea(**fields):
     return cfg
 
 
-def test_zinc_density():
-    # https://www.esenmetal.net/en/zinc_anodes.htm — 50 kg / (7130 kg/m³ × 2 m)
-    results = _run(_sea(material="zinc"))
-    row = results["anode_families"]["sea"]
-    assert row["equivalent_radius_initial_m"] == pytest.approx(0.033408, abs=1e-6)
-    assert row["current_output_initial_A"] == pytest.approx(2.1513, abs=1e-4)
-    assert results["status"]["result"] == "FAIL"
-
-
 def test_family_clearance():
     cfg = _sea(stand_off_clearance_m=0.2, stand_off_resistance_factor=1.3)
     cfg["inputs"]["design_data"]["edition"] = "2005"

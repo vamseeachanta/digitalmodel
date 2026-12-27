@@ -46,11 +46,7 @@ class AnodeFamily(BaseModel):
     installed_count: int | None = Field(default=None, ge=1)
     anode_surface_temperature_c: float = Field(default=AMBIENT_ANODE_TEMPERATURE_C, strict=True)
     resistance_factor: float = Field(default=1.0, ge=1, allow_inf_nan=False)
-    # Zinc alloy density: https://www.esenmetal.net/en/zinc_anodes.htm
-    density_kg_m3: float = Field(
-        default_factory=lambda data: 7130.0 if data["material"] is AnodeMaterial.ZINC
-        else kernel.ANODE_DENSITY_ALZNI, gt=0,
-    )
+    density_kg_m3: float = Field(default=kernel.ANODE_DENSITY_ALZNI, gt=0)
     radius_m: float | None = Field(default=None, gt=0)
     width_m: float | None = Field(default=None, gt=0)
     thickness_m: float | None = Field(default=None, gt=0)
