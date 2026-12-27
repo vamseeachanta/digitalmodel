@@ -133,3 +133,10 @@ def test_library_table_lists_every_turbine_yaml_with_its_version():
         assert blades == ("BladeSections" if "BladeSections:" in text
                           else "BladeProfile (beam)"), rel
         assert opens == ("OrcaFlex 11.x only" if pre12 else "OrcaFlex 12.0 and later"), rel
+
+
+def test_quoted_turbine_key_cannot_bypass_version_check(tmp_path):
+    path = tmp_path / "old.yml"
+    path.write_text(OLD_HEADER + SECTIONS_TURBINE.replace("Turbines:", "'Turbines':"))
+    with pytest.raises(TurbineTextFileError):
+        check_before_load(path, "12.0")

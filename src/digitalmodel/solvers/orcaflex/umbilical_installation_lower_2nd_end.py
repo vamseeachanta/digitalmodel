@@ -1,6 +1,6 @@
 import os
 import math
-import pandas as pd
+from digitalmodel.solvers.orcaflex.utils.installation import line_length_override
 from assetutilities.common.update_deep import update_deep_dictionary
 
 from assetutilities.common.yml_utilities import ymlInput
@@ -59,34 +59,7 @@ class Lower2ndEnd:
             reference_file, analysis_root_folder
         )
         reference_file_yml = ymlInput(reference_file)
-        Lines = target_settings["Lines"]
-        reference_line_length = 0
-        for line in Lines:
-            columns = ["LineType", "Length", "TargetSegmentLength"]
-            reference_file_dict = reference_file_yml["Lines"][line][
-                "LineType, Length, TargetSegmentLength"
-            ]
-            df = pd.DataFrame(reference_file_dict, columns=columns)
-            LineType = target_settings["LineType"]
-            df_filter = df[df["LineType"].isin(LineType)]
-            reference_line_length = reference_line_length + df_filter["Length"].sum()
-
-        keychain_target = target_settings["keychain_target"]
-        s = keychain_target[2]
-        indx = int(s[s.find("[") + 1 : s.find("]")])
-        current_line_length = reference_file_yml["Lines"][keychain_target[1]][
-            "LineType, Length, TargetSegmentLength"
-        ][indx - 1][1]
-        length_correction = target_settings["value"] - reference_line_length
-
-        dict = {}
-        if length_correction != 0:
-            target_length = round(float(current_line_length + length_correction), 1)
-            dict.update(
-                {"Lines": {keychain_target[1]: {keychain_target[2]: target_length}}}
-            )
-
-        return dict
+        return line_length_override(reference_file_yml, target_settings)
 
     def get_target_reference_distance(self, cfg, target_settings, step_cfg):
 
@@ -126,11 +99,22 @@ class Lower2ndEnd:
             },
         )
 
+        if any(target_settings.get(key) for key in (
+            "keychain_target_line", "keychain_target_6DBuoys", "keychain_target_3DBuoys"
+        )):
+            lengths = [t for t in step_cfg["target"] if t.get("type") == "line_length"]
+            if len(lengths) > 1:
+                lines = {key[1] for key in target_settings.get("keychain_target_line") or []}
+                lengths = [t for t in lengths if t.get("keychain_target", [None, None])[1] in lines]
+            if len(lengths) != 1:
+                raise ValueError("lowering requires one unambiguous line_length target")
+            elevation = -20 - lengths[0]["value"]
+
         keychain_target_line = target_settings.get("keychain_target_line", None)
-        if keychain_target_line is not None:
+        if keychain_target_line:
             endbx = initial_x
             endby = initial_y
-            endbz = -20 - step_cfg["target"][0]["value"]
+            endbz = elevation
             for keychain_target_line_item in keychain_target_line:
                 dict = update_deep_dictionary(
                     dict,
@@ -146,10 +130,10 @@ class Lower2ndEnd:
                 )
 
         keychain_target_6DBuoys = target_settings.get("keychain_target_6DBuoys", None)
-        if keychain_target_6DBuoys is not None:
+        if keychain_target_6DBuoys:
             buoy_initial_x = initial_x
             buoy_initial_y = initial_y
-            buoy_initial_z = -20 - step_cfg["target"][0]["value"]
+            buoy_initial_z = elevation
             for keychain_target_6DBuoys_item in keychain_target_6DBuoys:
                 dict = update_deep_dictionary(
                     dict,
@@ -165,10 +149,10 @@ class Lower2ndEnd:
                 )
 
         keychain_target_3DBuoys = target_settings.get("keychain_target_3DBuoys", None)
-        if keychain_target_3DBuoys is not None:
+        if keychain_target_3DBuoys:
             buoy_initial_x = initial_x
             buoy_initial_y = initial_y
-            buoy_initial_z = -20 - step_cfg["target"][0]["value"]
+            buoy_initial_z = elevation
 
             for keychain_target_3DBuoys_item in keychain_target_3DBuoys:
                 dict = update_deep_dictionary(

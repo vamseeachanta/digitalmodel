@@ -28,6 +28,7 @@ from loguru import logger
 from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcaflex_available
 from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _lazy_orcaflex_api
 from digitalmodel.solvers.orcaflex.run_state import check_statics
+from digitalmodel.solvers.orcaflex.starting_shape_validation import _table
 
 ORCAFLEX_AVAILABLE = _orcaflex_available()
 OrcFxAPI = _lazy_orcaflex_api() if ORCAFLEX_AVAILABLE else None
@@ -38,8 +39,8 @@ if not ORCAFLEX_AVAILABLE:
 class BoundaryConditionType(Enum):
     """Types of boundary conditions in pipeline installation models."""
 
-    FIXED_SEABED = "fixed_seabed"  # End A - all DOF constrained
-    FREE_6DOF = "free_6dof"  # End B - 6D Buoy connection
+    FIXED_SEABED = "fixed_seabed"  # Fixed or anchored position
+    FREE_6DOF = "free_6dof"  # Free end or floating buoy
     WINCH_TENSION = "winch_tension"  # Tension controlled
     FIXED_SUPPORT = "fixed_support"  # Tug supports
     VERTICAL_RESTRAINT = "vertical_restraint"  # Roller support
@@ -131,6 +132,10 @@ class PipelineSchematicGenerator:
 
         # Load base file if present and merge data
         self._load_base_file()
+
+        general = self._raw_yaml.get("General", {})
+        if general.get("UnitsSystem", "SI") != "SI" or general.get("LengthUnits", "m") != "m":
+            raise ValueError("UnitsSystem must use SI lengths in metres")
 
         # Parse pipeline path
         path_x, path_y, path_z = self._parse_pipeline_path()
@@ -295,22 +300,30 @@ class PipelineSchematicGenerator:
         """Extract boundary conditions from the model."""
         bcs = []
 
-        # 1. End A - Fixed seabed (first point of pipeline)
-        lines = self._raw_yaml.get("Lines", {})
-        pipeline = lines.get("pipeline", {})
-        shape_key = "StartingShapeX, StartingShapeY, StartingShapeZ, StartingShapeAzm, StartingShapeDec, StartingShapeGamma"
-        shape_data = pipeline.get(shape_key, [])
+        pipeline = self._raw_yaml["Lines"]["pipeline"]
+        path_x, path_y, path_z = self._parse_pipeline_path()
+        arc_lengths = self._calculate_arc_lengths(path_x, path_y, path_z)
 
-        if shape_data:
-            first_point = shape_data[0]
-            bcs.append(
-                BoundaryCondition(
-                    name="End A - Fixed",
-                    bc_type=BoundaryConditionType.FIXED_SEABED,
-                    position=(first_point[0], first_point[1], first_point[2]),
-                    properties={"constraint": "All 6 DOF fixed"},
-                )
-            )
+        def from_a(distance, end):
+            if end not in ("End A", "End B") or not 0 <= distance <= arc_lengths[-1]:
+                raise ValueError("invalid pipeline attachment distance or reference end")
+            return arc_lengths[-1] - distance if end == "End B" else distance
+
+        connections = _table(pipeline, ("Connection",)) or []
+        end_a = pipeline.get("EndAConnection", connections[0]["Connection"] if connections else None)
+        if end_a in ("Free", "Fixed", "Anchored"):
+            free = end_a == "Free"
+            properties = {"constraint": "Free" if free else "Position restrained"}
+            if not free:
+                stiffness = _table(pipeline, ("ConnectionxBendingStiffness",))
+                if stiffness:
+                    properties.update(stiffness[0])
+            bcs.append(BoundaryCondition(
+                name=f"End A - {end_a}",
+                bc_type=BoundaryConditionType.FREE_6DOF if free else BoundaryConditionType.FIXED_SEABED,
+                position=(path_x[0], path_y[0], path_z[0]),
+                properties=properties,
+            ))
 
         # 2. 6D Buoys (including vessel connection at End B)
         buoys_6d = self._raw_yaml.get("6DBuoys", {})
@@ -327,6 +340,7 @@ class PipelineSchematicGenerator:
         elif isinstance(buoys_6d, list):
             buoy_list = buoys_6d
 
+        angles = None
         for buoy in buoy_list:
             if isinstance(buoy, dict):
                 name = buoy.get("Name", "")
@@ -343,6 +357,24 @@ class PipelineSchematicGenerator:
                     pos = tuple(buoy.get("InitialPosition", [0, 0, 0]))
                 else:
                     continue
+
+                if connection.lower() == "pipeline":
+                    arc = from_a(pos[2], buoy.get("ConnectionzRelativeTo", "End A"))
+                    node = int(np.argmin(np.abs(arc_lengths - arc)))
+                    origin = np.array([path_x[node], path_y[node], path_z[node]])
+                    if pos[0] or pos[1]:
+                        # Orcina line axes at the connected node, in azimuth, declination, gamma order.
+                        if angles is None:
+                            angles = _table(pipeline, ("StartingShapeAzm", "StartingShapeDec", "StartingShapeGamma"))
+                        if not angles:
+                            raise ValueError("pipeline offsets require starting shape orientation")
+                        az, dec, gamma = np.radians([angles[node][k] for k in
+                                                    ("StartingShapeAzm", "StartingShapeDec", "StartingShapeGamma")])
+                        x = pos[0] * np.cos(gamma) - pos[1] * np.sin(gamma)
+                        y = pos[0] * np.sin(gamma) + pos[1] * np.cos(gamma)
+                        origin = origin + x * np.array([np.cos(az) * np.cos(dec), np.sin(az) * np.cos(dec), -np.sin(dec)])
+                        origin = origin + y * np.array([-np.sin(az), np.cos(az), 0])
+                    pos = tuple(origin)
 
                 # Determine BC type based on name, connection, and properties
                 name_lower = name.lower()
@@ -396,33 +428,23 @@ class PipelineSchematicGenerator:
 
         # 3. Winches
         winches = self._raw_yaml.get("Winches", {})
-        if isinstance(winches, dict):
-            for key, value in winches.items():
-                if isinstance(value, dict) and key != "New" and key != "Deleted":
-                    name = value.get("Name", key)
-                    # Winch position - typically at anchor or vessel
-                    # For now, estimate based on pipeline end
-                    if shape_data:
-                        last_point = shape_data[-1]
-                        # Winch anchor is typically beyond end B
-                        winch_pos = (5000, 0, 2)  # Default position
-                        bcs.append(
-                            BoundaryCondition(
-                                name=f"Winch - {name}",
-                                bc_type=BoundaryConditionType.WINCH_TENSION,
-                                position=winch_pos,
-                                properties={"winch_type": value.get("WinchType", "Simple")},
-                            )
-                        )
+        items = winches.items() if isinstance(winches, dict) else enumerate(winches)
+        for key, value in items:
+            if not isinstance(value, dict) or key in ("New", "Deleted"):
+                continue
+            rows = _table(value, ("Connection", "ConnectionX", "ConnectionY", "ConnectionZ"))
+            for row in rows or []:
+                if row["Connection"] == "Fixed":
+                    bcs.append(BoundaryCondition(
+                        name=f"Winch - {value.get('Name', key)}",
+                        bc_type=BoundaryConditionType.WINCH_TENSION,
+                        position=tuple(row[f"Connection{axis}"] for axis in "XYZ"),
+                        properties={"winch_type": value.get("WinchType", "Simple")},
+                    ))
 
         # 4. Pipeline attachments (buoyancy modules)
         attachments = pipeline.get("Attachments", [])
-        if attachments and shape_data:
-            # Calculate arc lengths along pipeline for interpolation
-            coords = np.array(shape_data)
-            path_x, path_y, path_z = coords[:, 0], coords[:, 1], coords[:, 2]
-            arc_lengths = self._calculate_arc_lengths(path_x, path_y, path_z)
-
+        if attachments:
             # Group attachments by type and collect arc length info
             bm_attachments = [a for a in attachments if a.get("AttachmentType") == "BM"]
 
@@ -432,8 +454,8 @@ class PipelineSchematicGenerator:
                 for att in bm_attachments:
                     att_pos = att.get("AttachmentPosition", [0, 0, 0])
                     if len(att_pos) >= 3:
-                        arc_len = att_pos[2]  # Arc length is 3rd element
-                        arc_positions.append(arc_len)
+                        end = att_pos[3] if len(att_pos) > 3 else att.get("AttachmentzRelativeTo", "End A")
+                        arc_positions.append(from_a(att_pos[2], end))
 
                 if arc_positions:
                     min_arc = min(arc_positions)
@@ -499,7 +521,7 @@ class PipelineSchematicGenerator:
     def _get_water_depth(self) -> float:
         """Get water depth from environment settings."""
         env = self._raw_yaml.get("Environment", {})
-        return abs(env.get("SeabedOriginDepth", 0))
+        return abs(env.get("SeabedOriginDepth", env.get("WaterDepth", 0)))
 
     def _calculate_pipeline_length(
         self, x: np.ndarray, y: np.ndarray, z: np.ndarray
@@ -614,11 +636,12 @@ class PipelineSchematicGenerator:
         fig = go.Figure()
 
         # 1. Draw water surface
+        surface_z = self._raw_yaml.get('Environment', {}).get('WaterSurfaceZ', 0)
         x_range = [min(data.path_x) - 100, max(data.path_x) + 200]
         fig.add_trace(
             go.Scatter(
                 x=x_range,
-                y=[0, 0],
+                y=[surface_z, surface_z],
                 mode="lines",
                 name="Water Surface",
                 line=dict(color="#00BFFF", width=2, dash="dash"),
@@ -626,7 +649,7 @@ class PipelineSchematicGenerator:
         )
 
         # 2. Draw seabed
-        seabed_z = -data.water_depth
+        seabed_z = surface_z - data.water_depth
         fig.add_trace(
             go.Scatter(
                 x=x_range,
@@ -686,7 +709,7 @@ class PipelineSchematicGenerator:
         # 5. Add annotations for water depth
         fig.add_annotation(
             x=x_range[0] + 50,
-            y=seabed_z / 2,
+            y=(surface_z + seabed_z) / 2,
             text=f"Water Depth: {data.water_depth:.1f}m",
             showarrow=False,
             font=dict(size=12, color="#00BFFF"),
@@ -791,8 +814,8 @@ class PipelineSchematicGenerator:
 
         bc_types = list(BoundaryConditionType)
         descriptions = {
-            BoundaryConditionType.FIXED_SEABED: "Fixed seabed connection (all 6 DOF constrained)",
-            BoundaryConditionType.FREE_6DOF: "6D Buoy connection (6 DOF free, vessel motion)",
+            BoundaryConditionType.FIXED_SEABED: "Fixed or anchored position",
+            BoundaryConditionType.FREE_6DOF: "Free end or floating buoy",
             BoundaryConditionType.WINCH_TENSION: "Winch system (tension controlled)",
             BoundaryConditionType.FIXED_SUPPORT: "Fixed support (Tug support positions)",
             BoundaryConditionType.VERTICAL_RESTRAINT: "Roller support (vertical restraint only)",

@@ -361,3 +361,9 @@ def test_fractional_bin_starts_are_floats(cls):
     table = _cumulative(cls, {"bins": 10, "range": [0, 95]}, [1] * 10)
     assert table["bins"].dtype.kind == "f"
     assert table["bins"].iloc[1] == 9.5
+
+
+@pytest.mark.parametrize("values", [[0.5, False], np.ma.array([0.5, 1.5], mask=[False, True])])
+def test_invalid_measurements_cannot_be_counted(values):
+    with pytest.raises(RainflowError):
+        rainflow_histogram(values, {"bins": 2, "range": [0, 2]})

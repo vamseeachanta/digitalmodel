@@ -423,3 +423,83 @@ class TestIntegration:
         # Pipeline should be roughly 4900m long
         assert data.pipeline_length > 4800
         assert data.pipeline_length < 5100
+
+
+@pytest.fixture
+def straight_pipe(tmp_path):
+    # Orcina line attachments and object connections. Arc equals X on this straight path.
+    path = tmp_path / "pipe.yml"
+    path.write_text("""General: {UnitsSystem: SI}
+Environment: {WaterSurfaceZ: 5, SeabedOriginDepth: 20}
+Lines:
+  pipeline:
+    Connection, ConnectionX, ConnectionY, ConnectionZ:
+      - [Free, 0, 0, -20]
+      - [Fixed, 100, 0, -20]
+    StartingShapeX, StartingShapeY, StartingShapeZ, StartingShapeAzm, StartingShapeDec, StartingShapeGamma:
+      - [0, 0, -20, 0, 90, 0]
+      - [25, 0, -20, 0, 90, 0]
+      - [50, 0, -20, 0, 90, 0]
+      - [75, 0, -20, 0, 90, 0]
+      - [100, 0, -20, 0, 90, 0]
+    Attachments:
+      - AttachmentType: BM
+        AttachmentPosition: [0, 0, 25, End B]
+6DBuoys:
+  float:
+    Connection: pipeline
+    InitialPosition: [0, 0, 25]
+    ConnectionzRelativeTo: End A
+    Volume: 1
+Winches:
+  pull:
+    Connection, ConnectionX, ConnectionY, ConnectionZ:
+      - [Fixed, 150, 10, 5]
+      - [pipeline, 0, 0, 100]
+""")
+    return PipelineSchematicGenerator(str(path))
+
+
+def test_refuse_us_schematic(straight_pipe):
+    path = straight_pipe.yaml_file
+    path.write_text(path.read_text().replace("UnitsSystem: SI", "UnitsSystem: US"))
+    with pytest.raises(ValueError, match="UnitsSystem"):
+        straight_pipe.parse_model()
+
+
+def test_free_end_has_no_restraint(straight_pipe):
+    end = straight_pipe.parse_model().boundary_conditions[0]
+    assert end.name == "End A - Free" and end.bc_type == BoundaryConditionType.FREE_6DOF
+
+
+@pytest.mark.parametrize("name, expected", [
+    ("Buoyancy - float", (25, 0, -20)),
+    ("Buoyancy Zone Start", (75, 0, -20)),  # 100 - 25 from End B
+    ("Winch - pull", (150, 10, 5)),
+])
+def test_marker_in_global_coordinates(straight_pipe, name, expected):
+    marker = next(b for b in straight_pipe.parse_model().boundary_conditions if b.name == name)
+    assert marker.position == pytest.approx(expected)
+
+
+def test_elevation_datum(straight_pipe):
+    surface, bed = straight_pipe.create_elevation_view().data[:2]
+    assert tuple(surface.y) == (5, 5)
+    assert tuple(bed.y) == (-15, -15)  # surface - depth
+
+
+def test_buoy_offsets_use_node_axes(straight_pipe):
+    # For azimuth 0, declination 90 and gamma 0 the local x axis points down, y along global Y.
+    path = straight_pipe.yaml_file
+    path.write_text(path.read_text().replace("InitialPosition: [0, 0, 25]", "InitialPosition: [2, 3, 25]"))
+    marker = next(b for b in straight_pipe.parse_model().boundary_conditions if b.name == "Buoyancy - float")
+    assert marker.position == pytest.approx((25, 3, -22))
+
+
+def test_fixed_position_retains_declared_rotational_stiffness(straight_pipe):
+    path = straight_pipe.yaml_file
+    path.write_text(path.read_text().replace("[Free,", "[Fixed,").replace(
+        "    Attachments:", "    ConnectionxBendingStiffness, ConnectionyBendingStiffness: [[0, 0], [0, 0]]\n"
+        "    Attachments:"))
+    end = straight_pipe.parse_model().boundary_conditions[0]
+    assert end.properties["ConnectionxBendingStiffness"] == 0

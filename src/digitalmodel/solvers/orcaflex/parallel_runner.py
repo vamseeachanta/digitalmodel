@@ -164,9 +164,9 @@ def check_cases(cases: Iterable[dict], *, qa: AdmissionContext | None = None,
         cid = c.get("case_id", "")
         if not isinstance(cid, str) or not CASE_ID.fullmatch(cid):
             raise ValueError(f"case_id {cid!r}: letters, digits, '.', '_' and '-' only")
-        if cid in seen:
+        if cid.casefold() in seen:
             raise ValueError(f"duplicate case_id {cid!r}")
-        seen.add(cid)
+        seen.add(cid.casefold())
         if c.get("analysis") not in ANALYSES:
             raise ValueError(f"{cid}: analysis {c.get('analysis')!r} not in {ANALYSES}")
         json.dumps(c, allow_nan=False)  # strict JSON, hashed and sent to a worker
@@ -194,7 +194,7 @@ def sha256_file(path: Path) -> str:
 
 
 _REFERENCE_LINE = re.compile(
-    r"^[ \t]*(?:-[ \t]+)?(BaseFile|IncludeFile|RestartingFrom)[ \t]*:[ \t]*(.*?)[ \t]*$")
+    r"^[ \t]*(?:-[ \t]+)?(['\"]?)(BaseFile|BaseFileNoTracking|IncludeFile|RestartingFrom)\1[ \t]*:[ \t]*(.*?)[ \t]*$")
 
 
 def _check_reference_closure(root: Path, files: list[Path]) -> None:
@@ -212,7 +212,7 @@ def _check_reference_closure(root: Path, files: list[Path]) -> None:
             match = _REFERENCE_LINE.match(line)
             if not match:
                 continue
-            key, value = match.groups()
+            _, key, value = match.groups()
             value = value.split(" #", 1)[0].strip()
             if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
                 value = value[1:-1]
@@ -235,7 +235,7 @@ def input_digest(master: Path, case: dict) -> str:
     type (YAML, CSV, external-function or hydrodynamic data). The canonical case
     JSON is appended last. Absolute preparation and worker paths do not participate.
 
-    A ``BaseFile``, ``IncludeFile`` or ``RestartingFrom`` reference in any YAML file
+    A ``BaseFile``, ``BaseFileNoTracking``, ``IncludeFile`` or ``RestartingFrom`` reference in any YAML file
     must resolve to a file inside that folder; otherwise the referenced input would
     load without entering the digest, so ``ValueError`` is raised (#2519).
     """
@@ -315,6 +315,8 @@ def _verify(ofx, model, analysis: str) -> None:
     if state != ofx.ModelState.SimulationStopped:
         raise RuntimeError(f"reopened result is in state {state!r}, expected a completed simulation")
     ts = model.simulationTimeStatus
+    if not (math.isfinite(ts.CurrentTime) and math.isfinite(ts.StopTime)):
+        raise RuntimeError("simulation current and stop times must be finite")
     if ts.CurrentTime < ts.StopTime - 1e-6:
         raise RuntimeError(f"simulation ended at {ts.CurrentTime} s before its stop time {ts.StopTime} s")
 
@@ -420,7 +422,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
         res.parent.mkdir(parents=True, exist_ok=True)
         res.write_text(json.dumps({"case_id": cid, "input_sha256": rec["input_sha256"], "sim_sha256": rec["sim_sha256"],
                                    "qa_evidence_sha256": rec["qa_evidence_sha256"],
-                                   "statics_info": info, "channels": channels}, indent=1, sort_keys=True),
+                                   "statics_info": info, "channels": channels}, indent=1, sort_keys=True, allow_nan=False),
                        encoding="utf-8")
         rec["results_path"] = res.relative_to(out).as_posix()
         rec["results_sha256"] = sha256_file(res)
@@ -471,6 +473,7 @@ def _keep_failed_evidence(out: Path, work: Path, cid: str, attempt: int, rec: di
         shutil.move(str(work), str(dest))
     except Exception as exc:  # noqa: BLE001 - keep the record; the evidence stays where it was
         rec["failed_evidence"] = work.relative_to(out).as_posix()
+        rec["retry"] = False  # a retry would remove the only copy in work
         rec["failed_evidence_error"] = _describe(exc, 500)
         return
     rec["failed_evidence"] = dest.relative_to(out).as_posix()
@@ -481,7 +484,7 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
     """Extract a kept ``.sim`` again with the adapter's current ``extract`` (no re-solve).
 
     The ``.sim`` must still carry the digest of ``ledger_record`` and the DLL must equal the recorded one. The new
-    results go to ``results/<case>.<tag>.json`` and a successful ledger record (``event`` = ``tag``, with the original
+    results go to ``reextractions/<case>/<tag>.json`` and a successful ledger record (``event`` = ``tag``, with the original
     input digest and solver version) is appended, so the latest ok record points at the new results. If that
     append fails, the record is returned with ``ledger_error`` instead of raising."""
     out = Path(out_dir)
@@ -492,6 +495,10 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
     rec.update(event=tag, started_utc=_utc(), results_path=None, results_sha256=None, message="")
     t0 = time.perf_counter()
     try:
+        if cid != rec["case_id"] or case["analysis"] != rec["analysis"]:
+            raise ValueError("case_id or analysis differs from the ledger record")
+        if not CASE_ID.fullmatch(tag):
+            raise ValueError("invalid re-extraction tag")
         sim = out / ledger_record["sim_kept"]
         if sha256_file(sim) != ledger_record["sim_sha256"]:
             raise RuntimeError("sim digest differs from the ledger record")
@@ -504,13 +511,14 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
         _verify(ofx, model, case["analysis"])
         channels = _adapter(adapter).extract(model, case)
         del model
-        res = out / "results" / f"{cid}.{tag}.json"
+        res = out / "reextractions" / cid / f"{tag}.json"
+        res.parent.mkdir(parents=True, exist_ok=True)
         prev = json.loads((out / ledger_record["results_path"]).read_text(encoding="utf-8")) \
             if ledger_record.get("results_path") and (out / ledger_record["results_path"]).exists() else {}
         res.write_text(json.dumps({"case_id": cid, "input_sha256": rec["input_sha256"], "sim_sha256": rec["sim_sha256"],
                                    "qa_evidence_sha256": rec["qa_evidence_sha256"],
                                    "statics_info": prev.get("statics_info"), "channels": channels},
-                                  indent=1, sort_keys=True), encoding="utf-8")
+                                  indent=1, sort_keys=True, allow_nan=False), encoding="utf-8")
         rec.update(status="ok", results_path=res.relative_to(out).as_posix(), results_sha256=sha256_file(res))
     except Exception as exc:  # noqa: BLE001 - recorded, never raised
         rec.update(status="extraction_failed", message=f"{type(exc).__name__}: {exc}"[:2000])
@@ -570,6 +578,8 @@ def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_w
     A ledger append or ``on_record`` failure is kept on the record (``ledger_error`` / ``callback_error``),
     ends retries for that case and stops the batch; a stop-record write failure is returned as
     ``stop_record_error``. None of these raise, so finished outcomes are never lost."""
+    if type(max_attempts) is not int or max_attempts < 1:
+        raise ValueError("max_attempts must be a positive integer")
     cases, bindings = check_cases(cases, qa=qa, expected_dll=expected_dll)
     workers = resolve_workers(max_workers, len(cases), threads=threads)
     out = Path(out_dir)

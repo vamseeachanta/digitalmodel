@@ -232,11 +232,13 @@ class TemplateGenerator:
         base_file = Path(base_file)
         variation_file = Path(variation_file)
 
+        from .modular_generator.writers.variation_audit import _ArtifactLoader
+
         with open(base_file, 'r') as f:
-            base = yaml.safe_load(f) or {}
+            base = yaml.load(f, Loader=_ArtifactLoader) or {}
 
         with open(variation_file, 'r') as f:
-            variation = yaml.safe_load(f) or {}
+            variation = yaml.load(f, Loader=_ArtifactLoader) or {}
 
         return merge_variation(base, variation)
 
@@ -271,6 +273,10 @@ class TemplateGenerator:
             if not variation_file.exists():
                 return {'success': False, 'error': f'Variation file not found: {variation_file}'}
 
+            from .modular_generator.writers.basefile import _check_source_destination
+
+            _check_source_destination(base_file, output_file)
+            _check_source_destination(variation_file, output_file)
             if as_reference:
                 # Generate reference-style case file
                 content = self._generate_reference(base_file, variation_file, output_file)
@@ -315,14 +321,9 @@ class TemplateGenerator:
             BaseFile followed by named-object modifications. Both source files
             are retained; neither may alias the destination.
         """
-        from .modular_generator.writers.basefile import (
-            _check_source_destination,
-            build_variation_document,
-        )
+        from .modular_generator.writers.basefile import build_variation_document
         from .modular_generator.writers.variation_audit import _ArtifactLoader
 
-        _check_source_destination(base_file, output_file)
-        _check_source_destination(variation_file, output_file)
         try:
             with variation_file.open(encoding='utf-8-sig') as handle:
                 overrides = yaml.load(handle, Loader=_ArtifactLoader)
@@ -457,8 +458,9 @@ class ModelValidator:
 
         try:
             model = OrcFxAPI.Model(str(file_path))
+            env = model.environment
+            result['water_depth'] = env.WaterDepth / env.UnitsConversionFactor("LL")
             result['valid'] = True
-            result['water_depth'] = model.environment.WaterDepth
 
             if run_statics:
                 try:

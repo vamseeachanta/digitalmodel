@@ -44,7 +44,7 @@ from pathlib import Path
 from typing import Any, Optional, Protocol
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat, field_validator
 
 from digitalmodel.common.assumption_ledger import AssumptionLedger
 from digitalmodel.common.spec_authoring import (
@@ -141,12 +141,12 @@ class OrcaFlexIntent(BaseModel):
         default=None,
         description="[riser] Configuration (e.g. catenary, lazy_wave).",
     )
-    riser_top_position: Optional[list[float]] = Field(
-        default=None,
+    riser_top_position: Optional[list[FiniteFloat]] = Field(
+        default=None, min_length=3, max_length=3,
         description="[riser] Hang-off [x, y, z] in m (z below free surface).",
     )
-    riser_bottom_position: Optional[list[float]] = Field(
-        default=None,
+    riser_bottom_position: Optional[list[FiniteFloat]] = Field(
+        default=None, min_length=3, max_length=3,
         description="[riser] Touchdown / anchor [x, y, z] in m.",
     )
     # --- Pipeline fields (outcomes: pipeline_onbottom, pipeline_lay) ---
@@ -165,6 +165,15 @@ class OrcaFlexIntent(BaseModel):
     pipeline_segment_length: Optional[float] = Field(
         default=None, description="[pipeline] FE mesh segment length (m)."
     )
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_boolean_quantities(cls, value):
+        if isinstance(value, bool) or (
+            isinstance(value, (list, tuple)) and any(isinstance(v, bool) for v in value)
+        ):
+            raise ValueError("boolean values cannot represent physical quantities")
+        return value
+
     # Trace + handoff
     provenance: list[ProvenanceEntry] = Field(
         default_factory=list,

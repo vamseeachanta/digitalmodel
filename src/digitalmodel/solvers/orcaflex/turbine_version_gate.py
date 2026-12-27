@@ -28,7 +28,6 @@ TURBINE_TEXT_BREAK: tuple[int, int] = (12, 0)
 
 _PROGRAM_RE = re.compile(r"^#\s*Program:\s*OrcaFlex\s+(\S+)", re.MULTILINE)
 _VERSION_RE = re.compile(r"^\s*(\d+)\.(\d+)")
-_TURBINES_RE = re.compile(r"^Turbines:", re.MULTILINE)
 
 FIX = (
     "Open it in OrcaFlex 11.x and save it as a binary data file (.dat), or use "
@@ -99,8 +98,6 @@ def turbine_version_issue(
     if target < TURBINE_TEXT_BREAK:
         return None
     if data is None:
-        if not _TURBINES_RE.search(text):
-            return None
         data = yaml.load(text, Loader=_SAFE_LOADER)
     if not contains_turbines(data):
         return None

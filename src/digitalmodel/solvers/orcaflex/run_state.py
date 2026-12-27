@@ -165,4 +165,8 @@ def check_statics(model: Any, *, context: str = "") -> Optional[str]:
 
 def check_simulation(model: Any, *, context: str = "") -> Optional[str]:
     """Raise unless a dynamic simulation completed. See :func:`check_state`."""
-    return check_state(model, SIMULATION_COMPLETE_STATES, context=context)
+    name = check_state(model, SIMULATION_COMPLETE_STATES, context=context)
+    # OrcFxAPI C_GetSimulationComplete distinguishes a pause from a finished run.
+    if name == "SimulationStopped" and not getattr(model, "simulationComplete", True):
+        raise SimulationStateError(name, SIMULATION_COMPLETE_STATES, context)
+    return name

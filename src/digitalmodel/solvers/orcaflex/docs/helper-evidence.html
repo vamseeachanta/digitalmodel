@@ -216,7 +216,7 @@ library, third-party packages and other closed helpers. The package
 <code>__init__.py</code> resolves its optional exports through
 <code>import_module</code> on attribute access; such dynamic imports, and
 third-party packages, are not traced. Closed is a source-parsing result, not a
-test run. Reach counts: 9 sibling, 15 outside, 31 closed.</p>
+test run. Reach counts: 9 sibling, 19 outside, 27 closed.</p>
 <table>
   <caption>Import-chain reach of each helper without its own interface import, from source parsing.</caption>
   <tr><th>Helper file</th><th>Reach</th></tr>
@@ -252,7 +252,7 @@ test run. Reach counts: 9 sibling, 15 outside, 31 closed.</p>
   <tr data-reach-module="output_control.py" data-reach="closed"><td><code>output_control.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="performance_monitor.py" data-reach="closed"><td><code>performance_monitor.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="qa_admission.py" data-reach="closed"><td><code>qa_admission.py</code></td><td>no interface import in its helper chain</td></tr>
-  <tr data-reach-module="rainflow_bins.py" data-reach="closed"><td><code>rainflow_bins.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="rainflow_bins.py" data-reach="outside"><td><code>rainflow_bins.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="resource_audit.py" data-reach="closed"><td><code>resource_audit.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="run_state.py" data-reach="closed"><td><code>run_state.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="run_to_sim_cli.py" data-reach="sibling"><td><code>run_to_sim_cli.py</code></td><td>interface-dependent through another helper</td></tr>
@@ -265,9 +265,9 @@ test run. Reach counts: 9 sibling, 15 outside, 31 closed.</p>
   <tr data-reach-module="spec_upgrader.py" data-reach="outside"><td><code>spec_upgrader.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="starting_shape_validation.py" data-reach="closed"><td><code>starting_shape_validation.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="turbine_version_gate.py" data-reach="closed"><td><code>turbine_version_gate.py</code></td><td>no interface import in its helper chain</td></tr>
-  <tr data-reach-module="umbilical_analysis_components.py" data-reach="closed"><td><code>umbilical_analysis_components.py</code></td><td>no interface import in its helper chain</td></tr>
-  <tr data-reach-module="umbilical_installation_IV_to_host.py" data-reach="closed"><td><code>umbilical_installation_IV_to_host.py</code></td><td>no interface import in its helper chain</td></tr>
-  <tr data-reach-module="umbilical_installation_lower_2nd_end.py" data-reach="closed"><td><code>umbilical_installation_lower_2nd_end.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="umbilical_analysis_components.py" data-reach="outside"><td><code>umbilical_analysis_components.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="umbilical_installation_IV_to_host.py" data-reach="outside"><td><code>umbilical_installation_IV_to_host.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
+  <tr data-reach-module="umbilical_installation_lower_2nd_end.py" data-reach="outside"><td><code>umbilical_installation_lower_2nd_end.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="vessel_reference_point.py" data-reach="closed"><td><code>vessel_reference_point.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="visualization.py" data-reach="closed"><td><code>visualization.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="windio_orcaflex.py" data-reach="outside"><td><code>windio_orcaflex.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
@@ -288,7 +288,7 @@ time (the lazy attribute loaders in the <code>digitalmodel</code> and
 <code>digitalmodel.reporting</code> package files, the compatibility redirect
 finder, and the file loader in <code>model_catalogue.py</code>). Closed is a
 source-parsing result, not a test run.
-Package reach counts: 0 interface, 15 closed.</p>
+Package reach counts: 0 interface, 19 closed.</p>
 <table>
   <caption>Package-wide static import reach of each outside-reach helper, from source parsing.</caption>
   <tr><th>Helper file</th><th>Package-wide reach</th></tr>
@@ -300,10 +300,14 @@ Package reach counts: 0 interface, 15 closed.</p>
   <tr data-package-module="orcaflex_fatigue_analysis.py" data-package-reach="closed"><td><code>orcaflex_fatigue_analysis.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="orcaflex_model_components.py" data-package-reach="closed"><td><code>orcaflex_model_components.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="slay_layout_reader.py" data-package-reach="closed"><td><code>slay_layout_reader.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="rainflow_bins.py" data-package-reach="closed"><td><code>rainflow_bins.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="slay_layout_campaign.py" data-package-reach="closed"><td><code>slay_layout_campaign.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="slay_layout_svg.py" data-package-reach="closed"><td><code>slay_layout_svg.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="spec_author.py" data-package-reach="closed"><td><code>spec_author.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="spec_upgrader.py" data-package-reach="closed"><td><code>spec_upgrader.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="umbilical_analysis_components.py" data-package-reach="closed"><td><code>umbilical_analysis_components.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="umbilical_installation_IV_to_host.py" data-package-reach="closed"><td><code>umbilical_installation_IV_to_host.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="umbilical_installation_lower_2nd_end.py" data-package-reach="closed"><td><code>umbilical_installation_lower_2nd_end.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="windio_orcaflex.py" data-package-reach="closed"><td><code>windio_orcaflex.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="yaml_utils.py" data-package-reach="closed"><td><code>yaml_utils.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="yaml_validator.py" data-package-reach="closed"><td><code>yaml_validator.py</code></td><td>no interface or gate import in its static package chain</td></tr>
@@ -331,8 +335,8 @@ loads a module by a name or path that is not a resolvable literal, or a file tha
 read, so the file is not claimed offline. <strong>offline</strong>: none of these. The root
 and OrcaFlex conftest files are offline by the same trace. Subdirectory tests, third-party
 packages and computed names inside <code>digitalmodel</code> modules (for example lazy
-<code>__getattr__</code> registries) are not traced. Test file counts: 134 files; 64 offline, 0 untraced,
-70 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
+<code>__getattr__</code> registries) are not traced. Test file counts: 135 files; 64 offline, 0 untraced,
+71 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
 <table>
   <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
   <tr><th>Test file</th><th>Dependency status</th></tr>
@@ -348,6 +352,7 @@ packages and computed names inside <code>digitalmodel</code> modules (for exampl
   <tr data-test-file="test_case_spec_examples_riser_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_examples_riser_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_hs_tp_fit_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_hs_tp_fit_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_joint_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_joint_7287.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_case_spec_joint_7456_followup.py" data-test-status="interface-dependent"><td><code>test_case_spec_joint_7456_followup.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_links_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_links_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_moordyn_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_moordyn_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_case_spec_moordyn_current_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_moordyn_current_7287.py</code></td><td>interface-dependent</td></tr>

@@ -1,6 +1,6 @@
 import os
 import math
-import pandas as pd
+from digitalmodel.solvers.orcaflex.utils.installation import line_length_override
 from assetutilities.common.update_deep import update_deep_dictionary
 
 from assetutilities.common.yml_utilities import ymlInput
@@ -59,34 +59,7 @@ class InstallationVtoHost:
             reference_file, analysis_root_folder
         )
         reference_file_yml = ymlInput(reference_file)
-        Lines = target_settings["Lines"]
-        reference_line_length = 0
-        for line in Lines:
-            columns = ["LineType", "Length", "TargetSegmentLength"]
-            reference_file_dict = reference_file_yml["Lines"][line][
-                "LineType, Length, TargetSegmentLength"
-            ]
-            df = pd.DataFrame(reference_file_dict, columns=columns)
-            LineType = target_settings["LineType"]
-            df_filter = df[df["LineType"].isin(LineType)]
-            reference_line_length = reference_line_length + df_filter["Length"].sum()
-
-        keychain_target = target_settings["keychain_target"]
-        s = keychain_target[2]
-        indx = int(s[s.find("[") + 1 : s.find("]")])
-        current_line_length = reference_file_yml["Lines"][keychain_target[1]][
-            "LineType, Length, TargetSegmentLength"
-        ][indx - 1][1]
-        length_correction = target_settings["value"] - reference_line_length
-
-        dict = {}
-        if length_correction != 0:
-            target_length = round(float(current_line_length + length_correction), 1)
-            dict.update(
-                {"Lines": {keychain_target[1]: {keychain_target[2]: target_length}}}
-            )
-
-        return dict
+        return line_length_override(reference_file_yml, target_settings)
 
     def get_target_reference_distance(self, cfg, target_settings):
         lay_direction = cfg["installation"]["lay_direction"]

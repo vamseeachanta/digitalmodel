@@ -15,6 +15,10 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.validate import finite, positive
+
+_METRES_PER_FOOT = 0.3048  # international foot
+
 
 class DetectedModelType(str, Enum):
     RISER = "riser"
@@ -84,36 +88,68 @@ def _connection_name(row: list) -> str:
     return ""
 
 
-def _connection_z(row: list) -> float | None:
-    """Return the Z coordinate (4th element, index 3) of a connection row."""
-    if isinstance(row, list) and len(row) > 3:
-        try:
-            return float(row[3])
-        except (TypeError, ValueError):
+def _metres_per_unit(generic: dict) -> float:
+    general = generic.get("general_properties") or {}
+    system = general.get("UnitsSystem", "SI")
+    unit = general.get("LengthUnits", {"SI": "m", "US": "ft"}.get(system))
+    if unit == "ft":
+        return _METRES_PER_FOOT
+    if unit != "m":
+        raise ValueError("LengthUnits must be m or ft")
+    return 1.0
+
+
+def _connection_z(row: list, spec: dict) -> float | None:
+    """Global elevation for a flat bed or an upright vessel with known position."""
+    if len(row) < 4:
+        return None
+    generic = _get_generic(spec)
+    scale = _metres_per_unit(generic)
+    local = finite("ConnectionZ", row[3])
+    name = _connection_name(row)
+    if name == "Anchored":
+        environment = spec.get("environment") or {}
+        water = environment.get("water") or {}
+        bed = environment.get("seabed") or {}
+        if water.get("depth") is None or bed.get("slope", 0):
             return None
+        raw = environment.get("raw_properties") or {}
+        surface = finite("WaterSurfaceZ", raw.get("WaterSurfaceZ", water.get("surface_z", 0)))
+        return (surface - positive("depth", water["depth"]) + local) * scale
+    for vessel in _get_vessels(generic):
+        if vessel.get("name") == name:
+            position = vessel.get("initial_position")
+            props = vessel.get("properties") or {}
+            if (not position or len(position) != 3 or props.get("InitialHeel")
+                    or props.get("InitialTrim") or vessel.get("connection") not in (None, "Free", "Fixed")):
+                return None
+            return (finite("initial_position z", position[2]) + local) * scale
     return None
 
 
 def _line_segment_data(line: dict) -> list[list]:
-    """Extract LineType/Length/TargetSegmentLength rows."""
-    props = line.get("properties", {}) or {}
-    for key, val in props.items():
-        if isinstance(key, str) and "LineType" in key and "Length" in key:
-            if isinstance(val, list):
-                return val
+    """Read section type and length by header, independent of mesh columns."""
+    for key, rows in (line.get("properties") or {}).items():
+        columns = [c.strip() for c in key.split(",")] if isinstance(key, str) else []
+        if "LineType" not in columns or len(columns) == 1:
+            continue
+        if "Length" not in columns or not isinstance(rows, list):
+            raise ValueError("missing section Length table")
+        kind, length = columns.index("LineType"), columns.index("Length")
+        sections = []
+        for row in rows:
+            if not isinstance(row, list) or len(row) <= max(kind, length):
+                raise ValueError("missing section Length")
+            try:
+                sections.append([row[kind], positive("Length", row[length])])
+            except TypeError as exc:
+                raise ValueError(str(exc)) from exc
+        return sections
     return []
 
 
 def _total_line_length(line: dict) -> float:
-    """Sum all segment lengths for a line."""
-    total = 0.0
-    for seg in _line_segment_data(line):
-        if isinstance(seg, list) and len(seg) >= 2:
-            try:
-                total += float(seg[1])
-            except (TypeError, ValueError):
-                pass
-    return total
+    return sum(seg[1] for seg in _line_segment_data(line))
 
 
 def _segment_type_names(line: dict) -> list[str]:
@@ -152,8 +188,8 @@ def _score_riser(spec: dict) -> tuple[float, list[str]]:
                 anchor_end = "Anchored" in (end_a_name, end_b_name)
                 if vessel_end and anchor_end:
                     # Check vertical span
-                    z_a = _connection_z(conn[0])
-                    z_b = _connection_z(conn[1])
+                    z_a = _connection_z(conn[0], spec)
+                    z_b = _connection_z(conn[1], spec)
                     if z_a is not None and z_b is not None:
                         span = abs(z_a - z_b)
                         if span > 5.0:
@@ -303,9 +339,9 @@ def _score_pipeline(spec: dict) -> tuple[float, list[str]]:
         score += 0.15
         evidence.append("No vessels defined (typical for pipeline)")
 
-    # Signal: single long line
-    for line in lines:
-        length = _total_line_length(line)
+    # Validate all section totals before using any as classification evidence.
+    totals = [_total_line_length(line) * _metres_per_unit(generic) for line in lines]
+    for line, length in zip(lines, totals):
         if length > 100.0:
             score += 0.3
             evidence.append(

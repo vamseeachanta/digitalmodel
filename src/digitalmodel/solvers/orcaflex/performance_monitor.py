@@ -4,6 +4,7 @@ Implements dynamic resource allocation and performance monitoring.
 """
 
 import os
+from tempfile import NamedTemporaryFile
 import time
 import logging
 import psutil
@@ -27,24 +28,27 @@ class PerformanceMonitor:
         
     def start_monitoring(self):
         """Start performance monitoring."""
-        self.start_time = time.time()
+        self.start_time = self.last_time = time.time()
         self.initial_memory = self.process.memory_info().rss / 1e9  # GB
         logger.info(f"Started monitoring - Initial memory: {self.initial_memory:.2f} GB")
         
-    def record_metric(self, operation: str, file_path: str = None):
+    def record_metric(self, operation: str, file_path: str | Path | None = None):
         """Record a performance metric."""
-        if not self.start_time:
+        if self.start_time is None:
             self.start_monitoring()
             
         current_time = time.time()
         elapsed = current_time - self.start_time
+        duration = current_time - self.last_time
+        self.last_time = current_time
         memory_usage = self.process.memory_info().rss / 1e9  # GB
         cpu_percent = self.process.cpu_percent()
         
         metric = {
             'timestamp': datetime.now().isoformat(),
             'operation': operation,
-            'file_path': file_path,
+            'file_path': str(file_path) if file_path is not None else None,
+            'duration': duration,
             'elapsed_time': elapsed,
             'memory_gb': memory_usage,
             'cpu_percent': cpu_percent,
@@ -61,7 +65,7 @@ class PerformanceMonitor:
         if not self.metrics:
             return {}
             
-        total_time = time.time() - self.start_time if self.start_time else 0
+        total_time = time.time() - self.start_time if self.start_time is not None else 0
         max_memory = max(m['memory_gb'] for m in self.metrics)
         avg_cpu = sum(m['cpu_percent'] for m in self.metrics) / len(self.metrics)
         
@@ -75,9 +79,15 @@ class PerformanceMonitor:
     
     def save_report(self, filepath: str):
         """Save performance report to file."""
-        summary = self.get_summary()
-        with open(filepath, 'w') as f:
-            json.dump(summary, f, indent=2)
+        content = json.dumps(self.get_summary(), indent=2)
+        f = NamedTemporaryFile("w", dir=Path(filepath).parent, delete=False)
+        temp = Path(f.name)
+        try:
+            with f:
+                f.write(content)
+            temp.replace(filepath)
+        finally:
+            temp.unlink(missing_ok=True)
         logger.info(f"Performance report saved to {filepath}")
 
 
@@ -99,20 +109,15 @@ class ResourceManager:
     def __init__(self):
         self.cpu_count = psutil.cpu_count()
         self.total_memory = psutil.virtual_memory().total / 1e9  # GB
-        self.file_size_cache = {}
         
     def analyze_file_sizes(self, file_paths: List[str]) -> Dict[str, Any]:
         """Analyze file sizes for optimization."""
         sizes = []
         for file_path in file_paths:
-            if file_path in self.file_size_cache:
-                size = self.file_size_cache[file_path]
-            else:
-                try:
-                    size = os.path.getsize(file_path)
-                    self.file_size_cache[file_path] = size
-                except OSError:
-                    size = 0
+            try:
+                size = os.path.getsize(file_path)
+            except OSError:
+                size = 0
             sizes.append(size)
         
         if not sizes:
@@ -159,6 +164,10 @@ class ResourceManager:
         Quick Win #1: Dynamic thread adjustment based on file size
         Updated based on testing: Fewer threads for larger files (I/O bound)
         """
+        if type(max_threads) is not int or max_threads < 1:
+            raise ValueError("max_threads must be a positive integer")
+        if not file_paths:
+            return 0
         file_stats = self.analyze_file_sizes(file_paths)
         avg_size = file_stats['avg_size']
         
@@ -367,9 +376,13 @@ def create_performance_dashboard(metrics_file: str = "performance_metrics.json")
     
     if 'metrics' in data and data['metrics']:
         print("\nTop 5 Longest Operations:")
-        sorted_metrics = sorted(data['metrics'], key=lambda x: x['elapsed_time'], reverse=True)[:5]
+        previous = 0
+        for metric in data['metrics']:
+            metric.setdefault('duration', metric['elapsed_time'] - previous)
+            previous = metric['elapsed_time']
+        sorted_metrics = sorted(data['metrics'], key=lambda x: x['duration'], reverse=True)[:5]
         for i, metric in enumerate(sorted_metrics, 1):
-            print(f"  {i}. {metric['operation']}: {metric['elapsed_time']:.2f}s")
+            print(f"  {i}. {metric['operation']}: {metric['duration']:.2f}s")
     
     print("="*60 + "\n")
 

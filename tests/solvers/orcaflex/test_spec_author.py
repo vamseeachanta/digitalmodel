@@ -408,3 +408,16 @@ def test_riser_intent_leaves_pipeline_fields_unmapped() -> None:
     _, inputs = intent_to_resolver_inputs(intent)
     assert isinstance(inputs, RiserResolverInputs)
     assert inputs.outer_diameter == 0.3
+
+
+@pytest.mark.parametrize("field", ["water_depth", "chain_diameter", "num_lines"])
+def test_boolean_is_not_a_quantity(field):
+    with pytest.raises(ValueError, match=field):
+        OrcaFlexIntent(outcome="mooring_strength", **{field: True})
+
+
+@pytest.mark.parametrize("field", ["riser_top_position", "riser_bottom_position"])
+@pytest.mark.parametrize("position", [[float("nan"), 0, -10], [0, 0], [False, 0, 0]])
+def test_position_needs_three_finite_coordinates(field, position):
+    with pytest.raises(ValueError, match=field):
+        OrcaFlexIntent(outcome="riser_static", riser_length=200, **{field: position})

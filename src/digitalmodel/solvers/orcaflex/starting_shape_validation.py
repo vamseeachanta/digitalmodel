@@ -106,7 +106,7 @@ def _has_dependencies(value: Any, seen: set[int] | None = None) -> bool:
         return False
     seen.add(id(value))
     if isinstance(value, dict):
-        if "BaseFile" in value or "includefile" in value:
+        if {"BaseFile", "BaseFileNoTracking", "IncludeFile", "includefile"}.intersection(value):
             return True
         value = value.values()
     return any(_has_dependencies(item, seen) for item in value)

@@ -14,6 +14,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from digitalmodel.common.validate import finite_values
+
 
 class RainflowError(ValueError):
     """Invalid rain_flow settings or half cycles outside the histogram range.
@@ -124,9 +126,10 @@ def rainflow_histogram(
     loses the largest half cycles. Any half cycle outside [start, end] raises.
     """
     edges = rainflow_bin_edges(rain_flow)
-    values = np.asarray(half_cycles, dtype=float).ravel()
-    if not np.isfinite(values).all():
-        raise RainflowError("rain_flow half cycles must be finite")
+    try:
+        values = finite_values("rain_flow half cycles", half_cycles).ravel()
+    except (TypeError, ValueError) as exc:
+        raise RainflowError(f"rain_flow half cycles must be finite real values: {exc}") from exc
     outside = int(((values < edges[0]) | (values > edges[-1])).sum())
     if outside:
         raise RainflowError(

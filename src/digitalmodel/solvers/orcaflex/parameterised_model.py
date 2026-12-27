@@ -41,8 +41,8 @@ Refusals (reported, never silently repaired)
 * a spec that names an object, key or table column absent from the base, or
   that resizes a table which also holds residual columns.
 
-Models with ``BaseFile`` or ``IncludeFile`` keys are deltas over another file;
-they are extracted, but the result is marked ``self_contained = False`` and
+Models with base, include or restart references depend on another file.
+They are extracted, but the result is marked ``self_contained = False`` and
 the spec describes the delta only.
 """
 
@@ -61,7 +61,7 @@ import yaml
 from digitalmodel.common.yaml_dump import NoAliasMixin
 
 SPEC_SCHEMA = "digitalmodel.orcaflex.parameterised-model/0.1"
-DEPENDENCY_KEYS = ("BaseFile", "IncludeFile")
+DEPENDENCY_KEYS = ("BaseFile", "BaseFileNoTracking", "IncludeFile", "RestartingFrom")
 # In the name-keyed form, these keys are sequential operations on objects
 # (create, delete), not objects. They stay in the base and count as residual.
 OBJECT_OPERATIONS = ("New", "Deleted")
@@ -535,7 +535,9 @@ def _extract_object(
         if table is not None:
             columns = _columns(key)
             rows_out = []
-            for row in value or []:
+            if not isinstance(value, list):
+                raise ModelTextError(f"{where}: table {key!r} must be a list")
+            for row in value:
                 if not isinstance(row, list):
                     raise ModelTextError(f"{where}: table {key!r} row is not a list")
                 cells: dict[str, Any] = {}
@@ -650,7 +652,7 @@ def extract(model: ModelText) -> Extraction:
 
 
 def _find_dependencies(value: Any, where: str = "") -> dict[str, Any]:
-    """BaseFile / IncludeFile references anywhere in the model, by location."""
+    """Base, include and restart references anywhere in the model, by location."""
     found: dict[str, Any] = {}
     if isinstance(value, dict):
         for key, item in value.items():
@@ -706,7 +708,11 @@ def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: Obje
         raise SpecApplicationError(f"{where}: base has {len(keys)} matching tables")
     key = keys[0]
     columns = _columns(key)
-    old_rows = obj[key] or []
+    old_rows = obj[key]
+    if not isinstance(old_rows, list) or not all(isinstance(row, list) for row in old_rows):
+        raise SpecApplicationError(f"{where}: base table must be a list of lists")
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise SpecApplicationError(f"{where}: expected a list of row mappings")
     residual_columns = [c for c in columns if c not in table.columns]
     if len(rows) != len(old_rows) and residual_columns:
         raise SpecApplicationError(
@@ -746,9 +752,18 @@ def _apply_named_list(items: list | dict, named: dict[str, Any], scope: ObjectSc
         _apply_object(by_name[name], params, scope, f"{where}[{name}]")
 
 
+def _copy_model(value: Any) -> Any:
+    """Copy each occurrence independently so edits cannot propagate through YAML aliases."""
+    if isinstance(value, dict):
+        return {k: _copy_model(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_copy_model(v) for v in value]
+    return copy.deepcopy(value)
+
+
 def apply_spec(base: ModelText | dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
     """Return a copy of the base model data with the spec values written in."""
-    data = copy.deepcopy(base.data if isinstance(base, ModelText) else base)
+    data = _copy_model(base.data if isinstance(base, ModelText) else base)
     if spec.get("schema") != SPEC_SCHEMA:
         raise SpecApplicationError(f"spec schema {spec.get('schema')!r} is not {SPEC_SCHEMA!r}")
     known = {"schema", "source"} | {spec_key for spec_key, _, _ in SECTION_SCOPES.values()}

@@ -1,0 +1,1 @@
+- Protect OrcaFlex simulation evidence and source files, reject invalid results and model edits, and correct pipeline markers, length and depth calculations, fatigue counts and operation timing.

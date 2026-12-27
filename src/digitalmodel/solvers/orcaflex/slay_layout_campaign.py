@@ -61,12 +61,14 @@ def case_ids(campaign: str | os.PathLike) -> list[str]:
     if not isinstance(cases, list) or not cases:
         raise ValueError("case-table.yml must have a non-empty cases list")
     ids: list[str] = []
+    seen = set()
     for i, case in enumerate(cases):
         ident = case.get("id") if isinstance(case, dict) else None
         if not isinstance(ident, str) or not _ID.fullmatch(ident):
             raise ValueError(f"cases[{i}] id must be letters, digits, _ or -, got {ident!r}")
-        if ident in ids:
+        if ident.casefold() in seen:
             raise ValueError(f"duplicate case id {ident!r}")
+        seen.add(ident.casefold())
         ids.append(ident)
     return ids
 

@@ -316,3 +316,27 @@ def test_report_cli(tmp_path):
 def test_ambiguous_tables_are_refused(text, message):
     with pytest.raises(ModelTextError, match=message):
         extract(parse_model_text(text))
+
+
+def test_partial_edit_isolates_aliases():
+    base = parse_model_text("Lines: {A: &common {EndAX: 5}, B: *common}")
+    data = apply_spec(base, {"schema": SPEC_SCHEMA, "lines": {"A": {"end_a_x": 15}}})
+    assert [data["Lines"][key]["EndAX"] for key in ("A", "B")] == [15, 5]
+
+
+def test_restart_has_parent():
+    result = extract(parse_model_text("RestartingFrom: parent.yml"))
+    assert not result.self_contained
+    assert result.dependencies == {"RestartingFrom": "parent.yml"}
+
+
+@pytest.mark.parametrize("rows", ["", {}, [None]])
+def test_invalid_profile_cannot_clear_table(rows):
+    base = {"Environment": {"CurrentDepth, CurrentFactor": [[0, 1], [100, 0.5]]}}
+    with pytest.raises(SpecApplicationError):
+        apply_spec(base, {"schema": SPEC_SCHEMA, "environment": {"current_profile": rows}})
+
+
+def test_scalar_source_table():
+    with pytest.raises(ModelTextError):
+        extract(parse_model_text("Lines:\n  A:\n    LineType, Length: 300"))

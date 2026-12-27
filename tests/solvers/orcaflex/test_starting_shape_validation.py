@@ -502,3 +502,9 @@ def test_target_length_takes_precedence_over_inactive_explicit_count(model):
     # The explicit count is inactive when a target length is supplied.
     line[SECTIONS + ", TargetSegmentLength"][0][2] = 0
     assert findings(model)["sections"].status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("key", ["IncludeFile", "BaseFileNoTracking"])
+def test_unresolved_edits_prevent_geometry_pass(model, key):
+    model[key] = "change.yml"
+    assert [f.status for f in validate_starting_shapes(model)] == ["NOT_EVALUATED"]
