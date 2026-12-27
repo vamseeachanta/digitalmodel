@@ -1,0 +1,1 @@
+- field_development: module report for `cost_estimation.py` works `estimate_topsides_cost` by hand on invented cited inputs: 10 t x 20 USD/tonne x 1.5 = 300.00 USD, exact decimal products and half-even rounding to cents (0.125 to 0.12, 0.135 to 0.14); no code change, two open findings on the rate's price year and the dry-weight basis (#7104).
