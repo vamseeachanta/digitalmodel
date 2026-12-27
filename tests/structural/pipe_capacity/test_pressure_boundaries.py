@@ -28,6 +28,40 @@ def test_external_envelope():
     assert -frame.TArray.iloc[0] == pytest.approx(2165.85, abs=.01)
 
 
+def test_corroded_external_envelope():
+    # Remaining wall 0.375 in: Pc = 1803.10 psi, factored 0.5 x Pc = 901.55 psi < 1000 psi.
+    data = pipe_data()
+    data["CorrosionAllowance"] = .125
+    with pytest.raises(ValueError, match="901.55 psi"):
+        api.nominalWTAPISTD2RDMethod1({}, data)
+    assert data["PcCorroded"] == pytest.approx(1803.10, abs=.01)
+    assert data["Pc"] == pytest.approx(3579.615, abs=.001)
+
+
+def test_corroded_external_tension():
+    # 800 psi: Ty sqrt(0.25 - (800 / 1803.10)^2) = 1204.04 kN; Ty = pi/4 (12² - 11²) in² x 65 ksi.
+    data = pipe_data()
+    data.update(CorrosionAllowance=np.int32(0), externalPressure=800)
+    _, frame = api.nominalWTAPISTD2RDMethod1({}, data)
+    data = pipe_data()
+    data.update(CorrosionAllowance=.125, externalPressure=800)
+    _, corroded = api.nominalWTAPISTD2RDMethod1({}, data)
+    ty = math.pi / 4 * 23 * 65 * 4.4482216
+    assert -corroded.TArray.iloc[0] == pytest.approx(ty * math.sqrt(.25 - (800 / 1803.10)**2), abs=.5)
+    assert -corroded.TArray.iloc[0] < -frame.TArray.iloc[0]
+
+
+@pytest.mark.parametrize("change", [dict(CorrosionAllowance=-.1), dict(CorrosionAllowance=.5),
+                                    dict(CorrosionAllowance=math.nan), dict(CorrosionAllowance=True),
+                                    dict(externalPressure=math.nan), dict(internalPressure=None),
+                                    dict(externalPressure="1000")])
+def test_envelope_domain(change):
+    data = pipe_data()
+    data.update(change)
+    with pytest.raises((ValueError, TypeError)):
+        api.nominalWTAPISTD2RDMethod1({}, data)
+
+
 @pytest.mark.parametrize("module", [api, burst])
 def test_k(module):
     result = module.APISTD2RDBurst(pipe_data())

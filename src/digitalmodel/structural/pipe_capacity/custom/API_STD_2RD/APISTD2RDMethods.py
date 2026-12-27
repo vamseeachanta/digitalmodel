@@ -10,6 +10,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     api_collapse_pressure,
     api_elastic_collapse_pressure,
 )
+from digitalmodel.common import validate
 from digitalmodel.units import Q_
 
 
@@ -114,8 +115,17 @@ def APISTD2RDCollapse(data):
     Pc = api_collapse_pressure(
         data["OD"], data["t"], data["S"], data["E"], data["Poissionsratio"]
     )
+    # Collapse of the wall left after corrosion, as Pb uses ID + 2 CA. Domain:
+    # a real, finite allowance with 0 <= CorrosionAllowance < t.
+    allowance = validate.in_range(
+        "CorrosionAllowance", data.get("CorrosionAllowance", 0), 0, data["t"],
+        high_inclusive=False,
+    )
+    PcCorroded = api_collapse_pressure(
+        data["OD"], data["t"] - allowance, data["S"], data["E"], data["Poissionsratio"]
+    )
 
-    data.update({"Py": Py, "Pel": Pel, "Pp": Pp, "Pc": Pc})
+    data.update({"Py": Py, "Pel": Pel, "Pp": Pp, "Pc": Pc, "PcCorroded": PcCorroded})
     return data
 
 
@@ -138,10 +148,24 @@ def APISTD2RDMethod1(data):
     Mp = (4 / math.pi) * My
 
     # Method 1 Calculation
-    delta = data["internalPressure"] - data["externalPressure"]
-    regime, resistance = ("internalPressure", "Pb") if delta >= 0 else ("externalPressure", "Pc")
-    factor = data["designFactors"][regime][data["LimitState"]]
-    pressure_ratio = delta / data[resistance]
+    # Both resistances are at the corroded wall: Pb from ID + 2 CA and, for
+    # external overpressure, PcCorroded (Pc when no allowance was evaluated).
+    delta = (validate.finite("internalPressure", data["internalPressure"])
+             - validate.finite("externalPressure", data["externalPressure"]))
+    if delta >= 0:
+        regime, resistance = "internalPressure", data["Pb"]
+    else:
+        regime, resistance = "externalPressure", data.get("PcCorroded", data["Pc"])
+    factor = validate.in_range(
+        "design factor", data["designFactors"][regime][data["LimitState"]], 0, 1,
+        low_inclusive=False,
+    )
+    pressure_ratio = delta / validate.positive("pressure resistance", resistance)
+    if abs(pressure_ratio) >= factor:
+        raise ValueError(
+            f"{regime} difference {abs(delta):.2f} psi reaches the factored resistance "
+            f"{factor * resistance:.2f} psi: no allowable tension remains"
+        )
     FDPressureCorrected = math.sqrt(factor**2 - pressure_ratio**2)
     Tlimiting = FDPressureCorrected * Ty
     # Method1 calculation
