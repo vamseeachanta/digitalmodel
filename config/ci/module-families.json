@@ -7222,6 +7222,7 @@
   "tests/reporting/test_well_access_demand_projection_report_7860.py": "ENGINE",
   "tests/reporting/test_well_access_module_report.py": "ENGINE",
   "tests/reporting/test_well_access_program_counts_7860.py": "ENGINE",
+  "tests/reporting/test_well_access_recovery_comparison_report_7860.py": "ENGINE",
   "tests/reporting/test_well_access_reviewed_revision_on_main.py": "ENGINE",
   "tests/reporting/test_well_barriers_module_report.py": "ENGINE",
   "tests/reporting/test_well_tubulars_module_report.py": "ENGINE",
