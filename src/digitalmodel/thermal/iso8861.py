@@ -14,9 +14,10 @@ the combustion air that also carries heat out of the room (issue #6274).
 
 Design basis values quoted by the standard: outside air 35 C, design rise
 dT = 12.5 K, rho = 1.13 kg/m3, c = 1.01 kJ/(kg K). The specific combustion air
-demand m_ad must be supplied for engines. Example values are 0.0023 kg/(kW s) for two-stroke and 0.0020 kg/(kW s)
-for four-stroke engines when maker data are absent. Generator losses are
-Phi_g = P_el * (1 - eta) / eta.
+demand m_ad must be supplied for engines; ``HeatSource.m_ad`` defaults to 0 and
+an engine with no positive m_ad is refused. When maker data are absent, pass
+M_AD_TWO_STROKE = 0.0023 or M_AD_FOUR_STROKE = 0.0020 kg/(kW s).
+Generator losses are Phi_g = P_el * (1 - eta) / eta.
 
 Radiated heat from the engines is an input. Maker project guides give it; the
 defaults in :func:`typical_engine_room` are assumptions stated in the report.

@@ -19,9 +19,9 @@ Method
   (``STANDARD_AIR_BTU_H_PER_CFM_F``) rather than asserting it.
 * Air leg temperatures, well-mixed room. The room's mixed return
   (``mixed_return_temp_c``, rise ``mixed_air_dt_k``) carries the air-leg heat on
-  all supplied CFM. With supply at or above the server demand the surplus
-  bypasses the servers: they draw supply air, ``server_exhaust_temp_c`` is one
-  server rise above it and the return is cooler. With supply below the demand the
+  all supplied CFM. At demand the servers draw supply air and the mixed return
+  equals ``server_exhaust_temp_c``, one server rise above supply. Only surplus
+  flow bypasses the servers and cools the return. With supply below demand the
   shortfall is recirculated exhaust: in steady state the exhaust equals the mixed
   return and ``server_inlet_temp_c`` is one server rise below it, above the
   supply temperature. So the exhaust rise is ``max(mixed rise, server rise)``,
@@ -38,10 +38,10 @@ Method
   t = C (T_trip - T0) / P_liq. With UA > 0, tau = C / UA and
   t = -tau ln(1 - (T_trip - T0) UA / P_liq); the trip is not reached when
   P_liq / UA <= T_trip - T0. The air leg is assumed to keep running.
-* ASHRAE TC 9.9 classes, cited by class name: liquid W17, W27, W32, W40, W45
-  and W+ (facility supply temperature up to 17, 27, 32, 40, 45 degC and above
-  45 degC; ASHRAE TC 9.9, Water-Cooled Servers, 2nd ed., 2019); air inlet
-  classes through :func:`digitalmodel.thermal.datacenter.classify`.
+* Liquid W17, W27, W32, W40, W45 and W+ start at 2 degC facility supply.
+  Assumed basis for the class limits is ASHRAE TC 9.9, Thermal Guidelines for
+  Data Processing Environments, 5th ed. (2021), reference card p. 8 (AIC-03 S61).
+  Air inlet classes use :func:`digitalmodel.thermal.datacenter.classify`.
 
 Values built in: water density and cp from the NIST Chemistry WebBook SRD 69
 (water, C7732185, isobar 0.101325 MPa, 10 to 60 degC in 5 degC steps,
@@ -92,9 +92,9 @@ LIQUID_CLASSES: tuple[tuple[str, float], ...] = (
 NOTICE = ("Screening result only: lumped energy balances and a first-order transient. "
           "Verify with a qualified engineer and the equipment data before use.")
 EDITION_BASIS = (
-    "ASHRAE TC 9.9 liquid classes W17-W45 and W+ by class name (Water-Cooled Servers, "
-    "2nd ed., 2019); air inlet classes as digitalmodel.thermal.datacenter "
-    "(Thermal Guidelines for Data Processing Environments, 5th ed.)",
+    "ASHRAE TC 9.9, Thermal Guidelines for Data Processing Environments, 5th ed. (2021), "
+    "reference card p. 8 (AIC-03 S61), assumed basis for liquid classes W17-W45 and W+. "
+    "Air inlet classes follow digitalmodel.thermal.datacenter.",
     "Herrlin, Return Temperature Index, ASHRAE Transactions 114(2), 2008, Eq. 2",
     "Standard air 0.075 lb/ft3, 0.24 Btu/(lb F): 1.08 Btu/(h CFM F) derived",
     WATER_SOURCE,
@@ -145,6 +145,8 @@ def water_properties(temperature_c: float) -> dict[str, float]:
 def liquid_class(supply_temp_c: float) -> str:
     """ASHRAE TC 9.9 liquid-cooling class whose facility supply limit covers ``supply_temp_c``."""
     t = _real("supply_temp_c", supply_temp_c)
+    if t < 2.0:
+        return "outside W classes"
     for name, limit in LIQUID_CLASSES:
         if t <= limit:
             return name
@@ -242,9 +244,7 @@ def rack_thermal_budget(
     else:
         result["mixed_air_dt_k"] = None
         result["mixed_return_temp_c"] = None
-    # Server inlet and exhaust under the well-mixed room model. Supplied at or
-    # above the demand: the surplus bypasses the servers, they draw supply air and
-    # exhaust one server rise above it, while the return is diluted and cooler.
+    # At demand the return equals the exhaust. Only surplus flow dilutes it.
     # Below the demand: the shortfall is made up by recirculated exhaust, so in
     # steady state the exhaust equals the mixed return (all the heat leaves on the
     # supplied flow) and the inlet sits one server rise below it. The two regimes
@@ -267,15 +267,16 @@ def rack_thermal_budget(
         result["server_air_basis"] = (
             "recirculation: the supplied flow is below the server demand, so the exhaust "
             "equals the mixed return and the inlet is one server rise below it"
-            if mixed_dt > dt_srv else
-            "bypass or balanced: the servers draw supply air and exhaust one server rise "
-            "above it; the surplus dilutes the return"
+            if supplied < req_cfm else
+            "bypass: surplus supply dilutes the return below the server exhaust"
+            if supplied > req_cfm else
+            "balanced: the servers draw supply air and the return equals the exhaust"
         )
     if supplied is not None and req_cfm is not None:
         ratio = supplied / req_cfm if req_cfm > 0 else math.inf
-        rti = 100.0 * req_cfm / supplied
+        rti = 100.0 * (req_cfm / supplied)
         result.update(air_flow_ratio=ratio, rti_pct=rti,
-                      recirculation_risk=rti > 100.0, bypass_risk=rti < 100.0,
+                      recirculation_risk=supplied < req_cfm, bypass_risk=supplied > req_cfm,
                       air_balance_basis="Herrlin RTI: demand/supply x 100 %; > 100 recirculation, < 100 bypass")
     else:
         result.update(air_flow_ratio=None, rti_pct=None, recirculation_risk=None, bypass_risk=None,
@@ -297,7 +298,8 @@ def rack_thermal_budget(
         elif ua == 0:
             t_trip = c * rise / liquid_w
             basis = "adiabatic lumped capacitance: t = C (T_trip - T0) / P_liq"
-        elif liquid_w / ua <= rise:
+        # Include the rise in the rounding allowance for trips near zero degC.
+        elif t_ret + liquid_w / ua <= t_lim + 4 * math.ulp(max(abs(t_lim), rise)):
             basis = (f"trip not reached: heat loss holds the rise at P_liq/UA = {liquid_w / ua:.3f} K "
                      f"<= {rise:.3f} K")
         else:

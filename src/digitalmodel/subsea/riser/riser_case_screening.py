@@ -34,6 +34,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     SafetyClass,
 )
 from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
+from digitalmodel.common.validate import real
 from digitalmodel.common.limits import display_round, within_limit
 
 logger = logging.getLogger(__name__)
@@ -344,8 +345,20 @@ def build_calc_note(
     lines.append(f"**Design code:** {code.value} ({', '.join(check_names)})")
     # A case without checks is not evaluated; its placeholder utilisation 0
     # and PASS are never shown (#5438).
-    shown_status = {r.name: (r.status if r.checks else "NOT EVALUATED") for r in results}
-    statuses = set(shown_status.values())
+    # Different categories can share a case name. Keep the verdict on its row.
+    shown_status = []
+    for result in results:
+        if not result.checks or result.status not in ("PASS", "FAIL"):
+            shown_status.append("NOT EVALUATED")
+            continue
+        # Burst can be signed under external pressure. Method 1 combined demand cannot.
+        for name, raw in [*result.checks.items(), ("maximum", result.max_utilisation)]:
+            value = real("utilisation", raw)
+            invalid = math.isnan(value) or value == -math.inf or (name == "combined" and value < 0)
+            if invalid or (result.status == "PASS" and not within_limit(value, 1.0)):
+                raise ValueError(f"{result.name}: invalid utilisation {value} for {result.status}")
+        shown_status.append(result.status)
+    statuses = set(shown_status)
     overall = ("FAIL" if "FAIL" in statuses
                else "NOT EVALUATED" if "NOT EVALUATED" in statuses else "PASS")
     lines.append(f"**Overall status:** {overall}")
@@ -386,7 +399,7 @@ def build_calc_note(
         lines.append(
             f"| {i} | {r.name} | {r.category} | {values} | "
             f"{r.governing_check or 'not evaluated'} | {_util_text(r)} | "
-            f"{shown_status[r.name]} |"
+            f"{shown_status[i - 1]} |"
         )
     lines.append("")
 
@@ -402,14 +415,24 @@ def build_calc_note(
     lines.append("")
     lines.append("```")
     lines.append("p_b          = 0.45 * (SMYS + SMTS) * ln(OD / (OD - 2t))")
-    lines.append("F_d_corr     = sqrt(max(F_d^2 - ((p_i - p_e) / p_b)^2, 0))")
-    lines.append("utilisation  = (|T| / T_y + |M| / M_y) / F_d_corr")
+    lines.append("p_cap        = p_b if p_i >= p_e, otherwise p_c (collapse)")
+    lines.append(f"F_d = {CODE_REGISTRY[code].COMBINED_DESIGN_FACTOR:.2f} for this combined check")
+    lines.append("pressure_margin = F_d * p_cap - |p_i - p_e|")
+    lines.append("F_d_corr     = sqrt(max(pressure_margin / p_cap, 0) * (F_d + |p_i - p_e| / p_cap))")
+    lines.append("utilisation  = (|T| / T_y + |M| / M_y) / F_d_corr  if |p_i - p_e| < F_d * p_cap")
+    lines.append("             = 0 if T = M = 0, else infinite       if |p_i - p_e| = F_d * p_cap")
+    lines.append("             = infinite                            if |p_i - p_e| > F_d * p_cap")
     lines.append("T_y = SMYS * A,   M_y = (pi/4) * SMYS * (D - t)^2 * t")
     lines.append("```")
     lines.append("")
-    lines.append("Reference: API STD 2RD, Section 5 (LRFD). The combined check "
-                 "reproduces the legacy `APISTD2RDAnalyzer` Method 1 utilisation "
-                 "(cross-validated to machine precision).")
+    lines.append("Model basis: API STD 2RD (2013), Section 5 (LRFD). Independent clause verification is not established. "
+                 "At the combined pressure limit "
+                 "F_d_corr is zero. Above it no "
+                 "mechanical load is accepted. For net internal pressure below the "
+                 "limit (F_d_corr > 0) the combined check reproduces the legacy "
+                 "`APISTD2RDAnalyzer` Method 1 utilisation to a relative 1e-9 in "
+                 "the four cross-check cases tested (net pressure 10 to 17 MPa); "
+                 "the legacy helper refuses a zero F_d_corr.")
     lines.append("")
     return "\n".join(lines)
 
