@@ -8,8 +8,8 @@ LOPA arithmetic (CCPS 2001, Layer of Protection Analysis, chapter 7; IEC
 
     threat path        f_i   = F_i x prod(PFD of credited preventive barriers)
     top event          f_top = sum(f_i); share_i = f_i / f_top
-    consequence path   f_c   = f_top x prod(conditional modifiers)
-                               x prod(PFD of credited mitigative barriers)
+    consequence path   f_c   = sum(f_i x prod(mitigative PFDs credited on i))
+                               x prod(conditional modifiers)
     new SIF            PFD_req = f_tol / f_c(without the SIF)
 
 Conditional modifiers (ignition, occupancy) are enabling conditions; they are
@@ -26,8 +26,7 @@ Protection Layers, independence criteria):
   credited first; a later barrier sharing an element with one already
   credited is reported as not credited, with the shared element named.
 * mitigation cannot reuse a failed initiating element or an element already
-  credited in prevention. Each consequence has one credit record per barrier,
-  so the analysis refuses conflicting records across threats.
+  credited in prevention on the same threat.
 
 The required SIL is the band of the required PFD from
 ``sil_analysis.classify_sil`` (lower edge inclusive). The SIF's own PFDavg
@@ -309,6 +308,8 @@ class BowTie(_Model):
 
 @dataclass(frozen=True)
 class BarrierCredit:
+    """The common PFD is None when credit varies. Then each threat has its own entry."""
+
     barrier_id: str
     name: str
     side: BarrierSide
@@ -319,6 +320,7 @@ class BarrierCredit:
     shared_elements: tuple[str, ...]
     conflicts_with: str | None
     reason: str
+    credited_pfd_by_threat: tuple[tuple[str, float | None], ...] = ()
 
     @property
     def credited(self) -> bool:
@@ -365,6 +367,8 @@ class ThreatPath:
 
 @dataclass(frozen=True)
 class ConsequencePath:
+    """Barrier IDs list only mitigation credited on every contributing threat."""
+
     consequence_id: str
     top_event_frequency_per_year: float
     modifiers: tuple[ConditionalModifier, ...]
@@ -531,29 +535,23 @@ def _credit_path(
 
 
 def _merge_mitigation_credit(
-    barrier_id: str, consequence_id: str, records: list[tuple[str, BarrierCredit]]
+    records: list[tuple[str, BarrierCredit]],
 ) -> BarrierCredit:
-    """Join one mitigative barrier's per-threat records into one record.
-
-    The outcome is the credited PFD (None for no credit). A credited PFD is
-    fixed by the barrier and the criteria, so equal outcomes give equal
-    ``capped`` flags when credited. Raise ValueError if the outcome differs.
-    """
+    """Summarise one barrier without extending partial credit to every threat."""
     first = records[0][1]
-    if len({credit.credited_pfd for _, credit in records}) > 1:
-        detail = ", ".join(f"{tid}: {credit.reason}" for tid, credit in records)
-        raise ValueError(
-            f"{barrier_id} on {consequence_id}: mitigation credit differs by "
-            f"threat ({detail})"
-        )
     if all(credit == first for _, credit in records):
         return first
+    varies = any(c.credited_pfd != first.credited_pfd for _, c in records)
     shared = tuple(dict.fromkeys(e for _, c in records for e in c.shared_elements))
     others = tuple(
         dict.fromkeys(c.conflicts_with for _, c in records if c.conflicts_with)
     )
     return replace(
         first,
+        credited_pfd=None if varies else first.credited_pfd,
+        credited_pfd_by_threat=(
+            tuple((tid, c.credited_pfd) for tid, c in records) if varies else ()
+        ),
         capped=any(c.capped for _, c in records),
         shared_elements=shared,
         conflicts_with=", ".join(others) or None,
@@ -566,11 +564,8 @@ def analyse_bowtie(
 ) -> BowTieResult:
     """Run the LOPA over every threat and consequence path of ``bowtie``.
 
-    A mitigative barrier must get the same credit outcome (the same credited
-    PFD, or no credit) on every threat. When only the reasons differ, for
-    example each threat's own preventive barrier holds the shared element,
-    one record joins the reasons. Raise ValueError when the outcome differs
-    by threat; analyse those threats separately.
+    Apply mitigation to each threat before summing its contribution to the
+    consequence. Check the tolerable frequency once against the combined rate.
     """
     # Recheck nested model_copy updates before granting barrier credit.
     bowtie = BowTie.model_validate(bowtie)
@@ -579,46 +574,20 @@ def analyse_bowtie(
     )
     credits: dict[str, BarrierCredit] = {}
     preventive_elements = {}
+    raw = []
     for threat in bowtie.threats:
         on_path = [b for b in bowtie.barriers if b.path == threat.threat_id]
         credits |= _credit_path(on_path, threat.initiating_elements, criteria)
+        credited = [b for b in on_path if credits[b.barrier_id].credited]
         preventive_elements[threat.threat_id] = {
             element: b.barrier_id
-            for b in on_path
-            if credits[b.barrier_id].credited
+            for b in credited
             for element in b.elements
         }
-
-    # A single mitigative PFD product can multiply the summed top-event
-    # frequency only when its credit is valid for every contributing threat.
-    for consequence in bowtie.consequences:
-        on_path = [b for b in bowtie.barriers if b.path == consequence.consequence_id]
-        by_threat: dict[str, list[tuple[str, BarrierCredit]]] = {}
-        for threat in bowtie.threats:
-            mitigation = _credit_path(
-                on_path,
-                threat.initiating_elements,
-                criteria,
-                preventive_elements[threat.threat_id],
-            )
-            for barrier_id, credit in mitigation.items():
-                by_threat.setdefault(barrier_id, []).append((threat.threat_id, credit))
-        for barrier_id, records in by_threat.items():
-            credits[barrier_id] = _merge_mitigation_credit(
-                barrier_id, consequence.consequence_id, records
-            )
-    ordered = tuple(credits[b.barrier_id] for b in bowtie.barriers)
-
-    def credited_on(path: str) -> list[BarrierCredit]:
-        return [c for c in ordered if c.path == path and c.credited]
-
-    raw = []
-    for threat in bowtie.threats:
-        on_path = credited_on(threat.threat_id)
         frequency = threat.frequency_per_year * math.prod(
-            c.credited_pfd for c in on_path
+            credits[b.barrier_id].credited_pfd for b in credited
         )
-        raw.append((threat, on_path, frequency))
+        raw.append((threat, credited, frequency))
     f_top = sum(f for _, _, f in raw)
     threats = tuple(
         ThreatPath(
@@ -634,11 +603,26 @@ def analyse_bowtie(
 
     consequences = []
     for consequence in bowtie.consequences:
-        on_path = credited_on(consequence.consequence_id)
+        on_path = [b for b in bowtie.barriers if b.path == consequence.consequence_id]
+        by_threat: dict[str, list[tuple[str, BarrierCredit]]] = {}
+        mitigated = []
+        for threat, _, rate in raw:
+            mitigation = _credit_path(
+                on_path,
+                threat.initiating_elements,
+                criteria,
+                preventive_elements[threat.threat_id],
+            )
+            mitigation_pfd = math.prod(
+                c.credited_pfd for c in mitigation.values() if c.credited
+            )
+            mitigated.append(rate * mitigation_pfd)
+            for barrier_id, credit in mitigation.items():
+                by_threat.setdefault(barrier_id, []).append((threat.threat_id, credit))
+        for barrier_id, records in by_threat.items():
+            credits[barrier_id] = _merge_mitigation_credit(records)
         modifier_product = math.prod(m.probability for m in consequence.modifiers)
-        frequency = (
-            f_top * modifier_product * math.prod(c.credited_pfd for c in on_path)
-        )
+        frequency = math.fsum(mitigated) * modifier_product
         requirement = (
             required_sif(consequence.tolerable_frequency_per_year, frequency)
             if consequence.tolerable_frequency_per_year is not None
@@ -650,7 +634,7 @@ def analyse_bowtie(
                 f_top,
                 consequence.modifiers,
                 modifier_product,
-                tuple(c.barrier_id for c in on_path),
+                tuple(b.barrier_id for b in on_path if credits[b.barrier_id].credited),
                 frequency,
                 requirement,
             )
@@ -661,7 +645,7 @@ def analyse_bowtie(
         top_event_frequency_per_year=f_top,
         threats=threats,
         consequences=tuple(consequences),
-        barrier_credits=ordered,
+        barrier_credits=tuple(credits[b.barrier_id] for b in bowtie.barriers),
         governing_threat_id=governing,
         criteria_label=criteria.require("bpcs_max_rrf").citation.label(),
     )
@@ -683,16 +667,19 @@ def to_major_accident_hazard(
     )
     if path is None:
         raise ValueError(f"unknown consequence {consequence_id!r}")
-    names = tuple(
-        c.name
-        for c in result.barrier_credits
-        if c.credited
-        and (c.side is BarrierSide.PREVENTIVE or c.path == consequence_id)
-    )
+    names = []
+    for credit in result.barrier_credits:
+        if credit.side is BarrierSide.MITIGATIVE and credit.path != consequence_id:
+            continue
+        if credit.credited:
+            names.append(credit.name)
+        elif credit.credited_pfd_by_threat:
+            ids = [tid for tid, pfd in credit.credited_pfd_by_threat if pfd is not None]
+            names.append(f"{credit.name} ({', '.join(ids)} only)")
     modifiers = ", ".join(f"{m.name} {m.probability:g}" for m in path.modifiers)
     basis = (
         f"Bow-tie LOPA of '{result.top_event}': f_top {path.top_event_frequency_per_year:.3g}"
-        f"/yr x modifiers ({modifiers or 'none'}) x credited mitigative PFD = "
+        f"/yr, sum of mitigated threat rates x modifiers ({modifiers or 'none'}) = "
         f"{path.frequency_per_year:.3g}/yr; barrier credit limits per "
         f"{result.criteria_label}"
     )
@@ -703,6 +690,6 @@ def to_major_accident_hazard(
         fatalities_per_event=fatalities_per_event,
         frequency_basis=basis,
         consequence_basis=consequence_basis,
-        barriers=names,
+        barriers=tuple(names),
         responsible_roles=responsible_roles,
     )

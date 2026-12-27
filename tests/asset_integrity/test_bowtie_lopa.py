@@ -251,15 +251,47 @@ def test_mitigation_cannot_reuse_failed_initiator():
     assert result.consequences[0].frequency_per_year == pytest.approx(0.01)
 
 
-@pytest.mark.parametrize("reverse", [False, True])
-def test_rejects_mitigation_credit_that_varies_by_threat(reverse):
-    """SDV-1 has already failed on T1 but could still isolate T2."""
+def test_same_valve_in_both_trips_withholds_isolation_credit():
     data = base_data()
+    data["barriers"][2].update(name="T2 trip", elements=["SDV-1"])
     data["barriers"][-1]["elements"] = ["SDV-1"]
+    result = analyse_bowtie(BowTie.model_validate(data))
+    assert credit(result, "B4").conflicts_with == "B2, B3"
+    assert not credit(result, "B4").credited
+    # Only ignition reduces the combined top-event rate.
+    assert result.top_event_frequency_per_year == pytest.approx(2.1e-3)
+    assert result.consequences[0].frequency_per_year == pytest.approx(2.1e-4)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_sum_mitigated_threats_before_checking_target(reverse):
+    """SDV-1 has already failed on T1 but can still isolate T2."""
+    data = base_data()
+    data["threats"][0]["frequency_per_year"] = 0.8
+    data["barriers"][-1]["elements"] = ["SDV-1"]
+    data["consequences"][0].update(
+        tolerable_frequency_per_year=9e-5, tolerable_basis=BASIS
+    )
     if reverse:
         data["threats"].reverse()
-    with pytest.raises(ValueError, match="B4.*SDV-1"):
-        analyse_bowtie(BowTie.model_validate(data))
+    result = analyse_bowtie(BowTie.model_validate(data))
+    # T1 contributes 0.8 × 0.1 × 0.01 × 0.1 = 8e-5/yr.
+    # T2 contributes 0.02 × 0.1 × 0.1 × 0.1 = 2e-5/yr.
+    (path,) = result.consequences
+    assert path.frequency_per_year == pytest.approx(1e-4)
+    assert path.sif_requirement.sif_needed
+    assert path.sif_requirement.required_pfd == pytest.approx(0.9)
+    assert path.sif_requirement.check(0.9).meets
+    assert not path.sif_requirement.check(0.91).meets
+    isolation = credit(result, "B4")
+    assert isolation.credited_pfd is None
+    assert dict(isolation.credited_pfd_by_threat) == {"T1": None, "T2": 0.1}
+    assert isolation.conflicts_with == "B2"
+    hazard = to_major_accident_hazard(
+        result, "C1", hazard_id="LOC-JF", fatalities_per_event=1.0,
+        consequence_basis=BASIS, responsible_roles=("Process safety engineer",),
+    )
+    assert "Gas detection and ESD (T2 only)" in hazard.barriers
 
 
 def shared_sdv_data():
