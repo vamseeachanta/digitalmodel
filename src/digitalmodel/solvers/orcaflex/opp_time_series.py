@@ -12,7 +12,11 @@ from digitalmodel.common.validate import finite_values, in_range, positive
 
 # Reader imports
 from digitalmodel.infrastructure.utils.ETL_components import ETL_components
-from digitalmodel.solvers.orcaflex.opp_config_expansion import check_labels
+from digitalmodel.solvers.orcaflex.opp_config_expansion import (
+    check_export_paths,
+    check_labels,
+    recorded_exports,
+)
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.rainflow_bins import (
     rainflow_bin_edges,
@@ -51,6 +55,8 @@ class OPPTimeSeries:
         """Write one CSV per group for this file and return the record of them.
 
         The record is also appended to ``cfg[basename]["time_series"]``. A
+        destination already recorded by a summary, linked-statistics or
+        earlier time-series export raises ``ValueError`` before any write. A
         column that cannot be read stays blank in the CSV and is listed with
         its reason under ``not_evaluated``, which the caller must treat as a
         failure of the file (#4951).
@@ -62,6 +68,21 @@ class OPPTimeSeries:
         basename = cfg["meta"]["basename"]
         previous = cfg.get(basename, {}).get("time_series", [])
         self.check_destinations([record["file_name"] for record in previous] + [file_name], ts_groups)
+        # Review round 3, point 2: refuse a path already recorded by any export
+        # type (summary, linked statistics, earlier time series) before writing.
+        check_export_paths(
+            recorded_exports(cfg)
+            + [
+                (
+                    "time_series",
+                    os.path.join(
+                        cfg["Analysis"]["result_folder"],
+                        f"{Path(file_name).stem}_{group['Label']}.csv",
+                    ),
+                )
+                for group in ts_groups
+            ]
+        )
         for ts_group in ts_groups:
             check_labels(ts_group["Columns"], {"time"})
             group_label = ts_group["Label"]

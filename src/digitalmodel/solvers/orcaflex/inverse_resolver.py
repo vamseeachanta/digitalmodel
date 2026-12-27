@@ -38,6 +38,7 @@ from digitalmodel.common.assumption_ledger import (
     AssumptionSource,
     Confidence,
 )
+from digitalmodel.common import validate
 from digitalmodel.common.validate import positive
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
 
@@ -499,31 +500,71 @@ def _as_mapping(value: Any) -> dict[str, Any]:
     return value or {}
 
 
+# Connections that leave an object's initial position in the global frame.
+_GLOBAL_CONNECTIONS = frozenset({"", "none", "free", "fixed", "anchored"})
+
+
 def _host_pose(data: dict[str, Any], name: str) -> tuple[list[float], float]:
-    """Initial [x, y, z] and heading (deg) of a named generic host in partial_spec.
+    """Global initial [x, y, z] and heading (deg) of a named generic host in partial_spec.
 
     Position uses ``properties.InitialPosition`` only when ``initial_position`` is omitted.
     A null position resolves to the origin.
     Heading: vessel ``InitialHeading``; 6D buoy ``InitialAttitude[2]``; 3D buoy none.
+    A host whose ``connection`` (or ``properties.Connection``) names a generic vessel or
+    6D buoy has its position and heading in that parent's frame; the chain is resolved
+    to the global frame, composing headings about z (parent trim and heel are not
+    applied). Missing, ``None``, ``Free``, ``Fixed`` and ``Anchored`` connections are
+    global. An unknown parent, a 3D buoy parent, any other connection and a cyclic
+    chain are refused with ``ValueError``.
+
+    Accepted domain: each position component and the heading are finite real scalars
+    (``validate.finite``), which refuses booleans, NaN, None, complex, text and
+    ``np.timedelta64``. A host name not in partial_spec resolves to the origin and
+    zero heading.
     """
     generic = _as_mapping(data.get("generic"))
+    hosts: dict[str, tuple[str, dict[str, Any]]] = {}
     for section in ("vessels", "buoys_6d", "buoys_3d"):
         for host in generic.get(section) or []:
             host = _as_mapping(host)
-            if str(host.get("name", "")).casefold() != name.casefold():
-                continue
-            props = host.get("properties") or {}
-            position = (
-                host.get("initial_position", props.get("InitialPosition")) or [0.0, 0.0, 0.0]
+            hosts.setdefault(str(host.get("name", "")).casefold(), (section, host))
+
+    def pose(key: str, chain: tuple[str, ...]) -> tuple[list[float], float]:
+        section, host = hosts[key]
+        props = host.get("properties") or {}
+        raw = host.get("initial_position", props.get("InitialPosition")) or [0.0, 0.0, 0.0]
+        if isinstance(raw, (str, bytes)) or len(raw) != 3:
+            raise ValueError(f"{host.get('name')!r} initial position must be [x, y, z]")
+        position = [validate.finite(f"{host.get('name')} initial position", v) for v in raw]
+        heading = 0.0
+        if section == "vessels":
+            heading = props.get("InitialHeading")
+            heading = 0.0 if heading is None else heading
+        elif section == "buoys_6d":
+            attitude = props.get("InitialAttitude") or [0.0, 0.0, 0.0]
+            heading = attitude[2] if len(attitude) > 2 else 0.0
+        heading = validate.finite(f"{host.get('name')} heading", heading)
+        connection = host.get("connection", props.get("Connection"))
+        parent = "" if connection is None else str(connection).strip().casefold()
+        if parent in _GLOBAL_CONNECTIONS:
+            return position, heading
+        if parent in chain:
+            raise ValueError(f"cyclic connection chain at {connection!r}")
+        if parent not in hosts or hosts[parent][0] == "buoys_3d":
+            raise ValueError(
+                f"{host.get('name')!r} is connected to {connection!r}; only a generic "
+                "vessel or 6D buoy parent can be resolved to global coordinates"
             )
-            heading = 0.0
-            if section == "vessels":
-                heading = props.get("InitialHeading") or 0.0
-            elif section == "buoys_6d":
-                attitude = props.get("InitialAttitude") or [0.0, 0.0, 0.0]
-                heading = attitude[2] if len(attitude) > 2 else 0.0
-            return [float(v) for v in position], float(heading)
-    return [0.0, 0.0, 0.0], 0.0
+        parent_position, parent_heading = pose(parent, chain + (parent,))
+        return (
+            _to_global(position, parent_position, parent_heading),
+            parent_heading + heading,
+        )
+
+    key = name.casefold()
+    if key not in hosts:
+        return [0.0, 0.0, 0.0], 0.0
+    return pose(key, (key,))
 
 
 def _to_global(local: list[float], position: list[float], heading: float) -> list[float]:

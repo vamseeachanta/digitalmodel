@@ -594,3 +594,24 @@ def test_export_collisions_across_types_refused_before_writes(tmp_path, monkeypa
     with pytest.raises(ValueError, match="collision"):
         _run(monkeypatch, cfg, parallel)
     assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("first, label", [("linked", "linked_T"), ("summary", "s")])
+def test_direct_time_series_save_cannot_replace_recorded_exports(tmp_path, monkeypatch, first, label):
+    # Review round 3, point 2: linked "T" (900 kN) wrote case_linked_T.csv; a direct
+    # time-series save of case.sim with group "linked_T" (400, 410 kN) replaced it.
+    cfg = _cfg(tmp_path, [], series=[_period_column()], linked=True)
+    monkeypatch.setattr(opp_linkedstatistics.ou, "add_basic_statistics_to_df", lambda df: df)
+    target = tmp_path / ("case_linked_T.csv" if first == "linked" else "case_s.csv")
+    if first == "linked":
+        opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"max": [900]})}, cfg)
+    else:
+        opp.opp_summary.save_summary({"s": pd.DataFrame({"max": [900]})}, cfg)
+    cfg["time_series_settings"]["groups"][0]["Label"] = label
+    monkeypatch.setattr(
+        opp.opp_ts, "get_time_series_from_orcaflex_run", lambda *_: ([400.0, 410.0], [0.0, 1.0])
+    )
+    with pytest.raises(ValueError, match="collision"):
+        opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
+    assert pd.read_csv(target)["max"].tolist() == [900]
+    assert "time_series" not in cfg["orcaflex_post_process"]

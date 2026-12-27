@@ -7,6 +7,7 @@ ProjectInputSpec + AssumptionLedger, generatable by ModularModelGenerator.
 from __future__ import annotations
 
 import math
+import numpy as np
 from pathlib import Path
 
 import pytest
@@ -587,3 +588,65 @@ def test_onbottom_support_accepts_numpy_integer(tmp_path):
     data["environment"]["seabed"]["stiffness"] = {"normal": np.int32(100)}
     ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
     assert (tmp_path / "master.yml").exists()
+
+
+def _turret_generic(**turret_fields):
+    ship = {"name": "Ship", "initial_position": [-100, 0, 0],
+            "properties": {"InitialHeading": 0}}
+    turret = {"name": "Turret", "connection": "Ship", "initial_position": [100, 0, 0],
+              "properties": {"InitialAttitude": [0, 0, 0]}, **turret_fields}
+    return {"vessels": [ship], "buoys_6d": [turret]}
+
+
+def test_vessel_mounted_turret_chord_uses_global_position():
+    # Ship at x = -100 m, turret 100 m forward of it -> global x = 0 m. Fairlead 1 at
+    # x = 40 m, anchor at (800, 0, -100) m: 1.15 * hypot(760, 100) = 881.533 m.
+    spec, _ = resolve("mooring_strength", {
+        "num_lines": 4, "vessel_name": "Turret",
+        "partial_spec": {"generic": _turret_generic()},
+    })
+    line = spec.mooring.lines[0]
+    assert line.fairlead.position[0] == pytest.approx(40.0)
+    assert line.anchor.position == pytest.approx([800.0, 0.0, -100.0])
+    assert line.segments[0].length == pytest.approx(881.533, abs=0.0005)
+
+
+def test_turret_on_rotated_ship_composes_heading():
+    # Ship heading 90 deg at origin; turret 100 m forward -> global (0, 100). Turret yaw
+    # -90 deg cancels the ship heading, so fairlead 1 (local x = 40) is at (40, 100).
+    generic = _turret_generic()
+    generic["vessels"][0].update(initial_position=[0, 0, 0], properties={"InitialHeading": 90})
+    generic["buoys_6d"][0]["properties"] = {"InitialAttitude": [0, 0, -90]}
+    spec, _ = resolve("mooring_strength", {
+        "num_lines": 4, "vessel_name": "Turret", "partial_spec": {"generic": generic},
+    })
+    expected = 1.15 * math.dist([40, 100, 0], [800, 0, -100])
+    assert spec.mooring.lines[0].segments[0].length == pytest.approx(expected, abs=0.0005)
+
+
+@pytest.mark.parametrize("connection", ["Nowhere", "Turret", "Float3D"])
+def test_unresolvable_connection_is_refused(connection):
+    generic = _turret_generic(connection=connection)
+    generic["buoys_3d"] = [{"name": "Float3D"}]
+    with pytest.raises(ValueError):
+        resolve("mooring_strength", {
+            "num_lines": 4, "vessel_name": "Turret", "partial_spec": {"generic": generic},
+        })
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, True, np.bool_(True), "10",
+                                 complex(1, 0), np.timedelta64(1, "s")])
+def test_host_pose_refuses_non_finite_or_non_real(bad):
+    vessel = {"name": "vessel_1", "initial_position": [bad, 0, 0]}
+    with pytest.raises((TypeError, ValueError)):
+        resolve("mooring_strength", {"partial_spec": {"generic": {"vessels": [vessel]}}})
+
+
+def test_host_pose_accepts_numpy_int32():
+    vessel = {"name": "vessel_1", "initial_position": [np.int32(-150), 0, 0],
+              "properties": {"InitialHeading": np.int32(0)}}
+    spec, _ = resolve("mooring_strength", {
+        "num_lines": 4, "partial_spec": {"generic": {"vessels": [vessel]}},
+    })
+    assert spec.mooring.lines[0].segments[0].length == pytest.approx(
+        1.15 * math.hypot(910, 100), abs=0.0005)
