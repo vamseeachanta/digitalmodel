@@ -15166,7 +15166,7 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/viv-analysis.yaml": "8d052c8dbd771bdc76a4a1236309521f4d0961073b79f41cb2bf5782de0979e2",
-        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/refresh.py": "64efc733d8df543750506a38e10e7f397b78e2a26ced74e6519f7403f6ecb9d9",
         "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
         "examples/workflows/viv-analysis/input.yml": "86f1a3647134df34f9fc684e4b846e0b1e5291530ba5e0c264908c4c03e297e4",
         "src/digitalmodel/subsea/viv_analysis/viv_analysis.py": "0ab3a0781531370e091b8ba0aa96a8d80149c0f9de77f20429abdcf844039c09",

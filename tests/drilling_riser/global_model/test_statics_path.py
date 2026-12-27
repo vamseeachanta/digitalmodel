@@ -535,9 +535,9 @@ def test_reject_invalid_continuation_inputs_before_solving(base_spec, monkeypatc
 
 def test_override_respects_rating(base_spec):
     path = Path(base_spec)
-    doc = yaml.safe_load(path.read_text())
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     doc["model"]["tensioners"]["rated_tension_each_n"] = 510000
-    path.write_text(yaml.safe_dump(doc))
+    path.write_text(yaml.safe_dump(doc), encoding="utf-8")
     m = _FakeModel()
     with pytest.raises(ValueError, match="rated"):
         cp.RiserCampaignAdapter().prepare(m, _case(base_spec, tensioner_line_tension_n=519000))
