@@ -269,3 +269,14 @@ def test_router_once_and_strict_serialization(tmp_path, monkeypatch):
     assert error.value.code != 0
     assert calls == [documented_input()]
     assert not output.parent.exists()
+
+
+def test_repeated_crack_flag_cannot_erase_withdrawal(tmp_path):
+    source = tmp_path / "inspection.yml"
+    text = (ROOT / EXAMPLE).read_text(encoding="utf-8")
+    source.write_text(text.replace("crack: false", "crack: true\n      crack: false"),
+                      encoding="utf-8")
+    output = tmp_path / "assessment.json"
+    completed = run_cli(tmp_path, source, "--output", output)
+    assert completed.returncode == 2 and "crack" in completed.stderr
+    assert not output.exists() and not output.with_suffix(".html").exists()
