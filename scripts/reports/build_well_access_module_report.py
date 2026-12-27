@@ -98,7 +98,9 @@ SPEC = kit.ReportSpec(
               "Earlier values are unchanged."},
              {"revision": "L", "date": "2026-12-27", "change":
               "After-merge read of #8669. A calibration without base rates or age bands is "
-              "refused, so a capacity verdict always rests on established demand. The queue "
+              "refused, so a missing calibration can no longer give a zero-demand capacity "
+              "verdict. Ages and intervention types that the calibration does not cover still "
+              "count as zero demand. The queue "
               "assesses unrounded realized counts, so display rounding cannot hide an overload, "
               "and reads demand within 1e-9 of capacity, relative, as equal to it. Values in "
               "this report are unchanged. The manifest hashes identify the updated sources "
@@ -477,7 +479,7 @@ def sections(data):
             ("first_production_year = True", data["router"]["f9_refusal_year_true"]),
         ], "Table 8.5. F8 and F9 probes on the shipped example.") +
         "<p>NOT_EVALUATED: the demand rates, durations, multipliers and deferred loss of any real field (calibration is a worldenergydata input); queue dynamics beyond the deterministic excess; production or recovery effects of uptime; economics.</p>",
-        "<p>Every module of the package is now reviewed. A later revision should move the reviewed source revision to the merge that holds the revision J and K source bytes, so that the reviewed-revision test checks them on main.</p>",
+        "<p>Every module of the package is now reviewed. A later revision should move the reviewed source revision to the merge that holds the revision J, K and L source bytes, so that the reviewed-revision test checks them on main.</p>",
         f"<ul><li>[R] {kit.source_link(PACKAGE + '/intervention_rates.py')}: age-banded demand, realized and deferred events.</li>"
         f"<li>[Q] {kit.source_link(PACKAGE + '/resource_queue.py')}: pool demand days, mobilisation and utilisation.</li>"
         f"<li>[U] {kit.source_link(PACKAGE + '/uptime_rollup.py')}: lifecycle uptime fraction.</li>"
