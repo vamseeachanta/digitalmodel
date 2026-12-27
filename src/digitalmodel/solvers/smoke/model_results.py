@@ -1,9 +1,16 @@
 """Required mooring-buoy outputs; numeric fidelity is not engineering accuracy."""
 import math
+from numbers import Real
+
+from .model_proof import FRAMES, UNITS, check_arclength
 
 
 def numbers(values):
-    result = [float(value) for value in values]
+    result = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, Real):
+            raise ValueError("required result must be numeric")
+        result.append(float(value))
     if not result or not all(math.isfinite(value) for value in result):
         raise ValueError("required numeric results are empty or nonfinite")
     return result
@@ -19,6 +26,7 @@ def static_results(model, api):
     for axis in ("X", "Y", "Z"):
         graph = line.RangeGraph(axis, api.Period(api.pnStaticState))
         current = numbers(graph.X)
+        check_arclength(current)
         if arclength is not None and current != arclength:
             raise ValueError("static range graphs have different arc-length grids")
         arclength = current
@@ -65,10 +73,5 @@ def extract_results(model, api, contract, static):
     times, dynamic = histories(model, api, contract)
     return {
         "static": static, "times": times, "histories": dynamic,
-        "units": {"times": "s", "positions": "m", "line_arclength": "m",
-                  "tensions": "kN", "buoy_rotation_2": "degrees"},
-        "frames": {"positions": "global Cartesian; buoy origin",
-                   "buoy_rotation_2": "global-axis orientation, not dynamic local pitch",
-                   "sea_surface_z": "global elevation at buoy origin",
-                   "line_arclength": "from End A"},
+        "units": UNITS.copy(), "frames": FRAMES.copy(),
     }

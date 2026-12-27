@@ -332,3 +332,11 @@ class TestSummary:
         start, end = s["time_range"]
         assert start.year == 2010
         assert end.year == 2020
+
+
+def test_snapshot_with_repeated_index(temporal_df):
+    data = temporal_df.iloc[:2].copy()
+    data.index = [0, 0]
+    data["status"] = ["active", "retired"]
+    snapshot = TemporalLayer(data).snapshot_at("2026-01-03")
+    assert snapshot.data.status.tolist() == ["retired"]

@@ -54,7 +54,7 @@ class OrcaWaveOrchestrator:
         
         # Load configuration
         if config_path:
-            self.config_path = Path(config_path)
+            self.config_path = Path(config_path).resolve()
         elif vessel_name:
             # Create vessel-specific config from template
             self.config_path = self._create_vessel_config(vessel_name)
@@ -325,23 +325,24 @@ class OrcaWaveOrchestrator:
         logger.info("PHASE 5: Results Packaging")
         logger.info("=" * 60)
         
-        # Create deliverable package
+        root = self.results_dir
+        if root.name != self.vessel_name:
+            root = root / self.vessel_name
+        name = self.config.get("analysis", {}).get("vessel", {}).get("name", self.vessel_name)
+        vessel = root / "orcaflex" / f"{name}_vessel_type.yml"
+        if not vessel.is_file() or not vessel.stat().st_size:
+            logger.error("Missing vessel type: %s", vessel)
+            return False
+
         package_dir = self.results_dir / f"{self.vessel_name}_package_{datetime.now():%Y%m%d_%H%M%S}"
-        package_dir.mkdir(parents=True, exist_ok=True)
-        
-        # Copy essential files
-        files_to_package = [
-            "*.yml",  # OrcaFlex vessel types
-            "*.xlsx",  # Excel results
-            "*.h5",    # HDF5 database
-            "validation_report*.txt",
-            "conversion_report.txt"
-        ]
-        
-        for pattern in files_to_package:
-            for file in self.results_dir.glob(pattern):
+        package_dir.mkdir(parents=True)
+        files = [vessel, vessel.with_name("compact_" + vessel.name),
+                 vessel.parent / "conversion_report.txt", root / f"{name}_hydrodynamics.xlsx",
+                 root / f"{name}.h5", *(root / "validation").glob("validation_report*.txt")]
+        for file in files:
+            if file.is_file():
                 shutil.copy2(file, package_dir)
-        
+
         # Create README
         readme_content = self._generate_package_readme()
         (package_dir / "README.md").write_text(readme_content)

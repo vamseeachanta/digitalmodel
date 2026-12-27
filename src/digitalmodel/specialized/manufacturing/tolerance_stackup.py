@@ -45,6 +45,8 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
+from digitalmodel.common.limits import within_limit, within_limit_each
+
 __all__ = [
     "SCREENING_NOTICE",
     "METHODS",
@@ -112,6 +114,8 @@ def _link(i: int, raw: Any, sigma_level: float) -> dict[str, Any]:
         raise TypeError(f"link {i} must be a mapping")
     name = str(raw.get("name", f"link {i + 1}"))
     nominal = _number(f"{name} nominal", raw.get("nominal"))
+    if "tol" in raw and ("plus" in raw or "minus" in raw):
+        raise ValueError(f"{name} must specify either tol or plus and minus")
     if "tol" in raw:
         plus = minus = _number(f"{name} tol", raw["tol"], minimum=0.0)
     else:
@@ -147,8 +151,7 @@ def _link(i: int, raw: Any, sigma_level: float) -> dict[str, Any]:
 
 def _normal_out_of_spec(mu: float, s: float, lo: float | None, hi: float | None) -> float:
     if s == 0.0:
-        out = (lo is not None and mu < lo) or (hi is not None and mu > hi)
-        return 100.0 if out else 0.0
+        return 100.0 if _within(mu, mu, lo, hi) is False else 0.0
     frac = 0.0
     if lo is not None:
         frac += 0.5 * math.erfc((mu - lo) / (s * math.sqrt(2.0)))
@@ -160,7 +163,7 @@ def _normal_out_of_spec(mu: float, s: float, lo: float | None, hi: float | None)
 def _within(lo_v: float, hi_v: float, lo: float | None, hi: float | None) -> bool | None:
     if lo is None and hi is None:
         return None
-    return (lo is None or lo_v >= lo) and (hi is None or hi_v <= hi)
+    return (lo is None or within_limit(lo, lo_v)) and (hi is None or within_limit(hi_v, hi))
 
 
 def tolerance_stackup_1d(
@@ -261,15 +264,18 @@ def tolerance_stackup_1d(
             else:
                 x = rng.triangular(m - t, m, m + t, n) if t > 0 else np.full(n, m)
             gap += lk["direction"] * x
-        mc_mean, mc_std = float(gap.mean()), float(gap.std(ddof=1))
+        if sigma == 0:
+            mc_mean, mc_std = mean, 0.0
+        else:
+            mc_mean, mc_std = float(gap.mean()), float(gap.std(ddof=1))
         pct = {f"{p:g}": float(v) for p, v in zip(PERCENTILES, np.percentile(gap, PERCENTILES))}
         out = None
         if lo is not None or hi is not None:
             bad = np.zeros(n, dtype=bool)
             if lo is not None:
-                bad |= gap < lo
+                bad |= ~within_limit_each(lo, gap)
             if hi is not None:
-                bad |= gap > hi
+                bad |= ~within_limit_each(gap, hi)
             out = 100.0 * float(bad.mean())
         result["monte_carlo"] = {
             "samples": n,

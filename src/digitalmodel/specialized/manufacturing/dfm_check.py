@@ -107,7 +107,7 @@ def _moulding(i: int, f: Mapping[str, Any], typ: str, out: list, skipped: list) 
         if texture not in DRAFT_MIN_DEG:
             raise ValueError(f"feature {i} texture must be one of {tuple(DRAFT_MIN_DEG)}")
         _check(out, i, "draft_angle_min", angle, DRAFT_MIN_DEG[texture], "min",
-               "warning", "draft")
+               "error" if texture in ("light", "heavy") else "warning", "draft")
     else:  # rib or boss
         ratio = _length(f, "thickness", i) / _length(f, "wall_thickness", i)
         _check(out, i, f"{typ}_ratio_max", ratio, 0.6, "max", "warning", "wall")

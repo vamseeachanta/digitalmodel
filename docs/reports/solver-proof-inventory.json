@@ -27,24 +27,25 @@
     },
     {
       "path": "src/digitalmodel/solvers/smoke/model_proof.py",
-      "source_role": "validate_report:42 is a parent-side proof consumer; validate_results:16 checks retained arrays.",
+      "source_role": "validate_report checks the phase proof and validate_results checks retained arrays, units and frames.",
       "required_inputs": "Phase, completion, true verification flags, one-thread evidence, exact manifest digest, hash syntax, version, warnings and finite result arrays are required.",
       "optional_outputs": "No output files are enumerated or opened by this module; the caller binds retained bytes.",
       "consumer": "The native harness model_phase:242 invokes validate_report and separately hashes loaded exports and saved simulation.",
-      "child_success": "ok alone is insufficient: :43-60 requires completion and results; :61-67 compares exact solve/readback arrays.",
+      "child_success": "The parent checks completion and exact solve/readback agreement, including the arc-length grid from End A.",
       "cleanup_request": "Not applicable: the validator does not own or terminate a process.",
       "cleanup_observation": "Not applicable: process cleanup must be observed by the caller before accepting the report.",
       "existing_tests": [
         "tests/solvers/smoke/test_model_proof.py::test_incomplete_proof_rejected",
-        "tests/solvers/smoke/test_model_proof.py::test_complete_proof_and_exact_readback"
+        "tests/solvers/smoke/test_model_proof.py::test_complete_proof_and_exact_readback",
+        "tests/solvers/smoke/test_model_proof.py::test_corrupt_proof"
       ],
-      "test_execution": "Executed offline: nine missing-field cases and one complete/exact-readback case passed at the base.",
+      "test_execution": "Offline regression tests exercise incomplete evidence, readback differences, units, frames and arc lengths.",
       "limitations": [
         "Flags and digest syntax are content checks, not authentication of native settings observations or artifact bytes.",
-        "Time grid :19-20 assumes the reviewed fixed sample count and seconds grid; :36 requires nonempty units/frames without validating their meaning."
+        "The fixed time grid and declared units and frames are checked. Physical calibration remains unverified."
       ],
       "status": "reviewed-with-evidence",
-      "sha256": "73163369aca115a6d640ba4327fa08c39472be374bc7c2dedb40ef2acbe73856"
+      "sha256": "ab86b63324e5ce122fbe0d0348319c93994873d79f93d5647fc10cafb4ea3eba"
     },
     {
       "path": "docs/plans/evidence/issue-2082-native.ps1",

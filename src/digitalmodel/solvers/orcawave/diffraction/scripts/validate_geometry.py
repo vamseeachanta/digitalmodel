@@ -38,7 +38,7 @@ class MeshStatistics:
     num_edges: int
     bbox_min: np.ndarray
     bbox_max: np.ndarray
-    volume: float
+    volume: Optional[float]
     surface_area: float
     is_watertight: bool
     has_duplicate_vertices: bool
@@ -121,6 +121,32 @@ def _shell_volume_signs(vertices, faces, vertex_ids):
             raise ValueError("vertices exceed the range for shell volume")
         signs.add(0 if abs(total) <= bound else int(np.sign(total)))
     return signs
+
+
+def _waterplane_area(vertices, faces):
+    """Integrate closed section loops at z=0, including decks at the surface."""
+    from shapely import MultiLineString, build_area
+
+    segments = []
+    for triangle in vertices[faces]:
+        below = triangle[:, 2] < 0
+        if below.all() or not below.any():
+            continue
+        points = []
+        for i in range(3):
+            if below[i] == below[i - 1]:
+                continue
+            # Always interpolate in the same order on a shared edge.
+            low, high = (triangle[i], triangle[i-1]) if below[i] else (triangle[i-1], triangle[i])
+            points.append(high[:2] + (low[:2] - high[:2]) * high[2] / (high[2] - low[2]))
+        if not np.array_equal(*points):
+            segments.append(points)
+    if not segments:
+        return 0.0
+    lines = MultiLineString(segments)
+    if not lines.boundary.is_empty:
+        return None
+    return build_area(lines).area
 
 
 class GeometryValidator:
@@ -437,6 +463,7 @@ class GeometryValidator:
             orientation = "undetermined"
         elif not consistent_winding:
             orientation = "inconsistent"
+            volume = None
         else:
             signs = _shell_volume_signs(vertices, faces, vertex_ids)
             if 0 in signs:
@@ -448,19 +475,8 @@ class GeometryValidator:
             else:
                 orientation = "mixed"
 
-        # Waterline area (assuming z=0 is waterline)
-        waterline_vertices = vertices[np.abs(vertices[:, 2]) < 0.1]
-        if len(waterline_vertices) > 0:
-            # Approximate waterline area using convex hull projection
-            from scipy.spatial import ConvexHull
-            try:
-                hull_2d = ConvexHull(waterline_vertices[:, :2])
-                waterline_area = hull_2d.volume  # In 2D, volume is area
-            except:
-                waterline_area = None
-        else:
-            waterline_area = None
-        
+        waterline_area = _waterplane_area(vertices, faces)
+
         return MeshStatistics(
             filename=filename,
             format=format_type,
@@ -503,7 +519,8 @@ class GeometryValidator:
             report.append(f"Format: {stats.format}")
             report.append(f"Vertices: {stats.num_vertices:,}")
             report.append(f"Faces: {stats.num_faces:,}")
-            report.append(f"Volume: {stats.volume:.2f} m³")
+            report.append("Volume: not established (inconsistent winding)" if stats.volume is None
+                          else f"Volume: {stats.volume:.2f} m³")
             report.append(f"Surface Area: {stats.surface_area:.2f} m²")
             report.append(f"Watertight: {'yes' if stats.is_watertight else 'no'}")
             report.append(f"Orientation: {stats.orientation}")
@@ -519,7 +536,7 @@ class GeometryValidator:
                          f"[{stats.bbox_min[1]:.1f}, {stats.bbox_max[1]:.1f}] × "
                          f"[{stats.bbox_min[2]:.1f}, {stats.bbox_max[2]:.1f}] m")
             report.append(f"Centroid: ({stats.centroid[0]:.2f}, {stats.centroid[1]:.2f}, {stats.centroid[2]:.2f}) m")
-            if stats.waterline_area:
+            if stats.waterline_area is not None:
                 report.append(f"Waterline Area: {stats.waterline_area:.2f} m²")
             
             # Quality assessment
@@ -538,8 +555,10 @@ class GeometryValidator:
         
         scores = {}
         for filename, stats in self.results.items():
+            if stats.orientation in ("inconsistent", "mixed"):
+                continue
             score = self._assess_quality(stats)
-            
+
             # Bonus for binary STL (efficiency)
             if "Binary.stl" in filename:
                 score += 1
@@ -554,6 +573,8 @@ class GeometryValidator:
     def _assess_quality(self, stats: MeshStatistics) -> float:
         """Assess mesh quality (0-10 scale)"""
         
+        if stats.orientation in ("inconsistent", "mixed"):
+            return 0.0
         score = 10.0
         
         # Penalties
@@ -670,7 +691,7 @@ def main():
                 'format': stats.format,
                 'num_vertices': stats.num_vertices,
                 'num_faces': stats.num_faces,
-                'volume': float(stats.volume),
+                'volume': None if stats.volume is None else float(stats.volume),
                 'surface_area': float(stats.surface_area),
                 'is_watertight': bool(stats.is_watertight),
                 'orientation': stats.orientation,

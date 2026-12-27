@@ -7,10 +7,8 @@ import xml.etree.ElementTree as ET
 import lxml
 import pandas as pd
 import xmltodict
-from sec_edgar_downloader import Downloader
-from sec_edgar_downloader._utils import get_filing_urls_to_download
 
-from common.data import ReadDataFromString, ReadURLData, RegEx
+from digitalmodel.infrastructure.utils.visualization.data_extraction import ReadDataFromString, ReadURLData, RegEx
 
 re_methods = RegEx()
 
@@ -58,7 +56,7 @@ class SECDataForm():
         self.sec_analysis_filing_types = ['10-K', '10-Q', '3', '4', '8-K', 'SC 13D', 'SC 13G', '13F-HR', '13F-NT']
 
     def get_sec_form_data(self, ticker, cfg_sec):
-        filing_type = cfg_sec.get('filing_type')
+        filing_type = str(cfg_sec.get("filing_type"))
         include_amends = cfg_sec.get('include_amends')
         after_date = cfg_sec.get('after_date')
         before_date = cfg_sec.get('before_date')
@@ -68,6 +66,7 @@ class SECDataForm():
         sec_form_data = pd.DataFrame(columns=sec_form_columns)
 
         try:
+            from sec_edgar_downloader._utils import get_filing_urls_to_download
             filings_to_fetch = get_filing_urls_to_download(filing_type,
                                                            ticker,
                                                            num_filings_to_download=num_filings_to_download,
@@ -84,8 +83,6 @@ class SECDataForm():
                 try:
                     if filing_type == "4":
                         result_array = self.parse_form_4(response_data)
-                        sec_form_data.Date = pd.to_datetime(sec_form_data.Date, infer_datetime_format=True)
-                        sec_form_data.sort_values(by='Date', ascending=True, inplace=True)
                         if result_array[-1] is not None:
                             sec_form_data.loc[len(sec_form_data)] = result_array
                     if filing_type == '13F-HR':
@@ -106,6 +103,9 @@ class SECDataForm():
                 except Exception as e:
                     print("Failed parsing URL {0} for ticker {1}".format(url, ticker))
 
+            if filing_type == "4":
+                sec_form_data["Date"] = pd.to_datetime(sec_form_data["Date"])
+                sec_form_data.sort_values("Date", inplace=True, ignore_index=True)
             logging.info("{0}".format({'sec_data_' + filing_type: True}))
         except:
             logging.debug(f"Unable to obtain SEC form data for filing type: {filing_type}".format(filing_type))
@@ -117,7 +117,7 @@ class SECDataForm():
         return sec_form_data
 
     def get_valid_forms(self, ticker):
-        dl = Downloader()
+        from sec_edgar_downloader._utils import get_filing_urls_to_download
         ticker_valid_filing_types = []
         for filing_type in self.sec_analysis_filing_types:
             filings_to_fetch = get_filing_urls_to_download(filing_type,
@@ -183,11 +183,10 @@ class SECDataForm():
                             return cusip
 
     def get_columns_by_filing_type(self, filing_type):
-        if filing_type == 4:
+        if str(filing_type) == "4":
             columns = [
                 'trasactionType', 'Insider Trading', 'Relationship', 'Date', 'Transaction', 'Cost', '#Shares',
-                'Value ($)', '#Shares Total', 'SEC Form 4', 'Insider_id', 'ShareRatio', 'start_shares',
-                'share_holding_ratio', 'average_cost'
+                'Value ($)', '#Shares Total', 'SEC Form 4', 'Insider_id', 'ShareRatio'
             ]
         else:
             columns = None
@@ -404,24 +403,16 @@ class SECDataForm():
             if 'value' in item['sharesOwnedFollowingTransaction'].keys() else None
             for item in table_df['postTransactionAmounts'].to_list()
         ]
-        table_df['preTransactionAmounts'] = None
-        noShares = 0
-        for row_index in range(0, len(table_df)):
-            if table_df['transactionAcquiredDisposedCode'].iloc[row_index] == 'A':
-                table_df['preTransactionAmounts'].iloc[row_index] = table_df['postTransactionAmounts'].iloc[
-                    row_index] - table_df['noShares'].iloc[row_index]
-                noShares = noShares - table_df['noShares'].iloc[row_index]
-            else:
-                table_df['preTransactionAmounts'].iloc[row_index] = table_df['postTransactionAmounts'].iloc[
-                    row_index] + table_df['noShares'].iloc[row_index]
-                noShares = noShares + table_df['noShares'].iloc[row_index]
-        if table_df['preTransactionAmounts'].iloc[0] > 0:
-            share_ratio = (table_df['postTransactionAmounts'].iloc[-1] /
-                           table_df['preTransactionAmounts'].iloc[0]).__round__(2)
+        acquired = table_df["transactionAcquiredDisposedCode"] == "A"
+        change = table_df["noShares"].where(acquired, -table_df["noShares"])
+        noShares = change.sum()
+        starting = table_df["postTransactionAmounts"].iloc[0] - change.iloc[0]
+        if starting > 0:
+            share_ratio = table_df["postTransactionAmounts"].iloc[-1] / starting
         else:
             share_ratio = 5
         Cost = table_df['transactionPricePerShare'].mean()
-        if share_ratio < 1:
+        if noShares < 0:
             Transaction = 'Sale'
         else:
             Transaction = 'Buy'

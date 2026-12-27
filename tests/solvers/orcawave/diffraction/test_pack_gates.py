@@ -1071,3 +1071,137 @@ def test_g5_failed_run_clears_stale_solver_execution(workflow, monkeypatch, tmp_
     assert workflow._phase2_orcawave_execution() is False
     assert workflow.workflow_state["orcawave_executed"] is False
     assert workflow.failure_kind == "solver_error"
+
+
+def test_caller_config_survives_batch_cwd(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("case.yml").write_text("WaterDepth: 50\n", encoding="utf-8")
+    run = orchestrator.OrcaWaveOrchestrator(config_path="case.yml")
+    assert run.config_path == tmp_path / "case.yml"
+
+
+@pytest.mark.parametrize("standalone", [True, False])
+def test_package_only_requested_vessel(workflow, standalone):
+    vessel = workflow.results_dir / "orcaflex" / "synthetic_vessel_type.yml"
+    if standalone:
+        workflow.results_dir = workflow.results_dir.parent
+    (workflow.results_dir / "barge.yml").touch()
+    assert not workflow._phase5_packaging()
+    vessel.write_text("VesselType: {Name: synthetic}", encoding="utf-8")
+    assert workflow._phase5_packaging()
+    assert [p.name for p in workflow.results_dir.glob("*_package_*/*.yml")] == [vessel.name]
+
+
+@pytest.fixture
+def csv_case(tmp_path):
+    csv = tmp_path / "csv_outputs"
+    csv.mkdir()
+    for name, values in {
+        "frequencies": "frequency\n0.5\n1\n", "directions": "direction\n30\n",
+        "added_mass_11": "frequency,value\n1,90\n0.5,30\n",
+        "excitation_force_1": "real,imag\n0,1\n0,1\n",
+        **{f"excitation_force_{i}": f"real,imag\n{3*i},{4*i}\n0,0\n" for i in (4, 5, 6)}
+    }.items():
+        (csv / f"{name}.csv").write_text(values, encoding="utf-8")
+    return OrcaFlexConverter(tmp_path, tmp_path / "out"), csv
+
+
+def test_load_conventions(csv_case):
+    # Orcina OrcaWave help, Results, RAO conventions. +i leads by a quarter cycle.
+    converter, _ = csv_case
+    vessel = converter.convert_to_orcaflex(converter.load_orcawave_results())["VesselType"]
+    data = vessel["FrequencyDependentData"]
+    assert data["Directions"] == [210]
+    assert data["LoadRAOs"][0]["LoadRAO"]["Surge"]["Phase"] == -90
+
+
+def test_complex_moments(csv_case):
+    converter, _ = csv_case
+    vessel = converter.convert_to_orcaflex(converter.load_orcawave_results())["VesselType"]
+    loads = vessel["FrequencyDependentData"]["LoadRAOs"][0]["LoadRAO"]
+    assert [loads[d]["Amplitude"] for d in ("Roll", "Pitch", "Yaw")] == [20, 25, 30]
+
+
+def test_blank_workbook_has_no_coefficients(tmp_path):
+    import openpyxl
+    openpyxl.Workbook().save(tmp_path / "blank.xlsx")
+    with pytest.raises(ValueError):
+        OrcaFlexConverter(tmp_path, tmp_path / "out").load_orcawave_results()
+
+
+def test_csv_frequency_alignment(csv_case):
+    converter, _ = csv_case
+    assert converter.load_orcawave_results().added_mass[:, 0, 0].tolist() == [30, 90]
+
+
+@pytest.mark.parametrize("name,values", [
+    ("added_mass_11", "value\n17\n"), ("added_mass_11", "frequency,value\n1,2\n1,3\n"),
+    ("added_mass_11", "value\nNaN\n2\n"), ("damping_33", "value\nTrue\nFalse\n"),
+    ("frequencies", "frequency\nNaN\n1\n"),
+])
+def test_invalid_csv_component(csv_case, name, values):
+    converter, csv = csv_case
+    (csv / f"{name}.csv").write_text(values, encoding="utf-8")
+    with pytest.raises(ValueError):
+        converter.load_orcawave_results()
+
+
+def test_empty_grid_preserves_exports(csv_case, monkeypatch):
+    converter, csv = csv_case
+    (csv / "directions.csv").write_text("direction\n", encoding="utf-8")
+    for path in csv.glob("excitation*"):
+        path.unlink()
+    targets = [converter.output_dir / (prefix + "tug_30m_1_vessel_type.yml")
+               for prefix in ("", "compact_")]
+    for path in targets:
+        path.write_bytes(b"previous")
+    monkeypatch.setattr(sys, "argv", ["convert", "-i", str(csv.parent), "-o", str(converter.output_dir)])
+    assert sys.modules["pack_converter"].main() == 1
+    assert all(path.read_bytes() == b"previous" for path in targets)
+
+
+@pytest.mark.parametrize("top,area", [(0, 40), (-0.05, 0), (0.5, 40)])
+def test_disjoint_waterplanes(tmp_path, top, area):
+    meshes = two_shells(*(box(10, 2, 1, (0, y, top - 1)) for y in (0, 6)))
+    stats = GeometryValidator(tmp_path)._compute_mesh_statistics("pair", "obj", *meshes)
+    assert stats.waterline_area == pytest.approx(area)
+
+
+def test_inconsistent_tetrahedron_cannot_win(tmp_path, tetrahedron):
+    validator = GeometryValidator(tmp_path)
+    vertices, faces = tetrahedron
+    good = validator._compute_mesh_statistics("good.obj", "obj", vertices, faces)
+    bad = validator._compute_mesh_statistics("Binary.stl", "stl_binary", vertices,
+                                             np.vstack((faces[:-1], faces[-1][::-1])))
+    validator.results = {s.filename: s for s in (bad, good)}
+    assert validator._recommend_format() == good.filename
+    assert bad.volume is None and validator._assess_quality(bad) == 0
+    assert good.volume == pytest.approx(1 / 6)
+
+
+def test_inner_waterplane_excluded(tmp_path):
+    outer = box(10, 6, 2, (0, 0, -1))
+    hole = box(4, 3, 2, (1, 1, -1), reverse=True)
+    stats = GeometryValidator(tmp_path)._compute_mesh_statistics("ring", "obj", *two_shells(outer, hole))
+    assert stats.waterline_area == pytest.approx(60 - 12)
+
+
+def test_hdf5_load_export(tmp_path, monkeypatch):
+    import h5py
+    import yaml
+
+    with h5py.File(tmp_path / "loads.h5", "w") as source:
+        source["frequencies"] = [0.5]
+        source["directions"] = [30]
+        for family in ("added_mass", "damping"):
+            source[family] = np.zeros((1, 6, 6))
+        for family in ("force", "moment"):
+            source[f"excitation_{family}_real"] = np.zeros((1, 1, 3))
+            source[f"excitation_{family}_imag"] = np.ones((1, 1, 3))
+    monkeypatch.setattr(sys, "argv", ["convert", "-i", str(tmp_path), "-o", str(tmp_path),
+                                      "--vessel-name", "synthetic"])
+    assert sys.modules["pack_converter"].main() == 0
+    vessel = yaml.safe_load((tmp_path / "synthetic_vessel_type.yml").read_bytes())["VesselType"]
+    data = vessel["FrequencyDependentData"]
+    assert data["Directions"] == [210]
+    assert data["LoadRAOs"][0]["LoadRAO"]["Surge"]["Phase"] == -90

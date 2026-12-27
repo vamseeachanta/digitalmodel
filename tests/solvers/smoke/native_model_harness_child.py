@@ -32,7 +32,12 @@ proof.update(stage="complete", version="fake", settings_verified=True,
                                  "line_position": {key: [0, 1] for key in "XYZ"},
                                  "buoy_position": {key: 1 for key in "XYZ"},
                                  "end_tensions": {key: 1 for key in "AB"}},
-                      "units": {"times": "s"}, "frames": {"positions": "global"}})
+                      "units": {"times": "s", "positions": "m", "line_arclength": "m",
+                                "tensions": "kN", "buoy_rotation_2": "degrees"},
+                      "frames": {"positions": "global Cartesian; buoy origin",
+                                 "buoy_rotation_2": "global-axis orientation, not dynamic local pitch",
+                                 "sea_surface_z": "global elevation at buoy origin",
+                                 "line_arclength": "from End A"}})
 if mode == "incomplete":
     del proof["results"]
 (directory / "loaded.yml").write_text("fake native input export")

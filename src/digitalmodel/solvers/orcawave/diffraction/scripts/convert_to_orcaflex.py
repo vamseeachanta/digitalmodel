@@ -4,7 +4,7 @@ OrcaWave to OrcaFlex Converter
 Converts OrcaWave diffraction analysis results to OrcaFlex vessel type format
 """
 
-import os
+from tempfile import TemporaryDirectory
 import sys
 import yaml
 from digitalmodel.common.yaml_dump import NoAliasDumper
@@ -34,13 +34,34 @@ class VesselData:
     directions: np.ndarray
     added_mass: np.ndarray  # Shape: (n_freq, 6, 6)
     damping: np.ndarray      # Shape: (n_freq, 6, 6)
-    excitation_force: np.ndarray   # Shape: (n_freq, n_dir, 6) complex
-    excitation_moment: np.ndarray  # Shape: (n_freq, n_dir, 6) complex
+    excitation_force: Optional[np.ndarray]
+    excitation_moment: Optional[np.ndarray]
     displacement: float
     centre_of_gravity: List[float]
     centre_of_buoyancy: List[float]
     waterplane_area: float
     metacentric_height: float
+
+def _numeric(values, name):
+    array = np.asarray(values)
+    if not array.size or array.dtype.kind not in "iuf" or not np.isfinite(array).all():
+        raise ValueError(f"{name} requires finite numeric data")
+    return array.astype(float)
+
+
+def _component(file, grid, columns):
+    data = pd.read_csv(file)
+    if len(data) != len(grid):
+        raise ValueError(f"{file.name} needs one row per grid point")
+    keys = grid.names
+    if any(key in data for key in keys):
+        for key in keys:
+            if key not in data:
+                raise ValueError(f"{file.name} missing {key}")
+            _numeric(data[key], key)
+        data = data.set_index(list(keys), verify_integrity=True).reindex(grid)
+    return _numeric(data[columns], file.name)
+
 
 class OrcaFlexConverter:
     """Converts OrcaWave results to OrcaFlex format"""
@@ -140,8 +161,13 @@ class OrcaFlexConverter:
             )
         
         # Load frequency and direction data
-        frequencies = pd.read_csv(freq_file)['frequency'].values
-        directions = pd.read_csv(dir_file)['direction'].values
+        frequencies = _numeric(pd.read_csv(freq_file)['frequency'], 'frequency')
+        directions = _numeric(pd.read_csv(dir_file)['direction'], 'direction')
+        freq_grid = pd.Index(frequencies, name="frequency")
+        load_grid = pd.MultiIndex.from_product(
+            [frequencies, directions], names=["frequency", "direction"])
+        if not load_grid.is_unique:
+            raise ValueError("duplicate frequency or direction")
         
         n_freq = len(frequencies)
         n_dir = len(directions)
@@ -152,32 +178,20 @@ class OrcaFlexConverter:
         excitation_force = np.zeros((n_freq, n_dir, 6), dtype=complex)
         excitation_moment = np.zeros((n_freq, n_dir, 6), dtype=complex)
         
-        # Load added mass matrices
-        for i in range(6):
-            for j in range(6):
-                file = csv_dir / f"added_mass_{i+1}{j+1}.csv"
-                if file.exists():
-                    data = pd.read_csv(file)
-                    added_mass[:, i, j] = data['value'].values
-        
-        # Load damping matrices
-        for i in range(6):
-            for j in range(6):
-                file = csv_dir / f"damping_{i+1}{j+1}.csv"
-                if file.exists():
-                    data = pd.read_csv(file)
-                    damping[:, i, j] = data['value'].values
-        
-        # Load excitation forces
+        for family, matrix in (("added_mass", added_mass), ("damping", damping)):
+            for i in range(6):
+                for j in range(6):
+                    file = csv_dir / f"{family}_{i+1}{j+1}.csv"
+                    if file.exists():
+                        matrix[:, i, j] = _component(file, freq_grid, "value")
+
         for i in range(6):
             file = csv_dir / f"excitation_force_{i+1}.csv"
             if file.exists():
-                data = pd.read_csv(file)
-                # Reshape data assuming it's organized by frequency then direction
-                real_part = data['real'].values.reshape(n_freq, n_dir)
-                imag_part = data['imag'].values.reshape(n_freq, n_dir)
-                excitation_force[:, :, i] = real_part + 1j * imag_part
-        
+                real, imag = _component(file, load_grid, ["real", "imag"]).T
+                target = excitation_force if i < 3 else excitation_moment
+                target[:, :, i % 3] = (real + 1j * imag).reshape(n_freq, n_dir)
+
         # Default vessel properties
         displacement = 1000.0
         cog = [0, 0, 5.0]
@@ -189,6 +203,7 @@ class OrcaFlexConverter:
         props_file = csv_dir / "vessel_properties.csv"
         if props_file.exists():
             props = pd.read_csv(props_file, index_col=0)
+            _numeric(props["value"], "vessel properties")
             displacement = props.loc['displacement', 'value']
             cog = [props.loc[f'cog_{x}', 'value'] for x in ['x', 'y', 'z']]
             cob = [props.loc[f'cob_{x}', 'value'] for x in ['x', 'y', 'z']]
@@ -215,99 +230,72 @@ class OrcaFlexConverter:
         
         logger.info(f"Loading from Excel: {excel_file}")
         
-        # Read all sheets
-        xl = pd.ExcelFile(excel_file)
-        
-        # Load frequency and direction data
-        if 'Frequencies' in xl.sheet_names:
-            frequencies = pd.read_excel(xl, 'Frequencies')['Frequency'].values
-        else:
-            frequencies = np.logspace(-2, np.log10(3), 100)
-        
-        if 'Directions' in xl.sheet_names:
-            directions = pd.read_excel(xl, 'Directions')['Direction'].values
-        else:
-            directions = np.arange(0, 195, 15)
-        
-        n_freq = len(frequencies)
-        n_dir = len(directions)
-        
-        # Initialize arrays
-        added_mass = np.zeros((n_freq, 6, 6))
-        damping = np.zeros((n_freq, 6, 6))
-        excitation_force = np.zeros((n_freq, n_dir, 6), dtype=complex)
-        
-        # Load matrices from sheets
-        if 'Added_Mass' in xl.sheet_names:
-            am_data = pd.read_excel(xl, 'Added_Mass')
-            # Parse added mass data (assuming specific format)
-            for idx, row in am_data.iterrows():
-                freq_idx = int(row.get('freq_idx', idx))
+        with pd.ExcelFile(excel_file) as xl:
+            frequencies = _numeric(xl.parse("Frequencies")["Frequency"], "frequency")
+            directions = _numeric(xl.parse("Directions")["Direction"], "direction")
+            props = xl.parse("Vessel_Properties", index_col=0)["Value"]
+            _numeric(props, "vessel properties")
+            matrices = []
+            for sheet, prefix in (("Added_Mass", "A"), ("Damping", "B")):
+                data = xl.parse(sheet)
+                if "freq_idx" in data:
+                    data = data.set_index("freq_idx", verify_integrity=True).sort_index()
+                if list(data.index) != list(range(len(frequencies))):
+                    raise ValueError(f"{sheet} needs one row per frequency")
+                matrix = np.zeros((len(frequencies), 6, 6))
                 for i in range(6):
-                    for j in range(6):
-                        col_name = f'A{i+1}{j+1}'
-                        if col_name in row:
-                            added_mass[freq_idx, i, j] = row[col_name]
-        
-        if 'Damping' in xl.sheet_names:
-            damp_data = pd.read_excel(xl, 'Damping')
-            # Parse damping data
-            for idx, row in damp_data.iterrows():
-                freq_idx = int(row.get('freq_idx', idx))
-                for i in range(6):
-                    for j in range(6):
-                        col_name = f'B{i+1}{j+1}'
-                        if col_name in row:
-                            damping[freq_idx, i, j] = row[col_name]
-        
-        # Default vessel properties
-        vessel_props = {
-            'displacement': 1000.0,
-            'cog': [0, 0, 5.0],
-            'cob': [0, 0, -1.0],
-            'waterplane': 200.0,
-            'gm': 1.5
-        }
-        
-        if 'Vessel_Properties' in xl.sheet_names:
-            props_df = pd.read_excel(xl, 'Vessel_Properties', index_col=0)
-            vessel_props['displacement'] = props_df.loc['Displacement', 'Value']
-            vessel_props['waterplane'] = props_df.loc['Waterplane Area', 'Value']
-            vessel_props['gm'] = props_df.loc['GM', 'Value']
-        
+                    for j in range(i, 6):
+                        key = f"{prefix}{i+1}{j+1}"
+                        if key not in data:
+                            raise ValueError(f"{sheet} missing {key}")
+                        matrix[:, i, j] = _numeric(data[key], key)
+                matrices.append(matrix)
+
+        # This workbook layout contains radiation matrices only.
         return VesselData(
-            name="tug_30m_1",
-            frequencies=frequencies,
-            directions=directions,
-            added_mass=added_mass,
-            damping=damping,
-            excitation_force=excitation_force,
-            excitation_moment=excitation_force,  # Use force as approximation
-            displacement=vessel_props['displacement'],
-            centre_of_gravity=vessel_props['cog'],
-            centre_of_buoyancy=vessel_props['cob'],
-            waterplane_area=vessel_props['waterplane'],
-            metacentric_height=vessel_props['gm']
+            name="tug_30m_1", frequencies=frequencies, directions=directions,
+            added_mass=matrices[0], damping=matrices[1],
+            excitation_force=None, excitation_moment=None,
+            displacement=props["Displacement"],
+            centre_of_gravity=[props[f"COG {axis}"] for axis in "XYZ"],
+            centre_of_buoyancy=[props[f"COB {axis}"] for axis in "XYZ"],
+            waterplane_area=props["Waterplane Area"], metacentric_height=props["GM"],
         )
-    
+
     def convert_to_orcaflex(self, vessel_data: VesselData) -> Dict[str, Any]:
         """Convert vessel data to OrcaFlex YAML format"""
         
         logger.info("Converting to OrcaFlex vessel type format...")
         
-        # OrcaFlex vessel type structure
+        frequencies = _numeric(vessel_data.frequencies, "frequencies")
+        directions = _numeric(vessel_data.directions, "directions")
+        if frequencies.ndim != 1 or directions.ndim != 1:
+            raise ValueError("Expected one-dimensional frequency and direction grids")
+        for matrix in (vessel_data.added_mass, vessel_data.damping):
+            if _numeric(matrix, "coefficients").shape != (len(frequencies), 6, 6):
+                raise ValueError("Coefficient dimensions differ from frequency grid")
+        has_loads = vessel_data.excitation_force is not None
+        if has_loads:
+            for loads in (vessel_data.excitation_force, vessel_data.excitation_moment):
+                if (loads is None or loads.ndim != 3 or loads.shape[2] < 3
+                        or loads.shape[:2] != (len(frequencies), len(directions))
+                        or not np.isfinite(loads).all()):
+                    raise ValueError("Invalid excitation grid")
+
+        # Orcina OrcaWave help, Results, RAO conventions. Convert propagation
+        # to source heading and phase lead to lag for the declared conventions.
         vessel_type = {
             'VesselType': {
                 'Name': vessel_data.name,
                 'DraughtsCalculatedFromRAOs': 'Displacement RAOs',
                 
                 # General data
-                'Mass': vessel_data.displacement,
-                'CentreOfMass': vessel_data.centre_of_gravity,
-                'CentreOfBuoyancy': vessel_data.centre_of_buoyancy,
-                'DisplacedVolume': vessel_data.displacement / 1.025,  # Assuming seawater
-                'WaterplaneArea': vessel_data.waterplane_area,
-                'GMt': vessel_data.metacentric_height,
+                'Mass': float(vessel_data.displacement),
+                'CentreOfMass': list(map(float, vessel_data.centre_of_gravity)),
+                'CentreOfBuoyancy': list(map(float, vessel_data.centre_of_buoyancy)),
+                'DisplacedVolume': float(vessel_data.displacement) / 1.025,  # Assuming seawater
+                'WaterplaneArea': float(vessel_data.waterplane_area),
+                'GMt': float(vessel_data.metacentric_height),
                 
                 # Frequency dependent data
                 'FrequencyDependentData': {
@@ -316,7 +304,7 @@ class OrcaFlexConverter:
                     'FrequencyUnits': 'rad/s',
                     
                     'NumberOfDirections': len(vessel_data.directions),
-                    'Directions': vessel_data.directions.tolist(),
+                    'Directions': ((directions + 180) % 360).tolist(),
                     'DirectionUnits': 'deg',
                     
                     'AddedMassAndDamping': self._format_matrices(
@@ -327,11 +315,11 @@ class OrcaFlexConverter:
                     'LoadRAOs': self._format_load_raos(
                         vessel_data.excitation_force,
                         vessel_data.excitation_moment
-                    )
+                    ) if has_loads else []
                 },
                 
                 # Additional properties
-                'IncludeWaveLoad': 'Yes',
+                'IncludeWaveLoad': 'Yes' if has_loads else 'No',
                 'IncludeAddedMassAndDamping': 'Yes',
                 'IncludeManoeuvringLoad': 'No',
                 'IncludeOtherDamping': 'No',
@@ -399,7 +387,7 @@ class OrcaFlexConverter:
                     # Store magnitude and phase
                     rao_data['LoadRAO'][dof_name] = {
                         'Amplitude': float(np.abs(value)),
-                        'Phase': float(np.angle(value, deg=True))
+                        'Phase': -float(np.angle(value, deg=True))
                     }
                 
                 raos.append(rao_data)
@@ -410,7 +398,9 @@ class OrcaFlexConverter:
         """Save OrcaFlex vessel type to YAML file"""
         
         if filename is None:
-            filename = "tug_30m_1_vessel_type.yml"
+            filename = f"{vessel_type['VesselType']['Name']}_vessel_type.yml"
+            if Path(filename).name != filename:
+                raise ValueError("Invalid vessel name")
         
         output_file = self.output_dir / filename
         
@@ -496,7 +486,8 @@ class OrcaFlexConverter:
         report.append("Data Components:")
         report.append(f"  Added Mass: {vessel_data.added_mass.shape}")
         report.append(f"  Damping: {vessel_data.damping.shape}")
-        report.append(f"  Excitation Forces: {vessel_data.excitation_force.shape}")
+        if vessel_data.excitation_force is not None:
+            report.append(f"  Excitation Forces: {vessel_data.excitation_force.shape}")
         report.append("=" * 60)
         
         return "\n".join(report)
@@ -536,18 +527,16 @@ def main():
         # Convert to OrcaFlex format
         vessel_type = converter.convert_to_orcaflex(vessel_data)
         
-        # Save files
-        output_file = converter.save_orcaflex_file(vessel_type)
-        
-        # Generate report
         report = converter.generate_summary_report(vessel_data)
         print(report)
-        
-        # Save report
-        report_file = converter.output_dir / "conversion_report.txt"
-        with open(report_file, 'w') as f:
-            f.write(report)
-        
+        # Finish all serialization before publishing any new result.
+        with TemporaryDirectory(dir=converter.output_dir) as staging:
+            staged = OrcaFlexConverter(args.input, staging)
+            staged.save_orcaflex_file(vessel_type)
+            (Path(staging) / "conversion_report.txt").write_text(report, encoding="utf-8")
+            for file in Path(staging).iterdir():
+                file.replace(converter.output_dir / file.name)
+
         logger.info(f"Conversion complete. Files saved to: {converter.output_dir}")
         
     except Exception as e:

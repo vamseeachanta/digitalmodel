@@ -30,12 +30,18 @@ def _rows(name, data, count, order):
     if name not in LINE_WIDTHS:
         raise ValueError(f"Element group {name!r} is not a line group {tuple(LINE_WIDTHS)}")
     conn = data["connectivity"] if isinstance(data, dict) else None
+    if np.ma.is_masked(conn) or any(
+        isinstance(cell, (bool, np.bool_)) for cell in np.asarray(conn, dtype=object).flat
+    ):
+        raise ValueError(f"{name} needs unmasked integer connectivity")
     conn = np.asarray(conn) if conn is not None else None
     width = LINE_WIDTHS[name]
     if (conn is None or conn.ndim != 2 or conn.shape[1] != width or not len(conn)
             or conn.dtype.kind not in "iu" or (conn < 0).any() or (conn >= count).any()):
         raise ValueError(f"{name} needs a nonempty ({width}-column) zero-based integer connectivity")
     if width == 3:  # calculix order is (start, midpoint, end)
+        if any(len(set(row)) != 3 for row in conn):
+            raise ValueError("Line 3 needs three distinct nodes")
         conn = np.asarray(beam_connectivity(conn, "B32", order, count)).astype(int)
         return [pair for a, m, b in conn for pair in ((a, m), (m, b))]
     return [tuple(row) for row in conn]
@@ -50,7 +56,7 @@ def _members(node_sets, count):
         if not ids or any(not isinstance(i, (int, np.integer)) or isinstance(i, bool)
                           or not 0 <= i < count for i in ids):
             raise ValueError(f"Node set {key!r} needs zero-based node indices inside the mesh")
-        sets[key] = [int(i) for i in ids]
+        sets[key] = list(dict.fromkeys(map(int, ids)))
     return sets
 
 

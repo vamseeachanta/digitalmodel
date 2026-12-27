@@ -140,3 +140,20 @@ def test_duplicate_link_names_keep_every_variance_contribution():
     ]
     contrib = tolerance_stackup_1d(chain, method="rss")["variance_contribution_percent"]
     assert contrib == {"washer": pytest.approx(100.0)}
+
+
+def test_contradictory_tolerances():
+    with pytest.raises(ValueError):
+        tolerance_stackup_1d([dict(nominal=10, tol=0.01, plus=0.2, minus=0.1)], upper_spec=10.05)
+
+
+@pytest.mark.parametrize("lower,expected", [(0.1, 0), (0.10001, 100)])
+def test_deterministic_boundary(lower, expected):
+    # Exact decimal difference 10.1 - 10 = 0.1.
+    result = tolerance_stackup_1d([dict(nominal=10.1, tol=0), dict(nominal=10, direction=-1, tol=0)],
+                                  method="monte_carlo", lower_spec=lower)
+    assert result["worst_case"]["within_spec"] == (expected == 0)
+    for key in ("rss", "monte_carlo"):
+        assert result[key]["percent_out_of_spec"] == expected
+        assert result[key]["capability"]["cpk"] is None
+    assert result["monte_carlo"]["std"] == 0

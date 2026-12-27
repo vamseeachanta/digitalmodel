@@ -10,6 +10,7 @@ Date: 2025-01-15
 """
 
 import sys
+from tempfile import TemporaryDirectory
 import logging
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Union, Tuple
@@ -48,6 +49,7 @@ class APISTD2RDAnalyzer:
         self.config_manager = config_manager or ConfigurationManager()
         self.config: Dict[str, Any] = {}
         self.results: Dict[str, Any] = {}
+        self._fixed_id = False
         self.calculator = APISTD2RDCalculations()
 
     def load_configuration(
@@ -63,8 +65,10 @@ class APISTD2RDAnalyzer:
             update_config: Optional path to update configuration file
         """
         self.config = self.config_manager.load_configuration(default_config, update_config)
-        self.config_manager.update_geometry_properties()
+        self.results.clear()
+        self._fixed_id = self.config.get("geometry", {}).get("NominalOD") is None
         self.config_manager.update_plot_settings()
+        self.config_manager.update_geometry_properties()
 
         # Validate configuration
         warnings = self.config_manager.validate_configuration()
@@ -100,7 +104,7 @@ class APISTD2RDAnalyzer:
             raise ValueError("NominalWT list is required for variable WT analysis")
 
         # Generate data for each wall thickness
-        if geometry.get('NominalOD') is not None:
+        if not self._fixed_id and geometry.get('NominalOD') is not None:
             # OD-based analysis
             nominal_od = geometry['NominalOD']
             for wt in nominal_wt_list:
@@ -108,7 +112,9 @@ class APISTD2RDAnalyzer:
                 row_data = self._calculate_burst_pressures_for_geometry(
                     nominal_od, nominal_id, wt, material, design_factors
                 )
-                results_df.loc[len(results_df)] = [nominal_od, nominal_id, wt] + list(row_data.values())
+                results_df.loc[len(results_df)] = {
+                    "OD": nominal_od, "ID": nominal_id, "t": wt, **row_data
+                }
 
         elif geometry.get('NominalID') is not None:
             # ID-based analysis
@@ -118,7 +124,9 @@ class APISTD2RDAnalyzer:
                 row_data = self._calculate_burst_pressures_for_geometry(
                     nominal_od, nominal_id, wt, material, design_factors
                 )
-                results_df.loc[len(results_df)] = [nominal_od, nominal_id, wt] + list(row_data.values())
+                results_df.loc[len(results_df)] = {
+                    "OD": nominal_od, "ID": nominal_id, "t": wt, **row_data
+                }
 
         else:
             raise ValueError("Either NominalOD or NominalID must be specified")
@@ -203,6 +211,7 @@ class APISTD2RDAnalyzer:
             raise ValueError("No data cases found for Method 1 analysis")
 
         utilization_dfs = []
+        cases = []
 
         for case_index, case_data in enumerate(data_cases):
             logger.debug(f"Processing Method 1 case {case_index + 1}")
@@ -249,7 +258,9 @@ class APISTD2RDAnalyzer:
                 input_data['ID'],
                 input_data['t'],
                 input_data['S'],
-                burst_pressure,
+                (collapse_data['combined_collapse']
+                 if input_data['externalPressure'] > input_data['internalPressure']
+                 else burst_pressure),
                 input_data['designFactors'],
                 input_data['LimitState'],
                 input_data['internalPressure'],
@@ -276,9 +287,9 @@ class APISTD2RDAnalyzer:
             }
 
             # Store in main results
-            if 'method1_cases' not in self.results:
-                self.results['method1_cases'] = []
-            self.results['method1_cases'].append(case_results)
+            cases.append(case_results)
+
+        self.results['method1_cases'] = cases
 
         logger.info(f"Method 1 analysis completed for {len(data_cases)} cases")
         return utilization_dfs
@@ -350,6 +361,7 @@ class APISTD2RDAnalyzer:
             )
 
             result = {
+                **condition,
                 'condition_index': i,
                 'pressure_condition': pressure_condition,
                 'design_factor': design_factor,
@@ -358,7 +370,6 @@ class APISTD2RDAnalyzer:
                 'utilization_method2': utilization_method2,
                 'applied_tension': applied_tension,
                 'applied_moment': applied_moment,
-                **condition
             }
 
             utilization_results.append(result)
@@ -417,8 +428,8 @@ class APISTD2RDAnalyzer:
             df = self.results['variable_wt_burst']
             summary['variable_wt_burst_summary'] = {
                 'num_cases': len(df),
-                'wall_thickness_range': [df['t'].min(), df['t'].max()],
-                'burst_pressure_range': [df['Pb'].min(), df['Pb'].max()]
+                'wall_thickness_range': [float(df['t'].min()), float(df['t'].max())],
+                'burst_pressure_range': [float(df['Pb'].min()), float(df['Pb'].max())]
             }
 
         if 'method1_cases' in self.results:
@@ -462,9 +473,12 @@ class APISTD2RDAnalyzer:
 
         # Export summary
         summary = self.get_analysis_summary()
-        with open(output_path / 'analysis_summary.yaml', 'w') as f:
-            import yaml
-            yaml.safe_dump(summary, f, default_flow_style=False)
+        import yaml
+        payload = yaml.safe_dump(summary, default_flow_style=False)
+        with TemporaryDirectory(dir=output_path) as staging:
+            staged = Path(staging) / "analysis_summary.yaml"
+            staged.write_text(payload, encoding="utf-8")
+            staged.replace(output_path / staged.name)
 
         logger.info(f"Results exported to: {output_path}")
 

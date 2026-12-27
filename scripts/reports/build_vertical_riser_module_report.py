@@ -24,6 +24,9 @@ CHANGES = [{
         "is neither measured nor calculated is now refused with its name; it had "
         "failed later on an unbound variable."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "PipeSizing now checks main pipe dimensions before computing section properties. The worked joint results are unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -235,7 +238,7 @@ nav a {{ margin-right: 1em; }} table {{ display: block; overflow-x: auto; }}
 <li><b>F5, open.</b> Every joint is given material grade API 5L X80 and zero corrosion allowance; the base configuration marks the X80 strengths "Assumed" [S, C].</li>
 <li><b>F6, open.</b> The pound-to-kilogram factor is coded as 0.4536 instead of 0.45359237, which overstates masses by 0.0017 %; the measured branch also assumes the spreadsheet weights are in kip without a unit tag [S, N].</li>
 <li><b>F7, open.</b> <code>save_data</code> and <code>prepare_plots</code> join the result folder and file name without a separator, as the knowledge pack records [S, W].</li>
-<li><b>F8, open.</b> No input is range-checked: a zero or negative OD, WT or length passes to the arithmetic [S].</li>
+<li><b>F8, open.</b> PipeSizing checks positive, consistent main pipe dimensions. Joint length remains unchecked [S].</li>
 <li>NOT_EVALUATED: the stack-up tensions and stroke, tensioner and flexible-joint data, p-y selection, the spreadsheet reader, the OrcaFlex and Shear7 model builders and any comparison with a riser analysis or a code check. These need a public stack-up case and, for the builders, a licensed solver run.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>

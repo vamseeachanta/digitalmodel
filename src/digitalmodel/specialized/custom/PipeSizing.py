@@ -1,9 +1,12 @@
 import math
 
+from digitalmodel.common.validate import positive
+
 
 class PipeSizing:
     def __init__(self, cfg):
         self.cfg = cfg
+        self._derived = {}
         self.cfg["equivalent_pipe"] = {}
 
     def evaluate_pipe_system_properties(self):
@@ -16,28 +19,33 @@ class PipeSizing:
         self.system_properties()
 
     def pipe_properties(self, pipe_flag):
-        if self.cfg[pipe_flag]["Geometry"]["Nominal_ID"] == None:
-            self.cfg[pipe_flag]["Geometry"]["Nominal_ID"] = (
-                self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-                - 2 * self.cfg[pipe_flag]["Geometry"]["Design_WT"]
-            )
-
-        if self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] == None:
-            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] = (
-                self.cfg[pipe_flag]["Geometry"]["Nominal_ID"]
-                + 2 * self.cfg[pipe_flag]["Geometry"]["Design_WT"]
-            )
-
-        if self.cfg[pipe_flag]["Geometry"]["Design_WT"] == None:
-            self.cfg[pipe_flag]["Geometry"]["Design_WT"] = (
-                self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-                - self.cfg[pipe_flag]["Geometry"]["Nominal_ID"]
-            ) / 2
-
         self.pipe_section_properties(pipe_flag)
         self.get_fea_properties(pipe_flag)
 
     def pipe_section_properties(self, pipe_flag):
+        geometry = self.cfg[pipe_flag]["Geometry"]
+        keys = ("Nominal_OD", "Nominal_ID", "Design_WT")
+        missing = [key for key in keys if geometry.get(key) is None]
+        if len(missing) > 1:
+            raise ValueError("Pipe geometry needs at least two dimensions")
+        derived, previous = self._derived.get(pipe_flag, (None, None))
+        if missing:
+            derived = missing[0]
+        elif derived and geometry[derived] != previous:
+            derived = None
+        od, bore, wall = (None if key == derived else positive(key, geometry[key]) for key in keys)
+        if derived == "Nominal_OD":
+            od = positive(derived, bore + 2 * wall)
+        elif derived == "Nominal_ID":
+            bore = positive(derived, od - 2 * wall)
+        elif derived == "Design_WT":
+            wall = positive(derived, (od - bore) / 2)
+        elif not math.isclose(od - bore, 2 * wall):
+            raise ValueError("Nominal_OD - Nominal_ID must equal twice Design_WT")
+        if derived:
+            geometry[derived] = dict(zip(keys, (od, bore, wall)))[derived]
+        self._derived[pipe_flag] = (derived, geometry.get(derived))
+
         Ao = (math.pi / 4) * (self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] ** 2)
         Ai = (math.pi / 4) * (self.cfg[pipe_flag]["Geometry"]["Nominal_ID"] ** 2)
         Io = (math.pi / 64) * (self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] ** 4)

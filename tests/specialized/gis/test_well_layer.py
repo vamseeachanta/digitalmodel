@@ -310,3 +310,25 @@ class TestSummary:
         s = layer.summary()
         assert s["statuses"]["active"] == 6
         assert s["statuses"]["decommissioned"] == 1
+
+
+@pytest.fixture
+def utm_well():
+    # UTM zone 31N central meridian at the equator (500 km false easting).
+    return WellLayer(pd.DataFrame({"x": [500000], "y": [0], "name": ["A"]}),
+                     crs=CRSDefinition.utm_from_zone(31, "N"), lon_col="x", lat_col="y")
+
+
+def test_projected_proximity(utm_well):
+    result = utm_well.wells_within_radius(3, 0, 100)
+    assert result.data.x.tolist() == [500000]
+
+
+@pytest.mark.parametrize("format", ["geojson", "kml"])
+def test_export_geographic_coordinates(utm_well, tmp_path, format):
+    path = tmp_path / f"well.{format}"
+    getattr(utm_well, f"to_{format}")(path)
+    layer = getattr(FeatureLayer, f"from_{format}")(path)
+    assert layer.data.longitude.tolist() == pytest.approx([3])
+    assert layer.data.latitude.tolist() == pytest.approx([0])
+    assert utm_well.data.x.tolist() == [500000]

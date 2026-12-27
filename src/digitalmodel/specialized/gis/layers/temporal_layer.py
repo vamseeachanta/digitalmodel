@@ -193,6 +193,7 @@ class TemporalLayer(FeatureLayer):
                 time_col=self._time_col,
             )
 
+        before = before.reset_index(drop=True)
         idx = before.groupby(id_col)[self._time_col].idxmax()
         snapshot = before.loc[idx].reset_index(drop=True)
         return TemporalLayer(

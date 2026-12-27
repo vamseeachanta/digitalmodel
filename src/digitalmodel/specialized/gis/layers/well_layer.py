@@ -253,11 +253,9 @@ class WellLayer(FeatureLayer):
         WellLayer
             A new layer containing only wells within the specified radius.
         """
-        from digitalmodel.gis.core.spatial_query import SpatialQuery
-
         origin = GeoPoint(x=origin_lon, y=origin_lat)
         keep: list[bool] = []
-        for _, row in self._data.iterrows():
+        for _, row in self._geographic_data().iterrows():
             pt = GeoPoint(x=float(row[self._lon_col]), y=float(row[self._lat_col]))
             keep.append(origin.distance_to(pt) <= radius_m)
 

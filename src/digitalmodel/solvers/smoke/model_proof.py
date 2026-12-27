@@ -2,6 +2,12 @@
 import math
 import re
 
+UNITS = {"times": "s", "positions": "m", "line_arclength": "m",
+         "tensions": "kN", "buoy_rotation_2": "degrees"}
+FRAMES = {"positions": "global Cartesian; buoy origin",
+          "buoy_rotation_2": "global-axis orientation, not dynamic local pitch",
+          "sea_surface_z": "global elevation at buoy origin",
+          "line_arclength": "from End A"}
 HISTORIES = {"tension_end_a", "tension_end_b", "buoy_x", "buoy_z",
              "buoy_rotation_2", "sea_surface_z"}
 
@@ -11,6 +17,11 @@ def numeric(values, count=None):
         raise ValueError("missing or incomplete numeric array")
     if any(type(v) not in (int, float) or not math.isfinite(v) for v in values):
         raise ValueError("nonfinite or nonnumeric result")
+
+
+def check_arclength(grid):
+    if len(grid) < 2 or grid[0] != 0 or any(b <= a for a, b in zip(grid, grid[1:])):
+        raise ValueError("line arc lengths must increase from zero at End A")
 
 
 def validate_results(results):
@@ -25,6 +36,7 @@ def validate_results(results):
             numeric(values, 1001)
         static = results["static"]
         numeric(static["line_arclength"])
+        check_arclength(static["line_arclength"])
         if set(static["line_position"]) != set("XYZ"):
             raise ValueError("required static axes differ")
         for values in static["line_position"].values():
@@ -33,8 +45,8 @@ def validate_results(results):
             if set(static[key]) != set(labels):
                 raise ValueError("required static scalars differ")
             numeric(list(static[key].values()), len(labels))
-        if not results["units"] or not results["frames"]:
-            raise ValueError("units or frames missing")
+        if results["units"] != UNITS or results["frames"] != FRAMES:
+            raise ValueError("units or frames differ")
     except (KeyError, TypeError, AttributeError) as error:
         raise ValueError("incomplete result proof") from error
 

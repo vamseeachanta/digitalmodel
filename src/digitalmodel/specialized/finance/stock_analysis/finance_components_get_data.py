@@ -2,11 +2,8 @@ import datetime
 import json
 
 import pandas as pd
-import yfinance as yf
-from finvizfinance.quote import finvizfinance
-from yahoo_fin.stock_info import tickers_dow, tickers_nasdaq, tickers_sp500
 
-from common.finance_components_get_SEC_data import SECDataForm, SECDataTicker
+from .finance_components_get_SEC_data import SECDataForm, SECDataTicker
 
 sec_ticker = SECDataTicker()
 
@@ -39,7 +36,9 @@ class FinanceGetData():
         self.option_data = {}
 
     def valid_ticker(self, ticker=None):
-        return True
+        if not isinstance(ticker, str) or not ticker.strip():
+            return False
+        return not self.get_EOD_data_from_yfinance(ticker.strip()).empty
 
     def get_data(self, cfg=None):
         if cfg is not None:
@@ -48,7 +47,7 @@ class FinanceGetData():
         if not self.cfg['database']['data_exists']:
             self.get_stock_price_data()
             self.get_stats()
-            self.insider_df = self.get_insider_information()
+            self.insider_df = self.get_insider_information(self.company_info["stock_ticker"])
             self.get_ratings()
             self.get_options_data()
 
@@ -66,6 +65,7 @@ class FinanceGetData():
     def get_insider_information_from_finviz(self, stock_ticker):
         self.status['insider']['finviz'] = {}
         try:
+            from finvizfinance.quote import finvizfinance
             self.fv_ticker = finvizfinance(stock_ticker)
             insider_info_finviz = self.fv_ticker.TickerInsideTrader()
             current_year = datetime.datetime.now().year
@@ -138,6 +138,7 @@ class FinanceGetData():
         df.head()
 
     def get_data_from_yfinance(self, ticker=None):
+        import yfinance as yf
         self.stock_data_array = []
         period = self.cfg.get('period', '5y')
         for stock_info in self.cfg.stocks:
@@ -152,6 +153,7 @@ class FinanceGetData():
 
     def get_EOD_data_from_yfinance(self, ticker):
         period = self.cfg.get('period', '5y')
+        import yfinance as yf
         yf_ticker = yf.Ticker(str(ticker))
         company_info = yf_ticker.info
         df = yf_ticker.history(period=period)
@@ -171,8 +173,8 @@ class FinanceGetData():
             num_years = ((df.date.max() - df.date.min()).days / 365.25).__round__(1)
             start_time = df['date'].iloc[-1] + datetime.timedelta(days=-365)
             df_temp = df[df['date'] > start_time].copy()
-            fiftyTwoWeekLow = df_temp.close.max()
-            fiftyTwoWeekHigh = df_temp.close.min()
+            fiftyTwoWeekLow = df_temp.get("low", df_temp.close).min()
+            fiftyTwoWeekHigh = df_temp.get("high", df_temp.close).max()
         elif self.cfg['source'] == 'yfinance':
             num_years = ((df.index.max() - df.index.min()).days / 365.25).__round__(1)
             fiftyTwoWeekLow = self.yf_ticker.info['fiftyTwoWeekLow']
@@ -222,24 +224,27 @@ class FinanceGetData():
             self.stock_data_array.append(df)
 
     def get_sec_data(self, ticker):
-        sec_form4 = self.sec_form.get_sec_form_data(ticker, cfg_sec={})
+        sec_form4 = self.sec_form.get_sec_form_data(ticker, cfg_sec={"filing_type": "4"})
         sec_data = {'sec_form4': sec_form4}
         return sec_data
 
     def get_tickers_dow(self):
+        from yahoo_fin.stock_info import tickers_dow
         tickers = tickers_dow()
         return tickers
 
     def get_tickers_nasdaq(self):
+        from yahoo_fin.stock_info import tickers_nasdaq
         tickers = tickers_nasdaq()
         return tickers
 
     def get_tickers_sp500(self):
+        from yahoo_fin.stock_info import tickers_sp500
         tickers = tickers_sp500()
         return tickers
 
     def get_insider_information(self, ticker):
-        insider_info_finviz = self.get_insider_information_from_finviz()
+        insider_info_finviz = self.get_insider_information_from_finviz(ticker)
         sec_data = self.get_sec_data(ticker)
         sec_form4 = sec_data.get('sec_form4')
         if len(sec_form4) > 0:
@@ -311,6 +316,7 @@ class FinanceGetData():
         return sec_ticker_data
 
     def get_yf_institutions(self, ticker):
+        import yfinance as yf
         self.yf_ticker = yf.Ticker(str(ticker))
         institutional_holders = self.yf_ticker.get_institutional_holders()
         major_holders = self.yf_ticker.get_major_holders()

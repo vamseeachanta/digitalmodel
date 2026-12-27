@@ -1,7 +1,7 @@
 import datetime
 import pandas as pd
 
-from common.data import get_initials_from_name, transform_df_datetime_to_str
+from digitalmodel.infrastructure.utils.visualization.data_extraction import get_initials_from_name, transform_df_datetime_to_str
 
 
 class FinanceAnalysis():
@@ -237,25 +237,15 @@ class FinanceAnalysis():
         return [description, str(value) + " [{} mo.]".format(no_of_months_trend_above)]
 
     def get_200_moving_up_for_n_mo(self, df):
-        import datetime
-        df['200_day_diff'] = df['200_day_rolling'].diff(periods=1).values
-
-        no_of_months_trend_above = 0
-        half_months = 11
-        for no_of_half_months in range(1, half_months):
-            no_of_months_trend_above = 0.5 * (no_of_half_months - 1)
-            days_period = 0.5 * no_of_half_months * 30
-            start_time = df.Date.iloc[-1] + datetime.timedelta(days=-days_period)
-            if start_time > df.Date.iloc[0]:
-                df_temp = df[df.Date > start_time].copy()
-                if df_temp['200_day_diff'].min() > 0:
-                    no_of_months_trend_above = 0.5 * (no_of_half_months - 1)
-                else:
-                    break
-            else:
+        differences = df["200_day_rolling"].diff()
+        months = 0.0
+        for half_months in range(1, 11):
+            start = df.Date.iloc[-1] - datetime.timedelta(days=15 * half_months)
+            window = differences[df.Date > start]
+            if start < df.Date.iloc[0] or window.empty or window.isna().any() or not (window > 0).all():
                 break
-
-        return no_of_months_trend_above
+            months = half_months / 2
+        return months
 
     def check_if_50_day_above_150_and_200_moving(self, df):
         description = '50 day avg. Above 150 & 200 day avgs.'
@@ -331,68 +321,56 @@ class FinanceAnalysis():
         pass
 
     def get_return_on_investment(self):
-        import datetime
-        import statistics
-
-        import pandas as pd
-        import pytz
+        """Apply Tiingo split factors and reinvest cash on unadjusted prices."""
         self.df_returns_arrays = []
-
-        for stock_index in range(0, len(self.stock_data_array)):
-            df = self.stock_data_array[stock_index]
-            start_year = df.date.min().year + 1
-            end_year = df.date.max().year
-
-            if self.cfg.stocks[stock_index].__contains__(
-                    'purchase_date') and self.cfg.stocks[stock_index]['purchase_date'] is not None:
-                start_date = self.cfg.stocks[stock_index]['purchase_date']
+        for index, history in enumerate(self.stock_data_array):
+            stock = self.cfg.stocks[index]
+            dates = history.date
+            purchase = stock.get("purchase_date")
+            if purchase is None:
+                purchase = pd.Timestamp(year=dates.min().year + 1, month=1, day=2, tz=dates.dt.tz)
             else:
-                start_date = pytz.utc.localize(datetime.datetime(start_year, 1, 1))
-                purchase_date = start_date + datetime.timedelta(days=1)
-            if self.cfg.stocks[stock_index].__contains__(
-                    'initial_investment') and self.cfg.stocks[stock_index]['initial_investment'] is not None:
-                initial_investment = self.cfg.stocks[stock_index]['initial_investment']
-            else:
-                initial_investment = 1000
-            if self.cfg.stocks[stock_index].__contains__(
-                    'yearly_payment') and self.cfg.stocks[stock_index]['yearly_payment'] is not None:
-                yearly_payment = self.cfg.stocks[stock_index]['yearly_payment']
-            else:
-                yearly_payment = 1000
+                purchase = pd.Timestamp(purchase)
+                if purchase.tz is None:
+                    purchase = purchase.tz_localize(dates.dt.tz)
+                elif dates.dt.tz is None:
+                    purchase = purchase.tz_localize(None)
+            prices = history[dates >= purchase].sort_values("date").reset_index(drop=True)
+            if prices.empty:
+                raise ValueError("No prices on or after purchase_date")
 
-            df_temp = df[df.date >= purchase_date]
-            df_for_returns = pd.concat([df_temp.head(1), df_temp[df_temp.divCash > 0].copy(),
-                                        df.tail(1)],
-                                       ignore_index=True,
-                                       copy=True)
-            df_for_returns['value'] = 0
-            df_for_returns['no_of_shares'] = 0
-            df_for_returns['cash_value'] = 0
-
-            if self.cfg.stocks[stock_index].__contains__(
-                    'purchase_price') and self.cfg.stocks[stock_index]['purchase_price'] is not None:
-                purchase_price = self.cfg.stocks[stock_index]['purchase_price']
-            else:
-                purchase_price = statistics.mean([df_for_returns.loc[0, 'close'], df_for_returns.loc[0, 'open']])
-            no_of_shares_purchased = initial_investment / purchase_price
-
-            for row_index in range(0, len(df_for_returns)):
-                purchase_price = statistics.mean(
-                    [df_for_returns.loc[row_index, 'close'], df_for_returns.loc[row_index, 'open']])
-                if row_index == 0:
-                    df_for_returns.loc[row_index, 'no_of_shares'] = no_of_shares_purchased + df_for_returns.loc[
-                        row_index, 'divCash'] / purchase_price
-                else:
-                    df_for_returns.loc[row_index, 'no_of_shares'] = df_for_returns.loc[
-                                                                         row_index - 1, 'no_of_shares'] + \
-                                                                     df_for_returns.loc[
-                                                                         row_index, 'divCash'] / purchase_price
-                df_for_returns.loc[row_index, 'value'] = df_for_returns.loc[row_index, 'close'] * \
-                                                         df_for_returns.loc[row_index, 'no_of_shares']
-            self.df_returns_arrays.append(df_for_returns)
+            initial = stock.get("initial_investment")
+            annual = stock.get("yearly_payment")
+            initial = 1000 if initial is None else initial
+            annual = 1000 if annual is None else annual
+            first = prices.iloc[0]
+            price = stock.get("purchase_price")
+            shares = initial / (price if price is not None else (first.open + first.close) / 2)
+            # Invest each payment on the first available trading day on or
+            # after the anniversary, after events on shares already held.
+            payments = {}
+            for year in range(1, prices.date.iloc[-1].year - purchase.year + 1):
+                position = prices.date.searchsorted(purchase + pd.DateOffset(years=year))
+                if position < len(prices) and annual:
+                    payments[position] = payments.get(position, 0) + annual
+            events = {0: shares}
+            for i, row in enumerate(prices.itertuples(index=False)):
+                if i == 0:
+                    continue
+                factor = getattr(row, "splitFactor", 1)
+                if factor != 1 or row.divCash or i in payments:
+                    shares *= factor
+                    shares += (shares * row.divCash + payments.get(i, 0)) / ((row.open + row.close) / 2)
+                    events[i] = shares
+            events[len(prices) - 1] = shares
+            result = prices.loc[list(events)].reset_index(drop=True)
+            result["no_of_shares"] = list(events.values())
+            result["value"] = result.close * result.no_of_shares
+            result["cash_value"] = 0.0
+            self.df_returns_arrays.append(result)
 
     def filter_call_analysis_data(self, n, current_price):
-        from common.data import getClosestIntegerInList
+        from digitalmodel.infrastructure.utils.visualization.data_extraction import getClosestIntegerInList
         current_price = int(current_price)
         strike_prices = list(self.call_effective_value_df.strike.unique())
         strike_prices.sort()

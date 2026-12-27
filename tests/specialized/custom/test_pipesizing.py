@@ -323,14 +323,8 @@ class TestPipeSizingEdgeCases:
             }
         }
 
-        pipe_sizing = PipeSizing(config)
-        pipe_sizing.pipe_properties("Outer_Pipe")
-
-        # All calculated values should be zero for zero inputs
-        section_props = pipe_sizing.cfg["Outer_Pipe"]["section_properties"]["pipe"]
-        assert section_props["A"] == 0.0
-        assert section_props["I"] == 0.0
-        assert section_props["J"] == 0.0
+        with pytest.raises(ValueError):
+            PipeSizing(config).pipe_properties("Outer_Pipe")
 
     def test_negative_values_handling(self):
         """Test handling of negative input values."""
@@ -357,12 +351,8 @@ class TestPipeSizingEdgeCases:
             }
         }
 
-        pipe_sizing = PipeSizing(config)
-        # Should not raise exception but will produce mathematically consistent results
-        pipe_sizing.pipe_properties("Outer_Pipe")
-
-        # Verify calculations proceed without error
-        assert "section_properties" in pipe_sizing.cfg["Outer_Pipe"]
+        with pytest.raises(ValueError):
+            PipeSizing(config).pipe_properties("Outer_Pipe")
 
     def test_extremely_large_values(self):
         """Test handling of extremely large diameter values."""
@@ -1196,3 +1186,22 @@ TestPipeSizingPerformance = pytest.mark.benchmark(TestPipeSizingPerformance)
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "--tb=short"])
+
+
+def test_recompute_derived_bore():
+    geometry = {"Nominal_OD": 10, "Nominal_ID": None, "Design_WT": 0.5}
+    pipe = PipeSizing({"Outer_Pipe": {"Geometry": geometry}})
+    with patch.object(pipe, "get_fea_properties"):
+        pipe.pipe_properties("Outer_Pipe")
+        geometry["Design_WT"] = 0.25
+        pipe.pipe_properties("Outer_Pipe")
+    area = pipe.cfg["Outer_Pipe"]["section_properties"]["pipe"]["A"]
+    assert area == pytest.approx(math.pi * (100 - 9.5**2) / 4)
+
+
+@pytest.mark.parametrize("bore,wall", [(None, 6), (9, 0.25), (8, True), (9, math.inf), (9, math.nan)])
+def test_invalid_section(bore, wall):
+    geometry = {"Nominal_OD": 10, "Nominal_ID": bore, "Design_WT": wall}
+    pipe = PipeSizing({"Outer_Pipe": {"Geometry": geometry}})
+    with patch.object(pipe, "get_fea_properties"), pytest.raises((TypeError, ValueError)):
+        pipe.pipe_properties("Outer_Pipe")
