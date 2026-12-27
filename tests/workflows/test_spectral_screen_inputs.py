@@ -76,6 +76,35 @@ def test_failed_summary_preserves_pair(stress, tmp_path, monkeypatch, existing):
     assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
+
+def test_failed_restore_keeps_previous_detail(stress, tmp_path, monkeypatch):
+    fatigue.router(dict(spectral_fatigue=stress))
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    (old_detail,) = [p for p in before if not p.endswith("_summary.csv")]
+    stress["sn_curve"]["log_intercept"] = 13
+    replace = os.replace
+    published = []
+
+    def locked(src, dst):
+        # The summary is held open, and the new detail is opened for reading
+        # as soon as it is published, so restoring it fails too.
+        if Path(dst) == tmp_path / old_detail:
+            if published:
+                raise PermissionError("locked detail")
+            published.append(dst)
+        elif Path(dst).parent == tmp_path and Path(dst).name.endswith("_summary.csv"):
+            raise PermissionError("locked summary")
+        return replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", locked)
+    with pytest.raises(OSError, match="previous detail CSV kept at") as raised:
+        fatigue.router(dict(spectral_fatigue=stress))
+    (backup,) = tmp_path.glob(f".{old_detail}.*.previous")
+    assert str(backup) in str(raised.value)
+    assert backup.read_bytes() == before[old_detail]
+    assert (tmp_path / old_detail).read_bytes() != before[old_detail]
+
+
 @pytest.fixture
 def vessel(tmp_path):
     return dict(output_dir=tmp_path, required_operability_pct=90,
