@@ -362,3 +362,37 @@ def test_restore_script_end_to_end_with_a_stub_run(tmp_path: Path) -> None:
     done = subprocess.run(args[:-1] + ["r2"], env=env, capture_output=True, text=True)
     assert done.returncode == 1 and "template differs" in done.stderr
     assert not (tmp_path / "out" / "r2").exists()
+
+
+def test_restore_spread_uses_shared_relative_error_operator_9146(store: Path, tmp_path: Path) -> None:
+    """#9146: the restore spread goes through the shared relative_error operator.
+
+    The caller's 2.5 % becomes the fraction limit 2.5 / 100 = 1/40, inclusive.
+    """
+    row = _row(store)
+    res = compare_restore(row, _restored(tmp_path, total_x=-16.0), quantity=QTY, spread_pct=2.5,
+                          spread_source="programme section 1.2", machine_class="B")
+    record = res.checks["criterion"]
+    assert record["status"] == "PASS"
+    assert record["unit"] == "1"
+    assert record["criterion"]["operator"] == "relative_error"
+    assert record["criterion"]["comparator"] == "<="
+    assert record["criterion"]["limit"] == {"value": "1/40", "unit": "1"}
+    assert record["criterion"]["source"] == "programme section 1.2"
+    assert record["value"]["value"] == "-16.0"
+    assert res.checks["difference_pct"] == pytest.approx(0.80403, abs=5e-5)
+
+
+def test_restore_spread_equal_in_written_decimals_agrees_9146(store: Path, tmp_path: Path) -> None:
+    """#9146: |10.3 - 10.0| / 10.0 = 3 % exactly as written, within an inclusive 3 %.
+
+    Binary floats give 3.000000000000007 % > 3 %; the shared operator compares
+    the written decimals, so the inclusive check passes.
+    """
+    row = copy.deepcopy(_row(store))
+    row["result_summary"]["forces"]["components"]["total_x"]["mean"] = 10.0
+    res = compare_restore(row, _restored(tmp_path, total_x=10.3), quantity=QTY, spread_pct=3,
+                          spread_source="stated", machine_class="B")
+    assert res.agrees, res.message()
+    assert res.checks["difference_pct"] == 3.0
+    assert res.checks["criterion"]["status"] == "PASS"
