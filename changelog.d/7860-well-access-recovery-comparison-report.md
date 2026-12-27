@@ -1,0 +1,1 @@
+- The well_access module report revision G checks `recovery_comparison.compare_recovery` against hand calculation H6 on four synthetic fields in two plays: oil per well, recovery factor, the pooled within-play dry/subsea ratio 9/7 and the confounding caveat (part of F5, #7860). The manifest digests are rebound; no earlier reported value changes.

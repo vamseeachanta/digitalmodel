@@ -156,8 +156,8 @@ Anode counts are for the combined 4-RBS group; governing case drives the total.
 **Reproduction note (this branch, `DNV_RP_B401_offshore` route, edition "2017", cfg below):**
 the route represents the two CAT III seawater-exposed zones (410.1 m² with contingency) at
 >300 m in the arctic climate band (3.9 °C); the insulation-coated piping and jumper have no
-coating category in the route and are omitted. The values come from DNV-RP-B401 Tables 10-1 /
-10-2 / 10-4 as of #2207: current densities 0.220 / 0.110 / 0.170 A/m² and breakdown factors
+coating category in the route and are omitted. The values come from DNV-RP-B401 Tables A-1 /
+A-2 / A-4 as of #2207: current densities 0.220 / 0.110 / 0.170 A/m² and breakdown factors
 f_ci / f_cm / f_cf = 0.020 / 0.128 / 0.236 at 27 yr, identical to the tabulated source values.
 The code returns a total initial / mean / final current of 1.804 / 5.774 / 16.453 A (source
 9.290 A total design current, which also carries the omitted insulated and bare areas), a net
