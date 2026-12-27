@@ -61,7 +61,7 @@ def _field_total(
         _validate_number("start_day", well.start_day)
         # Avoid subtracting a large start day from an already negative time.
         # The scalar functions validate inactive profiles before returning zero.
-        elapsed = time_days if time_days < 0 else time_days - well.start_day
+        elapsed = time_days if time_days < 0 else float(time_days) - float(well.start_day)
         contributions.append(scalar(elapsed, **_parameters(well)))
     return math.fsum(contributions)
 
@@ -112,8 +112,8 @@ def estimated_ultimate_recovery(
         volumes = []
         for well in wells:
             _validate_number("start_day", well.start_day)
-            peak = well.plateau_rate_bbl_per_day
             rate_at_time(0, **_parameters(well))  # validate before extrapolation
+            peak = float(well.plateau_rate_bbl_per_day)
             tail = arps_cumulative(
                 peak,
                 well.decline_rate_per_day,
@@ -122,7 +122,7 @@ def estimated_ultimate_recovery(
                 well.economic_limit_bbl_per_day,
             )
             volumes.append(
-                peak * (well.ramp_duration_days / 2 + well.plateau_duration_days) + tail
+                peak * (float(well.ramp_duration_days) / 2 + float(well.plateau_duration_days)) + tail
             )
         total = math.fsum(volumes)
     if not math.isfinite(total):
@@ -150,7 +150,7 @@ def optimize_plateau(
         eur = estimated_ultimate_recovery([candidate], end_day=end_day)
         if (
             end_day is not None
-            and candidate.start_day + candidate.ramp_duration_days >= end_day
+            and float(candidate.start_day) + float(candidate.ramp_duration_days) >= float(end_day)
         ):
             continue
         key = (candidate.plateau_rate_bbl_per_day, eur)

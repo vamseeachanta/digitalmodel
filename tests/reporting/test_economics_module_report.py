@@ -2,7 +2,7 @@
 # Licensed under the MIT License. See LICENSE file for details.
 
 """Hand-calculation oracle and delivery-integrity checks for the economics
-module report (#8241). Expected values are the closed forms H1 to H14 of the
+module report (#8241). Expected values are the closed forms H1 to H16 of the
 report, section 5, never builder output."""
 
 import hashlib
@@ -60,6 +60,34 @@ def assert_oracle(data):
     assert_lng_oracle(data["lng"])
     assert_export_oracle(data["export"])
     assert_ppa_oracle(data["ppa"])
+    assert_tech_oracle(data["tech"])
+
+
+def assert_tech_oracle(case):
+    s = case["screen"]
+    c = s["components_usd_per_mwh"]
+    # H15. Zero rate: CRF = 1 / 20; E = 8760 x 0.5 / 1000 = 4.38; fuel 7.5 x 4.
+    close(s["capital_recovery_factor"], 1 / 20)
+    close(s["annual_energy_mwh_per_kw"], 4.38)
+    close(case["fuel_usd_per_mwh"], 30.0)
+    close(c["capital"], 60.0 / 4.38)
+    close(c["fixed_om"], 27.6 / 4.38)
+    close(c["capital"] + c["fixed_om"], 20.0)
+    close(s["lcoe_usd_per_mwh"], 53.0)
+    # H16. CF 0.25 and 1.0: 87.6 / 2.19 + 33 and 87.6 / 8.76 + 33; WACC 10 % over 20 years.
+    cf = [r["lcoe_usd_per_mwh"] for r in s["sensitivity"]["capacity_factor"]]
+    close(cf[0], 73.0)
+    close(cf[1], 53.0)
+    close(cf[2], 43.0)
+    g = 1.1 ** 20
+    crf = 0.1 * g / (g - 1)
+    rates = [r["lcoe_usd_per_mwh"] for r in s["sensitivity"]["wacc"]]
+    close(rates[0], 53.0)
+    close(rates[1], 53.0)
+    close(rates[2], (1200 * crf + 27.6) / 4.38 + 33.0)
+    close(s["lcoe_band_usd_per_mwh"]["low"], 43.0)
+    close(s["lcoe_band_usd_per_mwh"]["high"], 73.0)
+    assert s["cost_basis"] == "not established" and s["trl"] == 6
 
 
 def assert_ppa_oracle(case):
@@ -184,6 +212,13 @@ def test_wrong_ppa_value_fails_oracle():
         assert_ppa_oracle(data["ppa"])
 
 
+def test_wrong_tech_value_fails_oracle():
+    data = builder().calculate()
+    data["tech"]["screen"]["lcoe_usd_per_mwh"] = 23.0  # capital over E without fuel and variable O&M
+    with pytest.raises(AssertionError):
+        assert_tech_oracle(data["tech"])
+
+
 def test_wrong_lng_value_fails_oracle():
     data = builder().calculate()
     data["lng"]["scale_exponent"] = 0.8
@@ -225,22 +260,24 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision C" in text and "NO_RECOVERY_IN_TERM" in text
     assert "margin of -0.100 USD/MMBtu" in text and "1.625 years" in text
     assert "NumPy Financial v1.0.0" in text
-    assert json.loads((REPORT / "changes.json").read_text())[-1]["revision"] == "F"
+    assert json.loads((REPORT / "changes.json").read_text())[-1]["revision"] == "H"
     assert "[H11]" in text and "742.196 to 1347.354 USD/tpa" in text
     assert "[H14]" in text and "<b>F9, fixed.</b>" in text and "41.905 USD/MWh" in text
     assert "<b>F3, fixed.</b>" in text and "<b>F3, open.</b>" not in text
+    assert "<b>F4, fixed in revision H.</b>" in text and "<b>F4, open.</b>" not in text
+    assert "π × 0.1 × 1.11 × 24 = 8.369 m³" in text and "8.294 m³" in text
 
 
 def test_report_names_every_package_module():
-    words = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
+    words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
     modules = sorted(p.stem for p in (ROOT / "src/digitalmodel/economics").glob("*.py") if p.stem != "__init__")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert f"holds {words[len(modules)]} modules" in text
-    assert f"the other {words[len(modules) - 4]} modules" in text
+    # Revisions A, B, C, F and G review five modules; one screen is left.
+    assert f"the other {words[len(modules) - 5]} module of the package" in text
     for name in modules:
         assert f"<code>{name}</code>" in text, name
-    assert ("<code>energy_tech_screen</code> and <code>interconnection_queue_screen</code> "
-            "are under issue #8068") in text
+    assert "<code>interconnection_queue_screen</code> is under issue #8068" in text
 
 
 def test_module_list_drift_refuses_build(tmp_path, monkeypatch):
