@@ -80,10 +80,10 @@ a push fraction.
 | `berthing_energy` | Positive `displacement_t` mass, nonnegative normal `approach_speed_m_s`; `fender_rated_energy_kj` and mass/eccentricity/softness coefficients unchecked; defaults exist | `BerthingEnergyResult`; utilization is required/rated energy, infinite for nonpositive rating; adequacy compares utilization to unity | [src/digitalmodel/tug/fendering.py:L114-L178] |
 | `GirtingResult` | Required fields; no checks | `towline_force_t`, `tow_point_lever_m`, optional `equilibrium_heel_deg`, `deck_edge_angle_deg`, optional `margin_deg`, `critical_towline_t`, `girting_safe` | [src/digitalmodel/tug/stability_girting.py:L32-L44] |
 | `heeling_arm_curve` | Nonnegative force and lever, positive displacement, optional heel angles | List of `(heel_deg, heeling_arm_m)` pairs; omitted angles select the encoded sampling grid | [src/digitalmodel/tug/stability_girting.py:L47-L78] |
-| `critical_towline_force` | At least two finite GZ pairs in increasing heel order, positive lever, displacement and deck-edge angle | Maximum transverse force in tf from GZ divided by the cosine at each knot and at the interpolated deck edge, scaled by displacement over lever | [src/digitalmodel/tug/stability_girting.py:L96-L164] |
-| `assess_girting` | Same curve and geometry as critical_towline_force, with nonnegative transverse load | `GirtingResult`; missing equilibrium sets heel/margin to `None`; `girting_safe` needs positive margin and force strictly below computed critical force | [src/digitalmodel/tug/stability_girting.py:L167-L220] |
-| `angle_of_vanishing_stability` | Nonempty `gz_curve` of finite (heel, GZ) pairs with strictly increasing heels, refused otherwise (#5364); sign convention unchecked | Degrees at the first nonpositive GZ after the first heel, interpolated from a positive point or the previous heel if GZ was not positive; otherwise returns last sampled angle, which does not establish an actual zero crossing | [src/digitalmodel/tug/stability_girting.py:L223-L246] |
-| `is_self_righting` | `gz_curve` as above; `threshold_deg` in (0, 180], default is an encoded assumption | Boolean comparing the previous function's returned angle with threshold; no independent self-righting qualification | [src/digitalmodel/tug/stability_girting.py:L249-L260] |
+| `critical_towline_force` | At least two finite GZ pairs in increasing heel order, first heel <= 0 and last > 0, upright GZ <= 0 (negative, opposite-side heels ignored), positive lever, displacement and deck-edge angle | Maximum transverse force in tf from GZ divided by the cosine at each knot and at the interpolated deck edge, scaled by displacement over lever | [src/digitalmodel/tug/stability_girting.py:L96-L182] |
+| `assess_girting` | Same curve and geometry as critical_towline_force, with nonnegative transverse load | `GirtingResult`; missing equilibrium sets heel/margin to `None`; `girting_safe` needs positive margin and force strictly below computed critical force | [src/digitalmodel/tug/stability_girting.py:L184-L239] |
+| `angle_of_vanishing_stability` | Nonempty `gz_curve` of finite (heel, GZ) pairs with strictly increasing heels, refused otherwise (#5364); sign convention unchecked | Degrees at the first nonpositive GZ after the first heel, interpolated from a positive point or the previous heel if GZ was not positive; otherwise returns last sampled angle, which does not establish an actual zero crossing | [src/digitalmodel/tug/stability_girting.py:L242-L265] |
+| `is_self_righting` | `gz_curve` as above; `threshold_deg` in (0, 180], default is an encoded assumption | Boolean comparing the previous function's returned angle with threshold; no independent self-righting qualification | [src/digitalmodel/tug/stability_girting.py:L268-L279] |
 | `TowlineLoadResult` | Required fields; no checks | `static_load_t`, `dynamic_factor`, `design_load_t`, `society`, `safety_factor`, `required_mbl_t`, optional `selected_mbl_t`, optional `adequate`, `rule` (rule, edition and clause) | [src/digitalmodel/tug/towline.py:L72-L84] |
 | `speed_amplification_factor` | Nonnegative speed and exponent, positive reference speed and finite cap of at least one | Dimensionless float from upper/lower clipping of speed-ratio power; section 4 demonstrates synthetic parameters only | [src/digitalmodel/tug/towline.py:L87-L128] |
 | `towline_load` | Finite positive `bollard_pull_t` and optional `selected_mbl_t`, finite `dynamic_factor` at least unity; booleans, text and `None` refused (#6399); case-normalized `society` must be a `TOWLINE_RULES` key (`DNV`, `DNV-2010`, `ABS`); `LR` raises `ValueError` | `TowlineLoadResult`; the cited class factor, read at the bollard pull, multiplies design load; absent selection returns `None` for adequacy | [src/digitalmodel/tug/towline.py:L131-L205] |
@@ -148,7 +148,7 @@ The implementation routes are:
 - Girting uses bisection to find the first rising intersection of linear
   GZ segments with the cosine heeling arm. A pass needs positive heel
   margin and a load below the critical force.
-  [src/digitalmodel/tug/stability_girting.py:L96-L220]
+  [src/digitalmodel/tug/stability_girting.py:L96-L239]
 - Fender height is a grid search over mean vertical overlap; berthing energy
   is a coefficient-weighted kinetic-energy screen.
   [src/digitalmodel/tug/fendering.py:L62-L178]
@@ -254,12 +254,12 @@ these negative tests. This is inventory consistency, not equation verification.
 - Girting needs ordered, nonempty, physically qualified GZ samples. The critical
   load depends on sampled bounds and interpolation; equality at the deck edge
   has no positive margin. A last-sample angle returned without a crossing is
-  not evidence of self-righting. [src/digitalmodel/tug/stability_girting.py:L96-L260]
+  not evidence of self-righting. [src/digitalmodel/tug/stability_girting.py:L96-L279]
 - `None` for absent selected MBL or missing equilibrium is not a measured zero.
   Nonpositive fender rating yields infinite utilization. Dataclass construction
   alone establishes no domain validity.
   [src/digitalmodel/tug/towline.py:L181-L199]
-  [src/digitalmodel/tug/stability_girting.py:L198-L220]
+  [src/digitalmodel/tug/stability_girting.py:L217-L239]
   [src/digitalmodel/tug/fendering.py:L165-L178]
 - Battery sizing omits efficiencies, reserve, degradation and transient response.
   Fuel comparisons omit lifecycle accounting; negative or nonfinite SFOC/NOx
