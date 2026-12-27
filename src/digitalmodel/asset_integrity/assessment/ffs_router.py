@@ -42,9 +42,14 @@ from localised loss patterns.  Engineers may override via ``force_type``
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
+import numpy as np
 import pandas as pd
+
+from digitalmodel.common import validate
+from .grid_parser import GridParser
 
 if TYPE_CHECKING:
     from .pitting import PitFieldCharacterization
@@ -69,6 +74,63 @@ _ISOLATED_REFERENCE = "API 579-1/ASME FFS-1 (2021) Para. 6.2.5.1(f)"
 
 _VALID_FORCE_TYPES = {"GML", "LML", "PITTING"}
 _PART = {"GML": "Part 4", "LML": "Part 5", "PITTING": "Part 6"}
+
+
+def _wall_threshold(nominal: float, fraction: float) -> float:
+    """Multiply decimal inputs before rounding once to the grid's float precision.
+
+    0.400 × 0.90 is 0.360, where the float product is 0.36000000000000004,
+    and 0.1 × 0.9 is 0.09, where the float product is 0.09000000000000001.
+    Domain: ``nominal`` real, finite and positive; ``fraction`` in (0, 1].
+    """
+    nominal = validate.positive("nominal_wt_in", nominal)
+    fraction = validate.in_range("cutoff fraction", fraction, 0.0, 1.0, low_inclusive=False)
+    return float(Decimal(str(nominal)) * Decimal(str(fraction)))
+
+
+def below_threshold(values, threshold: float) -> np.ndarray:
+    """True where a measured cell is strictly below ``threshold``; NaN is never below.
+
+    Domain: ``values`` finite real readings, NaN (or None, pd.NA) for an
+    unmeasured cell; booleans, text, complex and time values are refused.
+    ``threshold`` real, finite and positive.
+    """
+    threshold = validate.positive("threshold", threshold)
+    if np.ma.isMaskedArray(values):
+        values = validate.finite_values("grid readings", values)  # refuses a masked entry
+    raw = np.asarray(values, dtype=object if isinstance(values, (list, tuple)) else None)
+    validate.finite_values("grid readings", raw[~pd.isna(raw)])
+    arr = raw.astype(float)
+    return ~np.isnan(arr) & (arr < threshold)
+
+
+def below_wall_cutoff(values, nominal: float, fraction: float) -> np.ndarray:
+    """The one cutoff rule for degraded, flaw, pit, background and profile cells.
+
+    A measured cell is below the cutoff when it is strictly under the decimal
+    product ``fraction`` × ``nominal`` (:func:`_wall_threshold`): exactly 10 %
+    loss is not degraded, and the next float below it is. The router, the
+    three Level 2 flaw masks, the pit field, the pitting background and the
+    sufficiency profile all use it, so one reading cannot be degraded for one
+    and sound for another. No 1e-9 tolerance is applied: it would move the
+    flaw-extent jump in the local-loss life search off the threshold itself
+    (``tests/asset_integrity/test_local_loss_life.py`` pins it at 0.9 in).
+    """
+    return below_threshold(values, _wall_threshold(nominal, fraction))
+
+
+def _check_cell_types(grid) -> None:
+    """Preserve missing cells and catch booleans before a mixed list casts to float."""
+    raw = np.asarray(grid, dtype=object if isinstance(grid, (list, tuple)) else None)
+    if raw.dtype.kind not in "iuf":
+        validate.finite_values("grid readings", raw[~pd.isna(raw)])
+
+
+def _validate_grid(grid_df, *, require_measured=True) -> int:
+    if not isinstance(grid_df, pd.DataFrame) or grid_df.empty:
+        raise ValueError("Thickness grid must be a non-empty DataFrame.")
+    _check_cell_types(grid_df)
+    return GridParser.validate_readings(grid_df, require_measured=require_measured)
 
 
 class FFSRouter:
@@ -96,7 +158,8 @@ class FFSRouter:
         Returns:
             dict with keys:
                 assessment_type (str): ``'GML'``, ``'LML'`` or ``'PITTING'``
-                degraded_fraction (float): fraction of cells below threshold
+                degraded_fraction (float): fraction of measured cells below
+                    threshold, NaN for an override without any measurements
                 nominal_od_in (float): echoed input
                 nominal_wt_in (float): echoed input
                 auto_classified (bool): True when heuristic was used
@@ -110,7 +173,13 @@ class FFSRouter:
             ValueError: If force_type is not ``'GML'``, ``'LML'``,
                 ``'PITTING'``, or None.
         """
+        nominal_od_in = validate.positive("nominal_od_in", nominal_od_in)
+        nominal_wt_in = validate.positive("nominal_wt_in", nominal_wt_in)
+        if nominal_od_in <= 2 * nominal_wt_in:
+            raise ValueError("nominal_od_in must exceed twice nominal_wt_in")
         if force_type is not None:
+            if not isinstance(force_type, str):
+                raise ValueError("force_type must be GML, LML, PITTING or None")
             _normalised = force_type.upper().strip()
             if _normalised not in _VALID_FORCE_TYPES:
                 raise ValueError(
@@ -118,7 +187,7 @@ class FFSRouter:
                     f"Choose from: {sorted(_VALID_FORCE_TYPES)} or None."
                 )
             degraded_fraction = FFSRouter._compute_degraded_fraction(
-                grid_df, nominal_wt_in
+                grid_df, nominal_wt_in, require_measured=False
             )
             return {
                 "assessment_type": _normalised,
@@ -219,12 +288,29 @@ class FFSRouter:
 
     @staticmethod
     def _compute_degraded_fraction(
-        grid_df: pd.DataFrame, nominal_wt_in: float
+        grid_df: pd.DataFrame, nominal_wt_in: float, *, require_measured: bool = True
     ) -> float:
         """Return the fraction of cells that have lost more than threshold WT."""
-        threshold = nominal_wt_in * (1.0 - _DEGRADED_FRACTION_OF_NOMINAL)
-        total_cells = grid_df.count().sum()
+        total_cells = _validate_grid(grid_df, require_measured=require_measured)
         if total_cells == 0:
-            return 0.0
-        degraded_cells = (grid_df < threshold).sum().sum()
+            # An explicit route still permits an unevaluated assessment.
+            return float("nan")
+        values = grid_df.to_numpy(dtype=float)
+        degraded_cells = below_wall_cutoff(
+            values, nominal_wt_in, 1.0 - _DEGRADED_FRACTION_OF_NOMINAL).sum()
         return float(degraded_cells) / float(total_cells)
+
+
+def routing_basis_or_unavailable(grid_df, nominal_od_in, nominal_wt_in) -> dict:
+    """The automatic routing basis, or an unavailable basis for a grid without readings.
+
+    Automatic classification still refuses an unmeasured grid; a caller that
+    has already produced unevaluated screens reports the route as unavailable.
+    """
+    if _validate_grid(grid_df, require_measured=False):
+        return FFSRouter.classify(grid_df, nominal_od_in, nominal_wt_in)["routing_basis"]
+    validate.positive("nominal_od_in", nominal_od_in)
+    validate.positive("nominal_wt_in", nominal_wt_in)
+    return {"rule": "NO_MEASUREMENTS", "part": None,
+            "reason": "Routing unavailable: the grid has no measured cell.",
+            "reference": None}

@@ -11,8 +11,12 @@ from __future__ import annotations
 import math
 from html import escape
 
+from digitalmodel.common import validate
 from digitalmodel.wind.mooring import KNOT
 from digitalmodel.wind.sources import positive_number
+
+#: Both knot definitions of the package: exact (benchmarks.KNOT) and rounded (mooring.KNOT).
+KNOTS = (1852.0 / 3600.0, KNOT)
 
 INK, MUTED, GRID = "#1b1b1b", "#5a5a5a", "#d9dee5"
 PERIOD_COLOURS = {"1 h": "#0072B2", "10 min": "#009E73", "1 min": "#CC79A7", "30 s": "#D55E00", "3 s": "#E69F00"}
@@ -271,12 +275,26 @@ def time_trace(speed, rows, dt=0.5, zoom=(900.0, 1400.0)):
 
 
 def mixup_figure(cases, speed_kn=None, dt=0.5, window=(900.0, 1500.0)):
-    """The same number read on two periods, drawn as the two storms it implies."""
-    dt = positive_number(dt, "dt")
-    quoted = cases[1]["U0_m_s"]
-    if speed_kn is not None and not math.isclose(speed_kn * KNOT, quoted):
-        raise ValueError("speed_kn disagrees with the quoted speed")
-    speed_kn = f"{quoted / KNOT:g}"
+    """The same number read on two periods, drawn as the two storms it implies.
+
+    Accepted inputs (``digitalmodel.common.validate``): ``dt`` and, if given,
+    ``speed_kn`` finite real scalars above zero; booleans, NaN, None, time
+    values, complex numbers and text are refused. ``speed_kn`` must give the
+    quoted speed of ``cases`` in either knot of the package, the exact
+    1852/3600 m/s (``benchmarks.KNOT``) or the rounded 0.514444 m/s
+    (``mooring.KNOT``), within a relative 1e-9. The two differ by 8.6e-7, so
+    a single tolerance would have to admit a wrong speed of that size.
+    """
+    dt = validate.positive("dt", dt)
+    quoted = validate.positive("quoted speed", cases[1]["U0_m_s"])
+    if speed_kn is None:
+        label = f"{quoted / KNOT:g}"
+    else:
+        speed_kn = validate.positive("speed_kn", speed_kn)
+        if not any(math.isclose(speed_kn * knot, quoted, rel_tol=1e-9) for knot in KNOTS):
+            raise ValueError("speed_kn disagrees with the quoted speed")
+        label = f"{speed_kn:g}"
+    speed_kn = label
     out = _open("mixup", 1160, 500, f"{speed_kn} kn read as a 30 s mean and as a one-hour mean: two different storms (m/s at 10 m)")
     out.append(_text(15, 46, "Synthetic records: NPD (Froya) spectrum, seed 0 for both, so the gusts line up. Simulated, not measured.", "s"))
     left, right, top, bottom, lo, hi = 70, 880, 70, 430, 10.0, 50.0
