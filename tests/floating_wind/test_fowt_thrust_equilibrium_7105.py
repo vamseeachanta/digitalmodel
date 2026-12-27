@@ -5,7 +5,7 @@ H = 1.0 MN and V = 0.5 MN with the hull at the origin) and pushes the hull in
 surge only (``free=(0,)``) with a thrust of 200 kN along +x. The comparator
 solves the surge balance independently: each line's (H, V) comes from a
 bisection inversion of the grounded elastic catenary written here (Jonkman
-2007, NREL/TP-500-41958, Sec. 4.2, zero seabed friction), and the offset x
+2007, NREL/TP-500-41958, Sec. 2.5, zero seabed friction), and the offset x
 from a bisection on
 
     T + sum_i H_i(x) u_i,x(x) = 0,
@@ -161,6 +161,11 @@ def test_h26_small_thrust_matches_surge_stiffness():
 
 
 @pytest.mark.parametrize("hub", [
+    np.ma.masked_all(3),
+    np.array([0, 0, 100], dtype="timedelta64[s]"),
+    pytest.param(np.array([0, 0, np.finfo(np.longdouble).max], dtype=np.longdouble),
+                 marks=pytest.mark.skipif(np.finfo(np.longdouble).max == np.finfo(float).max,
+                                          reason="longdouble has no extra range")),
     np.array([math.nan, 0.0, 100.0]),
     np.array([0.0, 0.0, math.inf]),
     [0.0, 0.0, True],

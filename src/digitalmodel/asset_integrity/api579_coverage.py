@@ -9,7 +9,7 @@ The contents establish clause locations only. No normative equations, limits,
 material properties or applicability rules are implemented here.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, MutableMapping
 import json
 from pathlib import Path
 
@@ -86,6 +86,8 @@ def assess_coverage(*, part: int, level: int = 1, evidence: Mapping | None = Non
 
 def router(cfg: dict) -> dict:
     """Attach batch intake results to an engine configuration without file writes."""
+    if not isinstance(cfg, MutableMapping):
+        raise ValueError("cfg must be a mutable mapping")
     requests = cfg.get("coverage_requests")
     if not isinstance(requests, list) or not requests:
         raise ValueError("coverage_requests must be a nonempty list")

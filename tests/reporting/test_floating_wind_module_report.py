@@ -195,18 +195,18 @@ def hand_tlp(n=4, d=10.0, r=30.0, t=25.0, hp=6.0, vp=8000.0, steel=3000.0, nt=4,
     kb = (vp * hp / 2 + v_col * (hp + (t - hp) / 2)) / vol
     top = rna + tower
     top_cg = t + (rna * hub + tower * 0.5 * (base + hub)) / top
-    ballast = disp - steel - top
-    z = ((steel, 0.45 * t), (ballast, 0.05 * t), (top, top_cg))
-    kg = sum(m * h for m, h in z) / disp
-    kyy = 0.45 * 2 * r
-    i55 = sum(m * (h - kg) ** 2 for m, h in z) + disp * kyy**2
+    mass = steel + top
+    kg = (steel * 0.45 * t + top * top_cg) / mass
+    vertical = steel * top / mass * (top_cg - 0.45 * t)**2
+    i55 = vertical + mass * (0.9 * r)**2
     k = nt * ea / length
     light = (steel + top) * 1000.0 * 1.3
-    return {"displacement_t": disp, "ballast_mass_t": ballast, "waterplane_area_m2": n * a_col,
+    return {"displacement_t": disp, "ballast_mass_t": 0, "waterplane_area_m2": n * a_col,
+            "tendon_pretension_kN": (disp - mass) * 9.80665,
             "KB_m": kb, "BM_m": i_wp / vol, "KG_m": kg, "GM_m": kb + i_wp / vol - kg,
             "heave_natural_period_s": 2 * math.pi * math.sqrt(light / k),
-            "pitch_natural_period_s": 2 * math.pi * math.sqrt(light * kyy**2 / (k * r**2 / 2)),
-            "pitch_radius_gyration_m": math.sqrt(i55 / disp)}
+            "pitch_natural_period_s": 2 * math.pi * math.sqrt(1300 * i55 / (k * r**2 / 2)),
+            "pitch_radius_gyration_m": math.sqrt(i55 / mass)}
 
 
 def assert_revision_e(data):
@@ -246,11 +246,12 @@ def hand_barge(length=60.0, beam=50.0, t=10.0, cb=0.95, cwp=1.0, steel=3000.0, c
     z = ((steel, 0.50 * t), (ballast, 0.05 * t), (top, top_cg))
     kg = sum(m * h for m, h in z) / disp
     gm = t / 2 + bm - kg
-    i55 = sum(m * (h - kg) ** 2 for m, h in z) + disp * beam**2 / 12
+    i55 = sum(m * (h - kg) ** 2 for m, h in z) + disp * length**2 / 12
+    gm_pitch = t / 2 + cwp * beam * length**3 / 12 / vol - kg
     return {"displacement_t": disp, "ballast_mass_t": ballast, "waterplane_area_m2": awp,
             "KB_m": t / 2, "BM_m": bm, "KG_m": kg, "GM_m": gm,
             "heave_natural_period_s": 2 * math.pi * math.sqrt((1 + ca3) * disp * 1000.0 / (rho * g * awp)),
-            "pitch_natural_period_s": 2 * math.pi * math.sqrt((1 + ca5) * i55 * 1000.0 / (rho * g * vol * gm)),
+            "pitch_natural_period_s": 2 * math.pi * math.sqrt((1 + ca5) * i55 * 1000.0 / (rho * g * vol * gm_pitch)),
             "pitch_radius_gyration_m": math.sqrt(i55 / disp)}
 
 
@@ -525,6 +526,7 @@ def test_wrong_revision_k_value_fails_oracle():
 
 def test_report_records_revision_k():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "ignored unknown keys" in text
     for marker in ("<b>F25, fixed (revision K).</b>", "<b>F26, fixed (revision K).</b>",
                    "Table 5g.", "[H18]", "<td>K</td>"):
         assert marker in text
@@ -610,6 +612,8 @@ def test_wrong_revision_o_value_fails_oracle():
 
 def test_report_records_revision_o():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
+    # Institutional source check in docs/benchmarks/catenary_closed_form/README.md.
+    assert "NREL/TP-500-41958, Sec. 2.5" in text
     for marker in ("<b>F34, fixed (revision O).</b>", "Table 5j.", "[H22]", "<td>O</td>"):
         assert marker in text
 
@@ -752,6 +756,22 @@ def test_api_replay_revision_r():
     assert_revision_r(builder().calculate())
 
 
+@pytest.mark.parametrize("bad", [math.nan, 0.5])
+def test_report_checks_raw_k12_before_rounding(monkeypatch, bad):
+    from digitalmodel.floating_wind import fowt_static_checks as fs
+
+    stiffness = fs.mooring_stiffness
+
+    def corrupted(*args, **kwargs):
+        k = stiffness(*args, **kwargs)
+        k[0, 1] = bad  # H25 gives zero, with tolerance 0.141692 N/m.
+        return k
+
+    monkeypatch.setattr(fs, "mooring_stiffness", corrupted)
+    with pytest.raises(ValueError, match="H25"):
+        builder().calculate_spread_stiffness()
+
+
 def test_wrong_revision_r_value_fails_oracle():
     data = builder().calculate()
     data["spread_stiffness"]["k_matrix"][5][5] /= 2.0  # yaw without the anchor-radius factor
@@ -761,6 +781,8 @@ def test_wrong_revision_r_value_fails_oracle():
 
 def test_report_records_revision_r():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "an all-zero integer <code>q0</code>" in text
+    assert "an all-zero integer q0" in (REPORT / "changes.json").read_text(encoding="utf-8")
     for marker in ("<b>F37, fixed (revision R).</b>", "[H25]", "Table 5k.", "<td>R</td>"):
         assert marker in text
 
@@ -780,6 +802,21 @@ def assert_revision_s(data):
 
 def test_committed_revision_s_matches_hand_values():
     assert_revision_s(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+@pytest.mark.parametrize("calculate", ["calculate_thrust", "calculate_free_thrust"])
+def test_boolean_hub_refused_before_array_conversion(calculate):
+    report = builder()
+    report.INPUTS["thrust"]["hub_m"] = [0, 0, True]
+    with pytest.raises(ValueError, match="hub"):
+        getattr(report, calculate)()
+
+
+def test_f42_historical_mass_outcomes_at_the_origin():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "an infinite mass returned infinite total mass" in text
+    assert "1 kg and −1 kg returned zero total mass" in text
+    assert "Both cases gave NaN centre and inertia" in text
 
 
 def test_api_replay_revision_s():
@@ -831,8 +868,26 @@ def test_report_records_revision_t():
         assert marker in text
 
 
+def test_h27_mean_upwind_shift():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    theta = 0.02172468531
+    shifts = [1000 * (15 * math.sin(theta) + x * (1 - math.cos(theta))) for x in (10, -5, -5)]
+    assert [round(s, 1) for s in shifts] == [328.2, 324.7, 324.7]
+    assert f"mean upwind shift of {sum(shifts) / 3:.1f} mm" in text
+
+
+def test_h27_pitch_moment_uses_rotated_arm_and_line_force():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "r<sub>i</sub> = R<sub>y</sub>(&theta;) f<sub>i</sub>" in text
+    assert "F<sub>i</sub> = (H<sub>i</sub> u<sub>i,x</sub>" in text
+    assert "(r<sub>i</sub> &times; F<sub>i</sub>)<sub>y</sub>" in text
+    assert "full Newton steps" in text
+
+
 def assert_revision_u(data):
     """H28: natural periods of the spread on the synthetic hull, from the closed forms."""
+    volume = data["natural"]["volume_m3"]
+    assert (1025 * volume - 10_000_000) * 9.80665 == pytest.approx(3 * 500_000, abs=0.01)
     nat = data["natural"]["periods_s"]
     assert nat["surge"] == pytest.approx(65.335495, rel=1e-6)
     assert nat["heave"] == pytest.approx(49.811293, rel=1e-6)
@@ -863,6 +918,17 @@ def test_report_records_revision_u():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("[H28]", "<td>U</td>", "Revision U adds", "<b>F40, fixed (revision U).</b>"):
         assert marker in text
+
+
+def test_f40_pitch_in_report_follows_coupled_mode():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    periods = data["natural"]["f40_periods_s"]
+    assert periods["pitch"] == pytest.approx(2 * math.pi / math.sqrt(0.962287652), abs=1e-6)
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "6.4 s pitch" in text
+    assert "6.6 s pitch" not in text
+    periods["pitch"] = 7.25
+    assert "7.2 s pitch" in builder().render(data)
 
 
 def assert_revision_v(data):
@@ -1016,6 +1082,9 @@ def test_report_records_revision_ab_platform_builder():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AB</td>" in text
     assert "F44, fixed (revision AB)" in text
+    assert "<code>to_modular_spec</code> builds modular specs only for iea15 and oc4." in text
+    assert "<code>None</code> marks a neutral-only case" in text
+    assert "or None" not in pb["f44_orcaflex_on_oc4"]
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AB records F44" in readme
 
@@ -1030,9 +1099,10 @@ def test_report_records_revision_ac_mass_basis_disposition():
     assert packaged["draft_at_published_mass_within_tolerance"]
     assert "outside the 0.05 m draft tolerance" in packaged["disposition"]
     equal = mb["f45_published_equal_to_model"]
-    assert equal["published_system_mass"] == packaged["system_mass"]
-    assert not equal["draft_at_published_mass_within_tolerance"]
-    assert "also outside it" in equal["disposition"]
+    assert equal["published_system_mass"] == packaged["published_system_mass"]
+    assert equal["deviation"] == 0
+    assert equal["draft_at_published_mass_within_tolerance"]
+    assert "also inside it" in equal["disposition"]
     above = mb["f45_published_one_percent_above_model"]
     assert above["deviation"] < 0.0
     assert f"{100.0 * -above['deviation']:.2f} % below" in above["disposition"]
@@ -1090,14 +1160,15 @@ def test_report_records_revision_af_oc3_member_drag():
     for key in ("f46_nan_density", "f46_negative_cd", "f46_zero_diameter", "f47_negative_damping"):
         assert oc3[key].startswith("ValueError: "), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AF"
-    assert changes[-1]["change"].startswith("Adds the OC3 spar builder")
+    assert changes[-1]["revision"] == "AG"
+    assert changes[-2]["revision"] == "AF"
+    assert changes[-2]["change"].startswith("Adds the OC3 spar builder")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AF</td>" in text
     assert "F46, fixed (revision AF)" in text and "F47, fixed (revision AF)" in text
     assert "[H31]" in text
     assert f"{k * inertia:,.4f} kN&middot;m/(rad/s)" in text
-    assert "negative water density, drag coefficient, diameter or joint elevation" not in changes[-1]["change"]
+    assert "negative water density, drag coefficient, diameter or joint elevation" not in changes[-2]["change"]
     assert "Morison.f90" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AF adds the OC3 spar builder" in readme

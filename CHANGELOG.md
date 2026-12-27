@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- wall thickness (#8922): API STD 2RD burst, collapse and the Method 1
+  pressure capacity use the wall less the corrosion allowance,
+  t_min = t_nom - t_corr (`PipeGeometry.t2`); yield tension and moment
+  capacity stay on the nominal wall. They used the nominal wall, so a 4 mm
+  allowance on a 500 x 20 mm pipe (SMYS 450 MPa, SMTS 530 MPa) passed 24 MPa
+  internal pressure at a burst utilisation of 0.816 where the limit
+  0.80 p_b = 23.334 MPa gives 1.029. Results with a zero allowance are unchanged.
+
 - diffraction mesh quality gates (#608): `convert-spec --solver all
   --no-quality-gates` and `SpecConverter.convert_all(quality_gates=False)` now
   skip the gate, as the single-solver path already did; before, `convert_all`

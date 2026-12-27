@@ -15,6 +15,7 @@ import math
 import re
 import sys
 from ipaddress import IPv6Address
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -22,6 +23,8 @@ from urllib.parse import urlsplit
 import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
+
+from digitalmodel.common import validate as _v
 
 DATABASES = frozenset(
     {
@@ -33,6 +36,7 @@ DATABASES = frozenset(
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
         "f109_peak_load_coefficients", "f109_soil_friction",
         "slwr_design_bases", "ttr_design_bases", "pipe_soil_dynamic_stiffness",
+        "slor_bsr_configurations",
     }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
@@ -45,6 +49,9 @@ CONSISTENCY_REL_TOL = 1e-6
 SEAWATER_TABLES = ("Table 3", "Table 4", "Appendix B")
 # DNV-RP-F109 (2010) Sec. 3.6: the table that holds each peak load coefficient.
 F109_PEAK_COEFFICIENT_TABLES = {"C_Y": "Table 3-9", "C_Z": "Table 3-10"}
+# Locator of the DNV-RP-F109 (2010) friction coefficients (#7297, after-merge read of #8423);
+# stability_cases.friction_coefficient_from_catalogue names it in its source.
+F109_FRICTION_LOCATOR = "Page 14, Sec. 3.4.6"
 # M* row heads of Tables 3-9 and 3-10 (page 18), smallest first.
 F109_PEAK_COEFFICIENT_M_ROWS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1.0, 2.0, 5.0, 10.0)
 # Mooring chain coefficient forms (#7303): breaking and proof loads are
@@ -101,6 +108,17 @@ def _finite(value: Any) -> None:
             _finite(item)
 
 
+def _catalogue_number(check: Any, name: str, value: object) -> float:
+    """Apply a digitalmodel.common.validate check; report a catalogue error.
+
+    The error names the field and the check, not the value (as load_database).
+    """
+    try:
+        return check(name, value)
+    except (TypeError, ValueError):
+        raise CatalogueValidationError(f"{name}: {check.__name__} check failed") from None
+
+
 def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -> None:
     if database == "line_pipe":
         if 2 * row["wt_m"] >= row["od_m"]:
@@ -150,6 +168,14 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "on_bottom_stability":
         if citation["table"] != f"Table {row['table']}":
             raise CatalogueValidationError("row table and citation table disagree")
+        # Domain of gamma_SC: a finite real number > 0; >= 1.0 for safety classes
+        # normal and high (Tables 3-5 to 3-8 hold 1.32 to 2.54 there). The schema
+        # states the same floor; this check holds if a schema copy is relaxed.
+        value = _catalogue_number(_v.positive, f"gamma_SC {row['id']}", row["value"])
+        if row["safety_class"] in ("normal", "high") and value < 1.0:
+            raise CatalogueValidationError(
+                f"gamma_SC {row['id']}: safety class {row['safety_class']} needs at least 1.0"
+            )
     elif database == "f110_friction_bounds":
         if citation["table"] != "Table 4-1":
             raise CatalogueValidationError("F110 friction bound citation table must be Table 4-1")
@@ -160,7 +186,20 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
                 f"{row['coefficient']} citation table must be {expected}"
             )
     elif database == "f109_soil_friction":
-        pass  # Sec. 3.4.6 states the values in text, not a table; the schema bounds them.
+        # Sec. 3.4.6 states the values in text, not a table; the schema bounds them.
+        # friction_coefficient_from_catalogue reports this locator, so a citation
+        # naming another page, clause or a table is refused here.
+        _catalogue_number(_v.positive, f"friction coefficient {row['id']}",
+                          row["friction_coefficient"])
+        page = citation["page"]
+        if not isinstance(page, str) or not page.startswith(F109_FRICTION_LOCATOR):
+            raise CatalogueValidationError(
+                f"F109 soil friction citation page must start with {F109_FRICTION_LOCATOR!r}"
+            )
+        if citation["table"] is not None:
+            raise CatalogueValidationError(
+                "F109 soil friction citation names no table (Sec. 3.4.6 text)"
+            )
     elif database == "seabed_roughness":
         if citation["table"] != "Table 3-1":
             raise CatalogueValidationError("seabed roughness citation table must be Table 3-1")
@@ -205,6 +244,7 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             _check_flex_joint_section(row["flex_joint_section"], row)
         _check_flowline_section(row["flowline_section"], row)
         _check_straked_section(row["straked_section"], row)
+        _check_scr_source_sections(row)
         _check_axial_drag(row["axial_drag"], row)
     elif database == "scr_design_bases":
         _check_scr_design_basis(row)
@@ -214,6 +254,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _check_scr_touchdown_soil(row)
     elif database == "slwr_design_bases":
         _check_slwr_design_basis(row)
+    elif database == "slor_bsr_configurations":
+        _check_slor_bsr(row)
     elif database == "ttr_design_bases":
         _check_ttr_design_basis(row)
     else:
@@ -271,6 +313,11 @@ def _check_seawater_row(row: dict[str, Any], citation: dict[str, Any]) -> None:
     if citation["table"] not in SEAWATER_TABLES:
         raise CatalogueValidationError(
             "seawater properties citation table must be Table 3, Table 4 or Appendix B")
+    if citation["table"] == "Table 4" and row["status"] == "cited":
+        if row["temperature_c"] != 15:
+            raise CatalogueValidationError("Table 4 rows share one temperature of 15 degC")
+        if row["absolute_salinity_g_kg"] not in range(10, 41):
+            raise CatalogueValidationError("Table 4 requires integer salinity from 10 to 40 g/kg")
     nu, rho, mu = (row[k] for k in (
         "kinematic_viscosity_m2_s", "density_kg_m3", "dynamic_viscosity_pa_s"))
     bound = 0.5e-6 + _half_last_digit(nu, 5) * rho
@@ -362,6 +409,40 @@ def _check_straked_section(section: dict[str, Any], row: dict[str, Any]) -> None
     cdn = {item["line_type"]: item["cdn"] for item in row.get("normal_drag", {}).get("line_type_cdn", [])}
     if section["line_type"] in cdn and cdn[section["line_type"]] != section["cdn"]:
         raise CatalogueValidationError("straked section: Cdn differs from normal_drag for its line type")
+
+
+def _check_scr_source_sections(row: dict[str, Any]) -> None:
+    """Reconcile the A05 section schedule with the four runs from End A to End B.
+
+    The four runs need distinct source line types, so a section maps to one role.
+    """
+    sections = row.get("source_sections")
+    if not sections:
+        raise CatalogueValidationError("SCR source_sections are required")
+    top = row.get("flex_joint_section") or row["stress_joint"]
+    straked, flowline = row["straked_section"], row["flowline_section"]
+    roles = [top["line_type"], straked["line_type"], "Riser Pipe", flowline["line_type"]]
+    if len(set(roles)) != len(roles):
+        raise CatalogueValidationError(
+            f"SCR End A, straked, pipe and flowline line types must differ, got {roles}")
+    first = sections[0]
+    if any(first[key] != top[key] for key in ("line_type", "length_m", "target_segment_length_m")):
+        raise CatalogueValidationError("source_sections must start with the End A section and target")
+    for section in sections:
+        if section["target_segment_length_m"] > section["length_m"]:
+            raise CatalogueValidationError("source_sections target exceeds section length")
+
+    runs = [(name, sum(s["length_m"] for s in run))
+            for name, run in groupby(sections[1:], key=lambda s: s["line_type"])]
+    if [name for name, _ in runs] != [straked["line_type"], "Riser Pipe", flowline["line_type"]]:
+        raise CatalogueValidationError("source_sections must follow End A in straked, pipe, flowline order")
+    for actual, expected in (
+        (runs[0][1], straked["length_m"]),
+        (runs[2][1], flowline["length_m"]),
+        (sum(s["length_m"] for s in sections), row["line_length_m"]),
+    ):
+        if not math.isclose(actual, expected, rel_tol=1e-12):
+            raise CatalogueValidationError("source_sections disagree with the run or total line length")
 
 
 def _check_axial_drag(drag: dict[str, Any], row: dict[str, Any]) -> None:
@@ -557,6 +638,34 @@ def _check_slwr_design_basis(row: dict[str, Any]) -> None:
         if any(b <= a for a, b in zip(values, values[1:])) and \
                 any(b >= a for a, b in zip(values, values[1:])):
             raise CatalogueValidationError(f"design_space {key} must be strictly monotonic")
+
+
+def _check_slor_bsr(row: dict[str, Any]) -> None:
+    """Check the upright geometry before any static offset or flooding."""
+    inputs = row["inputs"]
+    if row["citation_id"] == "slor":
+        depth = inputs["water_depth_m"]
+        underside = depth - inputs["tower_length_m"]
+        if underside < inputs["can_height_m"]:
+            raise CatalogueValidationError("can_height_m requires full submergence")
+        rise = underside - inputs["hang_off_depth_m"]
+        span = inputs["jumper_span_m"]
+        prefix = "hybrid-slor"
+        counts = [inputs["compartments"], *row["flooded_compartments"]]
+    else:
+        depth = inputs["depth_m"]
+        rise = inputs["buoy_depth_m"]
+        if rise >= depth:
+            raise CatalogueValidationError("buoy_depth_m must leave positive tether length")
+        span = inputs["host_x_m"]
+        prefix = "bsr"
+        counts = [inputs["jumper_count"]]
+    if row["id"] != f"{prefix}-{int(depth)}m" or depth != int(depth):
+        raise CatalogueValidationError("configuration id must identify its water depth")
+    if any(type(count) is not int for count in [inputs["riser_count"], *counts]):
+        raise CatalogueValidationError("component counts must be integers")
+    if rise < 0 or inputs["jumper_length_m"] <= math.hypot(span, rise):
+        raise CatalogueValidationError("jumper requires non-negative rise and length above chord")
 
 
 def _check_ttr_design_basis(row: dict[str, Any]) -> None:
@@ -1133,6 +1242,7 @@ def load_scr_configurations(
     carries ``straked_section``, the run of straked sections after End A with
     its coating layers; ``_check_straked_section`` gives the checks applied.
     Every row carries ``axial_drag``, the source Cdz of each line type on the
-    line; ``_check_axial_drag`` gives the checks applied.
+    line; ``_check_axial_drag`` gives the checks applied. The ordered
+    ``source_sections`` retain each length and target segment length in m.
     """
     return load_database("scr_configurations", directory, allow_synthetic=allow_synthetic)

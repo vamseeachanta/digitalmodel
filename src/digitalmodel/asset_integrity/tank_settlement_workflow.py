@@ -1,8 +1,9 @@
 """Offline tank-settlement intake, diagnostic geometry and fail-closed report.
 
 Run this standalone entry point to avoid importing the general solver engine.
-API 653 sixth-edition Annex B pointers and criteria remain unverified; no
-code-derived acceptance values are calculated or accepted as free-form overrides.
+API 653 (5th edition, 2014, with Addendum 4, 2025) Annex B pointers and
+criteria remain unverified; no code-derived acceptance values are calculated
+or accepted as free-form overrides.
 """
 import argparse
 from datetime import date
@@ -20,8 +21,14 @@ from digitalmodel.asset_integrity.tank_settlement import (
     reduce_shell_survey,
 )
 
+# A span recorded to the nearest centimetre can round up by 5 mm.
+# This allowance applies only to survey input, outside Annex B evaluation.
+_SURVEY_ROUNDING_M = 0.005
+# Allow one nanometre for floating-point subtraction at the inclusive limit.
+_SPAN_ROUNDOFF_M = 1e-9
+
 CRITERIA_GAP = (
-    "API 653, requested sixth edition (2024), Annex B: current-edition clause "
+    "API 653, 5th edition (November 2014) with Addendum 4 (2025), Annex B: clause "
     "pointers, survey sufficiency, cosine-fit validity, applicability, acceptance "
     "equations and edge/bottom curves have not been verified. No allowable "
     "or Annex B compliance verdict is established."
@@ -81,6 +88,12 @@ def assess(block):
         else:
             flags.append(f"MISSING_{name.upper()}_SURVEY")
             notes.append(f"No {name} survey supplied; missing measurements are not zero.")
+    # The longest straight chord is the diameter. Keep the measured geometry.
+    max_span_m = tank["diameter_m"] + _SURVEY_ROUNDING_M + _SPAN_ROUNDOFF_M
+    if geometry["edge"] and geometry["edge"]["radial_extent_m"] > max_span_m:
+        raise ValueError("edge radial_extent_m exceeds diameter_m beyond survey rounding")
+    if geometry["bottom"] and geometry["bottom"]["profile_span_m"] > max_span_m:
+        raise ValueError("bottom_profile span exceeds diameter_m beyond survey rounding")
     checks = {name: {"status": "NOT_EVALUATED", "allowable": None,
                      "reason": CRITERIA_GAP}
               for name in ("planar_tilt", "out_of_plane", "edge", "bottom")}

@@ -20,7 +20,9 @@ headings are passed unchanged as the generator's ``direction`` (degrees).
 ``environment.kinematic_viscosity_m2_s`` and
 ``environment.reynolds_number_calculation`` go to the generator's
 ``Environment.raw_properties`` overlay as ``KinematicViscosity`` and
-``ReynoldsNumberCalculation``.
+``ReynoldsNumberCalculation``. ``environment.wave.stream_order`` (Dean stream
+only) goes to ``raw_properties.WaveTrains[0].WaveStreamFunctionOrder``, because
+``WaveTrain`` has no stream-order field.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from digitalmodel.common import validate
+from digitalmodel.common.validate import positive
 from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
 
 # Field -> unit suffix of the neutral key; None means the key carries no unit.
@@ -99,8 +102,10 @@ _WAVE = {
     "theory": ("type", None), "height_m": ("height", "m"), "hs_m": ("height", "m"),
     "period_s": ("period", "s"), "tp_s": ("tp", "s"), "tz_s": ("tz", "s"),
     "heading_deg": ("direction", "deg"), "gamma": ("gamma", None),
-    "stream_order": ("stream_order", None),
 }
+# WaveTrain has no stream-order field (pydantic would drop it): the order goes
+# to raw_properties.WaveTrains[0].WaveStreamFunctionOrder, which the builder reads.
+_WAVE_RAW = {"stream_order": "WaveStreamFunctionOrder"}
 _CURRENT = {"surface_speed_m_s": "speed", "heading_deg": "direction", "profile": "profile"}
 _WIND = {"speed_m_s": "speed", "heading_deg": "direction"}
 _SEABED = {"slope_deg": "slope", "normal_stiffness_kn_m_m2": "normal",
@@ -144,6 +149,34 @@ def _items(obj: Any, where: str) -> list[Any]:
     return obj
 
 
+def _stream_order_trains(wave: dict[str, Any]) -> list[dict[str, Any]]:
+    """Raw ``WaveTrains`` base layer carrying ``wave['stream_order']`` (follow-up to #7379).
+
+    Accepted domain: a finite whole number >= 1 (Python or NumPy integer, or a
+    whole float) on a Dean stream wave. ``positive`` refuses Booleans, NumPy
+    Booleans, masked entries, NaN, inf, None, timedelta, datetime, complex and
+    text; a fraction or an order on another theory is refused here.
+    """
+    try:
+        order = positive("environment.wave.stream_order", wave["stream_order"])
+    except (TypeError, ValueError) as exc:
+        raise CaseSpecError(str(exc)) from None
+    if not order.is_integer():
+        raise CaseSpecError(f"environment.wave.stream_order must be a whole number, "
+                            f"got {wave['stream_order']!r}")
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import (
+        native_wave_type,
+    )
+
+    theory = wave.get("theory")
+    if not isinstance(theory, str) or native_wave_type(theory) != "Dean stream":
+        raise CaseSpecError(f"environment.wave.stream_order applies to a dean_stream wave "
+                            f"only, not theory {theory!r}")
+    # The generator's own defaults for a train without a raw layer, plus the order.
+    return [{"Name": "Wave 1", "WaveOrigin": [0, 0], "WaveTimeOrigin": 0,
+             _WAVE_RAW["stream_order"]: int(order)}]
+
+
 def _environment(env: dict[str, Any]) -> dict[str, Any]:
     known = {"water_depth_m", "water_density_te_m3", "seabed", "wave", "current", "wind",
              *_ENV_RAW}
@@ -174,15 +207,15 @@ def _environment(env: dict[str, Any]) -> dict[str, Any]:
                 f"environment.wave.{wrong}: a {'spectral' if spectral else 'regular'} wave "
                 f"({theory or 'no theory'}) takes {height_key}")
         out["waves"] = {field: wave[key] for key, (field, _unit) in _WAVE.items() if key in wave}
-        unknown = sorted(set(wave) - set(_WAVE))
+        unknown = sorted(set(wave) - set(_WAVE) - set(_WAVE_RAW))
         if unknown:
             raise CaseSpecError(f"environment.wave.{unknown[0]}: unknown key or unit; "
-                                f"expected one of {sorted(_WAVE)}")
+                                f"expected one of {sorted({*_WAVE, *_WAVE_RAW})}")
     if "current" in env:
         out["current"] = _rename(env["current"], _CURRENT, "environment.current")
     if "wind" in env:
         out["wind"] = _rename(env["wind"], _WIND, "environment.wind")
-    raw = {native: env[key] for key, native in _ENV_RAW.items() if key in env}
+    raw: dict[str, Any] = {native: env[key] for key, native in _ENV_RAW.items() if key in env}
     if "KinematicViscosity" in raw:
         try:
             raw["KinematicViscosity"] = validate.positive(
@@ -194,6 +227,8 @@ def _environment(env: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(mode, str) or mode not in ("Flow direction", "Cross flow"):
             raise CaseSpecError(
                 "environment.reynolds_number_calculation: expected 'Flow direction' or 'Cross flow'")
+    if "stream_order" in env.get("wave", {}):
+        raw["WaveTrains"] = _stream_order_trains(env["wave"])
     if raw:
         out["raw_properties"] = raw
     return out

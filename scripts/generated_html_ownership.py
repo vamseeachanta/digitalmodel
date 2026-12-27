@@ -81,6 +81,13 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_offshore_container_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_structural_analysis_buckling_module_report.py": (
+        "renders the structural_analysis buckling analysis under "
+        "docs/reports/modules/structural_analysis_buckling, not docs/api; it "
+        "matches only through the DNV-RP-C201 PDF link (rules.dnv.com/docs/...); "
+        "tests/reporting/test_structural_analysis_buckling_module_report.py "
+        "verifies byte-identical rebuilds, digest bindings and hand values"
+    ),
     "scripts/reports/build_structural_fe_module_report.py": (
         "renders the structural FE workflow analysis under "
         "docs/reports/modules/structural_fe, not docs/api; "
@@ -347,6 +354,41 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the field_development analysis under "
         "docs/reports/modules/field_development, not docs/api; "
         "tests/reporting/test_field_development_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_cost_estimators_module_report.py": (
+        "renders the field_development CAPEX and OPEX estimator analysis under "
+        "docs/reports/modules/field_development_cost_estimators, not docs/api; "
+        "tests/reporting/test_field_development_cost_estimators_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_depth_workability_module_report.py": (
+        "renders the field_development depth workability analysis under "
+        "docs/reports/modules/field_development_depth_workability, not docs/api; "
+        "tests/reporting/test_field_development_depth_workability_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_cost_estimation_module_report.py": (
+        "renders the field_development topsides cost analysis under "
+        "docs/reports/modules/field_development_cost_estimation, not docs/api; "
+        "tests/reporting/test_field_development_cost_estimation_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_economics_module_report.py": (
+        "renders docs/reports/modules/field_development_economics/index.html "
+        "outside docs/api. The economics module report test checks byte reproduction, "
+        "hand calculations and the published NPV and IRR examples."
+    ),
+    "scripts/reports/build_field_development_hp_modu_supply_module_report.py": (
+        "renders the field_development HP-MODU supply analysis under "
+        "docs/reports/modules/field_development_hp_modu_supply, not docs/api; "
+        "tests/reporting/test_field_development_hp_modu_supply_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_rig_capability_module_report.py": (
+        "renders the field_development rig capability analysis under "
+        "docs/reports/modules/field_development_rig_capability, not docs/api; "
+        "tests/reporting/test_field_development_rig_capability_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_field_development_timeline_module_report.py": (
