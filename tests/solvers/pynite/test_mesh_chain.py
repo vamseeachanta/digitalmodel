@@ -106,6 +106,8 @@ def test_refuses_masked_or_misshaped_nodes():
     {"Line 3": {"connectivity": np.array([[-1, 0, 1]])}},
     {"Line 3": {"connectivity": np.empty((0, 3), dtype=int)}},
     {"Line 3": [[0, 1, 2]]},
+    {"Line 3": {"connectivity": np.array([[0, 2, 0]])}},
+    {"Line 3": {}},
 ])
 def test_refuses_bad_elements(elements):
     nodes, _, sets = portal_mesh()
@@ -148,3 +150,56 @@ def test_free_midpoint_of_unused_node_is_a_mechanism():
     extra = np.vstack([nodes, [[1.0, 1.0, 0.0]]])
     with pytest.raises(ValueError, match="mechanism"):
         solve(extra, elements, sets)
+
+
+CANTILEVER = np.array([[0.0, 0, 0], [4.0, 0, 0], [8.0, 0, 0]])
+TIP_LOAD = 16.0
+
+
+def cantilever(rows, order="calculix"):
+    return solve_frame_mesh(CANTILEVER, {"Line 3": {"connectivity": rows}},
+                            {"ROOT": [0], "TIP": [2]}, {"ROOT": FIXED},
+                            [("TIP", "FY", -TIP_LOAD)], beam_node_order=order, **SECTION)
+
+
+@pytest.mark.parametrize("order, rows", [
+    ("calculix", [[0, 2, 0], [0, 1, 2]]), ("calculix", [[0, 1, 2], [2, 2, 1]]),
+    ("gmsh", [[0, 0, 2], [0, 2, 1]]), ("gmsh", [[0, 2, 1], [1, 2, 1]]),
+])
+def test_line3_row_needs_three_distinct_nodes_in_both_orders(order, rows):
+    """ccx 2.21 refuses B32 ``1, 1, 3, 1`` (gen3dnor: beam tangent below 1e-10).
+
+    Before the fix the calculix-order row ``[0, 2, 0]`` was solved as a doubled member
+    (section E = 200e3, I = 1000 of the after-merge read):
+    tip dy -4.551e-06 instead of P L^3 / (3 E I) = 16 * 512 / (3 * 2e8) = 1.3653e-05.
+    """
+    with pytest.raises(ValueError, match="three distinct node IDs"):
+        cantilever(rows, order)
+
+
+@pytest.mark.parametrize("order, rows", [("calculix", [[0, 1, 2]]), ("gmsh", [[0, 2, 1]])])
+def test_line3_cantilever_matches_closed_form(order, rows):
+    EI = SECTION["E"] * SECTION["Iz"]
+    tip = cantilever(np.asarray(rows, dtype=np.uint64), order)["fields"]["displacements"][3]["dy"]
+    assert tip == pytest.approx(-TIP_LOAD * 8.0**3 / (3 * EI), rel=1e-9)
+
+
+@pytest.mark.parametrize("rows", [
+    np.ma.array([[0, 1, 2]], mask=[[0, 1, 0]]),
+    [np.ma.array([0, 1, 2], mask=[0, 1, 0])],
+    np.array([[0, 1, 2]], dtype="m8[s]"),
+    np.array([[0, 1, 2]], dtype=object),
+    np.array([[0.0, 1.0, np.nan]]),
+    np.array([[0, 1, 2]], dtype=np.bool_),
+    [[0, 1, None]],
+    [["0", "1", "2"]],
+])
+def test_refuses_masked_time_and_nonnumeric_line3_ids(rows):
+    with pytest.raises((TypeError, ValueError)):
+        cantilever(rows)
+
+
+def test_group_without_connectivity_is_a_value_error():
+    nodes, _, sets = portal_mesh()
+    with pytest.raises(ValueError, match="connectivity"):
+        solve(nodes, {"Line 3": {"rows": [[0, 1, 2]]}}, sets)

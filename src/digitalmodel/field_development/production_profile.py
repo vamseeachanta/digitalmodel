@@ -66,7 +66,7 @@ def _validate_profile(
     decline: float,
     b: float,
     limit: float,
-) -> None:
+) -> tuple[float, ...]:
     _validate_number("time_days", time_days, signed=True)
     _validate_number("ramp_duration_days", ramp)
     _validate_number("plateau_duration_days", plateau)
@@ -78,6 +78,8 @@ def _validate_profile(
         raise ValueError("b_factor must be in [0, 1]")
     if limit and limit >= peak:
         raise ValueError("economic_limit_bbl_per_day must be below peak rate")
+    # Widen validated NumPy scalars before segment arithmetic.
+    return tuple(map(float, (time_days, ramp, plateau, peak, decline, b, limit)))
 
 
 def _scaled_product_ratio(factors: tuple[float, ...], divisor: float = 1.0) -> float:
@@ -124,7 +126,10 @@ def rate_at_time(
         ValueError: An argument is nonfinite, non-real or a boolean, or a profile
             parameter is negative. Negative finite times are accepted.
     """
-    _validate_profile(
+    (
+        time_days, ramp_duration_days, plateau_duration_days, plateau_rate_bbl_per_day,
+        decline_rate_per_day, b_factor, economic_limit_bbl_per_day,
+    ) = _validate_profile(
         time_days,
         ramp_duration_days,
         plateau_duration_days,
@@ -147,6 +152,8 @@ def rate_at_time(
     rate = arps_rate(
         plateau_rate_bbl_per_day, decline_rate_per_day, b_factor, decline_days
     )
+    if math.isclose(rate, economic_limit_bbl_per_day, rel_tol=1e-14):
+        return economic_limit_bbl_per_day
     return rate if rate >= economic_limit_bbl_per_day else 0.0
 
 
@@ -179,7 +186,10 @@ def cumulative_production(
         ValueError: An argument is nonfinite, non-real or a boolean, or a profile
             parameter is negative. Negative finite times are accepted.
     """
-    _validate_profile(
+    (
+        time_days, ramp_duration_days, plateau_duration_days, plateau_rate_bbl_per_day,
+        decline_rate_per_day, b_factor, economic_limit_bbl_per_day,
+    ) = _validate_profile(
         time_days,
         ramp_duration_days,
         plateau_duration_days,
@@ -236,7 +246,7 @@ class GasCap:
             self.initial_rate_scf_per_day,
             self.decline_rate_per_day,
             self.b_factor,
-            max(0.0, day - self.start_day),
+            max(0.0, float(day) - float(self.start_day)),
         )
 
 
