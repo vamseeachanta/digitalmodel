@@ -119,20 +119,11 @@ def run_sweep(
     for scf, (standard, curve_class), thickness, dff in itertools.product(
         scf_values, curves, thickness_values, dff_values
     ):
-        try:
-            base_curve = StandardSNCurves.get_curve(standard, curve_class)
-        except ValueError:
+        damage = _case_damage(histogram, ranges, standard, curve_class, scf,
+                              thickness, reference_thickness_mm, accumulator)
+        if np.isnan(damage):
             logger.warning("Skipping unknown curve %s-%s", standard, curve_class)
             continue
-
-        curve = _apply_standard_thickness(base_curve, thickness, reference_thickness_mm)
-
-        # Apply SCF to stress histogram
-        eff_histogram = histogram.copy()
-        eff_histogram["range"] = ranges * scf
-
-        result = accumulator.calculate_damage(eff_histogram, curve)
-        damage = result["total_damage"]
 
         life_factor = 1.0 / damage if damage > 0 else np.inf
         dff_adjusted = damage * dff
@@ -204,16 +195,9 @@ def compute_sensitivity(
     results = []
 
     def _single_damage(scf, curve_tuple, thickness, dff):
-        try:
-            standard, curve_class = curve_tuple
-            base = StandardSNCurves.get_curve(standard, curve_class)
-        except ValueError:
-            return np.nan
-        crv = _apply_standard_thickness(base, thickness, reference_thickness_mm)
-        eff = histogram.copy()
-        eff["range"] = ranges * scf
-        r = LinearDamageAccumulation().calculate_damage(eff, crv)
-        return r["total_damage"] * dff
+        standard, curve_class = curve_tuple
+        return _case_damage(histogram, ranges, standard, curve_class, scf,
+                            thickness, reference_thickness_mm) * dff
 
     # --- SCF sensitivity ---
     damages = [
@@ -311,6 +295,7 @@ def generate_sweep_report(
     title: str = "Fatigue Parametric Sweep",
     output_path: Optional[str] = None,
     max_table_rows: int = 50,
+    reference_thickness_mm: float = T_REF_WELDED_MM,
 ) -> str:
     """Generate a self-contained interactive HTML report.
 
@@ -341,6 +326,17 @@ def generate_sweep_report(
         If provided, the HTML is also written to this file.
     max_table_rows : int, default 50
         Maximum rows shown in the results table.
+    reference_thickness_mm : float, default 25.0
+        Reference thickness passed to :func:`run_sweep`. Each saved row's
+        damage is recalculated from ``histogram`` with this value. A row whose
+        saved damage differs (relative tolerance 1e-9) is refused with a
+        ValueError, and a row whose curve is unknown is left unevaluated, so a
+        saved result can never be reported as passing without being verified.
+
+    Accepted domain: ``histogram`` as for :func:`run_sweep`. Rows with missing
+    damage are unevaluated. Other rows need non-negative finite ``damage`` and
+    ``dff_adjusted_damage``, positive finite ``scf``, ``thickness_mm`` and
+    ``dff``, and text ``standard`` and ``curve_class``.
 
     Returns
     -------
@@ -353,16 +349,43 @@ def generate_sweep_report(
             Path(output_path).write_text(html, encoding="utf-8")
         return html
 
-    _validate_histogram(histogram)
-    # A saved pass flag may be stale or missing. Apply the sweep criterion
-    # to the reported damage and leave missing cases out of the scatter.
+    ranges = _validate_sweep(histogram, [1.0], [("DNV", "D")], [1.0], [1.0],
+                             reference_thickness_mm)
+    # A saved pass flag may be stale or missing, and saved damage may not
+    # belong to this histogram (for example a narrow integer range that
+    # wrapped during SCF scaling). Recalculate each saved case, apply the sweep
+    # criterion to the verified damage and leave missing cases unevaluated.
     results = results.copy()
-    evaluated = results[["damage", "dff_adjusted_damage"]].notna().all(axis=1)
+    evaluated = results[["damage", "dff_adjusted_damage"]].notna().all(axis=1).to_numpy()
     raw = non_negative_values("damage", results.loc[evaluated, "damage"])
     dff = finite_values("dff", results.loc[evaluated, "dff"])
     adjusted = non_negative_values("dff_adjusted_damage", results.loc[evaluated, "dff_adjusted_damage"])
     if np.any(dff <= 0) or not np.allclose(adjusted, raw * dff, rtol=1e-12, atol=0):
         raise ValueError("dff_adjusted_damage must equal damage times a positive dff")
+    rows = results.loc[evaluated]
+    scf = finite_values("scf", rows["scf"])
+    thickness = finite_values("thickness_mm", rows["thickness_mm"])
+    if np.any(scf <= 0) or np.any(thickness <= 0):
+        raise ValueError("scf and thickness_mm must be positive")
+    if not all(isinstance(v, str) for v in rows[["standard", "curve_class"]].to_numpy().flat):
+        raise ValueError("standard and curve_class must be text")
+    cache = {}
+    positions = np.flatnonzero(evaluated)
+    for position, saved, *case in zip(positions, raw, rows["standard"], rows["curve_class"],
+                                   scf, thickness):
+        key = tuple(case)
+        if key not in cache:
+            cache[key] = _case_damage(histogram, ranges, *case, reference_thickness_mm)
+        expected = cache[key]
+        if np.isnan(expected):
+            evaluated[position] = False
+        elif not np.isclose(saved, expected, rtol=1e-9, atol=0):
+            raise ValueError(
+                f"damage {saved!r} in row {results.index[position]!r} "
+                f"does not match {expected!r} "
+                "recalculated from the histogram"
+            )
+    adjusted = results.loc[evaluated, "dff_adjusted_damage"].to_numpy(dtype=float)
     results["dff_adjusted_damage"] = np.nan
     results.loc[evaluated, "dff_adjusted_damage"] = adjusted
     results["passes_dff"] = results["dff_adjusted_damage"].map(lambda d: within_limit(d, 1.0))
@@ -411,6 +434,20 @@ def generate_sweep_report(
 # ---------------------------------------------------------------------------
 # Private helpers
 # ---------------------------------------------------------------------------
+
+def _case_damage(histogram, ranges, standard, curve_class, scf, thickness,
+                 reference_thickness_mm, accumulator=None):
+    """Miner damage of one case, or NaN when the curve is unknown."""
+    try:
+        base_curve = StandardSNCurves.get_curve(standard, curve_class)
+    except ValueError:
+        return np.nan
+    curve = _apply_standard_thickness(base_curve, thickness, reference_thickness_mm)
+    eff_histogram = histogram.copy()
+    eff_histogram["range"] = ranges * scf
+    accumulator = accumulator or LinearDamageAccumulation()
+    return accumulator.calculate_damage(eff_histogram, curve)["total_damage"]
+
 
 def _validate_sweep(histogram, scf_values, curves, thickness_values, dff_values,
                     reference_thickness_mm):

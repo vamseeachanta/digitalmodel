@@ -306,6 +306,15 @@ class TestCoordinatorFatigue:
         total = result.summary["n_combinations"]
         assert result.summary["n_pass"] + result.summary["n_fail"] == total
 
+    def test_report_uses_the_sweep_reference_thickness(self):
+        # The report recalculates each saved row; it must use the same reference.
+        params = _fatigue_params()
+        params.curves = [("API", "X")]
+        params.reference_thickness_mm = 16.0
+        spec = StudySpec(study_type=StudyType.FATIGUE, fatigue_params=params)
+        result = ParametricCoordinator().run(spec)
+        assert "<html" in result.html_report
+
 
 # ===========================================================================
 # ParametricCoordinator — combined WT+fatigue dispatch

@@ -291,7 +291,10 @@ class ParametricCoordinator:
             study_type=StudyType.FATIGUE,
             dataframe=df,
             summary=_fatigue_summary(df, StudyType.FATIGUE),
-            html_report=_gen_fatigue_html(p.histogram, df, "Fatigue Parametric Study"),
+            html_report=_gen_fatigue_html(
+                p.histogram, df, "Fatigue Parametric Study",
+                reference_thickness_mm=p.reference_thickness_mm,
+            ),
         )
 
     def _run_orcaflex_campaign(self, spec: StudySpec) -> StudyResult:

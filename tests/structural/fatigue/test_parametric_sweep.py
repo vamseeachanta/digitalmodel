@@ -353,7 +353,7 @@ class TestGenerateSweepReport:
         histogram = pd.DataFrame({"range": [200.0], "count": [170_000]})
         results = run_sweep(histogram, [1.0, 1.5], [("API", "X")], [25.0, 32.0],
                             [1.0, 2.0], reference_thickness_mm=32.0)
-        html = generate_sweep_report(histogram, results)
+        html = generate_sweep_report(histogram, results, reference_thickness_mm=32.0)
         chart, _ = json.JSONDecoder().raw_decode(html.split("Plotly.newPlot('tornado', ", 1)[1])
         trace = chart["data"][0]
         damage = results.loc[(results.scf == 1.5) & (results.dff == 2.0), "dff_adjusted_damage"]
@@ -589,3 +589,63 @@ def test_report_cannot_pass_inconsistent_rows(changes):
     rows = run_sweep(HIST, [1], [D], [25], [1]).assign(passes_dff=True, **changes)
     with pytest.raises(ValueError, match="damage|dff"):
         generate_sweep_report(HIST, rows)
+
+
+# Review round 2: saved damage is recalculated from the histogram.
+OVERFLOW = HIST.assign(range=np.array([128], dtype=np.uint8))
+
+
+@pytest.mark.parametrize("flag", [np.nan, False, True])
+def test_report_refuses_saved_overflow_damage(flag):
+    # Main wrapped uint8 128 x 2 to 0 MPa and saved damage 0. The histogram
+    # gives 3e6 x 256**3 / 10**12.164 = 34.50175212 (DNV-D, 25 mm).
+    saved = run_sweep(OVERFLOW, [2], [D], [25], [1]).assign(
+        damage=0.0, life_factor=np.inf, dff_adjusted_damage=0.0, passes_dff=flag)
+    with pytest.raises(ValueError, match="does not match 34.50175"):
+        generate_sweep_report(OVERFLOW, saved)
+
+
+def test_report_accepts_recalculated_overflow_row_as_fail():
+    rows = run_sweep(OVERFLOW, [2], [D], [25], [1]).assign(passes_dff=np.nan)
+    assert rows.damage.iloc[0] == pytest.approx(3e6 * 256**3 / 10**12.164)
+    html = generate_sweep_report(OVERFLOW, rows)
+    assert "✓ PASS" not in html and "Fail:</b> 1" in html
+
+
+def test_report_refuses_rows_from_another_reference_thickness():
+    histogram = pd.DataFrame({"range": [200.0], "count": [170_000]})
+    rows = run_sweep(histogram, [1.0], [("API", "X")], [32.0], [1.0],
+                     reference_thickness_mm=16.0)
+    with pytest.raises(ValueError, match="does not match"):
+        generate_sweep_report(histogram, rows)
+    assert "<html" in generate_sweep_report(histogram, rows, reference_thickness_mm=16.0)
+
+
+def test_report_unknown_saved_curve_is_unevaluated():
+    rows = run_sweep(HIST, [1], [D], [25], [1]).assign(
+        standard="DNV", curve_class="BAD", curve_label="DNV-BAD", passes_dff=True)
+    html = generate_sweep_report(HIST, rows)
+    assert "Not evaluated:</b> 1" in html and "✓ PASS" not in html
+
+
+@pytest.mark.parametrize("changes", [
+    {"scf": np.nan}, {"scf": 0}, {"scf": True}, {"thickness_mm": None},
+    {"thickness_mm": np.timedelta64(1, "s")}, {"standard": None}, {"curve_class": 3},
+])
+def test_report_refuses_unverifiable_case_inputs(changes):
+    rows = run_sweep(HIST, [1], [D], [25], [1]).assign(**changes)
+    with pytest.raises(ValueError, match="scf|thickness|standard"):
+        generate_sweep_report(HIST, rows)
+
+
+@pytest.mark.parametrize("reference", [True, np.nan, 0, None, np.int32(0)])
+def test_report_refuses_invalid_reference_thickness(reference):
+    rows = run_sweep(HIST, [1], [D], [25], [1])
+    with pytest.raises(ValueError, match="reference_thickness_mm"):
+        generate_sweep_report(HIST, rows, reference_thickness_mm=reference)
+
+
+def test_report_accepts_int32_case_inputs():
+    rows = run_sweep(HIST, [np.int32(1)], [D], [np.int32(25)], [np.int32(1)])
+    rows = rows.astype({"scf": np.int32, "thickness_mm": np.int32, "dff": np.int32})
+    assert "✗ FAIL" in generate_sweep_report(HIST, rows)
