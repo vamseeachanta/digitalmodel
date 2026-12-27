@@ -49,6 +49,13 @@ hand. It fixes F15 (ROCOF from time and frequency lists of unequal length) and
 F16 (a NaN sample or angle, or equal timestamps, read as no trip); both are
 now refused with ValueError.
 
+Revision M reviews `protection/relay_coordination`: a very-inverse grading case is worked by
+hand (0.689081 s downstream, 2.616167 s upstream at 2000 A). It fixes F17 (a
+negative or NaN required margin, which passed a pair whose upstream relay
+trips first) and F18 (NaN, infinite or negative differential settings and a
+non-positive instantaneous pickup were stored); both are now refused with
+ValueError.
+
 Rebuild from the repository root:
 
 ```sh

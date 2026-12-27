@@ -290,6 +290,40 @@
     }
   },
   "recovery_table": "| Field | Architecture | Play | Cumulative oil (MMbbl) | Wells (wells) | Oil per well (MMbbl) | Oil per well-year (MMbbl/yr) | Recovery factor |\n|---|---|---|---:|---:|---:|---:|---:|\n| A | dry_tree_tlp | Play P | 30.00 | 10 | 3.00 | 0.30 | 30.0% |\n| B | subsea_hub_spoke | Play P | 8.00 | 4 | 2.00 | 0.20 | 20.0% |\n| C | subsea_hub_spoke | Play Q | 5.00 | 5 | 1.00 | 0.10 | 10.0% |\n| D | dry_tree_spar | Play P | 6.00 | 4 | 1.50 | 0.15 | 20.0% |\n\nTable: dry-tree vs subsea recovery comparison, cumulative oil per well counted as wells, per field.\n\nWithin-play dry/subsea ratio of oil per well: Play P: 1.29\n\nCaveats:\n- architecture and play are confounded in Play Q: each holds one architecture only, so its per-well difference against another play mixes architecture with reservoir quality\n",
+  "router": {
+    "deltas": {
+      "deferred_backlog_delta_events": 13.624,
+      "mobilisation_delta_days": 625.44,
+      "uptime_delta": 0.0119
+    },
+    "events": {
+      "light_well_intervention": {
+        "deferred": 0.0,
+        "demand": 44.16,
+        "realized": 44.16
+      },
+      "recompletion": {
+        "deferred": 0.0,
+        "demand": 3.04,
+        "realized": 3.04
+      },
+      "workover": {
+        "deferred": 0.0,
+        "demand": 7.8,
+        "realized": 7.8
+      }
+    },
+    "f8_refusal_deferred_loss_true": "deferred_loss_per_event_days must be a real scalar, got True",
+    "f8_refusal_facility_availability_true": "facility_availability must be a real scalar, got True",
+    "f9_refusal_fractional_year": "first_production_year must be a whole year, got 2020.7",
+    "f9_refusal_year_true": "first_production_year must be a real scalar, got True",
+    "uptime": {
+      "f_deferred": 0.0,
+      "f_intervention": 0.012146,
+      "facility_availability": 0.95,
+      "field_uptime": 0.9385
+    }
+  },
   "scenario_committed_rig_days": {
     "central": [
       6622.6,
@@ -590,5 +624,33 @@
     "wait_days": 92.0
   },
   "uptime_delta": 0.0188,
+  "wed_calibration": {
+    "band_500_3000": {
+      "demand_rig_days_per_yr": 820.8,
+      "gap_vs_gom_resident": 309.8,
+      "heavy_duration_days_median": 48.0,
+      "interventions_per_yr": 17.1,
+      "subsea_wells": 114
+    },
+    "f6_refusal_misspelt_scope": "supply_scope must be 'gom_resident' or 'global', got 'gom-resident'",
+    "f7_refusal_nan_ratio": "utilization_ratio for 'band_500_3000' (gom_resident) is NaN; an undefined ratio must be null in the snapshot",
+    "global_days_per_year": 120340.5,
+    "gom_resident_days_per_year": 511.0,
+    "m_access": {
+      "band_5000_10000": {
+        "m_access": 0.2294,
+        "utilization_ratio": 4.359
+      },
+      "band_500_3000": {
+        "m_access": 0.6227,
+        "utilization_ratio": 1.606
+      },
+      "band_gt_10000": {
+        "m_access": 1.0,
+        "utilization_ratio": null
+      }
+    },
+    "pool_days_per_year": 511.0
+  },
   "workover_demand_per_well": 0.6
 }
