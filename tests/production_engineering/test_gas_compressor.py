@@ -128,3 +128,18 @@ def test_invalid_inputs_raise(over, name):
 def test_overall_efficiency_out_of_range_raises(eff):
     with pytest.raises(ValueError, match="eff_overall"):
         _rec(0, eff_overall=eff)
+
+
+def test_cooling_back_to_inlet_uses_full_temperature_drop():
+    # Case 1 sensible heat balance, 2640 lbmol/MMscf at 14.7 psia and 520 R.
+    result = _rec(0)
+    assert result.heat_btu_day == pytest.approx(43977880.59, abs=0.01)
+    assert result.cooler_duty_btu_day == pytest.approx(87955761.19, abs=0.01)
+
+
+@pytest.mark.parametrize("tb, pb", [(32, 14.7), (60, 15.0)])
+def test_cooler_duty_at_equal_molar_flow(tb, pb):
+    # Ideal gas at base conditions, q * pb / Tb held constant.
+    q = 24 * (tb + 460) / 520 * 14.7 / pb
+    result = _rec(0, q_mmscfd=q, Tb_F=tb, pb_psia=pb)
+    assert result.cooler_duty_btu_day == pytest.approx(87955761.19, abs=0.01)

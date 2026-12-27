@@ -52,6 +52,10 @@ def router(cfg: dict) -> dict:
             location, damage_fn, method_name, sn_slope, sn_intercept,
             design_life_years, dff,
         )
+        # Preserve failing diagnostics, but never publish a pass on an
+        # unconverged RAO grid, including in the summary CSV.
+        if summary["passes"] and not location.get("grid_qualified", True):
+            raise ValueError(f"{summary['location_id']} RAO grid has not converged for a pass")
         rows.extend(location_rows)
         summaries.append(summary)
 

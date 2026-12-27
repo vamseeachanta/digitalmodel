@@ -26,6 +26,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from digitalmodel.common.validate import finite
+from digitalmodel.fatigue.spectral_fatigue import _MAX_LOG10_INTERCEPT
 from digitalmodel.spectral_fatigue.workflow import router as spectral_fatigue_router
 
 _SPECTRA = {"jonswap", "pierson_moskowitz", "bretschneider"}
@@ -34,6 +36,13 @@ _SPECTRA = {"jonswap", "pierson_moskowitz", "bretschneider"}
 def router(cfg: dict) -> dict:
     settings = cfg.get("rao_spectral_fatigue") or {}
     locations = _locations(settings)
+    curve = settings.get("sn_curve")
+    if not isinstance(curve, dict):
+        raise ValueError("sn_curve must be a mapping")
+    slope = _positive(curve, "slope", "sn_curve.slope")
+    intercept = _positive(curve, "log_intercept", "sn_curve.log_intercept")
+    if intercept > _MAX_LOG10_INTERCEPT:
+        raise ValueError(f"sn_curve.log_intercept must be log10(a) <= {_MAX_LOG10_INTERCEPT:g}")
 
     # Build a spectral_fatigue-schema config: convert each (RAO, wave spectrum)
     # into a stress PSD, then delegate to the tested damage chain.
@@ -49,7 +58,7 @@ def router(cfg: dict) -> dict:
         for sea_state in _sea_states(location, location_id):
             grid_changes.append(_grid_doubling_change(
                 rao_freq, rao_stress, _wave_spectrum(sea_state, location_id),
-                location_id, _sn_slope(settings), _method_name(settings),
+                location_id, slope, _method_name(settings),
             ))
             frequency_hz, stress_psd, extrapolated_fraction = _stress_psd_from_rao(
                 rao_freq,
@@ -62,15 +71,18 @@ def router(cfg: dict) -> dict:
                 state["occurrence_fraction"] = sea_state["occurrence_fraction"]
             sea_states_out.append(state)
             extrapolated_fractions.append(extrapolated_fraction)
-        sf_locations.append({"id": location_id, "sea_states": sea_states_out})
+        sf_locations.append({
+            "id": location_id, "sea_states": sea_states_out,
+            "grid_qualified": all(change < GRID_TOLERANCE for change in grid_changes),
+        })
         coverage_by_location.append(extrapolated_fractions)
         grid_by_location.append(grid_changes)
 
     sf_settings = {
-        "design_life_years": settings.get("design_life_years"),
-        "dff": settings.get("dff"),
+        "design_life_years": _positive(settings, "design_life_years", "design_life_years"),
+        "dff": _positive(settings, "dff", "dff"),
         "method": settings.get("method", "dirlik"),
-        "sn_curve": settings.get("sn_curve"),
+        "sn_curve": {"slope": slope, "log_intercept": intercept},
         "output_dir": settings.get("output_dir", "results"),
         "locations": sf_locations,
     }
@@ -91,15 +103,13 @@ def router(cfg: dict) -> dict:
         "n_points": RESPONSE_N_POINTS,
         "doubling_damage_change_limit": GRID_TOLERANCE,
     }
-    for summary, fractions, changes in zip(
-        result["locations"], coverage_by_location, grid_by_location, strict=True
+    for summary, location, fractions, changes in zip(
+        result["locations"], sf_locations, coverage_by_location, grid_by_location, strict=True
     ):
         summary["extrapolated_stress_variance_fractions"] = fractions
-        # Damage change per sea state when cutoff and points are doubled. Above
-        # GRID_TOLERANCE the grid is not qualified for that sea state: the RAO end
-        # value is continued as a constant gain, which is not physical.
+        # Maximum of the spacing and cutoff changes for each sea state.
         summary["grid_doubling_damage_changes"] = changes
-        summary["grid_qualified"] = all(change < GRID_TOLERANCE for change in changes)
+        summary["grid_qualified"] = location["grid_qualified"]
     cfg["rao_spectral_fatigue"] = result
     cfg["screening_status"] = inner["screening_status"]
     return cfg
@@ -116,7 +126,7 @@ def _stress_psd_from_rao(
     """S_stress(f) = |H(f)|**2 * S_wave(f), on the wave spectrum's frequency grid.
 
     The grid defaults to the qualified response grid (RESPONSE_FREQ_MAX,
-    RESPONSE_N_POINTS); ``_require_converged_grid`` checks it per sea state.
+    RESPONSE_N_POINTS). The router checks convergence per sea state.
 
     Follows ``parametric.generate._spectral_fatigue_annual_damage`` with the
     constant ``stress_gain_MPa_per_m`` replaced by the interpolated RAO H(f).
@@ -143,7 +153,7 @@ def _stress_psd_from_rao(
     grid = {"freq_max": RESPONSE_FREQ_MAX if freq_max is None else freq_max,
             "n_points": RESPONSE_N_POINTS if n_points is None else n_points}
     if kind == "jonswap":
-        gamma = float(wave_spectrum.get("gamma", 3.3))
+        gamma = _number(wave_spectrum.get("gamma", 3.3), f"{location_id} wave_spectrum.gamma")
         omega, s_omega = spectra.jonswap(hs=hs, tp=tp, gamma=gamma, **grid)
     elif kind == "pierson_moskowitz":
         omega, s_omega = spectra.pierson_moskowitz(hs=hs, tp=tp, **grid)
@@ -177,7 +187,7 @@ def _stress_psd_from_rao(
     return f_hz.tolist(), stress_psd.tolist(), fraction
 
 
-GRID_TOLERANCE = 0.01  # largest damage change when cutoff and points are doubled
+GRID_TOLERANCE = 0.01  # maximum relative damage change for either refinement
 
 
 def _grid_doubling_change(
@@ -188,7 +198,7 @@ def _grid_doubling_change(
     sn_slope: float,
     method: str = "dirlik",
 ) -> float:
-    """Relative damage change, by the configured estimator, when the grid is doubled.
+    """Larger damage change from halving spacing or doubling cutoff independently.
 
     The RAO is continued at its endpoint value above its band. If that value is
     not small, the stress PSD keeps the omega**-5 wave tail and the damage grows
@@ -205,14 +215,17 @@ def _grid_doubling_change(
     estimator = METHODS[method]  # the router has already refused an unknown name
 
     damage = []
-    for scale in (1, 2):
+    # The first point is 0.02 rad/s. Double the interval count at fixed
+    # cutoff, then double the cutoff at the original 0.02 rad/s spacing.
+    n = RESPONSE_N_POINTS
+    for cutoff, points in ((1, n), (1, 2 * n - 1), (2, 2 * n)):
         f_hz, psd, _ = _stress_psd_from_rao(
             rao_freq, rao_stress, wave_spectrum, location_id,
-            freq_max=RESPONSE_FREQ_MAX * scale, n_points=RESPONSE_N_POINTS * scale,
+            freq_max=RESPONSE_FREQ_MAX * cutoff, n_points=points,
         )
         moments = compute_spectral_moments(np.asarray(f_hz), np.asarray(psd))
         damage.append(estimator(moments, sn_slope=sn_slope, sn_intercept=12.0).damage_per_year)
-    return abs(damage[1] / damage[0] - 1.0)
+    return max(abs(d / damage[0] - 1.0) for d in damage[1:])
 
 
 def _stress_rao(
@@ -228,10 +241,10 @@ def _stress_rao(
         raise ValueError(
             f"{location_id} rao_frequency_Hz and rao_stress_MPa_per_m must be equal-length (>=2)"
         )
-    freq = [float(v) for v in freq]
-    stress = [float(v) for v in stress]
-    if not all(map(math.isfinite, freq)) or not all(map(math.isfinite, stress)):
-        raise ValueError(f"{location_id} RAO frequencies and stress gains must be finite")
+    freq = [_number(v, f"{location_id} rao_frequency_Hz") for v in freq]
+    stress = [_number(v, f"{location_id} rao_stress_MPa_per_m") for v in stress]
+    if any(v < 0 for v in freq):
+        raise ValueError(f"{location_id} rao_frequency_Hz must be non-negative")
     if any(b <= a for a, b in zip(freq, freq[1:])):
         raise ValueError(f"{location_id} rao_frequency_Hz must be strictly increasing")
     if any(v < 0.0 for v in stress):
@@ -251,17 +264,19 @@ def _method_name(settings: dict[str, Any]) -> str:
     return name
 
 
-def _sn_slope(settings: dict[str, Any]) -> float:
-    """S-N slope for the grid check; the damage ratio does not use the intercept."""
-    curve = settings.get("sn_curve")
-    slope = curve.get("slope", 3.0) if isinstance(curve, dict) else 3.0
-    return float(slope)
+def _number(value: Any, label: str) -> float:
+    try:
+        return finite(label, value)
+    except TypeError as exc:
+        raise ValueError(f"{label} must be a finite number") from exc
 
 
 def _locations(settings: dict[str, Any]) -> list[dict[str, Any]]:
     locations = settings.get("locations")
     if not isinstance(locations, list) or not locations:
         raise ValueError("rao_spectral_fatigue locations must be a non-empty list")
+    if not all(isinstance(loc, dict) for loc in locations):
+        raise ValueError("locations entries must be mappings")
     return locations
 
 
@@ -269,6 +284,8 @@ def _sea_states(location: dict[str, Any], location_id: str) -> list[dict[str, An
     sea_states = location.get("sea_states")
     if not isinstance(sea_states, list) or not sea_states:
         raise ValueError(f"{location_id} sea_states must be a non-empty list")
+    if not all(isinstance(state, dict) for state in sea_states):
+        raise ValueError(f"{location_id} sea_states entries must be mappings")
     return sea_states
 
 
@@ -283,7 +300,7 @@ def _positive(source: dict[str, Any], name: str, label: str) -> float:
     value = source.get(name)
     if value is None:
         raise ValueError(f"{label} is required")
-    value = float(value)
-    if value <= 0.0 or math.isnan(value):
+    value = _number(value, label)
+    if value <= 0.0:
         raise ValueError(f"{label} must be positive")
     return value

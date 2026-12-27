@@ -211,3 +211,59 @@ def test_reported_out_of_band_stress_variance(tmp_path, band, gains):
 def test_rao_band_and_gain_must_be_finite(tmp_path, band, gains):
     with pytest.raises(ValueError, match="finite"):
         run_workflow(tmp_path, RAO, [OMITTED], band, gains)
+
+
+def _pm_screen(tmp_path):
+    return {
+        "design_life_years": 20, "dff": 1, "method": "narrow_band",
+        "sn_curve": {"slope": 3, "log_intercept": 12}, "output_dir": str(tmp_path),
+        "locations": [{
+            "rao_frequency_Hz": [0, 0.2, 0.4], "rao_stress_MPa_per_m": [10, 10, 0],
+            "sea_states": [{"wave_spectrum": {"type": "pierson_moskowitz", "Hs": 2, "Tp": 8}}],
+        }],
+    }
+
+
+@pytest.mark.parametrize("freq,gains,hs,tp,years,change", [
+    # Independent PM quadrature gives lives 24.83 and 20.73 years respectively.
+    ([0, 0.124, 0.126, 0.128, 0.4], [10, 10, 80, 10, 0], 2, 8, 30, 0.89055),
+    ([0, 1.25, 1.5, 1.75], [18, 18, 90, 0], 1, 3, 25, 0.23915),
+])
+def test_unqualified_rao_never_publishes_pass(tmp_path, freq, gains, hs, tp, years, change):
+    from digitalmodel.rao_spectral_fatigue.workflow import _grid_doubling_change
+
+    settings = _pm_screen(tmp_path)
+    settings["design_life_years"] = years
+    loc = settings["locations"][0]
+    loc.update(rao_frequency_Hz=freq, rao_stress_MPa_per_m=gains)
+    wave = loc["sea_states"][0]["wave_spectrum"]
+    wave.update(Hs=hs, Tp=tp)
+    # Compare the larger of separate spacing and cutoff changes.
+    delta = _grid_doubling_change(freq, gains, wave, "test", 3, "narrow_band")
+    assert delta == pytest.approx(change, abs=0.0001)
+    with pytest.raises(ValueError, match="grid"):
+        rao_router({RAO: settings})
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("rao_frequency_Hz", [-0.1, 0.2, 0.4]), ("rao_frequency_Hz", [False, 0.2, 0.4]),
+    ("rao_stress_MPa_per_m", [10, False, 0]), ("Hs", True), ("dff", True),
+    ("design_life_years", True), ("gamma", True), ("Tp", True),
+    ("slope", 0), ("slope", True), ("slope", math.nan),
+    ("log_intercept", math.nan), ("log_intercept", 1e12), ("log_intercept", True),
+    ("locations", [None]), ("sea_states", [None]),
+    ("rao_stress_MPa_per_m", [10, None, 0]), ("gamma", None),
+])
+def test_rao_refuses_invalid_fields_before_screening(tmp_path, field, bad):
+    settings = _pm_screen(tmp_path)
+    loc = settings["locations"][0]
+    wave = loc["sea_states"][0]["wave_spectrum"]
+    if field == "gamma":
+        wave["type"] = "jonswap"
+    target = next(mapping for mapping in (settings, loc, settings["sn_curve"], wave)
+                  if field in mapping or (mapping is wave and field == "gamma"))
+    target[field] = bad
+    with pytest.raises(ValueError, match=field):
+        rao_router({RAO: settings})
+    assert not list(tmp_path.glob("*.csv"))

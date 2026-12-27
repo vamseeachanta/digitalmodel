@@ -209,3 +209,62 @@ def test_pre_run_joint_stiffness_must_be_positive():
                                       theta_s=5 * DEG, theta_d=3 * DEG, rotations=rot,
                                       stiffnesses=stiff, steps=STEPS,
                                       pre_run_joint_stiffness=0.0)
+
+
+def test_unloaded_profile_uses_small_angle_stiffness():
+    # Case 1 with sin(phi) linearized about zero throughout the march.
+    r = stress_joint_profile(**GEOM[1], E=E, T=TENSION[1], k_fj=30 * KNM_PER_DEG,
+                             theta=0, steps=STEPS)
+    assert r.stress_joint_stiffness / KNM_PER_DEG == pytest.approx(117.420362, abs=1e-6)
+    assert not any(r.moment + r.phi + r.shear)
+
+
+def test_unloaded_nonlinear_joint_uses_table_origin():
+    rot, stiff = _table(100, 0.3)
+    r = static_dynamic_joint_rotation(**GEOM[1], E=E, T=TENSION[1], k_0=40 * KNM_PER_DEG,
+                                      theta_s=0, theta_d=0, rotations=[0, *rot],
+                                      stiffnesses=[100 * KNM_PER_DEG, *stiff], steps=STEPS)
+    assert r.secant_stiffness == 100 * KNM_PER_DEG
+    assert r.joint_moment == r.total_rotation == r.profile.top_moment == 0
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_shooting_small_pipe_high_tension(sign):
+    # Independent bisection of the case 1 march with a smaller pipe.
+    geom = dict(GEOM[1], D=0.1143, t=0.010, t_top=0.020)
+    r = stress_joint_profile(**geom, E=E, T=750000, k_fj=30 * KNM_PER_DEG,
+                             theta=sign * 6 * DEG, steps=STEPS)
+    assert r.top_moment / 1e3 == pytest.approx(sign * 75.735623, abs=1e-6)
+    assert r.top_rotation / DEG == pytest.approx(sign * 3.475479, abs=1e-6)
+    assert r.residual / DEG < 1e-9
+
+
+def test_taper_must_remain_monotone():
+    args = dict(GEOM[1], E=E, T=TENSION[1], k_fj=30 * KNM_PER_DEG, theta=6 * DEG, steps=STEPS)
+    with pytest.raises(ValueError, match="taper"):
+        stress_joint_profile(**dict(args, k=0.015))
+    limit = (args["t_top"] - args["t"]) / (args["L"] - args["L1"])**2
+    assert stress_joint_profile(**dict(args, k=limit)).top_moment / 1e3 == pytest.approx(142.319668)
+
+
+@pytest.mark.parametrize("bad", [-5, 0, math.inf, math.nan])
+def test_supplier_stiffness_must_be_positive_and_finite(bad):
+    rot, stiff = _table(100, 0.3)
+    stiff[-1] = bad * KNM_PER_DEG
+    with pytest.raises(ValueError, match="stiffnesses"):
+        static_dynamic_joint_rotation(**GEOM[1], E=E, T=TENSION[1], k_0=40 * KNM_PER_DEG,
+                                      theta_s=5 * DEG, theta_d=3 * DEG, rotations=rot,
+                                      stiffnesses=stiff, steps=STEPS,
+                                      riser_stiffness=117.414945 * KNM_PER_DEG)
+
+
+def test_downward_coordinate_equations_match_profile():
+    from digitalmodel.riser import flex_joint_profile
+
+    r = stress_joint_profile(**GEOM[1], E=E, T=TENSION[1], k_fj=30 * KNM_PER_DEG,
+                             theta=6 * DEG, steps=STEPS)
+    i = r.z.index(GEOM[1]["L"])
+    assert r.z[i + 1] > r.z[i]
+    assert r.moment[i + 1] < r.moment[i] and r.phi[i + 1] < r.phi[i]
+    assert "dM/dz = -T sin(phi)" in flex_joint_profile.__doc__
+    assert "dphi/dz = -M / (E I)" in flex_joint_profile.__doc__

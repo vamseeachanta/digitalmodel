@@ -124,8 +124,10 @@ and the SPE-11380-PA equation locators are not established. The screen
 requires positive residual torque for the assumed rotation along the string.
 It does not predict stall depth, stick-slip, or a change of speed.
 
-The stretch is an upper bound: it takes the whole length as tube body (tool
-joints and upsets are stiffer). Not established: slip crush unless slip
+The stretch estimate takes the whole length as tube body. For the same
+tensile wall loads this bounds extension from above because tool joints and
+upsets are stiffer. In compression it can overstate shortening, so the bound
+is then unavailable. Not established: slip crush unless slip
 inputs are given, dynamic heave loads, torque loss to wall friction unless
 wall-contact inputs are given, shoulder separation, and bending.
 """
@@ -186,7 +188,7 @@ NOT_ESTABLISHED = (
     "friction are assumed. Stick-slip and stall depth are not established",
     "operating torque limit at maximum make-up is assumed. Code clause, SPE-11380-PA "
     "equation locators and slip-crush page number are not established",
-    "tool joint and upset lengths: the joint is one equivalent section, so the stretch is an upper bound",
+    "tool joint and upset lengths are unknown, so stretch uses tube-body stiffness throughout",
 )
 
 
@@ -707,6 +709,7 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         q(rho_o, "kg/m3"), q(p_s, "Pa"), q(overpull, "N"), q(g, "m/s2")))
 
     out, stretch = [], 0.0
+    compression = False
     t_left = abs(torque)
     sign = -1.0 if torque < 0 else 1.0
     if build_rad_m != 0.0:
@@ -788,9 +791,11 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
                         else (sec.depth_top_m, sec.depth_bottom_m))
         tw_top = wall(te_top_s, v_top)
         tw_bot = wall(te_bot_s, v_bot)
+        compression |= min(tw_top, tw_bot) < 0
         if trip is not None:
             nodes = drag_nodes[k]
             tws = [wall(node.tension, tvd(node.depth)) for node in nodes]
+            compression |= min(tws) < 0
             stretch += sum((tw0 + tw1) / 2 * (n1.depth - n0.depth) for tw0, tw1, n0, n1
                            in zip(tws, tws[1:], nodes, nodes[1:])) / (e * (a_o - a_i))
         elif inclined and build_rad_m != 0.0:
@@ -934,7 +939,8 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         "axial_ledger": "inclined" if inclined else "vertical",
         "trip": trip,
         "string_length_m": result.sections[-1].depth_bottom_m,
-        "axial_stretch_upper_bound_m": stretch,
+        "axial_stretch_estimate_m": stretch,
+        "axial_stretch_upper_bound_m": None if compression else stretch,
         "sections": out,
         "governing": {"section": gov["joint_id"],
                       "utilisation": max(gov[k] for k in keys)},
@@ -953,5 +959,7 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         "wall_contact": contact,
         "input_source": src,
         "slips": slip,
-        "not_established": list(NOT_ESTABLISHED),
+        "not_established": list(NOT_ESTABLISHED) + (
+            ["axial stretch upper bound under local tube wall compression"] if compression else []
+        ),
     }

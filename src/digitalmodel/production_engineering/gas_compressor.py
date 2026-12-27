@@ -64,7 +64,8 @@ class ReciprocatingStage:
     T2_F: float
     T_avg_F: float
     cp_btu_lbmol_F: float
-    heat_btu_day: float
+    heat_btu_day: float  # Workbook midpoint estimate, fixed base conversion only
+    cooler_duty_btu_day: float  # Sensible cooling from discharge back to inlet
 
 
 def _check(q_mmscfd, T1_F, p1_psia, p2_psia, sg, k, Tb_F, pb_psia) -> None:
@@ -157,7 +158,10 @@ def reciprocating_stage_power(
 
     ``w = k/(k - 1)*3.027*(pb/Tb)*T1*(r^(z1*(k - 1)/k) - 1)`` [hp per MMscf/d],
     brake hp ``= q*w/E_o``; ``T2 = T1*r^(z1*(k - 1)/k)``; mean temperature in
-    degF, ``cp = 14*sg + 0.01*(T_avg - 100)``, heat ``Q = 2640*q*cp*(T_avg - T1)``.
+    degF, ``cp = 14*sg + 0.01*(T_avg - 100)``. For workbook parity only,
+    ``heat_btu_day`` uses half the temperature drop and a fixed 2640 lbmol
+    per MMscf. For cooling to inlet temperature use ``cooler_duty_btu_day``,
+    with cp at the mean and ideal-gas molar flow scaled from 14.7 psia, 520 R.
     """
     _check(q_mmscfd, T1_F, p1_psia, p2_psia, sg, k, Tb_F, pb_psia)
     if not 0.0 < eff_overall <= 1.0:
@@ -170,6 +174,7 @@ def reciprocating_stage_power(
     t2_f = t1 * ratio - _R
     t_avg = 0.5 * (T1_F + t2_f)
     cp = 14.0 * sg + 0.01 * (t_avg - 100.0)
+    lbmol_day = 2640.0 * q_mmscfd * (pb_psia / 14.7) * (520.0 / tb)
     return ReciprocatingStage(
         z1=z1,
         hp_per_MMscfd=w,
@@ -178,4 +183,5 @@ def reciprocating_stage_power(
         T_avg_F=t_avg,
         cp_btu_lbmol_F=cp,
         heat_btu_day=2640.0 * q_mmscfd * cp * (t_avg - T1_F),
+        cooler_duty_btu_day=lbmol_day * cp * (t2_f - T1_F),
     )

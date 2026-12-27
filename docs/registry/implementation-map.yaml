@@ -14861,18 +14861,18 @@ families:
     body_sha256: a853bfd218e1811291cc6a40b549fbe37c0d49cbaef826ef7d04268b63e48611
   - path: &aa14d8977f7 src/digitalmodel/rao_spectral_fatigue/workflow.py
     symbol: _stress_psd_from_rao
-    line: 108
+    line: 118
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: &a1a85d7c360 rao_spectral_fatigue/workflow.py
-    file_sha256: c1c990ca8aabef27508197bc2169e8bb54d0aa4f600f3ad7a43ae75795b753ab
+    file_sha256: 5cc64776b4902727a9dc9e26973406eb02e331618d5b3dd3418366d95d2edc41
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/rao_spectral_fatigue/workflow.py:L108-L177'
-    body_sha256: ecf683d3fb2e80f3ccf7c103561b75f740782901dcc96986d022d84600f7740a
+      evidence: 'src/digitalmodel/rao_spectral_fatigue/workflow.py:L118-L187'
+    body_sha256: 4883eea6bb3cf7c3d980e035018b2efd37c1f02d32a68b180a903979d5c20afc
   - path: *ac11b72e9b0
     symbol: run_orcaflex
     line: 67
@@ -14999,17 +14999,17 @@ families:
     body_sha256: 69f22adb93901e23ed545eac9bf982f0d6fc498605d03edeed5bee90ad2c0742
   - path: &a781c430e02 src/digitalmodel/spectral_fatigue/workflow.py
     symbol: _evaluate_location
-    line: 83
+    line: 87
     kind: function
     what: *a28b9c3911c
     signals: *a653af6d17d
     relation: independent
     module: &a25325f7b89 spectral_fatigue/workflow.py
-    file_sha256: d33df64620663fe4ab82415704a73273861a5450b1a7c104fdc5fb05d1788b65
+    file_sha256: cb3336ad2280927f550457b0367c24e0ec47d141b05e97b15508ac23467483f4
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/spectral_fatigue/workflow.py:L83-L130'
+      evidence: 'src/digitalmodel/spectral_fatigue/workflow.py:L87-L134'
     body_sha256: 80a351e09c60fef50f3bc0952ebc35e7b46744aa827f58d89508931e85728be0
   - path: &aae5b5bb33f src/digitalmodel/structural/fatigue/analysis.py
     symbol: &a2a0c70d752 FatigueAnalysisEngine.analyze_psd
@@ -18878,16 +18878,16 @@ families:
     file_sha256: 2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657
   - path: *aa14d8977f7
     symbol: router
-    line: 34
+    line: 36
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: caller
     module: *a1a85d7c360
-    file_sha256: c1c990ca8aabef27508197bc2169e8bb54d0aa4f600f3ad7a43ae75795b753ab
+    file_sha256: 5cc64776b4902727a9dc9e26973406eb02e331618d5b3dd3418366d95d2edc41
     delegates_to:
     - *a98516755c9
-    body_sha256: dc658bb8eebeaf1d6cbf82eb1e25e74cc428394cba918d8fa8a1ebf7219a574e
+    body_sha256: 1c99c2d0b83d4354803beeeb80b4f23cde580a082e3e693ff60f41fbc7af5e88
   - path: &a9c6c2cf683 src/digitalmodel/riser_fatigue/touchdown.py
     symbol: assess_touchdown_fatigue
     line: 176
@@ -19244,19 +19244,19 @@ families:
     signals: *a799f0be845
     relation: caller
     module: *a25325f7b89
-    file_sha256: d33df64620663fe4ab82415704a73273861a5450b1a7c104fdc5fb05d1788b65
+    file_sha256: cb3336ad2280927f550457b0367c24e0ec47d141b05e97b15508ac23467483f4
     delegates_to:
     - {path: *a781c430e02, symbol: _sn_curve}
-    body_sha256: 48f7f6be39a9c2b8a6ee34f459b8a7929534d29aeb1b0d4675a32436be4a05fb
+    body_sha256: 24bdb5c520f7a1589a48987e05813bf79cc3c61735368851077bb416f99fdc5f
   - path: *a781c430e02
     symbol: _sn_curve
-    line: 142
+    line: 146
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: *a25325f7b89
-    file_sha256: d33df64620663fe4ab82415704a73273861a5450b1a7c104fdc5fb05d1788b65
+    file_sha256: cb3336ad2280927f550457b0367c24e0ec47d141b05e97b15508ac23467483f4
     body_sha256: 97b811e9066c32b85869ad5694bce818356163bda8d3a094a3e09773a7586ceb
   - path: &acf157cdd64 src/digitalmodel/structural/fatigue/__init__.py
     symbol: quick_fatigue_analysis
@@ -31737,7 +31737,7 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *aa14d8977f7
   symbol: _wave_spectrum
-  line: 275
+  line: 292
   reason: *a0957e52299
   families: [wave-spectra]
 - path: src/digitalmodel/riser_database/loader.py
