@@ -199,6 +199,7 @@
   "level2": {
     "consumed": {
       "flags": [],
+      "not_evaluated": {},
       "rsf": 1.0,
       "rsf_a": 0.9,
       "rsf_minus_limit": 0.1,
@@ -208,12 +209,15 @@
     },
     "equal": {
       "flags": [],
+      "not_evaluated": {
+        "minimum_thickness": "API 579-1/ASME FFS-1 (2021) Part 4 minimum thickness check remains NOT_EVALUATED. The net minimum is below t_min. The local limit is not established for this edition."
+      },
       "rsf": 0.9,
       "rsf_a": 0.9,
       "rsf_minus_limit": 0.0,
       "t_am_in": 0.225,
       "t_mm_in": 0.2,
-      "verdict": "ACCEPT"
+      "verdict": "NOT_EVALUATED"
     },
     "local": {
       "flags": [],

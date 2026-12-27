@@ -6,8 +6,9 @@ supplied piecewise-linear ΔK(a) table, with threshold arrest),
 or ASME VIII Div 1 minimum) and `level2_engine` (general and local metal loss)
 in `src/digitalmodel/asset_integrity/assessment`. Hand checks H1 to H12 include
 the public synthetic example from PR #5453. Fourteen modules remain outside
-this revision (F1). Material data, independent published-case qualification
-and code acceptance are `NOT_EVALUATED`.
+this revision (F1). The Part 4 local minimum check, material data,
+independent published-case qualification and code acceptance are
+`NOT_EVALUATED`.
 
 ## Rebuild
 

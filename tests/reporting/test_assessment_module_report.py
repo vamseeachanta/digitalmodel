@@ -82,7 +82,9 @@ def assert_hand_values(data):
     assert equal["t_mm_in"] == 0.2
     assert equal["rsf"] == equal["rsf_a"] == 0.9
     assert equal["rsf_minus_limit"] == 0
-    assert equal["verdict"] == "ACCEPT"
+    assert equal["t_mm_in"] / 0.25 == pytest.approx(0.8)
+    assert equal["verdict"] == "NOT_EVALUATED"
+    assert "Part 4" in equal["not_evaluated"]["minimum_thickness"]
     consumed = cases["consumed"]
     assert consumed["t_am_in"] == pytest.approx(1.52 / 4 - 0.02, rel=1e-12)
     assert consumed["t_mm_in"] == 0
@@ -132,7 +134,7 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-@pytest.mark.parametrize("fault", ["growth", "local", "long", "consumed"])
+@pytest.mark.parametrize("fault", ["growth", "local", "long", "consumed", "equal"])
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, fault):
     module = builder()
     original = module.calculate
@@ -175,6 +177,7 @@ def test_rendered_hand_steps_match_independent_values():
         "t = 150 × 24/(20 000 × 0.85 − 0.6 × 150) = 3600/16 910 = 0.213 in",
         "3600/17 060 = 0.211 in",
         "RSF = 0.225/0.250 = 0.900 at the 0.900 limit",
+        "0.200/0.250 = 0.800, below 0.900. NOT_EVALUATED.",
         "The consumed ligament governs. FAIL_LEVEL_2.",
         "= 0.803171, below 0.900 by 0.096829. FAIL_LEVEL_2.",
         "22.100119 &gt; 20",

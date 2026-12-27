@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     title="Asset integrity assessment module analysis",
     subtitle="Paris-law crack growth and Level 1 and 2 wall-thickness screens",
     package=PACKAGE,
-    reviewed_revision="dd3f4dcdc318c19548c3d603178d47eb7b8b072e",
+    reviewed_revision="525c112ef69daa0062b1e25d39eddb4d1a875079",
     builder="scripts/reports/build_assessment_module_report.py",
     report_test="tests/reporting/test_assessment_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in (
@@ -43,16 +43,17 @@ SPEC = kit.ReportSpec(
               "F1 narrows to fifteen modules."},
              {"revision": "C", "date": "2026-12-26", "change":
               "Adds Level 2 general and local metal loss (H9 to H12). F3 fixes false "
-              "acceptance at zero net wall and beyond the Folias limit. F4 corrects "
-              "projection bounds and input checks. F1 leaves fourteen modules."}],
+              "acceptance from averaging, at nonpositive net wall and beyond the Folias limit. "
+              "F4 corrects projection bounds and input checks. F1 leaves fourteen modules."}],
     readme_intro=("inventories `fe_crack_growth` (exact Paris-law integration of a\n"
                   "supplied piecewise-linear ΔK(a) table, with threshold arrest),\n"
                   "`level1_screener` (Level 1 minimum measured thickness against the B31.8, B31.4\n"
                   "or ASME VIII Div 1 minimum) and `level2_engine` (general and local metal loss)\n"
                   "in `src/digitalmodel/asset_integrity/assessment`. Hand checks H1 to H12 include\n"
                   "the public synthetic example from PR #5453. Fourteen modules remain outside\n"
-                  "this revision (F1). Material data, independent published-case qualification\n"
-                  "and code acceptance are `NOT_EVALUATED`."),
+                  "this revision (F1). The Part 4 local minimum check, material data,\n"
+                  "independent published-case qualification and code acceptance are\n"
+                  "`NOT_EVALUATED`."),
 )
 LAW = {"c": 1e-11, "m": 3.0, "threshold": 2.0, "e_ratio": 1.0,
        "threshold_rule": "unchanged", "basis": "synthetic report input"}
@@ -138,10 +139,10 @@ def level2(cases):
         kind = "LML" if name in ("local", "long") else "GML"
         engine = Level2Engine(kind, **{k: v for k, v in case.items() if k != "grid"})
         result = engine.evaluate(grid)
-        fields = ["verdict", "rsf", "rsf_a", "t_am_in", "t_mm_in"]
+        fields = ["verdict", "rsf", "rsf_a", "t_am_in", "t_mm_in", "not_evaluated"]
         if kind == "LML":
             fields.extend(["flaw_length_in", "lambda", "folias_factor", "rt", "t_c_in",
-                           "t_c_basis", "rsf_by_t_c_basis", "not_evaluated"])
+                           "t_c_basis", "rsf_by_t_c_basis"])
             result["projection_in"] = engine.local_loss_projection_domain(grid)
             fields.append("projection_in")
         out[name] = {key: result[key] for key in fields}
@@ -218,7 +219,7 @@ def sections(data):
             quantities.extend([("Length", "flaw_length_in", "in"), ("λ", "lambda", "1"),
                                ("Mt", "folias_factor", "1"), ("Rt", "rt", "1"),
                                ("Reference wall", "t_c_in", "in")])
-        if name in ("long", "consumed"):
+        if name in ("equal", "long", "consumed"):
             quantities = [(f"Diagnostic {label}" if key in ("rsf", "rsf_minus_limit") else label,
                            key, unit) for label, key, unit in quantities]
         numbers.extend(kit.number_rows([
@@ -260,7 +261,11 @@ def sections(data):
         "<p>[L] Level 1 accepts when t_mm ≥ t_min, with equality judged to 1e-9 relative (<code>common.limits.within_limit</code>), and reports the margin t_mm − t_min. t_min is P D/(2 SMYS F E T) for B31.8 (§841.1.1, T = 1 and E = 1 fixed), P D/(2 SMYS F E) for B31.4 (§403.2.1, E = 1 fixed) and P R/(S E − 0.6 P) for ASME VIII Div 1 UG-27(c)(1) with R = OD/2, as cited in the module. The pressure equations only: corrosion allowance, mill tolerance, future corrosion and the other API 579-1 Level 1 criteria (for example the averaged thickness and the remaining strength factor) are not part of this screen.</p>"
         "<p>[S] Level 2 requires positive minimum wall after future corrosion allowance (FCA) "
         "and RSF ≥ RSFa with the same comparison tolerance [L]. For general loss, divide the "
-        "equal-area mean less FCA by the required wall and cap at unity. For local loss, use the "
+        "equal-area mean less FCA by the required wall and bound the ratio between zero and unity. "
+        "A nonpositive net minimum fails. If the mean passes but the positive net minimum "
+        "divided by the required wall is below RSFa, "
+        "the screen returns NOT_EVALUATED. This comparison identifies dependence on averaging. "
+        "The 2021 Part 4 local limit is not established [S]. For local loss, use the "
         "smaller longitudinal RSF from the required wall and the remote mean less FCA when present. "
         "Remote readings are at least 0.9 times nominal wall. Rt is net minimum divided by the "
         "respective reference wall, capped at unity. RSF = Rt Mt / (Mt − 1 + Rt) for Rt &gt; 0.</p>"
@@ -279,8 +284,9 @@ def sections(data):
         f"<p>[H7] UG-27(c)(1), R = 48/2 = 24 in: t = 150 × 24/(20 000 × 0.85 − 0.6 × 150) = 3600/16 910 = 0.213 in. Margin = 0.200 − {l1['asme_viii']['t_min_in']:.6f} = {l1['asme_viii']['margin_in']:.3f} in; FAIL_LEVEL_1. With the inside radius R = Ro − t, t = P (Ro − t)/(S E − 0.6 P) solves to t = P Ro/(S E + 0.4 P) = 3600/17 060 = 0.211 in.</p>"
         "<p>[H8] Each probe raises ValueError: ASME VIII with no allowable stress; S E − 0.6 P = 1000 × 0.6 − 0.6 × 1000 = 0; B31.8 with no SMYS; a design factor of 1.1.</p>"
         f"<p>[H9] Mean = (0.200 + 0.250)/2 = 0.225 in. RSF = 0.225/0.250 = "
-        f"{l2['equal']['rsf']:.3f} at the 0.900 limit, margin 0.000. {l2['equal']['verdict']} "
-        "applies only to the general-loss screen.</p>"
+        f"{l2['equal']['rsf']:.3f} at the 0.900 limit, margin 0.000. The minimum gives "
+        f"0.200/0.250 = 0.800, below 0.900. {l2['equal']['verdict']}. "
+        "Verify the Part 4 local minimum before relying on the average.</p>"
         "<p>[H10] Net mean = (0.020 + 3 × 0.500)/4 − 0.020 = 0.360 in. The ratio "
         "0.360/0.250 caps at unity, but the minimum is 0.020 − 0.020 = 0.000 in. "
         f"The consumed ligament governs. {l2['consumed']['verdict']}.</p>"
@@ -305,7 +311,8 @@ def sections(data):
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (open). Level 3 escalation, the fitness-for-service router, coordinator, decision, report and workflow, pitting and its workflow, package exports, the crack FAD, the FE crack screen, grid parsing, measurement sufficiency and the screening report are not reviewed here. Their results are not established by this report.</p>"
         "<p>F2 (recorded, no change). <code>level1_screener</code> evaluates UG-27(c)(1) with R = OD/2, as its docstring states, where the equation takes the inside radius. The H7 result is 0.9 % thicker than the inside-radius value. A caller holding the inside radius cannot pass it. Whether to take an inside radius or the outside-radius form is a design decision for the module owner.</p>"
-        "<p>F3 (fixed). A high average masked a through-wall cell [H10]. A frozen factor "
+        "<p>F3 (fixed). The average alone could mask a thin cell [H9] or a consumed wall "
+        "[H10]. A measured wall at or below FCA now fails the screen. A frozen factor "
         "could support a favourable verdict beyond the model range [H12]. Both screens now "
         "withhold acceptance. A failing RSF keeps its failure verdict.</p>"
         "<p>F4 (fixed). Projection now checks both wall bases and FCA, and requires a complete "

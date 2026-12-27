@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "Adds Level 2 general and local metal loss (H9 to H12). F3 fixes false acceptance at zero net wall and beyond the Folias limit. F4 corrects projection bounds and input checks. F1 leaves fourteen modules.",
+    "change": "Adds Level 2 general and local metal loss (H9 to H12). F3 fixes false acceptance from averaging, at nonpositive net wall and beyond the Folias limit. F4 corrects projection bounds and input checks. F1 leaves fourteen modules.",
     "date": "2026-12-26",
     "revision": "C"
   }
