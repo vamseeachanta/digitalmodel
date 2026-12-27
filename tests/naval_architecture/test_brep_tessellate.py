@@ -384,6 +384,8 @@ def test_fidelity_reports_overshoot_against_a_reference_box():
         surfaces=[surface],
         edge_curves=edges,
         face_trims=[[(0, False), (1, False), (2, True), (3, True)]],
+        # Convex hull of the ruled patch's control points bounds the trim.
+        reference_bbox=((0, -2, 0), (10, 3, 5)),
         linear_deflection=1e-3,
     )
     fidelity = result.fidelity

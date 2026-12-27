@@ -52450,28 +52450,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/barge_longitudinal_strength.py
   symbol: BargeStrengthCheck.deck_utilisation
-  line: 120
+  line: 123
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/barge_longitudinal_strength.py
   symbol: BargeStrengthCheck.bottom_utilisation
-  line: 124
+  line: 127
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/barge_longitudinal_strength.py
   symbol: BargeStrengthCheck.inertia_utilisation
-  line: 128
+  line: 131
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/barge_longitudinal_strength.py
   symbol: BargeStrengthCheck.utilisation
-  line: 132
+  line: 135
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -56363,14 +56363,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/compartment_flooding.py
   symbol: _solve_net_offset
-  line: 366
+  line: 374
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/compartment_flooding.py
   symbol: damaged_stability.solve
-  line: 681
+  line: 695
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -56545,14 +56545,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/process_piping/hydraulics.py
   symbol: solve_network
-  line: 354
+  line: 358
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/process_piping/hydraulics.py
   symbol: NetworkSystemCurve.solve
-  line: 527
+  line: 536
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -60290,14 +60290,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/compartment_flooding.py
   symbol: LostBuoyancyResult
-  line: 568
+  line: 582
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/compartment_flooding.py
   symbol: evaluate_lost_buoyancy_case
-  line: 754
+  line: 788
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
