@@ -357,8 +357,9 @@ def render(res: dict) -> str:
         f'<p>Lines: {sum(k for *_, k in LINES)} lines of {LINE_MBL_T:.0f} t ({LINE_MBL_KN:.1f} kN) MBL. Ship design '
         f'MBL {mbl:.1f} kN (IMO MSC.1/Circ.1175/Rev.2, appendix A, 3.2.1, side area {SIDE_AREA_M2:.0f} m2, '
         f'ILLUSTRATIVE). Ropes from rope.csv: {_e(pp.label)} ({pp.mbl_kn:.1f} kN) and {_e(hm.label)} '
-        f'({hm.mbl_kn:.1f} kN) with an {TAIL_LENGTH_M:.0f} m {_e(tail.label)} tail. The IMO rule (3.3.1) asks for '
-        f'{res["lines_required"]:.1f} head, stern and breast lines; the plan has '
+        f'({hm.mbl_kn:.1f} kN) with an {TAIL_LENGTH_M:.0f} m {_e(tail.label)} tail. The IMO rule for a bulk carrier '
+        f'(appendix A, 3.3.2) gives {res["lines_required"]:.3f} head, stern and breast lines; 3.3.3 rounds that '
+        f'to {round(res["lines_required"])} required lines. The plan has '
         f'{sum(k for n, *_, k in LINES if "spring" not in n)} plus {sum(k for n, *_, k in LINES if "spring" in n)} '
         'springs.</p>',
         f'<p>Load: {res["wind_kn"]:.0f} kN off the berth (60 kn beam wind, coefficient {LATERAL_COEFFICIENT}, '

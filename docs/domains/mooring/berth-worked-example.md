@@ -24,7 +24,7 @@ Every input is made up and generic. Values from a standard carry their clause an
 
 Table 1. Inputs.
 
-The IMO rule (3.3.1) asks for 6.4 head, stern and breast lines; the plan has 10 plus 4 springs.
+The IMO rule for a bulk carrier (appendix A, 3.3.2) gives 6.407 head, stern and breast lines; 3.3.3 rounds that to 6 required lines. The plan has 10 plus 4 springs. The 3.3.1 formula for other ships (8.3·10⁻⁴ × 2900 + 6 = 8.407) does not apply to this ship.
 
 ## What each module does here
 

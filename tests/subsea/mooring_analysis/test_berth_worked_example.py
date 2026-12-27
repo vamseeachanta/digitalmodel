@@ -34,7 +34,9 @@ def _case(res, rope, case):
 
 
 def test_ship_design_mbl_and_line_count_from_the_imo_rule(res):
-    # IMO MSC.1/Circ.1175/Rev.2, appendix A, 3.2.1: 0.1 x 2900 + 350 = 640 kN; 3.3.1: 8.3e-4 x 2900 + 4 = 6.407
+    # IMO MSC.1/Circ.1175/Rev.2, annex, appendix A, 3.2.1 (p. 11): 0.1 x 2900 + 350 = 640 kN.
+    # Bulk carrier, 3.3.2 (p. 12): 8.3e-4 x 2900 + 4 = 2.407 + 4 = 6.407; 3.3.3 rounds it to 6.
+    # 3.3.1 (other ships, + 6) would give 8.407 and is not the rule for this ship.
     assert res["ship_design_mbl_kn"] == pytest.approx(640.0)
     assert res["lines_required"] == pytest.approx(6.407)
 
@@ -193,6 +195,14 @@ def test_report_has_one_summary_page_sign_off_and_appendix(ex, res):
     assert "Forward breast (HMPE 80 t + tail, ballast, MHWS, line)" in html
     committed = ex.REPORT.read_text(encoding="utf-8")
     assert "Forward breast (HMPE 80 t + tail, ballast, MHWS, line)" in committed and "Sign-off" in committed
+
+
+def test_line_count_cites_the_bulk_carrier_clause_and_the_rounding(ex, res):
+    expected = ("IMO rule for a bulk carrier (appendix A, 3.3.2) gives 6.407 head, stern and breast "
+                "lines; 3.3.3 rounds that to 6 required lines")
+    for text in (ex.render(res), ex.REPORT.read_text(encoding="utf-8"), DOC.read_text(encoding="utf-8")):
+        assert expected in text
+        assert "rule (3.3.1)" not in text
 
 
 def test_docs_page_quotes_the_script_numbers():
