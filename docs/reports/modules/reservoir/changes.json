@@ -8,5 +8,10 @@
     "change": "Text only: the barrel is 42 US gal = 5.614583 ft3 (NIST SP 811 B.9), not 5.615 ft3, so an acre-foot is 7,758.37 bbl and the 7,758 constant makes OOIP low by 4.7e-5, not high by 2.7e-5 (F4). No computed value changes.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Split sample thickness at zone tops and break beds and transitions at missing facies (F2). Map rock codes to their assigned colors at midpoint depths. Check successive known picks, exclude invalid fractions and missing flags, and reject boolean volumes and factors.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]

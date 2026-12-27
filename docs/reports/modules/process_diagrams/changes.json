@@ -23,5 +23,10 @@
     "change": "Records inline SVG output and input checks for marker IDs and control valves and flags blank fail actions and collapsed valve edges (#6324). The worked results are unchanged.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Check direct pipe sizes, connection marks, nominal sizes and takeoff coordinates. Resolve symbol selections without regard to case and reject unknown kinds. The worked results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]
