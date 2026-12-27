@@ -182,6 +182,8 @@ def combination_return_periods(rules: Mapping[str, Any], rule_id: str) -> dict:
     if rule_id not in rows:
         raise ValueError(f"unknown associated return-period rule {rule_id}")
     row = rows[rule_id]
+    if row["status"] != "cited":
+        raise ValueError(f"{rule_id}: synthetic return periods cannot be cited")
     citation = rules["citations"][row["citation_id"]]
     return {"rule": rule_id, "return_periods_years": dict(row["return_periods_years"]),
             "application": row["application"], "clause": citation["clause"],
@@ -237,6 +239,8 @@ def cited_alignments(rules: Mapping[str, Any], *, side: int = 1) -> dict[str, An
     out: dict[str, Any] = {"alignments": {}, "wave_relative_to_bow_deg": {},
                            "clauses": {}, "bases": {}, "side": side}
     for row in rules["alignment_rules"]:
+        if row["status"] != "cited":
+            raise ValueError(f"{row['id']}: synthetic alignment cannot be cited")
         citation = rules["citations"][row["citation_id"]]
         out["alignments"][row["id"]] = {
             "wind_deg": _direction(side * row["wind_relative_to_wave_deg"], row["id"]),
@@ -425,7 +429,10 @@ def _alignment_offsets(alignments: Mapping[str, Mapping[str, float]], *,
 
 
 def _load_case(basis_id: str, load_case: dict, environment: dict, provenance: dict) -> dict:
-    payload = json.dumps([basis_id, load_case, environment], sort_keys=True, separators=(",", ":"))
+    identity = [basis_id, load_case, environment]
+    if "wave_relative_to_bow_deg" in provenance:
+        identity.append(provenance["wave_relative_to_bow_deg"])
+    payload = json.dumps(identity, sort_keys=True, separators=(",", ":"))
     return {
         "case_id": "elc-" + sha256(payload.encode("utf-8")).hexdigest()[:16],
         "basis_id": basis_id,
@@ -508,17 +515,21 @@ def generate_cases(
     cited = {}
     if alignment_rules is not None:
         try:
-            known = alignment_rules["alignments"]
+            expected = cited_alignments(rules, side=alignment_rules["side"])
             for label in offsets:
-                if label in known:
-                    cited[label] = {"basis": alignment_rules["bases"][label],
-                                    "bow": alignment_rules["wave_relative_to_bow_deg"][label]}
+                if label not in expected["alignments"]:
+                    continue
+                basis = expected["bases"][label]
+                bow = expected["wave_relative_to_bow_deg"][label]
+                supplied_bow = validate.finite(
+                    "alignment_rules.bow", alignment_rules["wave_relative_to_bow_deg"][label])
+                if (supplied_bow != bow or alignment_rules["bases"][label] != basis
+                        or alignment_rules["alignments"][label] != expected["alignments"][label]
+                        or offsets[label] != expected["alignments"][label]):
+                    raise ValueError(f"alignments.{label}: differs from {basis}")
+                cited[label] = {"basis": basis, "bow": bow}
         except (KeyError, TypeError) as exc:
             raise ValueError("alignment_rules: expected the cited_alignments output") from exc
-        for label in cited:
-            if offsets[label] != known[label]:
-                raise ValueError(f"alignments.{label}: differs from the cited offsets "
-                                 f"({cited[label]['basis']})")
 
     def provenance(citation: Mapping[str, Any], label: str) -> dict[str, Any]:
         block = {
@@ -556,14 +567,15 @@ def generate_cases(
 
 
 def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) -> list[Path]:
-    """Write one YAML case spec per case, named by case id; return the paths."""
+    """Write new YAML files by case id. Duplicate or existing paths raise FileExistsError."""
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=True)
     paths = []
     for case in cases:
         path = root / f"{case['case_id']}.yml"
-        path.write_text(yaml.safe_dump(json.loads(json.dumps(case)), sort_keys=False),
-                        encoding="utf-8")
+        content = yaml.safe_dump(json.loads(json.dumps(case)), sort_keys=False)
+        with path.open("x", encoding="utf-8") as stream:
+            stream.write(content)
         paths.append(path)
     return paths
 
