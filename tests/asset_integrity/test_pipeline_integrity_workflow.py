@@ -176,3 +176,8 @@ def test_rejects_nonfinite_calculated_utilisation(case):
 def test_rejects_non_numeric_strength(case, value):
     with pytest.raises(ValueError, match="yield_strength_mpa"):
         replace(case, yield_strength_mpa=value)
+
+
+def test_missing_pressure_case():
+    with pytest.raises(ValueError, match="inp"):
+        assess_pressure_design(None)

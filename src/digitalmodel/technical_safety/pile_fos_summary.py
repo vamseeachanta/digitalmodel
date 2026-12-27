@@ -19,9 +19,10 @@ tension load, both in kN. The tension capacity is one of:
 - a caller value in kN;
 - a ``PileCapacityResult`` (``geotechnical.pile_capacity``) or an
   ``AxialCapacityResult`` (``geotechnical.piles.axial_capacity``), of which
-  only the shaft friction Qf is taken, with no end bearing. This uses the
-  API RP 2A-WSD 21st ed. Sec. 6.5 pullout limit, as in the tension cases of
-  ``geotechnical.pile_axial_cases`` (#7316);
+  only the shaft friction Qf is taken, with no end bearing. The pullout
+  clause of API RP 2A-WSD 21st ed. (locator assumed, not read from a licensed
+  copy) states that the pullout capacity should not exceed Qf, so the value is the upper bound of that clause. This is the rule of the
+  tension cases of ``geotechnical.pile_axial_cases`` (#7316);
 - a tension case result of ``geotechnical.pile_axial_cases.evaluate_case``
   (``load_direction`` "tension"); a compression case result is refused.
 
@@ -135,6 +136,7 @@ def summarise_pile_fos(
 
 def _tension_capacity(pile_id: str, value: object) -> tuple[float, str, tuple[str, ...]]:
     if isinstance(value, (PileCapacityResult, AxialCapacityResult)):
+        # API RP 2A-WSD 21st ed., pullout clause (locator assumed): not above Qf.
         # The end bearing of the compression result is discarded.
         qf = require_positive(f"shaft friction of {pile_id}", value.skin_friction_kn)
         return (qf, f"shaft friction Qf of {value.standard}, no end bearing; {TENSION_SOURCE}",

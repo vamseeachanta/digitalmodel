@@ -28,8 +28,33 @@ The ANSYS PyMAPDL 0.74.1 command reference lists NODE RF under postprocessing
 and NODE F and ANG under preprocessing. Retrieval of F and ANG in /POST1 and
 zero RF on unconstrained nodes are not established by a licensed run. Applied forces
 cover ``F`` commands only; pressure and inertia totals are not in that table.
-Writers for linearised, element and buckling tables are not in this block yet;
-the parser schema already holds them.
+
+Element stress (optional, ``tables=STATIC_TABLES + ("element_stress",)``):
+``ETABLE,DMXSEQV,S,EQV`` stores one value per selected element (ETABLE
+``Option`` defaults to AVG, the averaged element centroid value), and
+``*GET,Par,ELEM,N,ETAB,Lab`` reads it (PyMAPDL 0.74.1 ``etable`` docstring
+and ``get`` docstring, "*GET Postprocessing Items, Entity = ELEM").
+The block does not issue SHELL or LAYER, so for shell elements the deck's own
+setting selects the layer. Whether an element type with no stress output
+stores 0 in the element table is not established by a licensed run; the deck
+should select stress-bearing elements only before the block. The block saves
+that element selection as component ``DMXESEL`` (``CM,DMXESEL,ELEM``) before
+``ALLSEL,ALL`` and restores it (``CMSEL,S,DMXESEL``) before ``ETABLE``; both
+commands are valid in any processor (PyMAPDL 0.74.1 ``cm`` and ``cmsel``
+docstrings). The behaviour of ``CM`` with no element selected is not
+established by a licensed run.
+
+Buckling factors: :func:`buckling_export_block` is a separate block for an
+eigenvalue buckling run. It loops every data set on the result file
+(``SET,FIRST`` then ``*GET,Par,ACTIVE,0,SET,NSET``), reads each with ``SET`` by its ``NSET``
+field and takes ``*GET,Par,ACTIVE,0,SET,FREQ``, which the PyMAPDL 0.74.1
+``get`` docstring ("*GET Postprocessing Items, Entity = ACTIVE") gives as the
+load factor for ANTYPE=BUCKLE. The block does not check the analysis type;
+on a static or modal result file it would export times or frequencies.
+Mode numbers are data-set numbers, so the block must follow a result file
+that holds the buckling sets only. Neither block has been run on a licensed
+host. The linearised_stress writer is not in either block yet; the parser
+schema already holds that table.
 """
 
 from __future__ import annotations
@@ -64,6 +89,8 @@ _BLOCK_TABLES = (("reactions", "RF", ("FX", "FY", "FZ")),
                  ("applied_loads", "F", ("FX", "FY", "FZ")),
                  ("node_rotations", "ANG", ("XY", "YZ", "ZX")))
 _GATE_TABLES = ("reactions", "applied_loads", "node_rotations")
+STATIC_TABLES = _GATE_TABLES
+_ROW2_FMT = "(F10.0,',',E24.16)"
 
 
 class ResultsExportError(ValueError):
@@ -99,31 +126,83 @@ def _validate_metadata(load_case, mesh_level, deck_hash) -> None:
         raise ResultsExportError("deck_hash must be a 64-character lowercase SHA-256 hex digest")
 
 
-def results_export_block(load_case: str, mesh_level: int, deck_hash: str) -> str:
-    """Return the APDL export block for this case, mesh level and deck hash."""
-    _validate_metadata(load_case, mesh_level, deck_hash)
-    lines = [f"! ===== Results export (#6787), schema {SCHEMA}, units {UNITS} =====",
-             "FINISH", "/POST1", "SET,LAST", "ALLSEL,ALL", "*CFOPEN,results_meta,csv"]
+def _meta_lines(load_case, mesh_level, deck_hash) -> list[str]:
+    lines = ["*CFOPEN,results_meta,csv"]
     for key, value in (("key", "value"), ("schema", SCHEMA), ("units", UNITS),
                        ("load_case", load_case), ("mesh_level", int(mesh_level)),
                        ("deck_hash", deck_hash)):
         lines += ["*VWRITE", f"('{key},{value}')"]
-    lines += ["*CFCLOS", "*GET,DMXNMAX,NODE,0,NUM,MAX"]
+    return lines + ["*CFCLOS"]
+
+
+def _static_tables(tables) -> tuple:
+    if (not isinstance(tables, (tuple, list)) or tuple(tables[:3]) != STATIC_TABLES
+            or tuple(tables[3:]) not in ((), ("element_stress",))):
+        raise ResultsExportError(
+            f"tables must be {list(STATIC_TABLES)}, optionally followed by 'element_stress'")
+    return tuple(tables)
+
+
+def results_export_block(load_case: str, mesh_level: int, deck_hash: str,
+                         tables=STATIC_TABLES) -> str:
+    """Return the APDL export block for this case, mesh level and deck hash.
+
+    ``tables`` is :data:`STATIC_TABLES` (default), optionally followed by
+    ``"element_stress"``. The default block text is unchanged by that option.
+    """
+    _validate_metadata(load_case, mesh_level, deck_hash)
+    tables = _static_tables(tables)
+    lines = [f"! ===== Results export (#6787), schema {SCHEMA}, units {UNITS} =====",
+             "FINISH", "/POST1", "SET,LAST"]
+    if "element_stress" in tables:
+        lines.append("CM,DMXESEL,ELEM")  # save the deck's element selection before ALLSEL
+    lines.append("ALLSEL,ALL")
+    lines += _meta_lines(load_case, mesh_level, deck_hash) + ["*GET,DMXNMAX,NODE,0,NUM,MAX"]
     for table, item, comps in _BLOCK_TABLES:
         lines += [f"*CFOPEN,{table},csv", "*VWRITE", f"('{','.join(TABLES[table])}')",
                   "*DO,DMXI,1,DMXNMAX", "*IF,NSEL(DMXI),EQ,1,THEN"]
         for p, c in zip(("DMXFX", "DMXFY", "DMXFZ"), comps):
             lines += [f"{p}={SENTINEL:.15E}", f"*GET,{p},NODE,DMXI,{item},{c}"]
         lines += ["*VWRITE,DMXI,DMXFX,DMXFY,DMXFZ", _ROW_FMT, "*ENDIF", "*ENDDO", "*CFCLOS"]
+    if "element_stress" in tables:
+        lines += ["CMSEL,S,DMXESEL", "ETABLE,DMXSEQV,S,EQV", "*GET,DMXEMAX,ELEM,0,NUM,MAX",
+                  "*CFOPEN,element_stress,csv", "*VWRITE",
+                  f"('{','.join(TABLES['element_stress'])}')",
+                  "*DO,DMXI,1,DMXEMAX", "*IF,ESEL(DMXI),EQ,1,THEN",
+                  f"DMXS={SENTINEL:.15E}", "*GET,DMXS,ELEM,DMXI,ETAB,DMXSEQV",
+                  "*VWRITE,DMXI,DMXS", _ROW2_FMT, "*ENDIF", "*ENDDO", "*CFCLOS"]
     return "\n".join(lines + ["FINISH", ""])
 
 
-def append_results_export(deck: str, load_case: str, mesh_level: int) -> str:
+def append_results_export(deck: str, load_case: str, mesh_level: int,
+                          tables=STATIC_TABLES) -> str:
     """Append the export block to ``deck``; the deck hash is SHA-256 of ``deck`` as given."""
+    return _append(deck, results_export_block, load_case, mesh_level, tables=tables)
+
+
+def buckling_export_block(load_case: str, mesh_level: int, deck_hash: str) -> str:
+    """Return the APDL block that writes metadata and one load factor per buckling set."""
+    _validate_metadata(load_case, mesh_level, deck_hash)
+    lines = [f"! ===== Buckling export (#6787), schema {SCHEMA}, units {UNITS} =====",
+             "FINISH", "/POST1"]
+    lines += _meta_lines(load_case, mesh_level, deck_hash)
+    lines += ["SET,FIRST", "*GET,DMXNSET,ACTIVE,0,SET,NSET", "*CFOPEN,buckling,csv", "*VWRITE",
+              f"('{','.join(TABLES['buckling'])}')", "*DO,DMXI,1,DMXNSET",
+              "SET,,,,,,,DMXI", f"DMXF={SENTINEL:.15E}", "*GET,DMXF,ACTIVE,0,SET,FREQ",
+              "*VWRITE,DMXI,DMXF", _ROW2_FMT, "*ENDDO", "*CFCLOS"]
+    return "\n".join(lines + ["FINISH", ""])
+
+
+def append_buckling_export(deck: str, load_case: str, mesh_level: int) -> str:
+    """Append the buckling block to ``deck``; the deck hash is SHA-256 of ``deck`` as given."""
+    return _append(deck, buckling_export_block, load_case, mesh_level)
+
+
+def _append(deck, block, load_case, mesh_level, **kwargs) -> str:
     if not isinstance(deck, str) or not deck.strip():
         raise ResultsExportError("deck must be non-empty APDL text")
     digest = hashlib.sha256(deck.encode("utf-8")).hexdigest()
-    return deck.rstrip("\n") + "\n" + results_export_block(load_case, mesh_level, digest)
+    return deck.rstrip("\n") + "\n" + block(load_case, mesh_level, digest, **kwargs)
 
 
 def write_export(folder, meta: dict, tables: dict) -> None:

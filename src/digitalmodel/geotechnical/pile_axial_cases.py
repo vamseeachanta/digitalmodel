@@ -29,9 +29,15 @@ the capacity, which depends on effective stress only.
 
 Tension (``load_direction="tension"``): the static axial pullout capacity is
 taken as Qf, the total shaft friction of the same profile, with no end bearing.
-This is the upper bound used for the API RP 2A-WSD 21st ed. Sec. 6.5 screen.
-The calculation uses compression unit friction. The Sec. 6.4.3 sand value
-K = 0.8 applies to open-ended pipe piles driven unplugged. Not established:
+The pullout clause of API RP 2A-WSD 21st ed. states that the pullout capacity
+should not exceed Qf, so the value is the upper bound of that clause. Its
+locator is assumed: no licensed copy was read, and Sec. 6.4.1 (cited here
+before, #7427 after-merge read) is the compression clause, Eq. 6.4.1-1
+Qd = Qf + Qp. The unit friction is the compression value. For sand, the wording
+"K = 0.8 for both tension and compression of open-ended unplugged pipe piles"
+is assumed to come from the December 2000 text of Sec. 6.4.3, before
+Supplement 3 (October 2007), whose Table 6.4.3-1 beta values this module uses;
+whether the supplement keeps that wording is not established. Not established:
 the matching API RP 2GEO (2011) clause locator, any reduction of unit friction in
 tension, and the submerged pile and plug weight, which are not added.
 
@@ -82,9 +88,14 @@ MAX_SLICE_FRACTION = 0.1
 
 API_METHOD = "API RP 2GEO (2011) Sec. 8.1.2 to 8.1.4"
 
-TENSION_SOURCE = ("API RP 2A-WSD 21st ed. Sec. 6.5 (pullout, shaft limit Qf) and "
-                  "Sec. 6.4.3 (sand, K = 0.8 for open-ended pipe piles driven unplugged)")
+TENSION_SOURCE = ("API RP 2A-WSD 21st ed., pullout clause (locator assumed, not read "
+                  "from a licensed copy): pullout capacity not above Qf, the total skin "
+                  "friction; K = 0.8 in tension and compression for open-ended unplugged "
+                  "piles: wording assumed from the December 2000 text, before Supplement 3 "
+                  "(October 2007)")
 TENSION_GAPS = (
+    "API RP 2A-WSD 21st ed. pullout clause locator and the edition of the K = 0.8 "
+    "wording: assumed, not read from a licensed copy",
     "API RP 2GEO (2011) clause locator for the pullout limit: not established",
     "reduction of unit shaft friction in tension: not established, compression value used",
     "submerged pile weight and plug weight: not added to the pullout capacity",
@@ -420,7 +431,8 @@ def evaluate_case(
     """Static axial capacity (kN) of one case spec, in compression or tension.
 
     A ``static_axial_tension`` case returns the shaft friction Qf as its
-    capacity, with zero end bearing (API RP 2A-WSD 21st ed. Sec. 6.5), and
+    capacity, with zero end bearing (API RP 2A-WSD 21st ed., pullout clause,
+    locator assumed), and
     lists its gaps under ``not_established``.
 
     The shaft friction is the sum over mid-depth slices (:func:`_layers`); the
