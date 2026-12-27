@@ -82,7 +82,7 @@ def test_wave_velocity_adds_to_current():
 
 def test_gaps_keep_allowable_and_fatigue_open():
     gaps = " ".join(seabed_span_onset_for_case(_case())["gaps"])
-    assert "allowable span and fatigue screens" in gaps
+    assert "allowable span length and the fatigue screen" in gaps
     assert "static soil" in gaps
 
 

@@ -1541,3 +1541,25 @@ def test_report_records_revision_y_and_f49_to_f51():
                    "<b>F51, fixed (revision Y).</b>", "Table 4aw.", "Table 4ax.",
                    "<td>Y</td>", "validate_profile"):
         assert marker in page
+
+
+def assert_spudcan_oracle(data):
+    """Revision AB: Hu (2015) Eq. 5 at zero sand thickness and the circular-plate sand pressure."""
+    sp = data["spudcan"]
+    assert sp["clay_kpa"] == pytest.approx(6.34 * 20.0 + 0.56 * 1.5 * 10.0, rel=1e-12)
+    assert sp["clay_kpa"] == pytest.approx(135.2, rel=1e-12)
+    assert sp["uniform_clay_kpa"] == pytest.approx(126.8, rel=1e-12)
+    assert sp["sand_nq"] == pytest.approx(18.401122, rel=1e-7)
+    assert sp["sand_ngamma"] == pytest.approx(15.069814, rel=1e-7)
+    assert sp["sand_kpa"] == pytest.approx(1611.3651, rel=1e-7)
+    for key in ("clay su 10**400", "clay diameter 10**400", "sand unit weight 10**400"):
+        assert sp["refusals"][key].startswith("ValueError"), key
+
+
+def test_committed_spudcan_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_spudcan_oracle(data)
+
+
+def test_api_replay_spudcan_match_hand_values():
+    assert_spudcan_oracle(builder().calculate())
