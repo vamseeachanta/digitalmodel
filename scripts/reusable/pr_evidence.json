@@ -1,0 +1,9 @@
+{
+  "name": "pr_evidence",
+  "need": "Use this when preparing verification evidence or a merge message for a pull request.",
+  "replaces": "Counting pytest outcomes by hand and restoring a reviewed Numbers-changed trailer after a merge.",
+  "input": "A fast-gate report directory, or a trusted approved numeric-changes.json, committed base and head, and proposed merge message.",
+  "output": "Checked Markdown or a proposed merge message on stdout or in a new file.",
+  "example": "python scripts/reusable/pr_evidence.py render_local_gate_evidence",
+  "minutes_saved_per_use": 5
+}

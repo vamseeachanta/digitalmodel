@@ -1,0 +1,1 @@
+- `pr_evidence` checks local fast-gate reports and preserves a reviewed numeric declaration when the PR delta still matches.
