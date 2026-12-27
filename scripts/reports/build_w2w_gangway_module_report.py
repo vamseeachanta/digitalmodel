@@ -23,6 +23,9 @@ CHANGES = [{
         "was taken as 1 (a 1 deg slew, a 1 m lever arm, a Pierson-Moskowitz "
         "shape for gamma, a 1 h time step)."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Apply spatial phase on the integration grid, include acceleration through the supplied RAO band and check simultaneous travel at the stop.",
 }]
 SOURCES = [
     f"{PACKAGE}/__init__.py", f"{PACKAGE}/gangway_models.py",
@@ -260,7 +263,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a synthetic service vessel and target with constant, in-phase RAOs, the landing has a relative vertical RAO of {r['z_m_per_m']:.4f} m/m [H, S]. With a heave allowance of {g['heave_comp_m']:.2f} m the heave criterion governs at Tp = {long['tp_s']:.0f} s and stops operation at Hs = {long['hs_limit_m']:.4f} m, equal to the hand value 0.55 / (2 × 0.5 / 4) = 2.2 m [H]. At Tp = {short['tp_s']:.0f} s the {esc(short['criterion'])} criterion governs at Hs = {short['hs_limit_m']:.4f} m. An independent quadrature of the JONSWAP shape cut off at 8 ωp, as the module does, gives {c8['velocity_hs_limit_m']:.4f} m [H, T]; without the cut-off the limit is lower (finding F7). The synthetic scatter is {data['operability_pct']:.1f} % operable, the hand count 55 of 100 occurrences [H].</p>
-<p>The code review found one defect class, now fixed, and one open numerical finding (F7): the response moments stop at 8 ωp, which leaves the velocity limit at Tp = 6 s {100 * (c8['velocity_hs_limit_m'] / c60['velocity_hs_limit_m'] - 1):.1f} % above the value at 60 ωp, and the acceleration moment m₄ of the ω⁻⁵ tail does not converge, so the acceleration limit is set by the cut-off. The fixed defect: <code>GangwayEnvelope</code>, <code>LandingPoint</code> and <code>gangway_operability_table</code> took True as 1, so a boolean gave a 1 deg slew, a 1 m lever arm, a Pierson-Moskowitz spectrum (gamma 1) or a 1 h time step without notice. Five further findings are recorded in section 8 without a change in method. Every equipment limit, including the ramp inclination, is an input; the module states no DNV-ST-0358 value and approves no operation.</p>
+<p>The acceleration moment extends to the end of the supplied RAOs when they reach beyond 8 ωp. For the constant synthetic RAOs, the integral grows with bandwidth (F7). Each equipment limit is an input. The example approves no operation.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -281,13 +284,13 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Each six-DOF RAO is transferred rigidly to the landing, u + θ × r with θ in rad/m, and the target response is subtracted as a complex number [S]. For each Tp the JONSWAP spectrum at Hs = 1 m gives the response spectra; the significant single amplitude is 2√m₀ for travel, 2√m₂ for velocity and 2√m₄ for acceleration of the summed x, y, z spectra [S]. The allowances are the shorter telescope stroke, L sin(slew), the heave allowance, the linearised ramp travel L × inclination [rad] from the pedestal (tip heave plus L × pitch), and the two rate limits. Linear response scales with Hs, so the limit is the smallest allowance ÷ demand per metre over all criteria and headings; operation passes only strictly below it [S].</p>
+<p>Each six-DOF RAO is transferred rigidly to the landing, u + θ × r with θ in rad/m, and the target response is subtracted as a complex number [S]. For each Tp the JONSWAP spectrum at Hs = 1 m gives the response spectra; the significant single amplitude is 2√m₀ for travel, 2√m₂ for velocity and 2√m₄ for acceleration of the summed x, y, z spectra [S]. Body responses are interpolated before spatial phase is applied. Telescope extension uses the distance including transverse and pedestal vertical displacement. The angular checks use the shortest axial reach and simultaneous component amplitudes. This bounds demand when peaks occur at different times. Reaching a limit stops transfer [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names exported by <code>marine_ops.w2w_gangway</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Relative RAO. The SOV pitch 0.01 rad/m about y at arm (20, 0, 0) gives θ × r = (0, 0, −20 × 0.01) = (0, 0, −0.2) m/m. Tip heave 1.1 − 0.2 = 0.9 m/m; target heave 0.4 m/m with no rotation; relative z = 0.9 − 0.4 = 0.5 m/m; x = y = 0 [H]. The API gives z = {r['z_m_per_m']:.4f} m/m and pitch {r['sov_pitch_rad_per_m']:.4f} rad/m.</p>
 <p>Heave. At Hs = 1 m, m₀ = Hs² / 16 = 0.0625 m², so the significant amplitude per metre of Hs is 2 × 0.5 × √0.0625 = 0.25 m. Limit 0.55 / 0.25 = 2.2 m at both periods [H].</p>
-<p>Inclination. Pedestal heave 0.5 + 20 × 0.01 = 0.7 m/m, amplitude 0.7 × 0.5 = 0.35 m per metre of Hs; allowance 20 × 10π/180 = 3.4907 m; limit 9.97 m, so it does not govern [H].</p>
+<p>Pedestal heave is 0.5 + 20 × 0.01 = 0.7 m/m, giving 0.35 m per metre of Hs. The inclination limit is 20 × tan(10°) / 0.35 = 10.08 m, above the governing limit [H].</p>
 <p>Velocity. 2 × 0.5 × √m₂ = √m₂ per metre of Hs, with m₂ of the unit-Hs JONSWAP spectrum. The API limit at Tp = 6 s is {short['hs_limit_m']:.4f} m, below the heave limit; an independent quadrature cut off at 8 ωp gives 0.46 / √m₂ = {c8['velocity_hs_limit_m']:.4f} m. m₂ scales as 1/Tp², so the velocity limit grows in proportion to Tp (Table 6) and heave governs from 10 s [H, T].</p>
 <table><thead><tr><th>Tp [s]</th><th>Hs limit [m]</th><th>Governing criterion</th><th>Heading [deg]</th></tr></thead><tbody>{limit_rows}</tbody></table>
 <p class="caption">Table 4. Limits from the public API at the scatter periods.</p>
@@ -302,16 +305,16 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <figure>{figure}<figcaption>Figure 1. Limiting Hs against peak period from the public API, clipped at 3 m [S].</figcaption></figure>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps API outputs to 12 significant digits.</p>
 <table><thead><tr><th>Cut-off [× ωp]</th><th>Velocity Hs limit [m]</th><th>Acceleration Hs limit [m]</th></tr></thead><tbody>{cut_rows}</tbody></table>
-<p class="caption">Table 7. Independent quadrature at Tp = 6 s against the upper integration limit; the module uses 8 ωp (finding F7) [H].</p>
+<p class="caption">Table 7. Independent quadrature at Tp = 6 s against the upper integration limit (finding F7) [H].</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>GangwayEnvelope</code> and <code>LandingPoint</code> took True as 1 (a 1 deg slew, a 1 m heave allowance, a 1 m lever arm), and <code>gangway_operability_table</code> took <code>gamma=True</code> as a Pierson-Moskowitz shape and <code>time_step_hours=True</code> as 1 h. Booleans now raise ValueError [S, T].</li>
 <li><b>F2, recorded.</b> The screen is at the significant single amplitude. For a narrow-band Gaussian response exp(−2) = 13.5 % of cycles exceed it, so a passing sea state can still reach an end stop; the module docstring says so [S].</li>
-<li><b>F3, recorded.</b> The inclination check is linearised about a horizontal gangway (allowance L × inclination in rad). At 10 deg the exact vertical offset is L sin α for a fixed ramp length and L tan α for a fixed horizontal distance; α / sin α = 1.0051 and α / tan α = 0.9899, so the linear allowance is 0.5 % above the first and 1.0 % below the second [H].</li>
+<li><b>F3, revised.</b> Inclination now uses the tangent of the angle at the retracted horizontal reach. Lateral travel can increase horizontal reach, so the check can stop transfer early [S].</li>
 <li><b>F4, recorded.</b> The velocity and acceleration screens use twice the vector RMS. The sum of the three axis mean squares gives the mean squared magnitude for any correlation. That sum alone cannot determine the distribution of resultant peaks [S].</li>
 <li><b>F5, recorded.</b> The result names only the governing criterion per period. The margin of the other criteria is not returned, so the inclination and acceleration values in section 5 come from hand arithmetic, not from the API.</li>
 <li><b>F6, recorded.</b> The spectrum is JONSWAP for every period, with one gamma. Swell, bimodal seas and directional spreading are not represented.</li>
-<li><b>F7, open.</b> The response moments are integrated up to 8 ωp (<code>envelope_numerics.spectrum</code>). For velocity the truncated m₂ leaves the Hs limit at Tp = 6 s {100 * (c8['velocity_hs_limit_m'] / c60['velocity_hs_limit_m'] - 1):.1f} % above the 60 ωp value ({c8['velocity_hs_limit_m']:.4f} against {c60['velocity_hs_limit_m']:.4f} m). For acceleration the integrand of m₄ falls as ω⁻¹, so m₄ grows without bound with the cut-off and the limit falls from {c8['acceleration_hs_limit_m']:.4f} m at 8 ωp to {c60['acceleration_hs_limit_m']:.4f} m at 60 ωp (Table 7). The acceleration criterion therefore depends on an unstated spectral cut-off, and a short-period acceleration verdict is not established [H].</li>
+<li><b>F7, open.</b> Travel and velocity are integrated up to 8 ωp (<code>envelope_numerics.spectrum</code>). For velocity the truncated m₂ leaves the Hs limit at Tp = 6 s {100 * (c8['velocity_hs_limit_m'] / c60['velocity_hs_limit_m'] - 1):.1f} % above the 60 ωp value ({c8['velocity_hs_limit_m']:.4f} against {c60['velocity_hs_limit_m']:.4f} m). Acceleration includes the full supplied high-frequency tail. For constant response the integrand of m₄ falls as ω⁻¹, so m₄ grows without bound with the cut-off and the limit falls from {c8['acceleration_hs_limit_m']:.4f} m at 8 ωp to {c60['acceleration_hs_limit_m']:.4f} m at 60 ωp (Table 7). The acceleration criterion therefore depends on the supplied RAO bandwidth, and a short-period acceleration verdict is not established [H].</li>
 <li>NOT_EVALUATED: gangway structural capacity, end-stop impact, DP capability, second-order and low-frequency motion, a measured RAO or scatter, and any DNV-ST-0358 or class acceptance of an operating envelope.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -337,9 +340,8 @@ The [module report](index.html) reviews `marine_ops/w2w_gangway`: the landing
 lever arms, the gangway envelope, the relative landing RAO and the
 significant-amplitude operability screen. It works a synthetic vessel pair by
 hand (relative RAO, heave, inclination and velocity limits, weighted
-operability and persistence) and sweeps the peak period. It records one fixed
-defect (booleans taken as 1) five recorded findings and one open finding (acceleration moment set by
-the 8 ωp spectral cut-off). Every equipment limit
+operability and persistence) and sweeps the peak period. Acceleration with
+a constant response remains sensitive to the supplied bandwidth. Every equipment limit
 is an input; the report approves no operation.
 
 Rebuild from the repository root:

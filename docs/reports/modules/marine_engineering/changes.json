@@ -33,5 +33,10 @@
     "change": "Binds the CALM fatigue input checks of #8848: cycle ranges and counts that are NaN, infinite, negative, boolean, complex, masked or a date or time are refused, and so is a NumPy boolean area. Rebinds the reviewed source revision to 63d50dde, the #8848 branch commit that holds every bound source byte; a rebind to the squash commit follows the merge. No reported value changes. F2 stays open.",
     "date": "2026-12-27",
     "revision": "G"
+  },
+  {
+    "change": "Refine the equilibrium stiffness by halving the central difference step. The synthetic short spread gives 784171 N/m at zero load.",
+    "date": "2026-12-27",
+    "revision": "H"
   }
 ]

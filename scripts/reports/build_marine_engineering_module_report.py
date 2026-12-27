@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
               "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
     package=PACKAGE,
-    reviewed_revision="63d50dde256acb6c43b65b9f639a3bc88590d164",
+    reviewed_revision="eeb3790048f90fa99a5e931fe523b0038b1732ae",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -63,7 +63,10 @@ SPEC = kit.ReportSpec(
               "negative, boolean, complex, masked or a date or time are refused, and so is a NumPy boolean "
               "area. Rebinds the reviewed "
               "source revision to 63d50dde, the #8848 branch commit that holds every bound source byte; "
-              "a rebind to the squash commit follows the merge. No reported value changes. F2 stays open."}],
+              "a rebind to the squash commit follows the merge. No reported value changes. F2 stays open."},
+             {"revision": "H", "date": "2026-12-27", "change":
+              "Refine the equilibrium stiffness by halving the central difference step. "
+              "The synthetic short spread gives 784171 N/m at zero load."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"

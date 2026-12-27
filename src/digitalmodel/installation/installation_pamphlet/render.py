@@ -28,6 +28,7 @@ PROV = {  # status -> (label, css class)
     "actual": ("ACTUAL", "pv-act"),
     "ship_proxy": ("SHIP-PROXY", "pv-ship"),
     "proxy": ("PROXY", "pv-prox"),
+    "generic": ("GENERIC SCATTER", "pv-prox"),
     "pending": ("PENDING", "pv-pend"),
 }
 RISKCLS = {"Low": "rk-low", "Medium": "rk-med", "High": "rk-high", "Critical": "rk-crit"}
@@ -226,7 +227,7 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
         sts = [t["status"] for t in st["tasks"] if t["section"] == secnum]
         if not sts:
             return "actual"
-        order = ["pending", "proxy", "ship_proxy", "actual"]  # weakest wins
+        order = ["pending", "generic", "proxy", "ship_proxy", "actual"]  # weakest wins
         return min(sts, key=lambda s: order.index(s) if s in order else 0)
 
     def crane_svg():
@@ -402,7 +403,7 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
         tasks = st["tasks"]
         if not tasks:
             return ""
-        wt = {"actual": 1.0, "ship_proxy": 0.6, "proxy": 0.35, "pending": 0.0}
+        wt = {"actual": 1.0, "ship_proxy": 0.6, "proxy": 0.35, "generic": 0.35, "pending": 0.0}
         pct = round(100 * sum(wt.get(t["status"], 0) for t in tasks) / len(tasks))
         rows = "".join(
             f"<tr><td>{t['id']}</td><td>{t['title']}</td><td>{prov_badge(t['status'])}</td>"

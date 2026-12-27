@@ -33,6 +33,9 @@ CHANGES = [{
         "with the vessel limit. Distinguish the force at 8.45 m from the "
         "balance at the unrounded root and correct the vessel table reference."
     ),
+}, {
+    "revision": "C", "date": "2026-12-27",
+    "change": "Reject infeasible lowering and snap factors below unity. Combine limits before rounding down.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -241,7 +244,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public inventory</h2>
-<p>The module takes wave amplitude ζ = Hs / 2 and ω = 2π / Tp, so the vertical particle velocity is v<sub>w</sub> = π Hs / Tp and the acceleration a<sub>w</sub> = 2π² Hs / Tp² [S]. The relative velocity is v<sub>r</sub> = v<sub>w</sub> + v. Slam ½ ρ Cs A v<sub>r</sub>², drag ½ ρ Cd A v<sub>r</sub>² and inertia ρ (1 + Ca) V a<sub>w</sub> must not exceed W / DAF [S]. With k<sub>q</sub> = ½ ρ (Cs + Cd) A, k<sub>i</sub> = ρ (1 + Ca) V, c₁ = π / Tp and c₂ = 2π² / Tp², the limit solves a Hs² + b Hs + c = 0 with a = k<sub>q</sub> c₁², b = 2 k<sub>q</sub> c₁ v + k<sub>i</sub> c₂ and c = k<sub>q</sub> v² − W / DAF. The positive root is the limit, or 0 when even calm water exceeds W / DAF. When a = 0 the equation is linear: Hs = −c / b [H].</p>
+<p>The module takes wave amplitude ζ = Hs / 2 and ω = 2π / Tp, so the vertical particle velocity is v<sub>w</sub> = π Hs / Tp and the acceleration a<sub>w</sub> = 2π² Hs / Tp² [S]. The relative velocity is v<sub>r</sub> = v<sub>w</sub> + v. Slam ½ ρ Cs A v<sub>r</sub>², drag ½ ρ Cd A v<sub>r</sub>² and inertia ρ (1 + Ca) V a<sub>w</sub> must not exceed W / DAF [S]. With k<sub>q</sub> = ½ ρ (Cs + Cd) A, k<sub>i</sub> = ρ (1 + Ca) V, c₁ = π / Tp and c₂ = 2π² / Tp², the limit solves a Hs² + b Hs + c = 0 with a = k<sub>q</sub> c₁², b = 2 k<sub>q</sub> c₁ v + k<sub>i</sub> c₂ and c = k<sub>q</sub> v² − W / DAF. The nonnegative root gives the limit. If c &gt; 0, lowering is infeasible even in calm water and the calculation raises an error. When a = 0 the equation is linear: Hs = −c / b [H].</p>
 <table><thead><tr><th>Module</th><th>Public function</th><th>Purpose</th><th>This report</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public functions of the package modules (no <code>__all__</code>; names without a leading underscore).</p>
 <h2 id="s5">5. Worked example</h2>
@@ -259,7 +262,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p class="caption">Table 5. Submerged-weight sweep at Tp 8 s, other inputs as the worked example.</p>
 <table><thead><tr><th>Refused input</th><th>Raised</th></tr></thead><tbody>{refusal_rows}</tbody></table>
 <p class="caption">Table 6. Inputs the splash-zone function refuses after fix F2, with the exception class raised.</p>
-<p>The API reports Hs to 0.01 m in <a href="results.json">results.json</a>. It rounds the linear limit down and the quadratic limit to the nearest centimetre.</p>
+<p>The API rounds linear, quadratic and combined limits down to whole centimetres in <a href="results.json">results.json</a>.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> When Cs + Cd = 0 or A = 0 the quadratic coefficient is zero and the function returned Hs = 0.00 m. The condition is then linear and the limit is −c / b; the synthetic case gives {lin:.2f} m [S, T].</li>

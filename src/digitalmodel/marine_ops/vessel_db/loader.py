@@ -72,7 +72,7 @@ _UNIT_TOKENS = {
 }
 
 
-def parse_value(value: Any) -> tuple[Optional[float], str]:
+def parse_value(value: Any, *, dimension: str | None = None) -> tuple[Optional[float], str]:
     """Parse a field value strictly.
 
     Returns ``(number, marker)`` where ``marker`` is one of:
@@ -95,12 +95,20 @@ def parse_value(value: Any) -> tuple[Optional[float], str]:
         return None, "estimated"
     # Whole string must be a number, optionally led by ~≈±<>= and trailed by a
     # single known unit token.
-    m = re.match(r"^[~≈±<>=\s]*([0-9][0-9,]*\.?[0-9]*)\s*([A-Za-z0-9²/]*)\s*$", s)
+    m = re.match(r"^[~≈±<>=\s]*([+-]?[0-9][0-9,]*\.?[0-9]*)\s*([A-Za-z0-9²/]*)\s*$", s)
     if m:
         unit = m.group(2).lower().replace("²", "2").replace("/", "")
+        if dimension and unit:
+            if dimension == "displacement":
+                units = {"t", "te", "tonnes", "tonne", "mt", "kg"}
+            else:
+                units = set() if dimension == "cb" else {"m", "cm", "mm"}
+            if unit not in units:
+                raise ValueError(f"Incompatible {dimension} unit: {unit}")
         if unit == "" or unit in _UNIT_TOKENS:
             try:
-                return float(m.group(1).replace(",", "")), "number"
+                scale = {"kg": .001, "cm": .01, "mm": .001}.get(unit, 1)
+                return float(m.group(1).replace(",", "")) * scale, "number"
             except ValueError:
                 pass
     return None, "text"
@@ -145,7 +153,7 @@ class Record:
         """Return ``(value, marker, source_field)`` for a canonical dimension."""
         for raw_name, raw_val in self.raw_fields.items():
             if _ALIAS_TO_CANON.get(raw_name.lower()) == canon:
-                num, marker = parse_value(raw_val)
+                num, marker = parse_value(raw_val, dimension=canon)
                 return num, marker, raw_name
         return None, "missing", None
 
@@ -290,7 +298,7 @@ def validate_provenance(base: Optional[Path] = None) -> list[ProvenanceViolation
 # ---------------------------------------------------------------------------
 
 # Field-name fragments that carry a crane SWL [te] anchor value.
-_SWL_HINTS = ("crane_swl", "main_crane_swl", "main_hoist_swl", "tandem_swl",
+_SWL_HINTS = ("crane_swl", "main_crane_swl", "main_hoist_swl",
               "lift_capacity", "crane_capacity", "topsides_lift", "max_lift")
 _RADIUS_HINTS = ("radius", "outreach", "reach")
 
@@ -308,25 +316,25 @@ def _extract_anchor_points(fields: dict[str, Any]) -> tuple[list[float], list[fl
     max_swl = 0.0
     for fname, fval in fields.items():
         lname = fname.lower()
-        if any(h in lname for h in _SWL_HINTS):
-            num, marker = parse_value(fval)
+        if any(token in lname for token in ("tandem", "combined", "aux_", "whip_")):
+            continue
+        rating = any(h in lname for h in _SWL_HINTS)
+        if not rating and "at_radius" not in lname:
+            continue
+        pairs = re.findall(
+            r"(?:^|;)\s*(\d[\d,]*(?:\.\d+)?)\s*(?:te?|tonnes?)\s*(?:each\s+)?"
+            r"(?:at\s+(?:up to\s+)?|up to\s+|@\s*)(\d+(?:\.\d+)?)\s*m\b",
+            str(fval), re.I,
+        )
+        if pairs:
+            for capacity, radius in pairs:
+                caps.append(float(capacity.replace(",", "")))
+                radii.append(float(radius))
+                max_swl = max(max_swl, caps[-1])
+        elif rating:
+            num, marker = parse_value(fval, dimension="displacement")
             if marker == "number":
                 max_swl = max(max_swl, num)
-                # Look for an "at <radius> m" inside a sibling descriptive string.
-                if isinstance(fval, str):
-                    rm = re.search(r"at\s+([0-9]+(?:\.[0-9]+)?)\s*m", fval)
-                    if rm:
-                        radii.append(float(rm.group(1)))
-                        caps.append(num)
-    # Pair any standalone capacity@radius descriptive strings.
-    for fname, fval in fields.items():
-        if isinstance(fval, str) and "at_radius" in fname.lower():
-            cm = re.search(r"([0-9][0-9,]*)\s*t", fval)
-            rm = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*m", fval)
-            if cm and rm:
-                caps.append(float(cm.group(1).replace(",", "")))
-                radii.append(float(rm.group(1)))
-                max_swl = max(max_swl, caps[-1])
     return radii, caps, max_swl
 
 

@@ -26,6 +26,7 @@ from scipy import interpolate, stats
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
 
+from digitalmodel.common.validate import positive
 from .properties import ReservoirProperties
 from .modeling import WellData, ProductionData
 
@@ -147,6 +148,8 @@ class LogAnalysis:
             curve: Log curve data
         """
         self.curves[curve.name] = curve
+        self.petrophysical_results.clear()
+        self.facies_model = None
     
     def add_formation(self, formation: StratigraphicLayer):
         """Add stratigraphic formation.
@@ -248,11 +251,20 @@ class LogAnalysis:
             min_depth = max(nphi_depth.min(), rhob_depth.min())
             max_depth = min(nphi_depth.max(), rhob_depth.max())
             
-            depth_array = np.arange(min_depth, max_depth + 0.5, 0.5)
+            depth_array = np.arange(min_depth, np.nextafter(max_depth, np.inf), 0.5)
+            if not depth_array.size:
+                raise ValueError("No overlapping log depths")
             
             # Interpolate both curves
             nphi_interp = self.curves['NPHI'].interpolate_to_depth(depth_array)
             rhob_interp = self.curves['RHOB'].interpolate_to_depth(depth_array)
+            for name, values in (("NPHI", nphi_interp), ("RHOB", rhob_interp)):
+                values[values == self.curves[name].null_value] = np.nan
+            unit = self.curves["NPHI"].units.strip().lower()
+            if unit in {"%", "percent", "pct", "pu"}:
+                nphi_interp /= 100
+            elif unit not in {"fraction", "v/v", "frac", "m3/m3"}:
+                raise ValueError(f"Unsupported NPHI units: {unit}")
             
             # Calculate density porosity
             matrix_density = 2.65  # Quartz matrix
@@ -289,6 +301,7 @@ class LogAnalysis:
             Water saturation array
         """
         if method == "archie" and 'RT' in self.curves:
+            rw = positive("rw", rw)
             # Need porosity for Archie calculation
             if 'porosity' not in self.petrophysical_results:
                 self.calculate_porosity_from_logs()
@@ -306,13 +319,12 @@ class LogAnalysis:
             # Interpolate to common depth
             min_depth = max(rt_depth.min(), porosity_depth.min())
             max_depth = min(rt_depth.max(), porosity_depth.max())
-            depth_array = np.arange(min_depth, max_depth + 0.5, 0.5)
+            depth_array = np.arange(min_depth, np.nextafter(max_depth, np.inf), 0.5)
+            if not depth_array.size:
+                raise ValueError("No overlapping log depths")
             
             rt_interp = self.curves['RT'].interpolate_to_depth(depth_array)
-            porosity_interp = interpolate.interp1d(
-                porosity_depth, porosity_values, 
-                bounds_error=False, fill_value=-999.25
-            )(depth_array)
+            porosity_interp = np.interp(depth_array, porosity_depth, porosity_values)
             
             # Archie's equation: Sw = ((a * Rw) / (phi^m * Rt))^(1/n)
             a = 1.0  # Tortuosity factor
@@ -332,6 +344,7 @@ class LogAnalysis:
                 'depth': depth_array,
                 'values': sw,
                 'method': method,
+                'porosity': porosity_interp,
                 'rw': rw
             }
             
@@ -357,29 +370,26 @@ class LogAnalysis:
         if 'water_saturation' not in self.petrophysical_results:
             self.calculate_water_saturation()
         
-        porosity_data = self.petrophysical_results['porosity']
         sw_data = self.petrophysical_results['water_saturation']
-        
-        # Find common depth range
-        min_depth = max(porosity_data['depth'].min(), sw_data['depth'].min())
-        max_depth = min(porosity_data['depth'].max(), sw_data['depth'].max())
+        # Use exactly the samples used for the Archie calculation.
+        porosity = sw_data['porosity']
         
         depth_interval = 0.5  # ft
         
         # Apply cutoffs
-        porosity_mask = porosity_data['values'] >= porosity_cutoff
+        porosity_mask = porosity >= porosity_cutoff
         sw_mask = sw_data['values'] <= sw_cutoff
-        valid_mask = (porosity_data['values'] != -999.25) & (sw_data['values'] != -999.25)
+        valid_mask = np.isfinite(porosity) & (sw_data['values'] != -999.25)
         
         net_pay_mask = porosity_mask & sw_mask & valid_mask
         
-        gross_thickness = len(porosity_data['depth']) * depth_interval
+        gross_thickness = len(sw_data['depth']) * depth_interval
         net_thickness = np.sum(net_pay_mask) * depth_interval
         net_to_gross = net_thickness / gross_thickness if gross_thickness > 0 else 0
         
         # Average properties in net pay
         if np.any(net_pay_mask):
-            avg_porosity = np.mean(porosity_data['values'][net_pay_mask])
+            avg_porosity = np.mean(porosity[net_pay_mask])
             avg_sw = np.mean(sw_data['values'][net_pay_mask])
         else:
             avg_porosity = 0
@@ -1000,9 +1010,11 @@ class PerformanceAnalysis:
             if well_id in self.production_data:
                 prod_data = self.production_data[well_id]
                 if prod_data:
-                    # Simple cumulative calculation
-                    total_days = (prod_data[-1].date - prod_data[0].date).days
-                    total_oil = sum(p.oil_rate for p in prod_data) * (total_days / len(prod_data))
+                    records = sorted(prod_data, key=lambda p: p.date)
+                    total_oil = sum(
+                        (a.oil_rate + b.oil_rate) / 2 * (b.date - a.date).total_seconds() / 86400
+                        for a, b in zip(records, records[1:])
+                    )
                     analog_eurs.append(total_oil)
         
         if not analog_eurs:

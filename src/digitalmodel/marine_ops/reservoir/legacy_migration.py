@@ -437,8 +437,11 @@ def extract_legacy_data_patterns(
         }
         
         if 'TOP' in statdata.columns and 'BASE' in statdata.columns:
+            bounds = statdata[["TOP", "BASE"]].to_numpy(dtype=float)
+            if not np.isfinite(bounds).all() or (bounds[:, 1] < bounds[:, 0]).any():
+                raise ValueError("Formation depths must be finite with BASE >= TOP")
             statdata_copy = statdata.copy()
-            statdata_copy['Thickness'] = statdata_copy['BASE'] - statdata_copy['TOP']
+            statdata_copy['Thickness'] = bounds[:, 1] - bounds[:, 0]
             analysis['formation_tops']['average_thickness'] = statdata_copy['Thickness'].mean()
             analysis['formation_tops']['thickness_range'] = (statdata_copy['Thickness'].min(), statdata_copy['Thickness'].max())
         
@@ -483,7 +486,14 @@ def create_migration_report(
     Returns:
         Report text
     """
-    analysis = extract_legacy_data_patterns(df_logs, statdata)
+    def requested(frame):
+        if frame.empty:
+            return frame
+        if "UWI" not in frame:
+            raise ValueError("UWI required to select requested wells")
+        return frame[frame["UWI"].isin(wells_list)]
+
+    analysis = extract_legacy_data_patterns(requested(df_logs), requested(statdata))
     
     report_lines = [
         "RESERVOIR DOMAIN MIGRATION REPORT",

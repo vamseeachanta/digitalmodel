@@ -4,9 +4,8 @@ The [module report](index.html) reviews `marine_ops/w2w_gangway`: the landing
 lever arms, the gangway envelope, the relative landing RAO and the
 significant-amplitude operability screen. It works a synthetic vessel pair by
 hand (relative RAO, heave, inclination and velocity limits, weighted
-operability and persistence) and sweeps the peak period. It records one fixed
-defect (booleans taken as 1) five recorded findings and one open finding (acceleration moment set by
-the 8 ωp spectral cut-off). Every equipment limit
+operability and persistence) and sweeps the peak period. Acceleration with
+a constant response remains sensitive to the supplied bandwidth. Every equipment limit
 is an input; the report approves no operation.
 
 Rebuild from the repository root:
