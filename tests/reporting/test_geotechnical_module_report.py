@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to E (#7103)."""
+"""Hand-calculation oracle and delivery-integrity checks for the report, revisions A to X (#7103)."""
 
 import hashlib
 import importlib.util
@@ -9,7 +9,10 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
+
+from digitalmodel.common import validate
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_geotechnical_module_report.py"
@@ -222,7 +225,7 @@ def test_wrong_sand_value_fails_oracle():
 
 def test_wrong_resistance_value_fails_oracle():
     data = builder().calculate()
-    data["pile_resistance"]["axial"]["open_end_bearing_kn"] = 6283.185307179586  # full base, not capped
+    data["pile_resistance"]["axial"]["open_end_bearing_kn"] = 6283.185307179586  # the cap, which does not bind
     with pytest.raises(AssertionError):
         assert_oracle(data)
 
@@ -355,6 +358,13 @@ def assert_drainage_oracle(data):
     assert ex["u2_row2"] == "NOT_EVALUATED"
     assert ex["su_row0"] == repr(950e3 / 15.0)
     assert ex["round_trip_equal"] is True
+    # NOT_EVALUATED rows: 5 m and 10 m each lack the backbone and Dr (2 + 2);
+    # 15 m, without u2, lacks u2 1, corrected 4, normalised 5, velocity and
+    # regime 2, backbone 1, Su, Dr and phi' 3 = 16; total 20.
+    assert ex["not_evaluated_rows"] == 2 + 2 + (1 + 4 + 5 + 2 + 1 + 3) == 20
+    # The correction keeps the measured qn at 5 m: qt - sigma_v = 950 kPa.
+    assert dr["correction"]["measured_resistance_pa"] == pytest.approx(950e3, rel=1e-12)
+    assert dr["correction"]["status"] == "NOT_EVALUATED"
 
 
 def test_committed_drainage_matches_hand_values():
@@ -379,6 +389,33 @@ def test_report_records_revision_h():
         assert marker in text
 
 
+@pytest.mark.parametrize("path, value", [
+    (("export", "not_evaluated_rows"), 19),
+    (("correction", "measured_resistance_pa"), 900e3),
+])
+def test_wrong_drainage_count_or_qn_fails_oracle(path, value):
+    data = builder().calculate()
+    data["cpt_drainage"][path[0]][path[1]] = value
+    with pytest.raises(AssertionError):
+        assert_drainage_oracle(data)
+
+
+def test_section_8_lists_drainage_screen_as_worked():
+    # After-merge read of #7645: section 8 still called the revision H work
+    # "inventoried, not worked".
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert ("(the drainage screen and <code>to_database_rows</code> are inventoried, "
+            "not worked)") not in text
+    section = text.partition('<h2 id="s8">')[2].partition('<h2 id="s9">')[0]
+    limits = section.partition("<li>NOT_EVALUATED:")[2].partition("</li>")[0]
+    assert ("CPT-based methods are not covered), CPT interpretation beyond "
+            "<code>correct_cpt</code>, <code>normalise_cpt</code>, <code>undrained_strength</code>, "
+            "<code>sand_state</code>, <code>assess_drainage</code>, "
+            "<code>correct_partial_drainage</code> and <code>to_database_rows</code>, "
+            "the quantitative partial-drainage correction (no published backbone fit "
+            "is held), published drainage bands") in limits
+
+
 def assert_drivability_oracle(data):
     """Revision I: pile_drivability discretisation, free rod and impact ledger by hand."""
     dv = data["drivability"]
@@ -393,6 +430,7 @@ def assert_drivability_oracle(data):
     for got, want in zip(lp["masses_kg"], [mass / 2, mass, mass, mass, mass / 2]):
         close(got, want)
     assert len(lp["masses_kg"]) == p["segments"] + 1
+    assert len(lp["stiffnesses_n_m"]) == p["segments"]
     for got in lp["stiffnesses_n_m"]:
         close(got, k)
     close(lp["recommended_time_step_s"], 0.1 * math.sqrt((mass / 2) / k))
@@ -400,18 +438,47 @@ def assert_drivability_oracle(data):
           2 * (2 * math.sqrt(1.5 * mass / k) + (p["segments"] - 2) * math.sqrt(2 * mass / k)))
     # Free rod at a uniform 1 m/s: rigid translation, no stress, kinetic energy of the total mass.
     fr = dv["free_rod"]
-    v0, t = dv["inputs"]["free_rod"]["velocity_m_s"], dv["inputs"]["free_rod"]["duration_s"]
+    free = dv["inputs"]["free_rod"]
+    v0 = validate.positive("free velocity", free["velocity_m_s"])
+    t = validate.positive("free duration", free["duration_s"])
+    close(validate.positive("free time step", free["time_step_s"]), 2e-5)
+    assert len(fr["final_displacement_m"]) == p["segments"] + 1
     for got in fr["final_displacement_m"]:
         assert got == pytest.approx(v0 * t, rel=1e-9)
-    assert fr["max_abs_stress_pa"] == 0.0
+    assert validate.non_negative("free stress", fr["max_abs_stress_pa"]) == 0.0
+    assert validate.non_negative("free residual", fr["max_abs_residual_j"]) <= 1e-12 * fr["kinetic_j"]
     close(fr["kinetic_j"], 0.5 * p["density_kg_m3"] * p["area_m2"] * p["length_m"] * v0**2)
     # Impact on the free pile: ram speed from the delivered energy, momentum conserved.
     im, h = dv["impact"], dv["inputs"]["hammer"]
-    close(im["ram_velocity_m_s"], math.sqrt(2 * h["energy_j"] / h["mass_kg"]))
+    close(validate.positive("impact time step", h["time_step_s"]), 2e-5)
+    close(validate.positive("cushion stiffness", h["cushion_stiffness_n_m"]), 1e9)
+    duration = validate.positive("impact duration", h["duration_s"])
+    # OpenStax University Physics Vol. 1, §§7.2, 8.1, 12.3 and 17.2.
+    ram_speed = math.sqrt(2 * h["energy_j"] / h["mass_kg"])
+    close(im["ram_velocity_m_s"], ram_speed)
     close(im["initial_energy_j"], h["energy_j"])
-    assert im["momentum_end_kg_m_s"] == pytest.approx(h["mass_kg"] * math.sqrt(2 * h["energy_j"] / h["mass_kg"]), rel=1e-9)
-    assert abs(im["max_abs_residual_j"]) <= 1e-9 * h["energy_j"]
-    assert im["peak_cushion_force_n"] > 0 and im["settled"] is False and im["permanent_set_m"] is None
+    assert im["momentum_end_kg_m_s"] == pytest.approx(h["mass_kg"] * ram_speed, rel=1e-9)
+    # Rounding-level ledger: 1e-12 of the 1e4 J blow is 1e-8 J (the API gives about 2.2e-11 J).
+    assert validate.non_negative("impact residual", im["max_abs_residual_j"]) <= 1e-12 * h["energy_j"]
+    assert im["settled"] is False and im["permanent_set_m"] is None
+    # Continuous rod before the toe reflection (2L/c = 3.96 ms, run = 2 ms).
+    # Z = EA/c = A*sqrt(rho*E). The ram only slows, so dF/dt = k(v - F/Z) <= 0
+    # at F = Z*v0. This is a reference bound for this mesh and blow.
+    wave_speed = math.sqrt(p["youngs_modulus_pa"] / p["density_kg_m3"])
+    impedance = p["youngs_modulus_pa"] * p["area_m2"] / wave_speed
+    assert wave_speed == pytest.approx(5047.5, rel=1e-4)
+    transit = p["length_m"] / wave_speed
+    assert transit < duration < 2 * transit
+    close(impedance * ram_speed, 1252996.408614167)
+    peak = validate.positive("peak cushion force", im["peak_cushion_force_n"])
+    assert peak <= impedance * ram_speed
+    # The head segment exceeds Z*v0/A by 3.8 % on this four-segment mesh.
+    stresses = validate.non_negative_values("peak stresses", im["max_compressive_stress_pa"])
+    assert stresses.shape == (p["segments"],)
+    # All segments see compression in this blow (L/c < 2 ms). Each spring's
+    # energy (stress*A)^2/(2*k) cannot exceed the delivered 10 kJ.
+    assert np.all(stresses > 0)
+    assert stresses.max() <= math.sqrt(2 * k * h["energy_j"]) / p["area_m2"]
     rf = dv["refusals"]
     assert rf["pile length True (F23)"].startswith("ValueError: length must be a finite real number")
     assert rf["hammer mass True (F23)"].startswith("ValueError: hammer mass must be a finite real number")
@@ -428,9 +495,96 @@ def test_api_replay_drivability_matches_hand_values():
     assert_drivability_oracle(builder().calculate())
 
 
+@pytest.mark.parametrize("bad", [0, 1e300, float("nan"), True, None, -1.0, "1.2e6",
+                                 np.True_, np.timedelta64(1238887, "s"), complex(1.2e6, 0)])
+def test_drivability_oracle_refuses_bad_cushion_force(bad):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["drivability"]["impact"]["peak_cushion_force_n"] = bad
+    with pytest.raises((AssertionError, TypeError, ValueError)):
+        assert_drivability_oracle(data)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), True, None, -1.0, 0.0, 1e300, "1e8",
+                                 math.nextafter(4e8, math.inf), complex(1e8, 0)])
+def test_drivability_oracle_refuses_bad_peak_stress(bad):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["drivability"]["impact"]["max_compressive_stress_pa"][-1] = bad
+    with pytest.raises((AssertionError, TypeError, ValueError)):
+        assert_drivability_oracle(data)
+
+
+@pytest.mark.parametrize("kind", [np.float64, np.float32, np.int64, int])
+def test_drivability_oracle_accepts_numpy_real_types(kind):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    im = data["drivability"]["impact"]
+    im["peak_cushion_force_n"] = kind(1238887)
+    im["max_compressive_stress_pa"] = [kind(x) for x in im["max_compressive_stress_pa"]]
+    assert_drivability_oracle(data)
+
+
+def test_drivability_oracle_refuses_missing_stress():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    impact = data["drivability"]["impact"]
+    impact["max_compressive_stress_pa"].pop()
+    with pytest.raises(AssertionError):
+        assert_drivability_oracle(data)
+    del impact["max_compressive_stress_pa"]
+    with pytest.raises(KeyError):
+        assert_drivability_oracle(data)
+
+
+@pytest.mark.parametrize(("group", "field", "bad"), [
+    ("impact", "max_abs_residual_j", math.nextafter(1e-8, math.inf)),
+    ("impact", "max_abs_residual_j", -1e-12),
+    ("impact", "max_abs_residual_j", False),
+    ("pile", "stiffnesses_n_m", []),
+    ("free_rod", "final_displacement_m", []),
+    ("free_rod", "max_abs_stress_pa", False),
+    ("free_rod", "max_abs_residual_j", float("nan")),
+    ("free_rod", "max_abs_residual_j", 1.0),
+    ("hammer", "duration_s", -0.002),
+    ("hammer", "duration_s", False),
+    ("hammer", "duration_s", 10 / math.sqrt(2e11 / 7850)),
+    ("hammer", "duration_s", 20 / math.sqrt(2e11 / 7850)),
+    ("hammer", "cushion_stiffness_n_m", None),
+    ("hammer", "time_step_s", 0),
+    ("free_rod", "time_step_s", "0.00002"),
+    ("free_rod", "velocity_m_s", True),
+])
+def test_drivability_oracle_refuses_invalid_case(group, field, bad):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    dv = data["drivability"]
+    target = dv["inputs"] if field in dv["inputs"].get(group, {}) else dv
+    assert field in target[group]
+    target[group][field] = bad
+    with pytest.raises((AssertionError, TypeError, ValueError)):
+        assert_drivability_oracle(data)
+
+
+def test_drivability_oracle_impact_limits():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    impact = data["drivability"]["impact"]
+    limit = 0.01 * math.sqrt(7850 * 2e11) * math.sqrt(10)
+    impact["peak_cushion_force_n"] = limit
+    impact["max_abs_residual_j"] = 1e-8
+    impact["max_compressive_stress_pa"][0] = 4e8
+    assert_drivability_oracle(data)
+    impact["peak_cushion_force_n"] = math.nextafter(limit, math.inf)
+    with pytest.raises(AssertionError):
+        assert_drivability_oracle(data)
+
+
 def test_wrong_drivability_value_fails_oracle():
     data = builder().calculate()
     data["drivability"]["pile"]["stiffnesses_n_m"][0] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_drivability_oracle(data)
+
+
+def test_overstated_cushion_force_fails_oracle():
+    # After-merge read of #7669: a cushion force 10 % high survived the oracle.
+    data = builder().calculate()
+    data["drivability"]["impact"]["peak_cushion_force_n"] *= 1.10
     with pytest.raises(AssertionError):
         assert_drivability_oracle(data)
 
@@ -944,8 +1098,446 @@ def test_wrong_liquefaction_value_fails_oracle():
         assert_liquefaction_oracle(data)
 
 
+def test_rendered_liquefaction_edges_from_saved_json():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    page = builder().render(data)
+    assert "9.15 m the two forms give 0.9300025 and 0.929695" in page
+    assert "(0.9300025, 0.5599000, 0.5040000)" in page
+
+
+def test_rendered_msf_uses_unrounded_power():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"MSF = 174 / 7<sup>2.56</sup> = {174 / 7**2.56:.6f}" in page
+
+
+def test_f35_history_records_positive_infinity_cap():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    history = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    revision = next(row for row in history if row["revision"] == "R")
+    assert "CRR 2.0 for positive infinite N" in revision["change"]
+    assert "CRR 2.0 for positive infinite N" in page.split("<b>F35, fixed")[1].split("</li>")[0]
+
+
+def test_f36_source_is_unverified():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "assumed comparison formula is 10<sup>2.24</sup>" in page
+
+
 def test_report_records_revision_r_f35_and_f36():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F35, fixed (revision R).</b>", "<b>F36, open (revision R).</b>",
                    "Table 4ad.", "Table 4ae.", "<td>R</td>", "assess_liquefaction"):
+        assert marker in page
+
+
+def assert_gravity_anchor_oracle(data):
+    # Revision S, synthetic deadweight anchor (not a site or a published case):
+    # W' = (m - rho_w V) g; line T at theta: H = T cos theta, V = T sin theta;
+    # drained H_f = (W' - V) tan phi', K_p = tan^2(45 + phi'/2), K_rd = K_p - 1/K_p,
+    # H_s = 1/2 K_rd gamma' D^2 B; undrained H_u = s_u A', Q_u = s_u N_c K_c A'.
+    ga = data["gravity_anchor"]
+    s = ga["inputs"]
+    w = (s["mass_t"] - s["water_density_t_m3"] * s["volume_m3"]) * s["gravity_m_s2"]
+    th = math.radians(s["line_angle_deg"])
+    h, v = s["line_tension_kn"] * math.cos(th), s["line_tension_kn"] * math.sin(th)
+    phi = math.radians(s["phi_deg"])
+    kp = math.tan(math.pi / 4 + phi / 2) ** 2
+    krd = kp - 1 / kp
+    hf = (w - v) * math.tan(phi)
+    hs = 0.5 * krd * s["gamma_eff_kn_m3"] * s["front_depth_m"] ** 2 * s["width_m"]
+    hu = s["su_kpa"] * s["effective_area_m2"]
+    qu = s["su_kpa"] * s["bearing_factor"] * s["correction_factor"] * s["effective_area_m2"]
+    for key, expected in (("submerged_weight_kn", w), ("horizontal_kn", h), ("uplift_kn", v),
+                          ("passive_coefficient", kp), ("reaction_factor", krd),
+                          ("base_friction_kn", hf), ("front_resistance_kn", hs),
+                          ("drained_factor_of_safety", (hf + hs) / h),
+                          ("undrained_sliding_kn", hu), ("undrained_factor_of_safety", hu / h),
+                          ("undrained_bearing_kn", qu)):
+        assert ga[key] == pytest.approx(expected, rel=1e-12), key
+    assert ga["submerged_weight_kn"] == pytest.approx(1458.739, abs=5e-4)
+    assert ga["drained_factor_of_safety"] == pytest.approx(1.730, abs=5e-4)
+    assert ga["undrained_factor_of_safety"] == pytest.approx(0.508, abs=5e-4)
+    for key, text in ga["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_gravity_anchor_matches_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_gravity_anchor_oracle(data)
+
+
+def test_api_replay_gravity_anchor_matches_hand_values():
+    assert_gravity_anchor_oracle(builder().calculate())
+
+
+def test_gravity_anchor_zero_friction_angle():
+    module = builder()
+    case = dict(module.INPUTS["gravity_anchor"], phi_deg=0.0)
+    result = module.gravity_anchor_case({"gravity_anchor": case})
+    # tan²(45°) = 1, so passive and active pressure cancel.
+    assert result["passive_coefficient"] == 1.0
+    assert result["reaction_factor"] == result["base_friction_kn"] == 0.0
+    assert result["front_resistance_kn"] == result["drained_factor_of_safety"] == 0.0
+
+
+def test_wrong_gravity_anchor_value_fails_oracle():
+    data = builder().calculate()
+    data["gravity_anchor"]["base_friction_kn"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_gravity_anchor_oracle(data)
+
+
+def test_report_records_revision_s_and_f37():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F37, fixed (revision S).</b>", "Table 4af.", "Table 4ag.", "<td>S</td>",
+                   "gravity_anchor_sliding"):
+        assert marker in page
+
+
+def assert_anchors_oracle(data):
+    # Revision T. Drag anchor, NAVFAC SP-2209-OCN Eq. 7-2 and Table 7.5-1:
+    # H = m W^b in kips. Suction caisson (synthetic): plug uplift
+    # alpha su pi D L + Nc su pi/4 D^2; wall pull-out
+    # alpha su pi (D + Di) L + Nc su pi/4 (D^2 - Di^2), Di = D - 2t; lower governs.
+    an = data["anchors"]
+    s = an["inputs"]
+    kip = 4.4482216152605
+    w = s["drag_weight_kips"]
+    for soil, (m, b) in (("soft_clay", (22.7, 0.92)), ("stiff_clay", (24.1, 0.94))):
+        assert an["drag"][soil]["holding_capacity_kn"] == pytest.approx(m * w**b * kip, rel=1e-12), soil
+    d, l, su = s["diameter_m"], s["length_m"], s["su_kpa"]
+    al, nc, t = s["alpha"], s["nc"], s["wall_thickness_m"]
+    di = d - 2 * t
+    plug = al * su * math.pi * d * l + nc * su * math.pi / 4 * d**2
+    wall = al * su * math.pi * (d + di) * l + nc * su * math.pi / 4 * (d**2 - di**2)
+    sc = an["suction"]
+    assert sc["plug_uplift_capacity_kn"] == pytest.approx(plug, rel=1e-12)
+    assert sc["wall_pullout_capacity_kn"] == pytest.approx(wall, rel=1e-12)
+    assert sc["total_capacity_kn"] == pytest.approx(min(plug, wall), rel=1e-12)
+    assert sc["governing_mechanism"] == ("plug_uplift" if plug <= wall else "wall_pullout")
+    assert an["fos"]["actual_fos"] == pytest.approx(min(plug, wall) / s["demand_kn"], rel=1e-12)
+    assert an["drag"]["soft_clay"]["holding_capacity_kn"] == pytest.approx(839.870, abs=5e-4)
+    assert sc["total_capacity_kn"] == pytest.approx(2081.795, abs=5e-4)
+    for key, text in an["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_anchors_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_anchors_oracle(data)
+
+
+def test_api_replay_anchors_match_hand_values():
+    assert_anchors_oracle(builder().calculate())
+
+
+def test_wrong_anchor_value_fails_oracle():
+    data = builder().calculate()
+    data["anchors"]["suction"]["wall_pullout_capacity_kn"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_anchors_oracle(data)
+
+
+def test_report_records_revision_t_and_f38():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F38, fixed (revision T).</b>", "Table 4ah.", "Table 4ai.", "<td>T</td>",
+                   "suction_anchor_capacity"):
+        assert marker in page
+
+
+def assert_tabulated_py_oracle(data):
+    # Revision U. tabulated_py: y_i = y_ref r_yi, p_i = p_ref r_pi, then linear
+    # interpolation between knots, odd reflection and a constant tail.
+    tp = data["tabulated_py"]
+    s = tp["inputs"]
+    y = [s["reference_displacement_m"] * r for r in s["displacement_ratios"]]
+    p = [s["reference_resistance_kn_m"] * r for r in s["resistance_ratios"]]
+    assert tp["displacements_m"] == pytest.approx(y, rel=1e-12)
+    assert tp["resistances_kn_m"] == pytest.approx(p, rel=1e-12)
+
+    def hand(x):
+        a = abs(x)
+        if a >= y[-1]:
+            v = p[-1]
+        else:
+            k = max(j for j in range(len(y)) if y[j] <= a)
+            v = p[k] + (p[k + 1] - p[k]) * (a - y[k]) / (y[k + 1] - y[k])
+        return math.copysign(v, x) if x else 0.0
+
+    for row in tp["evaluations"]:
+        assert row["resistance_kn_m"] == pytest.approx(hand(row["displacement_m"]), rel=1e-12, abs=1e-12)
+    values = {row["displacement_m"]: row["resistance_kn_m"] for row in tp["evaluations"]}
+    assert values[0.1] == pytest.approx(122.0, rel=1e-12)
+    assert values[-0.1] == pytest.approx(-122.0, rel=1e-12)
+    assert values[1.0] == pytest.approx(120.0, rel=1e-12)
+    for key, text in tp["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_tabulated_py_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_tabulated_py_oracle(data)
+
+
+def test_api_replay_tabulated_py_match_hand_values():
+    assert_tabulated_py_oracle(builder().calculate())
+
+
+def test_wrong_tabulated_py_value_fails_oracle():
+    data = builder().calculate()
+    data["tabulated_py"]["evaluations"][2]["resistance_kn_m"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_tabulated_py_oracle(data)
+
+
+def test_report_records_revision_u_and_f39_f40():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F39, fixed (revision U).</b>", "<b>F40, fixed (revision U).</b>", "Table 4aj.",
+                   "Table 4ak.", "<td>U</td>", "tabulated_py_curve"):
+        assert marker in page
+
+
+def assert_tabulated_py_curves_oracle(data):
+    # Revision V. tabulated_py_curves: F = F0 + (y - y0)(F1 - F0)/(y1 - y0) on a
+    # force table; p = F / (D L); p(z) linear in depth; F(+-y) = +-p D L (1 + s).
+    tc = data["tabulated_py_curves"]
+    s = tc["inputs"]
+
+    def lerp(x, xs, vs):
+        k = max(j for j in range(len(xs) - 1) if xs[j] <= x)
+        return vs[k] + (vs[k + 1] - vs[k]) * (x - xs[k]) / (xs[k + 1] - xs[k])
+
+    f = s["force_curve"]
+    for row in tc["force_evaluations"]:
+        hand = lerp(row["displacement_m"], f["displacement_m"], f["force_n"])
+        assert row["force_n"] == pytest.approx(hand, rel=1e-12)
+    forces = {row["displacement_m"]: row["force_n"] for row in tc["force_evaluations"]}
+    assert forces[0.03] == pytest.approx(4000.0, rel=1e-12)
+    assert forces[0.125] == pytest.approx(5500.0, rel=1e-12)
+    area = s["diameter_m"] * s["tributary_length_m"]
+    assert tc["pressure_from_force_pa"] == pytest.approx(forces[0.03] / area, rel=1e-12)
+    assert tc["pressure_from_force_pa"] == pytest.approx(2000.0, rel=1e-12)
+    assert tc["force_from_line_resistance_n"] == pytest.approx(
+        s["line_resistance_n_per_m"] * s["integration_length_m"], rel=1e-12)
+    q = s["quantum_n"]
+    assert tc["rounded_force_n"] == pytest.approx(math.ceil(s["force_to_round_n"] / q) * q, rel=1e-12)
+    a, b = s["pressure_curves"]
+    z = s["depth_m"]
+    w = (z - a["depth_m"]) / (b["depth_m"] - a["depth_m"])
+    mid = [pa + w * (pb - pa) for pa, pb in zip(a["pressure_pa"], b["pressure_pa"])]
+    assert tc["depth_pressure_pa"] == pytest.approx(mid, rel=1e-12)
+    assert tc["depth_pressure_pa"] == pytest.approx([0.0, 3400.0, 2800.0], rel=1e-12)
+    factor = area * (1 + s["sensitivity_ratio"])
+    positive = [(y, p * factor) for y, p in zip(a["displacement_m"][1:], mid[1:])]
+    hand = [(-y, -fv) for y, fv in reversed(positive)] + [(0.0, 0.0)] + positive
+    got = [(p["displacement_m"], p["force_n"]) for p in tc["springs"]]
+    assert len(got) == len(hand)
+    for (gy, gf), (hy, hf) in zip(got, hand):
+        assert gy == pytest.approx(hy, rel=1e-12)
+        assert gf == pytest.approx(hf, rel=1e-12)
+    assert got[-2][1] == pytest.approx(8500.0, rel=1e-12)
+    assert got[-1][1] == pytest.approx(7000.0, rel=1e-12)
+    for key, text in tc["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_tabulated_py_curves_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_tabulated_py_curves_oracle(data)
+
+
+def test_api_replay_tabulated_py_curves_match_hand_values():
+    assert_tabulated_py_curves_oracle(builder().calculate())
+
+
+def test_wrong_tabulated_py_curves_value_fails_oracle():
+    data = builder().calculate()
+    data["tabulated_py_curves"]["springs"][-1]["force_n"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_tabulated_py_curves_oracle(data)
+
+
+def test_report_records_revision_v_and_f41_f42():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F41, fixed (revision V).</b>", "<b>F42, fixed (revision V).</b>", "Table 4am.",
+                   "Table 4an.", "Table 4ao.", "<td>V</td>", "symmetric_spring_points"):
+        assert marker in page
+
+
+def assert_lateral_soil_springs_oracle(data):
+    # Revision W. lateral_soil_springs: clay F = (p/pu) pu D h at y = r yc with
+    # p/pu = 0.5 r^(1/3) (cyclic: capped at 0.72, softened to 0.72 z/XR between
+    # r = 3 and 15); sand F = h A pu tanh(k z y / (A pu)); tail F_last x factor.
+    ls = data["lateral_soil_springs"]
+    c = ls["inputs"]["clay"]
+    yc = 2.5 * c["strain_at_half_strength_one"] * c["diameter_m"]
+    pu = min(3 * c["undrained_strength_pa"] + c["effective_unit_weight_n_per_m3"] * c["depth_m"]
+             + c["empirical_j_one"] * c["undrained_strength_pa"] * c["depth_m"] / c["diameter_m"],
+             9 * c["undrained_strength_pa"])
+    assert pu == pytest.approx(150000.0, rel=1e-12)
+    assert ls["clay_ultimate_pressure_pa"] == pytest.approx(pu, rel=1e-12)
+    xr = max(6 * c["diameter_m"] * c["undrained_strength_pa"]
+             / (c["effective_unit_weight_n_per_m3"] * c["diameter_m"]
+                + c["empirical_j_one"] * c["undrained_strength_pa"]), 2.5 * c["diameter_m"])
+    assert ls["clay_transition_depth_m"] == pytest.approx(xr, rel=1e-12)
+    scale = pu * c["diameter_m"] * ls["inputs"]["tributary_length_m"]
+
+    def mirrored(positive):
+        return [(-y, -f) for y, f in reversed(positive)] + [(0.0, 0.0)] + positive
+
+    def same(got, hand):
+        assert len(got) == len(hand)
+        for (gy, gf), (hy, hf) in zip(got, hand):
+            assert gy == pytest.approx(hy, rel=1e-12, abs=1e-15)
+            assert gf == pytest.approx(hf, rel=1e-12, abs=1e-9)
+
+    def pts(curve):
+        return [(p["displacement_m"], p["force_n"]) for p in curve]
+
+    st = ls["inputs"]["clay_static"]
+    pos = [(yc * r, scale * 0.5 * r ** (1 / 3)) for r in st["ratios"]]
+    pos.append((st["tail_displacement_m"], pos[-1][1] * st["tail_factor_one"]))
+    same(pts(ls["clay_static"]), mirrored(pos))
+    assert pts(ls["clay_static"])[-2][1] == pytest.approx(300000.0, rel=1e-12)
+    cy = ls["inputs"]["clay_cyclic"]
+    dr = min(1.0, c["depth_m"] / xr)
+    fr = [min(0.5 * r ** (1 / 3), 0.72) if r <= 3 else 0.72 * (1 - (1 - dr) * min((r - 3) / 12, 1))
+          for r in cy["ratios"]]
+    pos = [(yc * r, scale * f) for r, f in zip(cy["ratios"], fr)]
+    pos.append((cy["tail_displacement_m"], pos[-1][1] * cy["tail_factor_one"]))
+    same(pts(ls["clay_cyclic"]), mirrored(pos))
+    assert [f for _, f in pos[:5]] == pytest.approx([150000.0, 216000.0, 189000.0, 162000.0, 162000.0],
+                                                    rel=1e-12)
+    s = ls["inputs"]["sand"]
+    pu_s = min((s["c1_one"] * s["depth_m"] + s["c2_one"] * s["diameter_m"])
+               * s["effective_unit_weight_n_per_m3"] * s["depth_m"],
+               s["c3_one"] * s["diameter_m"] * s["effective_unit_weight_n_per_m3"] * s["depth_m"])
+    a_pu = max(3 - 0.8 * s["depth_m"] / s["diameter_m"], 0.9) * pu_s
+    assert a_pu == pytest.approx(143000.0, rel=1e-12)
+    kz = s["subgrade_modulus_n_per_m3"] * s["depth_m"]
+    sc = ls["inputs"]["sand_curve"]
+    y_t = a_pu * math.atanh(sc["target_resistance_fraction_one"]) / kz
+    h = ls["inputs"]["tributary_length_m"]
+    pos = [(y_t * f, h * a_pu * math.tanh(kz * y_t * f / a_pu)) for f in sc["fractions"]]
+    pos.append((sc["tail_displacement_m"], pos[-1][1] * sc["tail_factor_one"]))
+    same(pts(ls["sand_static"]), mirrored(pos))
+    assert pos[1][1] == pytest.approx(257400.0, rel=1e-12)
+    assert ls["fraction_at_ratio_27"] == pytest.approx(1.5, rel=1e-15)
+    for key, text in ls["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_lateral_soil_springs_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_lateral_soil_springs_oracle(data)
+
+
+def test_api_replay_lateral_soil_springs_match_hand_values():
+    assert_lateral_soil_springs_oracle(builder().calculate())
+
+
+def test_wrong_lateral_soil_springs_value_fails_oracle():
+    data = builder().calculate()
+    data["lateral_soil_springs"]["clay_cyclic"][-3]["force_n"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_lateral_soil_springs_oracle(data)
+
+
+def test_report_records_revision_w_and_f43_to_f45():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F43, fixed (revision W).</b>", "<b>F44, fixed (revision W).</b>",
+                   "<b>F45, fixed (revision W).</b>", "Table 4ap.", "Table 4aq.", "Table 4ar.",
+                   "Table 4as.", "<td>W</td>", "sand_spring_curve"):
+        assert marker in page
+
+
+def assert_lateral_soil_response_oracle(data):
+    # Revision X. sand_coefficients_one: C = a0 + a1 phi + a2 phi^2 + a3 phi^3 with
+    # synthetic C1 (1, 0, 0, 0), C2 (2, 0.1, 0, 0), C3 (10, 0, 0.01, 0.001) on 20-40 deg.
+    # linear_property_at_depth: v0 + (z - z0)(v1 - v0)/(z1 - z0).
+    lx = data["lateral_soil_response"]
+    for phi, row in zip((20.0, 30.0, 40.0), lx["coefficients"]):
+        assert row["friction_angle_deg"] == phi
+        assert row["c1_one"] == pytest.approx(1.0, rel=1e-15)
+        assert row["c2_one"] == pytest.approx(2 + 0.1 * phi, rel=1e-15)
+        assert row["c3_one"] == pytest.approx(10 + 0.01 * phi ** 2 + 0.001 * phi ** 3, rel=1e-15)
+    assert [r["c3_one"] for r in lx["coefficients"]] == pytest.approx([22.0, 46.0, 90.0], rel=1e-15)
+    for row in lx["interpolations"]:
+        z = row["depth_m"]
+        assert row["value_si"] == pytest.approx(1000 + z * 200, rel=1e-15, abs=1e-9)
+    assert [r["depth_m"] for r in lx["interpolations"]] == [0.0, 5.0, 10.0, 12.0]
+    assert lx["falling_at_15_m"] == 0.0
+    assert lx["gamma_at_2_m"] == pytest.approx(9400.0, rel=1e-15)
+    # (C1 z + C2 D) gamma' z = (2 + 5) x 9400 x 2 against C3 D gamma' z = 46 x 9400 x 2.
+    assert lx["sand_ultimate_n_per_m"] == pytest.approx(131600.0, rel=1e-15)
+    assert len(lx["refusals"]) >= 8
+    for key, text in lx["refusals"].items():
+        assert text.startswith("ValueError: "), key
+
+
+def test_committed_lateral_soil_response_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_lateral_soil_response_oracle(data)
+
+
+def test_api_replay_lateral_soil_response_match_hand_values():
+    assert_lateral_soil_response_oracle(builder().calculate())
+
+
+def test_wrong_lateral_soil_response_value_fails_oracle():
+    data = builder().calculate()
+    data["lateral_soil_response"]["coefficients"][1]["c3_one"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_lateral_soil_response_oracle(data)
+
+
+def test_report_records_revision_x_and_f46_to_f48():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F46, fixed (revision X).</b>", "<b>F47, fixed (revision X).</b>",
+                   "<b>F48, fixed (revision X).</b>", "Table 4at.", "Table 4au.", "Table 4av.",
+                   "<td>X</td>", "sand_coefficients_one", "linear_property_at_depth"):
+        assert marker in page
+
+
+def assert_slope_profile_oracle(data):
+    # Revision Y. validate_profile on the synthetic profile of
+    # docs/examples/slope-profile-preflight.md: canonical names, defaults and the
+    # layer gaps at the ground vertices, 10 - (-2) = 12 m at x 0 and 10 m, 0 - (-2) = 2 m
+    # at x 20 and 40 m; the lower layer is -2 - (-10) = 8 m thick.
+    sp = data["slope_profile"]
+    upper, lower = sp["layers"]
+    assert upper["unit_weight_kn_m3"] == 18.0 and upper["su_kpa"] == 5.0
+    assert upper["su_gradient_kpa_per_m"] == 1.5 and upper["reference_elevation_m"] == 10.0
+    assert "gamma_kn_m3" not in upper and "Su_kpa" not in upper
+    assert lower["c_kpa"] == 2.0 and lower["phi_deg"] == 30.0
+    assert sp["seismic_coefficient"] == 0.0
+    assert sp["upper_thickness_at_vertices_m"] == [12.0, 12.0, 2.0, 2.0]
+    assert sp["lower_thickness_m"] == 8.0
+    assert len(sp["refusals"]) >= 6
+    for key, text in sp["refusals"].items():
+        assert text.startswith("ValueError: "), key
+    assert sp["numpy_int_bottom_m"] == -10.0
+
+
+def test_committed_slope_profile_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_slope_profile_oracle(data)
+
+
+def test_api_replay_slope_profile_match_hand_values():
+    assert_slope_profile_oracle(builder().calculate())
+
+
+def test_wrong_slope_profile_value_fails_oracle():
+    data = builder().calculate()
+    data["slope_profile"]["lower_thickness_m"] = 7.0
+    with pytest.raises(AssertionError):
+        assert_slope_profile_oracle(data)
+
+
+def test_report_records_revision_y_and_f49_to_f51():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F49, fixed (revision Y).</b>", "<b>F50, fixed (revision Y).</b>",
+                   "<b>F51, fixed (revision Y).</b>", "Table 4aw.", "Table 4ax.",
+                   "<td>Y</td>", "validate_profile"):
         assert marker in page

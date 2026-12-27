@@ -1,0 +1,1 @@
+- The hydro dataset adds first-mode sloshing curves for four tank shapes and a roll resonance screen for a synthetic upright cylinder (#1646).

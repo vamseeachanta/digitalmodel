@@ -105,7 +105,7 @@ def test_rejects_singular_p(p):
 
 
 def test_rejects_threshold_with_p_zero():
-    with pytest.raises(ValueError, match="P"):
+    with pytest.raises(ValueError, match="h_t"):
         ps.kh_mean_calm_duration(1.8, 2.0, 0.0)
 
 
@@ -124,3 +124,81 @@ def test_rejects_non_contiguous_bins():
 def test_rejects_negative_probability():
     with pytest.raises(ValueError, match="probabilit"):
         ps.weibull_from_binned_histogram([0, 0.5, 1.0], [0.5, -0.1])
+
+
+# Shape-parameter basis, assumed attribution to Kato and Nobuoka (1996), Proc. 25th ICCE, Chapter 63,
+# p. 795, Eqs. (4a,b): A = 35 gamma^-0.5 [h], beta = 0.6 gamma^0.287, gamma the
+# Weibull shape of Hs. Expected values from those closed forms (math only).
+# (k, lam, h_t, A_h, beta, tau_calm days)
+SHAPE = [
+    (1.8, 2.0, 2.5, 26.087459737497547, 0.7102552610605299, 2.8244009807896124),
+    (1.5, 1.2, 1.5, 28.577380332470412, 0.6740458540027287, 2.8936828867061943),
+    (2.2, 3.0, 4.0, 23.596995186213473, 0.7523614933142659, 3.4039625837633647),
+]
+
+
+@pytest.mark.parametrize("k, lam, h_t, a_h, beta, tau", SHAPE)
+def test_shape_basis_constants_and_calm_duration(k, lam, h_t, a_h, beta, tau):
+    c, a, b = ps.kh_coefficients(k, basis="shape")
+    assert c == pytest.approx(math.gamma(1.0 + 1.0 / k) ** k, rel=1e-12)
+    assert a == pytest.approx(a_h, rel=1e-12)
+    assert b == pytest.approx(beta, rel=1e-12)
+    assert ps.kh_mean_calm_duration(k, lam, h_t, basis="shape") == pytest.approx(tau, rel=1e-12)
+
+
+@pytest.mark.parametrize("row", KH)
+def test_workbook_basis_is_the_default(row):
+    k, lam, h_t = row[:3]
+    assert ps.kh_coefficients(k) == ps.kh_coefficients(k, basis="workbook")
+    assert ps.kh_mean_calm_duration(k, lam, h_t) == pytest.approx(row[8], rel=1e-6)
+
+
+def test_constant_basis_spread_case1():
+    s = ps.kh_constant_basis_spread(1.8, 2.0, 2.5)
+    assert s["tau_calm_mean_days"]["workbook"] == pytest.approx(4.46491738, rel=1e-6)
+    assert s["tau_calm_mean_days"]["shape"] == pytest.approx(2.8244009807896124, rel=1e-12)
+    assert s["ratio_shape_over_workbook"] == pytest.approx(2.8244009807896124 / 4.46491738, rel=1e-6)
+    assert "assumed" in s["reference"]
+    assert s["P_below"] == pytest.approx(0.77559454, rel=1e-6)
+
+
+def test_shape_basis_storm_duration_identity():
+    k, lam, h_t = 1.8, 2.0, 2.5
+    p = ps.weibull_cdf(h_t, k, lam)
+    tau_g = ps.kh_mean_storm_duration(k, lam, h_t, unit="hours", basis="shape")
+    # Assumed Eq. (1): tau_g = A [-ln Q(>= h_t)]^-beta with Q = 1 - P
+    assert tau_g == pytest.approx(26.087459737497547 * (-math.log(1.0 - p)) ** -0.7102552610605299, rel=1e-12)
+
+
+def test_unknown_basis_rejected():
+    with pytest.raises(ValueError, match="basis"):
+        ps.kh_coefficients(1.8, basis="C")
+
+
+@pytest.mark.parametrize("height, days", [(6.0, 3.225788e14), (6.2, 3.527481e15)])
+def test_height_preserves_weibull_upper_tail(height, days):
+    # With k=2 and scale 1 m, -log(Q) = height squared, even when P rounds to 1.
+    storm = 35 / math.sqrt(2) * (height**2) ** (-0.6 * 2**0.287)
+    assert ps.kh_mean_storm_duration(2, 1, height, "hours", "shape") == pytest.approx(storm)
+    assert ps.kh_mean_calm_duration(2, 1, height, basis="shape") == pytest.approx(days)
+    spread = ps.kh_constant_basis_spread(2, 1, height)
+    assert spread["tau_calm_mean_days"]["shape"] == pytest.approx(days)
+    if height == 6.0:
+        assert spread["ratio_shape_over_workbook"] == pytest.approx(0.33803305)
+    screen = ps.hs_persistence(2, 1, height)
+    assert screen["tau_calm_mean_days"] == pytest.approx(spread["tau_calm_mean_days"]["workbook"])
+    assert screen["tau_storm_mean_days"] == pytest.approx(
+        screen["tau_calm_mean_days"] / math.expm1(height**2))
+
+
+def test_narrow_histogram_finite_calm_despite_overflowing_storm():
+    k, lam, _, ok = ps.weibull_from_binned_histogram([1, 1.02, 1.04], [1, 1])
+    assert ok
+    # High-precision evaluation of A expm1(t) t**(-beta) / 24, t = (0.1/lam)**k.
+    expected = pytest.approx(5.86677e190, rel=1e-6)
+    assert ps.kh_mean_calm_duration(k, lam, 0.1, basis="shape") == expected
+    p = ps.weibull_cdf(0.1, k, lam)
+    assert ps.kh_mean_calm_duration_from_p(k, p, basis="shape") == expected
+    spread = ps.kh_constant_basis_spread(k, lam, 0.1)
+    assert spread["tau_calm_mean_days"]["shape"] == expected
+    assert spread["ratio_shape_over_workbook"] == pytest.approx(8.83833e255, rel=1e-6)

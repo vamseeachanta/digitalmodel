@@ -23,7 +23,8 @@ probability, ``joint_table_sample`` draws seeded cases from the same table, and
 ``correlated_latin_hypercube`` reorders each Latin hypercube column so the
 samples carry a target rank correlation while every stratum keeps exactly one
 sample (Iman and Conover (1982), Communications in Statistics - Simulation and
-Computation 11(3), 311-334, section 3, van der Waerden scores).
+Computation 11(3), 311-334; section and score choice assumed: the publisher's
+text was not seen, and the code uses van der Waerden scores).
 
 Parametric joint model: ``parametric_joint_sample`` draws Hs from a
 3-parameter Weibull and Tp from a log-normal conditional on Hs, with
@@ -46,6 +47,8 @@ import hashlib
 import itertools
 import json
 import math
+import re
+from collections.abc import Mapping
 from pathlib import Path
 from statistics import NormalDist
 from typing import Any
@@ -54,6 +57,8 @@ import numpy as np
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
+
+from digitalmodel.common import validate
 
 SECTIONS = ("structure", "environment", "soil", "load_case", "analysis")
 
@@ -79,6 +84,9 @@ CASE_SPEC_SCHEMA: dict[str, Any] = {
     },
 }
 _PROTECTED = {"case_id", "parameters", "basis"}
+# A list index is ASCII decimal without a leading zero: str.isdigit() also passes
+# "01", "\u00b2" (int() then fails) and Arabic-Indic digits (#7347 after-merge read).
+_LIST_INDEX = re.compile(r"0|[1-9][0-9]*")
 
 
 class CaseSpecError(ValueError):
@@ -106,7 +114,7 @@ def _set(spec: dict[str, Any], path: str, value: Any) -> None:
     for index, part in enumerate(parts):
         last = index == len(parts) - 1
         if isinstance(node, list):
-            if not part.isdigit() or int(part) >= len(node):
+            if not _LIST_INDEX.fullmatch(part) or int(part) >= len(node):
                 raise CaseSpecError(f"path {path!r}: no list item {part!r}")
             key: Any = int(part)
         elif isinstance(node, dict):
@@ -136,18 +144,76 @@ def _make(base: dict[str, Any], parameters: dict[str, Any]) -> dict[str, Any]:
     return spec
 
 
+def _plain_value(where: str, value: Any) -> Any:
+    """Return ``value`` as plain Python data that JSON and ``yaml.safe_dump`` both write.
+
+    Accepted: a finite real scalar (Python, NumPy or 0-d array, Decimal or
+    Fraction; an integer type stays ``int``, any other becomes ``float``);
+    text that is not empty, has no surrounding blanks or control characters and
+    is not numeric; and lists, tuples (written as lists) and string-keyed
+    mappings of these. Refused, with ``where`` in the message: booleans, None,
+    NaN, infinities, complex, dates, times, time spans (``np.timedelta64`` is a
+    NumPy integer, so the numeric check, not an isinstance test, refuses it),
+    masked entries and any other object.
+    """
+    if isinstance(value, str):
+        if (not value or value != value.strip() or not value.isprintable()
+                or _numeric_text(value)):
+            raise CaseSpecError(f"{where}: text {value!r} is empty, padded, not printable "
+                                "or a number written as text")
+        return str(value)
+    if isinstance(value, Mapping):
+        plain = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise CaseSpecError(f"{where}: mapping key {key!r} is not text")
+            plain[_plain_value(where, key)] = _plain_value(f"{where}.{key}", item)
+        return plain
+    if isinstance(value, (list, tuple)):
+        return [_plain_value(f"{where}.{i}", item) for i, item in enumerate(value)]
+    try:
+        number = validate.finite(where, value)
+    except (TypeError, ValueError) as exc:
+        raise CaseSpecError(f"{where}: {value!r} is not a finite real number, text or "
+                            f"a list or mapping of them ({exc})") from None
+    scalar = value[()] if isinstance(value, np.ndarray) else value
+    return int(scalar) if isinstance(scalar, (int, np.integer)) else number
+
+
+def _numeric_text(text: str) -> bool:
+    try:
+        float(text)
+    except ValueError:
+        return False
+    return True
+
+
 def full_factorial(base: dict[str, Any], axes: dict[str, list[Any]]) -> list[dict[str, Any]]:
-    """Every combination of the axis values, in axis order (last axis fastest)."""
+    """Every combination of the axis values, in axis order (last axis fastest).
+
+    ``base`` must pass ``validate_case_spec``; its section contents are the
+    writers' to check, as for every expander here. ``axes`` is a mapping of
+    dotted path to a non-empty list or tuple of values. Each value must be one
+    ``_plain_value`` accepts: NumPy scalars (``list(np.arange(...))``) are
+    set as Python ``int`` or ``float``, so a case hashes and writes to YAML as
+    the same plain value would. A date, NaN, None or boolean is refused with
+    the axis named.
+    """
     validate_case_spec(base)
+    if not isinstance(axes, Mapping):
+        raise CaseSpecError(f"axes must be a mapping of path to values, got {axes!r}")
     if not axes:
         raise CaseSpecError("axes must not be empty")
+    plain_axes = {}
     for path, values in axes.items():
         _parts(path)
         if not isinstance(values, (list, tuple)) or not values:
             raise CaseSpecError(f"axis {path!r} needs at least one value")
-    paths = list(axes)
+        plain_axes[path] = [_plain_value(f"axis {path!r} value {i}", v)
+                            for i, v in enumerate(values)]
+    paths = list(plain_axes)
     cases = [_make(base, dict(zip(paths, combo)))
-             for combo in itertools.product(*(axes[p] for p in paths))]
+             for combo in itertools.product(*(plain_axes[p] for p in paths))]
     if len({c["case_id"] for c in cases}) != len(cases):
         raise CaseSpecError("repeated axis values give duplicate cases")
     return cases
@@ -168,8 +234,8 @@ def latin_hypercube(
 def _check_count_seed(n_samples: Any, seed: Any) -> None:
     if isinstance(n_samples, bool) or not isinstance(n_samples, int) or n_samples < 1:
         raise CaseSpecError("n_samples must be a positive integer")
-    if isinstance(seed, bool) or not isinstance(seed, int):
-        raise CaseSpecError("seed must be an integer")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise CaseSpecError("seed must be an integer of at least zero")
 
 
 def _finite(value: Any) -> bool:
@@ -234,7 +300,8 @@ def correlated_latin_hypercube(
     """Latin hypercube cases whose ranges carry the target rank ``correlation``.
 
     ``correlation`` is a symmetric positive-definite matrix with one row per
-    range, in range order. The Iman-Conover (1982) method builds van der
+    range, in range order. The Iman-Conover (1982) method, as coded here
+    (the paper's score choice is assumed, not checked), builds van der
     Waerden scores ``Phi^-1(i / (n + 1))`` in independent random orders,
     corrects their sample correlation ``E`` to the target ``C`` with
     ``T = S (Q^-1)^T P^T`` (``P``, ``Q`` the lower Cholesky factors of ``C``
@@ -269,13 +336,26 @@ def correlated_latin_hypercube(
 
 
 def _check_table(table: Any) -> tuple[list[str], list[tuple[list[Any], float]]]:
+    """Return the table's paths and its occupied cells with probabilities.
+
+    Domain: ``paths`` is a non-empty list of distinct variable paths. Each cell
+    holds one value per path and a weight. Every value must be one
+    ``_plain_value`` accepts (as for ``full_factorial``): a finite real scalar,
+    non-numeric text, or a list or mapping of these. NaN, None, booleans,
+    numeric text, dates, times, time spans, complex and masked values are
+    refused. A weight must be a finite real scalar of at least zero
+    (``validate.non_negative``), so booleans and time spans are refused as
+    well. Cells are compared with numbers as ``float``, so ``1`` and ``1.0``
+    are one cell. Weights of any finite size give probabilities: when the sum
+    overflows, the weights are first scaled by a power of two.
+    """
     if not isinstance(table, dict) or not isinstance(table.get("paths"), list):
         raise CaseSpecError("table needs 'paths' (a list) and 'cells'")
     paths = table["paths"]
-    if not paths or len(set(paths)) != len(paths):
-        raise CaseSpecError("table paths must be distinct and not empty")
     for path in paths:
         _parts(path)
+    if not paths or len(set(paths)) != len(paths):
+        raise CaseSpecError("table paths must be distinct and not empty")
     cells = table.get("cells")
     if not isinstance(cells, list) or not cells:
         raise CaseSpecError("table needs at least one cell")
@@ -285,17 +365,30 @@ def _check_table(table: Any) -> tuple[list[str], list[tuple[list[Any], float]]]:
             else (None, None)
         if not isinstance(values, list) or len(values) != len(paths):
             raise CaseSpecError(f"cell {index}: needs one value per path ({len(paths)})")
-        if not _finite(weight) or weight < 0:
-            raise CaseSpecError(f"cell {index}: weight must be finite and not negative")
-        key = json.dumps(values, sort_keys=True)
+        values = [_plain_value(f"cell {index} value {k}", v) for k, v in enumerate(values)]
+        try:
+            weight = validate.non_negative(f"cell {index} weight", weight)
+        except (TypeError, ValueError) as exc:
+            raise CaseSpecError(f"cell {index} weight must be a finite real number "
+                                f"of at least zero ({exc})") from None
+        # Numbers as float, so [1, 6.0] and [1.0, 6.0] are the same cell.
+        key = json.dumps(json.loads(json.dumps(values), parse_int=float), sort_keys=True)
         if key in seen:
             raise CaseSpecError(f"cell {index}: repeats the values of an earlier cell")
         seen.add(key)
         if weight > 0:
-            occupied.append((values, float(weight)))
-    total = math.fsum(w for _, w in occupied)
-    if total <= 0:
+            occupied.append((values, weight))
+    if not occupied:
         raise CaseSpecError("table weights sum to zero")
+    try:
+        total = math.fsum(w for _, w in occupied)
+    except OverflowError:
+        # Only weights near the float limit (about 1.8e308) get here. The
+        # power-of-two scale brings the largest below 1; it is exact for every
+        # weight that stays at least 2**-1022 (a weight of at least 4 before).
+        shift = -math.frexp(max(w for _, w in occupied))[1]
+        occupied = [(values, math.ldexp(w, shift)) for values, w in occupied]
+        total = math.fsum(w for _, w in occupied)
     return paths, [(values, w / total) for values, w in occupied]
 
 
@@ -304,7 +397,10 @@ def joint_table_cases(base: dict[str, Any], table: dict[str, Any]) -> list[dict[
 
     ``table`` is ``{"paths": [...], "cells": [{"values": [...], "weight": w}]}``.
     Weights are occurrence counts or probabilities; they are divided by their
-    sum. Cells of zero weight give no case. Cell order is kept.
+    sum. Cells of zero weight give no case. Cell order is kept. The accepted
+    values and weights are those of ``_check_table``: NaN, None, booleans,
+    numeric text, dates, times, time spans, complex and masked entries are
+    refused with a ``CaseSpecError``.
     """
     validate_case_spec(base)
     paths, occupied = _check_table(table)
@@ -322,7 +418,9 @@ def joint_table_sample(
     """``n_samples`` cases drawn from the table's cells with their probabilities.
 
     Draws use ``numpy.random.default_rng(seed).choice``; a cell can repeat, so
-    each ``case_id`` includes the sample index.
+    each ``case_id`` includes the sample index. The table is checked as for
+    ``joint_table_cases``; ``n_samples`` is a positive ``int`` and ``seed`` an
+    ``int`` of at least zero (booleans and NumPy scalars are refused).
     """
     validate_case_spec(base)
     _check_count_seed(n_samples, seed)

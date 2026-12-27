@@ -72,6 +72,15 @@ citations:
     clause: "Ch.2 Sec.1 A205"
     page: "18"
     source_class: "free DNV publication (values and clause locators only)"
+  dnv-os-e301-2010-ch2-sec1-a206:
+    title: "Position Mooring"
+    publisher: "Det Norske Veritas"
+    designation: "DNV-OS-E301"
+    revision: "October 2010"
+    date: "2010-10-01"
+    clause: "Ch.2 Sec.1 A206"
+    page: "18"
+    source_class: "free DNV publication (values and clause locators only)"
   dnv-os-e301-2010-ch2-sec1-b507:
     title: "Position Mooring"
     publisher: "Det Norske Veritas"

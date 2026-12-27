@@ -1,8 +1,8 @@
 """Published beam wind and current coefficients for the alongside screen (issue 7718).
 
 Source: UFC 4-159-03 *Design: Moorings* (12 March 2020, superseded edition,
-free from the Whole Building Design Guide). Comparators are the document's own
-worked examples, values only:
+free from the Whole Building Design Guide). Example and table readings are
+assumed pending publisher verification.
 
 - Eq. 4-2 destroyer example (Figure 4-5): Cyw = 0.940 C, and 0.958 with C = 1.02;
 - Figure 4-4 tabulated shape function fyw(theta_w);
@@ -40,7 +40,7 @@ def test_table_4_2_empirical_c_by_ship_type():
 
 
 @pytest.mark.parametrize("theta,expected", [
-    (0, 0.000), (5, 0.069), (10, 0.142), (30, 0.500), (50, 0.856),
+    (0, 0.000), (5, 0.069), (10, 0.142), (30, 0.500), (45, 0.782), (50, 0.856),
     (70, 0.998), (75, 1.003), (85, 1.001), (90, 1.000),
 ])
 def test_shape_function_figure_4_4(theta, expected):
@@ -98,6 +98,7 @@ def test_beam_inputs_feed_tug_push_alongside_and_report_spread():
     lo, hi = c["spread"]["lateral_coefficient"]  # K = 5 and K = 2 at T/d < 1
     assert lo < cy == pytest.approx(hi)
     assert beam["references"][0].startswith("UFC 4-159-03 (12 March 2020)")
+    assert "sin(5θ) assumed from Figure 4-4" in beam["references"][0]
     assert any("cg_forward_of_midships_m" in g for g in beam["gaps"])
     # The same numbers run straight through the screen.
     out = pa.tug_push_alongside(

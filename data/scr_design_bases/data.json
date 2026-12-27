@@ -3,14 +3,23 @@
   "database": "scr_design_bases",
   "units": {
     "water_depth_ft": "ft (report primary value)",
-    "water_depth_m": "m (water_depth_ft x 0.3048)",
+    "water_depth_m": "m (water_depth_ft x 0.3048; paper rows: as printed)",
     "od_in": "in (report primary value)",
     "od_m": "m (od_in x 0.0254)",
     "wall_thickness_in": "in (report primary value)",
-    "wall_thickness_m": "m (wall_thickness_in x 0.0254)",
+    "wall_thickness_m": "m (wall_thickness_in x 0.0254; paper rows: wall_thickness_mm x 0.001)",
     "printed_si": "water_depth_m in m, od_mm and wall_thickness_mm in mm, as printed (rounded) beside the imperial values",
     "hang_off_angle_from_vertical_deg": "deg from vertical; null where the report gives none",
-    "internal_pressure_psi": "psi; null where the report gives none"
+    "internal_pressure_psi": "psi; null where the report gives none",
+    "kind": "row kind: absent for report rows (imperial primary); si_paper_design_basis for paper rows (SI as printed)",
+    "nominal_size_in": "in, nominal pipe size as printed; not an outer diameter",
+    "wall_thickness_mm": "mm, as printed (paper rows)",
+    "smys_mpa": "MPa, as printed (paper rows)",
+    "internal_design_pressure_ksi": "ksi, as printed (paper rows)",
+    "content_density_kg_m3": "kg/m3, as printed (paper rows)",
+    "flex_joint_stiffness_linear_kn_m_per_deg": "kN.m/deg, linear, as printed (paper rows)",
+    "azimuth_to_vessel_heading_deg": "deg from the vessel heading (paper rows)",
+    "design_life_years": "years (paper rows)"
   },
   "records": [
     {
@@ -78,6 +87,25 @@
       },
       "hang_off_angle_from_vertical_deg": null,
       "internal_pressure_psi": null
+    },
+    {
+      "id": "ogbeifun-2021-fpso-8in-x70",
+      "status": "cited",
+      "citation_id": "ogbeifun-et-al-2021",
+      "kind": "si_paper_design_basis",
+      "host_type": "fpso",
+      "top_termination": "flex_joint",
+      "azimuth_to_vessel_heading_deg": 90.0,
+      "nominal_size_in": 8.0,
+      "wall_thickness_mm": 16.7,
+      "wall_thickness_m": 0.0167,
+      "smys_mpa": 482.0,
+      "internal_design_pressure_ksi": 10.0,
+      "content_density_kg_m3": 600.0,
+      "hang_off_angle_from_vertical_deg": 12.0,
+      "flex_joint_stiffness_linear_kn_m_per_deg": 12.0,
+      "water_depth_m": 1500.0,
+      "design_life_years": 30.0
     }
   ]
 }

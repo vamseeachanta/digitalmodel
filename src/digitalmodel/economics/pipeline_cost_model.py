@@ -65,6 +65,7 @@ True
 
 from __future__ import annotations
 
+import inspect
 from dataclasses import dataclass
 from math import isfinite, pi
 from numbers import Real
@@ -303,6 +304,9 @@ def estimate_pipeline_capex(
     length/lay_rate; installation is days*vessel_day_rate + mobilisation_cost.
     Survey is fixed + per-km*length/1000. Tie-in is per_end*tie_in_ends.
     Category inputs must be supplied as complete groups, otherwise ValueError.
+    A nonzero mobilisation_cost without the vessel inputs, or a tie_in_ends
+    other than the default 2 without tie_in_cost_per_end, is refused, since
+    its category would not be evaluated and the input would be dropped.
     Total and cost_per_km cover EVALUATED categories only.
     """
     base = estimate_pipeline_cost(**base_inputs)
@@ -338,6 +342,9 @@ def estimate_pipeline_capex(
         mob = _number("mobilisation_cost", mobilisation_cost, allow_zero=True)
         lay_days = length / lay
         bd["installation"] = lay_days * day + mob
+    elif isinstance(mobilisation_cost, bool) or mobilisation_cost != 0.0:
+        raise ValueError("mobilisation_cost given without vessel_day_rate and "
+                         "lay_rate_m_per_day; installation would drop it")
     if survey_fixed_cost is not None or survey_rate_per_km is not None:
         group(("survey_fixed_cost", "survey_rate_per_km"),
               (survey_fixed_cost, survey_rate_per_km))
@@ -355,6 +362,9 @@ def estimate_pipeline_capex(
             _number("tie_in_cost_per_end", tie_in_cost_per_end, allow_zero=True)
             * tie_in_ends
         )
+    elif isinstance(tie_in_ends, bool) or tie_in_ends != 2:
+        raise ValueError("tie_in_ends given without tie_in_cost_per_end; "
+                         "tie-in would drop it")
     total = sum(v for v in bd.values() if v is not None)
     if not isfinite(total):
         raise ValueError("derived arithmetic exceeds floating-point range")
@@ -374,5 +384,31 @@ def capex_sensitivity(
 
     Use for cost vs pipe size (outer_diameter_m, wall_thickness_m), cost vs
     wall thickness, or cost vs vessel (vessel_day_rate, lay_rate_m_per_day).
+
+    Raises:
+        ValueError: a case or the common inputs hold a key that neither
+            estimate_pipeline_capex nor estimate_pipeline_cost accepts; the
+            message names the key and the case index (#8241 F3).
     """
-    return [(c, estimate_pipeline_capex(**{**common, **c})) for c in cases]
+    known = _capex_input_names()
+    results = []
+    for i, c in enumerate(cases):
+        merged = {**common, **c}
+        unknown = sorted(set(merged) - known)
+        if unknown:
+            raise ValueError(
+                f"unknown input {unknown[0]!r} in case {i} of capex_sensitivity; "
+                f"accepted inputs: {', '.join(sorted(known))}"
+            )
+        results.append((c, estimate_pipeline_capex(**merged)))
+    return results
+
+
+def _capex_input_names() -> frozenset[str]:
+    """Keyword names accepted by estimate_pipeline_capex, its base included."""
+    names = set()
+    for fn in (estimate_pipeline_capex, estimate_pipeline_cost):
+        for p in inspect.signature(fn).parameters.values():
+            if p.kind is inspect.Parameter.KEYWORD_ONLY:
+                names.add(p.name)
+    return frozenset(names)

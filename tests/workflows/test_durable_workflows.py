@@ -50,7 +50,7 @@ _INPUT_COMPANIONS = {
     "ship-design-seasam": (
         "fatigue_data.csv",
         "seasam_test/MinDraft/SigXX-Lower_P1.txt",
-        "seasam_test/MaxDraft/SigXX-Lower_P1.txt",
+        "seasam_test/MaxDraft-matched/SigXX-Lower_P1.txt",
     ),
     "riser-joint-ffs": (
         f"{_INSPECTION_DATA}/gml_results_register.csv",
@@ -1405,13 +1405,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         gml_mawp = cfg["Result"]["GML_MAWP"][0][0]
         lml = cfg["Result"]["LML"][0][0]
         assert gml["Min WT (inch)"] == pytest.approx(0.312)
-        assert gml["Avg. WT (inch)"] == pytest.approx(0.329727273)
-        assert gml_mawp["MAWP"] == pytest.approx(930.994652)
+        assert gml["Avg. WT (inch)"] == pytest.approx(1.986 / 6)
+        assert gml_mawp["MAWP"] == pytest.approx(934.588235)
         assert cfg["Result"]["GML_Acceptable_FCA"][0] == pytest.approx(0.06)
-        assert lml["MAWP"] == pytest.approx(970.588235)
+        assert lml["MAWP"] == pytest.approx(971.205882)
         assert lml["RSF, L2"] == pytest.approx(1.0)
         assert lml["RSF, L2"] >= cfg["API579Parameters"]["RSFa"]
-        assert lml["MAWPr, L2"] == pytest.approx(970.588235)
+        assert lml["MAWPr, L2"] == pytest.approx(971.205882)
         # The FFS verdict: measured-lattice MAWP must cover the design pressure
         design_pressure = cfg["Design"][0]["InternalPressure"]["Outer_Pipe"]
         assert gml_mawp["MAWP"] >= design_pressure
@@ -1421,13 +1421,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         gml_mawp = cfg["Result"]["GML_MAWP"][0][0]
         lml = cfg["Result"]["LML"][0][0]
         assert gml["Min WT (inch)"] == pytest.approx(0.548)
-        assert gml["Avg. WT (inch)"] == pytest.approx(0.584454545)
-        assert gml_mawp["MAWP"] == pytest.approx(3548.686981)
+        assert gml["Avg. WT (inch)"] == pytest.approx(3.523 / 6)
+        assert gml_mawp["MAWP"] == pytest.approx(3565.781762)
         assert cfg["Result"]["GML_Acceptable_FCA"][0] == pytest.approx(0.16)
-        assert lml["MAWP"] == pytest.approx(3726.454203)
+        assert lml["MAWP"] == pytest.approx(3730.297719)
         assert lml["RSF, L2"] == pytest.approx(1.0)
         assert lml["RSF, L2"] >= cfg["API579Parameters"]["RSFa"]
-        assert lml["MAWPr, L2"] == pytest.approx(3726.454203)
+        assert lml["MAWPr, L2"] == pytest.approx(3730.297719)
         # The FFS verdict: measured-lattice MAWP must cover the design pressure
         design_pressure = cfg["Design"][0]["InternalPressure"]["Outer_Pipe"]
         assert gml_mawp["MAWP"] >= design_pressure
@@ -1455,9 +1455,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert wind["fx_N"] == pytest.approx(73500.000472)
         assert wind["fy_N"] == pytest.approx(665172.461887)
         assert wind["mz_Nm"] == pytest.approx(57764978.137437)
-        assert current["fx_N"] == pytest.approx(1394305.164879)
+        # Surge current force on L x T (#5973), not B x T: 5.5 x the old value.
+        assert current["fx_N"] == pytest.approx(7668678.422545)
         assert current["fy_N"] == pytest.approx(4185843.706462)
-        assert total["fx_N"] == pytest.approx(1467805.165352)
+        assert total["fx_N"] == pytest.approx(7742178.423017)
         assert total["fy_N"] == pytest.approx(4851016.168349)
         assert total["mz_Nm"] == pytest.approx(727673679.141325)
     elif workflow["id"] == "naval-arch-yaw-moment":

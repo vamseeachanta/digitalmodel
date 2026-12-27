@@ -1,0 +1,1003 @@
+{
+ "tool": "propagating_buckle",
+ "website_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "source": "mcp-server/tools/propagating-buckle.js at c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "captured_with": "node mcp-server/local.js (no network)",
+ "cases": [
+  {
+   "D_t": 5.0,
+   "smys_mpa": 245.0,
+   "depth_m": 250.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 245.0,
+    "water_depth_m": 250.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 98.84149433532261,
+    "arrestor_water_depth_limit_m": 9829.839569908516,
+    "propagating_buckle_pressure_mpa": 123.55186791915325,
+    "transition_water_depth_m": 12287.299462385645,
+    "d_over_t": 5,
+    "external_pressure_mpa": 2.5138125,
+    "external_to_arrestor_limit_ratio": 0.025432765023481116,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.020346212018784896,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 5.0,
+   "smys_mpa": 450.0,
+   "depth_m": 1000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 450.0,
+    "water_depth_m": 1000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 181.54560184038846,
+    "arrestor_water_depth_limit_m": 18054.807373301355,
+    "propagating_buckle_pressure_mpa": 226.93200230048555,
+    "transition_water_depth_m": 22568.50921662669,
+    "d_over_t": 5,
+    "external_pressure_mpa": 10.05525,
+    "external_to_arrestor_limit_ratio": 0.0553869104955811,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.04430952839646488,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 5.0,
+   "smys_mpa": 555.0,
+   "depth_m": 3000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 555.0,
+    "water_depth_m": 3000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 223.90624226981242,
+    "arrestor_water_depth_limit_m": 22267.595760405005,
+    "propagating_buckle_pressure_mpa": 279.8828028372655,
+    "transition_water_depth_m": 27834.494700506253,
+    "d_over_t": 5,
+    "external_pressure_mpa": 30.16575,
+    "external_to_arrestor_limit_ratio": 0.13472491742168377,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.10777993393734703,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 6.0,
+   "smys_mpa": 245.0,
+   "depth_m": 250.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.053983333333333335,
+    "smys_mpa": 245.0,
+    "water_depth_m": 250.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 63.812287345596694,
+    "arrestor_water_depth_limit_m": 6346.166166489813,
+    "propagating_buckle_pressure_mpa": 79.76535918199586,
+    "transition_water_depth_m": 7932.707708112267,
+    "d_over_t": 6,
+    "external_pressure_mpa": 2.5138125,
+    "external_to_arrestor_limit_ratio": 0.03939386291523466,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.03151509033218773,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 6.0,
+   "smys_mpa": 450.0,
+   "depth_m": 1000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.053983333333333335,
+    "smys_mpa": 450.0,
+    "water_depth_m": 1000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 117.20624206334088,
+    "arrestor_water_depth_limit_m": 11656.223571103741,
+    "propagating_buckle_pressure_mpa": 146.5078025791761,
+    "transition_water_depth_m": 14570.279463879675,
+    "d_over_t": 6,
+    "external_pressure_mpa": 10.05525,
+    "external_to_arrestor_limit_ratio": 0.08579107923762215,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.06863286339009772,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 6.0,
+   "smys_mpa": 555.0,
+   "depth_m": 3000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.053983333333333335,
+    "smys_mpa": 555.0,
+    "water_depth_m": 3000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 144.55436521145373,
+    "arrestor_water_depth_limit_m": 14376.009071027944,
+    "propagating_buckle_pressure_mpa": 180.69295651431716,
+    "transition_water_depth_m": 17970.01133878493,
+    "d_over_t": 6,
+    "external_pressure_mpa": 30.16575,
+    "external_to_arrestor_limit_ratio": 0.20868100355097283,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.16694480284077826,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 8.0,
+   "smys_mpa": 245.0,
+   "depth_m": 250.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0404875,
+    "smys_mpa": 245.0,
+    "water_depth_m": 250.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 31.99273320113257,
+    "arrestor_water_depth_limit_m": 3181.6944582315277,
+    "propagating_buckle_pressure_mpa": 39.99091650141571,
+    "transition_water_depth_m": 3977.11807278941,
+    "d_over_t": 8,
+    "external_pressure_mpa": 2.5138125,
+    "external_to_arrestor_limit_ratio": 0.07857448390533288,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.0628595871242663,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 8.0,
+   "smys_mpa": 450.0,
+   "depth_m": 1000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0404875,
+    "smys_mpa": 450.0,
+    "water_depth_m": 1000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 58.762163022488394,
+    "arrestor_water_depth_limit_m": 5843.928596751785,
+    "propagating_buckle_pressure_mpa": 73.45270377811049,
+    "transition_water_depth_m": 7304.910745939732,
+    "d_over_t": 8,
+    "external_pressure_mpa": 10.05525,
+    "external_to_arrestor_limit_ratio": 0.1711177649493916,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.1368942119595133,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 8.0,
+   "smys_mpa": 555.0,
+   "depth_m": 3000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0404875,
+    "smys_mpa": 555.0,
+    "water_depth_m": 3000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 72.47333439440236,
+    "arrestor_water_depth_limit_m": 7207.511935993869,
+    "propagating_buckle_pressure_mpa": 90.59166799300294,
+    "transition_water_depth_m": 9009.389919992336,
+    "d_over_t": 8,
+    "external_pressure_mpa": 30.16575,
+    "external_to_arrestor_limit_ratio": 0.41623240122824984,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.3329859209825999,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 10.0,
+   "smys_mpa": 245.0,
+   "depth_m": 250.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.03239,
+    "smys_mpa": 245.0,
+    "water_depth_m": 250.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 18.72696130283652,
+    "arrestor_water_depth_limit_m": 1862.4063352812234,
+    "propagating_buckle_pressure_mpa": 23.40870162854565,
+    "transition_water_depth_m": 2328.007919101529,
+    "d_over_t": 10,
+    "external_pressure_mpa": 2.5138125,
+    "external_to_arrestor_limit_ratio": 0.13423493856524601,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.10738795085219681,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 10.0,
+   "smys_mpa": 450.0,
+   "depth_m": 1000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.03239,
+    "smys_mpa": 450.0,
+    "water_depth_m": 1000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 34.39645953582218,
+    "arrestor_water_depth_limit_m": 3420.7463301083694,
+    "propagating_buckle_pressure_mpa": 42.995574419777725,
+    "transition_water_depth_m": 4275.932912635462,
+    "d_over_t": 10,
+    "external_pressure_mpa": 10.05525,
+    "external_to_arrestor_limit_ratio": 0.29233386620875795,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.2338670929670064,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 10.0,
+   "smys_mpa": 555.0,
+   "depth_m": 3000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.03239,
+    "smys_mpa": 555.0,
+    "water_depth_m": 3000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 42.422300094180684,
+    "arrestor_water_depth_limit_m": 4218.920473800321,
+    "propagating_buckle_pressure_mpa": 53.027875117725856,
+    "transition_water_depth_m": 5273.650592250402,
+    "d_over_t": 10,
+    "external_pressure_mpa": 30.16575,
+    "external_to_arrestor_limit_ratio": 0.7110823772645466,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.5688659018116372,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 15.0,
+   "smys_mpa": 245.0,
+   "depth_m": 250.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.021593333333333336,
+    "smys_mpa": 245.0,
+    "water_depth_m": 250.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 7.076985264565562,
+    "arrestor_water_depth_limit_m": 703.8099763372926,
+    "propagating_buckle_pressure_mpa": 8.846231580706952,
+    "transition_water_depth_m": 879.7624704216158,
+    "d_over_t": 15,
+    "external_pressure_mpa": 2.5138125,
+    "external_to_arrestor_limit_ratio": 0.3552095145070669,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.2841676116056535,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 15.0,
+   "smys_mpa": 450.0,
+   "depth_m": 1000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.021593333333333336,
+    "smys_mpa": 450.0,
+    "water_depth_m": 1000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 12.998544363487767,
+    "arrestor_water_depth_limit_m": 1292.7122014358438,
+    "propagating_buckle_pressure_mpa": 16.24818045435971,
+    "transition_water_depth_m": 1615.8902517948045,
+    "d_over_t": 15,
+    "external_pressure_mpa": 10.05525,
+    "external_to_arrestor_limit_ratio": 0.7735673871487235,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.6188539097189788,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 15.0,
+   "smys_mpa": 555.0,
+   "depth_m": 3000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.021593333333333336,
+    "smys_mpa": 555.0,
+    "water_depth_m": 3000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 16.03153804830158,
+    "arrestor_water_depth_limit_m": 1594.3450484375408,
+    "propagating_buckle_pressure_mpa": 20.039422560376973,
+    "transition_water_depth_m": 1992.9313105469255,
+    "d_over_t": 15,
+    "external_pressure_mpa": 30.16575,
+    "external_to_arrestor_limit_ratio": 1.8816504011725705,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 1.5053203209380568,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 20.0,
+   "smys_mpa": 245.0,
+   "depth_m": 250.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 245.0,
+    "water_depth_m": 250.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 3.548095685888557,
+    "arrestor_water_depth_limit_m": 352.8600169949586,
+    "propagating_buckle_pressure_mpa": 4.435119607360696,
+    "transition_water_depth_m": 441.0750212436982,
+    "d_over_t": 20,
+    "external_pressure_mpa": 2.5138125,
+    "external_to_arrestor_limit_ratio": 0.7084962533558224,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.5667970026846579,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 20.0,
+   "smys_mpa": 450.0,
+   "depth_m": 1000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 450.0,
+    "water_depth_m": 1000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 6.516910443468778,
+    "arrestor_water_depth_limit_m": 648.1102352968627,
+    "propagating_buckle_pressure_mpa": 8.146138054335973,
+    "transition_water_depth_m": 810.1377941210783,
+    "d_over_t": 20,
+    "external_pressure_mpa": 10.05525,
+    "external_to_arrestor_limit_ratio": 1.5429473961971245,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 1.2343579169576997,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 20.0,
+   "smys_mpa": 555.0,
+   "depth_m": 3000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 555.0,
+    "water_depth_m": 3000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 8.03752288027816,
+    "arrestor_water_depth_limit_m": 799.3359568661307,
+    "propagating_buckle_pressure_mpa": 10.0469036003477,
+    "transition_water_depth_m": 999.1699460826634,
+    "d_over_t": 20,
+    "external_pressure_mpa": 30.16575,
+    "external_to_arrestor_limit_ratio": 3.7531152880470593,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 3.0024922304376473,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 30.0,
+   "smys_mpa": 245.0,
+   "depth_m": 250.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 245.0,
+    "water_depth_m": 250.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 1.3408379758064994,
+    "arrestor_water_depth_limit_m": 133.34705510121572,
+    "propagating_buckle_pressure_mpa": 1.6760474697581242,
+    "transition_water_depth_m": 166.68381887651967,
+    "d_over_t": 30,
+    "external_pressure_mpa": 2.5138125,
+    "external_to_arrestor_limit_ratio": 1.8748070574954956,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 1.4998456459963965,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 30.0,
+   "smys_mpa": 450.0,
+   "depth_m": 1000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 450.0,
+    "water_depth_m": 1000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 2.462763629032346,
+    "arrestor_water_depth_limit_m": 244.9231624308044,
+    "propagating_buckle_pressure_mpa": 3.0784545362904323,
+    "transition_water_depth_m": 306.1539530385055,
+    "d_over_t": 30,
+    "external_pressure_mpa": 10.05525,
+    "external_to_arrestor_limit_ratio": 4.082913147434635,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 3.2663305179477082,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 30.0,
+   "smys_mpa": 555.0,
+   "depth_m": 3000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 555.0,
+    "water_depth_m": 3000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 3.0374084758065596,
+    "arrestor_water_depth_limit_m": 302.07190033132537,
+    "propagating_buckle_pressure_mpa": 3.7967605947581995,
+    "transition_water_depth_m": 377.5898754141567,
+    "d_over_t": 30,
+    "external_pressure_mpa": 30.16575,
+    "external_to_arrestor_limit_ratio": 9.93141035862479,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 7.945128286899831,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 45.0,
+   "smys_mpa": 245.0,
+   "depth_m": 250.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.007197777777777779,
+    "smys_mpa": 245.0,
+    "water_depth_m": 250.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 0.5067074387298077,
+    "arrestor_water_depth_limit_m": 50.39232627033716,
+    "propagating_buckle_pressure_mpa": 0.6333842984122596,
+    "transition_water_depth_m": 62.99040783792145,
+    "d_over_t": 45,
+    "external_pressure_mpa": 2.5138125,
+    "external_to_arrestor_limit_ratio": 4.961072816103739,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 3.968858252882991,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 45.0,
+   "smys_mpa": 450.0,
+   "depth_m": 1000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.007197777777777779,
+    "smys_mpa": 450.0,
+    "water_depth_m": 1000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 0.9306871323608713,
+    "arrestor_water_depth_limit_m": 92.5573339659254,
+    "propagating_buckle_pressure_mpa": 1.163358915451089,
+    "transition_water_depth_m": 115.69666745740675,
+    "d_over_t": 45,
+    "external_pressure_mpa": 10.05525,
+    "external_to_arrestor_limit_ratio": 10.804114132848142,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 8.643291306278515,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 45.0,
+   "smys_mpa": 555.0,
+   "depth_m": 3000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.007197777777777779,
+    "smys_mpa": 555.0,
+    "water_depth_m": 3000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 1.1478474632450746,
+    "arrestor_water_depth_limit_m": 114.15404522464131,
+    "propagating_buckle_pressure_mpa": 1.4348093290563433,
+    "transition_water_depth_m": 142.69255653080165,
+    "d_over_t": 45,
+    "external_pressure_mpa": 30.16575,
+    "external_to_arrestor_limit_ratio": 26.280277620441428,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 21.024222096353142,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 60.0,
+   "smys_mpa": 245.0,
+   "depth_m": 250.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 245.0,
+    "water_depth_m": 250.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 0.25404129161702244,
+    "arrestor_water_depth_limit_m": 25.264542564035946,
+    "propagating_buckle_pressure_mpa": 0.31755161452127806,
+    "transition_water_depth_m": 31.580678205044933,
+    "d_over_t": 60,
+    "external_pressure_mpa": 2.5138125,
+    "external_to_arrestor_limit_ratio": 9.895290974152635,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 7.916232779322108,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 60.0,
+   "smys_mpa": 450.0,
+   "depth_m": 1000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 450.0,
+    "water_depth_m": 1000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 0.4666064539904494,
+    "arrestor_water_depth_limit_m": 46.404261852310924,
+    "propagating_buckle_pressure_mpa": 0.5832580674880617,
+    "transition_water_depth_m": 58.00532731538865,
+    "d_over_t": 60,
+    "external_pressure_mpa": 10.05525,
+    "external_to_arrestor_limit_ratio": 21.549744788154626,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 17.239795830523704,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 60.0,
+   "smys_mpa": 555.0,
+   "depth_m": 3000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 555.0,
+    "water_depth_m": 3000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 0.5754812932548876,
+    "arrestor_water_depth_limit_m": 57.23192295118347,
+    "propagating_buckle_pressure_mpa": 0.7193516165686095,
+    "transition_water_depth_m": 71.53990368897934,
+    "d_over_t": 60,
+    "external_pressure_mpa": 30.16575,
+    "external_to_arrestor_limit_ratio": 52.4182981333491,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 41.93463850667928,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 80.0,
+   "smys_mpa": 245.0,
+   "depth_m": 250.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.00404875,
+    "smys_mpa": 245.0,
+    "water_depth_m": 250.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 0.12736536492975822,
+    "arrestor_water_depth_limit_m": 12.666553783322964,
+    "propagating_buckle_pressure_mpa": 0.1592067061621978,
+    "transition_water_depth_m": 15.833192229153704,
+    "d_over_t": 80,
+    "external_pressure_mpa": 2.5138125,
+    "external_to_arrestor_limit_ratio": 19.737017998467348,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 15.789614398773876,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 80.0,
+   "smys_mpa": 450.0,
+   "depth_m": 1000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.00404875,
+    "smys_mpa": 450.0,
+    "water_depth_m": 1000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 0.23393638456486207,
+    "arrestor_water_depth_limit_m": 23.26509878569524,
+    "propagating_buckle_pressure_mpa": 0.29242048070607757,
+    "transition_water_depth_m": 29.08137348211905,
+    "d_over_t": 80,
+    "external_pressure_mpa": 10.05525,
+    "external_to_arrestor_limit_ratio": 42.98283919666221,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 34.386271357329775,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 80.0,
+   "smys_mpa": 555.0,
+   "depth_m": 3000.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.00404875,
+    "smys_mpa": 555.0,
+    "water_depth_m": 3000.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 0.2885215409633299,
+    "arrestor_water_depth_limit_m": 28.6936218356908,
+    "propagating_buckle_pressure_mpa": 0.3606519262041623,
+    "transition_water_depth_m": 35.86702729461349,
+    "d_over_t": 80,
+    "external_pressure_mpa": 30.16575,
+    "external_to_arrestor_limit_ratio": 104.55285209998918,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 83.64228167999136,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 17.3,
+   "smys_mpa": 413.0,
+   "depth_m": 733.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.018722543352601158,
+    "smys_mpa": 413.0,
+    "water_depth_m": 733.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 8.47111607836951,
+    "arrestor_water_depth_limit_m": 842.4570327311116,
+    "propagating_buckle_pressure_mpa": 10.588895097961887,
+    "transition_water_depth_m": 1053.0712909138892,
+    "d_over_t": 17.3,
+    "external_pressure_mpa": 7.37049825,
+    "external_to_arrestor_limit_ratio": 0.8700740471282323,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.6960592377025859,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 27.0,
+   "smys_mpa": 450.0,
+   "depth_m": 700.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.011996296296296297,
+    "smys_mpa": 450.0,
+    "water_depth_m": 700.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 3.1713246884354795,
+    "arrestor_water_depth_limit_m": 315.38993942820713,
+    "propagating_buckle_pressure_mpa": 3.9641558605443494,
+    "transition_water_depth_m": 394.2374242852589,
+    "d_over_t": 27,
+    "external_pressure_mpa": 7.038675,
+    "external_to_arrestor_limit_ratio": 2.219474727916432,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 1.7755797823331456,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 41.7,
+   "smys_mpa": 290.0,
+   "depth_m": 1850.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.007767386091127098,
+    "smys_mpa": 290.0,
+    "water_depth_m": 1850.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 0.7200666461798452,
+    "arrestor_water_depth_limit_m": 71.61101376692227,
+    "propagating_buckle_pressure_mpa": 0.9000833077248064,
+    "transition_water_depth_m": 89.51376720865282,
+    "d_over_t": 41.7,
+    "external_pressure_mpa": 18.6022125,
+    "external_to_arrestor_limit_ratio": 25.834014946657977,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 20.667211957326383,
+    "depth_exceeds_transition": true
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 6.5,
+   "smys_mpa": 500.0,
+   "depth_m": 120.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.049830769230769234,
+    "smys_mpa": 500.0,
+    "water_depth_m": 120.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 107.46800258533834,
+    "arrestor_water_depth_limit_m": 10687.750437367378,
+    "propagating_buckle_pressure_mpa": 134.3350032316729,
+    "transition_water_depth_m": 13359.688046709223,
+    "d_over_t": 6.5,
+    "external_pressure_mpa": 1.20663,
+    "external_to_arrestor_limit_ratio": 0.01122780707719805,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.00898224566175844,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 12.4,
+   "smys_mpa": 520.0,
+   "depth_m": 2650.0,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.026120967741935484,
+    "smys_mpa": 520.0,
+    "water_depth_m": 2650.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 23.718789888968466,
+    "arrestor_water_depth_limit_m": 2358.8463627426936,
+    "propagating_buckle_pressure_mpa": 29.64848736121058,
+    "transition_water_depth_m": 2948.5579534283665,
+    "d_over_t": 12.4,
+    "external_pressure_mpa": 26.6464125,
+    "external_to_arrestor_limit_ratio": 1.1234305217397773,
+    "depth_exceeds_arrestor_limit": true,
+    "external_to_propagating_ratio": 0.898744417391822,
+    "depth_exceeds_transition": false
+   },
+   "warnings": [
+    "The water depth is above the arrestor depth limit (0.80 p_p) although it is below the unfactored transition depth. Use the arrestor limit to decide on buckle arrestors."
+   ]
+  },
+  {
+   "D_t": 20.0,
+   "smys_mpa": 450.0,
+   "depth_m": null,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 450.0
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 6.516910443468778,
+    "arrestor_water_depth_limit_m": 648.1102352968627,
+    "propagating_buckle_pressure_mpa": 8.146138054335973,
+    "transition_water_depth_m": 810.1377941210783,
+    "d_over_t": 20
+   },
+   "warnings": []
+  },
+  {
+   "D_t": 20.0,
+   "smys_mpa": 450.0,
+   "depth_m": 648.1102352968627,
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 450.0,
+    "water_depth_m": 648.1102352968627
+   },
+   "is_error": false,
+   "error": null,
+   "result": {
+    "arrestor_design_factor": 0.8,
+    "arrestor_pressure_limit_mpa": 6.516910443468778,
+    "arrestor_water_depth_limit_m": 648.1102352968627,
+    "propagating_buckle_pressure_mpa": 8.146138054335973,
+    "transition_water_depth_m": 810.1377941210783,
+    "d_over_t": 20,
+    "external_pressure_mpa": 6.516910443468778,
+    "external_to_arrestor_limit_ratio": 1,
+    "depth_exceeds_arrestor_limit": false,
+    "external_to_propagating_ratio": 0.8,
+    "depth_exceeds_transition": false
+   },
+   "warnings": []
+  }
+ ]
+}

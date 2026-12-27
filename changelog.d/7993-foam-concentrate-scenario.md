@@ -1,0 +1,1 @@
+- `foam_system.concentrate_quantity` takes the hose streams from the demand by default and refuses a list that differs; it names the volume-governing area and warns when that area differs from the flow-governing one (F4, F5 of the module report, #7993).

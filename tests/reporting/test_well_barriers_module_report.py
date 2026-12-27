@@ -126,7 +126,7 @@ def test_report_has_ten_sections_revision_table_and_index_pointer():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
-    assert "reports/modules/well_barriers/index.html" in (ROOT / "docs/README.md").read_text(encoding="utf-8")
+    assert (ROOT / "docs/reports/modules/well_barriers/index.html").is_file()
 
 
 def assert_plug_oracle(data):
@@ -170,6 +170,29 @@ def test_wrong_plug_value_fails_oracle():
     data["plug_placement"]["required"]["lt-1"][0] += 1.0
     with pytest.raises(AssertionError):
         assert_plug_oracle(data)
+
+
+def test_report_plug_refusals_match_api():
+    from digitalmodel.well.barriers.plug_placement import PlugRule, PlugZone
+
+    with pytest.raises(TypeError):
+        PlugZone("z", "reservoir", True)
+    with pytest.raises(TypeError):
+        PlugRule(2, True, 15, 0, "synthetic")
+    with pytest.raises(ValueError):
+        PlugRule(True, 30, 15, 0, "synthetic")
+    with pytest.raises(ValueError):
+        PlugZone("z", "reservoir", -1)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "A Boolean depth or length raises TypeError" in page
+    assert "A Boolean barrier count, an out-of-range depth or length" in page
+
+
+def test_report_cement_bond_scope():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    finding = page.split("<b>F4, open.</b>")[1].split("</li>")[0]
+    assert "does not locate the run" in finding
+    assert "Table 10" in finding
 
 
 def test_report_records_revision_b_plug_placement():
@@ -254,7 +277,250 @@ def test_wrong_permanent_value_fails_oracle():
         assert_permanent_oracle(data)
 
 
+def test_report_distinguishes_overlap_from_rejection():
+    report = builder()
+    report.INPUTS["permanent"]["barriers"][1]["base_md_m"] = 2950.0  # 10 m overlap
+    base = report.calculate()["permanent"]["cases"][0]
+    assert base["qualified"] == ["P1", "P2"]
+    assert [name for name, _ in base["rejected"]] == ["P3", "P4"]
+    assert base["flags"] == ["independence_not_established"] and not base["meets_screen"]
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "overlapping qualified envelopes in the same zone remain qualified" in page
+    assert "rejects overlapping envelopes" not in page
+
+
 def test_report_records_revision_c_permanent():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<td>C</td>", "Table 11.", "screen_permanent_barriers", "independence_not_established"):
         assert marker in page
+
+
+def hand_states(states, required):
+    """Independent two_barrier evaluation (revision D), without the module.
+
+    An element name unverified anywhere in a state rejects every envelope that
+    names it; the independent set is the first element-disjoint combination of
+    ``required`` qualified envelopes in input order (itertools order).
+    """
+    from itertools import combinations
+
+    out = {}
+    for state in states:
+        envs = state["envelopes"]
+        bad = {name for e in envs for name, ok in e["elements"] if not ok}
+        qualified = [e for e in envs if not {n for n, _ in e["elements"]} & bad]
+        rejected = [[e["name"], [n for n, _ in e["elements"] if n in bad]]
+                    for e in envs if e not in qualified]
+        counts = {}
+        for e in qualified:
+            for n, _ in e["elements"]:
+                counts[n] = counts.get(n, 0) + 1
+        shared = sorted(n for n, k in counts.items() if k > 1)
+        independent = next((
+            [e["name"] for e in combo] for combo in combinations(qualified, required)
+            if sum(len(e["elements"]) for e in combo)
+            == len({n for e in combo for n, _ in e["elements"]})), [])
+        defects = []
+        if len(qualified) < required:
+            defects.append("envelope_count")
+        elif not independent:
+            defects.append("shared_element")
+        out[state["name"]] = {"qualified": [e["name"] for e in qualified], "rejected": rejected,
+                              "shared": shared, "independent": independent,
+                              "defects": defects, "passes": not defects}
+    return out
+
+
+def assert_two_barrier_oracle(data):
+    tb = data["two_barrier"]
+    states = tb["inputs"]["states"]
+    for required, run in zip(tb["inputs"]["sweep_required"], tb["sweep"], strict=True):
+        exp = hand_states(states, required)
+        assert run["required_envelopes"] == required
+        assert [s["state"] for s in run["states"]] == [s["name"] for s in states]
+        for got in run["states"]:
+            e = exp[got["state"]]
+            assert got["qualified_envelopes"] == e["qualified"]
+            assert got["rejected_envelopes"] == e["rejected"]
+            assert got["shared_elements"] == e["shared"]
+            assert got["independent_envelopes"] == e["independent"]
+            assert got["defects"] == e["defects"] and got["passes"] is e["passes"]
+        assert run["failed_states"] == [n for n, e in exp.items() if not e["passes"]]
+        assert run["passes"] is all(e["passes"] for e in exp.values())
+    # Worked example at two required envelopes, by hand (section 5).
+    base = {s["state"]: s for s in tb["sweep"][tb["inputs"]["sweep_required"].index(2)]["states"]}
+    assert [n for n, s in base.items() if s["passes"]] == ["production", "shut-in", "injection"]
+    assert base["shut-in"]["rejected_envelopes"] == [["primary", ["DHSV"]]]
+    assert base["injection"]["independent_envelopes"] == ["primary", "tertiary"]
+    assert base["injection"]["shared_elements"] == ["casing", "packer"]
+    assert base["workover"]["defects"] == ["shared_element"]
+    assert base["tripping"]["defects"] == ["envelope_count"]
+    assert base["suspended"]["rejected_envelopes"] == [["primary", ["casing"]],
+                                                       ["secondary", ["casing"]]]
+    assert tb["refusals"] == {
+        "duplicate_envelope": "ValueError: duplicate name in envelopes",
+        "required_zero": "ValueError: required_envelopes must be finite and positive, got 0",
+        "required_float": "TypeError: required_envelopes must be an integer",
+    }
+
+
+def test_committed_two_barrier_matches_hand_calculation():
+    assert_two_barrier_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_two_barrier_matches_hand_calculation():
+    assert_two_barrier_oracle(builder().calculate())
+
+
+def test_wrong_two_barrier_value_fails_oracle():
+    data = builder().calculate()
+    data["two_barrier"]["sweep"][1]["states"][0]["shared_elements"].append("tubing")
+    with pytest.raises(AssertionError):
+        assert_two_barrier_oracle(data)
+
+
+def test_report_records_revision_d_two_barrier():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<td>D</td>", "Table 13.", "Table 14.", "assess_well_states", "F5, open", "F6, open"):
+        assert marker in page
+
+
+def hand_leak(inputs, case):
+    """Independent leak_path evaluation (revision E), without the module.
+
+    q = lambda * tau / 2 per band (1 for a known-failed event); a connection
+    is active for an external leak, a closed valve's closed leak, an open
+    valve's failure to close on demand, or an open eventless conduit. Simple
+    paths give event sets; supersets are dropped; the union probability is
+    inclusion-exclusion over the minimal sets; risk = union * weight.
+    """
+    from itertools import combinations
+
+    events = {e["event_id"]: dict(e, **case.get("event_overrides", {}).get(e["event_id"], {}))
+              for e in inputs["events"]}
+    connections = case.get("connections", inputs["connections"])
+    q = {}
+    for name, e in events.items():
+        q[name] = {b: 1.0 if e["known_failed"] else e[f"rate_{b}_per_hour"] * e["proof_test_interval_h"] / 2
+                   for b in ("low", "nominal", "high")}
+
+    def active(c):
+        if c["event_id"] is None:
+            return True
+        mode = events[c["event_id"]]["mode"]
+        return (mode == "external_leak" or (mode == "leak_in_closed_position" and c["valve_state"] == "closed")
+                or (mode == "failure_to_close" and c["valve_state"] == "open" and c["closure_demanded"]))
+
+    edges = [c for c in connections if active(c)]
+    kinds = {n["node_id"]: n["kind"] for n in inputs["nodes"]}
+    policy = inputs["policy"]
+    rows = []
+    for source in sorted(n for n, k in kinds.items() if k == "source"):
+        sets = {}
+        stack = [(source, (source,), frozenset())]
+        while stack:
+            node, path, used = stack.pop()
+            if kinds[node] == "sink":
+                sets.setdefault(node, set()).add(used)
+                continue
+            for c in edges:
+                if c["from_node"] == node and c["to_node"] not in path:
+                    extra = {c["event_id"]} if c["event_id"] else set()
+                    stack.append((c["to_node"], path + (c["to_node"],), used | extra))
+        for sink in inputs["sinks"]:
+            terms = sets.get(sink["sink_id"], set())
+            minimal = [t for t in terms if not any(o < t for o in terms)]
+            band = {}
+            for b in ("low", "nominal", "high"):
+                total = 0.0
+                for r in range(1, len(minimal) + 1):
+                    for combo in combinations(minimal, r):
+                        joint = frozenset().union(*combo)
+                        prob = 1.0
+                        for name in joint:
+                            prob *= q[name][b]
+                        total += (-1) ** (r + 1) * prob
+                band[b] = total
+            high = sink["pressure_mpa"] >= policy["high_pressure_mpa"]
+            sour = sink["h2s_mole_fraction"] >= policy["sour_h2s_mole_fraction"]
+            weight = (policy[f"{sink['fluid']}_weight"] * (policy["high_pressure_multiplier"] if high else 1)
+                      * (policy["sour_multiplier"] if sour else 1))
+            rows.append({"source_id": source, "sink_id": sink["sink_id"], "severity_weight": weight,
+                         "consequence_class": f"{'HP' if high else 'LP'}_{'SOUR' if sour else 'SWEET'}_{sink['fluid'].upper()}",
+                         "probability": band, "risk": {b: v * weight for b, v in band.items()},
+                         "path_event_sets": sorted(sorted(t) for t in minimal),
+                         "known_failed": any(events[n]["known_failed"] for t in minimal for n in t)})
+    return sorted(rows, key=lambda r: (-r["risk"]["nominal"], r["source_id"], r["sink_id"]))
+
+
+def assert_leak_oracle(data):
+    lp = data["leak_path"]
+    for case in lp["cases"]:
+        exp = hand_leak(lp["inputs"], case)
+        assert [(r["source_id"], r["sink_id"]) for r in case["rows"]] == [
+            (r["source_id"], r["sink_id"]) for r in exp], case["case"]
+        for got, e in zip(case["rows"], exp, strict=True):
+            assert got["consequence_class"] == e["consequence_class"]
+            assert got["severity_weight"] == e["severity_weight"]
+            assert sorted(sorted(p["event_ids"]) for p in got["paths"]) == e["path_event_sets"]
+            for b in ("low", "nominal", "high"):
+                assert got["probability"][b] == pytest.approx(e["probability"][b], rel=1e-12), (case["case"], b)
+                assert got["risk"][b] == pytest.approx(e["risk"][b], rel=1e-12), (case["case"], b)
+            assert ("known_failed_event" in got["flags"]) is e["known_failed"]
+    by_case = {c["case"]: c for c in lp["cases"]}
+    # Worked example by hand (section 5): surface = DHSV.MV or PKR.AV or DHSV.TUB.AV.
+    surface, aquifer = by_case["base"]["rows"]
+    assert (surface["sink_id"], aquifer["sink_id"]) == ("surface", "aquifer")
+    assert surface["probability"]["nominal"] == pytest.approx(3.009551e-4, rel=1e-12)
+    assert surface["risk"]["nominal"] == pytest.approx(4.5143265e-3, rel=1e-12)
+    assert aquifer["probability"]["nominal"] == pytest.approx(5.04975e-5, rel=1e-12)
+    assert aquifer["risk"]["nominal"] == pytest.approx(1.514925e-3, rel=1e-12)
+    open_mv = {r["sink_id"]: r for r in by_case["master_valve_open"]["rows"]}["surface"]
+    assert open_mv["probability"]["nominal"] == pytest.approx(0.010099, rel=1e-12)
+    assert lp["refusals"]["common_cause_pair"].startswith("ValueError: dependent common-cause events")
+    assert lp["refusals"]["rare_event_limit"].startswith("ValueError: lambda*tau exceeds")
+
+
+def test_committed_leak_path_matches_hand_calculation():
+    assert_leak_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_leak_path_matches_hand_calculation():
+    assert_leak_oracle(builder().calculate())
+
+
+def test_wrong_leak_path_value_fails_oracle():
+    data = builder().calculate()
+    data["leak_path"]["cases"][0]["rows"][0]["probability"]["nominal"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_leak_oracle(data)
+
+
+def test_report_records_revision_e_leak_path():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<td>E</td>", "Table 15.", "Table 16.", "rank_leak_paths", "F7, open"):
+        assert marker in page
+
+
+def test_report_names_first_order_pfd_and_source_status():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "first-order approximation q ≈ λ·τ/2" in page
+    assert "NUREG-0492" in page and "attribution assumed pending verification" in page
+
+
+def test_report_limits_rate_cutoff_to_unfailed_events():
+    report = builder()
+    case = next(c for c in report.LEAK_CASES if c["case"] == "dhsv_known_failed")
+    case["event_overrides"]["DHSV"]["proof_test_interval_h"] = 10000.0  # λ_high τ = 0.4
+    cases = report.calculate()["leak_path"]["cases"]
+    failed = next(c for c in cases if c["case"] == case["case"])
+    assert failed["rows"][0]["probability"]["nominal"] == pytest.approx(0.02019551)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "λ_high·τ above 0.1 for unfailed events" in page
+    assert "Known-failed events use q = 1" in page
+
+
+def test_report_scopes_synchronized_test_factor():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "exact under independent random proof-test phases" in page
+    assert "unfailed events tested together at a common interval" in page

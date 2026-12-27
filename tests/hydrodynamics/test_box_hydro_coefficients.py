@@ -7,8 +7,10 @@ decimals; the absolute tolerance is 1e-6. Case 3 is out of table T1 for y drag
 """
 from __future__ import annotations
 
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.infrastructure.base_solvers.hydrodynamics.box_hydro_coefficients import (
@@ -104,14 +106,30 @@ def test_case_3_non_drag_outputs():
     _check(flat, 3, [k for k in GOLDEN if k.rsplit("_", 1)[0] not in DRAG])
 
 
-def test_rotation_threshold_is_a_parameter():
-    # Case 1, x: r = sqrt(W H / pi) / (L / 2) = 0.266; a threshold of 1/6 sends it to
-    # the lower branch and changes the coefficient.
+def test_negative_rotation_fit_is_refused():
+    # Case 1, x: r = sqrt(2/pi)/3. With the label threshold CArot = -4.03385.
     kw = _kwargs(1)
-    default = box_added_mass(**kw)["CArot"]["x"]
-    other = box_added_mass(**kw, rotation_branch_ratio=1 / 6)["CArot"]["x"]
-    assert round(default, 6) == pytest.approx(0.588905, abs=1e-6)
-    assert not math.isclose(default, other)
+    assert box_added_mass(**kw)["CArot"]["x"] == pytest.approx(0.588905, abs=1e-6)
+    with pytest.raises(ValueError, match="negative.*CArot.*x"):
+        box_added_mass(**kw, rotation_branch_ratio=1 / 6)
+
+
+def test_rotation_threshold_override_is_distinct_from_workbook_formula():
+    result = box_hydro_coefficients(**_kwargs(4), rotation_branch_ratio=1 / 6)
+    assert result["added_mass"]["CArot"]["x"] == pytest.approx(0.003030, abs=1e-6)
+    assumptions = " ".join(result["assumptions"])
+    assert "override" in assumptions and str(1 / 6) in assumptions
+    assert "workbook formula r < 1.6" in assumptions and "label r < 1/6" in assumptions
+
+
+def test_bottom_face_inertia_includes_parallel_axis_shift():
+    result = box_hydro_coefficients(**dict(_kwargs(1), zg_m=0.0))
+    inertia = result["mass_inertia"]
+    # 6 (4² + 0.5²) / 12 at the centre, plus 6 (0.5 / 2)² at the bottom.
+    assert inertia["I_centre"]["x"] == 8.125
+    assert inertia["I_bottom"]["x"] == 8.5
+    assert inertia["I_cog"] == inertia["I_bottom"]
+    assert "I_cog is a legacy alias" in " ".join(result["assumptions"])
 
 
 @pytest.mark.parametrize("field,value", [("length_m", 0.0), ("height_m", -1.0),
@@ -158,3 +176,77 @@ def test_references_carry_checked_h103_locators():
     # in x and y, and that extension is said, not hidden.
     assert any("x and y" in a and "4.6.3.3" in a for a in result["assumptions"])
     assert "not established" in text  # rotational polynomials: no published source
+
+
+# Input domain and edges. Every input is checked with digitalmodel.common.validate:
+# a non-real type (bool, NumPy bool, None, str, complex, datetime, timedelta, masked)
+# raises TypeError; NaN, an infinity or a value out of its domain raises ValueError.
+NON_REAL = [True, np.bool_(False), None, "6", 6 + 0j, datetime.datetime(2026, 1, 1),
+            datetime.timedelta(days=1), np.ma.masked]
+FIELDS = ("weight_air_te", "weight_water_te", "length_m", "width_m", "height_m",
+          "perforation_pct", "xg_m", "yg_m", "zg_m", "rotation_branch_ratio")
+
+
+@pytest.mark.parametrize("field", FIELDS)
+@pytest.mark.parametrize("value", NON_REAL, ids=repr)
+def test_non_real_inputs_raise_type_error(field, value):
+    kw = dict(_kwargs(1), **{field: value})
+    with pytest.raises(TypeError, match=field):
+        box_hydro_coefficients(**kw)
+
+
+@pytest.mark.parametrize("field", FIELDS)
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
+def test_non_finite_inputs_raise_value_error(field, value):
+    kw = dict(_kwargs(1), **{field: value})
+    with pytest.raises(ValueError, match=field):
+        box_hydro_coefficients(**kw)
+
+
+def test_numpy_integer_and_zero_dim_inputs_match_floats():
+    kw = _kwargs(4)
+    as_numpy = dict(kw, weight_air_te=np.int32(4), length_m=np.int64(2), width_m=np.int32(2),
+                    height_m=np.array(1.8), perforation_pct=np.int32(0), xg_m=np.int32(0),
+                    yg_m=np.float32(0.0), rotation_branch_ratio=np.float64(1.6))
+    assert _flat(box_hydro_coefficients(**as_numpy)) == _flat(box_hydro_coefficients(**kw))
+
+
+def test_t1_lower_edge_built_from_decimals_counts_as_on_the_table():
+    # L / sqrt(W H) = 0.6 / sqrt(0.9 * 0.4) = 1 exactly; in floats it is 0.9999999999999998.
+    drag = box_drag(length_m=0.6, width_m=0.9, height_m=0.4, perforation_pct=0.0)
+    assert drag["CDS"]["x"] == pytest.approx(1.15, abs=1e-12)
+
+
+def test_table_upper_edge_counts_as_on_the_table():
+    # A ratio one ulp past the first or last table point is on that point.
+    from digitalmodel.infrastructure.base_solvers.hydrodynamics import box_hydro_coefficients as m
+    assert m._lookup(m.T2_PLATE_CDS, "T2", math.nextafter(1000.0, math.inf)) == 1.90
+    assert m._lookup(m.T3_PLATE_CA, "T3", math.nextafter(1.0, 0.0)) == 0.579
+    with pytest.raises(ValueError, match="T3"):
+        m._lookup(m.T3_PLATE_CA, "T3", 0.999)
+
+
+def test_perforation_on_34_and_50_counts_as_on_the_edge():
+    kw = _kwargs(3)
+    on_34 = box_added_mass(**dict(kw, perforation_pct=34.0))["A"]["z"]
+    below_34 = box_added_mass(**dict(kw, perforation_pct=math.nextafter(34.0, 0.0)))["A"]["z"]
+    assert below_34 == pytest.approx(on_34, rel=1e-12)
+    on_50 = box_added_mass(**dict(kw, perforation_pct=50.0))["A"]["z"]
+    above_50 = box_added_mass(**dict(kw, perforation_pct=math.nextafter(50.0, 100.0)))["A"]["z"]
+    assert above_50 == pytest.approx(on_50, rel=1e-12)
+    with pytest.raises(ValueError, match="perforation_pct"):
+        box_added_mass(**dict(kw, perforation_pct=50.001))
+
+
+def test_rotation_threshold_on_the_edge_takes_the_lower_branch():
+    # Workbook P_lo(1/1.6) with the inertia scale, at and just below r = 1.6.
+    for length in (1.25, math.nextafter(1.25, 2.0)):
+        kw = dict(_kwargs(4), length_m=length, width_m=math.pi, height_m=1.0)
+        assert box_added_mass(**kw)["CArot"]["x"] == pytest.approx(0.145402112, abs=1e-9)
+
+
+def test_custom_rotation_threshold_is_strict():
+    # r_x = 2 sqrt(2.606 * 0.311 / pi) / 6.095 < 1/6. Workbook P_up(r_x).
+    kw = dict(_kwargs(1), length_m=6.095, width_m=2.606, height_m=0.311)
+    mass = box_added_mass(**kw, rotation_branch_ratio=1 / 6)
+    assert mass["CArot"]["x"] == pytest.approx(0.767475758780, abs=1e-12)

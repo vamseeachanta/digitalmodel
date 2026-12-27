@@ -4,7 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from digitalmodel.geotechnical.pile_axial_cases import evaluate_case, expand_cases
+from digitalmodel.geotechnical.pile_axial_cases import (
+    TENSION_SOURCE,
+    evaluate_case,
+    expand_cases,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / "data/pile_axial_capacity"
@@ -32,16 +36,30 @@ def test_tension_case_spec_names_the_load_direction():
 
 
 def test_tension_capacity_is_shaft_friction_without_end_bearing():
-    # API RP 2A-WSD 21st ed. Sec. 6.4.1: the pullout capacity should not exceed
-    # Qf, the total skin friction. Dense sand, Table 1: f = min(0.46 * 10 z, 96) kPa.
+    # API RP 2A-WSD 21st ed., pullout clause (locator assumed, #7427 after-merge
+    # read): the pullout capacity should not exceed Qf, the total skin friction. Dense sand, Table 1: f = min(0.46 * 10 z, 96) kPa.
     result = evaluate_case(_case(SAND, "tension"), catalogue_directory=DIRECTORY)
-    depths = [i + 0.5 for i in range(19)] + [20.0]
+    depths = [i + 0.5 for i in range(20)]  # mid-depth on every slice (#7332 read)
     shaft = math.fsum(min(0.46 * 10.0 * z, 96.0) * math.pi * 1.0 for z in depths)
     assert result["end_bearing_kn"] == 0.0
     assert result["skin_friction_kn"] == pytest.approx(shaft, rel=1e-12)
     assert result["total_capacity_kn"] == pytest.approx(shaft, rel=1e-12)
     assert result["load_direction"] == "tension"
-    assert any("6.4.1" in source for source in result["sources"])
+    assert TENSION_SOURCE in result["sources"]
+
+
+def test_tension_source_marks_unread_locators_as_assumed():
+    # #7427 after-merge read: "Sec. 6.4.1" is the compression clause (Eq. 6.4.1-1,
+    # Qd = Qf + Qp), not the pullout limit; no licensed copy was read, so the
+    # pullout locator and the edition of the K = 0.8 wording are marked assumed.
+    assert "6.4.1" not in TENSION_SOURCE
+    assert "pullout clause (locator assumed" in TENSION_SOURCE
+    assert "K = 0.8" in TENSION_SOURCE and "December 2000" in TENSION_SOURCE
+    assert "Supplement 3" in TENSION_SOURCE and "assumed" in TENSION_SOURCE.split("K = 0.8")[1]
+    result = evaluate_case(_case(SAND, "tension"), catalogue_directory=DIRECTORY)
+    assert not any("6.4.1" in source for source in result["sources"])
+    assert any("pullout clause locator" in gap and "assumed" in gap
+               for gap in result["not_established"])
 
 
 @pytest.mark.parametrize("profile", [SAND, CLAY])

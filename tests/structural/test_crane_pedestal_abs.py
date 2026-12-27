@@ -136,3 +136,21 @@ def test_spec_bolt_check_uses_3_75_not_pf():
     assert "steps 1 and 3 only" in text
     assert "3.75 times the vertical design load" in text
     assert "tensile stress area" in text
+
+
+def test_spec_marks_bolt_area_as_assumed():
+    # ABS 2-2/5.13.3 limits stress. The spec assumes the tensile stress area.
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    spec = " ".join((root / "docs/domains/structural/w2-crane-pedestal-spec.md")
+                    .read_text().split())
+    log = " ".join((root / "changelog.d/6733-crane-pedestal-abs-followup.md")
+                   .read_text().split())
+    assert "times its tensile stress area" not in spec
+    assert "`Pb` / area <= Fu" in spec
+    assert "assumed, because 2-2/5.13.3 does not name the area" in spec
+    assert "the bolt limit is Fu times tensile stress area" not in log
+    assert "assumed" in log
+    assert "πd²/(4As)" in spec
+    assert "1.3 times" not in spec

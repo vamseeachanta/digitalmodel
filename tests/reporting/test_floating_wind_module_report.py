@@ -55,6 +55,8 @@ def assert_oracle(data):
     # regression value of the packaged base case, which the module ties to its public source
     assert data["base_case"]["result"]["lcoe_usd_per_mwh"] == pytest.approx(184.0, abs=0.01)
     assert data["f1_boolean_life"].startswith("ValidationError")
+    for key in ("f1_numpy_boolean_life", "f1_numpy_boolean_count", "f1_numpy_boolean_capacity_factor"):
+        assert data[key].startswith("ValidationError"), key  # revision U, #7245 read
     assert_revision_b(data)
 
 
@@ -83,6 +85,9 @@ def assert_revision_b(data):
         assert deck[key] == pytest.approx(value, rel=5e-3), key
     assert data["f6_boolean_count"].startswith("ValidationError")
     assert data["f7_boolean_reduction"].startswith("ValidationError")
+    # Revision AD (#7324 after-merge read): NumPy booleans are refused too.
+    for key in ("f7_numpy_boolean_reduction", "f7_numpy_boolean_opex_fraction"):
+        assert data[key].startswith("ValidationError"), key
     assert_revision_c(data)
 
 
@@ -520,6 +525,7 @@ def test_wrong_revision_k_value_fails_oracle():
 
 def test_report_records_revision_k():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "ignored unknown keys" in text
     for marker in ("<b>F25, fixed (revision K).</b>", "<b>F26, fixed (revision K).</b>",
                    "Table 5g.", "[H18]", "<td>K</td>"):
         assert marker in text
@@ -605,6 +611,8 @@ def test_wrong_revision_o_value_fails_oracle():
 
 def test_report_records_revision_o():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
+    # Institutional source check in docs/benchmarks/catenary_closed_form/README.md.
+    assert "NREL/TP-500-41958, Sec. 2.5" in text
     for marker in ("<b>F34, fixed (revision O).</b>", "Table 5j.", "[H22]", "<td>O</td>"):
         assert marker in text
 
@@ -687,3 +695,556 @@ def test_report_records_revision_q():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F36, fixed (revision Q).</b>", "[H24]", "<td>Q</td>"):
         assert marker in text
+
+
+def assert_revision_r(data):
+    """H25: full 6x6 stiffness of the spread from the closed-form line linearisation.
+
+    Stored rounded to 0.1 N/m or N m/rad, so each entry is compared within 1e-6
+    of its block's diagonal scale plus the 0.05 rounding.
+    """
+    import numpy as np
+
+    k = np.array(data["spread_stiffness"]["k_matrix"])
+    r = 0.5
+    root = math.sqrt(1.0 + r * r)
+    w, length, ea, h, v, rf, zf = 1000.0, 800.0, 5.0e8, 1.0e6, 5.0e5, 10.0, -15.0
+    dx_dh = math.asinh(r) / w - r / (w * root) + length / ea
+    dx_dv = -1.0 / w + 1.0 / (w * root)
+    dz_dh = (root - 1.0 - r * r / root) / w
+    dz_dv = r / (w * root) + v / (ea * w)
+    det = dx_dh * dz_dv - dx_dv * dz_dh
+    g = np.array([[dz_dv, -dx_dv], [-dz_dh, dx_dh]]) / det
+    span = 300.0 + 1000.0 * math.asinh(0.5) + 1.6
+
+    def skew(a):
+        return np.array([[0.0, -a[2], a[1]], [a[2], 0.0, -a[0]], [-a[1], a[0], 0.0]])
+
+    e_z = np.array([0.0, 0.0, 1.0])
+    hand = np.zeros((6, 6))
+    for a in np.radians([0.0, 120.0, 240.0]):
+        u = np.array([math.cos(a), math.sin(a), 0.0])
+        arm = np.array([rf * math.cos(a), rf * math.sin(a), zf])
+        transverse = np.diag([1.0, 1.0, 0.0]) - np.outer(u, u)
+        d_h = -g[0, 0] * u + g[0, 1] * e_z
+        d_v = -g[1, 0] * u + g[1, 1] * e_z
+        k_line = -(np.outer(u, d_h) - (h / span) * transverse - np.outer(e_z, d_v))
+        hand[:3, :3] += k_line
+        hand[:3, 3:] += -k_line @ skew(arm)
+        hand[3:, :3] += skew(arm) @ k_line
+        hand[3:, 3:] += -(skew(arm) @ k_line @ skew(arm) + skew(h * u - v * e_z) @ skew(arm))
+    assert 3.0 * g[1, 1] == pytest.approx(22202.673, abs=1e-3)
+    assert 3.0 * h * rf * (rf + span) / span == pytest.approx(30383233.863, abs=1e-3)
+    k_t, k_w = hand[0, 0], hand[3, 3]
+    scale = np.array([[k_t, math.sqrt(k_t * k_w)], [math.sqrt(k_t * k_w), k_w]])
+    for bi in range(2):
+        for bj in range(2):
+            block = (slice(3 * bi, 3 * bi + 3), slice(3 * bj, 3 * bj + 3))
+            assert np.max(np.abs(k[block] - hand[block])) <= 1e-6 * scale[bi, bj] + 0.05
+    sr = data["spread_stiffness"]
+    assert sr["int_q0_k33_n_per_m"] == pytest.approx(3.0 * g[1, 1], abs=0.05)
+    for key in ("f37_boolean_q0", "f37_short_q0", "f37_nan_q0"):
+        assert sr[key].startswith("ValueError: q0"), key
+
+
+def test_committed_revision_r_matches_hand_values():
+    assert_revision_r(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_r():
+    assert_revision_r(builder().calculate())
+
+
+@pytest.mark.parametrize("bad", [math.nan, 0.5])
+def test_report_checks_raw_k12_before_rounding(monkeypatch, bad):
+    from digitalmodel.floating_wind import fowt_static_checks as fs
+
+    stiffness = fs.mooring_stiffness
+
+    def corrupted(*args, **kwargs):
+        k = stiffness(*args, **kwargs)
+        k[0, 1] = bad  # H25 gives zero, with tolerance 0.141692 N/m.
+        return k
+
+    monkeypatch.setattr(fs, "mooring_stiffness", corrupted)
+    with pytest.raises(ValueError, match="H25"):
+        builder().calculate_spread_stiffness()
+
+
+def test_wrong_revision_r_value_fails_oracle():
+    data = builder().calculate()
+    data["spread_stiffness"]["k_matrix"][5][5] /= 2.0  # yaw without the anchor-radius factor
+    with pytest.raises(AssertionError):
+        assert_revision_r(data)
+
+
+def test_report_records_revision_r():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "an all-zero integer <code>q0</code>" in text
+    assert "an all-zero integer q0" in (REPORT / "changes.json").read_text(encoding="utf-8")
+    for marker in ("<b>F37, fixed (revision R).</b>", "[H25]", "Table 5k.", "<td>R</td>"):
+        assert marker in text
+
+
+def assert_revision_s(data):
+    """H26: surge offset of the spread under 200 kN, from the independent bisection solve."""
+    th = data["thrust"]
+    assert th["surge_m"] == pytest.approx(1.464947, abs=1e-5)
+    assert th["mooring_fx_n"] == pytest.approx(-2.0e5, rel=1e-6)
+    assert th["line_h_n"][0] < 1.0e6 < th["line_h_n"][1]
+    assert th["line_h_n"][1] == pytest.approx(th["line_h_n"][2], rel=1e-9)
+    k11 = data["spread"]["k11_n_per_m"]
+    assert th["small_surge_m"] == pytest.approx(1.0e3 / k11, rel=2e-3)
+    for key in ("f38_nan_hub", "f38_boolean_hub"):
+        assert th[key].startswith("ValueError: hub"), key
+
+
+def test_committed_revision_s_matches_hand_values():
+    assert_revision_s(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_s():
+    assert_revision_s(builder().calculate())
+
+
+def test_wrong_revision_s_value_fails_oracle():
+    data = builder().calculate()
+    data["thrust"]["surge_m"] = 2.0e5 / data["spread"]["k11_n_per_m"]  # the linear offset
+    with pytest.raises(AssertionError):
+        assert_revision_s(data)
+
+
+def test_report_records_revision_s():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("<b>F38, fixed (revision S).</b>", "[H26]", "<td>S</td>"):
+        assert marker in text
+
+
+def assert_revision_t(data):
+    """H27: surge, heave and pitch of the spread under 200 kN, from the hand Newton solve."""
+    ft = data["free_thrust"]
+    assert ft["surge_m"] == pytest.approx(1.739772, abs=1e-6)
+    assert ft["heave_m"] == pytest.approx(-0.006778, abs=1e-6)
+    assert ft["pitch_rad"] == pytest.approx(0.021725, abs=1e-6)
+    assert ft["mooring_fx_n"] == pytest.approx(-2.0e5 * math.cos(ft["pitch_rad"]), rel=1e-6)
+    # Freeing heave and pitch moves the hull further than the H26 held case.
+    assert ft["surge_m"] > data["thrust"]["surge_m"]
+
+
+def test_committed_revision_t_matches_hand_values():
+    assert_revision_t(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_t():
+    assert_revision_t(builder().calculate())
+
+
+def test_wrong_revision_t_value_fails_oracle():
+    data = builder().calculate()
+    data["free_thrust"]["surge_m"] = data["thrust"]["surge_m"]  # the held-pitch offset
+    with pytest.raises(AssertionError):
+        assert_revision_t(data)
+
+
+def test_report_records_revision_t():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("[H27]", "<td>T</td>", "Revision T adds"):
+        assert marker in text
+
+
+def test_h27_mean_upwind_shift():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    theta = 0.02172468531
+    shifts = [1000 * (15 * math.sin(theta) + x * (1 - math.cos(theta))) for x in (10, -5, -5)]
+    assert [round(s, 1) for s in shifts] == [328.2, 324.7, 324.7]
+    assert f"mean upwind shift of {sum(shifts) / 3:.1f} mm" in text
+
+
+def test_h27_pitch_moment_uses_rotated_arm_and_line_force():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "r<sub>i</sub> = R<sub>y</sub>(&theta;) f<sub>i</sub>" in text
+    assert "F<sub>i</sub> = (H<sub>i</sub> u<sub>i,x</sub>" in text
+    assert "(r<sub>i</sub> &times; F<sub>i</sub>)<sub>y</sub>" in text
+    assert "full Newton steps" in text
+
+
+def assert_revision_u(data):
+    """H28: natural periods of the spread on the synthetic hull, from the closed forms."""
+    volume = data["natural"]["volume_m3"]
+    assert (1025 * volume - 10_000_000) * 9.80665 == pytest.approx(3 * 500_000, abs=0.01)
+    nat = data["natural"]["periods_s"]
+    assert nat["surge"] == pytest.approx(65.335495, rel=1e-6)
+    assert nat["heave"] == pytest.approx(49.811293, rel=1e-6)
+    assert nat["pitch"] == pytest.approx(24.052641, rel=1e-6)
+    assert nat["yaw"] == pytest.approx(125.128545, rel=1e-6)
+    # F40: heave and pitch are distinct modes on the stiff hull.
+    f40 = data["natural"]["f40_periods_s"]
+    assert f40["pitch"] < 10.0 < f40["heave"]
+    assert data["natural"]["f39_zero_iterations"].startswith("ValueError: iterations")
+
+
+def test_committed_revision_u_matches_hand_values():
+    assert_revision_u(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_u():
+    assert_revision_u(builder().calculate())
+
+
+def test_wrong_revision_u_value_fails_oracle():
+    data = builder().calculate()
+    data["natural"]["periods_s"]["pitch"] = data["natural"]["periods_s"]["heave"]  # F40 label
+    with pytest.raises(AssertionError):
+        assert_revision_u(data)
+
+
+def test_report_records_revision_u():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("[H28]", "<td>U</td>", "Revision U adds", "<b>F40, fixed (revision U).</b>"):
+        assert marker in text
+
+
+def test_f40_pitch_in_report_follows_coupled_mode():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    periods = data["natural"]["f40_periods_s"]
+    assert periods["pitch"] == pytest.approx(2 * math.pi / math.sqrt(0.962287652), abs=1e-6)
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "6.4 s pitch" in text
+    assert "6.6 s pitch" not in text
+    periods["pitch"] = 7.25
+    assert "7.2 s pitch" in builder().render(data)
+
+
+def assert_revision_v(data):
+    """H29: natural periods with a frequency-dependent added mass and an offset centre of mass."""
+    from tests.floating_wind.test_fowt_natural_periods_frequency_7105 import hand_periods
+
+    nat = data["natural_frequency"]
+    hand = hand_periods(cog=tuple(nat["cog_m"]))
+    for name in ("surge", "heave", "pitch", "yaw"):
+        assert nat["periods_s"][name] == pytest.approx(hand[name], rel=1e-6), name
+    assert nat["yaw_coupled_s"] == pytest.approx(hand["yaw_coupled"], rel=1e-6)
+    assert nat["periods_s"]["surge"] == pytest.approx(66.471014, rel=1e-6)
+    assert nat["periods_s"]["pitch"] == pytest.approx(23.865571, rel=1e-6)
+
+
+def test_committed_revision_v_matches_hand_values():
+    assert_revision_v(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_v():
+    assert_revision_v(builder().calculate())
+
+
+def test_wrong_revision_v_value_fails_oracle():
+    data = builder().calculate()
+    data["natural_frequency"]["periods_s"]["yaw"] = data["natural_frequency"]["yaw_coupled_s"]
+    with pytest.raises(AssertionError):
+        assert_revision_v(data)
+
+
+def test_report_records_revision_v():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for marker in ("[H29]", "<td>V</td>", "Revision V adds"):
+        assert marker in text
+
+
+def test_revision_letters_are_unique_and_f1_completion_is_revision_w():
+    """Each revision letter is used once, in order; the F1 completion is W (#7765)."""
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    letters = [c["revision"] for c in changes]
+    # After Z the letters run on as AA, AB, ... (revision AA, #7105).
+    expected = [chr(ord("A") + k) if k < 26 else "A" + chr(ord("A") + k - 26)
+                for k in range(len(letters))]
+    assert letters == expected
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["W"].startswith("Completes F1.")
+    assert by_letter["U"].startswith("Adds the natural periods")
+    assert by_letter["M"].startswith("Adds the qualification gate")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "$1,989.78/MWh until revision W." in text
+    assert "Revision W checks every numeric field" in text
+    for old in ("M", "U"):
+        assert f"until revision {old}." not in text and f"Revision {old} checks every" not in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision W completes F1" in readme and "Revision U completes F1" not in readme
+
+
+def test_report_records_revision_x_f41_note():
+    """F41 is fixed by a note in the natural-period result (revision X)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    nfq = data["natural_frequency"]
+    assert nfq["yaw_coupled_terms"] == ["M26", "M46"]
+    assert nfq["yaw_coupling_note"].startswith("yaw is the uncoupled period")
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["X"].startswith("Fixes F41")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F41, fixed (revision X).</b>" in text
+    assert "F41, open" not in text
+    assert "<td>X</td>" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision X fixes F41" in readme
+
+
+def test_report_records_revision_y_coupled_lateral_periods():
+    """Revision Y: the module solves the coupled sway-roll-yaw modes (#7105)."""
+    from tests.floating_wind.test_fowt_sway_roll_yaw_coupled_7105 import hand_lateral
+
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    nfq = data["natural_frequency"]
+    hand = hand_lateral(cog=tuple(nfq["cog_m"]))
+    for name in ("sway", "roll", "yaw"):
+        assert nfq["coupled_periods_s"][name] == pytest.approx(hand[name], rel=1e-6), name
+    assert nfq["coupled_periods_s"]["yaw"] == pytest.approx(nfq["yaw_coupled_s"], rel=1e-6)
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["Y"].startswith("Solves the coupled sway-roll-yaw")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>Y</td>" in text
+    assert "still not solved by the module" not in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision Y solves the coupled sway-roll-yaw modes" in readme
+
+
+def test_report_records_revision_z_six_dof_coupling():
+    """Revision Z: the full 6x6 coupling; the H29 hull has no cross-block term (#7105)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    nfq = data["natural_frequency"]
+    assert nfq["coupled_6dof_basis"] == "blocks uncoupled"
+    assert nfq["coupled_6dof_cross_terms"] == []
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["Z"].startswith("Adds the full 6x6 coupling")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>Z</td>" in text
+    assert "full 6x6 coupling of surge-heave-pitch with sway-roll-yaw is not solved" not in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision Z adds the full 6x6 coupling" in readme
+
+
+def test_report_records_revision_aa_flexible_body():
+    """Revision AA: fowt_flexible_body against H30, and the F42 and F43 refusals (#7105)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    fb = data["flexible_body"]
+    assert fb["mass_kg"] == 8.0
+    assert fb["centre_m"] == pytest.approx([3.0, 3.0, 0.0], abs=1e-9)
+    assert fb["inertia_kg_m2"] == [[25.0, -24.0, 0.0], [-24.0, 25.0, 0.0], [0.0, 0.0, 49.0]]
+    tw = data["inputs"]["flexible_body"]["tower"]
+    s = math.sin(math.radians(tw["hull_angle_deg"]))
+    q, p = tw["mass_per_length_kg_per_m"] * 9.80665 * s, tw["rna_mass_kg"] * 9.80665 * s
+    length, ei = tw["length_m"], tw["ei_n_m2"]
+    delta = q * length ** 4 / (8 * ei) + p * length ** 3 / (3 * ei)
+    theta = q * length ** 3 / (6 * ei) + p * length ** 2 / (2 * ei)
+    assert fb["pitched"]["top_displacement_x"] == pytest.approx(delta, rel=1e-3)
+    assert fb["pitched"]["top_rotation_about_y"] == pytest.approx(theta, rel=1e-3)
+    assert fb["rolled"]["top_displacement_y"] == pytest.approx(-delta, rel=1e-3)
+    assert fb["rolled"]["top_rotation_about_x"] == pytest.approx(theta, rel=1e-3)
+    for key in ("f42_nan_mass", "f42_no_parts", "f43_negative_steps", "f43_boolean_rotation"):
+        assert fb[key].startswith("ValueError: "), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AA"].startswith("Adds fowt_flexible_body")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AA</td>" in text
+    assert "F43, fixed (revision AA)" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AA adds `fowt_flexible_body`" in readme
+
+
+def test_report_records_revision_ab_platform_builder():
+    """Revision AB: the F44 refusal of an unknown builder in platform_cases (#7105, #8323)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    pb = data["platform_builder"]
+    assert pb["builders"] == ["iea15", "oc4"]
+    assert pb["known_builds"] == {"iea15": "built", "oc4": "built"}
+    for key in ("f44_orcaflex_on_oc4", "f44_upper_case_iea15"):
+        assert pb[key].startswith("ValueError: case builder must be one of"), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AB"].startswith("Records F44")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AB</td>" in text
+    assert "F44, fixed (revision AB)" in text
+    assert "<code>to_modular_spec</code> builds modular specs only for iea15 and oc4." in text
+    assert "<code>None</code> marks a neutral-only case" in text
+    assert "or None" not in pb["f44_orcaflex_on_oc4"]
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AB records F44" in readme
+
+
+def test_report_records_revision_ac_mass_basis_disposition():
+    """Revision AC: the F45 iea15_mass_basis sentence follows its own flags (#7105)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    mb = data["mass_basis_disposition"]
+    packaged = mb["packaged"]
+    assert packaged["deviation"] > 0.0
+    assert not packaged["draft_at_model_mass_within_tolerance"]
+    assert packaged["draft_at_published_mass_within_tolerance"]
+    assert "outside the 0.05 m draft tolerance" in packaged["disposition"]
+    equal = mb["f45_published_equal_to_model"]
+    assert equal["published_system_mass"] == packaged["system_mass"]
+    assert not equal["draft_at_published_mass_within_tolerance"]
+    assert "also outside it" in equal["disposition"]
+    above = mb["f45_published_one_percent_above_model"]
+    assert above["deviation"] < 0.0
+    assert f"{100.0 * -above['deviation']:.2f} % below" in above["disposition"]
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AC"].startswith("Fixes F45")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AC</td>" in text
+    assert "F45, fixed (revision AC)" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AC fixes F45" in readme
+
+
+def test_report_records_revision_ad_numpy_boolean_reliability():
+    """Revision AD: F7 completed, NumPy booleans refused (#7324 after-merge read)."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for key, field in (("f7_boolean_reduction", "failure_rate_reduction"),
+                       ("f7_numpy_boolean_reduction", "failure_rate_reduction"),
+                       ("f7_numpy_boolean_opex_fraction", "failure_related_opex_fraction")):
+        assert data[key].startswith(
+            f"ValidationError: Value error, {field} must be a real scalar"), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    by_letter = {c["revision"]: c["change"] for c in changes}
+    assert by_letter["AD"].startswith("Completes F7")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AD</td>" in text
+    assert "Revision AD checks all three coefficients" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AD completes F7" in readme
+    assert "zero-dimensional numeric arrays" in by_letter["AD"]
+    # Packaged case per kW. Discount 25 years of escalating OPEX and flat energy.
+    annuity = (1 - 1.06**-25) / 0.06
+    opex_factor = (1 - (1.03 / 1.06)**25) / 0.03
+    for reduction, fraction in ((1.0, 0.93), (0.5, 1.0)):
+        cost = 7854 + 140 * (1 - reduction * fraction) * opex_factor + 250 / 1.06**25
+        energy = 4.38 * (1 + 0.033 * reduction / 0.967) * annuity
+        assert f"${cost / energy:.2f}/MWh" in text
+
+
+def test_report_records_revision_af_oc3_member_drag():
+    """Revision AF: OC3 member drag against a closed-form hand integral (H31), F46 and F47."""
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    oc3 = data["oc3_spec"]
+    # H31: 0.5 rho Cd int D dz and 0.5 rho Cd int D |z|^3 dz over the three members,
+    # 9.4 m from z = -120 to -12 m, a linear taper to 6.5 m at -4 m, 6.5 m to the surface.
+    k = 0.5 * 1.025 * 0.6
+    area = 9.4 * 108.0 + 8.0 * (9.4 + 6.5) / 2.0 + 6.5 * 4.0
+    # taper D(s) = 5.05 + 0.3625 s for s = -z in [4, 12]
+    taper = 5.05 * (12.0**4 - 4.0**4) / 4.0 + 0.3625 * (12.0**5 - 4.0**5) / 5.0
+    inertia = 9.4 * (120.0**4 - 12.0**4) / 4.0 + taper + 6.5 * 4.0**4 / 4.0
+    assert oc3["water_density_te_m3"] == 1.025 and oc3["cd"] == 0.6
+    assert oc3["quadratic_damping"] == pytest.approx(
+        [k * area, k * area, 0.0, k * inertia, k * inertia, 0.0], rel=1e-12, abs=0.0)
+    assert oc3["linear_damping"] == [100.0, 100.0, 130.0, 0.0, 0.0, 13000.0]
+    for key in ("f46_nan_density", "f46_negative_cd", "f46_zero_diameter", "f47_negative_damping"):
+        assert oc3[key].startswith("ValueError: "), key
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "AF"
+    assert changes[-1]["change"].startswith("Adds the OC3 spar builder")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AF</td>" in text
+    assert "F46, fixed (revision AF)" in text and "F47, fixed (revision AF)" in text
+    assert "[H31]" in text
+    assert f"{k * inertia:,.4f} kN&middot;m/(rad/s)" in text
+    assert "negative water density, drag coefficient, diameter or joint elevation" not in changes[-1]["change"]
+    assert "Morison.f90" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AF adds the OC3 spar builder" in readme
+
+
+OPERATIONAL = {"name": "operational", "hs_m": 3.0, "tp_s": 10.0, "steady_load_kN": 1500.0}
+
+
+def assert_revision_ae(data):
+    """Revision AE: the trade-space margins name their one sea state (#7660 read)."""
+    assert data["inputs"]["tradespace"]["load_case"] == "operational"
+    assert data["tradespace"]["load_case"] == OPERATIONAL
+    # Revision C used two sea states; the trade space uses only the first.
+    assert [c["tp_s"] for c in data["inputs"]["load_cases"]] == [10.0, 14.0]
+
+
+def test_committed_revision_ae_records_tradespace_load_case():
+    assert_revision_ae(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_revision_ae():
+    assert_revision_ae(builder().calculate())
+
+
+def test_wrong_revision_ae_load_case_fails_oracle():
+    data = builder().calculate()
+    data["tradespace"]["load_case"] = dict(OPERATIONAL, tp_s=14.0)
+    with pytest.raises(AssertionError):
+        assert_revision_ae(data)
+
+
+def test_report_states_tradespace_sea_state():
+    """Section 2, H15 and the Table 5d caption say the margins are Tp 10 s only."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    sec2 = text[text.index("<p>Revision H adds the trade space."):]
+    sec2 = sec2[:sec2.index("</p>")]
+    h15 = text[text.index("<p>[H15] Trade space."):]
+    h15 = h15[:h15.index("</p>")]
+    cap = text[text.index("Table 5d. Spar sweep"):]
+    cap = cap[:cap.index("</p>")]
+    for part in (sec2, h15, cap):
+        assert "operational sea state only" in part or "operational load case only" in part
+        assert "Hs 3 m, Tp 10 s" in part
+        assert "Tp 14 s" in part
+    assert "<td>AE</td>" in text
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert {c["revision"]: c["change"] for c in changes}["AE"].startswith("States the sea state")
+    assert "Revision AE states" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def test_tradespace_load_case_must_name_one_case(monkeypatch):
+    mod = builder()
+    monkeypatch.setitem(mod.INPUTS["tradespace"], "load_case", "storm")
+    with pytest.raises(ValueError, match="storm"):
+        mod.tradespace_load_case()
+
+
+def test_tradespace_refuses_duplicate_case():
+    mod = builder()
+    mod.INPUTS["load_cases"].append(dict(OPERATIONAL))
+    with pytest.raises(ValueError, match="exactly one"):
+        mod.tradespace_load_case()
+
+
+@pytest.mark.parametrize("field", ["hs_m", "tp_s", "steady_load_kN"])
+def test_tradespace_refuses_invalid_case_numbers(field):
+    import numpy as np
+
+    mod = builder()
+    case = mod.INPUTS["load_cases"][0]
+    for bad in (np.bool_(True), "10", True, None, math.nan, math.inf, "", -1):
+        case[field] = bad
+        with pytest.raises(ValueError, match=field):
+            mod.tradespace_load_case()
+    case[field] = 0
+    if field == "steady_load_kN":
+        assert mod.tradespace_load_case()[field] == 0
+    else:
+        with pytest.raises(ValueError, match=field):
+            mod.tradespace_load_case()
+
+
+def test_render_refuses_severe_case_under_operational_caption():
+    mod = builder()
+    mod.INPUTS["tradespace"]["load_case"] = "severe"
+    data = mod.calculate()
+    assert data["tradespace"]["load_case"]["tp_s"] == 14.0
+    with pytest.raises(ValueError, match="operational"):
+        mod.render(data)
+
+
+def test_render_refuses_mismatched_tradespace_record():
+    mod = builder()
+    data = mod.calculate()
+    data["tradespace"]["load_case"]["tp_s"] = 14.0
+    with pytest.raises(ValueError, match="operational"):
+        mod.render(data)

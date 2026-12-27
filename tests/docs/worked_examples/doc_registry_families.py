@@ -64,17 +64,30 @@ def cases():
             "tolerance": 0,
         }
     )
-    rej = sum(
-        1
+    # 31 since #8553 added LayerFriction, read and rejected as a result record (#8584).
+    # The document counts the names that were read; a name found later by a regeneration
+    # starts as ``disposition: needs_review`` and is stated on its own (#8510).
+    rows = [
+        (r, f)
         for r in doc["rejected_candidates"]
         for f in (r.get("families") or [])
         if f in stated
-    )
+    ]
     out.append(
         {
             "label": "rejected candidates (other matching names)",
-            "stated": 30,
-            "computed": rej,
+            "stated": 31,
+            "computed": sum(1 for r, _ in rows if r.get("disposition") != "needs_review"),
+            "tolerance": 0,
+        }
+    )
+    out.append(
+        {
+            "label": "names awaiting review",
+            "stated": ["extreme-statistics: gumbel_mpm"],
+            "computed": sorted(
+                f"{f}: {r['symbol']}" for r, f in rows if r.get("disposition") == "needs_review"
+            ),
             "tolerance": 0,
         }
     )

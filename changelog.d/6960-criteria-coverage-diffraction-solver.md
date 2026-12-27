@@ -1,0 +1,1 @@
+- The criterion-operator coverage register enumerates `hydrodynamics/diffraction/solver`. It has no criterion rows: its comparisons are complex magnitudes and period and heading matching (#6960).
