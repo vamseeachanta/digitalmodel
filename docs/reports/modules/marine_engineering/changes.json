@@ -28,5 +28,10 @@
     "change": "Rebinds the reviewed source revision to main commit 336cbacf (the merge of #8840), which holds every bound source byte. The previous revision named 019a6d2c, a commit of #8632 that its squash merge left off main. No reported value changes. F2 stays open.",
     "date": "2026-12-26",
     "revision": "F"
+  },
+  {
+    "change": "Repeated histories now close at the largest peak. The H6 histories already contain whole cycles, so both damage values are unchanged. The fatigue route rejects incomplete scatter histories, duplicate line names and invalid probabilities.",
+    "date": "2026-12-27",
+    "revision": "G"
   }
 ]

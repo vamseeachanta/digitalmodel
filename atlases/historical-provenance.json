@@ -15040,6 +15040,83 @@
         "atlases/inspection_planning/ac2232bce62f/surrogate.json": "52eabac8d509c7769d85b0c3d2cac9eabe8d03183db5e29a5164b2d21000a049",
         "atlases/inspection_planning/ac2232bce62f/validation.json": "5e04dc98e8a60fe324248d752e0cda282bd1ccdfc3908051dd0865c8f488db8a"
       }
+    },
+    {
+      "manifest": "atlases/fpso_mooring_full/b7f82a5324cd/manifest.yaml",
+      "workflow_id": "fpso-mooring-full",
+      "recorded_code_version": "37311a601",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "b7f82a5324cd741608ec57fec4962c43d5ca24c1b408e05f286fd79034d94ad6",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "max_line_tension_N",
+          "axes": [
+            {
+              "name": "Hs",
+              "scale": "linear",
+              "grid": [
+                2.0,
+                3.0,
+                4.0,
+                5.0
+              ]
+            },
+            {
+              "name": "Tp",
+              "scale": "linear",
+              "grid": [
+                9.0,
+                11.0,
+                13.0
+              ]
+            },
+            {
+              "name": "water_depth_m",
+              "scale": "linear",
+              "grid": [
+                500.0,
+                1000.0,
+                1500.0
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [],
+        "input": "examples/workflows/fpso-mooring-full/input.yml",
+        "response_sources": [
+          "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py",
+          "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_catenary.py",
+          "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py",
+          "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py",
+          "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py",
+          "src/digitalmodel/hydrodynamics/wave_spectra.py",
+          "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/fpso-mooring-full.yaml": "81c3eda7239d0565b6cbf00a9c0b2d5585a3a7ae220be35cc79dfd6913b42b1b",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "examples/workflows/fpso-mooring-full/input.yml": "ceea81634767e673c67557e4f904d0b999990d1216b630c2ec71af2e1529024a",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py": "cf004f044b8908c779cb7f92264d4ea24ec2002c607bda6c15e586215176bfab",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_catenary.py": "e2158006c1b0f9d6617b411ec42f5d8b0bc6fb19900c08e728668fc5c8fb2bdd",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py": "986cd4ddd7ffe256a254c44b55562c4b94cd9e87de2c1fe35964b736130d21ab",
+        "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py": "bb946962afacca25e44475593c538e900a7d22616414a99baf79f2e63656b65b",
+        "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py": "9286da8af3513f5c24078da41e5aea36d9071bcd360c782d41af0afd3730a037",
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086",
+        "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py": "4504b176e00d461d8d5cb9f6d899829ce87cc5b3a69c2fbc9e5f7d5adbb8994c"
+      },
+      "artifacts": {
+        "atlases/fpso_mooring_full/b7f82a5324cd/manifest.yaml": "cd7b3ef0fb14b7529038fa1f07c212caae523bd55b452d5772199509d705a376",
+        "atlases/fpso_mooring_full/b7f82a5324cd/grid.parquet": "528ad14a323cab5c442ad4fe0ea359dc013cde5977a66474e72aa499ee3ff54e",
+        "atlases/fpso_mooring_full/b7f82a5324cd/surrogate.json": "b28a84f93c9a525f6ddab066fdb4a864478722bea16e836bf7700eee94bf82f7",
+        "atlases/fpso_mooring_full/b7f82a5324cd/validation.json": "4e49d04882e8da6e8b4a92f632b1a885789f99a676051c562adb37e208bbae1b"
+      }
     }
   ]
 }
