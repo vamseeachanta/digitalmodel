@@ -75,3 +75,16 @@ def test_screen_without_slips_reports_none_and_keeps_slip_crush_open():
     result = lsj.tension_screen([(rid, 10)], **INPUTS)
     assert result["slips"] is None
     assert any("slip crush" in s for s in result["not_established"])
+
+
+@pytest.mark.parametrize("mu", [1.0, 0.1])
+@pytest.mark.parametrize("screen", [False, True])
+def test_zero_radial_grip(mu, screen):
+    alpha = 90 - math.degrees(math.atan(mu))
+    slips = dict(SLIPS, friction_coefficient=mu, taper_angle_deg=alpha)
+    rid = next(r["id"] for r in lsj.load_joints() if r["spec_no"] == "DP-6.625-04")
+    with pytest.raises(ValueError, match="radial grip"):
+        if screen:
+            lsj.tension_screen([(rid, 300)], slips=slips, **INPUTS)
+        else:
+            lsj.slip_crush_ratio(6.625 * IN, **slips)

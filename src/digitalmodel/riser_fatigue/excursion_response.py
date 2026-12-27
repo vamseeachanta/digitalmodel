@@ -26,6 +26,7 @@ from dataclasses import MISSING, dataclass, replace
 from typing import Mapping
 
 import numpy as np
+import pandas as pd
 from scipy.optimize import least_squares
 
 from digitalmodel.common import validate
@@ -267,6 +268,10 @@ def screen_buoyancy_atlas(
         raise ValueError("limits must be ConstraintLimits")
     if spectral_basis is not None and not isinstance(spectral_basis, SpectralBasis):
         raise ValueError("spectral_basis must be a SpectralBasis or None")
+    if not isinstance(atlas.grid, pd.DataFrame):
+        raise ValueError("atlas grid must be a DataFrame")
+    if not atlas.grid.columns.is_unique:
+        raise ValueError("atlas grid contains duplicate column labels")
     records = atlas.grid.to_dict("records")
     ids = [r.get("case_id") for r in records]
     if not records or any(not isinstance(i, str) or not i.strip() for i in ids):

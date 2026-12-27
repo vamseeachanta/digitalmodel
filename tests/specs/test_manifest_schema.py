@@ -130,3 +130,45 @@ class TestJsonSchemaExport:
         assert "properties" in schema
         assert "module" in schema["properties"]
         assert "functions" in schema["properties"]
+
+
+def test_function_overrides_survive_manifest_loading():
+    root = Path(__file__).resolve().parents[2] / "src/digitalmodel"
+    wall = validate_manifest_file(root / "structural/analysis/wall_thickness_codes/manifest.yaml")
+    overrides = [f for f in wall.functions if f.name.startswith("Dnv")]
+    assert len(overrides) == 2
+    for entry in overrides:
+        assert "DNV-ST-F201" in entry.standard
+        assert "gamma_m=1.15" in entry.assumed_factors
+    stability = validate_manifest_file(root / "subsea/on_bottom_stability/manifest.yaml")
+    assert any(f.submodule == "simplified" for f in stability.functions)
+
+
+@pytest.mark.parametrize("key", ["module", "id", "name", "clause"])
+def test_traceability_requires_nonblank_fields(key):
+    data = json.loads(json.dumps(VALID_MANIFEST_DATA))
+    target = {"module": data, "id": data["primary_standard"]}.get(key, data["functions"][0])
+    target[key] = "  "
+    with pytest.raises(ValueError, match=key):
+        ModuleManifest(**data)
+
+
+@pytest.mark.parametrize("edition", [True, False, 0, -1, "", "  "])
+def test_edition_requires_positive_integer_or_nonblank_text(edition):
+    with pytest.raises(ValueError, match="edition"):
+        StandardRef(id="test", edition=edition, title="Synthetic")
+
+
+def test_duplicate_standard_id_rejected_before_overwrite(tmp_path):
+    path = tmp_path / "manifest.yaml"
+    text = yaml.safe_dump(VALID_MANIFEST_DATA)
+    path.write_text(text.replace("  id:", "  id: another\n  id:"), encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate.*id"):
+        validate_manifest_file(path)
+
+
+def test_malformed_manifest_reports_path(tmp_path):
+    path = tmp_path / "manifest.yaml"
+    path.write_text("functions: [", encoding="utf-8")
+    with pytest.raises(ValueError, match="manifest.yaml"):
+        validate_manifest_file(path)

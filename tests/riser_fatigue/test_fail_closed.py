@@ -474,3 +474,15 @@ def test_router_writes_beside_the_input_file(segment, tmp_path):
     assert (tmp_path / "results/case-7_riser_fatigue.csv").is_file()
     assert (tmp_path / "results/case-7_riser_fatigue_summary.csv").is_file()
     assert cfg["riser_fatigue"]["governing_segment"] == "tdz"
+
+
+@pytest.mark.parametrize("wall", [20, None, math.nan, -1, True, "bad", "10"])
+def test_viv_only_checks_supplied_geometry(wall):
+    segment = {
+        "wave_exclusion": {"reason": "VIV only", "evidence": "Synthetic case"},
+        "outer_diameter_mm": 40, "wall_thickness_mm": wall,
+        "viv_cases": [{"stress_range_MPa": 10, "frequency_hz": 0.5,
+                       "exposure_hours_per_year": 100}],
+    }
+    with pytest.raises(ValueError, match="geometry|wall_thickness_mm"):
+        _evaluate_segment(segment, 20, 3, "D", "free_corrosion")

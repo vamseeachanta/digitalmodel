@@ -309,7 +309,8 @@ def slip_crush_ratio(od_m: float, slip_length_m: float, taper_angle_deg: float,
     mu = _number(friction_coefficient, "friction_coefficient")
     t = math.tan(math.radians(alpha))
     k = (1.0 - mu * t) / (mu + t)
-    if k <= 0.0:
+    # At the limiting angle tan(alpha) can round down, leaving a tiny positive k.
+    if alpha + math.degrees(math.atan(mu)) >= 90.0 or k <= 0.0:
         raise ValueError("slip taper and friction give no radial grip (alpha + atan(mu) >= 90 deg)")
     x = d * k / (2.0 * ls)
     return math.sqrt(1.0 + x + x * x)

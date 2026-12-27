@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from loguru import logger
 from scipy.linalg import eigh
 
+from digitalmodel.common import validate
+
 
 TONNE_TO_KG = 1000.0
 KN_TO_N = 1000.0
@@ -65,7 +67,7 @@ def natural_period(mass_kg: float, added_mass_kg: float, stiffness_n_per_m: floa
 @dataclass
 class VesselMassProperties:
     """
-    Vessel mass and inertia properties.
+    Vessel mass and inertia properties at a common mass and stiffness origin.
 
     Added mass shall be stated: either ``added_mass`` per DOF
     (surge, sway, heave in tonnes; roll, pitch, yaw in tonne m^2) or a
@@ -84,10 +86,16 @@ class VesselMassProperties:
 
     def structural_si(self) -> np.ndarray:
         """Structural mass and inertia per DOF in kg and kg m^2."""
-        return TONNE_TO_KG * np.array([
-            self.mass, self.mass, self.mass,
-            self.inertia_xx, self.inertia_yy, self.inertia_zz,
-        ], dtype=float)
+        try:
+            for key in ("cog_x", "cog_y", "cog_z"):
+                if validate.finite(key, getattr(self, key)) != 0:
+                    raise ValueError(f"{key} must be zero for the diagonal mass model")
+            mass = validate.positive("mass", self.mass)
+            inertias = [validate.positive(key, getattr(self, key))
+                        for key in ("inertia_xx", "inertia_yy", "inertia_zz")]
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        return TONNE_TO_KG * np.array([mass, mass, mass, *inertias])
 
     def added_si(self) -> np.ndarray:
         """Added mass and inertia per DOF in kg and kg m^2."""
@@ -96,17 +104,20 @@ class VesselMassProperties:
                 "State the added mass: give exactly one of added_mass (6 terms) "
                 "or added_mass_factor"
             )
-        if self.added_mass is not None:
-            added = np.asarray(self.added_mass, dtype=float)
-            if added.shape != (6,):
-                raise ValueError(f"added_mass needs 6 terms, got shape {added.shape}")
-            return TONNE_TO_KG * added
-        if not self.added_mass_factor >= 1.0:
-            raise ValueError(
-                f"added_mass_factor is total / structural mass and must be >= 1, "
-                f"got {self.added_mass_factor}"
-            )
-        return self.structural_si() * (self.added_mass_factor - 1.0)
+        try:
+            if self.added_mass is not None:
+                if np.shape(self.added_mass) != (6,):
+                    raise ValueError("added_mass needs 6 terms")
+                return TONNE_TO_KG * np.array([
+                    validate.non_negative(f"added_mass[{i}]", value)
+                    for i, value in enumerate(self.added_mass)
+                ])
+            factor = validate.finite("added_mass_factor", self.added_mass_factor)
+        except TypeError as exc:
+            raise ValueError(f"Invalid added mass: {exc}") from exc
+        if factor < 1:
+            raise ValueError("added_mass_factor is total / structural mass and must be >= 1")
+        return self.structural_si() * (factor - 1)
 
 
 @dataclass
@@ -131,7 +142,7 @@ class NaturalPeriods:
             'yaw': self.yaw
         }
     
-    def validate_ranges(self, vessel_type: str = 'FPSO') -> Dict[str, bool]:
+    def validate_ranges(self, vessel_type: Optional[str] = None) -> Dict[str, bool]:
         """
         Validate natural periods against typical ranges.
         
@@ -169,7 +180,9 @@ class NaturalPeriods:
             }
         }
         
-        ranges = typical_ranges.get(vessel_type, typical_ranges['FPSO'])
+        if not isinstance(vessel_type, str) or vessel_type.strip().upper() not in typical_ranges:
+            raise ValueError("vessel_type must be FPSO, LNGC or FSO")
+        ranges = typical_ranges[vessel_type.strip().upper()]
         validation = {}
         
         for dof, (min_val, max_val) in ranges.items():
@@ -203,14 +216,15 @@ class NaturalPeriodAnalyzer:
         Args:
             properties: Vessel mass properties
         """
+        structural = properties.structural_si()
+        added = properties.added_si()
+        matrix = np.diag(structural + added)
+        if not np.isfinite(matrix).all():
+            raise ValueError("Total mass and inertia must be finite")
         self.vessel_properties = properties
-        try:
-            self._build_mass_matrix()
-        except ValueError:
-            self.vessel_properties = None
-            self.mass_matrix = None
-            raise
-        logger.info(f"Set vessel properties: mass={properties.mass:.1f} tonnes")
+        self._structural_mass, self._added_mass = structural, added
+        self.mass_matrix = matrix
+        logger.info(f"Set vessel properties: mass={structural[0] / TONNE_TO_KG:.1f} tonnes")
         
     def set_stiffness_matrix(self, stiffness: np.ndarray, units: str = "SI") -> None:
         """
@@ -230,18 +244,10 @@ class NaturalPeriodAnalyzer:
         if stiffness.shape != (6, 6):
             raise ValueError(f"Stiffness matrix must be 6x6, got {stiffness.shape}")
         
+        if stiffness.dtype.kind not in "iuf" or not np.isfinite(stiffness).all():
+            raise ValueError("Stiffness matrix must contain finite real values")
         self.stiffness_matrix = stiffness * STIFFNESS_UNITS[units]
         logger.info(f"Set 6x6 stiffness matrix ({units} input, stored in SI)")
-        
-    def _build_mass_matrix(self) -> None:
-        """Build the diagonal 6x6 mass matrix m + ma in kg and kg m^2."""
-        if not self.vessel_properties:
-            raise ValueError("Vessel properties not set")
-        
-        props = self.vessel_properties
-        self._structural_mass = props.structural_si()
-        self._added_mass = props.added_si()
-        self.mass_matrix = np.diag(self._structural_mass + self._added_mass)
         
     def calculate_natural_periods(self, 
                                  include_coupling: bool = True,
@@ -263,9 +269,9 @@ class NaturalPeriodAnalyzer:
         
         if include_coupling:
             return self._calculate_coupled_periods(frequency_range)
-        return self._calculate_uncoupled_periods()
-    
-    def _calculate_uncoupled_periods(self) -> NaturalPeriods:
+        return self._calculate_uncoupled_periods(frequency_range)
+
+    def _calculate_uncoupled_periods(self, frequency_range) -> NaturalPeriods:
         """Calculate natural periods assuming no coupling between DOF."""
         periods = {}
         unstable_eigenvalues = []
@@ -278,6 +284,10 @@ class NaturalPeriodAnalyzer:
             )
             if k < 0:
                 unstable_eigenvalues.append(k / self.mass_matrix[i, i])
+            elif frequency_range is not None:
+                low, high = frequency_range
+                if not low <= 1 / periods[dof] <= high:
+                    periods[dof] = float("inf")
                 
         return NaturalPeriods(**periods, unstable_eigenvalues=tuple(unstable_eigenvalues))
     
@@ -294,8 +304,11 @@ class NaturalPeriodAnalyzer:
             # Symmetrise rounding-level skew before a repeated eigenvalue can
             # split into a complex pair. Material asymmetry keeps the general
             # solve below.
-            asymmetry = np.abs(stiffness - stiffness.T.conj()).max()
-            if 0 < asymmetry <= np.sqrt(np.finfo(float).eps) * np.abs(stiffness).max():
+            # Scale each pair by its own DOFs, including their different units.
+            diagonal = np.sqrt(np.abs(stiffness.diagonal()))
+            scale = np.outer(diagonal, diagonal)
+            skew = np.abs(stiffness - stiffness.T)
+            if np.any(skew) and np.all(skew <= np.sqrt(np.finfo(float).eps) * scale):
                 stiffness = (stiffness + stiffness.T.conj()) / 2
             if (
                 np.array_equal(stiffness, stiffness.T.conj())
@@ -345,10 +358,9 @@ class NaturalPeriodAnalyzer:
             periods = self._map_modes_to_dof(natural_frequencies, eigenvectors)
             return NaturalPeriods(**periods, unstable_eigenvalues=unstable_eigenvalues)
             
-        except np.linalg.LinAlgError:
-            logger.warning("Eigenvalue calculation failed, using uncoupled approximation")
-            return self._calculate_uncoupled_periods()
-    
+        except np.linalg.LinAlgError as exc:
+            raise ValueError("Failed to solve coupled natural periods") from exc
+
     def _map_modes_to_dof(self, 
                          frequencies: np.ndarray, 
                          eigenvectors: np.ndarray) -> Dict[str, float]:
@@ -406,7 +418,8 @@ class NaturalPeriodAnalyzer:
         Returns:
             Tuple of (frequencies in Hz, response_amplitudes). Each amplitude
             is |[K - omega^2 M]^-1_jj| for a unit force in DOF j, in m/N
-            (rad/(N m) for rotations); ``inf`` where K - omega^2 M is singular.
+            (rad/(N m) for rotations); ``inf`` for directions
+            participating in a singular mode.
         """
         if self.stiffness_matrix is None or self.mass_matrix is None:
             raise ValueError("Stiffness and mass matrices must be set")
@@ -437,12 +450,18 @@ class NaturalPeriodAnalyzer:
                     response[dof][i] = abs(inv_dynamic[j, j])
                     
             except np.linalg.LinAlgError:
-                # Singular K - omega^2 M: undamped resonance, the receptance
-                # is unbounded. The previous 1e6 was an invented finite
-                # amplitude (#4966).
-                for dof in dof_names:
-                    response[dof][i] = np.inf
-                    
+                # A unit load must be orthogonal to the left null space and
+                # its measured displacement independent of the right null space.
+                u, singular, vh = np.linalg.svd(dynamic_stiffness)
+                tol = len(singular) * np.finfo(singular.dtype).eps
+                rank = np.count_nonzero(singular > tol * singular[0])
+                unbounded = (np.linalg.norm(u[:, rank:], axis=1) > tol) | (
+                    np.linalg.norm(vh[rank:], axis=0) > tol
+                )
+                finite = (vh[:rank].T / singular[:rank]) @ u[:, :rank].T
+                for j, dof in enumerate(dof_names):
+                    response[dof][i] = np.inf if unbounded[j] else abs(finite[j, j])
+
         return frequencies, response
 
 

@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "23c7cb482844e3ad609694609356758c4e2f0f4b60fef50328e6a6c612cc3299",
     "changes.json": "39906a5220eeeaadfd6f9c8e2c9c92c14ee074a7c605b510dfb86385dc236783",
-    "index.html": "c57d1e2de8c8832fa3c6254a597fd37a607d672cdd269c5e1e81aa4aa3482d93",
+    "index.html": "742b1c9ad6b2c0c205965d6a9bae81b7d41b0380f10d7a4ec85933f4e76cd288",
     "results.json": "6ccd45a40ef6cc3fa15394e1fd07c60d268d7187e6e2ac8ed5ce4073b963e793"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -20,7 +20,7 @@
     "src/digitalmodel/riser_fatigue/__init__.py": "d92d7ae893836ef295b1668c368bc166c97628dab8e5afb7ebdfa39f4c5383db",
     "src/digitalmodel/riser_fatigue/touchdown.py": "c62ba24d32528fffb6df1624735503b877bc40aa12f864b92f926290bcbb335b",
     "src/digitalmodel/riser_fatigue/validation.py": "fe887a35be2542052d48f65d43379b7d78aadabc48261e2b5da57c715ec389b0",
-    "src/digitalmodel/riser_fatigue/workflow.py": "4782d7b9c825b970ae37f8afcb4577428c7f1fb3c19cf5bd03911942a948d660",
+    "src/digitalmodel/riser_fatigue/workflow.py": "189cb06dc55dc86fa32577babc67c80f4c7035f9d8e2b3948f40c0a97d380ee4",
     "tests/reporting/test_riser_fatigue_module_report.py": "3e9adddcbd76fe00c0a698488474c28107e9e719bf5857a10e219b8cecdcfef4",
     "tests/riser_fatigue/test_dff_below_one.py": "91dcf5ffe6489809f233927b9518549dc8ebea173b368e5271e4e3353f3ee8c1",
     "tests/riser_fatigue/test_touchdown.py": "3e422cd632095f5934819b71f9ca3b210d349ba77b4fb0aa1d3f4fd871f3e3f2"

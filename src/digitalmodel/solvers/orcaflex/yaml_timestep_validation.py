@@ -13,6 +13,10 @@ from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 MAXIMUM = "ImplicitVariableMaxTimeStep"
 MODE = "ImplicitUseVariableTimeStep"
 METHOD = "DynamicsSolutionMethod"
+CONSTANT = "ImplicitConstantTimeStep"
+EXPLICIT_STEPS = {"InnerTimeStep", "OuterTimeStep"}
+EXPLICIT_METHODS = {"Explicit", "Explicit time domain"}
+IMPLICIT_METHODS = {"Implicit", "Implicit time domain"}
 RELEVANT = {MAXIMUM, MODE, METHOD}
 # Path edge for a complex mapping key: its content is not an assignment in the
 # parent mapping, so it never inherits that mapping's section (issue 2090).
@@ -91,24 +95,39 @@ def _maximum_issue(value, method, mode, ambiguous, placement):
         return "error", f"{MAXIMUM} belongs in General, not this section"
     if ambiguous or placement == "unknown":
         return "warning", f"Unresolved or ambiguous General context for {MAXIMUM}"
-    if mode is False or method in {"Explicit time domain", "Frequency domain"}:
+    if mode is False or method in EXPLICIT_METHODS or method == "Frequency domain":
         return "error", f"{MAXIMUM} conflicts with preceding solution method or variable-step mode"
-    if mode is not True or method != "Implicit time domain":
+    if mode is not True or method not in IMPLICIT_METHODS:
         return "warning", f"Unresolved inherited context for {MAXIMUM}"
     return None
 
 
-def _mapping_issues(node, placement, ambiguous):
+def _mapping_issues(node, placement, ambiguous, *, initial_implicit=False):
     method, mode = None, None
     issues = []
     for key_node, value in node.value:
         key = _key(key_node)
-        if key in {"includefile", "BaseFile", "<<"}:
+        if key in {"includefile", "IncludeFile", "BaseFile", "<<"}:
+            initial_implicit = False
             method, mode = None, None
         elif key == METHOD:
             method = _key(value)
-        elif key == MODE:
-            mode = _boolean(value)
+            initial_implicit = False
+        elif key in EXPLICIT_STEPS or key in {CONSTANT, MODE}:
+            line = key_node.start_mark.line + 1
+            if key == CONSTANT and not _positive_number(value):
+                issues.append(("error", f"{key} must be a finite positive number", key, line))
+            # Orcina, Text data files. An assignment uses the method active
+            # at that line. A base or include can supply an unknown method.
+            if placement == "general" and (
+                method == "Frequency domain"
+                or (key in EXPLICIT_STEPS and (initial_implicit or method in IMPLICIT_METHODS))
+                or (key in {CONSTANT, MODE} and method in EXPLICIT_METHODS)
+                or (key == CONSTANT and mode is True)
+            ):
+                issues.append(("error", f"{key} conflicts with the active solution method", key, line))
+            if key == MODE:
+                mode = _boolean(value)
         elif key == MAXIMUM:
             issue = _maximum_issue(value, method, mode, ambiguous, placement)
             if issue:
@@ -268,7 +287,11 @@ def inspect_source(raw_text, sections, invalid_properties, *, strict_profile=Fal
         if path and path[0] in sections and placement != "general" and KEY_EDGE not in path:
             placement = "wrong"
         ambiguous = _ambiguous(node, counts) or duplicate_general
-        issues.extend(_mapping_issues(node, placement, ambiguous))
+        initial_implicit = placement == "general" and not duplicate_general and not any(
+            _key(key) in {"BaseFile", "IncludeFile", "includefile", "<<"}
+            for key, _ in root.value
+        )
+        issues.extend(_mapping_issues(node, placement, ambiguous, initial_implicit=initial_implicit))
     if failure:
         issues.append(("error", failure, "", None))
     return issues, failure is not None or profile_failure

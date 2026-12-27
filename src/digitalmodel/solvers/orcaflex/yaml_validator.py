@@ -272,7 +272,14 @@ class OrcaFlexYAMLValidator:
                 file=filename, prop="PyModels",
             )
 
-        if self.target_orcaflex_version is not None:
+        self._check_include_paths(data, result, path)
+        if isinstance(data, dict) and "Turbines" in data and not (
+            isinstance(data["Turbines"], list)
+            and all(isinstance(t, dict) for t in data["Turbines"])
+        ):
+            result.add(Severity.ERROR, "Turbines must be a list of records",
+                       file=filename, prop="Turbines")
+        elif self.target_orcaflex_version is not None:
             issue = turbine_version_issue(raw_text, self.target_orcaflex_version, data)
             if issue is not None:
                 result.add(Severity(issue[0]), issue[1], file=filename, prop="Turbines")
@@ -283,7 +290,7 @@ class OrcaFlexYAMLValidator:
         if fmt == "flat":
             self._validate_flat_format(data, result, filename)
         elif fmt == "include-based":
-            self._validate_include_format(data, result, filename, base_dir=path.parent)
+            self._validate_include_format(data, result, filename)
         elif fmt == "hybrid":
             result.add(
                 Severity.ERROR,
@@ -292,7 +299,7 @@ class OrcaFlexYAMLValidator:
                 file=filename,
             )
             # Still validate individual items for more diagnostics
-            self._validate_include_format(data, result, filename, base_dir=path.parent)
+            self._validate_include_format(data, result, filename)
         elif fmt == "fragment":
             self._validate_fragment(data, result, filename)
         else:
@@ -391,6 +398,19 @@ class OrcaFlexYAMLValidator:
                 file=filename, property=key,
             ))
 
+        # Keep native numeric names, but never insert a collection into a reference set.
+        for section in ("LineTypes", "Lines", "VesselTypes", "Vessels", "6DBuoys", "3DBuoys"):
+            items = data.get(section)
+            if isinstance(items, list):
+                for idx, item in enumerate(items):
+                    if isinstance(item, dict) and "Name" in item and (
+                        not isinstance(item["Name"], (str, int, float))
+                        or isinstance(item["Name"], bool) or not str(item["Name"]).strip()
+                    ):
+                        result.add(Severity.ERROR, f"{section}[{idx}] needs a scalar Name",
+                                   file=filename, prop="Name")
+                        return
+
         if "Environment" in data and isinstance(data["Environment"], dict):
             self._validate_environment(data["Environment"], result, filename)
 
@@ -426,8 +446,24 @@ class OrcaFlexYAMLValidator:
     # Include-based format validation
     # ------------------------------------------------------------------
 
+    def _check_include_paths(self, data: Any, result: ValidationResult, path: Path) -> None:
+        """Check native nested directives and repository include lists."""
+        if isinstance(data, list):
+            for item in data:
+                self._check_include_paths(item, result, path)
+        elif isinstance(data, dict):
+            for key, value in data.items():
+                if key not in ("IncludeFile", "includefile"):
+                    self._check_include_paths(value, result, path)
+                elif not isinstance(value, str) or not value.strip():
+                    result.add(Severity.ERROR, f"{key} needs a nonblank file path",
+                               file=path.name, prop=key)
+                elif not (path.parent / value).is_file():
+                    result.add(Severity.ERROR, f"Include file not found: {value!r}",
+                               file=path.name, prop=key)
+
     def _validate_include_format(
-        self, data: list, result: ValidationResult, filename: str, *, base_dir: Path | None = None,
+        self, data: list, result: ValidationResult, filename: str,
     ) -> None:
         """Validate include-based format (list of includefile entries)."""
         for idx, item in enumerate(data):
@@ -448,25 +484,6 @@ class OrcaFlexYAMLValidator:
                 )
                 continue
 
-            include_path = item["includefile"]
-            if not isinstance(include_path, str):
-                result.add(
-                    Severity.ERROR,
-                    f"includefile value must be a string, got {type(include_path).__name__}",
-                    file=filename,
-                )
-                continue
-
-            # Check that the referenced file exists (relative to base_dir)
-            if base_dir is not None:
-                resolved = base_dir / include_path
-                if not resolved.exists():
-                    result.add(
-                        Severity.ERROR,
-                        f"Include file not found: '{include_path}' (resolved: {resolved})",
-                        file=filename, prop="includefile",
-                    )
-
     # ------------------------------------------------------------------
     # Fragment validation (modular files without section wrappers)
     # ------------------------------------------------------------------
@@ -483,6 +500,8 @@ class OrcaFlexYAMLValidator:
         """Validate a fragment file (bare properties, not wrapped in a section)."""
         self._check_invalid_properties_recursive(data, result, filename)
         _check_water_depth(data, result, filename)
+        if "StageDuration" in data:
+            self._validate_stage_durations(data["StageDuration"], result, filename)
 
         # Check for wave properties at top level (valid only inside WaveTrains list)
         for prop in WAVE_TRAIN_ONLY_PROPERTIES:
@@ -556,24 +575,19 @@ class OrcaFlexYAMLValidator:
         """Validate General section properties."""
         self._check_invalid_properties(gen, result, filename)
 
-        # StageDuration should be a list of positive numbers
         if "StageDuration" in gen:
-            sd = gen["StageDuration"]
-            if isinstance(sd, list):
-                for idx, val in enumerate(sd):
-                    if isinstance(val, (int, float)) and val < 0:
-                        result.add(
-                            Severity.WARNING,
-                            f"StageDuration[{idx}] is negative ({val}). "
-                            f"OrcaFlex expects positive values.",
-                            file=filename, prop="StageDuration",
-                        )
-            elif sd is not None:
-                result.add(
-                    Severity.WARNING,
-                    f"StageDuration should be a list, got {type(sd).__name__}",
-                    file=filename, prop="StageDuration",
-                )
+            self._validate_stage_durations(gen["StageDuration"], result, filename)
+
+    def _validate_stage_durations(self, durations, result, filename):
+        if not isinstance(durations, list) or not durations:
+            result.add(Severity.ERROR, "StageDuration must be a nonempty list",
+                       file=filename, prop="StageDuration")
+            return
+        for idx, value in enumerate(durations):
+            try:
+                positive(f"StageDuration[{idx}]", value)
+            except (TypeError, ValueError) as exc:
+                result.add(Severity.ERROR, str(exc), file=filename, prop="StageDuration")
 
     def _validate_wave_trains(self, wave_trains: Any, result: ValidationResult, filename: str) -> None:
         """Validate WaveTrains structure."""
@@ -739,15 +753,8 @@ class OrcaFlexYAMLValidator:
             )
             return
 
-        # Collect known object names for connection validation
-        known_objects: set[str] = set()
-        for section in ("Vessels", "6DBuoys", "3DBuoys"):
-            sec = data.get(section)
-            if isinstance(sec, list):
-                for item in sec:
-                    if isinstance(item, dict) and "Name" in item:
-                        known_objects.add(item["Name"])
-
+        # Mappings preserve the assignment order of local sections.
+        forward = "LineTypes" in data and list(data).index("Lines") < list(data).index("LineTypes")
         known_line_types: set[str] = set()
         lt_section = data.get("LineTypes")
         if isinstance(lt_section, list):
@@ -782,7 +789,11 @@ class OrcaFlexYAMLValidator:
 
                 if known_line_types:
                     for name in lt_names:
-                        if name not in known_line_types:
+                        if forward and name in known_line_types:
+                            result.add(Severity.ERROR,
+                                       f"Lines[{idx}] references LineType {name!r} before its definition",
+                                       file=filename, prop="LineType")
+                        elif name not in known_line_types:
                             result.add(
                                 Severity.WARNING,
                                 f"Lines[{idx}] references LineType '{name}' which is not defined in this file",

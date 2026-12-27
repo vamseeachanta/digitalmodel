@@ -387,7 +387,7 @@ class TestEdgeCases:
         result = validator.validate_file(path)
         assert result.valid
 
-    def test_negative_stage_duration_warns(self, validator, tmp_yaml):
+    def test_negative_stage_duration_is_invalid(self, validator, tmp_yaml):
         path = tmp_yaml("""\
             General:
               StageDuration:
@@ -395,7 +395,7 @@ class TestEdgeCases:
                 - 100
         """)
         result = validator.validate_file(path)
-        assert any("negative" in i.message.lower() for i in result.warnings)
+        assert any("StageDuration[0]" in i.message for i in result.errors)
 
     def test_water_depth_non_numeric(self, validator, tmp_yaml):
         path = tmp_yaml("""\
@@ -554,3 +554,47 @@ class TestValidationResultAPI:
         assert "[ERROR]" in s
         assert "test.yml" in s
         assert "Foo" in s
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("text, prop", [
+    ("General: {ImplicitConstantTimeStep: 0}", "ImplicitConstantTimeStep"),
+    ("General: {ImplicitConstantTimeStep: .inf}", "ImplicitConstantTimeStep"),
+    ("General: {ImplicitConstantTimeStep: true}", "ImplicitConstantTimeStep"),
+    *[(f"General: {{StageDuration: [10, {value}]}}", "StageDuration")
+      for value in (".nan", "bad", "true", "0", "-20")],
+    ("StageDuration: [10, 0]", "StageDuration"),
+    ("General: {InnerTimeStep: 0.01, DynamicsSolutionMethod: Explicit}", "InnerTimeStep"),
+    ("General: {DynamicsSolutionMethod: Explicit, ImplicitUseVariableTimeStep: No}",
+     "ImplicitUseVariableTimeStep"),
+    ("General: {ImplicitUseVariableTimeStep: Yes, ImplicitConstantTimeStep: 0.1}",
+     "ImplicitConstantTimeStep"),
+    ("General: {DynamicsSolutionMethod: Explicit time domain, ImplicitConstantTimeStep: 0.1}",
+     "ImplicitConstantTimeStep"),
+    ("Lines: [{Name: L, LineType: [Chain], Length: [100]}]\nLineTypes: [{Name: Chain}]",
+     "LineType"),
+    ("VesselTypes: [{Name: Hull, IncludeFile: missing.yml}]", "IncludeFile"),
+    ('- includefile: ""', "includefile"),
+    ("- includefile: .", "includefile"),
+    ("LineTypes: [{Name: [chain]}]\nLines: [{Name: L, LineType: [chain]}]", "Name"),
+    ("VesselTypes: [{Name: {}}]\nVessels: [{Name: V}]", "Name"),
+    ("6DBuoys: [{Name: []}]\nLines: []", "Name"),
+    ("Turbines: true", "Turbines"),
+])
+def test_invalid_model_has_property_error(tmp_yaml, strict, text, prop):
+    result = validate_orcaflex_yaml(
+        tmp_yaml(text), strict_profile=strict, target_orcaflex_version="12.0"
+    )
+    assert not result.valid
+    assert any(issue.property == prop for issue in result.errors)
+
+
+def test_active_method_local_type_and_nested_file(tmp_path, tmp_yaml):
+    (tmp_path / "hull.yml").write_text("Draughts: []\n", encoding="utf-8")
+    path = tmp_yaml("""\
+        General: {DynamicsSolutionMethod: Explicit, InnerTimeStep: 0.01}
+        VesselTypes: [{Name: Hull, IncludeFile: hull.yml}]
+        LineTypes: [{Name: Chain}]
+        Lines: [{Name: L, LineType: [Chain], Length: [100]}]
+    """)
+    assert validate_orcaflex_yaml(path, strict_profile=True).valid

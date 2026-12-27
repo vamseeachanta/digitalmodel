@@ -70,3 +70,114 @@ def test_material_asymmetry_still_has_no_real_squared_frequency():
     stiffness[0, 1], stiffness[1, 0] = 1.0, -1.0
     with pytest.raises(ValueError, match="Complex eigenvalues"):
         periods(stiffness)
+
+
+@pytest.fixture
+def vessel():
+    analyzer = NaturalPeriodAnalyzer()
+    analyzer.set_vessel_properties(
+        VesselMassProperties(10000, 1e6, 1e7, 1e7, added_mass_factor=1)
+    )
+    analyzer.set_stiffness_matrix(np.diag([25000, 30000, 2e6, 1e8, 2e9, 5e7]))
+    return analyzer
+
+
+def test_missing_coupling_cannot_pass_as_diagonal(vessel):
+    stiffness = vessel.stiffness_matrix.copy()
+    stiffness[0, 1] = stiffness[1, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        vessel.set_stiffness_matrix(stiffness)
+
+
+def test_failed_eigensolve_cannot_pass_as_diagonal(vessel, monkeypatch):
+    def failed(*args):
+        raise np.linalg.LinAlgError("no convergence")
+
+    monkeypatch.setattr(
+        "digitalmodel.solvers.orcaflex.mooring_analysis.natural_periods.eigh", failed
+    )
+    with pytest.raises(ValueError, match="coupled"):
+        vessel.calculate_natural_periods()
+
+
+def test_pitch_stiffness_cannot_hide_complex_horizontal_modes(vessel):
+    vessel.set_vessel_properties(
+        VesselMassProperties(100000, 1e7, 1e9, 1e9, added_mass_factor=1)
+    )
+    stiffness = np.diag([250000, 250000, 2e7, 1e9, 2e11, 5e9])
+    stiffness[0, 1], stiffness[1, 0] = 1000, -1000
+    vessel.set_stiffness_matrix(stiffness)
+    with pytest.raises(ValueError, match="Complex eigenvalues"):
+        vessel.calculate_natural_periods()
+
+
+@pytest.mark.parametrize("axis", ["cog_x", "cog_y", "cog_z"])
+def test_diagonal_mass_requires_common_reference(vessel, axis):
+    with pytest.raises(ValueError, match=axis):
+        vessel.set_vessel_properties(
+            VesselMassProperties(10000, 1e6, 1e7, 1e7, added_mass_factor=1, **{axis: 20})
+        )
+
+
+@pytest.mark.parametrize("changes", [
+    {"mass": 0}, {"mass": True}, {"inertia_zz": -1}, {"inertia_xx": np.inf},
+    {"added_mass": [-2000] + [0] * 5}, {"added_mass": [True] + [0] * 5},
+    {"added_mass": [np.nan] + [0] * 5}, {"added_mass_factor": True, "added_mass": None},
+])
+def test_mass_terms_checked_before_assembly(vessel, changes):
+    terms = dict(mass=10000, inertia_xx=1e6, inertia_yy=1e7, inertia_zz=1e7,
+                 added_mass=[10000] * 6)
+    with pytest.raises(ValueError, match="mass|inertia"):
+        vessel.set_vessel_properties(VesselMassProperties(**(terms | changes)))
+
+
+@pytest.mark.parametrize("coupled", [False, True])
+def test_static_compliance_orthogonal_to_free_modes(vessel, coupled):
+    stiffness = vessel.stiffness_matrix.copy()
+    stiffness[5, 5] = 0
+    if coupled:
+        stiffness[1:3, 1:3] = 30000  # free differential sway/heave mode
+    vessel.set_stiffness_matrix(stiffness)
+    _, response = vessel.calculate_frequency_response((0, 0), 1)
+    assert response["surge"][0] == pytest.approx(1 / 25000)
+    assert np.isinf(response["yaw"][0])
+    if coupled:
+        assert np.isinf(response["sway"][0]) and np.isinf(response["heave"][0])
+
+
+def test_range_check_requires_known_vessel_type():
+    from digitalmodel.solvers.orcaflex.mooring_analysis.natural_periods import NaturalPeriods
+
+    result = NaturalPeriods(280, 150, 12, 15, 12, 100)
+    assert not result.validate_ranges("lngc")["surge"]  # 280 > 250 s
+    for value in (None, "", "other"):
+        with pytest.raises(ValueError, match="vessel_type"):
+            result.validate_ranges(value)
+    with pytest.raises(ValueError, match="vessel_type"):
+        result.validate_ranges()
+
+
+def test_uncoupled_frequency_band_matches_coupled(vessel):
+    band = (0.05, 0.1)
+    result = vessel.calculate_natural_periods(False, band)
+    assert np.isinf(result.surge)
+    assert result.heave == pytest.approx(2 * np.pi * np.sqrt(1e7 / 2e6))
+    assert result.to_dict() == pytest.approx(vessel.calculate_natural_periods(True, band).to_dict())
+
+
+def test_failed_mass_update_retains_consistent_periods(vessel):
+    with pytest.raises(ValueError, match="added_mass_factor"):
+        vessel.set_vessel_properties(
+            VesselMassProperties(20000, 1e6, 1e7, 1e7, added_mass_factor="1.2")
+        )
+    for coupled in (True, False):
+        assert vessel.calculate_natural_periods(coupled).surge == pytest.approx(
+            2 * np.pi * np.sqrt(1e7 / 25000)
+        )
+    vessel.set_vessel_properties(
+        VesselMassProperties(20000, 1e6, 1e7, 1e7, added_mass_factor=1.2)
+    )
+    for coupled in (True, False):
+        assert vessel.calculate_natural_periods(coupled).surge == pytest.approx(
+            2 * np.pi * np.sqrt(24e6 / 25000)
+        )

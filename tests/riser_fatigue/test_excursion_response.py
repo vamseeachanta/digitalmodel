@@ -287,6 +287,9 @@ def test_malformed_atlas_structure_raises_value_error():
         screen(section=(0.25, 0.02, 2.07e11))
     with pytest.raises(ValueError):
         screen(atlas=good.grid)
+    good.grid = None
+    with pytest.raises(ValueError, match="grid"):
+        screen()
     atlas = _atlas({"a": layout(2.0), "b": layout(2.4)})
     atlas.grid.loc[1, "module_length_m"] = float("nan")
     with pytest.raises(ValueError):
@@ -318,3 +321,18 @@ def test_numpy_integer_shared_inputs_screen_the_atlas():
         {"a": {k: np.int64(30) for k in CLEAR}})
     assert result.candidates[0].rank == 1
     assert result.candidates[0].objective_MPa == _screen({"a": layout(2.0)}).candidates[0].objective_MPa
+
+
+@pytest.mark.parametrize("column", ["case_id", "net_buoyancy_per_module_N"])
+@pytest.mark.parametrize("first", [True, False])
+def test_duplicate_atlas_column_refused_before_ranking(column, first):
+    atlas = _atlas({"a": layout(2.0), "weak": layout(1.55)})
+    other = atlas.grid[[column]].copy()
+    if column != "case_id":
+        other.loc[0, column] = layout(1.0).net_buoyancy_per_module_N
+    atlas.grid = pd.concat([other, atlas.grid] if first else [atlas.grid, other], axis=1)
+    with pytest.raises(ValueError, match="duplicate"):
+        screen_buoyancy_atlas(
+            atlas, RISER, OFFSETS, SECTION, 5.0, 50.0,
+            ConstraintLimits(1e8, 1.0, 0.0, 10.0, "s"), "s", {"a": CLEAR, "weak": CLEAR},
+        )
