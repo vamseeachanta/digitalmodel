@@ -1,0 +1,12 @@
+[
+  {
+    "change": "Initial module report for field_development/rig_capability.py: public API review, the stage 1 required capability, the hard-gate screen and the weighted fit score of the four bundled rig classes for two synthetic well programmes, all worked by hand. Code change: walk speed, well-design values and scoring weights are now checked (F1 to F3); before, a NaN walk speed scored full pad mobility, a negative mud pressure made a gate every rig passed and a NaN weight gave a NaN fit score. No published value changes for finite, in-range inputs; four open findings are recorded.",
+    "date": "2026-12-27",
+    "revision": "A"
+  },
+  {
+    "change": "Fixes F4: an unknown class key in source (for example the misspelt hp_flexrg) gave a rig with no capability values and no warning, which failed every numeric gate at 0. resolve_rig now raises ValueError naming the key and the four known keys; a candidate without source is still built from its overrides. Results for the bundled classes are unchanged; three findings remain open.",
+    "date": "2026-12-27",
+    "revision": "B"
+  }
+]
