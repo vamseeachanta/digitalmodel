@@ -1,0 +1,9 @@
+{
+  "name": "timeseries_summary",
+  "need": "Use this when one or more results CSVs need a checked summary of each time history and the governing case.",
+  "replaces": "Repeated per-channel CSV processing, manual quality checks, peak and rainflow calculations, and case comparisons.",
+  "input": "One UTF-8 CSV per case with a numeric time column and matching numeric responses in consistent units. Select columns, nominal step and start time as needed.",
+  "output": "JSON on stdout with observed extremes and times, mean, population standard deviation, Rayleigh MPM or reason unavailable, ASTM E1049-85 section 5.4.4 cycles, quality flags and per-channel envelopes. Gaps and invalid inputs fail without JSON.",
+  "example": "python scripts/reusable/timeseries_summary.py --time t --column Cl docs/domains/cfd/runs/vs-01-cylinder-re100/results/history_coarse.csv docs/domains/cfd/runs/vs-01-cylinder-re100/results/history_fine.csv",
+  "minutes_saved_per_use": 15
+}

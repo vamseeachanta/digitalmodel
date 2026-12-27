@@ -5,7 +5,7 @@ whose converted copy is held in docs/domains/orcaflex/examples/modular/B01.
 Every catalogue number is read back from those files through SOURCE_FIELDS.
 
 Hand check (closed form, not a solver result), main tube per metre:
-steel 7850 x pi/4 (0.65^2 - 0.60^2) = 385.33 kg/m (B01 slip joint 0.385 te/m);
+steel 7850 x pi/4 (0.65^2 - 0.60^2) = 385.34 kg/m (B01 slip joint 0.385 te/m);
 mud 2200 x pi/4 x 0.60^2 = 622.04 kg/m; displaced 1025 x pi/4 x 0.65^2 = 340.13 kg/m;
 effective 667.24 kg/m.
 """
@@ -46,7 +46,7 @@ def test_effective_weight_hand_check():
     row = drs.stackup_row(ROW)
     w = drs.effective_mass_per_length(row)
     assert w["main_tube"]["steel_kg_m"] == pytest.approx(7850 * math.pi / 4 * (0.65**2 - 0.6**2))
-    assert w["main_tube"]["steel_kg_m"] == pytest.approx(385.33, abs=0.01)
+    assert w["main_tube"]["steel_kg_m"] == pytest.approx(385.34, abs=0.01)
     assert w["main_tube"]["effective_kg_m"] == pytest.approx(667.24, abs=0.01)
     ck = 7850 * math.pi / 4 * (0.1651**2 - 0.1143**2) + 2200 * math.pi / 4 * 0.1143**2 \
         - 1025 * math.pi / 4 * 0.1651**2
