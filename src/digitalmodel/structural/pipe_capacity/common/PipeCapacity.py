@@ -16,6 +16,7 @@ from digitalmodel.structural.pipe_capacity.api_std_2rd import (
     resolve_pressure_value,
 )
 from digitalmodel.structural.pipe_capacity.api_tr_5c3 import APITR5C3Citations
+from digitalmodel.common import validate
 from digitalmodel.units import Q_
 from digitalmodel.well.tubulars.casing import collapse_pressure
 from digitalmodel.infrastructure.utils.update_deep import update_deep_dictionary
@@ -36,6 +37,8 @@ class PressureResults:
         self, minimum_thickness, pipe_flag, pressure, specification_code, thickness,
         load_condition, custom_tag,
     ):
+        minimum_thickness = validate.non_negative("minimum_thickness", minimum_thickness)
+        pressure = validate.finite("Design_WT_Max_Pressure", pressure)
         result = self.cfg.setdefault(self._result_key(), {}).setdefault(
             pipe_flag, {}).setdefault(load_condition, {}).setdefault(specification_code, {})
         # Envelope repeated checks only within this evaluation, never a previous sweep.
@@ -50,6 +53,21 @@ class PressureResults:
         result.setdefault("Design_WT_Max_Pressure", {})[custom_tag] = pressure
         result.setdefault("minimum_thickness", {})[custom_tag] = minimum_thickness
 
+    def _check_demands(self, pipe_flag, load_condition_index):
+        """Refuse a missing or invalid pressure demand before any search.
+
+        Accepted domain: a real, finite, nonnegative number (no Booleans, NaN,
+        None, text, complex or time values), or a fluid-column mapping that
+        resolves to one.
+        """
+        design = self.cfg["Design"][load_condition_index]
+        for key in ("InternalPressure", "ExternalPressure"):
+            value = design[key][pipe_flag]
+            name = f"Design[{load_condition_index}].{key}.{pipe_flag}"
+            if isinstance(value, dict):
+                value = resolve_pressure_value(value)
+            validate.non_negative(name, value)
+
     def api_std_2rd_k(self, pipe_flag, specification_code, load_condition):
         """Burst factor k of API STD 2RD for this pipe, with no silent choice.
 
@@ -63,19 +81,28 @@ class PressureResults:
         factors = self.cfg["DesignFactors"][specification_code][load_condition]
         table = factors["k"]
         named = factors.get("k_basis")
+        # Every k, selected or not, is a real, finite number in (0, 1] (no
+        # Booleans, NaN, None, text, complex or time values), as the standalone
+        # APISTD2RDBurst requires.
+        label = f"DesignFactors.{specification_code}.{load_condition}.k"
         if not isinstance(table, dict):
-            k, row, basis = float(table), None, "single k given"
-        elif named is not None:
-            if named not in table:
-                raise ValueError(
-                    f"DesignFactors.{specification_code}.{load_condition}.k_basis "
-                    f"{named!r} is not a row of k; rows: {sorted(table)}"
-                )
-            k, row, basis = float(table[named]), named, "k_basis names the row"
+            k, row, basis = (validate.in_range(label, table, 0, 1, low_inclusive=False),
+                             None, "single k given")
         else:
-            k = min(float(v) for v in table.values())
-            row = ", ".join(sorted(name for name, v in table.items() if float(v) == k))
-            basis = "k_basis not given: the lowest k governs (lower burst capacity)"
+            if not table:
+                raise ValueError(f"{label} table is empty")
+            table = {name: validate.in_range(f"{label}[{name!r}]", value, 0, 1, low_inclusive=False)
+                     for name, value in table.items()}
+            if named is not None:
+                if named not in table:
+                    raise ValueError(
+                        f"{label}_basis {named!r} is not a row of k; rows: {sorted(table)}"
+                    )
+                k, row, basis = table[named], named, "k_basis names the row"
+            else:
+                k = min(table.values())
+                row = ", ".join(sorted(name for name, v in table.items() if v == k))
+                basis = "k_basis not given: the lowest k governs (lower burst capacity)"
         update_deep_dictionary(
             self.cfg,
             {self._result_key(): {pipe_flag: {load_condition: {specification_code: {
@@ -131,6 +158,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                     )
 
     def internal_pressure(self, pipe_flag, specification_code, load_condition_index):
+        self._check_demands(pipe_flag, load_condition_index)
         remaining = self._assessed_wall(pipe_flag)
         thickness = self.cfg[pipe_flag]["Geometry"]["Design_WT"]
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
@@ -172,6 +200,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
         )
 
     def collapse_propagation(self, pipe_flag, specification_code, load_condition_index):
+        self._check_demands(pipe_flag, load_condition_index)
         remaining = self._assessed_wall(pipe_flag)
         thickness = self.cfg[pipe_flag]["Geometry"]["Design_WT"]
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
@@ -213,6 +242,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
         )
 
     def external_pressure(self, pipe_flag, specification_code, load_condition_index):
+        self._check_demands(pipe_flag, load_condition_index)
         remaining = self._assessed_wall(pipe_flag)
         thickness = self.cfg[pipe_flag]["Geometry"]["Design_WT"]
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
@@ -708,9 +738,15 @@ class VonMises_Pipe:
         self.P_o = self.loads["ExternalPressure"][pipe_flag]
         self.P_i = self.loads["InternalPressure"][pipe_flag]
 
-        self.section_properties = self.cfg.get("equivalent_pipe", getattr(self.cfg, "equivalent_pipe", {}))[
-            "section_properties"
-        ]["pipe"]
+        # The assessed pipe's own section and strength. The concentric
+        # equivalent section holds only mass and stiffness, not SMYS.
+        own = self.cfg[pipe_flag].get("section_properties", {}).get("pipe")
+        if own is None and self.cfg.get("Inner_Pipe") is None:
+            own = self.cfg.get("equivalent_pipe", getattr(self.cfg, "equivalent_pipe", {}))[
+                "section_properties"]["pipe"]
+        if own is None:
+            raise ValueError(f"{pipe_flag} section_properties are required for the von Mises check")
+        self.section_properties = own
 
         self.M = self.loads["BendingMoment"] * 8.850746 * 1000
         # Closed-end equilibrium: T_wall = T_eff + P_i*A_i - P_o*A_o, all in lbf
@@ -727,6 +763,12 @@ class VonMises_Pipe:
             raise (
                 "Set Axial force or Effective tension to None to proceed with calculation"
             )
+
+    def _smys(self):
+        """SMYS of the assessed pipe: real, finite and positive."""
+        if "SMYS" not in self.section_properties:
+            raise ValueError(f"{self.pipe_flag} section_properties carry no SMYS")
+        return validate.positive(f"{self.pipe_flag} SMYS", self.section_properties["SMYS"])
 
     def _wall_tension(self):
         """Wall tension (lbf) at the current trial pressure and bore.
@@ -804,7 +846,7 @@ class VonMises_Pipe:
 
         x = (
             self.loads["allowable_stress_to_yield_ratio"]
-            * self.section_properties["SMYS"]
+            * self._smys()
         )
         if sigma[0] <= x:
             # The required wall is at or below the thinnest trial. Return the floor
@@ -861,7 +903,7 @@ class VonMises_Pipe:
     def get_burst_pressure(self, t=None):
         """Upper von Mises crossing above balanced pressure, in psi."""
         original = self.P_i, self.t, self.D_i
-        limit = self.loads["allowable_stress_to_yield_ratio"] * self.section_properties["SMYS"]
+        limit = self.loads["allowable_stress_to_yield_ratio"] * self._smys()
         if not is_finite_real(limit) or limit <= 0:
             raise ValueError("allowable stress must be finite and positive")
         try:

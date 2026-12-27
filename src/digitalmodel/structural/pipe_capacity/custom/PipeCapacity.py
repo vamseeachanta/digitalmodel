@@ -366,6 +366,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                     )
 
     def internal_pressure(self, pipe_flag, specification_code, load_condition_index):
+        self._check_demands(pipe_flag, load_condition_index)
         remaining = self._assessed_wall(pipe_flag)
         thickness = self.cfg[pipe_flag]["Geometry"]["Design_WT"]
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
@@ -407,6 +408,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
         )
 
     def collapse_propagation(self, pipe_flag, specification_code, load_condition_index):
+        self._check_demands(pipe_flag, load_condition_index)
         remaining = self._assessed_wall(pipe_flag)
         thickness = self.cfg[pipe_flag]["Geometry"]["Design_WT"]
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
@@ -448,6 +450,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
         )
 
     def external_pressure(self, pipe_flag, specification_code, load_condition_index):
+        self._check_demands(pipe_flag, load_condition_index)
         remaining = self._assessed_wall(pipe_flag)
         thickness = self.cfg[pipe_flag]["Geometry"]["Design_WT"]
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][

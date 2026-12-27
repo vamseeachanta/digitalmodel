@@ -258,3 +258,71 @@ def test_default_riser_factor():
     PipeComponents().evaluate_pipe_capacity(cfg)
     pressure = cfg["Result"][PIPE][LOAD][code]["Design_WT_Max_Pressure"][NOMINAL]
     assert pressure == pytest.approx(.9 * .67 * 142000 * .375 / 11.625)
+
+
+def test_concentric_16q():
+    # Each pipe uses its own SMYS: closed end, no tension or moment, von Mises at
+    # 0.8 x 65 ksi gives 3877.869 psi (12 x 0.375 in) and 5231.143 psi (6 x 0.25 in).
+    code = "API RP 16Q-2017"
+    cfg = config(code, 1000)
+    cfg["Inner_Pipe"] = deepcopy(cfg[PIPE])
+    cfg["Inner_Pipe"]["Geometry"].update(Nominal_OD=6, Nominal_ID=5.5, Design_WT=.25)
+    case = cfg["Design"][0]
+    for key in ("Load Condition", "InternalPressure", "ExternalPressure", "InternalFluid",
+                "ExternalFluid"):
+        case[key]["Inner_Pipe"] = case[key][PIPE]
+    case["Code"][0]["Inner_Pipe"] = code
+    case["Material"]["temperature_derating"]["Inner_Pipe"] = {code: 1}
+    PipeComponents().evaluate_pipe_capacity(cfg)
+    pressure = {flag: cfg["Result"][flag][LOAD][code]["Design_WT_Max_Pressure"][NOMINAL]
+                for flag in (PIPE, "Inner_Pipe")}
+    assert pressure == pytest.approx({PIPE: 3877.869, "Inner_Pipe": 5231.143}, abs=.001)
+
+
+@pytest.mark.parametrize("factor", [True, np.bool_(True), 0, -.4, 1.1, math.nan, math.inf, None,
+                                    "0.4", np.timedelta64(1, "s"), .4j])
+@pytest.mark.parametrize("table", [True, False])
+def test_selected_k_domain(factor, table):
+    code = "API STD 2RD-2013"
+    cfg = config(code, 2300)
+    k = {"API 5L": .45, "API 5CT": factor} if table else factor
+    cfg["DesignFactors"][code][LOAD] = {"Fd": .6, "k": k}
+    if table:
+        cfg["DesignFactors"][code][LOAD]["k_basis"] = "API 5L"  # an unselected row is checked too
+    with pytest.raises((ValueError, TypeError)):
+        common.PipeCapacity(cfg).internal_pressure_specification_code_based_evaluation(
+            0, PIPE, code, .375)
+    assert "Result" not in cfg
+
+
+def test_selected_k_numpy():
+    code = "API STD 2RD-2013"
+    cfg = config(code, 2300)
+    cfg["DesignFactors"][code][LOAD] = {"Fd": .6, "k": {"API 5L": np.float32(.45), "API 5CT": .4}}
+    _, pressure = common.PipeCapacity(cfg).internal_pressure_specification_code_based_evaluation(
+        0, PIPE, code, .375)
+    assert pressure == pytest.approx(.6 * .4 * 142000 * math.log(12 / 11.25))
+
+
+@pytest.mark.parametrize("module", [common, custom])
+@pytest.mark.parametrize("demand", [math.nan, None, True, -1000, "1000", np.timedelta64(1, "s")])
+@pytest.mark.parametrize("code", ["API RP 16Q-2017", "30 CFR Part 250", "API STD 2RD-2013"])
+def test_invalid_demand(module, demand, code):
+    cfg = config(code, 1000)
+    cfg["DesignFactors"][code][LOAD] = {"Fd": .72, "k": .45}
+    cfg["Design"].insert(0, deepcopy(cfg["Design"][0]))
+    cfg["Design"][0]["InternalPressure"][PIPE] = demand  # first case missing, second valid
+    CommonSizing(cfg).evaluate_pipe_system_properties()
+    with pytest.raises((ValueError, TypeError), match="InternalPressure"):
+        module.PipeCapacity(cfg).evaluate_pipe_wall()
+    assert PIPE not in cfg.get("Result", {})
+
+
+@pytest.mark.parametrize("module", [common, custom])
+def test_numpy_demand(module):
+    cfg = config("30 CFR Part 250", np.int32(1000))
+    cfg["DesignFactors"]["30 CFR Part 250"][LOAD] = {"Fd": .72}
+    CommonSizing(cfg).evaluate_pipe_system_properties()
+    module.PipeCapacity(cfg).evaluate_pipe_wall()
+    result = cfg["Result"][PIPE][LOAD]["30 CFR Part 250"]
+    assert result["minimum_thickness"][NOMINAL] == pytest.approx(1000 * 12 / 2 / (65000 * .72))
