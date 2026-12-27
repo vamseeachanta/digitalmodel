@@ -1,1 +1,1 @@
-- `drilling_riser.tool_passage_check` compares the radial clearance of a tool with a caller-stated required clearance and returns the margin and a verdict (F11, drilling_riser report revision V, #7102).
+- `drilling_riser.tool_passage_check` compares the radial clearance of a tool with a caller-stated required clearance (no default) and returns the margin and a verdict, passing at a margin of 0 or more (F11, drilling_riser report revision V, #7102).
