@@ -511,7 +511,14 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     never passes. An overturned case fails with bearing_utilisation_factored
     inf. A case with ``torsion_knm`` also fails status_factored when its
     torsion_sliding_utilisation (unfactored: no torsion factor is applied
-    here) exceeds 1, as ``status`` does. Inputs are checked against the
+    here) exceeds 1, as ``status`` does. A load with no horizontal component
+    has sliding utilisation 0, even on a base with no sliding resistance. When
+    H is above the sliding resistance the base slides: governing is
+    "sliding" and bearing_utilisation is nan (not applicable), with a note.
+    ``governing`` describes the unfactored check only. When gamma_s H is above
+    the factored sliding resistance, bearing_utilisation_factored is nan and
+    FACTORED_SLIDES_NOTE is added to ``notes``; ``governing`` keeps the
+    unfactored mode, which can be "bearing". Inputs are checked against the
     domain in the module docstring.
     """
     factors = _resistance_factors(case.get("resistance_factors"))
@@ -528,11 +535,13 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         vertical, horizontal = load["vertical_kn"], load["horizontal_kn"]
         factored = _capacity(base, soil, vertical, factors[1] * horizontal,
                              load["moment_knm"], load["moment_other_axis_knm"])
-        bearing = (factors[0] * vertical / factored.vertical_capacity_kn
-                   if factored.vertical_capacity_kn > 0 else math.inf)
-        sliding = (factors[1] * horizontal / factored.sliding_capacity_kn
-                   if factored.sliding_capacity_kn > 0 else math.inf)
-        worst = max(bearing, sliding)
+        sliding = _utilisation(factors[1] * horizontal, factored.sliding_capacity_kn)
+        if _slides(factors[1] * horizontal, factored.sliding_capacity_kn):
+            bearing = math.nan
+            result = {**result, "notes": [*result["notes"], FACTORED_SLIDES_NOTE]}
+        else:
+            bearing = _utilisation(factors[0] * vertical, factored.vertical_capacity_kn)
+        worst = _worst(bearing, sliding)
     torsion = result.get("torsion_sliding_utilisation")
     torsion_fails = (torsion is not None and torsion > 1.0
                      and not math.isclose(torsion, 1.0, rel_tol=1e-9))
@@ -540,6 +549,36 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
             "sliding_utilisation_factored": sliding,
             "status_factored": "pass" if worst <= 1.0 and not torsion_fails else "fail",
             "resistance_factor_source": factors[2]}
+
+
+SLIDES_NOTE = ("bearing utilisation not applicable (nan): the horizontal load exceeds the "
+               "sliding resistance, so the base slides and sliding governs")
+FACTORED_SLIDES_NOTE = ("factored: gamma_s H exceeds the factored sliding resistance; "
+                        "bearing_utilisation_factored not applicable (nan); governing "
+                        "describes the unfactored check")
+
+
+def _utilisation(demand: float, capacity: float) -> float:
+    """demand / capacity; 0 for zero demand whatever the capacity, inf for zero capacity.
+
+    Domain: demand finite and >= 0, capacity finite and >= 0 (checked with
+    :mod:`digitalmodel.common.validate`).
+    """
+    demand = non_negative("demand", demand)
+    capacity = non_negative("capacity", capacity)
+    if demand == 0.0:
+        return 0.0
+    return demand / capacity if capacity > 0.0 else math.inf
+
+
+def _slides(horizontal: float, sliding_capacity: float) -> bool:
+    """True when H is above the sliding resistance (the case's strict pass test, <= 1)."""
+    return horizontal > sliding_capacity
+
+
+def _worst(bearing: float, sliding: float) -> float:
+    """Largest utilisation; a bearing utilisation of nan (the base slides) is skipped."""
+    return sliding if math.isnan(bearing) else max(bearing, sliding)
 
 
 def _evaluate_unfactored(case: dict[str, Any]) -> dict[str, Any]:
@@ -559,12 +598,17 @@ def _evaluate_unfactored(case: dict[str, Any]) -> dict[str, Any]:
         axis = "L" if "(L - 2e" in str(exc) else "B"
         return {**out, "bearing_utilisation": math.inf, "sliding_utilisation": math.nan,
                 "status": "fail", "governing": f"overturning: {axis} - 2e <= 0"}
-    bearing = vertical / result.vertical_capacity_kn if result.vertical_capacity_kn > 0 else math.inf
-    sliding = horizontal / result.sliding_capacity_kn if result.sliding_capacity_kn > 0 else math.inf
-    governing = "bearing" if bearing >= sliding else "sliding"
+    sliding = _utilisation(horizontal, result.sliding_capacity_kn)
+    notes = list(result.notes)
+    if _slides(horizontal, result.sliding_capacity_kn):
+        bearing, governing = math.nan, "sliding"
+        notes.append(SLIDES_NOTE)
+    else:
+        bearing = _utilisation(vertical, result.vertical_capacity_kn)
+        governing = "bearing" if bearing >= sliding else "sliding"
+    worst = _worst(bearing, sliding)
     out.update(bearing_utilisation=bearing, sliding_utilisation=sliding,
-               status="pass" if max(bearing, sliding) <= 1.0 else "fail", governing=governing,
-               notes=list(result.notes))
+               status="pass" if worst <= 1.0 else "fail", governing=governing, notes=notes)
     if torsion is None:
         return out
     check = horizontal_torsion_sliding(
@@ -572,7 +616,7 @@ def _evaluate_unfactored(case: dict[str, Any]) -> dict[str, Any]:
         length_l_m=base["length_l_m"] - 2.0 * abs(other) / vertical,
         su_kpa=_su_base(base, soil), horizontal_load_kn=horizontal, torsion_knm=torsion)
     utilisation = check["utilisation"]
-    if utilisation > max(bearing, sliding):
+    if utilisation > worst:
         out["governing"] = "sliding with torsion"
     if utilisation > 1.0 and not math.isclose(utilisation, 1.0, rel_tol=1e-9):
         out["status"] = "fail"

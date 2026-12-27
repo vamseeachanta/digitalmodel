@@ -57,9 +57,16 @@ def assert_hand_values(data):
     assert data["f1_refusal_nan_multiplier"].startswith("access_multiplier['light_well_intervention']")
     assert data["f1_refusal_multiplier_1p5"].endswith("got 1.5")
     assert "light_well_interventions" in data["f1_refusal_misspelt_key"]
-    # H4 (open findings F2 and F3).
-    assert data["f2_negative_duration_demand_days"] == pytest.approx(-24 * 8, **EXACT)
-    assert data["f3_dry_tree_mob_days_shared_pools"] == pytest.approx(min(40, 20) * 20 + 6 * 30, **EXACT)
+    assert set(data["f2_refusals"]) == {"duration_days", "available_days_per_year", "mobilisation_lead_days"}
+    for field, message in data["f2_refusals"].items():
+        assert field in message
+    # H4. Dry tree has no lead. For the reduced-capacity case only the denominator changes.
+    assert all(pool["mobilisation_days"] == 0 for pool in dry["pools"].values())
+    assert data["mobilisation_delta_days"] == 20 * 20 + 3 * 30
+    assert data["tight_lwi"] == {
+        "resource_class": "lwi_vessel", "available_days": 25 * 20, "demand_days": 592,
+        "mobilisation_days": 400, "rho": 592 / 500, "wait_days": 592 - 500,
+    }
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -102,6 +109,9 @@ def test_rendered_hand_steps_match_independent_values():
         "0.15 × 10 + 0.25 × 10 = 4.000",
         "24 × 8 + 20 × 20 = 592 days",
         "592/1200 = 0.4933",
+        "20 × 20 + 3 × 30 − 0 = 490 days",
+        "592/500 = 1.184",
+        "592 − 500 = 92 days",
         f"(24 × 8 + 3 × 45)/73 000 = {(24 * 8 + 3 * 45) / WELL_DAYS:.6f}",
         f"(16 + 3) × 90/73 000 = {(16 + 3) * 90 / WELL_DAYS:.6f}",
         f"U = 0.95 × (1 − {(24 * 8 + 3 * 45) / WELL_DAYS:.6f} − {(16 + 3) * 90 / WELL_DAYS:.6f}) = 0.9235",
