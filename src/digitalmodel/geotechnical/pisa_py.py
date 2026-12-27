@@ -27,9 +27,10 @@ from the equations; no OpenPile code is copied.
 
 Scope: the four PISA components as springs at one station: distributed lateral
 load (p-y), distributed moment (m-theta), base shear (H_b-v) and base moment
-(M_b-theta). ``py_curves.solve_lateral_pile`` carries all four; the
-calibrations are read through OpenPile, and published field-test benchmarks
-are not compared here.
+(M_b-theta). ``py_curves.solve_lateral_pile`` carries all four. The Dunkirk
+sand pile response is compared with the published 1D model of Burd et al.
+(2020) Table 7 in ``tests/geotechnical/test_pisa_dunkirk_burd2020_table7_5773.py``;
+published field-test benchmarks are not compared here.
 
 Units: m, rad, kPa, kN/m, kN*m/m, kN, kN*m.
 """
@@ -271,8 +272,7 @@ def pisa_dunkirk_sand_py(*, depth_m: float, sigma_v_kpa: float, relative_density
     g0 = _positive(g0_kpa, "g0_kpa")
     d = _positive(diameter_m, "diameter_m")
     length = _positive(embedded_length_m, "embedded_length_m")
-    if z > length:
-        raise ValueError("depth_m is below the embedded length")
+    z = _depth(z, length)
     dr = relative_density
     if isinstance(dr, bool) or not isinstance(dr, (int, float)) or not (0.0 <= dr <= 1.0):
         raise ValueError("relative_density must be a fraction in [0, 1]")
@@ -338,7 +338,10 @@ def _depth(depth_m: float, length_m: float | None = None) -> float:
     if isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or z < 0:
         raise ValueError("depth_m must be a finite number >= 0")
     if length_m is not None and z > length_m:
-        raise ValueError("depth_m is below the embedded length")
+        # A depth built from decimal steps (0.1 * 3 * L / 0.3) lands on the base, not below it.
+        if not math.isclose(z, length_m, rel_tol=1e-9):
+            raise ValueError("depth_m is below the embedded length")
+        z = length_m
     return float(z)
 
 

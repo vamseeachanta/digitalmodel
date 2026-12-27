@@ -209,3 +209,58 @@ def test_adapter_missing_required_input_refuses_before_output(
     with pytest.raises(KeyError, match=missing):
         adapter(cfg)
     assert list(tmp_path.iterdir()) == []
+
+
+def _production_case(directory, **overrides):
+    well = dict(td_ft=6000, toc_ft=500, outer_shoe_ft=1000, reservoir_pressure_psi=5400,
+                mud_ppg=10, packer_fluid_ppg=10, frac_fluid_ppg=10, mix_water_ppg=10,
+                gas_gradient_psi_ft=.1)
+    return dict(well={**well, **overrides}, outputs={"directory": str(directory)},
+                products=[dict(grade="N80", od_in=9.625, weight_ppf=47)])
+
+
+def test_frac_governs_relative_to_required_factor(tmp_path):
+    case = _production_case(tmp_path, packer_fluid_ppg=14, frac_surface_pressure_psi=5800)
+    row = run_casing_design({"casing_design": case})["casing_design"]["summary"]["products"][0]
+    assert row["max_frac_surface_pressure_psi"] == 5496
+    assert row["burst_df"] == round(6870 / 5800, 3)
+    assert row["burst_required_df"] == 1.25 and not row["passes_all"]
+
+
+def test_frac_triaxial_at_td(tmp_path):
+    case = _production_case(tmp_path, reservoir_pressure_psi=3500, frac_surface_pressure_psi=5400)
+    case["design_factors"] = {"triaxial": 1.6}
+    row = run_casing_design({"casing_design": case})["casing_design"]["summary"]["products"][0]
+    assert row["triaxial_df"] == round(80000 / (5400 * 9.153 / .944), 3)
+    assert row["triaxial_governing_depth_ft"] == 6000 and not row["passes_all"]
+
+
+def test_empty_products_preserve_previous_outputs(tmp_path):
+    case = _production_case(tmp_path)
+    out = run_casing_design({"casing_design": case})["outputs"]
+    previous = {Path(out[k]): Path(out[k]).read_bytes() for k in ("products_csv", "summary_json")}
+    with pytest.raises(ValueError):
+        run_casing_design({"casing_design": {**case, "products": []}})
+    assert all(p.read_bytes() == data for p, data in previous.items())
+
+
+def test_swab_rejects_boolean_clinging_constant(tmp_path):
+    section = dict(pipe_od=5, pipe_id=4, hole_diameter=8.5, mud_weight=12, tvd=6000,
+                   plastic_viscosity=35, yield_point=15, clinging_constant=False)
+    case = dict(section=section, trip={"trip_speed_ft_min": 120},
+                window=dict(pore_pressure_emw_ppg=11.51, fracture_emw_ppg=13),
+                outputs={"directory": str(tmp_path)})
+    with pytest.raises((TypeError, ValueError)):
+        run_swab_surge({"swab_surge": case})
+    del section["clinging_constant"]
+    out = run_swab_surge({"swab_surge": case})
+    trip = out["swab_surge"]["result"]["at_trip_speed"]
+    assert trip["swab_emw_ppg"] == pytest.approx(11.4800, abs=.0001)
+    assert out["screening_status"] == "fail"
+
+
+def test_burst_margin_requires_a_positive_denominator(tmp_path):
+    case = _production_case(tmp_path, frac_surface_pressure_psi=5800)
+    case["design_factors"] = {"burst_low_sicp": 0}
+    with pytest.raises(ValueError, match="burst minimum"):
+        run_casing_design({"casing_design": case})
