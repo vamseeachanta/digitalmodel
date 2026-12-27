@@ -91,6 +91,7 @@ tonnage inputs are given. The enriched config carries the same results.
 from __future__ import annotations
 
 import csv
+import re
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -155,7 +156,9 @@ def router(cfg: dict) -> dict:
 
     tank = _tank_parameters(_mapping(settings, "tank"))
 
-    wind_settings = settings.get("wind_assist", {})
+    wind_settings = settings.get("wind_assist")
+    if wind_settings is None:
+        wind_settings = {}
     if not isinstance(wind_settings, dict):
         raise ValueError(f"{_LABEL} wind_assist must be a mapping")
     wind_enabled = wind_settings.get("enabled", bool(wind_settings))
@@ -359,12 +362,21 @@ def _mapping(settings: dict[str, Any], name: str) -> dict[str, Any]:
     return value
 
 
+def _config_number(label: str, value: Any) -> float:
+    """PyYAML leaves some scientific literals such as 4.75e3 as strings."""
+    if isinstance(value, str) and re.fullmatch(
+        r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)[eE][+-]?[0-9]+", value
+    ):
+        value = float(value)
+    return _finite(label, value)
+
+
 def _positive(source: dict[str, Any], name: str, label: str | None = None) -> float:
     label = label or name
     value = source.get(name)
     if value is None:
         raise ValueError(f"{_LABEL} {label} is required")
-    value = _finite(label, value)
+    value = _config_number(label, value)
     if value <= 0.0:
         raise ValueError(f"{_LABEL} {label} must be positive")
     return value
@@ -377,7 +389,7 @@ def _non_negative(
     value = source.get(name)
     if value is None:
         raise ValueError(f"{_LABEL} {label} is required")
-    value = _finite(label, value)
+    value = _config_number(label, value)
     if value < 0.0:
         raise ValueError(f"{_LABEL} {label} must be non-negative")
     return value
@@ -387,7 +399,7 @@ def _float_list(source: dict[str, Any], name: str, label: str) -> list[float]:
     value = source.get(name)
     if not isinstance(value, list) or not value:
         raise ValueError(f"{_LABEL} {label} must be a non-empty list")
-    return [_finite(label, v) for v in value]
+    return [_config_number(label, v) for v in value]
 
 
 def _bool_list(source: dict[str, Any], name: str, label: str) -> list[bool]:
@@ -477,10 +489,15 @@ def _tank_parameters(tank_settings: dict[str, Any]) -> TankParameters:
 
 def _wind_inputs(wind_settings: dict[str, Any]) -> WindAssistInputs:
     matrix_settings = _mapping(wind_settings, "thrust_matrix")
+    rows = matrix_settings.get("thrust_kn")
+    if not isinstance(rows, (list, tuple)) or not all(
+        isinstance(row, (list, tuple)) for row in rows
+    ):
+        raise ValueError(f"{_LABEL} wind_assist.thrust_matrix.thrust_kn must contain rows")
     matrix = ThrustMatrix.from_lists(
         _float_list(matrix_settings, "tws_mps", "wind_assist.thrust_matrix.tws_mps"),
         _float_list(matrix_settings, "twa_deg", "wind_assist.thrust_matrix.twa_deg"),
-        matrix_settings.get("thrust_kn") or [],
+        [[_config_number("thrust_kn", v) for v in row] for row in rows],
     )
     rose_raw = wind_settings.get("wind_rose")
     if not isinstance(rose_raw, list) or not rose_raw:
@@ -490,7 +507,7 @@ def _wind_inputs(wind_settings: dict[str, Any]) -> WindAssistInputs:
     rose = [
         WindRoseBin(
             tws_mps=_non_negative(item, "tws_mps", f"wind_rose[{i}].tws_mps"),
-            twa_deg=_finite(f"wind_rose[{i}].twa_deg", item.get("twa_deg")),
+            twa_deg=_config_number(f"wind_rose[{i}].twa_deg", item.get("twa_deg")),
             probability=_non_negative(
                 item, "probability", f"wind_rose[{i}].probability"
             ),

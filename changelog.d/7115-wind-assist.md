@@ -1,1 +1,1 @@
-- Revision D of the `alt_fuel_ship_sizing` report works through wind thrust and shaft savings. Wind assist rejects invalid numbers and zero demand, and normalizes rounding excess in the wind rose to keep savings within demand (#7115).
+- Revision D of the `alt_fuel_ship_sizing` report works through wind thrust and shaft savings. Wind assist rejects invalid numbers and zero demand, and normalizes rounding excess in the wind rose to keep savings within demand. The workflow accepts scientific notation in YAML and treats an empty wind block as off (#7115).

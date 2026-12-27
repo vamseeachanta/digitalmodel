@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "6fb458ff4300c737827412f56b01d3697716a19f1e9483c8d445de0a49aa9dc1",
     "changes.json": "96b4fcb6d34f446a470ecde5c87176eabdd7e78518e30ce5f9739cb5e76fb4e5",
-    "index.html": "59fbd9a4b9eb1479e7ad6ac92289f25c2efe1db4a5cf6390a49e9112b5874a10",
+    "index.html": "e3d87b6ebfc0063ebd09121216d68e9850f0bb51630e9ee32035e98923f1033a",
     "results.json": "9051f8d2d8fbc44fd004ed1651ad24984225e0902641fe99b29c3711b9e374b5"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -19,11 +19,11 @@
     "src/digitalmodel/alt_fuel_ship_sizing/tonnage.py": "a0ff390aa1be75fd3462d3191ef1b39eef705e47304144b4b312ce6eca41c98e",
     "src/digitalmodel/alt_fuel_ship_sizing/trade_study.py": "15c965c8038e6e7bf9cacf13d4428f283554010a74440a20646831d9c09fa749",
     "src/digitalmodel/alt_fuel_ship_sizing/wind_assist.py": "15a18db5449860c67e166c5999c68e31a5efbadc5f499870604f2815bd3480c3",
-    "src/digitalmodel/alt_fuel_ship_sizing/workflow.py": "66f002016e1dbfce926b961abc8cccefe60d16a6be225dc6081b0845f1b99e62",
+    "src/digitalmodel/alt_fuel_ship_sizing/workflow.py": "1d2d621e7642aa4a8d509e1d8be20f4e93da31bc5a6f4f4a50cdfed053c68dd9",
     "src/digitalmodel/naval_architecture/tonnage.py": "ec1b236a0f786df211fd792988ff0c03b7974a67fe37b6cb39e64e92a5d82820",
     "tests/naval_architecture/test_alt_fuel_fuel_chain_review_7115.py": "db22e5276a550a5ac7ae0aa8d95e90f7fea00d0d9b8e6d07ee45775c4d47d82c",
     "tests/naval_architecture/test_alt_fuel_review_7115.py": "a4fa068da1e5c30656aba7bf14fd58b6cf91dc7f641c918b0d6b279deec8d32f",
-    "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py": "7f47b83e07533061dbf67c265d041b7519426ae805b5316e0aa08e0370bad003",
+    "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py": "799a1356aade48b49721bdcc35df3bfe971b6b4d1a20ad93f95c49fad91c220b",
     "tests/naval_architecture/test_alt_fuel_trade_study_review_7115.py": "28f2e0781b2bb409ae4d8bf1d0c25f28cc5188a3afb73d9e837de7e327730830",
     "tests/naval_architecture/test_alt_fuel_wind_assist_review_7115.py": "9530fd4af6fa8d4a0363805caf5ce68cca51b21652545360a4222e26459f85d7",
     "tests/naval_architecture/test_tonnage.py": "564a79c1cab12cdbe80eeea3e0197ba1536b0b04b0fda9afd999b0bd2cb7b82f",
