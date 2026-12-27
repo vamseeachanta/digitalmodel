@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "2f25c092d439bf11eb60abf066179eadc1dfeda5196728c1be9086e889d35440",
     "changes.json": "7e45a7c4f3a6a21b1e41096325a20bce9ab0f646285b944dcec3c86283b4ff69",
-    "index.html": "9b340030203877eb6eadc02067ae0cde0ca68cd6a428d7adb1748e336373ccd4",
+    "index.html": "8676c40f5c5123eb9f23c765bf676c72a98da0cd7fb2d0a358c0c05c1d3ccfe8",
     "results.json": "466fcbfbbd65bbf637c40f0d878f0d4bebbaa83e254cbfe5952ad578d0ee7f04"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_code_sensitivity_module_report.py": "c476e8057990ad662aad3a977a3d0987f40b2fcd36e19288df99ab7696df9c25",
+    "scripts/reports/build_code_sensitivity_module_report.py": "899e229efedcb667b654e356516e729d52a39b11ab8c45359548bd4b792c8c3f",
     "src/digitalmodel/code_sensitivity/__init__.py": "71ca8781bc7720f3388ceb82c1dc48027f7a188b7df4c219f45d2ead010fb36f",
     "src/digitalmodel/code_sensitivity/berthing.py": "2cc2b7b0afc0fa08a6e32321da5c45d6d07339f7ad392f10c7c2d68565cc0292",
     "src/digitalmodel/code_sensitivity/core.py": "0cd014f52ddb9a9034d06de7ebcca1e5f9b866b3a9040e85a1b66fdadf180e92",
