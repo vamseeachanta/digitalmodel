@@ -216,7 +216,7 @@ library, third-party packages and other closed helpers. The package
 <code>__init__.py</code> resolves its optional exports through
 <code>import_module</code> on attribute access; such dynamic imports, and
 third-party packages, are not traced. Closed is a source-parsing result, not a
-test run. Reach counts: 9 sibling, 19 outside, 27 closed.</p>
+test run. Reach counts: 9 sibling, 20 outside, 26 closed.</p>
 <table>
   <caption>Import-chain reach of each helper without its own interface import, from source parsing.</caption>
   <tr><th>Helper file</th><th>Reach</th></tr>
@@ -264,7 +264,7 @@ test run. Reach counts: 9 sibling, 19 outside, 27 closed.</p>
   <tr data-reach-module="spec_author.py" data-reach="outside"><td><code>spec_author.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="spec_upgrader.py" data-reach="outside"><td><code>spec_upgrader.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="starting_shape_validation.py" data-reach="closed"><td><code>starting_shape_validation.py</code></td><td>no interface import in its helper chain</td></tr>
-  <tr data-reach-module="turbine_version_gate.py" data-reach="closed"><td><code>turbine_version_gate.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="turbine_version_gate.py" data-reach="outside"><td><code>turbine_version_gate.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="umbilical_analysis_components.py" data-reach="outside"><td><code>umbilical_analysis_components.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="umbilical_installation_IV_to_host.py" data-reach="outside"><td><code>umbilical_installation_IV_to_host.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="umbilical_installation_lower_2nd_end.py" data-reach="outside"><td><code>umbilical_installation_lower_2nd_end.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
@@ -288,7 +288,7 @@ time (the lazy attribute loaders in the <code>digitalmodel</code> and
 <code>digitalmodel.reporting</code> package files, the compatibility redirect
 finder, and the file loader in <code>model_catalogue.py</code>). Closed is a
 source-parsing result, not a test run.
-Package reach counts: 0 interface, 19 closed.</p>
+Package reach counts: 0 interface, 20 closed.</p>
 <table>
   <caption>Package-wide static import reach of each outside-reach helper, from source parsing.</caption>
   <tr><th>Helper file</th><th>Package-wide reach</th></tr>
@@ -305,6 +305,7 @@ Package reach counts: 0 interface, 19 closed.</p>
   <tr data-package-module="slay_layout_svg.py" data-package-reach="closed"><td><code>slay_layout_svg.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="spec_author.py" data-package-reach="closed"><td><code>spec_author.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="spec_upgrader.py" data-package-reach="closed"><td><code>spec_upgrader.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="turbine_version_gate.py" data-package-reach="closed"><td><code>turbine_version_gate.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="umbilical_analysis_components.py" data-package-reach="closed"><td><code>umbilical_analysis_components.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="umbilical_installation_IV_to_host.py" data-package-reach="closed"><td><code>umbilical_installation_IV_to_host.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="umbilical_installation_lower_2nd_end.py" data-package-reach="closed"><td><code>umbilical_installation_lower_2nd_end.py</code></td><td>no interface or gate import in its static package chain</td></tr>
