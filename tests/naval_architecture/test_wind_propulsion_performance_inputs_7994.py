@@ -7,6 +7,9 @@ reference speed or eta_D (and a ZeroDivisionError for eta_D = 0), and
 ``route_saving`` returned a NaN fuel mass for NaN hours or SFOC.
 """
 import math
+from fractions import Fraction
+from functools import reduce
+from operator import add as add_
 from dataclasses import replace
 from itertools import accumulate, permutations
 from random import Random
@@ -178,12 +181,81 @@ def test_half_weight_gap_is_preserved():
 
 
 def test_total_roundoff_does_not_change_selected_cells():
+    # Two cells: the allowance at 1 is 2 * 2**-53 * sum, about 2.2e-16.
     cells = [ForceCell(5, 0, 0.5, 20, 0)]
     expected = available_effective_power(cells, 12)
-    for excess in (1e-14, 9e-10):
-        assert available_effective_power(cells + [ForceCell(5, 90, 0.5 + excess, 0, 0)], 12) == expected
-    with pytest.raises(ValueError, match="above"):
-        available_effective_power(cells + [ForceCell(5, 90, 0.5 + 1.1e-9, 0, 0)], 12)
+    over = math.nextafter(0.5, 1)  # total 1 + 1.1e-16
+    assert available_effective_power(cells + [ForceCell(5, 90, over, 0, 0)], 12) == expected
+    for excess in (1e-14, 1.1e-9):
+        with pytest.raises(ValueError, match="above"):
+            available_effective_power(cells + [ForceCell(5, 90, 0.5 + excess, 0, 0)], 12)
+
+
+def _ranked(weights, forces):
+    # Distinct forces in descending order; 72 angles per wind speed.
+    return [ForceCell(0.5 + i // 72, 5 * (i % 72), float(w), f, 0)
+            for i, (w, f) in enumerate(zip(weights, forces))]
+
+
+def test_remainder_to_half_selects_its_own_cell():
+    # Review round 3, case A. The four weights sum exactly to 1/2 - 5.55e-17.
+    # Hand: 6.43 * (40*0.1 + 30*0.2 + 20*0.15 + 10*0.05) / 0.5
+    #     = 6.43 * 13.5 / 0.5 = 173.610 kW (the 5 kN cell is not used).
+    ws = [0.1, 0.2, 0.15, 0.5 - (0.1 + 0.2 + 0.15), 0.5]
+    out = available_effective_power(_ranked(ws, [40, 30, 20, 10, 5]), 10, 0.8)
+    assert (out.q, out.probability_used) == (4, 0.5)
+    assert out.feff_peff_kw == pytest.approx(173.610, rel=1e-12)
+
+
+def test_remainder_to_one_is_accepted():
+    # Review round 3, case B. Cumulative W 0.05, 0.17, 0.32, 0.62, so q = 4.
+    # Hand: 6.43 * (2.5 + 5.88 + 7.2 + 14.1) / 0.62 = 6.43 * 29.68 / 0.62
+    #     = 307.8103 kW.
+    ws = [0.05, 0.12, 0.15, 0.3, 1 - (0.05 + 0.12 + 0.15 + 0.3)]
+    out = available_effective_power(_ranked(ws, [50, 49, 48, 47, 46]), 10, 0.8)
+    assert out.q == 4
+    assert out.probability_used == pytest.approx(0.62, rel=1e-15)
+    assert out.feff_peff_kw == pytest.approx(307.8103, rel=1e-6)
+
+
+def test_hours_normalised_by_numpy_total():
+    # Review round 3, case C. Hours total 594.5 h; the first 8 hold 362.2 h
+    # (>= 297.25), the first 7 hold 270.7 h, so q = 8. Sum F*h over the first
+    # 8 = 16897.7 kN h. Hand: 6.43 * 16897.7 / 362.2 = 299.9785 kW.
+    h = np.array([66.8, 38.9, 80.8, 21.5, 9.7, 50.0, 3.0, 91.5, 85.6, 40.0, 44.4, 62.3])
+    out = available_effective_power(_ranked(h / h.sum(), range(50, 38, -1)), 10, 0.8)
+    assert out.q == 8
+    assert out.feff_peff_kw == pytest.approx(299.9785, rel=1e-6)
+
+
+@pytest.mark.parametrize("mode", ["loop", "numpy"])
+def test_seeded_remainders_match_exact_cutoff(mode):
+    # Weights k random values then 0.5 - sum and 0.5, or then 1 - sum.
+    # The intended q is k + 1 in both cases. "loop" is a plain left-to-right
+    # sum, as Python 3.11's sum(); Python 3.12's sum() is compensated.
+    rng = Random(f"7994-{mode}")
+    add = (lambda xs: reduce(add_, xs)) if mode == "loop" else (lambda xs: float(np.sum(xs)))
+    for _ in range(200):
+        k = rng.randint(2, 60)
+        ws = [round(rng.uniform(0.001, 0.5 / k), 3) for _ in range(k)]
+        half = ws + [0.5 - add(ws), 0.5]
+        assert available_effective_power(_ranked(half, range(k + 2, 0, -1)), 10, 0.8).q == k + 1
+        whole = ws + [1 - add(ws)]
+        assert available_effective_power(_ranked(whole, range(k + 1, 0, -1)), 10, 0.8).q == k + 1
+
+
+@pytest.mark.parametrize("size", [12, 144, 1872])
+def test_normalised_matrices_are_never_refused(size):
+    # x / x.sum() (NumPy) and x / (left-to-right sum) give the q of the raw
+    # values x, found with exact rational sums.
+    rng = np.random.default_rng(size)
+    for _ in range(20):
+        x = rng.random(size) * 100
+        exact = list(accumulate(Fraction(v) for v in x.tolist()))
+        expected_q = next(i for i, c in enumerate(exact, 1) if 2 * c >= exact[-1])
+        for total in (x.sum(), reduce(add_, x.tolist())):
+            cells = _ranked(x / total, range(size, 0, -1))
+            assert available_effective_power(cells, 10, 0.8).q == expected_q
 
 
 @pytest.mark.parametrize("w, expected_kw", [(0.28, 36.708), (0.29, 36.794)])

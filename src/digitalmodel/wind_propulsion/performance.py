@@ -328,20 +328,26 @@ class AvailableEffectivePower:
 
 
 def _probability_cutoff(ordered: Sequence[ForceCell]) -> tuple[int, float]:
-    """Find the first half-weight prefix and validate the entire matrix."""
-    # Sum exactly so a long prefix incurs no additional rounding at 1/2.
+    """Find the first half-weight prefix and validate the entire matrix.
+
+    Input domain: a non-empty sequence of ``ForceCell`` whose probabilities
+    ``ForceCell`` has already checked as finite reals in [0, 1].
+
+    The weights are summed exactly. Each comparison allows for the rounding
+    a caller makes when computing m weights in floating point (a running sum,
+    a remainder such as 0.5 - sum or 1 - sum, or a division by a computed
+    total): at most m * u * (exact sum), u = 2**-53, with m = q at 1/2 and
+    m = n (all cells) at 1.
+    """
+    u = Fraction(1, 2**53)
     half = Fraction(1, 2)
-    total = roundoff = Fraction(0)
+    total = Fraction(0)
     selected = None
     for q, cell in enumerate(ordered, start=1):
         total += Fraction(cell.probability)
-        if selected is None:
-            roundoff += Fraction(math.ulp(cell.probability)) / 2
-            if total + roundoff >= half:
-                selected = q, float(max(half, total))
-    # Normalizing by a floating-point sum also rounds the shared divisor.
-    # Allow that error only at the upper limit, never when selecting q.
-    if total - 1 > 1e-9:
+        if selected is None and total * (1 + q * u) >= half:
+            selected = q, float(max(half, total))
+    if total * (1 - len(ordered) * u) > 1:
         raise ValueError("matrix probabilities sum above 1")
     if selected is None:
         raise ValueError("matrix probabilities sum below 1/2")
@@ -355,8 +361,8 @@ def available_effective_power(
 
     Elements sorted by force, descending; q is the smallest count with
     cumulative W >= 1/2 (and the cumulative W of q-1 elements < 1/2).
-    The cutoff at 1/2 allows half an ulp per supplied weight. The matrix
-    total may exceed 1 by up to 1e-9 to allow for normalization roundoff.
+    The comparisons allow for caller rounding of the weights: q * u * sum
+    at 1/2 and n * u * sum at 1 (u = 2**-53, n cells, exact sums).
     For exactly equal forces the module assumes ascending wind speed,
     angle, probability and drive power. An IMO tie rule is not established.
     """
