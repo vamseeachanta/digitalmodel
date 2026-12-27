@@ -44,7 +44,7 @@ from typing import TYPE_CHECKING
 import pandas as pd
 
 from . import production_profile
-from .benchmarks import SubseaProject, _classify_depth
+from .benchmarks import SubseaProject, _classify_depth, _label_key
 from .subsea_architecture import PlanarPoint
 
 if TYPE_CHECKING:
@@ -137,11 +137,12 @@ class FieldHistory:
         """
         if not isinstance(self.field, FieldMetadata):
             raise ValueError("field must be FieldMetadata")
-        if not all(isinstance(m, OilMonth) for m in self.months):
+        months = tuple(self.months)  # read an iterator only once
+        if not all(isinstance(m, OilMonth) for m in months):
             raise ValueError("months must be OilMonth records")
         if self.concept_type is not None and not isinstance(self.concept_type, str):
             raise ValueError("concept_type must be text or None")
-        observed = tuple(sorted((m for m in self.months if not pd.isna(m.bopd)),
+        observed = tuple(sorted((m for m in months if not pd.isna(m.bopd)),
                                 key=_calendar_month))
         if len({_calendar_month(m) for m in observed}) != len(observed):
             raise ValueError("duplicate field-month")
@@ -190,14 +191,20 @@ def field_histories(
 
     concepts: dict[tuple[str, str], str] = {}
     for project in projects:
-        if not project.region or not project.concept_type:
+        concept = project.concept_type
+        # A label that is not text (NaN from a blank cell, a number, a bool)
+        # or is blank ignoring separators counts as missing, as in
+        # benchmarks.concept_benchmark_bands.
+        if not isinstance(concept, str) or not _label_key(concept):
+            continue
+        if not project.region:
             continue
         key = _key(project.region, project.name)
         if key not in inventory:
             continue
-        if key in concepts and concepts[key] != project.concept_type:
+        if key in concepts and concepts[key] != concept:
             raise ValueError(f"conflicting SubseaIQ concepts for {key}")
-        concepts[key] = project.concept_type
+        concepts[key] = concept
 
     months: dict[tuple[str, str], dict[date, OilMonth]] = {k: {} for k in inventory}
     columns = ["region", "field_name", "year", "month", "oil_bbl", "source"]

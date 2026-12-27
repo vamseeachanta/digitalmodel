@@ -388,3 +388,44 @@ def test_all_missing_rates_leave_no_observation():
 def test_history_parts_must_have_their_types(months, concept):
     with pytest.raises(ValueError):
         FieldHistory(FieldMetadata("gom", "A", "West", 100), months, concept)
+
+
+# --- Round 2 of the follow-up to #8845 -------------------------------------
+
+
+@pytest.mark.parametrize("concept", [math.nan, np.float64("nan"), 5, np.int32(5),
+                                     True, np.bool_(True), "", "   ", "-", None])
+def test_non_text_or_blank_project_concept_counts_as_missing(concept):
+    from digitalmodel.field_development.benchmarks import load_projects
+
+    data = pd.DataFrame([("gom", "A", 2024, 1, 3100.0, "bsee")],
+                        columns=["region", "field_name", "year", "month",
+                                 "oil_bbl", "source"])
+    projects = load_projects([dict(name="A", region="gom", concept_type=concept)])
+    (history,) = field_histories(data, [FieldMetadata("gom", "A", "West", 100)],
+                                 projects=projects)
+    assert history.concept_type is None
+    assert history.peak_bopd == 100.0  # 3100 bbl over 31 days
+
+
+def test_blank_concept_cell_from_a_frame_counts_as_missing():
+    from digitalmodel.field_development.benchmarks import load_projects
+
+    import io
+
+    # A blank CSV cell reads as NaN, which is truthy.
+    records = pd.read_csv(io.StringIO("name,region,concept_type\nA,gom,\nB,gom,TLP\n"),
+                          ).to_dict("records")
+    data = pd.DataFrame([("gom", n, 2024, 1, 3100.0, "bsee") for n in "AB"],
+                        columns=["region", "field_name", "year", "month",
+                                 "oil_bbl", "source"])
+    fields = [FieldMetadata("gom", n, "West", 100) for n in "AB"]
+    a, b = field_histories(data, fields, projects=load_projects(records))
+    assert (a.concept_type, b.concept_type) == (None, "TLP")
+
+
+def test_months_given_as_an_iterator_are_kept():
+    field = FieldMetadata("gom", "A", "West", 100)
+    history = FieldHistory(field, iter([OilMonth(date(2024, 1, 1), 3000, "observed")]),
+                           None)
+    assert history.peak_bopd == 3000.0
