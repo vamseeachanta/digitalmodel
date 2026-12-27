@@ -1,0 +1,180 @@
+{
+  "metric": "max_rel_error",
+  "max_rel_error": 0.08549554315967507,
+  "threshold": 0.1,
+  "passes": true,
+  "n_holdout": 35,
+  "undefined_errors": 0,
+  "zero_reference_misses": 0,
+  "worst_samples": [
+    {
+      "point": {
+        "hs_limit_m": 2.75,
+        "required_window_hours": 66.0
+      },
+      "predicted": 15.339784035657555,
+      "actual": 14.131595594585589,
+      "rel_error": 0.08549554315967507,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 2.75,
+        "required_window_hours": 54.0
+      },
+      "predicted": 19.28757547489662,
+      "actual": 18.18348842914224,
+      "rel_error": 0.060719209631133586,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 2.75,
+        "required_window_hours": 48.0
+      },
+      "predicted": 21.501223282651857,
+      "actual": 20.626246634961173,
+      "rel_error": 0.04242054616992756,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.75,
+        "required_window_hours": 66.0
+      },
+      "predicted": 52.55730363931392,
+      "actual": 54.77237714577015,
+      "rel_error": 0.04044143456766673,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 2.75,
+        "required_window_hours": 42.0
+      },
+      "predicted": 24.339072477105407,
+      "actual": 23.397163415816372,
+      "rel_error": 0.0402574040514804,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 2.375,
+        "required_window_hours": 48.0
+      },
+      "predicted": 10.829712624680667,
+      "actual": 11.25668324648401,
+      "rel_error": 0.037930410979335916,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.25,
+        "required_window_hours": 66.0
+      },
+      "predicted": 33.27822111547711,
+      "actual": 32.06575644359766,
+      "rel_error": 0.037811821904533194,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 2.375,
+        "required_window_hours": 66.0
+      },
+      "predicted": 6.63054431207393,
+      "actual": 6.8837168089361525,
+      "rel_error": 0.03677845906350545,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.75,
+        "required_window_hours": 54.0
+      },
+      "predicted": 57.50046156075932,
+      "actual": 59.616463127461536,
+      "rel_error": 0.035493577708193634,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.75,
+        "required_window_hours": 48.0
+      },
+      "predicted": 60.08835527878337,
+      "actual": 62.1968679673359,
+      "rel_error": 0.03390062486200854,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.75,
+        "required_window_hours": 42.0
+      },
+      "predicted": 62.93298037857057,
+      "actual": 64.88896157216452,
+      "rel_error": 0.030143512027367817,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 2.375,
+        "required_window_hours": 54.0
+      },
+      "predicted": 9.282510895760995,
+      "actual": 9.554646611948296,
+      "rel_error": 0.028482028403540346,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 2.125,
+        "required_window_hours": 66.0
+      },
+      "predicted": 4.676727302510606,
+      "actual": 4.553869950734269,
+      "rel_error": 0.026978669374721168,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.25,
+        "required_window_hours": 54.0
+      },
+      "predicted": 38.328854968835415,
+      "actual": 37.3258985735323,
+      "rel_error": 0.026870254531911244,
+      "in_range": true
+    },
+    {
+      "point": {
+        "hs_limit_m": 3.75,
+        "required_window_hours": 30.0
+      },
+      "predicted": 68.90566430596425,
+      "actual": 70.62776141066135,
+      "rel_error": 0.02438272246353749,
+      "in_range": true
+    }
+  ],
+  "local_error_map": {
+    "": {
+      "hs_limit_m": [
+        0.026978669374721168,
+        0.037930410979335916,
+        0.08549554315967507,
+        0.037811821904533194,
+        0.04044143456766673
+      ],
+      "required_window_hours": [
+        0.018202415228509922,
+        0.02438272246353749,
+        0.0402574040514804,
+        0.060719209631133586,
+        0.08549554315967507
+      ]
+    }
+  },
+  "densification_log": []
+}

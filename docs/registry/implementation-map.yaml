@@ -3842,13 +3842,13 @@ families:
     body_sha256: f75fd72f7c7c46efb5226b62962892083baada6025f4563d5e1d0461deb23710
   - path: &a065d851614 src/digitalmodel/parametric/generate.py
     symbol: _code_check_utilisation
-    line: 71
+    line: 73
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: parametric/generate.py
-    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
     body_sha256: 1654565169ae3275ac50d253c5aba19c41bc6fe88e3a5482f14122c9847b6642
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
@@ -4869,7 +4869,7 @@ families:
     signals: *ab91de4efe6
     relation: test_helper
     module: tests
-    file_sha256: 60e0cb115b890c7dc6cac7e9a04d97cea897e4891d3b7814a0f61557e34ad6ad
+    file_sha256: 685112cfe483a3d54510ab57903d116956f124298c4896b24c2d064d2432314a
     body_sha256: 948b5dbb339dc0cd9e96b8cf2251e01b4b5f599d451d426a53246307347e071b
   - path: tests/reporting/test_riser_pipe_comparison.py
     symbol: reference_input
@@ -12805,17 +12805,17 @@ families:
     body_sha256: 6aa3b2f61aa731e8834098e1dec5af705e56d3b97607dba1917a0bda6e00d076
   - path: *a065d851614
     symbol: _rao_interpolator
-    line: 106
+    line: 108
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: parametric/generate.py
-    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/parametric/generate.py:L106-L129'
+      evidence: 'src/digitalmodel/parametric/generate.py:L108-L131'
     body_sha256: 145e4678419b79bc493230738f01f882503153a7928010c0a0db856169cbebf5
   - path: *ac11b72e9b0
     symbol: run_orcawave
@@ -14623,17 +14623,17 @@ families:
     body_sha256: b39a6b922204a7ac2e35f4da0b8fac87d502ecf334f4d271856987482fdc1b12
   - path: src/digitalmodel/motion_forecast/wave_forecast.py
     symbol: synthesize_directional_forecast
-    line: 123
+    line: 129
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: motion_forecast/wave_forecast.py
-    file_sha256: a6c423eac7e2cc127141a1444cd4a9010fce8e9980bdb39ebd7f2a6dee612384
+    file_sha256: 883405fa96c0bf64c74c744c8d93371da179b96f121637848afa3ebb75766544
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/motion_forecast/wave_forecast.py:L123-L188'
+      evidence: 'src/digitalmodel/motion_forecast/wave_forecast.py:L129-L205'
     delegates_to: &a3a9601836e
     - {path: &ad0007b5cf1 src/digitalmodel/motion_forecast/wave_source.py, symbol: jonswap_spectrum}
     body_sha256: 4456f4ef4c892498c439b6d0d14615b4229ac7a35f704599f73e78385bcd8668
@@ -14645,7 +14645,7 @@ families:
     signals: *a26117c9aa7
     relation: independent
     module: &aa02574417a motion_forecast/wave_source.py
-    file_sha256: e76c34ffc9fcad39e319bdd96169821928ec4783bc498dffc60b61f41553189f
+    file_sha256: 883cdb890fa8696ad38ffa165da8d0e43f47d2eeb36807d6d3db6d1455b870b2
     defects:
     - issue: 2543
       affected: 'no'
@@ -14653,17 +14653,17 @@ families:
     body_sha256: d0bd1ed328cb0484ee18bfc3cca084963dd25ea267cac8978705ca154de48324
   - path: *ad0007b5cf1
     symbol: synthesize_forecast
-    line: 88
+    line: 90
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: *aa02574417a
-    file_sha256: e76c34ffc9fcad39e319bdd96169821928ec4783bc498dffc60b61f41553189f
+    file_sha256: 883cdb890fa8696ad38ffa165da8d0e43f47d2eeb36807d6d3db6d1455b870b2
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/motion_forecast/wave_source.py:L88-L155'
+      evidence: 'src/digitalmodel/motion_forecast/wave_source.py:L90-L166'
     delegates_to: *a3a9601836e
     body_sha256: 4f054419af3afd4d8de4bbb7da863e22094bf56340634e9da21d53cec9b3b1d1
   - path: &aa3ae5a519c src/digitalmodel/orcaflex/environment.py
@@ -14716,7 +14716,7 @@ families:
     signals: *ad5eef87bc0
     relation: independent
     module: orcawave/motion_statistics.py
-    file_sha256: 5b7696b53ed9082f5134ac1a5b2049b474344d2c0abeda55f0028c918c27df91
+    file_sha256: fc742284b8850550af8f7e84585a0496bb9a2596e3387b5879739d26eff42328
     defects:
     - issue: 2543
       affected: not_checked
@@ -14730,7 +14730,7 @@ families:
     signals: *a653af6d17d
     relation: independent
     module: &aa2063217f2 orcawave/wave_spectrum.py
-    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    file_sha256: 8ceb4e6ca8b28260ab945542bb6d58e6ae7f2a2ce2e13dff07776373bd26429c
     defects:
     - issue: 2543
       affected: not_checked
@@ -14744,7 +14744,7 @@ families:
     signals: *a26117c9aa7
     relation: independent
     module: *aa2063217f2
-    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    file_sha256: 8ceb4e6ca8b28260ab945542bb6d58e6ae7f2a2ce2e13dff07776373bd26429c
     defects:
     - issue: 2543
       affected: 'no'
@@ -14760,7 +14760,7 @@ families:
     signals: *a653af6d17d
     relation: wrapper
     module: *aa2063217f2
-    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    file_sha256: 8ceb4e6ca8b28260ab945542bb6d58e6ae7f2a2ce2e13dff07776373bd26429c
     defects:
     - issue: 2543
       affected: not_checked
@@ -14775,7 +14775,7 @@ families:
     signals: *a653af6d17d
     relation: independent
     module: *aa2063217f2
-    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    file_sha256: 8ceb4e6ca8b28260ab945542bb6d58e6ae7f2a2ce2e13dff07776373bd26429c
     defects:
     - issue: 2543
       affected: not_checked
@@ -14789,7 +14789,7 @@ families:
     signals: *a653af6d17d
     relation: independent
     module: *aa2063217f2
-    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    file_sha256: 8ceb4e6ca8b28260ab945542bb6d58e6ae7f2a2ce2e13dff07776373bd26429c
     defects:
     - issue: 2543
       affected: not_checked
@@ -14803,7 +14803,7 @@ families:
     signals: *ad5eef87bc0
     relation: independent
     module: *aa2063217f2
-    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    file_sha256: 8ceb4e6ca8b28260ab945542bb6d58e6ae7f2a2ce2e13dff07776373bd26429c
     defects:
     - issue: 2543
       affected: not_checked
@@ -14819,7 +14819,7 @@ families:
     signals: *ad5eef87bc0
     relation: independent
     module: *aa2063217f2
-    file_sha256: 76ba890f0d7d46450bbb40b75c4649cc068027ccfdcb493bfe957b211d107686
+    file_sha256: 8ceb4e6ca8b28260ab945542bb6d58e6ae7f2a2ce2e13dff07776373bd26429c
     defects:
     - issue: 2543
       affected: not_checked
@@ -14833,31 +14833,31 @@ families:
     body_sha256: 8d40c6cea59cfd6c8d0e2e977d0bea6f13f8eaed4e1f11370dfc4e23db7d2758
   - path: *a065d851614
     symbol: &a3f7f2a5e42 _spectral_fatigue_annual_damage
-    line: 218
+    line: 220
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: parametric/generate.py
-    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/parametric/generate.py:L218-L257'
+      evidence: 'src/digitalmodel/parametric/generate.py:L220-L259'
     body_sha256: 297f3e3b73980fe99623d3fb3fcd8d4ea3dd9b34162e235fd74af07ca408a315
   - path: *a065d851614
     symbol: _esp_pump_utilisation
-    line: 430
+    line: 432
     kind: function
     what: *a28b9c3911c
     signals: &a40fe61f800 [*a60e376e5f7]
     relation: independent
     module: parametric/generate.py
-    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/parametric/generate.py:L430-L451'
+      evidence: 'src/digitalmodel/parametric/generate.py:L432-L453'
     body_sha256: a853bfd218e1811291cc6a40b549fbe37c0d49cbaef826ef7d04268b63e48611
   - path: &aa14d8977f7 src/digitalmodel/rao_spectral_fatigue/workflow.py
     symbol: _stress_psd_from_rao
@@ -16645,13 +16645,13 @@ families:
     body_sha256: 544dc8e7f467c1ac4c7d581da34e265937047bccf777ffbe1ff5890599551a1c
   - path: src/digitalmodel/orcawave/drift_forces.py
     symbol: compute_wind_current_drift
-    line: 366
+    line: 374
     kind: function
     what: *a7ae0a82610
     signals: *a786da6059f
     relation: independent
     module: orcawave/drift_forces.py
-    file_sha256: 78811f9b3aee810b6c560a5a1a40c8d1f47f06da3858cf62bb541e75a58be90c
+    file_sha256: e60ce09959f5d6453366177bae5b3f6d0512e9cece3d40a9e51ad9d30980fb71
     body_sha256: f548547c8dc3b067e95846b79386ded63913686de6481fd12793b4b708dcc213
   - path: *aa26f2a00bb
     symbol: KnowledgeIntegrator._extract_configurations
@@ -18838,34 +18838,34 @@ families:
     body_sha256: b9966bc314a0d77274f32b2506a26a364d33ead0418be3019cf043d871b5b4dd
   - path: *a065d851614
     symbol: _mooring_fatigue_damage
-    line: 28
+    line: 29
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: parametric/generate.py
-    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
     delegates_to: *a7bd168c4db
     body_sha256: 63d320708bd933421f321e0aa61bdf38c1352dec19c6ae515b24de96795624b2
   - path: *a065d851614
     symbol: _free_span_utilisation
-    line: 147
+    line: 149
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: parametric/generate.py
-    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
     body_sha256: 6b2763046e6a6cd7f5c92e06848c7246894a4614137ab002efd9f9869fd9257a
   - path: *a065d851614
     symbol: _span_rectification_utilisation
-    line: 348
+    line: 350
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: parametric/generate.py
-    file_sha256: c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398
+    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
     body_sha256: df6315b418987d27e41c5b18744c5448971339c444126cc8743723f7a5ca00eb
   - path: &a3b64f2e118 src/digitalmodel/parametric/refresh.py
     symbol:
@@ -20664,7 +20664,7 @@ families:
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 60e0cb115b890c7dc6cac7e9a04d97cea897e4891d3b7814a0f61557e34ad6ad
+    file_sha256: 685112cfe483a3d54510ab57903d116956f124298c4896b24c2d064d2432314a
     body_sha256: 08b28a934294b9beb8ed4445e8d2fdd0b3b06f2df5ab8c88a45e3405bd533c06
   - path: &ae337d484dc tests/signal_processing/signal_analysis/fatigue_analysis_reference/process_fatigue_final.py
     symbol: process_single_test_file
@@ -26800,27 +26800,27 @@ families:
     what: Integrates diagonal drift coefficients against a wave spectrum.
     relation: independent
     module: orcawave/drift_forces.py
-    file_sha256: 78811f9b3aee810b6c560a5a1a40c8d1f47f06da3858cf62bb541e75a58be90c
+    file_sha256: e60ce09959f5d6453366177bae5b3f6d0512e9cece3d40a9e51ad9d30980fb71
     body_sha256: d15def5d4cd236285867b8230c8707516de5ef226b71080120c0c1acfbfd66cb
     signals: []
   - path: src/digitalmodel/orcawave/drift_forces.py
     symbol: newman_approximation
-    line: 215
+    line: 223
     kind: function
     what: Constructs the diagonal-coefficient approximation and positive difference-frequency force spectrum.
     relation: independent
     module: orcawave/drift_forces.py
-    file_sha256: 78811f9b3aee810b6c560a5a1a40c8d1f47f06da3858cf62bb541e75a58be90c
+    file_sha256: e60ce09959f5d6453366177bae5b3f6d0512e9cece3d40a9e51ad9d30980fb71
     body_sha256: 27c087837b1e4f1899d22846e01c53c8c5a9cf4f874728b6855012073f37ffc1
     signals: []
   - path: src/digitalmodel/orcawave/drift_forces.py
     symbol: full_qtf_slowly_varying
-    line: 289
+    line: 297
     kind: function
     what: Accumulates positive-lag complex-QTF contributions to fluctuation variance.
     relation: independent
     module: orcawave/drift_forces.py
-    file_sha256: 78811f9b3aee810b6c560a5a1a40c8d1f47f06da3858cf62bb541e75a58be90c
+    file_sha256: e60ce09959f5d6453366177bae5b3f6d0512e9cece3d40a9e51ad9d30980fb71
     body_sha256: 47bd19bb19eeb82dc95fc8a3015fd9286166e3f427d74e8b3838dd1ae2d0dc1c
     signals: []
   - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
@@ -26965,37 +26965,37 @@ families:
     what: Derives narrow-band response statistics and duration-dependent peak estimate.
     relation: independent
     module: orcawave/motion_statistics.py
-    file_sha256: 5b7696b53ed9082f5134ac1a5b2049b474344d2c0abeda55f0028c918c27df91
+    file_sha256: fc742284b8850550af8f7e84585a0496bb9a2596e3387b5879739d26eff42328
     body_sha256: b81473ec7a67f6441a94a21e8e7e775c79893c98fff90b8cde3f13fec7f9f13c
     signals: []
   - path: src/digitalmodel/orcawave/motion_statistics.py
     symbol: rayleigh_exceedance
-    line: 305
+    line: 318
     kind: function
     what: Evaluates a narrow-band Rayleigh amplitude tail.
     relation: independent
     module: orcawave/motion_statistics.py
-    file_sha256: 5b7696b53ed9082f5134ac1a5b2049b474344d2c0abeda55f0028c918c27df91
+    file_sha256: fc742284b8850550af8f7e84585a0496bb9a2596e3387b5879739d26eff42328
     body_sha256: 9f8f3b26e71dfeb7c1f4202653de51614ad73c6d81c45b23bf48908396287805
     signals: []
   - path: src/digitalmodel/orcawave/motion_statistics.py
     symbol: rayleigh_quantile
-    line: 336
+    line: 349
     kind: function
     what: Inverts the Rayleigh amplitude tail probability.
     relation: independent
     module: orcawave/motion_statistics.py
-    file_sha256: 5b7696b53ed9082f5134ac1a5b2049b474344d2c0abeda55f0028c918c27df91
+    file_sha256: fc742284b8850550af8f7e84585a0496bb9a2596e3387b5879739d26eff42328
     body_sha256: 1aba482aa9fbd88da59e19d8b1526a5b748ebb61cce01d542f6cabccbe1054f9
     signals: []
   - path: src/digitalmodel/orcawave/motion_statistics.py
     symbol: long_term_extreme
-    line: 362
+    line: 375
     kind: function
     what: Combines weighted sea-state response exceedances to estimate a long-term extreme.
     relation: independent
     module: orcawave/motion_statistics.py
-    file_sha256: 5b7696b53ed9082f5134ac1a5b2049b474344d2c0abeda55f0028c918c27df91
+    file_sha256: fc742284b8850550af8f7e84585a0496bb9a2596e3387b5879739d26eff42328
     body_sha256: 05a2b46dab5d8cc5663cb35ec243a8ff67faa8bcb4559163da61c28ef6f44073
     signals: []
   - path: src/digitalmodel/subsea/pipeline/free_span/weibull_current.py
@@ -28378,8 +28378,8 @@ other_defects:
   family: second-order-slow-drift-response
   path: src/digitalmodel/orcawave/drift_forces.py
   symbol: full_qtf_slowly_varying
-  line: 289
-  evidence: src/digitalmodel/orcawave/drift_forces.py:L289-L358
+  line: 297
+  evidence: src/digitalmodel/orcawave/drift_forces.py:L297-L366
   what: Current source uses positive frequency lags and excludes the constant diagonal. Independent variance acceptance for issue 2617 is NOT_EVALUATED by this inventory change.
   status: not_checked
 - issue: 2618
@@ -37497,7 +37497,7 @@ rejected_candidates:
   reason: Input record for one QTF matrix; no calculation.
 - path: src/digitalmodel/orcawave/drift_forces.py
   symbol: _complete_hermitian_qtf
-  line: 185
+  line: 193
   families:
   - second-order-slow-drift-response
   reason: Input check for a complete Hermitian QTF, used by a mapped method; no force is calculated.
@@ -40809,42 +40809,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/hydro_coefficients.py
   symbol: to_wamit_added_mass
-  line: 249
+  line: 255
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/hydro_coefficients.py
   symbol: to_wamit_damping
-  line: 254
+  line: 260
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/hydro_coefficients.py
   symbol: from_wamit_added_mass
-  line: 259
+  line: 265
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/qa_gates.py
   symbol: check_hydrodynamics
-  line: 180
+  line: 178
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/rao_processing.py
   symbol: read_rao_csv
-  line: 110
+  line: 117
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/rao_processing.py
   symbol: rao_table_to_csv
-  line: 329
+  line: 309
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -46367,7 +46367,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/drift_forces.py
   symbol: _validate_rtol
-  line: 144
+  line: 152
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -46381,14 +46381,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametric/atlas.py
   symbol: Atlas.validation_unavailable_reason
-  line: 315
+  line: 323
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametric/atlas.py
   symbol: Atlas.validation_available
-  line: 358
+  line: 366
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -52555,49 +52555,49 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _code_check_utilisation
-  line: 71
+  line: 73
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _free_span_utilisation
-  line: 147
+  line: 149
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _span_rectification_utilisation
-  line: 348
+  line: 350
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _fowt_mbr_utilisation
-  line: 389
+  line: 391
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _lifting_lug_utilisation
-  line: 412
+  line: 414
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _esp_pump_utilisation
-  line: 430
+  line: 432
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _mudmat_bearing_utilisation
-  line: 503
+  line: 505
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -60304,7 +60304,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/motion_forecast/top_tension.py
   symbol: force_transmissibility
-  line: 92
+  line: 96
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -60521,7 +60521,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/qa_gates.py
   symbol: check_hydrodynamics
-  line: 180
+  line: 178
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
