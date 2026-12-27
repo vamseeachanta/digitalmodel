@@ -7157,6 +7157,7 @@
   "tests/reporting/test_envelope_dashboard.py": "ENGINE",
   "tests/reporting/test_fatigue_apps_module_report.py": "ENGINE",
   "tests/reporting/test_fatigue_module_report.py": "ENGINE",
+  "tests/reporting/test_field_development_cost_estimation_module_report.py": "ENGINE",
   "tests/reporting/test_field_development_cost_estimators_module_report.py": "ENGINE",
   "tests/reporting/test_field_development_depth_workability_module_report.py": "ENGINE",
   "tests/reporting/test_field_development_economics_module_report.py": "ENGINE",
