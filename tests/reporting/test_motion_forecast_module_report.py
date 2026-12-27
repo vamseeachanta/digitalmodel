@@ -173,3 +173,14 @@ def test_wrong_loop_value_fails_oracle():
     data["loop"]["heave"]["rmse_m"] *= 1.001
     with pytest.raises(AssertionError):
         assert_loop_oracle(data)
+
+
+def test_wave_source_one_bin_hand_case_and_refusals():
+    """Revision D: one bin holds Hs^2 / 16, so a = Hs / (2 sqrt 2); F12 and F13 refused."""
+    ws = builder().calculate_wave_source()
+    assert ws["one_bin"]["omega_rad_s"] == pytest.approx(0.75, abs=1e-12)
+    assert ws["one_bin"]["amplitude_m"] == pytest.approx(2.0 / (2.0 * 2.0 ** 0.5), abs=1e-12)
+    assert ws["default_bins"]["n_components"] == 48
+    assert ws["default_bins"]["variance_m2"] == pytest.approx(9.0 / 16.0, rel=1e-12)
+    assert "n_components" in ws["zero_components_refusal"]
+    assert "heading" in ws["nan_heading_refusal"]
