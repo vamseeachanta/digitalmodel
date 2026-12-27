@@ -30,7 +30,21 @@ CHANGES = [{
 }, {
     "revision": "E", "date": "2026-12-26",
     "change": "Rebinds the reviewed source revision to main commit bedd9be7 (the merge of #6529), which holds the bound package bytes of revisions A to D. The historical baseline d962227b is not a commit of main (#8557). No reported value changes.",
+}, {
+    "revision": "F", "date": "2026-12-26",
+    "change": "#8730: wall_thickness.py now refuses non-real measurements and holds loads as floats, so its bytes differ from the reviewed revision bedd9be7. The report separates that historical reviewed revision from the current calculation source: section 10 marks each hashed package file as matching the reviewed revision or changed since it. No reported value changes; the infinite Young's modulus probe message now names the value.",
 }]
+# Package digests at REVIEWED_REVISION (#8730 review). The hashes under SOURCES
+# identify the current calculation source; files that differ from these are
+# reported as changed since the reviewed revision.
+REVIEWED_PACKAGE_DIGESTS = {
+    f"{PACKAGE}/__init__.py": "a95f5b2b56e782ad680b5a3bd51b4194e3f4619190aa51d426e69a0ad6dccb61",
+    f"{PACKAGE}/wall_thickness.py": "da08fe882116fa60701aa3386abb168c6551387b387b82361977210b72362ca2",
+    f"{PACKAGE}/wall_thickness_codes/__init__.py": "45b027cb06e894b8c9d3d16f7811b206b7d6a93e44536e1f73b9b2d88e36e52e",
+    f"{PACKAGE}/wall_thickness_codes/base.py": "caa94f4bb5b869a8db7aaa20b7044b5f51492488c228ab6cd1624be0094becf1",
+    f"{PACKAGE}/wall_thickness_codes/dnv_st_f101.py": "9e0407a79ce5e57bca05e22c240c0e3f693ad7d33448489050b9652dbe3eca96",
+    f"{PACKAGE}/wall_thickness_codes/api_rp_1111.py": "c39bf35afd87f325b1c4205cbca12d288a78e04087a792777e64ee1093bef8bd",
+}
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
         "__init__.py", "wall_thickness.py",
@@ -100,6 +114,25 @@ OTHER_MODULES = {
     "wall_thickness_parametric.py": "Parametric sweep over wall, diameter, grade and loads.",
     "wall_thickness_phases.py": "Operational-phase runner and phase comparison.",
 }
+
+
+def digest(path):
+    """SHA-256 of one repository file's exact bytes."""
+    return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+
+
+def changed_since_review():
+    """Package files whose current bytes differ from the reviewed revision."""
+    return [path for path, reviewed in REVIEWED_PACKAGE_DIGESTS.items() if digest(path) != reviewed]
+
+
+def _provenance_note(path):
+    reviewed = REVIEWED_PACKAGE_DIGESTS.get(path)
+    if reviewed is None:
+        return ""
+    if digest(path) == reviewed:
+        return "; matches the reviewed revision"
+    return f"; changed since the reviewed revision, where its SHA-256 was <code>{reviewed}</code>"
 
 
 def json_text(value):
@@ -279,8 +312,14 @@ def render(data):
         for row in CHANGES
     )
     provenance = "".join(
-        f'<li><code>{escape(path)}</code>; SHA-256: <code>{hashlib.sha256((ROOT / path).read_bytes()).hexdigest()}</code></li>'
+        f'<li><code>{escape(path)}</code>; SHA-256: <code>{digest(path)}</code>{_provenance_note(path)}</li>'
         for path in SOURCES
+    )
+    changed = changed_since_review()
+    current_source = (
+        "The current calculation source is the package files hashed in section 10"
+        + (", of which " + ", ".join(f"<code>{escape(Path(p).name)}</code>" for p in changed)
+           + " changed since the reviewed revision" if changed else ", all unchanged since the reviewed revision")
     )
     inputs = data["inputs"]
     geo = data["geometry"]
@@ -348,7 +387,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>The review found one input-domain defect, now fixed: <code>PipeMaterial</code> accepted non-finite strengths or modulus and a Poisson's ratio of &plusmn;1, which gave a division by zero or a collapse utilisation of order 10<sup>6</sup>. Open findings that need an owner decision are listed in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package checks pipeline and riser wall thickness against nine registered design-code strategies, and adds sweeps, phase runs, code comparisons and HTML reports around them. Reviewed source revision: <code>{REVIEWED_REVISION}</code> [S], a commit of main that holds the package files hashed in section 10, revision D (#6112) included. This report covers the core public check API in <code>wall_thickness.py</code> and <code>wall_thickness_codes/</code>, and evaluates two strategies; the rest is inventoried in section 4.</p>
+<p>The package checks pipeline and riser wall thickness against nine registered design-code strategies, and adds sweeps, phase runs, code comparisons and HTML reports around them. Reviewed source revision: <code>{REVIEWED_REVISION}</code> [S], the historical commit of main reviewed for revisions A to D (#6112). {current_source} [S]. This report covers the core public check API in <code>wall_thickness.py</code> and <code>wall_thickness_codes/</code>, and evaluates two strategies; the rest is inventoried in section 4.</p>
 <p>Related evidence is linked, not repeated: the <a href="../pipe_capacity/README.md">pipe-capacity worked example</a> covers section properties only and leaves pressure checks NOT_EVALUATED, so it does not overlap; the <a href="../../../examples/wall-thickness-load-example.html">wall-thickness load-interaction example</a> covers the moment-tension grid; the <a href="../../../../src/digitalmodel/structural/analysis/docs/agent-pack.md">module knowledge pack</a> holds the audit history and QA gates; the <a href="../../../domains/structural/reviews/f101-combined-form-review.md">F101 combined-form review</a> records the status of the combined-loading form [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every input as a synthetic arithmetic value for this calculation only. The material is labelled <code>synthetic</code>; no line-pipe grade, product specification or project case is implied. Young's modulus, Poisson's ratio and fabrication tolerance equal the implementation defaults [S]; they are passed explicitly.</p>
@@ -407,7 +446,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Independent hand arithmetic in section 5 from the stated synthetic inputs; repeated in the dedicated test without importing implementation constants.</li>
-<li>[S] Public package source: reviewed revision <code>{REVIEWED_REVISION}</code>, which holds revisions A to D (D, #6112). The exact hashes that follow identify the calculation source. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
+<li>[S] Public package source: historical reviewed revision <code>{REVIEWED_REVISION}</code>, which holds revisions A to D (D, #6112). The exact hashes that follow identify the current calculation source; each package file is marked as matching that revision or changed since it. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
 <li>[W] Linked repository evidence: pipe-capacity worked example, wall-thickness load-interaction example, module knowledge pack and the F101 combined-form review.</li>
 <li>[T] <code>tests/reporting/test_structural_analysis_module_report.py</code> (independent oracle, negative controls, replay, rebuild, manifest and links) and <code>tests/structural/analysis/test_wall_thickness_material_domain.py</code> (input-domain fix). Test outcomes belong to the delivery record; running the builder does not assert a passing test run.</li></ul>
 <p>No external source is cited: every number is computed by the builder from the public API, derived by hand above, or marked as implemented or NOT_EVALUATED.</p>
@@ -460,8 +499,10 @@ def build(scratch, output_dir):
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
-        "reviewed_source_revision_role": "holds the bound package sources",
-        "calculation_source": "The reviewed revision holds the package files listed under sources, including revision D (#6112).",
+        "reviewed_source_revision_role": "historical reviewed revision of revisions A to D",
+        "calculation_source": "The files listed under sources, identified by their digests, are the current calculation source. The reviewed revision holds the package files of revisions A to D (#6112) with the digests under reviewed_sources; changed_since_review lists the package files that differ.",
+        "reviewed_sources": REVIEWED_PACKAGE_DIGESTS,
+        "changed_since_review": changed_since_review(),
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},

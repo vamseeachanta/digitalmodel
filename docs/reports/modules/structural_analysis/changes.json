@@ -23,5 +23,10 @@
     "change": "Rebinds the reviewed source revision to main commit bedd9be7 (the merge of #6529), which holds the bound package bytes of revisions A to D. The historical baseline d962227b is not a commit of main (#8557). No reported value changes.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "#8730: wall_thickness.py now refuses non-real measurements and holds loads as floats, so its bytes differ from the reviewed revision bedd9be7. The report separates that historical reviewed revision from the current calculation source: section 10 marks each hashed package file as matching the reviewed revision or changed since it. No reported value changes; the infinite Young's modulus probe message now names the value.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]
