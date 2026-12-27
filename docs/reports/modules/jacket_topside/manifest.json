@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "4ec0ce5c7753d23be40ffde2e27956505800818ff62c497cc0333c6636b1a4d0",
     "changes.json": "2a32c7b81240b0b068033dbc03a877ae28e6561b43fcbba5e2ab17cc03cd18b2",
-    "index.html": "392266cf1a4b31059fe0e5a985579fbee4158866fe123b0f3d055faac4743877",
+    "index.html": "6d9cada53e91c3fc079e1743a125e1afff9a517e6e93a9b1d998552bcc321df6",
     "results.json": "bcc3514485b5659dfae3544d1b456a3b53a3e04d7780e4ae16d5b55a30734628"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -19,9 +19,9 @@
     "src/digitalmodel/structural/jacket_topside/dented_axial_screen.py": "303ec28be8d7ed54590ce2520f9f86db3187219b7f29577023adb04c62bc0c1a",
     "src/digitalmodel/structural/jacket_topside/docs/agent-pack.md": "49c8d1f8b26492348e3f1315aba807ba559e53f9f79ae52e5a4ffaef5c109864",
     "src/digitalmodel/structural/jacket_topside/hydrostatic_checks.py": "a6fa9acf95bb84f8c05fc07b9a6eba42bbb282204a2b738ef8076b325141b5f4",
-    "src/digitalmodel/structural/jacket_topside/joint_checks.py": "57cbb3f71ed2704c14571d3dae2721d8738b3bc2f8abe84c20a59812fee9b15a",
+    "src/digitalmodel/structural/jacket_topside/joint_checks.py": "cc46979b7e2fca71f98602cb60d6f73e0332f6be0d0898140b9c6a6993c5b8d0",
     "src/digitalmodel/structural/jacket_topside/member_checks.py": "3e117000255f2bdf2111fb876aa0fc1cd8b1b33858f42f9b25efce783ac69047",
-    "src/digitalmodel/structural/jacket_topside/workflow.py": "4146921f65f3e5111d3fe435e805e657e7e930bd93c2b5ccacef657199986799",
+    "src/digitalmodel/structural/jacket_topside/workflow.py": "84a297e48384e2a25c84337d312e1d0d3beb9ed640b16fe572a50d8a5ebc6898",
     "tests/reporting/test_jacket_topside_module_report.py": "e8d460161f17f3aae5400086107d2a5144192897ee9b860e6d1ad995db343d31",
     "tests/structural/jacket_topside/test_joint_strength.py": "c075d774809f3cbb1b21b2864f265c75e7bca9f694bb1e4a70a85bcadd3e90af",
     "tests/structural/jacket_topside/test_member_checks_api_rp_2a.py": "f9178cb1960e82b9c5da021d07f7ffa7e785fbf3842e6ebc190b1dbbc2652b09"
