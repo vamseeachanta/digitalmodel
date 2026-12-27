@@ -23,5 +23,10 @@
     "change": "The reviewed source revision moves from revision A's commit to the revision D merge on main (#8792, dd571f0c), which holds every bound source byte for byte. A test checks this against main. Values are unchanged.",
     "date": "2026-12-27",
     "revision": "E"
+  },
+  {
+    "change": "Part of F5: binds demand_projection.py and checks project_rig_days on a synthetic 10-well 2020 cohort plus 2 new wells a year, 2023 to 2026, against hand calculation H5. No defect found; scenario_rig_days and the shipped scenario YAML stay outside the report, with wed_calibration, recovery_comparison and router. Earlier values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]
