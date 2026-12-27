@@ -598,11 +598,17 @@ cases:
   instance: {new: "digitalmodel.well.drilling.swab_surge:SwabSurge", kwargs: {pipe_od: 5.0, pipe_id: 4.276, hole_diameter: 8.5, mud_weight: 12.0, tvd: 10000.0, plastic_viscosity: 20.0, yield_point: 15.0, clinging_constant: 0.45}}
   kwargs: {pore_pressure_emw_ppg: 11.5, fracture_emw_ppg: 12.8}
   outputs: {swab: swab_limited_ft_min, surge: surge_limited_ft_min, governing: governing_ft_min}
-  expected: {swab: 171.1570926776547, surge: 755.2306714401512, governing: 171.1570926776547}
+  expected: {swab: 171.1570926776547, surge: 348.9419827569181, governing: 171.1570926776547}
   tolerance: {rel: 1.0e-9}
   units: {<<: *pipe, pore_pressure_emw_ppg: ppg, fracture_emw_ppg: ppg, swab: ft/min, surge: ft/min, governing: ft/min}
-  source: {type: hand_calculation, ref: "dp(v) = a v + b solved for the window margin"}
-  hand_calculation: "a = 20 x 0.9791005 x 10000/(59850 x 12.25) = 0.2670896 psi per ft/min, b = 214.28571 psi; swab margin 0.5 x 520 = 260 psi: (260 - 214.28571)/0.2670896 = 171.157; surge 0.8 x 520 = 416 psi: 755.231 ft/min; governing 171.157"
+  source: {type: hand_calculation, ref: "Bingham slot loss and smooth-wall Fanning relation, Lubricants 14(11), 420, equations 33, 38–39 and 58"}
+  hand_calculation: >-
+    At 260 psi swab, (260 - 214.28571)/0.2670896 gives 171.157 ft/min.
+    At 416 psi surge set u = sqrt(dp D/(2 rho L)) = 0.17055624 m/s using
+    D = 0.0889 m, rho = 1437.91716 kg/m³ and L = 3048 m. With apparent
+    viscosity 0.020 + 7.182045 D/(8v) Pa s, solve v/u + 0.4 = 4 log10(Re u/v).
+    This gives Re = 4483.05, v = 1.73557834 m/s and pipe speed
+    v/(0.00508 x (0.45 + 25/47.25)) = 348.942 ft/min. Swab governs.
 - id: swab-yield-exceeds-margin-no-safe-speed
   function: digitalmodel.well.drilling.swab_surge:SwabSurge.max_safe_trip_speed
   call: digitalmodel.well.drilling.swab_surge:SwabSurge.max_safe_trip_speed

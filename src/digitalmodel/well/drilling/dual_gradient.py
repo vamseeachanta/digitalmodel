@@ -444,6 +444,18 @@ class DualGradientScreen:
                                 grid.append(point)
         return sorted(set(grid))
 
+    def _interval_feasible(
+        self, mode: str, depths: list[float]
+    ) -> tuple[bool, float]:
+        """Is one mud weight admissible across ``depths``? Return (ok, chosen MW)."""
+        max_lo = float("-inf")
+        min_hi = float("inf")
+        for d in depths:
+            lo, hi = self.mud_weight_bounds(mode, d)
+            max_lo = max(max_lo, lo)
+            min_hi = min(min_hi, hi)
+        return (within_limit(max_lo, min_hi), max_lo)
+
     def casing_design(self, mode: str, step_ft: float = 250.0) -> CasingDesign:
         """Greedy casing-seat count keeping EMW inside the window per section.
 
