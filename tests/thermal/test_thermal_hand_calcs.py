@@ -160,3 +160,21 @@ class TestNatick:
         # h(L) = 0.0308 Re^0.8 Pr^(1/3) k/L = 375.627 W/m2K, mean = 1.2 h(L)
         # = 450.752 W/m2K.
         assert h1 == pytest.approx(450.7520865, rel=1e-8)
+
+
+@pytest.mark.parametrize("rec, allow", [
+    ((18, 27), (15, 25)), ((18, 27), (18, 32)), ((18, 27), (15, 27)),
+    ((27, 18), (15, 32)), ((18, math.nan), (15, 32)), ((18, 27), (-math.inf, 32)),
+])
+def test_rci_requires_nested_limits(rec, allow):
+    # Herrlin RCI_HI at 34 C for the A2 range = 100 (1 - 7/8).
+    assert datacenter.rci([34], allow=(10, 35)) == (12.5, 100.0)
+    with pytest.raises(ValueError, match="range"):
+        datacenter.rci([34], rec, allow)
+
+
+def test_fully_liquid_row_has_no_air_return():
+    row = datacenter.RowDesign(1, 100, 1, 15, 20, 1.1)
+    assert row.rack_air_w == row.rack_kg_s == 0
+    with pytest.raises(ValueError, match="air flow"):
+        row.as_dict()

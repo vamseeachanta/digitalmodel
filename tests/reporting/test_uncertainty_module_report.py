@@ -102,3 +102,34 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_screening_preserves_threshold_above_half_precision_cap(monkeypatch):
+    import numpy as np
+
+    from digitalmodel.uncertainty import UncertaintyStudy, run_study
+    from digitalmodel.uncertainty.study import BUILTIN_EVALUATORS, arps_decline_evaluator
+
+    def capped(sample):
+        outputs = arps_decline_evaluator(sample)
+        outputs["rate"] = np.float16(min(600, outputs["rate"]))
+        return outputs
+
+    study = UncertaintyStudy.model_validate(builder().INPUTS["study"])
+    monkeypatch.setitem(BUILTIN_EVALUATORS, "arps_decline", capped)
+    assert run_study(study).screening_fraction == 40 / 50
+    study.outputs.screening.threshold = 600.1
+    assert run_study(study).screening_fraction == 0
+
+
+def test_coefficient_identity_requires_full_rank():
+    import pandas as pd
+
+    from digitalmodel.uncertainty import tornado
+
+    frame = pd.DataFrame({"a": [1, 2, 3, 4], "b": [2, 4, 6, 8], "y": [2, 4, 6, 8]})
+    # Identical standardized columns give the minimum-norm split of a unit sum.
+    fit = tornado(frame, ["a", "b"], "y")
+    assert fit["coefficient"].tolist() == pytest.approx([0.5, 0.5])
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "full column rank" in text and "see F2" in text

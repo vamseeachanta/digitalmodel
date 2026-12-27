@@ -1,13 +1,15 @@
 """1-D thermal network for a Project Natick Phase 2 class subsea data center vessel.
 
 Published inputs (Microsoft Project Natick facts and press material, 2018 to 2020):
-12.2 m long, 2.8 m diameter steel vessel; 12 racks, 864 servers, 240 kW at
-full capacity; one atmosphere of dry nitrogen; seawater piped through
+12.2 m long, 2.8 m diameter steel vessel; 12 racks, 864 servers, 240 kW electrical power
+at full capacity; one atmosphere of dry nitrogen; seawater piped through
 radiators on the back of each rack and returned to the sea; 35.7 m depth;
 cold aisle 12 C reported at deployment (June 2018; Data Center Knowledge,
 13 June 2018, "Why Microsoft Thinks Underwater Data Centers May Cost Less").
 
-Assumed inputs (not public): server air rise, rack heat exchanger
+The model assumes all 240 kW become server heat. The IT-only load is not
+established by the published electrical consumption.
+Other assumed inputs include server air rise, rack heat exchanger
 effectiveness, seawater flow, hull wall thickness, end-cap shape, internal
 hull-side convection coefficient and near-bed current.
 

@@ -3,5 +3,10 @@
     "change": "Initial module report for the vortex shedding core: code review, hand-calculated shedding frequency, Reynolds number and profile statistics, and a velocity sweep. analyze_with_profile now passes a surface condition to the automatic Strouhal selection; it always took the smooth value. shedding_frequency now refuses booleans; True was taken as 1 and gave a frequency.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Current profiles refuse Boolean quantities before interpolation or arithmetic. Linear profiles resolve cancellation at still water. A computed Reynolds number one rounding step below 1000 uses the inclusive boundary.",
+    "date": "2026-12-27",
+    "revision": "B"
   }
 ]

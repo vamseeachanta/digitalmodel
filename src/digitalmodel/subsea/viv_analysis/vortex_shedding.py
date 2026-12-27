@@ -4,6 +4,7 @@ ABOUTME: Vortex shedding frequency calculator using Strouhal number relationship
 with current profile handling and Reynolds number effects.
 """
 
+import math
 import numbers
 
 import numpy as np
@@ -92,7 +93,8 @@ class VortexSheddingAnalyzer:
         require_nonnegative("Velocity", velocity)
         require_positive("Kinematic viscosity", self.fluid.kinematic_viscosity)
         Re = velocity * diameter / self.fluid.kinematic_viscosity
-        return Re
+        # A decimal input on the inclusive Re = 1000 boundary can round one step low.
+        return 1000.0 if Re == math.nextafter(1000.0, 0.0) else Re
 
     def strouhal_from_reynolds(
         self,

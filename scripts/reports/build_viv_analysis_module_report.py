@@ -24,6 +24,13 @@ CHANGES = [{
         "the smooth value. shedding_frequency now refuses booleans; True was "
         "taken as 1 and gave a frequency."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": (
+        "Current profiles refuse Boolean quantities before interpolation or arithmetic. "
+        "Linear profiles resolve cancellation at still water. A computed Reynolds "
+        "number one rounding step below 1000 uses the inclusive boundary."
+    ),
 }]
 SOURCES = [
     CORE, f"{PACKAGE}/models.py", f"{PACKAGE}/validation.py", f"{PACKAGE}/__init__.py",

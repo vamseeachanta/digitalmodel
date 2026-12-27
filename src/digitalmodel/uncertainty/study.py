@@ -182,7 +182,9 @@ def run_study(study: UncertaintyStudy) -> StudyResult:
     fraction = None
     if screening is not None:
         metric = _output_column(runs, inputs, screening.metric, "screening metric")
-        passed = _OPERATORS[screening.operator](runs[metric], screening.threshold)
+        # A low-precision column can round the threshold to a passing value.
+        values = runs[metric].astype("float64", copy=False)
+        passed = _OPERATORS[screening.operator](values, screening.threshold)
         fraction = float(passed.mean())
     return StudyResult(
         runs=runs,

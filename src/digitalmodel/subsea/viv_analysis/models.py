@@ -7,6 +7,7 @@ current profiles, natural frequencies, and VIV susceptibility results.
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Tuple
 from enum import Enum
+import math
 import numpy as np
 
 from digitalmodel.viv_lock_in_bands import (
@@ -126,6 +127,11 @@ class FluidProperties:
     name: str = "Seawater"
 
 
+def _reject_flag(name: str, value: object) -> None:
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} must be a real number, not a boolean")
+
+
 @dataclass
 class CurrentProfile:
     """Current velocity profile with depth."""
@@ -150,6 +156,7 @@ class CurrentProfile:
         A positive ``reference_depth`` is used as given, so V(z_ref) = V_surface
         (#4274 item 20). The default 0.0 keeps the earlier convention z_ref = 1 m.
         """
+        _reject_flag("reference_depth", self.reference_depth)
         z_ref = self.reference_depth
         if not np.isfinite(z_ref) or z_ref < 0:
             raise ValueError("reference_depth must be finite and nonnegative")
@@ -165,20 +172,34 @@ class CurrentProfile:
         Returns:
             Current velocity (m/s)
         """
+        _reject_flag("depth", depth)
+        if self.profile_type != CurrentProfileType.CUSTOM:
+            _reject_flag("surface_velocity", self.surface_velocity)
         if self.profile_type == CurrentProfileType.UNIFORM:
             return self.surface_velocity
 
         elif self.profile_type == CurrentProfileType.POWER_LAW:
+            _reject_flag("power_exponent", self.power_exponent)
             if depth <= 0:
                 return self.surface_velocity
             return self.surface_velocity * (depth / self.power_law_reference_depth()) ** self.power_exponent
 
         elif self.profile_type == CurrentProfileType.LINEAR:
-            return self.surface_velocity + self.velocity_gradient * depth
+            _reject_flag("velocity_gradient", self.velocity_gradient)
+            change = self.velocity_gradient * depth
+            velocity = self.surface_velocity + change
+            # Opposing terms can leave one rounding step at still water.
+            if change and math.isclose(self.surface_velocity, -change, rel_tol=0.0,
+                                       abs_tol=math.ulp(self.surface_velocity)):
+                return 0.0
+            return velocity
 
         elif self.profile_type == CurrentProfileType.CUSTOM:
             if self.depths is None or self.velocities is None:
                 raise ValueError("Custom profile requires depths and velocities")
+            for name, values in (("depths", self.depths), ("velocities", self.velocities)):
+                for value in values:
+                    _reject_flag(name, value)
             return np.interp(depth, self.depths, self.velocities)
 
         else:

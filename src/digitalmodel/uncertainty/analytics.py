@@ -8,7 +8,7 @@ from scipy.stats import spearmanr
 def _zscore(values: pd.Series) -> np.ndarray:
     array = values.to_numpy(dtype=float)
     scale = array.std(ddof=0)
-    if scale == 0.0:
+    if scale == 0.0 or np.ptp(array) == 0.0:
         raise ValueError(f"{values.name} has zero variance")
     return (array - array.mean()) / scale
 
