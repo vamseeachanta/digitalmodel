@@ -79,8 +79,9 @@ def assert_oracle(data):
     assert heavy == ["pten_apex"]
     any_pad = {r["rig_id"]: r["fit_score"] for r in data["cases"]["light_string_any_pad"]["ranked_rigs"]}
     assert any_pad["nabors_pace_x800"] == 0.39
-    for label in ("walk_speed_nan", "mud_psi_negative", "weight_nan"):
+    for label in ("walk_speed_nan", "mud_psi_negative", "weight_nan", "source_unknown"):
         assert data["refused_inputs"][label].startswith("ValueError"), label
+    assert "'hp_flexrg'" in data["refused_inputs"]["source_unknown"]
 
 
 def test_committed_results_match_hand_calculation():
