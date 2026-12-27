@@ -18,6 +18,7 @@ from digitalmodel.riser_database.hybrid_riser_tower_cases import (
     can_static_offset,
     jumper_can_load,
     load_tower_rows,
+    tower_balance_with_jumpers,
 )
 
 
@@ -139,3 +140,15 @@ def test_heavy_can_converges_without_a_taut_trial_step(row, jumpers):
     assert top[0] == pytest.approx(base[0] + span * fx / H, abs=1e-3)
     assert top[1] == pytest.approx(base[1] + span * fy / H, abs=1e-3)
     assert top[2] == pytest.approx(base[2] + rise, abs=1e-3)
+
+
+def test_can_position_must_match(row, jumpers):
+    jumper = copy.deepcopy(jumpers[0])
+    jumper["end_b"]["buoy_initial_position_m"][2] -= 20
+    with pytest.raises(ValueError, match="does not hang"):
+        tower_balance_with_jumpers(row, [jumper])
+
+
+def test_offset_refuses_emerged_stack(row):
+    with pytest.raises(ValueError, match="surface"):
+        can_static_offset({**row, "water_depth_m": row["tower"]["length_m"]}, [])

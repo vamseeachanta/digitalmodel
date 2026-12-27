@@ -57,8 +57,8 @@ are not held; the user supplies MTBF and MTTR with their own source.
 and pump rows from US Army TM 5-698-5 (2006) appendix B with page locators,
 which a caller may pass as that source. Without them availability is reported ``None`` ("not established") and
 only unit counts and capacity are given. Common-cause failures, controls and
-power supply, standby start failures and shared repair crews are not modelled;
-each makes the true availability lower than this figure.
+power supply, standby start failures and shared repair crews are not modelled.
+Omitted effects can reduce availability. The direction of error depends on the failure model.
 """
 
 from __future__ import annotations
@@ -279,7 +279,7 @@ def _evaluate(load_kw, cap_kw, configuration, mtbf, mttr) -> dict[str, Any]:
         "units_required": k,
         "trains": trains,
         "installed_capacity_kw": installed,
-        "spare_capacity_kw": installed - load_kw if trains == 1 else installed / 2 - load_kw,
+        "spare_capacity_kw": installed - load_kw,
         "unit_availability": a_unit,
         "availability": avail,
         "downtime_h_per_yr": downtime,
@@ -374,7 +374,8 @@ def cooling_redundancy_screen(
         warnings.append("looped header assumed to have isolation valves for each segment; valves not checked")
     warnings.append(
         "common-cause failures, controls, power supply and shared repair crews are not "
-        "modelled; the true availability is lower"
+        "modelled. Omitted effects can reduce availability. The direction of error "
+        "depends on the failure model."
     )
     return {
         "it_load_kw": load,

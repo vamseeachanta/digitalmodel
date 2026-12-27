@@ -140,7 +140,8 @@ def hydrodynamic_input_sets(
                 current, "surface_current_m_s", f"region {region} lists no surface current"),
             "near_bed_current_m_s": {"value": NOT_ESTABLISHED, "reason": _NEAR_BED_GAP},
             "seabed_wave_velocity_m_s": {"value": NOT_ESTABLISHED, "reason": _SEABED_WAVE_GAP},
-            "combination": load["combination"],
+            "combination": ("extreme Hs with associated mean Tp"
+                            if tp_key == "tp_associated_mean_s" else load["combination"]),
             "status": "incomplete",
             "method": case["method"],
         })
@@ -434,6 +435,11 @@ def expand_cases(
             if "set_id" not in hset or "water_depth_m" not in hset:
                 raise ValueError("each hydrodynamic set needs 'set_id' and 'water_depth_m'")
             _v.positive("hydrodynamic set water_depth_m", hset["water_depth_m"])
+            for key in ("near_bed_current_m_s", "seabed_wave_velocity_m_s"):
+                gap = hset.get(key)
+                reason = gap.get("reason") if isinstance(gap, dict) else None
+                if not isinstance(reason, str) or not reason.strip():
+                    raise ValueError(f"hydrodynamic set {key} needs a non-blank reason")
     factors = {soil: safety_factor_from_catalogue(table, soil, safety_class, catalogue)
                for soil in soils}
     roughness: str | dict[str, Any] = f"{NOT_ESTABLISHED}: Table 3-1"
