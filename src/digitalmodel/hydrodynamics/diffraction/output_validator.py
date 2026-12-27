@@ -39,58 +39,64 @@ def _rao_unit_factor(component: RAOComponent) -> Optional[float]:
     return units.get(str(component.unit).strip().lower())
 
 
-# Fail below -PASSIVITY_TOLERANCE on the scaled damping eigenvalue. Printed
-# solver coefficients (about 7 significant digits) and panel discretisation
-# leave a rank-deficient block slightly indefinite: the WEC-Sim WAMIT sphere
-# fixture (pitch radiation = 2 x surge) reaches -1.32e-5. 1e-3 is about 76
-# times that and still fails a coupling more than 0.1 % beyond Cauchy-Schwarz.
-PASSIVITY_TOLERANCE = 1e-3
+# Fail when a scaled damping coupling exceeds 1 + PASSIVITY_TOLERANCE.
+# AQWA's damping summary table prints 3 significant figures, so each entry
+# may be off by r = 0.5 % of itself, and a scaled coupling
+# |S_ij| / sqrt(S_ii S_jj) by at most (1 + r) / (1 - r) - 1 = 2r / (1 - r)
+# = 1.005 %. A rank-1 pair (coupling exactly 1) can thus print up to
+# 1.01005; 2e-2 is about twice that. The WEC-Sim WAMIT sphere fixture
+# (7 digits, pitch radiation = 2 x surge) reaches 1 + 1.3e-5.
+PASSIVITY_TOLERANCE = 2e-2
 
 
-def _lowest_scaled_eigenvalue(matrix: np.ndarray):
-    """Return the lowest eigenvalue of the scaled symmetric part, or a reason string.
+def _largest_scaled_coupling(matrix: np.ndarray):
+    """Return max |S_ij| / sqrt(S_ii S_jj) over pairs i != j, or a reason string.
 
     Accepted domain: a square real array of finite values (checked with
     digitalmodel.common.validate.finite_values). Dissipated power v.T B v
-    depends only on the symmetric part S. The sign test uses the
-    dimensionless congruent matrix C = D^-1/2 S D^-1/2 with
-    D = diag(|S_ii|). Congruence keeps the signs of the eigenvalues
-    (Sylvester's law of inertia), and C has no units, so translational,
-    rotational and coupling terms are compared on one footing. A degree of
-    freedom with S_ii = 0 is passive only when its row of S is zero,
-    because v = t e_i + e_j gives 2 t S_ij + S_jj, negative for some t when
-    S_ij != 0; that case returns a reason string. With no nonzero diagonal
-    the result is 0.0.
+    depends only on the symmetric part S. The test is the 2 x 2 principal
+    minor of every pair (Cauchy-Schwarz): S_ii >= 0 and
+    S_ij**2 <= S_ii S_jj. These are necessary for v.T S v >= 0 and are
+    unchanged when the sign of one off-diagonal pair is flipped, as the
+    AQWA converter does for B24/B42 alone; the full eigenvalue test is not,
+    so it would judge the converter's convention rather than the solver's
+    data. A negative diagonal, or a zero diagonal with a nonzero entry in
+    its row (v = t e_i + e_j gives 2 t S_ij + S_jj), returns a reason
+    string. Fewer than two nonzero diagonals give 0.0.
     """
     values = finite_values("damping matrix", matrix)
     if values.ndim != 2 or values.shape[0] != values.shape[1]:
         raise ValueError(f"damping matrix must be square, got shape {values.shape}")
-    sym = (values + values.T) / 2
+    sym = values + (values.T - values) / 2  # no overflow for symmetric input
     diag = np.diagonal(sym)
+    if np.any(diag < 0):
+        return "Negative dissipation: negative diagonal damping"
     zero = diag == 0
     if np.any(sym[zero] != 0):
         return "Negative dissipation: coupling to a degree of freedom with zero damping"
     keep = ~zero
-    if not keep.any():
+    if np.count_nonzero(keep) < 2:
         return 0.0
-    scale = np.sqrt(np.abs(diag[keep]))
-    scaled = sym[np.ix_(keep, keep)] / np.outer(scale, scale)
-    return float(np.linalg.eigvalsh(scaled)[0])
+    scale = np.sqrt(diag[keep])
+    scaled = np.abs(sym[np.ix_(keep, keep)]) / scale[:, None] / scale[None, :]
+    np.fill_diagonal(scaled, 0.0)
+    return float(scaled.max())
 
 
 def _passivity_problem(matrix: np.ndarray, tolerance: float = PASSIVITY_TOLERANCE) -> Optional[str]:
     """Return why a damping matrix dissipates negative power, or None.
 
-    ``matrix``: as for _lowest_scaled_eigenvalue. ``tolerance``: a finite
+    ``matrix``: as for _largest_scaled_coupling. ``tolerance``: a finite
     real scalar >= 0 (digitalmodel.common.validate.non_negative). The
-    matrix fails when its scaled eigenvalue is below -tolerance (strict).
+    matrix fails when a scaled coupling exceeds 1 + tolerance (strict).
     """
     limit = non_negative("passivity tolerance", tolerance)
-    lowest = _lowest_scaled_eigenvalue(matrix)
-    if isinstance(lowest, str):
-        return lowest
-    if lowest < -limit:
-        return f"Negative dissipation: scaled damping eigenvalue {lowest:g}"
+    largest = _largest_scaled_coupling(matrix)
+    if isinstance(largest, str):
+        return largest
+    if largest - 1.0 > limit:
+        return (f"Negative dissipation: scaled damping coupling {largest:.6g} "
+                f"exceeds 1 + {limit:g} (Cauchy-Schwarz)")
     return None
 
 
@@ -226,15 +232,15 @@ class OutputValidator:
         - coefficient matrices marked ``source="placeholder"`` (D2-02);
         - all-zero diagonal added mass or damping over every frequency (D2-02);
         - all six RAO components identically zero (D2-02).
-        - a damping matrix whose scaled eigenvalue is below
-          -PASSIVITY_TOLERANCE, or that couples to a zero-damping DOF.
+        - a damping matrix with a negative diagonal, a coupling to a
+          zero-damping DOF, or a scaled coupling above 1 + PASSIVITY_TOLERANCE.
 
         The provenance statement is ``"solver"`` when every matrix is marked
         solver output, otherwise ``"NOT_ESTABLISHED: ..."`` naming the
         sources; it is reported without changing the overall status.
 
-        A damping matrix whose scaled eigenvalue lies in
-        [-PASSIVITY_TOLERANCE, 0) is listed in the notes, not the errors:
+        A damping matrix whose largest scaled coupling lies in
+        (1, 1 + PASSIVITY_TOLERANCE] is listed in the notes, not the errors:
         that range is print rounding and discretisation of rank-deficient
         solver blocks, not negative dissipation.
         """
@@ -307,10 +313,10 @@ class OutputValidator:
                     if problem:
                         errors.append(f"{problem} at {matrices[i].frequency:g} rad/s")
                         continue
-                    lowest = _lowest_scaled_eigenvalue(matrix)
-                    if lowest < 0:
+                    largest = _largest_scaled_coupling(matrix)
+                    if largest > 1:
                         notes.append(
-                            f"Scaled damping eigenvalue {lowest:g} at "
+                            f"Scaled damping coupling {largest:.6g} at "
                             f"{matrices[i].frequency:g} rad/s is within the print "
                             f"tolerance {PASSIVITY_TOLERANCE:g}; not a failure")
             diag = np.diagonal(stack, axis1=-2, axis2=-1)

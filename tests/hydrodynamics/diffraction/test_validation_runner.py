@@ -228,7 +228,8 @@ def test_passivity_scaling_cases():
     zero_row = np.diag([0.0, 1, 1, 1, 1, 1])
     zero_row[0, 1] = zero_row[1, 0] = 1e-6
     assert "zero damping" in _passivity_problem(zero_row)
-    assert "scaled" in _passivity_problem(np.diag([1.0, 1, 1, 1, -1e-3, 1]))
+    assert "negative diagonal" in _passivity_problem(np.diag([1.0, 1, 1, 1, -1e-3, 1]))
+    assert "negative diagonal" in _passivity_problem(np.diag([1.0, 1, 1, 1, -1e-300, 1]))
 
 
 def _sphere_damping():
@@ -236,7 +237,7 @@ def _sphere_damping():
 
     The body origin is 2 m below the centre, so pitch radiation is 2 x surge:
     B15 = 2 B11 and B55 = 4 B11, a rank-deficient block whose printed
-    7-digit coefficients give scaled eigenvalues down to about -1.3e-5.
+    7-digit coefficients give scaled couplings up to about 1 + 1.3e-5.
     """
     import numpy as np
 
@@ -275,11 +276,13 @@ def test_passivity_tolerance_boundary_and_domain():
         _passivity_problem,
     )
 
-    assert PASSIVITY_TOLERANCE == 1e-3
-    # [[1, r], [r, 1]] has lowest eigenvalue 1 - r.
-    assert _passivity_problem(np.array([[1.0, 1.0009], [1.0009, 1.0]])) is None  # -9e-4
-    assert "scaled" in _passivity_problem(np.array([[1.0, 1.0011], [1.0011, 1.0]]))  # -1.1e-3
-    tight = np.array([[1.0, 1.0001], [1.0001, 1.0]])  # -1e-4
+    assert PASSIVITY_TOLERANCE == 2e-2
+    # [[1, r], [r, 1]] has scaled coupling r.
+    assert _passivity_problem(np.array([[1.0, 1.0199], [1.0199, 1.0]])) is None
+    assert "1.0201" in _passivity_problem(np.array([[1.0, 1.0201], [1.0201, 1.0]]))
+    # 3-figure rounding of a rank-1 pair: (1 + 0.005) / (1 - 0.005) = 1.01005.
+    assert _passivity_problem(np.array([[0.995, 1.005], [1.005, 0.995]])) is None
+    tight = np.array([[1.0, 1.0001], [1.0001, 1.0]])
     assert _passivity_problem(tight) is None
     assert "scaled" in _passivity_problem(tight, tolerance=np.float32(1e-5))
     assert _passivity_problem(tight, tolerance=np.int32(1)) is None
@@ -301,3 +304,56 @@ def test_passivity_matrix_domain():
                 np.eye(2).astype("timedelta64[s]")):
         with pytest.raises((TypeError, ValueError)):
             _passivity_problem(bad)
+
+
+AQWA_EXAMPLES = Path(__file__).resolve().parents[3] / "docs" / "domains" / "aqwa" / "examples"
+
+
+def _aqwa_results(lis):
+    from digitalmodel.hydrodynamics.diffraction.aqwa_converter import AQWAConverter
+
+    return AQWAConverter(lis.parent, lis.stem, lis_file=lis).convert_to_unified_schema(water_depth=100.0)
+
+
+def test_aqwa_spar_damping_is_not_negative_dissipation():
+    # SIMPLE.LIS summary row at 0.384 rad/s (3 significant figures):
+    # B22 = 9.85e5, B44 = 4.57e8, B24 = -2.12e7, so the sway-roll coupling is
+    # 2.12e7 / sqrt(9.85e5 * 4.57e8) = 0.99922. The converter flips B24/B42
+    # alone, which is not a congruence; the pairwise test is unchanged by it.
+    import numpy as np
+
+    from digitalmodel.hydrodynamics.diffraction.output_validator import _passivity_problem
+
+    results = _aqwa_results(AQWA_EXAMPLES / "spar-example" / "SIMPLE.LIS")
+    for m in results.damping.matrices:
+        flipped = np.array(m.matrix)
+        flipped[1, 3] = -flipped[1, 3]
+        flipped[3, 1] = -flipped[3, 1]
+        assert _passivity_problem(m.matrix) is None
+        assert _passivity_problem(flipped) is None
+    outcome = run_validation(results, None, "case")
+    assert outcome.verdict != "FAIL", outcome.report["data_integrity"]
+
+
+def test_aqwa_ship_low_frequency_damping_fails():
+    # 001_SHIP_RAOS.LIS at 0.1 rad/s prints B22 = 427, B44 = 426, B24 = 462:
+    # 462 / sqrt(427 * 426) = 1.0832, beyond the 1.01005 that 3-figure
+    # rounding can reach, so AQWA's own printed matrix is not passive there.
+    results = _aqwa_results(AQWA_EXAMPLES / "03_dat" / "001_ship_raos" / "001_SHIP_RAOS.LIS")
+    outcome = run_validation(results, None, "case")
+    assert outcome.verdict == "FAIL"
+    errors = outcome.report["data_integrity"]["errors"]
+    assert any("1.08324" in e and "at 0.1 rad/s" in e for e in errors), errors
+
+
+def test_passivity_extreme_magnitudes_do_not_overflow():
+    import warnings
+
+    import numpy as np
+
+    from digitalmodel.hydrodynamics.diffraction.output_validator import _passivity_problem
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert _passivity_problem(np.diag([1e308] * 6)) is None
+        assert _passivity_problem(np.diag([5e-324] * 6)) is None
