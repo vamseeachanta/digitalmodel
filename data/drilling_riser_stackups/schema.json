@@ -373,6 +373,7 @@
         },
         "gaps": {
           "type": "object",
+          "minProperties": 1,
           "required": [
             "buoyancy",
             "lmrp_bop"
