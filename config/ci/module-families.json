@@ -4273,6 +4273,7 @@
   "tests/ansys/test_padeye_pressure_preparation.py": "structural",
   "tests/ansys/test_padeye_pressure_quality.py": "structural",
   "tests/ansys/test_padeye_pressure_study.py": "structural",
+  "tests/ansys/test_padeye_results_export.py": "structural",
   "tests/ansys/test_path_compat.py": "structural",
   "tests/ansys/test_pressure_vessel.py": "structural",
   "tests/ansys/test_pressure_vessel_definitions.py": "structural",
