@@ -24,6 +24,7 @@ embedded, so the defaults (no edges) leave every result unchanged.
 
 from __future__ import annotations
 
+import io
 import math
 import os
 import re
@@ -214,8 +215,13 @@ def load_asset_register(
     was written in the file. Every cell is read as text, so ``asset_id``
     "007" keeps its zeros.
 
-    Empty lines are skipped; any other record is kept, so one holding only a
-    quoted empty or blank field (``""``) is refused as a blank ``asset_id``.
+    ``source`` is read whole as UTF-8 text. Empty lines and lines of only
+    spaces or tabs are skipped, leading ones included; any other record is kept, so one holding only a quoted
+    empty or blank field (``""``) is refused as a blank ``asset_id``. CSV
+    line numbers in messages count the header as line 1 and do not count
+    skipped empty lines. A NUL character anywhere is refused (pandas would
+    cut the field at it and keep the rest).
+
     Refused with ValueError naming the asset: a blank or duplicate
     ``asset_id``; a :data:`NUMERIC_COLUMNS` cell that is blank, not a number,
     NaN or infinite (``float`` syntax, so "1,5" and "True" are refused); a
@@ -231,19 +237,30 @@ def load_asset_register(
         raise TypeError(
             f"source must be a path or a text file, got {type(source).__name__}"
         )
+    if hasattr(source, "read"):
+        text = source.read()
+    else:
+        with open(source, encoding="utf-8", newline="") as handle:
+            text = handle.read()
+    if isinstance(text, bytes):
+        text = text.decode("utf-8")
+    if not isinstance(text, str):
+        raise TypeError(f"source.read() must return text, got {type(text).__name__}")
+    # The C parser cuts a field at a NUL ("7\x00bad" reads as "7"). It is
+    # kept (not the Python parser) because it refuses a record with more
+    # fields than the header ("Expected 7 fields in line 3, saw 8"), even
+    # when the surplus field is empty, which the Python parser drops.
+    if "\x00" in text:
+        line = text.count("\n", 0, text.index("\x00")) + 1
+        raise ValueError(f"asset register has a NUL character on line {line}")
     # index_col=False: a row longer than the header must not shift columns
     # (pandas would take the first column as the index). pandas then drops the
     # extra fields with only a ParserWarning, so refuse instead of losing data.
     with warnings.catch_warnings():
         warnings.simplefilter("error", pd.errors.ParserWarning)
         try:
-            # The C parser silently truncates a field at an embedded NUL.
-            # skip_blank_lines=False: the Python parser would otherwise skip a
-            # record holding one quoted empty or blank field ("" or " ") and
-            # lose it; such a record is refused below as a blank asset_id.
             raw = pd.read_csv(
-                source, dtype=str, keep_default_na=False, index_col=False,
-                engine="python", skip_blank_lines=False,
+                io.StringIO(text), dtype=str, keep_default_na=False, index_col=False
             )
         except pd.errors.ParserWarning as exc:
             raise ValueError(
@@ -267,19 +284,15 @@ def load_asset_register(
     missing = [c for c in REQUIRED_COLUMNS if c not in raw.columns]
     if missing:
         raise ValueError(f"asset register is missing columns {missing}")
-    # An empty line has no field at all (every cell None) and is skipped; a
-    # record with any field present, even a quoted empty one, is kept.
-    raw = raw[~raw.isna().all(axis=1)]
     if raw.empty:
         raise ValueError("asset register has no rows")
-    df = raw.fillna("").apply(lambda col: col.str.strip())
+    df = raw.apply(lambda col: col.str.strip())
 
     seen: set[str] = set()
     classes: list[Union[int, str]] = []
     optional = [c for c in OPTIONAL_NUMERIC_COLUMNS if c in df.columns]
     numbers: dict[str, list[float]] = {c: [] for c in (*NUMERIC_COLUMNS, *optional)}
-    # The index counts every data line, empty ones included (line 1 is the header).
-    for line, rec in zip(df.index + 2, df.to_dict("records")):
+    for line, rec in enumerate(df.to_dict("records"), start=2):
         asset = rec["asset_id"]
         if not asset:
             raise ValueError(f"CSV line {line}: asset_id is blank")

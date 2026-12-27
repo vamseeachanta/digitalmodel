@@ -75,7 +75,7 @@ def test_no_rows_refused():
 
 
 @pytest.mark.parametrize(
-    "cell", ["", "nan", "NaN", "inf", "-inf", "True", "abc", "7\x00bad", "4 5", "1,5"]
+    "cell", ["", "nan", "NaN", "inf", "-inf", "True", "abc", "4 5", "1,5"]
 )
 def test_malformed_number_refused_with_asset_and_column(cell):
     rows = list(ROWS)
@@ -202,29 +202,63 @@ def test_short_csv_row_names_missing_cost():
 
 # Second-reader round 2, point 2: the Python parser skipped a record holding
 # one quoted empty or blank field as a blank line, losing it silently.
-@pytest.mark.parametrize("field", ["", " ", "\t"])
-def test_quoted_blank_record_refused_not_dropped(field):
+@pytest.mark.parametrize("record", ['""', '" "', '"\t"', '"",""'])
+def test_quoted_blank_record_refused_not_dropped(record):
     import csv
 
     f = io.StringIO()
-    csv.writer(f).writerows(
-        [HEADER.split(","), ["A", "pipe", 7, "E", 2, 1, 10], [field or None]]
-    )
+    csv.writer(f).writerows([HEADER.split(","), ["A", "pipe", 7, "E", 2, 1, 10]])
+    f.write(record + "\r\n")
     f.seek(0)
     with pytest.raises(ValueError, match="CSV line 3: asset_id is blank"):
         load_asset_register(f)
 
 
-def test_empty_lines_skipped_and_line_numbers_count_them():
+@pytest.mark.parametrize("line", [" ", "\t", "  \t "])
+def test_unquoted_whitespace_line_skipped(line):
+    # As on main: a line of only spaces or tabs holds no field and is skipped.
+    reg = load_asset_register(_csv([ROWS[0], line, ROWS[1]]))
+    assert list(reg["asset_id"]) == ["BR-1", "PL-1"]
+
+
+def test_empty_lines_skipped():
     reg = load_asset_register(_csv([ROWS[0], "", ROWS[1], "", ""]))
     assert list(reg["asset_id"]) == ["BR-1", "PL-1"]
-    # Line 1 header, 2 BR-1, 3 empty, 4 the blank record.
-    with pytest.raises(ValueError, match="CSV line 4: asset_id is blank"):
+    # Skipped empty lines are not counted: header line 1, BR-1 line 2.
+    with pytest.raises(ValueError, match="CSV line 3: asset_id is blank"):
         load_asset_register(_csv([ROWS[0], "", ",bridge,4,D,1,2,50"]))
     with pytest.raises(ValueError, match="no rows"):
         load_asset_register(_csv(["", ""]))
 
 
-def test_embedded_nul_still_refused():
-    with pytest.raises(ValueError, match="condition_rating"):
-        load_asset_register(_csv(["A,pipe,7\x00bad,E,2,1,10"]))
+# Second-reader round 4, point 2: a leading empty line was read as the header.
+@pytest.mark.parametrize("lead", ["\n", "\n\n", "\r\n"])
+def test_leading_empty_lines_skipped(lead):
+    reg = load_asset_register(io.StringIO(lead + _csv(ROWS[:1]).getvalue()))
+    assert list(reg["asset_id"]) == ["BR-1"]
+    assert reg["est_cost"].tolist() == [50.0]
+
+
+# Second-reader round 4, point 1: a record one field wider than the header,
+# the surplus field empty or quoted empty, lost that field and passed.
+@pytest.mark.parametrize("extra", [",", ',""', ",x"])
+def test_over_wide_record_refused(extra):
+    rows = [ROWS[0], "VS-1,vessel,3,E,1,5,1" + extra]
+    with pytest.raises(ValueError, match="Expected 7 fields in line 3, saw 8"):
+        load_asset_register(_csv(rows))
+
+
+@pytest.mark.parametrize("text", ["7\x00bad", "7\x00", "\x00"])
+def test_embedded_nul_refused(text, tmp_path):
+    rows = [ROWS[0], f"VS-1,vessel,{text},B,2.5,5.0,10"]
+    with pytest.raises(ValueError, match="NUL character on line 3"):
+        load_asset_register(_csv(rows))
+    path = tmp_path / "reg.csv"
+    path.write_text(_csv(rows).getvalue(), encoding="utf-8")
+    with pytest.raises(ValueError, match="NUL character on line 3"):
+        load_asset_register(path)
+
+
+def test_binary_handle_read_as_utf8():
+    reg = load_asset_register(io.BytesIO(_csv().getvalue().encode("utf-8")))
+    assert list(reg["asset_id"]) == ["BR-1", "PL-1", "VS-1", "WT-1"]
