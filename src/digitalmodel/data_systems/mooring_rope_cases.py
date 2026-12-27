@@ -341,10 +341,41 @@ def composite_spread_case(segments: list[dict[str, Any]], *, water_depth_m: floa
                               "mass_notes": [seg["mass_note"] for seg in segments]})
 
 
+_OPTIONAL_WAVE_FIELDS = ("gamma", "tz_s", "period_s")
+
+
+def _waves(sea_states: list[dict[str, Any]] | None) -> list[dict[str, Any] | None]:
+    if sea_states is None:
+        return [None]
+    waves = list(sea_states)
+    if not waves or any(not isinstance(w, dict) for w in waves):
+        raise ValueError("sea_states must contain at least one wave mapping")
+    return waves
+
+
+def _checked_wave(wave: dict[str, Any]) -> dict[str, Any]:
+    theory = wave.get("theory")
+    if not isinstance(theory, str) or not theory.strip():
+        raise ValueError("wave.theory must be non-empty text")
+    checked = dict(wave, theory=theory.strip().lower())
+    checked["hs_m"] = validate.non_negative("wave.hs_m", wave.get("hs_m"))
+    checked["tp_s"] = validate.positive("wave.tp_s", wave.get("tp_s"))
+    checked["heading_deg"] = validate.finite("wave.heading_deg", wave.get("heading_deg"))
+    for key in _OPTIONAL_WAVE_FIELDS:
+        if key in wave:
+            checked[key] = validate.positive(f"wave.{key}", wave[key])
+    return checked
+
+
 def _with_wave(case: dict[str, Any], wave: dict[str, Any] | None) -> dict[str, Any]:
     if wave is not None:
-        case["environment"]["wave"] = dict(wave)
-        case["case_id"] += f"-hs{wave['hs_m']:g}-tp{wave['tp_s']:g}"
+        wave = _checked_wave(wave)
+        case["environment"]["wave"] = wave
+        case["case_id"] += (f"-{wave['theory']}-hs{wave['hs_m']}-tp{wave['tp_s']}"
+                            f"-dir{wave['heading_deg']}")
+        for key in _OPTIONAL_WAVE_FIELDS:
+            if key in wave:
+                case["case_id"] += f"-{key}{wave[key]}"
         case["load_case"]["type"] = "dynamic"
         validate_case_spec(case)
     return case
@@ -357,7 +388,7 @@ def expand_composite_matrix(*, legs: dict[str, list[dict[str, Any]]],
     """Every combination of water depth, named leg build and sea state, in that order."""
     if not legs or not water_depths_m:
         raise ValueError("legs and water_depths_m must not be empty")
-    waves = list(sea_states) if sea_states else [None]
+    waves = _waves(sea_states)
     cases = [_with_wave(composite_spread_case(legs[name], water_depth_m=depth,
                                               leg_name=name, **layout), wave)
              for depth, name, wave in itertools.product(water_depths_m, legs, waves)]
@@ -377,7 +408,7 @@ def expand_matrix(*, components: list[tuple[str, float]], line_length_m: float,
     """
     if not components or not water_depths_m:
         raise ValueError("components and water_depths_m must not be empty")
-    waves = list(sea_states) if sea_states else [None]
+    waves = _waves(sea_states)
     cases = []
     for depth, (material, diameter), wave in itertools.product(water_depths_m, components, waves):
         segment = rope_segment(material, diameter, length_m=line_length_m,
@@ -405,4 +436,9 @@ def to_orcaflex(case: dict[str, Any]):
                                  "and added-mass coefficients, seabed lateral friction and a "
                                  "property basis, which the seed does not hold")
     bridged = {k: v for k, v in case.items() if k != "components"}
+    if "wave" in case["environment"] or case["load_case"]["type"] == "dynamic":
+        wave = case["environment"].get("wave")
+        if not isinstance(wave, dict):
+            raise ValueError("a dynamic case needs an environment.wave mapping")
+        bridged["environment"] = dict(case["environment"], wave=_checked_wave(wave))
     return to_modular_spec(bridged)

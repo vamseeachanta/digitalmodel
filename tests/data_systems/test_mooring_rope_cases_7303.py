@@ -102,3 +102,46 @@ def test_worked_matrix_has_eighteen_cases_and_each_bridges():
     assert {s.environment.water.depth for s in specs} == {150.0, 200.0, 250.0}
     assert {s.mooring.lines[0].segments[0].type.value for s in specs} == {"wire_rope", "polyester"}
     assert sorted({s.environment.waves.trains[0].height for s in specs}) == [2.0, 4.0, 6.0]
+
+
+def _wave_matrix(states, composite=False):
+    args = dict(water_depths_m=[200], sea_states=states, **LAYOUT)
+    if composite:
+        wire = rope.rope_segment("wire", 32, length_m=1000)
+        return rope.expand_composite_matrix(legs={"wire": [wire]}, **args)
+    return rope.expand_matrix(components=[("wire", 32)], line_length_m=1000, **args)
+
+
+@pytest.mark.parametrize("key", ["heading_deg", "hs_m", "tp_s"])
+@pytest.mark.parametrize("bad", [None, math.nan, math.inf])
+def test_finite_dynamic_waves(key, bad):
+    with pytest.raises((ValueError, TypeError), match=key):
+        _wave_matrix([dict(SEA_STATES[0], **{key: bad})])
+
+
+def test_missing_heading_cannot_default_to_zero():
+    wave = dict(SEA_STATES[0])
+    del wave["heading_deg"]
+    with pytest.raises((ValueError, TypeError), match="heading_deg"):
+        _wave_matrix([wave])
+    case = _wave_matrix(SEA_STATES[:1])[0]
+    case["environment"]["wave"] = wave
+    with pytest.raises((ValueError, TypeError), match="heading_deg"):
+        rope.to_orcaflex(case)
+
+
+@pytest.mark.parametrize("composite", [False, True])
+def test_only_none_selects_static(composite):
+    assert "wave" not in _wave_matrix(None, composite)[0]["environment"]
+    with pytest.raises(ValueError, match="sea_states"):
+        _wave_matrix([], composite)
+
+
+@pytest.mark.parametrize("composite", [False, True])
+def test_directional_wave_ids(composite):
+    waves = [dict(SEA_STATES[0], heading_deg=h) for h in (0, 90)]
+    cases = _wave_matrix(waves, composite)
+    assert len({c["case_id"] for c in cases}) == 2
+    assert [rope.to_orcaflex(c).environment.waves.trains[0].direction for c in cases] == [0, 90]
+    with pytest.raises(ValueError, match="duplicate"):
+        _wave_matrix(waves * 2, composite)

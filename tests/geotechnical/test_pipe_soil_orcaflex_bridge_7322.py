@@ -92,3 +92,43 @@ def test_a_case_from_elsewhere_is_refused():
         seabed_spec_from_case({"case_id": "x"}, normal_stiffness_kn_per_m_per_m2=100.0,
                               shear_stiffness_kn_per_m_per_m2=50.0,
                               stiffness_source=STIFFNESS_SOURCE)
+
+
+def _bridge(row, **kwargs):
+    return seabed_spec_from_case(row, normal_stiffness_kn_per_m_per_m2=100,
+                                 stiffness_source=STIFFNESS_SOURCE,
+                                 **({"shear_stiffness_kn_per_m_per_m2": 50} | kwargs))
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_flat_seabed_slope_limit(sign):
+    # OrcaFlex help, Environment, Seabed data, flat seabed.
+    assert _bridge(case(), slope_deg=sign * 45)["seabed"]["slope"] == sign * 45
+    with pytest.raises(PipeSoilInputError, match="slope_deg"):
+        _bridge(case(), slope_deg=sign * 46)
+
+
+def test_zero_shear_disables_friction():
+    with pytest.raises(PipeSoilInputError, match="shear"):
+        _bridge(case(), shear_stiffness_kn_per_m_per_m2=0,
+                friction_coefficient=0.3, friction_source="illustrative input")
+
+
+def test_recover_unresolved_methods_and_soil_gaps():
+    row = case()
+    expected = row["gaps"]
+    row["gaps"] = []
+    result = _bridge(row)
+    assert result["status"] == "incomplete"
+    assert result["gaps"] == expected
+    sourced = _bridge(row, friction_coefficient=0.3, friction_source="illustrative input")
+    assert set(sourced["gaps"]) == set(expected) - {"lateral_friction"}
+
+
+@pytest.mark.parametrize("changes", [
+    {"case_id": None}, {"soil": {}}, {"pipe_soil": {}}, {"gaps": None},
+    {"gaps": float("nan")}, {"pipe_soil": {"lateral_friction": {}}},
+])
+def test_refuse_malformed_seabed_cases(changes):
+    with pytest.raises(PipeSoilInputError):
+        _bridge(case() | changes)

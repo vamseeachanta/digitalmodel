@@ -19,7 +19,7 @@ ranges into solver-neutral case specs (geometry, material, environment,
 soil, load case, criteria). ``evaluate_case`` checks one spec with the
 existing engine: submerged weight by
 :func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.submerged_weight_per_meter`
-and the absolute-stability weight margin, Sec. 3.6.2 Eqs. (3.38)-(3.39), by
+and the absolute-stability weight margin, Sec. 3.6.2 Eqs. (3.38)-(3.39) (locator assumed), by
 :func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.absolute_stability_margin`.
 
 Pipe sections (caller values or ``catalogue_pipe_sections``), densities,
@@ -82,8 +82,8 @@ CASE_SCHEMA = (
     "load_case", "criteria", "method",
 )
 _LOAD_GAP = (
-    f"{NOT_ESTABLISHED}: peak load coefficients C_H (Table 3-9) and C_Z (Table 3-10) "
-    "were not read from the standard in this slice; the peak loads are caller inputs"
+    f"{NOT_ESTABLISHED}: the case uses caller peak loads. It does not derive them "
+    "from C_Y* (Table 3-9) and C_Z* (Table 3-10)"
 )
 _FRICTION_GAP = (
     f"{NOT_ESTABLISHED}: the friction coefficient is a caller input, not checked "
@@ -461,7 +461,8 @@ def expand_cases(
     if table not in TABLES:
         raise ValueError(f"table must be one of {TABLES}")
     _numbers("densities", [steel_density_kgm3, water_density_kgm3], positive=True)
-    _numbers("densities", [coating_density_kgm3, content_density_kgm3], positive=False)
+    _numbers("coating_density_kgm3", [coating_density_kgm3], positive=any(coatings))
+    _numbers("content_density_kgm3", [content_density_kgm3], positive=False)
     if water_depth_m is not None:
         _numbers("water_depth_m", [water_depth_m], positive=True)
     if hydrodynamic_sets is not None:
@@ -521,7 +522,8 @@ def expand_cases(
                           "load_basis": _LOAD_GAP},
             "criteria": {"safety_class": safety_class, "table": table,
                          "gamma_SC": {"value": gamma["value"], "source": gamma["source"]}},
-            "method": f"{STANDARD} Sec. 3.6.2 Eqs. (3.38)-(3.39), Sec. 3.6.3 Table {table}",
+            "method": (f"{STANDARD} Sec. 3.6.2 Eqs. (3.38)-(3.39) (locator assumed), "
+                       f"Sec. 3.6.3 Table {table}"),
         })
     # Distinct inputs can still print alike: coatings equal to 6 significant
     # figures share a {coat:g} label, and a hyphen in a name can rebuild

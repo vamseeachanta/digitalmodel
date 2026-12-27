@@ -162,3 +162,35 @@ def test_worked_pisa_clay_matrix_count():
     # Larger head shear gives larger head displacement for each diameter.
     for i in range(0, 6, 2):
         assert results[i + 1]["head_displacement_m"] > results[i]["head_displacement_m"]
+
+
+def test_pisa_roundoff_at_layer_interface():
+    spec = clay_case(500, 161)
+    spec["geometry"]["embedded_length_m"] = 35.2
+    upper, lower = spec["soil"]["layers"]
+    upper.update(bottom_m=5.5, g0_kpa=10000)
+    lower.update(top_m=5.5, bottom_m=35.2, g0_kpa=100000)
+    # Node 25 is exactly 5.5 m by hand. A real offset must still use the lower layer.
+    depths = (5.5, 35.2 * 25 / 160, 5.5 + 1e-8)
+    exact, rounded, deeper = _curves(spec, depths, DEFAULT_NUMERICS)
+    assert rounded.resistances == pytest.approx(exact.resistances)
+    assert deeper.resistances != pytest.approx(exact.resistances)
+    assert rounded.displacements_m == pytest.approx(exact.displacements_m)
+    # Replay the #7421 interface check on its original distributed spring grid.
+    spec["soil"]["pisa_components"] = "distributed_load"
+    spec["numerics"]["pisa_normalized_displacements"] = [
+        0.0001, 0.001, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0,
+    ]
+    assert run_lateral_pile_case(spec)["head_displacement_m"] == pytest.approx(0.0002896139, rel=1e-5)
+
+
+@pytest.mark.parametrize("build", [clay_case, sand_case])
+def test_pisa_covered_toe_and_real_shortfall(build):
+    spec = build(500, 121)
+    spec["geometry"]["embedded_length_m"] = 30.03
+    last = spec["soil"]["layers"][-1]
+    last["bottom_m"] = 30.03
+    assert run_lateral_pile_case(spec)["head_displacement_m"] > 0
+    last["bottom_m"] -= 1e-8
+    with pytest.raises(ValueError, match="cover depth"):
+        run_lateral_pile_case(spec)

@@ -105,3 +105,33 @@ def test_a_stream_function_order_on_another_wave_theory_is_refused(tmp_path):
     (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError, match="stream function order"):
         drs.load_stackups(directory)
+
+
+def test_auxiliary_lengths_only_apply_at_the_source_depth():
+    cases = drs.expand_matrix(ROW, water_depths_m=[500, 1020, 1500],
+                              mud_densities_kg_m3=[2200], wave_heights_m=[1.5])
+    assert [c["structure"]["choke_and_kill"]["length_m"] for c in cases] == [None, 1020, None]
+
+
+@pytest.mark.parametrize("second_length", [0, 9])
+def test_tensioner_lengths_increase_strictly(tmp_path, second_length):
+    import json
+    import shutil
+
+    directory = shutil.copytree(drs.DATABASE_DIR, tmp_path / drs.DATABASE)
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["records"][0]["tensioners"]["link_length_tension_m_kn"][1][0] = second_length
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(drs.CatalogueValidationError, match="increasing"):
+        drs.load_stackups(directory)
+
+
+def test_b01_slip_joint_has_finite_axial_stiffness():
+    # B01, 05_line_types.yml, Slip Joint EA. At 10% strain EA * strain is 0.1 kN.
+    row = drs.stackup_row(ROW)
+    types = drs._read_include(drs._source_dir(row), "05_line_types.yml")["LineTypes"]
+    ea_kn = next(t["EA"] for t in types if t["Name"] == "Slip Joint")
+    assert ea_kn * 0.1 == pytest.approx(0.1)
+    note = row["slip_joint"]["axial_stiffness"]
+    assert f"EA = {ea_kn:g} kN" in note and "very low axial stiffness" in note

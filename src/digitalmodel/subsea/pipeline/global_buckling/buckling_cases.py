@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -89,7 +90,10 @@ def constants_from_catalogue(
     for row in load_lateral_buckling(directory):
         citation = row["citation"]
         source = f"{METHOD} {citation['table']}, mode {row['mode']}"
-        result.setdefault(row["mode"], {})[row["coefficient"]] = {
+        mode_rows = result.setdefault(row["mode"], {})
+        if row["coefficient"] in mode_rows:
+            raise ValueError(f"duplicate mode {row['mode']} coefficient {row['coefficient']}")
+        mode_rows[row["coefficient"]] = {
             "value": row["value"], "source": source,
         }
     for mode in FINITE_MODES:
@@ -106,7 +110,11 @@ def _check_engine(constants: dict[str, dict[str, dict[str, Any]]]) -> None:
     for mode in FINITE_MODES:
         engine = MODE_CONSTANTS[mode]
         for name in COEFFICIENTS:
-            value = constants[mode.value][name]["value"]
+            try:
+                value = constants[mode.value][name]["value"]
+            except (KeyError, TypeError):
+                raise ValueError(f"missing mode {mode.value} coefficient {name}") from None
+            _numbers(f"mode {mode.value} {name}", [value], positive=True)
             if not math.isclose(value, getattr(engine, name), rel_tol=_RTOL):
                 raise ValueError(
                     f"catalogue mode {mode.value} {name} = {value!r} differs from the "
@@ -278,7 +286,6 @@ def expand_cases(
         _numbers("water_depth_m", [water_depth_m], positive=True)
     constants = constants_from_catalogue(catalogue)
     _check_engine(constants)
-    criteria = {mode.value: dict(constants[mode.value]) for mode in FINITE_MODES}
 
     cases = []
     for pipe, dt, p, soil in itertools.product(pipes, temperatures, pressures, soils):
@@ -296,7 +303,7 @@ def expand_cases(
             "load_case": {"type": "lateral_buckling_screening", "temperature_rise_K": dt,
                           "internal_pressure_pa": p,
                           "residual_lay_tension_N": float(residual_lay_tension_N)},
-            "criteria": {"modes": criteria, "acceptance": _CRITERIA_GAP},
+            "criteria": {"modes": deepcopy(constants), "acceptance": _CRITERIA_GAP},
             "method": f"{METHOD} Table 1, Eqs. 26-29, lateral modes 1-4",
         })
     if len({case["case_id"] for case in cases}) != len(cases):
@@ -310,6 +317,10 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     The status stays ``incomplete``: the friction coefficients are caller
     inputs and the DNV-RP-F110 criteria are not established.
     """
+    criteria = case.get("criteria")
+    if not isinstance(criteria, dict) or not {"modes", "acceptance"} <= criteria.keys():
+        raise ValueError("criteria.modes and acceptance are required for lateral buckling")
+    _check_engine(criteria["modes"])
     g, m, soil_spec, load = case["geometry"], case["material"], case["soil"], case["load_case"]
     pipe = PipeSection.from_dimensions(
         e_modulus_pa=m["e_modulus_pa"], od_m=g["od_m"], wt_m=g["wt_m"],

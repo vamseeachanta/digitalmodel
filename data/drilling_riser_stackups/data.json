@@ -40,7 +40,7 @@
         "inner_diameter_m": 0.6,
         "mass_per_length_kg_m": 385.0,
         "bending_stiffness_nm2": 508.9441458046986e6,
-        "axial_stiffness": "not established: the example sets EA = 1 kN so the slip joint carries no axial load"
+        "axial_stiffness": "not established: the example models very low axial stiffness (EA = 1 kN). The physical joint rating is unknown"
       },
       "choke_and_kill": {
         "count": 2,
