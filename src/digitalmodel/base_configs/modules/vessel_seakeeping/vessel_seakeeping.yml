@@ -10,7 +10,8 @@ vessel_seakeeping:
   # on this grid plus an operability criterion (max allowable significant amplitude).
   rao_frequency_rad_s: []
   sea_states: []                  # scatter: list of {hs, tp, probability}
-  dofs: []                        # list of {name, rao_amplitude, criterion, unit}
+  dofs: []                        # list of {name, rao_amplitude, criterion | limit, unit}
+  # motion_limits: {vessel_class: naval_vessel, operation: general}  # optional file: <path>
 
 default:
   log_level: DEBUG

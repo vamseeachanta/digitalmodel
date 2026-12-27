@@ -22,10 +22,15 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative_values, positive
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 _SPECTRA = {"jonswap", "pm", "bretschneider"}
+# Factor from a limits file's statistic to the significant amplitude 2*sqrt(m0):
+# significant single amplitude = 2 * RMS (Stevens and Parsons 2002, Table 6).
+_STATISTIC_FACTOR = {"rms": 2.0, "significant": 1.0}
+_DEFAULT_LIMITS = Path(__file__).with_name("motion_limits_nordforsk_1987.yml")
 
 
 def router(cfg: dict) -> dict:
@@ -40,12 +45,13 @@ def router(cfg: dict) -> dict:
     )
     rao_freqs = _rao_frequencies(settings)
     scatter = _scatter(settings)
+    limits = _motion_limits(cfg, settings)
 
     from digitalmodel.hydrodynamics.seakeeping import operability_analysis
 
     rows: list[dict[str, Any]] = []
     summaries: list[dict[str, Any]] = []
-    for dof in _dofs(settings, len(rao_freqs)):
+    for dof in _dofs(settings, len(rao_freqs), limits):
         name = dof["name"]
         criterion = dof["criterion"]
         result = operability_analysis(
@@ -124,6 +130,11 @@ def router(cfg: dict) -> dict:
         "results_csv": _display_path(csv_path),
         "summary_csv": _display_path(summary_path),
     }
+    if limits is not None:
+        cfg["vessel_seakeeping"]["motion_limits"] = {
+            key: limits[key]
+            for key in ("file", "source", "statistic", "vessel_class", "operation", "dofs")
+        }
     cfg["screening_status"] = cfg["vessel_seakeeping"]["screening_status"]
     return cfg
 
@@ -183,15 +194,88 @@ def _scatter(settings: dict[str, Any]) -> list[dict[str, Any]]:
     return scatter
 
 
-def _dofs(settings: dict[str, Any], n_freqs: int) -> list[dict[str, Any]]:
-    import numpy as np
+def _text(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{label} must be non-empty text, got {value!r}")
+    return value.strip()
 
+
+def _motion_limits(cfg: dict, settings: dict[str, Any]) -> dict[str, Any] | None:
+    """Load the {vessel_class, operation} limits from the packaged or a project file."""
+    spec = settings.get("motion_limits")
+    if spec is None:
+        return None
+    if not isinstance(spec, dict):
+        raise ValueError("vessel_seakeeping motion_limits must be a mapping")
+    vessel_class = _text(spec.get("vessel_class"), "motion_limits.vessel_class")
+    operation = _text(spec.get("operation"), "motion_limits.operation")
+    path = _DEFAULT_LIMITS
+    if spec.get("file") is not None:
+        path = Path(_text(spec["file"], "motion_limits.file"))
+        if not path.is_absolute():
+            path = _config_dir(cfg) / path
+    import yaml
+
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"motion limits file {path.name} must be a mapping")
+    source = _text(data.get("source"), f"motion limits file {path.name} source")
+    statistic = data.get("statistic")
+    if statistic not in _STATISTIC_FACTOR:
+        raise ValueError(
+            f"motion limits statistic must be one of {sorted(_STATISTIC_FACTOR)}; "
+            f"got {statistic!r}"
+        )
+    classes = data.get("vessel_classes")
+    if not isinstance(classes, dict) or vessel_class not in classes:
+        raise ValueError(f"unknown motion_limits.vessel_class {vessel_class!r} in {path.name}")
+    operations = classes[vessel_class]
+    if not isinstance(operations, dict) or operation not in operations:
+        raise ValueError(f"unknown motion_limits.operation {operation!r} for {vessel_class!r}")
+    axes = operations[operation]
+    if not isinstance(axes, dict):
+        raise ValueError(f"motion limits {vessel_class}/{operation} must map axis names")
+    return {
+        "file": _display_path(path), "source": source, "statistic": statistic,
+        "vessel_class": vessel_class, "operation": operation, "axes": axes, "dofs": {},
+    }
+
+
+def _criterion(dof: dict[str, Any], name: str, unit: str, limits: dict | None) -> float:
+    """Return the explicit criterion, or the limits-file value scaled to significant."""
+    label = f"dof {name!r}"
+    if dof.get("limit") is None:
+        if dof.get("criterion") is None:
+            raise ValueError(f"{label} criterion is required")
+        return positive(f"{label} criterion", dof["criterion"])
+    if dof.get("criterion") is not None:
+        raise ValueError(f"{label} sets both criterion and limit")
+    axis = _text(dof["limit"], f"{label} limit")
+    if limits is None:
+        raise ValueError(f"{label} limit {axis!r} needs a vessel_seakeeping motion_limits block")
+    entry = limits["axes"].get(axis)
+    if not isinstance(entry, dict):
+        raise ValueError(f"unknown {label} limit axis {axis!r}; have {sorted(limits['axes'])}")
+    limit_unit = _text(entry.get("unit"), f"motion limit {axis} unit")
+    if unit != limit_unit:
+        raise ValueError(f"{label} unit {unit!r} does not match limit {axis} unit {limit_unit!r}")
+    value = positive(f"motion limit {axis} value", entry.get("value"))
+    limits["dofs"][name] = {
+        "axis": axis, "value": value, "unit": limit_unit, "statistic": limits["statistic"]}
+    return _STATISTIC_FACTOR[limits["statistic"]] * value
+
+
+def _dofs(
+    settings: dict[str, Any], n_freqs: int, limits: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
     dofs = settings.get("dofs")
     if not isinstance(dofs, list) or not dofs:
         raise ValueError("vessel_seakeeping dofs must be a non-empty list")
     parsed = []
     for dof in dofs:
-        name = str(dof.get("name", "")).strip()
+        if not isinstance(dof, dict) or not isinstance(dof.get("name"), str):
+            raise ValueError("each vessel_seakeeping dof needs a name")
+        name = dof["name"].strip()
         if not name:
             raise ValueError("each vessel_seakeeping dof needs a name")
         amplitude = dof.get("rao_amplitude")
@@ -200,15 +284,17 @@ def _dofs(settings: dict[str, Any], n_freqs: int) -> list[dict[str, Any]]:
                 f"dof {name!r} rao_amplitude must be a list matching rao_frequency_rad_s "
                 f"(length {n_freqs})"
             )
-        if any(float(v) < 0.0 for v in amplitude):
-            raise ValueError(f"dof {name!r} rao_amplitude must be non-negative")
-        criterion = _positive(dof, "criterion", f"dof {name!r} criterion")
+        rao = non_negative_values(f"dof {name!r} rao_amplitude", amplitude)
+        unit = dof.get("unit", "")
+        if not isinstance(unit, str):
+            raise ValueError(f"dof {name!r} unit must be text, got {unit!r}")
+        unit = unit.strip()
         parsed.append(
             {
                 "name": name,
-                "rao_amplitude": np.asarray([float(v) for v in amplitude], dtype=float),
-                "criterion": criterion,
-                "unit": str(dof.get("unit", "")),
+                "rao_amplitude": rao,
+                "criterion": _criterion(dof, name, unit, limits),
+                "unit": unit,
             }
         )
     return parsed

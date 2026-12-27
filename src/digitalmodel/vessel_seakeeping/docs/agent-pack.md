@@ -12,7 +12,7 @@ unresolved, report the range of possible operability before drawing a conclusion
 
 | Public symbol | Inputs and result | Source |
 | --- | --- | --- |
-| `router` | RAOs, weighted sea states and criteria to operability bounds, status and CSV paths | [src/digitalmodel/vessel_seakeeping/workflow.py:L31-L128] |
+| `router` | RAOs, weighted sea states and criteria to operability bounds, status and CSV paths | [src/digitalmodel/vessel_seakeeping/workflow.py:L36-L139] |
 
 Table 1. Public definitions and their implementation.
 
@@ -23,6 +23,15 @@ Each sea state supplies significant height (m), peak period (s) and a relative
 weight. The returned configuration replaces the block with per-motion summaries
 and repeats `screening_status` at the top level. The two CSVs hold sea-state
 responses and summaries respectively.
+
+A motion may set `limit: <axis>` in place of `criterion` when the block has
+`motion_limits: {vessel_class, operation}` and, optionally, a project `file`.
+The packaged file cites NORDFORSK (1987) via Stevens and Parsons (2002),
+Tables 7 and 8. Its values are RMS and are doubled to the significant amplitude.
+Axes are `vertical_acceleration`, `lateral_acceleration` (g) and `roll` (deg).
+The motion unit shall equal the limit unit. For an acceleration limit, the RAO
+shall be the acceleration at the named location (bridge or work station).
+The result repeats the file, source and RMS value under `motion_limits`.
 
 ## 3. Method and governing sources
 
