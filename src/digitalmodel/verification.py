@@ -44,7 +44,10 @@ from dataclasses import asdict, dataclass
 from itertools import pairwise
 from typing import Sequence
 
+from digitalmodel.common.validate import finite_values, positive
+
 FS_THREE_MESH = 1.25
+MIN_REFINEMENT_RATIO = 1.1
 
 
 class GridConvergenceError(ValueError):
@@ -82,17 +85,26 @@ def grid_convergence(
     Reject monotone values that diverge with refinement. Oscillatory values
     retain a diagnostic estimate. For monotone inputs the asymptotic ratio
     is 1 by construction, rather than independent evidence of convergence.
+
+    Accepted domain: ``h`` and ``f`` are three finite real values each,
+    with ``0 < h1 < h2 < h3`` and each ratio h2/h1, h3/h2 at least 1.1; a
+    ratio within rel_tol 1e-9 of 1.1 counts as on the limit. ``fs`` is a
+    finite positive real. Booleans, NaN, None, complex, masked, time and
+    text values are refused (common.validate).
     """
-    if len(h) != 3 or len(f) != 3:
+    h_arr, f_arr = _vectors(h, f)
+    if len(h_arr) != 3 or len(f_arr) != 3:
         raise GridConvergenceError("need exactly three meshes: fine, medium, coarse")
-    if not (math.isfinite(fs) and fs > 0):
-        raise GridConvergenceError(f"fs (safety factor) must be finite and > 0, got {fs}")
-    h1, h2, h3 = (float(x) for x in h)
-    f1, f2, f3 = (float(x) for x in f)
+    try:
+        fs = positive("fs (safety factor)", fs)
+    except ValueError as exc:
+        raise GridConvergenceError(str(exc)) from exc
+    h1, h2, h3 = (float(x) for x in h_arr)
+    f1, f2, f3 = (float(x) for x in f_arr)
     if not (0 < h1 < h2 < h3):
         raise GridConvergenceError(f"sizes must increase fine -> coarse, got {h}")
     r21, r32 = h2 / h1, h3 / h2
-    if min(r21, r32) < 1.1:
+    if _below_min_ratio(r21) or _below_min_ratio(r32):
         raise GridConvergenceError(
             f"refinement ratios too close to 1 for a usable estimate: r21={r21:.3f}, r32={r32:.3f}"
         )
@@ -143,6 +155,28 @@ def grid_convergence(
         monotone=monotone,
         oscillatory=oscillatory,
     )
+
+
+def _vectors(h: object, f: object) -> tuple:
+    # ValueError (NaN, inf) becomes GridConvergenceError, which callers such
+    # as openfoam.convergence_guard catch; TypeError (bool, text) passes on.
+    try:
+        h_arr, f_arr = finite_values("h", h), finite_values("f", f)
+    except ValueError as exc:
+        raise GridConvergenceError(str(exc)) from exc
+    if h_arr.ndim != 1 or f_arr.ndim != 1:
+        raise GridConvergenceError("h and f must be one-dimensional sequences")
+    return h_arr, f_arr
+
+
+def _below_min_ratio(r: float) -> bool:
+    """True when r is below 1.1; a ratio within rel_tol 1e-9 counts as on it.
+
+    Decimal sizes such as 1.1 and 1.21 give 1.21 / 1.1 = 1.0999999999999999,
+    which is on the limit, not below it (#9059).
+    """
+    on_limit = math.isclose(r, MIN_REFINEMENT_RATIO, rel_tol=1e-9)
+    return r < MIN_REFINEMENT_RATIO and not on_limit
 
 
 def _gci_pct(relative_change: float, r: float, p: float, fs: float) -> float:
@@ -230,17 +264,23 @@ def mesh_independence(
     """Select the coarsest spacing for which every finer candidate also passes.
 
     Supply paired sizes and values in any order, with all sizes in one unit.
-    Adjacent sizes must differ by a factor of at least 1.1. Reject oscillatory
+    Adjacent sizes must differ by a factor of at least 1.1 (within rel_tol
+    1e-9 counts as on the limit). Sizes are finite and positive, values finite
+    and nonzero, the target finite and positive; booleans, NaN, None, complex,
+    masked, time and text values are refused (common.validate). Reject oscillatory
     or nonconvergent data. The target is a study decision (1 means 1%). Each
     candidate needs a coarser comparison, so the coarsest input is ineligible.
     Walk from the finest candidate and stop at the first GCI above the target.
     Return None for recommended_h if the finest candidate fails.
     """
-    if len(h) < 3 or len(h) != len(f):
+    h_arr, f_arr = _vectors(h, f)
+    if len(h_arr) < 3 or len(h_arr) != len(f_arr):
         raise GridConvergenceError("need at least three paired sizes and values")
-    if not math.isfinite(target_gci_pct) or target_gci_pct <= 0:
-        raise GridConvergenceError("target GCI must be positive and finite")
-    pairs = sorted((float(x), float(y)) for x, y in zip(h, f, strict=True))
+    try:
+        target_gci_pct = positive("target GCI", target_gci_pct)
+    except ValueError as exc:
+        raise GridConvergenceError(str(exc)) from exc
+    pairs = sorted((float(x), float(y)) for x, y in zip(h_arr, f_arr, strict=True))
     sizes, values = zip(*pairs, strict=True)
     if not all(math.isfinite(x) and x > 0 for x in sizes):
         raise GridConvergenceError("sizes must be positive and finite")
@@ -248,7 +288,7 @@ def mesh_independence(
         raise GridConvergenceError("relative GCI requires finite nonzero values")
 
     ratios = [b / a for a, b in pairwise(sizes)]
-    if min(ratios) < 1.1:
+    if any(_below_min_ratio(r) for r in ratios):
         raise GridConvergenceError("refinement ratios must be at least 1.1")
     # Positive-order power laws have increasing absolute slopes vs log(h).
     slopes = [
