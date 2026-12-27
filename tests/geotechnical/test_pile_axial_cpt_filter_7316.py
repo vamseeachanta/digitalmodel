@@ -127,7 +127,7 @@ def test_filter_refuses_a_window_without_samples():
 
 
 def test_open_pile_filter_uses_equivalent_diameter_and_gross_base_area():
-    # Lehane et al. (2020), p. 469 and Table 5. Are = 0.0784, d_eq = 0.28 m.
+    # Lehane et al. (2020), p. 470 and Table 5 (p. 475). Are = 0.0784, d_eq = 0.28 m.
     depth = np.linspace(0.0, 40.0, 4001)
     qc = np.where(depth < 21.0, 5000.0, 25000.0)
     cap = unified_axial_capacity(depth, qc, 10 * depth, outer_diameter_m=1.0,

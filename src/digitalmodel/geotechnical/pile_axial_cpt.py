@@ -20,7 +20,8 @@ of kPa and m:
   Q_base = q_b0.1 pi D^2 / 4, compression only.
 * ``qp_method="filtered"`` takes qp as the qc profile filtered at the tip by
   the Boulanger and DeJong (2018) model. The filter diameter is D sqrt(Are)
-  (Lehane et al. 2020, p. 469, Table 5 and Bittar 2022, Sec. 4.3.2, Eq. 4).
+  (Lehane et al. 2020: the "imaginary cone" rule on p. 470 and Deq = D Are^0.5
+  in Table 5, p. 475; Bittar 2022, Sec. 4.3.2, Eq. 4 is not rechecked).
   The base area still uses D.
 
 The shaft trapezoids use CPT depths, 4000 equal intervals and the break at
