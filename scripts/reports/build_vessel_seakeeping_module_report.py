@@ -44,7 +44,9 @@ CHANGES = [{"revision": "A", "date": "2026-10-21", "change":
            {"revision": "K", "date": "2026-12-19", "change":
             "The workflow summary now carries the upper operability bound, the not-evaluated share, its reason and a status, and each sea-state row carries the reason. The report checks the full key set and refuses bounded results; the example is fully evaluated, so its operability values are unchanged."},
            {"revision": "L", "date": "2026-12-19", "change":
-            "The wave-spectrum module source digest is refreshed after the spectra refuse a non-finite height or period and a JONSWAP peakedness outside 1 to 7; the example inputs are within these ranges, so calculation inputs and results are unchanged."}]
+            "The wave-spectrum module source digest is refreshed after the spectra refuse a non-finite height or period and a JONSWAP peakedness outside 1 to 7; the example inputs are within these ranges, so calculation inputs and results are unchanged."},
+           {"revision": "M", "date": "2026-12-27", "change":
+            "The overall disposition now uses joint operability: a sea state counts only when every component meets its criterion in it. In the example only roll fails, in the two higher sea states, so the joint operability equals the roll operability and the disposition is unchanged."}]
 SOURCES = [EXAMPLE, "examples/workflows/vessel-seakeeping/README.md",
            "src/digitalmodel/vessel_seakeeping/workflow.py",
            "src/digitalmodel/hydrodynamics/seakeeping.py",
@@ -119,7 +121,14 @@ def validate_output(inputs, rows, summaries, status):
                 or summary["operability_upper_pct"] != summary["operability_pct"]
                 or summary["status"] != ("pass" if operability >= required else "fail")):
             raise ValueError("Report output has a stale summary or changed labels")
-    expected_status = "pass" if all(row["passes"] for row in summaries) else "fail"
+    # Joint operability: a sea state counts only when every component passes in it.
+    joint_weight = total_weight = 0.0
+    for index, state in enumerate(states):
+        total_weight += state["probability"]
+        if all(rows[k * len(states) + index]["operable"] for k in range(len(dofs))):
+            joint_weight += state["probability"]
+    joint = (joint_weight / total_weight) * 100.0
+    expected_status = "pass" if joint >= inputs["required_operability_pct"] else "fail"
     if status != expected_status:
         raise ValueError("Report output has a stale overall verdict")
 
@@ -238,7 +247,7 @@ def render(scratch):
 <text x="415" y="40">Heave: vertical motion</text><text x="25" y="70">Incident irregular waves →</text>
 <text x="255" y="200">Pitch: transverse rotation; roll: longitudinal rotation</text>
 </svg><figcaption>Conceptual motion system; dimensions, heading and boundary conditions are not supplied [B].</figcaption></figure>
-<p>A component is operable when its significant single amplitude does not exceed its supplied criterion. Occurrence-weighted operability must meet the supplied requirement for every component [C]. The limits are demonstration inputs, not limits established by a standard.</p>
+<p>A component is operable when its significant single amplitude does not exceed its supplied criterion. A sea state is jointly operable only when every component meets its criterion in it, and the occurrence-weighted joint operability must meet the supplied requirement [C]. Component operability is shown for each component; the joint value is never above the lowest of them. The limits are demonstration inputs, not limits established by a standard.</p>
 <h2 id="s4">4. Analysis Methodology</h2>
 <p>The response spectrum is formed by linear transfer of the wave spectrum [D]. Spectral integration and occurrence weighting are then applied independently to each component [C, D].</p>
 <div class="eq">Sᵣ(ω) = |R(ω)|² Sη(ω); mₙ = ∫ ωⁿ Sᵣ(ω) dω; aₛ = 2√m₀ [D].</div>

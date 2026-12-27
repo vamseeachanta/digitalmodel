@@ -6,7 +6,10 @@ spectrum is formed from the DOF's motion RAO and a parametric wave spectrum
 ``S_response(w) = |RAO(w)|^2 * S_wave(w)``; the significant motion amplitude
 ``s_1/3 = 2*sqrt(m0)`` is compared against an operability criterion across the
 sea-state scatter, weighted by occurrence. Each DOF gets an operability
-percentage; the vessel passes when every DOF meets its required operability.
+percentage. A sea state is jointly operable only when every DOF meets its
+criterion in that state; the vessel passes when the joint operability meets the
+required operability (issue #9111). The joint figure is never above the lowest
+per-DOF figure, and falls below it when DOFs fail in different sea states.
 
 This wires the tested ``digitalmodel.hydrodynamics.seakeeping`` engine
 (``operability_analysis``, ``compute_response_spectrum``, ``spectral_moments``,
@@ -45,7 +48,9 @@ def router(cfg: dict) -> dict:
 
     rows: list[dict[str, Any]] = []
     summaries: list[dict[str, Any]] = []
-    for dof in _dofs(settings, len(rao_freqs)):
+    per_dof_states: list[list[dict[str, Any]]] = []
+    dofs = _dofs(settings, len(rao_freqs))
+    for dof in dofs:
         name = dof["name"]
         criterion = dof["criterion"]
         result = operability_analysis(
@@ -67,12 +72,10 @@ def router(cfg: dict) -> dict:
             for s in result["sea_state_results"]
             if s.get("not_evaluated_reason")
         })
-        if within_limit(required_operability, operability_pct):
-            dof_status = "pass"
-        elif not within_limit(required_operability, operability_upper_pct):
-            dof_status = "fail"
-        else:
-            dof_status = "not_evaluated"
+        dof_status = _status(
+            required_operability, operability_pct, operability_upper_pct
+        )
+        per_dof_states.append(result["sea_state_results"])
         for sea_state in result["sea_state_results"]:
             rows.append(
                 {
@@ -102,6 +105,10 @@ def router(cfg: dict) -> dict:
             }
         )
 
+    joint = _joint_operability(per_dof_states, scatter, [d["name"] for d in dofs])
+    joint_status = _status(
+        required_operability, joint["operability_pct"], joint["operability_upper_pct"]
+    )
     governing = min(summaries, key=lambda item: item["operability_pct"])
     csv_path = _results_csv_path(cfg, settings)
     summary_path = _summary_csv_path(cfg, settings)
@@ -115,11 +122,14 @@ def router(cfg: dict) -> dict:
         "governing_dof": governing["dof"],
         "governing_operability_pct": governing["operability_pct"],
         "response_transfer": "S_response(w) = |RAO(w)|^2 * S_wave(w)",
-        # Top-level pass/fail: the vessel is operable only if every DOF meets
-        # its required operability. Drives the report's mitigation section.
-        # A not-evaluated DOF whose bounds straddle the requirement leaves the
-        # screen undetermined unless another DOF already fails.
-        "screening_status": _overall_status(summaries),
+        # Top-level pass/fail: the joint operability, where a sea state counts
+        # only when every DOF meets its criterion in it, against the required
+        # percentage. Drives the report's mitigation section. Joint bounds that
+        # straddle the requirement leave the screen undetermined.
+        "joint_operability_pct": joint["operability_pct"],
+        "joint_operability_upper_pct": joint["operability_upper_pct"],
+        "joint_sea_states": joint["sea_states"],
+        "screening_status": joint_status,
         "dofs": summaries,
         "results_csv": _display_path(csv_path),
         "summary_csv": _display_path(summary_path),
@@ -128,13 +138,48 @@ def router(cfg: dict) -> dict:
     return cfg
 
 
-def _overall_status(summaries: list[dict[str, Any]]) -> str:
-    statuses = {s["status"] for s in summaries}
-    if "fail" in statuses:
+def _status(required: float, lower_pct: float, upper_pct: float) -> str:
+    if within_limit(required, lower_pct):
+        return "pass"
+    if not within_limit(required, upper_pct):
         return "fail"
-    if "not_evaluated" in statuses:
-        return "not_evaluated"
-    return "pass"
+    return "not_evaluated"
+
+
+def _joint_operability(
+    per_dof_states: list[list[dict[str, Any]]],
+    scatter: list[dict[str, Any]],
+    names: list[str],
+) -> dict[str, Any]:
+    """Probability-weighted share of sea states where every DOF is operable.
+
+    A sea state is operable when every DOF is, not operable when any DOF is
+    not, and not evaluated otherwise. ``operability_pct`` counts not-evaluated
+    states as not operable (lower bound); ``operability_upper_pct`` as operable.
+    """
+    total = operable = upper = 0.0
+    states = []
+    for index, sea_state in enumerate(scatter):
+        probability = sea_state["probability"]
+        flags = [dof_states[index]["operable"] for dof_states in per_dof_states]
+        failing = [n for n, f in zip(names, flags, strict=True) if f is not None and not f]
+        if failing:
+            verdict = False
+        elif any(f is None for f in flags):
+            verdict = None
+        else:
+            verdict = True
+        total += probability
+        operable += probability if verdict is True else 0.0
+        upper += probability if verdict is not False else 0.0
+        states.append({"hs": sea_state["hs"], "tp": sea_state["tp"],
+                       "probability": probability, "operable": verdict,
+                       "failing_dofs": failing})
+    return {
+        "operability_pct": operable / total * 100.0,
+        "operability_upper_pct": upper / total * 100.0,
+        "sea_states": states,
+    }
 
 
 def _spectrum_type(settings: dict[str, Any]) -> str:
