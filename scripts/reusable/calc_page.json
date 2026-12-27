@@ -1,0 +1,9 @@
+{
+  "name": "calc_page",
+  "need": "Use this to document a registered public calculation from one JSON input file.",
+  "replaces": "Running a function and copying its inputs, units, results, checks and limitations into two report formats.",
+  "input": "Public digitalmodel function path, JSON keyword arguments in registered units and output stem.",
+  "output": "One offline HTML page and the same calculation in Markdown.",
+  "example": "python scripts/reusable/calc_page.py digitalmodel.geotechnical.pipe_embedment.static_embedment examples/reporting/static_embedment.json --out reports/embedment",
+  "minutes_saved_per_use": 15
+}

@@ -1,0 +1,1 @@
+- `calc_page` runs a registered public calculation from JSON and writes the inputs, units, results, checks and limitations to HTML and Markdown.
