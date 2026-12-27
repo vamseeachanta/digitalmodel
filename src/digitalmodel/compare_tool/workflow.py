@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import csv
-import math
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 import yaml
+
+from digitalmodel.common import validate
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -104,12 +105,19 @@ def _read_source(path: Path, source: dict[str, Any], key: str, value: str) -> pd
     if table[key].duplicated().any():
         raise ValueError(f"compare_tool source {label} has duplicate key values")
 
-    if any(isinstance(v, bool) for v in table[value]):
-        raise ValueError(f"compare_tool source {label} has boolean measurements")
-    numbers = pd.to_numeric(table[value], errors="raise")
-    if not numbers.map(math.isfinite).all():
-        raise ValueError(f"compare_tool source {label} requires finite measurements")
-    table[value] = numbers.astype(float)
+    # Accepted measurements: finite real numbers only. Booleans, null or
+    # blank cells, NaN, infinity, dates, times, timestamps, complex values and
+    # text (including quoted YAML numbers) are refused before any numeric
+    # conversion; a datetime column would otherwise become nanosecond ticks
+    # and a null timestamp about -9.2e18.
+    try:
+        numbers = validate.finite_values(f"compare_tool source {label} {value}",
+                                         table[value].to_numpy(dtype=object))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"compare_tool source {label} requires finite numeric measurements: {exc}"
+        ) from exc
+    table[value] = numbers
     value_column = f"{label}_{value}"
     return table[[key, value]].rename(columns={value: value_column})
 

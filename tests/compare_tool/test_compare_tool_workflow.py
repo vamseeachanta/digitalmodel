@@ -107,3 +107,28 @@ def test_zero_baseline_keeps_difference_and_flags_ratio(tmp_path):
     assert row["B_minus_A"] == 12
     assert pd.isna(row["B_ratio"])
     assert row["B_ratio_undefined"]
+
+
+# Second reader round 2, point 2: a YAML timestamp read as 1.7983296e18 ns
+# and a null beside it as about -9.2234e18, so the export showed finite loads.
+@pytest.mark.parametrize("content", [
+    "1: 2026-12-27 00:00:00\n2: null\n", "1: 2026-12-27 00:00:00\n2: 120\n",
+    "1: 2026-12-27\n2: 120\n", "1: 100\n2: null\n", "1: '100'\n2: 120\n",
+    "1: 1+2j\n2: 120\n", "1: 100\n2: .nan\n",
+    "- {id: 1, load: 2026-12-27 00:00:00}\n- {id: 2}\n",
+    "- {id: 1}\n- {id: 2}\n",
+])
+def test_temporal_text_or_missing_measurement_is_rejected(tmp_path, content):
+    (tmp_path / "a.csv").write_text("id,load\n1,100\n2,120\n")
+    (tmp_path / "b.yaml").write_text(content)
+    with pytest.raises(ValueError):
+        _compare(tmp_path, "a.csv", "b.yaml")
+    assert not (tmp_path / "run_comparison.csv").exists()
+
+
+def test_numeric_yaml_measurements_are_compared(tmp_path):
+    (tmp_path / "a.csv").write_text("id,load\n1,100\n2,120\n")
+    (tmp_path / "b.yaml").write_text("1: 110\n2: 120.5\n")
+    result = _compare(tmp_path, "a.csv", "b.yaml")
+    table = pd.read_csv(result["comparison_csv"])
+    assert table["B_minus_A"].tolist() == [10.0, 0.5]
