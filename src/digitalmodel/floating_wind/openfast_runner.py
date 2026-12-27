@@ -86,9 +86,12 @@ def read_openfast_out(path: PathLike) -> OpenFastOutput:
     if start is None or start + 1 >= len(lines):
         raise ValueError(f"{path}: no 'Time' channel line followed by a units line")
     channels = tuple(lines[start].split())
-    units = tuple(token.strip("()") for token in lines[start + 1].split())
+    tokens = lines[start + 1].split()
+    units = tuple(token.strip("()") for token in tokens)
     if len(units) != len(channels):
         raise ValueError(f"{path}: {len(units)} units for {len(channels)} channels")
+    if tokens[0] != "(s)" or any(not (v.startswith("(") and v.endswith(")")) for v in tokens):
+        raise ValueError(f"{path}: expected a parenthesized units row starting with (s)")
     rows = []
     for number, line in enumerate((ln for ln in lines[start + 2:] if ln.strip()), start=1):
         values = line.split()
