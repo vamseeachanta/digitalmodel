@@ -374,6 +374,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_field_development_cost_estimation_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_field_development_facility_sizing_module_report.py": (
+        "renders the field_development water-injection pump power analysis under "
+        "docs/reports/modules/field_development_facility_sizing, not docs/api; "
+        "tests/reporting/test_field_development_facility_sizing_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_field_development_concept_selection_module_report.py": (
         "renders the field_development host concept ranking under "
         "docs/reports/modules/field_development_concept_selection, not docs/api; "
@@ -401,6 +407,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the field_development rig capability analysis under "
         "docs/reports/modules/field_development_rig_capability, not docs/api; "
         "tests/reporting/test_field_development_rig_capability_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_screening_module_report.py": (
+        "renders the field_development cable and flowline sizing screens under "
+        "docs/reports/modules/field_development_screening, not docs/api; "
+        "tests/reporting/test_field_development_screening_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_field_development_timeline_module_report.py": (

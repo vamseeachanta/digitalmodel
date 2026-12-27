@@ -79,7 +79,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
 
 from digitalmodel.common import validate
-from digitalmodel.common.validate import in_range
+from digitalmodel.common.validate import in_range, positive
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -213,30 +213,36 @@ def _check_end_connections(config: dict[str, Any]) -> None:
 def line_type(row: dict[str, Any], seawater_density_kg_m3: float) -> dict[str, Any]:
     """Line type of a row, with displaced and submerged mass per metre.
 
-    Accepted domain: ``row`` is a line type row from ``load_umbilicals``
-    (its schema holds OD and mass finite and above zero);
+    Accepted domain: ``row`` is a line type row from ``load_umbilicals``;
+    its ``outer_diameter_m`` and ``mass_per_length_kg_m`` are real, finite
+    and above zero (the schema holds this, and the function checks both
+    with ``digitalmodel.common.validate.positive``).
     ``seawater_density_kg_m3`` is a real, finite scalar above zero (Python
     or NumPy integer or float, Fraction, Decimal), checked with
     ``digitalmodel.common.validate.positive``. Booleans, NumPy booleans,
     masked values, NaN, infinity, None, time spans, dates, complex values
-    and text are refused.
+    and text are refused for each of these inputs.
 
     Raises:
-        TypeError: the density is not a real scalar.
-        ValueError: the density is not finite or not above zero.
+        TypeError: the density, diameter or mass is not a real scalar.
+        ValueError: the density, diameter or mass is not finite or not
+            above zero.
     """
     rho = validate.positive("seawater density", seawater_density_kg_m3)
-    displaced = rho * math.pi / 4.0 * row["outer_diameter_m"] ** 2
+    diameter = positive("outer_diameter_m", row["outer_diameter_m"])
+    mass = positive("mass_per_length_kg_m", row["mass_per_length_kg_m"])
+    displaced = rho * math.pi / 4.0 * diameter ** 2
     keys = ("role", "outer_diameter_m", "bending_stiffness_n_m2", "axial_stiffness_n",
             "torsional_stiffness_n_m2", "minimum_bend_radius_m",
             "normal_added_mass_coefficient", "normal_drag_coefficient",
             "axial_drag_coefficient")
     out = {"name": row["id"], **{key: row[key] for key in keys},
-           "mass_in_air_kg_per_m": row["mass_per_length_kg_m"],
+           "mass_in_air_kg_per_m": mass,
            "displaced_mass_kg_per_m": displaced,
-           "submerged_mass_kg_per_m": row["mass_per_length_kg_m"] - displaced}
+           "submerged_mass_kg_per_m": mass - displaced}
     if row["torsional_stiffness_n_m2"] is None:
-        out["torsional_note"] = "not established: the source model leaves torsion out (GJ = 0)"
+        out["torsional_note"] = (
+            "Stiffness not established (GJ = 0). The line's IncludeTorsion setting controls torsion.")
     if row["minimum_bend_radius_m"] is None:
         out["minimum_bend_radius_note"] = "not established: the source model states none"
     return out

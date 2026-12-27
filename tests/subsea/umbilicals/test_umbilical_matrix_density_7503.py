@@ -196,3 +196,13 @@ def test_editing_one_case_leaves_the_other_cases_arch_data():
     for key, value in arch_a.items():
         if isinstance(value, (dict, list)):
             assert value is not arch_b[key], key
+
+
+@pytest.mark.parametrize("rho", [np.int32(1025), Decimal("1025")], ids=repr)
+@pytest.mark.parametrize("field", ["outer_diameter_m", "mass_per_length_kg_m"])
+@pytest.mark.parametrize("bad", [float("nan"), None, 0, True], ids=repr)
+def test_line_type_checks_row_with_any_real_density(rho, field, bad):
+    """Main's row checks (#9203) and this change's density check both hold."""
+    row = uc.load_umbilicals()["line_types"]["a04-umbilical"]
+    with pytest.raises((TypeError, ValueError), match=field):
+        uc.line_type({**row, field: bad}, rho)
