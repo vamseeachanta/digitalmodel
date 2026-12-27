@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Append one approved revision to a module report and check its delivery.
+
+Example revision.yaml for a pile capacity update
+    slug: geotechnical
+    date: 2026-12-27
+    change: Report the shaft friction of each pile layer.
+
+    python scripts/reusable/advance_report_revision.py revision.yaml --dry
+
+Omit --dry to run the repository builder and update docs/reports/modules/<slug>.
+Run in the project test environment after editing the calculations and report
+content. Supply approved text only. An identical request checks the delivery
+again without advancing it.
+"""
+
+import argparse
+import ast
+import hashlib
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from contextlib import ExitStack
+from datetime import date
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(ROOT))
+from scripts.reports.module_report_kit import ARTIFACTS, json_text  # noqa: E402
+
+
+def read_request(path):
+    """Accept only a flat mapping with three distinct scalar fields."""
+    node = yaml.compose(path.read_text(encoding="utf-8"), Loader=yaml.SafeLoader)
+    fields = {}
+    if not isinstance(node, yaml.MappingNode):
+        raise ValueError("expected a YAML mapping of slug, date and change")
+    for key, value in node.value:
+        if not isinstance(key, yaml.ScalarNode) or key.value in fields:
+            raise ValueError("expected distinct field names")
+        tags = {"tag:yaml.org,2002:str"}
+        if key.value == "date":
+            tags.add("tag:yaml.org,2002:timestamp")
+        if not isinstance(value, yaml.ScalarNode) or value.tag not in tags:
+            raise ValueError(f"expected text for {key.value}")
+        fields[key.value] = value.value
+    if fields.keys() != {"slug", "date", "change"}:
+        raise ValueError("expected exactly slug, date and change")
+    slug = fields.pop("slug")
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", slug):
+        raise ValueError("invalid module slug")
+    if date.fromisoformat(fields["date"]).isoformat() != fields["date"]:
+        raise ValueError("expected date in YYYY-MM-DD form")
+    if not fields["change"].strip() or re.search(
+        r"[\x00-\x08\x0b-\x1f]", fields["change"]
+    ):
+        raise ValueError("change must contain approved text")
+    return slug, {"date": fields["date"], "change": fields["change"]}
+
+
+def successor(revision):
+    """Carry trailing Zs in the A, ..., Z, AA, ... sequence."""
+    prefix = revision.rstrip("Z")
+    carry = "A" * (len(revision) - len(prefix))
+    if not prefix:
+        return "A" + carry
+    return prefix[:-1] + chr(ord(prefix[-1]) + 1) + carry
+
+
+def builder_history(source):
+    """Locate the literal list without importing or reformatting the builder."""
+    candidates = []
+    tree = ast.parse(source)
+    needs_scratch = any(
+        (isinstance(n, ast.Constant) and n.value == "--scratch")
+        or (isinstance(n, ast.alias) and n.name == "module_report_kit")
+        for n in ast.walk(tree)
+    )
+    for stmt in tree.body:
+        if not isinstance(stmt, ast.Assign):
+            continue
+        if any(isinstance(t, ast.Name) and t.id == "CHANGES" for t in stmt.targets):
+            candidates.append(stmt.value)
+        elif isinstance(stmt.value, ast.Call):
+            candidates.extend(
+                k.value
+                for k in stmt.value.keywords
+                if k.arg == "changes" and isinstance(k.value, ast.List)
+            )
+    if len(candidates) != 1 or not isinstance(candidates[0], ast.List):
+        raise ValueError("expected one literal CHANGES or ReportSpec changes list")
+    node = candidates[0]
+    rows = ast.literal_eval(node)
+    if not rows:
+        raise ValueError("missing initial revision")
+    revision, day = "", ""
+    for row in rows:
+        revision = successor(revision)
+        if (
+            not isinstance(row, dict)
+            or row.keys() != {"revision", "date", "change"}
+            or row["revision"] != revision
+            or not all(isinstance(v, str) for v in row.values())
+            or not row["change"].strip()
+            or row["date"] < day
+            or date.fromisoformat(row["date"]).isoformat() != row["date"]
+        ):
+            raise ValueError(f"invalid history at expected revision {revision}")
+        day = row["date"]
+    return rows, node.elts[-1], needs_scratch
+
+
+def append_row(source, last, row):
+    # AST columns are UTF-8 byte offsets. Keep trailing commas and comments.
+    lines = source.splitlines(keepends=True)
+    end = sum(map(len, lines[: last.end_lineno - 1])) + last.end_col_offset
+    prefix = lines[last.lineno - 1][: last.col_offset]
+    indent = prefix if not prefix.strip() else b"    "
+    entry = json.dumps(row, ensure_ascii=False).encode()
+    return source[:end] + b",\n" + indent + entry + source[end:]
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def check_bundle(folder, expected, builder=None):
+    """Check the full ordered history and the bytes covered by the manifest."""
+    for name in ARTIFACTS:
+        path = folder / name
+        if not path.is_file() or path.is_symlink():
+            raise ValueError(f"missing or unsafe report file {name}")
+    json.loads((folder / "results.json").read_bytes())
+    if json.loads((folder / "changes.json").read_bytes()) != expected:
+        raise ValueError("changes.json differs from builder history")
+    page = (folder / "index.html").read_text(encoding="utf-8")
+    rows = re.findall(
+        r"<tr>\s*<td>([A-Z]+)</td>\s*<td>([0-9-]+)</td>\s*<td>([^<]*)</td>\s*</tr>",
+        page,
+    )
+    rendered = [(rev, day, html.unescape(change)) for rev, day, change in rows]
+    if rendered != [(r["revision"], r["date"], r["change"]) for r in expected]:
+        raise ValueError("HTML revision table differs from builder history")
+    embedded = re.search(
+        r'<script id="changes" type="application/json">(.*?)</script>', page, re.S
+    )
+    if embedded and json.loads(embedded[1]) != expected:
+        raise ValueError("embedded history differs from builder history")
+    manifest = json.loads((folder / "manifest.json").read_bytes())
+    if not isinstance(manifest, dict) or not isinstance(
+        manifest.get("sources", {}), dict
+    ):
+        raise ValueError("invalid report manifest")
+    hashes = {n: digest(folder / n) for n in ARTIFACTS if n != "manifest.json"}
+    if manifest.get("artifacts", manifest.get("files")) != hashes:
+        raise ValueError("manifest does not match report files")
+    if builder:
+        name = builder.relative_to(ROOT).as_posix()
+        bound = manifest.get("sources", {}).get(name)
+        if manifest.get("generator") == name:
+            bound = manifest.get("generator_sha256")
+        if bound != digest(builder):
+            raise ValueError("manifest does not match the revised builder")
+
+
+def replace(path, data):
+    """Replace one file atomically, retaining its permissions."""
+    with tempfile.TemporaryDirectory(dir=path.parent) as temp:
+        staged = Path(temp) / path.name
+        staged.write_bytes(data)
+        staged.chmod(path.stat().st_mode)
+        staged.replace(path)
+
+
+def rebuild(builder, source, updated, folder, expected, needs_scratch):
+    # Builders hash their own source at its canonical path. Restore it and any
+    # replaced artifacts if the build, validation or publication fails.
+    with tempfile.TemporaryDirectory() as temp, ExitStack() as rollback:
+        output = Path(temp) / "bundle"
+        command = [sys.executable, "-B", str(builder), "--output-dir", str(output)]
+        if needs_scratch:
+            command.extend(["--scratch", str(Path(temp) / "scratch")])
+        replace(builder, updated)
+        rollback.callback(replace, builder, source)
+        subprocess.run(
+            command,
+            cwd=ROOT,
+            check=True,
+            stdout=sys.stderr,
+            timeout=60,
+            env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+        )
+        if {p.name for p in output.iterdir()} != set(ARTIFACTS):
+            raise ValueError("builder must deliver the five module report files")
+        check_bundle(output, expected, builder)
+        for name in ARTIFACTS:
+            path = folder / name
+            original = path.read_bytes()
+            replace(path, (output / name).read_bytes())
+            rollback.callback(replace, path, original)
+        rollback.pop_all()
+
+
+def advance(path, dry):
+    slug, request = read_request(path)
+    builder = ROOT / f"scripts/reports/build_{slug}_module_report.py"
+    folder = ROOT / "docs/reports/modules" / slug
+    if builder.resolve() != builder or folder.resolve() != folder:
+        raise ValueError("refusing a redirected builder or report directory")
+    source = builder.read_bytes()
+    history, last, needs_scratch = builder_history(source)
+    current = history[-1]
+    repeat = all(current[k] == v for k, v in request.items())
+    check_bundle(folder, history, builder if repeat else None)
+    if repeat:
+        status, revision = "unchanged", current["revision"]
+    else:
+        if request["date"] < current["date"]:
+            raise ValueError("date precedes the latest revision")
+        if any(all(r[k] == v for k, v in request.items()) for r in history):
+            raise ValueError("request already appears in earlier history")
+        revision = successor(current["revision"])
+        row = {"revision": revision, **request}
+        updated = append_row(source, last, row)
+        status = "planned" if dry else "advanced"
+        if not dry:
+            rebuild(builder, source, updated, folder, [*history, row], needs_scratch)
+    return {
+        "slug": slug,
+        "status": status,
+        "revision": revision,
+        "checked_revision": current["revision"] if dry else revision,
+        "earlier_rows_preserved": len(history) - int(repeat),
+        "consistent": True,
+        "bundle": folder.relative_to(ROOT).as_posix(),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("revision", type=Path, help="approved revision.yaml")
+    parser.add_argument(
+        "--dry",
+        action="store_true",
+        help="check existing delivery and preview without writing",
+    )
+    args = parser.parse_args()
+    try:
+        print(json_text(advance(args.revision, args.dry)), end="")
+    except (
+        OSError,
+        ValueError,
+        SyntaxError,
+        yaml.YAMLError,
+        subprocess.SubprocessError,
+    ) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()
