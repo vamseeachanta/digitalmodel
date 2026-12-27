@@ -3,5 +3,10 @@
     "change": "Initial module report for field_development/timeline.py: public API review, six synthetic project timelines worked by hand for the four phase pairs, overall and by concept type, with the exclusive percentile rule written out. No correctness defect was found, so no code is changed; four open findings are recorded.",
     "date": "2026-12-26",
     "revision": "A"
+  },
+  {
+    "change": "Exclude nonpositive calendar years before computing phase durations.",
+    "date": "2026-12-26",
+    "revision": "B"
   }
 ]

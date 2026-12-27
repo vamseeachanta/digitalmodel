@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "database": "regional_metocean",
-  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The two Gulf of Mexico tables were re-read on 2026-12-26 from the scanned bulletin, and all 56 held values match. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. A second US East Coast region (#7312) holds wind statistics from the ISD 996330 record of buoy 44017 off Montauk Point and references the NDBC 44017 (2015-2022) wave scatter. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014; a second region holds the PIL100 profile (8 m bins) from the same programme. Three Western Australia regions (Rottnest Island 02, Exmouth and Cape Naturaliste 02) reference the WA Department of Transport buoy scatters of data/wave_scatter. The Brazil region (#7310) carries no extremes or waves: it holds wind statistics computed from the ISD 868905 record of the Albacora P-25 platform in the Campos Basin. The West Africa region (#7310) carries no extremes or waves: it holds near-surface current speed statistics from the daily current-meter means of the PIRATA 6S 8E mooring, 2006-2019, and wind statistics from the same mooring's daily 4 m wind means, both held in the repository. The Norwegian Sea region (#7309) carries no extremes or waves: it holds wind statistics computed from the ISD 011025 record of the Heidrun platform. The Ekofisk and Heidrun wind statistics also carry a monthly table (record hours, mean and maximum speed by UTC calendar month, pooled over the years used).",
+  "description": "Regional metocean criteria in one schema shared by all regions: extremes by return period, scatter diagrams and current profiles. The first regions are the Western and West-Central Gulf of Mexico hurricane extremes of API Bulletin 2INT-MET (2007). The North Sea region is the Hywind Buchan Deep site of the Metocean Design Basis RE2014-002 Rev 2. A null entry in a series is a value the source does not give for that return period; it is reported as not established. Values were transcribed on 2026-06-18 into data/vessels/raw/support__metocean.json; they are carried here unchanged with their table locators. The two Gulf of Mexico tables were re-read on 2026-12-26 from the scanned bulletin, and all 56 held values match. The US East Coast region (#7312) carries no extremes: it references the NDBC 44008 (2023) wave scatter and holds wind statistics computed from the ISD 992790 buoy record held in the repository. A second US East Coast region (#7312) holds wind statistics from the ISD 996330 record of buoy 44017 off Montauk Point and references the NDBC 44017 (2015-2022) wave scatter. A third US East Coast region (#7312), in the New York Bight, references the NDBC 44025 (2015-2022) wave scatter and holds no wind or extremes. The North West Australia region (#7311) carries no extremes: it holds a measured current profile (speed statistics by 10 m depth bin) computed from the IMOS ANMN PIL200 hourly velocity product, 2012-2014; a second region holds the PIL100 profile (8 m bins) from the same programme. Three Western Australia regions (Rottnest Island 02, Exmouth and Cape Naturaliste 02) reference the WA Department of Transport buoy scatters of data/wave_scatter. The Brazil region (#7310) carries no extremes or waves: it holds wind statistics computed from the ISD 868905 record of the Albacora P-25 platform in the Campos Basin. The West Africa region (#7310) carries no extremes or waves: it holds near-surface current speed statistics from the daily current-meter means of the PIRATA 6S 8E mooring, 2006-2019, and wind statistics from the same mooring's daily 4 m wind means, both held in the repository. The Norwegian Sea region (#7309) carries no extremes or waves: it holds wind statistics computed from the ISD 011025 record of the Heidrun platform. The Ekofisk and Heidrun wind statistics also carry a monthly table (record hours, mean and maximum speed by UTC calendar month, pooled over the years used).",
   "units": {
     "hs_m": "m", "hmax_m": "m", "crest_elevation_m": "m", "tp_s": "s",
     "tp_associated_mean_s": "s", "tp_associated_p5_s": "s", "tp_associated_p95_s": "s",
@@ -596,16 +596,94 @@
       ],
       "current_profiles": [],
       "not_established": "extremes by return period (a five-year operational record with no records between 2020-09-15 and 2021-04-16; the 2020 file stops inside a storm, Hs 5.67 m; the buoy lies within the 89.5W to 86.5W span of the Central region, whose Table 4.5.3 is not transcribed, in water shallower than the 1000 m wave applicability of the held API regions), wind statistics (WSPD of the same files not counted), Loop Current and eddy current profiles, years before 2019 and after 2023 (not counted), transfer of the 192 m station waves to other water depths"
+    },
+    {
+      "id": "us_east_ny_bight_44025",
+      "label": "US East Coast, New York Bight, 30 NM south of Islip, NY (NDBC 44025, 40.258 N 73.175 W, 40.2 m water depth)",
+      "transcribed_region": "not transcribed: Hs-Tp counts computed from the NDBC 44025 historical standard meteorological files 2015 to 2022, held as the hourly extract data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv",
+      "bounds": {
+        "west_lon_deg": -73.175,
+        "east_lon_deg": -73.175,
+        "north_of_lat_deg": 40.258,
+        "south_of_lat_deg": 40.258
+      },
+      "basis": "single-station operational wind and wave statistics at one buoy (a point, not a regional field)",
+      "citation_id": "ndbc_44025_stdmet_2015_2022",
+      "locator": "data/wave_scatter row ndbc-44025-2015-2022: columns WVHT, DPD and MWD, hourly extracts data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv and ndbc_44025_2015_2022_hourly_mwd.csv",
+      "applicability": {
+        "wave_min_water_depth_m": 40.2,
+        "current_min_water_depth_m": 0,
+        "wind_min_water_depth_m": 0
+      },
+      "return_periods_years": [],
+      "extremes": {},
+      "scatter_diagrams": [
+        {
+          "database": "wave_scatter",
+          "record_id": "ndbc-44025-2015-2022"
+        }
+      ],
+      "current_profiles": [],
+      "not_established": "extremes by return period (no public extreme table read; eight years of hourly waves do not establish them), current profiles (no record read for this site), years before 2015 and after 2022 (not counted), the BOEM New York Bight lease areas themselves and transfer of the 40.2 m station waves to other water depths",
+      "wind_resource": {
+        "citation_id": "ndbc_44025_stdmet_2015_2022_wind",
+        "locator": "file data/regional_metocean/ndbc_44025_2015_2022_wind_hourly.csv.gz, columns wspd_ms and wdir_deg (stdmet WSPD and WDIR); processing in scripts/data/ndbc_stdmet_wind_hourly.py",
+        "series_file": "data/regional_metocean/ndbc_44025_2015_2022_wind_hourly.csv.gz",
+        "height_m": null,
+        "height_status": "not established: the stdmet files give no anemometer height; the NDBC station page read on 26 Dec 2026 gives 4.1 m above site elevation for the present buoy, which is not established as the height of the 2015-2022 deployments",
+        "averaging": "eight-minute average for buoys (NDBC Measurement Descriptions and Units, WSPD); each hour keeps the record nearest its top within 30 minutes",
+        "speed_resolution_m_s": 0.1,
+        "years_used": [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022],
+        "record_hours": 66155,
+        "calm_hours": 84,
+        "mean_m_s": 6.655,
+        "std_m_s": 3.425,
+        "max_m_s": 25.1,
+        "weibull_mle_non_calm": {"k": 2.0365, "scale_m_s": 7.517},
+        "weibull_moments_all": {"k": 2.0349, "scale_m_s": 7.511},
+        "direction_sector_count": 12,
+        "sector_frequencies": [0.0635, 0.0636, 0.0815, 0.0677, 0.0455, 0.0488, 0.08, 0.1602, 0.1037, 0.0887, 0.1077, 0.089],
+        "not_established": "hub-height or 10 m wind (no shear measured at the buoy), turbulence intensity (hourly values only), extremes by return period, and the direction of 16,290 non-calm hours (WDIR missing: 27 in 2019, 2,527 in 2020, 4,984 in 2021 and 8,752 of 8,759 in 2022), so the sector frequencies describe mainly 2015 to 2021; 2015 holds 6,044 hours (the record starts on 23 April)"
+      },
+      "joint_wind_wave": {
+        "wind_citation_id": "ndbc_44025_stdmet_2015_2022_wind",
+        "wave_citation_id": "ndbc_44025_stdmet_2015_2022",
+        "wind_series_file": "data/regional_metocean/ndbc_44025_2015_2022_wind_hourly.csv.gz",
+        "wave_series_file": "data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv",
+        "pairing": "an hour counts when the wind extract holds WSPD and the wave extract holds WVHT for the same time_utc key; each extract keeps its own record nearest the top of the hour within 30 minutes (scripts/data/ndbc_stdmet_wind_hourly.py and ndbc_stdmet_wave_hourly.py), so the two records of a pair can be up to 60 minutes apart",
+        "wspd_edges_m_s": [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0],
+        "hs_edges_m": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0, 10.5, 11.0, 11.5, 12.0],
+        "joint_hours": 65815,
+        "wind_only_hours": 340,
+        "wave_only_hours": 2645,
+        "pearson_r": 0.6866,
+        "counts": [
+          [572, 2159, 912, 223, 50, 13, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [1392, 6618, 2578, 642, 193, 58, 15, 1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [933, 8753, 4176, 1077, 309, 124, 22, 1, 4, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [152, 5565, 5304, 1704, 546, 211, 59, 12, 7, 8, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [8, 1246, 4794, 2490, 953, 338, 124, 22, 7, 10, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 91, 1544, 2543, 1210, 488, 229, 73, 14, 4, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 1, 132, 934, 1090, 533, 302, 181, 49, 23, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 12, 86, 364, 328, 237, 174, 110, 27, 12, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 4, 36, 115, 111, 92, 85, 38, 13, 5, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 2, 5, 10, 11, 12, 10, 10, 11, 2, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 1, 3, 2, 3, 6, 8, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        ],
+        "not_established": "wind speed at 10 m or hub height (the bins are of the buoy WSPD, anemometer height not established), wind-sea and swell separation (WVHT is the total Hs), joint Hs-Tp-wind or directional joint tables, and a fitted joint model or contours; the 340 wind-only and 2,645 wave-only hours are not counted"
+      }
     }
   ],
   "not_established": {
     "gom_central": "Central Gulf of Mexico (89.5W to 86.5W): the earlier transcription names Table 4.5.3 of the same bulletin but holds no values; not re-read here (the cloud network refuses the host)",
     "gom_east": "Eastern Gulf of Mexico (85.5W to 82.5W): the earlier transcription names Table 4.5.4 of the same bulletin but holds no values; not re-read here",
-    "ndbc_buoy_records": "BOEM or NOAA reports, and NDBC buoy records other than the held scatters of 44008 and 44017 and the 2019-2023 Gulf of Mexico rows of 42001, 42002 and 42040 in data/wave_scatter: not read",
+    "ndbc_buoy_records": "BOEM or NOAA reports, and NDBC buoy records other than the held scatters of 44008, 44017 and 44025 and the 2019-2023 Gulf of Mexico rows of 42001, 42002 and 42040 in data/wave_scatter: not read",
     "loop_current_profiles": "Loop Current and eddy current profiles with depth: no source read",
     "us_east_lease_areas": "NREL wind resource and NOAA wave data for the BOEM wind lease areas (Massachusetts/Rhode Island, New York Bight, Mid-Atlantic, Carolina): data.nrel.gov, www.ndbc.noaa.gov, www.boem.gov and coastwatch.pfeg.noaa.gov were refused by the cloud network on 25 Dec 2026",
     "asia_pacific_extremes": "North West Shelf cyclone extremes, South China Sea and South East Asia (monsoon, solitons): no public table read; IMOS moorings KIM, NWSBRW, NWSROW, NWSLYN and NWSBAR hold further velocity records not yet summarised",
-    "west_africa": "West Africa (Gulf of Guinea, Angola): only the PIRATA 6S 8E daily means of near-surface current and of 4 m wind are held (region west_africa_pirata_6s8e); no public wave record, hourly wind or metocean design table has been read; the earlier transcription holds only secondary headline values from paywalled papers (WASP, WAX), not used. ISD holds one buoy off Congo (995880-99999, 1989 to 1997), not read",
+    "west_africa": "West Africa (Gulf of Guinea, Angola): only the PIRATA 6S 8E daily means of near-surface current and of 4 m wind are held (region west_africa_pirata_6s8e); no public wave record, hourly wind or metocean design table has been read; the earlier transcription holds only secondary headline values from paywalled papers (WASP, WAX), not used. ISD holds one buoy off Congo (995880-99999, ENVIRONM BUOY 62590 at 4.500 S 11.500 E, listed 1989 to 1997), read on 2026-12-26 from the ISD yearly files for 1988 to 1998: only 7 reports exist, in 1989 (1), 1994 (3), 1997 (2) and 1998 (1), too few for wind or wave statistics",
     "brazil_extremes": "Campos and Santos Basin wave and current extremes and scatter: the earlier transcription holds only secondary headline values from paywalled papers, not used; goosbrasil.org (PNBOIA buoys) was refused by the cloud network on 25 Dec 2026"
   }
 }

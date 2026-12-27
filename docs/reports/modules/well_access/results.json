@@ -1,4 +1,34 @@
 {
+  "demand_projection": [
+    {
+      "basis": "scenario",
+      "interventions": 1.2,
+      "rig_days": 24.0,
+      "wells_in_service": 12.0,
+      "year": 2023
+    },
+    {
+      "basis": "scenario",
+      "interventions": 1.4,
+      "rig_days": 28.0,
+      "wells_in_service": 14.0,
+      "year": 2024
+    },
+    {
+      "basis": "scenario",
+      "interventions": 2.6,
+      "rig_days": 52.0,
+      "wells_in_service": 16.0,
+      "year": 2025
+    },
+    {
+      "basis": "scenario",
+      "interventions": 2.8,
+      "rig_days": 56.0,
+      "wells_in_service": 18.0,
+      "year": 2026
+    }
+  ],
   "dry_tree": {
     "events": {
       "light_well_intervention": [
@@ -37,8 +67,16 @@
   "f1_refusal_misspelt_key": "access_multiplier has unknown intervention types ['light_well_interventions']; known types are ['light_well_intervention']",
   "f1_refusal_multiplier_1p5": "access_multiplier['light_well_intervention'] must be a finite number in [0, 1], got 1.5",
   "f1_refusal_nan_multiplier": "access_multiplier['light_well_intervention'] must be a finite number in [0, 1], got nan",
-  "f2_negative_duration_demand_days": -192.0,
-  "f3_dry_tree_mob_days_shared_pools": 580.0,
+  "f2_refusals": {
+    "available_days_per_year": "available_days_per_year of lwi_vessel must be finite and positive, got -1",
+    "duration_days": "duration_days of light_well_intervention must be finite and positive, got -8",
+    "mobilisation_lead_days": "mobilisation_lead_days of lwi_vessel must be finite, got nan"
+  },
+  "f4_refusals": {
+    "n_wells_2p5": "n_wells must be a whole number of wells, got 2.5",
+    "n_wells_string": "n_wells must be a whole number of wells, got '4'",
+    "n_wells_true": "n_wells must be a whole number of wells, got True"
+  },
   "inputs": {
     "calibration": {
       "base_rates": {
@@ -72,6 +110,27 @@
       }
     },
     "deferred_loss_per_event_days": 90.0,
+    "demand_projection": {
+      "age_curve": [
+        {
+          "age_max_yr": 5,
+          "age_min_yr": 0,
+          "rate_per_well_year": 0.1
+        },
+        {
+          "age_max_yr": 30,
+          "age_min_yr": 5,
+          "rate_per_well_year": 0.2
+        }
+      ],
+      "cohorts": {
+        "2020": 10.0
+      },
+      "duration_days": 20.0,
+      "end_year": 2026,
+      "new_wells_per_year": 2.0,
+      "start_year": 2023
+    },
     "multipliers": {
       "dry_tree_tlp": {
         "light_well_intervention": 1.0,
@@ -109,9 +168,111 @@
       "facility_availability": 0.95,
       "field_life_years": 20,
       "n_wells": 10
-    }
+    },
+    "recovery_comparison": [
+      {
+        "access_class": "dry_tree_tlp",
+        "cumulative_oil_bbl": 30000000.0,
+        "name": "A",
+        "ooip_bbl": 100000000.0,
+        "play": "Play P",
+        "producing_years": 10.0,
+        "production_scope": "field",
+        "well_count": 10,
+        "well_count_unit": "wells"
+      },
+      {
+        "access_class": "subsea_hub_spoke",
+        "cumulative_oil_bbl": 8000000.0,
+        "name": "B",
+        "ooip_bbl": 40000000.0,
+        "play": "Play P",
+        "producing_years": 10.0,
+        "production_scope": "field",
+        "well_count": 4,
+        "well_count_unit": "wells"
+      },
+      {
+        "access_class": "subsea_hub_spoke",
+        "cumulative_oil_bbl": 5000000.0,
+        "name": "C",
+        "ooip_bbl": 50000000.0,
+        "play": "Play Q",
+        "producing_years": 10.0,
+        "production_scope": "field",
+        "well_count": 5,
+        "well_count_unit": "wells"
+      },
+      {
+        "access_class": "dry_tree_spar",
+        "cumulative_oil_bbl": 6000000.0,
+        "name": "D",
+        "ooip_bbl": 30000000.0,
+        "play": "Play P",
+        "producing_years": 10.0,
+        "production_scope": "field",
+        "well_count": 4,
+        "well_count_unit": "wells"
+      }
+    ],
+    "tight_lwi_days_per_year": 25.0
   },
   "lwi_demand_per_well": 4.0,
+  "mobilisation_delta_days": 490.0,
+  "recovery_comparison": {
+    "architecture_effect_separable": true,
+    "caveats": [
+      "architecture and play are confounded in Play Q: each holds one architecture only, so its per-well difference against another play mixes architecture with reservoir quality"
+    ],
+    "production_scope": "field",
+    "rows": [
+      {
+        "access_class": "dry_tree_tlp",
+        "cum_per_well_bbl": 3000000.0,
+        "cum_per_well_year_bbl": 300000.0,
+        "cumulative_oil_bbl": 30000000.0,
+        "name": "A",
+        "play": "Play P",
+        "recovery_factor": 0.3,
+        "well_count": 10
+      },
+      {
+        "access_class": "subsea_hub_spoke",
+        "cum_per_well_bbl": 2000000.0,
+        "cum_per_well_year_bbl": 200000.0,
+        "cumulative_oil_bbl": 8000000.0,
+        "name": "B",
+        "play": "Play P",
+        "recovery_factor": 0.2,
+        "well_count": 4
+      },
+      {
+        "access_class": "subsea_hub_spoke",
+        "cum_per_well_bbl": 1000000.0,
+        "cum_per_well_year_bbl": 100000.0,
+        "cumulative_oil_bbl": 5000000.0,
+        "name": "C",
+        "play": "Play Q",
+        "recovery_factor": 0.1,
+        "well_count": 5
+      },
+      {
+        "access_class": "dry_tree_spar",
+        "cum_per_well_bbl": 1500000.0,
+        "cum_per_well_year_bbl": 150000.0,
+        "cumulative_oil_bbl": 6000000.0,
+        "name": "D",
+        "play": "Play P",
+        "recovery_factor": 0.2,
+        "well_count": 4
+      }
+    ],
+    "undefined_ratio_plays": [],
+    "well_count_unit": "wells",
+    "within_play_dry_to_subsea_ratio": {
+      "Play P": 1.285714285714
+    }
+  },
   "subsea": {
     "events": {
       "light_well_intervention": [
@@ -146,6 +307,14 @@
       "f_intervention": 0.004479,
       "field_uptime": 0.9235
     }
+  },
+  "tight_lwi": {
+    "available_days": 500.0,
+    "demand_days": 592.0,
+    "mobilisation_days": 400.0,
+    "resource_class": "lwi_vessel",
+    "rho": 1.184,
+    "wait_days": 92.0
   },
   "uptime_delta": 0.0188,
   "workover_demand_per_well": 0.6
