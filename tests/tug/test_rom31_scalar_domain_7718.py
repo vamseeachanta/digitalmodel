@@ -62,13 +62,14 @@ def test_overflow_is_a_value_error_not_an_inf(case, name):
 
 @pytest.mark.parametrize("depth, draft, expected", [
     (0.36, 0.1 * 3, 5.46),             # 1.1999999999999997: the 1.2 row
-    (2.1, 0.3, 1.06),                  # 7.000000000000001: the 7.0 row, not the text value
+    (2.1, 0.3, 1.06),                  # 7.000000000000001: the assumed 7.0 endpoint
     (0.7 * 3, 0.3, 1.06),              # 6.999999999999999
 ])
 def test_depth_ratio_on_a_graph_end_uses_that_row(depth, draft, expected):
     out = rom.current_transverse_factor(water_depth_m=depth, draft_m=draft)
-    assert out["status"] == "digitised"
+    assert out["status"] == "assumed"
     assert out["value"] == pytest.approx(expected, rel=1e-6)
+    assert out["uncertainty"] == (0.06 if expected == 1.06 else 0.10)
 
 
 def test_depth_equal_to_the_draft_by_rounding_is_not_refused():

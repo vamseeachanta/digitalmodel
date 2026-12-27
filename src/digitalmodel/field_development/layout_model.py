@@ -67,6 +67,7 @@ from typing import Any, Optional
 import numpy as np
 import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.marine_ops.marine_analysis.catenary.simplified import (
     SimplifiedCatenarySolver,
 )
@@ -395,6 +396,15 @@ def _validate_electrical(
 # ---------------------------------------------------------------------------
 
 
+def _electrical_value(key: str, value: Any) -> float | None:
+    if value is None:
+        return None
+    try:
+        return validate.positive(key, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def _place_asset(spec: dict[str, Any], surface: TerrainGrid) -> LayoutAsset:
     """Place one asset: drape onto the surface unless an explicit z_m is given."""
     x, y = float(spec["x_m"]), float(spec["y_m"])
@@ -415,7 +425,7 @@ def _place_asset(spec: dict[str, Any], surface: TerrainGrid) -> LayoutAsset:
         subtype=str(spec.get("subtype", "")),
         on_surface=on_surface,
         rate_m3_per_day=None if rate is None else float(rate),
-        rated_power_mw=None if rated_power is None else float(rated_power),
+        rated_power_mw=_electrical_value("rated_power_mw", rated_power),
         properties=extras,
     )
 
@@ -589,8 +599,8 @@ def route_connection(
         elevation_change_m=float(path[-1, 2] - path[0, 2]),
         inner_diameter_m=None if diameter is None else float(diameter),
         roughness_m=None if roughness is None else float(roughness),
-        voltage_kv=None if voltage is None else float(voltage),
-        conductor_size_mm2=None if conductor is None else float(conductor),
+        voltage_kv=_electrical_value("voltage_kv", voltage),
+        conductor_size_mm2=_electrical_value("conductor_size_mm2", conductor),
         properties=extras,
     )
 
