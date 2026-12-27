@@ -155,6 +155,33 @@ def test_real_probability_gaps_are_preserved():
         available_effective_power(cells + [ForceCell(5, 180, 0.5 + 2e-14, 0, 0)], 12)
 
 
+@pytest.mark.parametrize("w, expected_kw", [(0.28, 36.708), (0.29, 36.794)])
+def test_complementary_computed_weights_stop_at_half(w, expected_kw):
+    # Review round 2: w and 0.5 - w sum to exactly 1/2 as floats, so q = 2.
+    # Hand: 0.5144 * 10 / 0.8 = 6.43 kW/kN.
+    # w = 0.28: (6.43 * (20*0.28 + 10*0.22) - (90*0.28 + 30*0.22)) / 0.5
+    #         = (6.43 * 7.8 - 31.8) / 0.5 = 36.708 kW.
+    # w = 0.29: (6.43 * 7.9 - 32.4) / 0.5 = 36.794 kW.
+    cells = [ForceCell(5.5, 90, w, 20, 90), ForceCell(5.5, 135, 0.5 - w, 10, 30),
+             ForceCell(5.5, 180, 0.5, 9, 0)]
+    out = available_effective_power(cells, 10, 0.8)
+    assert (out.q, out.probability_used) == (2, 0.5)
+    assert out.feff_peff_kw == pytest.approx(expected_kw, rel=1e-12)
+
+
+@pytest.mark.parametrize("w", [0.28, 0.29])
+def test_complementary_weights_through_force_matrix(w):
+    matrix = [WindMatrixCell(5.5, 90, w), WindMatrixCell(5.5, 135, 0.5 - w),
+              WindMatrixCell(5.5, 180, 0.5)]
+    cells = force_matrix(RIG, 10, matrix)
+    out = available_effective_power(cells, 10, 0.8)
+    assert (out.q, out.probability_used) == (2, 0.5)
+    hand = 6.43 * (cells[0].force_kn * w + cells[1].force_kn * (0.5 - w)) / 0.5
+    assert out.feff_peff_kw == pytest.approx(hand, rel=1e-12)
+    if w == 0.28:  # forces 38.430603 and 17.380852 kN give 187.554820 kW
+        assert out.feff_peff_kw == pytest.approx(187.554820, rel=1e-8)
+
+
 @pytest.mark.parametrize("bad", [NAN, INF, -INF, None, True, False, "0.5"])
 @pytest.mark.parametrize("field", ["tws10_mps", "twa_deg", "probability", "force_kn", "power_kw"])
 def test_force_cell_refuses_invalid_numbers(field, bad):
