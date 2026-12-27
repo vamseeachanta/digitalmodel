@@ -306,3 +306,14 @@ def test_report_keeps_status_and_gaps():
     assert "to verify" in html and "not established" in html
     assert "p. 56" in html
     assert "Doppler" in html
+
+
+def test_note_keeps_dnv_assumptions_qualified():
+    # Review round 2: the note must not present calculation choices as DNV rules.
+    # F_k: C205 Sec. 3.3.4 gives sqrt((n + 1)/(n + 2)); n = 2 gives sqrt(3/4) = 0.866, so 1.0 is only
+    # the long-crested limit. The 0.4 u_m steady-Cd threshold is 'to verify' in the register.
+    note = code_sensitivity("morison_member", SMOOTH, API)["note"]
+    assert "F_k = 1" not in note
+    assert "long-crested" in note and "0.866" in note and "no single" in note
+    assert "0.4 u_m" in note and "assumed" in note and "6.7.2.4" in note
+    assert math.sqrt(3 / 4) == pytest.approx(0.866, abs=5e-4)

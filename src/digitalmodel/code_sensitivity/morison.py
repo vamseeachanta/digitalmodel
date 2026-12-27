@@ -135,7 +135,7 @@ def run(code: str):
                                                              register=_current_register())
                      + "; " + drag_basis + "; " + _cite("dnv.cm.kc", "dnv.kinematics_factor")
                      + "; current blockage: no DNV-RP-C205 rule held, none applied (not established)")
-            fmt = "Cd and Cm by roughness and KC; F_k 1.0; no blockage"
+            fmt = "Cd and Cm by roughness and KC; F_k 1.0 (long-crested limit); no blockage"
         else:
             fk = float(inputs["kinematics_factor"])
             blockage = float(reg["api2a.current.blockage"].require()[inputs["structure"]])
@@ -210,7 +210,9 @@ MORISON_MEMBER = ModuleEntry(
         OtherCode("Stream-function wave rows", "theory is held common here; the theory step is in "
                   "digitalmodel.wave_loads.codes.spread_by_step"),
     ),
-    note="DNV-RP-C205 uses KC and roughness, with steady Cd for U > 0.4 u_m and F_k = 1. "
+    note="DNV-RP-C205 Cd and Cm follow KC and roughness. The DNV row uses F_k 1.0, the long-crested "
+         "limit of the C205 spreading factor sqrt((n+1)/(n+2)) (0.866 for n = 2); DNV gives no single value. "
+         "Steady Cd for U > 0.4 u_m is an assumed option, pending confirmation of Sec. 6.7.2.4. "
          "The API and ISO rows use the same storm coefficients at every KC and share the API blockage "
          "factor b and caller-supplied F_k. Only API supplies the storm ranges checked here. "
          "Each row reports clause status from the registers. F_k scales wave velocity u and acceleration. "
