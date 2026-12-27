@@ -1,6 +1,6 @@
 """Equipment support load screen (#8061, item 1).
 
-Hand checks: ASCE 7-16 Eq. 13.3-1 to 13.3-3 and the ASD combinations of
+Hand checks using assumed readings of ASCE 7-16 Eq. 13.3-1 to 13.3-3 and the ASD combinations of
 2.4.1 and 12.4.2.3; beam moments by statics; AISC 360-16 F2.1 with
 Omega_b = 1.67 and Table B4.1b flange and web limits; ASCE 7-16 Eq. 26.10-1
 and 29.4-1 for the wind force.
@@ -9,6 +9,7 @@ and 29.4-1 for the wind force.
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.structural.equipment_support import (
     equipment_support_load_screen,
@@ -31,7 +32,7 @@ def _base(**kw):
 
 def test_seismic_combination_governs_beam_moment():
     r = _base()
-    # Fp = max(0.4*1*1*100/2.5, 0.3*1*1*100) = 30 kN (Eq. 13.3-3)
+    # Fp = max(0.4*1*1*100/2.5, 0.3*1*1*100) = 30 kN (Eq. 13.3-3 assumed)
     assert r["seismic"]["fp_kn"] == pytest.approx(30.0)
     gov = r["governing"]
     assert gov["combination"].startswith("ASCE 7-16 12.4.2.3 (5)")
@@ -45,11 +46,46 @@ def test_seismic_combination_governs_beam_moment():
     assert r["beam"]["required_zx_in3"] == pytest.approx(1.67 * 53.25e3 / fy_pa / IN3)
 
 
+def test_screen_identifies_assumed_code_readings():
+    r = _base(wind_speed_ms=40.0, kz=1.0, kd=0.9, cf=1.3, projected_area_m2=3.0)
+    for key in ("seismic_force", "load_combinations", "beam", "wind"):
+        assert "assumed" in r["edition_basis"][key]
+    assert "assumed" in r["wind"]["edition_basis"]
+    assert "assumed" in r["seismic"]["edition_basis"]
+
+
+def test_screen_reports_wind_from_speed():
+    r = _base(wind_speed_ms=40.0, kz=1.0, kd=0.9, cf=1.3, projected_area_m2=3.0)
+    assert r["wind"]["force_kn"] == pytest.approx(2.927856, rel=1e-6)
+    assert "wind speed" in r["notice"]
+    assert "wind force are user inputs" not in r["notice"]
+
+
+@pytest.mark.parametrize("field", ["bf", "tf", "d", "k_des", "tw", "Zx"])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -1.0, None])
+def test_shortlist_requires_positive_finite_properties(tmp_path, field, bad):
+    catalog = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    catalog["shapes"]["W8x31"][field] = bad
+    path = tmp_path / "shapes.yaml"
+    path.write_text(yaml.safe_dump(catalog), encoding="utf-8")
+    with pytest.raises((TypeError, ValueError), match=f"W8x31 {field}"):
+        _base(catalog_path=path)
+
+
+def test_shortlist_accepts_uppercase_designation(tmp_path):
+    path = tmp_path / "shapes.yaml"
+    path.write_text(CATALOG.read_text(encoding="utf-8").replace("W14x22:", "W14X22:"), encoding="utf-8")
+    first = _base(catalog_path=path)["beam"]["shortlist"][0]
+    assert first["designation"] == "W14x22"
+    assert first["weight_lb_per_ft"] == 22
+    assert first["utilisation"] == pytest.approx(15.7415 / 33.2, rel=1e-5)
+
+
 def test_shortlist_is_compact_lightest_first():
     r = _base()
     names = [s["designation"] for s in r["beam"]["shortlist"]]
     assert names == ["W14x22", "W21x44", "W14x48"]
-    # AISC 360-16 Table B4.1b case 10: bf/2tf <= 0.38 sqrt(E/Fy) = 9.15 at 50 ksi
+    # Assumed AISC 360-16 Table B4.1b case 10: bf/2tf <= 0.38 sqrt(E/Fy) = 9.15 at 50 ksi
     excluded = {s["designation"] for s in r["beam"]["noncompact_excluded"]}
     assert {"W14x90", "W12x65", "W8x31"} <= excluded
 

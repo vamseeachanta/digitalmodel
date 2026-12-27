@@ -4,7 +4,7 @@ Engine of the planned Deckhand tools for issue #8061 (part of epic #8069):
 the seismic design force on a nonstructural component and the bearing,
 overturning, sliding and anchorage check of an equipment pad on soil.
 
-Method and locators (values and clause numbers only)
+Method and locators (ASCE, AISC and ASTM readings assumed pending confirmation)
 ----------------------------------------------------
 - ASCE 7-16 Eq. 13.3-1: ``Fp = 0.4 ap SDS Wp / (Rp / Ip) (1 + 2 z / h)``,
   not greater than Eq. 13.3-2 ``1.6 SDS Ip Wp`` and not less than Eq. 13.3-3
@@ -18,9 +18,9 @@ Method and locators (values and clause numbers only)
   for bearing and combination 8 ``(0.6 - 0.14 SDS) D + 0.7 Eh`` for overturning,
   sliding and anchor uplift. Redundancy factor 1.0 (13.3.1).
 - Wind: ASD combinations 5 ``D + 0.6 W`` (bearing) and 7 ``0.6 D + 0.6 W``
-  (stability) of ASCE 7-16 2.4.1. The nominal wind force ``W`` on the
-  equipment is a user input: wind pressure from a wind speed (ASCE 7-16
-  Chapter 29) is not established in this module.
+  (stability) of ASCE 7-16 2.4.1. The pad check takes nominal wind force
+  as an input. The equipment support beam screen calculates the force
+  from wind speed and the factors listed below.
 - Soil: IBC 2021 Table 1806.2 presumptive load-bearing values by class of
   material (vertical pressure, lateral sliding friction coefficient times the
   dead load, or cohesion times contact area), with 1806.3.2: for class 5 the
@@ -110,8 +110,8 @@ IBC_TABLE_1806_2 = {
 }
 
 EDITION_BASIS = {
-    "seismic_force": "ASCE 7-16 Eq. 13.3-1 to 13.3-3, 13.3.1",
-    "load_combinations": "ASCE 7-16 2.4.1 (ASD) and 12.4.2.3",
+    "seismic_force": "ASCE 7-16 Eq. 13.3-1 to 13.3-3, 13.3.1 (assumed)",
+    "load_combinations": "ASCE 7-16 2.4.1 (ASD) and 12.4.2.3 (assumed)",
     "soil": "IBC 2021 Table 1806.2 and 1806.3.2",
 }
 
@@ -377,7 +377,7 @@ def rack_floor_load_screen(
     width = _num("rack width", footprint_m[0], positive=True)
     depth = _num("rack depth", footprint_m[1], positive=True)
     pitch = _num("aisle_pitch_m", aisle_pitch_m, positive=True)
-    if pitch < depth:
+    if pitch < depth and not math.isclose(pitch, depth, rel_tol=1e-9):
         raise ValueError("aisle_pitch_m must be at least the rack depth")
     span = _num("slab_span_m", slab_span_m, positive=True)
     allow = _num("live_load_allowance_kpa", live_load_allowance_kpa, positive=True)
@@ -408,7 +408,7 @@ def rack_floor_load_screen(
 
     u_util = uniform / allow
     detailed = (
-        u_util > 1.0
+        u_util > 1.0 or footprint / allow > 1.0
         or (conc_util is not None and conc_util > 1.0)
         or bool(deflection_needed)
     )
@@ -426,20 +426,20 @@ def rack_floor_load_screen(
         "not_established": not_established,
         "edition_basis": "ACI 318-19 Table 7.3.1.1 (normalweight concrete); allowances user supplied",
         "notes": [
-            "footprint pressure is a local figure; the uniform bay load is compared with a uniform live load",
+            "both local footprint pressure and uniform bay load are screened against the allowance",
             "slab flexure, shear and punching under the legs are not checked",
         ],
         "notice": SCREENING_NOTICE,
     }
 
 
-#: Exact unit factors (NIST SP 811 B.8).
+#: Exact unit factors (NIST SP 811 B.8 locator assumed).
 _MPH_PER_MS = 1.0 / 0.44704
 _KSI_TO_PA = 6.894757293168361e6
 _IN3_TO_M3 = 0.0254**3
-#: AISC 360-16 modulus of elasticity of steel [ksi].
+#: Assumed AISC 360-16 modulus of elasticity of steel [ksi].
 E_STEEL_KSI = 29000.0
-#: AISC 360-16 F1 safety factor for flexure (ASD).
+#: Assumed AISC 360-16 F1 safety factor for flexure (ASD).
 OMEGA_B = 1.67
 
 
@@ -453,7 +453,7 @@ def wind_force_on_equipment(
     ke: float = 1.0,
     gust_factor: float = 0.85,
 ) -> dict:
-    """Nominal wind force on equipment, ASCE 7-16 Eq. 29.4-1 with Eq. 26.10-1 [kN]."""
+    """Nominal wind force [kN] from ASCE 7-16 Eq. 29.4-1 and 26.10-1 (assumed)."""
     v = _num("wind_speed_ms", wind_speed_ms, nonneg=True)
     k = {n: _num(n, x, positive=True) for n, x in
          (("kz", kz), ("kd", kd), ("cf", cf), ("kzt", kzt), ("ke", ke), ("gust_factor", gust_factor))}
@@ -463,7 +463,7 @@ def wind_force_on_equipment(
     return {
         "qz_kpa": q_kpa,
         "force_kn": q_kpa * k["gust_factor"] * k["cf"] * af,
-        "edition_basis": "ASCE 7-16 Eq. 26.10-1 and 29.4-1; G per 26.11.1",
+        "edition_basis": "ASCE 7-16 Eq. 26.10-1 and 29.4-1, G per 26.11.1 (assumed)",
         "notes": ["Kz, Kd, Cf and Af are user inputs; rooftop GCr (29.4.1) not applied"],
     }
 
@@ -471,7 +471,7 @@ def wind_force_on_equipment(
 def _shortlist(catalog_path, z_req_in3: float, fy_ksi: float, count: int) -> dict:
     from numbers import Integral
 
-    from digitalmodel.section_catalog import load_shapes
+    from digitalmodel.section_catalog import load_shapes, normalize_designation
 
     if isinstance(count, bool) or not isinstance(count, Integral) or count < 1:
         raise ValueError("shortlist_count must be a positive integer")
@@ -480,10 +480,17 @@ def _shortlist(catalog_path, z_req_in3: float, fy_ksi: float, count: int) -> dic
     lam_w = 3.76 * math.sqrt(E_STEEL_KSI / fy_ksi)
     ok, excluded = [], []
     for name, row in shapes.items():
-        weight = float(str(name).split("x")[1])
-        flange = row["bf"] / (2.0 * row["tf"])
-        web = (row["d"] - 2.0 * row["k_des"]) / row["tw"]
-        entry = {"designation": name, "weight_lb_per_ft": weight, "zx_in3": float(row["Zx"]),
+        name = normalize_designation(str(name))
+        weight = float(name.split("x")[1])
+        if not isinstance(row, dict):
+            raise ValueError(f"catalogue row {name} must be a mapping")
+        bf, tf, d, k_des, tw, zx = (
+            _num(f"{name} {key}", row.get(key), positive=True)
+            for key in ("bf", "tf", "d", "k_des", "tw", "Zx")
+        )
+        flange = bf / (2.0 * tf)
+        web = (d - 2.0 * k_des) / tw
+        entry = {"designation": name, "weight_lb_per_ft": weight, "zx_in3": zx,
                  "flange_ratio": flange, "web_ratio": web}
         if flange > lam_f or web > lam_w:
             excluded.append(entry)
@@ -523,7 +530,7 @@ def equipment_support_load_screen(
     ``footprint_m`` is ``(a, B)``: ``a`` along the beam span, ``B`` the beam
     spacing. The lateral force (``Fp`` or ``W``) acts across the beams at
     ``cg_height_m`` above the beam top. ``fy_ksi`` defaults to 50 ksi, the
-    ASTM A992 minimum yield stress. ``catalog_path`` names the W-shape file.
+    assumed ASTM A992 minimum yield stress. ``catalog_path`` names the W-shape file.
     """
     we = _num("equipment_weight_kn", equipment_weight_kn, positive=True)
     if isinstance(footprint_m, (str, bytes)) or len(footprint_m) != 2:
@@ -592,7 +599,9 @@ def equipment_support_load_screen(
         "wind": wind,
         "beam": beam,
         "not_established": not_established,
-        "edition_basis": {**EDITION_BASIS, "beam": "AISC 360-16 F1, F2.1, Table B4.1b",
-                          "wind": "ASCE 7-16 Eq. 26.10-1 and 29.4-1"},
-        "notice": SCREENING_NOTICE,
+        "edition_basis": {**EDITION_BASIS, "beam": "AISC 360-16 F1, F2.1, Table B4.1b "
+                          "and ASTM A992 default Fy (assumed)",
+                          "wind": "ASCE 7-16 Eq. 26.10-1 and 29.4-1 (assumed)"},
+        "notice": "Screening result, not a design or sign-off. ap and Rp are user inputs. "
+                  "Wind force is calculated from wind speed and exposure inputs.",
     }
