@@ -1,0 +1,59 @@
+# Run generate, then python -m pytest examples/orcaflex_test_tools/test_contracts.py
+# Each section is optional. Paths use exact YAML keys and zero-based list indices.
+# Compare exactly unless abs or rel specifies a math.isclose tolerance.
+output: examples/orcaflex_test_tools/test_contracts.py
+
+includes:
+  # A03, the fixed-end production jumper and the source power-law current.
+  - id: a03-jumper
+    fixture: tests.riser_database.test_flexible_jumper_lumped_can_7302.case
+    builder: digitalmodel.riser_database.flexible_jumper_cases.to_modular_spec
+    includes:
+      03_environment.yml:
+        - {path: [Environment, VerticalCurrentVariationMethod], expected: Power law}
+        - {path: [Environment, CurrentSpeedAtSurface], expected: 1.5}
+      07_riser_lines.yml:
+        - {path: [Lines, 0, Name], expected: Flexible jumper}
+
+  # A05, the cited flex joint table. See test_slwr_flexjoint_bridge_7290.
+  - id: a05-lazy-wave
+    fixture: tests.riser_database.test_slwr_flexjoint_bridge_7290.case
+    builder: digitalmodel.riser_database.slwr_cases.to_modular_spec
+    includes:
+      02_var_data.yml:
+        - path: [VariableData, Bendingconnectionstiffness, 0, Name]
+          expected: Flexjoint Stiffness
+        - path: [VariableData, Bendingconnectionstiffness, 0, "IndependentValue, DependentValue", 14, 0]
+          expected: 1.0
+          rel: 2.0e-6
+
+# The fixture calls the runner and returns a mapping with the status field,
+# solver_threads_requested, solver_threads and an error string on failure.
+# The native default also supplies a deliberately different mismatch readback.
+# Synthetic counts exercise the two different failure interfaces in #2130.
+threads:
+  - id: run-to-sim
+    fixture: examples.orcaflex_test_tools.invocations.single_model
+    runner: digitalmodel.solvers.orcaflex.run_to_sim.OrcaFlexModelRunner
+    patch_target: digitalmodel.solvers.orcaflex.run_to_sim.OrcFxAPI
+    dll_version: 11.5a
+    requested: 2
+    native_default: 8
+    invalid: [0, -1, 2.5, true, "2"]
+    invalid_failure: raises
+    mismatch_failure: returns
+    status_field: success
+    success: true
+    failure: false
+  - id: parallel-v2
+    fixture: examples.orcaflex_test_tools.invocations.worker
+    runner: digitalmodel.solvers.orcaflex.orcaflex_optimized_parallel_v2.process_single_file_worker
+    patch_target: digitalmodel.solvers.orcaflex.orcaflex_optimized_parallel_v2.OrcFxAPI
+    requested: 2
+    native_default: 8
+    invalid: [0, -1, 2.5, true, "2"]
+    invalid_failure: returns
+    mismatch_failure: returns
+    status_field: status
+    success: success
+    failure: failed
