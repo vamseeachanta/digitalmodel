@@ -102,5 +102,8 @@ Without the environment variable only the two byte-for-byte replay tests
 skip. The offline tests pin the fixed columns, compare each named line and
 section, and check the hand results. `sacs_input.py` reads the SECT WF and
 named GRUP cards of this deck (#6154 item 2), with the DIM and PRP values
-above. Registry integration awaits MEMBER2 local offsets: the reader still
-refuses this deck at its MEMBER2 card (line 14).
+above. It also reads the MEMBER2 local offsets of 101-102 and places the ends
+at (0.04, 0.22, 0.05) and (2.90, 3.70, −0.05) m, as in "Local offsets by
+hand". It takes the axes above for a non-vertical member with zero roll and
+refuses flag 2 on a vertical member or with a roll angle. The registry entry
+for this deck is not yet added.
