@@ -1,10 +1,15 @@
 """Adapt Python installation calculations to the existing reporting dispatch."""
+import math
 import warnings
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, is_dataclass, replace
 from datetime import datetime
 from enum import Enum
+from html import escape
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from digitalmodel.common.validate import non_negative_values, positive
 
 from digitalmodel.marine_ops.installation.jumper_lift import compute_crane_dynamic_utilisation
 from digitalmodel.solvers.orcaflex.reporting import OrcaFlexAnalysisReport, generate_orcaflex_report
@@ -23,6 +28,92 @@ def _normalize(value):
     if isinstance(value, (list, tuple)):
         return [_normalize(item) for item in value]
     return value
+
+
+_COLOURS = ("#2c5282", "#dd6b20", "#38a169", "#d69e2e", "#805ad5", "#e53e3e", "#319795")
+
+
+def _labels(name: str, labels: Sequence[object]) -> list[str]:
+    if not labels:
+        raise ValueError(f"{name} must not be empty")
+    for label in labels:
+        if not isinstance(label, str):
+            raise TypeError(f"{name} must be text, got {label!r}")
+    return [escape(label) for label in labels]
+
+
+def weight_pie_svg(items: Mapping[str, float]) -> str:
+    """Return a ``<figure>`` with an inline SVG pie of dry lift weights [kg].
+
+    Accepts a non-empty mapping of text labels to finite, non-negative masses
+    (``non_negative_values``) whose sum is positive. Each slice is a ``path``
+    (a ``circle`` when one slice holds the whole total) whose ``data-value``
+    is the mass as given, so the slices sum to the input total.
+    """
+    labels = _labels("weight labels", list(items))
+    masses = non_negative_values("weight masses [kg]", list(items.values()))
+    total = positive("total weight [kg]", math.fsum(masses))
+    cx = cy = 110.0
+    radius = 100.0
+    shapes, legend, start = [], [], 0.0
+    for index, (label, mass) in enumerate(zip(labels, masses.tolist())):
+        colour = _COLOURS[index % len(_COLOURS)]
+        attrs = f'fill="{colour}" data-label="{label}" data-value="{mass!r}"'
+        sweep = 2.0 * math.pi * mass / total
+        if math.isclose(mass, total, rel_tol=1e-9):
+            shapes.append(f'<circle cx="{cx}" cy="{cy}" r="{radius}" {attrs}><title>{label}</title></circle>')
+        else:
+            x0, y0 = cx + radius * math.sin(start), cy - radius * math.cos(start)
+            end = start + sweep
+            x1, y1 = cx + radius * math.sin(end), cy - radius * math.cos(end)
+            large = 1 if sweep > math.pi else 0
+            path = (f"M {cx} {cy} Z" if mass == 0.0 else
+                    f"M {cx} {cy} L {x0:.3f} {y0:.3f} A {radius} {radius} 0 {large} 1 {x1:.3f} {y1:.3f} Z")
+            shapes.append(f'<path d="{path}" {attrs}><title>{label}</title></path>')
+        start += sweep
+        y = 20 + 18 * index
+        legend.append(f'<rect x="240" y="{y - 10}" width="12" height="12" fill="{colour}"/>'
+                      f'<text x="258" y="{y}" font-size="12">{label}: {mass:.3f} kg</text>')
+    height = max(230, 30 + 18 * len(labels))
+    return (f'<figure id="jumper-weight-svg"><svg role="img" width="520" height="{height}" '
+            f'viewBox="0 0 520 {height}">{"".join(shapes)}{"".join(legend)}</svg>'
+            f"<figcaption>Dry lift weight breakdown [kg]; slices sum to the grand total "
+            f"{total:.3f} kg.</figcaption></figure>")
+
+
+def section_bar_svg(sections: Sequence[Mapping[str, object]]) -> str:
+    """Return a ``<figure>`` with an inline SVG bar chart of section lengths [m].
+
+    Accepts a non-empty sequence of dicts with a text ``name`` and a finite,
+    non-negative ``length_m`` (``non_negative_values``), at least one of them
+    positive. Bar heights are proportional to length; each ``rect`` carries
+    the length as given in ``data-value``.
+    """
+    labels = _labels("section names", [section["name"] for section in sections])
+    lengths = non_negative_values("section lengths [m]", [section["length_m"] for section in sections])
+    longest = positive("longest section [m]", float(lengths.max()))
+    left, top, plot_h, step = 50.0, 10.0, 200.0, 24.0
+    width = left + step * len(labels) + 10.0
+    bars = []
+    for index, (label, length) in enumerate(zip(labels, lengths.tolist())):
+        height = plot_h * length / longest
+        x = left + step * index
+        bars.append(
+            f'<rect x="{x + 2:.1f}" y="{top + plot_h - height!r}" width="{step - 4:.1f}" height="{height!r}" '
+            f'fill="#2c5282" data-label="{label}" data-value="{length!r}"><title>{label}: {length:.3f} m</title></rect>'
+            f'<text x="{x + step / 2:.1f}" y="{top + plot_h + 8:.1f}" font-size="9" text-anchor="end" '
+            f'transform="rotate(-60 {x + step / 2:.1f} {top + plot_h + 8:.1f})">{label}</text>'
+        )
+    axis = (f'<line x1="{left}" y1="{top}" x2="{left}" y2="{top + plot_h}" stroke="#000"/>'
+            f'<line x1="{left}" y1="{top + plot_h}" x2="{width - 10}" y2="{top + plot_h}" stroke="#000"/>'
+            f'<text x="{left - 4}" y="{top + 4}" font-size="10" text-anchor="end">{longest:.3f}</text>'
+            f'<text x="{left - 4}" y="{top + plot_h}" font-size="10" text-anchor="end">0</text>'
+            f'<text x="12" y="{top + plot_h / 2}" font-size="10" transform="rotate(-90 12 {top + plot_h / 2})" '
+            f'text-anchor="middle">Length [m]</text>')
+    return (f'<figure id="jumper-lengths-svg"><svg role="img" width="{width:.0f}" height="330" '
+            f'viewBox="0 0 {width:.0f} 330">{axis}{"".join(bars)}</svg>'
+            f"<figcaption>Section lengths [m] including connectors; {len(labels)} bars summing to "
+            f"{math.fsum(lengths):.3f} m.</figcaption></figure>")
 
 
 def build_installation_report(output: "PipelineOutput") -> OrcaFlexAnalysisReport:
@@ -46,6 +137,10 @@ def build_installation_report(output: "PipelineOutput") -> OrcaFlexAnalysisRepor
     payload["weight_items"] = {
         **weight["kit_weights_kg"], "Buoyancy modules": weight["total_buoy_kg"],
         "Strakes": weight["total_strake_kg"], "Clamps": weight["total_clamp_kg"],
+    }
+    payload["svg_figures"] = {
+        "weight": weight_pie_svg(payload["weight_items"]),
+        "lengths": section_bar_svg(payload["orcaflex_sections"]),
     }
     payload["criteria"] = _normalize(output.go_no_go.criteria) if output.go_no_go else []
     payload["decision"] = output.go_no_go.overall_state.value if output.go_no_go else "not evaluated"

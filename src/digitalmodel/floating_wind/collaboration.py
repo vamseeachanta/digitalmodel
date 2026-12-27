@@ -36,8 +36,9 @@ from pathlib import Path
 from typing import Any, Mapping
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from digitalmodel.floating_wind.economics import _checked_number
 from digitalmodel.floating_wind.qualification import (
     ConceptMaturity,
     QualificationCriteria,
@@ -63,7 +64,17 @@ _COLLAB_YML = (
 
 
 class JointIndustryProject(BaseModel):
-    """A JIP that advances the maturity of the criteria it targets."""
+    """A JIP that advances the maturity of the criteria it targets.
+
+    Accepted inputs: ``targets`` a non-empty list of distinct criterion keys;
+    ``maturity_uplift`` a finite real in (0, 1] (``digitalmodel.common.validate``
+    refuses booleans, NumPy booleans, NaN, None, text, complex, masked,
+    timedelta and datetime values). Assignment is validated, and
+    :meth:`CollaborationProgram.total_uplift` revalidates every project, so an
+    edited list or value is refused before it earns credit.
+    """
+
+    model_config = ConfigDict(validate_assignment=True, revalidate_instances="always")
 
     name: str
     targets: list[str] = Field(
@@ -74,16 +85,33 @@ class JointIndustryProject(BaseModel):
     )
     description: str = ""
 
+    _uplift = field_validator("maturity_uplift", mode="before")(_checked_number)
+
+    @field_validator("targets")
+    @classmethod
+    def _distinct(cls, targets: list[str]) -> list[str]:
+        if len(set(targets)) != len(targets):
+            raise ValueError("duplicate targets in one project")
+        return targets
+
 
 class CollaborationProgram(BaseModel):
     """A set of JIPs applied together as a de-risking program."""
 
+    model_config = ConfigDict(validate_assignment=True, revalidate_instances="always")
+
     jips: list[JointIndustryProject] = Field(default_factory=list)
 
     def total_uplift(self) -> dict[str, float]:
-        """Summed uplift per targeted criterion across all JIPs."""
+        """Summed uplift per targeted criterion across all JIPs.
+
+        The program and each project are revalidated first, so a target list
+        or uplift edited after construction raises ValueError (pydantic's
+        ValidationError) instead of adding credit.
+        """
+        checked = type(self).model_validate(self)
         out: dict[str, float] = {}
-        for jip in self.jips:
+        for jip in checked.jips:
             for key in jip.targets:
                 out[key] = out.get(key, 0.0) + jip.maturity_uplift
         return out

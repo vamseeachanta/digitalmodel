@@ -1,0 +1,1 @@
+- `subsea.pipeline.mattress_restraint.mattress_restraint_spacing`: concrete-mattress restraint and largest spacing for a pipeline or cable, a static force balance with Coulomb friction and a user safety factor, pinned at the two check cases of aceengineer-website #684.
