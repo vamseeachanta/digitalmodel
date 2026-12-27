@@ -5,6 +5,13 @@ Orcina, OrcaFlex help, "Dynamic analysis", Time and simulation stages (read
 stages "are intended as the main stages of analysis".
 https://www.orcina.com/webhelp/OrcaFlex/Content/html/Dynamicanalysis.htm
 
+Orcina, OrcaFlex help, "General data: Analysis" (read 2026-12-27): the first
+stage number is a label, and the ramp start and finish times set the ramp.
+Their "~" defaults are the actual start time (minus the first-stage duration)
+and the end of the first stage. A build-up is therefore read from the
+effective ramp times, not from the stage number.
+https://www.orcina.com/webhelp/OrcaFlex/Content/html/Generaldata,Analysis.htm
+
 A single requested duration therefore has one clear meaning only for a model
 with a build-up stage and one main stage. Anything else is refused.
 """
@@ -12,29 +19,55 @@ with a build-up stage and one main stage. Anything else is refused.
 from __future__ import annotations
 
 import math
-from typing import Any, List
+from typing import Any, List, Optional
+
+from digitalmodel.common import validate
 
 
 def stage_durations(general: Any) -> List[float]:
-    """Every ``General.StageDuration`` value as a float; raises if unreadable."""
+    """Every ``General.StageDuration`` value as a positive finite float.
+
+    Raises for a value that is not a list of stages, and for a duration that is
+    not a positive finite real (booleans, text, NaN and time objects included).
+    """
     values = general.StageDuration
     try:
-        return [float(values[i]) for i in range(len(values))]
+        count = len(values)
     except TypeError as exc:
         raise ValueError("General.StageDuration is not a list of stages") from exc
+    return [validate.positive(f"General.StageDuration[{i}]", values[i]) for i in range(count)]
+
+
+_UNSET = object()
+
+
+def _time(general: Any, name: str) -> Optional[float]:
+    """A simulation time in s, or None when absent or left at the native '~' default."""
+    value = getattr(general, name, _UNSET)
+    if value is _UNSET:
+        return None
+    number = validate.finite(f"General.{name}", value)
+    # OrcFxAPI reports a '~' (default) time as a huge finite real sentinel.
+    return None if abs(number) > 1e300 else number
 
 
 def has_build_up(general: Any) -> bool:
-    """An explicit main first stage or a completed ramp means no build-up."""
-    first = getattr(general, "FirstStage", None)
-    if first == 1:
-        return False
-    start = getattr(general, "StartTime", None)
-    finish = getattr(general, "RampFinishTime", None)
-    # Unset native time values can both be the Orcina default real sentinel.
-    if start is None or finish is None or abs(start) > 1e300 or abs(finish) > 1e300:
-        return True
-    return finish > start
+    """True when the first stage carries a ramp of nonzero length.
+
+    The stage number (``FirstStage``) is only a label, so it is not used. The
+    effective times follow the Orcina General data defaults: start time
+    "~" is minus the first-stage duration, ramp start "~" is the start time,
+    and ramp finish "~" is the end of the first stage.
+    """
+    stages = stage_durations(general)
+    first = stages[0] if stages else 0.0
+    start = _time(general, "StartTime")
+    start = -first if start is None else start
+    ramp_start = _time(general, "RampStartTime")
+    ramp_start = start if ramp_start is None else ramp_start
+    ramp_finish = _time(general, "RampFinishTime")
+    ramp_finish = start + first if ramp_finish is None else ramp_finish
+    return ramp_finish > ramp_start
 
 
 def set_main_stage_duration(general: Any, seconds: float) -> List[float]:

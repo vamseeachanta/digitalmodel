@@ -174,3 +174,19 @@ def test_elapsed_time(server, route):
     path.write_text("time,Tension\n-10,1\n0,2\n10,3")
     url = f"/api/{route}?subfolder=runs&base_name=lngc&vesselType=LNGC&tide=lwl"
     assert server.client.get(url).get_json()["metadata"]["duration"] == 20
+
+
+@pytest.mark.parametrize("header, row, peak", [
+    ("FxMax (N),Fy Max (N)", "900,100", 900),
+    ("FyMin (kN),FxMax (kN)", "-2,1", 2000),
+    ("Fz_max,Fx Max", "700,10", 700),
+])
+def test_compact_component_labels(server, monkeypatch, header, row, peak):
+    result = _peak(server, monkeypatch, **{"dm_strut_dyn.csv": f"{header}\n{row}"}).get_json()
+    assert result["max_force"] == peak
+
+
+def test_compact_label_keeps_time_and_stress_out(server, monkeypatch):
+    result = _peak(server, monkeypatch, **{
+        "dm_strut_dyn.csv": "FxMax (N),FxMaxTime (s),FxMaxStress (Pa)\n900,5000,90000000"}).get_json()
+    assert result["max_force"] == 900

@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 from pydantic import ValidationError
 
@@ -381,3 +382,100 @@ def test_path_reload(tmp_path):
     path = tmp_path / "config.yml"
     OrcaFlexConfig(file_management={"input_directory": "models"}).to_yaml(path)
     assert OrcaFlexConfig.from_yaml(path).file_management.input_directory == Path("models")
+
+
+def _edited_collections():
+    from digitalmodel.solvers.orcaflex.core.configuration import AnalysisType
+
+    config = OrcaFlexConfig()
+    config.file_management.input_files["dat"] = ["storm.dat"]
+    config.analysis.dynamic.enabled = True
+    config.analysis.analysis_type.append(AnalysisType.DYNAMIC)
+    return config
+
+
+def _kept(config):
+    return (config.file_management.input_files, list(config.analysis.analysis_type),
+            config.analysis.dynamic.enabled)
+
+
+def test_merge_keeps_in_place_collection_edits():
+    merged = _edited_collections().merge(OrcaFlexConfig(name="renamed"))
+    assert merged.name == "renamed"
+    assert _kept(merged) == ({"dat": ["storm.dat"]}, ["static", "dynamic"], True)
+
+
+def test_save_keeps_in_place_collection_edits(tmp_path):
+    path = tmp_path / "a.yml"
+    _edited_collections().to_yaml(path)
+    assert _kept(OrcaFlexConfig.from_yaml(path)) == ({"dat": ["storm.dat"]}, ["static", "dynamic"], True)
+
+
+def test_untouched_defaults_are_not_written(tmp_path):
+    path = tmp_path / "a.yml"
+    OrcaFlexConfig(name="renamed").to_yaml(path)
+    import yaml
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {"name": "renamed"}
+
+
+def _ramped(tmp_path, **times):
+    wrapper, general = _wrapper(tmp_path)
+    general.FirstStage = 1
+    general.StageDuration = [300, 600]
+    for name, value in times.items():
+        setattr(general, name, value)
+    return wrapper, general
+
+
+RAMP = dict(StartTime=-300, RampStartTime=-300, RampFinishTime=0)
+
+
+def test_stage_labelled_one_can_be_build_up(api, tmp_path):
+    wrapper, _ = _ramped(tmp_path, **RAMP)
+    assert wrapper.run_dynamic_simulation()["duration"] == 600
+
+
+def test_override_main_stage_after_build_up_labelled_one(api, tmp_path):
+    wrapper, general = _ramped(tmp_path, **RAMP)
+    assert wrapper.run_dynamic_simulation(duration=900)["duration"] == 900
+    assert general.StageDuration == [300, 900]
+
+
+@pytest.mark.parametrize("times, expected", [
+    ({}, True),                                            # every time left at '~'
+    (dict(StartTime=-1e308, RampFinishTime=1e308), True),   # native '~' sentinel
+    (dict(StartTime=0, RampFinishTime=0), False),          # ramp of zero length
+    (dict(RampStartTime=-300, RampFinishTime=-300), False),
+    (dict(StartTime=-300, RampStartTime=1e308, RampFinishTime=0), True),
+])
+def test_build_up_follows_effective_ramp(times, expected):
+    from digitalmodel.solvers.orcaflex.simulation_stages import has_build_up
+
+    general = SimpleNamespace(FirstStage=1, StageDuration=[300, 600], **times)
+    assert has_build_up(general) is expected
+
+
+@pytest.mark.parametrize("name", ["StartTime", "RampStartTime", "RampFinishTime"])
+@pytest.mark.parametrize("value", [None, float("nan"), float("inf"), True, np.bool_(False), "0",
+                                   np.timedelta64(5, "s"), 1j, np.datetime64("2026-01-01")])
+def test_unusable_ramp_time_is_refused(name, value):
+    from digitalmodel.solvers.orcaflex.simulation_stages import has_build_up
+
+    with pytest.raises((TypeError, ValueError)):
+        has_build_up(SimpleNamespace(StageDuration=[300, 600], **{name: value}))
+
+
+@pytest.mark.parametrize("stages", [[0, 600], [float("nan"), 600], [True, 600], ["300", 600]])
+def test_unusable_stage_duration_is_refused(stages):
+    from digitalmodel.solvers.orcaflex.simulation_stages import has_build_up
+
+    with pytest.raises((TypeError, ValueError)):
+        has_build_up(SimpleNamespace(StageDuration=stages))
+
+
+def test_numpy_integer_ramp_times_are_accepted():
+    from digitalmodel.solvers.orcaflex.simulation_stages import has_build_up
+
+    general = SimpleNamespace(StageDuration=[np.int32(300), np.int64(600)],
+                              RampStartTime=np.int32(-300), RampFinishTime=np.int32(0))
+    assert has_build_up(general) is True

@@ -652,7 +652,8 @@ def process_single_strut_file(file_path):
         fe_filename = None
         for col in df:
             label = col.lower()
-            if not re.search(r"force|tension|(?<![a-z])f[xyz](?![a-z])", label):
+            # Force components may be written compactly, e.g. FxMax or Fy_min.
+            if not re.search(r"force|tension|(?<![a-z])f[xyz](?=min|max|[^a-z]|$)", label):
                 continue
             if re.search(r"time|stress|moment", label):
                 continue

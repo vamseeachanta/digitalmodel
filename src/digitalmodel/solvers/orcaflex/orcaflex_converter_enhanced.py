@@ -389,20 +389,22 @@ class OrcaFlexConverterEnhanced:
         """Validate converted file."""
         try:
             if file_path.suffix.lower() in ('.yml', '.yaml'):
-                # Validate YAML
-                with open(file_path, 'r') as f:
-                    data = yaml.safe_load(f)
+                # Imported here: examples_integration imports this module.
+                from digitalmodel.solvers.orcaflex.examples_integration.analyzer import (
+                    validate_model,
+                )
+                from digitalmodel.solvers.orcaflex.yaml_utils import orcaflex_load
 
+                data, _ = orcaflex_load(file_path)
                 if not isinstance(data, dict):
                     return False
-
-                if not self.use_mock and data.get("OrcaFlexModel", {}).get("MockConversion"):
-                    return False
-                # Check for OrcaFlex markers
-                if 'OrcaFlexModel' in data or 'General' in data:
-                    return file_path.stat().st_size > 100
-
-                return False
+                marker = data.get("OrcaFlexModel")
+                if isinstance(marker, dict) and marker.get("MockConversion"):
+                    # A mock output is accepted only in mock mode.
+                    return self.use_mock
+                # The same structural check as YamlConverter.validate_yaml.
+                validate_model(data)
+                return True
 
             else:  # .dat file
                 if not self.use_mock:

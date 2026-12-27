@@ -89,6 +89,11 @@ class BaseConfig(BaseModel):
                 nested = value._explicit(mode)
                 if nested:
                     data[key] = nested
+            elif key not in data and isinstance(value, (list, dict, set)):
+                # A default list or dictionary edited in place is not marked as set.
+                default = type(self).model_fields[key].get_default(call_default_factory=True)
+                if value != default:
+                    data[key] = self.model_dump(mode=mode, include={key})[key]
         return data
 
     def merge(self, other: 'BaseConfig') -> 'BaseConfig':

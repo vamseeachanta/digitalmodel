@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import List, Tuple, Optional
 
 from .analyzer import validate_model
+from digitalmodel.solvers.orcaflex.yaml_utils import orcaflex_load
 from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import (
     OrcFxAPIUnavailableError,
 )
@@ -95,11 +96,7 @@ class YamlConverter:
             True if valid, False otherwise
         """
         try:
-            import yaml
-            
-            with open(yaml_path, 'r') as f:
-                data = yaml.safe_load(f)
-            
+            data, _ = orcaflex_load(yaml_path)
             validate_model(data)
             return True
             

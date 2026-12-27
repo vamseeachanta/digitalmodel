@@ -64,6 +64,12 @@ class KnowledgeIntegrator:
             example_name = analysis['metadata']['name']
             category = analysis['metadata'].get('category')
             if category:
+                # Earlier databases keyed an example by its file stem alone and
+                # kept one record per stem. That record is this example (or an
+                # overwritten same-stem one), so it is replaced, not counted twice.
+                legacy = knowledge['examples'].get(example_name)
+                if legacy is not None and not legacy['features']['metadata'].get('category'):
+                    del knowledge['examples'][example_name]
                 example_name = f"{category}/{example_name}"
             
             # Store example data

@@ -130,7 +130,8 @@ def test_download_test_mode_does_not_import_from_tests_tree(monkeypatch):
     assert calls == [("download", "u1"), ("extract", "u1"), ("catalog",)]
 
 
-@pytest.mark.parametrize("cache", ["General: [", "OrcaFlexModel: {MockConversion: true}"])
+@pytest.mark.parametrize("cache", ["General: [", "OrcaFlexModel: {MockConversion: true}",
+                                   "General: {}\nLines: failed", "General: {}\n3DBuoys: [null]"])
 def test_invalid_cache(tmp_path, standin_api, cache):
     source = tmp_path / "run.dat"
     source.write_bytes(b"model")
@@ -186,3 +187,50 @@ def test_example_identity(tmp_path, categories):
     saved = integrator.integrate_examples(analyses)
     assert len(saved["examples"]) == len(categories)
     assert saved["patterns"]["component_combinations"]["vessel_line_1_1"] == 1
+
+
+def test_yaml12_duration_in_features(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "run.yml"
+    path.write_text("%YAML 1.2\n---\nGeneral:\n  StageDuration: [010, 060]\n", encoding="utf-8")
+    assert FeatureAnalyzer().analyze_file(path)["analysis"]["time_domain_duration"] == 70
+
+
+@pytest.mark.parametrize("text", [
+    "3DBuoys: [null]", "6DBuoys: [5]", "Lines: [{}, null]", "Vessels: {V1: null}",
+    "Buoys: {B1: 3}", "Environment: {Current: null}", "Environment: {Waves: [1]}",
+    "General: {StageDuration: [10, .nan]}", "General: {StageDuration: [true, 10]}",
+    "General: {StageDuration: [0, 10]}", "General: {StageDuration: ['10']}",
+    "General: {StageDuration: 10}",
+])
+def test_missing_or_malformed_entries_are_refused(tmp_path, text):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "run.yml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError):
+        FeatureAnalyzer().analyze_file(path)
+
+
+def test_legacy_records_are_reconciled(tmp_path):
+    import json
+
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer, KnowledgeIntegrator
+
+    folder = tmp_path / "A01"
+    folder.mkdir()
+    (folder / "model.yml").write_text("Vessels: [{}]\nLines: [{}]", encoding="utf-8")
+    integrator = KnowledgeIntegrator(tmp_path)
+    legacy = FeatureAnalyzer().analyze_file(folder / "model.yml")
+    legacy["metadata"]["category"] = None          # main stored the stem only
+    other = json.loads(json.dumps(legacy))
+    other["metadata"]["name"] = "other"            # a distinct legacy example
+    integrator.save_knowledge(integrator.integrate_examples([legacy, other]))
+    raw = json.loads(integrator.knowledge_file.read_text())
+    raw["examples"] = {"model": raw["examples"]["model"], "other": raw["examples"]["other"]}
+    integrator.knowledge_file.write_text(json.dumps(raw))
+
+    saved = integrator.integrate_examples(FeatureAnalyzer().analyze_directory(tmp_path))
+    assert sorted(saved["examples"]) == ["A01/model", "other"]
+    assert saved["patterns"]["component_combinations"]["vessel_line_1_1"] == 2

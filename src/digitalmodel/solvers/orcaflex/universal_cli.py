@@ -35,7 +35,8 @@ logger = logging.getLogger(__name__)
 @click.command()
 @click.option('--pattern', '-p',
               default=None,
-              help='File pattern to match (e.g., "*.yml", "fsts_*.dat")')
+              help='File pattern to match (e.g., "*.yml", "fsts_*.dat"); '
+                   'default: the configuration file value, else *.yml')
 @click.option('--input-dir', '-i',
               type=click.Path(exists=False),
               help='Input directory containing models')
@@ -50,14 +51,14 @@ logger = logging.getLogger(__name__)
               help='Configuration file (YAML)')
 @click.option('--recursive', '-r',
               is_flag=True, default=None,
-              help='Search directories recursively')
+              help='Search directories recursively; default: the configuration file value, else off')
 @click.option('--parallel/--sequential',
               default=None,
-              help='Enable/disable parallel processing')
+              help='Enable/disable parallel processing; default: the configuration file value, else parallel')
 @click.option('--workers', '-w',
               type=int,
               default=None,
-              help='Maximum number of parallel workers')
+              help='Maximum number of parallel workers; default: the configuration file value, else 30')
 @click.option('--mock',
               is_flag=True,
               help='Run in mock mode (no OrcaFlex license required)')

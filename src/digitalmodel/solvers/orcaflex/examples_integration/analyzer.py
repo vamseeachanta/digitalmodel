@@ -5,17 +5,27 @@ Analyzes OrcaFlex YAML files to extract model features and characteristics.
 """
 
 import json
-import math
 import logging
 from pathlib import Path
 from typing import Dict, List, Any
-import yaml
+
+from digitalmodel.common import validate
+from digitalmodel.solvers.orcaflex.yaml_utils import orcaflex_load
 
 logger = logging.getLogger(__name__)
 
 
 def validate_model(data):
-    """Check the structure of the model sections used for feature extraction."""
+    """Check the structure of the model sections used for feature extraction.
+
+    Accepted domain: a mapping holding at least one OrcaFlex model section.
+    ``General``, ``Environment`` and ``Buoys`` are mappings; every collection
+    (vessels, lines, 3D and 6D buoys) is a list of mappings or a mapping of
+    mappings; ``Environment.Waves`` and ``Environment.Current`` are mappings
+    when present and ``WaveTrains`` is a list of mappings. A missing (null)
+    entry, a scalar entry or a malformed section raises ValueError, so that no
+    count is made from an entry that is not there.
+    """
     sections = ("General", "Environment", "Buoys", "buoys")
     collections = ("Vessels", "vessels", "Lines", "lines", "3DBuoys", "6DBuoys")
     if not isinstance(data, dict) or not set(data).intersection(sections + collections):
@@ -23,12 +33,31 @@ def validate_model(data):
     for key in sections:
         if key in data and not isinstance(data[key], dict):
             raise ValueError(f"{key} must be a mapping")
-    trains = data.get("Environment", {}).get("WaveTrains", [])
+    for key in collections + ("Buoys", "buoys"):
+        if key not in data:
+            continue
+        entries = data[key]
+        if not isinstance(entries, (list, dict)):
+            raise ValueError(f"{key} must be a collection")
+        if not all(isinstance(entry, dict) for entry in
+                   (entries.values() if isinstance(entries, dict) else entries)):
+            raise ValueError(f"every {key} entry must be a mapping")
+    env = data.get("Environment", {})
+    trains = env.get("WaveTrains", [])
     if not isinstance(trains, list) or not all(isinstance(train, dict) for train in trains):
         raise ValueError("WaveTrains must be a list of mappings")
-    for key in collections:
-        if key in data and not isinstance(data[key], (list, dict)):
-            raise ValueError(f"{key} must be a collection")
+    for key in ("Waves", "Current"):
+        if key in env and not isinstance(env[key], dict):
+            raise ValueError(f"Environment.{key} must be a mapping")
+    if "StageDuration" in data.get("General", {}):
+        stages = data["General"]["StageDuration"]
+        if not isinstance(stages, list) or not stages:
+            raise ValueError("General.StageDuration must be a list of stage durations")
+        for index, value in enumerate(stages):
+            try:
+                validate.positive(f"General.StageDuration[{index}]", value)
+            except TypeError as exc:
+                raise ValueError(str(exc)) from exc
 
 
 class FeatureAnalyzer:
@@ -103,8 +132,9 @@ class FeatureAnalyzer:
         """
         features = self._define_feature_schema()
         
-        with yaml_path.open(encoding="utf-8-sig") as stream:
-            data = yaml.safe_load(stream)
+        # The version-aware loader reads [010, 060] as 10 and 60 s in a
+        # %YAML 1.2 document (YAML 1.2.2, section 10.3.2), not as octal.
+        data, _ = orcaflex_load(yaml_path)
         validate_model(data)
         features["metadata"].update(name=yaml_path.stem, category=yaml_path.parent.name,
                                     file_size=yaml_path.stat().st_size)
@@ -115,14 +145,11 @@ class FeatureAnalyzer:
         for dimension in (3, 6):
             buoys[f"{dimension}d_buoys"] = len(data.get(f"{dimension}DBuoys", []))
         for buoy in data.get("Buoys", data.get("buoys", {})).values():
-            if isinstance(buoy, dict):
-                key = "6d_buoys" if "6" in str(buoy.get("Type", "6DOF")) else "3d_buoys"
-                buoys[key] += 1
+            key = "6d_buoys" if "6" in str(buoy.get("Type", "6DOF")) else "3d_buoys"
+            buoys[key] += 1
 
-        general = data.get("General", {})
-        stages = general.get("StageDuration")
-        if isinstance(stages, list) and stages and all(
-                type(v) in (float, int) and math.isfinite(v) and v > 0 for v in stages):
+        stages = data.get("General", {}).get("StageDuration")
+        if stages:
             features["analysis"]["time_domain_duration"] = sum(stages)
             features["analysis"]["dynamic_analysis"] = True
 
