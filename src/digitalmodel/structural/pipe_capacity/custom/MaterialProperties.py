@@ -3,7 +3,7 @@
 import logging
 
 from digitalmodel.infrastructure.utils.update_deep import update_deep_dictionary
-from digitalmodel.structural.pipe_capacity.api_std_2rd import is_finite_real
+from digitalmodel.common import validate
 
 
 ROUTED_FAMILIES = (
@@ -47,29 +47,50 @@ class MaterialProperties:
                 if not isinstance(code, str):
                     raise ValueError(f"Code {code!r} must be a string")
                 inputs = {"Code": code}
-                factors = condition.get("Material", {}).get("temperature_derating", {}).get(pipe_flag, {})
-                if code in factors:
-                    inputs["temperature_derating"] = factors[code]
+                supplied = self._supplied_derating(condition, pipe_flag, code)
+                if supplied is not None:
+                    inputs["temperature_derating"] = supplied
                 if "B31.8" in code and condition.get("Temperature") is not None:
                     temperatures = condition["Temperature"]
                     if isinstance(temperatures, dict):
                         values = [row[pipe_flag] for row in temperatures.values()
                                   if isinstance(row, dict) and pipe_flag in row]
-                        if not values or not all(is_finite_real(t) for t in values):
+                        if not values:
                             raise ValueError("Temperature requires finite pipe temperatures in degF")
-                        temperatures = max(values)
+                        temperatures = max(validate.finite("Temperature", t) for t in values)
                     inputs["temperature"] = temperatures
                 result = self.temperatureDerating(inputs)
-                pending.append((condition, code, result["temperature_derating"]))
+                pending.append((condition, code, result["temperature_derating"], supplied))
 
-        for condition, code, factor in pending:
+        for condition, code, factor, supplied in pending:
             update_deep_dictionary(
-                condition, {"Material": {"temperature_derating": {pipe_flag: {code: factor}}}}
+                condition, {"Material": {
+                    "temperature_derating": {pipe_flag: {code: factor}},
+                    "temperature_derating_calculated": {pipe_flag: {code: factor}},
+                    "temperature_derating_supplied": {pipe_flag: {code: supplied}},
+                }}
             )
             logging.info(
                 "Material: Temperature derate check performed for %s, per code %s",
                 pipe_flag, code,
             )
+
+    @staticmethod
+    def _supplied_derating(condition, pipe_flag, code):
+        """The factor the user supplied, never a factor this class wrote before.
+
+        ``temperature_derating`` holds the result after a run. A value equal to
+        the one recorded in ``temperature_derating_calculated`` is that result,
+        so the supplied factor kept in ``temperature_derating_supplied`` (None
+        when none was given) is used; any other value is a new supplied factor.
+        Nothing is written here, so a refused input leaves the configuration as it was.
+        """
+        material = condition.get("Material", {})
+        current = material.get("temperature_derating", {}).get(pipe_flag, {})
+        calculated = material.get("temperature_derating_calculated", {}).get(pipe_flag, {})
+        if code in current and not (code in calculated and current[code] == calculated[code]):
+            return current[code]
+        return material.get("temperature_derating_supplied", {}).get(pipe_flag, {}).get(code)
 
     def temperatureDerating(self, data):
         code = data["Code"]
@@ -84,14 +105,12 @@ class MaterialProperties:
             )
         if not any(family in code for family in ROUTED_FAMILIES):
             raise ValueError(f"no temperature de-rating route for Code {code!r}")
-        factor = data.get("temperature_derating", 1)
-        if not is_finite_real(factor) or not 0 < factor <= 1:
-            raise ValueError("temperature_derating must be in (0, 1]")
+        factor = validate.in_range(
+            "temperature_derating", data.get("temperature_derating", 1), 0, 1, low_inclusive=False
+        )
         if "B31.8" in code and "temperature" in data:
             # US gas pipe, 49 CFR 192.115 (2025), linear interpolation in degF.
-            temp = data["temperature"]
-            if not is_finite_real(temp) or not -459.67 <= temp <= 450:
-                raise ValueError("temperature outside the implemented range in degF")
+            temp = validate.in_range("temperature", data["temperature"], -459.67, 450)
             points = [(250, 1), (300, .967), (350, .933), (400, .900), (450, .867)]
             for (t0, f0), (t1, f1) in zip(points, points[1:]):
                 if temp <= t1:
@@ -108,34 +127,57 @@ class MaterialProperties:
         # self.cfg[pipe_flag]['Material'].update(self.cfg['Material'][material])
 
     def evaluate_mass_and_weight_properties(self, pipe_flag):
-        material = self.cfg[pipe_flag]["Material"]["Material"]
-        material_density = self.cfg["Material"][material]["Rho"]
-        for load_condition_index in range(0, len(self.cfg["Design"])):
-            mass = {}
-            mass["pipe"] = (
-                self.cfg[pipe_flag]["section_properties"]["pipe"]["A"]
-                * material_density
-                * 12
-            )
-            mass["Coupling"] = (
-                mass["pipe"]
-                * self.cfg[pipe_flag]["Manufacturing"]["Coupling Mass Ratio"]
-            )
-            mass["internal_fluid"] = (
-                self.cfg[pipe_flag]["section_properties"]["pipe"]["Ai"]
-                * self.cfg["Design"][load_condition_index]["InternalFluid"][pipe_flag]
-            ) * 12
-            mass["dry"] = mass["pipe"] + mass["Coupling"] + mass["internal_fluid"]
-            mass["buoyancy"] = (
-                self.cfg[pipe_flag]["section_properties"]["pipe"]["Ao"]
-                * self.cfg["Design"][load_condition_index]["ExternalFluid"][pipe_flag]
-            ) * 12
-            mass["wet"] = mass["dry"] - mass["buoyancy"]
+        """Mass per foot of this pipe, and of the system from nonoverlapping volumes.
 
-            case = self.cfg["Design"][load_condition_index]
+        Areas in in², densities in lb/in³, results in lb/ft. Accepted domain:
+        real, finite, nonnegative areas and densities (no Booleans, NaN, None,
+        text, complex or time values). ``mass_by_pipe`` holds each pipe alone in
+        its own fluids. ``mass`` is the system: with an inner pipe, the outer
+        pipe's InternalFluid fills the annulus (outer Ai less inner Ao), the
+        inner pipe's InternalFluid fills its bore and only the outer pipe's
+        outside area displaces the ExternalFluid.
+        """
+        material = self.cfg[pipe_flag]["Material"]["Material"]
+        material_density = validate.non_negative("Rho", self.cfg["Material"][material]["Rho"])
+        section = self.cfg[pipe_flag]["section_properties"]["pipe"]
+        areas = {key: validate.non_negative(key, section[key]) for key in ("A", "Ai", "Ao")}
+        ratio = validate.non_negative(
+            "Coupling Mass Ratio", self.cfg[pipe_flag]["Manufacturing"]["Coupling Mass Ratio"]
+        )
+        for case in self.cfg["Design"]:
+            internal = validate.non_negative("InternalFluid", case["InternalFluid"][pipe_flag])
+            external = validate.non_negative("ExternalFluid", case["ExternalFluid"][pipe_flag])
+            mass = {"pipe": areas["A"] * material_density * 12}
+            mass["Coupling"] = mass["pipe"] * ratio
+            mass["internal_fluid"] = areas["Ai"] * internal * 12
+            mass["dry"] = mass["pipe"] + mass["Coupling"] + mass["internal_fluid"]
+            mass["buoyancy"] = areas["Ao"] * external * 12
+            mass["wet"] = mass["dry"] - mass["buoyancy"]
             by_pipe = case.setdefault("mass_by_pipe", {})
             by_pipe[pipe_flag] = mass
-            case["mass"] = {
-                key: sum(values[key] for flag, values in by_pipe.items() if self.cfg.get(flag) is not None)
-                for key in mass
-            }
+            case["mass"] = self._system_mass(case)
+
+    def _system_mass(self, case):
+        present = [flag for flag in ("Outer_Pipe", "Inner_Pipe") if self.cfg.get(flag) is not None]
+        by_pipe = case["mass_by_pipe"]
+        if not all(flag in by_pipe for flag in present):
+            return dict(by_pipe[next(flag for flag in present if flag in by_pipe)])
+        if present != ["Outer_Pipe", "Inner_Pipe"]:
+            return dict(by_pipe[present[0]])
+        outer, inner = (self.cfg[flag]["section_properties"]["pipe"] for flag in present)
+        annulus_area = outer["Ai"] - inner["Ao"]
+        if annulus_area < 0:
+            raise ValueError("Inner_Pipe outside area exceeds the Outer_Pipe bore")
+        annulus_fluid = case["InternalFluid"]["Outer_Pipe"]
+        if case["ExternalFluid"]["Inner_Pipe"] != annulus_fluid:
+            raise ValueError(
+                "Inner_Pipe ExternalFluid must equal Outer_Pipe InternalFluid: both are the annulus fluid"
+            )
+        mass = {key: sum(by_pipe[flag][key] for flag in present) for key in ("pipe", "Coupling")}
+        mass["internal_fluid"] = (
+            by_pipe["Inner_Pipe"]["internal_fluid"] + annulus_area * annulus_fluid * 12
+        )
+        mass["dry"] = mass["pipe"] + mass["Coupling"] + mass["internal_fluid"]
+        mass["buoyancy"] = by_pipe["Outer_Pipe"]["buoyancy"]
+        mass["wet"] = mass["dry"] - mass["buoyancy"]
+        return mass

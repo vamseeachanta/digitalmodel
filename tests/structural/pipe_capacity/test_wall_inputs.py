@@ -3,6 +3,7 @@
 from copy import deepcopy
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.pipe_capacity import burst_regime, PipeSizing
@@ -175,18 +176,79 @@ def test_temperature():
         material.temperatureDerating({"Code": GAS, "temperature": 500})
 
 
-def test_system_mass():
+def concentric(fluid=.037):
     cfg = config()
     case = cfg["Design"][0]
     cfg["Inner_Pipe"] = deepcopy(cfg[PIPE])
+    cfg["Inner_Pipe"]["Geometry"].update(Nominal_OD=6, Nominal_ID=5.5, Design_WT=.25)
     case["Code"][0]["Inner_Pipe"] = GAS
-    for key in ("InternalFluid", "ExternalFluid"):
-        case[key]["Inner_Pipe"] = 0
-    for flag, area in [(PIPE, 20), ("Inner_Pipe", 5)]:
-        cfg[flag]["section_properties"] = {"pipe": dict(A=area, Ai=0, Ao=area)}
+    case["Material"]["temperature_derating"]["Inner_Pipe"] = {GAS: 1}
+    case["InternalFluid"] = {PIPE: fluid, "Inner_Pipe": 0}      # annulus, empty bore
+    case["ExternalFluid"] = {PIPE: fluid, "Inner_Pipe": fluid}  # sea, annulus
+    CommonSizing(cfg).evaluate_pipe_system_properties()
+    return cfg
+
+
+def test_system_mass():
+    # 12 x 0.375 in outer, 6 x 0.25 in inner, steel 0.284 lb/in³, fluids 0.037 lb/in³:
+    # steel pi/4 (17.4375 + 5.75) x 0.284 x 12 = 62.0645 lb/ft; annulus
+    # pi/4 (126.5625 - 36) x 0.037 x 12 = 31.5807 lb/ft; sea pi/4 x 144 x 0.444 = 50.2152 lb/ft.
+    cfg = concentric()
+    case = cfg["Design"][0]
     MaterialProperties(cfg).evaluate_material_properties()
-    assert case["mass"]["dry"] == pytest.approx(85.2)
-    assert case["mass_by_pipe"][PIPE]["dry"] == pytest.approx(68.16)
+    assert case["mass"]["dry"] == pytest.approx(93.6452, abs=.0001)
+    assert case["mass"]["buoyancy"] == pytest.approx(50.2152, abs=.0001)
+    assert case["mass"]["wet"] == pytest.approx(43.4300, abs=.0001)
+    assert case["mass_by_pipe"][PIPE]["dry"] == pytest.approx(90.8083, abs=.0001)
+
+
+@pytest.mark.parametrize("change", [
+    {("InternalFluid", PIPE): math.nan}, {("ExternalFluid", "Inner_Pipe"): .03},
+    {("InternalFluid", "Inner_Pipe"): None}, {("ExternalFluid", PIPE): True},
+    {("InternalFluid", PIPE): -.037}, {("InternalFluid", "Inner_Pipe"): "0"},
+])
+def test_system_mass_domain(change):
+    cfg = concentric()
+    for (key, flag), value in change.items():
+        cfg["Design"][0][key][flag] = value
+    with pytest.raises((ValueError, TypeError)):
+        MaterialProperties(cfg).evaluate_material_properties()
+
+
+def test_inner_pipe_must_fit():
+    cfg = concentric()
+    cfg["Inner_Pipe"]["section_properties"]["pipe"]["Ao"] = 200
+    with pytest.raises(ValueError, match="bore"):
+        MaterialProperties(cfg).evaluate_material_properties()
+
+
+def test_temperature_sweep():
+    # 49 CFR 192.115 (2025): 0.900 at 400 degF, 1.000 at or below 250 degF.
+    cfg = config()
+    case = cfg["Design"][0]
+    case.pop("Material")
+    case["Temperature"] = {"Operating": {PIPE: 100}, "Maximum": {PIPE: 400}}
+    material = MaterialProperties(cfg)
+    material.set_up_temperature_derating(PIPE)
+    assert case["Material"]["temperature_derating"][PIPE][GAS] == .9
+    case["Temperature"]["Maximum"][PIPE] = np.int32(100)
+    material.set_up_temperature_derating(PIPE)
+    assert case["Material"]["temperature_derating"][PIPE][GAS] == 1
+    common.PipeCapacity(cfg).evaluate_pipe_wall()
+    assert cfg["Result"][PIPE][LOAD][GAS]["Design_WT_Max_Pressure"][NOMINAL] == pytest.approx(2925)
+
+
+def test_supplied_factor_survives_sweep():
+    cfg = config()
+    case = cfg["Design"][0]
+    case["Material"]["temperature_derating"][PIPE][GAS] = .95
+    case["Temperature"] = {"Maximum": {PIPE: 400}}
+    material = MaterialProperties(cfg)
+    material.set_up_temperature_derating(PIPE)
+    assert case["Material"]["temperature_derating"][PIPE][GAS] == .9
+    case["Temperature"]["Maximum"][PIPE] = 100
+    material.set_up_temperature_derating(PIPE)
+    assert case["Material"]["temperature_derating"][PIPE][GAS] == .95
 
 
 def test_default_riser_factor():
