@@ -891,10 +891,10 @@ def to_modular_spec_shared_can(cases: list[dict[str, Any]], *,
     Each case is written by ``to_modular_spec`` and the results are merged:
     one vessel, one environment, one can (with ``tower``, the free lumped
     buoy and its anchored tower lines, written once) and one line per jumper,
-    named by the row's source line name. Each jumper keeps its own line type,
-    so every jumper's load on the can is present; this removes the one-jumper
-    limit of ``to_modular_spec(case, tower=...)``. The lumped-can equivalence
-    and its stated zeros are unchanged.
+    named by the row's source line name. Only supplied jumpers contribute
+    loads. The original A03 catalogue covers three of eight jumpers (Product
+    N Out, Gas and Water). The other five loads are absent from that case.
+    The lumped-can equivalence and its stated zeros are unchanged.
 
     The cases must share the host (name, position after offset, heading), the
     environment and seabed, the load case and the End B can. Jumper line
