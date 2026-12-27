@@ -8,5 +8,10 @@
     "change": "Record F3, the exact 90° pitch returned when the shift-to-depth ratio overflows. List each observed refusal separately. The calculation module is unchanged.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Rebind __init__ and the worked-example page after #2955 re-exported the beam-by-beam, slope-matching and overlap functions; those modules are not reviewed here. No reported value changes.",
+    "date": "2026-12-27",
+    "revision": "C"
   }
 ]
