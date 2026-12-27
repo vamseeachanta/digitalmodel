@@ -201,6 +201,23 @@ def test_reviewed_revision_is_on_the_checked_out_history():
     assert ancestor.returncode == 0, f"reviewed revision {revision} is not an ancestor of HEAD"
 
 
+def test_reviewed_revision_is_on_main():
+    # A squash merge drops the pull request's own commits, so a revision that is
+    # only an ancestor of the branch head vanishes from main (issue 8762).
+    import subprocess
+
+    revision = builder().SPEC.reviewed_revision
+    git = ["git", "-C", str(ROOT)]
+    main = subprocess.run([*git, "rev-parse", "--verify", "--quiet", "origin/main^{commit}"],
+                          capture_output=True, text=True).stdout.strip()
+    if not main or subprocess.run([*git, "rev-parse", "--is-shallow-repository"],
+                                  capture_output=True, text=True).stdout.strip() == "true":
+        pytest.skip("no full origin/main history in this checkout")
+    ancestor = subprocess.run([*git, "merge-base", "--is-ancestor", revision, main],
+                              capture_output=True)
+    assert ancestor.returncode == 0, f"reviewed revision {revision} is not on origin/main"
+
+
 def test_rendered_hand_figures_match_the_closed_forms():
     steps = (REPORT / "index.html").read_text(encoding="utf-8").split('<h2 id="s5">', 1)[1].split('<h2 id="s6">', 1)[0]
     assert f"= {math.degrees(math.atan(TAN - 0.0002)):.6f}°" in steps
