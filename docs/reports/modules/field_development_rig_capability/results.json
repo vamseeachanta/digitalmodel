@@ -291,6 +291,7 @@
   },
   "refused_inputs": {
     "mud_psi_negative": "ValueError: mud_max_circulating_psi must be finite and positive, got -5.0",
+    "source_unknown": "ValueError: unknown rig class source 'hp_flexrg'; known: hp_flexrig, nabors_pace_x800, precision_st1500, pten_apex",
     "walk_speed_nan": "ValueError: walk_speed_ft_hr must be finite, got nan",
     "weight_nan": "ValueError: scoring_weights.pad_mobility must be finite, got nan"
   }
