@@ -2,8 +2,8 @@
 # Counts are computed, not transcribed: `python -m digitalmodel.data_systems.wave_scatter`
 # rebuilds data.json from the hourly file held in the repository,
 # src/digitalmodel/wind_energy/data/ndbc_44008_2023_hourly.csv.gz (processing in
-# that folder's SOURCES.md: missing-value codes removed, wave values from the :10
-# record of each hour). tests/data_systems/test_wave_scatter_7313.py rebuilds the
+# that folder's SOURCES.md: missing-value codes removed, wave values from the valid
+# record nearest the top of each hour within 30 minutes: :10, else the previous :40). tests/data_systems/test_wave_scatter_7313.py rebuilds the
 # row and checks it equals data.json.
 # Station position and depth: SOURCES.md of the same folder (40.50 N 69.25 W, 73 m).
 # Tp is NDBC DPD, dominant wave period: https://www.ndbc.noaa.gov/faq/measdes.shtml
