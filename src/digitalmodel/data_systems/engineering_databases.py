@@ -555,18 +555,16 @@ def _jumper_template(row: dict[str, Any]) -> None:
     example = row["example"]
     if example["id_m"] >= example["od_m"]:
         raise CatalogueValidationError("MJ02 id_m must be less than od_m")
-    if example["dip_m"] <= example["leg_height_m"]:
-        raise CatalogueValidationError("MJ02 dip_m must take the bottom run below the hubs")
     ratio = example["bend_radius_over_od"]
     radius = ratio * example["od_m"]
     if ratio <= 0.5 or not math.isfinite(radius) or radius <= 0:
         raise CatalogueValidationError("MJ02 bend radius must be finite and exceed half the OD")
-    # Each quarter-circle consumes one radius on each adjoining leg.
-    if (radius > example["leg_height_m"]
-            or 2 * radius > min(example["horizontal_m"], example["dip_m"], example["bottom_run_m"])):
-        raise CatalogueValidationError("MJ02 bend tangents overlap")
+    # Zhu et al. (2022) Figure 1 dimensions L1-L4 between bend tangent points,
+    # so the bottom corner is at L1 - (L3 + R) below the shoulder corner.
+    if example["dip_m"] + radius <= example["leg_height_m"]:
+        raise CatalogueValidationError("MJ02 dip_m must take the bottom run below the hubs")
     sharp_length = 2 * (example["horizontal_m"] + example["dip_m"] + example["leg_height_m"])
-    _finite(sharp_length + example["bottom_run_m"])
+    _finite(sharp_length + example["bottom_run_m"] + 12 * radius)
     _check_mj02_vertices(row)
 
 
@@ -576,14 +574,19 @@ def _check_mj02_vertices(row: dict[str, Any]) -> None:
     Accepted domain: a schema-valid M row with an ``example`` whose lengths
     have passed :func:`_jumper_template` (finite, positive, dip below the
     hubs). Each evaluated coordinate is checked with
-    ``validate.finite_values``. With L = leg height, h = horizontal run,
-    d = dip and S = 2 h + bottom run, the corners are (0, 0, 0), (0, 0, L),
-    (h, 0, L), (h, 0, L - d), (S - h, 0, L - d), (S - h, 0, L), (S, 0, L)
-    and (S, 0, 0). A coordinate may differ by 1e-9 of S, for rounding only.
+    ``validate.finite_values``. The example lengths are straight tubes
+    between bend tangents (Zhu et al. 2022, Figure 1), so with R the bend
+    radius the corner dimensions are L = L1 + R, h = L2 + 2R, d = L3 + 2R and
+    S = 2 h + L4 + 2R. The corners are (0, 0, 0), (0, 0, L), (h, 0, L),
+    (h, 0, L - d), (S - h, 0, L - d), (S - h, 0, L), (S, 0, L) and (S, 0, 0).
+    A coordinate may differ by 1e-9 of S, for rounding only.
     """
     example = row["example"]
-    leg, run, dip = example["leg_height_m"], example["horizontal_m"], example["dip_m"]
-    span = 2 * run + example["bottom_run_m"]
+    radius = example["bend_radius_over_od"] * example["od_m"]
+    leg = example["leg_height_m"] + radius
+    run = example["horizontal_m"] + 2 * radius
+    dip = example["dip_m"] + 2 * radius
+    span = 2 * run + example["bottom_run_m"] + 2 * radius
     values = {"span_m": span, "leg_height_m": leg, "horizontal_m": run, "dip_m": dip}
     expected = [
         (0, 0, 0), (0, 0, leg), (run, 0, leg), (run, 0, leg - dip),

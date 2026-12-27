@@ -27,7 +27,7 @@ CHANGES = [{
     ),
 }, {
     "revision": "B", "date": "2026-12-26",
-    "change": "Added the MJ02 M-jumper example and its comparison tests to the API inventory. F4 now records MJ02 as the cited M example and the check of its eight corners.",
+    "change": "Added the MJ02 M-jumper example and its comparison tests to the API inventory. F4 now records MJ02 as the cited M example and the check of its eight corners. The Table 1 lengths are straights between bend tangents, as Figure 1 of the paper draws them, so the bent length is 41.0893801 m.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -241,7 +241,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F1, fixed.</b> <code>bend_geometry</code> converted vertices with <code>float</code> but did not check them. A NaN corner made the deflection cosine NaN, which the clamp turned into 1, so the corner read as straight and the length came out NaN; an infinite coordinate behaved the same way. A two-coordinate vertex was paired by <code>zip</code> with the first two coordinates of its neighbours. Every vertex now needs finite coordinates, all with two or all with three [S, T].</li>
 <li><b>F2, open.</b> The catenary is inextensible and has a horizontal tangent at a frictionless flat seabed. Axial stretch, seabed slope and friction, bending stiffness and current loading are not modelled, so it is a configuration screen for a flexible jumper and not a rigid-jumper method [S, W].</li>
 <li><b>F3, fixed.</b> <code>mesh_polyline</code> keeps sharp corners while <code>bend_geometry</code> reports bent lengths. <code>jumper_cases.mesh_bent_centreline</code> now meshes the straights and the tangent arcs; it is covered by tests/subsea/jumper_tools and not worked here [S].</li>
-<li><b>F4, partly closed under #7301.</b> The M family now carries the MJ02 example (Zhu et al. 2022, Table 1, corner-to-corner lengths and D = OD assumed), and the catalogue refuses an M template that does not give its eight corners. The other family templates remain the repository's geometric convention, not published dimensions; end connections and insulation from a published source are not established [S].</li>
+<li><b>F4, partly closed under #7301.</b> The M family now carries the MJ02 example (Zhu et al. 2022, Table 1; Figure 1 gives L1–L4 as straight lengths between bend tangents and D as the external diameter), and the catalogue refuses an M template that does not give its eight corners. The other family templates remain the repository's geometric convention, not published dimensions; end connections and insulation from a published source are not established [S].</li>
 <li><b>F5, open.</b> The original workbooks named in the calculation basis are absent from the checkout, so <code>extract_formulas</code> has been run on synthetic workbooks only; workbook equivalence is NOT_EVALUATED [W].</li>
 <li>NOT_EVALUATED: bending and combined stress, code checks (for example pipeline or riser design codes), fatigue, VIV, soil reaction, thermal expansion, end-connection loads and any FE solution of the meshes.</li>
 </ul>

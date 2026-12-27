@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Added the MJ02 M-jumper example and its comparison tests to the API inventory. F4 now records MJ02 as the cited M example and the check of its eight corners.",
+    "change": "Added the MJ02 M-jumper example and its comparison tests to the API inventory. F4 now records MJ02 as the cited M example and the check of its eight corners. The Table 1 lengths are straights between bend tangents, as Figure 1 of the paper draws them, so the bent length is 41.0893801 m.",
     "date": "2026-12-26",
     "revision": "B"
   }

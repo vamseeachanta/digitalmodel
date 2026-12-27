@@ -13,6 +13,7 @@ from digitalmodel.subsea.jumper_tools.jumper_cases import (
     CASE_SCHEMA,
     DEFAULT_CATALOGUE,
     expand_cases,
+    family_vertices,
     load_families,
     mj02_case,
 )
@@ -32,22 +33,35 @@ def test_mj02_hand_check_and_provenance():
     assert case["environment"]["water_depth_m"] is None
     g = case["geometry"]
     assert g["citation_id"] == "digitalmodel-mj02"
-    assert "Table 1" in g["citation"]["table"] and "assumed" in g["citation"]["table"]
-    assert g["dimensions_m"] == {"span_m": 16, "leg_height_m": 4, "horizontal_m": 3, "dip_m": 6}
-    assert g["vertices_m"][3:5] == [[3, 0, -2], [13, 0, -2]]
+    assert "Table 1" in g["citation"]["table"] and "Figure 1" in g["citation"]["table"]
+    # Figure 1 dimensions L1-L4 between bend tangent points, so each corner
+    # adds R (end legs) or 2R (interior runs): R = 2 x 0.27 = 0.54 m.
+    assert g["dimensions_m"] == pytest.approx(
+        {"span_m": 19.24, "leg_height_m": 4.54, "horizontal_m": 4.08, "dip_m": 7.08}, abs=1e-12)
+    assert g["vertices_m"][3:5] == [pytest.approx([4.08, 0, -2.54], abs=1e-12),
+                                    pytest.approx([15.16, 0, -2.54], abs=1e-12)]
     assert g["pipe"]["od_m"] == 0.27
     assert g["pipe"]["wt_m"] == pytest.approx(0.030)
     assert g["bend_radius_over_od"] == 2
     assert g["bend_radius_m"] == pytest.approx(0.54)
-    assert g["length_m"] == 36
+    assert g["length_m"] == pytest.approx(36 + 12 * 0.54, abs=1e-12)
     assert g["bend_count"] == 6
     assert g["mesh_node_count"] == 1 + 7 + 6 * 4
-    # Seven tangent straights and six quarter circles, each of length 0.27 pi.
-    assert g["minimum_straight_m"] == pytest.approx(1.92)
-    assert g["bent_length_m"] == pytest.approx(29.52 + 1.62 * math.pi, abs=1e-12)
+    # The seven straights are the Table 1 lengths; six quarter circles add 0.27 pi each.
+    segments = [math.dist(p, q) for p, q in zip(g["vertices_m"], g["vertices_m"][1:])]
+    trims = [1, 2, 2, 2, 2, 2, 1]  # bend tangents on each segment
+    straights = [s - n * g["bend_radius_m"] for s, n in zip(segments, trims, strict=True)]
+    assert straights == pytest.approx([4, 3, 6, 10, 6, 3, 4], abs=1e-12)
+    assert g["minimum_straight_m"] == pytest.approx(3, abs=1e-12)
+    assert g["bent_length_m"] == pytest.approx(36 + 1.62 * math.pi, abs=1e-12)
+    assert g["bent_length_m"] == pytest.approx(41.0893801, abs=5e-8)
 
 
-def test_against_public_mj02_spline_pipe_and_section_chain():
+def test_public_mj02_model_reads_table_1_corner_to_corner():
+    """The MJ02 model at 5d3f3c9f9 puts Table 1 lengths between corners.
+
+    Its arcs and pipe match this case; its spline is 12 R = 6.48 m shorter.
+    """
     model = yaml.safe_load(MODEL.read_text(encoding="utf-8"))["generic"]
     line = model["lines"][0]["properties"]
     pipe = model["line_types"][0]
@@ -55,7 +69,12 @@ def test_against_public_mj02_spline_pipe_and_section_chain():
     sections = line["LineType, Length, TargetSegmentLength"]
     g = mj02_case(elements_per_segment=2, elements_per_bend=8)["geometry"]
     assert g["mesh_node_count"] == 1 + 7 * 2 + 6 * 8
-    assert g["vertices_m"] == [[x, y, z - points[0][2]] for x, y, z in points]
+    family = load_families()["m"]
+    corner_reading = family_vertices(
+        family, {"span_m": 16, "leg_height_m": 4, "horizontal_m": 3, "dip_m": 6},
+        m_dip_position="below_hubs")
+    assert [list(p) for p in corner_reading] == [
+        [x, y, z - points[0][2]] for x, y, z in points]
     assert g["pipe"]["od_m"] == pipe["outer_diameter"]
     assert g["pipe"]["od_m"] - 2 * g["pipe"]["wt_m"] == pytest.approx(pipe["inner_diameter"])
     assert len(sections) == 13
@@ -63,8 +82,9 @@ def test_against_public_mj02_spline_pipe_and_section_chain():
     for bend, section in zip(g["bends"], sections[1::2], strict=True):
         assert bend["deflection_deg"] == 90
         assert bend["arc_length_m"] == pytest.approx(section[1], abs=5e-6)
-    assert g["bent_length_m"] == pytest.approx(sum(s[1] for s in sections), abs=6 * 5e-6)
-    assert g["bent_length_m"] == pytest.approx(34.609, abs=0.0005)
+    model_length = sum(s[1] for s in sections)
+    assert model_length == pytest.approx(34.609, abs=0.0005)
+    assert g["bent_length_m"] - model_length == pytest.approx(12 * 0.54, abs=6 * 5e-6)
 
 
 @pytest.mark.parametrize("position, dip", [
@@ -88,9 +108,8 @@ def test_mesh_counts_required(field, bad):
 @pytest.mark.parametrize("field, bad", [
     ("horizontal_m", math.nan), ("dip_m", math.inf), ("id_m", None),
     ("od_m", True), ("bend_radius_over_od", "2"), ("bottom_run_m", -1),
-    ("leg_height_m", 0), ("id_m", 0.27), ("dip_m", 4), ("dip_m", 3),
-    ("bend_radius_over_od", 0.5), ("bend_radius_over_od", 6),
-    ("leg_height_m", 0.53), ("bottom_run_m", 1), ("horizontal_m", 1e308),
+    ("leg_height_m", 0), ("id_m", 0.27), ("dip_m", 3.46), ("dip_m", 3),
+    ("bend_radius_over_od", 0.5), ("horizontal_m", 1e308),
 ])
 def test_invalid_catalogue_example_fails_before_expansion(tmp_path, field, bad):
     directory = copytree(DEFAULT_CATALOGUE, tmp_path / "catalogue")
@@ -136,4 +155,22 @@ def test_incomplete_or_wrong_m_template_is_refused(tmp_path, edit):
 def test_equivalent_m_template_with_zero_coefficient_is_accepted(tmp_path):
     directory = _edit_m_vertices(tmp_path, lambda v: v[2][1].update(span_m=0))
     assert mj02_case(catalogue=directory)["geometry"]["bent_length_m"] == pytest.approx(
-        29.52 + 1.62 * math.pi, abs=1e-12)
+        36 + 1.62 * math.pi, abs=1e-12)
+
+
+@pytest.mark.parametrize("field, value, length", [
+    # The bottom corner is at L1 - L3 - R = 4 - 3.4601 - 0.54 < 0, below the hubs.
+    ("dip_m", 3.4601, 36 - 2 * (6 - 3.4601) + 1.62 * math.pi),
+    # Straights shorter than 2R are tube lengths, so they fit.
+    ("bottom_run_m", 1, 27 + 1.62 * math.pi),
+    ("bend_radius_over_od", 6, 36 + 18 * 0.27 * math.pi),
+])
+def test_table_lengths_are_straights_so_short_runs_fit(tmp_path, field, value, length):
+    directory = copytree(DEFAULT_CATALOGUE, tmp_path / "catalogue")
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    row = next(r for r in data["records"] if r["family"] == "m")
+    row["example"][field] = value
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert mj02_case(catalogue=directory)["geometry"]["bent_length_m"] == pytest.approx(
+        length, abs=1e-9)

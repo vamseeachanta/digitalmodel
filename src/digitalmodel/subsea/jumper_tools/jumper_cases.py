@@ -518,9 +518,13 @@ def mj02_case(
 ) -> dict[str, Any]:
     """Return the incomplete, solver-neutral MJ02 case with a bent mesh.
 
-    The public MJ02 model cites Zhu et al. (2022), Processes 10(10), 2133,
-    Table 1. As in that model, assume corner-to-corner lengths and D = OD.
-    The span includes both shoulders. Wall thickness is (OD - ID) / 2.
+    The dimensions are Zhu et al. (2022), Processes 10(10), 2133, Table 1.
+    Its Figure 1 dimensions L1-L4 between bend tangent points and names D
+    the external diameter, so each Table 1 length is a straight tube. With
+    R = (R/D) x OD the corner dimensions are leg L1 + R, shoulder L2 + 2R,
+    dip L3 + 2R and span 2 (L2 + 2R) + L4 + 2R. The public MJ02 model at
+    5d3f3c9f9 reads the lengths corner to corner and is 12 R shorter.
+    Wall thickness is (OD - ID) / 2.
     Lengths are in metres. Mesh counts are integers in 1..10,000 per
     straight or bend to bound allocation for this example. Site, material,
     contents and restraints are not established.
@@ -533,14 +537,16 @@ def mj02_case(
     if not family or "example" not in family:
         raise ValueError("catalogue needs the MJ02 M-jumper example")
     row = family["example"]
+    radius = row["bend_radius_over_od"] * row["od_m"]
+    run = row["horizontal_m"] + 2 * radius
     pipe = {"name": row["id"], "od_m": row["od_m"], "wt_m": (row["od_m"] - row["id_m"]) / 2}
     (case,) = expand_cases(
         families=["m"], pipes=[pipe], catalogue=catalogue,
-        spans_m=[2 * row["horizontal_m"] + row["bottom_run_m"]],
-        leg_heights_m=[row["leg_height_m"]],
-        fixed={"horizontal_m": row["horizontal_m"], "dip_m": row["dip_m"]},
+        spans_m=[2 * run + row["bottom_run_m"] + 2 * radius],
+        leg_heights_m=[row["leg_height_m"] + radius],
+        fixed={"horizontal_m": run, "dip_m": row["dip_m"] + 2 * radius},
         m_dip_position="below_hubs",
-        bend_radius_m=row["bend_radius_over_od"] * row["od_m"],
+        bend_radius_m=radius,
         elements_per_segment=elements_per_segment, elements_per_bend=elements_per_bend,
     )
     case["geometry"]["citation_id"] = family["citation_id"]
