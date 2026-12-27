@@ -8223,6 +8223,7 @@
   "tests/structural/fatigue/test_fatigue_migration.py": "structural",
   "tests/structural/fatigue/test_fatigue_reliability.py": "structural",
   "tests/structural/fatigue/test_fatigue_skill.py": "structural",
+  "tests/structural/fatigue/test_findley_scf_vector.py": "structural",
   "tests/structural/fatigue/test_frequency_domain.py": "structural",
   "tests/structural/fatigue/test_frequency_domain_audit_4275.py": "structural",
   "tests/structural/fatigue/test_frequency_domain_sn_domain_4275.py": "structural",
