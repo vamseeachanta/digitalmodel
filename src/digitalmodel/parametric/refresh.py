@@ -84,6 +84,7 @@ SOURCE_FILES: dict[str, list[str]] = {
         "src/digitalmodel/fatigue/c203_sn_tables.py",
         "src/digitalmodel/fatigue/damage.py",
         "src/digitalmodel/fatigue/_deterministic.py",
+        "src/digitalmodel/riser_fatigue/validation.py",
     ],
     # response is a replicated T-N formula; track the workflow so divergence
     # from the source flags the atlas stale.

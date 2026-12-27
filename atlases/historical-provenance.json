@@ -14970,78 +14970,6 @@
       }
     },
     {
-      "manifest": "atlases/inspection_planning/ac2232bce62f/manifest.yaml",
-      "workflow_id": "inspection-planning",
-      "recorded_code_version": "7d3e204a5",
-      "source_publication": "first-matching-artifact-publication",
-      "algorithm": "ast-v2",
-      "content_fingerprint": "ac2232bce62f15199833ce61c1d6a1a4d74df71bc8e14c5356710492797cf162",
-      "status": "VERIFIED",
-      "basis": {
-        "spec": {
-          "physics": "linear",
-          "response": "remaining_life_years",
-          "axes": [
-            {
-              "name": "corrosion_rate_mm_yr",
-              "scale": "linear",
-              "grid": [
-                0.1,
-                0.3,
-                0.5,
-                0.7,
-                0.9
-              ]
-            },
-            {
-              "name": "current_wall_thickness_mm",
-              "scale": "linear",
-              "grid": [
-                8,
-                10,
-                12,
-                14,
-                16
-              ]
-            }
-          ]
-        },
-        "response_kwargs": {},
-        "standards": [
-          {
-            "id": "API-510",
-            "edition": "2014"
-          },
-          {
-            "id": "API-570",
-            "edition": "2016"
-          },
-          {
-            "id": "API-653",
-            "edition": "2014"
-          }
-        ],
-        "input": "examples/workflows/inspection-planning/input.yml",
-        "response_sources": [
-          "src/digitalmodel/asset_integrity/inspection_planning.py"
-        ]
-      },
-      "sources": {
-        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
-        "docs/registry/workflows/inspection-planning.yaml": "58b25dbbff7fc7e3ef5ad54ad3ef3e9bb3f5abac3d34c783fa3b1b9ce22baac1",
-        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
-        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
-        "examples/workflows/inspection-planning/input.yml": "9c12961a5c898fdcb4f9356230ee6f71d0ae04c33f9393898db2ea8e38c1e790",
-        "src/digitalmodel/asset_integrity/inspection_planning.py": "79daf4d1a175000c16a74519ccdb5e20c00d66e59e54a83e98a5e1bf586092ca"
-      },
-      "artifacts": {
-        "atlases/inspection_planning/ac2232bce62f/manifest.yaml": "d9f76f6ecf019fdb9e0e3119120bceb264594818bdaa1511d34cc2eb45d161c9",
-        "atlases/inspection_planning/ac2232bce62f/grid.parquet": "36754cc55990aa6d7bd954f0b5734b28c37a4e235197a93f7ed9bfeab1fe3f18",
-        "atlases/inspection_planning/ac2232bce62f/surrogate.json": "52eabac8d509c7769d85b0c3d2cac9eabe8d03183db5e29a5164b2d21000a049",
-        "atlases/inspection_planning/ac2232bce62f/validation.json": "5e04dc98e8a60fe324248d752e0cda282bd1ccdfc3908051dd0865c8f488db8a"
-      }
-    },
-    {
       "manifest": "atlases/mooring_fatigue/95960074a178/manifest.yaml",
       "workflow_id": "mooring-fatigue",
       "recorded_code_version": "60f8c5ebe",
@@ -15133,6 +15061,174 @@
         "atlases/mooring_fatigue/95960074a178/grid.parquet": "284ca100231d5b49a071223f937d02301df1da19d48e7abe9f783f4e35f2247c",
         "atlases/mooring_fatigue/95960074a178/surrogate.json": "5bab86a3fa26d54465dd3c080a02c515ab77628617c52591c916436d3b584413",
         "atlases/mooring_fatigue/95960074a178/validation.json": "0d8b382ad5bda9cf58af7fd9d553b1126dd33e29a806c25ae16489eff5c4dca0"
+      }
+    },
+    {
+      "manifest": "atlases/inspection_planning/ac2232bce62f/manifest.yaml",
+      "workflow_id": "inspection-planning",
+      "recorded_code_version": "7d3e204a5",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "ac2232bce62f15199833ce61c1d6a1a4d74df71bc8e14c5356710492797cf162",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "remaining_life_years",
+          "axes": [
+            {
+              "name": "corrosion_rate_mm_yr",
+              "scale": "linear",
+              "grid": [
+                0.1,
+                0.3,
+                0.5,
+                0.7,
+                0.9
+              ]
+            },
+            {
+              "name": "current_wall_thickness_mm",
+              "scale": "linear",
+              "grid": [
+                8,
+                10,
+                12,
+                14,
+                16
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "API-510",
+            "edition": "2014"
+          },
+          {
+            "id": "API-570",
+            "edition": "2016"
+          },
+          {
+            "id": "API-653",
+            "edition": "2014"
+          }
+        ],
+        "input": "examples/workflows/inspection-planning/input.yml",
+        "response_sources": [
+          "src/digitalmodel/asset_integrity/inspection_planning.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/inspection-planning.yaml": "58b25dbbff7fc7e3ef5ad54ad3ef3e9bb3f5abac3d34c783fa3b1b9ce22baac1",
+        "src/digitalmodel/parametric/refresh.py": "7edbe2de24a1c31d4a6550275bf3c2f40935d3bbb855ff88ac8979f244874c38",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "examples/workflows/inspection-planning/input.yml": "9c12961a5c898fdcb4f9356230ee6f71d0ae04c33f9393898db2ea8e38c1e790",
+        "src/digitalmodel/asset_integrity/inspection_planning.py": "79daf4d1a175000c16a74519ccdb5e20c00d66e59e54a83e98a5e1bf586092ca"
+      },
+      "artifacts": {
+        "atlases/inspection_planning/ac2232bce62f/manifest.yaml": "d9f76f6ecf019fdb9e0e3119120bceb264594818bdaa1511d34cc2eb45d161c9",
+        "atlases/inspection_planning/ac2232bce62f/grid.parquet": "36754cc55990aa6d7bd954f0b5734b28c37a4e235197a93f7ed9bfeab1fe3f18",
+        "atlases/inspection_planning/ac2232bce62f/surrogate.json": "52eabac8d509c7769d85b0c3d2cac9eabe8d03183db5e29a5164b2d21000a049",
+        "atlases/inspection_planning/ac2232bce62f/validation.json": "5e04dc98e8a60fe324248d752e0cda282bd1ccdfc3908051dd0865c8f488db8a"
+      }
+    },
+    {
+      "manifest": "atlases/mooring_fatigue/c90eb8057441/manifest.yaml",
+      "workflow_id": "mooring-fatigue",
+      "recorded_code_version": "a168971661",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "c90eb8057441440af11f19af84bd663f55637e4454162625ecda3750e88e6c85",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "log_log",
+          "response": "damage",
+          "axes": [
+            {
+              "name": "stress_MPa",
+              "scale": "log",
+              "grid": [
+                11,
+                14,
+                18,
+                22,
+                27,
+                33,
+                40,
+                50,
+                62,
+                78,
+                98,
+                122,
+                150
+              ],
+              "derived": {
+                "fn": "stress_from_tension_area",
+                "inputs": [
+                  "tension_range_kN",
+                  "area_mm2"
+                ]
+              }
+            },
+            {
+              "name": "n_cycles",
+              "scale": "log",
+              "grid": [
+                10000,
+                100000,
+                1000000
+              ]
+            },
+            {
+              "name": "sn_curve",
+              "values": [
+                "DNVGL-OS-E301:stud_chain",
+                "DNVGL-OS-E301:studless_chain",
+                "DNVGL-OS-E301:stranded_rope",
+                "DNVGL-OS-E301:spiral_rope"
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNVGL-OS-E301",
+            "edition": "2018-07"
+          }
+        ],
+        "input": "examples/workflows/mooring-fatigue/input.yml",
+        "response_sources": [
+          "src/digitalmodel/mooring_fatigue/curves.py",
+          "src/digitalmodel/fatigue/sn_curves.py",
+          "src/digitalmodel/fatigue/c203_sn_tables.py",
+          "src/digitalmodel/fatigue/damage.py",
+          "src/digitalmodel/fatigue/_deterministic.py",
+          "src/digitalmodel/riser_fatigue/validation.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/mooring-fatigue.yaml": "79cd08a42cc46c57ac3691ab929f9d83b03a2f4b52dc2f520e0045ceeb7744de",
+        "src/digitalmodel/parametric/refresh.py": "7edbe2de24a1c31d4a6550275bf3c2f40935d3bbb855ff88ac8979f244874c38",
+        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "examples/workflows/mooring-fatigue/input.yml": "3557af3b43e16b80ce38daf64d8700a2efed49e9c0901079922986794412f9e1",
+        "src/digitalmodel/mooring_fatigue/curves.py": "6d903141c1cd3bdb6c585832249212b6d535c7c03ed6bb754ab210f1c12a812c",
+        "src/digitalmodel/fatigue/sn_curves.py": "9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b",
+        "src/digitalmodel/fatigue/c203_sn_tables.py": "c2986dc8b56ec8a0e018f0dbdb522c05a5d81ab9028a5cf1ad7c17798589df6e",
+        "src/digitalmodel/fatigue/damage.py": "7f776f8106ad1858fe6725cd3e6e0890ae1e0f1bf67e4f8d55e5c2c78b87bc15",
+        "src/digitalmodel/fatigue/_deterministic.py": "3b3bc244f4bbb4d5464361326ac2ea19a980d6902636e6bcdadd91a75c32d374",
+        "src/digitalmodel/riser_fatigue/validation.py": "fe887a35be2542052d48f65d43379b7d78aadabc48261e2b5da57c715ec389b0"
+      },
+      "artifacts": {
+        "atlases/mooring_fatigue/c90eb8057441/manifest.yaml": "9de8091b9b587b6d766a48f2127c99ea6651562a92d2bfc979f944df5c388449",
+        "atlases/mooring_fatigue/c90eb8057441/grid.parquet": "c05bab1a52cd591ac2aad48cc9b919278e7016560caf576df78fdf7d03e0b688",
+        "atlases/mooring_fatigue/c90eb8057441/surrogate.json": "d25f32695df479c71c54275ae9e72501960e2e234019bad57d67ed6d43afb443",
+        "atlases/mooring_fatigue/c90eb8057441/validation.json": "653830052fa6c6257fd92936620789e754ceab6ae62335a98d57ebaa8d1d4a2b"
       }
     }
   ]
