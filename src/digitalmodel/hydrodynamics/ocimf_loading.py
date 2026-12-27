@@ -156,8 +156,9 @@ class OCIMFLoading:
 
         The surge coefficient is normalised on the frontal underwater area
         B · T, not on L · T (#8571). These coefficients are uncited empirical
-        screening values. They are not OCIMF tabulated coefficients, which are
-        normalised on L_BP · T for every component, so OCIMF C_Xc values must
+        screening values, not OCIMF tabulated coefficients. OCIMF C_Xc is
+        normalised on L_BP · T (assumed here, as in Oh, Ham & Ku (2020),
+        Eq. 7; the OCIMF text was not reopened), so OCIMF C_Xc values must
         not be used with this B · T basis, nor these Cx values with L · T. The
         result reports the areas used under ``reference_areas_m2`` and
         ``coefficient_basis``.
