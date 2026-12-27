@@ -239,9 +239,14 @@ def test_perforation_on_34_and_50_counts_as_on_the_edge():
 
 
 def test_rotation_threshold_on_the_edge_takes_the_lower_branch():
-    # Case 4 has a positive lower fit. One ulp above r counts as equal to it.
-    kw = _kwargs(4)
-    r = math.sqrt(2.0 * 1.8 / math.pi)
-    at = box_added_mass(**kw, rotation_branch_ratio=r)["CArot"]["x"]
-    just_above = box_added_mass(**kw, rotation_branch_ratio=math.nextafter(r, 1.0))["CArot"]["x"]
-    assert just_above == at == pytest.approx(0.003030, abs=1e-6)
+    # Workbook P_lo(1/1.6) with the inertia scale, at and just below r = 1.6.
+    for length in (1.25, math.nextafter(1.25, 2.0)):
+        kw = dict(_kwargs(4), length_m=length, width_m=math.pi, height_m=1.0)
+        assert box_added_mass(**kw)["CArot"]["x"] == pytest.approx(0.145402112, abs=1e-9)
+
+
+def test_custom_rotation_threshold_is_strict():
+    # r_x = 2 sqrt(2.606 * 0.311 / pi) / 6.095 < 1/6. Workbook P_up(r_x).
+    kw = dict(_kwargs(1), length_m=6.095, width_m=2.606, height_m=0.311)
+    mass = box_added_mass(**kw, rotation_branch_ratio=1 / 6)
+    assert mass["CArot"]["x"] == pytest.approx(0.767475758780, abs=1e-12)

@@ -23,6 +23,13 @@ Revision E checks the `lng_terminal_cost` prediction interval by hand on a
 case with known residuals (2 degrees of freedom): the 80 % interval is
 742.196 to 1347.354 USD/tpa about 1000 USD/tpa. No code changed.
 
+Revision F reviews `ppa_vs_grid_screen` on a synthetic two-year contract:
+the levelised price is 88 / 2.1 = 41.905 USD/MWh against a flat 50 USD/MWh
+grid, the hourly match is 62.5 % and 10 t CO2e are avoided at an assumed
+0.4 t/MWh. It fixes F9: the levelised price returned NaN or inf where its
+direct sums overflowed; it is now taken in log space there, and a value above
+the largest float is refused.
+
 Rebuild from the repository root:
 
 ```sh

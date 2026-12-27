@@ -306,3 +306,25 @@ def test_diffraction_solver_is_enumerated_with_no_criterion_rows(register):
     assert status["src/digitalmodel/hydrodynamics/diffraction"] == "partly-enumerated"
     assert not [row for row in register["rows"] if row["module"].startswith(sub + "/")]
     assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(") + REFERENCE_MARKERS) == []
+
+
+def test_orcaflex_modular_input_validation_is_enumerated_with_no_criterion_rows(register):
+    """modular_input_validation checks model inputs and evaluates no response criterion.
+
+    Its hits compare model inputs (Hs, Tp, line MBL, buoy and safety-factor values)
+    with project data and CALM buoy reference ranges, which the header excludes as
+    input validation (part of #2122).
+    """
+    sub = "src/digitalmodel/solvers/orcaflex/modular_input_validation"
+    assert sub in enumerated_roots(register)
+    assert not [row for row in register["rows"] if row["module"].startswith(sub + "/")]
+    assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(") + REFERENCE_MARKERS) == []
+    header = REGISTER.read_text(encoding="utf-8").split("schema_version:")[0]
+    excluded = {
+        "utils.py": (93, "diff_percent <= tolerance_percent"),
+        "config.py": (59, "0 < self.tolerance_percent <= 100"),
+        "level_3_physical.py": (672, "abs(mbl_diff) < 5.0"),
+    }
+    for module, (line, text) in excluded.items():
+        assert f"modular_input_validation/{module}:{line}" in " ".join(header.replace("#", "").split()), module
+        assert text in (ROOT / sub / module).read_text(encoding="utf-8").splitlines()[line - 1], module
