@@ -4,9 +4,10 @@
 """FFS Level 2 detailed assessment — RSF and Folias-factor calculations.
 
 Screening models associated with API 579-1/ASME FFS-1 2021 Edition, Part 4
-§4.4.2 and Part 5 §5.4. Clause correspondence is assumed. The simplified
-Folias factor and wall bases are repository approximations. Full code
-qualification, including circumferential extent, is not established.
+§4.4.3 and Part 5 §5.4.3, the Level 2 assessments. Clause correspondence is
+assumed. The simplified Folias factor and wall bases are repository
+approximations. Full code qualification, including circumferential extent,
+is not established.
 
 GML compares mean measured wall less FCA with t_min. A passing average
 alone cannot clear a minimum that falls short on the same ratio. The
@@ -134,6 +135,7 @@ class Level2Engine:
                     ``API579_FOLIAS_LAMBDA_GT_20`` when the shell parameter
                     exceeds the assumed range and M_t was frozen (#1094)
         """
+        grid_df = self._readings(grid_df)
         minimum = self._validate_grid(grid_df)
         result = (self._evaluate_gml(grid_df) if self._type == "GML"
                   else self._evaluate_lml(grid_df))
@@ -156,12 +158,40 @@ class Level2Engine:
             result["verdict"] = "NOT_EVALUATED"
         return result
 
-    def _validate_grid(self, grid_df: pd.DataFrame, *, projection: bool = False) -> float:
-        """Check before float conversion can turn text or booleans into wall."""
+    @staticmethod
+    def _readings(grid_df: pd.DataFrame) -> pd.DataFrame:
+        """Return the grid with every entirely missing column as float NaN.
+
+        Accepted: a nonempty DataFrame whose columns are integer, unsigned
+        or float dtype, or object columns holding only ``None``, ``pd.NA``
+        or float NaN (pandas gives an all-``None`` column object dtype).
+        Refused: any other object, boolean, complex, text or time column,
+        including a missing time value (NaT), before a float cast can turn
+        it into wall.
+        """
         if not isinstance(grid_df, pd.DataFrame) or grid_df.empty:
             raise ValueError("grid_df must be a nonempty thickness grid")
-        if any(dtype.kind not in "iuf" for dtype in grid_df.dtypes):
-            raise ValueError("Thickness grid readings must be real numbers")
+        missing = []
+        for position, dtype in enumerate(grid_df.dtypes):
+            if dtype.kind in "iuf":
+                continue
+            column = grid_df.iloc[:, position]
+            if dtype.kind != "O" or not all(
+                    value is None or value is pd.NA
+                    or (isinstance(value, (float, np.floating)) and math.isnan(value))
+                    for value in column):
+                raise ValueError("Thickness grid readings must be real numbers")
+            missing.append(position)
+        if not missing:
+            return grid_df
+        readings = grid_df.copy()
+        for position in missing:
+            readings.isetitem(position, np.full(len(readings), np.nan))
+        return readings
+
+    def _validate_grid(self, grid_df: pd.DataFrame, *, projection: bool = False) -> float:
+        """Check before float conversion can turn text or booleans into wall."""
+        grid_df = self._readings(grid_df)
         values = grid_df.to_numpy(dtype=float)
         if projection:
             if (self._type != "LML" or not np.isfinite(values).all()
@@ -189,6 +219,7 @@ class Level2Engine:
         Endpoints are measured wall. The FCA endpoint has zero net wall.
         ``None`` means the current geometry is outside that lambda range.
         """
+        grid_df = self._readings(grid_df)
         upper = self._validate_grid(grid_df, projection=True)
         if (self._flaw_length is None and self._row_spacing is None
                 and GridParser.axial_labels_generated(grid_df)):

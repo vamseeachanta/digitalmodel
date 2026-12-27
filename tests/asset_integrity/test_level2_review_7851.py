@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -59,6 +60,35 @@ def test_partial_grid_is_never_qualified(missing):
     assert "ACCEPT" not in result.values()
     with pytest.raises(ValueError, match="grid"):
         engine.local_loss_projection_domain(frame)
+
+
+@pytest.mark.parametrize("kind", ["GML", "LML"])
+@pytest.mark.parametrize("missing", [None, math.nan, pd.NA])
+def test_fully_missing_column_keeps_its_diagnostic(kind, missing):
+    # pandas gives an all-None column object dtype; it is absent evidence, not text.
+    frame = pd.DataFrame([[0.5, missing], [0.5, missing]])
+    engine = Level2Engine(kind, 12.0, 0.5, 0.25, row_spacing_in=1.0)
+    result = engine.evaluate(frame)
+    assert (result["verdict"], result["rsf"], result["unmeasured_cells"]) == (
+        "NOT_EVALUATED", 1.0, 2)
+    with pytest.raises(ValueError, match="grid"):
+        engine.local_loss_projection_domain(frame)
+
+
+@pytest.mark.parametrize("cells", [
+    [None, "0.4"], [None, True], [None, np.bool_(True)], [None, 0.4j],
+    [pd.NaT, pd.NaT], [None, np.timedelta64(1, "D")], [None, np.datetime64("NaT")],
+])
+def test_object_column_with_any_reading_is_refused(cells):
+    frame = pd.DataFrame({"a": [0.5, 0.5], "b": pd.Series(cells, dtype=object)})
+    with pytest.raises(ValueError, match="real numbers"):
+        Level2Engine("LML", 12.0, 0.5, 0.25, row_spacing_in=1.0).evaluate(frame)
+
+
+def test_int32_grid_is_read_as_wall():
+    frame = pd.DataFrame(np.full((2, 2), 1, dtype=np.int32))
+    result = Level2Engine("GML", 12.0, 0.5, 0.25).evaluate(frame)
+    assert (result["verdict"], result["rsf"]) == ("ACCEPT", 1.0)
 
 
 @pytest.mark.parametrize("kind", ["GML", "LML"])
