@@ -2,7 +2,7 @@
 
 [index.html](index.html) inventories the bollard pull, towline and fendering API of
 `src/digitalmodel/tug`, works one synthetic example against independent
-hand calculations and records fix F1 and open findings F2 and F3. All
+hand calculations and records fixes F1 and F3 and open finding F2. All
 inputs are synthetic; class-rule values against the publisher copies and
 physical validation are `NOT_EVALUATED`.
 

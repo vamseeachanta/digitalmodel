@@ -58,6 +58,9 @@ def hand():
 
 def assert_oracle(data):
     expected = hand()
+    assert data["bare_assembly_kg_m"] == pytest.approx(
+        {"dry": 341.6343, "wet": 296.7408}, abs=0.0001
+    )
     assert data["auxiliary_bore_area_m2"] == pytest.approx(expected["aux"], rel=1e-12)
     bare, buoy = data["joints"][0], data["joints"][1]
     assert (bare["Name"], buoy["Name"]) == ("Bare joint", "Buoyancy joint")

@@ -13,6 +13,7 @@ obtained (cited / estimated / default), so nothing is silently invented.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from math import isfinite
 from typing import Optional
 
 from digitalmodel.marine_ops.vessel_db.gyradii import estimate_gyradii
@@ -41,7 +42,7 @@ class MassProperties:
         assumption — off-diagonal terms need a full weight breakdown we don't have).
 
         Raises ValueError, naming the missing radii, if any diagonal term is
-        absent (for example a record with no beam has no ``Ixx``).
+        absent, or if the moments violate a rigid-body triangle inequality.
         """
         missing = [k for k in ("Ixx", "Iyy", "Izz") if k not in self.inertia_te_m2]
         if missing:
@@ -50,18 +51,28 @@ class MassProperties:
                 f"inertia tensor incomplete for {self.vessel_name!r}: "
                 f"missing {', '.join(missing)} (radius of gyration gap: {gaps})"
             )
-        Ixx = self.inertia_te_m2["Ixx"]
-        Iyy = self.inertia_te_m2["Iyy"]
-        Izz = self.inertia_te_m2["Izz"]
+        moments = [self.inertia_te_m2[name] for name in ("Ixx", "Iyy", "Izz")]
+        if not all(isfinite(x) and x > 0 for x in [self.mass_te, *moments]):
+            raise ValueError("Mass and principal moments must be finite and positive")
+        if not all(isfinite(x) for x in self.cog_m):
+            raise ValueError("Centre of mass must be finite")
+        # For example Ixx + Iyy - Izz = 2 integral(z² dm). Check the
+        # largest against the other two, both before and after rounding.
+        rounded = [round(x, 1) for x in moments]
+        for values in (moments, [round(x * 10) for x in rounded]):
+            small, middle, large = sorted(values)
+            if large > small + middle:
+                raise ValueError("Principal moments violate the inertia triangle inequality")
+        Ixx, Iyy, Izz = rounded
         return {
             "BodyName": self.vessel_name,
             "BodyMass": round(self.mass_te, 3),
             "BodyCentreOfMass": [round(c, 3) for c in self.cog_m],
             "BodyInertiaSpecifiedBy": "Matrix (for a general body)",
             "BodyInertiaTensorOriginType": "Centre of mass",
-            "BodyInertiaTensorRx": [round(Ixx, 1), 0.0, 0.0],
-            "BodyInertiaTensorRy": [0.0, round(Iyy, 1), 0.0],
-            "BodyInertiaTensorRz": [0.0, 0.0, round(Izz, 1)],
+            "BodyInertiaTensorRx": [Ixx, 0.0, 0.0],
+            "BodyInertiaTensorRy": [0.0, Iyy, 0.0],
+            "BodyInertiaTensorRz": [0.0, 0.0, Izz],
         }
 
 
@@ -69,11 +80,13 @@ def _gyradius(rec: Record, canon: str, estimates: dict) -> tuple[Optional[float]
     """(value, basis) for a radius of gyration: cited if present, else estimated."""
     num, marker, _ = rec.dimension(canon)
     if marker == "number":
+        if not isfinite(num) or num <= 0:
+            raise ValueError(f"{canon} must be finite and positive")
         return num, "cited"
     key = {"kxx": "kxx_roll", "kyy": "kyy_pitch", "kzz": "kzz_yaw"}[canon]
     est = estimates.get(key)
     if est is not None:
-        return est.value, est.basis
+        return est.value, f"{est.basis} ({est.caveat})" if est.caveat else est.basis
     return None, "gap"
 
 
@@ -86,6 +99,8 @@ def from_record(rec: Record) -> Optional[MassProperties]:
     """
     dims = rec.canonical_dimensions()
     mass = dims.get("displacement")
+    if mass is not None and not isfinite(mass):
+        raise ValueError("displacement must be finite")
     if not mass or mass <= 0:
         return None
 
@@ -120,6 +135,8 @@ def from_record(rec: Record) -> Optional[MassProperties]:
     cx = lcg if lcg_m == "number" else 0.0
     cy = tcg if tcg_m == "number" else 0.0
     cz = vcg if vcg_m == "number" else 0.0
+    if not all(isfinite(x) for x in (cx, cy, cz)):
+        raise ValueError("Centre of mass must be finite")
     prov["cog_x"] = "cited" if lcg_m == "number" else "default:amidships(0)"
     prov["cog_y"] = "cited" if tcg_m == "number" else "default:centreline(0)"
     if vcg_m == "number":

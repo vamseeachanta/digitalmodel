@@ -90,3 +90,24 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_report_refuses_four_impossible_tensors():
+    data = builder().calculate()
+    cases = [data["worked"], data["loa_fallback"], *data["beam_sweep"], data["cited"]]
+    assert [bool(s["body_refusal"]) for s in cases] == [True] * 4 + [False] * 4
+    assert data["worked_body_block"] is None
+
+
+def test_length_and_beam_variants_hold_other_inputs():
+    data = builder().calculate()
+    assert data["loa_fallback"]["cog_m"] == [-2, 0, 10]
+    assert data["no_beam_gaps"] == ["kxx"]
+
+
+def test_report_bounds_quadratic_rounding_error():
+    k = 0.35 * 30.01
+    error = (10.504 / k)**2 - 1
+    ratio = 0.0005 / k
+    assert 2 * ratio < error <= 2 * ratio + ratio**2 + 1e-15
+    assert "2δ/k + (δ/k)²" in (REPORT / "index.html").read_text(encoding="utf-8")

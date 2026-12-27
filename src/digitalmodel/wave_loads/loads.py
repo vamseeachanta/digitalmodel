@@ -118,6 +118,13 @@ def morison_member_load(wave: AiryWave | StreamFunctionWave, diameter: float, cd
     d = wave.depth
     cur = _current_lookup(current, d)
     x, w = np.polynomial.legendre.leggauss(n_z)
+    # In deep water orbital motion decays as exp(kz). Resolve the first
+    # 32 decay lengths separately, retaining the lower panel for current.
+    if wave.k * d > 32:
+        surface_fraction = 32 / (wave.k * d)
+        lower_fraction = 1 - surface_fraction
+        x = np.concatenate((lower_fraction * (x + 1) - 1, surface_fraction * (x - 1) + 1))
+        w = np.concatenate((lower_fraction * w, surface_fraction * w))
 
     def integrals(theta: float) -> tuple[float, float]:
         top = wave.top(theta)

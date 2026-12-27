@@ -1,6 +1,7 @@
 {
   "beam_sweep": [
     {
+      "body_refusal": "Principal moments violate the inertia triangle inequality",
       "cog_m": [
         -2.0,
         0.0,
@@ -29,6 +30,7 @@
       }
     },
     {
+      "body_refusal": "Principal moments violate the inertia triangle inequality",
       "cog_m": [
         -2.0,
         0.0,
@@ -57,6 +59,7 @@
       }
     },
     {
+      "body_refusal": null,
       "cog_m": [
         -2.0,
         0.0,
@@ -85,6 +88,7 @@
       }
     },
     {
+      "body_refusal": null,
       "cog_m": [
         -2.0,
         0.0,
@@ -113,6 +117,7 @@
       }
     },
     {
+      "body_refusal": null,
       "cog_m": [
         -2.0,
         0.0,
@@ -142,6 +147,7 @@
     }
   ],
   "cited": {
+    "body_refusal": null,
     "cog_m": [
       -2.0,
       0.0,
@@ -192,8 +198,9 @@
     "vessel_type": "barge"
   },
   "loa_fallback": {
+    "body_refusal": "Principal moments violate the inertia triangle inequality",
     "cog_m": [
-      0.0,
+      -2.0,
       0.0,
       10.0
     ],
@@ -213,7 +220,7 @@
       "Ixx": "estimated:kxx=0.35*beam",
       "Iyy": "estimated:kyy=0.25*loa",
       "Izz": "estimated:kzz=0.26*loa",
-      "cog_x": "default:amidships(0)",
+      "cog_x": "cited",
       "cog_y": "default:centreline(0)",
       "cog_z": "cited",
       "mass_te": "cited"
@@ -221,11 +228,11 @@
   },
   "no_beam_body_block_refusal": "inertia tensor incomplete for 'SYNTHETIC monohull': missing Ixx (radius of gyration gap: kxx)",
   "no_beam_gaps": [
-    "kxx",
-    "vcg"
+    "kxx"
   ],
   "semisubmersible_caveat": "ship-form gyradii relation applied to non-ship form 'semisubmersible'; column-stabilised/deep-draft gyradii are governed by column spacing/draft -- treat as a rough placeholder",
   "worked": {
+    "body_refusal": "Principal moments violate the inertia triangle inequality",
     "cog_m": [
       -2.0,
       0.0,
@@ -253,30 +260,5 @@
       "mass_te": "cited"
     }
   },
-  "worked_body_block": {
-    "BodyCentreOfMass": [
-      -2.0,
-      0.0,
-      10.0
-    ],
-    "BodyInertiaSpecifiedBy": "Matrix (for a general body)",
-    "BodyInertiaTensorOriginType": "Centre of mass",
-    "BodyInertiaTensorRx": [
-      2508800.0,
-      0.0,
-      0.0
-    ],
-    "BodyInertiaTensorRy": [
-      0.0,
-      32000000.0,
-      0.0
-    ],
-    "BodyInertiaTensorRz": [
-      0.0,
-      0.0,
-      34611200.0
-    ],
-    "BodyMass": 20000.0,
-    "BodyName": "SYNTHETIC monohull"
-  }
+  "worked_body_block": null
 }

@@ -177,6 +177,23 @@ class TypicalRiserStackUpCalculations:
         self.evaluate_effective_tension()
         self.evaluate_stretch_in_riser()
 
+    def _assembly_masses(self, stack_index, joint_index):
+        """Dry and submerged kg/m. Measured weights already cover the assembly."""
+        model = self.riser_model
+        joint = model.riser_joints.iloc[joint_index]
+        pipe = model.pipe_properties[joint_index]["section_properties"]["pipe"]
+        dry = pipe["MassPerUnitLength"]
+        wet = pipe["wet_weight_per_unit_length"]
+        if (model.stack_up_table.iloc[stack_index].get("Aux Lines Present") == 1
+                and joint.get("Weight Method") == "calculated"
+                and joint["Joint Type"] != "auxiliary_line"):
+            for i, kind in enumerate(model.riser_joints["Joint Type"]):
+                if kind == "auxiliary_line":
+                    line = model.pipe_properties[i]["section_properties"]["pipe"]
+                    dry += line["MassPerUnitLength"]
+                    wet += line["wet_weight_per_unit_length"]
+        return dry, wet
+
     def assign_key_properties_to_df(self):
         import math
 
@@ -190,24 +207,13 @@ class TypicalRiserStackUpCalculations:
                         "Component"
                     ]
                 ):
+                    dry, wet = self._assembly_masses(stack_item_index, joint_index)
                     self.stack_up_properties_df.loc[
                         stack_item_index, "dry_weight_per_unit_length"
-                    ] = (
-                        self.riser_model.pipe_properties[joint_index][
-                            "section_properties"
-                        ]["pipe"]["MassPerUnitLength"]
-                        / 1000
-                        * 9.81
-                    )
+                    ] = dry * 9.81 / 1000
                     self.stack_up_properties_df.loc[
                         stack_item_index, "wet_weight_per_unit_length"
-                    ] = (
-                        self.riser_model.pipe_properties[joint_index][
-                            "section_properties"
-                        ]["pipe"]["wet_weight_per_unit_length"]
-                        / 1000
-                        * 9.81
-                    )
+                    ] = wet * 9.81 / 1000
                     self.stack_up_properties_df.loc[
                         stack_item_index, "StressOD"
                     ] = self.riser_model.pipe_properties[joint_index][

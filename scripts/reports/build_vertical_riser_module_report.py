@@ -24,6 +24,9 @@ CHANGES = [{
         "is neither measured nor calculated is now refused with its name; it had "
         "failed later on an unbound variable."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Include auxiliary steel once in calculated stack masses and distinguish component and assembly results.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -32,6 +35,7 @@ SOURCES = [
     )
 ] + [
     "src/digitalmodel/specialized/custom/PipeSizing.py",
+    "src/digitalmodel/infrastructure/base_solvers/marine/typical_riser_stack_up_calculations.py",
     "src/digitalmodel/base_configs/modules/vertical_riser/vertical_riser.yml",
     "scripts/reports/build_vertical_riser_module_report.py",
     "tests/reporting/test_vertical_riser_module_report.py",
@@ -118,12 +122,22 @@ def calculate():
 
     from digitalmodel.subsea.vertical_riser.vertical_riser_components import VerticalRiser
 
+    from digitalmodel.infrastructure.base_solvers.marine.typical_riser_stack_up_calculations import (
+        TypicalRiserStackUpCalculations,
+    )
+
     riser = VerticalRiser({"Material": copy.deepcopy(MATERIAL)})
     riser.fea_type = "Fatigue"
     riser.riser_joints = pd.DataFrame(JOINTS, columns=JOINT_COLUMNS)
-    riser.stack_up_table = pd.DataFrame({"Component": ["Riser"], "Aux Lines Present": [1]})
+    riser.stack_up_table = pd.DataFrame({
+        "Component": ["Bare joint", "Buoyancy joint"], "Aux Lines Present": [1, 1],
+    })
     riser.calculate_auxiliary_line_properties()
     riser.calculate_joint_properties()
+    stack = TypicalRiserStackUpCalculations(riser)
+    stack.stack_up_properties_df = pd.DataFrame()
+    stack.assign_key_properties_to_df()
+    carrier = stack.stack_up_properties_df.iloc[0]
     joints = []
     for record in riser.pipe_properties:
         pipe = record["section_properties"]["pipe"]
@@ -133,6 +147,10 @@ def calculate():
                    "fea_type": "Fatigue", "aux_lines_present": 1},
         "auxiliary_bore_area_m2": float(riser.auxiliary_lines_properties["Ai"]),
         "joints": joints,
+        "bare_assembly_kg_m": {
+            kind: float(carrier[f"{kind}_weight_per_unit_length"]) * 1000 / 9.81
+            for kind in ("dry", "wet")
+        },
     }
 
 
@@ -163,6 +181,7 @@ def render(data):
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
     esc = html.escape
     bare, buoy = data["joints"][0], data["joints"][1]
+    assembly = data["bare_assembly_kg_m"]
     aux = data["auxiliary_bore_area_m2"]
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
@@ -188,12 +207,12 @@ nav a {{ margin-right: 1em; }} table {{ display: block; overflow-x: auto; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For a synthetic 21 in × 0.875 in steel riser joint carrying two 4.5 in × 0.500 in auxiliary lines, the module returns a dry mass of {bare['MassPerUnitLength']:.2f} kg/m, a flooded submerged mass of {bare['wet_weight_per_unit_length']:.2f} kg/m and an effective internal fluid diameter of {bare['internal_fluid_ID']:.4f} m [H, S]. Every value in Table 5 agrees with the hand calculation of section 5 to a relative tolerance of 1e-12, or 1e-6 where a NIST conversion factor is used [T].</p>
+<p>For a synthetic 21 in × 0.875 in steel riser joint carrying two 4.5 in × 0.500 in auxiliary lines, the stack assembly has a dry mass of {assembly['dry']:.2f} kg/m, a flooded submerged mass of {assembly['wet']:.2f} kg/m and an effective internal fluid diameter of {bare['internal_fluid_ID']:.4f} m [H, S]. The masses in Table 5 are component values. The auxiliary fluid diameters remain subject to F3 [T].</p>
 <p>The code review found two defects, both fixed. F1: the auxiliary-line bore area was always zero in the workflow, so the effective internal diameter was the main bore alone ({bore_only:.4f} m instead of {bare['internal_fluid_ID']:.4f} m) and the stack-up left out the auxiliary-line contents. F2: a joint with an unknown Weight Method failed later on an unbound variable; it is now refused with its name. Six findings remain open (section 8). The stack-up tensions, the OrcaFlex and Shear7 model builders and the spreadsheet reader are not evaluated in this report.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> prepares a vertical riser model from spreadsheet tables: joint section and mass properties, hydrodynamic coefficients, flexible joints, tensioners and p-y rows, then delegates the stack-up to <code>TypicalRiserStackUpCalculations</code> and model writing to the OrcaFlex and Shear7 builders [S]. This report covers the joint-property methods of <code>VerticalRiser</code>, which run without a spreadsheet or a solver. The <a href="../../../../src/digitalmodel/subsea/vertical_riser/docs/agent-pack.md">knowledge pack</a> describes the inputs and outputs of the whole workflow [W].</p>
+<p>The package <code>{PACKAGE}</code> prepares a vertical riser model from spreadsheet tables: joint section and mass properties, hydrodynamic coefficients, flexible joints, tensioners and p-y rows, then delegates the stack-up to <code>TypicalRiserStackUpCalculations</code> and model writing to the OrcaFlex and Shear7 builders [S]. This report covers the joint-property methods of <code>VerticalRiser</code> and stack mass assignment, which run without a spreadsheet or a solver. The <a href="../../../../src/digitalmodel/subsea/vertical_riser/docs/agent-pack.md">knowledge pack</a> describes the inputs and outputs of the whole workflow [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The joints are synthetic and chosen for clean hand arithmetic [H]. They are not a vendor joint or a design case. Steel properties are the module's base configuration values [C]; its file marks the X80 grade values "Assumed". Hydrodynamic coefficients are passed through unchanged and are set to 1 and 0 only to fill the columns.</p>
 <table><thead><tr><th>Joint</th><th>Type</th><th>Weight Method</th><th>OD [in]</th><th>WT [in]</th><th>Length [ft]</th><th>Dry wt. [kip]</th><th>Wet wt. [kip]</th><th>Drag diameter [in]</th></tr></thead><tbody>{joint_inputs}</tbody></table>
@@ -216,7 +235,8 @@ nav a {{ margin-right: 1em; }} table {{ display: block; overflow-x: auto; }}
 <table><thead><tr><th>Public method of VerticalRiser</th><th>What it does</th><th>Evidence here</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 4. Public methods of <code>VerticalRiser</code>. The module function <code>vertical_riser(cfg)</code> runs the whole chain and, for VIV loading, a second Shear7 model.</p>
 <h2 id="s5">5. Worked example</h2>
-<p>Bare joint: ID = 21 − 2 × 0.875 = 19.25 in = 0.48895 m; OD = 0.5334 m. A = π/4 (21² − 19.25²) = 55.321 in². Dry mass = 55.321 × 0.2817929 = 15.589 lb/in; × 0.4536 / 0.0254 = {bare['MassPerUnitLength']:.2f} kg/m. Wall displacement = 1,025 × π/4 × (0.5334² − 0.48895²) = 36.58 kg/m; submerged mass = {bare['wet_weight_per_unit_length']:.2f} kg/m [H].</p>
+<p>Main pipe alone: ID = 21 − 2 × 0.875 = 19.25 in = 0.48895 m; OD = 0.5334 m. A = π/4 (21² − 19.25²) = 55.321 in². Dry mass = 55.321 × 0.2817929 = 15.589 lb/in; × 0.4536 / 0.0254 = {bare['MassPerUnitLength']:.2f} kg/m. Wall displacement = 1,025 × π/4 × (0.5334² − 0.48895²) = 36.58 kg/m; submerged mass = {bare['wet_weight_per_unit_length']:.2f} kg/m [H].</p>
+<p>Each auxiliary wall adds π/4 × (4.5² − 3.5²) in² of steel. Applying the same density and displacement gives {data['joints'][2]['MassPerUnitLength']:.4f} kg/m dry and {data['joints'][2]['wet_weight_per_unit_length']:.4f} kg/m submerged per line. Adding both to the main pipe gives {assembly['dry']:.4f} and {assembly['wet']:.4f} kg/m respectively. The measured buoyancy joint weights already represent its assembly [H, S].</p>
 <p>Auxiliary lines: bore 4.5 − 2 × 0.5 = 3.5 in = 0.0889 m; area π/4 × 0.0889² = 6.2072e-3 m² each, 1.2414e-2 m² for two (module: {aux:.4e} m²). d<sub>eff</sub> = √(0.48895² + 2 × 0.0889²) = {bare['internal_fluid_ID']:.4f} m, against {bore_only:.4f} m for the main bore alone [H].</p>
 <p>Buoyancy joint: length 75 ft = 22.86 m. Dry = 30 × 453.6 / 22.86 = {buoy['MassPerUnitLength']:.2f} kg/m; wet = 5 × 453.6 / 22.86 = {buoy['wet_weight_per_unit_length']:.2f} kg/m. D = √((595.28 − 99.21) × 4 / π / 1,025 + 0.48895²) = {buoy['buoyancy_diameter']:.4f} m. The drag diameter is the supplied 54 in = {buoy['drag_diameter']:.4f} m [H].</p>
 <p>Stiffness, bare joint: EA = 30e6 psi × 55.321 in² = 1.6596e9 lbf = {bare['EA']:.4g} kN; EI = 30e6 × π/64 (21⁴ − 19.25⁴) in⁴ = {bare['EI']:.4g} kN·m² [H].</p>
@@ -224,7 +244,7 @@ nav a {{ margin-right: 1em; }} table {{ display: block; overflow-x: auto; }}
 <p><code>tests/subsea/vertical_riser/test_joint_properties_3320.py</code> asserts the auxiliary bore area, the effective internal diameter and the refusal of an unknown Weight Method from expressions written out with numbers. <code>tests/reporting/test_vertical_riser_module_report.py</code> repeats the hand calculation on the committed <a href="results.json">results.json</a> and on a fresh API run, shows that a 1 % error fails it, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is closed-form hand calculation; the material values are checked only against the module's own configuration.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Joint</th><th>Dry [kg/m]</th><th>Submerged [kg/m]</th><th>ID [m]</th><th>Buoyancy D [m]</th><th>Drag D [m]</th><th>Internal fluid D [m]</th><th>EA [kN]</th><th>EI [kN·m²]</th></tr></thead><tbody>{joint_rows}</tbody></table>
-<p class="caption">Table 5. Joint properties from the public API. Because the stack-up table flags auxiliary lines, every joint row takes √(4/π (its own bore area + all auxiliary bore areas)) as its internal fluid diameter; the auxiliary lines therefore count their own bore twice (finding F3).</p>
+<p class="caption">Table 5. Component masses before stack assembly. Measured weights are used directly. Because the stack-up table flags auxiliary lines, every joint row takes √(4/π (its own bore area + all auxiliary bore areas)) as its internal fluid diameter; the auxiliary lines therefore count their own bore twice (finding F3).</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>

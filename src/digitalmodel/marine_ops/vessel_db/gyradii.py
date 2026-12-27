@@ -39,10 +39,10 @@ KZZ_OVER_LBP = 0.26
 _NON_SHIP_FORMS = {
     "semisub",
     "semisubmersible",
-    "semi_pontoon",
+    "semipontoon",
     "spar",
-    "column-stabilised",
-    "column-stabilized",
+    "columnstabilised",
+    "columnstabilized",
 }
 
 
@@ -63,7 +63,7 @@ class GyradiiEstimate:
 def _is_ship_form(vessel_type: str | None) -> bool:
     if not vessel_type:
         return True  # default to ship-form relations
-    vt = vessel_type.lower()
+    vt = "".join(c for c in vessel_type.lower() if c.isalnum())
     return not any(token in vt for token in _NON_SHIP_FORMS)
 
 

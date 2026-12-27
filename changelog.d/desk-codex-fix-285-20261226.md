@@ -1,0 +1,1 @@
+- Validate escort, towline and fender inputs, count auxiliary steel in calculated riser assemblies, refuse impossible vessel tensors and resolve short waves on deep members. Apply design wave ratios to sea state overrides and correct the four module reports.

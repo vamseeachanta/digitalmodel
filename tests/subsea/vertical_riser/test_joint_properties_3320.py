@@ -83,3 +83,36 @@ def test_unknown_weight_method_is_refused_with_the_joint_name(method):
     model.calculate_auxiliary_line_properties()
     with pytest.raises(ValueError, match="Odd joint"):
         model.calculate_joint_properties()
+
+
+def test_stack_adds_auxiliary_steel_once_only_on_calculated_carrier():
+    from digitalmodel.infrastructure.base_solvers.marine.typical_riser_stack_up_calculations import (
+        TypicalRiserStackUpCalculations,
+    )
+
+    measured = row("Measured", "riser_joint", "measured")
+    measured[6:8] = [30, 5]
+    model = riser([*ROWS, measured])
+    model.cfg["Material"]["Fluid"] = {"Rho": 1025}
+    model.stack_up_table = pd.DataFrame({
+        "Component": ["Joint", "Joint", "Choke", "Measured"],
+        "Aux Lines Present": [1, 0, 1, 1],
+    })
+    model.calculate_auxiliary_line_properties()
+    model.calculate_joint_properties()
+    stack = TypicalRiserStackUpCalculations(model)
+    stack.stack_up_properties_df = pd.DataFrame()
+    stack.assign_key_properties_to_df()
+    # Wall areas in square inches, using the model's lb to kg conversion.
+    main = math.pi / 4 * (21**2 - 19.25**2)
+    line = math.pi / 4 * (4.5**2 - 3.5**2)
+    for i, area in enumerate([main + 2 * line, main, line]):
+        dry = area * 0.2817929 * 0.4536 / 0.0254
+        wet = dry - 1025 * area * 0.0254**2
+        for kind, mass in [("dry", dry), ("wet", wet)]:
+            assert stack.stack_up_properties_df.loc[i, kind + "_weight_per_unit_length"] == (
+                pytest.approx(mass * 9.81 / 1000)
+            )
+    assert stack.stack_up_properties_df.loc[3, "dry_weight_per_unit_length"] == (
+        pytest.approx(30 * 0.4536 * 9.81 / (75 * 0.3048))
+    )

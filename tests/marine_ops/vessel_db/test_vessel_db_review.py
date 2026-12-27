@@ -53,3 +53,37 @@ def test_missing_dimensions_still_omitted():
     assert set(estimate_gyradii(20.0, None)) == {"kxx_roll"}
     # Zero and negative values stay "not available" (pinned in test_gyradii.py).
     assert estimate_gyradii(-1.0, 0.0) == {}
+
+
+@pytest.mark.parametrize("axis", ["kxx", "kyy", "kzz"])
+def test_body_requires_inertia_triangle(axis):
+    # Two smaller moments sum to 2m, the largest is 4m.
+    radii = dict.fromkeys(("kxx", "kyy", "kzz"), 1.0)
+    radii[axis] = 2.0
+    mp = from_record(_rec(displacement_t=20000, **radii))
+    with pytest.raises(ValueError, match="triangle"):
+        mp.orcawave_body_block()
+
+
+def test_waterline_does_not_replace_lbp():
+    rec = _rec(displacement_t=20000, lwl_m=165, lbp_m=160, beam_m=40)
+    assert from_record(rec).inertia_te_m2["Iyy"] == 20000 * (0.25 * 160)**2
+    assert rec.dimension("lwl")[0] == 165
+
+
+@pytest.mark.parametrize("field,value", [
+    ("displacement_t", math.nan), ("vcg_m", math.nan), ("lcg_m", math.inf),
+    ("kxx", -1), ("kyy", 0), ("kzz", math.inf),
+])
+def test_unusable_body_inputs(field, value):
+    fields = dict(displacement_t=20000, kxx=12, kyy=42, kzz=43, vcg_m=10)
+    fields[field] = value
+    with pytest.raises(ValueError, match="finite|positive"):
+        from_record(_rec(**fields))
+
+
+@pytest.mark.parametrize("kind", ["semi-submersible", "semi submersible", "semi_submersible"])
+def test_semi_placeholder_survives_record(kind):
+    mp = from_record(_rec(displacement_t=20000, beam_m=80, lbp_m=120, _type=kind))
+    assert mp.gyradii_m == {"kxx": 28, "kyy": 30, "kzz": 31.2}
+    assert "placeholder" in mp.provenance["Ixx"]

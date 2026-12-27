@@ -25,6 +25,9 @@ CHANGES = [{
         "coefficient (psi -2: Cd -1.3) and is now refused; keulegan_carpenter "
         "refuses non-finite, bool and text inputs."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Separate chart selections from solver methods, apply design wave ratios to sea state inputs and resolve short waves in deep water.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -33,6 +36,7 @@ SOURCES = [
     )
 ] + [
     "src/digitalmodel/current_loads/codes.py",
+    "src/digitalmodel/current_loads/loads.py",
     "scripts/reports/build_wave_loads_module_report.py",
     "tests/reporting/test_wave_loads_module_report.py",
     "tests/wave_loads/test_wave_loads_review_7111.py",
@@ -109,6 +113,7 @@ def load_dict(w):
 def calculate():
     """Call the public API on the synthetic inputs."""
     import digitalmodel.wave_loads as wl
+    from digitalmodel.current_loads.loads import NU_SEAWATER
 
     a = AIRY
     wave = wl.AiryWave(a["height"], a["period"], a["depth"], a["stretching"])
@@ -120,6 +125,9 @@ def calculate():
     spread = sig([{
             "code": r.basis.code, "surface": r.basis.surface, "sensitivity": r.basis.sensitivity,
             "kinematics_factor": r.basis.kinematics_factor, "current_profile": r.basis.current_profile,
+            "combined_chart_region": wl.select_theory(
+                r.combined.height, r.period_used, r.combined.depth
+            ).region,
             "chart_region": r.choice.region, "period_used_s": r.period_used, "inline_current_m_s": r.inline_current,
             "kc": r.kc, "cd": r.coeff.cd, "cm": r.coeff.cm, "statuses": r.basis.statuses(r.coeff),
             "wave_only": load_dict(r.wave_only), "combined": load_dict(r.combined),
@@ -127,6 +135,8 @@ def calculate():
     return {**sig({
         "inputs": {"airy": AIRY, "reference_case": wl.REFERENCE_CASE},
         "worked": {
+            "reynolds": u_m * a["diameter"] / NU_SEAWATER,
+            "nu_m2_s": NU_SEAWATER,
             "k_per_m": wave.k, "wavelength_m": wave.wavelength, "u_max_m_s": u_m, "kc": kc,
             "dnv_smooth": {"cd": dnv.cd, "cm": dnv.cm,
                            "psi": wl.dnv_wake_amplification(kc, 0.65)},
@@ -171,7 +181,9 @@ def render(data):
     spread = "".join(
         f"<tr><td>{esc(r['code'])}</td><td>{esc(r['surface'])}</td><td>{esc(r['sensitivity'] or '-')}</td>"
         f"<td>{r['kinematics_factor']:.2f}</td><td>{esc(r['current_profile'])}</td>"
-        f"<td>{r['period_used_s']:.2f}</td><td>{r['kc']:.1f}</td><td>{r['cd']:.3f}</td><td>{r['cm']:.2f}</td>"
+        f"<td>{esc(r['chart_region'])} / {esc(r['combined_chart_region'])}</td>"
+        f"<td>{esc(r['wave_only']['theory'])} / {esc(r['combined']['theory'])}</td>"
+        f"<td>{r['period_used_s']:.3f}</td><td>{r['kc']:.1f}</td><td>{r['cd']:.3f}</td><td>{r['cm']:.2f}</td>"
         f"<td>{r['wave_only']['base_shear_N'] / 1e3:.1f}</td><td>{r['wave_only']['overturning_moment_Nm'] / 1e6:.2f}</td>"
         f"<td>{r['combined']['base_shear_N'] / 1e3:.1f}</td><td>{r['combined']['overturning_moment_Nm'] / 1e6:.2f}</td>"
         f"<td>{esc(', '.join(r['statuses']))}</td></tr>" for r in data["spread"])
@@ -216,11 +228,12 @@ nav a {{ margin-right: 1em; }}
 <p><b>Wave.</b> &omega; = 2&pi; / 8 = 0.785398 rad/s; &omega;<sup>2</sup> = g k tanh(k d) gives k = {w['k_per_m']:.6f} 1/m, L = {w['wavelength_m']:.4f} m, kd = {w['k_per_m'] * 30.0:.6f}. Crest velocity at still water level u<sub>m</sub> = &omega; a cosh(kd) / sinh(kd) = {w['u_max_m_s']:.6f} m/s with a = 1 m; KC = u<sub>m</sub> x 8 / 1 = {w['kc']:.6f} [H].</p>
 <p><b>DNV smooth coefficients.</b> C<sub>&pi;</sub> = 1.50 - 0.024 (12 / 0.65 - 10) = 1.296923; &psi; = C<sub>&pi;</sub> + 0.10 (KC - 12) = {w['dnv_smooth']['psi']:.6f}; Cd = 0.65 &psi; = {w['dnv_smooth']['cd']:.6f}. C<sub>M</sub> = max(2.0 - 0.044 (KC - 3), 1.6) = {w['dnv_smooth']['cm']:.6f} [H].</p>
 <p><b>Morison to still water level.</b> With s = z + d, &int;<sub>0</sub><sup>d</sup> cosh<sup>2</sup>(ks) ds = sinh(2kd) / (4k) + d / 2 and &int;<sub>0</sub><sup>d</sup> cosh(ks) ds = sinh(kd) / k. The drag amplitude F<sub>D</sub> = 0.5 &rho; Cd D (&omega; a / sinh kd)<sup>2</sup> &int; cosh<sup>2</sup> = {dr['base_shear_N']:.4f} N and the inertia amplitude F<sub>I</sub> = &rho; Cm (&pi; D<sup>2</sup>/4) &omega;<sup>2</sup> a / k = {ir['base_shear_N']:.4f} N. F(&theta;) = F<sub>D</sub> cos&theta; |cos&theta;| + F<sub>I</sub> sin&theta; has its maximum F<sub>I</sub> when F<sub>D</sub> &lt; F<sub>I</sub>/2, else F<sub>D</sub> + F<sub>I</sub><sup>2</sup>/(4 F<sub>D</sub>). Here F<sub>D</sub> &lt; F<sub>I</sub>/2, so inertia governs: {ld['base_shear_N']:.4f} N. The moments use &int; s cosh<sup>2</sup>(ks) ds = d<sup>2</sup>/4 + d sinh(2kd)/(4k) - (cosh(2kd) - 1)/(8k<sup>2</sup>) and &int; s cosh(ks) ds = d sinh(kd)/k - (cosh(kd) - 1)/k<sup>2</sup>: drag {dr['overturning_moment_Nm']:.4f} N m, inertia {ir['overturning_moment_Nm']:.4f} N m, combined {ld['overturning_moment_Nm']:.4f} N m [H].</p>
-<p>The reference case enters the chart in the <code>{esc(w['theory_reference_case'])}</code> region (H/H<sub>b</sub> above 0.5), so its rows use the stream-function solution, which has no closed form; those rows are checked by the module tests named in section 6.</p>
+<p>The 12.6 s reference period selects <code>{esc(w['theory_reference_case'])}</code>. Both Doppler-shifted periods select <code>stokes_5th</code>. The solver uses stream-function kinematics in both chart regions unless the Airy sensitivity overrides the selection (Table 4) [S].</p>
+<p>For the worked Airy example, ν = {w['nu_m2_s']:.3g} m²/s gives Re = u<sub>m</sub>D/ν = {w['reynolds']:.0f} [S]. The smooth steady coefficient is extrapolated below the registered Re &gt; 10⁶ range [R].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/reporting/test_wave_loads_module_report.py</code> repeats the section 5 arithmetic on the committed <a href="results.json">results.json</a> and on an API replay, with the dispersion root found by bisection, rebuilds the report byte for byte and checks the manifest digests. <code>tests/wave_loads/test_wave_loads_review_7111.py</code> pins the two fixes. The suites in <code>tests/wave_loads/</code> cover the stream-function solution, Doppler shift, the Dean worked job and the register [T]. The comparator class is closed-form linear theory and hand arithmetic on register values; no measured load or independent solver is compared.</p>
 <h2 id="s7">7. Results</h2>
-<table><thead><tr><th>Code</th><th>Surface</th><th>Variation</th><th>F<sub>k</sub></th><th>Current</th><th>T used [s]</th><th>KC</th><th>Cd</th><th>Cm</th><th>Wave shear [kN]</th><th>Wave OTM [MN m]</th><th>Wave + current shear [kN]</th><th>Wave + current OTM [MN m]</th><th>Clause status</th></tr></thead><tbody>{spread}</tbody></table>
+<table><thead><tr><th>Code</th><th>Surface</th><th>Variation</th><th>F<sub>k</sub></th><th>Current</th><th>Chart (wave / combined)</th><th>Solver (wave / combined)</th><th>T used [s]</th><th>KC</th><th>Cd</th><th>Cm</th><th>Wave shear [kN]</th><th>Wave OTM [MN m]</th><th>Wave + current shear [kN]</th><th>Wave + current OTM [MN m]</th><th>Clause status</th></tr></thead><tbody>{spread}</tbody></table>
 <p class="caption">Table 4. Reference-case spread from <code>reference_spread()</code>; psi at KC &ge; 12 is the caller input 1.0 on the DNV rows.</p>
 <table><thead><tr><th>Step</th><th>Shear ratio</th><th>Moment ratio</th></tr></thead><tbody>{steps}</tbody></table>
 <p class="caption">Table 5. Ratio caused by each step with the others held fixed, wave plus current (<code>spread_by_step</code>).</p>
