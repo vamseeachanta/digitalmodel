@@ -121,3 +121,18 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_figure_scale_recovers_both_series():
+    import re
+
+    module = builder()
+    data = module.calculate()
+    svg = module.render(data).split("<svg")[1].split("</svg>")[0]
+    top = float(re.search(r'y="34">([0-9.]+)</text>', svg)[1])
+    assert top == pytest.approx(0.06281)
+    lines = re.findall(r'<polyline points="([^"]+)"', svg)
+    for phase, line in zip(("lowering", "splash_zone"), lines, strict=True):
+        for row, point in zip(data["hs_sweep"], line.split(), strict=True):
+            y = float(point.split(",")[1])
+            assert round(top * (170 - y) / 140, 4) == row["phase_utilisations"][phase]

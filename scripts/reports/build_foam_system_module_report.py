@@ -72,6 +72,11 @@ SPEC = kit.ReportSpec(
               "Binds revision F to main commit 31423c7e (#8528), which holds the reviewed "
               "criteria library and all other bound sources (#8557). No reported value changes."},
              {"revision": "H", "date": "2026-12-26", "change":
+              "Binds the report to main commit d2d91cec (#8824), which holds all bound sources. "
+              "#8824 made the F7 match ignore every inner space (gen- 1 and gen-1 are one generator) "
+              "and named 87afd5a3, a pull request branch commit the squash merge left out of main "
+              "(#8876). No reported value changes."},
+             {"revision": "I", "date": "2026-12-27", "change":
               "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. "
               "Fixes F11 (input coercion) and F12 (incomplete checks). Earlier values stand. "
               "The reviewed revision holds the workflow fixes and main's pump_redundancy "
@@ -80,7 +85,7 @@ SPEC = kit.ReportSpec(
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
-                  "`criteria_library` on a synthetic library. Revision H runs `workflow.router`\n"
+                  "`criteria_library` on a synthetic library. Revision I runs `workflow.router`\n"
                   "and checks the demand, run and terminal CSVs against H8 and H9. Four hoses\n"
                   "exceed the pump and proportioner flow ratings. F1 to F12 are recorded.\n"
                   "All rates are synthetic (assumed) and\n"
@@ -435,11 +440,11 @@ def sections(data):
         "<p>F8 (corrected, revision F). <code>load_criteria_library</code> read the YAML with the safe loader, which keeps the last of two entries under one key. An edit that repeated a key therefore replaced a cited rate with no error. The loader now refuses a key written twice and names its line. Tests [T8].</p>"
         "<p>F9 (corrected, revision F). The rate and time went through <code>float()</code>, so a YAML boolean (true, yes, on) loaded as 1.0 and a quoted string as a number. Both are now refused; an integer is still accepted. Tests [T8].</p>"
         f"<p>F10 (corrected, revision F). A null citation note became the text None, which then went into the citation label. A null note is now empty; a flagged row carries only the marker ({lib['null_notes_F10'][0]} here). Tests [T8].</p>"
-        "<p>F11 (corrected, revision H). The router converted booleans and text to numbers "
+        "<p>F11 (corrected, revision I). The router converted booleans and text to numbers "
         "and truncated fractional hose counts. It now validates numbers and citation fields "
         "before writing any CSV; Python and NumPy integers and floats are accepted. Omit "
         "optional numbers to use defaults [T11].</p>"
-        "<p>F12 (corrected, revision H). A missing proportioner rating "
+        "<p>F12 (corrected, revision I). A missing proportioner rating "
         "(min_solution_flow_lpm, max_concentrate_flow_lpm or rated_concentration_percent) "
         "or a hydraulic scenario below design flow could produce a pass. Affected checks "
         "now report null (NOT_EVALUATED) with a message, so the proportioner or pump duty "
@@ -468,6 +473,8 @@ def sections(data):
 
 def build(scratch, output_dir):
     """Write the five deliverables."""
+    if not str(output_dir).strip() or Path(output_dir).resolve() == Path.cwd():
+        raise ValueError("--output-dir must name a nonblank directory other than the working directory")
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
 

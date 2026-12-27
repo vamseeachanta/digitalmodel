@@ -31,8 +31,9 @@
 # warm_start also excludes
 # time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
 # validation also excludes modules that only compute an error or record a tolerance in a
-# manifest without a Python verdict (dam_break.py, flat_plate.py, floating_body.py,
-# kleefsman.py, cylinder.py, wave_tank.py), modules with no limit comparison
+# manifest without a Python verdict (dam_break.py, flat_plate.py, kleefsman.py,
+# cylinder.py), the shallow-water absorption input check (wave_tank.py:158,
+# 0 < kh < pi/10, enforced before writing at line 501), modules with no limit comparison
 # (airfoil_polar.py, cylinder_mesh.py, reattachment.py, sloshing_2d.py,
 # sloshing_2d_case.py, sloshing_2d_config.py, sloshing_2d_dicts.py, sloshing_3d.py,
 # sloshing_sweep.py, sloshing_sweep_cli.py, sloshing_sweep_reduction.py,
@@ -342,6 +343,12 @@ rows:
       max(drift, half_range) <= FORCE_STABILITY_BUDGET (local relative drift over abs(mean); sign check line 219 and band line 262 are signed)
     class: gap
     follow_up: 8265
+  - module: src/digitalmodel/solvers/openfoam/validation/floating_body.py
+    line: 649
+    operator: >-
+      all(p2 <= p1 * 1.05) for successive peaks (monotone_decay allows 5% growth)
+    class: gap
+    follow_up: 2122
   - module: src/digitalmodel/solvers/openfoam/validation/free_surface_closed_form.py
     line: 178
     operator: >-
@@ -506,14 +513,14 @@ rows:
     class: gap
     follow_up: 8984
   - module: src/digitalmodel/solvers/openfoam/force_cycle_average.py
-    line: 386
+    line: 68
     operator: >-
-      agreement <= 2.0, agreement = abs(aitken_total - fit_total) / max(abs(fit_total),
-      1e-9) * 100 (lines 375 and 380; local relative error in percent, inclusive). The
-      cycle power gate (line 300) is abs(...) / abs(...) * 100, non-negative, one-sided
+      SETTLING_AGREEMENT = Criterion(operator=relative_error, comparator=<=, limit 0.02,
+      reference_floor 1E-9 N).evaluate(aitken_total, reference_total), reference the fit
+      total or, with the fit rejected, the latest cycle average (line 416). The cycle
+      power gate (line 334) is abs(...) / abs(...) * 100, non-negative, one-sided
       against the caller gate.
-    class: gap
-    follow_up: 9030
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/near_wall_acceptance.py
     line: 92
     operator: >-
@@ -531,5 +538,5 @@ rows:
       ASYMPTOTE_AGREEMENT = Criterion(operator=relative_error, comparator=<, limit 0.02,
       reference_floor 1E-9 N).evaluate(aitken_total, fit_total); the record is kept in
       each row (#9017). The cycle change (line 86) is abs(...) / abs(...) * 100 from
-      force_cycle_average.py:299, non-negative, one-sided against the caller gate.
+      force_cycle_average.py:334, non-negative, one-sided against the caller gate.
     class: shared-operator
