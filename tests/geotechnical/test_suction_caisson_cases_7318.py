@@ -9,7 +9,10 @@ import pytest
 import yaml
 
 from digitalmodel.geotechnical.anchor_cases import write_case_specs
-from digitalmodel.geotechnical.suction_caisson_cases import suction_caisson_case_matrix
+from digitalmodel.geotechnical.suction_caisson_cases import (
+    suction_caisson_case_matrix,
+    write_suction_caisson_cases,
+)
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples/geotechnical/suction_caisson_matrix.py"
 SKIRT = dict(diameter_m=3, wall_thickness_m=0.03, skirt_length_m=10)
@@ -123,3 +126,47 @@ def test_bad_axes(name, bad):
 def test_invalid_geometry_limits_duplicates_and_numerical_range(changes):
     with pytest.raises(ValueError):
         matrix(**changes)
+
+
+@pytest.mark.parametrize("name, other", [
+    ("water_depth_m", 2000), ("submerged_unit_weight_kn_m3", 7), ("nc_tip", 9),
+    ("nc_heave", 9), ("nc_heave", np.int32(9)),
+])
+def test_case_id_includes_every_independent_input(name, other):
+    first, second = matrix()[0], matrix(**{name: other})[0]
+    assert first["case_id"] != second["case_id"]
+    assert first["result"] != second["result"] or name == "water_depth_m"
+
+
+def test_consecutive_writes_never_replace_an_earlier_screen(tmp_path):
+    failed = matrix(nc_heave=6.2)
+    paths = write_suction_caisson_cases(failed, tmp_path)
+    assert failed[0]["result"]["pressure_margin_kpa"] == pytest.approx(-2.584842)
+    other = matrix(nc_heave=9)
+    assert other[0]["result"]["pressure_margin_kpa"] == pytest.approx(31.378221)
+    assert len(write_suction_caisson_cases(other, tmp_path) + paths) == 2
+    before = {p.name: p.read_text() for p in tmp_path.iterdir()}
+    with pytest.raises(ValueError, match="already exists"):
+        write_suction_caisson_cases(other + failed, tmp_path)
+    upper = [failed[0] | {"case_id": failed[0]["case_id"].upper()}]
+    with pytest.raises(ValueError, match="already exists"):
+        write_suction_caisson_cases(upper, tmp_path)
+    assert {p.name: p.read_text() for p in tmp_path.iterdir()} == before
+    assert yaml.safe_load(paths[0].read_text()) == failed[0]
+
+
+def test_example_refuses_an_existing_directory_of_cases(tmp_path):
+    import subprocess
+    import sys
+    run = [sys.executable, str(EXAMPLE), str(tmp_path)]
+    assert subprocess.run(run, capture_output=True).returncode == 0
+    before = {p.name: p.read_text() for p in tmp_path.iterdir()}
+    again = subprocess.run(run, capture_output=True, text=True)
+    assert again.returncode != 0 and "already exists" in again.stderr
+    assert {p.name: p.read_text() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("bad", [None, True, 5, b"out"])
+def test_writer_refuses_a_bad_directory(bad):
+    with pytest.raises(ValueError, match="directory"):
+        write_suction_caisson_cases(matrix(), bad)

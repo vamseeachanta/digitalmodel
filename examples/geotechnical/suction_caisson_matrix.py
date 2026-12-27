@@ -1,6 +1,7 @@
 """Write 18 plain-skirt clay installation cases to a directory.
 
 Run with python examples/geotechnical/suction_caisson_matrix.py OUTPUT_DIR.
+Existing case files in OUTPUT_DIR are refused, never replaced.
 
 Synthetic example. All inputs except the generic soil profile are assumed.
 A crane supports the entire submerged weight. For D = 3 m, t = 30.000 mm,
@@ -31,8 +32,10 @@ No published installation pressure is established for these synthetic rows.
 
 import argparse
 
-from digitalmodel.geotechnical.anchor_cases import write_case_specs
-from digitalmodel.geotechnical.suction_caisson_cases import suction_caisson_case_matrix
+from digitalmodel.geotechnical.suction_caisson_cases import (
+    suction_caisson_case_matrix,
+    write_suction_caisson_cases,
+)
 
 
 def worked_matrix():
@@ -56,7 +59,7 @@ if __name__ == "__main__":
     parser.add_argument("output_dir")
     args = parser.parse_args()
     cases = worked_matrix()
-    paths = write_case_specs(cases, args.output_dir)
+    paths = write_suction_caisson_cases(cases, args.output_dir)
     failures = sum(case["result"]["pressure_limit_exceeded"] for case in cases)
     print(f"Wrote {len(paths)} cases. {failures} exceed the pressure limit.")
     worst = min(cases, key=lambda case: case["result"]["pressure_margin_kpa"])

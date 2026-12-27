@@ -5,7 +5,8 @@ Using that profile for both DSS and average tip strength is assumed. The
 crane carries the full submerged weight throughout this screen. Water depth
 is context only. No caisson installation builder exists in modular_generator.
 
-Use anchor_cases.write_case_specs to write one YAML file per case.
+Use write_suction_caisson_cases to write one YAML file per case. It refuses
+any output path that already exists, so no earlier screen is replaced.
 """
 
 from __future__ import annotations
@@ -13,11 +14,12 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from itertools import product
+from pathlib import Path
 from typing import Any
 
 from digitalmodel.common.validate import in_range, positive
 
-from .anchor_cases import load_anchor_methods
+from .anchor_cases import AnchorCaseError, load_anchor_methods, write_case_specs
 from .regional_soil_profiles import load_regional_soil_profiles
 from .suction_caisson_installation import NC_HEAVE_RANGE, suction_caisson_installation
 
@@ -119,8 +121,10 @@ def suction_caisson_case_matrix(
             raise ValueError("penetrations_m cannot exceed skirt_length_m")
         if water <= length - z:
             raise ValueError("water_depth_m must submerge the lid at each penetration")
+        # Every independent input enters the identity, so two different
+        # screens never share a file name. Float str() is a round-trip repr.
         case_id = (f"caisson-d{geometry['diameter_m']}-t{geometry['wall_thickness_m']}"
-                   f"-l{length}-z{z}-a{alpha}")
+                   f"-l{length}-z{z}-a{alpha}-w{water}-g{gamma}-nt{tip}-nh{heave}")
         if case_id in seen:
             raise ValueError(f"duplicate case_id {case_id}")
         seen.add(case_id)
@@ -155,3 +159,28 @@ def suction_caisson_case_matrix(
             "notice": "Screening result. Verify with a qualified engineer before use.",
         })
     return cases
+
+
+def write_suction_caisson_cases(cases: Sequence[Mapping[str, Any]],
+                                directory: str | Path) -> list[Path]:
+    """Write one ``<case_id>.yml`` per case without replacing any file.
+
+    Accepted input: ``cases`` as for anchor_cases.write_case_specs (a list or
+    tuple of mappings with distinct file-name case_ids); ``directory`` a str
+    or Path. Every target is checked before any file is written. A target
+    that already exists, compared case-insensitively as some file systems
+    do, is refused, so a refused call writes nothing and keeps earlier
+    screens intact.
+    """
+    if not isinstance(directory, (str, Path)) or isinstance(directory, bool):
+        raise AnchorCaseError(f"directory must be a str or Path, got {directory!r}")
+    folder = Path(directory)
+    if isinstance(cases, (list, tuple)) and folder.is_dir():
+        existing = {entry.name.casefold() for entry in folder.iterdir()}
+        for case in cases:
+            case_id = case.get("case_id") if isinstance(case, Mapping) else None
+            if isinstance(case_id, str) and f"{case_id}.yml".casefold() in existing:
+                raise AnchorCaseError(
+                    f"{folder / (case_id + '.yml')} already exists; "
+                    "write to an empty directory so no earlier case is replaced")
+    return write_case_specs(cases, folder)
