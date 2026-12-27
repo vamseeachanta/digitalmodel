@@ -48,11 +48,11 @@ CHANGES = [{
 }, {
     "revision": "D", "date": "2026-12-27",
     "change": (
-        "Review the tubular_column adapter and work it by hand: a 610 x 20 mm tube, "
+        "Review the tubular_column adapter and work it by hand: a 610 x 20.000 mm tube, "
         "20 m effective length, S355, 4500 kN unfactored, under API RP 2A-WSD 3.2.2 "
         "(Eq. 3.2.2-1, utilisation 1.077, fail) and EN 1993-1-1 6.3.1.2 (curve a, load "
         "factor 1.35, utilisation 0.929, pass), with an effective-length sweep and the "
-        "class 4 refusal of an 8 mm wall. Its input checks refuse boolean, NaN and "
+        "class 4 refusal of an 8.000 mm wall. Its input checks refuse boolean, NaN and "
         "infinite inputs, an unknown buckling curve and a wall of half the diameter or "
         "more; no code change."
     ),
@@ -429,7 +429,7 @@ nav a {{ margin-right: 1em; }}
 <h3>5.3 Tubular column in axial compression</h3>
 <p>Section: A = pi / 4 x (610^2 - 570^2) = 37070.8 mm2, r = ((610^2 + 570^2) / 16)^0.5 = 208.716 mm, KL/r = 20000 / 208.716 = 95.824. Axial stress 4500 kN / A = 121.389 MPa. API RP 2A-WSD: Cc = (2 pi^2 x 210000 / 355)^0.5 = 108.06, so Eq. 3.2.2-1 applies (KL/r below Cc). With KL/r / Cc = 0.88677, the column strength over yield is 1 - 0.88677^2 / 2 = 0.60682. The safety factor is 5/3 + 3/8 x 0.88677 - 0.88677^3 / 8 = 1.91204, so Fa = 0.60682 x 355 / 1.91204 = 112.665 MPa. The unity check is 121.389 / 112.665 = 1.0774, a fail. D/t = 30.5 is below 60, so Fy is not reduced for local buckling [H].</p>
 <p>EN 1993-1-1: lambda = 95.824 / (pi x (210000 / 355)^0.5) = 95.824 / 76.409 = 1.25409. On curve a, Phi = 0.5 x [1 + 0.21 x (1.25409 - 0.2) + 1.25409^2] = 1.39705 and chi = 1 / (1.39705 + (1.39705^2 - 1.25409^2)^0.5) = 0.49685. N_b,Rd = 0.49685 x 37070.8 x 355 / 1.0 = 6538.7 kN against N_Ed = 1.35 x 4500 = 6075 kN: utilisation 0.9291, a pass. d/t = 30.5 is within the class 3 limit 90 x 235 / 355 = 59.58. With API chosen the ratio is 0.9291 / 1.0774 = 0.86232 and the spread is 1.15966 [H].</p>
-<p>Of the swept lengths only 20 m changes the verdict (Table 11): at 10 and 15 m both codes pass, and at 25 m and above both fail. From 25 m, KL/r is above Cc and API uses Eq. 3.2.2-2. An 8 mm wall (d/t = 76.25) is class 4, and EN 1993-1-1 is listed as not comparable: "{esc(tb['class4']['reason'][:150])}..." [S].</p>
+<p>Of the swept lengths only 20 m changes the verdict (Table 11): at 10 and 15 m both codes pass, and at 25 m and above both fail. From 25 m, KL/r is above Cc and API uses Eq. 3.2.2-2. An 8.000 mm wall (d/t = 76.25) is class 4, and EN 1993-1-1 is listed as not comparable: "{esc(tb['class4']['reason'][:150])}..." [S].</p>
 <p>Refusals: a boolean wind speed now raises "{esc(data['wind_boolean_refusals']['speed_m_s'])}". The towline module refuses an unknown code ("{esc(data['refusals']['unknown_code'][:120])}...") and an unknown input ("{esc(data['refusals']['unknown_input'][:110])}..."). A module with fewer than two codes raises "{esc(data['refusals']['one_code'][:110])}..." [S].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/code_sensitivity/</code> asserts every registered comparison against its source functions; <code>test_towline_codes.py</code> asserts the three factors, and <code>test_wind_basis.py</code> now refuses boolean, text and missing wind inputs. <code>tests/reporting/test_code_sensitivity_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The independent arithmetic uses the factors in <code>tug.towline</code>. Agreement with the original DNV and ABS clauses is not established because the editions were unavailable for review.</p>

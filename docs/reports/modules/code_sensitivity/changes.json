@@ -15,7 +15,7 @@
     "revision": "C"
   },
   {
-    "change": "Review the tubular_column adapter and work it by hand: a 610 x 20 mm tube, 20 m effective length, S355, 4500 kN unfactored, under API RP 2A-WSD 3.2.2 (Eq. 3.2.2-1, utilisation 1.077, fail) and EN 1993-1-1 6.3.1.2 (curve a, load factor 1.35, utilisation 0.929, pass), with an effective-length sweep and the class 4 refusal of an 8 mm wall. Its input checks refuse boolean, NaN and infinite inputs, an unknown buckling curve and a wall of half the diameter or more; no code change.",
+    "change": "Review the tubular_column adapter and work it by hand: a 610 x 20.000 mm tube, 20 m effective length, S355, 4500 kN unfactored, under API RP 2A-WSD 3.2.2 (Eq. 3.2.2-1, utilisation 1.077, fail) and EN 1993-1-1 6.3.1.2 (curve a, load factor 1.35, utilisation 0.929, pass), with an effective-length sweep and the class 4 refusal of an 8.000 mm wall. Its input checks refuse boolean, NaN and infinite inputs, an unknown buckling curve and a wall of half the diameter or more; no code change.",
     "date": "2026-12-27",
     "revision": "D"
   }
