@@ -204,10 +204,10 @@ def evaluate_field_development(
         fluid_type=spec.fluid_type,
     )
 
-    if concept.selected_host is None:
-        raise ValueError(concept.summary)
     if not concept.ranked_options or concept.ranked_options[0].score <= 0:
         raise ValueError(f"No viable host concepts for water_depth_m={spec.water_depth_m}")
+    if concept.selected_host is None:
+        raise ValueError(concept.summary)
 
     # Step 2: Economics evaluation for the selected host
     econ_input = _spec_to_economics_input(spec, concept.selected_host.value)
