@@ -1835,7 +1835,7 @@ def _b401_report_additions(
         sections[sections.index(by_key["references"])] = _verification_references(inputs, results)
         sections.insert(0, Section(key="summary", title="Summary", blocks=[
             TextBlock(markdown=verification_summary(inputs, results, options_available=any(isinstance(b, TableBlock) for b in options), options=options))]))
-        _verification_presentation(sections, published=published)
+        _verification_presentation(sections, published=published, cited=bool(evidence))
     if modern:
         caveats = [_verification_wording(str(item), bool(evidence)) for item in caveats]
     return [Section(
@@ -1845,9 +1845,12 @@ def _b401_report_additions(
     )]
 
 
-def _verification_wording(text: str, published: bool) -> str:
-    """Translate implementation labels into engineering wording for verification."""
-    number = "2" if published else "1"
+def _verification_wording(text: str, cited: bool) -> str:
+    """Translate implementation labels into engineering wording for verification.
+
+    ``cited`` is True when the published paper is reference [1], so the standard is [2].
+    """
+    number = "2" if cited else "1"
     text = re.sub(r"\[published-jacket-paper(?:,\s*([^]]+))?\]", lambda m: "[1]" + (", " + m[1] if m[1] else ""), text)
     text = re.sub(r"\[b401-[^]]+\]", f"[{number}]", text)
     text = re.sub(r"Sec\.\s*\d+(?:\.\d+)*(?:-\d+(?:\.\d+)*)?", "", text)
@@ -1959,15 +1962,22 @@ def _verification_references(inputs: Mapping[str, Any], results: Mapping[str, An
     return Section(key="references", title="References", blocks=blocks)
 
 
-def _verification_presentation(sections: list[Section], *, published: bool = False) -> None:
-    """Apply engineering labels and declared precision only to verification reports."""
+def _verification_presentation(sections: list[Section], *, published: bool = False,
+                               cited: bool | None = None) -> None:
+    """Apply engineering labels and declared precision only to verification reports.
+
+    ``published`` says whether the published outputs govern and selects their labels.
+    ``cited`` says whether the published paper is reference [1]; it alone sets the
+    number given to the standard, as in :func:`_verification_references`.
+    """
+    cited = published if cited is None else cited
     for section in sections:
-        section.subtitle = _verification_wording(section.subtitle, published)
+        section.subtitle = _verification_wording(section.subtitle, cited)
         if section.key == "adequacy":
             section.subtitle = "Current-output check"
         for block in section.blocks:
             if isinstance(block, FigureBlock):
-                block.caption = _verification_wording(block.caption, published)
+                block.caption = _verification_wording(block.caption, cited)
                 if not published and block.figure_id == FIG_DEMAND_VS_TIME:
                     block.caption = block.caption.replace(
                         "with declared input basis breakdown constants",
@@ -1976,25 +1986,25 @@ def _verification_presentation(sections: list[Section], *, published: bool = Fal
                 if published and block.svg and 'data-type="depth_true"' in block.svg:
                     block.caption += " Criterion input: based on previous project experience."
                 if block.svg:
-                    block.svg = re.sub(r">([^<>]+)<", lambda m: ">" + _verification_wording(m[1], published) + "<", block.svg)
+                    block.svg = re.sub(r">([^<>]+)<", lambda m: ">" + _verification_wording(m[1], cited) + "<", block.svg)
                 if block.plotly:
                     for trace in block.plotly.get("data", []):
                         if "name" in trace:
-                            trace["name"] = _verification_wording(str(trace["name"]), published)
+                            trace["name"] = _verification_wording(str(trace["name"]), cited)
                 if published and block.figure_id == FIG_DEMAND_VS_TIME:
                     block.caption = "Published effective mean densities are held constant over the assumed design life and connected allowances are added. Initial and final effective densities determine the endpoint checks; no independent coating deterioration is inferred. [1], p. 242, Tables 1–2."
                 if published and block.figure_id == FIG_ANODE_COUNTS:
                     block.title = "Independent estimate: anode counts"
                     block.caption = "Independent resistance estimate; these counts do not govern the installed-arrangement verdict."
             elif isinstance(block, TextBlock):
-                block.markdown = _verification_wording(block.markdown, published)
+                block.markdown = _verification_wording(block.markdown, cited)
             elif isinstance(block, StatusBlock):
-                block.detail = _verification_wording(block.detail, published)
+                block.detail = _verification_wording(block.detail, cited)
             elif isinstance(block, TableBlock):
-                _verification_table(block, published)
+                _verification_table(block, published, cited)
 
 
-def _verification_table(block: TableBlock, published: bool) -> None:
+def _verification_table(block: TableBlock, published: bool, cited: bool | None = None) -> None:
     """Keep published locators and remove framework cells without changing quantities."""
     block.source = None
     if block.title == "Design data":
@@ -2036,7 +2046,7 @@ def _verification_table(block: TableBlock, published: bool) -> None:
     for row in block.rows:
         for i, value in enumerate(row):
             if isinstance(value, str):
-                row[i] = _verification_wording(value, published)
+                row[i] = _verification_wording(value, published if cited is None else cited)
             elif isinstance(value, float) and value != 0 and (abs(value) < .001 or abs(value) >= 1e6):
                 row[i] = f"{value:.10f}".rstrip("0").rstrip(".")
         mass_columns = [i for i, unit in enumerate(block.units or []) if unit == "kg"]

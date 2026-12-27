@@ -2,8 +2,10 @@
 
 import json
 import math
+import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -16,6 +18,7 @@ from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protect
 from digitalmodel.cathodic_protection.report_adapters import anode_design_report, build_assessment_spec
 from digitalmodel.cathodic_protection.report_elevation import monitoring_conclusion
 from digitalmodel.cathodic_protection.report_reference import reference_arrangements, reference_zone_rows
+from digitalmodel.reporting import render_html
 from digitalmodel.reporting.spec import StatusBlock, TableBlock
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -266,3 +269,66 @@ def test_pile_dimensions(key, bad):
     piles[key] = bad
     with pytest.raises(ValueError, match=key):
         reference_zone_rows(cfg["structural_model"], piles)
+
+
+@pytest.mark.parametrize("missing", ["null", "absent"])
+def test_reference_radius_from_mass(missing):
+    """A missing radius uses the engine's mass-derived 0.05 m cylinder."""
+    cfg = case("reference_jacket_60m_members")
+    anode = cfg["inputs"]["anode"]
+    if missing == "null":
+        anode["radius_m"] = None
+    else:
+        del anode["radius_m"]
+    result = run_cathodic_protection(cfg)
+    assert result["results"]["current_output_verification"]["radius_source"] == "mass"
+    # sqrt(21.598449 / (pi x 1 m x 2,750 kg/m3)) = 0.05 m
+    assert result["results"]["current_output_verification"]["equivalent_radius_initial_m"] == 0.05
+    spec = anode_design_report(result)
+    rows = next(b for b in blocks(spec) if getattr(b, "title", "") == "Design input sources").rows
+    assert next(r for r in rows if r[0] == "Anode radius")[1:] == [
+        0.05, "m", "calculated from net mass, length and density"]
+    assert reference_arrangements(cfg)["stated"]["status"]["result"] in {"PASS", "FAIL"}
+
+
+def test_reference_fallback_radius():
+    """The fallback path resolves a missing radius the same way."""
+    cfg = run_cathodic_protection(case("reference_jacket_60m_members"))
+    cfg["inputs"]["anode"]["radius_m"] = None
+    cfg["inputs"]["anode"]["count"] = "malformed"  # forces the stated-result fallback
+    assert anode_design_report(cfg).sections
+
+
+@pytest.mark.parametrize("radius", [float("nan"), True, np.bool_(True), np.timedelta64(1, "s"),
+                                    complex(0.05, 0), "0.05", -0.05, 0.0, math.inf])
+def test_reference_radius_domain(radius):
+    cfg = case("reference_jacket_60m_members")
+    cfg["inputs"]["anode"]["radius_m"] = radius
+    with pytest.raises((TypeError, ValueError)):
+        reference_arrangements(cfg)
+
+
+def test_reference_radius_numpy_integer():
+    """A NumPy integer radius is a valid real; 1 m holds far more than 21.6 kg."""
+    cfg = case("reference_jacket_60m_members")
+    cfg["inputs"]["anode"]["radius_m"] = np.int32(1)
+    from digitalmodel.cathodic_protection.report_reference import _check_reference_mass
+    _check_reference_mass(cfg)
+    cfg["inputs"]["anode"]["individual_anode_mass_kg"] = np.int32(9000)  # pi x 1 x 1 x 2,750 = 8,639.4 kg
+    with pytest.raises(ValueError, match="mass"):
+        _check_reference_mass(cfg)
+
+
+@pytest.mark.parametrize("resistivity", [0.22, 0.44, np.float32(0.44)])
+def test_reference_numbering_independent_of_basis(resistivity):
+    """B401 keeps the References number of the cited paper case, whichever output governs."""
+    cfg = case()
+    cfg["inputs"]["environment"]["seawater_resistivity_ohm_m"] = resistivity
+    spec = anode_design_report(run_cathodic_protection(cfg))
+    refs = next(s for s in spec.sections if s.key == "references")
+    listed = {re.match(r"\[(\d+)\] (\S+)", b.markdown).groups()
+              for b in refs.blocks if getattr(b, "markdown", None)}
+    assert ("1", "Dezhu") in listed and ("2", "DNV-RP-B401") in listed
+    text = render_html(spec)
+    assert "[2] DNV-RP-B401" in text
+    assert not re.search(r"\[1\] DNV-RP-B401", text)
