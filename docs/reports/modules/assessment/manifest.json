@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "290f3bb621b86d8ba43c8572071e47b66ad9d2cb7a7ef36a596f3a18b7b51a8b",
     "changes.json": "10cd66d5b4224bfba06482b9ec6a2322009aa3c6848910c6826c8e1b0abf2a66",
-    "index.html": "7378dc6e76313b77b4699d99ac5cf24ada70f999fa1f5ca0a4f28568004dfbad",
+    "index.html": "9cdd58d5bb11de45dabec3e46ce008fc02260741068d27df4e9b4818132bad18",
     "results.json": "7e1a0c6c26ac99b1a8278a684173a1b49df3f2e24f7c17fff7a632d07980b4eb"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -23,7 +23,7 @@
     "src/digitalmodel/asset_integrity/assessment/grid_parser.py": "6d820076871bcb414920918bbce79e2a30b423b2c1eef19da71da1b16aed5e6c",
     "src/digitalmodel/asset_integrity/assessment/level1_screener.py": "1382ec7a13e6013b28180ee1db480859d769398aa9c967d3ad688370ac461664",
     "src/digitalmodel/asset_integrity/assessment/level2_engine.py": "97aaf07c982bff3f55757a060e3477ce2c34595dde3b6f577fc61033dbf32f07",
-    "src/digitalmodel/asset_integrity/assessment/screening_report.py": "a43f685f86ed96e255f2a9892b1c5d1aacd5c1579af1d7f11a61cf87df799930",
+    "src/digitalmodel/asset_integrity/assessment/screening_report.py": "1ddc1cf0113389312791cd2d866b9508bd47eb645fa296754e634a8084e49281",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "tests/asset_integrity/test_fail_open_assessment_3279.py": "179b64db43ef840138067fa63b6fb7960f35b924163d17aab141bc6f537ee7f9",
     "tests/asset_integrity/test_fe_crack_screen.py": "730de0d199f503679d627f846b8c3e43259a8e62f5a5b21cf036d2a0c1b7592e",

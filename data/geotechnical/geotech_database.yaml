@@ -6,6 +6,21 @@ meta:
   - row_id: P60
     field: value_or_range
     reason: source terms forbid copying tables
+  - row_id: P05
+    field: locator
+    reason: 'the note''s "Sec 3" is wrong; the value is printed in Sec 2.4 and Sec 4.4 (after-merge read of #7450)'
+  - row_id: P30
+    field: site_or_region
+    reason: 'S03 Fig. 3 names no region; Gulf of Mexico is assumed from the report''s site data (after-merge read of #7450)'
+  - row_id: P31
+    field: site_or_region
+    reason: 'S03 Fig. 3 names no region; Gulf of Mexico is assumed from the report''s site data (after-merge read of #7450)'
+  - row_id: P32
+    field: site_or_region
+    reason: 'S03 Fig. 3 names no region; Gulf of Mexico is assumed from the report''s site data (after-merge read of #7450)'
+  - row_id: P33
+    field: site_or_region
+    reason: 'S03 Fig. 3 names no region; Gulf of Mexico is assumed from the report''s site data (after-merge read of #7450)'
   unstated_terms_rows: 27
   unstated_terms_statement: '27 of the 60 rows rest on sources whose reuse terms are "not stated".'
   description: 'First geotechnical parameter database: sources and parameters; gaps and exclusions retained.'
@@ -213,7 +228,7 @@ parameters:
   site_or_region: Onsøy
   depth_range: as P02
   source_id: S01
-  locator: Sec 3 (stratigraphy text, Fig. 8)
+  locator: Sec 2.4 (stratigraphy text, Fig. 8) and Sec 4.4
   licence: BY
   confidence_grade: A
 - row_id: P06
@@ -510,7 +525,7 @@ parameters:
   value_or_range: '80'
   units_as_printed: psf
   test_or_derivation_method: Generic design profile for a deepwater study
-  site_or_region: Gulf of Mexico (generic)
+  site_or_region: Gulf of Mexico (generic; assumed)
   depth_range: mudline
   source_id: S03
   locator: Fig. 3
@@ -522,7 +537,7 @@ parameters:
   value_or_range: '10'
   units_as_printed: psf/ft
   test_or_derivation_method: As P30
-  site_or_region: Gulf of Mexico (generic)
+  site_or_region: Gulf of Mexico (generic; assumed)
   depth_range: below mudline
   source_id: S03
   locator: Fig. 3 and text
@@ -534,7 +549,7 @@ parameters:
   value_or_range: '25'
   units_as_printed: '%'
   test_or_derivation_method: As P30
-  site_or_region: Gulf of Mexico (generic)
+  site_or_region: Gulf of Mexico (generic; assumed)
   depth_range: profile
   source_id: S03
   locator: Fig. 3
@@ -546,7 +561,7 @@ parameters:
   value_or_range: '70'
   units_as_printed: '%'
   test_or_derivation_method: As P30
-  site_or_region: Gulf of Mexico (generic)
+  site_or_region: Gulf of Mexico (generic; assumed)
   depth_range: profile
   source_id: S03
   locator: Fig. 3

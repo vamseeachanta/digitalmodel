@@ -78,16 +78,6 @@ JETTED_CLAY_OPTIONAL = ("k_gamma", "wall_shear_strength_pa", "wall_adhesion_fact
                         "wall_vertical_effective_stress_pa")
 
 
-def _finite_positive(name: str, value: float, allow_zero: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    value = _v.finite(name, value)
-    if value < 0 or (value == 0 and not allow_zero):
-        bound = "non-negative" if allow_zero else "positive"
-        raise ValueError(f"{name} must be finite and {bound}, got {value}")
-    return value
-
-
 def _trench_area(width: float, slope: float, a: float, b: float) -> float:
     """Area of the trapezoidal trench between heights a and b (a <= b)."""
     return width * (b - a) + slope * (b * b - a * a)
@@ -165,34 +155,57 @@ def buried_pipe_cover_screen(
     sizes of 25 to 75 mm. A layer may give ``particle_size_mm`` (finite,
     positive); outside 25 to 75 mm the range is not established, and without
     it the 25 to 75 mm grading is reported as an assumption.
+
+    Accepted domain (``digitalmodel.common.validate``): D, pipe specific
+    gravity, trench depth and bottom width, seawater density, berm crest width
+    and every layer's thickness and unit weight finite and positive; pipe
+    submerged weight, trench and berm side slopes and bedding thickness finite
+    and non-negative, with the bedding no thicker than the trench is deep; the
+    required download finite and positive; the flotation safety factor finite
+    and at least 1.0; a layer's ``particle_size_mm`` None or finite and
+    positive; ``uplift_friction_angle_deg`` finite in (0, 90) deg,
+    ``uplift_roughness`` in [-1, 0] and ``uplift_clay_roughness`` in [0, 1].
+    Each is checked whenever given. Each layer is a mapping. The sand and clay
+    models need their one layer to start strictly below the springline; the
+    rock range needs one rock layer holding the springline.
     """
-    d = _finite_positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
-    w_sub = _finite_positive("pipe_submerged_weight_n_per_m",
-                             pipe_submerged_weight_n_per_m, allow_zero=True)
-    sg_pipe = _finite_positive("pipe_specific_gravity", pipe_specific_gravity)
-    depth = _finite_positive("trench_depth_m", trench_depth_m)
-    width = _finite_positive("trench_bottom_width_m", trench_bottom_width_m)
-    slope = _finite_positive("trench_side_slope_h_per_v", trench_side_slope_h_per_v,
-                             allow_zero=True)
-    bedding = _finite_positive("bedding_thickness_m", bedding_thickness_m, allow_zero=True)
+    d = _v.positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
+    w_sub = _v.non_negative("pipe_submerged_weight_n_per_m",
+                             pipe_submerged_weight_n_per_m)
+    sg_pipe = _v.positive("pipe_specific_gravity", pipe_specific_gravity)
+    depth = _v.positive("trench_depth_m", trench_depth_m)
+    width = _v.positive("trench_bottom_width_m", trench_bottom_width_m)
+    slope = _v.non_negative("trench_side_slope_h_per_v", trench_side_slope_h_per_v)
+    bedding = _v.non_negative("bedding_thickness_m", bedding_thickness_m)
     if bedding > depth:
         raise ValueError("bedding_thickness_m must not exceed trench_depth_m")
-    rho_w = _finite_positive("seawater_density_kg_per_m3", seawater_density_kg_per_m3)
+    rho_w = _v.positive("seawater_density_kg_per_m3", seawater_density_kg_per_m3)
     length = 1000.0  # quantities are reported per km
     if required_download is not None and required_download_n_per_m is not None:
         raise ValueError("give required_download or required_download_n_per_m, not both")
     req_from_input = _read_required_download(required_download)
-    if not layers:
-        raise ValueError("layers must contain at least one cover layer")
+    if isinstance(layers, (str, bytes, Mapping)) or not layers:
+        raise ValueError("layers must be a non-empty sequence of cover layer mappings")
+    if uplift_friction_angle_deg is not None:
+        _v.in_range("uplift_friction_angle_deg", uplift_friction_angle_deg, 0.0, 90.0,
+                    low_inclusive=False, high_inclusive=False)
+    if uplift_roughness is not None:
+        _v.in_range("uplift_roughness", uplift_roughness, -1.0, 0.0)
+    if uplift_clay_roughness is not None:
+        _v.in_range("uplift_clay_roughness", uplift_clay_roughness, 0.0, 1.0)
+    if (flotation_safety_factor is not None
+            and _v.positive("flotation_safety_factor", flotation_safety_factor) < 1.0):
+        raise ValueError(
+            "flotation_safety_factor must be at least 1.0, the screen's assumed "
+            "floor (F109 Sec. 3.3 gives no factor)")
     if width < d:
         raise ValueError(f"trench bottom width {width} m is narrower than the pipe {d} m")
     if (berm_crest_width_m is None) != (berm_side_slope_h_per_v is None):
         raise ValueError("give both berm_crest_width_m and berm_side_slope_h_per_v, or neither")
     has_berm = berm_crest_width_m is not None
     if has_berm:
-        crest = _finite_positive("berm_crest_width_m", berm_crest_width_m)
-        berm_slope = _finite_positive("berm_side_slope_h_per_v", berm_side_slope_h_per_v,
-                                      allow_zero=True)
+        crest = _v.positive("berm_crest_width_m", berm_crest_width_m)
+        berm_slope = _v.non_negative("berm_side_slope_h_per_v", berm_side_slope_h_per_v)
         if crest < d:
             raise ValueError(
                 f"berm crest width {crest} m is narrower than the pipe {d} m: the "
@@ -209,7 +222,7 @@ def buried_pipe_cover_screen(
     names = {"trench", "bedding", "pipe", "open trench"}
     for i, layer in enumerate(layers):
         if not isinstance(layer, Mapping):
-            raise ValueError(f"layers[{i}] must be a mapping")
+            raise TypeError(f"layer {i + 1} must be a mapping, got {type(layer).__name__}")
         name = str(layer.get("name", f"layer {i + 1}"))
         if name in names:
             raise ValueError(f"layer name {name!r} is repeated or reserved")
@@ -217,8 +230,8 @@ def buried_pipe_cover_screen(
         material = layer.get("material")
         if material not in MATERIALS:
             raise ValueError(f"layer {name!r}: material must be one of {MATERIALS}, got {material!r}")
-        t = _finite_positive(f"layer {name!r} thickness_m", layer.get("thickness_m"))
-        gamma = _finite_positive(f"layer {name!r} submerged_unit_weight_n_per_m3",
+        t = _v.positive(f"layer {name!r} thickness_m", layer.get("thickness_m"))
+        gamma = _v.positive(f"layer {name!r} submerged_unit_weight_n_per_m3",
                                  layer.get("submerged_unit_weight_n_per_m3"))
         size = layer.get("particle_size_mm")
         if size is not None:
@@ -309,11 +322,7 @@ def buried_pipe_cover_screen(
             liquefied.update(status="not established",
                              reason="no flotation safety factor supplied")
         else:
-            sf = _finite_positive("flotation_safety_factor", flotation_safety_factor)
-            if sf < 1.0:
-                raise ValueError(
-                    "flotation_safety_factor must be at least 1.0, the screen's assumed "
-                    "floor (F109 Sec. 3.3 gives no factor)")
+            sf = _v.positive("flotation_safety_factor", flotation_safety_factor)
             liquefied.update(required_ratio=sf, status="pass" if ratio >= sf else "fail")
 
     available = _v.finite("available download", w_sub + overburden)
@@ -324,12 +333,22 @@ def buried_pipe_cover_screen(
         if req_from_input is not None:
             req = _v.positive("required_download", req_from_input)
         else:
-            req = _finite_positive("required_download_n_per_m", required_download_n_per_m)
+            req = _v.positive("required_download_n_per_m", required_download_n_per_m)
         download = {"available_n_per_m": available, "required_n_per_m": req,
                     "margin_n_per_m": available - req,
                     "status": "pass" if available >= req else "fail"}
         if req_from_input is not None:
             download["required_input"] = dict(required_download)
+
+    def _one_layer(material: str) -> bool:
+        # One layer of the material from strictly below the springline to the
+        # top of the cover, without a berm; a layer starting at the springline
+        # (to rounding) is not "below" it (#7808 after-merge read).
+        bottom = parsed[-1][2]
+        return not (berm_height > 0.0 or springline_layer is None
+                    or springline_layer[0] != parsed[-1][0] or parsed[-1][1] != material
+                    or bottom >= z_centre
+                    or math.isclose(bottom, z_centre, rel_tol=1e-9, abs_tol=1e-12))
 
     clay = uplift_remoulded_shear_strength_n_per_m2 is not None
     jetted = uplift_jetted_clay is not None
@@ -360,7 +379,7 @@ def buried_pipe_cover_screen(
         raise ValueError("uplift_roughness requires uplift_friction_angle_deg")
     one_layer = (berm_height == 0.0 and springline_layer is not None
                  and springline_layer[0] == parsed[-1][0])
-    one_clay_layer = one_layer and parsed[-1][1] == "clay"
+    one_clay_layer = _one_layer("clay")
     if jetted and one_clay_layer:
         uplift = jetted_clay_uplift(
             pipe_outer_diameter_m=d, cover_height_m=cover,
@@ -374,6 +393,9 @@ def buried_pipe_cover_screen(
                         "Table B-8 jetted-clay value" if w.startswith(head) else w
                         for w in warnings]
     elif jetted:
+        for key, value in uplift_jetted_clay.items():
+            if value is not None or key in JETTED_CLAY_KEYS:
+                _v.finite(key, value)  # full domain is checked where the model applies
         uplift = {"status": "not established", "model": "jetted clay",
                   "reason": "the DNV-RP-F110 Table B-8 jetting model is applied to one "
                             "clay layer from below the springline to the top of the cover, "
@@ -410,7 +432,7 @@ def buried_pipe_cover_screen(
         uplift = {"status": "not established",
                   "reason": "no uplift_friction_angle_deg supplied; the overburden is the "
                             "zero-shear term only (DNV-RP-F110, October 2007, App. B.3)"}
-    elif not one_layer or parsed[-1][1] != "sand":
+    elif not _one_layer("sand"):
         uplift = {"status": "not established",
                   "reason": "the DNV-RP-F110 App. B.3 sand model is applied to one sand "
                             "layer from below the springline to the top of the cover, "

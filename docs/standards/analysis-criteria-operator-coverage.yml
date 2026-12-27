@@ -58,6 +58,14 @@
 # and period and heading matching of result entries (orcawave_data_extraction.py:158,
 # :159, :231, :290), which select data and set no verdict. The top-level diffraction
 # modules are not yet enumerated.
+# orcaflex modular_input_validation has no row: it checks model inputs, not a response.
+# Its hits compare model inputs with project data at a +/- tolerance_percent
+# (modular_input_validation/utils.py:93, called at level_3_physical.py:595, :596 for
+# wave Hs and Tp and :667 for line MBL), grade an input difference by severity
+# (modular_input_validation/level_3_physical.py:672) and check the tolerance input
+# (modular_input_validation/config.py:59); the is_within_range calls
+# (level_3_physical.py:309, :400, :484) compare inputs with CALM buoy reference ranges.
+# All are input validation, which the header excludes.
 schema_version: 1
 search_command: >-
   grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
@@ -91,6 +99,7 @@ packages:
       - src/digitalmodel/solvers/orcaflex/reporting
       - src/digitalmodel/solvers/orcaflex/results_analysis
       - src/digitalmodel/solvers/orcaflex/modular_generator
+      - src/digitalmodel/solvers/orcaflex/modular_input_validation
   - path: src/digitalmodel/hydrodynamics/diffraction
     status: partly-enumerated
     enumerated_paths:
