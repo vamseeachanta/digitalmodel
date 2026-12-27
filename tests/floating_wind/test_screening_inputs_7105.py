@@ -60,7 +60,8 @@ def test_reversed_band_no_longer_hides_a_spar_in_band():
                             ScreeningCriteria(modal_band_s=(5.0, 40.0)))
     modal = next(c for c in result.variants[0].checks if c.name == "modal")
     assert not modal.passed
-    assert modal.value == pytest.approx(33.32637466758027, rel=1e-12)
+    assert modal.value == pytest.approx(30.296115936871924, rel=1e-12)
+    assert modal.margin == pytest.approx(modal.value - 40)
 
 
 def test_empty_load_cases_is_refused_with_a_reason():

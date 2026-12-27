@@ -530,8 +530,8 @@ functions:
     tool_file: mcp-server/tools/pile-axial-capacity-sand-cpt.js
     parameters: [depth_m, qc_kpa, sigma_v_kpa, outer_diameter_m, inner_diameter_m, penetration_m, load_direction, plug_length_ratio, qp_method]
     output: total_kn
-    expected: 7911.196047017801
-    source: website parity, pile_axial_capacity_sand_cpt "Synthetic uniform sand on a 1 m grid, qc 10 MPa, closed-ended 1 m pile at 20 m (the tool example)" (aceengineer-website#636, tests/parity/mcp-parity/pile_axial_capacity_sand_cpt.json first case, digitalmodel e7bf7cd1; main 8fabc19c gives the same value); by hand, Lehane et al. (2020) Table 5 base q_b0.1 = (0.12 + 0.38 x Are) x qp with Are = 1 (closed-ended) and qp = 10000 kPa gives 5000 kPa, base 5000 x pi x 1^2 / 4 = 3926.991 kN; the call also checks that base, Are = 1 and PLR = 0; the shaft 3984.205 kN is the engine's integral of Table 4 on the 1 m grid, not a hand value (synthetic profile, no site data; digitalmodel#7316)
+    expected: 7900.531938845028
+    source: Synthetic uniform sand from the website example (1 m samples, qc 10 MPa, effective stress 10 kPa/m, closed 1 m pile at 20 m). Lehane et al. (2020) Table 4 integrated with 4000 intervals gives 3973.541 kN shaft against 3973.54 kN in closed form. Table 5 gives 5000 x pi / 4 = 3926.991 kN base. The previous 7911.196 kN used only sample depths. Website parity after refinement is not established (#7316).
 
   - path: digitalmodel.geotechnical.pile_axial_icp05.icp05_axial_capacity
     tool: pile_axial_capacity_sand_icp05
@@ -613,3 +613,11 @@ functions:
     output: vertical_capacity_kn
     expected: 3084.955592153876
     source: 'website parity, mudmat_vhm_capacity "uniform clay, central load" (tests/parity/mcp-parity/mudmat_vhm_capacity.json second case, digitalmodel 01770013); by hand, 5 m x 5 m mudmat at 0 m on uniform clay with su 20 kPa, V 1000 kN: q = su Nc sc = 20 x (pi + 2) x (1 + 0.2 x 5 / 5) = 123.398 kPa, x 25 m2 = 3084.956 kN; the call also checks the sliding capacity su A = 500 kN (synthetic case, no site data; digitalmodel#7319)'
+
+  - path: digitalmodel.subsea.pipeline.mattress_restraint.mattress_restraint_spacing
+    tool: mattress_restraint_spacing
+    tool_file: mcp-server/tools/mattress-restraint-spacing.js
+    parameters: [line_horizontal_load_n_per_m, line_lift_n_per_m, line_submerged_weight_n_per_m, line_friction_factor, mattress_submerged_weight_kn, mattress_horizontal_load_kn, mattress_lift_kn, mattress_friction_factor, safety_factor, spacing_m, line_type]
+    output: max_spacing_m
+    expected: 15.625
+    source: 'website parity, mattress_restraint_spacing "follow-up of #684: line lift 2500 N/m above its weight, 40 m spacing (lift-off)" (tests/parity/mcp-parity/mattress_restraint_spacing.json fourth case, digitalmodel 3e7b18e3); by hand, line 400 N/m horizontal, 2500 N/m lift, 500 N/m submerged, friction 0.5; mattress 50 kN, friction 0.5; SF 1.5: line friction 0, q = 400 N/m, R = 0.5 x 50 = 25 kN, net uplift p = 2500 - 500 = 2000 N/m, s_max = 25000 / (1.5 x 400 + 0.5 x 2000) = 15.625 m; at 40 m the utilisation is 2.56 and the normal force 50 - 2 x 40 = -30 kN, lift-off at 25 m; the call also checks both check cases of aceengineer-website#684 (250 N/m left on the line; 25 kN and 66.667 m, 15 kN and 40.000 m) (synthetic case, no site data)'

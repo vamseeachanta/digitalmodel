@@ -209,7 +209,7 @@ functions:
       friction_angle_deg: degrees (drained only)
       output: penetration_m m; z_over_d fraction
     limits:
-      refused: boolean, NaN, infinite, negative or non-numeric values (ValueError naming the input); zero diameter, weight or mudline strength; unknown drainage; missing soil inputs for the drainage chosen; a weight needing z above D/2 (undrained) or D (drained); missing or unknown keywords (TypeError)
+      refused: boolean (Python or NumPy), NaN, infinite, negative, complex, masked, datetime, timedelta, text or array values (ValueError naming the input, via digitalmodel.common.validate); zero diameter, weight or mudline strength; a drained friction angle not in (0, 50] degrees (upper bound assumed, the range groundhog 0.15.0 embedment_drained validates); unknown drainage; missing soil inputs for the drainage chosen; a weight needing z above D/2 (undrained) or D (drained; assumed, an implementation bound that no source states); missing or unknown keywords (TypeError)
       server_only: none proposed
     known_limits: quasi-static embedment; touchdown load concentration and dynamic lay effects excluded; no partial factor
     inputs:
