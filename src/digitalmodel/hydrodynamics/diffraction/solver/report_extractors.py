@@ -44,6 +44,8 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import non_negative, positive
+
 # OrcFxAPI is only needed by ``extract_report_data_from_owr`` (which calls
 # ``OrcFxAPI.Diffraction()``). The module's other public function,
 # ``build_report_data_from_solver_results``, has a minimal path that does
@@ -106,8 +108,12 @@ GM_NOT_EVALUATED_WARNING = (
 
 
 def _is_finite_positive(value: Optional[float]) -> bool:
-    return (value is not None and not isinstance(value, (bool, np.bool_))
-            and math.isfinite(value) and value > 0)
+    """True for a finite real scalar > 0 (``validate.positive``), else False."""
+    try:
+        positive("value", value)
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 def _owr_stability(
@@ -153,6 +159,7 @@ def extract_report_data_from_owr(
     *,
     water_density: Optional[float] = None,
     gravity: Optional[float] = None,
+    forward_speed: Optional[float] = None,
 ) -> DiffractionReportData:
     """Extract all report data from an OrcaWave results file (.owr).
 
@@ -163,6 +170,15 @@ def extract_report_data_from_owr(
             GM is reported only when both are given (finite, positive);
             otherwise GM is ``None`` and an executive warning says it was
             not evaluated. No default environment is assumed (#2550).
+            Any value ``validate.positive`` refuses (None, NaN, booleans,
+            text, complex, timedelta64) leaves GM NOT_EVALUATED.
+        forward_speed: Forward speed of the diffraction run (m/s), as stated
+            by the caller. ``None`` (not stated) or a finite real scalar
+            >= 0 (``validate.non_negative``); anything else raises. The
+            radiation roll damping at the roll RAO peak is read only when
+            this is 0 and every encounter frequency equals the intrinsic
+            frequency of its row. Otherwise ``zeta_at_peak`` is NaN and the
+            report says NOT_EVALUATED.
 
     Returns:
         DiffractionReportData populated from the results.
@@ -173,6 +189,8 @@ def extract_report_data_from_owr(
             ``OrcFxAPI.Diffraction()``); see workspace-hub #2614 for why
             we defer the failure to call time instead of import time.
     """
+    if forward_speed is not None:
+        forward_speed = non_negative("forward speed (m/s)", forward_speed)
     api = _orcfxapi()
     if api is None:
         raise ModuleNotFoundError(
@@ -223,6 +241,7 @@ def extract_report_data_from_owr(
     encounter = getattr(d, "angularEncounterFrequencies", None)
     if encounter is None:
         encounter = hz_to_rad_per_s(freq_hz)
+    encounter = np.asarray(encounter, dtype=float)
     if len(encounter) != len(d.rollDampingPercentCritical):
         raise ValueError("Roll damping and encounter frequency grids differ in length")
     order = np.argsort(encounter)
@@ -249,15 +268,19 @@ def extract_report_data_from_owr(
     peak_period = float(periods_s[peak_idx[0]]) if np.max(roll_amp_deg) > 1e-10 else None
     # Forward speed makes the encounter frequency of the peak depend on the
     # heading relative to the velocity vector (OrcaWave theory, forward
-    # speed: omega_e = omega - k_h . U). The velocity direction is not read
-    # here, so the check is reported NOT_EVALUATED (NaN) whenever the
-    # encounter grid differs from the intrinsic grid.
+    # speed: omega_e = omega - k_h . U). Neither is read from the file, so
+    # the damping row of the peak is used only for a caller-stated zero
+    # speed whose encounter frequencies equal the intrinsic ones row by row.
+    # Equal sorted grids alone are not zero speed. Otherwise NaN, which the
+    # report shows as NOT_EVALUATED.
     zeta_at_peak = None
     if peak_period:
         zeta_at_peak = float("nan")
-        if (radiation_freq.shape == freq_rad_s.shape
-                and np.allclose(radiation_freq, freq_rad_s, rtol=1e-9, atol=0)):
-            zeta_at_peak = float(rdpc[peak_idx[0]])
+        intrinsic = hz_to_rad_per_s(freq_hz)
+        if (forward_speed == 0.0 and encounter.shape == intrinsic.shape
+                and np.allclose(encounter, intrinsic, rtol=1e-9, atol=0)):
+            by_intrinsic = np.asarray(d.rollDampingPercentCritical)[sort_idx, 0]
+            zeta_at_peak = float(by_intrinsic[peak_idx[0]])
 
     roll_damping = RollDampingData(
         frequencies_rad_s=radiation_freq.tolist(),
@@ -374,6 +397,7 @@ def build_report_data_from_solver_results(
     *,
     water_density: Optional[float] = None,
     gravity: Optional[float] = None,
+    forward_speed: Optional[float] = None,
 ) -> DiffractionReportData:
     """Build a DiffractionReportData from multi-solver results.
 
@@ -388,13 +412,17 @@ def build_report_data_from_solver_results(
         vessel_name: Override vessel name (falls back to first solver's).
         water_density: Input water density (kg/m3), passed to the .owr path.
         gravity: Input gravity (m/s2), passed to the .owr path.
+        forward_speed: Stated forward speed (m/s), passed to the .owr path.
 
     Returns:
         Populated DiffractionReportData.
     """
+    if forward_speed is not None:
+        forward_speed = non_negative("forward speed (m/s)", forward_speed)
     if owr_path is not None:
         data = extract_report_data_from_owr(
             Path(owr_path), water_density=water_density, gravity=gravity,
+            forward_speed=forward_speed,
         )
         data.solver_names = list(solver_results.keys())
         if vessel_name:

@@ -406,19 +406,21 @@ def test_us_unit_load_raos_refused(tmp_path):
         converter.convert_to_unified_schema(100, load_model=False)
 
 
-def test_si_named_vessel_load_raos_converted(tmp_path):
-    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import (
-        LOAD_RAO_ROTATION_UNIT, LOAD_RAO_TRANSLATION_UNIT, OrcaWaveConverter,
-    )
+@pytest.mark.parametrize("length_factor", [1.0, np.int32(1)])
+def test_named_vessel_type_refused_not_published(tmp_path, length_factor):
+    # The second reader's case: vessel 121 m, vessel type 100 m, R = 1.21.
+    # Froude scaling would give period 8 * 1.21**0.5 = 8.8 s and surge load
+    # 5 * 1.21**2 = 7.3205; the unscaled table gives 8 s and 5. Nothing is
+    # published until #9221 implements the scaling.
+    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import OrcaWaveConverter
 
     path = tmp_path / "test.sim"
     path.touch()
     converter = OrcaWaveConverter(path, vessel_name="V")
-    converter.vessel = _named_vessel({"LL": np.int32(1), "FF": 1.0, "MM": 1.0, "TT": 1.0})
-    results = converter.convert_to_unified_schema(100, load_model=False)
-    assert results.raos.surge.magnitude[0, 0] == pytest.approx(5)
-    assert results.raos.surge.unit == LOAD_RAO_TRANSLATION_UNIT
-    assert results.raos.roll.unit == LOAD_RAO_ROTATION_UNIT
+    converter.vessel = _named_vessel(
+        {"LL": length_factor, "FF": 1.0, "MM": 1.0, "TT": 1.0})
+    with pytest.raises(ValueError, match="named vessel type extraction is not supported"):
+        converter.convert_to_unified_schema(100, load_model=False)
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -1.0, True, np.bool_(True),

@@ -171,7 +171,7 @@ class OrcaWaveConverter:
         print(f"Extracting RAO data from vessel: {self.vessel.Name}")
 
         # Use data extractor utility
-        rao_data = extract_all_rao_data(self.vessel, self.model)
+        rao_data = extract_all_rao_data(self.vessel)
 
         nfreq = len(rao_data['frequencies'])
         nhead = len(rao_data['headings'])
@@ -194,7 +194,7 @@ class OrcaWaveConverter:
         print(f"Extracting added mass data from vessel")
 
         # Use data extractor utility
-        added_mass_data = extract_all_added_mass(self.vessel, self.model)
+        added_mass_data = extract_all_added_mass(self.vessel)
 
         print(f"[OK] Extracted added mass matrices: {len(added_mass_data['frequencies'])} frequencies")
 
@@ -210,7 +210,7 @@ class OrcaWaveConverter:
         print(f"Extracting damping data from vessel")
 
         # Use data extractor utility
-        damping_data = extract_all_damping(self.vessel, self.model)
+        damping_data = extract_all_damping(self.vessel)
 
         print(f"[OK] Extracted damping matrices: {len(damping_data['frequencies'])} frequencies")
 
