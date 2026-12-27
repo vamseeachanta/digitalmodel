@@ -250,7 +250,8 @@ class JumperInstallationSpec(BaseModel):
     configurations. Optional sub-blocks (``seabed``, ``metocean``,
     ``rigging``-style extras) vary between the MF-PLET and PLET-PLEM specs;
     extra/unmodeled keys (e.g. ``rigging``, ``buoyancy_modules``,
-    ``weight_check``) are ignored.
+    ``weight_check``) are ignored. The ``simulation`` block is kept, so model
+    north survives a YAML round trip.
 
     Example::
 
