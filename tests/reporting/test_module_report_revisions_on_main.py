@@ -12,7 +12,7 @@ only the package bytes are compared. When a change binds package bytes main
 does not hold yet, the test skips on that pull request and runs after merge.
 foam_system has its own test; tug joined in #8532. technical_safety and
 marine_engineering also keep their own tests; they are listed here too, so one
-test guards every repinned report.
+test guards seven reports.
 A manifest's sources_differing_from_baseline (#8978) is left out of the byte check.
 Kept out of the report tests because those files are bound sources.
 """
