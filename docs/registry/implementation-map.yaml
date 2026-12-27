@@ -3848,7 +3848,7 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: parametric/generate.py
-    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
+    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
     body_sha256: 1654565169ae3275ac50d253c5aba19c41bc6fe88e3a5482f14122c9847b6642
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
@@ -12811,7 +12811,7 @@ families:
     signals: *a84c9fb2c69
     relation: independent
     module: parametric/generate.py
-    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
+    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
     defects:
     - issue: 2107
       affected: not_checked
@@ -14636,7 +14636,7 @@ families:
       evidence: 'src/digitalmodel/motion_forecast/wave_forecast.py:L129-L205'
     delegates_to: &a3a9601836e
     - {path: &ad0007b5cf1 src/digitalmodel/motion_forecast/wave_source.py, symbol: jonswap_spectrum}
-    body_sha256: 4456f4ef4c892498c439b6d0d14615b4229ac7a35f704599f73e78385bcd8668
+    body_sha256: ed61b3af4e42ffa5fece699e7032096759489dfcbb81fa6f806d58b44dad4369
   - path: *ad0007b5cf1
     symbol: jonswap_spectrum
     line: 27
@@ -14665,7 +14665,7 @@ families:
       affected: not_checked
       evidence: 'src/digitalmodel/motion_forecast/wave_source.py:L90-L166'
     delegates_to: *a3a9601836e
-    body_sha256: 4f054419af3afd4d8de4bbb7da863e22094bf56340634e9da21d53cec9b3b1d1
+    body_sha256: 7b606fee040dd7d5a9a97f90806505eca9419c5b32d549ef998b4bd673e5d6fa
   - path: &aa3ae5a519c src/digitalmodel/orcaflex/environment.py
     symbol: WaveSpectrumParams.tz
     line: 141
@@ -14839,7 +14839,7 @@ families:
     signals: *ad5eef87bc0
     relation: independent
     module: parametric/generate.py
-    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
+    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
     defects:
     - issue: 2543
       affected: not_checked
@@ -14853,7 +14853,7 @@ families:
     signals: &a40fe61f800 [*a60e376e5f7]
     relation: independent
     module: parametric/generate.py
-    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
+    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
     defects:
     - issue: 2543
       affected: not_checked
@@ -18844,7 +18844,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: parametric/generate.py
-    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
+    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
     delegates_to: *a7bd168c4db
     body_sha256: 63d320708bd933421f321e0aa61bdf38c1352dec19c6ae515b24de96795624b2
   - path: *a065d851614
@@ -18855,7 +18855,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: parametric/generate.py
-    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
+    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
     body_sha256: 6b2763046e6a6cd7f5c92e06848c7246894a4614137ab002efd9f9869fd9257a
   - path: *a065d851614
     symbol: _span_rectification_utilisation
@@ -18865,7 +18865,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: parametric/generate.py
-    file_sha256: bc016def56cb09b61d143451354123449b7d82b885288fc92b2f56e82fbc0cf8
+    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
     body_sha256: df6315b418987d27e41c5b18744c5448971339c444126cc8743723f7a5ca00eb
   - path: &a3b64f2e118 src/digitalmodel/parametric/refresh.py
     symbol:
@@ -26801,7 +26801,7 @@ families:
     relation: independent
     module: orcawave/drift_forces.py
     file_sha256: e60ce09959f5d6453366177bae5b3f6d0512e9cece3d40a9e51ad9d30980fb71
-    body_sha256: d15def5d4cd236285867b8230c8707516de5ef226b71080120c0c1acfbfd66cb
+    body_sha256: 43878741ebe9e22514d9729bc0fb96954f1afb9b54404b29bfc0808deb1c4c0d
     signals: []
   - path: src/digitalmodel/orcawave/drift_forces.py
     symbol: newman_approximation
@@ -26966,7 +26966,7 @@ families:
     relation: independent
     module: orcawave/motion_statistics.py
     file_sha256: fc742284b8850550af8f7e84585a0496bb9a2596e3387b5879739d26eff42328
-    body_sha256: b81473ec7a67f6441a94a21e8e7e775c79893c98fff90b8cde3f13fec7f9f13c
+    body_sha256: b9b6c8724fbb02c70595c5641ef63c67cf367e38530860ad742565b7f6f9d7bf
     signals: []
   - path: src/digitalmodel/orcawave/motion_statistics.py
     symbol: rayleigh_exceedance
@@ -43008,27 +43008,6 @@ rejected_candidates:
 - path: src/digitalmodel/asset_integrity/pipeline_defect_screen_inputs.py
   symbol: validate
   line: 23
-  families:
-  - irregular-frequency-treatment
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/asset_integrity/pipeline_skill.py
-  symbol: _validate_finite
-  line: 281
-  families:
-  - irregular-frequency-treatment
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/asset_integrity/pipeline_skill.py
-  symbol: _validate_positive
-  line: 290
-  families:
-  - irregular-frequency-treatment
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/asset_integrity/pipeline_skill.py
-  symbol: _validate_non_negative
-  line: 296
   families:
   - irregular-frequency-treatment
   disposition: needs_review

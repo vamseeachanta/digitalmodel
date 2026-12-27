@@ -643,7 +643,7 @@ def _holdout_points(axes: list[Axis], *, cell_centres: bool = False) -> list[dic
                 mid = (a * b) ** 0.5 if ax.scale == "log" else (a + b) / 2.0
                 intervals.setdefault(ax.name, []).append((ax.name, i, mid))
                 entries.append({"point": {**base, **cat_part, ax.name: mid},
-                                "cat_key": cat_key, "intervals": [(ax.name, i)]})
+                                "cat_key": cat_key, "axis": ax.name, "interval": i})
         if cell_centres and len(intervals) > 1:
             for cell in itertools.product(*intervals.values()):
                 point = {**base, **cat_part, **{name: mid for name, _, mid in cell}}
@@ -786,7 +786,7 @@ def generate_atlas(
             sample["undefined"] = reason
         samples.append(sample)
         per_axis = local_error_map.setdefault(entry["cat_key"], {})
-        for name, i in entry["intervals"]:
+        for name, i in entry.get("intervals") or [(entry["axis"], entry["interval"])]:
             errors = per_axis.setdefault(name, [])
             if i == len(errors):  # axis midpoints precede cell centres
                 errors.append(rel)
@@ -815,7 +815,8 @@ def generate_atlas(
 
 def _refine_axis(axes: list[Axis], worst_point: dict[str, Any]):
     """Find the continuous axis whose worst-holdout value lies between knots and
-    return (axis_name, new_knot, new_axes) with that midpoint inserted. Cell centres can be off-knot on several axes."""
+    return (axis_name, new_knot, new_axes) with that midpoint inserted.
+    Cell centres can be off-knot on several axes."""
     import dataclasses
 
     for i, ax in enumerate(axes):

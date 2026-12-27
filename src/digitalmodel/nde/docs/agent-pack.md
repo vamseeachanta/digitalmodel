@@ -3,8 +3,8 @@
 | Header | Value |
 |---|---|
 | Package | `src/digitalmodel/nde` |
-| Code pin | Revision 3: `8a09b66fe02784410d9e5124ad3c51b662709323` (#6498 merge). Revision 4: the working tree of the follow-up to #6498. Revision 5: the working tree of #7997; locators are checked against the working tree by `check_pack` |
-| Revision / status | 5 / DRAFT; engineering qualification UNVERIFIED |
+| Code pin | Revision 3: `8a09b66fe02784410d9e5124ad3c51b662709323` (#6498 merge). Revision 4: the working tree of the follow-up to #6498. Revision 5: the working tree of #7997. Revision 6 covers `6ed7307d8`. Locators are checked against the working tree by `check_pack` |
+| Revision / status | 6 / DRAFT; engineering qualification UNVERIFIED |
 | Analysis family | EC (engineering calculation; proposed for these APIs) |
 
 Pinned knowledge for isolated sampled-pulse timing and the optional acoustic-scattering loader. Synthetic receiver traces test timing arithmetic; mocked dataset items establish wrapper behavior only. No ultrasonic inspection qualification or real dataset execution is claimed.
@@ -18,6 +18,7 @@ Pinned knowledge for isolated sampled-pulse timing and the optional acoustic-sca
 | 3 | 2026-12-23 | Issue #6284: loader uses the_well 1.2.0 keywords and dataset names and validates n_steps; loader locators refreshed to the working tree. |
 | 4 | 2026-12-24 | Follow-up to #6498 (after-merge read): n_steps also rejects numpy.timedelta64 (NaT read the whole split); backend-compatibility row and basic-variant description corrected; code pin and revision updated; loader locators refreshed. |
 | 5 | 2026-12-25 | Issue #7997 (module report): pulse_peak_time raises ValueError for an integer beyond the float range (was OverflowError) and TypeError for booleans and non-real samples (`[False, True]` had returned 1.0); pulse_timing locators refreshed. |
+| 6 | 2026-12-27 | Reject mappings and duration ticks in either pulse sequence. Count backend windows even when timesteps overlap. |
 
 ## 1. Purpose and scope
 
@@ -29,12 +30,12 @@ Locally defined public classes/functions/properties and literal `__all__` export
 
 | Public symbol | Inputs and defaults (omitted default means required) | Units and validation | Output contract | Code-pin evidence |
 |---|---|---|---|---|
-| `pulse_timing.pulse_peak_time` | `time_s: Sequence[float], pressure: Sequence[float]` | Seconds relative to caller emission reference; pressure in any consistent signed unit. Equal nonempty finite arrays; times strictly increasing; nonzero unique absolute maximum required, else ValueError (an integer beyond the float range included). Booleans and non-real samples raise TypeError. | float timestamp in seconds of unique absolute sample peak; sample resolution only | [src/digitalmodel/nde/pulse_timing.py:L29-L73] |
+| `pulse_timing.pulse_peak_time` | `time_s: Sequence[float], pressure: Sequence[float]` | Seconds relative to caller emission reference; pressure in any consistent signed unit. Equal nonempty finite arrays; times strictly increasing; nonzero unique absolute maximum required, else ValueError (an integer beyond the float range included). Mappings, duration ticks, booleans and non-real samples raise TypeError. | float timestamp in seconds of unique absolute sample peak; sample resolution only | [src/digitalmodel/nde/pulse_timing.py:L31-L77] |
 | `well_acoustic.__init__.AcousticScatteringLoader` | Re-export; defining-symbol contract in this table (constants below) | No extra validation/defaults/unit conversion | Same object as imported definition | [src/digitalmodel/nde/well_acoustic/__init__.py:L31-L35] |
 | `well_acoustic.__init__.WELL_AVAILABLE` | Re-export; defining-symbol contract in this table (constants below) | No extra validation/defaults/unit conversion | Same object as imported definition | [src/digitalmodel/nde/well_acoustic/__init__.py:L31-L35] |
 | `well_acoustic.__init__.THE_WELL_ATTRIBUTION` | Re-export; defining-symbol contract in this table (constants below) | No extra validation/defaults/unit conversion | Same object as imported definition | [src/digitalmodel/nde/well_acoustic/__init__.py:L31-L35] |
-| `well_acoustic.acoustic_scattering_loader.AcousticScatteringLoader` | `self, variant: str='basic'` | Variant string and requested item count, no physical units inferred. Constructor checks variant membership; stream_sample rejects non-integer n_steps (TypeError; bool, float, NaN and numpy.timedelta64 including NaT) and n_steps < 1 (ValueError), then checks dependency availability. | service instance; public operations listed separately below | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L83-L177] |
-| `well_acoustic.acoustic_scattering_loader.AcousticScatteringLoader.stream_sample` | `self, n_steps: int=10` | Variant string and requested item count, no physical units inferred. Constructor checks variant membership; stream_sample rejects non-integer n_steps (TypeError; bool, float, NaN and numpy.timedelta64 including NaT) and n_steps < 1 (ValueError), then checks dependency availability. | dict: frames list (unmodified backend items), variant, dataset_name, n_steps actual count, attribution; TypeError/ValueError on invalid n_steps; RuntimeError if unavailable | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L121-L177] |
+| `well_acoustic.acoustic_scattering_loader.AcousticScatteringLoader` | `self, variant: str='basic'` | Variant string and requested item count, no physical units inferred. Constructor checks variant membership; stream_sample rejects non-integer n_steps (TypeError; bool, float, NaN and numpy.timedelta64 including NaT) and n_steps < 1 (ValueError), then checks dependency availability. | service instance; public operations listed separately below | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L83-L179] |
+| `well_acoustic.acoustic_scattering_loader.AcousticScatteringLoader.stream_sample` | `self, n_steps: int=10` | Variant string and requested item count, no physical units inferred. Constructor checks variant membership; stream_sample rejects non-integer n_steps (TypeError; bool, float, NaN and numpy.timedelta64 including NaT) and n_steps < 1 (ValueError), then checks dependency availability. | dict: frames list (unmodified backend windows that can overlap), variant, dataset_name, n_steps actual count, attribution; TypeError/ValueError on invalid n_steps; RuntimeError if unavailable | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L121-L179] |
 | `well_acoustic.acoustic_scattering_loader.AcousticScatteringLoader.dataset_kwargs` | `self, split: str='train'` | Split string passed through unchecked. | dict: well_base_path (WELL_BASE_PATH), well_dataset_name (mapped variant), well_split_name; the keywords passed to WellDataset | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L113-L119] |
 
 | Constant or result field | Contract / default / units / validation | Evidence |
@@ -43,7 +44,7 @@ Locally defined public classes/functions/properties and literal `__all__` export
 | THE_WELL_ATTRIBUTION | String preserving The Well dataset attribution, CC BY 4.0 and the public source link; retained in returned sample. | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L57-L60] |
 | VARIANT_DATASET_MAP / VALID_VARIANTS | basic -> acoustic_scattering_discontinuous; maze -> acoustic_scattering_maze; inclusions -> acoustic_scattering_inclusions (all three in the_well 1.2.0 WELL_DATASETS); VALID_VARIANTS is a frozen set of keys. Mutable mapping has no runtime integrity check. | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L66-L72] |
 | WELL_BASE_PATH | `hf://datasets/polymathic-ai/`, the streaming base path from the upstream README. | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L75-L75] |
-| stream_sample result | frames is a list of backend iteration items, no shape/units/schema check; n_steps is actual list length, which can be below request on exhausted data. variant and dataset_name are strings, attribution is preserved. No receiver timestamp is inferred. | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L171-L177] |
+| stream_sample result | frames is a list of backend iteration items, no shape/units/schema check; n_steps is actual list length, which can be below request on exhausted data. variant and dataset_name are strings, attribution is preserved. No receiver timestamp is inferred. | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L173-L179] |
 
 The exported backend `WellDataset` name in the implementation module is an optional third-party alias (or None), not a locally defined class. No claim about its signature is made by the local function inventory.
 
@@ -65,8 +66,8 @@ This ledger records implementation values, not accepted engineering limits. The 
 
 | File | Literal and source line(s) | Status |
 |---|---|---|
-| `src/digitalmodel/nde/pulse_timing.py` | `0` [src/digitalmodel/nde/pulse_timing.py:L69-L69]; `1` [src/digitalmodel/nde/pulse_timing.py:L64-L64], [src/digitalmodel/nde/pulse_timing.py:L71-L71] | NOT_EVALUATED unless sourced above; implementation evidence only |
-| `src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py` | `10` [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L121-L121]; `1` (minimum n_steps) [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L154-L154] | NOT_EVALUATED unless sourced above; implementation evidence only |
+| `src/digitalmodel/nde/pulse_timing.py` | `0` [src/digitalmodel/nde/pulse_timing.py:L73-L73]; `1` [src/digitalmodel/nde/pulse_timing.py:L68-L68], [src/digitalmodel/nde/pulse_timing.py:L75-L75] | NOT_EVALUATED unless sourced above; implementation evidence only |
+| `src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py` | `10` [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L121-L121]; `1` (minimum n_steps) [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L156-L156] | NOT_EVALUATED unless sourced above; implementation evidence only |
 
 ## 4. Worked examples with independent expected values
 
@@ -96,11 +97,11 @@ Collection includes sections 4 and 5 through `tests/docs/test_production_nde_age
 
 | File and code-pin lines | Actual failure mode / implication | Follow-up |
 |---|---|---|
-| [src/digitalmodel/nde/pulse_timing.py:L29-L73] | Unique sampled peak need not be first arrival; caller must isolate and baseline-correct pulse. Negative origins and single samples are accepted. No speed/distance/schema is inferred. | Qualify receiver extraction, units, noise and pulse window independently. |
+| [src/digitalmodel/nde/pulse_timing.py:L31-L77] | Unique sampled peak need not be first arrival; caller must isolate and baseline-correct pulse. Negative origins and single samples are accepted. No speed/distance/schema is inferred. | Qualify receiver extraction, units, noise and pulse window independently. |
 | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L44-L50] | ImportError marks dependency unavailable; other import failures propagate. Successful import proves neither dataset availability nor compatible API. | Add separately scoped versioned integration evidence. |
 | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L66-L72] | Mapped names are checked against the_well 1.2.0 WELL_DATASETS only when that package is installed. | Re-check names on a backend upgrade. |
 | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L113-L119] | Keywords match the_well 1.2.0 WellDataset; the real-signature test skips when the package is absent. Dataset iteration items may be windows rather than individual frames. | Explicitly define item schema. |
-| [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L165-L169] | Exhaustion silently returns fewer items than requested. | Define truncation/exhaustion semantics. |
+| [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L167-L171] | Exhaustion silently returns fewer items than requested. | Define truncation/exhaustion semantics. |
 
 ## 7. Ownership and review
 
