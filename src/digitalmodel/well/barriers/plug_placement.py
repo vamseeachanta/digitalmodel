@@ -68,9 +68,10 @@ class PlugRule:
         python_int = isinstance(n, int) and not isinstance(n, bool)
         if not (numpy_int or python_int) or n <= 0:
             raise ValueError("required_barriers must be a positive integer")
-        positive("min_plug_length_md_m", self.min_plug_length_md_m)
-        positive("min_above_reference_md_m", self.min_above_reference_md_m)
-        non_negative("min_below_reference_md_m", self.min_below_reference_md_m)
+        for field in ("min_plug_length_md_m", "min_above_reference_md_m"):
+            object.__setattr__(self, field, positive(field, getattr(self, field)))
+        below = non_negative("min_below_reference_md_m", self.min_below_reference_md_m)
+        object.__setattr__(self, "min_below_reference_md_m", below)
         _text("basis", self.basis)
 
 
@@ -86,7 +87,8 @@ class PlugZone:
         _text("zone_id", self.zone_id)
         if not isinstance(self.kind, str) or self.kind not in ZONE_KINDS:
             raise ValueError(f"kind must be one of {ZONE_KINDS}")
-        non_negative("reference_md_m", self.reference_md_m)
+        ref = non_negative("reference_md_m", self.reference_md_m)
+        object.__setattr__(self, "reference_md_m", ref)
 
 
 @dataclass(frozen=True)
