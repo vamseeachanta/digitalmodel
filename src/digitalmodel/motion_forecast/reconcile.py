@@ -9,6 +9,7 @@ onto the measured timestamps before any metric is taken. Metrics only — the
 from __future__ import annotations
 
 from dataclasses import dataclass
+from numbers import Integral
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -41,6 +42,13 @@ def _resample(forecast, t_query: np.ndarray) -> Dict[str, np.ndarray]:
             for d in DOF_NAMES}
 
 
+def _min_samples(value) -> int:
+    """Refuse a sample count that is not an integer >= 1 (#7107 F22)."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral) or value < 1:
+        raise ValueError(f"min_overlap_samples must be an integer >= 1, got {value!r}")
+    return int(value)
+
+
 def seam_offset(measured: MeasuredMotion, forecast) -> Dict[str, float]:
     """Per-DOF ``measured(now) - forecast(now)`` at the measured "now".
 
@@ -68,7 +76,10 @@ def overlap_residuals(
     query times ``tq`` and, per DOF, the aligned ``(m, fc, m - fc)`` arrays.
     Raises on no overlap or fewer than ``min_overlap_samples``. This is the
     primitive the #1360 skill layer pools across records.
+    ``min_overlap_samples`` shall be an integer >= 1; anything else raises
+    ValueError.
     """
+    min_overlap_samples = _min_samples(min_overlap_samples)
     mt = measured.t
     lo = max(mt[0], forecast.t[0])
     hi = min(mt[-1], forecast.t[-1])
