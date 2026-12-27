@@ -67,15 +67,16 @@ def current_load(vessel: VesselProperties, profile: Callable[[float], float],
     _positive(length=vessel.length_overall, beam=vessel.beam, draft=vessel.draft,
               water_density=water_density)
     factor = shallow_drag_factor(water_depth, vessel.draft)
-    declared = profile_depth if profile_depth is not None else declared_profile_depth(profile)
-    if declared is None:
+    depths = (profile_depth, declared_profile_depth(profile))
+    if depths == (None, None):
         warnings.warn(
             "current_load: the profile does not declare its flow depth, so it is "
             f"not checked against water_depth {water_depth} m; pass profile_depth",
             UserWarning, stacklevel=2,
         )
-    elif not math.isclose(declared, water_depth,
-                                                 rel_tol=1e-9, abs_tol=0.0):
+    for declared in depths:
+        if declared is None or math.isclose(declared, water_depth, rel_tol=1e-9):
+            continue
         raise ValueError(
             f"profile depth {declared} m differs from water_depth {water_depth} m; "
             "the draft heights and the slot factor would use different depths"
