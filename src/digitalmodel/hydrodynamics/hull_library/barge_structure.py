@@ -130,13 +130,22 @@ class BargeInput:
     deck_load_kpa: float | None = None
 
     def validate(self):
-        """Check the inputs; NumPy scalars (int32, float64) are accepted, bool, NaN and inf are not."""
+        """Check the inputs with digitalmodel.common.validate.
+
+        Accepted: real finite positive dimensions (Python or NumPy int/float, e.g. int32), a
+        non-negative whole bulkhead count, a grade in GRADES, and a finite positive deck load or
+        None. Refused with ValueError (as on main): bool, NumPy bool, NaN, inf, None, masked,
+        complex, timedelta, datetime and text values.
+        """
+        try:
+            self._validate()
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+    def _validate(self):
         for name in ("length_m", "beam_m", "depth_m", "draft_m", "frame_spacing_m",
                      "longitudinal_spacing_mm"):
-            value = getattr(self, name)
-            if (not isinstance(value, numbers.Real) or isinstance(value, bool)
-                    or not math.isfinite(value) or value <= 0):
-                raise ValueError(f"{name} must be a finite positive number")
+            validate.positive(name, getattr(self, name))
         if self.draft_m >= self.depth_m:
             raise ValueError("draft_m must be less than depth_m")
         if not 30.0 <= RULE_LENGTH_FACTOR * self.length_m <= 150.0:
@@ -144,14 +153,14 @@ class BargeInput:
         if not isinstance(self.grade, str) or self.grade not in GRADES:
             raise ValueError(f"grade must be one of {sorted(GRADES)}")
         n_lb = self.n_long_bulkheads
-        if not isinstance(n_lb, numbers.Integral) or isinstance(n_lb, bool) or n_lb < 0:
+        validate.non_negative("n_long_bulkheads", n_lb)
+        if not isinstance(n_lb, numbers.Integral):
             raise ValueError("n_long_bulkheads must be a non-negative integer")
         if self.frame_spacing_m * 1000 <= self.longitudinal_spacing_mm:
             raise ValueError("frame_spacing_m must exceed the longitudinal spacing")
         load = self.deck_load_kpa
-        if load is not None and (not isinstance(load, numbers.Real) or isinstance(load, bool)
-                                 or not math.isfinite(load) or load <= 0):
-            raise ValueError("deck_load_kpa must be a finite positive number when given")
+        if load is not None:
+            validate.positive("deck_load_kpa", load)
 
     def cleaned(self):
         """Validated copy with plain Python float and int fields (JSON-safe)."""
@@ -604,25 +613,43 @@ def estimate(inp: BargeInput) -> StructureEstimate:
         "collision_bulkhead": ((B * D * t["collision_bulkhead"]
                                 + n_bottom * D * a("collision_bulkhead_stiffener")) * rho, D / 2),
     }
-    # ABS 2021 3-2-4/3.15. One aligned bar per crossing on slender webs.
-    # Assume full web depth and 100 x 10 mm flat stock for mass only.
+    # ABS 2021 3-2-4/3.15. Depth/thickness > 80: one aligned bar per crossing. Depth/thickness
+    # > 200: also one bar parallel to the flange at 25 % of the web depth from the flange, counted
+    # as one piece per bay of each web (span B / (n + 1) for bottom and deck, D for side and
+    # longitudinal-bulkhead webs). 100 x 10 mm flat stock assumed for mass only.
     web_bars = 0
     aligned = {}
     bar_mass = bar_moment = 0.0
-    for name, crossings in (("bottom_transverse", n_bottom), ("deck_transverse", n_deck),
-                            ("side_transverse", 2 * n_side),
-                            ("long_bulkhead_web", inp.n_long_bulkheads * n_lbhd_stiff)):
-        if not crossings:
+    n_bays = inp.n_long_bulkheads + 1
+    for name, crossings, pieces, span in (
+            ("bottom_transverse", n_bottom, n_bays, B / n_bays),
+            ("deck_transverse", n_deck, n_bays, B / n_bays),
+            ("side_transverse", 2 * n_side, 2, D),
+            ("long_bulkhead_web", inp.n_long_bulkheads * n_lbhd_stiff, inp.n_long_bulkheads, D)):
+        if not pieces or name not in geometry:
             continue
         depth, tw, _, _ = geometry[name][1]
-        if depth > 80 * tw:
+        entry = {}
+        if crossings and depth > 80 * tw:
             count = crossings * n_rings
             mass = count * depth / 1000 * 0.100 * 0.010 * rho
             z = {"bottom_transverse": depth / 2000, "deck_transverse": D - depth / 2000}.get(name, D / 2)
             bar_mass += mass
             bar_moment += mass * z
             web_bars += count
-            aligned[name] = {"count": count, "section_mm": [100, 10], "length_mm": depth}
+            entry.update(count=count, section_mm=[100, 10], length_mm=depth)
+        if depth > 200 * tw:
+            count = pieces * n_rings
+            mass = count * span * 0.100 * 0.010 * rho
+            # Flange at the inner edge of the web: 75 % of the depth from the plating.
+            z = {"bottom_transverse": 0.75 * depth / 1000,
+                 "deck_transverse": D - 0.75 * depth / 1000}.get(name, D / 2)
+            bar_mass += mass
+            bar_moment += mass * z
+            web_bars += count
+            entry["flange_parallel"] = {"count": count, "section_mm": [100, 10], "length_mm": span * 1000}
+        if entry:
+            aligned[name] = entry
     if web_bars:
         items["web_stiffeners"] = (bar_mass, bar_moment / bar_mass)
     structural = sum(w for w, _ in items.values())
@@ -655,9 +682,11 @@ def estimate(inp: BargeInput) -> StructureEstimate:
         parts["web_stiffeners_by_member"] = aligned
         parts["web_stiffeners"] = web_bars
         parts["total"] += web_bars
-        parts["counting_rule"] += "; one aligned stiffener per crossing for web depth/thickness > 80"
+        parts["counting_rule"] += ("; one aligned stiffener per crossing for web depth/thickness > 80 and one "
+                                   "flange-parallel stiffener per bay of web for depth/thickness > 200")
         assumptions["web_stiffeners"] = (
-            "3-2-4/3.15 alignment. Full-depth 100 x 10 mm flat bars assumed for weight. "
+            "3-2-4/3.15. Full-depth aligned bars and, above depth/thickness 200, one bay-length bar "
+            "parallel to the flange; 100 x 10 mm flat bars assumed for weight. "
             "Stiffener section adequacy is not established."
         )
     warnings = []

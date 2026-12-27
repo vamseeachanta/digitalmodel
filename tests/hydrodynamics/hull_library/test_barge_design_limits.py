@@ -118,3 +118,38 @@ def test_class_iv_sheer_strake_over_15_mm():
     assert any("sheer strake" in w and "class IV" in w and "grade B" in w for w in est.warnings)
     # Higher strength: the AH36 sides are 14.5 mm, at or below the 15 mm band edge.
     assert bs.estimate(bs.BargeInput(110, 24, 7, 5, grade="AH36")).warnings == []
+
+
+def test_web_flange_parallel_stiffener():
+    # ABS Steel Barges 2021, 3-2-4/3.15: depth/thickness 2375/11.5 = 206.5 > 200, so one
+    # stiffener parallel to the flange per ring is added to the 24 x 24 aligned bars.
+    est = bs.estimate(bs.BargeInput(70, 19, 5, 3, n_long_bulkheads=0,
+                                    longitudinal_spacing_mm=760))
+    bottom = est.part_count["web_stiffeners_by_member"]["bottom_transverse"]
+    assert bottom["length_mm"] == 2375 and bottom["count"] == 24 * 24
+    assert bottom["flange_parallel"] == {"count": 24, "section_mm": [100, 10], "length_mm": 19000.0}
+    assert "flange_parallel" not in est.part_count["web_stiffeners_by_member"]["deck_transverse"]
+    assert est.part_count["web_stiffeners"] == 1176
+    assert est.part_count["total"] == 2160
+    # 576 x 2.375 m + 576 x 1.225 m + 24 x 19 m of 100 x 10 mm flat bar at 7.85 t/m3.
+    assert est.weights_t["web_stiffeners"] == round((576 * 2.375 + 576 * 1.225 + 24 * 19) * 0.001 * 7.85, 2)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("length_m", np.timedelta64(70, "D")), ("length_m", True), ("length_m", np.bool_(True)),
+    ("length_m", None), ("length_m", np.nan), ("length_m", 70 + 0j), ("length_m", "70"),
+    ("length_m", np.ma.masked), ("length_m", np.datetime64("2026")),
+    ("n_long_bulkheads", np.timedelta64(1)), ("n_long_bulkheads", np.bool_(True)),
+    ("n_long_bulkheads", 1.0), ("n_long_bulkheads", np.nan), ("deck_load_kpa", np.nan),
+])
+def test_barge_input_refuses(field, value):
+    args = dict(length_m=70, beam_m=19, depth_m=5, draft_m=3)
+    args[field] = value
+    with pytest.raises(ValueError):
+        bs.estimate(bs.BargeInput(**args))
+
+
+def test_barge_input_numpy_integers():
+    est = bs.estimate(bs.BargeInput(np.int32(70), np.int64(19), np.float32(5), np.int32(3),
+                                    n_long_bulkheads=np.int32(0), longitudinal_spacing_mm=np.int32(760)))
+    assert est.part_count["total"] == 2160 and est.inputs["n_long_bulkheads"] == 0
