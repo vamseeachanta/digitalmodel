@@ -5,6 +5,7 @@ import json
 import math
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from types import SimpleNamespace
 
 import geopandas as gpd
@@ -163,6 +164,21 @@ def test_failed_package_write_keeps_previous_project(tmp_path, monkeypatch):
     assert {path: path.read_bytes() for path in tmp_path.iterdir()} == before
 
 
+def test_failed_xml_write_keeps_previous_project(tmp_path, monkeypatch):
+    project = QGISExporter.write_project(wells(), tmp_path / "points.qgs")
+    before = {path: path.read_bytes() for path in tmp_path.iterdir()}
+
+    def fail_after_truncation(path, text, **kwargs):
+        with path.open("w", encoding="utf-8") as stream:
+            stream.write("partial")
+            raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "write_text", fail_after_truncation)
+    with pytest.raises(OSError, match="disk full"):
+        QGISExporter.write_project(wells(longitude=[-80, -79]), project)
+    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+
 @pytest.mark.parametrize("column", ["longitude", "latitude"])
 def test_export_coordinate_domain(tmp_path, column):
     for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.inf, 1j,
@@ -176,7 +192,46 @@ def test_export_coordinate_domain(tmp_path, column):
             QGISExporter.write_project(layer, tmp_path / "bad.qgs")
         with pytest.raises((TypeError, ValueError), match=column):
             QGISExporter.generate_project(layer)
+        with pytest.raises((TypeError, ValueError), match=column):
+            GeoJSONHandler.dataframe_to_features(layer.data)
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("duplicate", ["longitude", "latitude", "depth"])
+def test_geojson_duplicate_columns_keep_destination(tmp_path, duplicate):
+    path = tmp_path / "wells.geojson"
+    GeoJSONHandler.write(wells().to_geojson(), path)
+    before = path.read_bytes()
+    data = pd.DataFrame({"longitude": [-90], "latitude": [28], "depth": [40]})
+    data.insert(3, duplicate, [150 if duplicate == "depth" else -80], allow_duplicates=True)
+    with pytest.raises(ValueError, match="duplicate"):
+        features = GeoJSONHandler.dataframe_to_features(data)
+        GeoJSONHandler.write(GeoJSONHandler.create_feature_collection(features), path)
+    assert path.read_bytes() == before
+
+
+def test_geojson_requires_distinct_axes_and_string_keys():
+    data = wells().data
+    with pytest.raises(ValueError, match="distinct"):
+        GeoJSONHandler.dataframe_to_features(data, lat_col="longitude")
+    data[1], data["1"] = 40, 150
+    with pytest.raises(ValueError, match="string"):
+        GeoJSONHandler.dataframe_to_features(data)
+
+
+@pytest.mark.parametrize("column", ["x", "y"])
+def test_geojson_custom_axes(tmp_path, column):
+    data = pd.DataFrame({"x": [-180, 180], "y": [-90, 90]}, dtype=np.int32)
+    data["depth"] = np.nan
+    features = GeoJSONHandler.dataframe_to_features(data, "x", "y")
+    collection = GeoJSONHandler.create_feature_collection(features)
+    path = GeoJSONHandler.write(collection, tmp_path / "wells.geojson")
+    saved = GeoJSONHandler.read(path)["features"]
+    assert [f["geometry"]["coordinates"] for f in saved] == [[-180, -90], [180, 90]]
+    assert [f["properties"] for f in saved] == [{"depth": None}, {"depth": None}]
+    data[column] = np.nan
+    with pytest.raises(ValueError, match=column):
+        GeoJSONHandler.dataframe_to_features(data, "x", "y")
 
 
 def test_geojson_blank_depth(tmp_path):

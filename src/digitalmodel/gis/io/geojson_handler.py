@@ -12,6 +12,7 @@ from tempfile import NamedTemporaryFile
 
 import pandas as pd
 
+from digitalmodel.common.validate import in_range
 from digitalmodel.gis.io._properties import _properties
 
 logger = logging.getLogger(__name__)
@@ -139,15 +140,23 @@ class GeoJSONHandler:
         latitude columns used for the geometry.
 
         Args:
-            df: Source DataFrame.
-            lon_col: Column name for longitude values.
-            lat_col: Column name for latitude values.
+            df: DataFrame with unique string column names and distinct axes.
+                Missing scalar attributes are written as JSON null.
+            lon_col: Finite real longitude in [-180, 180] degrees.
+            lat_col: Finite real latitude in [-90, 90] degrees.
             properties_cols: Column names to include as feature properties.
                 If None, all columns except lon_col and lat_col are included.
 
         Returns:
             List of GeoJSON Feature dicts.
         """
+        # A records dictionary silently keeps only the last duplicate field.
+        if not df.columns.is_unique:
+            raise ValueError("GeoJSON cannot represent duplicate column names")
+        if not all(isinstance(col, str) for col in df.columns):
+            raise ValueError("GeoJSON column names must be strings")
+        if lon_col == lat_col:
+            raise ValueError("longitude and latitude must use distinct columns")
         if properties_cols is None:
             properties_cols = [
                 col for col in df.columns if col not in (lon_col, lat_col)
@@ -157,8 +166,8 @@ class GeoJSONHandler:
         for row in df.to_dict(orient="records"):
             properties = {col: row[col] for col in properties_cols}
             feature = GeoJSONHandler.create_point_feature(
-                longitude=row[lon_col],
-                latitude=row[lat_col],
+                longitude=in_range(lon_col, row[lon_col], -180, 180),
+                latitude=in_range(lat_col, row[lat_col], -90, 90),
                 properties=properties,
             )
             features.append(feature)

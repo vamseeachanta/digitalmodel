@@ -268,7 +268,8 @@ class QGISExporter:
             WGS84 points with finite longitude in [-180, 180] and latitude
             in [-90, 90] degrees. Empty layers retain their attribute columns.
             Reserved and repeated attribute names are prefixed as in
-            ``generate_project``. A failed write removes the new GeoPackage.
+            ``generate_project``. A failed write preserves the previous project
+            and removes the new GeoPackage and temporary XML.
         filepath:
             Destination file path (should end in ``.qgs``).
 
@@ -283,6 +284,7 @@ class QGISExporter:
 
         # A unique sibling keeps an earlier project's data intact on failure.
         package = filepath.with_name(f"wells-{uuid.uuid4().hex}.gpkg")
+        temporary = package.with_suffix(".qgs.tmp")
         source = f"./{package.name}|layername=wells"
         project = cls.generate_project(layer, datasource=source)
         # Build points only from the checked axes. GeoPandas.from_features
@@ -292,10 +294,13 @@ class QGISExporter:
         frame = gpd.GeoDataFrame(attributes, geometry=points, crs="EPSG:4326")
         try:
             frame.to_file(package, driver="GPKG", layer="wells", index=False, geometry_type="Point")
-            filepath.write_text(project, encoding="utf-8")
+            temporary.write_text(project, encoding="utf-8")
+            temporary.replace(filepath)
         except Exception:
             package.unlink(missing_ok=True)
             raise
+        finally:
+            temporary.unlink(missing_ok=True)
         return filepath.resolve()
 
     # ------------------------------------------------------------------
