@@ -164,13 +164,25 @@ CHANGES = [{
 }, {
     "revision": "N", "date": "2026-12-28",
     "change": (
+        "Work irf by hand. A flat heave RAO of 0.5 m/m up to omega_max 6 rad/s has "
+        "h(tau) = 0.5 sin(6 tau) / (pi tau): h(0) = 3 / pi = 0.954930 and h(1 s) = "
+        "-0.044470 per second. A 0.5 m, 10 s wave convolved with it gives 0.25 m at "
+        "60 s, within 0.15 % of a |H|. A lightly damped resonance (zeta 0.01 at "
+        "0.8 rad/s) is refused at tau_max 60 s. One fix: reconstruct_motion and "
+        "reconstruct_motion_irf summed a DOF listed twice into one key, so "
+        "dofs=('heave', 'heave') gave 0.5 m against 0.25 m; a repeated DOF is now "
+        "refused (F25)."
+    ),
+}, {
+    "revision": "O", "date": "2026-12-28",
+    "change": (
         "Bound the upstream horizon by the fastest significant group. Preserve "
         "uniform spreading at 180 degrees and reject zero-energy bands for positive Hs."
     ),
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
-    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "top_tension.py", "measured.py", "measured_source.py", "reference_compare.py", "recalibrate.py", "criteria_defaults.yml",
+    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "top_tension.py", "irf.py", "measured.py", "measured_source.py", "reference_compare.py", "recalibrate.py", "criteria_defaults.yml",
     "docs/agent-pack.md")] + [
     "tests/motion_forecast/test_skill.py",
     "tests/motion_forecast/test_feedback.py",
@@ -187,6 +199,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "src/digitalmodel/common/validate.py",
     "tests/motion_forecast/test_criteria.py",
     "tests/motion_forecast/test_top_tension.py",
+    "tests/motion_forecast/test_duplicate_dofs_7107.py",
     FIXTURE,
     "scripts/reports/build_motion_forecast_module_report.py",
     "tests/reporting/test_motion_forecast_module_report.py",
@@ -311,6 +324,7 @@ def calculate():
         "recalibrate": calculate_recalibrate(),
         "reconcile": calculate_reconcile(),
         "top_tension": calculate_top_tension(),
+        "irf": calculate_irf(),
     }
 
 
@@ -355,6 +369,52 @@ def calculate_top_tension():
         "still_water": screen(dynamic_tension(heave(0.0, 1.0, 20.0, 0.1), line)),
         "steady_r_0_5": screen(dynamic_tension(heave(1.0, 1.0, 300.0, 0.05), line), 150.0),
         "resonant_2_m": screen(dynamic_tension(heave(2.0, 2.0, 60.0, 0.05), line)),
+    }
+
+
+def calculate_irf():
+    """irf: flat-RAO impulse response, one convolved wave and a refusal [N]."""
+    import numpy as np
+
+    from digitalmodel.motion_forecast import WaveComponent, WaveForecast
+    from digitalmodel.motion_forecast.irf import motion_irf, reconstruct_motion_irf
+    from digitalmodel.motion_forecast.rao_adapter import AnalyticRAO
+
+    flat = AnalyticRAO({"heave": lambda omega, heading: 0.5})
+    tau, h = motion_irf(flat, "heave", tau_max=60.0, dtau=0.2)
+
+    def at(seconds):
+        return float(h[int(np.argmin(np.abs(tau - seconds)))])
+
+    def forecast(omega):
+        return WaveForecast([WaveComponent(omega, 0.5, 0.0, 0.0)], horizon=200.0,
+                            phase_reference_location=(0.0, 0.0))
+
+    motion = reconstruct_motion_irf(forecast(2.0 * math.pi / 10.0), flat, dt=0.2, tau_max=60.0)
+    resonant = AnalyticRAO({"heave": lambda omega, heading: 1.0 / complex(
+        1.0 - (omega / 0.8) ** 2, 2.0 * 0.01 * omega / 0.8)})
+    try:
+        reconstruct_motion_irf(forecast(0.8), resonant, dt=0.2, tau_max=60.0)
+        refusal = "accepted"
+    except ValueError as exc:
+        refusal = str(exc).split(" (error")[0]
+    try:
+        reconstruct_motion_irf(forecast(2.0 * math.pi / 10.0), flat, dt=0.2, tau_max=60.0,
+                               dofs=("heave", "heave"))
+        repeated = "accepted"
+    except ValueError as exc:
+        repeated = f"ValueError: {exc}"
+    x = motion.dof["heave"]
+    return {
+        "h_0_per_s": float(f"{at(0.0):.12g}"),
+        "h_1_s_per_s": float(f"{at(1.0):.12g}"),
+        "first_time_s": float(motion.t[0]),
+        "heave_at_60_s_m": float(f"{x[0]:.10g}"),
+        "heave_peak_m": float(f"{np.max(np.abs(x)):.10g}"),
+        "transfer_error": float(f"{motion.metadata['transfer_error']:.6g}"),
+        "n_samples": int(len(x)),
+        "resonance_refusal": refusal,
+        "f25_repeated_dof_refusal": repeated,
     }
 
 
@@ -758,6 +818,7 @@ def render(data):
     rr = data["reconcile"]
     ms = rr["measured_status"]
     tt = data["top_tension"]
+    ir = data["irf"]
     loop_rows = "".join(
         f"<tr><td>{esc(label)}</td><td>{lp[key]['operable_fraction']:.3f}</td>"
         f"<td>{lp[key]['waiting_on_weather_fraction']:.3f}</td><td>{lp[key]['longest_operable_run']}</td>"
@@ -780,7 +841,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>cummins</code>, <code>irf</code>, <code>top_tension</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>top_tension</code> (section 5.10, revision M) and <code>irf</code> (section 5.11, revision N) are worked by hand; <code>cummins</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -831,6 +892,8 @@ nav a {{ margin-right: 1em; }}
 <h3>5.10 Lumped dynamic top tension: top_tension</h3>
 <p>Revision M covers <code>LumpedLine</code>, the two transmissibilities and <code>dynamic_tension</code>: a payload mass on the line stiffness k = EA/L, base-excited by the vertical motion at the deployment point, integrated by Newmark-beta (beta 1/4, gamma 1/2) with T = T<sub>static</sub> + k(z &minus; x) + c(z&#x27; &minus; x&#x27;) [S]. All inputs are assumed. A 9000 kg payload with 1000 kg added mass on EA = 4 &times; 10<sup>6</sup> N over 100 m and zeta 0.05 gives k = {tt['k_N_per_m']:.0f} N/m, wn = sqrt(40 000 / 10 000) = {tt['wn_rad_s']:.6f} rad/s and c = 2 &times; 0.05 &times; sqrt(4 &times; 10<sup>8</sup>) = {tt['c_Ns_per_m']:.3f} N s/m [H, T]. The base-excited transmissibility |X/Z| = sqrt((1 + (2 zeta r)<sup>2</sup>) / ((1 &minus; r<sup>2</sup>)<sup>2</sup> + (2 zeta r)<sup>2</sup>)) is sqrt(1.0025 / 0.565) = {tt['displacement_transmissibility_r_0_5']:.6f} at omega 1 rad/s (r = 0.5) and sqrt(101) = {tt['displacement_transmissibility_r_1']:.6f} at resonance; the force per metre of base heave, m omega<sup>2</sup> |X/Z|, is {tt['force_transmissibility_r_0_5_N_per_m']:.3f} and {tt['force_transmissibility_r_1_N_per_m']:.3f} N/m [H, T].</p>
 <p>In the time domain a still record keeps T = {tt['still_water']['min_tension_N']:.3f} N with DAF {tt['still_water']['daf']:.6f}. A heave of 1 m at 1 rad/s over 300 s gives a steady tension amplitude of {tt['steady_r_0_5']['tension_amplitude_N']:.3f} N after 150 s, within 0.06 % of the hand value 13 320.421 N; its DAF of {tt['steady_r_0_5']['daf']:.6f} includes the start-up transient, against 1 + 13 320.421 / 50 000 = 1.266 in the steady state. A heave of 2 m at resonance gives a minimum tension of {tt['resonant_2_m']['min_tension_N']:.3f} N, so the line goes slack (snatch = {tt['resonant_2_m']['snatch']}) and the DAF is flagged not valid, as the module states: past first slack the linear model does not apply [S, T]. No defect is found. The snatch load itself, distributed line dynamics and the quadratic drag behind zeta are NOT_EVALUATED.</p>
+<h3>5.11 Time-domain impulse response: irf</h3>
+<p>Revision N covers <code>motion_irf</code> and <code>reconstruct_motion_irf</code>: h(tau) = (1/pi) &int;<sub>0</sub><sup>omega_max</sup> Re[H(omega) e<sup>i omega tau</sup>] d omega by the trapezoid rule, then x(t) = &int; h(tau) eta(t &minus; tau) d tau, issued only where the whole &plusmn;tau_max window lies inside the predictable zone [S]. All inputs are assumed. For a flat heave RAO H = 0.5 m/m up to omega_max = 6 rad/s the integral is 0.5 sin(6 tau) / (pi tau), so h(0) = 3 / pi = 0.954930 and h(1 s) = 0.5 sin 6 / pi = &minus;0.044470 per second; the API gives {ir['h_0_per_s']:.6f} and {ir['h_1_s_per_s']:.6f} [H, T]. A 0.5 m wave of 10 s period convolved over tau_max = 60 s at dt = 0.2 s starts at t = {ir['first_time_s']:.1f} s, six periods in, where a |H| cos(omega t) = 0.25 m; the API gives {ir['heave_at_60_s_m']:.6f} m, peak {ir['heave_peak_m']:.6f} m over {ir['n_samples']} samples, and a discrete-transfer error of {ir['transfer_error']:.6f} of max|H| against the 0.01 tolerance [H, T]. A lightly damped resonance, H = 1 / (1 &minus; (omega/0.8)<sup>2</sup> + 0.02 i omega/0.8), has not decayed within 60 s (e<sup>&minus;0.008 &times; 60</sup> = 0.62), and the call is refused: &quot;{esc(ir['resonance_refusal'])}&quot; [T]. F25 is fixed (section 8). The windowed sinc ripple near omega_max, other window and step choices, and the Cummins radiation-memory path in <code>cummins</code> are NOT_EVALUATED.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. Revision J: <code>tests/motion_forecast/test_reconcile_inputs_7107.py</code> holds the reconcile hand cases and the F22 refusals; it failed on the unfixed code (8 failed, 6 passed). The report test repeats the seam offset, both biases and both RMSE values from the equations; it failed on the revision I builder (4 failed, 18 passed) [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -865,6 +928,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F24, open (revision L).</b> <code>measured_status</code> sets the state from the latest sample alone, so a dropout earlier in the record leaves it GO, while <code>rolling_decision</code> gives NO-GO for a non-finite value anywhere in the forecast. Whether a measured dropout before now blocks an operation is a method decision; no source for either rule is cited in the module [S].</li>
 <li><b>F23, fixed (revision K).</b> A NaN measured or forecast sample in the overlap gave NaN RMSE and bias from <code>overlap_error</code> without a warning. Such a sample is now dropped from its DOF, as <code>aggregate_skill</code> drops dropouts (F9), and counted in <code>dropped_samples</code>; a DOF with fewer than <code>min_overlap_samples</code> finite pairs gets None RMSE, bias and correlation. With the heave sample at 5 s lost, the heave bias is 33 / 6 = 5.5 m (API {rr['heave_dropout_at_5_s']['bias']:.6f} m) and the RMSE &radic;(209.5 / 6) = 5.909033 m (API {rr['heave_dropout_at_5_s']['rmse']:.6f} m), with {rr['heave_dropout_at_5_s']['dropped_samples']} sample dropped [H, T].</li>
 <li><b>F21, fixed (revision I).</b> <code>fit_correction</code> and <code>holdout_report</code> pooled the finite overlap pairs of each DOF but did not check that any were left. With every sample a dropout, the gain, bias and RMSE were NaN with only a NumPy warning. The DOF is now refused by name [T].</li>
+<li><b>F25, fixed (revision N).</b> <code>reconstruct_motion</code> and <code>reconstruct_motion_irf</code> summed each listed DOF into one output key, so <code>dofs=("heave", "heave")</code> returned twice the heave: 0.5 m for the 0.25 m case of section 5.11. A repeated DOF is now refused: <code>{esc(ir['f25_repeated_dof_refusal'])}</code> [S, T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -943,6 +1007,11 @@ Revision M works `top_tension` by hand: m 10 000 kg on k 40 000 N/m with zeta
 0.05 gives wn 2 rad/s, transmissibility sqrt(101) at resonance and a steady
 tension amplitude of 13 320 N per metre of heave at 1 rad/s. A 2 m heave at
 resonance goes slack and the DAF is flagged not valid. No defect is found.
+
+Revision N works `irf` by hand: a flat 0.5 m/m heave RAO to 6 rad/s has
+h(0) = 3 / pi per second, and a 0.5 m, 10 s wave gives 0.25 m at 60 s. A
+lightly damped resonance is refused at tau_max 60 s. F25 is fixed: a DOF
+listed twice was summed twice and is now refused.
 
 Rebuild from the repository root:
 

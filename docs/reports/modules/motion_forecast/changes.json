@@ -65,8 +65,13 @@
     "revision": "M"
   },
   {
-    "change": "Bound the upstream horizon by the fastest significant group. Preserve uniform spreading at 180 degrees and reject zero-energy bands for positive Hs.",
+    "change": "Work irf by hand. A flat heave RAO of 0.5 m/m up to omega_max 6 rad/s has h(tau) = 0.5 sin(6 tau) / (pi tau): h(0) = 3 / pi = 0.954930 and h(1 s) = -0.044470 per second. A 0.5 m, 10 s wave convolved with it gives 0.25 m at 60 s, within 0.15 % of a |H|. A lightly damped resonance (zeta 0.01 at 0.8 rad/s) is refused at tau_max 60 s. One fix: reconstruct_motion and reconstruct_motion_irf summed a DOF listed twice into one key, so dofs=('heave', 'heave') gave 0.5 m against 0.25 m; a repeated DOF is now refused (F25).",
     "date": "2026-12-28",
     "revision": "N"
+  },
+  {
+    "change": "Bound the upstream horizon by the fastest significant group. Preserve uniform spreading at 180 degrees and reject zero-energy bands for positive Hs.",
+    "date": "2026-12-28",
+    "revision": "O"
   }
 ]

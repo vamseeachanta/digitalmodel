@@ -379,3 +379,37 @@ def test_displacement_in_place_of_force_fails_top_tension_oracle():
     tt["force_transmissibility_r_1_N_per_m"] = tt["displacement_transmissibility_r_1"]
     with pytest.raises(AssertionError):
         assert_top_tension_oracle(tt)
+
+
+def assert_irf_oracle(ir):
+    # Revision N: flat RAO H = 0.5 to omega_max = 6 rad/s gives
+    # h(tau) = 0.5 sin(6 tau) / (pi tau); the trapezoid sum is exact at tau = 0.
+    close(ir["h_0_per_s"], 3.0 / math.pi, rel=1e-11)
+    assert ir["h_1_s_per_s"] == pytest.approx(0.5 * math.sin(6.0) / math.pi, rel=1e-6)
+    # A 0.5 m, 10 s wave: a |H| cos(omega t) = 0.25 m at 60 s (six periods).
+    assert ir["first_time_s"] == pytest.approx(60.0, abs=1e-9)
+    assert ir["heave_at_60_s_m"] == pytest.approx(0.25 * math.cos(2 * math.pi / 10 * 60), rel=2e-3)
+    assert ir["heave_peak_m"] == pytest.approx(0.25, rel=2e-3)
+    assert 0.0 < ir["transfer_error"] <= 0.01
+    assert ir["n_samples"] == round((200.0 - 2 * 60.0) / 0.2) + 1
+    # Lightly damped resonance: exp(-zeta wn tau_max) = exp(-0.48), not decayed.
+    assert math.exp(-0.01 * 0.8 * 60.0) > 0.6
+    assert ir["resonance_refusal"].startswith("IRF for heave at heading 0.0 deg misses the RAO")
+    assert ir["f25_repeated_dof_refusal"] == (
+        "ValueError: dofs must be distinct, got ('heave', 'heave')")
+
+
+def test_irf_hand_case():
+    assert_irf_oracle(builder().calculate_irf())
+
+
+def test_committed_irf_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_irf_oracle(data["irf"])
+
+
+def test_doubled_dof_fails_irf_oracle():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    ir = dict(data["irf"], heave_peak_m=2 * data["irf"]["heave_peak_m"])
+    with pytest.raises(AssertionError):
+        assert_irf_oracle(ir)
