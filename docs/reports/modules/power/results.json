@@ -178,6 +178,34 @@
       ]
     }
   },
+  "datacenter": {
+    "bottleneck_kva": 100.0,
+    "cascaded_efficiency": 0.30000000000000004,
+    "effective_capacity_kva": 30.000000000000004,
+    "f25_spofs_repeated_in_one_path": [],
+    "inputs": {
+      "efficiencies": [
+        0.5,
+        0.75,
+        0.8
+      ],
+      "ratings_kva": [
+        400.0,
+        200.0,
+        100.0
+      ],
+      "sts_kva": 500.0,
+      "switchgear_kva": 2000.0,
+      "ups_kva": 500.0
+    },
+    "spofs_independent": [],
+    "spofs_shared": [
+      "switchgear"
+    ],
+    "tier_empty": 1,
+    "tier_independent": 3,
+    "tier_shared": 2
+  },
   "ems": {
     "f21_boolean_load": "ValueError: load_kw must be a real number",
     "f21_nan_load": "ValueError: load_kw must be finite and >= 0",

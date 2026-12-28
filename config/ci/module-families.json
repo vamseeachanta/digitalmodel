@@ -7052,6 +7052,7 @@
   "tests/power/datacenter/test_models.py": "energy-production",
   "tests/power/datacenter/test_topology.py": "energy-production",
   "tests/power/datacenter/test_validator.py": "energy-production",
+  "tests/power/datacenter/test_validator_spof_paths_7106.py": "energy-production",
   "tests/power/microgrid/__init__.py": "energy-production",
   "tests/power/microgrid/test_bess_controller.py": "energy-production",
   "tests/power/microgrid/test_bess_inputs_7106.py": "energy-production",
