@@ -479,6 +479,42 @@ def test_disconnected_orientation():
     assert "inward" in " ".join(report.normal_issues)
 
 
+def test_symmetry_only_closure(checker):
+    nodes, panels = _make_cube_mesh()
+    nodes += [2, 0.5, 0]
+    # The missing y=0 face contributes zero to all three axis integrals.
+    panels = panels[~(nodes[panels, 1] == 0).all(axis=1)].astype(np.int32)
+    nodes = np.vstack([nodes, nodes + [3, 0, 0]])
+    panels = np.vstack([panels, panels + 8])
+    report = checker.generate_report("inverted sectors", nodes, panels[:, ::-1])
+    assert report.overall_status == "FAIL"
+    assert sum("signed enclosed volume -1 " in issue for issue in report.normal_issues) == 2
+    assert checker.check_normals(nodes, panels) == (True, [])
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_masked_geometry(checker, cube_mesh, index):
+    mesh = list(cube_mesh)
+    mesh[index] = np.ma.array(mesh[index])
+    mesh[index][0, 0] = np.ma.masked
+    with pytest.raises(ValueError):
+        checker.check_normals(*mesh)
+
+
+def test_boundary_plane_inputs(cube_mesh):
+    from digitalmodel.hydrodynamics.diffraction.geometry_quality import _boundary_planes
+
+    nodes, _ = cube_mesh
+    for invalid in (True, np.bool_(True), None, np.nan, np.ma.masked, np.timedelta64(1, "s"),
+                    np.datetime64("2025-01-01"), 1j, "bad"):
+        bad = nodes.astype(object)
+        bad[0, 0] = invalid
+        with pytest.raises(ValueError):
+            _boundary_planes(bad, [(0, 1)])
+        with pytest.raises(ValueError):
+            _boundary_planes(nodes, [(0, invalid)])
+
+
 @pytest.mark.parametrize("index", [-1, 8, 1.5])
 def test_invalid_connectivity(index):
     nodes, panels = _make_cube_mesh()

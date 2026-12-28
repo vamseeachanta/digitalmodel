@@ -43,6 +43,7 @@ from digitalmodel.hydrodynamics.diffraction.mesh_orientation import panel_vector
 from digitalmodel.hydrodynamics.diffraction.mesh_preflight import (
     buoyancy_preflight, expand_sector, read_gdf_mesh, validate_symmetry,
 )
+from digitalmodel.hydrodynamics.diffraction.resolver import _unit_factor
 
 
 # ---------------------------------------------------------------------------
@@ -366,6 +367,8 @@ class AQWABackend:
     def _load_body_mesh(self, geometry: VesselGeometry) -> Optional[ParsedMesh]:
         """Validate the declared sector and prepare AQWA body panels.
 
+        Finite GDF vertex triples use the declared length units. Convert to
+        metres before applying tolerances, as in the seabed preflight.
         Xz cuts emit the nonnegative-y half with SYMX. Other declared cuts
         are reflected to a full body before emission.
 
@@ -395,8 +398,10 @@ class AQWABackend:
                 "requires a loaded and verified GDF mesh"
             )
         if mesh is not None:
+            vertices = validate.finite_values("mesh vertices", mesh.vertices)
             mesh = ParsedMesh(
-                mesh.vertices.copy(), mesh.panels, mesh.name, mesh.symmetry_flags
+                vertices * _unit_factor(geometry.length_units),
+                mesh.panels, mesh.name, mesh.symmetry_flags,
             )
             validate_symmetry(
                 mesh.symmetry_flags, geometry.symmetry, mesh.vertices, mesh.panels

@@ -831,7 +831,11 @@ def resolve_cmd(
 
     Check with diffraction validate-spec SPEC and package with
     diffraction run-orcawave SPEC --dry-run.
+
+    --out must be distinct from the template and all referenced meshes.
+    Relative mesh paths in the resolved spec are relative to its directory.
     """
+    from .mesh_packaging import iter_mesh_references, resolve_mesh_path
     from digitalmodel.hydrodynamics.diffraction.resolver import (
         INERTIA_ESTIMATE_TAG,
         MissingInertiaError,
@@ -881,10 +885,21 @@ def resolve_cmd(
             ),
         )
         out = Path(out_path)
-        for source in (Path(mesh_file), template):
-            if source is not None and (out.resolve() == source.resolve() or
-                                       (out.exists() and source.exists() and out.samefile(source))):
-                raise ValueError("--out must differ from the mesh and template")
+        # SpecConverter resolves beside the supplied path. DiffractionSpec
+        # records the resolved directory, which can differ for a symlink.
+        target = out.resolve()
+        sources = {
+            resolve_mesh_path(ref.mesh_file, directory)
+            for ref in iter_mesh_references(spec)
+            for directory in (out.parent, target.parent)
+        }
+        if template is not None:
+            sources.add(template)
+        for source in sources:
+            if target == source.resolve() or (
+                out.exists() and source.exists() and out.samefile(source)
+            ):
+                raise ValueError("--out must differ from every referenced mesh and the template")
         out.parent.mkdir(parents=True, exist_ok=True)
         spec.to_yaml(out)
         click.echo(click.style("[OK] Resolved diffraction spec.", fg="green"))

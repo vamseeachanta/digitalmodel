@@ -32,9 +32,12 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from digitalmodel.common import validate
+
 __all__ = [
     "AmbiguousDeck",
     "AqwaBasis",
+    "active_records",
     "read_aqwa_basis",
     "structures_in_deck",
 ]
@@ -248,18 +251,29 @@ def _matrix_from_cards(cards: dict[int, list[float]]) -> tuple[tuple[float, ...]
     return tuple(rows)
 
 
+def active_records(lines: list[str]) -> list[str]:
+    """Normalize AQWA text records without shifting fixed fields (§3.1.4)."""
+    return [
+        line.upper() for line in lines
+        if line.strip() and not line.lstrip().startswith(("*", "!", "/"))
+    ]
+
+
 def structures_in_deck(path: str | Path) -> tuple[int, ...]:
     """Every structure number the deck's records carry, in order.
 
     A deck with more than one entry here cannot be read without saying which
     body is wanted.
     """
+    return _structure_numbers(active_records(Path(path).read_text(errors="replace").splitlines()))
+
+
+def _structure_numbers(lines: list[str]) -> tuple[int, ...]:
+    """Collect structure identifiers from active, uppercase deck records."""
     found: set[int] = set()
     in_mate = False
     block: int | None = None
-    for raw in Path(path).read_text(errors="replace").splitlines():
-        if raw.lstrip().startswith("*"):
-            continue
+    for raw in lines:
         header = _block_structure(raw)
         if header is not False:
             block = header
@@ -331,7 +345,7 @@ def read_aqwa_basis(
     Parameters
     ----------
     structure:
-        Which body to read. A deck defining exactly one structure needs no
+        Positive integer body number. A deck defining exactly one structure needs no
         argument. A deck defining several raises :class:`AmbiguousDeck` unless
         one is named, because every field below -- mass, inertia, mass node,
         coordinates, additional damping -- is per structure, and assembling
@@ -339,10 +353,15 @@ def read_aqwa_basis(
         Use :func:`structures_in_deck` to see what a deck offers.
     """
     path = Path(path)
-    text = path.read_text(errors="replace")
-    lines = text.splitlines()
+    raw_lines = path.read_text(errors="replace").splitlines()
+    lines = active_records(raw_lines)
 
-    present = structures_in_deck(path)
+    present = _structure_numbers(lines)
+    if structure is not None:
+        number = validate.positive("structure", structure)
+        if not number.is_integer():
+            raise ValueError("structure must be a positive integer")
+        structure = int(number)
     if structure is None:
         if len(present) > 1:
             raise AmbiguousDeck(
@@ -359,7 +378,11 @@ def read_aqwa_basis(
 
     mass = inertia = cog = cog_node = None
     depth = density = gravity = waterline = None
-    unit_system = None
+    # Keep the Workbench units annotation in its original case.
+    unit_system = next((
+        line.split(":", 1)[-1].strip() for line in raw_lines
+        if line.lstrip().startswith("*") and "unit system" in line.lower()
+    ), None)
     freqs: list[float] = []
     headings: list[float] = []
     options: list[str] = []
@@ -379,10 +402,6 @@ def read_aqwa_basis(
             continue
         if _is_block_end(raw):
             block = None
-            continue
-        if body.startswith("*"):
-            if "Unit System" in line:
-                unit_system = line.split(":", 1)[-1].strip()
             continue
         if body.startswith("OPTIONS"):
             options.extend(body.split()[1:])
@@ -485,7 +504,7 @@ def read_aqwa_basis(
             continue
         if not in_mate:
             continue
-        if body in ("END", "FINI") or body.startswith("*"):
+        if body in ("END", "FINI"):
             in_mate = False
             continue
         owner = _structure_of(raw)

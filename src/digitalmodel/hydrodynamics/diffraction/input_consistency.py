@@ -13,7 +13,7 @@ import numpy as np
 import yaml
 
 from .aqwa_backend import _fmt_coord
-from .aqwa_deck_basis import read_aqwa_basis
+from .aqwa_deck_basis import active_records, read_aqwa_basis
 from .diffraction_units import (
     density_t_m3_to_kg_m3,
     inertia_t_m2_to_kg_m2,
@@ -55,15 +55,23 @@ def _gdf_signature(path: Path) -> dict[str, Any]:
     )
 
 
-def _aqwa_meshes(path: Path) -> dict[str, Any]:
-    """Read COOR, DIFF topology and the section 6.9 VLID group from decks 1 and 2."""
-    lines = [line for line in path.read_text(encoding="utf-8").splitlines()
-             if not line.lstrip().startswith("*")]
+def _aqwa_structure(path: Path) -> dict[str, Any]:
+    """Read one AQWA-LINE structure's meshes, lids and restraints from a DAT file.
+
+    Aqwa Reference Manual 2025 R1 §§4.1 and 6.8 put FIXD in JOB columns
+    17–20 or Deck 2 columns 7–10. Either fixes all six freedoms here.
+    """
+    lines = active_records(path.read_text(encoding="utf-8").splitlines())
     nodes = {}
     groups: dict[int, list] = {}
     group = factor = gap = None
+    fixed = False
     for line in lines:
-        if line.startswith("     1") and line[6:11].strip().isdigit():
+        if line.startswith("JOB"):
+            fixed |= line[16:20] == "FIXD"
+        elif line[6:10] == "FIXD":
+            fixed = True
+        elif line.startswith("     1") and line[6:11].strip().isdigit():
             nodes[int(line[6:11])] = tuple(
                 float(line[i : i + 10]) for i in (20, 30, 40)
             )
@@ -78,6 +86,7 @@ def _aqwa_meshes(path: Path) -> dict[str, Any]:
             )
     lid_panels = groups.pop(group, []) if group is not None else []
     return {
+        "fixed_dofs": [fixed] * 6,
         "hull": _signature([panel for panels in groups.values() for panel in panels]),
         "interior_panels": any(line[6:10] == "ILID" for line in lines),
         "damping_lid": group is not None,
@@ -87,30 +96,12 @@ def _aqwa_meshes(path: Path) -> dict[str, Any]:
     }
 
 
-def _aqwa_fixed_dofs(path: Path) -> list[bool]:
-    """Read the active fix records of a single-structure AQWA-LINE deck.
-
-    AQWA Reference Manual 2025 R1, section 6.8: a Deck 2 ``FIXD`` record fixes
-    the structure, with the same effect as the ``FIXD`` option on the JOB
-    record. Either fixes all six freedoms. Commented records (``*``) are inactive.
-    """
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.lstrip().startswith("*"):
-            continue
-        if line[6:10] == "FIXD" or (
-            line.startswith("JOB") and "FIXD" in line[3:].split()
-        ):
-            return [True] * 6
-    return [False] * 6
-
-
 def _aqwa(path: Path) -> dict[str, Any]:
     basis = read_aqwa_basis(path)
     return {
-        **_aqwa_meshes(path),
+        **_aqwa_structure(path),
         # Read back any extra linear forces in N and moments in N m, about
         # the mass centre.
-        "fixed_dofs": _aqwa_fixed_dofs(path),
         "external_stiffness": basis.additional_stiffness or np.zeros((6, 6)).tolist(),
         "external_damping": basis.additional_damping or np.zeros((6, 6)).tolist(),
         "gravity_m_s2": basis.gravity,

@@ -21,6 +21,8 @@ from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass, field
 import json
 
+from digitalmodel.common import validate
+
 
 # Historical screening values only. No engineering acceptance source is held.
 SCREENING_DEFAULTS = {
@@ -72,14 +74,13 @@ class GeometryQualityReport:
 
 
 def _require_finite_nodes(nodes: np.ndarray) -> np.ndarray:
-    """Return *nodes* as a float array; raise ValueError on NaN/inf (D1-08)."""
-    arr = np.asarray(nodes, dtype=float)
-    if not np.all(np.isfinite(arr)):
-        bad = int(np.count_nonzero(~np.all(np.isfinite(arr), axis=-1)))
-        raise ValueError(
-            f"Mesh has {bad} node(s) with non-finite coordinates; "
-            "geometry quality cannot be evaluated"
-        )
+    """Require an N by 3 array of finite real coordinates (D1-08)."""
+    try:
+        arr = validate.finite_values("nodes", nodes)
+    except ValueError as exc:
+        raise ValueError("Mesh has non-finite or invalid node coordinates") from exc
+    if arr.ndim != 2 or arr.shape[1] != 3:
+        raise ValueError("Mesh nodes must be coordinate triples")
     return arr
 
 
@@ -119,21 +120,27 @@ def _boundary_planes(
     nothing to the axis volumes integral(x n_x dA), integral(y n_y dA) and
     integral((z - z0) n_z dA), so those integrals remain the enclosed volume.
 
-    Returns ``(z0, off_plane_edges)`` where *off_plane_edges* counts boundary
-    edges lying on none of these planes (holes in the surface).
+    Takes finite real node triples and pairs of their zero-based integer indices.
+    Returns ``(z0, off_plane_edges)`` with the number of edges off all planes.
+    A closed surface or one closed by symmetry alone has no waterline cap.
     """
-    if not boundary_edges:
+    nodes = _require_finite_nodes(nodes)
+    validate.non_negative_values("Boundary indices", boundary_edges)
+    edges = np.asarray(boundary_edges)
+    if edges.size == 0:
         return None, 0
-    extent = float(np.ptp(nodes, axis=0).max()) if len(nodes) else 0.0
+    if (edges.dtype.kind not in "iu" or edges.ndim != 2
+            or edges.shape[1] != 2 or np.any(edges >= len(nodes))):
+        raise ValueError("Expected pairs of zero-based node indices")
+    extent = float(np.ptp(nodes, axis=0).max())
     tol = 1e-6 * max(extent, 1.0)
-    ends = np.array([[nodes[a], nodes[b]] for a, b in boundary_edges])
+    ends = nodes[edges]
     on_x0 = np.all(np.abs(ends[:, :, 0]) <= tol, axis=1)
     on_y0 = np.all(np.abs(ends[:, :, 1]) <= tol, axis=1)
     off_sym = ~(on_x0 | on_y0)
     if not np.any(off_sym):
-        z0 = 0.0
-    else:
-        z0 = float(ends[off_sym][:, :, 2].max())
+        return None, 0
+    z0 = float(ends[off_sym][:, :, 2].max())
     on_z0 = np.all(np.abs(ends[:, :, 2] - z0) <= tol, axis=1)
     off_plane = int(np.count_nonzero(~(on_x0 | on_y0 | on_z0)))
     return z0, off_plane
@@ -218,15 +225,19 @@ class GeometryQualityChecker:
     def check_degenerate_panels(nodes, panels) -> Tuple[int, List[str]]:
         """Vector area is half the cross product of the two quad diagonals.
 
+        Require finite coordinate triples and three or four zero-based
+        integer indices per panel, each within the node array.
         For triangles the fourth vertex coincides with the third. The existing
         1e-10 numerical zero test applies to the complete panel area.
         """
+        nodes = _require_finite_nodes(nodes)
+        validate.non_negative_values("Panel indices", panels)
         if not len(panels):
             return 0, []
         indices = np.asarray(panels)
         if (indices.dtype.kind not in "iu" or indices.ndim != 2
                 or indices.shape[1] not in (3, 4)
-                or np.any(indices < 0) or np.any(indices >= len(nodes))):
+                or np.any(indices >= len(nodes))):
             raise ValueError("Panel indices must be zero-based integers within the node array")
         vertices = nodes[indices]
         diagonals = np.cross(

@@ -367,6 +367,54 @@ def test_aqwa_fixed_structure(tmp_path, unit_box, active):
         assert "fixed_dofs" in report["differences"]
 
 
+@pytest.mark.parametrize("record, fixed", [
+    ("      fixd", True), ("JOB AQWA  LINE  fIxD", True),
+    ("JOB FIXD  LINE", False), ("JOB AQWA  LINE        FIXD", False),
+    ("   !  FIXD", False), ("/     FIXD", False),
+])
+def test_aqwa_fixd_columns(tmp_path, unit_box, record, fixed):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    lines = aq.read_text().splitlines()
+    if record.startswith("JOB"):
+        lines[lines.index("JOB AQWA  LINE")] = record
+    else:
+        lines.insert(next(i for i, line in enumerate(lines) if line[6:10] == "ZLWL"), record)
+    aq.write_text("\n".join(lines) + "\n")
+    report = compare_models(aq, paths["orcawave"])
+    assert report["aqwa"]["fixed_dofs"] == [fixed] * 6
+    assert report["consistent"] is (not fixed)
+
+
+@pytest.mark.parametrize("marker", ["!", "/"])
+def test_aqwa_lid_comments(tmp_path, unit_box, marker):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    lines = aq.read_text().splitlines()
+    i = next(i for i, line in enumerate(lines) if line[6:10] == "ILID")
+    lines[i] = marker + lines[i][1:]
+    aq.write_text("\n".join(lines) + "\n")
+    report = compare_models(aq, paths["orcawave"])
+    assert report["differences"] == ["interior_panels"]
+    assert not report["consistent"]
+
+
+def test_aqwa_lowercase_deck(tmp_path, unit_box):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    aq.write_text(aq.read_text().lower())
+    report = compare_models(aq, paths["orcawave"])
+    assert report["consistent"], report["differences"]
+
+
+def test_aqwa_structure_number(tmp_path, unit_box):
+    aq = generate(tmp_path, unit_box)["aqwa"]
+    assert read_aqwa_basis(aq, structure=np.int32(1)).structure == 1
+    for invalid in (True, np.True_, np.timedelta64(1, "s"), 1 + 0j, np.ma.masked, 1.5):
+        with pytest.raises((TypeError, ValueError), match="structure"):
+            read_aqwa_basis(aq, structure=invalid)
+
+
 @pytest.mark.parametrize("mass", [True, 0, None, np.inf])
 def test_readback_mass(tmp_path, unit_box, mass):
     paths = generate(tmp_path, unit_box)

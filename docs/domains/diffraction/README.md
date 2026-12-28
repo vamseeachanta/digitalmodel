@@ -105,11 +105,13 @@ retain the default rounding to four decimal places.
 and `consistency.json`. The report compares the written properties in SI and
 ordered panel corners at AQWA coordinate precision. To check later edits,
 call `input_consistency.compare_models(dat_path, yml_path)` from the diffraction
-package. The CLI exits with status 1 on a mismatch. An active AQWA Deck 2
-`FIXD` record, or the `FIXD` JOB option, reads back as all six freedoms fixed
-(Aqwa Reference Manual, section 6.8). The OrcaWave gravity of 9.80665 m/s2 is
-assumed for SI units: OrcaWave Help, Data: Model, states that SI fixes g but
-gives no number. The report lists it under `assumed`.
+package. The CLI exits with status 1 on a mismatch. The AQWA reader accepts
+either case and ignores lines whose first nonblank character is `*`, `!`
+or `/`. For a single structure, `FIXD` in JOB columns 17–20 or Deck 2
+columns 7–10 fixes all six freedoms (Aqwa Reference Manual 2025 R1,
+§§3.1.4, 4.1 and 6.8). The report lists OrcaWave gravity of 9.80665 m/s²
+under `assumed`. OrcaWave Help, Data, Model says SI fixes gravity without
+giving a numerical value.
 
 The report's `buoyancy` block compares `mass_kg` with the displaced water mass
 rho*V of the wetted mesh, where V = integral(z n_z dA) over the full body
@@ -130,6 +132,25 @@ so matching inputs do not establish equal physical damping. See the
 [OrcaWave inertia](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Inertia.htm)
 and [damping lid](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Dampinglid.htm).
 The tests use the [Ansys moonpool barge principal dimensions](https://ansyshelp.ansys.com/public/Views/Secured/corp/v242/en/wb_vm/vm-aqwa-mech-004.html).
+
+### Mesh and response checks
+
+`diffraction resolve` protects the template and every body, damping lid,
+control surface and free surface zone mesh from output aliases. Relative
+mesh references resolve beside the output specification.
+
+For general GDF specifications, `length_units` applies to mesh coordinates.
+The resolver and AQWA writer convert these to metres. The waterline,
+depth and centre of gravity are already in metres. In finite water,
+`validate-spec` requires positive clearance for both solver placements.
+It checks signed volume separately on each closed component, including
+components closed entirely by symmetry planes.
+
+The response comparison uses finite, nonnegative magnitudes and finite
+phases in degrees on positive increasing frequency grids. Complex relative
+RMS uses the aligned phase difference even below the response resolution.
+The existing null-response decision uses absolute magnitude error. A missing
+sample makes the complex error unavailable and prevents full consensus.
 
 ### CLI Tools (Recommended)
 
@@ -711,3 +732,8 @@ validator.export_report(output_file)
 **Last Updated**: 2026-01-04
 **Version**: 3.0.0 - All Phases Complete
 **Status**: Production Ready - Tested with Real Data ✅
+
+## Continual improvement
+
+Keep deck readback tests alongside placement and response calculations
+when solver formats change.

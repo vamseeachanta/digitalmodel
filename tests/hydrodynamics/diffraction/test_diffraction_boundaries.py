@@ -144,6 +144,37 @@ def test_input_preserved(box, destination):
     assert result.exit_code == 1
 
 
+@pytest.mark.parametrize("slot, alias", [
+    ("control_surface", "direct"), ("damping_lid", "symlink"),
+    ("free_surface_zone", "hardlink"), ("control_surface", "relative_target"),
+])
+def test_auxiliary_input_preserved(box, slot, alias):
+    directory = box.parent / "specs"
+    directory.mkdir()
+    mesh = directory / "aux.gdf"
+    original = box.read_bytes()
+    mesh.write_bytes(original)
+    options = {"mesh_file": mesh.name}
+    if slot == "damping_lid":
+        options["damping_factor"] = 0.02
+    else:
+        options["type"] = "mesh"
+    data = {slot: options}
+    template = box.parent / "template.yml"
+    template.write_text(yaml.safe_dump({"vessel": data} if slot == "control_surface" else data))
+    out = mesh if alias == "direct" else directory / "alias.yml"
+    if alias == "hardlink":
+        out.hardlink_to(mesh)
+    elif alias == "symlink":
+        out.symlink_to(mesh.name)
+    elif alias == "relative_target":
+        out = box.parent / "alias.yml"
+        out.symlink_to(mesh)
+    result = resolve(box, "--template", str(template), output=out)
+    assert mesh.read_bytes() == original
+    assert result.exit_code == 1 and "--out" in result.output, result.output
+
+
 @pytest.mark.parametrize("depth, z, pitch", [(1, 0, 0), (3, -1, 0), (5, 0, 90)])
 def test_seabed(box, depth, z, pitch):
     assert resolve(box).exit_code == 0
@@ -224,6 +255,45 @@ def test_aqwa_waterline_domain(box, invalid):
     spec.vessel.geometry.waterline_z = invalid  # Exercise the writer after schema validation.
     with pytest.raises((TypeError, ValueError), match="waterline_z"):
         AQWABackend().build_deck2(spec)
+
+
+def test_aqwa_foot_mesh_clearance(box):
+    from digitalmodel.hydrodynamics.diffraction.aqwa_backend import AQWABackend
+    from digitalmodel.hydrodynamics.diffraction.aqwa_deck_basis import read_aqwa_basis
+
+    # A 30 x 12 x 6 ft hull. The SI depth and waterline stay in metres.
+    # WAMIT v7.4 §6.1 specifies GRAV in ft/s² for a GDF in feet.
+    np.savetxt(box, 3 * np.loadtxt(box, skiprows=4), header="Box\n1 32.174\n0 0\n5", comments="")
+    template = box.with_suffix(".yaml")
+    template.write_text("vessel: {geometry: {length_units: ft}}")
+    assert resolve(box, "--template", str(template)).exit_code == 0
+    path = box.with_suffix(".yml")
+    spec = schema.DiffractionSpec.from_yaml(path)
+    spec.environment.water_depth = 3
+    spec.to_yaml(path)
+    result = CliRunner().invoke(commands.cli, ["validate-spec", str(path)])
+    assert result.exit_code == 0, result.output
+    deck = AQWABackend().generate_single(spec, box.parent / "aqwa")
+    basis = read_aqwa_basis(deck)
+    cards = deck.read_text().split("NOD5", 1)[1].split(" END", 1)[0].splitlines()
+    nodes = np.array([[float(line[i:i + 10]) for i in (20, 30, 40)]
+                      for line in cards if line[6:11].strip().isdigit() and int(line[6:11]) != 98000])
+    # 6 ft x 0.3048 m/ft = 1.8288 m. Clearance = 3 - 1.8288 = 1.1712 m.
+    assert basis.water_depth + nodes[:, 2].min() - basis.waterline_z == pytest.approx(1.1712)
+    np.testing.assert_allclose(np.ptp(nodes, axis=0), [9.144, 3.6576, 1.8288])
+    assert basis.centre_of_gravity == pytest.approx(spec.vessel.inertia.centre_of_gravity)
+
+
+def test_resolver_waterline_stays_in_metres(box):
+    from digitalmodel.hydrodynamics.diffraction import resolver
+
+    # A 2 ft bottom below the mesh origin and waterline 0.1 m below it.
+    _, ledger = resolver.resolve("ship_raos", {
+        "mesh_file": str(box), "water_depth": 3, "estimate_inertia": True,
+        "partial_spec": {"vessel": {"geometry": {"length_units": "ft", "waterline_z": -0.1}}},
+    })
+    dims = next(row.value for row in ledger if row.field == "vessel.principal_dimensions")
+    assert dims["draft"] == pytest.approx(0.5096)  # 2 × 0.3048 - 0.1 m
 
 
 @pytest.mark.parametrize("field", ["waterline_z", "position", "attitude"])

@@ -811,16 +811,20 @@ def _derive_dimensions_from_mesh(
     ledger: AssumptionLedger,
     displacement_t: float | None = None,
 ) -> PrincipalDimensions:
+    """Derive metre dimensions from finite vertices in declared mesh units.
+
+    Waterline is a finite height in metres. Optional displacement is a
+    positive finite mass in tonnes, checked by PrincipalDimensions.
+    """
     units = geometry.get("length_units", "m")
     symmetry = SymmetryType(geometry.get("symmetry", SymmetryType.NONE.value))
-    waterline_z = geometry.get("waterline_z", 0.0)
+    waterline = validate.finite("waterline_z", geometry.get("waterline_z", 0.0))
     factor = _unit_factor(units)
     points = _read_mesh_points(Path(mesh_file))
     if not points:
         raise ValueError(f"Cannot derive dimensions: no vertices in {mesh_file}")
     coordinates = validate.finite_values("mesh vertices", points) * factor
     xs, ys, zs = (coordinates[:, axis].tolist() for axis in range(3))
-    waterline = float(waterline_z) * factor
     # Reflect the stored panels before taking the bounding box (WAMIT
     # manual section 6.1: ISX mirrors about x = 0, ISY about y = 0), so a
     # hull clear of the plane spans both images and the gap between them.

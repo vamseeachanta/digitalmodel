@@ -1,5 +1,6 @@
 """Regression cases for incomplete, incompatible and nonphysical evidence."""
 from copy import deepcopy
+import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -52,6 +53,46 @@ def test_opposite_response(runner, two_identical_results):
     assert roll.relative_rms_error == pytest.approx(0.0099501256)
     assert roll.complex_relative_rms_error == pytest.approx(expected)
     assert pair.overall_agreement == "POOR"
+    assert report.overall_consensus != "FULL"
+
+
+def test_null_response_complex_error(runner, two_identical_results):
+    runner.config.response_absolute_resolution = 0.001
+    for i, result in enumerate(two_identical_results.values()):
+        heave = result.raos.heave
+        heave.magnitude.fill(0.0015)
+        heave.phase = np.full(heave.phase.shape, i * 180, dtype=np.int32)
+    report = runner._compare(two_identical_results)
+    data = json.loads(runner._generate_json_report(report).read_text())
+    pair = next(iter(data["pairwise_results"].values()))
+    row = pair["rao_comparisons"]["heave"]
+    assert row["phase_quality"] == "NULL_RESPONSE"
+    # Opposite phasors differ by 0.003. The pair floor is 2 x 0.001.
+    assert row["complex_relative_rms_error"] == pytest.approx(1.5)
+
+
+@pytest.mark.parametrize("field", ["phase", "magnitude"])
+def test_invalid_response_samples(runner, two_identical_results, field):
+    heave = two_identical_results["SolverB"].raos.heave
+    original = getattr(heave, field)
+    for value in (True, np.bool_(False), np.timedelta64(1, "s"), np.datetime64("2025-01-01"),
+                  1 + 0j, "bad", None, np.nan, np.ma.masked):
+        samples = np.ma.array(original) if value is np.ma.masked else original.astype(object)
+        samples[:, 0] = value
+        setattr(heave, field, samples)
+        report = runner._compare(two_identical_results)
+        pair = next(iter(report.pairwise_results.values()))
+        assert pair.rao_comparisons["heave"].complex_relative_rms_error is None, value
+        assert report.overall_consensus != "FULL"
+
+
+def test_masked_response_axis(runner, two_identical_results):
+    axis = two_identical_results["SolverA"].raos.heave.frequencies
+    axis.values = np.ma.array(axis.values)
+    axis.values[0] = np.ma.masked
+    report = runner._compare(two_identical_results)
+    pair = next(iter(report.pairwise_results.values()))
+    assert pair.rao_comparisons["heave"].complex_relative_rms_error is None
     assert report.overall_consensus != "FULL"
 
 
