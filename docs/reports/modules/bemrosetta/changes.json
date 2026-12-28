@@ -18,5 +18,10 @@
     "revision": "D",
     "date": "2026-12-27",
     "change": "The damping check rejects the coupled example with eigenvalue -1. GDF export preserves the supplied reference length and gravity. The orientation check evaluates each connected surface separately."
+  },
+  {
+    "revision": "E",
+    "date": "2026-12-28",
+    "change": "DAT and STL exports convert GDF coordinates in feet to metres and reject unknown units. QTF parsing checks declared axis counts and distinguishes frequency records from titles. The worked results are unchanged."
   }
 ]

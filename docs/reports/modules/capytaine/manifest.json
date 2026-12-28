@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "0b5743f77172d34dbb9b6c5a8785a88eb2803bcbaacbe9143c7bf111e955106a",
-    "changes.json": "5119fcf51785e6b63ef6fb0a3e2ed0f5d6db47eb220681fe9b1f072a7571df0c",
-    "index.html": "5c1a8bdbe204fcb35d172dd51f060cd1a893c093a22d944d620e2ae916b57b6f",
+    "changes.json": "3175bc3ee38e84fcc55f6c474e6c5ff3bd82a6c3b77aae251a9afbbbff278ee7",
+    "index.html": "075b49b8b2b530a7cf30f26de2aef084b7298fa670e2812d14e5f06004e174a3",
     "results.json": "fcf468586af91b88cdf9681136d47e5a1f0a445f08abaa8ced65823f55207da7"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_capytaine_module_report.py",
-  "generator_sha256": "9d693c5914094ddac8820184068d2ae89bf0333c42454695b4f3da137660aef2",
+  "generator_sha256": "a74c36c1459166e8cd043155242358eb171d38562aa91fca1eb81d4f5fb0f37b",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "8d105c04dd8a35497a95a729d4d9eca7592fc761",
+  "reviewed_source_revision": "4590f7e00ec1faea2282085787bf22b86edd9250",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -23,12 +23,12 @@
     "src/digitalmodel/hydrodynamics/capytaine/manifest.yaml": "ef88784b98c358f2f5bf73b6a867e7063da714d58a0005fb9f029ccda710ef32",
     "src/digitalmodel/hydrodynamics/capytaine/mean_drift.py": "13d0e55ac075151da0cb09f9f5a793ca61eab20daa4f2f939f2b9757e1837309",
     "src/digitalmodel/hydrodynamics/capytaine/mesh_adapter.py": "6ceaac973392ec0a971e4b01994d6ad913fc65db9fc2001c31c1c18cd9015c57",
-    "src/digitalmodel/hydrodynamics/capytaine/models.py": "735ce5679edbe20537fa1ecd2927c2c4ff582e90906d67db54647c3b2534410c",
+    "src/digitalmodel/hydrodynamics/capytaine/models.py": "14920ac413ea93ed1ae8ad971b6ac82940b309c6335a958d4520ae87d63c0c1b",
     "src/digitalmodel/hydrodynamics/capytaine/rao.py": "595cb20f0788d9f4c82b068fdc8609399e5dc948525109e84c67416d0adaec15",
     "src/digitalmodel/hydrodynamics/capytaine/results.py": "d1044e2daec5398e46f296ef2e146230b7644bdc9ffa2ea62b66c8bd0a69fe5d",
     "src/digitalmodel/hydrodynamics/capytaine/screening.py": "3339f8f1d00466f4dd3f02a68fb8512605ee80319bc3de549cdf85875380ebc1",
     "src/digitalmodel/hydrodynamics/capytaine/screening_io.py": "8ca0d8fa2b26e79b39b98d466693622e3d6fbe1eb1c3a5a052fa14efa9cdadb1",
-    "src/digitalmodel/hydrodynamics/capytaine/solver.py": "de1ac0e742148d401090744df0a34e3d0a85f2a795f66128d5349caae360fb65",
+    "src/digitalmodel/hydrodynamics/capytaine/solver.py": "fc3502b451891ca904f0f23aeebe38996afc39b9b195da800705549f03b0ed49",
     "tests/reporting/test_capytaine_module_report.py": "76df66ec5075a64180901bd12cc9c5e4e94f8f3f16cb98cf5726614536507c60"
   }
 }

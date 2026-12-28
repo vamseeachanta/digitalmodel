@@ -2,20 +2,20 @@
   "schema_version": 1,
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings.",
   "generator": "scripts/reports/build_bemrosetta_module_report.py",
-  "generator_sha256": "ab657afe21a6196d0151f54bd0f1a6b291cd0692ba7b688afe096e65d056f73e",
+  "generator_sha256": "c4f181527a9d84a270e058dd022b1cd4976cd05ede953e768d97fbb5cb58a3ef",
   "sources_at_build": {
     "src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py": "e37939101cc2c2861958605b1d0dd1fcdff51f5d028372079588c40684c82323",
     "src/digitalmodel/hydrodynamics/bemrosetta/mesh/gdf_handler.py": "b521773bbe177aac677f4b765389459f0f31cbee66c9d7bfc34ab48316b02060",
     "src/digitalmodel/hydrodynamics/bemrosetta/models/mesh_models.py": "5266f3df8cbcabad58c6eb4da9fb918fd23a932fc887729b43883d5deaec6e2d",
-    "src/digitalmodel/hydrodynamics/bemrosetta/mesh/mesh_handler.py": "0a5e09aa4edc01e0f26e7961a670a60ba99d48d0bb820629cc9d05d6f27c5a3e",
+    "src/digitalmodel/hydrodynamics/bemrosetta/mesh/mesh_handler.py": "efd979f70352fcfbe43df6868f79ef728310bfe6829895f6e26fb8f476460602",
     "src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py": "2344fcd08076ee41a44dc0de076d63ea3c0c876cda72814edee9957ce8b24385",
     "src/digitalmodel/hydrodynamics/diffraction/mesh_orientation.py": "85a84df208afec17f16a73b475d598d25c6a5451b2256365eeb83d7e5a415013",
     "tests/hydrodynamics/diffraction/test_mesh_preflight.py": "a7ac932a8e544cc7e03e557e1ccb810d9bd3e7ebee79a8980207df89de08bb94"
   },
   "artifacts": {
-    "index.html": "421dd0cd843c985b95872622478af5e1b1c45b594aebff37a58c4fbbeda25236",
+    "index.html": "cde8d468709884722d7eb9d9498bee47de966b0f05e1b6211863f52732d6eac8",
     "results.json": "734ff41ba828f7dd234ab0253b38161d20f4486b01c01e0209168f98dd5d98df",
-    "changes.json": "2f74fa8223246b9ac95ba004b4fc930e19cdc9ed663378372cad00313a3e0b71",
+    "changes.json": "c92c8b9de05fa177e9aac7a62434e952a57877487ed96dd2a4b4f004bb0cf237",
     "README.md": "779327f9ebcc1be5e820cccb278cc8892297e3162cbffb7094d7a8b3f3414f03"
   }
 }

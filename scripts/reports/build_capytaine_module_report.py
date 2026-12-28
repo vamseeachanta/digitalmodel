@@ -22,7 +22,7 @@ SPEC = kit.ReportSpec(
     title="Capytaine module analysis",
     subtitle="Open-source BEM wrapper: API inventory, coupled RAO solve, natural period, screening helpers",
     package=PACKAGE,
-    reviewed_revision="8d105c04dd8a35497a95a729d4d9eca7592fc761",
+    reviewed_revision="4590f7e00ec1faea2282085787bf22b86edd9250",
     builder="scripts/reports/build_capytaine_module_report.py",
     report_test="tests/reporting/test_capytaine_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -47,7 +47,10 @@ SPEC = kit.ReportSpec(
              {"revision": "E", "date": "2026-12-27", "change":
               "Refresh the reviewed source after corrections to motion units, "
               "coefficient ordering, lid area, wave inputs and screening checks. "
-              "The worked cases retain their previous values."}],
+              "The worked cases retain their previous values."},
+             {"revision": "F", "date": "2026-12-28", "change":
+              "Wave validation checks for masked observations before converting "
+              "periods, angular frequencies or headings. The worked results are unchanged."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/capytaine`, checks the manual RAO solve,\n"
                   "rigid-body mass transfer, natural-period iteration and screening helpers\n"

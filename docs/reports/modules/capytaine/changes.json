@@ -23,5 +23,10 @@
     "change": "Refresh the reviewed source after corrections to motion units, coefficient ordering, lid area, wave inputs and screening checks. The worked cases retain their previous values.",
     "date": "2026-12-27",
     "revision": "E"
+  },
+  {
+    "change": "Wave validation checks for masked observations before converting periods, angular frequencies or headings. The worked results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "F"
   }
 ]

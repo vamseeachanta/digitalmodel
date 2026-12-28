@@ -10841,7 +10841,7 @@ families:
     signals: *a721041d87f
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: 7a269269175086d98ebd35da2393e6d552cfad7e31d73e4a58a1a766b1417bee
+    file_sha256: 8a238404d48cfb74aa96f9baaa212d0653b9e18d811e3e713b844f882476f04a
     defects:
     - issue: 2107
       affected: not_checked
@@ -40260,14 +40260,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: _import_capytaine
-  line: 25
+  line: 26
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: CapytaineSolver
-  line: 35
+  line: 36
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -44138,7 +44138,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/mesh/mesh_handler.py
   symbol: BaseMeshHandler.validate_mesh
-  line: 52
+  line: 57
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -44243,7 +44243,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: CapytaineSolver.validate_inputs
-  line: 63
+  line: 64
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -54750,35 +54750,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/models.py
   symbol: SolverConfig
-  line: 170
+  line: 182
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: CapytaineSolver
-  line: 35
+  line: 36
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: CapytaineSolver.solve
-  line: 116
+  line: 119
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: CapytaineSolver._build_solver
-  line: 196
+  line: 199
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/solver.py
   symbol: CapytaineSolver.bem_solver
-  line: 332
+  line: 335
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -62233,14 +62233,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/models.py
   symbol: WaveConditions.omega_array
-  line: 119
+  line: 123
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/capytaine/models.py
   symbol: WaveConditions.from_omega_range
-  line: 151
+  line: 163
   families:
   - linear-wave-kinematics
   disposition: needs_review
