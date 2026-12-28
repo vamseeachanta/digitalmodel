@@ -164,20 +164,19 @@ def _positive(value: float, name: str) -> float:
 def pisa_conic(x: float, *, x_u: float, n: float, k: float, y_u: float) -> float:
     """Normalised PISA conic resistance at normalised displacement ``x >= 0``.
 
-    Requires 0 <= n < 1 and k >= y_u / x_u (initial stiffness at or above the
-    secant to the ultimate point); outside that range the conic is not defined
-    and the call is refused rather than replaced by another shape.
+    All inputs are finite real scalars. Require positive x_u and y_u,
+    0 <= n < 1 and positive k at or above the secant y_u / x_u
+    within a relative rounding tolerance of 1e-12.
     """
-    x_u = _positive(x_u, "x_u")
-    y_u = _positive(y_u, "y_u")
-    if not math.isfinite(x) or x < 0:
-        raise ValueError("x must be a finite number >= 0")
-    if not (0.0 <= n < 1.0):
-        raise ValueError(f"not established: conic curvature n={n} is outside [0, 1)")
+    x = validate.non_negative("x", x)
+    x_u = validate.positive("x_u", x_u)
+    y_u = validate.positive("y_u", y_u)
+    n = validate.in_range("n", n, 0, 1, high_inclusive=False)
+    k = validate.positive("k", k)
     # k equal to the secant (within rounding) is the linear-to-ultimate limit.
-    if not (math.isfinite(k) and k >= (y_u / x_u) * (1.0 - 1e-12)):
+    if k < (y_u / x_u) * (1.0 - 1e-12):
         raise ValueError(
-            f"not established: conic needs initial stiffness k={k} > y_u/x_u={y_u / x_u}"
+            f"not established: conic needs initial stiffness k={k} >= y_u/x_u={y_u / x_u}"
         )
     if x >= x_u:
         return y_u

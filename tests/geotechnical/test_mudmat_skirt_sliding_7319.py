@@ -7,6 +7,8 @@ Undrained: Delta H = K_ru su_ave A_h (K_ru = 4 for full contact).
 Drained: Delta H = 0.5 K_rd gamma' D A_h, K_rd = K_p - 1/K_p,
 K_p = tan^2(45 + phi/2). A_h = D x L (skirt section normal to H along B).
 """
+import math
+
 import pytest
 
 from digitalmodel.geotechnical.mudmat_vhm import evaluate_case, expand_cases, vh_envelope
@@ -107,6 +109,9 @@ def test_linear_sliding_equality_and_excess():
     excess = evaluate_case(case)
     assert excess["status"] == excess["status_factored"] == "fail"
     assert excess["governing"] == "sliding"
+    for suffix in ("", "_factored"):
+        assert excess["sliding_utilisation" + suffix] == pytest.approx(109.21 / 109.2)
+        assert math.isnan(excess["bearing_utilisation" + suffix])
 
 
 def test_passive_skirt_removes_depth_credit():

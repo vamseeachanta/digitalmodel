@@ -30,6 +30,7 @@ import json
 import math
 import os
 import sys
+from functools import partial
 
 import numpy as np
 import pytest
@@ -806,6 +807,39 @@ def test_openpile_pisa_springs_match_digitalmodel(gpl, component, model, args):
 def _spring_reply(n=20, last=1.0):
     x = [0.0] + [i / (n - 2) for i in range(1, n - 1)] + [1.1]
     return {"deformation": x, "resistance": [min(v, 1.0) * last for v in x]}
+
+
+@pytest.mark.parametrize("component", ["py", "distributed_moment", "base_shear", "base_moment"])
+@pytest.mark.parametrize("density", [45, 90])
+@pytest.mark.parametrize("length", [16, 48])
+def test_dunkirk_worker_boundary(tmp_path, monkeypatch, component, density, length):
+    # Record the adapter's JSON at the subprocess boundary without requiring OpenPile.
+    model = "dunkirk_sand"
+    if component == "py":
+        adapter = partial(crosscheck.openpile_pisa_curve, model)
+        args = DUNKIRK_ARGS
+        reply = _curve(20)
+        op = "pisa_py"
+    else:
+        adapter = partial(crosscheck.openpile_pisa_spring, component, model)
+        args = next(a for c, m, a in PISA_SPRING_CASES if (c, m) == (component, model))
+        reply = _spring_reply()
+        op = "pisa_spring"
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
+    case = args | {"Dr": density, "L": length}
+    for change in ({"Dr": 44}, {"Dr": 95}, {"L": 15}, {"L": 56}):
+        with pytest.raises(ValueError, match="not established"):
+            adapter(**(case | change))
+        assert not log.exists()
+
+    expected = {"model": model, "output_length": 20, **case}
+    result = adapter(**case)
+    if component != "py":
+        expected["component"] = component
+        if component in ("base_shear", "base_moment"):
+            expected["X"] = length
+    assert json.loads(log.read_text()) == {"op": op, "args": expected}
+    assert result == tuple(reply.values())
 
 
 def test_pisa_spring_request_and_point_count(monkeypatch):

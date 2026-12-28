@@ -9,8 +9,10 @@ comparison tolerance is 1e-5 relative. The pile, soil and load values are
 assumed examples, not site data.
 """
 
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.lateral_pile_cases import load_py_methods
@@ -43,6 +45,18 @@ def test_conic_refuses_parameters_outside_its_definition(bad):
     args = {"x_u": 10.0, "n": 0.5, "k": 5.0, "y_u": 2.0} | bad
     with pytest.raises(ValueError):
         pisa_conic(1.0, **args)
+
+
+@pytest.mark.parametrize("field", ["x", "x_u", "n", "k", "y_u"])
+@pytest.mark.parametrize("bad", [
+    False, True, np.bool_(True), np.ma.masked, math.nan, math.inf, None, 1 + 0j,
+    np.timedelta64(1, "s"), np.datetime64("2020-01-01"), datetime.timedelta(1),
+    datetime.datetime(2020, 1, 1), "1", "bad",
+])
+def test_conic_requires_finite_real_inputs(field, bad):
+    args = dict(x=0.5, x_u=1, n=0, k=1, y_u=1)
+    with pytest.raises((TypeError, ValueError), match=field):
+        pisa_conic(**(args | {field: bad}))
 
 
 def test_cowden_clay_matches_openpile_103():
