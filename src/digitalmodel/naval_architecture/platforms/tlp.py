@@ -17,7 +17,7 @@ hull stability and any code safety factor: NOT_EVALUATED.
 """
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from numbers import Real
 from typing import Literal
@@ -164,6 +164,8 @@ def tendon_slack_check(tension_samples_N: Iterable[Real]) -> TendonSlackCheck:
         TypeError: A sample is a boolean or is not a real scalar.
         ValueError: The record is empty or a sample is nonfinite.
     """
+    if isinstance(tension_samples_N, Mapping):
+        raise TypeError("supply tension samples, not mapping keys")
     samples = [
         _finite_real(value, f"tension_samples_N[{index}]")
         for index, value in enumerate(tension_samples_N)
