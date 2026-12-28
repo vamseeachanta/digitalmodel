@@ -23,5 +23,10 @@
     "change": "Recheck the governing wall when a single pressure case is recalculated.",
     "date": "2026-12-28",
     "revision": "E"
+  },
+  {
+    "change": "Restore integer case indices after JSON reload. Size burst only for net internal pressure in API STD 2RD.",
+    "date": "2026-12-28",
+    "revision": "F"
   }
 ]

@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Pipe capacity module analysis",
     subtitle="Regime-aware burst pressure and required wall, and the collapse-wall inverse",
     package=PACKAGE,
-    reviewed_revision="4936e9a94a3e8b5a3940706afdbf4b880ec87e93",
+    reviewed_revision="9c3fb87dea32c3c7ab44efa6f39c7232ea73932f",
     builder="scripts/reports/build_pipe_capacity_module_report.py",
     report_test="tests/reporting/test_pipe_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -39,7 +39,9 @@ SPEC = kit.ReportSpec(
              {"revision": "D", "date": "2026-12-28", "change":
               "Initialize null result mappings and refresh indexed loads for the selected pipe on every sweep."},
              {"revision": "E", "date": "2026-12-28", "change":
-              "Recheck the governing wall when a single pressure case is recalculated."}],
+              "Recheck the governing wall when a single pressure case is recalculated."},
+             {"revision": "F", "date": "2026-12-28", "change":
+              "Restore integer case indices after JSON reload. Size burst only for net internal pressure in API STD 2RD."}],
     readme_intro=("inventories the public pressure-capacity API of\n"
                   "`src/digitalmodel/structural/pipe_capacity`, works a synthetic pipe through the\n"
                   "API RP 1111 and modified Barlow burst routes and the collapse-wall inverse\n"
@@ -146,13 +148,26 @@ def sections(data):
     ])
     inventory = kit.inventory(PACKAGE, [
         ("burst_regime", "OD and wall mm, strength MPa, transition D/t, pressure MPa → burst MPa or wall mm"),
-        ("api_std_2rd", "configuration dictionary (OD, SMYS, E, ν, Fd, external pressure) → minimum collapse wall"),
+        ("api_std_2rd", "OD, material properties, factors and pressures in consistent units → burst or collapse wall in OD units"),
         ("api_tr_5c3", "cited collapse pressure [psi] and minimum wall [in]"),
         ("pipe_capacity", "workflow configuration → configuration with capacity results and unused inputs"),
     ])
     return [
         f"<p>The regime-aware burst functions of <code>structural/pipe_capacity</code> reproduce independent hand values for a synthetic 300 mm pipe: the factored API RP 1111 product f_d × P_b, {burst['15']:.3f} MPa at 15 mm (thin form) and {burst['25']:.3f} MPa at 25 mm (ln form), which is 0.9 times the unfactored minimum burst pressure P_b of Eqs. (4) and (5) [H1]; the required walls for the synthetic targets f_d × P_b = 30 MPa and 60 MPa, {walls['30']:.3f} mm and {walls['60']:.3f} mm, return their target [H2]; modified Barlow gives {data['barlow_burst_MPa']:.3f} MPa and a {data['barlow_required_wall_mm']:.3f} mm wall [H3]. The collapse-wall inverse recovers the closed-form wall {data['collapse_inverse_wall_mm']:.3f} mm of a probe model [H4]. Fix F1: both burst functions now refuse a wall outside 0 < t < OD/2. The API STD 2RD collapse formula itself, ASME and DNV routes and standard conformance are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction of this report. The package sizes pipe walls for pressure containment, collapse and combined loading through a configuration-driven workflow (<code>pipe_capacity.py</code>, <code>common/</code> and <code>custom/</code> copies). This report exercises the pure functions of [B] and [I], which the two <code>structural/pipe_capacity</code> copies call (<code>asset_integrity/custom</code> shares only the regime selector and [I], finding F2); the configuration routes are covered by <code>tests/structural/test_duplicate_engines_pipe_pressure.py</code>, which checks that every copy agrees with these functions. Both engines accept null result placeholders. For each pipe, condition and code, <code>by_load_index</code> holds the current design rows. <code>governing_load_index</code> identifies the largest minimum wall for each corrosion tag. Recalculating a single load updates that selection even when its required wall decreases. The last design index wins a tie. A repeat sweep clears both indices for that pipe, including codes absent from the new list. An empty list leaves no indexed loads. The unindexed summary retains the last result written for each code. The section-geometry example of #3323 revision 0 stays in this folder ({kit.source_link(GEOMETRY_EXAMPLE, 'build_worked_example.py')}).</p>{inventory}",
+        f"<p>The source revision is <code>{SPEC.reviewed_revision}</code>. "
+        "The common and custom structural engines share the burst calculations in [B] and the inverses in [I]. "
+        "The asset integrity engine shares the regime selector and collapse inverse (F2). "
+        "<code>tests/structural/test_duplicate_engines_pipe_pressure.py</code> compares the implementations.</p>"
+        "<p>Both structural engines accept null result placeholders. For each pipe, condition and code, "
+        "<code>by_load_index</code> holds the current design rows. On recalculation the writer converts "
+        "canonical decimal keys from JSON back to integers and rejects duplicate indices. It selects "
+        "the largest required wall for each corrosion tag in <code>governing_load_index</code>. "
+        "The highest index wins a tie. A new sweep clears both indices for that pipe, including removed "
+        "codes and empty designs. The unindexed summary retains the last result written for each code.</p>"
+        "<p>In the API STD 2RD burst calculation, internal pressure at or below external pressure "
+        "requires zero burst wall before the corrosion allowance. External collapse requires a separate load case. "
+        "The regression tests use synthetic inputs. Standard conformance is not established.</p>"
+        f"<p>The earlier section example remains in {kit.source_link(GEOMETRY_EXAMPLE, 'build_worked_example.py')}.</p>{inventory}",
         "<p>All inputs are synthetic round numbers; no grade from a product specification is claimed.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Outside diameter D", "300 mm", "Synthetic"),
@@ -174,12 +189,14 @@ def sections(data):
         "<p>NOT_EVALUATED: API STD 2RD collapse and combined loading, ASME B31.4/B31.8 and DNV-ST-F101 routes against published worked examples; temperature de-rating (set to 1 by every routed code, #4349); material grades.</p>",
         "<p>A published 2RD collapse example should be added as the next value check (F3), followed by consolidation of the three copies (F2).</p>",
         f"<ul><li>[B] {kit.source_link(PACKAGE + '/burst_regime.py')}: regime-aware burst and required wall; returns f_d × P_b for the API RP 1111 (2009) Sec. 4.3.1 Eqs. (4) and (5) burst pressure P_b.</li>"
-        f"<li>[I] {kit.source_link(PACKAGE + '/api_std_2rd.py')}: collapse-wall inverse.</li>"
+        f"<li>[I] {kit.source_link(PACKAGE + '/api_std_2rd.py')}: burst and collapse wall inverses.</li>"
         f"<li>[W] {kit.source_link(PACKAGE + '/common/PipeCapacity.py')}: configuration routes that call [B] and [I].</li>"
         f"<li>[G] {kit.source_link(GEOMETRY_EXAMPLE)}: section-geometry worked example.</li>"
         f"<li>[F] {kit.source_link('tests/structural/pipe_capacity/test_review_fixes_3323.py')}: tests of fix F1.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
-        "<li>[R1] <a href=\"https://dmr.ms.gov/wp-content/uploads/2022/08/FCC22-000023_Consis-for-notices.pdf#page=101\">Mississippi DMR permit FCC22-000023, Appendix III</a>: published RP 1111 example, 0.45 × (65 300 + 77 600) × ln(6.625/(6.625 − 2 × 1.01)) = 23 388 psi minimum burst pressure, with design factors applied separately.</li><li>[R2] <a href=\"https://www.bsee.gov/sites/bsee.gov/files/smithpaper.pdf#page=7\">BSEE-hosted burst-criteria comparison, pp. 7-8</a> (third-edition draft): both burst expressions stated without the factor, which multiplies P_b afterwards.</li><li>[H1] to [H4]: hand calculations in section 5.</li></ul>",
+        "<li>[R1] <a href=\"https://dmr.ms.gov/wp-content/uploads/2022/08/FCC22-000023_Consis-for-notices.pdf#page=101\">Mississippi DMR permit FCC22-000023, Appendix III</a>: published RP 1111 example, 0.45 × (65 300 + 77 600) × ln(6.625/(6.625 − 2 × 1.01)) = 23 388 psi minimum burst pressure, with design factors applied separately.</li><li>[R2] <a href=\"https://www.bsee.gov/sites/bsee.gov/files/smithpaper.pdf#page=7\">BSEE-hosted burst-criteria comparison, pp. 7-8</a> (third-edition draft): both burst expressions stated without the factor, which multiplies P_b afterwards.</li><li>[H1] to [H4]: hand calculations in section 5.</li></ul>"
+        "<h3>Continual improvement</h3><p>Check the collapse model against a published example "
+        "and keep the three engines under comparison as their shared calculations evolve.</p>",
     ]
 
 
