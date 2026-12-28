@@ -214,11 +214,6 @@ class HullLookup:
         self._catalog = catalog
         self._candidates: list[dict] = self._build_candidates()
 
-    @property
-    def uses_length_bp(self) -> bool:
-        """Only profile candidates use length between perpendiculars."""
-        return self._candidates[0]["source"] == "catalog"
-
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------

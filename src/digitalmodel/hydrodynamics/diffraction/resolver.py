@@ -673,11 +673,14 @@ def _lookup_values(
     from digitalmodel.hydrodynamics.hull_library.lookup import (
         HullLookup,
         HullLookupTarget,
+        PanelCatalog,
     )
 
     lookup = hull_lookup or HullLookup()
+    # Select the convention before ranking. A later scale correction cannot
+    # recover a different nearest hull. Custom lookups may have no catalogue.
     length = dims.length
-    if dims.loa is not None and not getattr(lookup, "uses_length_bp", False):
+    if isinstance(getattr(lookup, "_catalog", None), PanelCatalog) and dims.loa is not None:
         length = dims.loa
     match = lookup.get_hull_form(
         HullLookupTarget(
