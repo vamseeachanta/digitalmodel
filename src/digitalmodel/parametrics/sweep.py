@@ -8,6 +8,7 @@ parameter machinery — that all comes from ``ParametricStudy`` / ``ParameterSwe
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Callable
 
 from digitalmodel.orcaflex.batch_parametric import (
@@ -31,7 +32,7 @@ def run_sweep(
         case_id = str(cfg["case_id"])
         params = {name: cfg[name] for name in param_names}
         try:
-            result = case_runner(cfg)
+            result = case_runner(deepcopy(cfg))
         except Exception as exc:  # noqa: BLE001 - one bad case must not kill the sweep
             result = CaseResult(
                 case_id=case_id,

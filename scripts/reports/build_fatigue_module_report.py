@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="3767fcee67107e457e5978ce000e01cda5446af6",
+    reviewed_revision="c7f2f458a4a73b01c04167b24a472859913fe356",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -64,7 +64,12 @@ SPEC = kit.ReportSpec(
               "values and nonfinite results. No report result changed."},
              {"revision": "H", "date": "2026-12-26", "change":
               "The reviewed revision is 3767fce, the squash merge of #6818 on main. "
-              "It holds the source files for revision G. All calculated results are unchanged."}],
+              "It holds the source files for revision G. All calculated results are unchanged."},
+             {"revision": "I", "date": "2026-12-27", "change":
+              "Reviewed source revision moved to c7f2f45 for audit 034. "
+              "Damage calculations now separate repeated histogram labels, apply "
+              "rate changes within blocks and check model inputs. "
+              "The worked example results are unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"
