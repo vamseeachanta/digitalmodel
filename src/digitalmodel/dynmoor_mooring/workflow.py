@@ -73,6 +73,7 @@ Units: legacy English set (ft, kips, knots, degrees clockwise from bow).
 from __future__ import annotations
 
 import csv
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -113,7 +114,7 @@ def router(cfg: dict) -> dict:
     line_types = [_line_type(item, i) for i, item in enumerate(_req_list(settings, "line_types"))]
     lines = [_line(item, i, len(line_types)) for i, item in enumerate(_req_list(settings, "lines"))]
 
-    tables = [build_line_table(lt) for lt in line_types]
+    tables = [build_line_table(_table_line_type(lt)) for lt in line_types]
     solutions = [
         solve_pretension(line, line_types[line.line_type - 1], tables[line.line_type - 1])
         for line in lines
@@ -309,6 +310,12 @@ def _line_type(item: dict[str, Any], index: int) -> DynmoorLineType:
     if not isinstance(segments, list) or not 1 <= len(segments) <= 3:
         raise ValueError(f"dynmoor_mooring {label}.segments needs 1-3 entries")
     segs = [_segment(s) for s in segments]
+    if len(segs) > 1:
+        for field in ("pile_height_ft", "bottom_slope_deg"):
+            if float(item.get(field, 0.0)) != 0:
+                raise ValueError(f"{label}.{field} is unsupported for multiple segments")
+        if any(not math.isfinite(s.length_ft) or s.length_ft <= 0 for s in segs):
+            raise ValueError(f"{label} segment lengths must be finite and positive")
     while len(segs) < 3:
         segs.append(DynmoorSegment())
     spring = None
@@ -343,6 +350,23 @@ def _line_type(item: dict[str, Any], index: int) -> DynmoorLineType:
         buoy_buoyancy_kips=float(item.get("buoy_buoyancy_kips", 0.0)),
         clump_weight_kips=float(item.get("clump_weight_kips", 0.0)),
     )
+
+
+def _table_line_type(line: DynmoorLineType) -> DynmoorLineType:
+    """Remove unloaded subdivisions of a uniform line before table dispatch."""
+    if not line.segment2.length_ft:
+        return line
+    first = line.segment1
+    rest = [s for s in (line.segment2, line.segment3) if s.length_ft]
+    if not (line.buoy_buoyancy_kips or line.clump_weight_kips) and all(
+        replace(s, length_ft=first.length_ft) == first for s in rest
+    ):
+        whole = replace(first, length_ft=first.length_ft + sum(s.length_ft for s in rest))
+        return replace(line, segment1=whole, segment2=DynmoorSegment(), segment3=DynmoorSegment())
+    if any(s.length_ft < 5 for s in rest):
+        # The legacy table treats these cards as blank.
+        raise ValueError("segments after the first must be at least 5 ft long")
+    return line
 
 
 def _line(item: dict[str, Any], index: int, n_types: int) -> DynmoorLine:

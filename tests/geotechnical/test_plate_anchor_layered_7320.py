@@ -108,3 +108,27 @@ def test_invalid_inputs_are_refused(bad):
     kwargs.update(bad)
     with pytest.raises((ValueError, TypeError)):
         layered_su_mean(**kwargs)
+
+
+def test_decimal_slice_on_boundary_uses_lower_layer():
+    # 4.1 - 1.6/8 = 3.9 m. Only the first upper slice has the lower strength.
+    args = dict(plate_depth_m=4.1, plate_width_m=1.6, layer_boundary_depth_m=3.9,
+                su_seabed_kpa=20, su_step_kpa=-10, su_gradient_upper_kpa_per_m=0,
+                su_gradient_lower_kpa_per_m=0)
+    mean = layered_su_mean(**args)
+    assert mean.su_zone_i_kpa == pytest.approx(20 - 0.216 * 10)
+    assert mean.su_mean_kpa == pytest.approx(13.92)
+    result = plate_anchor_static_resistance_layered(plate_length_m=4, **args)
+    assert result.static_resistance_kn == pytest.approx(809.748, abs=0.001)
+
+
+def test_negative_strength_between_slices_invalidates_profile():
+    # At the boundary su = 2 + 1.5 * 5 - 10 = -0.5 kPa, at the plate -0.3.
+    profile = dict(PROFILE, su_step_kpa=-10)
+    plate = dict(profile, plate_depth_m=5.1, plate_width_m=2)
+    with pytest.raises(ValueError, match="su_step_kpa"):
+        plate_anchor_static_resistance_layered(plate_length_m=4, **plate)
+    with pytest.raises(ValueError, match="su_step_kpa"):
+        layered_su_mean(**plate)
+    with pytest.raises(ValueError, match="su_step_kpa"):
+        two_layer_su(5.1, **profile)
