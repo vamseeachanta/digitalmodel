@@ -32,6 +32,7 @@ import pytest
 
 from digitalmodel.naval_architecture.hull_girder_screening import (
     G_M_S2,
+    _extrema,
     LoadStrip,
     assessment_grid,
     still_water_from_strips,
@@ -59,6 +60,28 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 L = 100.0
 W = 10_000.0
 N = 401  # dx = 0.25 m; stations align with the L/4 block edges
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_extrema_nearly_uniform_load(sign):
+    # V = ±(2d - 1) to rounding precision, so the extremum is at d = 1/2.
+    q = sign * np.array([2.0, np.nextafter(2.0, 3.0)])
+    x = np.array([0, 1], dtype=np.int32)
+    peak, = _extrema(x, q, [-sign, sign], [0, 0])
+    assert peak == pytest.approx((0.5, 0, -sign * 0.25))
+
+
+@pytest.mark.parametrize("column", ["x", "load", "sf", "bm"])
+@pytest.mark.parametrize("bad", [
+    [0, True], [0, np.bool_(False)], [0, np.nan], [None, None],
+    np.ma.masked_all(2), [0, np.timedelta64(1, "s")], [0, np.datetime64("2020-01-01")],
+    [0, 1j], [0, "bad"], [],
+])
+def test_extrema_requires_complete_real_columns(column, bad):
+    inputs = dict(x=[0, 1], load=[2, 2], sf=[-1, 1], bm=[0, 0])
+    inputs[column] = bad
+    with pytest.raises(ValueError, match=column):
+        list(_extrema(**inputs))
 
 
 def _sagging_case():

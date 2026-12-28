@@ -257,6 +257,49 @@ def test_router_direct_buoyancy_mode(tmp_path):
     assert result["max_sagging_t_m"] == pytest.approx(-62_500.0, rel=1e-3)
 
 
+def test_midship_sagging_governs_section_after_closure(tmp_path):
+    """A roundoff slope on the central span must not hide the zero shear."""
+    cfg = router(_cfg(
+        tmp_path,
+        n_stations=np.int32(12),
+        weights={
+            "lightship": [{"name": "uniform", "weight_t": W, "x_start_m": 0, "x_end_m": L}],
+            "tanks": [], "point_weights": [],
+        },
+        buoyancy={
+            "method": "direct", "x_m": np.linspace(0, L, 12),
+            "buoyancy_per_m_t": [0, 180, 150, 100, 60, 60, 60, 60, 100, 150, 180, 0],
+        },
+        allowables={
+            "shear_force": {"x_m": [0, L], "positive_t": [5000, 5000], "symmetric": True},
+            "bending_moment": {
+                "x_m": [0, L], "hogging_t_m": [125000, 125000], "symmetric": True,
+            },
+        },
+        section_modulus={
+            "yield_mpa": 235, "approved_sm": {"deck_m3": 0.89, "keel_m3": 0.89},
+        },
+        frames=[{"name": "Midship", "x_m": L / 2}],
+    ))
+    result = cfg["hull_girder_screening"]
+    # Integrating the first five spans of width h gives V = -20h, M = -190h².
+    # The next half span adds (-20/2 + 40/8)h² at zero shear.
+    moment = -195 * (L / 11)**2
+    stress = abs(moment) * 9.81 / (1000 * 0.89)
+    assert result["utilization"][0]["bending_moment_t_m"] == pytest.approx(moment)
+    assert result["max_sagging_t_m"] == pytest.approx(moment)
+    assert result["x_max_sagging_m"] == pytest.approx(L / 2)
+    # IACS UR S11 Rev.10 §S11.3.1.1, ordinary steel (k = 1).
+    assert result["max_section_modulus_utilization"] == pytest.approx(stress / 175)
+    sagging = {s["location"]: s["check"] for s in result["section_modulus"]
+               if s["condition"] == "sagging"}
+    assert sagging.keys() == {"deck", "keel"}
+    for check in sagging.values():
+        assert check["stress_mpa"] == pytest.approx(stress)
+        assert not check["passes"]
+    assert cfg["screening_status"] == "fail"
+
+
 def test_router_section_modulus_approved(tmp_path):
     cfg = _cfg(
         tmp_path,

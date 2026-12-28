@@ -63,7 +63,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from bisect import bisect_right
-from math import isfinite, sqrt
+from math import copysign, isfinite, sqrt
 
 import numpy as np
 
@@ -469,7 +469,21 @@ def _at(result, position):
 
 
 def _extrema(x, load, sf, bm):
-    """Interior extrema occur at zero load or zero shear."""
+    """Yield interior extrema at zero load or zero shear.
+
+    At least two finite, nondecreasing stations (m) are required. Net load
+    (t/m), shear (t) and moment (t·m) are signed finite reals, one per
+    station. Repeated stations mark load jumps.
+    """
+    _check_stations(x)
+    x = np.asarray(x, dtype=float)
+    load = finite_values("load", load)
+    sf = finite_values("sf", sf)
+    bm = finite_values("bm", bm)
+    for name, values in (("load", load), ("sf", sf), ("bm", bm)):
+        if values.shape != x.shape:
+            raise ValueError(f"{name} must have one value per station")
+
     for i, dx in enumerate(np.diff(x)):
         if dx <= 0:
             continue
@@ -479,8 +493,12 @@ def _extrema(x, load, sf, bm):
         if slope:
             roots.append(-q/slope)
             disc = q*q - 2*slope*sf[i]
-            if disc >= 0:
-                roots.extend(((-q + sqrt(disc))/slope, (-q - sqrt(disc))/slope))
+            # A double shear root is already the zero-load point above.
+            if disc > 0:
+                # Form the larger root without cancellation, then use the
+                # product of roots to retain the small root as slope tends to 0.
+                numerator = -q - copysign(sqrt(disc), q)
+                roots.extend((numerator / slope, 2 * sf[i] / numerator))
         elif q:
             roots.append(-sf[i]/q)
         for d in roots:

@@ -39,6 +39,9 @@ mirrors the governance posture of the loading-computer screening lane.
      program (GHS, ShipLoad, ...).
 3. **Still-water SF/BM.** Load curve `q(x) = w(x) − b(x)`; `SF = ∫ q dx`;
    `BM = ∫ SF dx`. Both integrals are exact for each linear load segment. **Positive BM = hogging.**
+   The section check considers bending moments at stations and at zero shear
+   between stations, including spans where the closure correction leaves
+   a nearly uniform net load.
    In equilibrium both integrals vanish at the free ends: the *raw* end
    residuals are reported as fractions of displacement (and
    displacement x length) and gated against a closure tolerance (default
@@ -54,7 +57,7 @@ mirrors the governance posture of the loading-computer screening lane.
    for total loads, wave distribution breakpoints. A reporting frame therefore
    cannot fail while the summary passes. The reporting frames (default: the
    allowable-curve knots) only select the rows of the utilisation tables.
-   For each shear and bending peak, the location is the smallest x within
+   For each shear and bending utilisation peak, the location is the smallest x within
    a relative tolerance of 1e-12 of the maximum. The verdict and returned
    values use the full maximum. Only the summary CSV rounds these peaks
    and locations to 10 significant digits for reproducible reporting.
