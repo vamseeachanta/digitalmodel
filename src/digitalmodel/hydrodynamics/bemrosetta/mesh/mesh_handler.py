@@ -15,7 +15,12 @@ from digitalmodel.common import validate
 
 from ..core.interfaces import MeshHandlerInterface
 from ..core.exceptions import MeshError
-from ..models import PanelMesh, MeshQualityReport
+from ..models import MeshFormat, PanelMesh, MeshQualityReport
+
+
+# WAMIT 7.5 §6.1 gives GRAV for metres and feet. The GDF writer rounds
+# metric gravity to 9.81 by default. NIST defines the foot as 0.3048 m.
+_GDF_METRES_PER_UNIT = {9.80665: 1.0, 9.81: 1.0, 32.174: 0.3048}
 
 
 class BaseMeshHandler(MeshHandlerInterface):
@@ -381,7 +386,9 @@ def convert_mesh(
     input_format: str | None = None,
     output_format: str | None = None
 ) -> Path:
-    """Convert mesh between formats.
+    """Convert a GDF, DAT or STL mesh, using metres for DAT and STL output.
+
+    GDF input retains its own units until a metric writer accepts its GRAV.
 
     Args:
         input_file: Path to input mesh file.
@@ -428,22 +435,33 @@ def convert_mesh(
 
     logger.info(f"Converting {input_file} ({input_format}) -> {output_file} ({output_format})")
 
-    mesh = input_handler.read(input_file)
-    if output_format != "gdf" and mesh.symmetry_plane:
-        mesh = _expand_symmetry(mesh)
-    return output_handler.write(mesh, output_file)
+    return output_handler.write(input_handler.read(input_file), output_file)
 
 
-def _expand_symmetry(mesh: PanelMesh) -> PanelMesh:
-    """Reflect a finite triangle/quad mesh with symmetry x, y or xy."""
-    if mesh.symmetry_plane not in ("x", "y", "xy"):
-        raise MeshError("Expected symmetry x, y or xy")
+def _expanded_mesh_in_metres(mesh: PanelMesh) -> PanelMesh:
+    """Expand a finite triangle/quad mesh with optional x, y or xy symmetry.
+
+    GDF requires positive ULEN and a recognised GRAV. ULEN is the reference
+    length for nondimensional results, never a multiplier for coordinates.
+    Other mesh coordinates are assumed to be in metres.
+    """
+    if mesh.symmetry_plane not in (None, "x", "y", "xy"):
+        raise MeshError("Expected symmetry x, y, xy or None")
     reason = BaseMeshHandler._unusable_reason(mesh)
     if reason:
         raise MeshError(reason)
     vertices, panels = mesh.vertices.astype(float, copy=False), mesh.panels
+    if mesh.format_origin is MeshFormat.GDF:
+        try:
+            validate.positive("GDF ULEN", mesh.metadata.get("ulen"))
+            gravity = validate.positive("GDF GRAV", mesh.metadata.get("grav"))
+        except (TypeError, ValueError) as exc:
+            raise MeshError(str(exc)) from exc
+        if gravity not in _GDF_METRES_PER_UNIT:
+            raise MeshError(f"Cannot determine GDF length units from GRAV={gravity}")
+        vertices = vertices * _GDF_METRES_PER_UNIT[gravity]
     for axis, label in enumerate("xy"):
-        if label not in mesh.symmetry_plane:
+        if label not in (mesh.symmetry_plane or ""):
             continue
         reflected = vertices.copy()
         reflected[:, axis] *= -1

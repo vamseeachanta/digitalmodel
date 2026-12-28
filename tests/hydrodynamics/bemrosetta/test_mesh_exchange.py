@@ -201,3 +201,61 @@ def test_bad_dat_coordinate(tmp_path, point):
     path.write_text(f"3 1\n{point}\n1 0 0\n0 1 0\n1 2 3 3\n")
     with pytest.raises(MeshError):
         DATHandler().read(path)
+
+
+@pytest.mark.parametrize("ext,handler", [("dat", DATHandler()), ("stl", STLHandler())])
+def test_imperial_gdf_to_metres(tmp_path, ext, handler):
+    # WAMIT 7.5 §6.1 identifies feet by GRAV. NIST defines 1 ft = 0.3048 m.
+    path = tmp_path / "feet.gdf"
+    path.write_text("square\n10 32.174\n1 1\n1\n0 0 0\n10 0 0\n10 10 0\n0 10 0\n")
+    output = tmp_path / f"full.{ext}"
+    runner = CliRunner()
+    result = runner.invoke(cli, ["convert-mesh", str(path), "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    full = handler.read(output)
+    assert full.vertices[:, :2].min(axis=0) == pytest.approx([-3.048, -3.048])
+    assert full.vertices[:, :2].max(axis=0) == pytest.approx([3.048, 3.048])
+    assert full.total_area == pytest.approx(37.161216)  # (2 × 10 × 0.3048)²
+    result = runner.invoke(cli, ["validate-mesh", str(output)])
+    assert result.exit_code == 0 and "Total Area: 37.16 m^2" in result.output
+
+    # A direct write of a full mesh must scale once and leave the GDF intact.
+    original = GDFHandler().read(path)
+    original.symmetry_plane = None
+    quarter = handler.read(handler.write(original, output))
+    assert quarter.total_area == pytest.approx(9.290304)
+    assert original.total_area == 100
+    assert original.metadata == {"ulen": 10, "grav": 32.174}
+
+
+@pytest.mark.parametrize("ext", ["dat", "stl"])
+def test_unknown_gdf_units_preserve_output(tmp_path, ext):
+    path = tmp_path / "unknown.gdf"
+    path.write_text("unknown\n10 1\n0 0\n1\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n")
+    output = tmp_path / f"saved.{ext}"
+    output.write_text("saved")
+    with pytest.raises(MeshError, match="GRAV"):
+        convert_mesh(path, output)
+    assert output.read_text() == "saved"
+    copy = convert_mesh(path, tmp_path / "copy.gdf")
+    assert GDFHandler().read(copy).metadata == {"ulen": 10, "grav": 1}
+
+
+def test_gdf_export_validates_metadata_and_geometry(tmp_path):
+    path = GDFHandler().write(square(), tmp_path / "metres.gdf")
+    output = tmp_path / "mesh.dat"
+    mesh = GDFHandler().read(path)
+    mesh.metadata.update(ulen=np.int32(10), grav=9.80665)
+    assert DATHandler().read(DATHandler().write(mesh, output)).total_area == 1
+    for key in ("grav", "ulen"):
+        original = mesh.metadata[key]
+        for bad in (True, np.bool_(True), np.nan, None, np.ma.masked, np.timedelta64(1, "s"),
+                    np.datetime64("2020-01-01"), 1j, "bad", 0):
+            mesh.metadata[key] = bad
+            with pytest.raises(MeshError):
+                DATHandler().write(mesh, output)
+        mesh.metadata[key] = original
+    mesh.vertices = np.ma.array(mesh.vertices, mask=False)
+    mesh.vertices.mask[:, 1] = True
+    with pytest.raises(MeshError):
+        DATHandler().write(mesh, output)

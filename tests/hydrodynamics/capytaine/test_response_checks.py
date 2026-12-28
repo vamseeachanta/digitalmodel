@@ -184,3 +184,37 @@ def test_matrix_order(exported):
     a = exported.added_mass.matrices[0].matrix
     assert list(a[0]) == [100, 0, 0, 20, 0, 0]
     assert list(exported.damping.matrices[0].matrix[:, 0]) == [10, 0, 0, 2, 0, 0]
+
+
+@pytest.mark.parametrize("field", ["omegas", "periods", "headings"])
+@pytest.mark.parametrize("mask", [[True, True], [True, False]])
+def test_missing_wave_observations(field, mask):
+    values = np.ma.array([1.0, 2.0], mask=mask)
+    kwargs = {field: values}
+    if field == "headings":
+        kwargs["omegas"] = [1.0]
+    waves = WaveConditions(**kwargs)
+    body = BodyConfig(mesh=MeshConfig(predefined_shape="sphere"))
+    valid, errors = CapytaineSolver(body, waves).validate_inputs()
+    assert not valid and errors
+    if field != "headings":
+        with pytest.raises(ValueError):
+            _ = waves.omega_array
+        with pytest.raises(ValueError):
+            _ = waves.period_array
+
+
+def test_wave_scalar_and_vector_domains():
+    body = BodyConfig(mesh=MeshConfig(predefined_shape="sphere"))
+    waves = WaveConditions(periods=np.ma.array([1, 2], dtype=np.int32, mask=False),
+                           headings=np.int32(-1), rho=np.int32(1025), g=np.int32(10))
+    assert CapytaineSolver(body, waves).validate_inputs() == (True, [])
+    np.testing.assert_allclose(waves.omega_array, [2 * np.pi, np.pi])
+    for bad in (np.timedelta64(1, "s"), np.datetime64("2020-01-01"), True,
+                np.bool_(True), np.ma.masked, np.nan, None, 1j, "1", "bad"):
+        for field in ("omegas", "periods", "headings", "water_depth", "rho", "g"):
+            kwargs = {} if field == "periods" else {"omegas": [1]}
+            kwargs[field] = [1, bad] if field in ("omegas", "periods", "headings") else bad
+            solver = CapytaineSolver(body, WaveConditions(**kwargs))
+            valid, errors = solver.validate_inputs()
+            assert not valid and errors, (field, bad)

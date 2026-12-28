@@ -395,3 +395,59 @@ def test_qtf_refuses_malformed_dof(tmp_path):
     path.write_text("SUM\nFREQ1=1\nDOF=1.5 HEADING=0 REAL=2 IMAG=1\n")
     with pytest.raises(ParserError):
         QTFParser().parse(path)
+
+
+QTF_MOTIONS = "".join(
+    f"DOF={i} HEADING=0 REAL={i} IMAG=0\n" for i in range(1, 7)
+)
+
+
+@pytest.mark.parametrize("declaration", [
+    "NHEADING: 2", "NHEADING: 2\nHEADINGS: 0", "NFREQ1=2", "NFREQ2 2",
+    "NFREQ: 2", "NHEADING: 1.5", "NHEADING: NaN", "NHEADING: 1 extra",
+    "NHEADING: 1\nNHEADING: 2", "NHEADING:",
+])
+def test_qtf_axis_count_before_exports(tmp_path, sample_aqwa_file, declaration):
+    path = tmp_path / "case.qtf"
+    path.write_text(f"DIFFERENCE\n{declaration}\nFREQ1: 0.5\n" + QTF_MOTIONS)
+    saved = tmp_path / "case_qtf.csv"
+    saved.write_text("saved")
+    args = ["convert", str(sample_aqwa_file), "-n", "case", "-o", str(tmp_path),
+            "--qtf", str(path), "--no-validate"]
+    result = CliRunner().invoke(cli, args)
+    assert result.exit_code == 1 and "QTF" in result.output
+    assert list(tmp_path.glob("*.csv")) == [saved]
+    assert saved.read_text() == "saved"
+    obj = OrcaFlexConverter()
+    with pytest.raises(ParserError, match="QTF"):
+        obj.set_qtf_data(QTFParser().parse(path))
+        obj._export_qtf(tmp_path, "case")
+    assert saved.read_text() == "saved"
+
+
+@pytest.mark.parametrize("record", [
+    "FREQUENCIES: 0.5", "FREQUENCY=5D-1", "FREQ\n  .5",
+    "FREQUENCY DOMAIN QTF\nFREQUENCIES: 0.5",
+])
+def test_qtf_title_is_not_a_numeric_record(tmp_path, record):
+    path = tmp_path / "case.qtf"
+    path.write_text(f"DIFFERENCE FREQUENCY QTF\n{record}\nNHEADING: 1\n" + QTF_MOTIONS)
+    data = QTFParser().parse(path)
+    assert list(data.frequencies) == [0.5]
+    assert list(data.headings) == [0]
+    assert len(data.components) == 6
+    obj = OrcaFlexConverter(rao_origin=(0, 0, 0))
+    obj.set_qtf_data(data)
+    with obj._export_qtf(tmp_path, "case").open() as f:
+        assert float(next(csv.DictReader(f))["Yaw_Re"]) == 6
+
+
+@pytest.mark.parametrize("record", [
+    "HEADINGS:", "HEADINGS: 0\n  90bad", "FREQ2:", "FREQ2: 0.5_0",
+    "HEADINGS: 0\n  NaN", "FREQ1: 0.6", "FREQ2 bad", "HEADINGS bogus",
+])
+def test_qtf_missing_or_malformed_axis(tmp_path, record):
+    path = tmp_path / "case.qtf"
+    path.write_text(f"DIFFERENCE\nFREQ1: 0.5\n{record}\n" + QTF_MOTIONS)
+    with pytest.raises(ParserError):
+        QTFParser().parse(path)

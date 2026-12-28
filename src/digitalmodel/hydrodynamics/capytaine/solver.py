@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import logging
 import warnings
-from numbers import Real
-from typing import Dict, List, Optional, Tuple, Any
+from typing import List, Optional, Tuple
 
 import numpy as np
 import xarray as xr
+
+from digitalmodel.common import validate
 
 from .models import BEMResult, BodyConfig, DOF, SolverConfig, WaveConditions
 from .mesh_adapter import create_floating_body, _require_capytaine3
@@ -61,34 +62,36 @@ class CapytaineSolver:
         self._dataset: Optional[xr.Dataset] = None
 
     def validate_inputs(self) -> Tuple[bool, List[str]]:
-        """Validate input parameters before solving."""
+        """Require positive periods or frequencies, density, gravity and depth.
+
+        Wave axes are nonempty, finite real vectors. Headings may have either
+        sign. Only depth accepts positive infinity, denoting deep water.
+        """
         errors = []
 
-        # AQ-16: NaN compares False, so each check requires the value to be
-        # finite (depth may be +inf for deep water) as well as positive.
         wc = self.wave_conditions
-        def real(value):
-            return isinstance(value, Real) and not isinstance(value, bool)
-
-        raw = wc.omegas if wc.omegas is not None else wc.periods
-        values = np.asarray(raw, dtype=object)
-        if not values.size:
-            errors.append("No wave frequencies specified")
-        elif values.ndim != 1 or not all(
-            real(x) and np.isfinite(x) and x > 0 for x in values
-        ):
-            errors.append("All frequencies must be finite and positive")
-        if not real(wc.water_depth) or not wc.water_depth > 0:
+        try:
+            # Check both the supplied grid and its reciprocal before solving.
+            _ = wc.omega_array, wc.period_array
+        except ValueError as exc:
+            errors.append(str(exc))
+        try:
+            depth = validate.real("Water depth", wc.water_depth)
+            if depth != np.inf:
+                validate.positive("Water depth", depth)
+        except (TypeError, ValueError):
             errors.append("Water depth must be positive (use np.inf for deep water)")
-        if not real(wc.rho) or not np.isfinite(wc.rho) or wc.rho <= 0:
-            errors.append("Water density must be finite and positive")
-        if not real(wc.g) or not np.isfinite(wc.g) or wc.g <= 0:
-            errors.append("Gravitational acceleration must be finite and positive")
-        headings = np.asarray(wc.headings, dtype=object)
-        if not headings.size:
-            errors.append("At least one wave heading required")
-        elif headings.ndim != 1 or not all(real(x) and np.isfinite(x) for x in headings):
-            errors.append("Wave headings must be finite")
+        for name, value in (("Water density", wc.rho), ("Gravitational acceleration", wc.g)):
+            try:
+                validate.positive(name, value)
+            except (TypeError, ValueError) as exc:
+                errors.append(str(exc))
+        try:
+            headings = validate.finite_values("Wave headings", wc.headings)
+            if headings.ndim != 1 or not headings.size:
+                errors.append("Wave headings must be a nonempty vector")
+        except ValueError as exc:
+            errors.append(str(exc))
 
         bc = self.body_config
         if bc.mesh.path is None and bc.mesh.predefined_shape is None:

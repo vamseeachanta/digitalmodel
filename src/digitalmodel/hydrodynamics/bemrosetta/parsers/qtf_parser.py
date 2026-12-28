@@ -98,7 +98,10 @@ class QTFParser(BaseParser):
         return result
 
     def _parse_qtf_content(self, lines: List[str], file_path: Path) -> QTFData:
-        """Parse QTF file content.
+        """Parse a sum or difference QTF with finite headings and nonnegative frequencies.
+
+        Optional axis counts are positive integers. Each must match the
+        corresponding axis, including axes inferred from the other grid or DOFs.
 
         Args:
             lines: List of file lines.
@@ -140,8 +143,10 @@ class QTFParser(BaseParser):
         elif has_freq1 and not has_freq2:
             frequencies_2 = frequencies_1.copy()
         elif not has_freq1 and not has_freq2:
-            # Try generic frequency extraction
-            frequencies_1 = self._extract_numbers(header, "FREQ", "FREQUENCY", "FREQUENCIES")
+            # The singular word also starts titles such as FREQUENCY DOMAIN QTF.
+            frequencies_1 = self._extract_numbers(
+                header, "FREQ", r"FREQUENCY(?=[ \t]*(?:[=:+.\d-]|$))", "FREQUENCIES"
+            )
             frequencies_2 = frequencies_1.copy()
 
         if len(frequencies_1) == 0:
@@ -155,11 +160,27 @@ class QTFParser(BaseParser):
             lines, qtf_type, frequencies_1, frequencies_2, headings
         )
 
-        if len(headings) and sorted(headings) != sorted({c.heading for c in components}):
+        observed = sorted({c.heading for c in components})
+        if len(headings) and sorted(headings) != observed:
             raise ValueError("QTF headings disagree with component blocks")
         if len(headings) == 0:
             # AQ-06: headings come from the parsed blocks, never a 0 deg default.
-            headings = np.array(sorted({c.heading for c in components}))
+            headings = np.array(observed)
+
+        # A generic NFREQ applies to both grids. Check every declaration so
+        # a repeated, contradictory count cannot override an earlier one.
+        for label, axis in (
+            (r"N(?:HEADING|DIRECTION)S?", headings),
+            (r"NFREQ(?:UENC(?:Y|IES))?1?", frequencies_1),
+            (r"NFREQ(?:UENC(?:Y|IES))?2?", frequencies_2),
+        ):
+            for record in re.finditer(rf"^[ \t]*({label})\b[ \t]*[=:]?(.*)$", header, re.M):
+                token = record[2].strip()
+                if not re.fullmatch(r"\+?\d+", token):
+                    raise ValueError(f"Invalid QTF count for {record[1]}: {token!r}")
+                count = validate.positive(record[1], int(token))
+                if count != len(axis):
+                    raise ValueError(f"QTF {record[1]} declares {token}, found {len(axis)}")
 
         return QTFData(
             qtf_type=qtf_type,
@@ -194,18 +215,26 @@ class QTFParser(BaseParser):
         return ""
 
     def _extract_numbers(self, content: str, *keywords: str) -> np.ndarray:
-        for keyword in keywords:
-            match = re.search(
-                rf"\b{keyword}\b\s*[=:]?\s*([^\r\n]+(?:\r?\n[ \t]*[+\-.\d][\d.EeDd+\- \t]*)*)",
-                content, re.IGNORECASE
-            )
-            if match:
-                values = np.array([float(x.upper().replace("D", "E"))
-                                   for x in match[1].split()])
-                if not np.isfinite(values).all():
-                    raise ValueError(f"Non-finite {keyword} values")
-                return values
-        return np.array([])
+        """Read one labelled record of finite decimal or E/D-exponent numbers."""
+        # Match labels at the start of a record, never inside a title such as
+        # "DIFFERENCE FREQUENCY QTF". Consume whole continuation lines so a
+        # bad suffix cannot be discarded as if it were a comment.
+        number_start = r"[+-]?(?:[.\d]|NaN\b|Inf(?:inity)?\b)"
+        pattern = re.compile(
+            rf"^[ \t]*({'|'.join(keywords)})\b[ \t]*[=:]?"
+            rf"([^\r\n]*(?:\r?\n[ \t]*{number_start}[^\r\n]*)*)",
+            re.IGNORECASE | re.MULTILINE,
+        )
+        records = pattern.findall(content)
+        if not records:
+            return np.array([])
+        if len(records) != 1 or not records[0][1].strip():
+            raise ValueError(f"Expected one nonempty QTF {records[0][0]} record")
+        label, fields = records[0]
+        if not re.fullmatch(r"[\d.EeDd+\s-]+", fields):
+            raise ValueError(f"Invalid QTF {label} numeric field")
+        values = [float(x.upper().replace("D", "E")) for x in fields.split()]
+        return validate.finite_values(f"QTF {label}", values)
 
     def _parse_components(
         self,

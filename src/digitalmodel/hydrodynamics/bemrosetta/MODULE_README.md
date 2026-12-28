@@ -106,6 +106,14 @@ finite amplitudes and phases, with amplitudes at least zero. Following
 sum terms are symmetric and difference terms are conjugate symmetric.
 Only difference terms can enable wave drift. Sum terms use `_sum_qtf.csv`.
 
+Frequency records start on their own line. A title such as
+`DIFFERENCE FREQUENCY QTF` can precede a shared `FREQUENCIES` record.
+If the heading list is absent, the reader takes distinct headings from
+the motion blocks. A declared `NHEADING` must match that count even when
+the list is absent. `NFREQ1` and `NFREQ2` must match their respective
+frequency grids. A shared `NFREQ` applies to both. Counts are positive
+integers and all axis entries must be finite.
+
 ### Mesh Handlers
 
 | Handler | Format | Description |
@@ -432,8 +440,8 @@ R.A.O.S-VARIATION WITH WAVE PERIOD/FREQUENCY
 ### GDF Mesh File Structure
 
 ```
-# Comment line (optional)
-ULEN GRAV           # Unit length and gravity
+Title line
+ULEN GRAV           # Reference length and gravity
 ISX ISY             # Reflection flags for x=0 and y=0
 NPAN                # Number of panels
 X1 Y1 Z1            # Panel 1, vertex 1
@@ -442,6 +450,20 @@ X3 Y3 Z3            # Panel 1, vertex 3
 X4 Y4 Z4            # Panel 1, vertex 4
 ...                 # More panels
 ```
+
+GDF round trips retain the file coordinates, reference length and gravity.
+For DAT and STL export, [WAMIT §6.1](https://www.wamit.com/manual7.x/html/wamit_v75manualch6.html)
+identifies metres by `GRAV = 9.80665` and feet by `GRAV = 32.174`.
+The writer's rounded default of 9.81 also denotes metres here. Other
+gravity values leave the unit uncertain and stop export before writing.
+`ULEN` does not multiply vertex coordinates.
+
+The [NIST foot conversion](https://www.nist.gov/pml/us-surveyfoot/revised-unit-conversion-factors)
+gives exactly 0.3048 m per foot. Reflecting a 10 ft square across both
+coordinate planes gives a side of 20 × 0.3048 = 6.096 m and an area of
+37.161216 m². The CLI reports the converted area as 37.16 m². For a
+GDF file the CLI reports the stored area in squared file units. DAT and
+STL files without unit metadata are assumed to use metres.
 
 ### DAT mesh files
 

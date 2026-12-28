@@ -27,7 +27,7 @@ from loguru import logger
 
 from digitalmodel.common import validate
 
-from .mesh_handler import BaseMeshHandler
+from .mesh_handler import BaseMeshHandler, _expanded_mesh_in_metres
 from ..core.exceptions import MeshError
 from ..models import PanelMesh, MeshFormat
 
@@ -413,10 +413,10 @@ class DATHandler(BaseMeshHandler):
         vertices.append(point)
 
     def write(self, mesh: PanelMesh, file_path: Path) -> Path:
-        """Write mesh to DAT format (NEMOH style).
+        """Write finite triangle or quad coordinates in metres for Nemoh.
 
         Args:
-            mesh: PanelMesh to write.
+            mesh: Metric mesh or GDF with positive ULEN and recognised GRAV.
             file_path: Output file path.
 
         Returns:
@@ -426,9 +426,10 @@ class DATHandler(BaseMeshHandler):
 
         logger.info(f"Writing DAT file: {file_path}")
 
-        if mesh.symmetry_plane not in (None, "y"):
-            from .mesh_handler import _expand_symmetry
-            mesh = _expand_symmetry(mesh)
+        if mesh.format_origin is MeshFormat.GDF or mesh.symmetry_plane not in (None, "y"):
+            mesh = _expanded_mesh_in_metres(mesh)
+        elif reason := self._unusable_reason(mesh):
+            raise MeshError(reason)
         with open(file_path, 'w') as f:
             f.write(f"2 {int(mesh.symmetry_plane == 'y')}\n")
             for number, (x, y, z) in enumerate(mesh.vertices, 1):

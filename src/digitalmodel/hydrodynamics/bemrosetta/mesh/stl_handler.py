@@ -30,7 +30,7 @@ import struct
 import numpy as np
 from loguru import logger
 
-from .mesh_handler import BaseMeshHandler
+from .mesh_handler import BaseMeshHandler, _expanded_mesh_in_metres
 from ..core.exceptions import MeshError
 from ..models import PanelMesh, MeshFormat
 
@@ -250,10 +250,10 @@ class STLHandler(BaseMeshHandler):
         )
 
     def write(self, mesh: PanelMesh, file_path: Path, binary: bool = False) -> Path:
-        """Write mesh to STL format.
+        """Write finite triangle or quad coordinates in metres as STL facets.
 
         Args:
-            mesh: PanelMesh to write.
+            mesh: Metric mesh or GDF with positive ULEN and recognised GRAV.
             file_path: Output file path.
             binary: If True, write binary STL. Otherwise write ASCII.
 
@@ -262,6 +262,10 @@ class STLHandler(BaseMeshHandler):
         """
         file_path = Path(file_path)
 
+        if mesh.format_origin is MeshFormat.GDF or mesh.symmetry_plane is not None:
+            mesh = _expanded_mesh_in_metres(mesh)
+        elif reason := self._unusable_reason(mesh):
+            raise MeshError(reason)
         if binary:
             return self._write_binary_stl(mesh, file_path)
         else:
