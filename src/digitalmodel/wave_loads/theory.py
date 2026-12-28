@@ -25,11 +25,13 @@ from __future__ import annotations
 import math
 import warnings
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Callable, Sequence
 
 import numpy as np
 
 from digitalmodel.common import validate
+from digitalmodel.current_loads.profiles import _breakpoints
 from digitalmodel.subsea.pipeline.free_span.wave_velocity import _G as G
 from digitalmodel.subsea.pipeline.free_span.wave_velocity import solve_dispersion
 
@@ -88,47 +90,53 @@ def wave_number(period: float, depth: float) -> float:
 
 # --------------------------------------------------------------------- Doppler
 def effective_inline_current(current: Callable[[float], float], k: float, depth: float, n: int = 96,
-                             breakpoints: Sequence[float] | None = None) -> float:
+                             breakpoints: Sequence[float] = ()) -> float:
     """API RP 2A-WSD effective in-line current for the Doppler shift.
 
     ``V_I = 2k / sinh(2kd) * integral_{-d}^{0} U(z) cosh(2k(z + d)) dz``.
     ``current(s)`` is the speed at depth ``s`` below still water (``s = -z``).
-    Equals ``U`` for a uniform current. ``n`` limits adaptive subdivisions
-    on each segment.
+    A uniform current returns its own speed. For a bound ``profile.speed``,
+    split the integral at every tabulated depth, including those in nested
+    sums. Supply extra ``breakpoints`` for plain callables whose narrow peaks
+    might otherwise fall between adaptive samples.
 
-    ``breakpoints`` are depths below still water (m) where the profile has a
-    kink; the integral is split there so a peak between adaptive samples is
-    not missed. When omitted and ``current`` is the bound ``speed`` of a
-    profile with a ``depths`` table (``TabulatedProfile``), those depths are
-    used. A plain callable with a kink and no breakpoints is integrated
-    adaptively and may miss a narrow feature.
-
-    Accepted input: ``depth`` and ``k`` finite and > 0; ``breakpoints``
-    finite and >= 0 (entries at or beyond ``depth`` are ignored); each
-    profile sample a finite real number. Booleans, NaN, inf, None, timedelta
-    and text raise ``ValueError``.
+    ``k`` (1/m) and ``depth`` (m) must be positive finite reals. ``n`` is a
+    positive integer limiting subdivisions per segment. Breakpoint depths
+    must be finite nonnegative reals in metres. Depths below the bed are
+    ignored. The callable must return a finite real speed (m/s) at every
+    sampled depth, including in-water breakpoints.
     """
-    depth = _positive(depth, "depth")
     from scipy.integrate import quad
 
+    if not callable(current):
+        raise ValueError("current must be a callable speed profile")
+    depth = _positive(depth, "depth")
     k = _positive(k, "k")
-    if breakpoints is None:
-        breakpoints = getattr(getattr(current, "__self__", None), "depths", None)
-    breaks = () if breakpoints is None else validate.non_negative_values("breakpoints", breakpoints).ravel()
+    limit = _positive(n, "n")
+    if not limit.is_integer():
+        raise ValueError("n must be a positive integer")
+    depths = _breakpoints(getattr(current, "__self__", None))
+    depths.update(validate.non_negative_values("breakpoints", breakpoints).flat)
     # x = 2 k s resolves the surface even when kd is large. Beyond x = 40
     # the remaining kernel mass is below 1e-17. Include the bed reflection.
     extent = 2 * k * depth
     norm = -math.expm1(-2 * extent)
     upper = min(extent, 40.0)
-    nodes = sorted({0.0, upper, *(2 * k * float(s) for s in breaks if 0.0 < 2 * k * float(s) < upper)})
+    nodes = {0.0, upper}
+    for s in depths:
+        s = validate.non_negative("breakpoints", s)
+        if s <= depth:
+            # QUADPACK samples only the interior of each segment.
+            _finite(current(s), "current profile")
+            nodes.add(min(2 * k * s, upper))
 
     def integrand(x: float) -> float:
         speed = _finite(current(x / (2 * k)), "current profile")
         return speed * (math.exp(-x) + math.exp(x - 2 * extent)) / norm
 
     total = 0.0
-    for a, b in zip(nodes[:-1], nodes[1:]):
-        result = quad(integrand, a, b, limit=n, full_output=True, epsabs=1e-12, epsrel=1e-12)
+    for a, b in pairwise(sorted(nodes)):
+        result = quad(integrand, a, b, limit=int(limit), full_output=True, epsabs=1e-12, epsrel=1e-12)
         # QUADPACK appends a diagnostic on failure when full_output is set.
         if len(result) > 3 or not math.isfinite(result[0]):
             raise ValueError("current profile quadrature did not converge")

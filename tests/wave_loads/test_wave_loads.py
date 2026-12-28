@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from digitalmodel.current_loads import PowerLawProfile, TabulatedProfile, slab_profile
+from digitalmodel.current_loads import PowerLawProfile, SumProfile, TabulatedProfile, slab_profile
 from digitalmodel.wave_loads import lookup
 from digitalmodel.wave_loads.codes import (
     API,
@@ -378,8 +378,11 @@ def _piecewise_inline_current(depths, speeds, k, depth):
     c, total = 2 * k, 0.0
     for s0, s1, u0, u1 in zip(depths, depths[1:], speeds, speeds[1:]):
         b = (u1 - u0) / (s1 - s0)
-        f = lambda s, u: -u * math.sinh(c * (depth - s)) / c - b * math.cosh(c * (depth - s)) / c**2
-        total += f(s1, u1) - f(s0, u0)
+
+        def primitive(s, u):
+            return -u * math.sinh(c * (depth - s)) / c - b * math.cosh(c * (depth - s)) / c**2
+
+        total += primitive(s1, u1) - primitive(s0, u0)
     return c / math.sinh(c * depth) * total
 
 
@@ -404,9 +407,54 @@ def test_tabulated_subsurface_peak_is_integrated():
     assert exact == pytest.approx(0.5327809853, abs=1e-10)
     p = TabulatedProfile(depths, speeds, 100)
     assert effective_inline_current(p.speed, 0.02, 100) == pytest.approx(exact, abs=1e-10)
-    plain = lambda s: p.speed(s)
-    assert effective_inline_current(plain, np.int32(1) / 50, np.int32(100),
+    assert effective_inline_current(p.speed, 0.02, 100, breakpoints=[100]) == pytest.approx(exact, abs=1e-10)
+    assert effective_inline_current(lambda s: p.speed(s), np.int32(1) / 50, np.int32(100),
                                     breakpoints=np.array(depths, dtype=np.int32)) == pytest.approx(exact, abs=1e-10)
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_summed_subsurface_peak_is_integrated(nested):
+    depths = (0, 4, 5, 6, 100)
+    speeds = (0.5, 0.5, 1.5, 0.5, 0.5)
+    peak = TabulatedProfile(depths, (0, 0, 1, 0, 0), 100)
+    profile = SumProfile((slab_profile(0.5, 100), peak))
+    if nested:
+        base = slab_profile(0.25, 100)
+        profile = SumProfile((base, SumProfile((base, peak))))
+    exact = _piecewise_inline_current(depths, speeds, 0.02, 100)
+    assert effective_inline_current(profile.speed, 0.02, np.int32(100), n=np.int32(96)) == pytest.approx(
+        exact, abs=1e-10)
+    # Independent bisection with the segment integrals of the equivalent single table.
+    period, k, speed = apparent_period(T, 100, profile.speed)
+    assert speed == pytest.approx(_piecewise_inline_current(depths, speeds, k, 100), abs=1e-10)
+    assert period == pytest.approx(12.9409129291, abs=1e-10)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, math.nan, math.inf, None,
+    np.timedelta64(2, "s"), np.datetime64("2026-01-01"), 2 + 0j, "2 m",
+    np.array([[0, np.nan], [5, np.nan]]),
+    np.ma.array([[0, 1], [5, 6]], mask=[[False, True], [False, True]]),
+])
+def test_inline_current_refuses_invalid_inputs(bad):
+    with pytest.raises(ValueError, match="current"):
+        effective_inline_current(bad, 0.02, 100)
+    with pytest.raises(ValueError, match="current profile"):
+        effective_inline_current(lambda s: bad if s == 5 else 0.5, 0.02, 100, breakpoints=[5])
+    with pytest.raises(ValueError, match="n "):
+        effective_inline_current(lambda s: 1, 0.02, 100, n=bad)
+    with pytest.raises(ValueError, match="breakpoints"):
+        effective_inline_current(lambda s: 1, 0.02, 100, breakpoints=bad)
+    with pytest.raises(ValueError, match="k "):
+        effective_inline_current(lambda s: 1, bad, 100)
+    with pytest.raises(ValueError, match="depth"):
+        effective_inline_current(lambda s: 1, 0.02, bad)
+
+
+@pytest.mark.parametrize("n", [0, -1, 2.5])
+def test_inline_current_requires_positive_subdivision_count(n):
+    with pytest.raises(ValueError, match="n "):
+        effective_inline_current(lambda s: 1, 0.02, 100, n=n)
 
 
 @pytest.mark.parametrize("bad", [[5.0, math.nan], [True, 5.0], [np.timedelta64(5, "s")], ["5 m"], [None], [-1.0],
