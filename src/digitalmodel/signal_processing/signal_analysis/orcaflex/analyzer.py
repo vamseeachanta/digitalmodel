@@ -427,7 +427,11 @@ class TimeSeriesAnalyzer:
         return results
     
     def _generate_outputs(self, results: Dict, output_dir: Union[str, Path]):
-        """Generate output files and visualizations"""
+        """Export a process_file result to a directory given as a string or Path.
+
+        The result maps the input file and its columns, including failed
+        columns. Only per-file runs replace their own previous exports.
+        """
         output_dir = Path(output_dir)
         
         if not self.config.get('output', {}).get('organization', {}).get('by_file', True):
@@ -467,6 +471,13 @@ class TimeSeriesAnalyzer:
                     staged.replace(path)
                     exports[kind] = str(path)
                     current.append(path.name)
+
+            # Retire missing columns and disabled plots before giving up
+            # ownership. Never follow a path supplied by the JSON file.
+            stale = previous.difference(current)
+            for path in target.iterdir():
+                if path.name in stale and path.is_file():
+                    path.unlink()
             record = Path(staging) / manifest.name
             record.write_text(json.dumps(current), encoding="utf-8")
             record.replace(manifest)

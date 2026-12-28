@@ -5,13 +5,24 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common.validate import finite_values
+from digitalmodel.common.validate import finite_values, non_negative
 
 
 def uniform_step(times: np.ndarray, *, atol: float = 0.0) -> float | None:
-    """Mean step of a uniform clock in seconds, or None for an irregular clock."""
+    """Mean step for a vector of finite real seconds, else None.
+
+    Require at least two increasing, uniformly spaced stamps. The absolute
+    tolerance must be a finite non-negative number of seconds.
+    """
+    atol = non_negative("atol", atol)
+    try:
+        times = finite_values("time", times)
+    except ValueError:
+        return None
+    if times.ndim != 1 or times.size < 2:
+        return None
     steps = np.diff(times)
-    if not steps.size or not np.isfinite(steps).all() or np.any(steps <= 0):
+    if not np.isfinite(steps).all() or np.any(steps <= 0):
         return None
     mean = (times[-1] - times[0]) / steps.size
     precision = 4 * np.spacing(np.max(np.abs(times)))

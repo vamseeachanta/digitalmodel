@@ -81,18 +81,43 @@ def test_corrected_input_refreshes_its_own_exports(tmp_path, config):
     assert len(list(output.rglob("rainflow_*.csv"))) == 2
 
 
-def test_default_plots_export_good_column_after_gap(tmp_path):
+@pytest.mark.parametrize("gap", [20, slice(None)], ids=["one-missing", "all-missing"])
+def test_default_plots_export_good_column_after_gap(tmp_path, gap):
     path = tmp_path / "load.csv"
-    values = np.ones(256)
-    values[20] = np.nan
-    pd.DataFrame({"Time": np.arange(256) / 20, "A": values,
-                  "B": [0, 10, 0, -10] * 64}).to_csv(path, index=False)
     out = tmp_path / "out"
+    folder = out / "load"
+    wave = np.tile(np.array([0, 10, 0, -10], dtype=np.int32), 64)
+    frame = pd.DataFrame({"Time": np.arange(len(wave)) / 20, "A": wave.astype(float), "B": wave})
+    frame.to_csv(path, index=False)
+    assert TimeSeriesAnalyzer().process_file(path, output_dir=out)["analysis_complete"]
+    assert pd.read_csv(folder / "rainflow_A.csv")["range"].max() == 20
+    assert (folder / "analysis_A.png").is_file() and (folder / "fft_A.csv").is_file()
+    unrelated = folder / "rainflow_notes.csv"
+    unrelated.write_text("keep me", encoding="utf-8")
+
+    frame.loc[gap, "A"] = np.nan
+    frame.to_csv(path, index=False)
     result = TimeSeriesAnalyzer().process_file(path, output_dir=out)
     assert not result["analysis_complete"]
-    assert not (out / "load/analysis_A.png").exists()
-    assert (out / "load/analysis_B.png").stat().st_size > 0
-    assert pd.read_csv(out / "load/rainflow_B.csv")["range"].max() == 20
+    assert not list(folder.glob("*_A.*"))
+    assert (folder / "analysis_B.png").stat().st_size > 0
+    assert pd.read_csv(folder / "rainflow_B.csv")["range"].max() == 20
+
+    # Five times the original amplitude gives a range of 50 - (-50) = 100.
+    frame["A"] = 5 * wave
+    frame.to_csv(path, index=False)
+    for plots in (True, False):
+        analyzer = TimeSeriesAnalyzer({"output": {"plots": {"enable": plots}}})
+        result = analyzer.process_file(path, output_dir=out)
+        assert result["analysis_complete"]
+        assert pd.read_csv(folder / "rainflow_A.csv")["range"].max() == 100
+        for name in ("A", "B"):
+            exports = result["columns"][name]["exports"]
+            assert exports["rainflow"] == str(folder / f"rainflow_{name}.csv")
+            assert exports["fft"] == str(folder / f"fft_{name}.csv")
+            assert (folder / f"analysis_{name}.png").exists() is plots
+        assert not list(folder.glob("*_2.*"))
+        assert unrelated.read_text(encoding="utf-8") == "keep me"
 
 
 @pytest.mark.parametrize("rate,places", [(60, 6), (30, 6), (128, 4)])
@@ -508,3 +533,18 @@ def test_uniform_steps_domain():
     for bad in ([0, np.nan, 2], [0], [True, False], [0, 1j], np.ma.masked_array([0, 1, 2], [0, 1, 0])):
         with pytest.raises((TypeError, ValueError)):
             uniform_steps(bad)
+
+
+def test_uniform_step_validates_seconds_and_tolerance():
+    from digitalmodel.signal_processing.time_axis import uniform_step
+
+    stamps = np.arange(3, dtype=np.int32)
+    assert uniform_step(stamps, atol=np.int32(0)) == 1.0
+    for invalid in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None,
+                    np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        assert uniform_step([0, invalid, 2]) is None
+        with pytest.raises((TypeError, ValueError)):
+            uniform_step(stamps, atol=invalid)
+    assert uniform_step(np.ma.array(stamps, mask=[0, 1, 0])) is None
+    with pytest.raises(ValueError):
+        uniform_step(stamps, atol=-1)
