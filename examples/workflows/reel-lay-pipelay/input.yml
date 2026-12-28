@@ -8,7 +8,7 @@ default:
 
 # Reel-lay pipelay screening (offline, analytical -- no OrcaFlex license).
 # The pipe is spooled onto a reel and plastically bent, then straightened.
-# Screens reeling strain vs the plastic-strain limit and reports the residual
+# Screens reeling strain vs the total nominal strain limit and reports the residual
 # curvature / out-of-straightness after the straightener.
 pipelay:
   case:
@@ -17,7 +17,7 @@ pipelay:
   method: Reel-Lay
   config:
     reel_core_radius_m: 8.0                  # reel hub radius
-    allowable_reeling_strain: 0.02           # 2% plastic strain limit
+    allowable_reeling_strain: 0.02           # 2% total nominal bending strain limit
     straightener_efficiency: 0.95            # fraction of reel curvature removed
     residual_out_of_straightness_span_m: 12.0
     allowable_overbend_strain: 0.002
