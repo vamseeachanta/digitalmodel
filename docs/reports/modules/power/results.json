@@ -268,6 +268,74 @@
       "x_over_r": null
     }
   },
+  "goose": {
+    "app_id_above_range": "ValueError: app_id must be in range 0x0000–0x3FFF, got 0x4000",
+    "bind_app_id_and_missing": {
+      "issues": [
+        "app_id mismatch: subscriber=153, publisher=1",
+        "input 'mag' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'",
+        "input 't' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'"
+      ],
+      "pass": false
+    },
+    "bind_carried": {
+      "issues": [],
+      "pass": true
+    },
+    "bind_missing": {
+      "issues": [
+        "input 'mag' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'"
+      ],
+      "pass": false
+    },
+    "f23_min_above_max": "accepted",
+    "f23_zero_min": "accepted",
+    "inputs": {
+      "access_point": "AP1",
+      "app_id": 1,
+      "attributes": [
+        [
+          "stVal",
+          "BOOLEAN",
+          true
+        ],
+        [
+          "q",
+          "QUALITY",
+          "good"
+        ]
+      ],
+      "cb_ref": "IED1/LLN0$GO$gcb01",
+      "conf_rev": 1,
+      "dataset_ref": "IED1/LLN0$DS_GOOSE1",
+      "f23_times_ms": [
+        2000,
+        0
+      ],
+      "ied": "IED1",
+      "logical_device": "LD0",
+      "max_time_ms": 1000,
+      "min_time_ms": 4
+    },
+    "scl_fcda": [
+      {
+        "daName": "stVal",
+        "daType": "BOOLEAN"
+      },
+      {
+        "daName": "q",
+        "daType": "QUALITY"
+      }
+    ],
+    "scl_goose_control": {
+      "appID": "0x1",
+      "cbRef": "IED1/LLN0$GO$gcb01",
+      "confRev": 1,
+      "datSet": "IED1/LLN0$DS_GOOSE1",
+      "maxTime": 1000,
+      "minTime": 4
+    }
+  },
   "grading": {
     "downstream_time_s": 0.6890808080808081,
     "f17_nan_margin": "ValueError: min_margin_s must be finite",
