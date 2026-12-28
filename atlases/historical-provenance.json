@@ -15396,6 +15396,212 @@
         "atlases/esp_pump_hydraulics/dcf71a80f0fa/surrogate.json": "a822fada8ea61bb3b0abcbe0d286017140615c1eddc140b8bc30258908905101",
         "atlases/esp_pump_hydraulics/dcf71a80f0fa/validation.json": "1f4367f9f0a0e39ffecc3425a089a4d194a7d489f7af148a78a8ae686d92fcfa"
       }
+    },
+    {
+      "manifest": "atlases/anchor_capacity/1187373bc4ed/manifest.yaml",
+      "workflow_id": "anchor-capacity",
+      "recorded_code_version": "22950870b",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "1187373bc4ed91dee0d80317853b7bf388b03a572bd27cf1b1341ba4d0965f04",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "capacity_kN",
+          "axes": [
+            {
+              "name": "diameter_m",
+              "scale": "linear",
+              "grid": [
+                2.0,
+                3.5,
+                5.0,
+                6.5,
+                8.0
+              ]
+            },
+            {
+              "name": "length_m",
+              "scale": "linear",
+              "grid": [
+                10,
+                15,
+                20,
+                25,
+                30
+              ]
+            },
+            {
+              "name": "su_kpa",
+              "scale": "linear",
+              "grid": [
+                20,
+                40,
+                60,
+                80,
+                100
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNV-RP-E303",
+            "edition": "2005"
+          }
+        ],
+        "input": "examples/workflows/anchor-capacity/input.yml",
+        "response_sources": [
+          "src/digitalmodel/geotechnical/anchors.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/anchor-capacity.yaml": "5f0f9add0382df6e5905452c9efc6e1df1a314bb260b6d801db62d998c33c896",
+        "src/digitalmodel/parametric/refresh.py": "3d541d827fbd7140f4dc7fea03ef3eb1d6c8a64d9e34fa290bca955cbd143f02",
+        "src/digitalmodel/parametric/generate.py": "e17f3316318023457745d45cc5dfb5abb5ccbc7d24220744778e054c9f229eae",
+        "examples/workflows/anchor-capacity/input.yml": "b9ae7c50f74007aa6f7cb4af1c7b4b772d31edaaa57f9449cabdaf89027c1704",
+        "src/digitalmodel/geotechnical/anchors.py": "0cba2f29b01c77622a60102915619117b4a392b9cc14e79f95bb8f6ff1cdd009"
+      },
+      "artifacts": {
+        "atlases/anchor_capacity/1187373bc4ed/manifest.yaml": "81736861a50f0612fa14514a77abcf3bbdf9786c81d1c383e4de5056844fe3d7",
+        "atlases/anchor_capacity/1187373bc4ed/grid.parquet": "a2585d65761504384f2af790fe6b4bed9fe8bdeca8eb1ec737014e5da490379e",
+        "atlases/anchor_capacity/1187373bc4ed/surrogate.json": "75a4faa55af0c010dbd1f503067c9a35e168be7bf90a40cf988195c7fd343122",
+        "atlases/anchor_capacity/1187373bc4ed/validation.json": "38e55cebe7f4506c3a2419452a28891404263500649f6d1af466b4d241f77276"
+      }
+    },
+    {
+      "manifest": "atlases/lifting_lug/b8e3c3353a08/manifest.yaml",
+      "workflow_id": "lifting-lug-design",
+      "recorded_code_version": "9a56312af",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "b8e3c3353a08b26a7a1fc99f6a2e0f8ca22e69a4c81e33248800044fb0cdc123",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "governing_utilisation",
+          "axes": [
+            {
+              "name": "static_load_kN",
+              "scale": "linear",
+              "grid": [
+                200,
+                300,
+                400,
+                500,
+                600
+              ]
+            },
+            {
+              "name": "plate_thickness_mm",
+              "scale": "linear",
+              "grid": [
+                30,
+                40,
+                50,
+                60,
+                70
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "AISC-ASD",
+            "edition": "1989"
+          }
+        ],
+        "input": "examples/workflows/lifting-lug-design/input.yml",
+        "response_sources": [
+          "src/digitalmodel/lifting_lug/workflow.py",
+          "src/digitalmodel/lifting_lug/mechanics.py",
+          "src/digitalmodel/common/limits.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/lifting-lug-design.yaml": "449aff32c1fc58da368da1a15f3f9233f93f72698f0301d1b8c3bdf492595d75",
+        "src/digitalmodel/parametric/refresh.py": "3c1ba23453a49ab72887eee5e5a379b12d814ae3d6e6f51dbb0400aae3e0cc0d",
+        "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
+        "examples/workflows/lifting-lug-design/input.yml": "2ce3d656f2559571ec690cf866fdad071369ea8c1d72e86cbf9c5d530f306ce7",
+        "src/digitalmodel/lifting_lug/workflow.py": "b675657774d3229e5ae81fea506995a12f23bcacd3aa69ca17c2a52128ac3039",
+        "src/digitalmodel/lifting_lug/mechanics.py": "1a1d792055030b4ded0dd1d4d9bbaa128b21080a450b10d11225db4768495e9d",
+        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+      },
+      "artifacts": {
+        "atlases/lifting_lug/b8e3c3353a08/manifest.yaml": "62cf519abceb91a4b6af99147f55f13b8292cda8f8ded20e4465eff975fe4200",
+        "atlases/lifting_lug/b8e3c3353a08/grid.parquet": "0ef63ad46606b5c20268e6520813816b3f1323d7a6e10691743360f804db92b2",
+        "atlases/lifting_lug/b8e3c3353a08/surrogate.json": "68616d595d63800b298fc2b5f0e1af758acaf92397df3472634eb0850350eb25",
+        "atlases/lifting_lug/b8e3c3353a08/validation.json": "06f39cd0388c08128a7fcf4c4b8ebace55c95cbd63d979fa3320eba83dfc6b24"
+      }
+    },
+    {
+      "manifest": "atlases/rao_tabulation/24bcae5a8cfe/manifest.yaml",
+      "workflow_id": "rao-tabulation",
+      "recorded_code_version": "8607e74c21",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "24bcae5a8cfe70445bd457f7010d76ac64c0c40615624b97c16e774126948d68",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "heave_m",
+          "axes": [
+            {
+              "name": "frequency_rad_s",
+              "scale": "linear",
+              "grid": [
+                0.349066,
+                0.448799,
+                0.628319,
+                1.047198
+              ]
+            },
+            {
+              "name": "heading_deg",
+              "scale": "linear",
+              "grid": [
+                0.0,
+                90.0
+              ]
+            }
+          ],
+          "tolerance": {
+            "metric": "max_rel_error",
+            "threshold": 0.05
+          }
+        },
+        "response_kwargs": {
+          "database_path": "examples/workflows/rao-tabulation/input.yml"
+        },
+        "standards": [],
+        "input": "examples/workflows/rao-tabulation/input.yml",
+        "response_sources": [
+          "src/digitalmodel/hydrodynamics/interpolator.py",
+          "src/digitalmodel/hydrodynamics/models.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/rao-tabulation.yaml": "a6755f1fefccbbcd480309dc11e48bc5494b352d759674b215309f03b194b2a8",
+        "src/digitalmodel/parametric/refresh.py": "3c1ba23453a49ab72887eee5e5a379b12d814ae3d6e6f51dbb0400aae3e0cc0d",
+        "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
+        "examples/workflows/rao-tabulation/input.yml": "a4ef606d3cd305e0c13edeb08c385500d0e4953bfd25505371478c46c3499184",
+        "src/digitalmodel/hydrodynamics/interpolator.py": "08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7",
+        "src/digitalmodel/hydrodynamics/models.py": "9f8ef5f52e57d2512460a39573d9d174dead514cde925ba6608da228e37f2663"
+      },
+      "artifacts": {
+        "atlases/rao_tabulation/24bcae5a8cfe/manifest.yaml": "506fe6c77ed0e3c0db8428f48a328b9a47c0e7c3f696cd28847485eb96687120",
+        "atlases/rao_tabulation/24bcae5a8cfe/grid.parquet": "0e5e03bdf89ccd318effe8702a46fd4d4fd889f57ba7394e77fc0087c75f2173",
+        "atlases/rao_tabulation/24bcae5a8cfe/surrogate.json": "eaac467dbc89d01f795961bb17557feb30e75543dc7a63ad991045ee1b53ff3c",
+        "atlases/rao_tabulation/24bcae5a8cfe/validation.json": "ba42d361ee63ede71e2eb3613f54358a5dd0b256d709a17c696d506cc6a1be2b"
+      }
     }
   ]
 }
