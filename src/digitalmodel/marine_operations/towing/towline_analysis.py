@@ -3,7 +3,7 @@
 import math
 from dataclasses import dataclass
 
-from ._validation import positive
+from ._validation import number, positive
 
 
 @dataclass(frozen=True)
@@ -17,6 +17,13 @@ class Towline:
     horizontal_pull_n: float
     apex_vertical_n: float
     tug_vertical_n: float
+
+    def __post_init__(self) -> None:
+        for name in ("apex_vertical_n", "tug_vertical_n"):
+            reaction = number(name, getattr(self, name))
+            if not math.isfinite(reaction):
+                raise ValueError(f"{name} must be finite")
+            object.__setattr__(self, name, reaction)
 
     @property
     def apex_tension_n(self) -> float:
@@ -32,6 +39,7 @@ class Towline:
 
     def point_at(self, arc_m: float) -> tuple[float, float]:
         """Horizontal distance and elevation from the apex at a given arc length."""
+        arc_m = number("arc_m", arc_m)
         if not 0 <= arc_m <= self.length_m:
             raise ValueError("arc_m must be on the suspended line")
         h = self.horizontal_pull_n
@@ -56,6 +64,8 @@ def solve_towline(
     the bridle apex to the tug. No seabed contact or distributed drag.
     """
     positive(length_m=length_m, weight_n_m=weight_n_m)
+    length_m, weight_n_m = float(length_m), float(weight_n_m)
+    rise_m = number("rise_m", rise_m)
     if not abs(rise_m) < length_m:
         raise ValueError("absolute rise_m must be less than length_m")
     if (horizontal_pull_n is None) == (span_m is None):
@@ -63,6 +73,7 @@ def solve_towline(
 
     if span_m is not None:
         positive(span_m=span_m)
+        span_m = float(span_m)
         if math.hypot(span_m, rise_m) >= length_m:
             raise ValueError("length_m must exceed the straight distance")
         # Only a prescribed span needs a boundary-value solve.
@@ -80,6 +91,7 @@ def solve_towline(
 
     assert horizontal_pull_n is not None
     positive(horizontal_pull_n=horizontal_pull_n)
+    horizontal_pull_n = float(horizontal_pull_n)
     # With a = H/w, eliminate the low point from the arc and rise:
     # sqrt(L² - rise²) = 2a sinh(span / (2a)).
     a = horizontal_pull_n / weight_n_m

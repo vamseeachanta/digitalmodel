@@ -29,7 +29,7 @@ from __future__ import annotations
 from statistics import median
 from typing import Iterable, Sequence
 
-from digitalmodel.common.validate import finite, in_range
+from digitalmodel.common.validate import finite, in_range, positive
 
 __all__ = [
     "T_RANGE_C",
@@ -99,8 +99,11 @@ def depth_averaged_density(
     ``rho_bar = sum(0.5 (rho_i + rho_i+1) dz_i) / sum(dz_i)``. Depths must
     be finite and strictly increasing, with at least two stations.
     """
+    for name, stations in (("depths_km", depths_km), ("densities_kg_m3", densities_kg_m3)):
+        if isinstance(stations, (bytes, bytearray)):
+            raise ValueError(f"{name} requires numeric stations")
     z = [finite("depths_km", d) for d in depths_km]
-    rho = [finite("densities_kg_m3", r) for r in densities_kg_m3]
+    rho = [positive("densities_kg_m3", r) for r in densities_kg_m3]
     if len(z) != len(rho):
         raise ValueError("depths_km and densities_kg_m3 must have the same length")
     if len(z) < 2:

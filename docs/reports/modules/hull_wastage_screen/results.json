@@ -11,7 +11,7 @@
       "sigma_x_mpa": 50.0,
       "source": "[H] synthetic",
       "status": "ACCEPT",
-      "utilization": 0.6380844420386732
+      "utilization": 0.6380844420386731
     },
     "combined": {
       "cases": [
@@ -26,7 +26,7 @@
           "sigma_x_mpa": 50.0,
           "source": "[H] synthetic",
           "status": "ACCEPT",
-          "utilization": 0.6380844420386732
+          "utilization": 0.6380844420386731
         },
         {
           "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
@@ -39,7 +39,7 @@
           "sigma_x_mpa": 90.0,
           "source": "[H] synthetic",
           "status": "RENEW",
-          "utilization": 1.1485519956696117
+          "utilization": 1.1485519956696115
         }
       ],
       "status": "RENEW"
@@ -53,7 +53,7 @@
       "source": "[H] synthetic",
       "status": "NOT_EVALUATED"
     },
-    "limit_stress_mpa": 78.35953473532518,
+    "limit_stress_mpa": 78.3595347353252,
     "overall_with_accept": "NOT_EVALUATED",
     "renew": {
       "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
@@ -66,7 +66,7 @@
       "sigma_x_mpa": 90.0,
       "source": "[H] synthetic",
       "status": "RENEW",
-      "utilization": 1.1485519956696117
+      "utilization": 1.1485519956696115
     },
     "shear": {
       "code_qualified": false,
@@ -134,6 +134,13 @@
         "special_survey": true,
         "status": "AGE_THRESHOLD_MET"
       },
+      "as_read": {
+        "area_m2": 0.042,
+        "inertia_m4": 0.02975028940625,
+        "neutral_axis_m": 0.75,
+        "sm_deck_m3": 0.023800231525,
+        "sm_keel_m3": 0.03966705254166667
+      },
       "failed_checks": [],
       "gross": {
         "area_m2": 0.044,
@@ -186,6 +193,13 @@
         "basis": "CSR Ch13 Sec2 [2.2.1] covers special surveys over 10 years of age.",
         "special_survey": true,
         "status": "AGE_THRESHOLD_MET"
+      },
+      "as_read": {
+        "area_m2": 0.036,
+        "inertia_m4": 0.025500182249999996,
+        "neutral_axis_m": 0.75,
+        "sm_deck_m3": 0.0204001458,
+        "sm_keel_m3": 0.03400024299999999
       },
       "failed_checks": [
         "deck_modulus",

@@ -22,6 +22,11 @@ except ImportError:  # pragma: no cover
     HAS_RASTERIO = False
 
 
+def _is_nodata(value, nodata):
+    """Match a scalar cell or an array against the raster sentinel."""
+    return np.isnan(value) if np.isnan(nodata) else value == nodata
+
+
 def _require_rasterio() -> None:
     """Raise ImportError if rasterio is not available."""
     if not HAS_RASTERIO:
@@ -157,7 +162,7 @@ class GeoTIFFHandler:
         for row in range(height):
             for col in range(width):
                 value = data[row, col]
-                if nodata is not None and value == nodata:
+                if nodata is not None and _is_nodata(value, nodata):
                     continue
                 x = min_x + (col + 0.5) * x_res
                 y = max_y - (row + 0.5) * y_res

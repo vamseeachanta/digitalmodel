@@ -204,11 +204,23 @@ def vertical_motion_at(
 
     Used for structure-interface points (crane tip, gangway tip, deployment
     point). ``rz`` is accepted for API symmetry (no vertical lever term).
+
+    Accepted input: ``offset`` is three finite real numbers in m, checked with
+    :func:`digitalmodel.common.validate.finite` (booleans, NaN, None, complex,
+    timedelta and text are refused). A rotation is read only when its lever
+    arm is nonzero (pitch when ``rx != 0``, roll when ``ry != 0``), so a
+    forecast reconstructed without a rotation channel that has no leverage
+    at this point is still evaluated (#8938).
     """
+    from digitalmodel.common.validate import finite
+
+    if isinstance(offset, (str, bytes)) or len(offset) != 3:
+        raise ValueError(f"offset must be three numbers (rx, ry, rz), got {offset!r}")
     rx, ry, _rz = offset
+    rx, ry, _rz = (finite(f"offset {axis}", value) for axis, value in zip("xyz", (rx, ry, _rz)))
     heave = motion.dof["heave"]
-    pitch = np.deg2rad(motion.dof["pitch"])
-    roll = np.deg2rad(motion.dof["roll"])
+    pitch = np.deg2rad(motion.dof["pitch"]) if rx != 0.0 else 0.0
+    roll = np.deg2rad(motion.dof["roll"]) if ry != 0.0 else 0.0
     return heave - rx * pitch + ry * roll
 
 

@@ -3,10 +3,13 @@
 import math
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from digitalmodel.marine_operations.towing import (
     Flow,
+    DriftForce,
+    Towline,
     TowEquipment,
     assess_configuration,
     check_bollard_pull,
@@ -359,3 +362,62 @@ def test_stationary_tow_balances_thrust_line_and_drag():
 def test_invalid_physical_inputs(invalid):
     with pytest.raises(ValueError):
         invalid()
+
+
+def test_integer_line_clearance():
+    # Level catenary, V=wL/2 and sag=(hypot(H,V)-H)/w.
+    line = solve_towline(length_m=np.int16(150), weight_n_m=np.int16(300), horizontal_pull_n=100000)
+    assert line.tug_vertical_n == line.apex_vertical_n == 22500
+    assert line.sag_m == pytest.approx(25 / 3)
+
+
+@pytest.mark.parametrize("duration", [10, 15])
+def test_grazing_contact(duration):
+    # Free surge: gap = 5 - t + 0.05 t² = 0.05 (t - 10)².
+    history = simulate_tow(tug_mass_kg=200000, barge_mass_kg=2000000, tug_force_n=20000,
+                           wind=NO_DRAG, current=NO_DRAG, initial_gap_m=5, slack_gap_m=40,
+                           stiffness_n_m=200000, duration_s=duration, barge_speed_m_s=1,
+                           max_step_s=.1)
+    assert history.contact
+    assert history.samples[-1].time_s == pytest.approx(10)
+    assert history.samples[-1].gap_m == 0
+
+
+def test_signed_vector_sum():
+    loads = DriftForce((np.int16(30000), 0), (np.int16(20000), 0), (0, 0))
+    assert loads.total_n == (50000, 0)
+
+
+def test_prescribed_span_precision():
+    # H*sinh(149.99989318847656/H) = 150 for w=2 N/m.
+    line = solve_towline(length_m=150, weight_n_m=2, span_m=np.float32(149.9999))
+    assert line.horizontal_pull_n == pytest.approx(72569.11)
+
+
+def test_integer_arc_endpoint():
+    line = solve_towline(length_m=150, weight_n_m=300, horizontal_pull_n=100000)
+    span = 2 * 100000 / 300 * math.asinh(.225)
+    assert line.point_at(np.int16(150)) == pytest.approx((span, 0))
+
+
+def test_boolean_rise():
+    with pytest.raises(ValueError, match="rise_m"):
+        solve_towline(length_m=150, weight_n_m=200, horizontal_pull_n=100000, rise_m=True)
+    with pytest.raises(ValueError, match="rise_m"):
+        optimize_tow(equipment=EQUIPMENT, horizontal_pull_n=100000, weight_n_m=200,
+                     lengths_m=[150], apex_angles_deg=[60], padeye_spacing_m=12,
+                     min_span_m=140, max_sag_m=5.2, minimum_safety_factor=3, rise_m=True)
+
+
+@pytest.mark.parametrize("field", ["barge_speed_m_s", "tug_speed_m_s", "tug_force_n"])
+def test_boolean_surge(field):
+    inputs = dict(tug_force_n=0)
+    inputs[field] = True
+    with pytest.raises(ValueError, match=field):
+        simulate_tow(tug_mass_kg=200000, barge_mass_kg=2000000, wind=NO_DRAG, current=NO_DRAG,
+                     initial_gap_m=40, slack_gap_m=40, stiffness_n_m=200000, duration_s=70, **inputs)
+
+
+def test_missing_reaction():
+    with pytest.raises(ValueError, match="tug_vertical_n"):
+        Towline(150, 200, 149, 5, 100000, 15000, math.nan)

@@ -298,3 +298,35 @@ def test_invalid_issue_is_refused_before_writing(tmp_path, issue, message):
     with pytest.raises(ValueError, match=message):
         router(cfg)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_output_race(tmp_path, monkeypatch):
+    from .test_screen import case
+
+    target = tmp_path / "hull-wastage.json"
+    original = Path.open
+
+    def race(path, mode="r", *args, **kwargs):
+        if path == target and mode in ("w", "x") and not target.exists():
+            with original(target, "x") as winner:
+                winner.write('{"status":"RENEW"}')
+        return original(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", race)
+    with pytest.raises(FileExistsError):
+        router({"hull_wastage_screen": dict(case(), output_dir=str(tmp_path))})
+    assert json.loads(target.read_text()) == {"status": "RENEW"}
+    assert not (tmp_path / "hull-wastage.html").exists()
+
+
+def test_decimal_reserve(tmp_path):
+    from decimal import Decimal
+    from .test_screen import case
+
+    data = case()
+    data["limits"]["reserve_mm"] = Decimal(".5")
+    data["elements"][0].update(measured_mm=10, voluntary_mm=0)
+    router({"hull_wastage_screen": dict(data, output_dir=str(tmp_path))})
+    saved = json.loads((tmp_path / "hull-wastage.json").read_text())
+    assert saved["limits"]["reserve_mm"] == .5
+    assert saved["elements"][0]["monitor_boundary_mm"] == 9.5

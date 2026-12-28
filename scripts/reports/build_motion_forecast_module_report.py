@@ -214,6 +214,8 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/common/validate.py",
     "tests/motion_forecast/test_criteria.py",
+    "tests/motion_forecast/test_motion_screens.py",
+    "src/digitalmodel/marine_ops/marine_analysis/parsers/orcaflex_yml_parser.py",
     "tests/motion_forecast/test_top_tension.py",
     "tests/motion_forecast/test_duplicate_dofs_7107.py",
     FIXTURE,
@@ -227,7 +229,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
 ]
 INVENTORY = {
     "RAOSource": ("-", "Solver of an RAO file: orcaflex, aqwa or canonical."),
-    "normalize_phase_deg": ("RAO phase [deg]; RAOSource.", "Phase [deg] in the canonical lead convention (AQWA negated)."),
+    "normalize_phase_deg": ("Raw phase and RAOSource. OrcaFlex requires leads or lags, degrees or radians, and crest or trough.", "Phase lead [deg] relative to a crest."),
     "heading_going_to_deg": ("Heading [deg]; coming_from flag.", "Going-to heading [deg] in [0, 360)."),
     "GRAVITY": ("-", "9.80665 m/s2."),
     "DOF_NAMES": ("-", "surge, sway, heave, roll, pitch, yaw."),
@@ -443,15 +445,19 @@ WORKFLOW = {"sea": {"hs": 2.0, "tp": 10.0, "n_components": 16, "horizon": 60.0, 
 
 
 def calculate_workflow():
-    """Revision P: generic_vessel_rao at resonance, one router run, F26 and F27."""
+    """Run the fixed demonstration case at positive resonance periods in seconds."""
+    from digitalmodel.common.validate import positive
     from digitalmodel.motion_forecast.workflow import generic_vessel_rao, router
 
     w, rao = WORKFLOW, generic_vessel_rao()
 
-    def amp_phase(h):
-        return {"amplitude": abs(h), "phase_deg": math.degrees(math.atan2(h.imag, h.real))}
-
-    at_res = {d: amp_phase(rao.H(d, 2.0 * math.pi / t, 0.0)) for d, t in w["resonance_periods_s"].items()}
+    at_res = {}
+    for dof, period in w["resonance_periods_s"].items():
+        h = rao.H(dof, 2.0 * math.pi / positive(dof + " period", period), 0.0)
+        # Match the mirror report precision. NumPy exp can differ by one
+        # last-place bit between builds, which changes the artifact digest.
+        at_res[dof] = {"amplitude": round(abs(h), 12),
+                       "phase_deg": math.degrees(math.atan2(h.imag, h.real))}
     cfg = {"motion_forecast": {k: dict(w[k]) for k in ("sea", "rao", "asset")}}
     res = router(cfg)["motion_forecast"]["results"]
     empty = router({})["motion_forecast"]["results"]
@@ -462,7 +468,8 @@ def calculate_workflow():
         "heave_at_0_01_rad_s": abs(rao.H("heave", 0.01, 0.0)),
         "router_run": {"n_components": res["n_components"], "horizon": res["horizon"],
                        "n_samples": len(res["t"]), "t_first": res["t"][0], "t_last": res["t"][-1],
-                       "significant": res["significant"]},
+                       "significant": {dof: round(value, 12)
+                                       for dof, value in res["significant"].items()}},
         "f26_empty_config": {"n_components": empty["n_components"], "horizon": empty["horizon"],
                              "n_samples": len(empty["t"])},
         "f27_roll_head_over_beam": abs(rao.H("roll", roll_w, 0.0)) / abs(rao.H("roll", roll_w, 90.0)),
@@ -784,8 +791,13 @@ def calculate_rao_mirror():
             row = [amp if h == 90.0 else 0.0 for h in headings]
             return SimpleNamespace(amplitude=[row, row],
                                    phase=[[phase if h == 90.0 else 0.0 for h in headings]] * 2)
+        # Mirror example in the forecast frame (#8938).
+        info = {"RAOPhaseConvention": "leads", "RAOPhaseUnitsConvention": "degrees",
+                "RAOPhaseRelativeToConvention": "crest", "HeavePositive": "up",
+                "RollPositiveStarboard": "down", "PitchPositiveBow": "down"}
         return SimpleNamespace(frequencies=[0.5, 1.0], headings=headings,
-                               get_dof_data=dof_data)
+                               get_dof_data=dof_data,
+                               metadata=SimpleNamespace(additional_info=info))
 
     def refusal(make):
         try:
@@ -1011,7 +1023,7 @@ nav a {{ margin-right: 1em; }}
 <p>Revision O covers <code>retardation_kernel</code>, <code>added_mass_infinite</code>, <code>simulate_cummins</code>, <code>simulate_cummins_coupled</code> and <code>cummins_forecast</code>: (M + A<sub>inf</sub>) x&#x27;&#x27; + &int;<sub>0</sub><sup>t</sup> K(t &minus; s) x&#x27;(s) ds + C x = F(t), with K(t) = (2/pi) &int; B(omega) cos(omega t) d omega and Ogilvie&#x27;s A<sub>inf</sub> = A(omega) + (1/omega) &int; K(t) sin(omega t) dt, integrated by Newmark average acceleration with the memory by the trapezoid rule [S]. All inputs are assumed. A kernel that stays at kappa = 2000 N/m makes the memory integral kappa x(t), an added stiffness, so 2000 x&#x27;&#x27; + 8000 x = 8000 N from rest gives wn = sqrt(8000 / 2000) = {cu['wn_rad_s']:.6f} rad/s and x = 1 &minus; cos(2 t) m [H]. At dt = 0.01 s over 4 pi s the API peaks at {cu['step_peak_m']:.6f} m at {cu['step_peak_time_s']:.2f} s (pi/2 = 1.5708 s); it equals a run with stiffness 8000 N/m and no kernel within 10<sup>&minus;12</sup> m ({cu['constant_kernel_vs_stiffness_within_1e_12_m']}), because the trapezoid memory over Newmark velocities equals the displacement step; and it differs from the closed form by {cu['step_max_error_vs_closed_form_m']:.6f} m, within the Newmark period elongation (wn dt)<sup>2</sup> / 12 over four periods, 8.4 &times; 10<sup>&minus;4</sup> m [H, T]. A flat damping B = 500 up to 3 rad/s has K(t) = (1000/pi) sin(3 t) / t: K(0) = 2 &times; 500 &times; 3 / pi = 954.929659, K(1 s) = 44.919894 and K(2 s) = &minus;44.470358; the API gives {cu['kernel_0_s']:.6f}, {cu['kernel_1_s']:.6f} and {cu['kernel_2_s']:.6f} [H, T]. The same kernel, since &int;<sub>0</sub><sup>&infin;</sup> sin(3 t) sin(omega t) / t dt = (1/2) ln((3 + omega) / (3 &minus; omega)), belongs to A(omega) = A<sub>inf</sub> &minus; (500 / (pi omega)) ln((3 + omega) / (3 &minus; omega)); with A<sub>inf</sub> = 2000 at omega 0.5, 1.0 and 1.5 rad/s and the kernel to 400 s, Ogilvie&#x27;s relation returns {cu['a_inf_ogilvie']:.3f}, 0.012 % above, from the kernel cut at 400 s [H, T]. The coupled solver with diagonal matrices equals the one-DOF solver for each DOF within 10<sup>&minus;12</sup> m ({cu['coupled_diagonal_vs_single_within_1e_12_m']}). A flat 1000 N/m force RAO under a 0.5 m, 10 s wave gives F(0) = {cu['forecast_force_0_N']:.3f} N and F(2.5 s) = {cu['forecast_force_2_5_s_N']:.1e} N, a quarter period on, and the forecast is flagged to start at rest [T]. No defect is found. A kernel from a diffraction run, a state-space fit and a comparison with a solver time series are NOT_EVALUATED.</p>
 <h3>5.13 Config entry point: workflow</h3>
 <p>Revision P covers <code>router</code> and <code>generic_vessel_rao</code>. The generic RAO is a demonstration vessel, not a real one: each DOF is 1 / (1 &minus; r² + 2 i &zeta; r) with r = &omega; / &omega;<sub>n</sub>, times exp(&minus;(k l)²) for heave (T<sub>n</sub> 10 s, &zeta; 0.2, l 12 m) and pitch (12 s, 0.15, 15 m), and times k &times; 40 (pitch) or k &times; 60 (roll, 13 s, 0.06), with k = &omega;² / g [S]. At resonance r = 1 and the response is 1 / (2 i &zeta;). Heave at 10 s: k = 0.040256 1/m, so 2.5 &times; exp(&minus;(0.483 07)²) = {wkf['generic_rao_at_resonance']['heave']['amplitude']:.6f} m/m. Pitch at 12 s: k = 0.027956 1/m, so 0.027956 &times; 3.3333 &times; exp(&minus;(0.419 34)²) &times; 40 = {wkf['generic_rao_at_resonance']['pitch']['amplitude']:.6f} deg/m. Roll at 13 s: k = 0.023821 1/m, so 0.023821 &times; 8.3333 &times; 60 = {wkf['generic_rao_at_resonance']['roll']['amplitude']:.6f} deg/m. Each phase is {wkf['generic_rao_at_resonance']['heave']['phase_deg']:.1f} deg, a 90 deg lag. At 0.01 rad/s, heave is {wkf['heave_at_0_01_rad_s']:.6f} m/m, tending to 1 in long waves [H, S].</p>
-<p>A router run with Hs 2 m, Tp 10 s, 16 components, a 60 s horizon, seed 1 and dt 0.5 s returns {wkf['router_run']['n_components']} components and {wkf['router_run']['n_samples']} samples from {wkf['router_run']['t_first']:g} to {wkf['router_run']['t_last']:g} s, which equals 60 / 0.5 + 1. Surge, sway and yaw are 0 because the generic RAO has no such term. The significant heave, {wkf['router_run']['significant']['heave']:.4f} m, depends on the random phases and is not checked by hand [H, S]. F26 and F27 are in section 8.</p>
+<p>A router run with Hs 2 m, Tp 10 s, 16 components, a 60 s horizon, seed 1 and dt 0.5 s returns {wkf['router_run']['n_components']} components and {wkf['router_run']['n_samples']} samples from {wkf['router_run']['t_first']:g} to {wkf['router_run']['t_last']:g} s, which equals 60 / 0.5 + 1. Surge, sway and yaw are 0 because the generic RAO has no such term. The significant heave, {wkf['router_run']['significant']['heave']:.4f} m, is twice the population standard deviation for the seeded phases. The report rounds significant motions and resonant amplitudes to 12 decimal places [H, S]. F26 and F27 are in section 8.</p>
 <h2 id="s6">6. Checks</h2>
 <p>Revision P: <code>tests/reporting/test_motion_forecast_workflow_report_7107.py</code> repeats section 5.13 from the closed form on the delivered results and on a fresh run; it failed on the revision O builder (4 failed) [T].</p>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. Revision J: <code>tests/motion_forecast/test_reconcile_inputs_7107.py</code> holds the reconcile hand cases and the F22 refusals; it failed on the unfixed code (8 failed, 6 passed). The report test repeats the seam offset, both biases and both RMSE values from the equations; it failed on the revision I builder (4 failed, 18 passed) [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
@@ -1020,7 +1032,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4. Wave-amplitude sweep at the 55 m crane tip, caution 0.35 m/s, limit 0.50 m/s, 60 s horizon. The hand amplitude of the velocity is 0.785118 x a m/s.</p>
 <table><thead><tr><th>Counted as operable</th><th>Operable fraction [-]</th><th>Waiting on weather [-]</th><th>Longest operable run [samples]</th><th>States</th></tr></thead><tbody>{loop_rows}</tbody></table>
 <p class="caption">Table 5. Operability of the eight synthetic go/no-go states of section 5.2. Waiting on weather counts motion-driven downtime only.</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>The tables round values for display. In <a href="results.json">results.json</a>, the mirror transfers, resonance amplitudes and significant motions use 12 decimal places.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>GridRAO.H</code> held the edge value outside the RAO grid (agent pack items S17 and S18): frequency by <code>np.interp</code> end values, heading by clipping. A 180 deg component on a 0-90 deg grid read the 90 deg transfer. It now checks finite coordinates against each endpoint with 1e-9 relative tolerance and tries a one-turn shift for headings before raising ValueError [S, T].</li>
@@ -1028,7 +1040,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F3, open.</b> <code>Criterion.alpha</code> is loaded (0.85 for the crane lift) but <code>rolling_decision</code> never applies it, so the forecast is compared with the full limit. Whether alpha should reduce the limit, as <code>subsea.rov.seastate_limits</code> does with alpha x limit, is a method decision [S].</li>
 <li><b>F4, fixed.</b> The YAML loader now rejects booleans, text and non-finite numbers in thresholds, offsets and alpha [S, T].</li>
 <li><b>F5, fixed.</b> A single time is valid for displacement. Velocity requires at least two strictly increasing sample times and raises ValueError for a shorter grid [S, T].</li>
-<li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; the sign matters for nonzero phase. The fixture assumes a phase lead in degrees relative to a crest. Check the source file conventions before applying this assumption to an OrcaFlex export [S].</li>
+<li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; the sign matters for nonzero phase. The OrcaFlex YAML reader requires a displacement row at each frequency and heading. Missing or duplicate rows stop the import before interpolation. Explicit zero responses are valid. The fixture declares leads in degrees relative to a crest. The adapter requires all three OrcaFlex phase settings. It negates lags, converts radians to degrees and adds 180 deg for a trough. Zero-crossing references are refused. HeavePositive, PitchPositiveBow and RollPositiveStarboard must each be up or down. The adapter converts them to heave up, bow down and starboard down before applying the lever arm. Rotations are assumed to be degrees per metre of wave amplitude. Conflicting response units or wave conventions are refused [S, T].</li>
 <li><b>F7, fixed (revision F).</b> A half-symmetric RAO (0-180 deg) was not mirrored for headings strictly between 180 and 360 deg, and those queries raised. <code>GridRAO(..., mirror_xz=True)</code> now mirrors it by the xz-plane sign rule of section 5.5; without the option the queries still raise [S, T].</li>
 <li><b>F8, fixed.</b> The first-order difference gave 0.08120 m/s at t = 0. The three-point endpoint gives {data['crane_tip_velocity_at_t0_ms']:.5f} m/s against 0.05698 m/s analytically, a 0.86% difference. With only two times the derivative is the secant slope [H, S, T].</li>
 <li><b>F9, fixed.</b> <code>aggregate_skill</code> reported RMSE 0.0 and bias 0.0 for a DOF with no finite residual, such as an unrecorded MRU channel: a perfect skill from zero samples. Both are now None, with <code>n_samples</code> 0 [S, T].</li>
@@ -1063,7 +1075,7 @@ nav a {{ margin-right: 1em; }}
 <li>[W] <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">Motion forecast knowledge pack</a>.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>Delivery files: <a href="results.json">calculation results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''

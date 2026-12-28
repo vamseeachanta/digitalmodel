@@ -86,3 +86,13 @@ def test_report_shows_revision_p():
     (rev_p,) = [c for c in json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
                 if c["revision"] == "P"]
     assert "workflow" in rev_p["change"]
+
+
+def test_router_significant_motion_report_precision():
+    # Twice the population standard deviation of the 121 seeded samples.
+    # Report to 12 decimals, as for the resonant responses, across NumPy builds.
+    run = builder().calculate_workflow()["router_run"]
+    assert run["significant"] == {
+        "heave": 1.585050632771, "pitch": 1.734454611245, "roll": 3.659884509969,
+        "surge": 0.0, "sway": 0.0, "yaw": 0.0,
+    }

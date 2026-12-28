@@ -9,16 +9,54 @@ decommissioning.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+import re
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.gis.core.crs import CRSDefinition
 from digitalmodel.gis.io.geojson_handler import GeoJSONHandler
 from digitalmodel.gis.layers.feature_layer import FeatureLayer
 
 logger = logging.getLogger(__name__)
+
+# Require the date itself even though pandas also accepts "today" and "now".
+_ISO_DATE = re.compile(r"\d{4}(?:-\d{2}-\d{2}|\d{4})(?:[ T]|$)")
+
+
+def _timestamps(df: pd.DataFrame, column: str) -> pd.Series:
+    """Parse a complete timestamp column, allowing different precision per row.
+
+    Accept date and datetime objects or ISO calendar dates with optional
+    times. A date alone denotes midnight. A numeric column holds finite
+    Unix nanoseconds in the pandas timestamp range.
+    """
+    if column not in df:
+        raise ValueError(f"missing timestamp column {column}")
+    values = df[column]
+    if values.isna().any():
+        raise ValueError(f"missing timestamp in {column}")
+    try:
+        if pd.api.types.infer_dtype(values) in {"integer", "floating", "mixed-integer-float"}:
+            finite_values(column, values)
+            # Keep exact ticks and let pandas reject out-of-range unsigned
+            # integers instead of wrapping them to signed nanoseconds.
+            times = pd.to_datetime(values.astype(object), unit="ns")
+        else:
+            for value in values:
+                if isinstance(value, (date, np.datetime64)):
+                    continue
+                if not isinstance(value, str) or not _ISO_DATE.match(value):
+                    raise ValueError("expected an ISO calendar date")
+            times = pd.to_datetime(values, format="ISO8601")
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"invalid timestamp in {column}") from exc
+    if times.isna().any():
+        raise ValueError(f"missing timestamp in {column}")
+    return times
 
 
 class TemporalLayer(FeatureLayer):
@@ -27,7 +65,8 @@ class TemporalLayer(FeatureLayer):
     Parameters
     ----------
     data:
-        DataFrame containing coordinate and timestamp columns.
+        DataFrame with finite real coordinates in the specified CRS and
+        a complete timestamp column.
     crs:
         Coordinate reference system.  Defaults to WGS 84 when ``None``.
     name:
@@ -37,7 +76,8 @@ class TemporalLayer(FeatureLayer):
     lat_col:
         Name of the column holding latitude values.
     time_col:
-        Name of the column holding timestamp values.
+        Required column of dates, datetimes, ISO calendar dates with optional
+        times of mixed precision, or finite numeric Unix nanoseconds.
     """
 
     def __init__(
@@ -51,10 +91,12 @@ class TemporalLayer(FeatureLayer):
     ) -> None:
         if crs is None:
             crs = CRSDefinition.wgs84()
-        super().__init__(data=data, crs=crs, name=name, lon_col=lon_col, lat_col=lat_col)
+        super().__init__(data=data, name=name, lon_col=lon_col, lat_col=lat_col)
+        finite_values(lon_col, self._data[lon_col])
+        finite_values(lat_col, self._data[lat_col])
+        self._crs = crs
         self._time_col = time_col
-        if time_col in self._data.columns and not self._data.empty:
-            self._data[time_col] = pd.to_datetime(self._data[time_col])
+        self._data[time_col] = _timestamps(self._data, time_col)
 
     # ------------------------------------------------------------------
     # Properties

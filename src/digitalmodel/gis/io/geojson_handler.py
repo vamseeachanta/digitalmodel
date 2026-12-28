@@ -8,10 +8,25 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import pandas as pd
 
+from digitalmodel.common.validate import finite_values, in_range
+from digitalmodel.gis.io._properties import _features_with_properties
+
 logger = logging.getLogger(__name__)
+
+
+def _null_missing_properties(feature: dict) -> dict:
+    """Replace missing scalar attributes without altering geometry or caller data."""
+    if not isinstance(feature, dict) or not isinstance(feature.get("properties"), dict):
+        return feature
+    properties = {
+        key: None if pd.api.types.is_scalar(value) and pd.isna(value) else value
+        for key, value in feature["properties"].items()
+    }
+    return {**feature, "properties": properties}
 
 
 class GeoJSONHandler:
@@ -56,9 +71,19 @@ class GeoJSONHandler:
         path = Path(file_path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
-        with path.open("w", encoding="utf-8") as f:
-            json.dump(data, f, indent=indent)
+        if data.get("type") == "FeatureCollection":
+            data = {**data, "features": [_null_missing_properties(f) for f in data["features"]]}
+        elif data.get("type") == "Feature":
+            data = _null_missing_properties(data)
 
+        stream = NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", delete=False)
+        temporary = Path(stream.name)
+        try:
+            with stream:
+                json.dump(data, stream, indent=indent, allow_nan=False)
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
         logger.info("Wrote GeoJSON file: %s", path)
         return path
 
@@ -71,6 +96,10 @@ class GeoJSONHandler:
         extracting lon/lat directly, and Polygon geometries by computing
         the centroid.
 
+        Point and polygon ordinates must be finite real numbers. Property
+        names are strings and share one mapping across all rows. Values
+        may be missing.
+
         Args:
             features: List of GeoJSON Feature dicts.
 
@@ -78,20 +107,22 @@ class GeoJSONHandler:
             DataFrame with longitude, latitude, and property columns.
         """
         rows = []
-        for feature in features:
-            geometry = feature.get("geometry", {})
-            properties = feature.get("properties", {}) or {}
+        for feature, properties in _features_with_properties(features, {"longitude", "latitude"}):
+            geometry = feature.get("geometry") or {}
             geom_type = geometry.get("type", "")
             coordinates = geometry.get("coordinates")
 
             longitude = None
             latitude = None
 
-            if geom_type == "Point" and coordinates:
-                longitude = coordinates[0]
-                latitude = coordinates[1]
+            if geom_type == "Point":
+                point = finite_values("point coordinates", coordinates)
+                if point.ndim != 1 or point.size < 2:
+                    raise ValueError("point requires longitude and latitude")
+                longitude, latitude = point[:2]
             elif geom_type == "Polygon" and coordinates:
-                longitude, latitude = _polygon_centroid(coordinates[0])
+                coordinates = [finite_values("polygon ring", ring) for ring in coordinates]
+                longitude, latitude = _polygon_centroid(coordinates)
 
             row = {
                 "longitude": longitude,
@@ -115,26 +146,34 @@ class GeoJSONHandler:
         latitude columns used for the geometry.
 
         Args:
-            df: Source DataFrame.
-            lon_col: Column name for longitude values.
-            lat_col: Column name for latitude values.
+            df: DataFrame with unique string column names and distinct axes.
+                Missing scalar attributes are written as JSON null.
+            lon_col: Finite real longitude in [-180, 180] degrees.
+            lat_col: Finite real latitude in [-90, 90] degrees.
             properties_cols: Column names to include as feature properties.
                 If None, all columns except lon_col and lat_col are included.
 
         Returns:
             List of GeoJSON Feature dicts.
         """
+        # A records dictionary silently keeps only the last duplicate field.
+        if not df.columns.is_unique:
+            raise ValueError("GeoJSON cannot represent duplicate column names")
+        if not all(isinstance(col, str) for col in df.columns):
+            raise ValueError("GeoJSON column names must be strings")
+        if lon_col == lat_col:
+            raise ValueError("longitude and latitude must use distinct columns")
         if properties_cols is None:
             properties_cols = [
                 col for col in df.columns if col not in (lon_col, lat_col)
             ]
 
         features = []
-        for _, row in df.iterrows():
+        for row in df.to_dict(orient="records"):
             properties = {col: row[col] for col in properties_cols}
             feature = GeoJSONHandler.create_point_feature(
-                longitude=row[lon_col],
-                latitude=row[lat_col],
+                longitude=in_range(lon_col, row[lon_col], -180, 180),
+                latitude=in_range(lat_col, row[lat_col], -90, 90),
                 properties=properties,
             )
             features.append(feature)
@@ -182,20 +221,12 @@ class GeoJSONHandler:
         }
 
 
-def _polygon_centroid(ring: list[list[float]]) -> tuple[float, float]:
-    """Compute the centroid of a polygon ring as the average of its vertices.
+def _polygon_centroid(rings) -> tuple[float, float]:
+    """Planar area centroid, subtracting each hole regardless of winding."""
+    from shapely.geometry import Polygon
 
-    Args:
-        ring: List of [lon, lat, ...] coordinate arrays forming the
-            outer ring of a polygon.
-
-    Returns:
-        Tuple of (longitude, latitude) representing the centroid.
-    """
-    if not ring:
-        return 0.0, 0.0
-
-    n = len(ring)
-    lon_sum = sum(coord[0] for coord in ring)
-    lat_sum = sum(coord[1] for coord in ring)
-    return lon_sum / n, lat_sum / n
+    polygon = Polygon(rings[0], rings[1:])
+    if polygon.area <= 0:
+        raise ValueError("polygon needs positive area for a centroid")
+    centroid = polygon.centroid
+    return centroid.x, centroid.y

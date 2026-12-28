@@ -178,9 +178,21 @@ def router(cfg):
     output.mkdir(parents=True, exist_ok=True)
     # Fail before overwriting any retained analysis or revision history.
     paths = [output / "hull-wastage.json", output / "hull-wastage.html"]
-    if any(path.exists() for path in paths):
-        raise FileExistsError("Use a fresh output directory to retain previous analysis revisions")
-    paths[0].write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    paths[1].write_text(_report(result, issue), encoding="utf-8")
+    payload = json.dumps(result, indent=2, allow_nan=False) + "\n"
+    report = _report(result, issue)
+    try:
+        record = paths[0].open("x", encoding="utf-8")
+    except FileExistsError:
+        raise FileExistsError("Use a fresh output directory to retain previous analysis revisions") from None
+    with record:
+        try:
+            html = paths[1].open("x", encoding="utf-8")
+        except OSError:
+            record.close()
+            paths[0].unlink()
+            raise
+        with html:
+            record.write(payload)
+            html.write(report)
     block["result"] = result
     return cfg

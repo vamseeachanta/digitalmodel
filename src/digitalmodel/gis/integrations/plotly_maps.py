@@ -82,10 +82,11 @@ class PlotlyMapBuilder:
             hover_text.append("<br>".join(parts))
 
         if color_column and color_column in df.columns:
-            unique_vals = df[color_column].unique()
+            categories = df[color_column].astype(object).fillna("unknown")
+            unique_vals = categories.unique()
             fig = go.Figure()
             for val in unique_vals:
-                mask = df[color_column] == val
+                mask = categories == val
                 sub = df[mask]
                 sub_hover = [h for h, m in zip(hover_text, mask) if m]
                 marker_kwargs: dict = {}

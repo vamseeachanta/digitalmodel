@@ -6,6 +6,7 @@ effect on the complex transfer), not that it matches a real matched dataset.
 """
 
 import numpy as np
+import pytest
 
 from digitalmodel.motion_forecast.conventions import (
     RAOSource,
@@ -16,7 +17,8 @@ from digitalmodel.motion_forecast.rao_adapter import GridRAO
 
 
 def test_phase_sign_rules():
-    assert np.allclose(normalize_phase_deg([90.0], RAOSource.ORCAFLEX), [90.0])
+    assert np.allclose(normalize_phase_deg([90.0], RAOSource.ORCAFLEX, phase_convention="leads",
+                                           phase_units="degrees", phase_reference="crest"), [90.0])
     assert np.allclose(normalize_phase_deg([90.0], RAOSource.CANONICAL), [90.0])
     assert np.allclose(normalize_phase_deg([90.0], RAOSource.AQWA), [-90.0])
 
@@ -51,10 +53,28 @@ def test_aqwa_normalises_to_orcaflex():
     """AQWA raw phase psi (lag) and OrcaFlex raw phase -psi (lead) -> same H."""
     psi = 37.0
     aqwa = GridRAO(_one_freq_rao(psi), RAOSource.AQWA)
-    orca = GridRAO(_one_freq_rao(-psi), RAOSource.ORCAFLEX)
+    raw = _one_freq_rao(-psi)
+    with pytest.raises(ValueError, match="RAOPhaseConvention"):
+        GridRAO(raw, RAOSource.ORCAFLEX)
+    raw.metadata.additional_info.update(RAOPhaseConvention="leads",
+                                        RAOPhaseUnitsConvention="degrees",
+                                        RAOPhaseRelativeToConvention="crest",
+                                        HeavePositive="up", PitchPositiveBow="down",
+                                        RollPositiveStarboard="down")
+    orca = GridRAO(raw, RAOSource.ORCAFLEX)
     Ha = aqwa.H("heave", 0.8, 0.0)
     Ho = orca.H("heave", 0.8, 0.0)
     assert np.isclose(Ha, Ho)
     # both carry amplitude 1 at the canonical lead angle -psi
     assert np.isclose(abs(Ha), 1.0)
     assert np.isclose(np.angle(Ha, deg=True), -psi)
+
+
+@pytest.mark.parametrize("field", ["amplitude", "phase"])
+def test_grid_requires_real_finite_responses(field):
+    rao = _one_freq_rao(np.int32(30))
+    for bad in (True, np.bool_(False), np.ma.masked, None, np.nan, np.inf, 1j,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), "0", "bad"):
+        setattr(rao.heave, field, [[bad]])
+        with pytest.raises((TypeError, ValueError)):
+            GridRAO(rao, RAOSource.CANONICAL)

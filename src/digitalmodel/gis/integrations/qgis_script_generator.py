@@ -39,16 +39,27 @@ class QGISScriptGenerator:
         distance_m: float,
         output_path: str,
     ) -> str:
-        """Generate a buffer analysis script using ``processing.run``."""
+        """Buffer in projected metres with a circumscribed point buffer."""
         return textwrap.dedent(f"""\
+            import math
             import processing
+            from qgis.core import Qgis, QgsVectorLayer
 
+            # Set the apothem of the four-quadrant polygon to the clearance.
+            distance_m = {float(distance_m)!r}
+            segments = 32
+
+            layer = QgsVectorLayer({input_layer!r}, "input", "ogr")
+            crs = layer.crs()
+            if (not layer.isValid() or not crs.isValid() or crs.isGeographic()
+                    or crs.mapUnits() != Qgis.DistanceUnit.Meters):
+                raise ValueError("Buffer input must have a projected CRS in metres")
             result = processing.run(
                 "native:buffer",
                 {{
-                    "INPUT": {input_layer!r},
-                    "DISTANCE": {distance_m!r},
-                    "SEGMENTS": 5,
+                    "INPUT": layer,
+                    "DISTANCE": distance_m / math.cos(math.pi / (4 * segments)),
+                    "SEGMENTS": segments,
                     "END_CAP_STYLE": 0,
                     "JOIN_STYLE": 0,
                     "MITER_LIMIT": 2,

@@ -26,6 +26,13 @@ from digitalmodel.common.validate import finite, finite_values, non_negative_val
 from .conventions import RAOSource, normalize_phase_deg
 from .models import DOF_NAMES
 
+# z = heave - x*pitch + y*roll, with x forward, y to port and z up.
+_VERTICAL_DIRECTIONS = {
+    "heave": ("HeavePositive", "up"),
+    "pitch": ("PitchPositiveBow", "down"),
+    "roll": ("RollPositiveStarboard", "down"),
+}
+
 
 def _interp_complex(
     freqs: np.ndarray, headings: np.ndarray, grid: np.ndarray,
@@ -65,6 +72,11 @@ class GridRAO:
     def __init__(self, displacement_rao, source: RAOSource, *, mirror_xz: bool = False):
         """Wrap a ``DisplacementRAO``.
 
+        Frequencies and amplitudes are finite and nonnegative. Headings
+        and phases are finite reals. Amplitudes are m/m or deg/m. For
+        OrcaFlex, each vertical motion direction must be "up" or "down".
+        Convert the transfer once so all point offsets use the same frame.
+
         Headings are assumed to be in the *going-to* convention consistent with
         the forecast components (convert with
         :func:`.conventions.heading_going_to_deg` at ingest if the source reports
@@ -98,10 +110,28 @@ class GridRAO:
         self.headings = headings[ho]
         self.source = source
         self._H: Dict[str, np.ndarray] = {}
+        metadata = getattr(rao, "metadata", None)
+        info = getattr(metadata, "additional_info", None) or {}
+        if source == RAOSource.ORCAFLEX:
+            for key, unit in (("RAOResponseUnits", "degrees"), ("RAOWaveUnit", "amplitude")):
+                if key in info and (not isinstance(info[key], str) or info[key] != unit):
+                    raise ValueError(f"OrcaFlex {key} must be {unit}")
         for dof in DOF_NAMES:
             d = rao.get_dof_data(dof)
-            phase_rad = np.deg2rad(normalize_phase_deg(d.phase, source))
-            grid = np.asarray(d.amplitude, dtype=float) * np.exp(1j * phase_rad)
+            phase_rad = np.deg2rad(normalize_phase_deg(
+                d.phase, source,
+                phase_convention=info.get("RAOPhaseConvention"),
+                phase_units=info.get("RAOPhaseUnitsConvention"),
+                phase_reference=info.get("RAOPhaseRelativeToConvention")))
+            amplitude = non_negative_values(f"{dof} amplitude", d.amplitude)
+            grid = amplitude * np.exp(1j * phase_rad)
+            if source == RAOSource.ORCAFLEX and dof in _VERTICAL_DIRECTIONS:
+                key, positive = _VERTICAL_DIRECTIONS[dof]
+                direction = info.get(key)
+                if not isinstance(direction, str) or direction not in ("up", "down"):
+                    raise ValueError(f"OrcaFlex {key} must be up or down")
+                if direction != positive:
+                    grid = -grid
             self._H[dof] = grid[np.ix_(fo, ho)]
         self.mirror_xz = mirror_xz
         if mirror_xz:

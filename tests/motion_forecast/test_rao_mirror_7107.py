@@ -29,6 +29,11 @@ class _Rao:
     def __init__(self, headings=HEADINGS):
         self.frequencies = FREQS
         self.headings = np.asarray(headings, dtype=float)
+        # OrcaFlex sources declare their phase conventions (#8938).
+        self.metadata = SimpleNamespace(additional_info={
+            "RAOPhaseConvention": "leads", "RAOPhaseUnitsConvention": "degrees",
+            "RAOPhaseRelativeToConvention": "crest", "HeavePositive": "up",
+            "RollPositiveStarboard": "down", "PitchPositiveBow": "down"})
 
     def get_dof_data(self, dof):
         k = DOF_NAMES.index(dof) + 1

@@ -280,3 +280,28 @@ class TestPipelinePressureBasis:
         assert namespace["height_m"] == 75.0
         assert namespace["gauge_pa"] == 750000.0
         assert namespace["absolute_pa"] == 870000.0
+
+
+def test_integer_column():
+    rho = np.array([1000], dtype=np.int16)
+    assert hydrostatic_pressure(rho, 10, 10) == pytest.approx([100000])
+    assert seabed_pressure(rho, 10, 101325, 10) == pytest.approx([201325])
+
+
+def test_column_lists():
+    assert hydrostatic_pressure([1000], 1, 10) == pytest.approx([10000])
+    assert hydrostatic_pressure(1025, [0, 100]) == pytest.approx([0, 1005181.625])
+    assert seabed_pressure(1000, 10, [0, 101325]) == pytest.approx([98066.5, 199391.5])
+
+
+def test_half_precision():
+    # NIST SP 811, 1 psi = 6894.757293 Pa, standard gravity 9.80665 m/s².
+    assert psi_to_pa(np.array([15], np.float16)) == pytest.approx([103421.36])
+    assert hydrostatic_pressure(1025, np.array([10], np.float16)) == pytest.approx([100518.16])
+
+
+@pytest.mark.parametrize("convert", [ft_to_m, psi_to_pa, pa_to_psi, bar_to_psi, psi_to_bar])
+@pytest.mark.parametrize("invalid", [False, np.nan])
+def test_converter_inputs(convert, invalid):
+    with pytest.raises(ValueError):
+        convert(invalid)

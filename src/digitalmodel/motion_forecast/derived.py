@@ -64,8 +64,12 @@ _GOVERNING: Dict[str, Tuple[Callable[[MotionForecast, Offset], np.ndarray], str]
     "gangway_tip_excursion": (vertical_excursion_magnitude, "m"),
     "top_connection_vertical_velocity": (vertical_velocity_magnitude, "m/s"),
     "helideck_inclination": (lambda m, off: inclination_deg(m), "deg"),
-    "helideck_heave_velocity": (lambda m, off: heave_velocity_magnitude(m), "m/s"),
+    "helideck_heave_velocity": (vertical_velocity_magnitude, "m/s"),
 }
+
+
+def _governing_unit(governing: str) -> str:
+    return _GOVERNING[governing][1]
 
 
 def available_governing() -> Tuple[str, ...]:
