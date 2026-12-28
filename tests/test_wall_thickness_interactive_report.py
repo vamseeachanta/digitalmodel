@@ -17,6 +17,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
 )
 from digitalmodel.structural.analysis.wall_thickness_phases import (
     PhaseAnalysisRunner,
+    PhaseComparisonResult,
     PipeDefinition,
     create_standard_phases,
 )
@@ -242,7 +243,11 @@ def test_wall_chart_does_not_drop_exhausted_wall():
 def test_empty_phase_run_has_no_utilisation_to_compare():
     pipe = PipeDefinition(outer_diameter=0.4, wall_thickness=0.02,
                           grade="synthetic", smys=400e6, smts=500e6)
-    empty = PhaseAnalysisRunner(pipe, [], [DesignCode.ASME_B31_8]).run()
+    # The runner refuses an empty phase list (#8728), so build the empty
+    # comparison directly to check that the chart refuses it as well (#8705).
+    with pytest.raises(ValueError, match="at least one PipelinePhase"):
+        PhaseAnalysisRunner(pipe, [], [DesignCode.ASME_B31_8]).run()
+    empty = PhaseComparisonResult(pipe=pipe, phases=[], codes=[DesignCode.ASME_B31_8])
     for comparison in (empty, None):
         with pytest.raises(ValueError, match="comparison"):
             InteractiveReportBuilder().add_phase_comparison_chart(comparison)
