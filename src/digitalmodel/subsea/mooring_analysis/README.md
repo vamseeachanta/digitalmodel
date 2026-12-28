@@ -31,6 +31,21 @@ minimum pretension. A neutral top segment follows a straight line under
 tension, so its horizontal projection can add span without bed contact.
 The legacy workflow still screens short subdivisions before table dispatch.
 
+When the bed supports a clump, the suspended load can change abruptly
+as the clump lifts. CATNRY records the clump's distance along the line
+from the anchor. If the grounded lengths used by a linear or quadratic
+fit reach or straddle that distance, `interp_table`, `restoring_force`
+and `solve_pretension` raise `ValueError` for that fit. Stored rows remain
+available directly, including the slack row. Pretension must be below
+the final row's tension.
+
+For example, take a 100 ft depth, segments of 400, 50 and 50 ft weighing
+10 lb/ft in water, a 500 lb buoy and a 435 lb submerged clump. The bed
+supports the clump at 400 ft span. The peak tension there is 500 lb.
+At 402 ft the clump hangs clear. The lower chain adds weight to the
+435 lb clump and 500 lb middle segment, so the vertical load alone
+exceeds 935 lb. The table cannot place a 750 lb pretension in that gap.
+
 ## Overview
 
 Comprehensive mooring system design and analysis for offshore floating structures including CALM/SALM buoys, spread mooring configurations, catenary analysis, and safety factor verification per international standards.

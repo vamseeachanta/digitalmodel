@@ -31,6 +31,114 @@ def test_slack_weight_includes_lower_chain_and_clump():
     assert dm.interp_table(table, 400) == (0, 40 * 20 + 30 * 10 + 30 * 5 + 5 * 870)
 
 
+@pytest.mark.parametrize("middle,span,h,v", [
+    (50, np.int32(402), 13.1292136615, 2.3584954424),
+    (50.1, 404.5, 29.5327754404, 1.9146690103),
+])
+def test_clump_pickup_refuses_interpolated_tension(middle, span, h, v):
+    kind = replace(line((400, middle, 50), (10,) * 3, clump=0.5), buoy_buoyancy_kips=0.5)
+    table = dm.build_line_table(kind)
+    # Check the independent solution by summing the three suspended projections.
+    # v is the suspended chain weight below the clump. Both peak loads coincide.
+    joint = v + 0.5 * 870 + 10 * middle
+    legs = [(0, v), (v + 435, joint), (joint - 500, joint)]
+    height = sum(math.hypot(h, b) - math.hypot(h, a) for a, b in legs) / 10
+    reach = 400 - v / 10 + h / 10 * sum(math.asinh(b / h) - math.asinh(a / h) for a, b in legs)
+    assert (height, reach) == pytest.approx((100, span), abs=1e-9)
+    assert math.hypot(h, joint) > 935
+    assert table.z[0] >= 400 > table.z[1]
+    assert dm.interp_table(table, table.u[0]) == (0, 500)
+    assert dm.interp_table(table, table.u[1]) == (table.h[1], table.t[1])
+    with pytest.raises(ValueError, match="clump pickup"):
+        dm.interp_table(table, span)
+    with pytest.raises(ValueError, match="clump pickup"):
+        dm.restoring_force([dm.DynmoorLine(1, 0, 0, 0, 0)], [table], [(span, 0)], 0, 0, 0)
+
+
+@pytest.mark.parametrize("middle", [50, 50.1, 51, 55, 70])
+def test_clump_pickup_refuses_inverse_between_rows(middle):
+    kind = replace(line((400, middle, 50), (10,) * 3, clump=0.5), buoy_buoyancy_kips=0.5)
+    table = dm.build_line_table(kind)
+    # The clump can also be partially supported over one or more loaded rows.
+    line_spec = dm.DynmoorLine(np.int32(1), 0, 0, 0, 0.75)
+    with pytest.raises(ValueError, match="clump pickup"):
+        dm.solve_pretension(line_spec, kind, table)
+    slack = dm.solve_pretension(replace(line_spec, pretension_percent=0.5), kind, table)
+    assert (slack.horizontal_distance_ft, slack.horizontal_tension_lb) == (table.u[0], 0)
+    loaded = dm.solve_pretension(replace(line_spec, pretension_percent=np.int32(3)), kind, table)
+    assert dm.interp_table(table, loaded.horizontal_distance_ft)[1] == pytest.approx(3000)
+
+
+@pytest.mark.parametrize("middle,row", [(50, 1), (70, 3), (100, 4)])
+def test_exact_clump_row_survives_percentage_conversion(middle, row):
+    kind = replace(line((400, middle, 50), (10,) * 3, clump=0.5), buoy_buoyancy_kips=0.5)
+    table = dm.build_line_table(kind)
+    # 1% of 100 kip is 1,000 lb. Converting the percentage back to pounds
+    # can miss the knot by one unit in the last place.
+    spec = dm.DynmoorLine(1, 0, 0, 0, table.t[row] / 1000)
+    result = dm.solve_pretension(spec, kind, table)
+    assert result.horizontal_distance_ft == table.u[row]
+    assert result.pretension_lb == table.t[row]
+    assert result.horizontal_tension_lb == table.h[row]
+
+
+def test_shallow_line_rise_at_high_tension():
+    kind = replace(line((460, 520, 56), (3.3, 0.1, 40), strength=5500),
+                   water_depth_ft=24, buoy_buoyancy_kips=2.2)
+    table = dm.build_line_table(kind)
+    # From the anchor to the fairlead each leg gains w*L in vertical force.
+    h = 5_500_000 * (40 / 49) ** 2
+    v = table.p[40]
+    rises = []
+    for length, weight, buoy in [(460, 3.3, 0), (520, 0.1, 0), (56, 40, 2200)]:
+        bottom = v - buoy
+        v = bottom + length * weight
+        rises.append(length * (bottom + v) / (math.hypot(h, bottom) + math.hypot(h, v)))
+    assert sum(rises) == pytest.approx(24, abs=2.4e-9)
+    assert table.t[40] == pytest.approx(math.hypot(h, v), abs=1e-8)
+
+
+@pytest.mark.parametrize("column", ["h", "t", "u", "ha", "z", "p"])
+def test_tension_lookups_require_complete_columns(column):
+    kind = line()
+    table = replace(dm.build_line_table(kind), **{column: []})
+    with pytest.raises(ValueError, match=column):
+        dm.interp_table(table, 400)
+    with pytest.raises(ValueError, match=column):
+        dm.solve_pretension(dm.DynmoorLine(1, 0, 0, 0, 1), kind, table)
+
+
+def test_tension_lookups_validate_before_interpolation():
+    kind = line()
+    table = dm.build_line_table(kind)
+    spec = dm.DynmoorLine(1, 0, 0, 0, 1)
+    for value in (True, np.bool_(True), np.ma.masked, None, math.nan, 1j, "bad",
+                  datetime(2026, 1, 1), timedelta(1), np.datetime64("2026"), np.timedelta64(1)):
+        with pytest.raises((ValueError, TypeError)):
+            dm.interp_table(table, value)
+        for field in ("line_type", "pretension_percent", "angle_deg", "fairlead_x_ft", "fairlead_y_ft"):
+            with pytest.raises((ValueError, TypeError)):
+                dm.solve_pretension(replace(spec, **{field: value}), kind, table)
+        for field in ("z", "u"):
+            bad = replace(table, **{field: [value, *getattr(table, field)[1:]]})
+            with pytest.raises((ValueError, TypeError)):
+                dm.interp_table(bad, np.int32(400))
+            with pytest.raises((ValueError, TypeError)):
+                dm.solve_pretension(spec, kind, bad)
+
+
+def test_pretension_checks_strength_inputs_before_taking_minimum():
+    kind = line()
+    table = dm.build_line_table(kind)
+    spec = dm.DynmoorLine(1, 0, 0, 0, 1)
+    for value in (False, np.bool_(False), np.ma.masked, None, math.nan, 1j, "bad",
+                  datetime(2026, 1, 1), timedelta(1), np.datetime64("2026"), np.timedelta64(1)):
+        for field in ("length_ft", "breaking_strength_kips"):
+            inactive = replace(kind.segment2, **{field: value})
+            with pytest.raises((ValueError, TypeError)):
+                dm.solve_pretension(spec, replace(kind, segment2=inactive), table)
+
+
 def test_buoy_supports_top_segment():
     # 800 lb below the buoy, 200 lb top segment, 300 lb buoyancy.
     kind = line((400, 80, 20), (10,) * 3)
