@@ -196,7 +196,7 @@ CHANGES = [{
     ),
 }, {
     "revision": "Q", "date": "2026-12-28",
-    "change": "Differentiate each wave component at the sample times and check finite, ordered thresholds on direct criterion construction.",
+    "change": "Differentiate each wave component at strictly increasing sample times. Require complete velocity histories and finite, ordered thresholds on direct criterion construction.",
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
@@ -254,7 +254,7 @@ INVENTORY = {
     "Criterion": ("Key, label, governing, caution, limit, unit, alpha, basis, point.", "One go/no-go criterion; warning_factor = caution / limit."),
     "load_criteria": ("YAML path or None (bundled defaults).", "Criteria by key; 0 < caution <= limit enforced."),
     "RollingDecision": ("-", "State now, current value, lead times to caution and limit [s], per-sample states."),
-    "rolling_decision": ("MotionForecast; Criterion; optional point [m].", "RollingDecision; a non-finite value anywhere gives NO-GO now."),
+    "rolling_decision": ("MotionForecast; Criterion; optional point [m].", "RollingDecision; invalid velocity histories raise before classification. Any non-finite governing result that reaches classification gives NO-GO now."),
 }
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a vessel, site or operation.
 INPUTS = {
@@ -973,7 +973,7 @@ nav a {{ margin-right: 1em; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Each component is propagated from the reference point to the asset with the linear dispersion relation omega2 = g k tanh(k h) (deep water k = omega2 / g) and transferred through the RAO: x(t) = sum a |H| cos(omega t + phi - k (d . dx) + arg H), with d the unit propagation vector [S]. Rotations are in degrees. A point on the vessel moves vertically by z = heave - rx pitch + ry roll (small angles, radians); rz is not used [S]. The governing velocity is |dz/dt| from the sum of the harmonic derivatives −omega a |H| sin(phase) at each sample. Sample-only histories use <code>numpy.gradient</code>. The rolling decision classifies the first sample (GO at or below caution, CAUTION up to the limit, NO-GO above it, equality to 1e-9 relative) and gives the time to the first sample beyond each level; a non-finite value anywhere gives NO-GO now [S]. Times outside the predictable zone raise; RAO queries outside the grid now raise too.</p>
+<p>Each component is propagated from the reference point to the asset with the linear dispersion relation omega2 = g k tanh(k h) (deep water k = omega2 / g) and transferred through the RAO: x(t) = sum a |H| cos(omega t + phi - k (d . dx) + arg H), with d the unit propagation vector [S]. Rotations are in degrees. A point on the vessel moves vertically by z = heave - rx pitch + ry roll (small angles, radians); rz is not used [S]. The governing velocity is |dz/dt| from the sum of the harmonic derivatives −omega a |H| sin(phase) at each sample. Sample-only histories use <code>numpy.gradient</code>. The rolling decision classifies the first sample (GO at or below caution, CAUTION up to the limit, NO-GO above it, equality to 1e-9 relative) and gives the time to the first sample beyond each level; invalid velocity histories raise before classification. Any non-finite governing result that reaches classification gives NO-GO now [S]. Times outside the predictable zone raise; RAO queries outside the grid now raise too.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public top-level names of the seven core modules.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -1030,7 +1030,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F2, open.</b> The <code>criteria_defaults.yml</code> thresholds are called indicative in the file itself; the basis strings name DNV-ST-N001, DNV-RP-N103, DNV-ST-0358 and CAP 437 with no edition or clause. The thresholds are not established as code values; no edition or clause has been verified here [S].</li>
 <li><b>F3, open.</b> <code>Criterion.alpha</code> is loaded (0.85 for the crane lift) but <code>rolling_decision</code> never applies it, so the forecast is compared with the full limit. Whether alpha should reduce the limit, as <code>subsea.rov.seastate_limits</code> does with alpha x limit, is a method decision [S].</li>
 <li><b>F4, fixed.</b> The YAML loader now rejects booleans, text and non-finite numbers in thresholds, offsets and alpha [S, T].</li>
-<li><b>F5, fixed.</b> A single time is valid for displacement. Velocity requires at least two strictly increasing sample times and raises ValueError for a shorter grid [S, T].</li>
+<li><b>F5, fixed.</b> One harmonic sample gives both displacement and velocity. Sample-only velocity requires at least two strictly increasing times. Both paths reject unordered or repeated times and require one finite value per governing component at each time [S, T].</li>
 <li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; the sign matters for nonzero phase. The fixture assumes a phase lead in degrees relative to a crest. Check the source file conventions before applying this assumption to an OrcaFlex export [S].</li>
 <li><b>F7, fixed (revision F).</b> A half-symmetric RAO (0-180 deg) was not mirrored for headings strictly between 180 and 360 deg, and those queries raised. <code>GridRAO(..., mirror_xz=True)</code> now mirrors it by the xz-plane sign rule of section 5.5; without the option the queries still raise [S, T].</li>
 <li><b>F8, fixed.</b> The harmonic derivative gives {data['crane_tip_velocity_at_t0_ms']:.5f} m/s at t = 0. At amplitude 0.65 m with 1 s spacing it gives 0.50310 m/s at 2 s, above the limit of 0.50 m/s. The central difference gave 0.47064 m/s. Peaks between samples may still be missed [H, S, T].</li>

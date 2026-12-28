@@ -15,6 +15,8 @@ from typing import Callable, Dict, Tuple
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
+
 from .models import MotionForecast
 from .reconstruct import _vertical_component, time_derivative, vertical_motion_at
 
@@ -34,11 +36,27 @@ class GoverningSeries:
 # ----- individual quantities -------------------------------------------------
 
 def vertical_velocity_magnitude(motion: MotionForecast, offset: Offset) -> np.ndarray:
-    """|d/dt| of vertical motion at a rigid-body point (m/s)."""
-    if getattr(motion, "velocity", None) is not None:
-        return np.abs(_vertical_component(motion.velocity, offset))
-    z = vertical_motion_at(motion, offset)
-    return np.abs(time_derivative(motion.t, z))
+    """Vertical speed at a finite (x, y, z) offset in metres.
+
+    Heave, pitch and roll each need one finite value per increasing time.
+    A single sample suffices only when analytic velocities are supplied.
+    """
+    offset = finite_values("offset", offset)
+    if offset.shape != (3,):
+        raise ValueError("offset must contain three coordinates")
+    t = finite_values("time", motion.t)
+    if t.ndim != 1 or not t.size or np.any(t[1:] <= t[:-1]):
+        raise ValueError("time must be a nonempty strictly increasing vector")
+    velocity = getattr(motion, "velocity", None)
+    source = motion.dof if velocity is None else velocity
+    components = {}
+    for name in ("heave", "pitch", "roll"):
+        values = finite_values(name, source.get(name))
+        if values.shape != t.shape:
+            raise ValueError(f"{name} must have one value per time sample")
+        components[name] = values
+    vertical = _vertical_component(components, offset)
+    return np.abs(time_derivative(t, vertical) if velocity is None else vertical)
 
 
 def vertical_excursion_magnitude(motion: MotionForecast, offset: Offset) -> np.ndarray:
@@ -47,10 +65,19 @@ def vertical_excursion_magnitude(motion: MotionForecast, offset: Offset) -> np.n
 
 
 def heave_velocity_magnitude(motion: MotionForecast) -> np.ndarray:
-    """|d/dt heave| at the motion origin (m/s)."""
-    if getattr(motion, "velocity", None) is not None:
-        return np.abs(motion.velocity["heave"])
-    return np.abs(time_derivative(motion.t, motion.dof["heave"]))
+    """Heave speed from one finite value per strictly increasing time.
+
+    Analytic velocity permits one sample. Displacement needs at least two.
+    """
+    t = finite_values("time", motion.t)
+    if t.ndim != 1 or not t.size or np.any(t[1:] <= t[:-1]):
+        raise ValueError("time must be a nonempty strictly increasing vector")
+    velocity = getattr(motion, "velocity", None)
+    source = motion.dof if velocity is None else velocity
+    heave = finite_values("heave", source.get("heave"))
+    if heave.shape != t.shape:
+        raise ValueError("heave must have one value per time sample")
+    return np.abs(time_derivative(t, heave) if velocity is None else heave)
 
 
 def inclination_deg(motion: MotionForecast) -> np.ndarray:

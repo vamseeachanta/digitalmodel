@@ -27,7 +27,7 @@ CHANGES = [{
     ),
 }, {
     "revision": "B", "date": "2026-12-27",
-    "change": "Bending uses the same air mass and gravity as the hook load. The splash calculation rejects negative lowering speeds.",
+    "change": "Bending requires finite positive mass per metre and gravity. Rigging contributes to hook load only. The splash calculation rejects negative lowering speeds.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "calculations.py")
@@ -46,7 +46,7 @@ INVENTORY = {
         "Static mass [kg], hook load [te], DAF and its basis, utilisation of the crane SWL.",
     ),
     "calc_phase_2_inair_bending": (
-        "Air mass per length [kg/m] and gravity [m/s²]; OD [m]; second moment I [m⁴]; SMYS [Pa]; horizontal span [m]; lift-span model.",
+        "Finite positive air mass per length [kg/m] and gravity [m/s²]; OD [m]; second moment I [m⁴]; SMYS [Pa]; horizontal span [m]; lift-span model.",
         "Lift span [m], moment [kN·m], bending stress and allowable [MPa], utilisation.",
     ),
     "calc_phase_3_splash": (

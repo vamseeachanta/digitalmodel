@@ -145,3 +145,39 @@ def test_compute_governing_dispatch_and_unknown():
     assert gs.unit == "m/s" and np.allclose(gs.values, 0.5, atol=1e-9)
     with pytest.raises(ValueError, match="unknown governing"):
         compute_governing(m, "nope")
+
+
+@pytest.mark.parametrize("governing", ["crane_tip_vertical_velocity", "helideck_heave_velocity"])
+def test_velocity_grid_checked_again_after_reconstruction(governing):
+    m = _motion(np.arange(3))
+    m.velocity = m.dof.copy()
+    for t in ([0, 3, 2], [0, 0, 1], [0, np.nan, 2], [0, False, 2], [], [[0, 1, 2]]):
+        m.t = t
+        with pytest.raises(ValueError, match="time"):
+            compute_governing(m, governing)
+
+
+@pytest.mark.parametrize("governing,component", [
+    ("crane_tip_vertical_velocity", "heave"),
+    ("crane_tip_vertical_velocity", "roll"),
+    ("crane_tip_vertical_velocity", "pitch"),
+    ("helideck_heave_velocity", "heave"),
+])
+def test_velocity_cannot_broadcast_or_lose_a_column(governing, component):
+    from digitalmodel.motion_forecast import AnalyticRAO, WaveComponent, WaveForecast, reconstruct_motion
+
+    w = np.pi / 5
+    m = reconstruct_motion(WaveForecast([WaveComponent(w, 1, 0)], horizon=2),
+                           AnalyticRAO({"heave": lambda *_: 1}), t_grid=np.arange(3, dtype=np.int32))
+    expected = w * np.sin(w * m.t)
+    assert compute_governing(m, governing).values == pytest.approx(expected)
+    assert expected[1] < 0.5 < expected[2]
+    v = m.velocity[component]
+    for bad in (v[:1], v[:0], v[:-1], np.zeros(4), v[:, None], v[0], [0, True, 0],
+                np.ma.masked_all(3), [None] * 3, [np.nan] * 3, [np.timedelta64(0, "s")] * 3):
+        m.velocity[component] = bad
+        with pytest.raises(ValueError, match=component):
+            compute_governing(m, governing)
+    m.velocity.pop(component)
+    with pytest.raises(ValueError, match=component):
+        compute_governing(m, governing)

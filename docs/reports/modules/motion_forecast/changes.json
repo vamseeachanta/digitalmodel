@@ -80,7 +80,7 @@
     "revision": "P"
   },
   {
-    "change": "Differentiate each wave component at the sample times and check finite, ordered thresholds on direct criterion construction.",
+    "change": "Differentiate each wave component at strictly increasing sample times. Require complete velocity histories and finite, ordered thresholds on direct criterion construction.",
     "date": "2026-12-28",
     "revision": "Q"
   }

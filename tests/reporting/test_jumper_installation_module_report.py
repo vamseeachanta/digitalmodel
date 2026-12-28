@@ -160,3 +160,30 @@ def test_negative_lowering_speed_cannot_cancel_wave_velocity():
     config = SimpleNamespace(**{**b.SETTINGS, "v_lowering": -0.5})
     with pytest.raises(ValueError, match="v_lowering"):
         calc_phase_3_splash(b.JUMPER, b.COMMON, b.VESSEL, 2, config)
+
+
+def test_bending_rejects_invalid_demand_even_with_rigging():
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from digitalmodel.installation.jumper_installation.calculations import (
+        calc_phase_2_inair_bending, run_single_case,
+    )
+
+    b = builder()
+    jumper = {**b.JUMPER, "length_m": 60, "configuration": {"horizontal_span_m": 56}}
+    config = SimpleNamespace(**b.SETTINGS)
+    common = {**b.COMMON, "mass_per_meter": {"total_air_kg_per_m": np.int32(100)}}
+    assert run_single_case(b.VESSEL, jumper, common, 1000, 2, config)["overall_status"] == "NO_GO"
+    for bad in (0, -1, math.nan, math.inf, None, True, np.bool_(True), np.ma.masked,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError), match="total_air_kg_per_m"):
+            run_single_case(b.VESSEL, jumper, {**common, "mass_per_meter": {
+                "total_air_kg_per_m": bad}}, 1000, 2, config)
+        with pytest.raises((TypeError, ValueError), match="gravity_m_s2"):
+            calc_phase_2_inair_bending(
+                jumper, common, SimpleNamespace(**{**b.SETTINGS, "gravity_m_s2": bad})
+            )
+    with pytest.raises((KeyError, ValueError), match="total_air_kg_per_m"):
+        calc_phase_2_inair_bending(jumper, {**common, "mass_per_meter": {}}, config)

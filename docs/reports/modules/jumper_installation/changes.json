@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Bending uses the same air mass and gravity as the hook load. The splash calculation rejects negative lowering speeds.",
+    "change": "Bending requires finite positive mass per metre and gravity. Rigging contributes to hook load only. The splash calculation rejects negative lowering speeds.",
     "date": "2026-12-27",
     "revision": "B"
   }

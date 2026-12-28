@@ -12,6 +12,7 @@ import pandas as pd
 
 from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
 
 logger = logging.getLogger(__name__)
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -56,12 +57,16 @@ def lift_factor(
 
     ``config`` carries ``daf_liftoff`` or ``lift_location``; without either the
     calculation refuses. The static hook load is the jumper plus the rigging.
+    Length and linear mass must be finite and positive. Rigging mass may
+    be zero. A supplied dynamic factor must be finite and at least one.
     """
-    rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
-    mass_total = common["mass_per_meter"]["total_air_kg_per_m"] * jumper["length_m"] + rigging_kg
+    rigging_kg = non_negative("rigging_mass_kg", _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG))
+    mass = positive("total_air_kg_per_m", common["mass_per_meter"]["total_air_kg_per_m"])
+    mass_total = mass * positive("length_m", jumper["length_m"]) + rigging_kg
+    daf = getattr(config, "daf_liftoff", None)
     factor, basis = lift_dynamic_factor(
         mass_total / 1000.0,
-        getattr(config, "daf_liftoff", None),
+        positive("daf_liftoff", daf) if daf is not None else None,
         getattr(config, "lift_location", None),
     )
     return factor, basis, mass_total
@@ -181,23 +186,27 @@ def calc_phase_2_inair_bending(
     common: Dict[str, Any],
     config: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    w_air = common["mass_per_meter"]["total_air_kg_per_m"] * _cfg(config, "gravity_m_s2", GRAVITY)
-    od = common["od_m"]
-    i_steel = common["i_steel_m4"]
-    smys = common["smys_pa"]
+    """Screen bending with finite positive mass, gravity, geometry and strength.
+
+    Lift inputs follow lift_factor. A positive span override replaces the
+    fraction of the horizontal span when supplied.
+    """
+    mass = positive("total_air_kg_per_m", common["mass_per_meter"]["total_air_kg_per_m"])
+    gravity = positive("gravity_m_s2", _cfg(config, "gravity_m_s2", GRAVITY))
+    w_air = positive("air weight per metre", mass * gravity)
+    od = positive("od_m", common["od_m"])
+    i_steel = positive("i_steel_m4", common["i_steel_m4"])
+    smys = positive("smys_pa", common["smys_pa"])
 
     daf_lift, daf_basis, _ = lift_factor(jumper, common, config)
-    bending_allow = _cfg(config, "bending_allowable", BENDING_ALLOWABLE)
-    span_fraction = _cfg(config, "lift_span_fraction", LIFT_SPAN_FRACTION)
+    bending_allow = positive("bending_allowable", _cfg(config, "bending_allowable", BENDING_ALLOWABLE))
+    moment_coeff = positive("lift_moment_coeff", _cfg(config, "lift_moment_coeff", LIFT_MOMENT_COEFF))
     span_override = _cfg(config, "lift_span_m", LIFT_SPAN_M)
-    moment_coeff = _cfg(config, "lift_moment_coeff", LIFT_MOMENT_COEFF)
-
-    horizontal_span = jumper["configuration"]["horizontal_span_m"]
-    lift_span = (
-        float(span_override)
-        if span_override is not None and span_override > 0
-        else span_fraction * horizontal_span
-    )
+    if span_override is None:
+        fraction = positive("lift_span_fraction", _cfg(config, "lift_span_fraction", LIFT_SPAN_FRACTION))
+        lift_span = fraction * positive("horizontal_span_m", jumper["configuration"]["horizontal_span_m"])
+    else:
+        lift_span = positive("lift_span_m", span_override)
     w_eff = w_air * daf_lift
     m_max = w_eff * lift_span**2 / moment_coeff
     sigma = m_max * (od / 2.0) / i_steel

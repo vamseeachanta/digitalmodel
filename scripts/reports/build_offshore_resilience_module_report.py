@@ -53,7 +53,7 @@ CHANGES = [{
     "change": "Rebuilt on the current main branch so the source and artifact digests match the inspected implementation; computed example values are unchanged.",
 }, {
     "revision": "E", "date": "2026-12-27",
-    "change": "Crane capacity must be finite and positive. The jacket installation checklist requires damage below 0.05. The synthetic measurement interval retains both inclusive endpoints.",
+    "change": "Crane capacity must be finite and positive. The jacket checklist requires damage below the assumed 0.05 budget. Invalid readings or bounds fail the check. The synthetic measurement interval retains both inclusive endpoints.",
 }]
 
 # S1 consists of locally selected illustrative controls defined here, pending

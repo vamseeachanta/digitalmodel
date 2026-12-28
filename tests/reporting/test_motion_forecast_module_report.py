@@ -470,3 +470,33 @@ def test_kernel_dropped_fails_cummins_oracle():
     cu = dict(data["cummins"], step_peak_m=2 * 8000.0 / 6000.0)
     with pytest.raises(AssertionError):
         assert_cummins_oracle(cu)
+
+
+def test_harmonic_grid_order_and_single_sample_report():
+    import numpy as np
+
+    from digitalmodel.motion_forecast import (
+        GridRAO, WaveComponent, WaveForecast, load_criteria, reconstruct_motion, rolling_decision,
+    )
+    from digitalmodel.motion_forecast.conventions import RAOSource
+
+    rao = GridRAO.from_file(str(ROOT / builder().FIXTURE), RAOSource.ORCAFLEX)
+    w = math.pi / 5
+    forecast = WaveForecast([WaveComponent(w, 0.8, 0)], horizon=60)
+    for times in ([0, 3, 2], [0, 2, 2], [0, True], [0, np.bool_(True)],
+                  np.ma.array([0, 2], mask=[0, 1]), [np.timedelta64(2, "s")],
+                  [np.datetime64("1970-01-01")], [None], [math.nan], [1j], ["2"]):
+        with pytest.raises(ValueError, match="t_grid"):
+            reconstruct_motion(forecast, rao, asset_location=(50, 0), t_grid=times)
+    motion = reconstruct_motion(forecast, rao, asset_location=(50, 0), t_grid=[np.int32(2)])
+    decision = rolling_decision(motion, load_criteria()["crane_lift"])
+    tip = 0.8 * cmath.exp(1j * math.pi / 6) - 55 * math.radians(1.5) * 1j
+    expected = 0.8 * w * abs((tip * cmath.exp(1j * (2 * w - 50 * w**2 / G))).imag)
+    assert decision.values == pytest.approx([expected])
+    assert decision.lead_time_to_no_go == 0
+
+
+def test_f5_distinguishes_harmonic_from_sample_only_velocity():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "One harmonic sample gives both displacement and velocity" in page
+    assert "Sample-only velocity requires at least two" in page

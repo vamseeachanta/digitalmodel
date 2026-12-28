@@ -24,6 +24,7 @@ from enum import Enum
 from typing import Dict, List, Optional
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
 
 
 # ---------------------------------------------------------------------------
@@ -89,16 +90,22 @@ class ChecklistItem:
     actual_value: Optional[float] = field(default=None, init=False)
 
     def set_value(self, value: float) -> None:
-        """Evaluate the parameter and set pass/fail status."""
-        self.actual_value = value
+        """Require a finite real reading and finite bounds. Invalid data fail."""
+        self.status = ChecklistStatus.FAIL
+        self.actual_value = None
+        try:
+            reading = finite("value", value)
+            self.actual_value = value
+            lower = finite("min_value", self.min_value)
+            upper = finite("max_value", self.max_value)
+        except (TypeError, ValueError):
+            return
         upper_ok = (
-            not within_limit(self.max_value, value)
-            if self.max_exclusive else within_limit(value, self.max_value)
+            not within_limit(upper, reading)
+            if self.max_exclusive else within_limit(reading, upper)
         )
-        if within_limit(self.min_value, value) and upper_ok:
+        if within_limit(lower, reading) and upper_ok:
             self.status = ChecklistStatus.PASS
-        else:
-            self.status = ChecklistStatus.FAIL
 
 
 # ---------------------------------------------------------------------------
