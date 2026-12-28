@@ -168,7 +168,8 @@ def test_set_value_needs_exactly_one_line():
         read_value("TMax 1\n", "TMax")
 
 
-@pytest.mark.parametrize("root", ["", ".", "./", "..", np.str_(""), "wamit_dir", "wamit_dir/"])
+@pytest.mark.parametrize("root", ["", ".", "./", "..", np.str_(""), "wamit_dir", "wamit_dir/",
+                                  "wamit_dir  "])
 def test_folder_as_wamit_root_refused(case, tmp_path, monkeypatch, root):
     # "" and "." resolve to the working directory, which would be written as
     # PotFile; an existing directory is a folder, not a WAMIT root.
@@ -255,6 +256,22 @@ def test_directly_named_output_cannot_replace_input(case, tmp_path, output, quot
     assert {p: p.read_bytes() for p in tmp_path.iterdir()} == original
 
 
+def test_read_value_decodes_only_the_enclosing_delimiter():
+    assert read_value("""' O''Brien ""data""  ' MooringFile""", "MooringFile") == ' O\'Brien ""data""'
+    assert read_value('"OC""4 data " PotFile', "PotFile") == 'OC"4 data'
+
+
+def test_escaped_apostrophe_in_mooring_file_preserves_input(case, tmp_path):
+    fst = case(seastate=True).rename(tmp_path / "O'Brien.fst")
+    destination = tmp_path / "O'Brien_decay_pitch_HydroDyn.dat"
+    _add_mooring(fst, destination.name.replace("'", "''"), "'")
+    destination.write_text("MoorDyn input\n")
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(FileExistsError, match="replace an input"):
+        write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
 def test_file_named_by_a_module_input_is_protected(case, tmp_path):
     fst = case()
     (tmp_path / "OC4_ElastoDyn.dat").write_text(
@@ -282,6 +299,11 @@ def test_linked_output_preserves_wamit_input_named_by_root(case, tmp_path, link)
 
 @pytest.mark.parametrize("potfile, override, component, output", [
     ('"OC4"', None, "OC4.hst", "OC4_decay_pitch_HydroDyn.dat"),
+    ('"OC4 "', None, "OC4.hst", "OC4_decay_pitch_HydroDyn.dat"),
+    ('"OC4"', "new  ", "new.hst", "OC4_decay_pitch_SeaState.dat"),
+    ("'O''Brien'", None, "O'Brien.hst", "OC4_decay_pitch_HydroDyn.dat"),
+    ("' O''Brien data  '", "new", " O'Brien data.hst", "OC4_decay_pitch.fst"),
+    ('"first", "OC""4 data  ", "last"', None, 'OC"4 data.3', "OC4_decay_pitch.fst"),
     ("'OC4 data.v1'", None, "OC4 data.v1.1", "OC4_decay_pitch.fst"),
     ('"OC4"', "new", "OC4.3", "OC4_decay_pitch_ElastoDyn.dat"),
     ('"OC4"', "new", "new.hst", "OC4_decay_pitch_SeaState.dat"),

@@ -41,16 +41,30 @@ DECAY_DOFS: Dict[str, str] = {
 }
 
 
+# In list-directed input a doubled delimiter belongs to the quoted value.
+_QUOTED = re.compile(r"""(?:"(?:[^"\n]|"")*"|'(?:[^'\n]|'')*')""")
+_VALUE_TOKEN = rf"""{_QUOTED.pattern}|[^\s'"]\S*"""
+
+
+def _decode_value(token: str) -> str:
+    """Decode one matched OpenFAST token, dropping Fortran trailing blanks."""
+    quote = token[0]
+    if quote in "\"'":
+        return token[1:-1].replace(quote * 2, quote).rstrip(" ")
+    return token
+
+
 def _value_line(key: str) -> "re.Pattern[str]":
-    return re.compile(rf'^(\s*)("[^"\n]*"|\S+)(\s+{re.escape(key)})(?=\s|$)', re.MULTILINE)
+    """Match a single value followed by the literal OpenFAST key."""
+    return re.compile(rf'^([ \t]*)({_VALUE_TOKEN})([ \t]+{re.escape(key)})(?=\s|$)', re.MULTILINE)
 
 
 def read_value(text: str, key: str) -> str:
-    """Return the value token of the single ``<value> <key>`` line, quotes removed."""
+    """Read one key from deck text, decoding quoted values and doubled delimiters."""
     matches = list(_value_line(key).finditer(text))
     if len(matches) != 1:
         raise ValueError(f"expected one {key!r} line, found {len(matches)}")
-    return matches[0].group(2).strip('"')
+    return _decode_value(matches[0].group(2))
 
 
 def set_value(text: str, key: str, value: str) -> str:
@@ -59,14 +73,13 @@ def set_value(text: str, key: str, value: str) -> str:
     return _value_line(key).sub(lambda m: m.group(1) + value + m.group(3), text)
 
 
-_QUOTED = re.compile(r'"([^"\n]+)"')
 _FILE_KEY_LINE = re.compile(
-    r'^\s*(\S+)\s+(\w*(?:File|FileName|Root|Name)\w*(?:\(\d+\))?)(?=\s|$)',
+    rf'^[ \t]*({_VALUE_TOKEN})[ \t]+(\w*(?:File|FileName|Root|Name)\w*(?:\(\d+\))?)(?=\s|$)',
     re.MULTILINE | re.IGNORECASE)
 _MAX_SCAN_BYTES = 5_000_000
 _MAX_SCAN_DEPTH = 3
 # HydroDyn 4.0.5, sections 4.10.2.3.1–2. PotFile can list multiple roots.
-_ROOT_TOKEN = re.compile(r"""(?:"[^"\n]*"|'[^'\n]*'|[^\s,'"]+)""")
+_ROOT_TOKEN = re.compile(rf"""(?:{_QUOTED.pattern}|[^\s,'"]+)""")
 _POTFILE_LINE = re.compile(
     rf"^[ \t]*((?:{_ROOT_TOKEN.pattern}[ \t,]+)+)PotFile\b", re.MULTILINE | re.IGNORECASE)
 _WAMIT_SUFFIXES = (
@@ -97,10 +110,9 @@ def _referenced_files(start: Path) -> set:
             except OSError:
                 continue
             tokens = set(_QUOTED.findall(text))
-            tokens.update(re.findall(r"'([^'\n]+)'", text))
-            tokens.update(m.group(1).strip('"') for m in _FILE_KEY_LINE.finditer(text))
-            for token in tokens:
-                token = token.strip()
+            tokens.update(m.group(1) for m in _FILE_KEY_LINE.finditer(text))
+            for raw in tokens:
+                token = _decode_value(raw)
                 if not token or token.lower() in {"unused", "none", "default"}:
                     continue
                 try:
@@ -140,6 +152,8 @@ def write_decay_case(
     ServoFile, and the files those name, three levels deep). The writer
     refuses linked destinations and resolves WAMIT components of both the
     original and replacement PotFile roots before writing any output.
+    Quoted paths use doubled delimiters for literal quotes. Trailing
+    blanks are ignored before appending WAMIT component extensions.
 
     Raises:
         FileNotFoundError: the ``.fst`` or a file it names does not exist.
@@ -160,10 +174,10 @@ def write_decay_case(
     potfile = None
     if wamit_root is not None:
         root = Path(wamit_root)  # TypeError for a number or None-like value
-        if not root.name.strip() or root.is_dir():
+        potfile = root.resolve().as_posix().rstrip(" ")
+        if not root.name.strip() or root.is_dir() or Path(potfile).is_dir():
             raise ValueError(
                 f"wamit_root must name a WAMIT root (no suffix), not a folder; got {wamit_root!r}")
-        potfile = root.resolve().as_posix()
         if any(c in potfile for c in '"\r\n'):
             raise ValueError("wamit_root must fit in one double-quoted PotFile token")
     fst = Path(fst_path)
@@ -199,7 +213,7 @@ def write_decay_case(
     # Protect the original deck even if the decay copy uses a different root.
     # Append extensions before resolving links, since the root itself need not exist.
     roots = {
-        folder / (token[1:-1] if token[0] in "\"'" else token)
+        folder / _decode_value(token)
         for values in _POTFILE_LINE.findall(texts["HydroFile"])
         for token in _ROOT_TOKEN.findall(values)
     }
