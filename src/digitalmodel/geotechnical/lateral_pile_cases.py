@@ -660,9 +660,10 @@ def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, 
     curve is built: ``diameter_m`` finite and positive; the layer bounds as
     in ``_ordered_layers``; in every layer ``initial_modulus_kpa`` and
     ``ucs_kpa`` finite and positive, ``rqd_percent`` in [0, 100] and ``k_rm``
-    in [0.00005, 0.0005]; ``depths`` finite and non-negative. Booleans,
-    masked values, NaN, None, time values, complex values and text (also
-    numeric text such as "5000") are refused.
+    in [0.00005, 0.0005]. ``depths`` is a possibly empty one-dimensional
+    sequence of finite, non-negative depths covered by the layers. A node
+    on an interface takes the upper layer. Booleans, masked values, NaN,
+    None, time values, complex values and text (including "5000") are refused.
     """
     method = "reese_1997_weak_rock"
     diameter = validate.positive("geometry.diameter_m", diameter_m)
@@ -681,9 +682,12 @@ def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, 
                                              0.0, 100.0),
             "k_rm": validate.in_range(f"{name}.k_rm", layer["k_rm"], *K_RM_RANGE),
         }
-    validate.non_negative_values("depths", depths)
+    # Compare nodes and layer bounds in the same precision at interfaces.
+    depths_m = validate.non_negative_values("depths", depths)
+    if depths_m.ndim != 1:
+        raise ValueError("depths must be one-dimensional")
     curves = []
-    for depth in depths:
+    for depth in depths_m:
         layer = _layer_at(ordered, depth, method)
         curves.append(reese_1997_weak_rock_py(depth_below_rock_m=depth, diameter_m=diameter,
                                               **inputs[id(layer)]))
@@ -743,12 +747,21 @@ def _reese_stiff_clay_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[
         missing = [name for name in _REESE_STIFF_CLAY_INPUTS if name not in layer]
         if missing:
             raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+        for name in ("su_kpa", "eps50", "a_s", "k_kn_m3"):
+            validate.positive(name, layer[name])
+        validate.non_negative("effective_unit_weight_kn_m3", layer["effective_unit_weight_kn_m3"])
     curves = []
     for depth in depths:
         layer = _layer_at(ordered, depth, method)
         soil = ReeseStiffClay(*(float(layer[name]) for name in _REESE_STIFF_CLAY_INPUTS))
+        # FHWA-SA-91-048 Eqs. 3.18-3.21 change branches at these displacements.
+        ay = soil.a_s * (soil.eps50 * diameter_m)
+        # Space points uniformly in sqrt(y) along the curved branches.
+        # 96 intervals resolve the layered 970 kN case to within 0.02%.
+        curved = (6 * ay * (i / 96)**2 for i in range(1, 96))
+        knots = tuple(sorted(set(grid).union((ay, 6 * ay, 18 * ay), curved)))
         curves.append(reese_1975_stiff_clay_static_py(
-            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
+            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=knots,
             average_su_kpa=_average_su_kpa(ordered, depth),
             effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
     return tuple(curves)

@@ -49,8 +49,11 @@ def _positive(**values: float) -> None:
 
 def _validate_windows(windows: list[float], record_hours: float) -> None:
     _positive(record_hours=record_hours)
-    if any(not math.isfinite(hours) or hours < 0 for hours in windows):
+    if any(isinstance(hours, bool) or not isinstance(hours, Real)
+           or not math.isfinite(hours) or hours < 0 for hours in windows):
         raise ValueError("windows must contain finite durations >= 0")
+    if not within_limit(math.fsum(windows), record_hours):
+        raise ValueError("windows exceed record_hours")
 
 
 def _reading(hs: Any) -> float:
@@ -76,7 +79,8 @@ def window_spans(
     as -99, or NaN) ends a window and stays in the record (#5369). An infinite
     reading, a boolean or a non-number raises ``ValueError`` (#6414).
     """
-    _positive(hs_limit=hs_limit, time_step_hours=time_step_hours)
+    _positive(hs_limit=hs_limit)
+    time_step_hours = validate.positive("time_step_hours", time_step_hours)
     readings = [_reading(hs) for hs in hs_timeseries]
     windows: list[dict[str, float]] = []
     run, start = 0, 0
@@ -113,7 +117,7 @@ WORKABILITY_BASIS = (
 def calm_hours_pct(windows: list[float], record_hours: float) -> float:
     """Percentage of record hours at or below the limit, any window length."""
     _validate_windows(windows, record_hours)
-    return 100.0 * sum(windows) / record_hours
+    return 100.0 * math.fsum(windows) / record_hours
 
 
 def window_workability(
@@ -127,7 +131,7 @@ def window_workability(
     _validate_windows(windows, record_hours)
     _positive(required_duration_hours=required_duration_hours)
     usable = [hours for hours in windows if within_limit(required_duration_hours, hours)]
-    return len(usable), 100.0 * sum(usable) / record_hours
+    return len(usable), 100.0 * math.fsum(usable) / record_hours
 
 
 def assess_weather_window(
@@ -156,6 +160,7 @@ def assess_weather_window(
         required_workability_pct = validate.in_range(
             "required_workability_pct", required_workability_pct, 0, 100)
 
+    time_step_hours = validate.positive("time_step_hours", time_step_hours)
     spans = window_spans(hs_timeseries, hs_limit, time_step_hours)
     windows = [span["duration_hours"] for span in spans]
     # The persistence helper counts anything below the limit, including -99.
@@ -203,15 +208,11 @@ def router(cfg: dict) -> dict:
     metocean = settings["metocean"]
 
     result = assess_weather_window(
-        hs_timeseries=[float(v) for v in metocean["hs_timeseries_m"]],
-        hs_limit=float(operation["hs_limit_m"]),
-        required_duration_hours=float(operation["required_duration_hours"]),
-        time_step_hours=float(metocean.get("time_step_hours", 3.0)),
-        required_workability_pct=(
-            None
-            if operation.get("required_workability_pct") is None
-            else float(operation["required_workability_pct"])
-        ),
+        hs_timeseries=metocean["hs_timeseries_m"],
+        hs_limit=operation["hs_limit_m"],
+        required_duration_hours=operation["required_duration_hours"],
+        time_step_hours=metocean.get("time_step_hours", 3.0),
+        required_workability_pct=operation.get("required_workability_pct"),
     )
 
     payload = {

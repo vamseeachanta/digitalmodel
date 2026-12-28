@@ -3,8 +3,9 @@
 The collapse routine solves the physical root of the existing interaction
 equation. Both external-collapse and combined-loading results now expose
 `standard_compliance: NOT_EVALUATED` and list the unqualified parts of the design
-basis. Combined loading also accepts explicit elastic properties. A passing
-`pass` flag denotes the legacy numerical screen only; it does not qualify a design.
+basis. Combined loading accepts explicit elastic properties. Its `pass` flag
+tests UF <= 1 for the external-overpressure screen. Check the wall and axial
+limits separately before relying on the result.
 
 ## Revision history
 
@@ -17,7 +18,7 @@ basis. Combined loading also accepts explicit elastic properties. A passing
 ## Method and sources
 
 The public [EPRG paper, Deeper, Longer and Thicker: Challenges for the Design of
-Subsea Pipelines (2022)](https://www.eprg.net/fileadmin/EPRG_Dokumente/00222_Position_Paper_-_Final__EPRG__49__2_29_.pdf),
+Subsea Pipelines (2022)](https://www.eprg.net/docs/EPRG_Position_Paper_2022.pdf#page=7),
 section 3.1, equation (3), gives the interaction model:
 
 ```text
@@ -114,8 +115,10 @@ At `pc = 28.0 MPa`, the interaction residual is exactly zero:
 ```
 
 The root lies below both component pressures. With no moment or effective
-tension, the legacy combined-loading screen reduces to the pressure ratio:
-`U = abs((0 - 14)/28) = 0.5`. This arithmetic passes the legacy unity comparison;
+tension, the combined-loading screen reduces to the factored pressure term of
+the external-overpressure form (DNV-OS-F101, October 2013, Sec. 5 D607, Eq. 5.28):
+`UF = (1.15 × 1.14 × (14 - 0)/28)² = 0.4297` (#6368; the legacy screen gave
+`abs((0 - 14)/28) = 0.5`). This arithmetic passes the unity comparison;
 standard compliance remains `NOT_EVALUATED`.
 
 Run the executable example with the repository source available:
@@ -124,7 +127,7 @@ Run the executable example with the repository source available:
 PYTHONPATH=src python examples/pipeline_collapse.py
 ```
 
-Expected principal outputs are `28.0 MPa`, utilization `0.5`, and
+Expected principal outputs are `28.0 MPa`, utilization `0.4297`, and
 `NOT_EVALUATED`. The example also prints each outstanding qualification item.
 `test_dnv_collapse_basis.py` executes the same example and compares it against
 the independent hand calculation written in the test docstring.
