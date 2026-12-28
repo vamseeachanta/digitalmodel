@@ -19,8 +19,10 @@ from digitalmodel.common import validate
 
 _KEYS = ('LineType, Length, TargetSegmentLength',
          'LineType, Length, TargetSegmentLength, ClashCheck')
-_UNIQUE_KEYS = {'General', 'UnitsSystem', 'LineTypes', 'Lines', 'Name', 'Representation', *_KEYS}
-_SECTION_FIELDS = {'NumberOfSections', 'LineType', 'Length', 'TargetSegmentLength', 'NumberOfSegments'}
+_MODEL_KEYS = {name.casefold(): name for name in (
+    'General', 'UnitsSystem', 'LineTypes', 'Lines', 'Name', 'Representation', *_KEYS)}
+_SECTION_FIELDS = {name.casefold() for name in (
+    'NumberOfSections', 'LineType', 'Length', 'TargetSegmentLength', 'NumberOfSegments')}
 
 
 _INT, _FLOAT = 'tag:yaml.org,2002:int', 'tag:yaml.org,2002:float'
@@ -42,14 +44,21 @@ class _Loader(yaml.SafeLoader):
     """SafeLoader that never reads a base-60 (``H:MM``) scalar as a number."""
 
     def construct_mapping(self, node, deep=False):
+        """Load a YAML mapping node with case-insensitive OrcaFlex data names."""
         self.flatten_mapping(node)
         seen = set()
         for key, _ in node.value:
-            if isinstance(key, yaml.ScalarNode) and key.value in _UNIQUE_KEYS:
-                if key.value in seen:
-                    raise ValueError(f'duplicate OrcaFlex key {key.value!r}')
-                seen.add(key.value)
-        return super().construct_mapping(node, deep=deep)
+            if not isinstance(key, yaml.ScalarNode):
+                continue
+            name = key.value.casefold()
+            if name in seen:
+                raise ValueError(f'duplicate OrcaFlex key {key.value!r}')
+            if name in _MODEL_KEYS:
+                seen.add(name)
+        # Normalize keys only. A YAML alias can also use the same scalar as a value.
+        data = super().construct_mapping(node, deep=deep)
+        return {(_MODEL_KEYS.get(k.casefold(), k) if isinstance(k, str) else k): v
+                for k, v in data.items()}
 
     def construct_yaml_int(self, node):
         if ':' in str(node.value):
@@ -113,7 +122,8 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     type once, and exactly one line named ``line_name`` (a ``str``) with
     ``Representation: Finite element`` and a non-empty ``LineType, Length,
     TargetSegmentLength`` table (a ``ClashCheck`` column is allowed). Each
-    section names a defined line type. Duplicate model keys and section
+    section names a defined line type. Data names are case insensitive.
+    Line and type names match exactly. Duplicate model keys and section
     edits are refused. The selected line must have a standalone section
     table. An ``IncludeFile`` on that line is refused because it can edit the
     table at the insertion point and the texts carry no filenames to resolve it.
@@ -166,7 +176,7 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     if len(lines) != 1:
         raise ValueError(f'the model must hold exactly one line named {line_name!r}')
     line = lines[0]
-    if 'IncludeFile' in line:
+    if any(isinstance(key, str) and key.casefold() == 'includefile' for key in line):
         raise ValueError(f'line {line_name!r} has an unresolved IncludeFile that may edit sections')
     if line.get('Representation') != 'Finite element':
         raise ValueError('only a finite element line has a segmented domain')
@@ -174,7 +184,8 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     for key in line:
         if not isinstance(key, str) or key in _KEYS:
             continue
-        if any(field.partition('[')[0].strip() in _SECTION_FIELDS for field in key.split(',')):
+        if any(field.partition('[')[0].strip().casefold() in _SECTION_FIELDS
+               for field in key.split(',')):
             raise ValueError(f'unsupported section edit {key!r}')
     keys = [k for k in _KEYS if k in line]
     rows = line.get(keys[0]) if len(keys) == 1 else None

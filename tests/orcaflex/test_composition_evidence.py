@@ -169,6 +169,9 @@ def test_clash_check_row_and_numpy_integer_half_count():
 @pytest.mark.parametrize('edit', [
     'Length[1]: 20', 'TargetSegmentLength[1]: 2', 'NumberOfSections: 1',
     'LineType[1]: other', 'NumberOfSegments[1]: 5', 'Length, TargetSegmentLength: [[20, 1]]',
+    'length[1]: 20', 'targetsegmentlength[1]: 2', 'NUMBEROFSECTIONS: 1',
+    'lInEtYpE[1]: other', 'numberOfSegments[1]: 5', 'length, TARGETsegmentLength: [[20, 1]]',
+    'ClashCheck, leNGth[1]: [[Yes, 20]]',
 ])
 def test_refuses_section_edits_instead_of_reporting_the_original_mesh(edit):
     deck = _yml('[[pipe, 10, 1], [pipe, 20, 1]]') + f'  {edit}\n'
@@ -176,10 +179,11 @@ def test_refuses_section_edits_instead_of_reporting_the_original_mesh(edit):
         orcaflex_line_domain([deck], 'L1')
 
 
+@pytest.mark.parametrize('directive', ['IncludeFile', 'includefile', 'INCLUDEfile'])
 @pytest.mark.parametrize('fragments', [[], ['Length[1]: 20\n']], ids=['missing', 'supplied'])
-def test_refuses_unresolved_line_include(fragments):
+def test_refuses_unresolved_line_include(fragments, directive):
     # The edit continues inside L1. At a 1 m target it changes 10 segments to 20.
-    deck = _yml() + '  IncludeFile: edit.yml\n'
+    deck = _yml() + f'  {directive}: edit.yml\n'
     with pytest.raises(ValueError, match='IncludeFile'):
         orcaflex_line_domain([deck, *fragments], 'L1')
 
@@ -188,10 +192,26 @@ def test_refuses_unresolved_line_include(fragments):
     'General: {UnitsSystem: SI}\n' + _yml(),
     _yml() + '  LineType, Length, TargetSegmentLength: [[pipe, 20, 1]]\n',
     _yml().replace('UnitsSystem: SI', 'UnitsSystem: Inch, UnitsSystem: SI'),
+    _yml() + 'gENERAL: {UnitsSystem: Inch}\n',
+    _yml().replace('UnitsSystem: SI', 'UnitsSystem: SI, unitssystem: Inch'),
+    _yml() + 'linetypes: []\n',
+    _yml() + 'LINES: []\n',
+    _yml() + '  name: L2\n',
+    _yml() + '  rEPRESENTATION: Analytic catenary\n',
+    _yml() + '  lineTYPE, Length, TARGETSEGMENTLENGTH: [[pipe, 20, 1]]\n',
+    _yml('[[pipe, 10, 1, Yes]]', key=CLASH) + f'  {CLASH.lower()}: [[pipe, 20, 1, Yes]]\n',
 ])
 def test_refuses_duplicate_model_keys(deck):
     with pytest.raises(ValueError, match='duplicate'):
         orcaflex_line_domain([deck], 'L1')
+
+
+def test_data_names_ignore_case_but_object_names_are_preserved():
+    deck = _yml('[[Pipe, 10, 4]]', types='[{NAME: Pipe}]',
+                key='linetype, LENGTH, TargetSegmentLength').replace('Lines:', 'lines:')
+    out = orcaflex_line_domain([deck], 'L1', half_counts={np.int32(1): np.int32(2)})
+    assert out['line'] == 'L1' and out['sections'][0]['line_type'] == 'Pipe'
+    assert out['nodes'] == [0.0, 5.0, 10.0]
 
 
 @pytest.mark.parametrize('deck', [
