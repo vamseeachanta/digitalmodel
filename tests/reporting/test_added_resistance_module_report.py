@@ -133,6 +133,18 @@ def test_reviewed_sources_match_commit():
         pytest.skip(str(exc))
 
 
+def test_reviewed_revision_is_on_main_history():
+    """#9204: a branch-only revision is absent from a main-only CI checkout."""
+    module = builder()
+    revision = module.SPEC.reviewed_revision
+    if module.kit._git("cat-file", "-e", f"{revision}^{{commit}}").returncode:
+        shallow = module.kit._git("rev-parse", "--is-shallow-repository").stdout.strip()
+        if shallow == b"true":
+            pytest.skip(f"{revision} is not in this shallow checkout")
+    ancestor = module.kit._git("merge-base", "--is-ancestor", revision, "HEAD")
+    assert ancestor.returncode == 0, f"{revision} is not an ancestor of HEAD"
+
+
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
     module = builder()
     original = module.calculate

@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "04477bc63584678d5aa52d4598bd294762c63a46b285cba72e6048828442c2ed",
-    "changes.json": "ea7c58c318dbf4cbe50193c6cb191d28be40fc78de248457f51d7e863d93064f",
-    "index.html": "558b6b029d7ab86f17b7cf9de843278898ea3705645ae79e3d1c85c56f7a8747",
+    "changes.json": "81ce2b6eddc1747a2d0279d4460c88b04f814f8d3d2fe1ecde11e03d18bc2372",
+    "index.html": "33298ba3c6c55ac0ac0718f781cc6d66edeb7bd650f918eb964b06a9778a6ce0",
     "results.json": "0514898fed8b39a9ea4610f00dd27101776ae1e1655445d0f56e4baacecfe98a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_added_resistance_module_report.py",
-  "generator_sha256": "f3ca6dea3e67b5c3d4546b439954b66d770d87ca4de859df9286423b3a2f070d",
+  "generator_sha256": "69c4dcf1124c05b376d76ac22004094d9e96ff85961ff07322851386146be085",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "e78f5efca31de5cb1c5a0ea54ff4f9737d2f8439",
@@ -23,7 +23,7 @@
     "src/digitalmodel/hydrodynamics/added_resistance/propulsion.py": "4bdbe019d8dd019b1596ce0fde93e09ba228c059bbef86f2cebcc14c9d9e5e91",
     "src/digitalmodel/hydrodynamics/added_resistance/reflection.py": "bcdc2d6d149293747e5d71d52557ed99f3a25626c1e056a2b9e53b02bd669a2f",
     "src/digitalmodel/hydrodynamics/added_resistance/spectra.py": "4fe5b50fb225b6fec35027ccb6a6302c890851f253920484039bccb529aea073",
-    "tests/reporting/test_added_resistance_module_report.py": "428ba450f4677afefc1952c5e6f750a069fed266db1b91c923f45dbb3bb5e159",
+    "tests/reporting/test_added_resistance_module_report.py": "229ac06683d899363894a47300bb1f21cb3cf9c369b119a1b9977c368e5e3d54",
     "tests/unit/hydrodynamics/added_resistance/test_energy.py": "8380d5d7b6adc238af6127a2ebefcd9e34dfcd309b58bffde093222a3525d971",
     "tests/unit/hydrodynamics/added_resistance/test_example.py": "98620cdb7313964e369216bcc1b45d4965a82548aaec43702d8955b65eb4e04c",
     "tests/unit/hydrodynamics/added_resistance/test_models.py": "12e9c3254b6f4e5a122e50a8632eac0b24b570ef60e9c26e11f3f42e2701a65a",

@@ -44,6 +44,10 @@ SPEC = kit.ReportSpec(
               "comparison and both example sea states. Reject invalid wave and spectral inputs, "
               "overflow and inconsistent example rows. H1 to H4 are unchanged."},
              {"revision": "D", "date": "2026-12-27", "change":
+              "Rebinds the reviewed source revision to main commit d450f24c (the squash merge "
+              "of #8675), which holds the bound source bytes. The earlier revision abb64db6 is "
+              "not a commit of main (#9204). No reported value changes."},
+             {"revision": "E", "date": "2026-12-28", "change":
               "The higher Hs limit requires confirmation of a measured spectrum. The synthetic 100 m case stipulates that evidence."}],
 
     readme_intro=("covers the screening API, including the Gerritsma-Beukelman\n"

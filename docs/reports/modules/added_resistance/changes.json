@@ -15,8 +15,13 @@
     "revision": "C"
   },
   {
-    "change": "The higher Hs limit requires confirmation of a measured spectrum. The synthetic 100 m case stipulates that evidence.",
+    "change": "Rebinds the reviewed source revision to main commit d450f24c (the squash merge of #8675), which holds the bound source bytes. The earlier revision abb64db6 is not a commit of main (#9204). No reported value changes.",
     "date": "2026-12-27",
     "revision": "D"
+  },
+  {
+    "change": "The higher Hs limit requires confirmation of a measured spectrum. The synthetic 100 m case stipulates that evidence.",
+    "date": "2026-12-28",
+    "revision": "E"
   }
 ]
