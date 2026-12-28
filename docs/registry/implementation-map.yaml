@@ -59149,7 +59149,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pile_axial_cases.py
   symbol: evaluate_case
-  line: 448
+  line: 472
   families:
   - *a07dc977c19
   disposition: needs_review

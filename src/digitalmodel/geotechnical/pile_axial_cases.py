@@ -244,6 +244,8 @@ def expand_cases(
     Returns:
         One dict per combination, in the order water depth, diameter,
         penetration, profile; keys as in ``CASE_SCHEMA``.
+        Layered cases retain the original float16 or float32 penetration
+        precision in geometry so shaft and toe use the same interface.
     """
     if load_direction not in LOAD_DIRECTIONS:
         raise ValueError(f"load_direction must be one of {LOAD_DIRECTIONS}, not {load_direction!r}")
@@ -277,14 +279,18 @@ def expand_cases(
                              "tip_condition='closed'; the inner diameter sets Are")
 
     cases = []
-    for depth, diameter, penetration, profile in itertools.product(
-            depths, diameters, penetrations, soil_profiles):
+    for depth, diameter, (penetration, raw), profile in itertools.product(
+            depths, diameters, zip(penetrations, penetrations_m, strict=True), soil_profiles):
         wall = None if wall_thickness_ratio is None else wall_thickness_ratio * diameter
         suffix = "-tension" if load_direction == "tension" else ""
+        geometry = {"outer_diameter_m": diameter, "wall_thickness_m": wall,
+                    "penetration_m": penetration, "tip_condition": tip_condition}
+        dtype = np.asarray(raw).dtype
+        if profile["type"] == "layered" and dtype.kind == "f" and dtype.itemsize < 8:
+            geometry["penetration_dtype"] = dtype.name
         cases.append({
             "case_id": (f"wd{depth:g}-d{diameter:g}-l{penetration:g}-{profile['name']}{suffix}"),
-            "geometry": {"outer_diameter_m": diameter, "wall_thickness_m": wall,
-                         "penetration_m": penetration, "tip_condition": tip_condition},
+            "geometry": geometry,
             "material": {"type": "steel pipe pile"},
             "environment": {"water_depth_m": depth},
             "soil": {**deepcopy(profile), "slice_m": slice_m},
@@ -299,14 +305,15 @@ def expand_cases(
     return cases
 
 
-def _strata(soil: dict[str, Any], length: float) -> list[dict[str, Any]]:
+def _strata(soil: dict[str, Any], geometry: dict[str, Any]) -> list[dict[str, Any]]:
     """Return strata for a checked sand, clay or layered profile and positive length.
 
     Thicknesses and unit weights are finite positive reals. Clay strengths
     and gradients are finite and nonnegative. An interface within the input
-    rounding bound of the tip belongs to the layer above it.
+    rounding bound of the tip belongs to the layer above it. Penetration
+    is a positive finite real, optionally recorded as float16 or float32.
     """
-    length = validate.positive("penetration_m", length)
+    length = validate.positive("penetration_m", geometry["penetration_m"])
     _check_profile(soil)
     if soil["type"] != "layered":
         return [{"type": soil["type"], "top_m": 0.0, "bottom_m": math.inf,
@@ -317,7 +324,16 @@ def _strata(soil: dict[str, Any], length: float) -> list[dict[str, Any]]:
                  "soil": soil.get("soil", "sand")}]
     strata, top = [], 0.0
     thicknesses = []
+    # Each reduced-precision operand can round in the opposite direction
+    # to the others. Account for half a step at each original precision.
     rounding_bound = 0.0
+    if "penetration_dtype" in geometry:
+        precision = _text("penetration_dtype", geometry["penetration_dtype"])
+        if precision not in ("float16", "float32"):
+            raise ValueError("penetration_dtype must be float16 or float32")
+        info = np.finfo(precision)
+        exponent = max(math.frexp(length)[1] - 1, info.minexp)
+        rounding_bound = math.ldexp(0.5, exponent - info.nmant)
     for layer in soil["layers"]:
         raw = layer["thickness_m"]
         thicknesses.append(float(raw))  # validated by _check_profile
@@ -360,10 +376,14 @@ def _slice_length(case: dict[str, Any]) -> tuple[float, float]:
 
 
 def _layers(case: dict[str, Any], directory: str | Path) -> list[dict[str, Any]]:
-    """Shaft slices, each with the stresses at its own mid-depth (no tip values)."""
+    """Mid-depth shaft slices for an expand_cases spec and sand catalogue path.
+
+    Penetration and slice length are finite and positive. The slice limit
+    and the profile domain are the same as in expand_cases.
+    """
     soil = case["soil"]
     length, slice_m = _slice_length(case)
-    strata = _strata(soil, length)
+    strata = _strata(soil, case["geometry"])
     if strata[-1]["bottom_m"] < length - 1e-9:
         raise ValueError(f"layered profile does not reach the pile tip ({strata[-1]['bottom_m']:g} m "
                          f"< {length:g} m); soil below is not established")
@@ -393,9 +413,13 @@ def _layers(case: dict[str, Any], directory: str | Path) -> list[dict[str, Any]]
 
 
 def _tip_unit_bearing(case: dict[str, Any], directory: str | Path) -> float:
-    """Unit end bearing (kPa) at the tip depth L: Sec. 8.1.3, Eq. 20 or Sec. 8.1.4, Eq. 22."""
-    length = case["geometry"]["penetration_m"]
-    strata = _strata(case["soil"], length)
+    """Unit end bearing (kPa) at L per Sec. 8.1.3, Eq. 20 or Sec. 8.1.4, Eq. 22.
+
+    Accept an expand_cases soil profile, finite positive penetration and
+    a path to the sand catalogue.
+    """
+    length = validate.positive("penetration_m", case["geometry"]["penetration_m"])
+    strata = _strata(case["soil"], case["geometry"])
     # The tip stratum is the deepest one that starts above the tip.
     stratum = [s for s in strata if s["top_m"] < length][-1]
     if stratum["type"] == "clay":

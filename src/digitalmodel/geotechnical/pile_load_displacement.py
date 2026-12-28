@@ -205,52 +205,82 @@ def load_displacement_curve(
     }
 
 
-def _softening_brackets(model, last_tip):
-    """Propagate spring knots through the piecewise-linear midpoint equations.
+def _softening_brackets(segments, tip, ea, samples):
+    """Propagate spring knots from the tip, using the element law of the march.
 
-    Between knots the force and displacement are affine in tip displacement.
-    At each element, split these intervals wherever its midpoint reaches a
-    shaft knot. This retains peaks even when both trace endpoints miss them.
+    Midpoint elements are affine between knots. A two-point rising spring
+    can yield partway along an element. Above it, locate knots by marching
+    the lower pile again, since interpolation then misses the yield front.
 
-    Accept a load_displacement_curve model with finite positive stiffness,
+    Inputs checked by head_displacement_at_load have finite positive stiffness,
     element lengths and perimeters, nonnegative spring pairs increasing in
-    displacement from the origin, and a finite positive final tip motion.
+    displacement from the origin, and increasing positive finite tip motions.
     """
-    ea = validate.positive("axial_stiffness_kn", model["axial_stiffness_kn"])
-    last_tip = validate.positive("last_tip", last_tip)
-    tip_z, tip_q = np.asarray(_curve("tip_qz_kn", model["tip_qz_kn"])).T
-    tips = np.append(tip_z[tip_z < last_tip], last_tip)
+    tip_z, tip_q = np.asarray(tip).T
+    tips = np.union1d(tip_z[tip_z < samples[-1]], samples)
     force = np.interp(tips, tip_z, tip_q)
     z = tips
-    for segment in reversed(model["segments"]):
-        h = validate.positive("thickness_m", segment["thickness_m"])
-        area = validate.positive("perimeter_m", segment["perimeter_m"]) * h
-        mid, friction = np.asarray(_curve("tz_kpa", segment["tz_kpa"])).T
+    nonlinear = False
+    for index in reversed(range(len(segments))):
+        segment = segments[index]
+        h = segment["thickness_m"]
+        area = segment["perimeter_m"] * h
+        curve = segment["tz_kpa"]
+        bilinear = len(curve) == 2 and curve[-1][1] > 0
+        mid, friction = np.asarray(curve).T
+        # A bilinear spring is fully yielded when its bottom reaches z_y.
+        # Only midpoint springs need the transformation
         # z_bottom + F_bottom h/(2EA) = z_mid - t(z_mid) p h²/(4EA).
-        bottom = z + force * h / (2 * ea)
-        knots = mid - friction * area * h / (4 * ea)
+        compliance = 0.0 if bilinear else h / (2 * ea)
+        bottom = z + force * compliance
+        knots = mid - friction * area * compliance / 2
         if np.any(np.diff(knots) <= 0):
             raise ValueError("ambiguous spring branch, use shorter segments")
         # The element law must be invertible, but bottom can reverse after
-        # softening. Split each affine interval in either direction. Flat
+        # softening. Split each interval in either direction. Flat
         # intervals and contacts at existing endpoints need no extra knot.
         left, right = bottom[:-1], bottom[1:]
         lower, upper = np.minimum(left, right), np.maximum(left, right)
         crossings = []
         for knot in knots:
             i = np.flatnonzero((lower < knot) & (knot < upper))
-            if i.size:
+            if nonlinear and i.size:
+                lower_pile = segments[index + 1:]
+                roots = []
+                for j in i:
+                    lo, hi = float(tips[j]), float(tips[j + 1])
+                    increasing = left[j] < right[j]
+                    for _ in range(_MAX_ITERATIONS):
+                        trial = (lo + hi) / 2
+                        if trial == lo or trial == hi:
+                            break
+                        state = _march(lower_pile, tip, ea, trial)
+                        value = state["mudline_displacement_m"] + state["head_load_kn"] * compliance
+                        if (value < knot) == increasing:
+                            lo = trial
+                        else:
+                            hi = trial
+                    roots.append(hi)
+                crossings.append(roots)
+            elif i.size:
                 fraction = (knot - left[i]) / (right[i] - left[i])
                 crossings.append(tips[i] + fraction * (tips[i + 1] - tips[i]))
         refined = np.unique(np.concatenate([tips, *crossings])) if crossings else tips
+        nonlinear = nonlinear or bilinear
+        if nonlinear:
+            tips = refined
+            lower_pile = segments[index:]
+            states = [_march(lower_pile, tip, ea, float(t)) for t in tips]
+            z = np.array([state["mudline_displacement_m"] for state in states])
+            force = np.array([state["head_load_kn"] for state in states])
+            continue
         z = np.interp(refined, tips, z)
         force = np.interp(refined, tips, force)
         shaft = area * np.interp(z + force * h / (2 * ea), knots, friction)
         z = z + (2 * force + shaft) * h / (2 * ea)
         force = force + shaft
         tips = refined
-    return [{"tip_displacement_m": float(t), "head_load_kn": float(f)}
-            for t, f in zip(tips, force)]
+    return tips.tolist(), force.tolist()
 
 
 def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> dict[str, Any]:
@@ -273,17 +303,29 @@ def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> di
     piles, where the tip displacement needed is below what 200 halvings of
     the bracket reach (about 1e-125 m at lam = 2 /m over 150 m).
 
-    ``head_load_kn`` must be a finite positive real scalar (Python or NumPy);
+    ``result`` is a trace from ``load_displacement_curve`` with the same
+    model domain, increasing positive tip motions and finite nonnegative
+    sampled loads. ``head_load_kn`` must be a
+    finite positive real scalar (Python or NumPy);
     booleans, NaN, None, text, complex and time values are refused.
     """
     target = validate.positive("head_load_kn", head_load_kn)
     model = result["model"]
-    free = model.get("free_length_m", 0.0)
+    free = validate.non_negative("free_length_m", model.get("free_length_m", 0.0))
+    ea = validate.positive("axial_stiffness_kn", model["axial_stiffness_kn"])
+    tip = _curve("tip_qz_kn", model["tip_qz_kn"])
+    segments = [{"thickness_m": validate.positive("thickness_m", s["thickness_m"]),
+                 "perimeter_m": validate.positive("perimeter_m", s["perimeter_m"]),
+                 "tz_kpa": _curve("tz_kpa", s["tz_kpa"])} for s in model["segments"]]
+    if not segments:
+        raise ValueError("segments must not be empty")
     points = result["points"]
-    if any(a[1] > b[1] for segment in model["segments"]
+    samples = _tip_displacements([point["tip_displacement_m"] for point in points])
+    loads = [validate.non_negative("head_load_kn", point["head_load_kn"]) for point in points]
+    if any(a[1] > b[1] for segment in segments
            for a, b in zip(segment["tz_kpa"], segment["tz_kpa"][1:])):
-        points = _softening_brackets(model, points[-1]["tip_displacement_m"])
-    peak = max(point["head_load_kn"] for point in points)
+        samples, loads = _softening_brackets(segments, tip, ea, samples)
+    peak = max(loads)
     if target > peak:
         return {"status": "not established", "head_load_kn": target,
                 "head_displacement_m": None,
@@ -291,23 +333,21 @@ def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> di
                            f"{peak:.1f} kN")}
     low = 0.0
     high = None
-    for point in points:
-        if point["head_load_kn"] >= target:
-            high = point["tip_displacement_m"]
+    for displacement, load in zip(samples, loads):
+        if load >= target:
+            high = displacement
             break
-        low = point["tip_displacement_m"]
+        low = displacement
     for _ in range(200):
         mid = 0.5 * (low + high)
-        trial = _march(model["segments"], model["tip_qz_kn"], model["axial_stiffness_kn"], mid,
-                       free)
+        trial = _march(segments, tip, ea, mid, free)
         if trial["head_load_kn"] < target:
             low = mid
         else:
             high = mid
         if high - low <= 1e-13 * high:
             break
-    answer = _march(model["segments"], model["tip_qz_kn"], model["axial_stiffness_kn"], high,
-                    free)
+    answer = _march(segments, tip, ea, high, free)
     reached = answer["head_load_kn"]
     if not math.isclose(reached, target, rel_tol=_LOAD_MATCH_REL):
         return {"status": "not established", "head_load_kn": target,

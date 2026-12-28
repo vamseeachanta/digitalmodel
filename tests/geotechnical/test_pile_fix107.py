@@ -51,6 +51,33 @@ def test_float32_rounding_shortfall_at_clay_toe():
     assert deeper["end_bearing_kn"] == pytest.approx(9 * 100 * math.pi / 4)
 
 
+def test_float32_penetration_and_layer_rounding():
+    layers = [dict(type="clay", thickness_m=h, submerged_unit_weight_kn_m3=9,
+                   su_top_kpa=su, su_gradient_kpa_per_m=0)
+              for h, su in zip(np.array([2.4, 7.7, 5], dtype=np.float32), [20, 20, 100])]
+    profile = dict(type="layered", name="clay", basis="test", status="synthetic", layers=layers)
+    tip = np.float32(10.1)
+    for depths in (np.array([tip]), [tip]):
+        case, = cases.expand_cases(water_depths_m=[100], diameters_m=[np.int32(1)],
+                                   penetrations_m=depths, soil_profiles=[profile],
+                                   tip_condition="closed")
+        result = cases.evaluate_case(case)
+        # Ten midpoints per clay layer, stopping at the stored penetration.
+        # A spurious slice in the strong clay also changes shaft resistance.
+        toe = 9 * 20 * math.pi / 4
+        assert result["end_bearing_kn"] == pytest.approx(toe)
+        assert result["skin_friction_kn"] == pytest.approx(458.21849343, abs=1e-7)
+        assert result["total_capacity_kn"] == pytest.approx(458.21849343 + toe, abs=1e-7)
+
+    # The same stored value supplied in double precision has no float32
+    # uncertainty. The next float32 penetration also clears the interface.
+    for depth in (float(tip), np.nextafter(tip, np.float32(11))):
+        case, = cases.expand_cases(water_depths_m=[100], diameters_m=[1],
+                                   penetrations_m=[depth], soil_profiles=[profile],
+                                   tip_condition="closed")
+        assert cases.evaluate_case(case)["end_bearing_kn"] == pytest.approx(9 * 100 * math.pi / 4)
+
+
 def test_cases_own_their_layers():
     first, second = _cases([10])
     first["soil"]["layers"][0]["su_top_kpa"] = 100
@@ -132,6 +159,68 @@ def test_first_crossing_before_softening():
     assert short["peak_head_load_kn"] < 840
     assert settlement.head_displacement_at_load(short, 840)["head_displacement_m"] == pytest.approx(
         .0096342, abs=1e-7)
+
+
+def test_mixed_pile_with_long_bilinear_element():
+    p = .3 * math.pi
+    segments = [
+        dict(thickness_m=2, perimeter_m=p, tz_kpa=transfer.tz_curve("clay", .3, 50, .7)),
+        dict(thickness_m=10, perimeter_m=p, tz_kpa=[(0, 0), (.00254, 115)]),
+    ]
+    trace = settlement.load_displacement_curve(segments, transfer.qz_curve(.3, 350), 950000)
+    answer = settlement.head_displacement_at_load(trace, np.int32(1400))
+    # Both terminal shaft tractions apply. Invert the 50%-75% toe branch
+    # and add the elastic shortening from each segment's mean force.
+    upper, lower = p * 2 * 35, p * 10 * 115
+    toe = 1400 - upper - lower
+    tip = .3 * (.013 + (.042 - .013) * (toe / 350 - .5) / .25)
+    shortening = (10 * (toe + lower / 2) + 2 * (1400 - upper / 2)) / 950000
+    assert answer["status"] == "established"
+    assert answer["tip_kn"] == pytest.approx(toe)
+    assert answer["head_displacement_m"] == pytest.approx(tip + shortening, abs=1e-11)
+
+
+def test_mixed_pile_peak_during_partial_yield():
+    # With zero toe force and 1 mm toe motion, solve z = z_tip cosh(lambda x)
+    # for yield. Above yield the lower element has constant shaft friction.
+    p, ea = .3 * math.pi, 950000
+    lam = math.sqrt(115 * p / (.00254 * ea))
+    elastic = math.acosh(.00254 / .001) / lam
+    plastic = 10 - elastic
+    force = ea * lam * .001 * math.sinh(lam * elastic)
+    z = .00254 + (force + 115 * p * plastic / 2) * plastic / ea
+    force += 115 * p * plastic
+    # Place the upper spring peak at that state's midpoint displacement.
+    peak = force + 650 * p * 2
+    head = z + (force + peak) / ea
+    knot = (z + head) / 2
+    segments = [
+        dict(thickness_m=2, perimeter_m=p, tz_kpa=[(0, 0), (knot, 650), (2 * knot, 0)]),
+        dict(thickness_m=10, perimeter_m=p, tz_kpa=[(0, 0), (.00254, 115)]),
+    ]
+    trace = settlement.load_displacement_curve(segments, [(0, 0), (.03, 0)], ea, [.0001, .03])
+    assert trace["peak_head_load_kn"] < peak
+    answer = settlement.head_displacement_at_load(trace, peak - 1e-6)
+    assert answer["status"] == "established"
+    assert answer["tip_displacement_m"] == pytest.approx(.001, abs=1e-10)
+    assert answer["head_displacement_m"] == pytest.approx(head, abs=1e-10)
+
+
+def test_refuse_invalid_values_when_reusing_a_trace():
+    segment = dict(thickness_m=2, perimeter_m=3, tz_kpa=transfer.tz_curve("clay", 1, 100, .7))
+    trace = settlement.load_displacement_curve([segment], transfer.qz_curve(1, 600), 1e7)
+    for bad in (math.nan, True, np.bool_(True), np.ma.masked, None, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1 + 0j, "bad"):
+        model = {**trace["model"], "free_length_m": bad}
+        with pytest.raises((ValueError, TypeError), match="free_length_m"):
+            settlement.head_displacement_at_load({**trace, "model": model}, 840)
+    for key in ("tip_qz_kn", "tz_kpa"):
+        model = {**trace["model"], "segments": [segment.copy()]}
+        table = model if key == "tip_qz_kn" else model["segments"][0]
+        table[key] = np.ma.array(table[key], mask=False)
+        table[key][:, 1] = np.ma.masked
+        with pytest.raises((ValueError, TypeError), match=key):
+            settlement.head_displacement_at_load({**trace, "model": model}, 840)
 
 
 def test_block_efficiency():
