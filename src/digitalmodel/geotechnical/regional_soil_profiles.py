@@ -51,6 +51,25 @@ _UNIT_BY_SUFFIX = (
 )
 
 
+# The same site and units can describe different engineering quantities.
+_PARAMETER_NAMES = {
+    "total_unit_weight_kn_m3": ("Total unit weight",),
+    "su_triaxial_compression_kpa": ("Undrained shear strength, triaxial compression",),
+    "su_ratio_triaxial_compression": ("Strength ratio in triaxial compression, su/σ'v0",),
+    "su_mudline_kpa": ("Undrained strength at mudline (intercept)",),
+    "su_gradient_kpa_per_m": ("Undrained strength gradient",),
+    "constant_volume_friction_angle_deg": ("Constant-volume friction angle",),
+    "peak_friction_angle_deg": ("Peak friction angle",),
+    "critical_state_friction_angle_deg": ("Critical-state friction angle",),
+    "cone_factor_nkt": ("Cone factor Nkt (site-specific)", "Cone factor Nkt, recommended"),
+    "t_bar_factor": ("T-bar factor, recommended",),
+    "plasticity_index_percent": ("Plasticity index",),
+    "plastic_limit_percent": ("Plastic limit",),
+    "liquid_limit_percent": ("Liquid limit",),
+    "relative_density_percent": ("Relative density",),
+}
+
+
 class RegionalSoilError(ValueError):
     """Invalid regional soil dataset, selection or case-matrix input."""
 
@@ -70,6 +89,11 @@ class SoilValue:
     depth_range: str
     confidence_grade: str
     reason: str = ""
+
+    def __post_init__(self) -> None:
+        for number in (self.value, self.minimum, self.maximum):
+            if number is not None and not math.isfinite(number):
+                raise RegionalSoilError(f"{self.row_id}: soil values and bounds must be finite")
 
     @property
     def established(self) -> bool:
@@ -120,6 +144,8 @@ def _resolve(db: Database, key: str, row_id: str, sites: Iterable[str]) -> SoilV
     if row.site_or_region not in sites:
         raise RegionalSoilError(
             f"{key}: row {row_id} site {row.site_or_region!r} is not a site of this profile")
+    if row.parameter not in _PARAMETER_NAMES[key.rsplit(".", 1)[-1]]:
+        raise RegionalSoilError(f"{key}: row {row_id} describes {row.parameter!r}")
     quantities = db.quantities_for(row_id)
     if len(quantities) != 1:
         raise RegionalSoilError(f"{key}: row {row_id} does not hold exactly one quantity")

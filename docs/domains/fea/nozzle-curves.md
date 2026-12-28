@@ -14,11 +14,15 @@ The dimensions come from a public page: Wikipedia, *Nominal Pipe Size*, revision
 - Nozzle. A radial set-in neck with the row's nominal bore and nominal wall. The neck projects 100 mm and is closed by end tractions. The wall is nominal, with no corrosion allowance and no mill deduction. Reinforcement pads and welds are not modelled.
 - Material. Linear elastic, E = 200000 MPa, ν = 0.3, C3D20R elements.
 - Mesh screen. The step 8 ladder runs at 2.0 MPa: three global meshes and two corner bisections. The checks are remote thin-wall agreement within 5%, reaction balance within 1%, and the plan's 5% two-change screen on the crown and junction SCLs. Any failure gives `NOT_ESTABLISHED`.
-- Pressure range. The finest mesh (4 layers, 2 corner splits, 14016 elements) is also solved at 0.5, 1.0 and 1.5 MPa. SI/p must agree within 0.5% across the four pressures. The largest deviation found is 0.0005%.
+- Pressure range. The finest mesh (4 layers, 2 corner splits, 14016 elements) is also solved at 0.5, 1.0 and 1.5 MPa. Both stress intensity and signed stress tensors per unit pressure must agree with the 2 MPa reference within 0.5%. Each tensor comparison divides the largest absolute component difference by the largest absolute reference component.
 - SCLs. These are the plan's three through-wall lines in the longitudinal plane: far (the shell bottom, 180° from the nozzle), crown (the shell wall one shell thickness beyond the nozzle OD) and junction (the shell wall at the nozzle OD). Tensors are linearised with the existing straight-SCL routine.
 - Stress intensity. SI is the Tresca value, the largest principal difference. The membrane value is the Tresca of the membrane tensor. The membrane+bending value is the larger face Tresca of membrane plus bending. Signed tensors are interpolated between native pressures before the invariant is taken. No stress category (Pm, PL, Pb, Q) is assigned.
 
 ## Results
+
+The 27 December 2026 rerun with Gmsh 4.15.1 and CalculiX 2.21 reproduced all six decisions and the four governing ratios below. The stored tensors remain from 21 December. Their six updated `linearity_pct` values agree with the rerun. The largest deviation occurs at the far inner face of NPS 4 Sch 40. Scaling its hoop stress from 0.5 to 2 MPa gives 100 × |4 × 25.3731375 − 101.49203203125| / 101.49203203125 = **0.00051035%**.
+
+All 48 solves (six sizes × five meshes at 2 MPa plus three lower pressures per size) met the 1% force and moment limits. Summing all nodal forces and their moments about the origin gave maximum residuals of 0.00001243% of the shell end thrust and 0.00000641% of thrust × half length. Each finest mesh carried 2048 shell and 384 bore pressure faces, with tensile tractions on 288 shell and 96 nozzle end faces.
 
 | Size | OD (mm) | Wall (mm) | d/D | Status | Remote err (%) | SI/p far M, M+B | SI/p crown M, M+B | SI/p junction M, M+B | Governing ratio at 2 MPa | p at SI = S (MPa) |
 |---|---:|---:|---:|---|---:|---|---|---|---|---|
@@ -56,3 +60,7 @@ python -m pytest tests/structural/mesh_machine/test_nozzle_curves.py
 ```
 
 `run` takes about 12 minutes on 6 parallel processes. `native-results.json` holds every native tensor, status, ladder history and validity record. `plot` reads only that file. The hand-worked oracles are in the test module docstring. The slow test `test_native_nps4_sch80` reruns one qualified size at 1.0 and 2.0 MPa. It checks qualification, the remote membrane ratio of 1.02 ± 5% and the governing junction SCL.
+
+## Continual improvement
+
+Retain the force and moment residuals for each pressure and mesh in future native records so the balance margin can be checked without rerunning the solver.

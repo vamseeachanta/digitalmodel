@@ -141,5 +141,5 @@ def test_ultimate_displacement_on_linear_branch():
 
 
 def test_boolean_is_not_a_rock_quality_measurement():
-    with pytest.raises(ValueError, match="rqd_percent"):
+    with pytest.raises(TypeError, match="rqd_percent"):
         reese_1997_weak_rock_parameters(depth_below_rock_m=0, **{**ROCK, "rqd_percent": True})

@@ -9,7 +9,7 @@ Two case generators produce solver-neutral soil cases:
 * :func:`digitalmodel.geotechnical.pipe_soil_inputs.pipe_soil_case_matrix`
   (pipe x seabed x load case, #7322).
 
-The modular generator writes an elastic OrcaFlex seabed: a normal and a shear
+The elastic path writes an OrcaFlex seabed with a normal and a shear
 stiffness (kN/m/m2), a slope and an optional pipeline lateral friction
 coefficient (``environment.seabed``); a campaign varies it through
 ``campaign.soils`` (:class:`SoilVariation`). The soil cases carry strength,
@@ -22,7 +22,9 @@ values with their row provenance and lists what is not established.
 :func:`seabed_from_soil_case` writes one record from either kind of case.
 :func:`soil_variation_from_record` turns a record into a campaign soil axis
 entry. :func:`apply_seabed_to_spec` puts a record into a modular-generator
-spec and validates the whole spec with :class:`ProjectInputSpec`.
+spec and validates the whole spec with :class:`ProjectInputSpec`. It also
+accepts a nonlinear pipe-soil record from ``nonlinear_seabed_spec_from_case``
+when the spec states the same seawater density.
 """
 
 from __future__ import annotations
@@ -30,6 +32,8 @@ from __future__ import annotations
 import copy
 import math
 from typing import Any, Mapping
+
+from digitalmodel.common import validate
 
 from .pipe_soil_inputs import seabed_spec_from_case
 from .regional_soil_profiles import NOT_ESTABLISHED
@@ -215,6 +219,12 @@ def apply_seabed_to_spec(spec: Mapping[str, Any], record: Mapping[str, Any]) -> 
     water depth replaces ``environment.water.depth``; a pipe-soil case states
     none, so the spec keeps its own. The result is validated with
     :class:`ProjectInputSpec` and returned as a plain dict.
+
+    A nonlinear record (``seabed.nonlinear_soil``) must carry
+    ``water_density_te_m3``, a finite positive real (checked with
+    ``validate.positive``; booleans, NaN, None, text, complex, masked and
+    timedelta values are refused), equal to ``environment.water.density``.
+    A missing or invalid density is refused, never skipped.
     """
     from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
 
@@ -224,6 +234,18 @@ def apply_seabed_to_spec(spec: Mapping[str, Any], record: Mapping[str, Any]) -> 
     out = copy.deepcopy(dict(spec))
     environment = out["environment"]
     environment["seabed"] = copy.deepcopy(dict(rec["seabed"]))
+    nonlinear = isinstance(rec["seabed"].get("nonlinear_soil"), Mapping)
+    if nonlinear or "water_density_te_m3" in rec:
+        # A nonlinear record states the seawater density its soil buoyancy assumes;
+        # without it the spec's density cannot be checked, so the record is refused.
+        try:
+            density = validate.positive("water_density_te_m3", rec.get("water_density_te_m3"))
+        except (TypeError, ValueError) as exc:
+            raise SoilWriterError(
+                f"a nonlinear seabed record needs a valid water density: {exc}") from exc
+        water = environment.get("water")
+        if not isinstance(water, Mapping) or water.get("density") != density:
+            raise SoilWriterError("spec water density must match the touchdown case")
     if rec.get("water_depth_m") is not None:
         water = environment.get("water")
         if not isinstance(water, Mapping):
