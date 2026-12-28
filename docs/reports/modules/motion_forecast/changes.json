@@ -58,5 +58,10 @@
     "change": "Work reconcile.measured_status by hand at 1 s from 0 to 4 s. Helideck inclination hypot(roll, pitch) of 0, 1, 2, 5 and 5 deg against caution 3 and limit 4 deg is NO_GO now; a latest 3 deg stays GO (strict boundary) and 3.5 deg is MARGINAL. Heave 0, 0, 0, 0.6 and 1.4 m gives (3 x 1.4 - 4 x 0.6 + 0) / 2 = 0.9 m/s at 4 s, MARGINAL against 0.5 and 1.0 m/s. A latest dropout is NO_GO and one sample is refused. No defect is found. One open finding: an earlier dropout leaves the latest state GO, while rolling_decision gives NO_GO for any non-finite value (F24).",
     "date": "2026-12-27",
     "revision": "L"
+  },
+  {
+    "change": "Work top_tension by hand for a lumped line of m = 10 000 kg and k = EA/L = 40 000 N/m with zeta 0.05: wn = 2 rad/s and c = 2000 N s/m. The base-excited transmissibility is sqrt(1.0025 / 0.565) = 1.332042 at r = 0.5 and sqrt(101) at r = 1, and the force per metre of base heave is m omega^2 times it. A still record keeps the static tension (DAF 1); 1 m heave at 1 rad/s gives a steady tension amplitude within 1 % of 13 320 N; 2 m at resonance goes slack and the DAF is flagged invalid. No defect is found.",
+    "date": "2026-12-28",
+    "revision": "M"
   }
 ]
