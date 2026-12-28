@@ -1,16 +1,27 @@
 """Schema defects found by the module-report code review (#7866)."""
 
 import math
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from digitalmodel.subsea.cross_sections import RadialLayer, UnitValue, validate_cross_section
+from digitalmodel.subsea.cross_sections import (
+    RadialLayer,
+    UnitValue,
+    load_cross_section_fixture,
+    validate_cross_section,
+)
 from digitalmodel.subsea.cross_sections.calculations import calculate_annular_layer
+from digitalmodel.subsea.cross_sections.reporting import fixture_paths
 
 SOURCE = {"source_id": "s", "source_type": "project_assumption"}
+INVALID_SCALARS = (
+    False, True, np.bool_(True), np.ma.masked, np.ma.masked_all((2, 1)), math.nan,
+    math.inf, None, timedelta(days=1), date(2026, 1, 1), time(12), datetime(2026, 1, 1),
+    np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, np.complex128(1), "", "bad",
+)
 
 
 def layer(**dims):
@@ -59,14 +70,29 @@ def test_layer_rechecks_supplied_unit_values():
         layer(outer_diameter=UnitValue(value=10, unit="mm"), thickness=thickness)
 
 
+@pytest.mark.parametrize("field", ["density", "outer_diameter", "inner_diameter", "thickness"])
+def test_mapping_reports_invalid_edits_to_existing_layer(field):
+    path = next(p for p in fixture_paths() if p.name == "concrete_coated_pipeline.yml")
+    definition = load_cross_section_fixture(path)
+    coating = definition.radial_layers[-1]
+    if field == "thickness":
+        # The fixture supplies both diameters, (430 - 330) / 2 = 50 mm.
+        coating.thickness = UnitValue(value=50, unit="mm")
+    quantity = getattr(coating, field)
+    quantity.value = np.int32(quantity.value)
+    assert validate_cross_section(dict(definition)).is_valid
+
+    for invalid in INVALID_SCALARS:
+        quantity.value = invalid
+        report = validate_cross_section(dict(definition))
+        assert not report.is_valid
+        assert [issue.path for issue in report.errors] == [f"radial_layers.3.{field}.value"]
+
+
 def test_layer_values_require_finite_real_scalars():
     # Preserve the numeric text accepted in the schema (report F5).
     assert UnitValue(value="1e2", unit="mm").value == 100
-    for invalid in (
-        True, np.bool_(True), np.ma.masked, np.ma.masked_all((2, 1)), math.nan,
-        math.inf, None, timedelta(days=1), datetime(2026, 1, 1), np.timedelta64(1, "D"),
-        np.datetime64("2026-01-01"), 1j, np.complex128(1), "", "bad",
-    ):
+    for invalid in INVALID_SCALARS:
         with pytest.raises(ValidationError, match="value"):
             UnitValue(value=invalid, unit="mm")
     solid = layer(outer_diameter={"value": np.int32(10), "unit": "mm"},

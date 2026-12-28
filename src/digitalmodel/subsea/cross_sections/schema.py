@@ -115,9 +115,9 @@ class Provenance(BaseModel):
 
 
 class RadialLayer(BaseModel):
-    """Ordered radial layer in a cable or pipeline stack."""
+    """Recheck a layer's unit values before geometry, even for an existing layer."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", revalidate_instances="always")
 
     name: str
     role: str
