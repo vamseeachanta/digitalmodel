@@ -7,7 +7,7 @@
     "src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py": "e37939101cc2c2861958605b1d0dd1fcdff51f5d028372079588c40684c82323",
     "src/digitalmodel/hydrodynamics/bemrosetta/mesh/gdf_handler.py": "b521773bbe177aac677f4b765389459f0f31cbee66c9d7bfc34ab48316b02060",
     "src/digitalmodel/hydrodynamics/bemrosetta/models/mesh_models.py": "5266f3df8cbcabad58c6eb4da9fb918fd23a932fc887729b43883d5deaec6e2d",
-    "src/digitalmodel/hydrodynamics/bemrosetta/mesh/mesh_handler.py": "efd979f70352fcfbe43df6868f79ef728310bfe6829895f6e26fb8f476460602",
+    "src/digitalmodel/hydrodynamics/bemrosetta/mesh/mesh_handler.py": "f5fffc86d5408d9d4356fe513095e4509fcead1a3692326002beda2cadfbd89d",
     "src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py": "2344fcd08076ee41a44dc0de076d63ea3c0c876cda72814edee9957ce8b24385",
     "src/digitalmodel/hydrodynamics/diffraction/mesh_orientation.py": "85a84df208afec17f16a73b475d598d25c6a5451b2256365eeb83d7e5a415013",
     "tests/hydrodynamics/diffraction/test_mesh_preflight.py": "a7ac932a8e544cc7e03e557e1ccb810d9bd3e7ebee79a8980207df89de08bb94"

@@ -516,7 +516,11 @@ class AQWAParser(BaseParser):
             stripped = line.strip()
             if section_marker in line:
                 heading_column = None
-            if not stripped or "---" in line or "PERIOD" in line or "SECS" in line:
+            # AQWA repeats a star banner and a spaced underline between pages.
+            # Keep data-shaped lines for validation even if the period is NaN.
+            if not stripped.strip("- \t") or stripped.startswith("* * * *"):
+                continue
+            if "PERIOD" in line or "SECS" in line:
                 continue
 
             if stripped.isdigit() and len(stripped) <= 3:

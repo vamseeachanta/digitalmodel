@@ -94,7 +94,8 @@ bemrosetta status
 | `OrcaFlexConverter` | YAML, CSV | OrcaFlex vessel type and coefficient files |
 
 The LIS reader requires a unique frequency and heading for each observation.
-Each row supplies a positive period and six finite amplitude and phase pairs.
+Page banners and dashed underlines are skipped. Each data row supplies a
+positive period and six finite amplitude and phase pairs.
 A continuation can omit the heading only if its column is blank. The accepted
 frequency interval is (0.01, 100) rad/s and the heading range is −180° to 360°.
 
@@ -486,7 +487,11 @@ V1 V2 V3 V4         # Panel 1 (1-based vertex indices)
 
 Expansion of GDF symmetry keeps the first-to-third corner diagonal used to
 triangulate each quadrilateral. The orientation check uses each connected
-surface's own vertices to scale the enclosed-volume tolerance.
+surface's own vertices to scale the enclosed-volume tolerance. Open patches
+that share rim vertices are checked together, so a moonpool wall and lid can
+join a hull with different edge spacing. Unmatched edges still count against
+`--check-watertight`. If they prevent a volume check, the report warns that
+outward orientation is unverified.
 
 ## Version History
 

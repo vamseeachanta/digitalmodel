@@ -1,6 +1,7 @@
 """Regression cases for AQWA tables, passive radiation and vessel exports."""
 
 import csv
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -119,6 +120,18 @@ def test_lis_headings(sample_aqwa_file):
     parsed = AQWAParser().parse(sample_aqwa_file)
     assert len(parsed.raos) == 15
     assert parsed.headings == [0, 90, 180]
+
+
+def test_lis_displacements_across_page_headers():
+    path = (
+        Path(__file__).resolve().parents[3]
+        / "docs/domains/orcawave/L03_ship_benchmark/source_data/aqwa/001_SHIP_RAOS_REV2.LIS"
+    )
+    parsed = AQWAParser().parse(path)
+    # Each direction from -180 to 180 in 45 degree steps has ten periods.
+    assert parsed.headings == list(range(-180, 181, 45))
+    assert len(parsed.raos) == 10 * len(parsed.headings)
+    assert parsed.raos[0.286, -180]["surge"] == (0.8926, -90.20)
 
 
 def test_cli_coverage(sample_aqwa_file):
@@ -280,6 +293,7 @@ def test_truncated_heading_preserves_exports(sample_aqwa_file, tmp_path):
     "  3.142 2.0 0 1 20 2 30 .8 0 .3 80 .2 10 .1",  # heading present, no yaw phase
     "  6.283 1.0 90 2 20 2 30 .8 0 .3 80 .2 10 .1 15",  # duplicate key
     "  NaN 2.0 90 1 20 2 30 .8 0 .3 80 .2 10 .1 15",
+    "  NaN NaN 90 1 20 2 30 .8 0 .3 80 .2 10 .1 15",
 ])
 def test_ambiguous_or_duplicate_rao(tmp_path, row):
     path = tmp_path / "case.lis"

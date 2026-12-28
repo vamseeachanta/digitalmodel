@@ -10855,7 +10855,7 @@ families:
     signals: *aa78a02b006
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: f471f097a1ca1ed5a5f6121f5f9be5765ff5679f21e51579c0fac4b73a3660c1
+    file_sha256: 236c5e645dd91ecf7dace90cf64713894d5cde3212206c2deb2fdba95989fb71
     defects:
     - issue: 2107
       affected: not_checked
@@ -10869,7 +10869,7 @@ families:
     signals: *a06caafbbd3
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: f471f097a1ca1ed5a5f6121f5f9be5765ff5679f21e51579c0fac4b73a3660c1
+    file_sha256: 236c5e645dd91ecf7dace90cf64713894d5cde3212206c2deb2fdba95989fb71
     defects:
     - issue: 2107
       affected: not_checked
@@ -10885,12 +10885,12 @@ families:
     signals: *a721041d87f
     relation: independent
     module: hydrodynamics/bemrosetta
-    file_sha256: f471f097a1ca1ed5a5f6121f5f9be5765ff5679f21e51579c0fac4b73a3660c1
+    file_sha256: 236c5e645dd91ecf7dace90cf64713894d5cde3212206c2deb2fdba95989fb71
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py:L449-L563'
-    body_sha256: 1865a5e76a4f16e942ec91e62db48d4d0d6490d61e94189e68c8c68230226c00
+      evidence: 'src/digitalmodel/hydrodynamics/bemrosetta/parsers/aqwa_parser.py:L449-L567'
+    body_sha256: a2dc9e0f44845982f838082fb6e05c6140f9e9806c7702a4516876dbe0fde3e0
   - path: &a7492f6ee8b src/digitalmodel/hydrodynamics/diffraction/aqwa_converter.py
     symbol: &a68a40f9091 AQWAConverter._extract_rao_data
     line: 240

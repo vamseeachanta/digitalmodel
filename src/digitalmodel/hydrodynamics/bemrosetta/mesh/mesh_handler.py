@@ -64,11 +64,15 @@ class BaseMeshHandler(MeshHandlerInterface):
         cannot be established; that is a warning, not a pass of the check.
 
         Args:
-            mesh: PanelMesh to validate.
+            mesh: Triangle or quad mesh with finite real XYZ coordinates and
+                normals, integer indices and nonnegative finite panel areas.
+            check_watertight: Python bool requiring two uses of each edge when true.
 
         Returns:
             MeshQualityReport with quality metrics, errors and warnings.
         """
+        if not isinstance(check_watertight, bool):
+            raise TypeError("check_watertight must be a bool")
         unusable = self._unusable_reason(mesh)
         if unusable:
             report = MeshQualityReport(
@@ -188,8 +192,7 @@ class BaseMeshHandler(MeshHandlerInterface):
         if not panels:
             return False, ["no panel has a normal; orientation not evaluated"], []
 
-        # Connect faces by shared edges, so one body's positive volume
-        # cannot cancel another body's negative volume.
+        # Count actual edge uses even when two patches subdivide a rim differently.
         edges = {}
         for i, panel in enumerate(panels):
             for a, b in zip(panel, np.roll(panel, 1)):
@@ -202,7 +205,13 @@ class BaseMeshHandler(MeshHandlerInterface):
                 errors.append(f"{count} open edges or non-manifold edges (not watertight)")
 
         neighbors = [set() for _ in panels]
-        for first, *others in edges.values():
+        # A moonpool wall and hull can share rim vertices but no complete
+        # edge. Join their open boundaries for orientation only. Closed
+        # bodies touching at a point still get separate volume checks.
+        boundary_faces = {}
+        for edge, (first, *others) in edges.items():
+            if not others:
+                others = [boundary_faces.setdefault(v, first) for v in edge]
             neighbors[first].update(others)
             for other in others:
                 neighbors[other].add(first)

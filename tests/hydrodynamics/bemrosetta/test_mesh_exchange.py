@@ -1,5 +1,7 @@
 """Analytic geometry and mesh exchange regressions."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 from click.testing import CliRunner
@@ -60,6 +62,30 @@ def test_gdf_units(tmp_path):
     GDFHandler().write(original, path)
     assert list(map(float, path.read_text().splitlines()[1].split())) == [10, 32.174]
     assert original.total_area * 0.3048**2 == pytest.approx(9.290304)
+
+
+def test_watertight_flag_requires_a_boolean():
+    handler = GDFHandler()
+    mesh = tetrahedron()
+    for bad in (None, np.nan, np.ma.masked, np.int32(1), np.bool_(False),
+                np.timedelta64(1, "s"), np.datetime64("2020-01-01"), 1j, "False"):
+        with pytest.raises(TypeError, match="check_watertight"):
+            handler.validate_mesh(mesh, check_watertight=bad)
+
+
+def test_moonpool_with_damping_lid():
+    path = (
+        Path(__file__).resolve().parents[3]
+        / "docs/domains/orcawave/L00_validation_wamit/2.9"
+        / "Wamit v7.3 files/with damping lid/test02a.gdf"
+    )
+    handler = GDFHandler()
+    mesh = handler.read(path)
+    report = handler.validate_mesh(mesh)
+    assert report.is_valid, report.errors
+    # Different edge subdivisions at the rim leave the volume unverified.
+    assert any("orientation not established" in w for w in report.warnings)
+    assert not handler.validate_mesh(mesh, check_watertight=True).is_valid
 
 
 def test_inward_component():
