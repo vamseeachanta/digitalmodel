@@ -38,8 +38,8 @@ def _capacity_scale(units, key, scales):
     return scales[unit]
 
 
-
 CONFIGURED_TEMPERATURE = object()
+
 #: gamma_F for a favourable functional load effect under ULS combinations a and
 #: b. DNV-OS-F101 (August 2012) Table 4-4, footnote 1 (Sec.4, page 61): "If the
 #: functional load effect reduces the combined load effects, gammaF shall be
@@ -152,23 +152,16 @@ class DNVOSF101Pipe(RigidPipe):
 
     def _invalidate_checks(self):
         """Withhold the previous section's limits and verdicts until recalculation."""
-        self.burstResistance = self.incidentPressureContainmentLimits = None
-        self.incidentPressureburstCheckPass = self.incidentPressureburstcheckMargin = None
-        self.systemPressureTestLimit = None
-        self.systemPressureTestCheckPass = self.systemPressureTestCheckMargin = None
-        self.dOverTRatio = self.tOverDRatio = None
-        self.elasticCollapseCapacity = self.plasticCollapseCapacity = self.collapsePressure = None
-        self.localBucklingExternalPressureCheckMargin = self.localBucklingExternalPressureCheckPass = None
-        self.propagationPressure = self.propagationBucklingCheckStatus = None
-        self.propagationBucklingCheckMargin = self.propagationBucklingCheckPass = None
-        self.plasticTensionCapacity = self.plasticMomentCapacity = self.Msd = self.Ssd = None
-        self.localBucklingCombinedLoadingLoadControlledCheckApplicable = None
-        self.localBucklingCombinedLoadingLoadControlledCheckMargin = None
-        self.localBucklingCombinedLoadingLoadControlledCheckPass = None
-        self.localBucklingCombinedLoadingDisplacementControlledCriterion = None
-        self.localBucklingCombinedLoadingDisplacementControlledCheckApplicable = None
-        self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = None
-        self.localBucklingCombinedLoadingDisplacementControlledCheckPass = None
+        # Callers enumerate completed checks. Never create verdicts for
+        # checks that have not run, even during the initial configuration.
+        for name in vars(self):
+            if name.startswith(("incidentPressure", "systemPressureTest", "localBuckling",
+                                "propagationBuckling")) or name in {
+                "burstResistance", "dOverTRatio", "tOverDRatio", "elasticCollapseCapacity",
+                "plasticCollapseCapacity", "collapsePressure", "propagationPressure",
+                "plasticTensionCapacity", "plasticMomentCapacity", "Msd", "Ssd",
+            }:
+                setattr(self, name, None)
 
     def updateCorrosionAllowance(self, CorrosionAllowance):
         """Set finite corrosion (in) from zero to below nominal wall less tolerance.
