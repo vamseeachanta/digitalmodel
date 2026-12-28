@@ -15,8 +15,10 @@ from __future__ import annotations
 import math
 from typing import Any, Mapping
 
+from digitalmodel.common.validate import positive
+
 from .core import (DEFAULT_VALUE, LOAD_FACTOR, MATERIAL_FACTOR, REQUIRED, RESISTANCE, RESULT, CodeEntry, CodeRun,
-                   ModuleEntry, NotAvailable, OtherCode, Step, _number)
+                   ModuleEntry, NotAvailable, OtherCode, Step, resolve_inputs)
 
 MPA_PER_KSI = 6.894757293168361
 API = "API RP 2A-WSD (21st edition)"
@@ -26,34 +28,71 @@ _EC3_FN = "digitalmodel.structural.structural_analysis.buckling.ColumnBucklingAn
 
 
 def _curve(inputs: Mapping[str, Any]) -> str:
-    if inputs["manufacturing_route"] == "cold_formed":
-        return "c"
-    if inputs["manufacturing_route"] != "hot_finished":
+    """Select the EC3 curve for positive finite real wall thickness and yield strength.
+
+    Accept hot_finished or cold_formed and either auto or the product grade
+    S460NH or S460NLH. A named product requires its tabulated minimum yield.
+    """
+    route = inputs["manufacturing_route"]
+    if not isinstance(route, str) or route not in ("hot_finished", "cold_formed"):
         raise ValueError("manufacturing_route must be hot_finished or cold_formed")
-    # EN 1993-1-1 (2005) Table 3.1: the thicker S460 wall has a reduced yield.
-    fy = inputs["yield_strength_mpa"]
-    thick_s460 = fy == 430 and 40 < inputs["wall_thickness_mm"] <= 80
-    return "a0" if fy == 460 or thick_s460 else "a"
+    grade = inputs.get("steel_grade", "auto")
+    if not isinstance(grade, str) or grade not in ("auto", "S460NH", "S460NLH"):
+        raise ValueError("steel_grade must be auto, S460NH or S460NLH")
+    fy = positive("yield_strength_mpa", inputs["yield_strength_mpa"])
+    t = positive("wall_thickness_mm", inputs["wall_thickness_mm"])
+
+    # SCI P432 Tables 3.4 and 3.5 give product minima for S460NH/NLH.
+    product_fy = 460 if t <= 16 else 440 if t <= 40 else 430
+    if grade == "auto":
+        # Preserve the nominal 460 MPa and 430 MPa through 80 mm assumptions.
+        # P432 only establishes hot-finished product strengths through 65 mm.
+        s460 = fy == 460 or (t <= 80 and fy == product_fy)
+    else:
+        max_wall = 40 if route == "cold_formed" else 65
+        if t > max_wall:
+            raise ValueError(f"steel_grade {grade} has no {route} product data above {max_wall} mm")
+        if fy != product_fy:
+            raise ValueError(f"steel_grade {grade} requires yield_strength_mpa {product_fy} at this thickness")
+        s460 = True
+    if route == "cold_formed":
+        return "c"
+    return "a0" if s460 else "a"
 
 
 INPUTS: dict[str, Any] = {
     "outside_diameter_mm": REQUIRED, "wall_thickness_mm": REQUIRED, "effective_length_m": REQUIRED,
     "yield_strength_mpa": REQUIRED, "youngs_modulus_mpa": 210_000.0, "axial_force_kn": REQUIRED,
-    "ec3_load_factor": 1.35, "manufacturing_route": "hot_finished", "ec3_buckling_curve": "auto", "ec3_gamma_m1": 1.0,
+    "ec3_load_factor": 1.35, "manufacturing_route": "hot_finished", "steel_grade": "auto",
+    "ec3_buckling_curve": "auto", "ec3_gamma_m1": 1.0,
 }
 UNITS = {"outside_diameter_mm": "mm", "wall_thickness_mm": "mm", "effective_length_m": "m",
          "yield_strength_mpa": "MPa", "youngs_modulus_mpa": "MPa", "axial_force_kn": "kN (unfactored)",
-         "manufacturing_route": "-", "ec3_load_factor": "-", "ec3_buckling_curve": "EN 1993-1-1 Table 6.2", "ec3_gamma_m1": "-"}
+         "manufacturing_route": "-", "steel_grade": "-", "ec3_load_factor": "-",
+         "ec3_buckling_curve": "EN 1993-1-1 Table 6.2", "ec3_gamma_m1": "-"}
 
 
 def check_inputs(inputs: Mapping[str, Any]) -> None:
-    for name in INPUTS:
-        if name not in ("ec3_buckling_curve", "manufacturing_route") and not _number(name, inputs[name]) > 0:
-            raise ValueError(f"{name} must be positive")
-    if inputs["ec3_buckling_curve"] not in ("auto", _curve(inputs)):
-        raise ValueError(f"ec3_buckling_curve must be {_curve(inputs)} for this route and yield strength")
-    if not inputs["wall_thickness_mm"] < inputs["outside_diameter_mm"] / 2:
+    """Validate the resolved copy. All numbers are positive finite real scalars, with 2t < D.
+
+    Route is hot_finished or cold_formed. Grade is auto, S460NH or S460NLH.
+    An explicit curve must match the route and grade, otherwise use auto.
+    """
+    try:
+        numbers = {name: positive(name, inputs[name]) for name, default in INPUTS.items()
+                   if not isinstance(default, str)}
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if numbers["wall_thickness_mm"] >= numbers["outside_diameter_mm"] / 2:
         raise ValueError("wall_thickness_mm must be less than half outside_diameter_mm")
+    curve = _curve(inputs)
+    requested = inputs["ec3_buckling_curve"]
+    if not isinstance(requested, str) or requested not in ("auto", curve):
+        raise ValueError(f"ec3_buckling_curve must be {curve} for this route, grade and yield strength")
+    # resolve_inputs supplies a fresh dict. Both codes need floats before taking
+    # section powers or converting loads, which can overflow narrow NumPy integers.
+    if isinstance(inputs, dict):
+        inputs.update(numbers)
 
 
 def _section(inputs: Mapping[str, Any]) -> tuple[float, float, float]:
@@ -113,9 +152,11 @@ def api_2a_wsd(inputs: Mapping[str, Any]) -> CodeRun:
 
 
 def en_1993_1_1(inputs: Mapping[str, Any]) -> CodeRun:
+    """Check one tube in the check_inputs domain, limited to EC3 section classes 1 to 3."""
     from digitalmodel.structural.structural_analysis.buckling import ColumnBucklingAnalyzer
     from digitalmodel.structural.structural_analysis.models import MaterialProperties
 
+    inputs = resolve_inputs(TUBULAR_COLUMN, inputs)
     fy, d, t = inputs["yield_strength_mpa"], inputs["outside_diameter_mm"], inputs["wall_thickness_mm"]
     limit = 90 * 235 / fy  # EN 1993-1-1 Table 5.2, class 3 limit for a tube in compression: d/t <= 90 eps^2
     if d / t > limit:
@@ -127,11 +168,18 @@ def en_1993_1_1(inputs: Mapping[str, Any]) -> CodeRun:
                                   poissons_ratio=0.3, density=7850.0)
     gamma_f, gamma_m = inputs["ec3_load_factor"], inputs["ec3_gamma_m1"]
     design_force = gamma_f * inputs["axial_force_kn"] * 1000
+    curve = _curve(inputs)
     res = ColumnBucklingAnalyzer(material).check_column_buckling(
-        design_force, area, inertia, inputs["effective_length_m"] * 1000, _curve(inputs), gamma_m)
+        design_force, area, inertia, inputs["effective_length_m"] * 1000, curve, gamma_m)
     chi = res.critical_stress * gamma_m / fy
-    notes = (f"buckling curve {_curve(inputs)} (Table 6.2: hot-finished a, cold-formed c, hot-finished S460 a0 "
-             "assumed at 460 MPa or 430 MPa for 40 < t <= 80 mm); "
+    grade = inputs["steel_grade"]
+    if grade == "auto":
+        grade = "S460 assumed from yield and wall thickness" if curve == "a0" else "grade unspecified"
+    else:
+        table = "3.4" if curve == "c" else "3.5"
+        grade = f"{grade}, SCI P432 Table {table}"
+    route = inputs["manufacturing_route"].replace("_", "-")
+    notes = (f"buckling curve {curve} (Table 6.2, {route}, {grade}); "
              f"chi = {chi:.4g}; d/t = {d / t:.4g} against the class 3 limit {limit:.4g}",
              f"load factor {gamma_f:g} on the unfactored force (an input: EN 1990 Table A1.2(B) recommends 1.35 "
              "for permanent and 1.5 for variable actions; the national annex sets it)",
