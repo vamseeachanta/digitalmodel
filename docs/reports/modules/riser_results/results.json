@@ -344,6 +344,12 @@
         20,
         30
       ],
+      "contact_nodes": [
+        0,
+        10,
+        20,
+        30
+      ],
       "data_basis": "synthetic",
       "earlier_contacts": [
         [],

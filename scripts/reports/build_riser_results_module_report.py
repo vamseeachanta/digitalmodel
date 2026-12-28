@@ -33,6 +33,7 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-28",
     "change": (
+        "Adapters must supply contact nodes even when they coincide with stress stations. "
         "The strength summary checks the contact bounds and records separate stations "
         "for peak utilisation and longitudinal range. Retry rejects obsolete summaries "
         "and checks the range against the fatigue histories when supplied."
@@ -55,7 +56,7 @@ INVENTORY = {
     "number": ("Value; label; optional minimum.", "Finite float; refuses booleans, text, non-finite and (F1) out-of-range integers."),
     "text": ("Value; label.", "Nonempty string."),
     "vector": ("Sequence; label; optional length.", "List of finite floats."),
-    "ResultsAdapter": ("Protocol.", "read(result_file, case_row, options) returns the snapshot shape."),
+    "ResultsAdapter": ("Protocol.", "read(result_file, case_row, options) returns a snapshot with explicit contact_nodes."),
     "build_documents": ("Snapshot; frozen case row; extraction options; run identity.", "Strength document [m, kN, kN.m, MPa, deg] and optional per-sea fatigue document."),
     "export_results": ("Simulation and input paths; case row; options; output dir; adapter.", "Paths of strength.json and fatigue-<sea>.json, written once with SHA-256 identity."),
     "final_touchdown": ("Arc lengths [m]; clearances [m]; tolerance [m].", "Start of the final grounded tail [m] and earlier contact arcs."),
@@ -91,7 +92,7 @@ HANG_OFF_KPA = [0, 20000, 5000, 25000, 0]
 
 
 def dynamic_snapshot():
-    """Native-unit snapshot (m, kN, kN.m, kPa, deg) of four stations."""
+    """Synthetic snapshot with coincident node and stress grids (m, kN, kN.m, kPa, deg)."""
     histories = []
     for name, arc, signal in (("hang_off", 0, HANG_OFF_KPA), ("touchdown", 20, TOUCHDOWN_KPA)):
         for fibre, sign in ((0, 1), (180, -1)):
@@ -101,6 +102,7 @@ def dynamic_snapshot():
         "data_basis": "synthetic", "software": {"name": "synthetic", "version": "report"},
         "units": {"length": "m", "force": "kN", "moment": "kN.m", "stress": "kPa", "angle": "deg"},
         "arc_length": [0, 10, 20, 30],
+        "contact_nodes": [0, 10, 20, 30],
         "profiles": {
             "effective_tension": {"static": [2000, 1500, 1000, 500],
                                   "min": [1000, 500, -100, 0], "max": [3000, 2500, 2000, 500]},

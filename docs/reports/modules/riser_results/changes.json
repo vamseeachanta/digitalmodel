@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "The strength summary checks the contact bounds and records separate stations for peak utilisation and longitudinal range. Retry rejects obsolete summaries and checks the range against the fatigue histories when supplied.",
+    "change": "Adapters must supply contact nodes even when they coincide with stress stations. The strength summary checks the contact bounds and records separate stations for peak utilisation and longitudinal range. Retry rejects obsolete summaries and checks the range against the fatigue histories when supplied.",
     "date": "2026-12-28",
     "revision": "C"
   }

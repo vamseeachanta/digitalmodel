@@ -67,7 +67,8 @@ def snapshot():
         "data_basis": "synthetic", "software": {"name": "synthetic", "version": "fixture"},
         "units": {"length": "m", "force": "N", "moment": "N.m",
                   "stress": "Pa", "angle": "rad"},
-        "arc_length": [0, 10, 20, 30], "profiles": profiles,
+        "arc_length": [0, 10, 20, 30], "contact_nodes": [0, 10, 20, 30],
+        "profiles": profiles,
         "times_s": [150, 1950, 3750], "touchdown_arc_length": [20, 20, 20],
         "earlier_contacts": [[10], [10], [10]],
         "top_angle": {"static": math.pi / 18, "history": [0, math.pi / 9, math.pi / 18]},
@@ -261,6 +262,7 @@ def test_equivalent_unit_systems(case, settings, snapshot, run, force, moment, s
         for bound in ("static", "min", "max"):
             snapshot["profiles"][name][bound] = [x * factor for x in snapshot["profiles"][name][bound]]
     snapshot["arc_length"] = [x * length_factor for x in snapshot["arc_length"]]
+    snapshot["contact_nodes"] = [x * length_factor for x in snapshot["contact_nodes"]]
     snapshot["touchdown_arc_length"] = [x * length_factor for x in snapshot["touchdown_arc_length"]]
     snapshot["earlier_contacts"] = [[x * length_factor for x in row] for row in snapshot["earlier_contacts"]]
     for row in snapshot["stress_histories"]:
@@ -868,6 +870,9 @@ def test_retry_reconciles_governing_range(tmp_path, case, settings, bracketed_co
     np.datetime64("2026-01-01"), 15 + 0j, "15m",
 ])
 def test_touchdown_numeric_domains(case, settings, bracketed_contact, run, bad):
+    with pytest.raises(ValueError, match="contact nodes"):
+        build_documents({**bracketed_contact, "contact_nodes": [0, bad, 15, 25, 30]},
+                        case, settings, run)
     strength, _ = build_documents(bracketed_contact, case, settings, run)
     for key in ("stress_range_arc_m", "dynamic_arc_min_m", "dynamic_arc_max_m",
                 "arc_length_m", "utilisation", "stress_range_MPa", "fibre_deg"):
@@ -889,6 +894,9 @@ def test_numpy_stations_and_missing_column(case, settings, bracketed_contact, ru
     bracketed_contact["contact_nodes"] = np.array([0, 5, 15, 25, 30], dtype=np.int32)
     strength, _ = build_documents(bracketed_contact, case, settings, run)
     assert strength["touchdown"]["dynamic_arc_min_m"] == 15
+    with pytest.raises(ValueError, match="contact nodes"):
+        build_documents({**bracketed_contact, "contact_nodes": np.ma.masked_all(5)},
+                        case, settings, run)
     bracketed_contact["profiles"]["von_mises_stress"].pop("max")
     with pytest.raises(ValueError):
         build_documents(bracketed_contact, case, settings, run)

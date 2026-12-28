@@ -236,6 +236,16 @@ def test_retry_refuses_legacy_stress_grid_contact(tmp_path, mode):
     adapter = NativeAdapter(binding)
     args = sim, inp, case, options
     line.NodeArclengths = grid
+    # Legacy adapters sampled clearance on the stress grid and returned no nodes.
+    legacy = adapter.read(sim, case, options)
+    legacy.pop("contact_nodes")
+    assert set(legacy["touchdown_arc_length"]) == {35}
+    legacy_adapter = SimpleNamespace(read=lambda *args: legacy)
+    with pytest.raises(ValueError, match="contact nodes"):
+        export_results(*args, tmp_path / "fresh", legacy_adapter)
+    assert not (tmp_path / "fresh").exists()
+
+    # Explicitly coincident grids remain valid. Simulate an older saved file.
     old = export_results(*args, tmp_path / "old", adapter)
     strength = read_document(old[0])
     td = strength["touchdown"]
@@ -251,11 +261,13 @@ def test_retry_refuses_legacy_stress_grid_contact(tmp_path, mode):
         export_results(*args, tmp_path / "old", adapter)
     assert [path.read_bytes() for path in old] == retained
     fresh = export_results(*args, tmp_path / "fresh", adapter)
+    assert export_results(*args, tmp_path / "fresh", adapter) == fresh
     td = read_document(fresh[0])["touchdown"]
     assert td["arc_length_m"] == 25
     assert td["utilisation"] == pytest.approx(396 / 360)
     if mode == "dynamic":
         assert td["dynamic_arc_min_m"] == td["dynamic_arc_max_m"] == 30
+        assert td["stress_range_arc_m"] == 25
         assert td["stress_range_MPa"] == 80
         # One cycle/hour, 8760 * 0.015 hours/year, N = 2e6 * (80 / (1.2 * range))**3.
         assert read_document(old[1])["damage_per_year"] == pytest.approx(0.0000141912)

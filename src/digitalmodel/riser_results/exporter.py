@@ -180,7 +180,12 @@ def build_documents(snapshot: Document, case: Document, options: Document,
 
 def _build(snapshot: Document, case: Document, options: Document,
            run: Document) -> tuple[Document, Document | None]:
-    """Use aligned finite profiles and node contacts, plus fixed-fibre histories for dynamics."""
+    """Use aligned finite stress profiles and explicit, strictly increasing contact nodes.
+
+    Node coordinates must be finite, nonnegative and in the snapshot length unit.
+    Each touchdown must be a node within the stress grid. Dynamics also require
+    time-aligned histories at the requested fixed fibres.
+    """
     _geometry(snapshot, case)
     mode = options["analysis_type"]
     if mode not in {"static", "dynamic"}:
@@ -223,7 +228,8 @@ def _build(snapshot: Document, case: Document, options: Document,
         if times[0] != start or times[-1] != end or end <= start:
             raise ValueError("recorded history does not cover the specified stationary period")
     touchdown_arcs = _array(snapshot["touchdown_arc_length"], length, "touchdown", len(times) if dynamic else 1)
-    nodes = _array(snapshot["contact_nodes"], length, "contact nodes") if "contact_nodes" in snapshot else arcs
+    # A legacy stress grid cannot establish where clearance was measured.
+    nodes = _array(snapshot.get("contact_nodes"), length, "contact nodes")
     if nodes[0] < 0 or any(b <= a for a, b in zip(nodes, nodes[1:])):
         raise ValueError("contact nodes must be nonnegative and strictly increasing")
     if any(arc not in nodes for arc in touchdown_arcs):

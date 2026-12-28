@@ -113,7 +113,15 @@ systems are rejected. The adapter boundary also supports explicit N, N.m, Pa,
 MPa, mm and radians, with dimensional conversions tested independently. The three strength
 range graphs must share a grid. The adapter checks the equivalent and signed
 stress identifiers and their kPa units against native variable metadata.
-Clearance is sampled on the separate line node grid. The touchdown zone
+Clearance is sampled at line nodes. Every static or dynamic adapter snapshot
+must supply `contact_nodes`, the nonempty, strictly increasing sequence of
+finite, nonnegative node coordinates in the snapshot length unit. Supply
+these coordinates even when they coincide with the stress grid (`arc_length`).
+The exporter rejects snapshots without them before writing any results.
+Re-extract with an adapter that reads line nodes if the original adapter
+sampled clearance at stress stations.
+
+The touchdown zone
 includes the stress stations swept by contact and both neighbours wherever
 a bound falls between stations. An exact grid match needs only that station
 at the bound. No stress interpolation is used.
