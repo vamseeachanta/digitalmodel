@@ -354,6 +354,8 @@ textarea {{ width:100%; box-sizing:border-box; }} button {{ padding:.6rem; }}
 <p>t: metric tonne; ft: foot; m: metre; BSEE: Bureau of Safety and Environmental Enforcement; SHA-256: content digest algorithm. PASS and FAIL are software predicate outcomes. NOT_EVALUATED identifies a missing qualification basis.</p>
 <label for="notes">Review notes</label><textarea id="notes" rows="5" placeholder="Enter engineering review comments"></textarea>
 <button id="save-notes" type="button">Download review notes</button><p id="save-status" aria-live="polite">Notes remain in this page until a download is requested.</p>
+<h3>Continual improvement</h3>
+<p>Validate the illustrative construction fatigue budget against project-specific fatigue assessments.</p>
 </main><script>
 document.getElementById('save-notes').addEventListener('click', () => {{
   const blob = new Blob([document.getElementById('notes').value], {{type:'text/plain'}});
@@ -407,6 +409,10 @@ The independent hand checks are in
 The rebuild, payload, display and digest checks are in
 `tests/reporting/test_offshore_resilience_module_report.py`.
 Passing arithmetic cases do not establish operational approval.
+
+## Continual improvement
+
+Validate the illustrative construction fatigue budget against project-specific fatigue assessments.
 """
 
 

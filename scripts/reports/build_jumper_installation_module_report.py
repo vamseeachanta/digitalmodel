@@ -27,13 +27,14 @@ CHANGES = [{
     ),
 }, {
     "revision": "B", "date": "2026-12-27",
-    "change": "Bending requires finite positive mass per metre and gravity. Rigging contributes to hook load only. The splash calculation rejects negative lowering speeds.",
+    "change": "Bending requires finite positive mass per metre and gravity. Rigging cannot substitute for jumper mass. The splash calculation rejects negative lowering speeds.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "calculations.py")
 ] + [
     "src/digitalmodel/lifting_lug/code_checks.py",
     "src/digitalmodel/common/limits.py",
+    "src/digitalmodel/common/validate.py",
     "scripts/reports/build_jumper_installation_module_report.py",
     "tests/reporting/test_jumper_installation_module_report.py",
     "tests/installation/test_review_findings_8000.py",
@@ -291,12 +292,14 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
-<li>[G] <a href="https://physics.nist.gov/cgi-bin/cuu/Value?gn">NIST, standard acceleration of gravity</a>, g = 9.80665 m/s² (exact).</li>
+<li>[G] <a href="https://physics.nist.gov/cuu/Constants/Table/allascii.txt">NIST, standard acceleration of gravity</a>, g = 9.80665 m/s² (exact).</li>
 <li>[S] Module source; digests below.</li>
 <li>[T] The two test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare predicted lift loads and bending stresses with instrumented lifts across a range of spans.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -321,6 +324,10 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_jumper_installation_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare predicted lift loads and bending stresses with instrumented lifts across a range of spans.
 """
 
 

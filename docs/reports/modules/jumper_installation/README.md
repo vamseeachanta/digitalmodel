@@ -17,3 +17,7 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_jumper_installation_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare predicted lift loads and bending stresses with instrumented lifts across a range of spans.

@@ -17,6 +17,7 @@ import numpy as np
 
 from digitalmodel.common.validate import finite_values
 
+from .measured import MeasuredMotion
 from .models import MotionForecast
 from .reconstruct import _vertical_component, time_derivative, vertical_motion_at
 
@@ -35,11 +36,12 @@ class GoverningSeries:
 
 # ----- individual quantities -------------------------------------------------
 
-def vertical_velocity_magnitude(motion: MotionForecast, offset: Offset) -> np.ndarray:
+def vertical_velocity_magnitude(motion: MotionForecast | MeasuredMotion, offset: Offset) -> np.ndarray:
     """Vertical speed at a finite (x, y, z) offset in metres.
 
-    Heave, pitch and roll each need one finite value per increasing time.
-    A single sample suffices only when analytic velocities are supplied.
+    Forecast heave, pitch and roll need one finite value per increasing time.
+    One sample suffices only for analytic velocity. Measured dropouts
+    propagate through differences for the NO-GO check in measured_status.
     """
     offset = finite_values("offset", offset)
     if offset.shape != (3,):
@@ -47,6 +49,8 @@ def vertical_velocity_magnitude(motion: MotionForecast, offset: Offset) -> np.nd
     t = finite_values("time", motion.t)
     if t.ndim != 1 or not t.size or np.any(t[1:] <= t[:-1]):
         raise ValueError("time must be a nonempty strictly increasing vector")
+    if isinstance(motion, MeasuredMotion):
+        return np.abs(time_derivative(t, vertical_motion_at(motion, offset)))
     velocity = getattr(motion, "velocity", None)
     source = motion.dof if velocity is None else velocity
     components = {}
@@ -64,14 +68,17 @@ def vertical_excursion_magnitude(motion: MotionForecast, offset: Offset) -> np.n
     return np.abs(vertical_motion_at(motion, offset))
 
 
-def heave_velocity_magnitude(motion: MotionForecast) -> np.ndarray:
-    """Heave speed from one finite value per strictly increasing time.
+def heave_velocity_magnitude(motion: MotionForecast | MeasuredMotion) -> np.ndarray:
+    """Heave speed from one finite forecast value per strictly increasing time.
 
     Analytic velocity permits one sample. Displacement needs at least two.
+    Measured dropouts propagate through differences for measured_status.
     """
     t = finite_values("time", motion.t)
     if t.ndim != 1 or not t.size or np.any(t[1:] <= t[:-1]):
         raise ValueError("time must be a nonempty strictly increasing vector")
+    if isinstance(motion, MeasuredMotion):
+        return np.abs(time_derivative(t, motion.dof["heave"]))
     velocity = getattr(motion, "velocity", None)
     source = motion.dof if velocity is None else velocity
     heave = finite_values("heave", source.get("heave"))

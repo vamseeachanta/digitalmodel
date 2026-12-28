@@ -224,6 +224,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/reporting/test_motion_forecast_module_report.py",
     "tests/motion_forecast/test_rao_file.py",
     "tests/motion_forecast/test_reconstruct.py",
+    "tests/motion_forecast/test_derived.py",
     "tests/motion_forecast/test_decision.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
@@ -957,7 +958,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>top_tension</code> (section 5.10, revision M), <code>irf</code> (section 5.11, revision N) and <code>cummins</code> (section 5.12, revision O) are worked by hand; <code>workflow</code> is left to a follow-up report. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>top_tension</code> (section 5.10, revision M), <code>irf</code> (section 5.11, revision N) and <code>cummins</code> (section 5.12, revision O) are worked by hand; <code>workflow</code> is covered in section 5.13. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -1030,7 +1031,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F2, open.</b> The <code>criteria_defaults.yml</code> thresholds are called indicative in the file itself; the basis strings name DNV-ST-N001, DNV-RP-N103, DNV-ST-0358 and CAP 437 with no edition or clause. The thresholds are not established as code values; no edition or clause has been verified here [S].</li>
 <li><b>F3, open.</b> <code>Criterion.alpha</code> is loaded (0.85 for the crane lift) but <code>rolling_decision</code> never applies it, so the forecast is compared with the full limit. Whether alpha should reduce the limit, as <code>subsea.rov.seastate_limits</code> does with alpha x limit, is a method decision [S].</li>
 <li><b>F4, fixed.</b> The YAML loader now rejects booleans, text and non-finite numbers in thresholds, offsets and alpha [S, T].</li>
-<li><b>F5, fixed.</b> One harmonic sample gives both displacement and velocity. Sample-only velocity requires at least two strictly increasing times. Both paths reject unordered or repeated times and require one finite value per governing component at each time [S, T].</li>
+<li><b>F5, fixed.</b> One harmonic sample gives both displacement and velocity. Sample-only velocity requires at least two strictly increasing times. Both forecast paths reject unordered or repeated times and require one finite value per governing component at each time. Measured dropouts propagate to the measured status check [S, T].</li>
 <li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; the sign matters for nonzero phase. The fixture assumes a phase lead in degrees relative to a crest. Check the source file conventions before applying this assumption to an OrcaFlex export [S].</li>
 <li><b>F7, fixed (revision F).</b> A half-symmetric RAO (0-180 deg) was not mirrored for headings strictly between 180 and 360 deg, and those queries raised. <code>GridRAO(..., mirror_xz=True)</code> now mirrors it by the xz-plane sign rule of section 5.5; without the option the queries still raise [S, T].</li>
 <li><b>F8, fixed.</b> The harmonic derivative gives {data['crane_tip_velocity_at_t0_ms']:.5f} m/s at t = 0. At amplitude 0.65 m with 1 s spacing it gives 0.50310 m/s at 2 s, above the limit of 0.50 m/s. The central difference gave 0.47064 m/s. Peaks between samples may still be missed [H, S, T].</li>
@@ -1068,6 +1069,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare sampled crossing times with higher-rate measurements to quantify missed peaks.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -1080,7 +1083,7 @@ The [module report](index.html) reviews the core of `{PACKAGE}`
 criteria and the rolling decision). It works one synthetic wave component by
 hand through a two-period RAO test file to the crane-tip vertical velocity and
 the go/no-go lead times, and sweeps the wave amplitude. It covers grid bounds,
-finite criteria and harmonic derivatives. Three limitations remain open.
+finite criteria and harmonic derivatives. Section 8 lists the unresolved limitations.
 
 Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
 carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed
@@ -1159,6 +1162,10 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_motion_forecast_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare sampled crossing times with higher-rate measurements to quantify missed peaks.
 """
 
 
