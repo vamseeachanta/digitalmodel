@@ -108,6 +108,15 @@ def test_project_geometry_property(tmp_path, attribute):
     assert layer.data["geometry"].iloc[0] == attribute
 
 
+def test_project_dataframe_geometry_text(tmp_path):
+    data = pd.DataFrame({"longitude": [-90.0], "latitude": [28.0], "geometry": ["survey A"]})
+    project = QGISExporter.write_project(FeatureLayer(data, "wells"), tmp_path / "points.qgs")
+    path, table = ET.parse(project).findtext(".//datasource").split("|layername=")
+    saved = gpd.read_file(project.parent / path, layer=table)
+    assert saved.geometry.tolist() == [Point(-90, 28)]
+    assert saved["property_geometry"].tolist() == ["survey A"]
+
+
 def test_project_empty_geometry_property(tmp_path):
     layer = wells(geometry=[None, None]).filter(pd.Series([False, False]))
     project = QGISExporter.write_project(layer, tmp_path / "empty.qgs")
@@ -280,15 +289,21 @@ def test_dropout(export, tmp_path):
         export(wells(timestamp=["2025-01-01", None]), tmp_path / "out")
 
 
-def test_mixed_timestamp_precision(tmp_path):
-    layer = wells(timestamp=["2026-01-01", "2026-01-02T06:30:00"],
+@pytest.mark.parametrize("reverse", [False, True])
+def test_mixed_timestamp_precision(tmp_path, reverse):
+    timestamps = ["2026-01-01", "2026-01-02T06:30:00"]
+    layer = wells(timestamp=timestamps[::-1] if reverse else timestamps,
                   longitude=np.array([-90, -89], dtype=np.int32))
     kml = TemporalExporter.export_temporal_kml(layer, tmp_path / "events.kml")
     times = ["2026-01-01T00:00:00", "2026-01-02T06:30:00"]
-    assert [node.text for node in ET.parse(kml).iterfind(".//{*}when")] == times
+    expected = times[::-1] if reverse else times
+    assert [node.text for node in ET.parse(kml).iterfind(".//{*}when")] == expected
     path = TemporalExporter.export_animated_geojson(layer, tmp_path / "events.json")
     features = json.loads(path.read_text())["frames"][0]["features"]["features"]
-    assert [feature["properties"]["timestamp"] for feature in features] == times
+    # Grouping can sort the features by time. Each time must stay with its well.
+    assert {f["properties"]["well_name"]: f["properties"]["timestamp"] for f in features} == {
+        "A": expected[0], "B": expected[1],
+    }
 
 
 def test_mixed_temporal_layer_precision():
