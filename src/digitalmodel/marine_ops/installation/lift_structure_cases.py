@@ -14,7 +14,9 @@ catalogue row equal to its extraction.
 
 Spar-buoy rows carry lumped equivalents derived from the cylinder stack:
 - displaced volume: sum of pi/4 (OD^2 - ID^2) L, the cylinder walls and caps;
-- centre of volume: volume-weighted along the stack axis from the stack base;
+- centre of volume: volume-weighted along the stack axis, the cylinders
+  listed top first, as in OrcaFlex (the last one listed sits at the stack
+  base), so the F07 top cap is at the top;
 - drag: normal area sum of OD L (the example sets
   ``NormalDragAreaCalculatedFromGeometry``), axial area sum of
   ``CylinderAxialDragArea``, each Cd area-weighted, so 0.5 rho Cd A v|v| on an
@@ -85,6 +87,7 @@ import json
 import math
 import os
 import re
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -126,6 +129,18 @@ class _SourceLoader(yaml.SafeLoader):
     (or ``float``) refuses it.
     """
 
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict:
+        """Preserve the distinction between OrcaFlex's ~ scale and a missing number."""
+        data = super().construct_mapping(node, deep=deep)
+        field = "HorizontalCurrentFactor"
+        if data.get(field, 1.0) is None:
+            for key, value in reversed(node.value):
+                if key.value == field:
+                    if value.value == "~":
+                        data[field] = 1.0
+                    break
+        return data
+
 
 def _int_or_time_text(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> Any:
     if ":" in node.value:
@@ -156,8 +171,13 @@ def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
     raise ValueError(f"no buoy named {name!r} in the example")
 
 
-def _floats(values: Iterable[Any]) -> list[float]:
-    return [float(v) for v in values]
+def _floats(buoy: dict[str, Any], key: str, *, nonnegative: bool = False) -> list[float]:
+    """Three finite buoy components, non-negative for areas, inertia and coefficients."""
+    check = validate.non_negative_values if nonnegative else validate.finite_values
+    values = check(key, _yaml_numbers(buoy[key]))
+    if values.shape != (3,):
+        raise ValueError(f"{key} must hold three values")
+    return values.tolist()
 
 
 # PyYAML (YAML 1.1) reads a number in exponent form without a decimal point
@@ -183,70 +203,148 @@ def _yaml_numbers(values: Any) -> Any:
 
 
 def _sea_state(wave: dict[str, Any]) -> dict[str, Any]:
+    """Read one train with a finite direction and positive periods.
+
+    Dean height and component amplitudes are non-negative. JONSWAP Hs, Tz
+    and gamma are positive. Component rows include a finite phase lag.
+    """
     kind = wave["WaveType"]
+    direction = validate.finite("WaveDirection", _yaml_number(wave["WaveDirection"]))
     if kind == "Dean stream":
-        return {"type": "dean_stream", "height_m": float(wave["WaveHeight"]),
-                "period_s": float(wave["WavePeriod"]),
-                "direction_deg": float(wave["WaveDirection"])}
+        return {"type": "dean_stream", "direction_deg": direction,
+                "height_m": validate.non_negative("WaveHeight", _yaml_number(wave["WaveHeight"])),
+                "period_s": validate.positive("WavePeriod", _yaml_number(wave["WavePeriod"]))}
     if kind == "JONSWAP" and wave.get("WaveJONSWAPParameters") == "Partially specified":
-        return {"type": "jonswap", "hs_m": float(wave["WaveHs"]), "tz_s": float(wave["WaveTz"]),
-                "gamma": float(wave["WaveGamma"]), "direction_deg": float(wave["WaveDirection"])}
+        return {"type": "jonswap", "direction_deg": direction,
+                "hs_m": validate.positive("WaveHs", _yaml_number(wave["WaveHs"])),
+                "tz_s": validate.positive("WaveTz", _yaml_number(wave["WaveTz"])),
+                "gamma": validate.positive("WaveGamma", _yaml_number(wave["WaveGamma"]))}
+    if kind == "User specified components":
+        rows = wave["WaveUserSpecifiedComponentPeriod, WaveUserSpecifiedComponentAmplitude, "
+                    "WaveUserSpecifiedComponentPhaseLag"]
+        components = validate.finite_values("wave components", [_yaml_numbers(row) for row in rows])
+        if (components.ndim != 2 or not len(components) or components.shape[1] != 3
+                or (components[:, 0] <= 0).any() or (components[:, 1] < 0).any()):
+            raise ValueError("wave components need a positive period, non-negative amplitude and finite phase lag")
+        return {"type": "user_specified_components", "component_count": len(components),
+                "direction_deg": direction}
     raise ValueError(f"wave type {kind!r} is not supported")
 
 
-def _sea_state_or_components(wave: dict[str, Any]) -> dict[str, Any]:
-    if wave["WaveType"] == "User specified components":
-        components = wave["WaveUserSpecifiedComponentPeriod, WaveUserSpecifiedComponentAmplitude, "
-                          "WaveUserSpecifiedComponentPhaseLag"]
-        return {"type": "user_specified_components", "component_count": len(components),
-                "direction_deg": float(wave["WaveDirection"])}
-    return _sea_state(wave)
-
-
 def _water_depth(env: dict[str, Any]) -> float:
-    if "WaterDepth" in env:
-        return float(env["WaterDepth"])
-    if float(env.get("SeabedSlope", 0)) != 0.0:
+    """Water depth of a flat, level seabed, m.
+
+    Accepted domain, each value checked with ``digitalmodel.common.validate``
+    after exponent text such as ``'5e2'`` is read as a number: ``WaterDepth``
+    or else ``SeabedOriginDepth`` a finite real > 0 (``validate.positive``);
+    ``SeabedSlope``, when present, a finite real (``validate.finite``) equal
+    to 0 on either depth branch. Python and NumPy integers and floats are accepted. Booleans, NumPy
+    booleans, masked entries, NaN, infinity, None, complex, ``timedelta``,
+    ``datetime``, ``np.timedelta64``, ``np.datetime64`` and other text are
+    refused with ``TypeError`` or ``ValueError``; a missing depth key raises
+    ``KeyError``.
+    """
+    # The slope is checked before the depth key is chosen, so a sloped or
+    # malformed seabed is refused on the WaterDepth branch too.
+    if "SeabedSlope" in env and validate.finite("SeabedSlope", _yaml_number(env["SeabedSlope"])) != 0.0:
         raise ValueError("extract_row reads level seabeds only")
-    return float(env["SeabedOriginDepth"])
+    if "WaterDepth" in env:
+        return validate.positive("WaterDepth", _yaml_number(env["WaterDepth"]))
+    return validate.positive("SeabedOriginDepth", _yaml_number(env["SeabedOriginDepth"]))
+
+
+def _coefficient_pair(name: str, values: Any) -> list[float]:
+    """Two finite non-negative coefficients (normal, axial) of one spar cylinder."""
+    if not isinstance(values, (list, tuple)) or len(values) != 2:
+        raise ValueError(f"{name} must be a list of two values (normal, axial), got {values!r}")
+    return [float(v) for v in validate.non_negative_values(name, [_yaml_number(v) for v in values])]
 
 
 def _spar_fields(buoy: dict[str, Any]) -> dict[str, Any]:
+    """Cylinder list and lumped equivalents of an OrcaFlex spar buoy (module docstring).
+
+    OrcaFlex lists spar cylinders top first: the first cylinder listed is at
+    the top of the stack and the last sits at ``StackBaseCentre``. The
+    returned ``cylinders`` keep that source order (listed top first, as in
+    OrcaFlex); the centre of volume is summed from the stack base upward,
+    over the cylinders in reverse order.
+
+    Accepted domain, each value checked with ``digitalmodel.common.validate``
+    after exponent text such as ``'1e-6'`` is read as a number:
+    ``StackBaseCentre`` three finite reals with x = y = 0
+    (``validate.finite_values``); ``Cylinders`` a non-empty list of mappings,
+    each with ``CylinderOuterDiameter`` and ``CylinderLength`` finite and > 0
+    (``validate.positive``), ``CylinderInnerDiameter`` in [0, OD]
+    (``validate.in_range``), ``CylinderAxialDragArea``,
+    ``CylinderSlamForceDataEntry`` and ``CylinderSlamForceDataExit`` finite
+    and >= 0 (``validate.non_negative``), and ``DragForceCoefficient`` and
+    ``AddedMassForceCoefficient`` two finite values >= 0
+    (``validate.non_negative_values``); the total displaced volume must be
+    > 0. Python and NumPy integers and floats are accepted. Booleans, NumPy
+    booleans, masked entries, NaN, infinity, None, complex, ``timedelta``,
+    ``datetime``, ``np.timedelta64``, ``np.datetime64`` and other text are
+    refused with ``TypeError`` or ``ValueError`` naming the cylinder (number
+    from 1, as listed) and field. When the total axial drag area is 0 the
+    axial Cd is returned as 0 (no axial drag).
+    """
     if buoy.get("NormalDragAreaCalculatedFromGeometry") not in (True, "Yes"):
         raise ValueError("extract_row reads spar buoys with normal drag area from geometry only")
-    if any(float(v) != 0.0 for v in buoy["StackBaseCentre"][:2]):
+    base = buoy.get("StackBaseCentre")
+    if not isinstance(base, (list, tuple)) or len(base) != 3:
+        raise ValueError(f"StackBaseCentre must be three values, got {base!r}")
+    base_x, base_y, base_z = (float(v) for v in validate.finite_values(
+        "StackBaseCentre", [_yaml_number(v) for v in base]))
+    if base_x != 0.0 or base_y != 0.0:
         raise ValueError("extract_row reads spar buoys with the stack on the local z axis only")
+    listed = buoy.get("Cylinders")
+    if not isinstance(listed, (list, tuple)) or not listed:
+        raise ValueError(f"a spar buoy needs a non-empty Cylinders list, got {listed!r}")
     cylinders = []
-    volume = moment = normal_area = axial_area = normal_cd_area = axial_cd_area = 0.0
-    z = float(buoy["StackBaseCentre"][2])
-    # Orcina Buoy Discretisation p. 2 lists the top cylinder first.
-    for cyl in reversed(buoy["Cylinders"]):
-        od, inner, length = (float(cyl[k]) for k in (
-            "CylinderOuterDiameter", "CylinderInnerDiameter", "CylinderLength"))
-        cd = _floats(cyl["DragForceCoefficient"])
-        axial = float(cyl["CylinderAxialDragArea"])
+    for number, cyl in enumerate(listed, start=1):
+        label = f"cylinder {number}"
+        if not isinstance(cyl, dict):
+            raise TypeError(f"{label} must be a mapping, got {cyl!r}")
+        od = validate.positive(f"{label} CylinderOuterDiameter", _yaml_number(cyl["CylinderOuterDiameter"]))
+        inner = validate.in_range(f"{label} CylinderInnerDiameter",
+                                  _yaml_number(cyl["CylinderInnerDiameter"]), 0.0, od)
+        length = validate.positive(f"{label} CylinderLength", _yaml_number(cyl["CylinderLength"]))
+        axial = validate.non_negative(f"{label} CylinderAxialDragArea", _yaml_number(cyl["CylinderAxialDragArea"]))
         cylinders.append({"outer_diameter_m": od, "inner_diameter_m": inner, "length_m": length,
-                          "axial_drag_area_m2": axial, "drag_coefficient": cd,
-                          "added_mass_coefficient": _floats(cyl["AddedMassForceCoefficient"]),
-                          "slam_coefficient_entry": float(cyl["CylinderSlamForceDataEntry"]),
-                          "slam_coefficient_exit": float(cyl["CylinderSlamForceDataExit"])})
-        part = math.pi / 4.0 * (od**2 - inner**2) * length
-        volume += part
-        moment += part * (z + length / 2.0)
-        z += length
+                          "axial_drag_area_m2": axial,
+                          "drag_coefficient": _coefficient_pair(f"{label} DragForceCoefficient",
+                                                                cyl["DragForceCoefficient"]),
+                          "added_mass_coefficient": _coefficient_pair(
+                              f"{label} AddedMassForceCoefficient", cyl["AddedMassForceCoefficient"]),
+                          **{f"slam_coefficient_{end}": validate.non_negative(
+                              f"{label} CylinderSlamForceData{end.title()}",
+                              _yaml_number(cyl[f"CylinderSlamForceData{end.title()}"]))
+                             for end in ("entry", "exit")}})
+    volume = moment = normal_area = axial_area = normal_cd_area = axial_cd_area = 0.0
+    for cyl in cylinders:
+        od, length, cd = cyl["outer_diameter_m"], cyl["length_m"], cyl["drag_coefficient"]
+        volume += math.pi / 4.0 * (od**2 - cyl["inner_diameter_m"]**2) * length
         normal_area += od * length
         normal_cd_area += cd[0] * od * length
-        axial_area += axial
-        axial_cd_area += cd[1] * axial
+        axial_area += cyl["axial_drag_area_m2"]
+        axial_cd_area += cd[1] * cyl["axial_drag_area_m2"]
+    # Listed top first: walk the stack from its base, the last cylinder listed.
+    z = base_z
+    for cyl in reversed(cylinders):
+        od, inner, length = cyl["outer_diameter_m"], cyl["inner_diameter_m"], cyl["length_m"]
+        moment += math.pi / 4.0 * (od**2 - inner**2) * length * (z + length / 2.0)
+        z += length
+    if volume <= 0.0:
+        raise ValueError("a spar buoy's displaced volume must be positive (every cylinder has ID = OD)")
+    normal_cd = normal_cd_area / normal_area
     return {
         "displaced_volume_m3": volume,
-        "height_m": z - float(buoy["StackBaseCentre"][2]),
+        "height_m": z - base_z,
         "centre_of_volume_m": [0.0, 0.0, moment / volume],
         "drag_area_m2": [normal_area, normal_area, axial_area],
-        "drag_coefficient": [normal_cd_area / normal_area, normal_cd_area / normal_area,
-                             axial_cd_area / axial_area if axial_area else 0.0],
+        "drag_coefficient": [normal_cd, normal_cd,
+                             axial_cd_area / axial_area if axial_area > 0.0 else 0.0],
         "added_mass_coefficient": None,
-        "cylinders": cylinders[::-1],
+        "cylinders": cylinders,
     }
 
 
@@ -267,6 +365,19 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     The lumped buoys connected to the structure, other than the slam buoy,
     are returned in ``child_buoys`` (F07: trapped water, top-cap axial added
     mass), te converted to kg; the key is absent when there are none.
+
+    The source directory must contain a flat-seabed SI model with one
+    supported wave train. Water density and buoy height must be positive.
+    Mass, volume, inertias, drag areas, drag and added mass coefficients
+    must be non-negative. All numeric fields read are finite real values.
+    Positions, attitudes, inertias and diagonal coefficients have three axes.
+
+    Current speed and horizontal factor are finite and non-negative. An
+    omitted factor or the source YAML default (~) means 1. Reference direction
+    and rotation are finite degrees. The interpolated profile must contain
+    one or more finite (depth, factor, rotation) rows with unit factors and
+    constant rotation. Multiply speed by the horizontal factor and add the
+    rotation to the reference direction.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
@@ -280,12 +391,12 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     if buoy["BuoyType"] == "Spar buoy":
         shape = _spar_fields(buoy)
     elif buoy["BuoyType"] == "Lumped buoy" and buoy["LumpedBuoyAddedMassMethod"] == "Diagonal values":
-        shape = {"displaced_volume_m3": float(buoy["Volume"]),
-                 "height_m": float(buoy["Height"]),
-                 "centre_of_volume_m": _floats(buoy["CentreOfVolume"]),
-                 "drag_area_m2": _floats(buoy["DragArea"]),
-                 "drag_coefficient": _floats(buoy["DragForceCoefficient"]),
-                 "added_mass_coefficient": _floats(buoy["AddedMassCoefficient"])}
+        shape = {"displaced_volume_m3": validate.non_negative("Volume", _yaml_number(buoy["Volume"])),
+                 "height_m": validate.positive("Height", _yaml_number(buoy["Height"])),
+                 "centre_of_volume_m": _floats(buoy, "CentreOfVolume"),
+                 "drag_area_m2": _floats(buoy, "DragArea", nonnegative=True),
+                 "drag_coefficient": _floats(buoy, "DragForceCoefficient", nonnegative=True),
+                 "added_mass_coefficient": _floats(buoy, "AddedMassCoefficient", nonnegative=True)}
     else:
         raise ValueError("extract_row reads spar buoys and lumped buoys with diagonal added mass only")
     slam_area = slam_entry = slam_exit = None
@@ -299,20 +410,28 @@ def extract_row(source_dir: str | Path, buoy_name: str,
                         "LumpedBuoySlamForceDataExit"))
     if len(env["WaveTrains"]) != 1:
         raise ValueError("extract_row reads one wave train only")
-    profile = env["CurrentDepth, CurrentFactor, CurrentRotation"]
-    rotations = {validate.finite("CurrentRotation", _yaml_number(rot)) for _, _, rot in profile}
-    if (env.get("VerticalCurrentVariationMethod") != "Interpolated" or len(rotations) != 1
-            or any(float(factor) != 1.0 for _, factor, _ in profile)):
+    profile = validate.finite_values("current profile", [
+        _yaml_numbers(point) for point in env["CurrentDepth, CurrentFactor, CurrentRotation"]
+    ])
+    if profile.ndim != 2 or not len(profile) or profile.shape[1] != 3:
+        raise ValueError("each current profile row needs depth, factor and rotation")
+    if (env.get("VerticalCurrentVariationMethod") != "Interpolated"
+            or (profile[:, 1] != 1.0).any() or (profile[:, 2] != profile[0, 2]).any()):
         raise ValueError("extract_row reads uniform current profiles only")
+    rotation = profile[0, 2].item()
+    speed = validate.non_negative("RefCurrentSpeed", _yaml_number(env["RefCurrentSpeed"]))
+    horizontal = env.get("HorizontalCurrentFactor", 1.0)
+    scale = validate.non_negative("HorizontalCurrentFactor", _yaml_number(horizontal))
+    direction = validate.finite("RefCurrentDirection", _yaml_number(env["RefCurrentDirection"]))
     row = {
         "water_depth_m": _water_depth(env),
         "mass_kg": validate.non_negative("Mass", _yaml_number(buoy["Mass"])) * 1000.0,
         "displaced_volume_m3": shape["displaced_volume_m3"],
         "height_m": shape["height_m"],
-        "centre_of_mass_m": _floats(buoy["CentreOfMass"]),
+        "centre_of_mass_m": _floats(buoy, "CentreOfMass"),
         "centre_of_volume_m": shape["centre_of_volume_m"],
-        "moments_of_inertia_kg_m2": [float(v) * 1000.0 for v in buoy["MomentsOfInertia"]],
-        "initial_attitude_deg": _floats(buoy["InitialAttitude"]),
+        "moments_of_inertia_kg_m2": [v * 1000.0 for v in _floats(buoy, "MomentsOfInertia", nonnegative=True)],
+        "initial_attitude_deg": _floats(buoy, "InitialAttitude"),
         "drag_area_m2": shape["drag_area_m2"],
         "drag_coefficient": shape["drag_coefficient"],
         "added_mass_coefficient": shape["added_mass_coefficient"],
@@ -320,10 +439,10 @@ def extract_row(source_dir: str | Path, buoy_name: str,
         "slam_coefficient_entry": slam_entry,
         "slam_coefficient_exit": slam_exit,
         "source_environment": {
-            "water_density_kg_m3": float(env["Density"]) * 1000.0,
-            "sea_state": _sea_state_or_components(env["WaveTrains"][0]),
-            "current": {"profile": "uniform", "speed_m_s": float(env["RefCurrentSpeed"]),
-                        "direction_deg": float(env["RefCurrentDirection"]) + rotations.pop()},
+            "water_density_kg_m3": validate.positive("Density", _yaml_number(env["Density"])) * 1000.0,
+            "sea_state": _sea_state(env["WaveTrains"][0]),
+            "current": {"profile": "uniform", "speed_m_s": speed * scale,
+                        "direction_deg": direction + rotation},
         },
     }
     if "cylinders" in shape:
@@ -342,17 +461,21 @@ def _child_buoy(buoy: dict[str, Any], rho: float) -> dict[str, Any]:
     the parent, height, mass, volume, diagonal hydrodynamic mass, added mass
     and fluid acceleration force coefficients, drag and slam area. How
     OrcaFlex scales them with the child's immersion is not restated here.
+    Density and height are positive. Mass, volume, areas, drag and added mass
+    are non-negative. Vectors have three finite components. Only hydrodynamic
+    mass and fluid acceleration coefficients allow per-axis YAML defaults.
     """
     if buoy["BuoyType"] != "Lumped buoy" or buoy["LumpedBuoyAddedMassMethod"] != "Diagonal values":
         raise ValueError("extract_row reads lumped child buoys with diagonal added mass only")
+    rho = validate.positive("rho", rho)
     masses = _hydro_axes(buoy, "HydrodynamicMass", default=None, nonnegative=True)
-    ca = _hydro_axes(buoy, "AddedMassCoefficient")
+    ca = _floats(buoy, "AddedMassCoefficient", nonnegative=True)
     cm = _hydro_axes(buoy, "FluidAccelerationForceCoefficient", default=None)
     volume = validate.non_negative("Volume", _yaml_number(buoy["Volume"]))
     return {
         "name": buoy["Name"],
-        "position_on_parent_m": _floats(buoy["InitialPosition"]),
-        "height_m": float(buoy["Height"]),
+        "position_on_parent_m": _floats(buoy, "InitialPosition"),
+        "height_m": validate.positive("Height", _yaml_number(buoy["Height"])),
         "mass_kg": validate.non_negative("Mass", _yaml_number(buoy["Mass"])) * 1000.0,
         "volume_m3": volume,
         "hydrodynamic_mass_kg": [rho * volume if v is None else v * 1000.0 for v in masses],
@@ -360,9 +483,9 @@ def _child_buoy(buoy: dict[str, Any], rho: float) -> dict[str, Any]:
         "fluid_acceleration_force_coefficient": [
             1.0 + c if v is None else v for c, v in zip(ca, cm)
         ],
-        "drag_area_m2": _floats(buoy["DragArea"]),
-        "drag_coefficient": _floats(buoy["DragForceCoefficient"]),
-        "slam_area_m2": float(buoy["LumpedBuoySlamArea"]),
+        "drag_area_m2": _floats(buoy, "DragArea", nonnegative=True),
+        "drag_coefficient": _floats(buoy, "DragForceCoefficient", nonnegative=True),
+        "slam_area_m2": validate.non_negative("LumpedBuoySlamArea", _yaml_number(buoy["LumpedBuoySlamArea"])),
     }
 
 
@@ -2255,7 +2378,7 @@ def _depths(values: Iterable[float]) -> list[float]:
 
 def _sea(sea_state: dict[str, Any], row: dict[str, Any]) -> tuple[dict[str, Any], str]:
     if sea_state["name"] == "source":
-        return dict(row["source_environment"]["sea_state"]), "cited: row source environment"
+        return row["source_environment"]["sea_state"], f"{row['status']}: row source environment"
     if sea_state.get("type") != "jonswap":
         raise ValueError("parametric sea states are JONSWAP with hs_m and tp_s")
     hs, tp = (validate.positive(f"sea state {sea_state['name']!r} {key}", sea_state.get(key))
@@ -2349,20 +2472,20 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                                          else "not established: the source attaches no "
                                               "separate slam buoy to the structure"
                                          for end in ("entry", "exit")},
-                                      "cylinders": [dict(c) for c in row.get("cylinders", [])],
-                                      "child_buoys": json.loads(json.dumps(row.get("child_buoys", []))),
+                                      "cylinders": deepcopy(row.get("cylinders", [])),
+                                      "child_buoys": deepcopy(row.get("child_buoys", [])),
                                       "axes": "structure local"},
                     "environment": {"water_depth_m": row["water_depth_m"],
                                     "water_density_kg_m3": env["water_density_kg_m3"],
-                                    "sea_state": sea, "sea_state_source": sea_source,
-                                    "current": dict(env["current"]),
-                                    "current_source": "cited: row source environment"},
+                                    "sea_state": deepcopy(sea), "sea_state_source": sea_source,
+                                    "current": deepcopy(env["current"]),
+                                    "current_source": f"{row['status']}: row source environment"},
                     "soil": "not included: lowering only, no landing",
                     "load_case": {"type": "lowering", "sea_state": sea_state["name"],
                                   "depth_m": depth, "depth_source": "parametric input"},
-                    "hand_checks": checks,
-                    "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
-                                "source_dir": row["source_dir"], "buoy_name": row["buoy_name"],
-                                "gaps": list(row["gaps"])},
+                    "hand_checks": deepcopy(checks),
+                    "sources": {"row_id": row["id"], "status": row["status"],
+                                "citation_id": row["citation_id"], "source_dir": row["source_dir"],
+                                "buoy_name": row["buoy_name"], "gaps": list(row["gaps"])},
                 })
     return cases
