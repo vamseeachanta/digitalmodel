@@ -9,8 +9,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-
+from digitalmodel.common import validate
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.marine_ops.artificial_lift.dynacard.card_generators import (
     get_generator,
@@ -93,20 +92,62 @@ def load_and_map_well(
     well: dict[str, Any],
     defaults: dict[str, Any] | None = None,
 ) -> DynacardAnalysisContext:
-    """Map an inline field-health well definition to dynacard context."""
+    """Map an inline well and optional field defaults to a dynacard context.
+
+    Speed is a positive finite number of strokes per minute. The two names
+    must agree within a well. Either one overrides the field default.
+    Use finite real measurements, positive pump diameter (in), nonnegative
+    depth (ft), stroke length (in) and rates, runtime in [0, 24] h, water
+    cut in [0, 100] % and pump efficiency as a fraction in [0, 1].
+    A measured card has paired finite position and load samples.
+    """
+    if not isinstance(well, dict) or (defaults is not None and not isinstance(defaults, dict)):
+        raise ValueError("well and well defaults must be dictionaries")
     well_cfg = _merge_well(defaults or {}, well)
-    spm = well_cfg.get("spm", 10.0)
+    sections = ("pump", "input_params", "well_test", "surface_unit")
+    for section in sections:
+        if not isinstance(well_cfg.get(section, {}), dict):
+            raise ValueError(f"{section} must be a dictionary")
+
+    # Look up aliases at the same level before considering field defaults.
+    try:
+        for source in (well, defaults or {}):
+            operating = source.get("input_params", {})
+            speeds = {
+                validate.positive(key, block[key])
+                for block, key in ((source, "spm"), (operating, "strokes_per_minute"))
+                if key in block
+            }
+            if len(speeds) > 1:
+                raise ValueError("spm and input_params.strokes_per_minute must agree")
+            if speeds:
+                spm = speeds.pop()
+                break
+        else:
+            spm = 10.0
+
+        for section in sections:
+            for key, value in well_cfg.get(section, {}).items():
+                if key in ("strokes_per_minute", "test_date", "manufacturer", "unit_type", "geometry"):
+                    continue
+                if key == "runtime":
+                    validate.in_range(key, value, 0, 24)
+                elif key == "water_cut":
+                    validate.in_range(key, value, 0, 100)
+                elif key in ("efficiency", "assumed_pump_efficiency"):
+                    validate.in_range(key, value, 0, 1)
+                elif key == "diameter":
+                    validate.positive(key, value)
+                elif key in ("depth", "stroke_length", "oil_rate", "water_rate", "gas_rate"):
+                    validate.non_negative(key, value)
+                else:
+                    validate.finite(key, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
     params = well_cfg.get("input_params")
-    test = well_cfg.get("well_test")
     if params is not None:
-        params = {"strokes_per_minute": spm, **params}
-    measurements = (spm, *well_cfg["pump"].values(), *(params or {}).values(),
-                    *(test or {}).values())
-    if any(isinstance(value, (bool, np.bool_)) for value in measurements):
-        raise ValueError("well measurements must not be boolean")
-    for inputs in (params, test):
-        if inputs and "runtime" in inputs and not 0 <= inputs["runtime"] <= 24:
-            raise ValueError("runtime must be in [0, 24] hours")
+        params = {**params, "strokes_per_minute": spm}
     card, is_synthetic = _surface_card(well_cfg)
     ctx = DynacardAnalysisContext(
         api14=str(well_cfg["api14"]),
@@ -114,9 +155,9 @@ def load_and_map_well(
         rod_string=_rod_sections(well_cfg),
         pump=PumpProperties(**well_cfg["pump"]),
         surface_unit=SurfaceUnit(**well_cfg.get("surface_unit", {})),
-        spm=float(spm),
+        spm=spm,
         input_params=params,
-        well_test=test,
+        well_test=well_cfg.get("well_test"),
     )
     if is_synthetic:
         # The generators emit DOWNHOLE cards -- they are named for pump
@@ -133,15 +174,23 @@ def load_and_map_well(
 def _surface_card(well_cfg: dict[str, Any]) -> tuple[CardData, bool]:
     """Return the well's card and whether it came from a synthetic generator.
 
-    A supplied ``surface_card`` is already a surface card. A generated one is a
+    A supplied ``surface_card`` has paired finite position and load samples.
+    A generated card takes a mode name and a nonnegative integer seed. It is a
     *downhole* card and the caller must forward-model it before use, so the
     flag is returned rather than inferred later.
     """
     if "surface_card" in well_cfg:
-        return CardData(**well_cfg["surface_card"]), False
+        raw = well_cfg["surface_card"]
+        if not isinstance(raw, dict):
+            raise ValueError("surface_card must be a dictionary")
+        position = validate.finite_values("position", raw.get("position"))
+        load = validate.finite_values("load", raw.get("load"))
+        if position.ndim != 1 or not position.size or position.shape != load.shape:
+            raise ValueError("surface_card requires paired position and load samples")
+        return CardData(**{**raw, "position": position, "load": load}), False
 
     synthetic = well_cfg.get("synthetic_card")
-    if not synthetic:
+    if not isinstance(synthetic, dict) or not synthetic:
         raise ValueError(f"{well_cfg['api14']} requires surface_card or synthetic_card")
 
     mode = str(synthetic["mode"])
@@ -149,17 +198,32 @@ def _surface_card(well_cfg: dict[str, Any]) -> tuple[CardData, bool]:
         generator = get_generator(mode)
     except KeyError as exc:
         raise ValueError(f"Unsupported synthetic_card mode: {mode}") from exc
-    return generator(seed=int(synthetic.get("seed", 0))), True
+    seed = synthetic.get("seed", 0)
+    if not validate.non_negative("seed", seed).is_integer():
+        raise ValueError("seed must be an integer")
+    return generator(seed=int(seed)), True
 
 
 def _rod_sections(well_cfg: dict[str, Any]) -> list[RodSection]:
+    """Map rod records with finite properties and positive diameter (in) and length (ft)."""
     if "rod_string" in well_cfg:
         rod_cfgs = well_cfg["rod_string"]
     elif "rods" in well_cfg:
         rod_cfgs = well_cfg["rods"]
     else:
         rod_cfgs = [well_cfg["rod"]]
-    return [RodSection(**rod_cfg) for rod_cfg in rod_cfgs]
+    sections = []
+    for rod in rod_cfgs:
+        for key, value in rod.items():
+            if key in ("grade", "manufacturer"):
+                continue
+            check = validate.positive if key in ("diameter", "length") else validate.finite
+            try:
+                check(key, value)
+            except TypeError as exc:
+                raise ValueError(str(exc)) from exc
+        sections.append(RodSection(**rod))
+    return sections
 
 
 def _well_row(result: Any, solver_method: str) -> dict[str, Any]:

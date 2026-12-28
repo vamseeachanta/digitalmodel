@@ -276,6 +276,23 @@ from digitalmodel.marine_ops.artificial_lift.dynacard import (
 | `SurfaceUnit` | Pumping unit geometry (K, I, A, C, P dimensions) |
 | `AnalysisResults` | Aggregated output from full workflow |
 
+### Production inputs
+
+Field health accepts either `spm` or `input_params.strokes_per_minute`.
+Supply a positive finite speed. If both names appear on the same well,
+their values must agree. A well's speed overrides either field default.
+With neither speed supplied, field health uses 10 strokes/min.
+
+For a 1.75 in pump, a 100 in stroke, 80% fillage and 12 operating hours,
+6 strokes/min gives 85.680 barrels per day. The swept volume in cubic
+inches is `π × (1.75 / 2)² × 100 × 0.80 × 6 × 60 × 12`. Divide by
+9,702 cubic inches per barrel.
+
+In legacy `WellTestData`, omit unmeasured `OilRate` and `WaterRate` fields.
+With neither rate, `calculate_theoretical_production` uses the configured
+pump efficiency. With either rate, it sums the supplied nonnegative rates
+in barrels per day. Two measured zeros give 0% efficiency.
+
 ## References
 
 - API RP 11L: Recommended Practice for Design Calculations for Sucker Rod Pumping Systems

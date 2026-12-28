@@ -12,6 +12,7 @@ from digitalmodel.marine_ops.artificial_lift import (
 )
 from digitalmodel.marine_ops.artificial_lift.dynacard import calculations as calc
 from digitalmodel.marine_ops.artificial_lift.dynacard.alarm_evidence import AlarmEvidence
+from digitalmodel.marine_ops.artificial_lift.dynacard.data_loader import parse_legacy_json
 from digitalmodel.marine_ops.artificial_lift.dynacard.exceptions import ConfigurationError, ValidationError
 from digitalmodel.marine_ops.artificial_lift.dynacard.models import (
     CardData, DynacardAnalysisContext, PumpFillageAnalysis, WellTestData,
@@ -50,6 +51,111 @@ def test_mapped_runtime(key):
     ctx = field.load_and_map_well({**well(), key: {"runtime": 12}})
     expected = pi * 1.75**2 / 4 * 100 * 10 * 1440 / 9702 * .8 * .5
     assert production(ctx).theoretical_production == pytest.approx(expected)
+
+
+def test_nested_speed_drives_displacement_and_overrides_field_default():
+    data = well()
+    data.pop("spm")
+    data["input_params"] = {"strokes_per_minute": np.int32(6), "runtime": 12}
+    # Area times filled stroke times strokes in the operating period, in bbl.
+    expected = pi * (1.75 / 2)**2 * 80 * (6 * 60 * 12) / 9702
+    for defaults in ({}, {"spm": 10}):
+        ctx = field.load_and_map_well(data, defaults)
+        assert production(ctx).theoretical_production == pytest.approx(expected)
+        assert ctx.spm == ctx.input_params.strokes_per_minute == 6
+
+
+def test_explicit_speeds_must_agree():
+    data = well()
+    data["input_params"] = {"strokes_per_minute": 6}
+    with pytest.raises(ValueError, match="spm.*strokes_per_minute"):
+        field.load_and_map_well(data)
+    data["input_params"]["strokes_per_minute"] = np.int32(10)
+    ctx = field.load_and_map_well(data)
+    assert ctx.spm == ctx.input_params.strokes_per_minute == 10
+
+
+def test_speed_defaults_and_top_level_override():
+    data = well()
+    defaults = {"input_params": {"strokes_per_minute": 6, "runtime": 12}}
+    ctx = field.load_and_map_well(data, defaults)
+    assert ctx.spm == ctx.input_params.strokes_per_minute == 10
+    assert ctx.input_params.runtime == 12
+    data.pop("spm")
+    ctx = field.load_and_map_well(data, defaults)
+    assert ctx.spm == ctx.input_params.strokes_per_minute == 6
+    data["input_params"] = {"runtime": 12}
+    ctx = field.load_and_map_well(data)
+    assert ctx.spm == ctx.input_params.strokes_per_minute == 10
+
+
+INVALID_MEASUREMENTS = (
+    np.nan, np.inf, True, np.bool_(False), np.ma.masked, None, np.timedelta64(1, "D"),
+    np.datetime64("2026-01-01"), 1 + 2j, "bad", "6",
+)
+
+
+@pytest.mark.parametrize("section,key", [
+    ("WellTestData", "OilRate"), ("WellTestData", "WaterRate"),
+    ("WellTestData", "GasRate"), ("WellTestData", "WaterCut"),
+    ("WellTestData", "WellTestRuntime"), ("InputParameters", "StrokesPerMinute"),
+])
+def test_legacy_measurements_before_coercion(section, key):
+    for value in (*INVALID_MEASUREMENTS, -1):
+        with pytest.raises((TypeError, ValueError)):
+            parse_legacy_json({section: {key: value}})
+
+
+def test_legacy_equipment_and_operating_measurements():
+    for record in (
+        {"InputParameters": {"LoadMaxSP": True}},
+        {"equipmentData": {"Rods": [{"Diameter": np.bool_(True)}]}},
+        {"equipmentData": {"SurfaceUnit": {"StrokeLengthSetting": np.nan}}},
+        {"equipmentData": {"RodPumpMotorData": {"Horsepower": False}}},
+        {"equipmentData": {"WellBore": {"WaterGravity": np.ma.masked}}},
+    ):
+        with pytest.raises((TypeError, ValueError)):
+            parse_legacy_json(record)
+
+
+@pytest.mark.parametrize("section,key", [
+    ("", "spm"), ("input_params", "strokes_per_minute"), ("input_params", "runtime"),
+    ("pump", "diameter"), ("pump", "depth"), ("well_test", "oil_rate"),
+    ("well_test", "water_rate"), ("well_test", "water_cut"), ("well_test", "runtime"),
+    ("rod", "diameter"), ("rod", "length"), ("surface_unit", "stroke_length"),
+])
+def test_field_measurements_before_coercion(section, key):
+    data = well()
+    data.pop("spm")
+    target = data.setdefault(section, {}) if section else data
+    for value in (*INVALID_MEASUREMENTS, -1):
+        target[key] = value
+        with pytest.raises(ValueError, match=key):
+            field.load_and_map_well(data)
+
+
+def test_missing_or_masked_load_column():
+    data = well()
+    position = data["surface_card"]["position"]
+    data["surface_card"].pop("load")
+    with pytest.raises(ValueError):
+        field.load_and_map_well(data)
+    with pytest.raises(ValueError):
+        parse_legacy_json({"cardData": {"Position": position}})
+    for load in (np.ma.masked_all(6), [None] * 6, [1000, True, 8000, 8000, 1000, 1000]):
+        data["surface_card"]["load"] = load
+        with pytest.raises((TypeError, ValueError)):
+            field.load_and_map_well(data)
+        with pytest.raises((TypeError, ValueError)):
+            parse_legacy_json({"cardData": {"Position": position, "Load": load}})
+
+
+def test_invalid_synthetic_seed():
+    data = well()
+    data.pop("surface_card")
+    data["synthetic_card"] = {"mode": "NORMAL", "seed": 1.5}
+    with pytest.raises(ValueError, match="seed"):
+        field.load_and_map_well(data)
 
 
 def test_explicit_rod_geometry():
@@ -164,6 +270,24 @@ def test_measured_zero_efficiency():
     ctx = context(well_test=WellTestData(oil_rate=0, water_rate=0))
     assert production(ctx).pump_efficiency == 0
     assert production(context(well_test=WellTestData())).pump_efficiency == 100
+
+
+def test_legacy_missing_rates_preserve_configured_efficiency():
+    record = {
+        "InputParameters": {"StrokesPerMinute": 10, "RunTime": 12},
+        "WellTestData": {"WellTestRuntime": 12},
+    }
+    ctx = parse_legacy_json(record)
+    assert production(ctx).pump_efficiency == 100
+    ctx.pump.efficiency = 0.75
+    assert production(ctx).pump_efficiency == 75
+    assert ctx.well_test.model_dump(exclude_unset=True) == {"runtime": 12}
+
+    record["WellTestData"]["OilRate"] = np.int32(5)
+    oil_only = parse_legacy_json(record)
+    assert oil_only.well_test.model_dump(exclude_unset=True) == {"runtime": 12, "oil_rate": 5}
+    record["WellTestData"].update(OilRate=0, WaterRate=np.int32(0))
+    assert production(parse_legacy_json(record)).pump_efficiency == 0
 
 
 @pytest.mark.parametrize("rate", [-1, np.nan, np.inf])
