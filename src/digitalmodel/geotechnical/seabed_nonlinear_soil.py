@@ -218,8 +218,10 @@ def uplift_resistance_kn_per_m(
     upwards, so 0 <= z <= z0 <= zmax. ``suction_start_penetration_m`` is
     zP=0; ``None`` means suction has not started, which is accepted only
     while the unbounded resistance is not negative. After reversal under
-    suction, A_UL may change sign as Pu-suc approaches zero. Eq (6) needs
-    a positive denominator. Returns the bounded and unbounded resistance,
+    suction, A_UL may become negative as Pu-suc approaches zero. Eq (6)
+    needs a positive denominator. With negative A_UL only the suction-decay
+    bound is established, and only when it governs. At loss of contact
+    (z = 0) the reaction is zero. Returns the bounded and unbounded resistance,
     the bound and whether it governs.
     """
     d, su0, rho = _soil(contact_diameter_m, su_mudline_kpa, su_gradient_kpa_per_m)
@@ -236,14 +238,23 @@ def uplift_resistance_kn_per_m(
     lam = _checked(validate.positive, "lambda_suc", lambda_suc)
     soil = dict(contact_diameter_m=d, su_mudline_kpa=su0, su_gradient_kpa_per_m=rho, a=a, b=b)
     pu_suc = ultimate_suction_resistance_kn_per_m(penetration_m=z, f_suc=f_suc, **soil)
+    if z == 0.0:
+        return {
+            "resistance_kn_per_m": 0.0, "unbounded_kn_per_m": 0.0,
+            "lower_bound_kn_per_m": 0.0, "suction_limited": False,
+            "reference": CYCLIC_REFERENCE,
+        }
     pu_z0 = ultimate_penetration_resistance_kn_per_m(penetration_m=z0, **soil)
+    if pu_z0 == 0.0 or not math.isfinite(pu_z0):
+        raise SeabedSoilModelError("undefined A_UL denominator Pu(z0)")
     span = p0 - pu_suc
     a_ul = span / pu_z0
     dzeta = (z0 - z) * k_max / d
-    if p0 < -f_suc * pu_z0 or a_ul + dzeta <= 0.0:
+    denominator = a_ul + dzeta
+    if p0 < -f_suc * pu_z0 or denominator <= 0.0 or not math.isfinite(denominator):
         raise SeabedSoilModelError(
             "uplift needs a start resistance within the suction limit and a positive Eq (6) denominator")
-    unbounded = p0 - dzeta / (a_ul + dzeta) * span
+    unbounded = p0 - dzeta / denominator * span
     if z_p0 is None:
         if unbounded < 0.0:
             raise SeabedSoilModelError(
@@ -253,6 +264,14 @@ def uplift_resistance_kn_per_m(
     else:
         bound = math.exp(min(0.0, (z - z_p0) / (lam * z_max))) * pu_suc
     limited = unbounded < bound
+    if a_ul < 0.0 and not limited:
+        # A negative A_UL puts H_UL outside 0 to 1, so Eq (5) no longer lies
+        # between P0 and Pu-suc(z). Below the suction-decay bound the bound
+        # governs; above it (past the singularity A_UL + delta_zeta = 0) the
+        # value can reach many times Pu(z) and is not established.
+        raise SeabedSoilModelError(
+            f"uplift resistance not established: A_UL = {a_ul!r} is negative and Eq (5) "
+            f"gives {unbounded!r} kN/m above the suction bound {bound!r} kN/m")
     return {
         "resistance_kn_per_m": bound if limited else unbounded,
         "unbounded_kn_per_m": unbounded,
@@ -436,6 +455,8 @@ def penetration_history_response(
     started is refused, because Eq (14) needs zP=0 and the paper defines it
     only after suction has started (not established). The search for zP=0
     includes the in-contact part of a step that ends out of contact.
+    An uplift step with a negative A_UL whose Eq (5) value lies above the
+    suction-decay bound is refused as not established (see uplift_resistance_kn_per_m).
 
     ``penetrations_m`` is a non-empty array of finite values (negative
     means above the mudline). The soil extra buoyancy, Eq (15), is not
