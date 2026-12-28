@@ -39,6 +39,7 @@ Synthetic check (inputs chosen for arithmetic only)::
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 
 from digitalmodel.common.validate import finite, positive
@@ -125,13 +126,30 @@ def cargoes_per_year(
     return finite("cargoes per year", capacity_mtpa.value * 1e9 / (cargo_m3.value * lng_density_kg_m3.value))
 
 
+# The cited inputs ``run_inputs`` reads, in the order a missing one is reported.
+RUN_INPUT_KEYS = (
+    "capacity_mtpa_per_train", "stream_days", "specific_power_kwh_per_t", "driver_efficiency",
+    "lng_lhv_mj_per_kg", "trains", "tanks", "tank_volume_m3", "lng_density_kg_m3", "cargo_m3",
+)
+
+
 def run_inputs(inputs: dict) -> dict:
     """Evaluate a cited input set (see ``tests/field_development/data/lng_typical_train_inputs.json``).
 
     Each input is ``{"value": number, "source": text}``. ``trains`` and
     ``capacity_mtpa_per_train`` describe the plant; storage and cargoes use the
-    plant total.
+    plant total. A missing input, or one without ``value`` and ``source``,
+    raises ValueError naming it before any work is done.
     """
+    if not isinstance(inputs, Mapping):
+        raise TypeError(f"inputs must be a mapping, got {type(inputs).__name__}")
+    missing = [key for key in RUN_INPUT_KEYS if key not in inputs]
+    if missing:
+        raise ValueError(f"input set is missing: {', '.join(missing)}")
+    for key in RUN_INPUT_KEYS:
+        item = inputs[key]
+        if not isinstance(item, Mapping) or "value" not in item or "source" not in item:
+            raise ValueError(f"{key} must be an object with 'value' and 'source', got {item!r}")
 
     def c(key: str) -> Cited:
         item = inputs[key]
