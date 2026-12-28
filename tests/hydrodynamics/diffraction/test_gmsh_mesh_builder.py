@@ -368,8 +368,11 @@ class TestDatRoundTrip:
         assert mesh.n_panels == 2
         np.testing.assert_allclose(mesh.vertices, nodes)
         assert list(mesh.panels[0]) == [0, 1, 2, 3]
-        # Triangle written with last vertex repeated (NEMOH convention)
-        assert list(mesh.panels[1]) == [1, 4, 2, 2]
+        # The DAT record repeats the last one-based node. In memory the
+        # unit right triangle has three corners and an unused fourth slot.
+        assert path.read_text().splitlines()[-2].split() == ["2", "5", "3", "3"]
+        assert list(mesh.panels[1]) == [1, 4, 2, -1]
+        assert mesh.panel_areas[1] == 0.5
 
     def test_write_dat_nemoh_layout(self, tmp_path):
         """NVERT NPAN header, vertices, 1-based panels, 0 0 0 0 end."""
