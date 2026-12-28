@@ -4926,6 +4926,7 @@
   "tests/data_systems/test_regional_metocean_7312_44025_wind.py": "data",
   "tests/data_systems/test_regional_metocean_7313.py": "data",
   "tests/data_systems/test_regional_metocean_7455_followup.py": "data",
+  "tests/data_systems/test_regional_metocean_7520_followup.py": "data",
   "tests/data_systems/test_regional_metocean_pil100_7311.py": "data",
   "tests/data_systems/test_regional_metocean_pirata_6s8e_7310.py": "data",
   "tests/data_systems/test_regional_metocean_pirata_6s8e_wind_7310.py": "data",
