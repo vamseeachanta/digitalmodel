@@ -80,7 +80,7 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite, non_negative, positive
+from digitalmodel.common.validate import finite, finite_values, non_negative, positive
 
 __all__ = [
     "SEAWATER_EMW_PPG",
@@ -152,7 +152,10 @@ class PressurePoint:
 
 
 class DrillingWindow:
-    """Pore-pressure / fracture-gradient profile (EMW, ppg) vs depth (ft, RKB)."""
+    """At least two increasing finite depths (ft RKB) and positive finite EMWs.
+
+    Supply equal-length vectors with fracture EMW >= pore EMW (ppg).
+    """
 
     def __init__(
         self,
@@ -161,27 +164,22 @@ class DrillingWindow:
         pore_emw_ppg: list[float],
         fracture_emw_ppg: list[float],
     ) -> None:
-        if not (len(depths_ft) == len(pore_emw_ppg) == len(fracture_emw_ppg)):
-            raise ValueError("depths, pore and fracture arrays must be equal length")
-        if len(depths_ft) < 2:
+        depths = finite_values("depths_ft", depths_ft)
+        pore = finite_values("pore_emw_ppg", pore_emw_ppg)
+        fracture = finite_values("fracture_emw_ppg", fracture_emw_ppg)
+        if depths.ndim != 1 or not (depths.shape == pore.shape == fracture.shape):
+            raise ValueError("depths, pore and fracture must be equal length vectors")
+        if len(depths) < 2:
             raise ValueError("need at least two depth points")
-        # NaN fails every comparison below, so refuse it first (issue #6346).
-        depths_ft = [finite(f"depths_ft[{i}]", d) for i, d in enumerate(depths_ft)]
-        pore_emw_ppg = [
-            positive(f"pore_emw_ppg[{i}]", p) for i, p in enumerate(pore_emw_ppg)
-        ]
-        fracture_emw_ppg = [
-            positive(f"fracture_emw_ppg[{i}]", f)
-            for i, f in enumerate(fracture_emw_ppg)
-        ]
-        if any(b <= a for a, b in zip(depths_ft, depths_ft[1:])):
+        if (depths[1:] <= depths[:-1]).any():
             raise ValueError("depths_ft must be strictly increasing")
-        for pp, fg in zip(pore_emw_ppg, fracture_emw_ppg):
-            if fg < pp:
-                raise ValueError("fracture EMW must be >= pore EMW at every depth")
-        self.depths_ft = [float(d) for d in depths_ft]
-        self.pore_emw_ppg = [float(p) for p in pore_emw_ppg]
-        self.fracture_emw_ppg = [float(f) for f in fracture_emw_ppg]
+        if (pore <= 0).any() or (fracture <= 0).any():
+            raise ValueError("pore_emw_ppg and fracture_emw_ppg must be positive")
+        if (fracture < pore).any():
+            raise ValueError("fracture EMW must be >= pore EMW at every depth")
+        self.depths_ft = depths.tolist()
+        self.pore_emw_ppg = pore.tolist()
+        self.fracture_emw_ppg = fracture.tolist()
 
     @classmethod
     def from_gradients(
@@ -459,15 +457,20 @@ class DualGradientScreen:
     def casing_design(self, mode: str, step_ft: float = 250.0) -> CasingDesign:
         """Greedy casing-seat count keeping EMW inside the window per section.
 
-        Start at the shallowest open-hole sample and extend each section to
-        the last feasible depth. A supplied mud-line point also constrains
-        the fixed seawater head. Discard designs flagged window_violated.
+        Use "conventional" or "dual_gradient" and a finite positive step in ft.
+        Start at the shallowest open-hole sample. For dual-gradient drilling,
+        check the fixed head wherever the profile covers the mud line, including
+        between knots. Discard designs flagged window_violated.
         """
+        if not isinstance(mode, str) or mode not in ("conventional", "dual_gradient"):
+            raise ValueError("mode must be 'conventional' or 'dual_gradient'")
         grid = self._open_hole_grid(step_ft, mode)
         seats: list[float] = []
         muds: list[float] = []
         window_violated = False
-        if mode == "dual_gradient" and self.mud_line_depth_ft in self.window.depths_ft:
+        # The constructor requires TD below the mud line. Do not extrapolate
+        # from a profile that starts deeper than the mud line.
+        if mode == "dual_gradient" and self.window.depths_ft[0] <= self.mud_line_depth_ft:
             lo, hi = self.mud_weight_bounds(mode, self.mud_line_depth_ft)
             window_violated = lo > hi
 
@@ -545,24 +548,18 @@ class DualGradientScreen:
 
 
 def _build_window(window_cfg: dict[str, Any]) -> DrillingWindow:
-    if "depths_ft" in window_cfg:
-        return DrillingWindow(
-            depths_ft=[float(d) for d in window_cfg["depths_ft"]],
-            pore_emw_ppg=[float(p) for p in window_cfg["pore_emw_ppg"]],
-            fracture_emw_ppg=[float(f) for f in window_cfg["fracture_emw_ppg"]],
-        )
-    g = window_cfg["gradients"]
-    return DrillingWindow.from_gradients(
-        top_depth_ft=float(g["top_depth_ft"]),
-        bottom_depth_ft=float(g["bottom_depth_ft"]),
-        pore_top_ppg=float(g["pore_top_ppg"]),
-        pore_bottom_ppg=float(g["pore_bottom_ppg"]),
-        fracture_top_ppg=float(g["fracture_top_ppg"]),
-        fracture_bottom_ppg=float(g["fracture_bottom_ppg"]),
+    """Accept a DrillingWindow profile or its two finite gradient endpoints."""
+    if "gradients" in window_cfg and "depths_ft" not in window_cfg:
+        return DrillingWindow.from_gradients(**window_cfg["gradients"])
+    return DrillingWindow(
+        depths_ft=window_cfg.get("depths_ft"),
+        pore_emw_ppg=window_cfg.get("pore_emw_ppg"),
+        fracture_emw_ppg=window_cfg.get("fracture_emw_ppg"),
     )
 
 
 def _write_summary(cfg: dict, output_cfg: dict, payload: dict[str, Any]) -> Path:
+    """Write the validated workflow payload to a directory and JSON filename."""
     directory = Path(output_cfg.get("directory", "results/dual_gradient"))
     if not directory.is_absolute():
         directory = Path(cfg.get("_config_dir_path", Path.cwd())) / directory
@@ -570,28 +567,38 @@ def _write_summary(cfg: dict, output_cfg: dict, payload: dict[str, Any]) -> Path
     summary_path = directory / output_cfg.get(
         "summary_json", "dual_gradient_summary.json"
     )
-    summary_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    # The echoed inputs can include NumPy vectors and scalars.
+    summary_path.write_text(
+        json.dumps(payload, indent=2, default=lambda v: finite_values("summary", v).tolist()),
+        encoding="utf-8",
+    )
     return summary_path
 
 
 def router(cfg: dict) -> dict:
-    """Run the deepwater dual-gradient drilling-window screen from ``cfg``."""
+    """Run a finite drilling profile with TD below the mud line.
+
+    Water depth, seawater EMW, mud weight and step must be positive finite
+    reals. Air gap and margins must be nonnegative finite reals.
+    """
     settings = cfg.get("dual_gradient") or {}
     geom = settings["geometry"]
     window = _build_window(settings["window"])
     margins = settings.get("margins", {})
 
     screen = DualGradientScreen(
-        water_depth_ft=float(geom["water_depth_ft"]),
+        water_depth_ft=geom["water_depth_ft"],
         window=window,
-        air_gap_ft=float(geom.get("air_gap_ft", 75.0)),
-        seawater_emw_ppg=float(geom.get("seawater_emw_ppg", SEAWATER_EMW_PPG)),
-        kick_margin_ppg=float(margins.get("kick_margin_ppg", 0.3)),
-        fracture_margin_ppg=float(margins.get("fracture_margin_ppg", 0.3)),
+        air_gap_ft=geom.get("air_gap_ft", 75.0),
+        seawater_emw_ppg=geom.get("seawater_emw_ppg", SEAWATER_EMW_PPG),
+        kick_margin_ppg=margins.get("kick_margin_ppg", 0.3),
+        fracture_margin_ppg=margins.get("fracture_margin_ppg", 0.3),
     )
 
-    step_ft = float(settings.get("step_ft", 250.0))
-    mud_weight = float(settings.get("mud_weight_ppg", window.pore_at(window.td_ft) + 0.5))
+    step_ft = settings.get("step_ft", 250.0)
+    mud_weight = positive(
+        "mud_weight_ppg", settings.get("mud_weight_ppg", window.pore_at(window.td_ft) + 0.5)
+    )
 
     conv = screen.casing_design("conventional", step_ft=step_ft)
     dgd = screen.casing_design("dual_gradient", step_ft=step_ft)

@@ -79,6 +79,88 @@ def test_fixed_seawater_head():
     assert balanced.mud_weight_bounds("dual_gradient", 5000) == (-math.inf, math.inf)
 
 
+def test_mud_line_between_knots_matches_explicit_knot(tmp_path):
+    geometry = {"water_depth_ft": 5000, "air_gap_ft": 75, "seawater_emw_ppg": 8.55}
+    designs = []
+    for depths in ([5000, 5500, 10000], [5000, 5075, 5500, 10000]):
+        profile = {
+            "depths_ft": depths,
+            "pore_emw_ppg": [8.45] * (len(depths) - 1) + [11],
+            "fracture_emw_ppg": [9.5] * (len(depths) - 1) + [14],
+        }
+        s = dg.DualGradientScreen(**geometry, window=dg.DrillingWindow(**profile))
+        # Seawater covers 5000 ft. Pore plus kick margin covers 5075 ft.
+        assert s.bhp_dual_gradient(5075, 15.375) == pytest.approx(2223)
+        assert .052 * 8.75 * 5075 - 2223 == pytest.approx(86.125)
+        assert s.mud_weight_bounds("dual_gradient", 5075) == (math.inf, -math.inf)
+        direct = s.casing_design("dual_gradient", step_ft=np.int32(250)).as_dict()
+        cfg = {"_config_dir_path": tmp_path, "dual_gradient": {
+            "geometry": geometry, "window": profile,
+        }}
+        result = dg.router(cfg)["dual_gradient"]["result"]["casing_design"]
+        assert result["dual_gradient"] == direct
+        designs.append(direct)
+    assert designs[0] == designs[1]
+    assert designs[0]["window_violated"] is True
+
+
+def test_mud_line_check_respects_profile_coverage():
+    # At 5075 ft the interpolated pore is 8.0, so the 8.3 ppg lower
+    # bound fits. Clamping to the deeper knot would incorrectly fail.
+    for top in (5000, 5500):
+        window = dg.DrillingWindow(
+            depths_ft=[top, 6000, 10000],
+            pore_emw_ppg=[7.925 if top == 5000 else 8.45, 8.925, 11],
+            fracture_emw_ppg=[10, 10, 14],
+        )
+        s = dg.DualGradientScreen(water_depth_ft=np.int32(5000), window=window)
+        assert not s.casing_design("dual_gradient").window_violated
+
+
+def test_mud_line_workflow_checks_inputs_before_conversion(tmp_path):
+    cfg = {"_config_dir_path": tmp_path, "dual_gradient": {
+        "geometry": {"water_depth_ft": np.int32(5000)},
+        "window": {"depths_ft": [5000, 5500, 10000], "pore_emw_ppg": [8, 8, 11],
+                   "fracture_emw_ppg": [10, 10, 14]},
+    }}
+    result = dg.router(cfg)["dual_gradient"]["result"]
+    assert result["mud_line_depth_ft"] == 5075
+    assert not result["casing_design"]["dual_gradient"]["window_violated"]
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, math.nan, None, np.timedelta64(1, "D"),
+    np.datetime64("2026-01-01"), 1j, "invalid", "8.45",
+])
+def test_mud_line_inputs_reject_non_real_values(bad, tmp_path):
+    profile = {"depths_ft": [5000, 5500, 10000], "pore_emw_ppg": [8, 8, 11],
+               "fracture_emw_ppg": [10, 10, 14]}
+    s = dg.DualGradientScreen(water_depth_ft=5000, window=dg.DrillingWindow(**profile))
+    with pytest.raises((TypeError, ValueError)):
+        s.casing_design("dual_gradient", step_ft=bad)
+    with pytest.raises((TypeError, ValueError)):
+        s.casing_design(bad)
+    for override in ({"step_ft": bad}, {"geometry": {"water_depth_ft": bad}},
+                     {"margins": {"kick_margin_ppg": bad}}, {"mud_weight_ppg": bad},
+                     {"window": {**profile, "pore_emw_ppg": [bad, 8, 11]}}):
+        settings = {"geometry": {"water_depth_ft": 5000}, "window": profile, **override}
+        with pytest.raises((TypeError, ValueError)):
+            dg.router({"_config_dir_path": tmp_path, "dual_gradient": settings})
+
+
+def test_missing_mud_line_column(tmp_path):
+    for missing in (None, [None, None], [math.nan, math.nan], np.ma.masked_all(2)):
+        cfg = {"_config_dir_path": tmp_path, "dual_gradient": {
+            "geometry": {"water_depth_ft": 5000},
+            "window": {"depths_ft": [5000, 10000], "pore_emw_ppg": missing,
+                       "fracture_emw_ppg": [10, 14]},
+        }}
+        if missing is None:
+            cfg["dual_gradient"]["window"].pop("pore_emw_ppg")
+        with pytest.raises(ValueError, match="pore_emw_ppg"):
+            dg.router(cfg)
+
+
 def test_dgd_bibliography():
     # DOE/NETL GasTIPS, Summer 2005, references 5 and 6.
     assert "Smith, Gault, Witt & Weddle (SPE 71357)" in inspect.getsource(dg)
