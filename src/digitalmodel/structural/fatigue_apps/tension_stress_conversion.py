@@ -73,58 +73,65 @@ def _find_column(columns, keyword: str, path) -> str:
     return matches[0]
 
 
-def _location_token(location) -> Optional[str]:
-    """Text a location shows in a file name; None for a blank (NaN) entry."""
-    if location is None:
-        return None
-    if isinstance(location, (float, np.floating)):
-        if not np.isfinite(location):
-            return None
-        if float(location).is_integer():
-            return str(int(location))  # pandas reads 1, 2, NaN as 1.0, 2.0, NaN
-    return _scf_key(str(location)) or None
-
-
 _INTEGER_TEXT = re.compile(r"[+-]?\d+\.0*")
 
 
+def _location_token(token: str) -> str:
+    """Strip one nonblank text token and fold integer decimal aliases."""
+    if not isinstance(token, str):
+        raise TypeError("location token must be text")
+    token = token.strip()
+    if not token or token.lower().lstrip("+-") in {"nan", "none", "inf", "infinity", "true", "false"}:
+        raise ValueError(f"invalid SCF location token {token!r}")
+    if _INTEGER_TEXT.fullmatch(token):
+        return str(int(token.split('.')[0]))
+    if re.fullmatch(r"[+-]?[0-9.]+", token) and not re.fullmatch(r"[+-]?\d+", token):
+        raise ValueError(f"invalid numeric SCF location token {token!r}")
+    return token
+
+
 def _scf_key(location) -> str:
-    """Normalised SCF key of ``location``, as ``_location_token`` writes it in a file name.
+    """Canonicalise a text label or a finite integer-valued Python or NumPy number.
 
-    Text is stripped, and text such as '3.0' becomes '3' (pandas writes the ids
-    1, 2, NaN as 1.0, 2.0, ''). An int, a NumPy integer or an integer-valued
-    float becomes its int text, so 0, np.int64(0) and 0.0 all give '0'.
-    A bool, a NaN or infinite float, a non-integer float and any other type are
-    refused with TypeError; a blank text gives '' (no location matches it).
+    Blank CSV cells give an empty key for the reader to skip. Each part of
+    a nonblank label is a name or integer ID separated by underscores.
     """
-    if isinstance(location, (bool, np.bool_)):
-        raise TypeError(f"location must be text, an integer or None, got {location!r}")
     if isinstance(location, str):
-        token = location.strip()
-        return str(int(token.split('.')[0])) if _INTEGER_TEXT.fullmatch(token) else token
-    if isinstance(location, (int, np.integer)):
-        return str(int(location))
-    if isinstance(location, (float, np.floating)) and np.isfinite(location) \
-            and float(location).is_integer():
-        return str(int(location))
-    raise TypeError(f"location must be text, an integer or None, got {location!r}")
+        if not location.strip():
+            return ""
+        return "_".join(_location_token(part) for part in location.split("_"))
+    if isinstance(location, (int, float, np.integer, np.floating)):
+        try:
+            validate.finite("location", location)
+        except ValueError as exc:
+            raise TypeError("location must be finite") from exc
+        if location == int(location):
+            return str(int(location))
+    raise TypeError(f"location must be text or an integer ID, got {location!r}")
 
 
-def match_location(file_name: Union[str, Path], locations: Dict) -> Optional[object]:
-    """Location whose pattern is a whole "_"-separated token of the file stem.
+def match_location(file_name: Union[str, Path], locations: Dict) -> object:
+    """Return the longest whole-token match in a nonblank file name or path.
 
-    The longest matching pattern wins, so FC001_Strut1_top_cycles.csv takes
-    Strut1_top over Strut1, and Strut1 never matches FC001_Strut12_cycles.csv.
+    Patterns and targets must be nonblank SCF labels or finite integer IDs.
+    Aliases of one pattern must name the same SCF location, even when that
+    pattern does not match this file. Reject a missing match.
     """
-    stem = "_".join(_scf_key(part) for part in Path(file_name).stem.split("_"))
+    if not isinstance(file_name, (str, Path)) or not isinstance(locations, dict):
+        raise TypeError("expected a file name or path and an SCF location dictionary")
+    stem = f"_{_scf_key(Path(file_name).stem)}_"
+    seen = {}
     best = None
     for pattern, location in locations.items():
-        token = _location_token(pattern)
-        if token is None or not re.search(rf"(?:^|_){re.escape(token)}(?:_|$)", stem):
-            continue
-        if best is None or len(token) > len(best[0]):
+        token = _scf_key(pattern)
+        target = _scf_key(location)
+        if not token or not target:
+            raise ValueError("SCF patterns and locations must not be blank")
+        if seen.setdefault(token, target) != target:
+            raise ValueError(f"conflicting SCF locations for pattern {token!r}")
+        if f"_{token}_" in stem and (best is None or len(token) > len(best[0])):
             best = (token, location)
-    if best is None or best[1] is None:
+    if best is None:
         raise ValueError(f"{file_name} matches no SCF location")
     return best[1]
 
@@ -394,16 +401,16 @@ class TensionStressConverter:
     def process_batch(self,
                      input_dir: Union[str, Path],
                      pattern: str = "*_cycles.csv",
-                     locations: Optional[Dict[str, str]] = None) -> pd.DataFrame:
+                     locations: Optional[Dict] = None) -> pd.DataFrame:
         """
         Process multiple cycle files in batch
         
         Args:
             input_dir: Directory containing cycle count files
             pattern: File pattern to match
-            locations: Dictionary mapping file patterns to locations; a
-                pattern matches a whole "_"-separated token of the file stem
-                (see match_location). An unmatched file raises ValueError.
+            locations: None for the default SCF or a dictionary mapping
+                whole token sequences to SCF locations (see match_location).
+                All matches are checked before any file is processed.
         
         Returns:
             Summary DataFrame with all results
@@ -411,7 +418,7 @@ class TensionStressConverter:
         Raises:
             TypeError: input_dir is not text or a path, pattern is not
                 text, or locations is not a dict or None.
-            ValueError: pattern is blank or a supplied mapping misses a file.
+            ValueError: pattern is blank, mappings conflict or a file is unmatched.
             FileNotFoundError: input_dir does not exist, or no file in it
                 matches pattern (nothing is written then).
             NotADirectoryError: input_dir is not a directory.

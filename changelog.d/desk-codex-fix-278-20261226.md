@@ -1,1 +1,1 @@
-- Correct pipe geometry, strake loads, wireline capacity, effective tension and stroke margins. Flag clipped fatigue loads, require matching SCF mappings and count half cycles by weight. Clarify the corrosion allowance, drift and production examples.
+- Correct pipe geometry, strake loads, wireline capacity, effective tension and stroke margins. Flag clipped fatigue loads, select the longest matching SCF location, reject conflicting aliases and count half cycles by weight. Clarify the corrosion allowance, drift and production examples.

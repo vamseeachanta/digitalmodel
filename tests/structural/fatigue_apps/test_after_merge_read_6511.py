@@ -121,6 +121,55 @@ def test_decimal_text_pattern_matches_integer_location(tmp_path):
     assert summary["max_stress_mpa"].iloc[0] == pytest.approx(200.0)
 
 
+@pytest.mark.parametrize("single", [True, False])
+def test_specific_decimal_location_beats_shorter_match(tmp_path, monkeypatch, single):
+    name = "FC001_Strut1_3.0_cycles.csv"
+    lookup, scf, cycles, out = _cli_inputs(
+        tmp_path, {"location": ["Strut1", "Strut1_3.0"], "scf": [1.1, 2.0]}, [name])
+    # 250 kN × 0.4 MPa/kN × 2.0 = 200 MPa at the more specific location.
+    lookup.write_text("tension_kn,stress_mpa\n0,0\n250,100\n", encoding="utf-8")
+    _run_cli(monkeypatch, lookup, scf, cycles, out, single=name if single else None)
+    assert _stress(out / "FC001_Strut1_3.0_cycles_stress.csv") == pytest.approx(200.0)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("prefix", ["", "Strut1_"])
+def test_conflicting_patterns_refused_before_batch_output(tmp_path, reverse, prefix):
+    lookup, scf, cycles, out = _cli_inputs(
+        tmp_path, {"location": ["A", "B"], "scf": [1.1, 2.0]},
+        ["FC000_other_cycles.csv", f"FC001_{prefix}3.0_cycles.csv"])
+    conv = TensionStressConverter(lookup, scf, out)
+    pairs = [(prefix + "3", "A"), (prefix + "3.0", "B")]
+    locations = dict(reversed(pairs) if reverse else pairs)
+    locations["other"] = "A"
+    with pytest.raises(ValueError, match="conflicting SCF"):
+        conv.process_batch(cycles, locations=locations)
+    assert not list(out.iterdir())
+
+
+def test_equivalent_aliases_keep_specific_location():
+    match = tension_stress_conversion.match_location
+    locations = {"Strut1": "A", "Strut1_3.0": np.int32(3), "Strut1_3.00": "3"}
+    assert match("FC001_Strut1_3_cycles.csv", locations) == 3
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.nan, np.inf, None, np.timedelta64(3, "D"),
+    np.datetime64("2020-01-01"), 3 + 0j, 3.5, " ", "Strut1__3", "3.0.0", "NaN",
+])
+def test_invalid_mapping_refused_even_with_valid_match(bad):
+    match = tension_stress_conversion.match_location
+    with pytest.raises((TypeError, ValueError)):
+        match("FC001_good_cycles.csv", {"good": "A", bad: "B"})
+    with pytest.raises((TypeError, ValueError)):
+        match("FC001_good_cycles.csv", {"good": "A", "other": bad})
+
+
+def test_masked_mapping_target_refused():
+    with pytest.raises((TypeError, ValueError)):
+        tension_stress_conversion.match_location("FC001_3_cycles.csv", {3: np.ma.masked})
+
+
 # Review point 2: a file whose every cycle is gated out gives zero cycles, not a batch abort.
 def _load_files(tmp_path):
     src = tmp_path / "loads"
