@@ -8582,6 +8582,7 @@
   "tests/structural/plate_capacity/test_elastic_buckling.py": "structural",
   "tests/structural/plate_capacity/test_perry_robertson.py": "structural",
   "tests/structural/plate_capacity/test_plate_buckling_212_rigidity.py": "structural",
+  "tests/structural/plate_capacity/test_plate_buckling_cal_own_column_material.py": "structural",
   "tests/structural/plate_capacity/test_plate_buckling_cal_ultimate_branch.py": "structural",
   "tests/structural/plate_capacity/test_plate_buckling_formula_patterns.py": "structural",
   "tests/structural/plate_capacity/test_plate_buckling_patterns.py": "structural",
