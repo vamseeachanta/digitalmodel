@@ -1,16 +1,15 @@
 """The merge rules for OrcaFlex model dictionaries (#4962).
 
-There are two, because they answer two questions:
-
-* ``merge_include``: named object declarations accumulate. A later table
-  or vector assignment replaces the whole property, including an empty list.
+* ``merge_native``: in a native mapping each sequence replaces the previous
+  sequence, including object lists, tables, vectors and empty lists.
+* ``merge_include``: separate fragments in a list-style master can contribute
+  additional named objects to a top-level section.
 * ``merge_variation``: what a base model becomes under a variation. Lists of
   objects with a ``Name`` are matched by name, and a matching object is
   replaced whole. Other lists are replaced. An empty list in the variation
   leaves the base list as it is.
 
-In both, dictionaries merge key by key and any other value is replaced.
-Neither changes its arguments.
+All merge dictionaries key by key and leave their arguments unchanged.
 """
 
 from __future__ import annotations
@@ -35,16 +34,21 @@ def _merge(base: Dict[str, Any], override: Dict[str, Any], lists: ListRule) -> D
     return result
 
 
-def _include_lists(held: List[Any], new: List[Any]) -> List[Any]:
-    """Only sequences of named object mappings introduce more objects."""
-    if new and all(isinstance(item, dict) and "Name" in item for item in chain(held, new)):
-        return held + new
-    return new
+def merge_native(base: Dict[str, Any], update: Dict[str, Any]) -> Dict[str, Any]:
+    """Apply a native YAML mapping in file order, without coercing its cells."""
+    return _merge(base, update, lambda held, new: new)
 
 
 def merge_include(base: Dict[str, Any], include: Dict[str, Any]) -> Dict[str, Any]:
-    """Merge two native YAML mappings in input order without coercing cells."""
-    return _merge(base, include, _include_lists)
+    """Combine two section-wrapped fragment mappings of a list-style master."""
+    result = merge_native(base, include)
+    for key, new in include.items():
+        held = base.get(key)
+        if isinstance(held, list) and isinstance(new, list) and new and all(
+            isinstance(item, dict) and "Name" in item for item in chain(held, new)
+        ):
+            result[key] = held + new
+    return result
 
 
 def merge_variation(base: Dict[str, Any], variation: Dict[str, Any]) -> Dict[str, Any]:

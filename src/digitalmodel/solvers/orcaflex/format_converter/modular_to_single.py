@@ -12,7 +12,7 @@ from typing import Any
 
 import yaml
 
-from ..model_merge import merge_include
+from ..model_merge import merge_include, merge_native
 from ..yaml_utils import orcaflex_dump, orcaflex_load
 from .protocols import ConversionReport
 
@@ -49,14 +49,18 @@ class ModularToSingleConverter:
         else:
             master = src
 
-        if not master.exists():
+        try:
+            master_data, header_lines = orcaflex_load(master)
+        except (OSError, ValueError, yaml.YAMLError) as exc:
+            warning = (f"Master file not found: {master}" if isinstance(exc, FileNotFoundError)
+                       else f"Cannot read master {master}: {exc}")
             return ConversionReport(
                 success=False,
                 source_format="modular",
                 target_format="single",
                 source_path=master,
                 target_path=Path(target) if target else Path(),
-                warnings=[f"Master file not found: {master}"],
+                warnings=[warning],
             )
 
         tgt = (
@@ -64,9 +68,6 @@ class ModularToSingleConverter:
         )
 
         warnings: list[str] = []
-
-        # Load master.yml (can be a list of includefile dicts or a dict)
-        master_data, header_lines = orcaflex_load(master)
 
         # Extract includefile paths
         include_paths = self._extract_includefiles(master_data)
@@ -127,14 +128,13 @@ class ModularToSingleConverter:
         """Merge master content and all includefile contents into one dict.
 
         Handles both master formats:
-        - list format (canonical master.yml): ``- includefile: path`` items;
-          each include's (section-wrapped) content is deep-merged at the
-          top level.
+        - list format: separate fragments can add top-level named objects.
         - dict format: the master's own sections are preserved.  An
           ``includefile`` directive inside a section pulls the include's
           content into THAT section (OrcaFlex interprets section-scoped
           includes in the section's context), while a top-level
-          ``includefile`` key merges at the top level.
+          ``includefile`` key merges at the top level. Within each mapping
+          native sequence assignments replace the earlier sequence in full.
         """
         active = {master.resolve()}
 
@@ -146,7 +146,7 @@ class ModularToSingleConverter:
             result = {}
             for key, value in node.items():
                 if key not in ("includefile", "IncludeFile"):
-                    result = merge_include(result, {key: resolve(value, source, key)})
+                    result = merge_native(result, {key: resolve(value, source, key)})
                     continue
                 if not isinstance(value, str) or not value.strip():
                     warnings.append(f"Invalid include in {source.name}")
@@ -169,7 +169,7 @@ class ModularToSingleConverter:
                 if set(data) == {section} and isinstance(data[section], dict):
                     data = data[section]
                 active.add(path)
-                result = merge_include(result, resolve(data, path, section))
+                result = merge_native(result, resolve(data, path, section))
                 active.remove(path)
             return result
 

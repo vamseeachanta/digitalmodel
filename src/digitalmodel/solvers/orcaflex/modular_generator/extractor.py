@@ -24,7 +24,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from digitalmodel.common import fast_yaml
+from digitalmodel.common import fast_yaml, validate
 
 from ..yaml_utils import OrcaFlexLoader, model_direction, read_compound_table
 from .schema.environment import (
@@ -400,40 +400,40 @@ class MonolithicExtractor:
     def _extract_current(self, env: dict[str, Any]) -> dict[str, Any] | None:
         """Extract current parameters from the Environment section.
 
-        Also captures the depth-varying current profile from the
-        multi-column ``CurrentDepth, CurrentFactor, CurrentRotation`` key.
+        The native mapping can supply a nonnegative speed and finite direction.
+        Profile rows require finite nonnegative depths and factors. Rotation
+        is a finite signed angle in degrees, defaulting to zero when omitted.
         """
         power = env.get("VerticalCurrentVariationMethod") == "Power law"
-        speed = env.get("CurrentSpeedAtSurface" if power else "RefCurrentSpeed")
-        direction = env.get("RefCurrentDirection")
-
-        if speed is None and direction is None:
-            return None
+        speed_key = "CurrentSpeedAtSurface" if power else "RefCurrentSpeed"
 
         result: dict[str, Any] = {}
-        if speed is not None:
-            result["speed"] = speed
-        if direction is not None:
-            result["direction"] = model_direction(direction, self._general().get("NorthDirection"))
+        if speed_key in env:
+            result["speed"] = validate.non_negative(speed_key, env[speed_key])
+        if "RefCurrentDirection" in env:
+            result["direction"] = model_direction(
+                validate.finite("RefCurrentDirection", env["RefCurrentDirection"]),
+                self._general().get("NorthDirection"),
+            )
 
         # Extract current profile from multi-column key
         profile_key = "CurrentDepth, CurrentFactor, CurrentRotation"
-        for key in list(env):
-            columns = [name.strip() for name in key.split(",")]
-            if not {"CurrentDepth", "CurrentFactor"}.issubset(columns):
-                continue
-            _, columns, rows = read_compound_table(env, {"CurrentDepth", "CurrentFactor"})
+        fields = set(profile_key.split(", "))
+        if any(name.strip() in fields for key in env if isinstance(key, str) for name in key.split(",")):
+            key, columns, rows = read_compound_table(env, {"CurrentDepth", "CurrentFactor"})
             canonical = []
             for row in rows:
                 cells = dict(zip(columns, row))
-                canonical.append([cells["CurrentDepth"], cells["CurrentFactor"],
-                                  cells.get("CurrentRotation", 0)])
+                canonical.append([
+                    validate.non_negative("CurrentDepth", cells["CurrentDepth"]),
+                    validate.non_negative("CurrentFactor", cells["CurrentFactor"]),
+                    validate.finite("CurrentRotation", cells.get("CurrentRotation", 0)),
+                ])
             del env[key]
             env[profile_key] = canonical
             result["profile"] = [row[:2] for row in canonical]
-            break
 
-        return result
+        return result or None
 
     def _extract_wind(self, env: dict[str, Any]) -> dict[str, Any] | None:
         """Extract wind parameters from the Environment section."""

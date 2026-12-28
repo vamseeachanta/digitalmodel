@@ -118,7 +118,10 @@ class ModularToSpecConverter:
         else:
             master = src
         include_warnings: list[str] = []
-        master_data, _ = orcaflex_load(master)
+        try:
+            master_data, _ = orcaflex_load(master)
+        except (OSError, ValueError, yaml.YAMLError) as exc:
+            return self._failed(src, tgt, [f"Cannot read master {master}: {exc}"])
         merged = m2s._merge_master(master, master_data, include_warnings)
 
         general = merged.get("General")

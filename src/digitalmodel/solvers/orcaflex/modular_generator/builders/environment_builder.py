@@ -3,6 +3,7 @@
 
 """Builder for the Environment section of OrcaFlex models."""
 
+from collections import Counter, defaultdict
 from typing import Any
 
 from digitalmodel.common import validate
@@ -450,54 +451,57 @@ class EnvironmentBuilder(BaseBuilder):
         profile: list[list[float]],
         raw: dict[str, Any] | None = None,
     ) -> list[list[float | int]]:
-        """Build current profile in OrcaFlex format.
+        """Add native rotations to a nonempty, ordered depth/factor table.
 
-        Converts [[depth, factor], ...] to [[depth, factor, rotation], ...].
-        The typed spec profile carries no rotation column, so the rotation is
-        recovered from the raw ``CurrentDepth, CurrentFactor, CurrentRotation``
-        rows when available: the row at the same position if its depth is
-        unchanged, else the one rotation found at that depth (several distinct
-        rotations at a repeated depth are refused); otherwise it defaults to 0.
-
-        OrcFxAPI requires NumberOfCurrentLevels >= 2. When only one level is
-        provided, a second level is added at the seabed depth with the same
-        factor.
-
-        Args:
-            profile: Current profile as [[depth, factor], ...]
-            raw: Raw environment properties dict (optional), used to recover
-                the rotation column dropped by the typed spec.
-
-        Returns:
-            Profile in OrcaFlex format [[depth, factor, rotation], ...]
+        Depths (m) and factors are finite and nonnegative. The optional raw
+        environment mapping holds native triples with finite signed rotations
+        (degrees). Orcina, Variation scheme current data, defines rotation
+        separately from the speed factor. A new depth has zero rotation.
         """
-        raw_profile = (raw or {}).get(
-            "CurrentDepth, CurrentFactor, CurrentRotation"
-        )
-        if not isinstance(raw_profile, list):
-            raw_profile = []
+        points = validate.non_negative_values("current profile", profile)
+        if points.ndim != 2 or points.shape[1] != 2 or not len(points):
+            raise ValueError("Expected current profile rows of [depth, factor]")
+        if (points[1:, 0] < points[:-1, 0]).any():
+            raise ValueError("Current profile depths must be nondecreasing")
+        profile = points.tolist()
+        key = "CurrentDepth, CurrentFactor, CurrentRotation"
+        rows = []
+        if raw is not None and not isinstance(raw, dict):
+            raise ValueError("Raw environment properties must be a mapping")
+        if raw is not None and key in raw:
+            native = validate.finite_values(key, raw[key])
+            if native.ndim != 2 or native.shape[1] != 3 or not len(native):
+                raise ValueError(f"Expected nonempty rows of [{key}]")
+            validate.non_negative_values("CurrentDepth and CurrentFactor", native[:, :2])
+            rows = native.tolist()
 
-        rows = [row for row in raw_profile if isinstance(row, list) and len(row) >= 3]
-        result = []
-        for index, (depth, factor) in enumerate(profile):
-            # The raw row at the same position keeps its rotation, so repeated
-            # depths (a step in rotation) keep one rotation per row.
-            if index < len(rows) and float(rows[index][0]) == depth:
-                rotation = rows[index][2]
+        # A factor edit leaves the complete depth sequence intact. A matching
+        # depth at just one index cannot establish that after a deletion.
+        depths = [depth for depth, _ in profile]
+        if depths == [row[0] for row in rows]:
+            result = [[*point, row[2]] for point, row in zip(profile, rows, strict=True)]
+        else:
+            by_depth = defaultdict(list)
+            for depth, factor, rotation in rows:
+                by_depth[depth].append((factor, rotation))
+            counts = Counter(depths)
+            result = []
+            for depth, factor in profile:
+                candidates = by_depth[depth]
+                rotations = {rotation for _, rotation in candidates}
+                if len(rotations) > 1:
+                    matches = {r for f, r in candidates if f == factor}
+                    if counts[depth] != 1 or len(matches) != 1:
+                        raise ValueError(f"Current rotation at repeated depth {depth} m is ambiguous")
+                    rotations = matches
+                result.append([depth, factor, rotations.pop() if rotations else 0])
+
+        if len(result) == 1:
+            # OrcaFlex requires two levels. Extend a constant current unchanged.
+            seabed = validate.positive("water depth", self.spec.environment.water.depth)
+            depth, factor, rotation = result[0]
+            if depth >= seabed:
+                result.insert(0, [0, factor, rotation])
             else:
-                found = {row[2] for row in rows if float(row[0]) == depth}
-                if len(found) > 1:
-                    raise ValueError(
-                        f"Current rotation at repeated depth {depth} m is ambiguous after "
-                        "the profile rows moved; edit the rows in their original order")
-                rotation = found.pop() if found else 0
-            result.append([depth, factor, 0 if rotation is None else rotation])
-        if len(result) < 2:
-            seabed_depth = self.spec.environment.water.depth
-            last_factor = result[0][1] if result else 1.0
-            if result and result[0][0] >= seabed_depth:
-                # Single point at or below seabed — add surface point
-                result.insert(0, [0, last_factor, 0])
-            else:
-                result.append([seabed_depth, last_factor, 0])
+                result.append([seabed, factor, rotation])
         return result

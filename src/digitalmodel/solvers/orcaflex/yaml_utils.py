@@ -56,6 +56,16 @@ def _construct_native_null(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> An
 OrcaFlexLoader.add_constructor('tag:yaml.org,2002:null', _construct_native_null)
 
 
+class _ConversionLoader(OrcaFlexLoader):
+    """Read native mappings only when every IncludeFile can be represented."""
+
+    def flatten_mapping(self, node: yaml.MappingNode) -> None:
+        """Refuse repeated directives before a dict can discard an earlier one."""
+        super().flatten_mapping(node)
+        if sum(key.value in ("IncludeFile", "includefile") for key, _ in node.value) > 1:
+            raise ValueError("Repeated IncludeFile directives in one mapping cannot be converted")
+
+
 class OrcaFlexDumper(NoAliasSafeDumper):
     """Custom YAML dumper for OrcaFlex format.
 
@@ -136,7 +146,7 @@ def orcaflex_load(path: Path) -> tuple[dict, list[str]]:
 
     # The lines keep their newlines; joining with another one would add blank
     # lines inside block scalars.
-    data = yaml.load(''.join(yaml_lines), Loader=OrcaFlexLoader) or {}
+    data = yaml.load(''.join(yaml_lines), Loader=_ConversionLoader) or {}
     return data, header_lines
 
 

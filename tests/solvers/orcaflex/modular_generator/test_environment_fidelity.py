@@ -192,6 +192,76 @@ def test_repeated_depth_keeps_each_rotation(tmp_path):
     assert build(extract(tmp_path, {"RefCurrentSpeed": 1, PROFILE: rows}))[PROFILE] == rows
 
 
+@pytest.mark.parametrize("before,after", [(180, 0), (45, 135)])
+def test_repeated_depth_deletion_keeps_survivor(tmp_path, before, after):
+    """Orcina, Variation scheme current data. Factor scales speed only."""
+    rows = [[0, 1, before], [50, 1, before], [50, 0.5, after], [100, 0.5, after]]
+    data = extract(tmp_path, {"RefCurrentSpeed": 2, "RefCurrentDirection": 0, PROFILE: rows})
+    del data["environment"]["current"]["profile"][1]
+    env = build(data)
+    assert env[PROFILE] == [rows[0], rows[2], rows[3]]
+    depth, factor, rotation = env[PROFILE][1]
+    assert (depth, env["RefCurrentSpeed"] * factor, env["RefCurrentDirection"] + rotation) == (
+        50, 1, after)
+
+
+def test_repeated_depth_deletion_with_identical_factors_is_ambiguous(tmp_path):
+    rows = [[0, 1, 180], [50, 1, 180], [50, 1, 0], [100, 0.5, 0]]
+    data = extract(tmp_path, {"RefCurrentSpeed": 2, PROFILE: rows})
+    del data["environment"]["current"]["profile"][1]
+    with pytest.raises(ValueError, match="ambiguous"):
+        build(data)
+
+
+def test_edit_away_from_repeated_depth_preserves_both_rotations(tmp_path):
+    rows = [[0, 1, 0], [50, 1, 45], [50, 0.5, 135], [100, 0.5, 0]]
+    data = extract(tmp_path, {"RefCurrentSpeed": 2, PROFILE: rows})
+    data["environment"]["current"]["profile"][-1][1] = 0.25
+    assert build(data)[PROFILE] == [*rows[:3], [100, 0.25, 0]]
+
+
+def test_current_profile_missing_entire_factor_column(tmp_path):
+    with pytest.raises(ValueError, match="CurrentFactor"):
+        extract(tmp_path, {"RefCurrentSpeed": 2, "CurrentDepth, CurrentRotation": [[0, 0], [50, 90]]})
+
+
+@pytest.mark.parametrize("depth", [0, 100])
+def test_single_rotated_level_keeps_direction_at_both_ends(tmp_path, depth):
+    data = extract(tmp_path, {"RefCurrentSpeed": 2, PROFILE: [[depth, 0.5, 135]]})
+    assert build(data)[PROFILE] == [[0, 0.5, 135], [100, 0.5, 135]]
+
+
+def test_current_extraction_refuses_null_direction(tmp_path):
+    with pytest.raises((TypeError, ValueError), match="RefCurrentDirection"):
+        extract(tmp_path, {"RefCurrentSpeed": 1, "RefCurrentDirection": None})
+
+
+@pytest.mark.parametrize("field", ["RefCurrentSpeed", "RefCurrentDirection", PROFILE])
+def test_current_extraction_refuses_nonfinite_measurements(tmp_path, field):
+    env = {"RefCurrentSpeed": 1, field: [[0, 1, math.nan]] if field == PROFILE else math.nan}
+    with pytest.raises(ValueError, match="Current"):
+        extract(tmp_path, env)
+
+
+@pytest.mark.parametrize("raw,column", [(True, 0), (True, 1), (True, 2), (False, 0), (False, 1)])
+def test_current_profile_cell_domain(tmp_path, raw, column):
+    data = extract(tmp_path, {"RefCurrentSpeed": 2, PROFILE: [[0, 1, 0], [50, 1, -90]]})
+    spec = ProjectInputSpec(**data)
+    builder = EnvironmentBuilder(spec, BuilderContext())
+    env = spec.environment
+    row = (env.raw_properties[PROFILE] if raw else env.current.profile)[1]
+    row[column] = np.int32(row[column])
+    assert builder.build()["Environment"][PROFILE][1] == [50, 1, -90]
+    invalid = [True, np.bool_(True), np.ma.masked, math.nan, math.inf, None, 1j, "bad", "1",
+               np.timedelta64(1, "s"), np.datetime64("2026-01-01"), datetime(2026, 1, 1), timedelta(1)]
+    if column != 2:
+        invalid.append(-1)
+    for bad in invalid:
+        row[column] = bad
+        with pytest.raises((TypeError, ValueError)):
+            builder.build()
+
+
 def test_moved_repeated_depth_refused(tmp_path):
     data = extract(tmp_path, {"RefCurrentSpeed": 1,
                               PROFILE: [[0, 1, 45], [50, 1, 45], [50, 0.5, 135], [100, 0.5, 135]]})

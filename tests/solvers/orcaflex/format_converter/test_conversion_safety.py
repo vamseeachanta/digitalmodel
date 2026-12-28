@@ -81,6 +81,51 @@ def test_auto_checks_section_includes(paths):
     assert "250" in output.read_text()
 
 
+@pytest.mark.parametrize("target", ["single", "spec"])
+@pytest.mark.parametrize("nested", [False, True])
+def test_repeated_includes_preserve_previous_output(paths, target, nested, capsys):
+    master, output = paths
+    previous = output.read_bytes()
+    (master.parent / "first.yml").write_text("WaterDepth: 100")
+    (master.parent / "second.yml").write_text("RefCurrentSpeed: 2")
+    source = master.parent / "child.yml" if nested else master
+    if nested:
+        master.write_text("IncludeFile: child.yml")
+    source.write_text("Environment:\n  IncludeFile: first.yml\n  IncludeFile: second.yml")
+
+    assert main(["auto", str(master), "--to", target, "-o", str(output)]) == 1
+    assert output.read_bytes() == previous
+    assert "Repeated IncludeFile" in capsys.readouterr().out
+    with pytest.raises(ValueError, match="Repeated IncludeFile"):
+        ModularToSingleConverter().merge_to_dict(master)
+
+
+@pytest.mark.parametrize("include_last", [False, True])
+def test_native_object_sequences_replace_in_order(paths, include_last):
+    """Orcina, Text data files, Examples of setting data, object lists."""
+    master, output = paths
+    first = {"LineTypes": [{"Name": "A", "OD": 0.30}],
+             "Environment": {"WaveTrains": [{"Name": "High", "WaveHeight": 6}]}}
+    second = {"LineTypes": [{"Name": "B", "OD": 0.45}],
+              "Environment": {"WaveTrains": [{"Name": "Low", "WaveHeight": 1}]}}
+    (master.parent / "first.yml").write_text(yaml.safe_dump(first))
+    entries = ["IncludeFile: first.yml", yaml.safe_dump(second)]
+    master.write_text("\n".join(reversed(entries) if include_last else entries))
+
+    assert main(["auto", str(master), "--to", "single", "-o", str(output)]) == 0
+    assert yaml.safe_load(output.read_text()) == (first if include_last else second)
+
+
+def test_fragment_master_replaces_nested_wave_train_sequence(paths):
+    master, output = paths
+    (master.parent / "first.yml").write_text("Environment: {WaveTrains: [{Name: High, WaveHeight: 6}]}")
+    master.write_text("- IncludeFile: first.yml\n- Environment: {WaveTrains: [{Name: Low, WaveHeight: 1}]}")
+    assert main(["auto", str(master), "--to", "single", "-o", str(output)]) == 0
+    assert yaml.safe_load(output.read_text())["Environment"]["WaveTrains"] == [
+        {"Name": "Low", "WaveHeight": 1}
+    ]
+
+
 @pytest.mark.parametrize("text", ["", "pending", "- includefile: env.yml\n- missing.yml", "[]"])
 def test_invalid_master_fails(paths, text):
     master, output = paths
