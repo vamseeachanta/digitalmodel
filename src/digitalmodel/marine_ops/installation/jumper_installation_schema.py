@@ -29,7 +29,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, List, Optional, Union
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
+
+from digitalmodel.common import validate
 
 
 # ---------------------------------------------------------------------------
@@ -140,6 +142,15 @@ class PipeSpec(BaseModel):
         7850.0, gt=0, description="Steel density (kg/m3)"
     )
 
+    @field_validator("outer_diameter", "wall_thickness", "bend_radius", "insulated_od", mode="before")
+    @classmethod
+    def validate_dimension(cls, value, info: ValidationInfo):
+        """Supplied dimensions in metres must be finite positive real scalars."""
+        try:
+            return validate.positive(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
 
 # ---------------------------------------------------------------------------
 # Jumper segment / module geometry
@@ -153,13 +164,21 @@ class JumperGeometrySpec(BaseModel):
     # parse_jumper_config checks the keys against the calculation dataclass.
     model_config = {"extra": "allow", "allow_inf_nan": False}
     sling_mbl_te: Optional[float] = Field(None, strict=True, gt=0)
+    buoyancy_length_m: Optional[float] = Field(None, gt=0)
+    strake_length_m: Optional[float] = Field(None, gt=0)
 
     @field_validator("*", mode="before")
     @classmethod
-    def reject_boolean_measurement(cls, value):
-        if isinstance(value, bool):
-            raise ValueError("Jumper measurements must be numeric")
-        return value
+    def validate_measurement(cls, value, info: ValidationInfo):
+        """Only omitted overrides inherit defaults. Check supplied values before coercion."""
+        if info.field_name == "config_name":
+            return value
+        try:
+            if info.field_name in ("sling_mbl_te", "connector_length_m", "buoyancy_length_m", "strake_length_m"):
+                return validate.positive(info.field_name, value)
+            return validate.finite(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     config_name: str = Field(..., description="Jumper config name")
     seg_a_inch: float = Field(..., gt=0, description="Segment A length (in)")
@@ -173,7 +192,7 @@ class JumperGeometrySpec(BaseModel):
         None, ge=0, description="Per-connector weight (kg)"
     )
     connector_length_m: Optional[float] = Field(
-        None, ge=0, description="Connector length (m)"
+        None, gt=0, description="Connector length (m)"
     )
     clamp_weight_kg: Optional[float] = Field(
         None, ge=0, description="Clamp weight (kg)"
@@ -308,8 +327,8 @@ class JumperInstallationSpec(BaseModel):
         return cls.model_validate(data)
 
     def to_dict(self) -> dict:
-        """Serialise to a plain dictionary (Pydantic v2 model_dump)."""
-        return self.model_dump()
+        """Omit absent overrides as in the YAML representation."""
+        return self.model_dump(exclude_none=True)
 
     def to_yaml(self, path: Union[str, Path]) -> Path:
         """Save spec to a YAML file.

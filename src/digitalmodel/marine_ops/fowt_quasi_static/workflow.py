@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite_values, non_negative, positive
 
 from .basis import aggregate
 from .geometry import analytical_volume
@@ -250,7 +250,11 @@ def convergence(coarse: dict, fine: dict, headings=(0, 30, 60)) -> list:
 
 
 def summarise(root: Path, scratch: Path) -> dict:
-    """Consume retained panel outputs and calculate all response and line results."""
+    """Calculate response from retained panels at finite headings including zero.
+
+    Additional damping is a finite nonnegative fraction of critical damping.
+    The inertia origin is either the centre of gravity or the tower top.
+    """
     basis = load_basis(root)
     provenance = verify_retained_panels(basis, scratch)
     fine = dict(np.load(scratch/"fine.npz"))
@@ -264,14 +268,15 @@ def summarise(root: Path, scratch: Path) -> dict:
     k0 = stiffness(system, np.zeros(6))
     total = np.array(hydro["stiffness"])+k0
     sensitivity, periods = [], {}
-    headings = basis["analysis"]["headings"]["value"]
-    if 0 not in headings:
+    headings = finite_values("headings", basis["analysis"]["headings"]["value"])
+    if headings.ndim != 1 or 0 not in headings:
         raise ValueError("The symmetry check requires a zero-degree heading")
+    headings = headings.tolist()
     head_on = headings.index(0)
-    configured = basis["analysis"]["additional_damping"]["value"]
+    configured = non_negative("additional_damping", basis["analysis"]["additional_damping"]["value"])
     reading_used = basis["system"]["adopted_reading"]
-    if reading_used not in ("at_tower_top", "at_cg") or not np.isfinite(configured):
-        raise ValueError("Invalid adopted_reading or additional_damping")
+    if not isinstance(reading_used, str) or reading_used not in ("at_tower_top", "at_cg"):
+        raise ValueError("Invalid adopted_reading")
     dense = interpolate_hydrodynamics(fine, np.unique(np.r_[fine["omega"][fine["omega"] >= 0.05],
                                                           np.linspace(0.05, 2, 10001)]))
     for reading in ("at_cg", "at_tower_top"):
@@ -299,6 +304,8 @@ def summarise(root: Path, scratch: Path) -> dict:
             "bem_provenance": provenance,
             "analytical_volume": analytical_volume(basis), "convergence": comparison_rows,
             "periods": periods, "sensitivity": sensitivity, "cases": cases,
+            "adopted_reading": reading_used, "additional_damping": configured,
+            "headings": headings,
             "omega": dense["omega"][selected].tolist(), "rao_amplitude": abs(adopted[selected]).tolist(),
             "rao_phase": np.angle(adopted[selected]).tolist(), "symmetry_ratio": symmetry,
             "response_solution_points": len(dense["omega"]),

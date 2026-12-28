@@ -14,7 +14,7 @@ LineTypes:
   NormalDragLiftDiameter: 0.42545
   RayleighDampingCoefficients: (no damping)
   OD: 0.27305
-  ID: 0.18211800000000003
+  ID: 0.182118
 - Name: 10.75"Jumper_wCoat_wStrake
   Category: Homogeneous pipe
   MaterialDensity: 7.85
@@ -30,7 +30,7 @@ LineTypes:
   NormalDragLiftDiameter: 0.653
   RayleighDampingCoefficients: (no damping)
   OD: 0.27305
-  ID: 0.18211800000000003
+  ID: 0.182118
 - Name: 10.75"Jumper_wCoat_wBuoy
   Category: Homogeneous pipe
   MaterialDensity: 7.85
@@ -46,7 +46,7 @@ LineTypes:
   NormalDragLiftDiameter: 1.5403
   RayleighDampingCoefficients: (no damping)
   OD: 0.27305
-  ID: 0.18211800000000003
+  ID: 0.182118
 - Name: OCS 200-V
   Category: General
   GJ: 80.0

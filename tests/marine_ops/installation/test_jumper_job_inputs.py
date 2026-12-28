@@ -2,6 +2,7 @@
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -216,13 +217,15 @@ def test_bad_north_refused(spec, north):
 
 
 def test_omitted_sling_rating_survives_to_dict(spec, tmp_path):
-    """to_dict writes sling_mbl_te: None when it was omitted; the configured
-    1,200 t rating stays, so both paths give 1200 / 47.200032 = 25.42371."""
+    """Only omission inherits the configured rating across both formats."""
     spec["jumper"].pop("sling_mbl_te", None)
-    copied = JumperInstallationSpec.from_dict(spec).to_dict()
-    assert copied["jumper"]["sling_mbl_te"] is None
+    model = JumperInstallationSpec.from_dict(spec)
+    copied = model.to_dict()
+    saved = yaml.safe_load(model.to_yaml(tmp_path / "copy.yml").read_text())
+    assert "sling_mbl_te" not in copied["jumper"]
+    assert "sling_mbl_te" not in saved["jumper"]
     rows = []
-    for data in (spec, copied):
+    for data in (spec, copied, saved):
         results = job.stage_2_calculate(data)
         assert results["config"].sling_mbl_te == 1200
         decision_ = job.stage_3_go_no_go(
@@ -230,5 +233,85 @@ def test_omitted_sling_rating_survives_to_dict(spec, tmp_path):
             dict(dynamic_factor=1.45, sling_static_load_te=47.2),
             job.extract_metocean_conditions(data))
         rows.append(decision_)
-    assert rows[0].overall_state == rows[1].overall_state
-    assert rows[0].overall_state.name == "MARGINAL"
+    assert all(row.overall_state.name == "MARGINAL" for row in rows)
+
+
+BAD_MEASUREMENTS = [None, True, np.bool_(True), np.nan, np.inf, np.ma.masked,
+                    np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1+0j, "bad", "1"]
+
+
+@pytest.mark.parametrize("value", BAD_MEASUREMENTS + [0, -1])
+@pytest.mark.parametrize("read", [job.parse_jumper_config, JumperInstallationSpec.from_dict])
+def test_explicit_bad_rating(spec, value, read):
+    spec["jumper"]["sling_mbl_te"] = value
+    with pytest.raises(ValueError, match="sling_mbl_te"):
+        read(spec)
+
+
+@pytest.mark.parametrize("field", ["bend_radius", "insulated_od"])
+@pytest.mark.parametrize("value", BAD_MEASUREMENTS + [0, -1])
+def test_metric_override_before_coercion(spec, field, value):
+    spec["pipe"][field] = value
+    for read in (JumperInstallationSpec.from_dict, job.parse_jumper_config):
+        with pytest.raises(ValueError, match=field):
+            read(spec)
+
+
+def test_boolean_insulated_od_in_yaml(spec, tmp_path):
+    spec["pipe"]["insulated_od"] = True
+    with pytest.raises(ValueError, match="insulated_od"):
+        JumperInstallationSpec.from_yaml(write(spec, tmp_path))
+
+
+@pytest.mark.parametrize("field", ["buoyancy_length_m", "strake_length_m", "connector_length_m"])
+@pytest.mark.parametrize("value", BAD_MEASUREMENTS + [0, -1])
+def test_invalid_section_dimensions(field, value):
+    config = lift.JumperConfig(**{field: value})
+    with pytest.raises((ValueError, TypeError), match=field):
+        lift.generate_orcaflex_line_sections_yaml(config=config)
+    with pytest.raises((ValueError, TypeError), match=field):
+        lift.run_jumper_analysis(config)
+
+
+def test_missing_geometry_column():
+    geometry = lift.compute_pipe_geometry(lift.PipeSectionLengths(), 50)
+    geometry["straight_lengths_m"] = np.ma.masked_all(7)
+    with pytest.raises((ValueError, TypeError), match="straight_lengths"):
+        lift.generate_orcaflex_line_sections_yaml(pipe_geom=geometry)
+
+
+def test_integer_module_counts_and_lengths(spec):
+    spec["jumper"].update(num_buoy_modules_in_d=np.int32(20), sling_mbl_te=np.int32(100))
+    config = job.parse_jumper_config(spec)
+    assert config.sling_mbl_te == 100
+    result = lift.run_jumper_analysis(lift.JumperConfig(num_buoy_modules_in_d=np.int32(20)))
+    assert result["weight_check"]["num_buoy_modules"] == 24
+    rows = yaml.safe_load(lift.generate_orcaflex_line_sections_yaml(config=config))["line_sections"]
+    # Deduct twelve radii, restore six quarter circles and add both connectors.
+    expected = (2949.3 - 12 * 50 + 6 * math.pi * 50 / 2) * .0254 + 2 * 1.3
+    assert len(rows) == 27
+    assert sum(row["length_m"] for row in rows) == pytest.approx(expected, abs=len(rows)*.5e-6)
+
+
+@pytest.mark.parametrize("name", ["buoyancy_length_m", "strake_length_m"])
+def test_null_module_length_cannot_disappear_on_save(spec, name):
+    spec["jumper"][name] = None
+    with pytest.raises(ValueError, match=name):
+        JumperInstallationSpec.from_dict(spec)
+
+
+@pytest.mark.parametrize("value", [np.timedelta64(1, "D"), np.bool_(True), np.ma.masked, 1.5])
+def test_invalid_module_count(spec, value):
+    spec["jumper"]["num_buoy_modules_in_d"] = value
+    with pytest.raises(ValueError, match="num_buoy_modules_in_d"):
+        job.parse_jumper_config(spec)
+    with pytest.raises((TypeError, ValueError), match="num_buoy_modules_in_d"):
+        lift.generate_orcaflex_line_sections_yaml(
+            config=lift.JumperConfig(num_buoy_modules_in_d=value))
+
+
+def test_metric_conversion_preserves_exported_bore(spec, tmp_path):
+    """The public metric and inch inputs describe the same bore in the YAML."""
+    data = modular.build_modular_spec(write(spec, tmp_path))
+    expected = spec["pipe"]["outer_diameter"] - 2 * spec["pipe"]["wall_thickness"]
+    assert data["generic"]["line_types"][0]["inner_diameter"] == expected

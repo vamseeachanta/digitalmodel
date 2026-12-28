@@ -24,9 +24,11 @@ from __future__ import annotations
 
 import json
 import math
-from numbers import Real
+from numbers import Integral
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple, Optional
+
+from digitalmodel.common import validate
 
 # ──────────────────────────────────────────────────────────────────────
 #  UNIT-CONVERSION CONSTANTS
@@ -184,13 +186,19 @@ KNOWN_JUMPER_CONFIGS: Dict[str, JumperConfig] = {
 # ──────────────────────────────────────────────────────────────────────
 
 def _positive_dimension(name, value):
-    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be finite and positive")
+    """Require a positive finite real dimension."""
+    try:
+        return validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _dry_mass(name, value):
-    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value < 0:
-        raise ValueError(f"{name} must be finite and nonnegative")
+    """Require a nonnegative finite real mass."""
+    try:
+        return validate.non_negative(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 @dataclass
@@ -820,11 +828,12 @@ def compute_orcaflex_sections(
     Source: Sheet 'GA', rows 47-75.
 
     Args:
-        pipe_geom: output of compute_pipe_geometry.
-        pipe_props: BarePipeProperties (for bend_radius_m and insulation_od_m).
-        config: JumperConfig supplying connector length, buoyancy-module
-            length and per-segment module counts. ``None`` uses JumperConfig
-            defaults, which equal the GA-sheet values (1.3 m connector,
+        pipe_geom: seven nonnegative straight lengths, nonnegative clamp
+            positions and a positive bend arc, all finite and in metres.
+        pipe_props: BarePipeProperties with a positive finite bend radius.
+        config: positive finite module and connector lengths in metres and
+            nonnegative integer counts. Only zero-length rows are omitted.
+            ``None`` uses JumperConfig defaults, which equal the GA-sheet values (1.3 m connector,
             1.016 m modules, 2/20/2 in C/D/E).
 
     Returns:
@@ -837,23 +846,26 @@ def compute_orcaflex_sections(
     if config is None:
         config = JumperConfig()
 
-    R_m = pipe_props.bend_radius_m   # = E14 in GA
-    insul_od_m = pipe_props.insulation_od_m * INCH_TO_M if pipe_props.insulation_od_m > 1 else pipe_props.insulation_od_m
-    # insulation_od_m is already in metres from BarePipeProperties
-
-    sm = pipe_geom["straight_lengths_m"]
-    bm = pipe_geom["bend_arc_m"]
-
-    # Connector length  Source: GA!D48 (default 1.3 m = Bare pipe!C19)
-    connector_length_m = config.connector_length_m
-
-    buoy_module_m = config.buoyancy_length_m  # Bouyancy!C4 (default 1.016 m)
+    R_m = validate.positive("bend_radius_m", pipe_props.bend_radius_m)
+    sm = validate.non_negative_values("straight_lengths_m", pipe_geom["straight_lengths_m"])
+    clamps = validate.non_negative_values("clamp_locations_m", pipe_geom["clamp_locations_m"])
+    if sm.shape != (7,) or clamps.ndim != 1 or not clamps.size:
+        raise ValueError("Expected seven straight_lengths_m and a vector of clamp_locations_m")
+    bm = validate.positive("bend_arc_m", pipe_geom["bend_arc_m"])
+    connector_length_m = validate.positive("connector_length_m", config.connector_length_m)
+    buoy_module_m = validate.positive("buoyancy_length_m", config.buoyancy_length_m)
+    strake_m = validate.positive("strake_length_m", config.strake_length_m)
+    for name in ("num_strakes", "num_buoy_modules_in_c", "num_buoy_modules_in_d", "num_buoy_modules_in_e"):
+        count = getattr(config, name)
+        validate.non_negative(name, count)
+        if not isinstance(count, Integral):
+            raise ValueError(f"{name} must be a nonnegative integer")
 
     # Section-D sub-breakdown  Source: GA!D61-D65
     # D is split into: bare | buoy group a | bare(1.168m) | buoy group b | bare
     # GA sheet has 20 modules split 10+10; a configured count is split as
     # evenly as possible (odd counts put the extra module in group a).
-    n_d = config.num_buoy_modules_in_d
+    n_d = int(config.num_buoy_modules_in_d)
     d_buoy_a_length = buoy_module_m * ((n_d + 1) // 2)   # GA!D62
     d_buoy_b_length = buoy_module_m * (n_d // 2)         # GA!D64
     d_bare_centre = 1.168             # GA!D63
@@ -862,11 +874,11 @@ def compute_orcaflex_sections(
     # Section C sub-breakdown  Source: GA!D53-D59
     c_bare_start = 2.311 - R_m                        # GA!D53 = 2.311 - E14
     # Split the configured strakes between the two GA locations, extra on the first.
-    _positive_dimension("strake_length_m", config.strake_length_m)
-    c_strake_1 = ((config.num_strakes + 1) // 2) * config.strake_length_m
+    n_strakes = int(config.num_strakes)
+    c_strake_1 = ((n_strakes + 1) // 2) * strake_m
     c_bare_mid = 5.652 - 2.311 - c_strake_1            # GA!D55
     c_buoy = buoy_module_m * config.num_buoy_modules_in_c  # GA!D56 (2 modules)
-    c_strake_2 = (config.num_strakes // 2) * config.strake_length_m
+    c_strake_2 = (n_strakes // 2) * strake_m
     c_bare_end = 2.311 - R_m                           # GA!D59 = 2.311 - E14
 
     # c_remaining closes the C straight:
@@ -908,6 +920,9 @@ def compute_orcaflex_sections(
         {"name": "Connector-end", "line_type": "OCS 200-V", "length_m": connector_length_m},
     ]
 
+    for section in sections:
+        section["length_m"] = validate.finite(section["name"], section["length_m"])
+
     # Fail loud instead of emitting negative Length rows (OrcaFlex rejects
     # them at model load): the configured module stacks must fit within the
     # available straight lengths.
@@ -930,7 +945,7 @@ def compute_orcaflex_sections(
     for section in sections[1:-1]:
         end = start + section["length_m"]
         if section["line_type"].endswith(("wBuoy", "wStrake")) and end > start:
-            if any(start <= clamp <= end for clamp in pipe_geom["clamp_locations_m"]):
+            if any(start <= clamp <= end for clamp in clamps):
                 raise ValueError(f"Clamp interferes with {section['name']}")
         start = end
     return [section for section in sections if section["length_m"] > 0]
@@ -1292,7 +1307,9 @@ def run_jumper_analysis(config: JumperConfig | None = None) -> Dict:
       5. return consolidated results dict for downstream orcaflex model gen
 
     Args:
-        config: JumperConfig for specific jumper. Defaults to gom_tieback_mf_plet.
+        config: JumperConfig with positive finite dimensions and sling
+            rating, nonnegative dry masses and nonnegative integer counts.
+            Defaults to gom_tieback_mf_plet.
 
     Returns:
         dict with all calculation results plus the config used.
@@ -1306,8 +1323,14 @@ def run_jumper_analysis(config: JumperConfig | None = None) -> Dict:
     for name in ("num_strakes", "num_buoy_modules_in_c", "num_buoy_modules_in_d",
                  "num_buoy_modules_in_e", "strake_joints_per_module"):
         value = getattr(config, name)
-        if type(value) is not int or value < 0:
+        validate.non_negative(name, value)
+        if not isinstance(value, Integral):
             raise ValueError(f"{name} must be a nonnegative integer")
+    for name in ("buoyancy_length_m", "strake_length_m", "connector_length_m", "sling_mbl_te"):
+        validate.positive(name, getattr(config, name))
+    for letter in "abcdefg":
+        name = f"seg_{letter}_inch"
+        validate.positive(name, getattr(config, name))
     # Pipe properties (stage 2: compute) — built FROM the config so that
     # spec.yml overrides (pipe_od_inch, pipe_bend_radius_inch, buoyancy_*,
     # strake_*, clamp_*) actually reach the generated model and weight check.

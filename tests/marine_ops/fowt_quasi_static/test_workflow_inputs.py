@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from digitalmodel.marine_ops.fowt_quasi_static import mooring, workflow as wf
+from digitalmodel.marine_ops.fowt_quasi_static import mooring, report, workflow as wf
 
 
 @pytest.mark.parametrize("factor", [0, -1, True, np.inf, np.nan])
@@ -35,9 +35,10 @@ def panels(omega=(0.05, 1, 2)):
                 radiation=np.zeros((len(omega), 6, 6)), excitation=excitation)
 
 
-def test_projection_at_configured_damping(tmp_path, monkeypatch):
+@pytest.fixture
+def resonance(tmp_path, monkeypatch):
     basis = {"system": {"adopted_reading": "at_cg"}, "published": {"displacement": {"value": 1}},
-             "analysis": {"additional_damping": {"value": .08}, "headings": {"value": [0, 45, 90]}}}
+             "analysis": {"additional_damping": {"value": .08}, "headings": {"value": [0, 30, 60]}}}
     for name in ("fine", "coarse"):
         data = panels()
         data["added"][:, 0, 0] = 0  # unit surge mass and stiffness
@@ -54,6 +55,10 @@ def test_projection_at_configured_damping(tmp_path, monkeypatch):
     monkeypatch.setattr(wf, "mass_matrix", lambda _, reading, *args: np.eye(6) * (1 if reading == "at_cg" else 2))
     # Inspect the resonance sample before plot thinning (the damped peak shifts).
     monkeypatch.setattr(wf, "_plot_indices", lambda rao: np.arange(len(rao)))
+    return basis
+
+
+def test_projection_at_configured_damping(tmp_path, resonance):
     result = wf.summarise(tmp_path, tmp_path)
     # Reflection leaves a diagonal mass unchanged. At omega=1, |H| = 1/(2*zeta).
     assert result["projection_sensitivity"]["surge_peak_difference_percent"] == pytest.approx(0)
@@ -98,3 +103,24 @@ def test_reaction_mass():
     with pytest.raises(ValueError, match="mass"):
         vertical(-20e6)
     assert vertical(20e6) == pytest.approx(-4.905e6)
+
+
+def test_report_identifies_exported_response(tmp_path, resonance):
+    result = wf.summarise(tmp_path, tmp_path)
+    for phase in (False, True):
+        caption = report._plots(result, phase=phase).split("class='caption'>")[1]
+        assert "8 % additional damping" in caption
+        assert "centre of gravity" in caption
+    method = report._methodology(result)
+    assert "8 % critical damping" in method
+    assert "centre of gravity" in method and "tower-top reading is adopted" not in method
+    assert "At 8 % additional damping" in report._sensitivity(result)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.ma.masked, None, np.nan,
+                                 np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+                                 1+0j, "bad", -0.01])
+def test_invalid_response_damping(tmp_path, resonance, bad):
+    resonance["analysis"]["additional_damping"]["value"] = bad
+    with pytest.raises((ValueError, TypeError), match="additional_damping"):
+        wf.summarise(tmp_path, tmp_path)

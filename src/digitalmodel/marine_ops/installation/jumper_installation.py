@@ -24,6 +24,8 @@ import json
 import math
 import datetime
 from dataclasses import dataclass, field, replace
+from decimal import Decimal
+from numbers import Integral
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -33,6 +35,7 @@ try:
 except ImportError:
     HAS_YAML = False
 
+from digitalmodel.common import validate
 from digitalmodel.marine_ops.installation.jumper_lift import (
     INCH_TO_M,
     JumperConfig,
@@ -131,7 +134,9 @@ def parse_jumper_config(spec: Dict) -> JumperConfig:
     """Convert spec.yml jumper section to JumperConfig.
 
     Args:
-        spec: Parsed spec.yml data.
+        spec: Parsed spec.yml data. Measurements must be finite reals.
+            Supplied pipe dimensions and ratings must be positive. Omit an
+            override to inherit its configured value.
 
     Returns:
         JumperConfig with values from spec, falling back to KNOWN_JUMPER_CONFIGS.
@@ -154,22 +159,25 @@ def parse_jumper_config(spec: Dict) -> JumperConfig:
             "the override would be silently ignored. Fix the spec or add the "
             "field to JumperConfig."
         )
-    # JumperInstallationSpec.to_dict writes None for an omitted optional
-    # schema field; keep the configured value for those. A None written for
-    # any other key is still refused below as a missing measurement.
-    from digitalmodel.marine_ops.installation.jumper_installation_schema import (
-        JumperGeometrySpec,
-    )
-    omitted = {k for k, f in JumperGeometrySpec.model_fields.items()
-               if not f.is_required() and f.default is None}
-    overrides = {k: v for k, v in jumper_data.items()
-                 if k != "config_name" and not (v is None and k in omitted)}
+    overrides = {k: v for k, v in jumper_data.items() if k != "config_name"}
     for key, value in overrides.items():
-        if isinstance(value, float) and not math.isfinite(value):
-            raise ValueError(f"jumper.{key} must be finite, got {value}")
+        if key in ("name", "description", "lift_location"):
+            continue
+        try:
+            if key.startswith("num_") or key == "strake_joints_per_module":
+                validate.non_negative(f"jumper.{key}", value)
+                if not isinstance(value, Integral):
+                    raise ValueError(f"jumper.{key} must be a nonnegative integer")
+                overrides[key] = int(value)
+            elif key in ("sling_mbl_te", "connector_length_m", "buoyancy_length_m", "strake_length_m"):
+                overrides[key] = validate.positive(f"jumper.{key}", value)
+            else:
+                overrides[key] = validate.finite(f"jumper.{key}", value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     def assign(key, value, source):
-        _positive_dimension(source, value)
+        value = _positive_dimension(source, value)
         if key in overrides:
             _positive_dimension(key, overrides[key])
             if not math.isclose(overrides[key], value):
@@ -181,14 +189,16 @@ def parse_jumper_config(spec: Dict) -> JumperConfig:
                        ("bend_radius", "pipe_bend_radius_inch"), ("insulated_od", "pipe_insul_od_inch")):
         if key in overrides:
             _positive_dimension(key, overrides[key])
-        if field in pipe and not (pipe[field] is None and field in ("bend_radius", "insulated_od")):
-            _positive_dimension(field, pipe[field])
-            assign(key, pipe[field] / INCH_TO_M, f"pipe.{field}")
+        if field in pipe:
+            metres = _positive_dimension(field, pipe[field])
+            # Keep decimal dimensions exact through the metric-to-inch conversion.
+            inches = float(Decimal(str(metres)) / Decimal(str(INCH_TO_M)))
+            assign(key, inches, f"pipe.{field}")
 
     for name in ("SZ", "DZ"):
         crane = spec.get("crane_configuration", {}).get(name, {})
         for field in ("radius_m", "swl_te", "ddf"):
-            if field in crane and not (field == "ddf" and crane[field] is None):
+            if field in crane:
                 key = field if field == "ddf" else f"crane_{name.lower()}_{field}"
                 assign(key, crane[field], f"{name}.{field}")
 
