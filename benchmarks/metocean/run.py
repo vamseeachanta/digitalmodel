@@ -246,10 +246,14 @@ def _reduce_statistics(inp: dict, result: Any) -> dict:
     """Flatten {T: level} to T<T>, and {threshold: {year: hours}} to below_<thr>_<year>."""
     out = {}
     for key, value in result.items():
+        # Retain compact labels such as T10 only when they round-trip.
+        label = f"{key:g}"
+        if float(label) != key:
+            label = repr(float(key))
         if isinstance(value, dict):
-            out.update({f"below_{key:g}_{year}": hours for year, hours in value.items()})
+            out.update({f"below_{label}_{year}": hours for year, hours in value.items()})
         else:
-            out[f"T{key:g}"] = value
+            out[f"T{label}"] = value
     return out
 
 
@@ -260,12 +264,11 @@ def _metocean_statistics(inp: dict) -> Callable[[], Any]:
 
     ``hours_below_threshold``: records every ``step_hours`` from ``start`` carry
     ``values`` under ``field`` (default ``hs``); ``parameter`` defaults to ``field``.
-    ``annual_maxima_return_levels``: one series of two samples a year (1 Jan: 0,
-    1 Jul: the year's maximum) for ``years`` and ``maxima``.
+    ``annual_maxima_return_levels``: one maximum per year, dated 1 July.
     ``pot_return_levels``: a daily series of zeros from 1 Jan ``first_year`` to
     31 Dec ``last_year``, with ``peaks`` ([date, value]) set.
     """
-    from datetime import datetime, timedelta
+    from datetime import date, datetime, timedelta
 
     import pandas as pd
 
@@ -283,16 +286,23 @@ def _metocean_statistics(inp: dict) -> Callable[[], Any]:
         return lambda: func(records, **kwargs)
     periods = _build(inp["return_periods"])
     if kind == "annual_maxima_return_levels":
-        index, values = [], []
-        for year, peak in zip(inp["years"], inp["maxima"]):
-            index += [pd.Timestamp(year, 1, 1), pd.Timestamp(year, 7, 1)]
-            values += [0.0, _build(peak)]
-        series = pd.Series(values, index=pd.DatetimeIndex(index), dtype=float)
+        if len(inp["years"]) != len(inp["maxima"]):
+            raise ValueError("years and maxima must have equal lengths")
+        index = pd.DatetimeIndex([pd.Timestamp(year, 7, 1) for year in inp["years"]])
+        series = pd.Series(_build(inp["maxima"]), index=index, dtype=float)
         return lambda: func(series, periods, distribution=inp["distribution"])
     index = pd.date_range(f"{inp['first_year']}-01-01", f"{inp['last_year']}-12-31", freq="D")
     series = pd.Series(0.0, index=index)
-    for date, value in inp["peaks"]:
-        series[pd.Timestamp(date)] = value
+    seen = set()
+    for day, value in inp["peaks"]:
+        try:
+            stamp = pd.Timestamp(date.fromisoformat(str(day)))
+        except ValueError as exc:
+            raise ValueError(f"expected a complete peak date, got {day!r}") from exc
+        if stamp not in index or stamp in seen:
+            raise ValueError(f"peak date must be unique and within the record, got {day!r}")
+        seen.add(stamp)
+        series[stamp] = value
     threshold = _build(inp["threshold"])
     return lambda: func(series, threshold, periods, distribution=inp["distribution"],
                         declustering=inp.get("declustering", "48h"))
