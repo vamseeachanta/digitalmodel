@@ -851,3 +851,11 @@ def test_every_dimension_refuses_numpy_and_nan_inputs(field, invalid):
     inputs[field] = invalid
     with pytest.raises((TypeError, ValueError), match=field):
         qualify_rectangular_h103(**inputs)
+
+
+def test_uint8_dimensions_preserve_projected_area_and_heave():
+    result = qualify_rectangular_h103(length_m=np.uint8(20), width_m=np.uint8(15), height_m=np.uint8(3))
+    # Legacy heave expression with lambda = sqrt(300) / (3 + sqrt(300)).
+    assert result["axes"]["z"]["projected_area_m2"] == 300
+    assert result["axes"]["z"]["heave_correction_factor"] == pytest.approx(1.281420008)
+    assert result == qualify_rectangular_h103(length_m=20.0, width_m=15.0, height_m=3.0)
