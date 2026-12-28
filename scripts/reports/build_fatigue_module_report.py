@@ -65,30 +65,35 @@ SPEC = kit.ReportSpec(
              {"revision": "H", "date": "2026-12-26", "change":
               "The reviewed revision is 3767fce, the squash merge of #6818 on main. "
               "It holds the source files for revision G. All calculated results are unchanged."},
-             {"revision": "I", "date": "2026-12-25", "change":
-              "PowerLawSNCurve and BilinearSNCurve get_allowable_cycles refuse a NaN, "
-              "infinite, negative or non-numeric stress range (#6564 item 5); a NaN "
-              "range gave infinite life or 0 cycles before. Reviewed source revision "
-              "moved to the fix commit 56b78f4. No result changed."},
-             {"revision": "J", "date": "2026-12-26", "change":
-              "Reviewed source revision ac9f266 (#6564) rejects byte buffers and "
-              "nested masked ranges. Extreme stresses retain representable lives "
-              "or raise ValueError when the range or life cannot be represented. "
-              "Bilinear curves return arrays for numeric sequences. The worked "
-              "results are unchanged."},
+             {"revision": "I", "date": "2026-12-27", "change":
+              "Reviewed source revision moved to c7f2f45 for audit 034. "
+              "Damage calculations now separate repeated histogram labels, apply "
+              "rate changes within blocks and check model inputs. "
+              "The worked example results are unchanged."},
+             {"revision": "J", "date": "2026-12-27", "change":
+              "PowerLawSNCurve and BilinearSNCurve now reject non-finite, negative "
+              "and non-numeric stress ranges (#6564 item 5). A NaN previously gave "
+              "infinite life on two-slope power laws and zero cycles on single-slope "
+              "and bilinear curves."},
              {"revision": "K", "date": "2026-12-27", "change":
-              "Reviewed source revision moved to 26a09cc, the merge of main into the "
-              "#6564 branch. It holds the source files of revisions H and J together. "
-              "No result changed."},
+              "Both curves reject byte buffers and nested masked ranges. Extreme "
+              "stresses retain representable lives or raise ValueError. Bilinear "
+              "curves return arrays for numeric sequences."},
              {"revision": "L", "date": "2026-12-27", "change":
-              "S-N coefficients and slopes are converted to float before evaluation, so an "
-              "integer coefficient above int64 such as 10**6 * 200**6 no longer gives an "
-              "object array (#6564). Reviewed source revision moved to 6ec36a6. No result of the "
-              "worked example changed."}],
+              "The source review combined the response PSD changes from revision H "
+              "with the stress range checks from revision K. The worked results "
+              "were unchanged."},
+             {"revision": "M", "date": "2026-12-27", "change":
+              "S-N coefficients and slopes are converted to float before evaluation "
+              "so that integer coefficients above int64 no longer produce object "
+              "arrays (#6564). The worked results are unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"
-                  "synthetic; standard curve values and physical validation are `NOT_EVALUATED`."),
+                  "synthetic; standard curve values and physical validation are `NOT_EVALUATED`.\n\n"
+                  "The ninth revision updated damage accumulation. Revisions J through M cover\n"
+                  "S-N stress range checks, numeric sequences and large integer coefficients.\n"
+                  "The worked example gives the same results."),
 )
 # Synthetic inputs, chosen so every hand value is a short closed form.
 INPUTS = {

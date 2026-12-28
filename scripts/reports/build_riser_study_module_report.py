@@ -27,6 +27,9 @@ CHANGES = [{
         "TypeError for an unhashable result kind and portable_path for a value that is not "
         "text; each is now ValueError."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Check touchdown samples within 1e-9 m and retain three decimals or more for screening ratios.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "results_exchange.py", "results_exchange.schema.json",
