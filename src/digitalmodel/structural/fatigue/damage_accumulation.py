@@ -23,6 +23,7 @@ import pandas as pd
 from typing import Dict, Optional, Union, Tuple, List, Literal, Callable
 from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 import logging
 import math
 from pathlib import Path
@@ -639,9 +640,11 @@ class CriticalPlaneAnalysis:
         Parameters
         ----------
         stress_tensor_history : np.ndarray
-            Time history of stress tensor components [σxx, σyy, σzz, τxy, τyz, τzx]
+            One or more finite real rows [σxx, σyy, σzz, τxy, τyz, τzx].
+            Findley requires zero σzz, τyz and τzx.
         material_constants : dict
-            Material constants for the chosen criterion
+            Material constants for the chosen criterion. Findley takes a
+            mapping with optional finite, non-negative k (default 0.5).
 
         Returns
         -------
@@ -673,8 +676,13 @@ class CriticalPlaneAnalysis:
         ``fatigue.multiaxial_fatigue.findley_history_range``; returns twice it.
         For fully reversed proportional loading this equals
         ``findley_critical_plane`` on the stress ranges. ``k`` (default 0.5)
-        must be finite and non-negative; sigma_zz, tau_yz and tau_zx must be zero.
+        must be finite and non-negative. The caller checks the nonempty,
+        finite six-column history. sigma_zz, tau_yz and tau_zx must be zero.
+        For same-sign in-plane principal stresses this restricted search
+        can underestimate the maximum over all plane orientations.
         """
+        if not isinstance(constants, Mapping):
+            raise TypeError("Findley material constants must be a mapping")
         k = non_negative("k", constants.get('k', 0.5))
         if np.any(stress_history[:, [2, 4, 5]] != 0.0):
             raise ValueError("Findley searches in-plane angles only; sigma_zz, "
