@@ -197,6 +197,90 @@ def test_router_validation_errors(tmp_path):
         router(cfg)
 
 
+def _chain_case(tmp_path, lengths=(1000,), pretension=15):
+    cfg = _base_config(tmp_path)
+    settings = cfg["dynmoor_mooring"]
+    settings["vessel"].update(water_depth_ft=50, draft_ft=30, lbp_ft=600, displacement_kips=30000)
+    settings["lines"] = [dict(settings["lines"][0], pretension_percent=pretension)]
+    settings["offsets"] = [{}]
+    line = settings["line_types"][0]
+    line["vertical_distance_anchor_to_fairlead_ft"] = 50
+    line["segments"] = [dict(line["segments"][0], length_ft=x) for x in lengths]
+    return cfg
+
+
+@pytest.mark.parametrize("lengths", [(500, 496, 4), (900, 4, 96), (500, 400, 100)])
+def test_uniform_chain_preserves_span_across_splits(tmp_path, lengths):
+    reference = router(_chain_case(tmp_path))["dynmoor_mooring"]["lines"][0]
+    out = router(_chain_case(tmp_path, lengths))["dynmoor_mooring"]
+    span = out["lines"][0]["horizontal_distance_to_anchor_ft"]
+    assert span == pytest.approx(reference["horizontal_distance_to_anchor_ft"])
+    assert span == pytest.approx(997.96, abs=0.01)
+    assert out["offsets_evaluated"][0]["line_1_tension_kips"] == pytest.approx(500 * 0.15)
+
+
+@pytest.mark.parametrize("lengths", [(500, 496, 4), (900, 4, 96)])
+def test_short_segment_with_junction_load_cannot_be_merged(tmp_path, lengths):
+    cfg = _chain_case(tmp_path, lengths)
+    cfg["dynmoor_mooring"]["line_types"][0]["clump_weight_kips"] = 1
+    with pytest.raises(ValueError, match="5 ft"):
+        router(cfg)
+
+
+@pytest.mark.parametrize("field, value", [("pile_height_ft", 20), ("bottom_slope_deg", 2)])
+def test_multisegment_geometry_is_never_ignored(tmp_path, field, value):
+    cfg = _chain_case(tmp_path, (500, 500))
+    cfg["dynmoor_mooring"]["line_types"][0][field] = value
+    with pytest.raises(ValueError, match=field):
+        router(cfg)
+
+
+def test_negative_side_fender_gap(tmp_path):
+    cfg = _chain_case(tmp_path)
+    cfg["dynmoor_mooring"].update(
+        offsets=[{}, {"sway_ft": -0.5}],
+        fenders={"side": -1, "curves": [{
+            "initial_gap_ft": 0.2, "deflections_ft": [0.7, 2.8, 3.5, 4.2],
+            "forces_kips": [43.9, 175.7, 219.7, 263.6],
+        }]},
+    )
+    free, engaged = router(cfg)["dynmoor_mooring"]["offsets_evaluated"]
+    assert free["fender_sway_kips"] == 0
+    assert engaged["fender_sway_kips"] == pytest.approx(43.9 * (0.5 - 0.2) / 0.7)
+
+
+@pytest.mark.parametrize("percent", [1.1, 0.522])
+def test_zero_offset_recovers_requested_tension(tmp_path, percent):
+    out = router(_chain_case(tmp_path, pretension=percent))["dynmoor_mooring"]
+    row = out["offsets_evaluated"][0]
+    assert row["line_1_tension_kips"] == pytest.approx(500 * percent / 100)
+    if percent == 0.522:  # hanging weight = 50 ft x 60 lb/ft x 0.87
+        assert row["line_1_horizontal_kips"] == pytest.approx(0, abs=1e-10)
+        assert out["lines"][0]["horizontal_distance_to_anchor_ft"] == 1000 - 50
+        assert out["lines"][0]["fairlead_angle_deg"] == pytest.approx(90)
+
+
+@pytest.mark.parametrize("field, value", [("width_ft", -600), ("height_ft", 0), ("width_ft", math.inf)])
+def test_wind_area_dimensions(tmp_path, field, value):
+    cfg = _chain_case(tmp_path)
+    area = {"width_ft": 600, "height_ft": 25, "vca_above_keel_ft": 40, field: value}
+    cfg["dynmoor_mooring"]["wind"] = {"speed_knots": 30, "direction_deg": 90, "lateral_areas": [area]}
+    with pytest.raises(ValueError, match=field):
+        router(cfg)
+
+
+@pytest.mark.parametrize("draft", [50, 55])
+def test_perpendicular_pass_requires_clearance(tmp_path, draft):
+    cfg = _chain_case(tmp_path)
+    cfg["dynmoor_mooring"]["passing_ship"] = {
+        "mode": "perpendicular", "speed_knots": 6, "separation_ft": 400,
+        "passing_length_ft": 650, "passing_beam_ft": 100, "passing_draft_ft": draft,
+        "passing_displacement_kips": 45000,
+    }
+    with pytest.raises(ValueError, match="passing_draft_ft"):
+        router(cfg)
+
+
 def test_engine_routes_basename():
     from digitalmodel import engine as engine_module
 

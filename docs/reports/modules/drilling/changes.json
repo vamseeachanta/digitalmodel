@@ -15,8 +15,13 @@
     "revision": "B.1"
   },
   {
+    "change": "F3 adds casing_seats. Compare bottom-up and top-down seats and check kick tolerance against public issue #3842. Fix F4 (invalid or unmet fracture requirement) and F5 (numeric wraparound and unrepresentable inputs). Ten modules remain.",
+    "date": "2026-12-26",
+    "revision": "C"
+  },
+  {
     "change": "Separate shoe capacity from MASP and mud balance from applied pressure. Check shoe and influx geometry and account for rig-floor air gap.",
     "date": "2026-12-27",
-    "revision": "C"
+    "revision": "D"
   }
 ]

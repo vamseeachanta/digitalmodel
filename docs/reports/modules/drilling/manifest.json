@@ -1,27 +1,31 @@
 {
   "artifacts": {
-    "README.md": "4d4700e4921b00e546db6ab216d007d6ab00e08fd29a833ccd3d05020ab6804d",
-    "changes.json": "3dd58182426b277c34990e756740751fdfdd8113d6e7ac40458ed9d688b4e10d",
-    "index.html": "2871f8bc54180d848d5793795cd1fe79c11659dc3f286011ef2f6e60570d6a36",
-    "results.json": "b3f120942eb310551619606ebb78b526ef2349e7e27dad67835026a14d1df185"
+    "README.md": "4a9c8044b5c12d74063a85f81d520e5f841e2161459413cc6476f72f8b35834a",
+    "changes.json": "8841b7ee7fcf83809a894754f8c0e537c8e01c0c0cc0c1370142c85b5983c15f",
+    "index.html": "1e4ec9a2f117fb8451f70ba123bcfc96ae790bba60b9f9224dc71ecf4104f710",
+    "results.json": "dc09a7cb91c5a72b1d7863977d83fad01ad8b54fff1497d7b8f46efe85478974"
   },
-  "config_sha256": "2933f118d9e3db622f52a5d2541285a0fce984aca537c763edb1ad41d5800f80",
+  "config_sha256": "02f5efaf57b8c342da4e241a0635a160db2e3e06be59bed40e5b6459cc5a533e",
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reusable/report_from_config.py",
   "generator_sha256": "7da2e37e98f0b4bce97f8f135ba86cb701fbcffeb71b41533636775b3ea9a1d1",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "b36466aa8ee07ef084ae8f84c81bc572328459f9",
+  "reviewed_source_revision": "85e91a9e60fe5bb43db9c55d25181bdd530e357e",
   "schema_version": 1,
   "slug": "drilling",
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reusable/report_functions/drilling.py": "907f4bc127d9461d8fc295fbbfe2233571469074c400d39e92ce21dd41944717",
+    "scripts/reusable/report_functions/drilling.py": "119dabecf80ffe5ce743b92e2fa143cdb2b360e1062132e5486eee4f7780339b",
+    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/common/validate.py": "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62",
     "src/digitalmodel/well/drilling/__init__.py": "d427ed28e4c5370097b309b9db7f9877665404372517e2160edc5ad6d9619eed",
-    "src/digitalmodel/well/drilling/casing_seats.py": "d12084258466e638006945a720daf66c889a3a1e12c42066f21cbedc2f5ee2ca",
+    "src/digitalmodel/well/drilling/casing_seats.py": "41664d258fa704555a01586dadf8f0665e4dc15c4ea534507c55f89ab2da5771",
+    "src/digitalmodel/well/drilling/dual_gradient.py": "b2fa737c24ddd9efd66f75c077698ee929fdfa061c15cd5f7682570f05ce64aa",
     "src/digitalmodel/well/drilling/masp.py": "2d2088fa3ab18baa01fa998ceafc056f0f1bd88328c25d900497946da30f708a",
-    "tests/reporting/test_drilling_module_report.py": "f5a8ad5b51a24c2e5204257c26b47a6a487462521960d52ef803b3b7d7e21bb2",
+    "tests/reporting/test_drilling_module_report.py": "f57e8c52f170addfa4353bed540e4d02378ce9618e7b5d71d6199b0daa501575",
+    "tests/well/drilling/test_casing_seats.py": "bbbc8c73994a5e3a6d108711e9aec0f77fc24eb67a140f36a2e8c96fd4eb39a3",
     "tests/well/drilling/test_masp.py": "ac1617bee8d44effedb8e081d649d52fe9a2fc3155c3f26d0ee7f47579418c68",
     "tests/well/drilling/test_masp_revision_b_7856.py": "f88a79398e367ccaa65f579f58d46c83a91704f6e182c758077d9657aea52c00"
   }

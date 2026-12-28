@@ -65,7 +65,9 @@ def reduce_shell_survey(diameter_m, angles_deg, elevations_mm):
     amplitude = math.hypot(coefficients[1], coefficients[2])
     # Geometry: mm per m / 1000; 2R=D. These are unit/geometry identities.
     slope = (amplitude / diameter) * (2 / 1000)
-    variation = z - z.mean()
+    # Compute the total sum of squares on the same centered datum as the fit.
+    variation = z - datum
+    variation -= variation.mean()
     total = float(variation @ variation)
     error = float(residuals @ residuals)
     r_squared = None if total == 0 else 1 - error / total
