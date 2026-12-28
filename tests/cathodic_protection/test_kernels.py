@@ -1,6 +1,7 @@
 """Tests for the shared CP formula kernel (issue #2211).
 
-Every expected value is hand-derived from DNV-RP-B401 Sec. 7 / Table 10-7.
+Hand calculations use the kernel formulas. DNV equation numbers are assumed
+pending edition checks (CP module report, finding F5).
 """
 
 from __future__ import annotations
@@ -282,7 +283,7 @@ def weak_promotion():
 
 
 def test_integer_exposure_preserves_anode_mass(weak_promotion):
-    """B401 Eq. 2, synthetic report case at 35 A for 20 years."""
+    """Synthetic 35 A for 20 years. B401 Eq. 2 attribution assumed."""
     import numpy as np
 
     current = np.uint8(35)
@@ -293,8 +294,23 @@ def test_integer_exposure_preserves_anode_mass(weak_promotion):
 
 
 def test_integer_length_preserves_metallic_drop(weak_promotion):
-    """F103:2019 Eq. (15) with 0.0034 A/m over 1 km."""
+    """Synthetic 0.0034 A/m over 1 km. F103:2019 Eq. (15) attribution assumed."""
     import numpy as np
 
     drop = k.conservative_metallic_drop(5.361008609411212e-6, 0.0034, np.int16(1000))
     assert drop == pytest.approx(0.01822742927)
+
+
+@pytest.mark.parametrize("kernel, args", [
+    (k.anode_mass, (35, 20, 2000, 0.9)),
+    (k.mass_consumed, (35, 20, 2000)),
+    (k.conservative_metallic_drop, (5.361008609411212e-6, 0.0034, 1000)),
+])
+def test_exposure_and_drop_require_real_scalars(kernel, args):
+    import numpy as np
+
+    for index in range(len(args)):
+        for value in (True, np.bool_(True), np.ma.masked, np.nan, None, "1 A",
+                      np.timedelta64(1, "D"), np.datetime64("2026-01-01"), np.complex128(1j)):
+            with pytest.raises((TypeError, ValueError)):
+                kernel(*args[:index], value, *args[index + 1:])

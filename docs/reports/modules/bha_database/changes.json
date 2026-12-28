@@ -8,5 +8,10 @@
     "change": "The pendulum advisory includes the bit and collar (31 ft). Mud weights in lb/bbl now use 42 US gallons per oilfield barrel [B]. The worked example uses lb/gal and its results are unchanged.",
     "date": "2026-12-27",
     "revision": "B"
+  },
+  {
+    "change": "The catalogue now converts bbl, bbls, barrel and barrels as 42 US gallons in either direction [B]. Mixing lb/bbl and lb/bbls used to overstate available weight on bit and pass the 1 820 lbf test case. R7 now reports EXCEEDED.",
+    "date": "2026-12-28",
+    "revision": "C"
   }
 ]

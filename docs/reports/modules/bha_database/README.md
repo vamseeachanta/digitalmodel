@@ -2,9 +2,9 @@
 
 The [module report](index.html) reviews `src/digitalmodel/bha_database`,
 works the three synthetic teaching assemblies by hand and sweeps mud weight
-on the pendulum assembly. It records one fixed defect (drill pipe counted as
-weight on bit when no HWDP is run) and five open findings. Every catalogue
-value is synthetic; the module is not a drill-string design check.
+on the pendulum assembly. The weight-on-bit check excludes drill pipe even
+without HWDP and uses 42 US gallons for singular and plural oilfield barrels.
+Five findings remain open. Every catalogue value is synthetic.
 
 Rebuild from the repository root:
 

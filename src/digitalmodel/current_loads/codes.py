@@ -16,6 +16,7 @@ import warnings
 from dataclasses import dataclass
 from typing import Callable
 
+from digitalmodel.common import validate
 from digitalmodel.current_loads.loads import MemberLoad, member_load, reynolds_number
 from digitalmodel.current_loads.profiles import (
     CurrentProfile,
@@ -160,13 +161,21 @@ def evaluate(basis: CodeBasis, diameter: float, surface_speed: float, water_dept
 def reference_spread(cd_2sk: float | None = None, **case: float) -> list[SpreadRow]:
     """Evaluate every basis for the case.
 
+    Finite real inputs require positive diameter and water depth [m],
+    nonnegative surface speed [m/s] and a positive dimensionless cd_2sk
+    when supplied. None leaves the API RP 2SK load unevaluated.
+
     Warns when a loaded part of either DNV profile falls outside the
     Sec. 6.7.1.5 Reynolds range, even if the surface is in range.
     """
     params = {**REFERENCE_CASE, **case}
-    check = dnv_cd_reynolds_check(params["diameter"], params["surface_speed"])
-    rows = [evaluate(b, params["diameter"], params["surface_speed"], params["water_depth"])
-            for b in reference_bases(cd_2sk)]
+    diameter = validate.positive("diameter", params["diameter"])
+    speed = validate.non_negative("surface_speed", params["surface_speed"])
+    depth = validate.positive("water_depth", params["water_depth"])
+    if cd_2sk is not None:
+        cd_2sk = validate.positive("cd_2sk", cd_2sk)
+    check = dnv_cd_reynolds_check(diameter, speed)
+    rows = [evaluate(b, diameter, speed, depth) for b in reference_bases(cd_2sk)]
     re, limit = check["reynolds"], check["reynolds_min"]
     if check["below_range"]:
         affected = "tidal and wind profiles from the surface"
@@ -176,7 +185,6 @@ def reference_spread(cd_2sk: float | None = None, **case: float) -> list[SpreadR
         reg = load_register()
         alpha = float(reg["dnv.profile.tidal_exponent"].require())
         d0 = float(reg["dnv.profile.wind_current_reference_depth"].require())
-        depth = float(params["water_depth"])
         ratio = limit / re
         tidal = depth * (1 - ratio ** (1 / alpha))
         wind = d0 * (1 - ratio)

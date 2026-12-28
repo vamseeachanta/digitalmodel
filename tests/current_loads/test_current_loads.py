@@ -353,6 +353,19 @@ def test_reynolds_range_below_surface():
     assert all("wind" not in str(w.message) for w in shallow)
 
 
+@pytest.mark.parametrize("name", ["diameter", "water_depth", "surface_speed", "cd_2sk"])
+def test_reference_spread_requires_real_scalars(name):
+    import numpy as np
+
+    for value in (True, np.bool_(True), np.ma.masked, np.nan, "1 m",
+                  np.timedelta64(1, "D"), np.datetime64("2026-01-01"), np.complex128(1j)):
+        with pytest.raises((TypeError, ValueError), match=name):
+            reference_spread(**{name: value})
+    if name != "cd_2sk":
+        with pytest.raises(TypeError, match=name):
+            reference_spread(**{name: None})
+
+
 def test_roughness_table_reference_and_status():
     """Table 6-1 steel values match the read record; marine growth stays unconfirmed."""
     import yaml
