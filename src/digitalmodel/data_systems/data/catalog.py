@@ -156,7 +156,7 @@ class SchemaValidator:
             data: JSON object, JSON array of objects or DataFrame. Numeric
                 fields must be finite reals. Missing cells require a nullable
                 schema. An empty frame must satisfy column requirements, including
-                alternatives, without inventing values for its fields.
+                alternatives and explicit column bans, without supplying cell values.
             schema_name: Nonblank name of a JSON schema file.
 
         Returns:
@@ -173,15 +173,15 @@ class SchemaValidator:
         cls.check_schema(schema)
         header_only = isinstance(data, pd.DataFrame) and data.empty
         if header_only:
-            # Evaluate composition and references on the keys alone. Skip
-            # cell schemas, but keep False rules that forbid extra columns.
-            cell_rules = {"properties", "patternProperties",
-                          "additionalProperties", "unevaluatedProperties"}
+            # None marks an absent cell only in this header-only validator.
+            # Skip value checks there. Keep name matching and references so
+            # jsonschema still encounters (and rejects) false schemas.
             cls = extend(cls, {
                 key: lambda v, rule, obj, schema, check=check: (
-                    check(v, rule, obj, schema) if rule is False else ()
+                    () if obj is None else check(v, rule, obj, schema)
                 )
-                for key, check in cls.VALIDATORS.items() if key in cell_rules
+                for key, check in cls.VALIDATORS.items()
+                if key not in {"$ref", "$dynamicRef", "$recursiveRef"}
             })
             records = [dict.fromkeys(data.columns)]
         elif isinstance(data, pd.DataFrame):

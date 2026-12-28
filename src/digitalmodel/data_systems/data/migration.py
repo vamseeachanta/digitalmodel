@@ -176,6 +176,7 @@ class ExcelToParquetConverter:
             compression: Parquet compression algorithm (snappy, gzip, brotli, etc.)
         """
         self.compression = compression
+        self.reserved_paths: set[Path] = set()
 
     def convert_file(
         self,
@@ -198,6 +199,7 @@ class ExcelToParquetConverter:
             List of created Parquet file paths
 
         Raises:
+            FileExistsError: If a destination exists or is reserved by the catalog.
             ValueError: If Excel file cannot be read
         """
         excel_file = Path(excel_file)
@@ -228,23 +230,24 @@ class ExcelToParquetConverter:
                     sheet = int(index)
                 sheets_to_convert.append(sheet)
 
-        output_files = []
-        base_name = excel_file.stem
+        # Check the whole workbook before creating even the first sheet.
+        output_files = [
+            output_dir / f"{excel_file.stem}_{sheet}.parquet" for sheet in sheets_to_convert
+        ]
+        for path in output_files:
+            if path.resolve() in self.reserved_paths:
+                raise FileExistsError(
+                    f"Path reserved by catalog.yml: {path}. Choose another output directory."
+                )
 
-        for sheet in sheets_to_convert:
+        for sheet, output_path in zip(sheets_to_convert, output_files):
             try:
-                # Read sheet data
                 df = pd.read_excel(excel_file, sheet_name=sheet)
-
-                # Generate output filename: originalname_sheetname.parquet
-                output_filename = f"{base_name}_{sheet}.parquet"
-                output_path = output_dir / output_filename
 
                 # Write to Parquet with compression
                 with output_path.open("xb") as output:
                     df.to_parquet(output, engine="pyarrow", compression=self.compression, index=False)
 
-                output_files.append(output_path)
                 logger.debug(f"Converted {excel_file}[{sheet}] -> {output_path}")
 
             except Exception as e:
@@ -366,6 +369,9 @@ def convert_excel_to_parquet(
 
     Keep each run's .owner file beside its Parquet output for rollback.
     It records the device, file ID and change time at creation.
+    Paths listed in the source catalog remain reserved after rollback,
+    even when updating the catalog is disabled. Use another output directory
+    to convert a workbook whose destination is reserved.
 
     Args:
         source_dir: Directory containing Excel files
@@ -405,6 +411,18 @@ def convert_excel_to_parquet(
 
     # Convert each file
     converter = ExcelToParquetConverter(compression="snappy")
+
+    # A missing file can still be the target of an existing lookup. Reserve
+    # it before writing, since even a failed verification leaves a file.
+    catalog_path = source_dir / "catalog.yml"
+    if catalog_path.exists():
+        with catalog_path.open() as handle:
+            catalog = yaml.safe_load(handle) or {}
+        converter.reserved_paths = {
+            (source_dir / entry["file"]).resolve()
+            for entry in catalog.get("datasets", {}).values()
+            if isinstance(entry, dict) and "file" in entry
+        }
 
     for excel_file in excel_files:
         try:

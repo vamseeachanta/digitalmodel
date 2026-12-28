@@ -122,6 +122,52 @@ def test_nested_catalog_name_already_owned(tmp_path):
     assert updated.load(name + "_3").load.item() == 200
 
 
+@pytest.mark.parametrize("update_catalog", [True, False])
+def test_rollback_reserves_catalog_path_before_any_sheet_write(tmp_path, update_catalog):
+    source = tmp_path / "loads.xlsx"
+    pd.DataFrame({"load": [100]}).to_excel(source, sheet_name="Peak_Wind", index=False)
+    first = migration.convert_excel_to_parquet(tmp_path, update_catalog=True)
+    path = tmp_path / "catalog.yml"
+    name = "loads_Peak_Wind"
+    original = DataCatalog.load_catalog(path)
+    assert original.load(name).load.item() == 100
+    migration.rollback_migration(first.manifest_path)
+    source.rename(tmp_path / "loads.archived")
+
+    with pd.ExcelWriter(tmp_path / "loads_Peak.xlsx") as writer:
+        pd.DataFrame({"load": [200]}).to_excel(writer, sheet_name="Other", index=False)
+        pd.DataFrame({"load": [200]}).to_excel(writer, sheet_name="Wind", index=False)
+    retry = migration.convert_excel_to_parquet(tmp_path, update_catalog=update_catalog)
+    with pytest.raises(CatalogError, match="not found"):
+        original.load(name)
+    assert retry.failed_conversions == 1
+    assert "reserved" in retry.errors[0]["error"]
+    assert not list(tmp_path.rglob("*.parquet"))
+    assert DataCatalog.load_catalog(path).datasets == original.datasets
+
+    alternate = migration.convert_excel_to_parquet(tmp_path, tmp_path / "new", update_catalog=True)
+    assert alternate.successful_conversions == 1
+    updated = DataCatalog.load_catalog(path)
+    with pytest.raises(CatalogError, match="not found"):
+        updated.load(name)
+    assert updated.load(name + "_2").load.item() == 200
+
+
+def test_failed_verification_cannot_populate_missing_catalog_file(tmp_path, monkeypatch):
+    workbook(tmp_path, [200])
+    path = tmp_path / "catalog.yml"
+    catalog = DataCatalog(path)
+    target = tmp_path / "parquet/loads_Peak.parquet"
+    catalog.add_entry(CatalogEntry("old", str(target), "parquet", "1", "Original"))
+    catalog.save()
+    monkeypatch.setattr(migration, "validate_data_integrity", lambda *a, **kw: {"success": False})
+    report = migration.convert_excel_to_parquet(tmp_path, update_catalog=True)
+    assert report.failed_conversions == 1
+    assert not target.exists()
+    with pytest.raises(CatalogError, match="not found"):
+        DataCatalog.load_catalog(path).load("old")
+
+
 def test_destination_collision(tmp_path):
     source = workbook(tmp_path, [100])
     target = tmp_path / "loads_Peak.parquet"
@@ -281,6 +327,32 @@ def test_header_only_alternative_requirements(tmp_path, keyword, invalid, nested
         strict.validate(pd.read_csv(path), "wall.json")
     with pytest.warns(UserWarning, match=keyword), pytest.raises(SchemaValidationError):
         catalog.load("wall", validate=True)
+
+
+@pytest.mark.parametrize("ban", [
+    {"properties": {"wall_in": False}},
+    {"patternProperties": {"_in$": False}},
+    {"$defs": {"forbidden": False}, "properties": {"wall_in": {"$ref": "#/$defs/forbidden"}}},
+    {"$defs": {"metric": {"properties": {"wall_in": False}}},
+     "allOf": [{"$ref": "#/$defs/metric"}]},
+])
+def test_header_only_forbidden_column(tmp_path, ban):
+    fields = {"name": {"type": "string"}, "wall_mm": {"type": "number"}}
+    schema = {"type": "object", "required": list(fields), "additionalProperties": False, **ban}
+    schema["properties"] = {**fields, "wall_in": True, **ban.get("properties", {})}
+    (tmp_path / "wall.json").write_text(json.dumps(schema))
+    path = tmp_path / "wall.csv"
+    strict = SchemaValidator(tmp_path, strict=True)
+    catalog = DataCatalog(tmp_path / "catalog.yml", schema_dir=tmp_path)
+    catalog.add_entry(CatalogEntry("wall", "wall.csv", "csv", "1", "Wall", schema="wall.json"))
+    path.write_text("name,wall_mm\n")
+    assert strict.validate(pd.read_csv(path), "wall.json")
+    for row in ("", "A,10,2\n"):
+        path.write_text("name,wall_mm,wall_in\n" + row)
+        with pytest.raises(SchemaValidationError):
+            strict.validate(pd.read_csv(path), "wall.json")
+        with pytest.warns(UserWarning), pytest.raises(SchemaValidationError):
+            catalog.load("wall", validate=True)
 
 
 def test_alternatives_require_records_and_a_schema_name(tmp_path):

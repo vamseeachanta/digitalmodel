@@ -144,6 +144,46 @@ def test_spelled_out_metres(tmp_path, unit):
     assert FPSOScraper(output_dir=tmp_path).parse_dimension(f"300 {unit}") == 300
 
 
+@pytest.mark.parametrize("measurement", [
+    "125 m (LOA)", "125 m [1]", "125 m*", "125 m (overall)", "125000 mm [2]",
+])
+def test_annotated_vessel_length_reaches_csv(tmp_path, monkeypatch, measurement):
+    html = ("<table><tr><th>Name</th><th>Length</th></tr>"
+            f"<tr><td>Atlas</td><td>{measurement}</td></tr></table>")
+    scraper = FPSOScraper(output_dir=tmp_path)
+    monkeypatch.setattr(scraper, "fetch_page", lambda url: SimpleNamespace(text=html))
+    result = scraper.scrape(URL)
+    assert pd.read_csv(next(tmp_path.rglob("*.csv"))).length_m.item() == 125
+    assert result.length_m.item() == 125
+    assert cli._usable(result, validate=True)
+
+
+@pytest.mark.parametrize("validate", [False, True])
+def test_failed_dimension_preserves_existing_vessel_csv(tmp_path, monkeypatch, validate):
+    args = SimpleNamespace(output=tmp_path, url=URL, validate=validate)
+    rows = pd.DataFrame({"Name": ["Atlas"], "Length": ["125 m"]})
+    monkeypatch.setattr(FPSOScraper, "scrape_custom_url", lambda *a, **kw: rows)
+    cli.scrape_fpso_cmd(args)
+    saved = {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()}
+    assert any(path.suffix == ".csv" for path in saved)
+    for bad in ("125 m / 130 m", "125 m (130 m)", "125 m/s", np.nan, None):
+        rows["Length"] = bad
+        with pytest.raises(SystemExit, match="1"):
+            cli.scrape_fpso_cmd(args)
+        for path, contents in saved.items():
+            assert path.read_bytes() == contents
+
+
+def test_vessel_dimension_scalar_domain(tmp_path):
+    parse = FPSOScraper(output_dir=tmp_path).parse_dimension
+    assert parse(np.int32(125)) == 125
+    for invalid in (True, np.bool_(True), np.ma.masked, np.ma.array(125, mask=True),
+                    np.nan, np.inf, None, np.timedelta64(1, "s"), np.datetime64("2025-01-01"),
+                    timedelta(days=1), datetime(2025, 1, 1), 1j, "125 m*2", "125 mm/yr",
+                    "1,23,4 m", "125 (ft)", "125 m [10 m]", np.array([125, 130])):
+        assert parse(invalid) is None
+
+
 def test_cleaned_output(tmp_path, monkeypatch):
     scraper = FPSOScraper(output_dir=tmp_path)
     rows = pd.DataFrame({"Name": ["A", None], "Length": ["125000 mm", "1 m"], "Draft": ["-5 m", None]})
