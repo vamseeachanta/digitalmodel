@@ -213,3 +213,21 @@ def test_heel_mode_needs_height_and_fill_and_skips_unslack_tanks():
     assert out["tanks"][0]["at_heel"] is None
     plain = slack_tank_free_surface_screen(tanks=[TANK], displacement_t=DELTA_T, solid_gm_m=1.0)
     assert "at_heel" not in plain["tanks"][0] and "heel_deg" not in plain
+
+
+# Codex finding on #9292: past the first contact the surface no longer passes
+# through the upright fill at mid-breadth. Filled to 1 m at 50 deg, the liquid
+# is a wedge of area 16 x 1 whose high side reaches sqrt(2 x 16 x 1 x tan 50)
+# = 6.175 m, below the 10 m roof; filled to 9 m the 1 m air wedge leaves the
+# low side at 10 - 6.175 = 3.825 m, above the bottom. At 80 deg a 5 m fill
+# (80 m2) exceeds the 8.8 m2 corner triangle 10 x 10 / tan 80 / 2, so the
+# surface crosses both the roof and the bottom.
+@pytest.mark.parametrize("fill, heel, top, bottom", [
+    (1.0, 50.0, False, True), (9.0, 50.0, True, False), (5.0, 80.0, True, True)])
+def test_heel_flags_follow_the_volume_conserving_surface(fill, heel, top, bottom):
+    assert math.sqrt(2 * 16 * 1 * math.tan(math.radians(50.0))) == pytest.approx(6.175, abs=5e-4)
+    out = slack_tank_free_surface_screen(
+        tanks=[{**HEELED, "fill_height_m": fill}], displacement_t=DELTA_T,
+        solid_gm_m=1.0, heel_deg=heel)
+    at = out["tanks"][0]["at_heel"]
+    assert (at["touches_top"], at["uncovers_bottom"]) == (top, bottom)
