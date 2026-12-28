@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
               "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
     package=PACKAGE,
-    reviewed_revision="e026b072f0c531cfb47513484cf47b527700cbb7",
+    reviewed_revision="34b455f6a46796be7891427eae1ad1f01c49cd6c",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -70,9 +70,10 @@ SPEC = kit.ReportSpec(
               "that the squash merge left off main. No reported value changes. F2 stays open."},
              {"revision": "I", "date": "2026-12-27", "change":
               "Repeated histories now close at the largest peak. The H6 histories already "
-              "contain whole cycles, so both damage values are unchanged. The fatigue route "
-              "rejects incomplete scatter histories, duplicate line names and invalid probabilities. "
-              "Rebinds the reviewed source revision to e026b072, the merge of main into the #9153 branch, which holds every bound source byte."}],
+              "contain whole cycles, so both damage values are unchanged. The CSV readers reject "
+              "duplicate headers and line names. The scatter calculation rejects incomplete "
+              "line coverage and invalid probabilities. Revision 34b455f6 contains the "
+              "updated fatigue reader and all other sources bound by this report."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
