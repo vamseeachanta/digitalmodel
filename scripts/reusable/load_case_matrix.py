@@ -11,13 +11,16 @@ All selected writers must succeed for a row to be published.
                      single-vessel diffraction spec and adjacent GDF in m
   --openfoam TANK    wave_height_m, wave_period_s
                      2D StokesII tank, propagation along +x (heading 0)
+                     Full inlet wave must clear the bed and tank top
+                     using the OpenFOAM v2412 wavelength calculation.
   --calculix PATCH   load_n (total downward footprint load)
                      DeckPatch without pedestal in mm, N, MPa, explicit per_bay
 
 Use propagation headings in degrees from +x, counterclockwise, [0, 360).
 Unquoted YAML numbers in the matrix are read from their text, as in CSV
-(0100000 is 100000, 12:30:00 refuses). In model YAML, padded, clock, hex or
-underscore numbers refuse instead of their YAML 1.1 octal or base-60 value.
+(0100000 is 100000, 12:30:00 refuses). In model YAML, tokens PyYAML tags
+as numbers must be plain decimals. Text such as 08 can still parse as 8
+in decimal fields.
 See examples/load_case_matrix for the tank and patch fields. No solver runs.
 Exit 1 for refused rows, 2 for input, count or publication errors. Use a
 fresh destination for changed inputs. Identical reruns leave files untouched.
@@ -266,11 +269,33 @@ def orcawave(base, loads, out):
 
 
 def openfoam(base, loads, out):
+    """Write a tank from a YAML file path and a load mapping to a directory path.
+
+    Height (m), period (s), tank dimensions (m), times (s) and gauge positions
+    (m) are positive finite decimals with at most six significant digits.
+    Gauges lie within the tank length. Cell counts are positive YAML integers.
+    Loads use number()'s decimal text or plain Python int/float domain, with
+    optional zero heading (degrees) and an independent positive load (N).
+    """
+    from digitalmodel.common import validate
     from digitalmodel.solvers.openfoam.validation.wave_tank import (
+        GRAVITY,
         WaveTankConfig,
         build_wave_tank_case,
     )
 
+    require(
+        isinstance(base, Path) and isinstance(out, Path),
+        "expected tank and output paths",
+    )
+    loads = mapping(loads, "loads")
+    wave_fields = {"wave_height_m", "wave_period_s"}
+    require(
+        wave_fields <= loads.keys() <= wave_fields | {"wave_heading_deg", "load_n"},
+        "wrong tank load fields or units",
+    )
+    loads = {key: number(value, key) for key, value in loads.items()}
+    require(loads.get("wave_heading_deg", 0) == 0, "2D tank requires heading 0")
     data = mapping(parse_yaml(read_bytes(base)), "tank")
     fields = {
         "depth_m",
@@ -285,10 +310,8 @@ def openfoam(base, loads, out):
     for key in sorted(fields):
         data[key] = number(data[key], key)
     for key in ("nx", "nz"):
-        require(
-            type(data[key]) is int and data[key] > 0,
-            f"{key} must be a positive integer",
-        )
+        require(type(data[key]) is int, f"{key} must be a positive integer")
+        validate.positive(key, data[key])
     gauges = data["gauges_x_m"]
     require(isinstance(gauges, list) and gauges, "expected gauges_x_m list")
     gauges = [number(x, "gauge position") for x in gauges]
@@ -304,20 +327,41 @@ def openfoam(base, loads, out):
             float(format(value, ".6g")) == value,
             "tank requires at most six significant digits",
         )
-    height = loads["wave_height_m"]
-    require(
-        height / 2 < data["depth_m"] < data["tank_height_m"] - height / 2,
-        "wave does not fit inside tank",
+    height, period = loads["wave_height_m"], loads["wave_period_s"]
+    depth, top = data["depth_m"], data["tank_height_m"]
+    # OpenFOAM v2412 StokesIWaveModel.C:74-88 fixes the iteration count.
+    # The converged dispersion root used for absorption can differ materially.
+    deep = validate.positive(
+        "deep-water wavelength", GRAVITY * period * period / math.tau
     )
-    if "wave_heading_deg" in loads:
-        require(loads["wave_heading_deg"] == 0, "2D tank requires heading 0")
+    wavelength = deep
+    for _ in range(100):
+        wavelength = deep * math.tanh(math.tau * depth / wavelength)
+    k = math.tau / wavelength
+    sigma = math.tanh(k * depth)
+    # StokesIIWaveModel.C:68-73,109-137. With c = cos(phase), the level is
+    # depth + A*c + B*(2*c^2 - 1). Its maximum is at 1 and minimum at the
+    # vertex clipped to [-1, 1]. The ramp scales both harmonics together.
+    a = height / 2
+    b = validate.positive(
+        "StokesII second harmonic",
+        k * height * height * (3 - sigma**2) / (16 * sigma**3),
+    )
+    c = max(-1.0, -a / (4 * b))
+    trough = depth + a * c + b * (2 * c**2 - 1)
+    crest = depth + a + b
+    require(
+        0 < trough and crest < top,
+        "OpenFOAM v2412 StokesII wave does not fit inside tank "
+        f"(trough={trough:.10g} m, crest={crest:.10g} m, limits 0 and {top:g} m)",
+    )
     config = WaveTankConfig(
         name=out.name,
         wave_height=height,
-        wave_period=loads["wave_period_s"],
-        depth=data["depth_m"],
+        wave_period=period,
+        depth=depth,
         tank_length=data["tank_length_m"],
-        tank_height=data["tank_height_m"],
+        tank_height=top,
         nx=data["nx"],
         nz=data["nz"],
         end_time=data["end_time_s"],
@@ -325,6 +369,16 @@ def openfoam(base, loads, out):
         gauges_x=tuple(gauges),
     )
     build_wave_tank_case(config, out.parent)
+    # waveModel.C:322-342 otherwise infers depth from the mesh's wetted
+    # faces, which can differ from the depth used for the clearance check.
+    properties = out / "constant/waveProperties"
+    text = properties.read_text(encoding="utf-8")
+    require("waterDepthRef" not in text, "unexpected tank reference depth")
+    text, count = re.subn(
+        r"(?m)^((?:inlet|outlet)\s*\{)", rf"\1\n    waterDepthRef   {depth:.6g};", text
+    )
+    require(count == 2, "expected inlet and outlet in waveProperties")
+    properties.write_text(text, encoding="utf-8")
     required = {
         "0/U",
         "0/p_rgh",

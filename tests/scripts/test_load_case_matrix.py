@@ -35,7 +35,8 @@ def test_example_and_second_run(tmp_path, monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out) == manifest
     assert manifest["count_ok"] and not manifest["refused"]
     assert manifest["generated_decks"] == manifest["expected_decks"] == 8
-    for case, period in zip(manifest["cases"], (8, 10), strict=True):
+    waves = ((0.05, 8), (0.04, 10))
+    for case, (height, period) in zip(manifest["cases"], waves, strict=True):
         folder = out / case["case_id"]
         assert set(case["decks"]) == {"orcaflex", "orcawave", "openfoam", "calculix"}
         for solver, deck in case["decks"].items():
@@ -51,7 +52,7 @@ def test_example_and_second_run(tmp_path, monkeypatch, capsys):
         )
         train = flex["Environment"]["WaveTrains"][0]
         assert (train["WaveHeight"], train["WavePeriod"], train["WaveDirection"]) == (
-            0.05,
+            height,
             period,
             0,
         )
@@ -60,8 +61,11 @@ def test_example_and_second_run(tmp_path, monkeypatch, capsys):
         mesh = folder / "orcawave" / wave["Bodies"][0]["BodyMeshFileName"]
         assert mesh.read_bytes() == (CYLINDER / "cylinder.gdf").read_bytes()
         properties = read(folder / "openfoam/constant/waveProperties")
-        assert re.search(r"waveHeight\s+0\.05;", properties)
+        assert re.search(rf"waveHeight\s+{re.escape(str(height))};", properties)
         assert re.search(rf"wavePeriod\s+{period};", properties)
+        for patch in ("inlet", "outlet"):
+            block = properties.split(patch, 1)[1].split("}", 1)[0]
+            assert re.search(r"waterDepthRef\s+0\.4;", block)
         # Sum the actual *CLOADs across the emitted node sets. The reference
         # _patch in test_deck_patch_6788.py specifies 100000 N downwards.
         inp = read(folder / "calculix/patch.inp")
@@ -235,6 +239,76 @@ def test_unrelated_destination_never_scanned(tmp_path, monkeypatch):
 def run_matrix(path, solvers, out):
     code = matrix.main([str(path), *solvers, "--out", str(out)])
     return code, json.loads(read(out / "manifest.json"))
+
+
+def test_openfoam_refuses_stokes_ii_overflow(tmp_path):
+    # OpenFOAM v2412 StokesI::waveLength and StokesII::setLevel, h = 0.4 m.
+    # Iterating kh = (2*pi/T)^2*h / (g*tanh(kh)) 100 times from deep water
+    # gives k = 0.2261776138794 /m. The second term is 57.5824217065 H^2.
+    cases = tmp_path / "waves.csv"
+    cases.write_text(
+        "case_id,wave_height_m,wave_period_s\ncrest,0.1,10\nold,0.05,10\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
+    code, manifest = run_matrix(cases, ["--openfoam", str(EXAMPLE / "tank.yml")], out)
+    assert code == 1
+    assert not manifest["count_ok"] and manifest["generated_decks"] == 0
+    assert [r["case_id"] for r in manifest["refused"]] == ["crest", "old"]
+    for row, crest in zip(manifest["refused"], (1.025824217, 0.568956054), strict=True):
+        assert "StokesII" in row["reason"]
+        reported = re.search(r"crest=([\d.]+)", row["reason"])
+        assert reported and float(reported[1]) == pytest.approx(crest, abs=1e-9)
+        assert not (out / row["case_id"]).exists()
+
+
+def test_openfoam_trough_between_phase_endpoints(tmp_path):
+    # At T = 10 s the trough is h - B - (H/2)^2/(8B), B = 57.5824217065 H^2.
+    # A 1 m tank clears both crests. The minima straddle the bed at
+    # +0.000000891286 m and -0.000000067916 m, respectively.
+    tank = tmp_path / "tank.yml"
+    data = yaml.safe_load(read(EXAMPLE / "tank.yml"))
+    data["tank_height_m"] = 1
+    tank.write_text(yaml.safe_dump(data), encoding="utf-8")
+    cases = tmp_path / "waves.csv"
+    cases.write_text(
+        "case_id,wave_height_m,wave_period_s\nfits,0.0832894,10\nbed,0.0832895,10\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
+    code, manifest = run_matrix(cases, ["--openfoam", str(tank)], out)
+    assert code == 1
+    assert [case["case_id"] for case in manifest["cases"]] == ["fits"]
+    assert [r["case_id"] for r in manifest["refused"]] == ["bed"]
+    assert not (out / "bed").exists()
+
+
+def test_openfoam_checks_direct_loads_before_writing(tmp_path):
+    loads = {
+        "wave_height_m": 0.04,
+        "wave_period_s": 10,
+        "wave_heading_deg": 0,
+        "load_n": 100000,
+    }
+    for key in loads:
+        for bad in (
+            False,
+            np.bool_(False),
+            np.ma.masked,
+            np.ma.array(0.04, mask=True),
+            None,
+            float("nan"),
+            np.int32(10),
+            np.timedelta64(0, "s"),
+            np.datetime64("2026-01-01"),
+            datetime.timedelta(),
+            datetime.datetime(2026, 1, 1),
+            0j,
+            "bad",
+        ):
+            with pytest.raises(ValueError, match=key):
+                matrix.openfoam(EXAMPLE / "tank.yml", {**loads, key: bad}, tmp_path)
+    assert not list(tmp_path.iterdir())
 
 
 def test_yaml_numbers_read_back_like_csv(tmp_path):
