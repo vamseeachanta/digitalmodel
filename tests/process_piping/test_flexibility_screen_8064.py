@@ -6,9 +6,10 @@ the test, not a call back into the module under test.
 
 import math
 
+import numpy as np
 import pytest
 
-from digitalmodel.process_piping.flexibility_screen import pipe_flexibility_screen
+from digitalmodel.process_piping.flexibility_screen import pipe_flexibility_screen, stress_range_factor
 from digitalmodel.process_piping.pressure import PressureDesign, pressure_thickness
 from digitalmodel.subsea.pipeline.thermal_expansion import free_thermal_expansion
 
@@ -294,3 +295,47 @@ def test_2022_high_cycle_stress_decision():
     assert r["leg_bending_stress_mpa"] == pytest.approx(100)
     assert r["allowable_displacement_stress_range_mpa"] == pytest.approx(180 * 20 * 100000**-0.333)
     assert not r["flexibility_ok"]
+
+
+def test_2022_factor_floor_and_stress_decision():
+    # Charles Becht, Changes to f Factor in the 2022 Edition of ASME B31.3.
+    # (20 / 0.15) ** (1 / 0.333) = 2,405,455.944... cycles.
+    assert stress_range_factor(2_405_456) == 0.15
+    assert stress_range_factor(2_405_455) == pytest.approx(0.150000019607, abs=1e-12)
+    assert stress_range_factor(10_000_000, edition=2020) > 0.15
+    mat = dict(MATERIAL, allowable_stress_hot_mpa=120, allowable_stress_cold_mpa=120,
+               elastic_modulus_mpa=200000, expansion_coefficient_per_c=1e-5)
+    r = screen(cycles=np.int32(10_000_000), cycle_edition=np.int32(2022), material=mat,
+               outside_diameter_mm=100, wall_thickness_mm=6, anchor_spacing_m=30,
+               design_temp_c=120, install_temp_c=20, leg_lengths_m=[6, 6])
+    # 30 mm growth split over two equal legs, 3 E D (15 mm) / (6000 mm)^2.
+    assert r["leg_bending_stress_mpa"] == pytest.approx(25)
+    assert r["allowable_displacement_stress_range_mpa"] == pytest.approx(27)
+    assert r["flexibility_ok"]
+    assert r["formal_stress_analysis_required"]
+
+
+def test_cycle_curve_refuses_invalid_scalars():
+    for bad in (None, True, np.bool_(True), np.ma.masked, np.nan, np.inf, "bad",
+                np.timedelta64(2022, "D"), np.datetime64("2022-01-01"), 2022+0j):
+        with pytest.raises((TypeError, ValueError)):
+            stress_range_factor(bad)
+        with pytest.raises((TypeError, ValueError)):
+            stress_range_factor(100, edition=bad)
+        with pytest.raises((TypeError, ValueError)):
+            screen(cycles=bad)
+
+
+def test_screen_refuses_time_values_in_dimensions_and_material():
+    ticks = np.timedelta64(3, "D")
+    for key in ("outside_diameter_mm", "wall_thickness_mm", "design_pressure_barg",
+                "design_temp_c", "install_temp_c", "anchor_spacing_m",
+                "corrosion_allowance_mm", "mill_tolerance_fraction"):
+        with pytest.raises((TypeError, ValueError), match=key):
+            screen(**{key: ticks})
+    for key in (*MATERIAL, "edition_confirmed_f"):
+        with pytest.raises((TypeError, ValueError), match=key):
+            screen(material={**MATERIAL, key: ticks})
+    for lengths in ([3, ticks], [3, np.ma.masked], [3, np.bool_(True)], [[3], [3]]):
+        with pytest.raises((TypeError, ValueError), match="leg_lengths_m"):
+            screen(leg_lengths_m=lengths)

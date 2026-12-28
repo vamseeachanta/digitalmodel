@@ -353,13 +353,19 @@ def _damage(barge, mass=8200, kg=6, openings=(), **kw):
                                 heel_deg=[0, 10, 20, 30, 40], downflooding_points=openings, **kw)
 
 
+ASSUMED_RANGE = DamageCriteria(
+    citation=Citation("Assumed", "synthetic regression", "positive stability range"),
+    min_range_beyond_equilibrium_deg=25,
+)
+
+
 def test_immersion_between_dry_endpoints(barge):
     vent = cf.DownfloodingPoint("vent", 50, -2, 3.72)
     result = _damage(barge, 4920, openings=[vent])
     # First root of sqrt(120 tan(phi)) - 8 tan(phi) = 3.72.
     assert result.downflooding_angle_deg == pytest.approx(21.23849, abs=1e-5)
-    case, _ = cf.evaluate_lost_buoyancy_case(
-        "vent", result, _criteria(min_range_beyond_equilibrium_deg=25))
+    case, _ = cf.evaluate_lost_buoyancy_case("vent", result, ASSUMED_RANGE)
+    assert "assumed" in case.criteria[0].citation.lower()
     assert not case.passed
 
 
@@ -404,6 +410,6 @@ def test_scaled_plane_and_invalid_coefficients(barge):
 def test_nonfinite_margin_limit(barge):
     result = _damage(barge, openings=[cf.DownfloodingPoint("vent", 50, -5, 9)])
     assert result.downflooding_angle_deg == pytest.approx(38.65981, abs=1e-5)
+    assert "assumed" in ASSUMED_RANGE.citation.label().lower()
     with pytest.raises(MeshContractError, match="limit_angle_deg"):
-        cf.evaluate_lost_buoyancy_case("vent", result, _criteria(min_range_beyond_equilibrium_deg=25),
-                                      limit_angle_deg=np.nan)
+        cf.evaluate_lost_buoyancy_case("vent", result, ASSUMED_RANGE, limit_angle_deg=np.nan)

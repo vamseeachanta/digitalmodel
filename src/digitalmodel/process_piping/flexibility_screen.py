@@ -23,7 +23,8 @@ Method
   SA = f(1.25 Sc + 0.25 Sh). This screen assumes a 138 MPa cap on each
   stress for displacement only and takes no credit for unused sustained
   margin. Cycle estimates use the 2022 curve by default or the legacy
-  2020 curve on request, with a screening ceiling of 1.0. Exemption requires a caller-confirmed edition factor.
+  2020 curve on request. Both estimates have a minimum of 0.15 and a
+  screening ceiling of 1.0. Exemption requires a caller-confirmed edition factor.
 * Guided cantilever after M. W. Kellogg Co., Design of Piping Systems (2nd ed.,
   Wiley, 1956): a leg of length L with both ends held against rotation and one
   end displaced by delta has end moment M = 6EI delta/L^2, so the bending stress
@@ -56,9 +57,9 @@ the caller's B31.3 edition gives them; their edition is not checked here.
 from __future__ import annotations
 
 import math
-from numbers import Real
 from typing import Any, Mapping, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.process_piping.pipe_flexibility import mawp_from_wall
 from digitalmodel.process_piping.pressure import PressureDesign, pressure_thickness
 from digitalmodel.subsea.pipeline.thermal_expansion import free_thermal_expansion
@@ -73,6 +74,7 @@ MATERIAL_KEYS = (
     "y",
 )
 K1_SI = 208000.0  # Assumed B31.3 319.4.1(c) eq. (16) constant, D and y in mm, L and U in m
+_NO_CYCLES: Any = object()
 F_MIN, F_MAX = 0.15, 1.0
 DISPLACEMENT_CAP_MPA = 138.0  # Assumed from the 2022 comparison in docs/domains/fatigue
 
@@ -85,7 +87,8 @@ REFERENCES = (
     "implemented by digitalmodel process_piping.pressure.pressure_thickness",
     "ASME B31.3 302.3.5(d) eq. (1a), SA = f(1.25Sc + 0.25Sh). Assumed 138 MPa "
     "cap on Sc and Sh for displacement from the Stressman 2022 comparison. "
-    "Cycle curves per Paulin Research, ASME B31 Piping Updates for Stress Range Factors.",
+    "Cycle curves per Paulin Research, ASME B31 Piping Updates for Stress Range Factors. "
+    "Minimum f = 0.15 per Charles Becht, Changes to f Factor in the 2022 Edition of ASME B31.3.",
     "ASME B31.3 319.4.1(c) eq. (16) assumed for U (anchor distance) and SI limit, "
     "D y/(L - U)^2 <= 208000 SA/Ea (SI) (edition not checked)",
     "M. W. Kellogg Co., Design of Piping Systems, 2nd ed. (Wiley, 1956): guided "
@@ -95,34 +98,20 @@ REFERENCES = (
 )
 
 
-def _real(name: str, value: Any, *, positive: bool = False, non_negative: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise TypeError(f"{name} must be a real number, got {value!r}")
-    try:
-        x = float(value)
-    except OverflowError:
-        raise ValueError(f"{name} must be finite") from None
-    if not math.isfinite(x):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    if positive and x <= 0.0:
-        raise ValueError(f"{name} must be above zero, got {value!r}")
-    if non_negative and x < 0.0:
-        raise ValueError(f"{name} must be zero or more, got {value!r}")
-    return x
+def stress_range_factor(cycles: float, *, edition: int = 2022) -> float:
+    """Estimate f for finite positive cycles and edition 2020 or 2022.
 
-
-def stress_range_factor(cycles: int | None, *, edition: int = 2022) -> float:
-    """B31.3 cycle estimate, limited to f <= 1 for this screen."""
-    if edition not in (2020, 2022):
+    Both curves use the 0.15 minimum described by Charles Becht in
+    "Changes to f Factor in the 2022 Edition of ASME B31.3".
+    """
+    year = validate.finite("edition", edition)
+    if year not in (2020, 2022):
         raise ValueError("cycle edition must be 2020 or 2022")
-    if cycles is None:
+    if cycles is _NO_CYCLES:
         return F_MAX
-    if isinstance(cycles, bool) or not isinstance(cycles, Real):
-        raise TypeError(f"cycles must be a number, got {cycles!r}")
-    n = _real("cycles", cycles, positive=True)
-    if edition == 2022:
-        return min(20.0 * n ** -0.333, F_MAX)
-    return min(max(6.0 * n ** -0.2, F_MIN), F_MAX)
+    n = validate.positive("cycles", cycles)
+    factor = 20.0 * n ** -0.333 if year == 2022 else 6.0 * n ** -0.2
+    return min(max(factor, F_MIN), F_MAX)
 
 
 def pipe_flexibility_screen(
@@ -137,7 +126,7 @@ def pipe_flexibility_screen(
     corrosion_allowance_mm: float,
     *,
     mill_tolerance_fraction: float = 0.0,
-    cycles: int | None = None,
+    cycles: float = _NO_CYCLES,
     cycle_edition: int = 2022,
 ) -> dict[str, Any]:
     """Wall thickness, MAWP, free growth, guided-cantilever leg and anchor force.
@@ -147,21 +136,23 @@ def pipe_flexibility_screen(
     install-to-design range, quality factor E, weld strength factor W and the
     Y coefficient. Optionally include ``edition_confirmed_f`` in ``material``
     for the governing edition, material and cycle count (0 < f <= 1 here).
-    Otherwise cycles use cycle_edition (2022 or legacy 2020, f=1 without cycles).
-    In that case
-    ``flexibility_ok`` compares stresses only and cannot grant an exemption.
+    All numeric inputs must be finite reals. Diameter, wall (below half
+    the diameter), spacing, leg lengths, pressure, Sh, Sc, Ea, E and W are
+    positive. The leg sequence may be empty. Corrosion allowance, alpha
+    and Y are nonnegative. Mill tolerance is in [0, 1). Temperatures are
+    signed. Positive cycles use edition 2022 or 2020. Omitting cycles
+    assumes f=1. Without confirmation, ``flexibility_ok`` compares stresses
+    only and cannot grant an exemption.
     Growth is signed. Stress, force and exemption checks use its magnitude.
     """
-    d = _real("outside_diameter_mm", outside_diameter_mm, positive=True)
-    t_nom = _real("wall_thickness_mm", wall_thickness_mm, positive=True)
-    p_barg = _real("design_pressure_barg", design_pressure_barg, positive=True)
-    t_design = _real("design_temp_c", design_temp_c)
-    t_install = _real("install_temp_c", install_temp_c)
-    spacing = _real("anchor_spacing_m", anchor_spacing_m, positive=True)
-    ca = _real("corrosion_allowance_mm", corrosion_allowance_mm, non_negative=True)
-    mill = _real("mill_tolerance_fraction", mill_tolerance_fraction, non_negative=True)
-    if mill >= 1.0:
-        raise ValueError("mill_tolerance_fraction must be below 1")
+    d = validate.positive("outside_diameter_mm", outside_diameter_mm)
+    t_nom = validate.positive("wall_thickness_mm", wall_thickness_mm)
+    p_barg = validate.positive("design_pressure_barg", design_pressure_barg)
+    t_design = validate.finite("design_temp_c", design_temp_c)
+    t_install = validate.finite("install_temp_c", install_temp_c)
+    spacing = validate.positive("anchor_spacing_m", anchor_spacing_m)
+    ca = validate.non_negative("corrosion_allowance_mm", corrosion_allowance_mm)
+    mill = validate.in_range("mill_tolerance_fraction", mill_tolerance_fraction, 0, 1, high_inclusive=False)
     if 2.0 * t_nom >= d:
         raise ValueError("wall_thickness_mm must be under half the outside diameter")
     if not isinstance(material, Mapping):
@@ -169,27 +160,27 @@ def pipe_flexibility_screen(
     missing = [k for k in MATERIAL_KEYS if k not in material]
     if missing:
         raise ValueError("material is missing " + ", ".join(missing))
-    sh = _real("allowable_stress_hot_mpa", material["allowable_stress_hot_mpa"], positive=True)
-    sc = _real("allowable_stress_cold_mpa", material["allowable_stress_cold_mpa"], positive=True)
-    ea = _real("elastic_modulus_mpa", material["elastic_modulus_mpa"], positive=True)
-    alpha = _real("expansion_coefficient_per_c", material["expansion_coefficient_per_c"],
-                  non_negative=True)
-    e_q = _real("quality_factor", material["quality_factor"], positive=True)
-    w = _real("weld_strength_factor", material["weld_strength_factor"], positive=True)
-    y = _real("y", material["y"], non_negative=True)
+    sh = validate.positive("allowable_stress_hot_mpa", material["allowable_stress_hot_mpa"])
+    sc = validate.positive("allowable_stress_cold_mpa", material["allowable_stress_cold_mpa"])
+    ea = validate.positive("elastic_modulus_mpa", material["elastic_modulus_mpa"])
+    alpha = validate.non_negative("expansion_coefficient_per_c", material["expansion_coefficient_per_c"])
+    e_q = validate.positive("quality_factor", material["quality_factor"])
+    w = validate.positive("weld_strength_factor", material["weld_strength_factor"])
+    y = validate.non_negative("y", material["y"])
     if isinstance(leg_lengths_m, (str, bytes)) or not isinstance(leg_lengths_m, Sequence):
         raise TypeError("leg_lengths_m must be a sequence of lengths in m")
-    legs = [_real(f"leg_lengths_m[{i}]", v, positive=True) for i, v in enumerate(leg_lengths_m)]
+    lengths = validate.finite_values("leg_lengths_m", leg_lengths_m)
+    if lengths.ndim != 1 or (lengths <= 0).any():
+        raise ValueError("leg_lengths_m must be a sequence of positive lengths")
+    legs = lengths.tolist()
     f = stress_range_factor(cycles, edition=cycle_edition)
 
     warnings: list[str] = []
     confirmed = "edition_confirmed_f" in material
     if confirmed:
-        f = _real("edition_confirmed_f", material["edition_confirmed_f"], positive=True)
-        if f > F_MAX:
-            raise ValueError("edition_confirmed_f must be at most 1 for this screen")
+        f = validate.in_range("edition_confirmed_f", material["edition_confirmed_f"], 0, F_MAX, low_inclusive=False)
     else:
-        basis = "cycles not given" if cycles is None else f"B31.3-{cycle_edition} cycle curve"
+        basis = "cycles not given" if cycles is _NO_CYCLES else f"B31.3-{cycle_edition} cycle curve"
         warnings.append(
             f"Displacement factor f = {f:g} assumed ({basis}). Formal analysis is "
             "required without edition_confirmed_f for the applicable material and cycles."

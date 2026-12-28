@@ -434,3 +434,35 @@ def test_passive_pipe_resistance(factor):
     assert pipe.resistance(.02) == pytest.approx(16531.02)
     with pytest.raises(ValueError, match="friction"):
         pipe.resistance(factor)
+
+
+def test_hazen_williams_bridge_resolves_zero_and_rejects_laminar_flow():
+    pipes = [Pipe(a, b, 100, d, hazen_williams_c=140) for a, b, d in [
+        ("A", "B", .2), ("A", "C", .2), ("B", "C", .15),
+        ("B", "D", .2), ("C", "D", .2),
+    ]]
+    demands = {"A": -.1, "D": .1}
+    result = solve_network(pipes, demands, max_iterations=np.int32(500))
+    # Equal paths split the supply in half. B and C have the same head.
+    assert result.flows_m3_s == pytest.approx((.05, .05, 0, .05, .05), abs=1e-12)
+    assert result.max_loop_residual_m <= 1e-9
+    assert result.max_continuity_error_m3_s < 1e-12
+    # Breaking symmetry drives a small but real flow through the bridge.
+    pipes[0] = Pipe("A", "B", 100.001, .2, hazen_williams_c=140)
+    with pytest.raises(ValueError, match="B->C: laminar"):
+        solve_network(pipes, demands)
+    # A prescribed flow is never a loop residual, even at a smaller magnitude.
+    with pytest.raises(ValueError, match="laminar"):
+        solve_network([pipes[0]], {"A": -1e-12, "B": 1e-12})
+
+
+def test_network_rejects_invalid_settings_even_without_loop_iterations():
+    pipes = [Pipe("A", "B", 100, .2, hazen_williams_c=140)]
+    for bad in (np.timedelta64(500, "D"), np.datetime64("2022-01-01"), None, True,
+                np.bool_(True), np.ma.masked, np.nan, np.inf, 500+0j, "bad"):
+        for key in ("max_iterations", "reference_head_m", "tolerance_m", "method",
+                    "reference_node", "fluid"):
+            with pytest.raises((TypeError, ValueError)):
+                solve_network(pipes, {}, **{key: bad})
+        with pytest.raises((TypeError, ValueError)):
+            solve_network(pipes, {"A": bad})
