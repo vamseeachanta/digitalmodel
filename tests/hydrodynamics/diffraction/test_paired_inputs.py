@@ -453,3 +453,39 @@ def test_unreadable_sstf(tmp_path, unit_box, mode, value):
     aq.write_text(deck.replace("WFS1", "WFS1\n" + card), encoding="utf-8")
     with pytest.raises(ValueError, match="SSTF"):
         compare_models(aq, paths["orcawave"])
+
+
+def test_nasf_disables_stiffness(tmp_path, unit_box):
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    data = yaml.safe_load(ow.read_text())
+    body = data["Bodies"][0]
+    key = next(k for k in body if k.startswith("BodyExternalStiffnessMatrixx"))
+    body[key][2][2] = 100  # kN/m
+    body["BodyExternalStiffnessMatrixOriginType"] = "Centre of mass"
+    ow.write_text(yaml.safe_dump(data))
+    card = "      SSTF         3" + "".join(f"{v:10}" for v in (0, 0, 100_000, 0, 0, 0))
+    deck = aq.read_text().replace("WFS1", "WFS1\n" + card)
+    aq.write_text(deck)
+    assert compare_models(aq, ow)["consistent"]
+    aq.write_text(deck.replace("OPTIONS GOON", "OPTIONS GOON nasf"))
+    report = compare_models(aq, ow)
+    assert not report["consistent"]
+    assert report["aqwa"]["external_stiffness"][2][2] == 0
+    assert report["orcawave"]["external_stiffness"][2][2] == 100_000
+
+
+@pytest.mark.parametrize("keyword", ["FIDD", "AIDD", "AIDP"])
+def test_unsupported_damping(tmp_path, unit_box, keyword):
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    row = "3" if keyword == "AIDP" else ""
+    card = f"      {keyword.lower()}{row:>10}" + "".join(
+        f"{v:10}" for v in (0, 0, 100_000, 0, 0, 0)
+    )
+    deck = aq.read_text()
+    aq.write_text(deck.replace("WFS1", "WFS1\n*" + card))
+    assert compare_models(aq, ow)["consistent"]
+    aq.write_text(deck.replace("WFS1", "WFS1\n" + card))
+    with pytest.raises(ValueError, match=keyword):
+        compare_models(aq, ow)

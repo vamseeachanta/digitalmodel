@@ -60,6 +60,7 @@ def _aqwa_structure(path: Path) -> dict[str, Any]:
 
     Aqwa Reference Manual 2025 R1 §§4.1 and 6.8 put FIXD in JOB columns
     17–20 or Deck 2 columns 7–10. Either fixes all six freedoms here.
+    Only FIDP damping is supported by the paired reader.
     """
     lines = active_records(path.read_text(encoding="utf-8").splitlines())
     nodes = {}
@@ -69,6 +70,8 @@ def _aqwa_structure(path: Path) -> dict[str, Any]:
     for line in lines:
         if line.startswith("JOB"):
             fixed |= line[16:20] == "FIXD"
+        elif line[6:10] in {"FIDD", "AIDD", "AIDP"}:
+            raise ValueError(f"Unsupported AQWA damping record {line[6:10]}")
         elif line[6:10] == "FIXD":
             fixed = True
         elif line.startswith("     1") and line[6:11].strip().isdigit():
@@ -97,12 +100,15 @@ def _aqwa_structure(path: Path) -> dict[str, Any]:
 
 
 def _aqwa(path: Path) -> dict[str, Any]:
+    """Read a single paired DAT file in SI with matrices about the mass centre."""
     basis = read_aqwa_basis(path)
+    # NASF disables additional structural stiffness (AQWA §§11.7.1, 29.3.3).
+    stiffness = None if "NASF" in basis.options else basis.additional_stiffness
     return {
         **_aqwa_structure(path),
         # Read back any extra linear forces in N and moments in N m, about
         # the mass centre.
-        "external_stiffness": basis.additional_stiffness or np.zeros((6, 6)).tolist(),
+        "external_stiffness": stiffness or np.zeros((6, 6)).tolist(),
         "external_damping": basis.additional_damping or np.zeros((6, 6)).tolist(),
         "gravity_m_s2": basis.gravity,
         "mass_kg": basis.mass,

@@ -50,6 +50,7 @@ from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import (
 )
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults,
+    RAOComponent,
     Unit,
     require_water_depth,
 )
@@ -196,7 +197,8 @@ class BenchmarkRunner:
 
         Returns:
             BenchmarkRunResult with JSON, YAML and HTML. Invalid response
-            samples or matrix axes preclude plotting the raw solver arrays.
+            samples preclude plotting the raw solver arrays. Unusable grids
+            or absent arrays return an unsuccessful result with the comparison.
         """
         result = BenchmarkRunResult(
             config=self.config,
@@ -210,6 +212,16 @@ class BenchmarkRunner:
             # 1. Compare solvers
             report = self._compare(solver_results)
             result.report = report
+
+            # Reject grids that cannot label the raw data before publishing
+            # plots or summary files. Keep the comparison for the caller.
+            try:
+                result.hydro_data_yaml_path = self._generate_hydro_data_yaml(
+                    solver_results, report,
+                )
+            except ValueError as exc:
+                result.error_message = str(exc)
+                return result
 
             # Plotters index and format raw arrays. Keep the comparison
             # summary when those arrays failed validation.
@@ -227,11 +239,6 @@ class BenchmarkRunner:
             # 3. Generate JSON report file
             result.report_json_path = self._generate_json_report(
                 report, solver_metadata=solver_metadata,
-            )
-
-            # 3b. Generate hydro data YAML
-            result.hydro_data_yaml_path = self._generate_hydro_data_yaml(
-                solver_results, report,
             )
 
             # 4. Generate HTML report file
@@ -366,7 +373,8 @@ class BenchmarkRunner:
         comparison correlation metrics.  This is the canonical structured
         data file for each benchmark case. Require nonnegative magnitudes,
         finite phases and headings in degrees, and positive increasing
-        matrix axes in rad/s covering the samples in order. Keep the slots
+        axes in rad/s covering the samples in order. A component grid
+        overrides the solver or shared grid when its axes differ. Keep the slots
         of invalid RAO cells, matrix frequencies and 6x6 matrices as null
         and record their zero-based indices in raw_data_refusals.
         """
@@ -394,9 +402,10 @@ class BenchmarkRunner:
             return [_round_list(row, decimals) for row in arr]
 
         # -- build grid section ----------------------------------------------
-        def _solver_grid(result: DiffractionResults) -> Dict[str, Any]:
-            freq_data = result.raos.surge.frequencies
-            head_data = result.raos.surge.headings
+        def _response_grid(component: RAOComponent) -> Dict[str, Any]:
+            """Read the component's rad/s axis, periods in seconds and degree headings."""
+            freq_data = component.frequencies
+            head_data = component.headings
             if freq_data.unit != Unit.FREQUENCY.value or head_data.unit != Unit.HEADING.value:
                 raise ValueError("RAO grid requires rad/s and degrees")
             return {
@@ -407,7 +416,7 @@ class BenchmarkRunner:
 
         # One shared grid only when every solver has it. Otherwise the shared
         # grid is null and each solver entry carries its own (D1-21).
-        grids = {name: _solver_grid(dr) for name, dr in solver_results.items()}
+        grids = {name: _response_grid(dr.raos.surge) for name, dr in solver_results.items()}
         grid: Optional[Dict[str, Any]] = next(iter(grids.values()))
         if any(other != grid for other in grids.values()):
             grid = None
@@ -419,13 +428,16 @@ class BenchmarkRunner:
             raos_dict: Dict[str, Any] = {}
             for dof_name in dof_names:
                 comp = getattr(dr.raos, dof_name)
-                if comp.frequencies.unit != Unit.FREQUENCY.value:
-                    raise ValueError(f"{dof_name} frequencies must be in rad/s")
+                component_grid = _response_grid(comp)
                 raos_dict[dof_name] = {"unit": comp.unit}
+                if component_grid != grids[solver_name]:
+                    raos_dict[dof_name]["grid"] = component_grid
                 for key, samples, check, decimals in (
                     ("magnitude", comp.magnitude, validate.non_negative, 6),
                     ("phase_deg", comp.phase, validate.finite, 4),
                 ):
+                    if samples is None or np.ndim(samples) != 2:
+                        raise ValueError(f"{dof_name}.{key} requires a response array")
                     # Read the original cells so masks and types survive.
                     rows = []
                     for i, row in enumerate(samples):

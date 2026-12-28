@@ -499,3 +499,89 @@ def test_export_only_sampled_matrix_frequencies(runner, two_identical_results):
     assert solver["added_mass_frequencies_rad_s"] == [
         round(m.frequency, 6) for m in group.matrices
     ]
+
+
+@pytest.mark.parametrize("label", ["added_mass", "damping"])
+@pytest.mark.parametrize("round_trip", [False, True])
+def test_incompatible_matrix_axis(runner, two_identical_results, label, round_trip):
+    runner.config.dry_run = True
+    b = two_identical_results["SolverB"]
+    axis = getattr(b, label).frequencies
+    axis.unit = "Hz"
+    axis.periods = 1 / axis.values
+    if round_trip:
+        two_identical_results["SolverB"] = type(b).from_dict(b.to_dict())
+    report = runner._compare(two_identical_results)
+    assert report.comparison_status == "REFUSED"
+    assert "INVALID_ABSCISSA" in report.refusal_reasons
+    result = runner.run_from_results(two_identical_results)
+    assert not result.success and "rad/s" in result.error_message
+    assert not (runner.config.output_dir / "benchmark_report.json").exists()
+
+
+@pytest.mark.parametrize("field", [
+    "added_mass", "damping", "both", "serialized", "surge", "headings", "absent_phase",
+])
+def test_unusable_grid(runner, two_identical_results, field):
+    runner.config.dry_run = True
+    b = two_identical_results["SolverB"]
+    if field == "serialized":
+        raw = b.to_dict()
+        raw["added_mass"]["frequencies"]["values"][0] = None
+        two_identical_results["SolverB"] = type(b).from_dict(raw)
+    elif field == "absent_phase":
+        b.raos.roll.phase = None
+    elif field == "headings":
+        b.raos.roll.headings.values[:] = np.nan
+    elif field == "surge":
+        b.raos.surge.frequencies.values[0] = np.nan
+    else:
+        group = b.damping if field == "damping" else b.added_mass
+        group.frequencies.values[0] = np.nan
+        if field == "both":
+            group.matrices[0].frequency = np.nan
+    result = runner.run_from_results(two_identical_results)
+    assert result.report.comparison_status == "REFUSED"
+    assert not result.success and result.error_message
+    assert not list(runner.config.output_dir.iterdir())
+
+
+@pytest.mark.parametrize("round_trip", [False, True])
+def test_export_component_grid(runner, two_identical_results, round_trip):
+    runner.config.dry_run = True
+    a, b = two_identical_results.values()
+    a.phase_convention = b.phase_convention = "iso_lead"
+    roll = b.raos.roll
+    roll.headings.values = roll.headings.values[::-1].astype(np.int32)
+    roll.magnitude = roll.magnitude[:, ::-1]
+    roll.phase = roll.phase[:, ::-1]
+    if round_trip:
+        two_identical_results["SolverB"] = type(b).from_dict(b.to_dict())
+    result = runner.run_from_results(two_identical_results)
+    assert result.success and result.report.overall_consensus == "FULL"
+    data = yaml.safe_load(result.hydro_data_yaml_path.read_text())
+    exported = data["solvers"]["SolverB"]["raos"]["roll"]
+    grid = exported.get("grid", data["grid"])
+    for j, heading in enumerate(a.raos.roll.headings.values):
+        col = grid["headings_deg"].index(heading)
+        for key, expected, decimals in (
+            ("magnitude", a.raos.roll.magnitude, 6), ("phase_deg", a.raos.roll.phase, 4),
+        ):
+            assert [row[col] for row in exported[key]] == [
+                round(float(v), decimals) for v in expected[:, j]
+            ]
+
+
+@pytest.mark.parametrize("field", ["added_mass", "damping", "roll", "headings"])
+def test_reconstructed_axis_types(two_identical_results, field):
+    b = two_identical_results["SolverB"]
+    raw = b.to_dict()
+    component = raw["raos"]["raos"]["roll"] if field in ("roll", "headings") else raw[field]
+    axis = component["headings" if field == "headings" else "frequencies"]["values"]
+    axis[-1] = np.int32(axis[-1])
+    type(b).from_dict(raw)
+    for value in (True, np.bool_(False), np.timedelta64(1, "s"), np.datetime64("2025-01-01"),
+                  1 + 0j, "bad", np.ma.masked):
+        axis[0] = value
+        with pytest.raises((TypeError, ValueError), match="frequency|heading"):
+            type(b).from_dict(raw)

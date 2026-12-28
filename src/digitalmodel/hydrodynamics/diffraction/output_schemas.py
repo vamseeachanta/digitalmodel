@@ -14,6 +14,7 @@ import math
 import numpy as np
 from enum import Enum
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.orcawave_source import OrcaWaveSource
 
 
@@ -313,7 +314,8 @@ class AddedMassSet:
             'frequencies': {
                 'values': self.frequencies.values.tolist(),
                 'periods': self.frequencies.periods.tolist(),
-                'count': self.frequencies.count
+                'count': self.frequencies.count,
+                'unit': self.frequencies.unit,
             },
             'matrices': [m.to_dict() for m in self.matrices]
         }
@@ -362,7 +364,8 @@ class DampingSet:
             'frequencies': {
                 'values': self.frequencies.values.tolist(),
                 'periods': self.frequencies.periods.tolist(),
-                'count': self.frequencies.count
+                'count': self.frequencies.count,
+                'unit': self.frequencies.unit,
             },
             'matrices': [m.to_dict() for m in self.matrices]
         }
@@ -480,7 +483,10 @@ class DiffractionResults:
 # from_dict reconstruction helpers (reverse of the to_dict() serializers above) --
 
 def _frequency_from_dict(d: Dict) -> "FrequencyData":
-    values = np.asarray(d['values'], dtype=float)
+    """Read real frequency values. Preserve missing slots as NaN for refusal."""
+    values = np.asarray([
+        np.nan if v is None else validate.real("frequency", v) for v in d["values"]
+    ])
     # __post_init__ recomputes count/min/max/periods from values.
     return FrequencyData(values=values, periods=None, count=0,
                          min_freq=0.0, max_freq=0.0,
@@ -488,7 +494,10 @@ def _frequency_from_dict(d: Dict) -> "FrequencyData":
 
 
 def _heading_from_dict(d: Dict) -> "HeadingData":
-    values = np.asarray(d['values'], dtype=float)
+    """Read real heading values. Preserve missing slots as NaN for refusal."""
+    values = np.asarray([
+        np.nan if v is None else validate.real("heading", v) for v in d["values"]
+    ])
     return HeadingData(values=values, count=0, min_heading=0.0, max_heading=0.0,
                        unit=d.get('unit', Unit.HEADING.value))
 
@@ -515,14 +524,13 @@ def _matrix_from_dict(d: Dict) -> "HydrodynamicMatrix":
 
 
 def _matrix_set_from_dict(cls, d: Dict):
-    """Shared from_dict for AddedMassSet / DampingSet (identical layout)."""
+    """Read a serialized matrix set. Legacy axes without a unit default to rad/s."""
     return cls(
         vessel_name=d['vessel_name'],
         analysis_tool=d['analysis_tool'],
         water_depth=float(d['water_depth']),
         matrices=[_matrix_from_dict(m) for m in d['matrices']],
-        frequencies=_frequency_from_dict(
-            {'values': d['frequencies']['values'], 'unit': Unit.FREQUENCY.value}),
+        frequencies=_frequency_from_dict(d['frequencies']),
         created_date=d.get('created_date', ''),
         source_file=d.get('source_file'),
         notes=d.get('notes'),

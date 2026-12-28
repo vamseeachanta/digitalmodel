@@ -11,7 +11,7 @@ from digitalmodel.hydrodynamics.diffraction.benchmark_abscissa import (
     assess_sampling,
     build_evaluation_grid,
 )
-from digitalmodel.hydrodynamics.diffraction.output_schemas import AddedMassSet, DampingSet
+from digitalmodel.hydrodynamics.diffraction.output_schemas import AddedMassSet, DampingSet, Unit
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,8 @@ def _matrix_samples(matrix_set: AddedMassSet | DampingSet) -> tuple[np.ndarray, 
     Sample frequencies must match the positive, increasing rad/s axis.
     Validate before NumPy can coerce booleans or discard masks.
     """
+    if matrix_set.frequencies.unit != Unit.FREQUENCY.value:
+        raise AbscissaOrderError("matrix frequencies must be in rad/s")
     try:
         count = validate.positive("frequency count", matrix_set.frequencies.count)
         frequencies = validate.finite_values("frequencies", matrix_set.frequencies.values)

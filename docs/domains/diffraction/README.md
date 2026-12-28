@@ -155,7 +155,9 @@ from a triangle reader as a repeated third vertex.
 
 AQWA readback treats a blank or zero second structure on an `SSTF` card
 as the current structure. It reads the row separately and sums repeated
-entries. Unreadable stiffness and coupling to another structure stop the
+entries. With the `NASF` option, the paired comparison uses zero external
+stiffness. It accepts `FIDP` damping and refuses active `FIDD`, `AIDD` and
+`AIDP` records. Unreadable stiffness and coupling to another structure stop the
 comparison. See [AQWA §11.7.1](https://ansyshelp.ansys.com/public/Views/Secured/corp/v251/en/aqwa_ref/aqwaref_deck7_sstf.html).
 
 The response comparison matches columns by unique heading in degrees.
@@ -167,11 +169,17 @@ The existing null-response decision uses absolute magnitude error. A missing
 sample or incompatible grid or unit makes the complex error unavailable
 and prevents full consensus.
 
-Hydrodynamic YAML records separate added-mass and damping axes when they
+In hydrodynamic YAML, use the response component's `grid` when present,
+then the solver's `grid`, then the shared `grid`. Each grid labels the
+original magnitude and phase columns in their recorded order.
+The export records separate added-mass and damping axes when they
 differ from the response grid. Each matrix axis must be in rad/s, positive,
 increasing and contain the sampled frequencies in order. For incomplete
 sets, the comparison stays refused and the export labels only the samples
-present. Convert Hz to rad/s before export. Invalid response cells, matrix
+present. Convert Hz to rad/s before comparison. A non-rad/s matrix axis,
+a missing grid entry or an absent phase array returns an unsuccessful run
+with the refusal in memory, before writing any report files.
+Invalid response cells, matrix
 sample frequencies and matrices keep their positions as `null` in YAML.
 Each solver's `raw_data_refusals` lists zero-based row and column indices
 for responses and sample indices for matrix data. JSON and HTML retain
