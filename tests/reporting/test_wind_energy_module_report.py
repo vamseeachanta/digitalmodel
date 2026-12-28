@@ -56,7 +56,7 @@ def assert_oracle(data):
     close(c["aep_series_mwh"], 587.5 * 8760.0 / 1000.0)
     v_eq = 10.0 * (1.1 / 1.225) ** (1.0 / 3.0)
     close(c["site_power_at_10_kw"], 200.0 + (v_eq - 5.0) / 5.0 * 1300.0)
-    # F3 (open): listed cut-in is 5 m/s although power(4) = 100 kW.
+    # F3: listed cut-in is 5 m/s although power(4) = 100 kW.
     assert (c["cut_in_ms"], c["power_below_listed_cut_in_kw"]) == (5.0, 100.0)
     for p in data["shear_sweep"]:
         close(p["hub_A_ms"], 8.0 * 8.0 ** p["alpha"])
@@ -102,3 +102,11 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_sector_seven_boundaries():
+    from digitalmodel.wind_energy.resource import sector_index
+
+    # Sector 7 is centred at 7 x 30 degrees with a half-width of 15 degrees.
+    assert sector_index([190, 195, 220, 225]).tolist() == [6, 7, 7, 8]
+    assert "sector 7 [195&deg;, 225&deg;)" in (REPORT / "index.html").read_text(encoding="utf-8")

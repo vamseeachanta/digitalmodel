@@ -86,7 +86,8 @@ def concrete_stiffness_factor(
     ``concrete_inner_diameter_m`` is the diameter the concrete sits on (steel OD
     plus any corrosion coating). ``corrosion_coating`` is ``"asphalt"`` or
     ``"pp_pe"``. Joint lengths are optional; when omitted, those validity
-    conditions are reported as not checked.
+    conditions are reported as not checked. ``within_validity`` is None for an
+    incomplete check unless a known violation makes it False.
     """
     od = _positive("steel_od_m", steel_od_m)
     wt = _positive("steel_wt_m", steel_wt_m)
@@ -108,7 +109,7 @@ def concrete_stiffness_factor(
     csf = kc * (ei_conc / ei_steel) ** CSF_EXPONENT
 
     warnings: list[str] = []
-    valid = True
+    valid = None if pipe_joint_length_m is None or field_joint_length_m is None else True
     if t_conc > MAX_CONCRETE_THICKNESS_M:
         valid = False
         warnings.append(f"concrete thickness {t_conc * 1000:.3f} mm exceeds 150 mm: "
