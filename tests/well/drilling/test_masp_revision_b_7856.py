@@ -11,6 +11,7 @@ pressure; it now raises ValueError. Synthetic inputs only.
 import pytest
 
 from digitalmodel.well.drilling.masp import (
+    annular_volume_bbl,
     bottom_hole_pressure,
     masp_full_evacuation,
     masp_partial_evacuation,
@@ -22,6 +23,44 @@ from digitalmodel.well.drilling.masp import (
 
 WELL = dict(WD=5000.0, TD=20000.0, D_shoe=15000.0, MW=14.0, FG=16.0, h_i=500.0,
             D_h=8.5, D_p=5.0, rho_i=2.0, rho_sw=8.6, dMW_ob=0.5)
+
+
+def test_shoe_allowance_is_separate_from_anticipated_load():
+    # IADC well control definitions, p. 12. The shoe limit exceeds all loads.
+    screen = masp_screen(**(WELL | dict(MW=10, rho_i=6, h_i=100)))
+    assert screen.masp_shoe_psi == pytest.approx(4680)
+    assert screen.masp_psi == pytest.approx(0.052 * 20000 * (9.5 - 6))
+    assert screen.governing_case == "full_evacuation"
+
+
+def test_rig_floor_air_gap_adds_no_seawater_head():
+    # BSEE 008bb Fig. 4 datum. The well interval is 14,900 ft, water 5,000 ft.
+    screen = masp_screen(**WELL, air_gap_ft=100)
+    assert screen.mudline_differential_psi == pytest.approx(1268.8)
+    assert screen.annulus_below_mudline_bbl == pytest.approx(annular_volume_bbl(8.5, 5, 14900))
+    assert mudline_differential(5000, 20000, 14, 500, 2, 8.6, 0.5,
+                                air_gap_ft=100) == pytest.approx(1268.8)
+
+
+def test_influx_must_fit_below_mudline():
+    args = dict(WD=5000, TD=5500, MW=10, h_i=600)
+    with pytest.raises(ValueError, match="h_i"):
+        mudline_differential(**args)
+    with pytest.raises(ValueError, match="h_i"):
+        masp_screen(**args, FG=11, D_shoe=5200, D_h=8.5, D_p=5)
+
+
+@pytest.mark.parametrize("depth", [4000, 5000, 21000])
+def test_shoe_below_mudline_through_td(depth):
+    with pytest.raises(ValueError, match="D_shoe"):
+        masp_screen(**(WELL | dict(D_shoe=depth)))
+
+
+def test_applied_pressure_does_not_change_mud_balance():
+    # Report H1 gives -208 psi before applied pressure.
+    screen = masp_screen(**WELL, P_app=300)
+    assert screen.shut_in_surface_psi == pytest.approx(92)
+    assert screen.mud_column_holds_well is True
 
 
 def test_shoe_value_stays_signed():

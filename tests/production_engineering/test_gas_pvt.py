@@ -132,3 +132,10 @@ def test_out_of_range_inputs_raise(call, name):
 def test_hall_yarborough_non_convergence_raises():
     with pytest.raises(ValueError, match="Hall-Yarborough"):
         z_hall_yarborough(600.0, 1000.0, 370.0, 680.0, max_iter=0)
+
+
+def test_brill_beggs_upper_temperature_limit():
+    # Brill and Beggs (1974), A + (1 - A) exp(-B) + C Ppr**D at Tpr=2.4, Ppr=3.
+    assert z_brill_beggs(960, 2010, 400, 670) == pytest.approx(0.993567527, abs=1e-9)
+    with pytest.raises(ValueError, match="Tpr"):
+        z_brill_beggs(961, 2010, 400, 670)

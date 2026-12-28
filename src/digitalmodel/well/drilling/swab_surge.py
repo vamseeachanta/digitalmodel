@@ -266,15 +266,12 @@ class SwabSurge:
         from digitalmodel.units import Q_
         from digitalmodel.well.completion.pump_down.transients import surge_pressure
 
-        values = (
-            initial_trip_speed_ft_min,
-            final_trip_speed_ft_min,
-            self.clinging_constant,
-        )
-        if not all(math.isfinite(v) for v in values) or self.clinging_constant < 0:
-            raise ValueError(
-                "trip speeds and clinging constant must be finite; clinging >= 0"
-            )
+        # finite() refuses booleans and non-finite speeds, as evaluate() does
+        # (#7856 report finding F7); Kc was checked in the constructor.
+        initial_trip_speed_ft_min = finite(
+            "initial_trip_speed_ft_min", initial_trip_speed_ft_min)
+        final_trip_speed_ft_min = finite(
+            "final_trip_speed_ft_min", final_trip_speed_ft_min)
         change = abs(initial_trip_speed_ft_min - final_trip_speed_ft_min) * (
             self.clinging_constant + self.displacement_factor()
         )

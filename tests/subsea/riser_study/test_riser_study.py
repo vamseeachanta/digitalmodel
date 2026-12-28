@@ -613,3 +613,29 @@ def test_legacy_output_destination_is_preserved_and_rejected(tmp_path, strength)
         build_strength(tmp_path / "results", out, reference_pair="R08-W1", touchdown_window_m=50)
     assert legacy.read_text() == "existing artifact"
     assert not (out / "tokens.json").exists()
+
+
+def test_touchdown_station_roundoff(strength):
+    strength["touchdown"]["arc_length_m"] = math.nextafter(50.0, math.inf)
+    assert exchange().validate_result(strength, "strength")["touchdown"]["utilisation"] == 0.6
+    strength["touchdown"]["utilisation"] = 0.2
+    with pytest.raises(ValueError, match="touchdown utilisation"):
+        exchange().validate_result(strength, "strength")
+    # Beyond 1e-9 m this is an intermediate station, even at a large arc length.
+    strength["touchdown"]["arc_length_m"] = 50 + 2e-9
+    exchange().validate_result(strength, "strength")
+
+
+def test_dimensionless_display_precision(tmp_path):
+    from digitalmodel.subsea.riser_study.plotting import render_artifact, render_table, row
+
+    ratios = [9 / 12, (12 * 0.6) / (12 * 0.8), 374.4 / 360, 1.00004]
+    rows = [row("ratio", "R08-W1-SCR", "dynamic", i, value, "m", "-", "synthetic")
+            for i, value in enumerate(ratios)]
+    render_artifact(tmp_path, "ratio", rows, title="Ratio", x_title="x", y_title="Ratio")
+    titles = ET.parse(tmp_path / "ratio.svg").findall(".//s:circle/s:title", NS)
+    render_table(tmp_path, "checks", [{"utilisation": u} for u in ratios], title="Checks")
+    lines = (tmp_path / "checks.md").read_text().splitlines()[-4:]
+    expected = ["0.750", "0.750", "1.040", "1.00004"]
+    assert [t.text.split(": ")[-1].split()[0] for t in titles] == expected
+    assert [line.strip("| ") for line in lines] == expected
