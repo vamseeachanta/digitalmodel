@@ -188,7 +188,9 @@ class Level1Screener:
         t = P * R / (S * E + 0.4 * P)
           where R = OD / 2 (outside radius),
           S = allowable stress, E = weld joint efficiency.
-        This screen uses the pressure criterion P <= 0.385 S E.
+        The constructor validates finite positive OD (in), P and S (psi)
+        and finite E in (0, 1]. This screen requires S and P <= 0.385 S E,
+        with equality judged to 1e-9 relative tolerance.
         """
         if self._s_allow is None:
             raise ValueError(
@@ -197,7 +199,7 @@ class Level1Screener:
             )
         r = self._od / 2.0
         se = self._s_allow * self._weld_eff
-        if self._pressure > 0.385 * se:
+        if not within_limit(self._pressure, 0.385 * se):
             raise ValueError(
                 "design_pressure_psi exceeds the UG-27(c)(1) screen limit "
                 "of 0.385 S E. A thick-cylinder assessment is required."

@@ -153,10 +153,22 @@ def test_vessel_ug27_pressure_limit_includes_joint_efficiency():
 
         limit = np.int32(5775)  # 0.385 * 15000
         assert vessel(limit).t_min() == pytest.approx(17325 / 17310)
+        rounded = np.nextafter(float(limit), math.inf)
+        assert vessel(rounded).t_min() == pytest.approx(17325 / 17310, rel=1e-12)
         with pytest.raises(ValueError, match="UG-27"):
             vessel(9000).evaluate(1.46)
         with pytest.raises(ValueError, match="UG-27"):
-            vessel(np.nextafter(float(limit), math.inf)).t_min()
+            vessel(limit * (1 + 1e-8)).t_min()
+
+
+def test_vessel_ug27_accepts_decimal_pressure_at_limit():
+    from digitalmodel.asset_integrity.assessment.level1_screener import Level1Screener
+
+    # UG-27(c)(1) [P]. 0.385 × 10400 × 0.70 = 2802.8 psi in decimal.
+    # At equality, divide numerator and denominator by SE to check the wall.
+    vessel = Level1Screener("ASME_VIII_DIV1", 48, 2802.8, allowable_stress_psi=10400,
+                            weld_joint_efficiency=0.70)
+    assert vessel.t_min() == pytest.approx(0.385 * 24 / (1 + 0.4 * 0.385), rel=1e-12)
 
 
 def test_vessel_rejects_nonphysical_scalars():
