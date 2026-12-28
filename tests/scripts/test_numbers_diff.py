@@ -237,6 +237,44 @@ def test_petroleum_barrel_rates(unit):
     assert numbers_diff.factor("bbl/day", f"{unit}/day") == 1
 
 
+@pytest.mark.parametrize("unit", ["mbbl", "Mbbl"])
+def test_prefixed_barrels_refused_before_threshold_decision(unit):
+    from digitalmodel.code_checks.stored_energy import stored_energy
+
+    units = {"volume_m3": "m3"}
+    # The old milli interpretation gave a false negative for a thousand barrels.
+    small = numbers_diff.value({"value": 0.001, "unit": "bbl"}, units, key="volume_m3")
+    assert stored_energy(small, 10_000_000, "liquid", threshold_j=300_000).exceeds_threshold is False
+
+    # NIST SP 811 B.9 and Handbook 44 Appendix C: 1000 * 42 * 231 * 0.0254**3.
+    volume = numbers_diff.value({"value": 1000, "unit": "bbl"}, units, key="volume_m3")
+    assert volume == 158.987294928
+    result = stored_energy(volume, 10_000_000, "liquid", threshold_j=300_000)
+    assert result.energy_j == pytest.approx(3_613_347.612, abs=1e-9)
+    assert result.exceeds_threshold is True
+
+    with pytest.raises(ValueError, match="unprefixed bbl"):
+        numbers_diff.value({"value": 1, "unit": unit}, units, key="volume_m3")
+
+
+@pytest.mark.parametrize(
+    "given, target",
+    [
+        ("mbbl/day", "bbl/day"),
+        ("Mbbl/day", "bbl/day"),
+        ("bbl/day", "Mbbl/day"),
+        ("mbbls/day", "mbbls/day"),
+        ("Mbarrels/Mbarrels", "dimensionless"),
+    ],
+)
+def test_prefixed_barrels_refused_in_compound_units(repo, given, target):
+    quantity = {"value": 1, "unit": given}
+    record = case(quantity, quantity, units={"old": target, "new": target})
+    result = run(repo, [record])
+    assert result.returncode == 2 and not result.stdout
+    assert "unprefixed bbl" in result.stderr
+
+
 @pytest.mark.parametrize(("unit", "target"), [("pcf", "pound/ft3"), ("ppg", "pound/gallon")])
 def test_engineering_density_units(unit, target):
     assert numbers_diff.factor(unit, target) == 1

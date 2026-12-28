@@ -17,7 +17,9 @@ class field; method.name for a method input), else the bracketed unit on the
 parameter's docstring line (p_d: Design pressure [MPa]). Both units must be
 registered even when their names match. Replay uses rational Pint factors.
 The units bbl, bbls, barrel and barrels all mean petroleum barrels (42 US
-gallons each), including in rates such as barrels/day.
+gallons each), including in rates such as barrels/day. Petroleum barrel
+prefixes are refused. Write the count in bbl or bbl/day explicitly because
+mbbl and Mbbl can both mean a thousand barrels in petroleum reports.
 Write products as N m, N*m or N·m and powers as m3 or m**3. ASCII periods
 and double slashes are refused.
 The run is refused for missing or conflicting units, incompatible units,
@@ -310,7 +312,7 @@ def registry():
 
 
 def parse_unit(unit):
-    """Parse one registered unit expression satisfying unit_text."""
+    """Parse a registered unit string of 1–100 characters. Petroleum barrels take no prefix."""
     if not unit_text(unit):
         raise ValueError(f"invalid unit {unit!r}")
     text = {"-": "dimensionless", "%": "percent"}.get(unit, unit)
@@ -318,10 +320,15 @@ def parse_unit(unit):
     text = re.sub(r"(?<=[A-Za-z])([0-9]+)", r"**\1", text)
     if re.search(r"(?i)sq|square|cubic|squared|cubed", text):
         raise ValueError(f"unit {unit!r} needs ** for a power")
+    ureg = registry()
+    # Check each name before Pint can cancel it or apply an SI prefix to bbl.
+    names = re.findall(r"[A-Za-z_][A-Za-z_0-9]*", text)
+    for name in names:
+        candidates = ureg.parse_unit_name(name)
+        if any(prefix and base == "oil_barrel" for prefix, base, _ in candidates):
+            raise ValueError(f"ambiguous unit {name!r}. Use unprefixed bbl and scale the value")
     try:
-        ureg = registry()
-        # Pint simplifies unknown/unknown to dimensionless before looking up names.
-        for name in re.findall(r"[A-Za-z_][A-Za-z_0-9]*", text):
+        for name in names:
             ureg.get_name(name)
         return ureg.Unit(text)
     except Exception as exc:
