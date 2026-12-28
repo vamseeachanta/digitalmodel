@@ -5,6 +5,7 @@
 
 from typing import Any
 
+from ..schema.equipment import Equipment, SupportTypeGeometry
 from .base import BaseBuilder
 from .registry import BuilderRegistry
 
@@ -39,14 +40,16 @@ class SupportsBuilder(BaseBuilder):
 
         Creates support type definitions based on roller configuration
         from the equipment spec. Generates default support types for
-        pipeline installation scenarios.
+        pipeline installation scenarios. Supplied geometries must have
+        case-insensitively unique names and valid dimensions for their shape.
 
         Returns:
             Dictionary with 'SupportTypes' key containing support definitions.
         """
-        support_types = []
-        supplied = getattr(self.spec.equipment, "support_types", None) or []
-        geometries = {g.name.casefold(): g for g in supplied}
+        # Reuse the schema checks after in-place list or dimension edits.
+        supplied = Equipment(
+            support_types=getattr(self.spec.equipment, "support_types", [])
+        ).support_types
 
         # Default support type 1 - larger diameter for main supports
         support_type1 = {
@@ -58,7 +61,6 @@ class SupportsBuilder(BaseBuilder):
             "FlatSupportLength": 10,
             "Pen": [2, "Solid", "$40FF00"],
         }
-        support_types.append(support_type1)
 
         # Default support type 2 - smaller diameter for roller supports
         support_type2 = {
@@ -69,20 +71,17 @@ class SupportsBuilder(BaseBuilder):
             "Diameter": 2,
             "FlatSupportLength": 10,
         }
-        support_types.append(support_type2)
 
-        # Define every other support type that the vessel and roller builders
-        # reference, with the default roller support properties
-        seen = {entry["Name"].casefold() for entry in support_types}
-        for name in [*self._referenced_support_types(), *(g.name for g in supplied)]:
-            if name and name.casefold() not in seen:
-                support_types.append({**support_type2, "Name": name})
-                seen.add(name.casefold())
-
-        # Support types given a geometry in the spec replace the flat default
-        # shape; stiffness stays at the default (#7300)
-        support_types = [self._with_geometry(entry, geometries.get(entry["Name"].casefold()))
-                         for entry in support_types]
+        # Repeated references share a default. Only a validated definition
+        # can replace its geometry, keeping the default stiffness (#7300).
+        by_name = {entry["Name"].casefold(): entry for entry in (support_type1, support_type2)}
+        for name in self._referenced_support_types():
+            if name:
+                by_name.setdefault(name.casefold(), {**support_type2, "Name": name})
+        for geometry in supplied:
+            key = geometry.name.casefold()
+            by_name[key] = self._with_geometry(by_name.get(key, support_type2), geometry)
+        support_types = list(by_name.values())
 
         # Register support type names for cross-builder reference
         self._register_entity("support_type_names", [entry["Name"] for entry in support_types])
@@ -90,9 +89,8 @@ class SupportsBuilder(BaseBuilder):
         return {"SupportTypes": support_types}
 
     @staticmethod
-    def _with_geometry(entry: dict[str, Any], geometry: Any) -> dict[str, Any]:
-        if geometry is None:
-            return entry
+    def _with_geometry(entry: dict[str, Any], geometry: SupportTypeGeometry) -> dict[str, Any]:
+        """Apply a validated geometry to a default support definition."""
         out = {k: v for k, v in entry.items() if k != "FlatSupportLength"}
         out["Name"] = geometry.name
         out["Geometry"] = geometry.geometry

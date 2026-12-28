@@ -12,6 +12,7 @@ at the generator defaults: their unit basis is not established (#7655).
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import yaml
 from pydantic import ValidationError
@@ -136,3 +137,14 @@ def test_support_dimensions_reject_yaml_booleans(field):
     support[field] = True
     with pytest.raises(ValidationError, match=field):
         SupportTypeGeometry.model_validate(support)
+
+
+@pytest.mark.parametrize("bad", [
+    np.bool_(True), np.timedelta64(2, "D"), np.ma.masked, np.complex128(2), float("nan"),
+])
+def test_support_dimensions_are_checked_again_before_writing(bad):
+    geometry = SupportTypeGeometry(name="S", geometry="Flat", diameter=0.4, flat_length=2)
+    equipment = Equipment(support_types=[geometry])
+    equipment.support_types[0].flat_length = bad
+    with pytest.raises(ValidationError, match="flat_length"):
+        _build(equipment)

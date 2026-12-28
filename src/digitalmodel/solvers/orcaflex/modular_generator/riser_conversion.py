@@ -238,6 +238,8 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
 
     Native tables supply layout and unmapped values only. Section counts and
     line-type identities must remain compatible with the retained templates.
+    Typed names must be unique. An explicit numeric drag diameter requires
+    positive metres and axial added mass must be finite and nonnegative.
     Buoyancy splits copy each template row, retaining unmapped cells and column
     order. The supplied validated objects are not mutated.
     """
@@ -256,15 +258,20 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
         # No generic template carries a typed buoy here; emitting the line
         # without it would drop the buoy silently (#3974).
         raise ValueError("Typed buoys are not supported by riser fallback")
-    type_templates = {obj["name"]: obj for obj in generic.get("line_types", [])}
-    if len(type_templates) != len(generic.get("line_types", [])) or not {
-        obj.name for obj in riser.line_types
-    }.issubset(type_templates):
+    # In-place edits bypass schema validation. Check the complete list before
+    # applying any edits, keeping omitted fields distinct from explicit nulls.
+    line_types = [
+        RiserLineType.model_validate(edited.model_dump(exclude_unset=True))
+        for edited in riser.line_types
+    ]
+    names = {line_type.name for line_type in line_types}
+    if len(names) != len(line_types):
+        raise ValueError("Typed riser line type names must be unique")
+    templates = generic.get("line_types", [])
+    type_templates = {obj["name"]: obj for obj in templates}
+    if len(type_templates) != len(templates) or not names.issubset(type_templates):
         raise ValueError("Riser line types must match the generic fallback")
-    for edited in riser.line_types:
-        # Attribute assignment after construction skips the schema validators;
-        # check each line type again so NaN, zero or text never reaches the YAML.
-        line_type = RiserLineType.model_validate(edited.model_dump(exclude_unset=True))
+    for line_type in line_types:
         template = type_templates[line_type.name]
         _restore_scalars(template, line_type, _LINE_TYPE_FIELDS)
         # Native diameters can differ. Only an authored common value replaces both.

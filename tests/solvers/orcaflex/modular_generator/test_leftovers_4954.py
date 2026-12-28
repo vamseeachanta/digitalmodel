@@ -21,6 +21,7 @@ from digitalmodel.solvers.orcaflex.modular_generator.post_validator import (
     PostGenerationValidator,
 )
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
+from digitalmodel.solvers.orcaflex.modular_generator.schema.equipment import SupportTypeGeometry
 
 ROOT = Path(__file__).resolve().parents[4]
 SB_SA = ROOT / "docs/domains/orcaflex/pipeline/installation/s-lay/SB-SA/spec.yml"
@@ -103,6 +104,24 @@ def test_regeneration_removes_stale_generator_includes(tmp_path):
 
 
 # ------------------------------------------- support type references
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+def test_in_place_duplicate_support_is_refused(tmp_path, method):
+    data = _sb_sa()
+    data["equipment"]["stinger"]["rollers"] = [{"arc_length": 10, "support_type": "Roller A"}]
+    data["equipment"]["support_types"] = [
+        {"name": "Roller A", "geometry": "Flat", "diameter": 0.4, "flat_length": 2}
+    ]
+    spec = ProjectInputSpec(**data)
+    generator = ModularModelGenerator.from_spec(spec)
+    spec.equipment.support_types.append(
+        SupportTypeGeometry(name="roller a", geometry="Flat", diameter=0.2, flat_length=2)
+    )
+    output = tmp_path / "out"
+    with pytest.raises(ValueError, match="support_types names must be unique"):
+        getattr(generator, method)(output)
+    assert not (output / "includes/13_supports.yml").exists()
+
+
 def _files(support_type: str) -> dict:
     return {
         "13_supports.yml": {"SupportTypes": [{"Name": "Support type2"}]},

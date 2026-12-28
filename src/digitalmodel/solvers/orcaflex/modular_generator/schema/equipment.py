@@ -5,7 +5,9 @@ from __future__ import annotations
 import math
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from digitalmodel.common import validate
 
 from ._enums import RollerType
 
@@ -522,6 +524,8 @@ class SupportTypeGeometry(BaseModel):
     source stiffness values is not established.
     """
 
+    model_config = ConfigDict(revalidate_instances="always")
+
     name: str = Field(..., min_length=1, description="Support type name")
     geometry: Literal["Flat", "U shaped", "V shaped"] = Field(
         ..., description="OrcaFlex support geometry")
@@ -542,10 +546,16 @@ class SupportTypeGeometry(BaseModel):
         mode="before",
     )
     @classmethod
-    def _reject_boolean_dimensions(cls, value):
-        if isinstance(value, bool):
-            raise ValueError("expected a dimension, got a boolean")
-        return value
+    def _check_dimension(cls, value, info):
+        """Require finite positive dimensions. The float fields parse numeric
+        text and limit V angles to (0, 180). Only unused fields may be null.
+        """
+        if value is None or isinstance(value, str):
+            return value
+        try:
+            return validate.positive(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     @model_validator(mode="after")
     def _fields_match_the_geometry(self) -> "SupportTypeGeometry":

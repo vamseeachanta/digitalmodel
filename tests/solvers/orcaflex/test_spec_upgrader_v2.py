@@ -583,6 +583,25 @@ def test_explicit_drag_diameter_written_in_metre_units(single_riser, tmp_path, u
 
 
 @pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+@pytest.mark.parametrize("diameters", [(0.4, 0.3), (0.3, 0.4)])
+def test_duplicate_typed_line_types_are_refused(single_riser, tmp_path, method, diameters):
+    native = single_riser["generic"]["line_types"][0]["properties"]
+    native.update(NormalDragLiftDiameter=0.4, AxialDragLiftDiameter=0.4)
+    upgraded = upgrade_spec(single_riser, DetectedModelType.RISER)
+    line_type = upgraded["riser"]["line_types"][0]
+    upgraded["riser"]["line_types"] = [
+        dict(line_type, drag_diameter=diameter) for diameter in diameters
+    ]
+    path = tmp_path / "spec.yml"
+    path.write_text(yaml.safe_dump(upgraded), encoding="utf-8")
+    generator = ModularModelGenerator(path)
+    output = tmp_path / "out"
+    with pytest.raises(ValueError, match="line type.*unique"):
+        getattr(generator, method)(output)
+    assert not (output / "includes/20_generic_objects.yml").exists()
+
+
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -0.25, True, "nan", "", [0.3]])
 def test_in_place_drag_diameter_edit_is_revalidated(single_riser, tmp_path, method, bad):
     """Attribute assignment skips the schema; generation must check it again."""
