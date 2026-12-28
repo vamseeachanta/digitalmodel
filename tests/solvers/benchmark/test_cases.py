@@ -381,3 +381,39 @@ def test_mapdl_refuses_numpy_bool_approved_packet(tmp_path, monkeypatch):
     with pytest.raises(TypeError, match=_BAD_PACKET):
         solvers.run_mapdl(tmp_path, 4, approved_launch_packet=np.bool_(True))
     assert calls == []
+
+
+@pytest.mark.parametrize("other_directory", [True, False])
+def test_mapdl_refusal_preserves_existing_deck(tmp_path, monkeypatch, other_directory):
+    solvers, calls = _fake_mapdl(monkeypatch, out_text=_GOOD_OUT)
+    packet = solvers.mapdl_launch_packet(tmp_path, 4)
+    work = tmp_path
+    if other_directory:
+        work = tmp_path / "other"
+        work.mkdir()
+    deck = work / "block.inp"
+    original = b"! retained edits\r\n/EOF\r\n"
+    deck.write_bytes(original)
+    result = solvers.run_mapdl(work, 4, approved_launch_packet=packet)
+    assert deck.read_bytes() == original
+    assert not result["ok"] and result["failure_kind"] == "launch_packet"
+    assert not calls
+
+
+@pytest.mark.parametrize("change", ["missing", "generator"])
+def test_mapdl_requires_approved_file_and_current_generator(tmp_path, monkeypatch, change):
+    solvers, calls = _fake_mapdl(monkeypatch, out_text=_GOOD_OUT)
+    packet = solvers.mapdl_launch_packet(tmp_path, 4)
+    deck = tmp_path / "block.inp"
+    original = deck.read_bytes()
+    if change == "missing":
+        deck.unlink()
+    else:
+        monkeypatch.setattr(cases, "apdl_deck", lambda: "/EOF\n")
+    result = solvers.run_mapdl(tmp_path, 4, approved_launch_packet=packet)
+    assert not result["ok"] and result["failure_kind"] == "launch_packet"
+    assert not calls
+    if change == "missing":
+        assert not deck.exists()
+    else:
+        assert deck.read_bytes() == original
