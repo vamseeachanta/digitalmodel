@@ -127,13 +127,38 @@ def test_us_displacement_example():
     assert data.surge.amplitude[-1, 0] == 0.06
 
 
+def test_user_metres_displacement_example():
+    path = (Path(__file__).resolve().parents[3] / "docs/domains/orcaflex/risers"
+            / "production/compression-study/EL.yml")
+    data = OrcaFlexYMLParser().parse_yml_file(path).displacement
+    model = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert model["General"]["UnitsSystem"] == "User"
+    assert model["General"]["LengthUnits"] == "m"
+    groups = model["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]["RAOs"]
+    key = next(k for k in groups[0] if k.startswith("RAOPeriodOrFrequency"))
+    # EL lists increasing periods. Main returns increasing angular frequencies
+    # and the original dimensionless translations, degrees/m and phase degrees.
+    np.testing.assert_array_equal(data.headings, [g["RAODirection"] for g in groups])
+    motions = (data.surge, data.sway, data.heave, data.roll, data.pitch, data.yaw)
+    for j, group in enumerate(groups):
+        rows = np.asarray(group[key][::-1], dtype=float)
+        np.testing.assert_array_equal(data.frequencies, 2 * np.pi / rows[:, 0])
+        for i, motion in enumerate(motions):
+            np.testing.assert_array_equal(motion.amplitude[:, j], rows[:, 2 * i + 1])
+            np.testing.assert_array_equal(motion.phase[:, j], rows[:, 2 * i + 2])
+
+
 def test_us_radians_and_model_units(tmp_path):
     path = tmp_path / "vessel.yml"
     rows = [{"RAODirection": 0, "RAOPeriodOrFreq": [[10] + [1, 0.5] * 6]}]
     vessel = {"RAOResponseUnits": "radians", "RAOPhaseUnitsConvention": "radians",
               "Draughts": [{"DisplacementRAOs": {"RAOs": rows}}]}
-    for system, metres in [("US", 0.3048), ("SI", 1)]:
-        docs = [{"General": {"UnitsSystem": system}}, {"VesselTypes": [vessel]}]
+    for general, metres in [
+        ({"UnitsSystem": "US"}, 0.3048), ({"UnitsSystem": "SI"}, 1),
+        ({"UnitsSystem": "User", "LengthUnits": "ft"}, 0.3048),
+        ({"UnitsSystem": "User", "LengthUnits": "m"}, 1),
+    ]:
+        docs = [{"General": general}, {"VesselTypes": [vessel]}]
         path.write_text(yaml.safe_dump_all(docs), encoding="utf-8")
         data = OrcaFlexYMLParser().parse_yml_file(path).displacement
         for translation in (data.surge, data.sway, data.heave):
@@ -143,16 +168,25 @@ def test_us_radians_and_model_units(tmp_path):
             assert rotation.phase[0, 0] == pytest.approx(90 / np.pi)
 
 
-@pytest.mark.parametrize("general", [
-    None, {"UnitsSystem": "User"}, {"UnitsSystem": None}, {"UnitsSystem": True},
-    {"UnitsSystem": "invalid"}, {"UnitsSystem": "SI", "LengthUnits": "ft"},
+@pytest.mark.parametrize("general,field", [
+    (None, "General"),
+    ({"UnitsSystem": None}, "UnitsSystem"),
+    ({"UnitsSystem": True}, "UnitsSystem"),
+    ({"UnitsSystem": "invalid"}, "UnitsSystem"),
+    ({"UnitsSystem": "SI", "LengthUnits": "ft"}, "LengthUnits"),
+    ({"UnitsSystem": "US", "LengthUnits": "m"}, "LengthUnits"),
+    ({"UnitsSystem": "User"}, "LengthUnits"),
+    ({"UnitsSystem": "User", "LengthUnits": "cm"}, "LengthUnits"),
+    ({"UnitsSystem": "User", "LengthUnits": None}, "LengthUnits"),
+    ({"UnitsSystem": "User", "LengthUnits": True}, "LengthUnits"),
+    ({"UnitsSystem": "User", "LengthUnits": np.nan}, "LengthUnits"),
 ])
-def test_invalid_model_units(tmp_path, general):
+def test_invalid_model_units(tmp_path, general, field):
     path = tmp_path / "test.yml"
     read_yaml(tmp_path, {0: [ROW]})
     model = yaml.safe_load(path.read_text(encoding="utf-8"))
     path.write_text(yaml.safe_dump({**model, "General": general}), encoding="utf-8")
-    with pytest.raises(OrcaFlexParseError, match="General|Units"):
+    with pytest.raises(OrcaFlexParseError, match=field):
         OrcaFlexYMLParser().parse_yml_file(path)
 
 

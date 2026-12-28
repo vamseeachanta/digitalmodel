@@ -73,8 +73,13 @@ class OrcaFlexYMLParser:
         """Parse OrcaFlex YAML file and extract RAO data.
 
         Args:
-            file_path: Path to a UTF-8 OrcaFlex model with SI or US units.
-                A vessel export without a unit declaration assumes SI.
+            file_path: String or Path to a UTF-8 OrcaFlex model. SI and US
+                fix length to m and ft respectively. User models must specify
+                General.LengthUnits as m or ft. Undeclared units default to SI.
+                Displacement RAOs must form a complete grid of finite headings
+                and positive periods (including +inf) or finite nonnegative
+                frequencies, with six finite nonnegative amplitudes and six
+                finite phases per row.
 
         Returns:
             UnifiedRAOData with displacement RAOs
@@ -99,10 +104,12 @@ class OrcaFlexYMLParser:
         if len(settings) > 1 or not isinstance(general, dict):
             raise OrcaFlexParseError("Expected a single General mapping")
         system = general.get("UnitsSystem", "SI")
-        if not isinstance(system, str) or system.upper() not in ("SI", "US"):
+        defaults = {"SI": "m", "US": "ft", "USER": None}
+        if not isinstance(system, str) or system.upper() not in defaults:
             raise OrcaFlexParseError(f"Unsupported General.UnitsSystem {system!r}")
-        length = "ft" if system.upper() == "US" else "m"
-        if general.get("LengthUnits", length) != length:
+        default = defaults[system.upper()]
+        length = general.get("LengthUnits", default)
+        if default is not None and length != default:
             raise OrcaFlexParseError("General.LengthUnits conflicts with UnitsSystem")
 
         # Navigate structure
@@ -250,7 +257,7 @@ class OrcaFlexYMLParser:
         if not isinstance(rao_data_raw, dict) or not isinstance(vessel, dict):
             raise OrcaFlexParseError("Expected RAO and vessel mappings")
         if not isinstance(length_unit, str) or length_unit not in ("m", "ft"):
-            raise OrcaFlexParseError("Expected wave amplitude in m or ft")
+            raise OrcaFlexParseError("Expected General.LengthUnits of m or ft")
         # Orcina vessel conventions give rotations per wave amplitude. NIST defines the foot exactly.
         metres_per_unit = 0.3048 if length_unit == "ft" else 1.0
 
