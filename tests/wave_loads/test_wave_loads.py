@@ -431,13 +431,14 @@ def test_summed_subsurface_peak_is_integrated(nested):
 
 
 def test_sum_uses_breakpoints_from_both_tables():
-    # The peaks at 5 m and 15 m each fall between the initial quadrature samples.
+    # With only the deep table's splits, quadrature misses the 18 m peak
+    # on [0, 39]. With only the shallow table's splits, it misses 40 m on [19, 100].
     base = slab_profile(0.5, 100)
-    shallow = TabulatedProfile((0, 4, 5, 6, 100), (0, 0, 1, 0, 0), 100)
-    deep = TabulatedProfile((0, 14, 15, 16, 100), (0, 0, 1, 0, 0), 100)
+    shallow = TabulatedProfile((0, 17, 18, 19, 100), (0, 0, 1, 0, 0), 100)
+    deep = TabulatedProfile((0, 39, 40, 41, 100), (0, 0, 1, 0, 0), 100)
     summed = SumProfile((base, shallow, deep))
     nested = SumProfile((shallow, SumProfile((base, deep))))
-    depths = (0, 4, 5, 6, 14, 15, 16, 100)
+    depths = (0, 17, 18, 19, 39, 40, 41, 100)
     speeds = (0.5, 0.5, 1.5, 0.5, 0.5, 1.5, 0.5, 0.5)
     table = TabulatedProfile(depths, speeds, 100)
 
