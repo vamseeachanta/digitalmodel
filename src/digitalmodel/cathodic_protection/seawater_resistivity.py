@@ -72,7 +72,7 @@ def seawater_conductivity_s_m(salinity_psu: float, temperature_c: float) -> floa
         ("salinity_psu", salinity_psu, _SALINITY_LIMITS),
         ("temperature_c", temperature_c, _TEMPERATURE_LIMITS_C),
     ):
-        if not math.isfinite(value) or not limits[0] <= value <= limits[1]:
+        if isinstance(value, bool) or not math.isfinite(value) or not limits[0] <= value <= limits[1]:
             raise ValueError(
                 f"{name} must be finite and within [{limits[0]}, {limits[1]}]"
             )

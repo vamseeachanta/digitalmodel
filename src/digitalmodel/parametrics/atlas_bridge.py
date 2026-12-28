@@ -18,6 +18,7 @@ from typing import Optional
 import numpy as np
 
 from digitalmodel.orcaflex.batch_parametric import (
+    CaseResult,
     ParametricResultsSummary,
     ParametricStudy,
 )
@@ -52,12 +53,15 @@ def atlas_from_summary(
     cases with finite numeric coordinates and responses. Duplicate, missing or
     undeclared nodes raise before constructing an atlas.
     """
-    df = summary.to_dataframe()
     axis_names = [p.name for p in study.parameters]
     if not axis_names:
         raise ValueError("study has no parameters to build axes from")
     if len(set(axis_names)) != len(axis_names):
         raise ValueError("study parameters must have unique names")
+    collisions = set(axis_names).intersection(CaseResult.model_fields)
+    if collisions:
+        raise ValueError(f"axis names collide with result fields: {sorted(collisions)}")
+    df = summary.to_dataframe()
     if response not in df.columns:
         raise ValueError(
             f"response {response!r} not in result columns {sorted(df.columns)}"
@@ -75,6 +79,8 @@ def atlas_from_summary(
         if not values:
             raise ValueError(f"{label} must not be empty")
         _require_finite_numeric(values, label)
+        if scales.get(param.name) == "log" and min(values) <= 0:
+            raise ValueError(f"{label} log knots must be positive")
         if len(set(values)) != len(values):
             raise ValueError(f"{label} knots must be unique")
         axes.append(
@@ -87,6 +93,8 @@ def atlas_from_summary(
 
     for column in [*axis_names, response]:
         _require_finite_numeric(df[column].tolist(), f"column {column!r}")
+    if physics == "log_log" and (df[response] <= 0).any():
+        raise ValueError("log_log responses must be positive")
     actual = list(df[axis_names].itertuples(index=False, name=None))
     if (
         len(actual) != prod(len(axis.grid) for axis in axes)

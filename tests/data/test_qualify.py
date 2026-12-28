@@ -145,3 +145,41 @@ def test_a_name_without_extension_and_a_regex_stem_are_handled(qualify, tmp_path
     rows = qualify.qualify(tmp_path, [bare, odd])
     assert rows[0]["evidence"] == "consumer:src/x.txt"  # full-name substring, unchanged
     assert rows[1]["disposition"] == "REVIEW_REQUIRED"  # '+' and '(' are literal
+
+
+@pytest.mark.parametrize("suffix", [".lsp", ".cpp", ".geo"])
+def test_retain_non_executable_sources_under_docs(qualify, tmp_path, suffix):
+    rel = write(tmp_path, "docs/model" + suffix, mode=0o644)
+    assert qualify.qualify(tmp_path, [rel])[0]["disposition"] == "RETAIN_REQUIRED"
+
+
+def test_unreadable_candidate_keeps_all_rows(qualify, tmp_path, monkeypatch):
+    paths = [write(tmp_path, "docs/" + name) for name in ("a.png", "locked.png", "b.png", "c.png")]
+
+    def guarded_open(path, mode):
+        if path == tmp_path / paths[1]:
+            raise PermissionError
+        return open(path, mode)
+
+    monkeypatch.setattr(qualify, "open", guarded_open, raising=False)
+    rows = qualify.qualify(tmp_path, paths)
+    assert [r["path"] for r in rows] == paths
+    assert rows[1]["disposition"] == "RETAIN_UNRESOLVED"
+    assert rows[1]["evidence"] == "unreadable:docs/locked.png"
+    assert rows[-1]["disposition"] == "REVIEW_REQUIRED"
+
+
+def test_unscanned_directory_keeps_possible_dependencies(qualify, tmp_path, monkeypatch):
+    rel = write(tmp_path, "docs/anchor.png")
+    write(tmp_path, "src/model.py", "anchor.png")
+    scandir = os.scandir
+
+    def guarded_scandir(path):
+        if Path(path) == tmp_path / "src":
+            raise PermissionError(13, "denied", str(path))
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", guarded_scandir)
+    row, = qualify.qualify(tmp_path, [rel])
+    assert row["disposition"] == "RETAIN_UNRESOLVED"
+    assert row["evidence"] == "unreadable:src"
