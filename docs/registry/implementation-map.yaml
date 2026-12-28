@@ -3848,7 +3848,7 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: parametric/generate.py
-    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
+    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
     body_sha256: 1654565169ae3275ac50d253c5aba19c41bc6fe88e3a5482f14122c9847b6642
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
@@ -4863,13 +4863,13 @@ families:
     body_sha256: 782d4f6ded19373cbd004a896a787383078c6ac331141939f7896cbe543247f6
   - path: &a70e1f15246 tests/parametric/test_atlas.py
     symbol: _code_check_atlas
-    line: 85
+    line: 86
     kind: function
     what: *a7503bcdb06
     signals: *ab91de4efe6
     relation: test_helper
     module: tests
-    file_sha256: 685112cfe483a3d54510ab57903d116956f124298c4896b24c2d064d2432314a
+    file_sha256: 6a2f50296e21dc02a9cc05194b84f2b10d7ac23b17ed43d7e00b9725e595b4e9
     body_sha256: 948b5dbb339dc0cd9e96b8cf2251e01b4b5f599d451d426a53246307347e071b
   - path: tests/reporting/test_riser_pipe_comparison.py
     symbol: reference_input
@@ -12811,7 +12811,7 @@ families:
     signals: *a84c9fb2c69
     relation: independent
     module: parametric/generate.py
-    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
+    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
     defects:
     - issue: 2107
       affected: not_checked
@@ -14839,7 +14839,7 @@ families:
     signals: *ad5eef87bc0
     relation: independent
     module: parametric/generate.py
-    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
+    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
     defects:
     - issue: 2543
       affected: not_checked
@@ -14853,7 +14853,7 @@ families:
     signals: &a40fe61f800 [*a60e376e5f7]
     relation: independent
     module: parametric/generate.py
-    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
+    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
     defects:
     - issue: 2543
       affected: not_checked
@@ -18844,7 +18844,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: parametric/generate.py
-    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
+    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
     delegates_to: *a7bd168c4db
     body_sha256: 63d320708bd933421f321e0aa61bdf38c1352dec19c6ae515b24de96795624b2
   - path: *a065d851614
@@ -18855,7 +18855,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: parametric/generate.py
-    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
+    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
     body_sha256: 6b2763046e6a6cd7f5c92e06848c7246894a4614137ab002efd9f9869fd9257a
   - path: *a065d851614
     symbol: _span_rectification_utilisation
@@ -18865,7 +18865,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: parametric/generate.py
-    file_sha256: 3c89fc08782aed84c4e68676c1941a1eedd26653c577bab6c786c7700d31acfe
+    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
     body_sha256: df6315b418987d27e41c5b18744c5448971339c444126cc8743723f7a5ca00eb
   - path: &a3b64f2e118 src/digitalmodel/parametric/refresh.py
     symbol:
@@ -20658,13 +20658,13 @@ families:
     body_sha256: 99666fc7b81e41fd4f0b32c3af67204cafb1e0f2223257dbfb46313b18bc3849
   - path: *a70e1f15246
     symbol: _small_atlas
-    line: 20
+    line: 21
     kind: function
     what: *a7503bcdb06
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 685112cfe483a3d54510ab57903d116956f124298c4896b24c2d064d2432314a
+    file_sha256: 6a2f50296e21dc02a9cc05194b84f2b10d7ac23b17ed43d7e00b9725e595b4e9
     body_sha256: 08b28a934294b9beb8ed4445e8d2fdd0b3b06f2df5ab8c88a45e3405bd533c06
   - path: &ae337d484dc tests/signal_processing/signal_analysis/fatigue_analysis_reference/process_fatigue_final.py
     symbol: process_single_test_file
@@ -40830,21 +40830,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/qa_gates.py
   symbol: check_hydrodynamics
-  line: 178
+  line: 170
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/rao_processing.py
   symbol: read_rao_csv
-  line: 118
+  line: 124
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/rao_processing.py
   symbol: rao_table_to_csv
-  line: 321
+  line: 356
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -52576,7 +52576,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _mudmat_bearing_utilisation
-  line: 505
+  line: 579
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -60493,14 +60493,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/qa_gates.py
   symbol: compute_buoyancy_centroid
-  line: 64
+  line: 63
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcawave/qa_gates.py
   symbol: check_hydrodynamics
-  line: 178
+  line: 170
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

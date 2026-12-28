@@ -18,7 +18,7 @@ H numbers below point to the [R2 topic index](../research/hydrodynamics-academic
 
 ## Coverage table
 
-The six OrcaWave rows were measured again for FIX 083 with Python 3.12.14 and the command below. The rerun had 1,434 passes, five skips and four expected failures. The other rows, totals and ranked gaps describe the original audit snapshot.
+The six OrcaWave rows were measured again for FIX 083 with Python 3.12.16 and the command below. The rerun had 1,478 passes, five skips and four expected failures. The other rows, totals and ranked gaps describe the original audit snapshot.
 
 Paths start at `src/digitalmodel/`. The **Direct** column counts primary test files / `test_*` definitions before parametrization. The **Names** column gives the fraction of public top-level functions and classes referenced as Python names or attributes in those files. Imports alone do not count. Methods are discussed below. The primary suite mirrors the module path under `tests/` with a `test_` filename prefix, except for the explicit mappings in [the audit test](../../tests/docs/test_hydrodynamics_coverage_audit.py).
 
@@ -26,7 +26,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 
 | Component | Module Path | Standards Refs | Direct | Names | Tests | Statements | Branches | Status |
 |---|---|---|---|---|---|---|---|---|
-| CSV and complex RAO interpolation | `orcawave/rao_processing.py` | None | 1/14 | 8/10 (80.0%) | 56 | 135/136 (99.3%) | 36/37 (97.3%) | STRONG |
+| CSV and complex RAO interpolation | `orcawave/rao_processing.py` | None | 1/14 | 8/10 (80.0%) | 62 | 155/160 (96.9%) | 47/52 (90.4%) | STRONG |
 | Response moments and extremes | `orcawave/motion_statistics.py` | ISO 2631-1, ISO 8041 for MSI | 1/17 | 7/12 (58.3%) | 62 | 159/186 (85.5%) | 53/77 (68.8%) | PARTIAL |
 | Added mass, damping and excitation | `orcawave/hydro_coefficients.py` | None | 1/14 | 9/12 (75.0%) | 54 | 134/141 (95.0%) | 56/62 (90.3%) | PARTIAL |
 | Angular spectra and moments | `orcawave/wave_spectrum.py` | DNV-RP-C205 (2014) §3.5.5 | 1/26 | 11/14 (78.6%) | 94 | 179/189 (94.7%) | 53/59 (89.8%) | PARTIAL |

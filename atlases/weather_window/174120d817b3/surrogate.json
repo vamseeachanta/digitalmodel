@@ -1,6 +1,6 @@
 {
   "basename": "weather_window",
-  "atlas_id": "b41f3f8f0fc4",
+  "atlas_id": "174120d817b3",
   "physics": "linear",
   "response": "operability_pct",
   "axes": [
@@ -9,8 +9,15 @@
       "scale": "linear",
       "grid": [
         2.0,
+        2.15,
         2.25,
+        2.27,
+        2.32,
+        2.36,
         2.5,
+        2.73,
+        2.8,
+        2.86,
         3.0,
         3.5,
         4.0

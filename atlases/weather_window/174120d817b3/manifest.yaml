@@ -1,4 +1,4 @@
-atlas_id: b41f3f8f0fc4
+atlas_id: 174120d817b3
 basename: weather_window
 physics: linear
 response: operability_pct
@@ -7,8 +7,15 @@ axes:
   scale: linear
   grid:
   - 2.0
+  - 2.15
   - 2.25
+  - 2.27
+  - 2.32
+  - 2.36
   - 2.5
+  - 2.73
+  - 2.8
+  - 2.86
   - 3.0
   - 3.5
   - 4.0
@@ -23,12 +30,12 @@ axes:
   - 72.0
 validation:
   metric: max_rel_error
-  max_rel_error: 0.08549554315967507
+  max_rel_error: 0.08535428176910936
   threshold: 0.1
   passes: true
 provenance:
   basename: weather_window
-  code_version: 6ed7307d8
+  code_version: 9f58cfb1c5
   standards:
   - id: DNV-OS-H101
     edition: 2011-10
@@ -36,6 +43,6 @@ provenance:
     edition: 2014-04
   response_kwargs: {}
   workflow_id: weather-window
-  content_fingerprint: b41f3f8f0fc40d5471248e48c6380817544c693e86bbe462b00455aefe9aabd9
+  content_fingerprint: 174120d817b30a72b288f27de5f1039442c103597fee6fffcfee8a33ab9f2eae
   input_template_sha256: 1ccdca559401cdf7c3d373bb8e8a53819511f19468dc8d6ec002fad82bccb2a7
   content_fingerprint_scheme: ast-v2
