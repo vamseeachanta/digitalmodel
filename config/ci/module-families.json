@@ -8986,6 +8986,7 @@
   "tests/subsea/umbilicals/test_umbilical_catalogue_7296.py": "subsea",
   "tests/subsea/umbilicals/test_umbilical_end_connections_7296.py": "subsea",
   "tests/subsea/umbilicals/test_umbilical_load_cases_7296.py": "subsea",
+  "tests/subsea/umbilicals/test_umbilical_matrix_density_7503.py": "subsea",
   "tests/subsea/umbilicals/test_umbilical_sizing.py": "subsea",
   "tests/subsea/umbilicals/test_umbilical_sizing_review_7870.py": "subsea",
   "tests/subsea/vertical_riser/test_calculated_wet_mass_5434.py": "subsea",
