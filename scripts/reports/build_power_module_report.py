@@ -12,7 +12,8 @@ microgrid/island_detector and fixes F15 and F16; revision M reviews
 protection/relay_coordination and fixes F17 and F18; revision N reports
 the 30,000 A rating as unresolved between the fault estimate and the
 infinite-bus bound (FIX 028); revision O reviews protection/arc_flash
-(Lee path by hand) and records F19."""
+(Lee path by hand) and records F19; revision P reviews
+commissioning/test_sequence_validator and records F20."""
 
 import argparse
 import ast
@@ -31,6 +32,7 @@ MODULE_I = "protection/fault_current"
 MODULE_L = "microgrid/island_detector"
 MODULE_M = "protection/relay_coordination"
 MODULE_O = "protection/arc_flash"
+MODULE_P = "commissioning/test_sequence_validator"
 FAULT_SOURCE = "https://iaeimagazine.org/magazine/topics/short-circuit-calculations"
 OUT = "docs/reports/modules/power"
 CHANGES = [{
@@ -202,6 +204,18 @@ CHANGES = [{
 }, {
     "revision": "P", "date": "2026-12-27",
     "change": (
+        "Adds commissioning/test_sequence_validator: public API inventory, the FAT "
+        "sequence with one subsystem worked by hand (six steps, each depending on the "
+        "one before) and the inclusive resistance criterion of FAT-001, R >= 100 MOhm: "
+        "0.1 GOhm (1e8 ohm) passes at the limit, and a stated pass at 99.9 MOhm is "
+        "judged a fail with a critical punch item. F20 is recorded open: two results "
+        "for one step are both counted with no error (1 passed, 1 failed and 5 not run "
+        "for 6 steps). The template criteria are not traced to a cited standard. No "
+        "code change and no published value change."
+    ),
+}, {
+    "revision": "Q", "date": "2026-12-28",
+    "change": (
         "Subtract unsigned readings as floats and validate each AVR before load sharing. "
         "Scale the relative power tolerance to the load left after saturated units. "
         "At 10.3 kW with 10 kW saturated the second unit carries 0.300 kW."
@@ -221,6 +235,8 @@ SOURCES = [
     "tests/power/protection/test_relay_inputs_7106.py",
     f"{PACKAGE}/{MODULE_O}.py",
     "tests/power/protection/test_arc_flash_lee_8056.py",
+    f"{PACKAGE}/{MODULE_P}.py",
+    "tests/power/commissioning/test_commissioning_resistance_criterion.py",
     "scripts/reports/build_power_module_report.py",
     "tests/reporting/test_power_module_report.py",
     "tests/power/microgrid/test_droop_control.py",
@@ -309,6 +325,26 @@ INVENTORY_O = {
         "Above 15 kV: the Lee value for VOA or HOA. From 0.208 to 15 kV: the IEEE 1584-2018 VCB "
         "model (not evaluated in this report)."),
 }
+INVENTORY_P = {
+    "CommissioningPhase": ("-", "FAT, SAT or IST."),
+    "TestStep": ("Step id; phase; description; preconditions; action; acceptance criterion; "
+                 "step ids it depends on.", "Step record."),
+    "TestResult": ("Step id; status pass, fail or not_run; reading as text; notes; timestamp.",
+                   "Result record."),
+    "PunchItem": ("Step id; description; phase; severity critical, major or minor; action.",
+                  "Punch record; ValueError on another severity."),
+    "CommissioningSequenceGenerator": (
+        "System configuration with an optional list of subsystems.",
+        "generate_sequence: five template steps per phase, then one step per subsystem, each "
+        "depending on the step before; generate_all_phases; validate_dependencies (unknown ids)."),
+    "TestResultsValidator": (
+        "Expected sequence; results as records or a CSV file.",
+        "validate: passed, failed and not_run counts and errors; a pass that misses an inclusive "
+        "R >= or R <= limit in Ohm, kOhm, MOhm or GOhm is judged a fail. generate_punch_list: one "
+        "critical item per fail; CSV and Markdown export."),
+}
+# [H] synthetic commissioning case: one subsystem, FAT phase; not a real project.
+COMMISSIONING = {"subsystems": ["UPS"], "at_limit": "0.1 GOhm", "below_limit": "99.9 MOhm"}
 # [H] synthetic case of tests/power/protection/test_arc_flash_lee_8056.py; not a real bus.
 ARC = {"system_voltage_kv": 34.5, "bolted_fault_current_ka": 20.0, "clearing_time_s": 0.1,
        "working_distance_mm": 914.4}
@@ -407,6 +443,7 @@ def calculate():
         "island": calculate_island(),
         "grading": calculate_grading(),
         "arc_flash": calculate_arc_flash(),
+        "commissioning": calculate_commissioning(),
     }
 
 
@@ -495,6 +532,31 @@ def calculate_arc_flash():
         "f19_dispatcher_100_mm": refused(lambda: af.arc_flash_incident_energy(
             ARC["bolted_fault_current_ka"], ARC["system_voltage_kv"], 153.0, "VOA", 100.0,
             ARC["clearing_time_s"])),
+    }
+
+
+def calculate_commissioning():
+    """Revision P: the FAT sequence, the resistance criterion at and below its limit, and F20."""
+    from digitalmodel.power.commissioning import test_sequence_validator as tv
+
+    steps = tv.CommissioningSequenceGenerator({"subsystems": COMMISSIONING["subsystems"]}).generate_sequence(
+        tv.CommissioningPhase.FAT)
+    validator = tv.TestResultsValidator(steps)
+
+    def result(status, reading):
+        return tv.TestResult("FAT-001", status, reading, "", "")
+
+    below = [result("pass", COMMISSIONING["below_limit"])]
+    return {
+        "inputs": COMMISSIONING,
+        "fat_step_ids": [s.step_id for s in steps],
+        "fat_dependencies": [s.dependencies for s in steps],
+        "fat_001_criterion": steps[0].acceptance_criteria,
+        "at_limit": validator.validate([result("pass", COMMISSIONING["at_limit"])]),
+        "below_limit": validator.validate(below),
+        "below_limit_punch": [f"{p.step_id} {p.severity}: {p.description}"
+                              for p in validator.generate_punch_list(below)],
+        "f20_duplicate": validator.validate([result("pass", COMMISSIONING["at_limit"]), result("fail", "")]),
     }
 
 
@@ -659,6 +721,7 @@ def render(data):
     gr = data["grading"]
     ar = data["arc_flash"]
     al = ar["lee"]
+    cm = data["commissioning"]
     bess_rows = "".join(
         f"<tr><td>{r['soc']:.2f}</td><td>{r['max_discharge_kw']:.3f}</td>"
         f"<td>{r['max_discharge_island_kw']:.3f}</td><td>{r['max_charge_kw']:.3f}</td></tr>"
@@ -723,6 +786,9 @@ nav a {{ margin-right: 1em; }}
 <p><code>{MODULE_O}</code> (revision O) gives the Ralph Lee (1982) incident energy E = 2.142 × 10<sup>6</sup> V I<sub>bf</sub> t / D² in J/cm² (V in kV, I<sub>bf</sub> in kA, t in s, D in mm) and the boundary D<sub>B</sub> = √(2.142 × 10<sup>6</sup> V I<sub>bf</sub> t / E<sub>B</sub>) at E<sub>B</sub> = 1.2 cal/cm² (5.0208 J/cm²) unless the caller sets it. Inshaw and Wilson (2004), eqs (9) and (11), state the cal/cm² form with 5.12 × 10<sup>5</sup> [P]. The voltage flag checks only 0.208 to 15 kV and does not establish applicability; no PPE category is assigned. <code>arc_flash_incident_energy</code> uses Lee above 15 kV for open-air electrodes and the IEEE 1584-2018 VCB model from 0.208 to 15 kV; the VCB coefficients come from a public third-party implementation and were not checked against the standard, which is not held [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_O, INVENTORY_O)}</tbody></table>
 <p class="caption">Table 5d. Module-level public names of <code>{MODULE_O}</code>.</p>
+<p><code>{MODULE_P}</code> (revision P) builds a fixed sequence per phase from five template steps, each depending on the step before, then adds one step per subsystem. It judges only a criterion of the form R &gt;= x or R &lt;= x in Ohm, kOhm, MOhm or GOhm, inclusive, in exact decimal arithmetic; any other criterion, such as R &gt;= 1 MOhm per km, keeps the stated status. The template criteria (for example 100 MOhm insulation resistance at 1 kV DC and 1 Ohm grounding resistance) are module choices with no cited standard [S]. Dependencies are listed but not enforced: a pass on a step whose predecessor failed is counted [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_P, INVENTORY_P)}</tbody></table>
+<p class="caption">Table 5e. Module-level public names of <code>{MODULE_P}</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Curve: generator A at 59 Hz gives 1000 &times; 1 / (60 &times; 0.04) = {w['curve_a_kw']:.3f} kW. AVR: 600 &times; (480 - 470.4) / (480 &times; 0.04) = 600 &times; 9.6 / 19.2 = {w['reactive_kvar']:.3f} kVAR [H].</p>
 <p>Sharing: below saturation &Sigma;P = &Delta;f / f<sub>nom</sub> &times; (1000 / 0.04 + 500 / 0.05) = 35,000 &Delta;f / 60. For 900 kW: &Delta;f = 900 &times; 60 / 35,000 = 1.542857 Hz, f = 58.457143 Hz, P<sub>A</sub> = 25,000 &times; 1.542857 / 60 = 642.857 kW and P<sub>B</sub> = 257.143 kW. The API gives {d['frequency_hz']:.6f} Hz, {pa:.3f} kW and {pb:.3f} kW [H, S]. A reaches its rating at &Delta;f = 2.4 Hz, where the load is 1400 kW. Above that, B alone takes the increment, and the full 1500 kW is reached at 57.0 Hz. At 1450 kW, B carries 450 kW and the frequency is 60 &minus; 3 &times; 450 / 500 = 57.3 Hz.</p>
@@ -733,7 +799,9 @@ nav a {{ margin-right: 1em; }}
 <p>[H18] Island detection (revision L): for t = 0, 0.1, 0.2, 0.3 s and f = 60.00, 59.90, 59.85, 59.70 Hz, the means are 0.15 s and 59.8625 Hz. The deviations give S<sub>tt</sub> = 0.15² + 0.05² + 0.05² + 0.15² = 0.05 s² and S<sub>tf</sub> = −0.15 × 0.1375 − 0.05 × 0.0375 + 0.05 × (−0.0125) + 0.15 × (−0.1625) = −0.0475 Hz s, so ROCOF = −0.0475 / 0.05 = −0.95 Hz/s; the module gives {il['rocof_hz_per_s']:.6f} Hz/s. |−0.95| is below the 1.0 Hz/s default, so ROCOF does not trip. From 350° to 10°: (10 − 350) mod 360 = 20°, at or above the 10° default, so the vector shift trips; the module gives {il['vector_shift_deg']:.3f}° [H, S].</p>
 <p>[H19] Relay grading (revision M), very inverse (A = 19.61, B = 0.491, p = 2 in the module) at 2000 A: the downstream relay, 200 A pickup and TDS 1, sees M = 10, so t = 19.61 / 99 + 0.491 = 0.689081 s; the module gives {gr['downstream_time_s']:.6f} s. The upstream relay, 400 A pickup and TDS 2, sees M = 5, so t = 2 × (19.61 / 24 + 0.491) = 2.616167 s; the module gives {gr['upstream_time_s']:.6f} s. The margin, 1.927086 s, is above the 0.3 s default, so the pair passes [H, S].</p>
 <p>[H20] Arc flash (revision O), Lee at 34.5 kV, 20 kA, 0.1 s and 914.4 mm: 2.142 × 10<sup>6</sup> × 34.5 × 20 × 0.1 = 1.47798 × 10<sup>8</sup>; divided by 914.4² = 836,127.36 mm² this gives 176.765 J/cm², or 176.765 / 4.184 = 42.248 cal/cm². The module gives {al['incident_energy_j_per_cm2']:.3f} J/cm² and {al['incident_energy_cal_per_cm2']:.3f} cal/cm². The boundary is √(1.47798 × 10<sup>8</sup> / 5.0208) = 5425.60 mm; the module gives {al['arc_flash_boundary_mm']:.2f} mm. The published cal/cm² constant gives 5.12 × 10<sup>5</sup> × 69 / 836,127.36 = 42.252 cal/cm², a relative difference of 9.7 × 10<sup>−5</sup> from 2.142 × 10<sup>6</sup> / 4.184. 34.5 kV lies above 15 kV, so the voltage flag is false, and the open-air dispatcher (VOA, 153 mm gap) returns {ar['dispatcher_voa']['incident_energy_j_per_cm2']:.3f} J/cm² with no arcing current [H, S, P].</p>
+<p>[H21] Commissioning (revision P), FAT with one subsystem (UPS): the five template steps are FAT-001 to FAT-005 and the subsystem step is FAT-006, each depending on the step before; the module gives {esc(", ".join(cm["fat_step_ids"]))}. FAT-001 carries {esc(cm["fat_001_criterion"])}, a limit of 100 × 10<sup>6</sup> = 1 × 10<sup>8</sup> ohm. A reading of 0.1 GOhm is 0.1 × 10<sup>9</sup> = 1 × 10<sup>8</sup> ohm, equal to the limit, so the stated pass stands (passed {cm["at_limit"]["passed"]}, failed {cm["at_limit"]["failed"]}, not run {cm["at_limit"]["not_run"]}). A stated pass at 99.9 MOhm = 9.99 × 10<sup>7</sup> ohm misses the limit and is judged a fail, with the punch item “{esc(cm["below_limit_punch"][0])}” [H, S].</p>
 <h2 id="s6">6. Checks</h2>
+<p>For revision P, <code>tests/power/commissioning/test_commissioning_resistance_criterion.py</code> covers the inclusive limits, unit scaling and refused readings. The report test repeats H21 and F20 [T].</p>
 <p>For revision G, <code>tests/power/microgrid/test_droop_no_load_7106.py</code> checks the no-load setting against the hand cases of F7 and its input limits.</p>
 <p>For revision H, <code>tests/power/microgrid/test_droop_iso_saturation_7106.py</code> checks isochronous saturation by hand: 500 kW isochronous with a 1000 kW, 5 % droop unit at 1200 kW gives 700 kW on the droop unit at 60 − 3 × 0.7 = 57.9 Hz, and 59.4 Hz with the droop unit set to 61.5 Hz; at 1800 kW, 300 kW is unserved with both units at rating. An isochronous-only group and a load within the isochronous rating keep their earlier results.</p>
 <p><code>tests/power/microgrid/test_droop_inputs_7106.py</code> checks input limits, convergence and that served plus unserved load equals the load at full capacity. <code>tests/reporting/test_power_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call. Frequencies are checked to 1e-4 Hz below saturation, and every row is checked for a power balance within 0.01 kW and utilisation within 0.002 percentage points. The test also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic on synthetic inputs; no measured island data or second implementation is compared.</p>
@@ -785,7 +853,8 @@ nav a {{ margin-right: 1em; }}
 <li><b>F17, fixed in revision M.</b> <code>coordination_check</code> compared the margin with any requested value. With <code>min_margin_s</code> = −2 s, an upstream relay at 0.5 s and a downstream relay at 2.0 s gave a margin of −1.5 s and passed, although the backup trips first. A NaN margin never passed and gave no reason. Both are now refused (<code>{esc(gr['f17_negative_margin'])}</code>; <code>{esc(gr['f17_nan_margin'])}</code>) [S, T].</li>
 <li><b>F18, fixed in revision M.</b> <code>DifferentialRelay</code> checked the minimum operate current with <code>&lt;= 0</code>, which NaN passes, and did not check the restraint current; <code>OvercurrentRelay</code> did not check the instantaneous pickup. A NaN, infinite or negative setting was stored. Each is now refused (<code>{esc(gr['f18_nan_minimum_operate'])}</code>; <code>{esc(gr['f18_negative_restraint'])}</code>; <code>{esc(gr['f18_zero_instantaneous'])}</code>) [S, T].</li>
 <li><b>F19, open.</b> <code>arc_flash_incident_energy_lee</code> accepts any positive working distance, while <code>arc_flash_incident_energy</code> refuses distances below 305 mm (<code>{esc(ar['f19_dispatcher_100_mm'])}</code>). At 100 mm the Lee interface returns {ar['f19_lee_100_mm_j_per_cm2']:,.1f} J/cm², 914.4² / 100² times the 914.4 mm value, with no warning. Whether the Lee interface should share the floor is not established; its Deckhand tool takes the same inputs [S, T].</li>
-<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>commissioning</code>, <code>datacenter</code>, <code>microgrid_ems</code> and the rest of <code>microgrid</code>, and <code>protocols</code>. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, instantaneous and differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
+<li><b>F20, open.</b> <code>TestResultsValidator.validate</code> counts every result row, so two rows for one step are both counted: a pass and a fail for FAT-001 give passed {cm["f20_duplicate"]["passed"]}, failed {cm["f20_duplicate"]["failed"]} and not run {cm["f20_duplicate"]["not_run"]}, seven outcomes for six steps, with no error. Whether a retest row should replace the earlier one, or a duplicate should be refused, is not established; the module states no rule [S, T].</li>
+<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>datacenter</code>, <code>microgrid_ems</code> and the rest of <code>microgrid</code>, and <code>protocols</code>. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, instantaneous and differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>For the load flow, PV reactive limits should be applied (F10). The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
@@ -873,6 +942,12 @@ Revision O reviews `{MODULE_O}`: the Lee case at 34.5 kV, 20 kA, 0.1 s and
 with the Inshaw and Wilson (2004) cal/cm2 form to 1e-4. F19 is open: the Lee
 interface accepts a working distance below 305 mm. The IEEE 1584-2018 VCB path
 is not evaluated.
+
+Revision P reviews `{MODULE_P}`: the FAT sequence with one subsystem
+(six chained steps) and the inclusive FAT-001 limit of 100 MOhm are worked by
+hand; 0.1 GOhm passes at the limit and a stated pass at 99.9 MOhm becomes a
+fail with a critical punch item. F20 is open: two results for one step are
+both counted with no error.
 
 Rebuild from the repository root:
 

@@ -75,8 +75,13 @@
     "revision": "O"
   },
   {
-    "change": "Subtract unsigned readings as floats and validate each AVR before load sharing. Scale the relative power tolerance to the load left after saturated units. At 10.3 kW with 10 kW saturated the second unit carries 0.300 kW.",
+    "change": "Adds commissioning/test_sequence_validator: public API inventory, the FAT sequence with one subsystem worked by hand (six steps, each depending on the one before) and the inclusive resistance criterion of FAT-001, R >= 100 MOhm: 0.1 GOhm (1e8 ohm) passes at the limit, and a stated pass at 99.9 MOhm is judged a fail with a critical punch item. F20 is recorded open: two results for one step are both counted with no error (1 passed, 1 failed and 5 not run for 6 steps). The template criteria are not traced to a cited standard. No code change and no published value change.",
     "date": "2026-12-27",
     "revision": "P"
+  },
+  {
+    "change": "Subtract unsigned readings as floats and validate each AVR before load sharing. Scale the relative power tolerance to the load left after saturated units. At 10.3 kW with 10 kW saturated the second unit carries 0.300 kW.",
+    "date": "2026-12-28",
+    "revision": "Q"
   }
 ]
