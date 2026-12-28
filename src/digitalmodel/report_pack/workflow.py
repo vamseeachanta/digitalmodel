@@ -216,6 +216,11 @@ def _stage_figures(pack: ReportPack) -> list[Path]:
 
 
 def router(cfg: dict) -> dict:
+    """Render a validated report_pack mapping into a new or same-document directory.
+
+    Repeat builds require the same stem, document number and projects. A legacy
+    manifest without document identity cannot establish ownership.
+    """
     pack = load_pack(cfg)
     settings = cfg["report_pack"]
     spec = build_report_spec(pack)
@@ -233,9 +238,15 @@ def router(cfg: dict) -> dict:
 
     _check_outputs(cfg, pack, [md_path, html_path, pdf_path, citations_path,
                                file_manifest_path, layer_manifest_path])
+    identity = {
+        "generated_manifest": file_manifest_path.name,
+        "document_number": pack.document["number"],
+        "document_project": pack.document["project"],
+        "project": pack.manifest_inputs["project"],
+    }
     if layer_manifest_path.exists():
         existing = json.loads(layer_manifest_path.read_text(encoding="utf-8"))
-        if not isinstance(existing, dict) or existing.get("generated_manifest") != file_manifest_path.name:
+        if not isinstance(existing, dict) or any(existing.get(k) != v for k, v in identity.items()):
             raise ReportPackConfigError("Output directory has another report's manifest")
     figures = _stage_figures(pack)
     markdown = render_markdown(
@@ -273,6 +284,7 @@ def router(cfg: dict) -> dict:
         generated_manifest=file_manifest_path.name,
         files=sorted(p.name for p in emitted) + ["report-layer-manifest.json"],
     )
+    layer_manifest.update(identity)
     _write_json(layer_manifest_path, layer_manifest)
 
     cfg["report_pack"] = {

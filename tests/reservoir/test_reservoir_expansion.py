@@ -251,3 +251,53 @@ def test_facies_mesh(check):
         np.testing.assert_allclose(mesh.get_facecolors(), [to_rgba(c) for c in ("blue", "red", "blue")])
     else:
         np.testing.assert_allclose(mesh.get_coordinates()[:, 0, 1], [0, 1, 7, 12])
+
+
+def test_zone_requires_real_tops_and_depths():
+    depth = np.array([100, 110, 120], dtype=np.int32)
+    codes = ["S", "M", "M"]
+    assert fa.proportions_by_zone(depth, codes, {"A": depth[0]}).loc["A", "S"] == 0.25
+    for bad in (None, np.nan, np.inf, pd.NA, True, np.bool_(False), np.ma.masked,
+                np.timedelta64(1, "ns"), np.datetime64("2026-01-01"), 1j, "100", "bad"):
+        with pytest.raises((TypeError, ValueError), match="zone_tops"):
+            fa.proportions_by_zone(depth, codes, {"A": bad})
+        with pytest.raises((TypeError, ValueError), match="depth"):
+            fa.proportions_by_zone([bad, 110, 120], codes, {"A": 100})
+
+
+def test_blank_flag_keeps_both_end_intervals():
+    depth = np.array([100, 110, 120], dtype=np.int32)
+    for flags in ([True, "", True], [np.bool_(True), pd.NA, np.int32(1)],
+                  [1, None, 1], [1, np.nan, 1], np.ma.array([1, 1, 1], mask=[0, 1, 0])):
+        assert co.net_to_gross(depth, flags) == 0.5
+        assert co.pay_zones(depth, flags) == [
+            {"top": 100, "base": 105, "thickness": 5},
+            {"top": 115, "base": 120, "thickness": 5},
+        ]
+    missing = pd.Series([pd.NA] * 3, dtype="boolean")
+    assert co.net_to_gross(depth, missing) == 0
+    assert co.pay_zones(depth, missing) == []
+
+
+def test_invalid_flags_and_thickness_are_not_measurements():
+    depth = [100, 110, 120]
+    for bad in (1 + 0j, "bad", np.timedelta64(1, "ns"), np.datetime64("2026-01-01"), np.inf):
+        with pytest.raises((TypeError, ValueError), match="flag"):
+            co.net_to_gross(depth, [1, bad, 1])
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1j, "bad", -1):
+        with pytest.raises((TypeError, ValueError), match="min_thickness"):
+            co.pay_zones(depth, [1, 1, 1], min_thickness=bad)
+
+
+def test_zone_labels_are_text_or_numeric_facies_codes():
+    depth = [100, 110, 120]
+    for bad in (True, np.bool_(False), np.timedelta64(1, "ns"), np.datetime64("2026-01-01"),
+                np.ma.masked, 1j, np.inf, "  "):
+        with pytest.raises((TypeError, ValueError), match="facies"):
+            fa.proportions_by_zone(depth, ["S", bad, "M"], {"A": 100})
+    for bad_name in (None, True, "", "  "):
+        with pytest.raises(ValueError, match="zone_tops"):
+            fa.proportions_by_zone(depth, ["S", "M", "M"], {bad_name: 100})
+    table = fa.proportions_by_zone(depth, [np.int32(1), pd.NA, np.int32(2)], {"A": 100})
+    assert table.loc["A"].to_dict() == {1: 0.5, 2: 0.5}

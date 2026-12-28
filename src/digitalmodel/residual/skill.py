@@ -8,25 +8,38 @@ noise floor, so a within-noise "gain" is not mistaken for a real one.
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
+
+from digitalmodel.common.validate import finite_values, real
 
 
 def _observations(values):
-    # Mixed Python lists lose booleans on conversion to a numeric ndarray.
-    if isinstance(values, np.ndarray) and values.dtype.kind in "iuf":
-        return np.ma.asarray(values)
-    data = np.ma.asarray(values, dtype=object)
-    boolean = np.fromiter((isinstance(v, (bool, np.bool_)) for v in data.data.flat),
-                          dtype=bool, count=data.size)
-    return np.ma.masked_where(boolean.reshape(data.shape), data)
+    """Read real observations, preserving nulls as NaN and excluding masks and booleans."""
+    # Keep array dtypes intact: converting nanosecond dates to objects yields integers.
+    data = np.ma.asarray(values, dtype=None if isinstance(values, np.ndarray) else object)
+    mask = np.ma.getmaskarray(data).copy()
+    numbers = np.full(data.shape, np.nan)
+    if data.dtype.kind in "iuf":
+        valid = ~mask & np.isfinite(data.data)
+        numbers[valid] = finite_values("observation", data.data[valid])
+    else:
+        for index, value in np.ndenumerate(data.data):
+            if mask[index] or isinstance(value, (bool, np.bool_)) or np.ma.is_masked(value):
+                mask[index] = True
+            elif value is not None and value is not pd.NA:
+                number = real("observation", value)
+                if np.isfinite(number):
+                    numbers[index] = number
+    return np.ma.array(numbers, mask=mask)
 
 
 def _pairs(a, b):
-    """Flatten corresponding observations after removing either side's gaps."""
+    """Pair equal-shaped real arrays, excluding masks and booleans but retaining NaNs."""
     a, b = _observations(a), _observations(b)
     if a.shape != b.shape:
         raise ValueError(f"observation shape mismatch: {a.shape} vs {b.shape}")
     keep = ~(np.ma.getmaskarray(a) | np.ma.getmaskarray(b))
-    return a.data[keep].astype(float), b.data[keep].astype(float)
+    return a.data[keep], b.data[keep]
 
 
 def rmse(a, b) -> float:

@@ -7,6 +7,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.validate import finite
+
 from .cutoffs import _sample_edges, sample_thickness
 
 
@@ -38,16 +40,30 @@ def proportions_by_group(frames: dict[str, tuple], zones=None) -> pd.DataFrame:
 
 
 def proportions_by_zone(depth, facies, zone_tops: dict[str, float]) -> pd.DataFrame:
-    """Facies fractions per zone; zone_tops maps zone name -> top depth (base = next top)."""
-    d = np.asarray(depth, dtype=float)
-    names = sorted(zone_tops, key=zone_tops.get)
-    tops = [zone_tops[n] for n in names]
-    edges = _sample_edges(d)
+    """Split a strictly increasing finite depth log at finite, named zone tops.
+
+    Facies codes are aligned nonblank text or finite numeric labels. Missing codes contribute
+    no thickness. Each zone ends at the next top or the last logged depth.
+    """
+    if not isinstance(zone_tops, dict) or not zone_tops or any(
+        not isinstance(name, str) or not name.strip() for name in zone_tops
+    ):
+        raise ValueError("zone_tops must map nonblank names to finite depths")
+    picks = {name: finite(f"zone_tops[{name!r}]", top) for name, top in zone_tops.items()}
+    names = sorted(picks, key=picks.get)
+    tops = [picks[n] for n in names]
+    edges = _sample_edges(depth)
     codes = pd.Series(list(facies), dtype=object)
-    if len(codes) != len(d):
+    if len(codes) != len(edges) - 1:
         raise ValueError("facies and depth must have the same length")
+    for code in codes.dropna():
+        if isinstance(code, str):
+            if not code.strip():
+                raise ValueError("facies labels must not be blank")
+        else:
+            finite("facies", code)
     rows = {}
-    for name, top, base in zip(names, tops, tops[1:] + [d[-1]]):
+    for name, top, base in zip(names, tops, tops[1:] + [edges[-1]]):
         # Clipping both edges splits a sample at every intervening zone top.
         weights = pd.Series(np.diff(np.clip(edges, top, base)))
         totals = weights.groupby(codes).sum()

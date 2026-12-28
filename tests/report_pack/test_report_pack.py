@@ -608,3 +608,37 @@ def test_appendix_letter_limit(tmp_path):
     settings["appendices"] = [{"title": "Records", "files": ["data/results.csv"]}] * 27
     with pytest.raises(ReportPackConfigError, match="26"):
         router(_cfg(tmp_path, settings))
+
+
+@pytest.mark.parametrize("different_project", [True, False])
+def test_same_stem_cannot_replace_another_document(tmp_path, different_project):
+    out = tmp_path / "shared"
+    first, second = tmp_path / "one", tmp_path / "two"
+    settings = _base_settings(first)
+    settings["output_dir"] = str(out)
+    router(_cfg(first, settings))
+    original = {path.name: path.read_bytes() for path in out.iterdir()}
+
+    other = _base_settings(second)
+    other["output_dir"] = str(out)
+    other["document"]["number"] = "B0000-RPT-002-00"
+    if different_project:
+        other["document"].update(number="B0001-RPT-001-00", project="B0001")
+        other["manifest"].update(project="B0001", input_source_ids=["SECOND"])
+    (second / "data/new.svg").write_text(TINY_SVG)
+    other["results"]["figures"] = [{"path": "data/new.svg"}]
+    with pytest.raises(ReportPackConfigError, match="manifest"):
+        router(_cfg(second, other))
+    assert {path.name: path.read_bytes() for path in out.iterdir()} == original
+
+
+def test_manifest_without_document_identity_cannot_authorize_replacement(tmp_path):
+    out = tmp_path / "results"
+    out.mkdir()
+    path = out / "report-layer-manifest.json"
+    legacy = '{"generated_manifest":"case_manifest.json","project":"B0000"}'
+    path.write_text(legacy)
+    with pytest.raises(ReportPackConfigError, match="manifest"):
+        router(_cfg(tmp_path, _base_settings(tmp_path)))
+    assert path.read_text() == legacy
+    assert list(out.iterdir()) == [path]

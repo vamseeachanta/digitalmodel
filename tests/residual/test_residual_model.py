@@ -214,3 +214,30 @@ def test_boolean_rmse_refused():
 
 def test_boolean_noise_cannot_establish_significance():
     assert not is_significant(1.0, 0.9, False)
+
+
+@pytest.mark.parametrize("dtype", ["Float64", "Int32"])
+def test_nullable_observations_fit_only_complete_pairs(dtype):
+    import pandas as pd
+
+    p = range(9)
+    for values in ([0, 1, 2, 3, None, 5, 6, 7, 8], [None] * 9):
+        column = pd.Series(values, dtype=dtype)
+        for a, b in ((column, p), (p, column)):
+            fit = ResidualModel.fit(a, b, min_pairs=np.int32(8))
+            if values[0] is None:
+                assert fit.status == "escalate:insufficient_pairs(0<8)"
+            else:
+                assert fit.active and fit.n_pairs == 8
+                assert (fit.scale, fit.bias) == pytest.approx((1, 0))
+            assert np.isnan(rmse(a, b))
+            assert np.isnan(correlation(a, b))
+
+
+def test_non_numeric_observations_cannot_become_real_pairs():
+    for bad in ("1", "bad", 1j, np.timedelta64(1, "ns"), np.datetime64("2026-01-01")):
+        for metric in (rmse, correlation, ResidualModel.fit):
+            with pytest.raises((TypeError, ValueError), match="observation"):
+                metric([0, bad], [0, 1])
+            with pytest.raises((TypeError, ValueError), match="observation"):
+                metric([0, 1], np.array([bad, bad]))
