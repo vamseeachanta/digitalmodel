@@ -162,3 +162,17 @@ def test_worked_pisa_clay_matrix_count():
     # Larger head shear gives larger head displacement for each diameter.
     for i in range(0, 6, 2):
         assert results[i + 1]["head_displacement_m"] > results[i]["head_displacement_m"]
+
+
+def test_dunkirk_case_preserves_benchmark_grid_unless_overridden():
+    # The four-component Table 7 comparison uses the original 16 fractions.
+    spec = sand_case()
+    direct = run_lateral_pile_case(spec)
+    expanded, = expand_case_matrix(spec, {})
+    for case in (direct, expanded):
+        grid = case["numerics"]["pisa_normalized_displacements"]
+        assert (len(grid), grid[0], grid[-1]) == (16, 0.0001, 1.0)
+    custom = [0.001, 0.1, 1.0]
+    spec["numerics"]["pisa_normalized_displacements"] = custom
+    expanded, = expand_case_matrix(spec, {})
+    assert expanded["numerics"]["pisa_normalized_displacements"] == custom

@@ -101,6 +101,13 @@ DEFAULT_NUMERICS: dict[str, Any] = {
 
 _GRID_KEYS = {"grid_first_m", "grid_ratio", "grid_points"}
 
+# The Dunkirk pile benchmark uses this sampling for its four coupled springs.
+# The refined Cowden conic grid changes the small-load response in sand.
+_DUNKIRK_FRACTIONS = (
+    0.0001, 0.001, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5,
+    0.6, 0.7, 0.8, 0.9, 1.0,
+)
+
 
 def _numerics_defaults(soil: Mapping[str, Any], supplied: Mapping[str, Any]) -> dict[str, Any]:
     """Select defaults by method and explicit grid keys in the checked case mappings.
@@ -109,6 +116,8 @@ def _numerics_defaults(soil: Mapping[str, Any], supplied: Mapping[str, Any]) -> 
     retains the original companion values. Only an omitted Matlock grid
     selects the refined range, even when other solver settings are supplied.
     """
+    if soil["method"] == "pisa_dunkirk_sand_py":
+        return DEFAULT_NUMERICS | {"pisa_normalized_displacements": list(_DUNKIRK_FRACTIONS)}
     if soil["method"] == "matlock_1970_soft_clay" and _GRID_KEYS.isdisjoint(supplied):
         # Add four decades below the old first knot, keeping the upper range.
         return DEFAULT_NUMERICS | {"grid_first_m": 1e-9, "grid_points": 166}
@@ -263,19 +272,19 @@ def expand_case_matrix(base: Mapping[str, Any],
     template = copy.deepcopy(dict(base))
     for key in ("schema", "case_id", "matrix"):
         template.pop(key, None)
-    # Make default controls addressable as axes. Leave omitted grid keys
-    # absent until the soil method and grid overrides for each row are known.
+    # Only insert defaults addressed by axes. The method for each row
+    # determines the other controls after expansion.
     raw = _block(template, "numerics") if "numerics" in template else {}
-    template["numerics"] = {
-        key: value for key, value in DEFAULT_NUMERICS.items()
-        if key not in _GRID_KEYS or f"numerics.{key}" in axes
-    } | dict(raw)
+    template["numerics"] = dict(raw)
     paths = list(axes)
     columns = []
     for path in paths:
         if not isinstance(path, str):
             raise TypeError(f"axis path must be a string, got {path!r}")
         keys = path.split(".")
+        if keys[0] == "numerics" and len(keys) > 1 and keys[1] in DEFAULT_NUMERICS:
+            controls = _numerics_defaults(template["soil"], raw)
+            template["numerics"].setdefault(keys[1], controls[keys[1]])
         if any(".".join(keys[:i]) in axes for i in range(1, len(keys))):
             raise ValueError(f"overlapping matrix axes at {path}")
         current = _get_path(template, path)
@@ -875,7 +884,8 @@ def _block(spec: Mapping[str, Any], key: str) -> Mapping[str, Any]:
 def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """Check a case spec's input domain; return the spec and numerics as plain values.
 
-    An explicit grid control keeps the original defaults for the other two.
+    An explicit Matlock grid control keeps the original defaults for the other two.
+    Dunkirk cases retain the benchmark sampling unless a grid is supplied.
     Numbers go through ``digitalmodel.common.validate``, which refuses booleans
     (also ``np.bool_``), masked entries, NaN, infinities, None, complex,
     ``timedelta``/``datetime`` (also ``np.timedelta64``, a NumPy integer) and
