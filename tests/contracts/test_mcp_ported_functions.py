@@ -782,6 +782,33 @@ def _mudmat_vhm_capacity(fn):
     return result
 
 
+def _minimum_curvature_survey(fn):
+    # aceengineer-website well_path tool example (#767): build, turn and hold.
+    rows = [(0, 0, 0), (500, 0, 90), (800, 30, 90), (1100, 30, 120), (2000, 30, 120)]
+    stations = [
+        {"measured_depth_m": md, "inclination_deg": inc, "azimuth_deg": azi}
+        for md, inc, azi in rows
+    ]
+    result = fn(stations, vertical_section_azimuth_deg=100.0)
+    # By hand, USGS WRI 83-4275 Eqs. 1 to 5: the build is a 30 deg arc over 300 m.
+    radius = 300.0 / (math.pi / 6.0)
+    build = result["stations"][2]
+    assert math.isclose(build["tvd"], 500.0 + radius * 0.5, rel_tol=REL_TOL)
+    assert math.isclose(build["east"], radius * (1.0 - math.cos(math.pi / 6.0)), rel_tol=REL_TOL)
+    assert math.isclose(result["max_dls"], 3.0, rel_tol=REL_TOL)
+    assert result["max_dls_depth"] == 800.0
+    # The turn at 30 deg inclination from azimuth 90 to 120 deg.
+    c30 = math.cos(math.radians(30.0))
+    dogleg = math.acos(c30**2 + 0.25 * c30)
+    rf = 2.0 / dogleg * math.tan(dogleg / 2.0)
+    assert math.isclose(result["stations"][3]["dls"], math.degrees(dogleg) / 10.0, rel_tol=REL_TOL)
+    hand_tvd = 500.0 + radius * 0.5 + 150.0 * 2.0 * c30 * rf + 900.0 * c30
+    assert math.isclose(result["total_tvd"], hand_tvd, rel_tol=REL_TOL)
+    # Engine value from the website parity case (digitalmodel 07f575f8).
+    assert math.isclose(result["horizontal_displacement"], 661.610885273695, rel_tol=REL_TOL)
+    return result
+
+
 def _mattress_restraint_spacing(fn):
     # aceengineer-website#684: line 400 N/m horizontal, 200 N/m lift, 500 N/m submerged,
     # friction 0.5; mattress 50 kN, friction 0.5; SF 1.5.
