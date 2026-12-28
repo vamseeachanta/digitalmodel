@@ -14,7 +14,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/capping_stack"
-REVIEWED_REVISION = "9b3d36da8a27af82789f65dec789010f804ca2ad"
+REVIEWED_REVISION = "1795f759c7dfd38e36dced76c49761343040e3b5"
 CHANGES = [{
     "revision": "A", "date": "2026-10-28",
     "change": "Initial scalar module report added to expose the input, method and answer chain and its limits.",
@@ -27,6 +27,9 @@ CHANGES = [{
 }, {
     "revision": "D", "date": "2026-12-27",
     "change": "Rebinds the reviewed source revision to 9b3d36da. The native transient now marches at least 32 cells before its convergence test, and forwarded well inputs refuse Boolean values. No reported value changes.",
+}, {
+    "revision": "E", "date": "2026-12-27",
+    "change": "The transient checks both wellhead wave histories across refinements. It withholds a pass if the grid change exceeds the rating margin. Scalar report values are unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -84,7 +87,7 @@ INVENTORY = {
     ),
     "transient_shut_in": (
         "Steady well inputs, closure times [s], openings [-], acoustic speed [m/s], cell count [-], duration [s], reverse productivity [m³/(s Pa)], rating [Pa].",
-        "TransientContainment: pressure [Pa] and local rate [m³/s] histories, times [s], peak [Pa], peak time [s], static terminal and computed-peak containment results. NOT_EVALUATED: elastic constant-density model only.",
+        "TransientContainment includes pressure [Pa] and local rate [m³/s] histories, times [s], peak [Pa], peak time [s], static terminal and computed-peak checks. Unresolved histories raise ValueError. Elastic constant-density model only. NOT_EVALUATED.",
     ),
 }
 
@@ -274,6 +277,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li>[T] <code>tests/reporting/test_capping_stack_module_report.py</code>: independent oracle, negative controls, replay, rebuild, manifest and link assertions. Test outcomes belong to the delivery record; executing the builder alone does not assert a passing test run.</li></ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest to avoid a circular binding. Its digest convention is SHA-256 over exact UTF-8 bytes with LF line endings. No runtime timestamps, absolute paths or environment identities enter the evidence.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare reflected pressure peaks with independent transient benchmarks before extending the scope of this scalar report.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
