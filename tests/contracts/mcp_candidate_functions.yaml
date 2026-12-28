@@ -194,38 +194,6 @@ functions:
     output: [velocity_m_s, friction_factor, head_loss_m, pressure_drop_kpa]
     expected: [2.8294212105225838, 0.015015645233222288, 5.390952151633004, 54.1888604407571]
     source: hand; V = Q / (pi D^2 / 4); f by fixed-point iteration of the Colebrook-White equation written independently (100 iterations); h = (f L / D + K) V^2 / (2 g); dp = rho g h; inputs assumed, not a published case
-  - path: digitalmodel.process_piping.floater_screen.service_line_pressure_drop
-    issue: 7720
-    tool: service_line_pressure_drop
-    standard: EPANET 2.2 §3.1 Table 3.3 and ASHRAE Fundamentals 2017 Chapter 22 Table 22
-    parameters: [flow_m3_h, inner_diameter_m, length_m, roughness_m, density_kg_m3, kinematic_viscosity_m2_s, service, fittings, elevation_change_m]
-    units:
-      flow_m3_h: m3/h
-      inner_diameter_m: m
-      length_m: m
-      roughness_m: m
-      density_kg_m3: kg/m3
-      kinematic_viscosity_m2_s: m2/s
-      service: general_water or pump_suction_water
-      fittings: mapping of fitting to positive integer count
-      elevation_change_m: m
-      output: velocity_m_s m/s, minor_loss_k dimensionless, minor_head_m m
-    limits:
-      refused: invalid line values, unsupported services or fitting names, nonpositive or noninteger counts
-      server_only: none proposed
-    known_limits: Marine applicability assumed. Fire-main and class criteria not established.
-    inputs:
-      flow_m3_h: 169.64600329384882
-      inner_diameter_m: 0.2
-      length_m: 100
-      roughness_m: 4.5e-05
-      density_kg_m3: 1025
-      kinematic_viscosity_m2_s: 1.19e-06
-      service: general_water
-      fittings: {globe_open: 1}
-    output: [velocity_m_s, minor_loss_k, minor_head_m]
-    expected: [1.5, 10, 1.1471807396001694]
-    source: fluids 1.1.0 core.head_from_K example, 10 x 1.5² / (2 x 9.80665) m. Assumed line and valve.
   - path: digitalmodel.geotechnical.pipe_embedment.static_embedment
     issue: 7322
     tool: pipe_static_embedment
@@ -441,3 +409,35 @@ functions:
     output: [long_term_rate_mm_yr, short_term_rate_mm_yr, t_min_mm, remaining_life_years, days from the latest reading to next_inspection_date]
     expected: [0.0675, 0.04998859489051094, 3.735294117647059, 17.995642701525057, 3286]
     source: "hand, NPS 3 worked example in docs/domains/asset-integrity/api570-piping-worked-examples.md (synthetic inputs): LT = 0.54 / (2922 / 365.25) = 0.0675; ST = 0.15 / (1096 / 365.25); t = 10 x 88.9 / (2 (115 x 1 + 10 x 0.4)) = 889 / 238 above the 2.0 mm structural minimum; RL = (4.95 - 889/238) / 0.0675; interval RL / 2 = 8.997821 yr below the class 2 maximum of 10 yr, 8.997821 x 365.25 = 3286.45 d floored to 3286 d, 2024-03-01 + 3286 d = 2033-02-28"
+  - path: digitalmodel.process_piping.floater_screen.service_line_pressure_drop
+    issue: 7720
+    tool: service_line_pressure_drop
+    standard: EPANET 2.2 §3.1 Table 3.3 and ASHRAE Fundamentals 2017 Chapter 22 Table 22
+    parameters: [flow_m3_h, inner_diameter_m, length_m, roughness_m, density_kg_m3, kinematic_viscosity_m2_s, service, fittings, elevation_change_m]
+    units:
+      flow_m3_h: m3/h
+      inner_diameter_m: m
+      length_m: m
+      roughness_m: m
+      density_kg_m3: kg/m3
+      kinematic_viscosity_m2_s: m2/s
+      service: general_water or pump_suction_water
+      fittings: mapping of fitting to positive integer count
+      elevation_change_m: m
+      output: velocity_m_s m/s, minor_loss_k dimensionless, minor_head_m m
+    limits:
+      refused: invalid line values, unsupported services or fitting names, nonpositive or noninteger counts
+      server_only: none proposed
+    known_limits: Marine applicability assumed. Fire-main and class criteria not established.
+    inputs:
+      flow_m3_h: 169.64600329384882
+      inner_diameter_m: 0.2
+      length_m: 100
+      roughness_m: 4.5e-05
+      density_kg_m3: 1025
+      kinematic_viscosity_m2_s: 1.19e-06
+      service: general_water
+      fittings: {globe_open: 1}
+    output: [velocity_m_s, minor_loss_k, minor_head_m]
+    expected: [1.5, 10, 1.1471807396001694]
+    source: fluids 1.1.0 core.head_from_K example, 10 x 1.5² / (2 x 9.80665) m. Assumed line and valve.

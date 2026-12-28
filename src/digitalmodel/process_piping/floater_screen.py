@@ -84,6 +84,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import math
+from numbers import Integral
 from typing import Any
 
 from digitalmodel.common import validate as _v
@@ -121,21 +122,17 @@ FIRE_WATER_REFERENCES = (
 )
 
 
-def _number(name: str, value: object, *, positive: bool = True, allow_zero: bool = False,
+def _number(name: str, value: object, *, allow_zero: bool = False,
             allow_negative: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
+    """Finite positive scalar by default, nonnegative or signed where specified."""
     try:
-        x = float(value)
-    except OverflowError:
-        raise ValueError(f"{name} is too large for a float") from None
-    if not math.isfinite(x):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    if allow_negative:
-        return x
-    if x < 0 or (x == 0 and positive and not allow_zero):
-        raise ValueError(f"{name} must be {'>= 0' if allow_zero else '> 0'}, got {value!r}")
-    return x
+        if allow_negative:
+            return _v.finite(name, value)
+        if allow_zero:
+            return _v.non_negative(name, value)
+        return _v.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def line_pressure_drop(
@@ -210,17 +207,14 @@ _FITTING_K = {
 }
 _K_SOURCE = "EPANET 2.2 §3.1 Table 3.3 (water, fitting geometry assumed)"
 _SCREEN_KEYS = {"minor_loss_k", "fittings", "service", "velocity_limit_m_s"}
-# Solver head tolerances. A leg whose head loss is within them carries a flow
-# the solver cannot tell from zero, so it gets no velocity verdict.
+# Convergence tolerances for the individual balances.
 RING_BALANCE_REL_TOL = 1e-9   # single-loop balance, relative to the summed |head loss|
 MESH_HEAD_TOL_M = 1e-10       # Hardy Cross loop head imbalance (m)
 SUPPLY_HEAD_TOL_M = 1e-9      # Newton: fixed-head or pump-curve node off its target head (m)
-# A mesh with such supplies: a pipe between two of them can show up to twice the
-# Newton tolerance of spurious head loss, on top of the loop tolerance.
-MESH_SUPPLY_STAGNANT_M = MESH_HEAD_TOL_M + 2 * SUPPLY_HEAD_TOL_M
 
 
 def _fitting_loss(fittings: object) -> float:
+    """Sum K for known fittings with integer counts from 1 through 2**53 - 1."""
     if not isinstance(fittings, dict):
         raise ValueError("fittings must map fitting names to positive integer counts")
     terms = []
@@ -228,9 +222,9 @@ def _fitting_loss(fittings: object) -> float:
         if name not in _FITTING_K:
             raise ValueError(f"unknown fittings key {name!r}, choose from {tuple(_FITTING_K)}")
         # Preserve integral counts across the JSON / JavaScript boundary.
-        if type(count) is not int or not 1 <= count <= 2**53 - 1:
+        if not isinstance(count, Integral) or _number(f"fittings[{name!r}]", count) > 2**53 - 1:
             raise ValueError(f"fittings[{name!r}] must be a positive JSON-safe integer")
-        terms.append(count * _FITTING_K[name])
+        terms.append(int(count) * _FITTING_K[name])
     return math.fsum(terms)
 
 
@@ -268,8 +262,10 @@ class _LineBasis:
         return cls(k, source, None, "velocity limit by service not supplied")
 
     def check(self, speed: float, stagnant: bool = False) -> dict[str, Any]:
-        # ``stagnant``: the solver cannot tell this leg's flow from zero (its
-        # head loss is within the solver's head-balance tolerance).
+        """Screen finite nonnegative speed in m/s with a boolean stagnation flag."""
+        speed = _number("velocity_m_s", speed, allow_zero=True)
+        if not isinstance(stagnant, bool):
+            raise ValueError("stagnant must be true or false")
         if speed == 0 or stagnant or self.limit is None:
             return {"status": "not established",
                     "gap": "no flow" if speed == 0 or stagnant else self.basis}
@@ -1050,9 +1046,13 @@ _MESH_PIPE_KEYS = {"from", "to", "length_m", "inner_diameter_m", "closed"} | _SC
 
 
 def _node_name(name: str, key: object) -> str:
-    if isinstance(key, bool) or not isinstance(key, (str, int)):
-        raise ValueError(f"{name} names {key!r}, which is not a node name")
-    return str(key)
+    """Accept a nonblank string or an integer node identifier."""
+    if isinstance(key, str) and key.strip():
+        return key
+    if isinstance(key, Integral):
+        _number(name, key, allow_negative=True)
+        return str(int(key))
+    raise ValueError(f"{name} names {key!r}, which is not a node name")
 
 
 def _pump_curves(values: object, nodes: list[str]) -> dict[str, list[tuple[float, float]]]:
@@ -1116,8 +1116,11 @@ def ring_main_mesh(
     ``pipes`` are ``{"from", "to", "length_m"}`` with optional
     ``inner_diameter_m`` (else the network value), fittings or minor_loss_k,
     service or velocity_limit_m_s and
-    ``closed``; a positive flow runs from -> to. Node names are strings
-    (integers are read as their decimal string). ``supply_node`` is the
+    boolean ``closed``. A positive flow runs from -> to. Node names are nonblank
+    strings or integers read as decimal strings. All hydraulic inputs are finite
+    real scalars. Lengths, bores, density, viscosity and speed limits are positive.
+    Roughness, K, offtakes and stated supply flows are nonnegative, with positive
+    total demand. Elevations and supply heads may be signed. ``supply_node`` is the
     reference supply: it holds the head and supplies the balance of the
     demand. ``supply_flows_m3_h`` are further supply nodes, each feeding a
     stated flow (for example a second pump set at its rated duty); they may not
@@ -1145,17 +1148,16 @@ def ring_main_mesh(
     Newton iteration, with the target head taken from the curve at each trial
     flow. An operating point outside the supplied flows is refused (not
     established), and each one is given in ``pump_operating_points``.
-    A pipe whose head loss is within the solver's head tolerance carries a flow
-    the solver cannot tell from zero; it gets no velocity verdict (gap "no
-    flow"). The cut is 1e-10 m (the Hardy Cross loop tolerance) without
-    fixed-head or pump-curve supplies, and 1e-10 + 2 x 1e-9 = 2.1e-9 m with
-    them (a pipe between two such nodes, each up to 1e-9 m off its head).
+    A pipe gets no velocity verdict (gap "no flow") for head loss at or below
+    max(1, loop_count) x 1e-10 m, plus 2 x 1e-9 m if there are fixed-head or
+    pump-curve supplies. The screen allows for accumulated loop imbalances
+    and the head errors at both ends of a supply path.
     """
     if not isinstance(pipes, list) or not pipes:
         raise ValueError("pipes must be a non-empty list of pipes")
-    for key in ("inner_diameter_m", "density_kg_m3", "kinematic_viscosity_m2_s"):
-        _number(key, {"inner_diameter_m": inner_diameter_m, "density_kg_m3": density_kg_m3,
-                      "kinematic_viscosity_m2_s": kinematic_viscosity_m2_s}[key])
+    diameter = _number("inner_diameter_m", inner_diameter_m)
+    rho = _number("density_kg_m3", density_kg_m3)
+    nu = _number("kinematic_viscosity_m2_s", kinematic_viscosity_m2_s)
     eps = _number("roughness_m", roughness_m, allow_zero=True)
     parsed = []
     bases = []
@@ -1175,7 +1177,7 @@ def ring_main_mesh(
         bases.append(_LineBasis.parse(p, f"pipes[{i}]"))
         pipe = Pipe(
             a, b, _number(f"pipes[{i}].length_m", p.get("length_m")),
-            _number(f"pipes[{i}].inner_diameter_m", p.get("inner_diameter_m", inner_diameter_m)),
+            _number(f"pipes[{i}].inner_diameter_m", p.get("inner_diameter_m", diameter)),
             roughness_m=eps,
             minor_loss_k=bases[i].k,
             name=str(i))
@@ -1257,9 +1259,7 @@ def ring_main_mesh(
 
     live = [i for i, (pipe, closed) in enumerate(parsed)
             if not closed and pipe.start in reach]
-    fluid = Fluid(density=_number("density_kg_m3", density_kg_m3), bulk_modulus=math.inf,
-                  kinematic_viscosity=_number("kinematic_viscosity_m2_s",
-                                              kinematic_viscosity_m2_s))
+    fluid = Fluid(density=rho, bulk_modulus=math.inf, kinematic_viscosity=nu)
     live_pipes = [parsed[i][0] for i in live]
     names = list(fixed) + list(curves)
     stated, stated_total = dict(feed), given
@@ -1329,9 +1329,12 @@ def ring_main_mesh(
         given = math.fsum(feed.values())
     if live:
         solved = balance(extra)
-    # Stagnant cut: the loop tolerance alone, or with fixed-head or pump-curve
-    # supplies also twice the Newton head tolerance.
-    stagnant_m = MESH_SUPPLY_STAGNANT_M if names else MESH_HEAD_TOL_M
+    # Each chord contributes one fundamental-loop residual. A simple cycle
+    # or supply path can traverse each chord once. Keep the floor for trees.
+    loop_count = len(solved.loops) if solved else 0
+    stagnant_m = max(1, loop_count) * MESH_HEAD_TOL_M
+    if names:
+        stagnant_m += 2 * SUPPLY_HEAD_TOL_M
     pipe_out = []
     for i, (pipe, closed) in enumerate(parsed):
         k = live.index(i) if i in live else None
@@ -1348,7 +1351,6 @@ def ring_main_mesh(
             "reynolds": re, "regime": regime,
             "head_loss_m": 0.0 if k is None else abs(solved.head_losses_m[k]),
         })
-        # Head loss within the solver's head tolerance: flow not resolved.
         bases[i].report(pipe_out[-1], stagnant_head_m=stagnant_m)
     heads = solved.node_heads_m if solved else {root: 0.0}
     z0 = z.get(root, 0.0)
@@ -1370,7 +1372,7 @@ def ring_main_mesh(
                  "(process_piping.hydraulics.solve_network)",
         "supply_node": root, "total_offtake_m3_h": total,
         "reference_supply_m3_h": total - given,
-        "loop_count": 0 if solved is None else len(solved.loops),
+        "loop_count": loop_count,
         "pipes": pipe_out, "nodes": node_out,
         "loop_head_residual_m": 0.0 if solved is None else solved.max_loop_residual_m,
         "continuity_error_m3_h": 0.0 if solved is None

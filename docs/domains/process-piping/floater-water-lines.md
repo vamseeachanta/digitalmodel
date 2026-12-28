@@ -52,20 +52,34 @@ for a quantity raises an error.
 
 Count fully open valves with `globe_open`, `angle_open` and `gate_open`.
 Elbows use `elbow_short`, `elbow_medium`, `elbow_long` or `elbow_45`.
-Choose `tee_run` or `tee_branch` for the actual flow path. Use positive
-integer counts and an empty mapping for no fittings. Confirm the flow
-path and K for each valve lineup. A closed or stagnant leg or an absent
-velocity limit leaves the velocity check **not established**. A leg is
-stagnant when its head loss is within the solver's head tolerance: 1e-9
-of the summed segment head losses for a single loop, 1e-10 m (the
-Hardy Cross loop tolerance) for a mesh, and 2.1e-9 m for a mesh with
-fixed-head or pump-curve supplies. The Newton search leaves each such
-supply up to 1e-9 m off its head, so a pipe between two of them can show
-up to 1e-10 + 2 × 1e-9 = 2.1e-9 m of head loss at zero flow. The
-solver cannot tell a flow within the cut from zero.
+Choose `tee_run` or `tee_branch` for the actual flow path. Use integer
+counts from 1 through 2⁵³ − 1 and an empty mapping for no fittings.
+Confirm the flow path and K for each valve lineup. A closed leg, an
+unresolved flow or a missing velocity limit leaves the velocity check
+**not established**.
+
+## When a flow is too small to screen
+
+An open single ring uses 1e-9 times the sum of the absolute segment
+head losses. In a mesh, Hardy Cross allows 1e-10 m of imbalance **per
+fundamental loop**. A simple path or cycle can cross each non-tree pipe
+once, so several loop errors can add. The screen uses
+`max(1, loop_count) × 1e-10 m`, retaining a one-loop minimum for trees.
+With fixed-head or pump-curve supplies, add 2 × 1e-9 m for the Newton
+head errors at the two ends of a supply path. This gives 2.1e-9 m for
+one loop with those supplies.
+
+The seven-pipe example has four nodes and 7 − 4 + 1 = 4 independent loops.
+Its cutoff is **4e-10 m** without extra supplies. Identical paths to and
+from nodes 1 and 2 imply zero flow between them. The computed loss of
+1.08e-10 m in that pipe falls below the cutoff. At or below the cutoff the
+screen keeps the computed flow and loss for inspection, reports the gap
+`no flow` and gives no velocity margin. A real flow this small can also
+fall below the cutoff.
 
 [Public sources and check value](../../../tests/process_piping/data/sources.yml)
 · [Line and suction tests](../../../tests/process_piping/test_floater_screen_7720.py)
 · [Ring tests](../../../tests/process_piping/test_floater_ring_network_7720.py)
+· [Seven-pipe example](../../../tests/process_piping/test_floater_ring_mesh_7720.py)
 
 Screening result. Verify with a qualified engineer before use.
