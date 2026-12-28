@@ -68,5 +68,10 @@
     "change": "Work irf by hand. A flat heave RAO of 0.5 m/m up to omega_max 6 rad/s has h(tau) = 0.5 sin(6 tau) / (pi tau): h(0) = 3 / pi = 0.954930 and h(1 s) = -0.044470 per second. A 0.5 m, 10 s wave convolved with it gives 0.25 m at 60 s, within 0.15 % of a |H|. A lightly damped resonance (zeta 0.01 at 0.8 rad/s) is refused at tau_max 60 s. One fix: reconstruct_motion and reconstruct_motion_irf summed a DOF listed twice into one key, so dofs=('heave', 'heave') gave 0.5 m against 0.25 m; a repeated DOF is now refused (F25).",
     "date": "2026-12-28",
     "revision": "N"
+  },
+  {
+    "change": "Work cummins by hand. A constant retardation kernel kappa turns the memory integral into kappa x(t), an added stiffness: (1000 + 1000) x'' + (6000 + 2000) x = 8000 N gives wn = 2 rad/s and x = 1 - cos(2 t), peak 2 m at pi/2 s, and the run equals a stiffness-only run within 1e-12 m. A flat damping of 500 to 3 rad/s gives K(0) = 3000 / pi = 954.930 and K(t) = (1000 / pi) sin(3 t) / t; Ogilvie's relation returns A_inf = 2000 within 0.012 %. The coupled solver with diagonal matrices equals the one-DOF solver. No defect is found.",
+    "date": "2026-12-28",
+    "revision": "O"
   }
 ]
