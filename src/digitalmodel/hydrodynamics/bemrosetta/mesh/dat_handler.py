@@ -25,6 +25,8 @@ from typing import List
 import numpy as np
 from loguru import logger
 
+from digitalmodel.common import validate
+
 from .mesh_handler import BaseMeshHandler
 from ..core.exceptions import MeshError
 from ..models import PanelMesh, MeshFormat
@@ -81,7 +83,9 @@ class DATHandler(BaseMeshHandler):
         return False
 
     def _parse_dat(self, lines: List[str], file_path: Path) -> PanelMesh:
-        """Parse DAT file content.
+        """Read finite XYZ triples and one-based triangle or quad node indices.
+
+        A blank or zero fourth node, or one collapsed edge, denotes a triangle.
 
         Args:
             lines: Lines from DAT file.
@@ -144,8 +148,7 @@ class DATHandler(BaseMeshHandler):
                 continue
 
             try:
-                parts = line.split()
-                x, y, z = float(parts[0]), float(parts[1]), float(parts[2])
+                x, y, z = map(float, line.split())
                 vertices.append([x, y, z])
             except (IndexError, ValueError) as e:
                 raise MeshError(
@@ -163,9 +166,9 @@ class DATHandler(BaseMeshHandler):
                 continue
 
             try:
-                indices = [int(p) for p in line.split()[:4]]
-                if len(indices) < 3:
-                    raise ValueError("a panel needs at least three nodes")
+                indices = [int(p) for p in line.split()]
+                if len(indices) not in (3, 4):
+                    raise ValueError("a panel needs three or four nodes")
 
                 # Check for terminator line (0 0 0 0)
                 if all(i == 0 for i in indices):
@@ -174,19 +177,15 @@ class DATHandler(BaseMeshHandler):
                 if min(indices[:3]) < 1 or max(indices) > nvert or min(indices) < 0:
                     raise ValueError(f"node ids must be 1 to {nvert}")
 
-                # Convert 1-based to 0-based indices
-                panel_indices = []
-                for idx in indices[:4]:
-                    if idx > 0:
-                        panel_indices.append(idx - 1)  # Convert to 0-based
-                    else:
-                        panel_indices.append(-1)  # Invalid index marker
-
-                # Pad to 4 vertices if needed
-                while len(panel_indices) < 4:
-                    panel_indices.append(-1)
-
-                panels.append(panel_indices)
+                # The solver writer repeats the last node of a triangle.
+                # A cyclic rotation can put the collapsed edge at any corner.
+                if len(indices) == 4 and len(set(indices)) == 3 and any(
+                    indices[i] == indices[i - 1] for i in range(4)
+                ):
+                    indices = list(dict.fromkeys(indices))
+                if len(indices) == 3:
+                    indices.append(0)
+                panels.append([idx - 1 for idx in indices])
             except ValueError as e:
                 raise MeshError(
                     f"Invalid panel line {line_idx + 1}: {line}: {e}",
@@ -214,8 +213,12 @@ class DATHandler(BaseMeshHandler):
 
         logger.info(f"Parsed DAT: {len(vertices)} vertices, {len(panels)} panels")
 
+        try:
+            coordinates = validate.finite_values("DAT vertices", vertices)
+        except ValueError as exc:
+            raise MeshError(str(exc), mesh_file=str(file_path)) from exc
         return PanelMesh(
-            vertices=np.array(vertices, dtype=np.float64),
+            vertices=coordinates,
             panels=np.array(panels, dtype=np.int32),
             format_origin=MeshFormat.DAT,
             name=file_path.stem,

@@ -84,7 +84,7 @@ bemrosetta status
 
 | Parser | Extensions | Description |
 |--------|------------|-------------|
-| `AQWAParser` | .LIS, .DAT | AQWA diffraction analysis output |
+| `AQWAParser` | .LIS | AQWA diffraction analysis output |
 | `QTFParser` | .QTF | Second-order wave forces (sum/difference frequency) |
 
 ### Converters
@@ -92,6 +92,19 @@ bemrosetta status
 | Converter | Output | Description |
 |-----------|--------|-------------|
 | `OrcaFlexConverter` | YAML, CSV | OrcaFlex vessel type and coefficient files |
+
+The LIS reader requires a unique frequency and heading for each observation.
+Each row supplies a positive period and six finite amplitude and phase pairs.
+A continuation can omit the heading only if its column is blank. The accepted
+frequency interval is (0.01, 100) rad/s and the heading range is −180° to 360°.
+
+Both export paths check QTF data before opening any output file, including
+when the CLI skips coefficient checks with `--no-validate`. Every heading needs
+all six motions on the same nonnegative frequency grid. Each matrix contains
+finite amplitudes and phases, with amplitudes at least zero. Following
+[Orcina’s QTF conventions](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes%2CWavedriftandsumfrequencyQTFs.htm),
+sum terms are symmetric and difference terms are conjugate symmetric.
+Only difference terms can enable wave drift. Sum terms use `_sum_qtf.csv`.
 
 ### Mesh Handlers
 
@@ -434,8 +447,10 @@ X4 Y4 Z4            # Panel 1, vertex 4
 
 The writer uses the [Nemoh solver layout](https://lheea.gitlab.io/Nemoh/input-output.html)
 with a symmetry flag, numbered vertices and separate node and panel terminators.
-The reader also accepts coarse geometry with counts on separate lines and the
-legacy single-line count layout below.
+The writer repeats the last node of each triangle. The reader restores a
+triangle when one edge collapses, including the closing edge. It also accepts
+coarse geometry with counts on separate lines and the legacy single-line
+count layout below.
 
 ```
 NVERT NPAN          # Number of vertices and panels
@@ -446,6 +461,10 @@ V1 V2 V3 V4         # Panel 1 (1-based vertex indices)
 ...                 # More panels
 0 0 0 0             # Terminator
 ```
+
+Expansion of GDF symmetry keeps the first-to-third corner diagonal used to
+triangulate each quadrilateral. The orientation check uses each connected
+surface's own vertices to scale the enclosed-volume tolerance.
 
 ## Version History
 

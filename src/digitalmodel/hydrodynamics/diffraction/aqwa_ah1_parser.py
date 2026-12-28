@@ -46,6 +46,8 @@ from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common import validate
+
 
 # ---------------------------------------------------------------------------
 # Result container
@@ -354,9 +356,15 @@ def _parse_header(
 def _parse_general(
     lines: list[str], idx: int, result: AH1ParseResult
 ) -> int:
-    """Read the physical triple with optional symmetry or a leading body index."""
+    """Read finite depth, positive density and gravity, and optional symmetry 0–3.
+
+    A leading body index of 1 and a trailing symmetry code cannot both
+    be distinguished from physical values in a four-field record.
+    """
     _require_line(lines, idx, "GENERAL data")
     vals = _read_floats(lines[idx])
+    if len(vals) == 4 and vals[0] == 1 and vals[-1] in (0, 1, 2, 3):
+        raise ValueError("Ambiguous AH1 GENERAL body index or symmetry code")
     # The full indexed layout may carry two flags after gravity.
     if len(vals) in (5, 6) or (len(vals) == 4 and vals[-1] not in (0, 1, 2, 3)):
         if vals[0] != 1:
@@ -365,9 +373,9 @@ def _parse_general(
         result._indexed = True
     if len(vals) not in (3, 4, 5):
         raise ValueError("AH1 GENERAL requires depth, density and gravity")
-    result.water_depth, result.water_density, result.gravity = vals[:3]
-    if result.water_density <= 0 or result.gravity <= 0:
-        raise ValueError("AH1 density and gravity must be positive")
+    result.water_depth = validate.finite("GENERAL water depth", vals[0])
+    result.water_density = validate.positive("GENERAL density", vals[1])
+    result.gravity = validate.positive("GENERAL gravity", vals[2])
     if len(vals) == 4:
         if vals[3] not in (0, 1, 2, 3):
             raise ValueError("Invalid GENERAL symmetry")

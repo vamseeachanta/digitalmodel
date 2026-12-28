@@ -259,3 +259,139 @@ def test_reciprocal_terms(tmp_path, sample_qtf_file):
     with pytest.raises(ConverterError, match="conjugate"):
         obj._export_qtf(tmp_path, "case")
     assert not (tmp_path / "case_qtf.csv").exists()
+
+
+def test_truncated_heading_preserves_exports(sample_aqwa_file, tmp_path):
+    path = tmp_path / "case.lis"
+    lines = sample_aqwa_file.read_text().splitlines()
+    i = next(i for i, line in enumerate(lines) if "0.300     90.00" in line)
+    lines[i] = ("20.94 0.300 90.00 8.0E-3 5.00 0.8500 85.00 0.9500 87.00 "
+                "0.1500 60.00 0.0100 5.00 0.0800")
+    path.write_text("\n".join(lines))
+    saved = tmp_path / "case_raos.csv"
+    saved.write_text("saved")
+    result = CliRunner().invoke(cli, ["convert", str(path), "-o", str(tmp_path)])
+    assert result.exit_code == 1 and "RAO" in result.output
+    assert list(tmp_path.glob("*.csv")) == [saved]
+    assert saved.read_text() == "saved"
+
+
+@pytest.mark.parametrize("row", [
+    "  3.142 2.0 0 1 20 2 30 .8 0 .3 80 .2 10 .1",  # heading present, no yaw phase
+    "  6.283 1.0 90 2 20 2 30 .8 0 .3 80 .2 10 .1 15",  # duplicate key
+    "  NaN 2.0 90 1 20 2 30 .8 0 .3 80 .2 10 .1 15",
+])
+def test_ambiguous_or_duplicate_rao(tmp_path, row):
+    path = tmp_path / "case.lis"
+    path.write_text(LIS + row + "\n")
+    with pytest.raises(ParserError, match="RAO"):
+        AQWAParser().parse(path)
+
+
+def test_asymmetric_sum_rejected_before_either_export(tmp_path, sample_aqwa_file):
+    path = tmp_path / "case.qtf"
+    path.write_text("SUM\nFREQ1=0.5 1\n" + "".join(
+        f"DOF={i} HEADING=0 REAL=1 2 8 4 IMAG=0 0 0 0\n" for i in range(1, 7)
+    ))
+    saved = tmp_path / "case_sum_qtf.csv"
+    saved.write_text("saved")
+    args = ["convert", str(sample_aqwa_file), "-n", "case", "-o", str(tmp_path),
+            "--qtf", str(path), "--no-validate"]
+    result = CliRunner().invoke(cli, args)
+    assert result.exit_code == 1 and "symmetric" in result.output
+    assert list(tmp_path.glob("*.csv")) == [saved]
+    assert saved.read_text() == "saved"
+    obj = OrcaFlexConverter()
+    obj.set_qtf_data(QTFParser().parse(path))
+    with pytest.raises(ConverterError, match="symmetric"):
+        obj._export_qtf(tmp_path, "case")
+    assert saved.read_text() == "saved"
+
+
+@pytest.mark.parametrize("count,imag", [(1, "2"), (1, "0"), (6, "2"), (6, "0bad")])
+def test_cli_rejects_invalid_difference_before_writing(
+    tmp_path, sample_aqwa_file, count, imag
+):
+    path = tmp_path / "case.qtf"
+    path.write_text("DIFFERENCE\nFREQ1=0.5\n" + "".join(
+        f"DOF={i+1} HEADING=0 REAL=0 IMAG={imag}\n" for i in range(count)
+    ))
+    saved = tmp_path / "case_qtf.csv"
+    saved.write_text("saved")
+    result = CliRunner().invoke(cli, [
+        "convert", str(sample_aqwa_file), "-n", "case", "-o", str(tmp_path),
+        "--qtf", str(path),
+    ])
+    assert result.exit_code == 1 and "QTF" in result.output
+    assert list(tmp_path.glob("*.csv")) == [saved]
+    assert saved.read_text() == "saved"
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2020-01-01"), 1 + 0j, "1", "invalid",
+])
+def test_qtf_export_rejects_coerced_fields(tmp_path, bad):
+    for field in ("frequencies", "headings", "frequencies_1", "frequencies_2",
+                  "amplitude", "phase", "heading", "dof"):
+        obj = converter()
+        data = obj._qtf_data
+        component = data.components[0]
+        target = data if field in ("frequencies", "headings") else component
+        old = getattr(target, field)
+        if isinstance(old, np.ndarray):
+            bad_array = old.astype(object)
+            bad_array.flat[0] = bad
+            setattr(target, field, bad_array)
+        else:
+            setattr(target, field, bad)
+        with pytest.raises(ConverterError):
+            obj._export_qtf(tmp_path, "case")
+        assert not (tmp_path / "case_qtf.csv").exists()
+
+
+def test_qtf_export_rechecks_matrix_shape_and_mask(tmp_path):
+    obj = converter(QTFType.SUM_FREQUENCY)
+    component = obj._qtf_data.components[0]
+    component.dof = np.int32(0)
+    component.amplitude = np.array([[2]], dtype=np.int32)
+    assert obj._export_qtf(tmp_path, "valid").exists()
+    for invalid in (np.ma.masked_all((1, 1)), np.empty((1, 0))):
+        component.amplitude = invalid
+        with pytest.raises(ConverterError):
+            obj._export_qtf(tmp_path, "case")
+        assert not (tmp_path / "case_qtf.csv").exists()
+
+
+@pytest.mark.parametrize("kind", ["added_mass", "damping"])
+def test_matrix_inputs_refuse_time_and_missing_columns(kind):
+    data = coefficients()
+    matrix = getattr(data, kind).matrices[0]
+    matrix.frequency = np.int32(1)
+    assert CoefficientValidator().is_valid(data)
+    matrix.frequency = np.timedelta64(1, "s")
+    assert not CoefficientValidator().is_valid(data)
+    matrix.frequency = np.int32(1)
+    matrix.matrix = np.ma.array(matrix.matrix, mask=False)
+    matrix.matrix.mask[:, 0] = True
+    assert not CoefficientValidator().is_valid(data)
+    matrix.matrix = np.ones((6, 5))
+    assert not CoefficientValidator().is_valid(data)
+
+
+def test_time_is_not_a_tolerance():
+    with pytest.raises(ValueError):
+        CoefficientValidator(tolerance=np.timedelta64(0, "s"))
+
+
+def test_origin_rejects_time_and_mask():
+    for origin in ([np.timedelta64(1, "s"), 0, 0], np.ma.array([0, 1, 2], mask=[0, 1, 0])):
+        with pytest.raises(ConverterError):
+            OrcaFlexConverter(rao_origin=origin)._build_vessel_yaml(VESSEL, "case")
+
+
+def test_qtf_refuses_malformed_dof(tmp_path):
+    path = tmp_path / "bad.qtf"
+    path.write_text("SUM\nFREQ1=1\nDOF=1.5 HEADING=0 REAL=2 IMAG=1\n")
+    with pytest.raises(ParserError):
+        QTFParser().parse(path)

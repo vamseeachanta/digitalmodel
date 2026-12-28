@@ -13,6 +13,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from loguru import logger
 
+from digitalmodel.common import validate
+
 from .base import BaseParser
 from ..core.exceptions import ParserError
 from ..models import BEMSolverMetadata
@@ -447,7 +449,10 @@ class AQWAParser(BaseParser):
     def _extract_raos(
         self, content: str
     ) -> Dict[Tuple[float, float], Dict[str, Tuple[float, float]]]:
-        """Extract RAO data from AQWA output.
+        """Read unique displacement observations with six finite amplitude/phase pairs.
+
+        Periods must be positive, frequencies in (0.01, 100) rad/s and headings
+        in [-180, 360] degrees. Only a blank heading column may carry forward.
 
         Args:
             content: File content string.
@@ -503,32 +508,49 @@ class AQWAParser(BaseParser):
         dofs = ("surge", "sway", "heave", "roll", "pitch", "yaw")
         rao_dict = {}
         current_heading = None
+        heading_column = None
 
         lines = table_text.split("\n")
 
         for line in lines:
             stripped = line.strip()
+            if section_marker in line:
+                heading_column = None
             if not stripped or "---" in line or "PERIOD" in line or "SECS" in line:
                 continue
 
             if stripped.isdigit() and len(stripped) <= 3:
                 continue
 
-            # Only the heading may be omitted on continuation rows.
-            fields = stripped.split()
-            if not re.match(r"[+\-.\d]", fields[0]):
+            # Splitting on whitespace alone cannot distinguish an omitted
+            # heading from a truncated row starting a new heading.
+            fields = list(re.finditer(r"\S+", line.expandtabs()))
+            if len(fields) < 14 and not re.match(r"[+\-.\d]", stripped):
                 continue
-            if len(fields) not in (14, 15):
+            if len(fields) == 15:
+                heading_column = fields[2].span()
+            elif len(fields) == 14:
+                if (
+                    heading_column is None or fields[1].end() > heading_column[0]
+                    or fields[2].start() <= heading_column[1]
+                ):
+                    raise ValueError("Ambiguous RAO continuation without a blank heading column")
+            else:
                 raise ValueError("Incomplete RAO row")
-            values = [float(x.upper().replace("D", "E")) for x in fields]
-            if not np.isfinite(values).all():
-                raise ValueError("Non-finite RAO row")
+            try:
+                values = validate.finite_values(
+                    "RAO row", [float(x.group().upper().replace("D", "E")) for x in fields]
+                )
+            except ValueError as exc:
+                raise ValueError(f"Invalid RAO row: {exc}") from exc
+            validate.positive("RAO period", values[0])
+            freq = validate.in_range(
+                "RAO frequency", values[1], 0.01, 100, low_inclusive=False, high_inclusive=False
+            )
             if len(values) == 15:
-                current_heading = values[2]
-            freq = values[1]
-            if (current_heading is None or not -180 <= current_heading <= 360
-                    or not 0.01 < freq < 100):
-                raise ValueError("Invalid RAO frequency or heading")
+                current_heading = validate.in_range("RAO heading", values[2], -180, 360)
+            if (freq, current_heading) in rao_dict:
+                raise ValueError(f"Duplicate RAO frequency {freq} and heading {current_heading}")
             rao_dict[(freq, current_heading)] = dict(
                 zip(dofs, zip(values[-12::2], values[-11::2]))
             )

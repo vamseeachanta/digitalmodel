@@ -12,6 +12,8 @@ from typing import List, Optional
 import numpy as np
 from loguru import logger
 
+from digitalmodel.common import validate
+
 from .base import BaseParser
 from ..core.exceptions import ParserError
 from ..models import BEMSolverMetadata, QTFData, QTFType
@@ -213,7 +215,7 @@ class QTFParser(BaseParser):
         frequencies_2: np.ndarray,
         headings: np.ndarray,
     ) -> List[QTFComponent]:
-        """Parse QTF components from file lines.
+        """Parse integer DOFs 1–6 with finite headings and real coefficient pairs.
 
         Args:
             lines: File lines.
@@ -228,12 +230,16 @@ class QTFParser(BaseParser):
         components = []
         content = "".join(lines)
 
-        n1 = len(frequencies_1)
-        n2 = len(frequencies_2)
+        frequencies_1 = validate.non_negative_values("QTF frequencies 1", frequencies_1)
+        frequencies_2 = validate.non_negative_values("QTF frequencies 2", frequencies_2)
+        headings = validate.finite_values("QTF headings", headings)
+        if any(axis.ndim != 1 for axis in (frequencies_1, frequencies_2, headings)):
+            raise ValueError("Expected one-dimensional QTF axes")
+        n1, n2 = len(frequencies_1), len(frequencies_2)
 
         # Find all DOF/heading blocks
         dof_pattern = re.compile(
-            r"\s*[=:]?\s*(\d+).*?"
+            r"\s*[=:]?\s*(\d+)(?=\s|\().*?"
             r"\bHEADING\s*[=:]?\s*([^\s]+).*?"
             r"REAL\s*[=:]?(.+?)"
             r"IMAG\s*[=:]?(.+?)",
@@ -244,10 +250,8 @@ class QTFParser(BaseParser):
             match = dof_pattern.fullmatch(block)
             if match is None:
                 raise ValueError("Incomplete QTF block (DOF/HEADING/REAL/IMAG)")
-            dof = int(match.group(1))
-            heading = float(match.group(2).upper().replace("D", "E"))
-            if not np.isfinite(heading):
-                raise ValueError("Non-finite QTF heading")
+            dof = int(validate.in_range("QTF DOF", int(match.group(1)), 1, 6))
+            heading = validate.finite("QTF heading", float(match.group(2).upper().replace("D", "E")))
             real_text = match.group(3)
             imag_text = match.group(4)
 
@@ -289,31 +293,21 @@ class QTFParser(BaseParser):
     def _parse_matrix(
         self, text: str, n_rows: int, n_cols: int
     ) -> Optional[np.ndarray]:
-        """Parse matrix from text block.
+        """Read finite real tokens for a positive integer row and column count.
 
-        Args:
-            text: Text containing matrix values.
-            n_rows: Expected number of rows.
-            n_cols: Expected number of columns.
-
-        Returns:
-            Numpy array or None if parsing fails.
+        Only whole decoration lines and the QTF footer are outside the matrix.
+        A missing entry or malformed token must never shift the remaining cells.
         """
-        # Extract all numeric values
+        rows = validate.positive("QTF rows", n_rows)
+        cols = validate.positive("QTF columns", n_cols)
+        if not rows.is_integer() or not cols.is_integer():
+            raise ValueError("QTF dimensions must be integers")
         values = []
-        pattern = r"[+-]?[\d.]+[Ee][+-]?\d+|[+-]?[\d.]+"
-
-        for match in re.finditer(pattern, text):
-            try:
-                values.append(float(match.group()))
-            except ValueError:
+        for line in text.splitlines():
+            line = line.strip().upper()
+            if line == "END OF QTF DATA" or re.fullmatch(r"-{3,}|={3,}", line):
                 continue
-
-        expected_size = n_rows * n_cols
-        if len(values) == expected_size:
-            try:
-                return np.array(values[:expected_size]).reshape(n_rows, n_cols)
-            except ValueError:
-                pass
-
-        return None
+            values.extend(float(token.replace("D", "E")) for token in line.split())
+        if len(values) != int(rows) * int(cols):
+            return None
+        return validate.finite_values("QTF matrix", values).reshape(int(rows), int(cols))

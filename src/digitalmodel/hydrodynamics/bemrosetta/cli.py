@@ -63,8 +63,6 @@ def convert(
         bemrosetta convert analysis.LIS --qtf analysis.QTF -o ./output
     """
     from .parsers import AQWAParser, QTFParser
-    from .converters import OrcaFlexConverter
-    from .validators import validate_coefficients
 
     try:
         # Parse AQWA file
@@ -110,6 +108,11 @@ def convert(
         # Export to OrcaFlex-compatible format
         click.echo(f"Converting to {output_format} format...")
 
+        # Validate the optional QTF before opening any of the output files,
+        # including when coefficient checks were disabled with --no-validate.
+        if qtf_data is not None:
+            _export_qtf_csv(qtf_data, output_dir, vessel_name or input_file.stem)
+
         # Export added mass to CSV
         _export_added_mass_csv(results, output_dir, vessel_name or input_file.stem)
 
@@ -118,10 +121,6 @@ def convert(
 
         # Export RAOs to CSV
         _export_raos_csv(results, output_dir, vessel_name or input_file.stem)
-
-        # Export QTF if provided
-        if qtf_data:
-            _export_qtf_csv(qtf_data, output_dir, vessel_name or input_file.stem)
 
         click.echo(click.style(f"Success! Output written to: {output_dir}", fg="green"))
 
@@ -228,12 +227,13 @@ def _export_raos_csv(results, output_dir: Path, vessel_name: str) -> Path:
 
 
 def _export_qtf_csv(qtf_data, output_dir: Path, vessel_name: str) -> Path:
-    """Export QTF data to CSV."""
+    """Write complete reciprocal QTF data to a named CSV in the output directory."""
     import csv
-    import numpy as np
 
+    from .converters import OrcaFlexConverter
     from .models import QTFType
 
+    OrcaFlexConverter.validate_qtf(qtf_data)
     suffix = "sum_qtf" if qtf_data.qtf_type == QTFType.SUM_FREQUENCY else "qtf"
     output_file = output_dir / f"{vessel_name}_{suffix}.csv"
 

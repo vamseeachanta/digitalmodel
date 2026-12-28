@@ -140,3 +140,64 @@ def test_trapezoid():
     )
     # Areas 4 and 1, centroids (5/3,2/3) and (1/3,4/3).
     assert mesh.panel_centers[0] == pytest.approx([1.4, 0.8, 0])
+
+
+def test_dat_triangle_preserves_quality_and_facets(tmp_path):
+    mesh = PanelMesh(
+        np.array([[0, 0, 0], [20, 0, 0], [0, 1, 0]], dtype=np.int32),
+        np.array([[0, 1, 2]], dtype=np.int32),
+    )
+    dat, stl = DATHandler(), STLHandler()
+    loaded = dat.read(dat.write(mesh, tmp_path / "tri.dat"))
+    # Longest edge sqrt(20**2 + 1**2), shortest edge 1, base times height / 2.
+    assert dat.validate_mesh(loaded).aspect_ratio_max == pytest.approx(np.sqrt(401))
+    assert list(stl.read(stl.write(loaded, tmp_path / "tri.stl")).panel_areas) == [10]
+
+
+def test_dat_tetrahedron_stays_closed(tmp_path):
+    dat = DATHandler()
+    mesh = dat.read(dat.write(tetrahedron(), tmp_path / "tet.dat"))
+    assert dat.validate_mesh(mesh, check_watertight=True).is_valid
+
+
+def test_distant_inward_body_uses_own_extent():
+    tet = tetrahedron()
+    mesh = PanelMesh(
+        np.vstack([2 * tet.vertices, 0.5 * tet.vertices + [300, 0, 0]]),
+        np.vstack([tet.panels, tet.panels[:, ::-1] + 4]).astype(np.int32),
+    )
+    report = GDFHandler().validate_mesh(mesh, check_watertight=True)
+    assert not report.is_valid and not report.has_consistent_normals
+    assert any(f"{-0.5**3 / 6:.6g}" in error for error in report.errors)
+
+
+def test_reflected_warped_panel_keeps_diagonal(tmp_path):
+    mesh = PanelMesh(
+        np.array([[0, 0, 0], [3, 0, 0], [1, 1, -0.5], [0, 1, 0]]),
+        np.array([[0, 1, 2, 3]], dtype=np.int32),
+        symmetry_plane="x",
+    )
+    path = GDFHandler().write(mesh, tmp_path / "warped.gdf")
+    full = STLHandler().read(convert_mesh(path, tmp_path / "warped.stl"))
+    # The two cross products have lengths 3 sqrt(5)/2 and sqrt(5)/2.
+    assert full.total_area == pytest.approx(2 * np.sqrt(5))
+    assert full.panel_areas[2:] == pytest.approx(full.panel_areas[1::-1])
+    assert np.all(full.normals[:, 2] > 0)
+
+
+@pytest.mark.parametrize("field", ["vertices", "panels", "normals", "panel_areas"])
+def test_mesh_rejects_hidden_values(field):
+    mesh = tetrahedron()
+    data = np.ma.array(getattr(mesh, field), mask=False)
+    data.mask[..., 0] = True
+    setattr(mesh, field, data)
+    report = GDFHandler().validate_mesh(mesh)
+    assert not report.is_valid and report.quality_score == 0
+
+
+@pytest.mark.parametrize("point", ["NaN 0 0", "0 0 0 bad"])
+def test_bad_dat_coordinate(tmp_path, point):
+    path = tmp_path / "bad.dat"
+    path.write_text(f"3 1\n{point}\n1 0 0\n0 1 0\n1 2 3 3\n")
+    with pytest.raises(MeshError):
+        DATHandler().read(path)

@@ -211,8 +211,8 @@ class TestConvertCommand:
         assert (output_dir / "test_vessel_damping.csv").exists()
         assert (output_dir / "test_vessel_raos.csv").exists()
 
-    def test_convert_with_qtf(self, runner, temp_lis_file, temp_qtf_file, tmp_path):
-        """Convert command handles QTF file."""
+    def test_convert_with_qtf(self, runner, temp_lis_file, temp_qtf_file, sample_qtf_file, tmp_path):
+        """Require a full set of components before exporting any CSV."""
         output_dir = tmp_path / "output"
         result = runner.invoke(
             cli,
@@ -225,8 +225,14 @@ class TestConvertCommand:
                 str(output_dir),
             ],
         )
+        assert result.exit_code == 1 and "missing" in result.output
+        assert not list(output_dir.glob("*.csv"))
+        result = runner.invoke(
+            cli, ["convert", str(temp_lis_file), "--qtf", str(sample_qtf_file),
+                  "-o", str(output_dir)],
+        )
         assert result.exit_code == 0
-        assert "QTF" in result.output
+        assert (output_dir / "test_vessel_qtf.csv").is_file()
 
     def test_convert_with_vessel_name(self, runner, temp_lis_file, tmp_path):
         """Convert command uses custom vessel name."""

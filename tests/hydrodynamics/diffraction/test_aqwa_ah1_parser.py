@@ -356,3 +356,10 @@ def test_physical_values(tmp_path, change):
 def test_reversed_index(tmp_path, value):
     with pytest.raises(ValueError, match="indices"):
         indexed_case(tmp_path, (f"1 1 1 {value} 0 0 0 0 0", f"1 1 2 {value} 0 0 0 0 0"))
+
+
+def test_general_index_cannot_hide_zero_gravity(tmp_path):
+    valid = indexed_case(tmp_path, ("100 1025 9.81 2", "1 100 1025 9.81"))
+    assert (valid.water_depth, valid.water_density, valid.gravity) == (100, 1025, 9.81)
+    with pytest.raises(ValueError, match="GENERAL|gravity"):
+        indexed_case(tmp_path, ("100 1025 9.81 2", "1 100 1025 0"))

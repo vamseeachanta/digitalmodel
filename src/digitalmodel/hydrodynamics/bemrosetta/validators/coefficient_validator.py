@@ -5,22 +5,17 @@ physical consistency including symmetry, positive definiteness, and
 physical limits.
 """
 
-from numbers import Real
 from typing import Tuple, List
 import numpy as np
 from loguru import logger
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction import (
     DiffractionResults,
     AddedMassSet,
     DampingSet,
 )
 from ..core.interfaces import ValidatorInterface, ValidationReport
-
-
-def _nonnegative_real(value):
-    return (isinstance(value, Real) and not isinstance(value, bool)
-            and np.isfinite(value) and value >= 0)
 
 
 class CoefficientValidator(ValidatorInterface):
@@ -35,7 +30,7 @@ class CoefficientValidator(ValidatorInterface):
     Attributes:
         check_symmetry: Whether to check matrix symmetry.
         check_positive_definite: Whether to check positive semi-definiteness.
-        check_physical_limits: Whether to check for NaN/Inf values.
+        check_physical_limits: Whether to check RAOs for NaN/Inf values.
         tolerance: Relative tolerance for symmetry checks.
     """
 
@@ -51,15 +46,17 @@ class CoefficientValidator(ValidatorInterface):
         Args:
             check_symmetry: Enable matrix symmetry checks.
             check_positive_definite: Enable positive semi-definiteness checks.
-            check_physical_limits: Enable NaN/Inf checks.
-            tolerance: Relative tolerance for symmetry comparison.
+            check_physical_limits: Enable RAO NaN/Inf checks. Coefficient
+                matrices always require finite real entries.
+            tolerance: Finite real relative tolerance in [0, 1).
         """
         self.check_symmetry = check_symmetry
         self.check_positive_definite = check_positive_definite
         self.check_physical_limits = check_physical_limits
-        if not _nonnegative_real(tolerance) or tolerance >= 1:
-            raise ValueError("tolerance must be a finite real number in [0, 1)")
-        self.tolerance = tolerance
+        try:
+            self.tolerance = validate.in_range("tolerance", tolerance, 0, 1, high_inclusive=False)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     def validate(self, results: DiffractionResults) -> ValidationReport:
         """Validate hydrodynamic coefficients.
@@ -153,7 +150,8 @@ class CoefficientValidator(ValidatorInterface):
         """Validate added mass matrices.
 
         Args:
-            added_mass: Added mass coefficient set.
+            added_mass: Finite real square matrices at nonnegative frequencies.
+                Only the explicit infinite-frequency limit may use +inf.
 
         Returns:
             Tuple of (errors, warnings) lists.
@@ -170,11 +168,17 @@ class CoefficientValidator(ValidatorInterface):
         if limit is not None:
             matrices.append((limit, True))
         for matrix_obj, limiting in matrices:
-            freq = matrix_obj.frequency
-            if not _nonnegative_real(freq) and not (limiting and freq == np.inf):
-                errors.append(f"Invalid added mass frequency: {freq!r}")
+            try:
+                freq = validate.real("added mass frequency", matrix_obj.frequency)
+                if not (limiting and freq == np.inf):
+                    validate.non_negative("added mass frequency", freq)
+                m = validate.finite_values("added mass matrix", matrix_obj.matrix)
+            except (TypeError, ValueError) as exc:
+                errors.append(str(exc))
                 continue
-            m = matrix_obj.matrix
+            if m.ndim != 2 or not m.size or m.shape[0] != m.shape[1]:
+                errors.append(f"Expected a nonempty square added mass matrix at freq={freq:.3f}")
+                continue
 
             # Check symmetry (added mass should be symmetric)
             if self.check_symmetry:
@@ -191,18 +195,13 @@ class CoefficientValidator(ValidatorInterface):
                         f"Negative added mass diagonal at freq={freq:.3f}"
                     )
 
-            # Check physical limits
-            if self.check_physical_limits:
-                if np.any(np.isnan(m)) or np.any(np.isinf(m)):
-                    errors.append(f"NaN/Inf in added mass at freq={freq:.3f}")
-
         return errors, warnings
 
     def _validate_damping(self, damping: DampingSet) -> Tuple[List[str], List[str]]:
         """Validate damping matrices.
 
         Args:
-            damping: Damping coefficient set.
+            damping: Finite real square matrices at finite nonnegative frequencies.
 
         Returns:
             Tuple of (errors, warnings) lists.
@@ -215,11 +214,14 @@ class CoefficientValidator(ValidatorInterface):
             return errors, warnings
 
         for matrix_obj in damping.matrices:
-            freq = matrix_obj.frequency
-            m = matrix_obj.matrix
-
-            if not _nonnegative_real(freq):
-                errors.append(f"Invalid damping frequency: {freq!r}")
+            try:
+                freq = validate.non_negative("damping frequency", matrix_obj.frequency)
+                m = validate.finite_values("damping matrix", matrix_obj.matrix)
+            except (TypeError, ValueError) as exc:
+                errors.append(str(exc))
+                continue
+            if m.ndim != 2 or not m.size or m.shape[0] != m.shape[1]:
+                errors.append(f"Expected a nonempty square damping matrix at freq={freq:.3f}")
                 continue
 
             # Damping should be symmetric
@@ -232,11 +234,6 @@ class CoefficientValidator(ValidatorInterface):
             # Radiation damping should be non-negative (energy dissipation)
             if self.check_positive_definite and self.has_negative_damping(m):
                 errors.append(f"Negative damping at freq={freq:.3f}")
-
-            # Check for NaN/Inf
-            if self.check_physical_limits:
-                if np.any(np.isnan(m)) or np.any(np.isinf(m)):
-                    errors.append(f"NaN/Inf in damping at freq={freq:.3f}")
 
         return errors, warnings
 

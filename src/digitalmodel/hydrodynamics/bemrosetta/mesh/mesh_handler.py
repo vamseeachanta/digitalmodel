@@ -11,6 +11,8 @@ from typing import List
 import numpy as np
 from loguru import logger
 
+from digitalmodel.common import validate
+
 from ..core.interfaces import MeshHandlerInterface
 from ..core.exceptions import MeshError
 from ..models import PanelMesh, MeshQualityReport
@@ -123,23 +125,39 @@ class BaseMeshHandler(MeshHandlerInterface):
 
     @staticmethod
     def _unusable_reason(mesh: PanelMesh) -> str | None:
-        """Return why no quality metric can be computed, or None."""
+        """Require finite XYZ vertices and normals, nonnegative areas and valid indices."""
         if mesh.n_panels == 0:
             return "mesh has no panels"
-        n_bad = int(np.sum(~np.all(np.isfinite(mesh.vertices), axis=1)))
-        if n_bad:
-            return f"{n_bad} vertices have non-finite coordinates"
-        if not np.isfinite(mesh.panel_areas).all():
-            return "non-finite panel area"
-        if not np.isfinite(mesh.normals).all():
-            return "non-finite panel normal"
-        if np.any((np.linalg.norm(mesh.normals, axis=1) == 0) & (mesh.panel_areas >= 1e-10)):
+        try:
+            vertices = validate.finite_values("vertices", mesh.vertices)
+            panels = validate.finite_values("panel indices", mesh.panels)
+            areas = validate.non_negative_values("panel areas", mesh.panel_areas)
+            normals = validate.finite_values("panel normals", mesh.normals)
+        except ValueError as exc:
+            raw = np.asarray(mesh.vertices)
+            if raw.dtype.kind == "f" and raw.ndim == 2:
+                n_bad = int(np.sum(~np.all(np.isfinite(raw), axis=1)))
+                if n_bad:
+                    return f"{n_bad} vertices have non-finite coordinates"
+            return str(exc)
+        if vertices.shape != (mesh.n_vertices, 3) or normals.shape != (mesh.n_panels, 3):
+            return "vertices and panel normals require three coordinates"
+        if areas.shape != (mesh.n_panels,):
+            return "expected one area per panel"
+        if (
+            panels.ndim != 2 or panels.shape[1] not in (3, 4)
+            or mesh.panels.dtype.kind not in "iu" or np.any(panels[:, :3] < 0)
+            or np.any(panels < -1) or np.any(panels >= mesh.n_vertices)
+        ):
+            return "invalid triangle or quadrilateral vertex indices"
+        if np.any((np.linalg.norm(normals, axis=1) == 0) & (areas >= 1e-10)):
             return "zero-length panel normal"
         return None
 
     def _check_orientation(self, mesh: PanelMesh, check_watertight: bool) -> tuple[bool, list[str], list[str]]:
         """Return (consistent, errors, warnings) for the panel orientation.
 
+        Takes a checked mesh and a Boolean watertightness flag.
         The winding and the sign of the enclosed volume decide, through
         ``GeometryQualityChecker.check_normals``. Coincident vertices are merged
         first, so that a mesh stored panel by panel still shares its edges.
@@ -196,7 +214,9 @@ class BaseMeshHandler(MeshHandlerInterface):
                 face = panels[i]
                 # The geometry checker represents triangles as collapsed quads.
                 surface.append(np.append(face, face[-1]) if len(face) == 3 else face)
-            ok, issues = checker.check_normals(nodes, surface)
+            # Scale volume and boundary tolerances to this surface only.
+            referenced, inverse = np.unique(surface, return_inverse=True)
+            ok, issues = checker.check_normals(nodes[referenced], inverse.reshape(-1, 4))
             (warnings if ok else errors).extend(issues)
         consistent = not errors and (not warnings or self._check_normal_consistency(mesh))
 
@@ -415,8 +435,13 @@ def convert_mesh(
 
 
 def _expand_symmetry(mesh: PanelMesh) -> PanelMesh:
-    """Reflect reduced GDF surfaces about each declared coordinate plane."""
-    vertices, panels = mesh.vertices, mesh.panels
+    """Reflect a finite triangle/quad mesh with symmetry x, y or xy."""
+    if mesh.symmetry_plane not in ("x", "y", "xy"):
+        raise MeshError("Expected symmetry x, y or xy")
+    reason = BaseMeshHandler._unusable_reason(mesh)
+    if reason:
+        raise MeshError(reason)
+    vertices, panels = mesh.vertices.astype(float, copy=False), mesh.panels
     for axis, label in enumerate("xy"):
         if label not in mesh.symmetry_plane:
             continue
@@ -430,7 +455,10 @@ def _expand_symmetry(mesh: PanelMesh) -> PanelMesh:
         for panel in panels:
             face = panel[panel >= 0]
             if off_plane[face].any():
-                mirror.append([*indices[face[::-1]], *([-1] * (len(panel) - len(face)))])
+                # Fix the fan origin so a warped quad keeps its 0–2 diagonal.
+                mirrored = indices[face]
+                mirrored[1:] = mirrored[:0:-1]
+                mirror.append([*mirrored, *([-1] * (len(panel) - len(face)))])
         vertices = np.vstack((vertices, reflected[off_plane]))
         if mirror:
             panels = np.vstack((panels, mirror))
