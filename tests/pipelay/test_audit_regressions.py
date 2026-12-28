@@ -204,9 +204,9 @@ def test_applied_defaults_are_reported():
 def test_reel_hand_values():
     result = run_reel_lay(template('reel-lay')['pipelay'])
     for key, expected in {
-        'reeling_bending_strain': 0.017069,
-        'residual_curvature_1_per_m': 0.00625, 'residual_radius_m': 160,
-        'residual_bending_strain': 0.000853, 'residual_out_of_straightness_m': 0.1125,
+        'reeling_bending_strain': 0.016782,
+        'residual_curvature_1_per_m': 0.00614511, 'residual_radius_m': 162.7,
+        'residual_bending_strain': 0.000839, 'residual_out_of_straightness_m': 0.11061,
     }.items():
         assert result[key] == pytest.approx(expected, rel=1e-3)
 

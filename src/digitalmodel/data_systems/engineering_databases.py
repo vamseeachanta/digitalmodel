@@ -34,7 +34,7 @@ DATABASES = frozenset(
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
-        "f109_peak_load_coefficients", "f109_soil_friction",
+        "f109_peak_load_coefficients", "f109_soil_friction", "pipeline_weight_coats",
         "slwr_design_bases", "ttr_design_bases", "pipe_soil_dynamic_stiffness",
         "slor_bsr_configurations",
     }
@@ -139,6 +139,7 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "riser_buoyancy":
         if row["module_id_m"] >= row["module_od_m"]:
             raise CatalogueValidationError("ID must be less than OD")
+        _check_buoyancy_rating(row, citation)
     elif database == "riser_coatings":
         if row["drag_coefficient"] is not None or row["added_mass_coefficient"] is not None:
             _require_reynolds_range(citation)
@@ -190,6 +191,9 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             raise CatalogueValidationError(
                 f"{row['coefficient']} citation table must be {expected}"
             )
+    elif database == "pipeline_weight_coats":
+        if (row["corrosion_coating_m"] == 0) != (row["corrosion_coating_density_kg_m3"] == 0):
+            raise CatalogueValidationError("corrosion coating thickness and density must agree on absence")
     elif database == "f109_soil_friction":
         # Sec. 3.4.6 states the values in text, not a table; the schema bounds them.
         # friction_coefficient_from_catalogue reports this locator, so a citation
@@ -474,7 +478,11 @@ def _check_normal_drag(drag: dict[str, Any]) -> None:
         raise CatalogueValidationError("normal drag: Reynolds numbers and Cdn must be finite and > 0")
     if any(b <= a for a, b in zip(reynolds, reynolds[1:])):
         raise CatalogueValidationError("normal drag: Reynolds numbers must increase")
+    seen = set()
     for entry in drag["line_type_cdn"]:
+        if entry["line_type"] in seen:
+            raise CatalogueValidationError(f"normal drag: duplicate line type {entry['line_type']!r}")
+        seen.add(entry["line_type"])
         value = entry["cdn"]
         if isinstance(value, str):
             if value != table["source_name"]:
@@ -499,6 +507,23 @@ def _require_reynolds_range(citation: dict[str, Any]) -> None:
             if 0 < lower < upper and math.isfinite(upper):
                 return
     raise CatalogueValidationError("coefficients require a Reynolds range in page or table")
+
+
+def _check_buoyancy_rating(row: dict[str, Any], citation: dict[str, Any]) -> None:
+    """Use explicit water_density_kg_m3 and gravity_m_s2 in the rating locator."""
+    locator = " ".join(filter(None, (citation["page"], citation["table"])))
+    fields = ("water_density_kg_m3", "gravity_m_s2")
+    conditions = []
+    for field in fields:
+        values = re.findall(rf"\b{field}\s*=\s*([^\s,;]+)", locator)
+        if len(values) != 1:
+            raise CatalogueValidationError(f"buoyancy rating requires one {field}")
+        conditions.append(_catalogue_number(_v.positive, field, float(values[0])))
+    density, gravity = conditions
+    # Archimedes' principle. Even a sealed bore displaces at most the outer cylinder.
+    volume = math.pi * row["module_od_m"] ** 2 * row["length_m"] / 4
+    if row["net_buoyancy_n"] > (density * volume - row["mass_in_air_kg"]) * gravity:
+        raise CatalogueValidationError("net buoyancy exceeds the external displacement bound")
 
 
 def _require_joint_stiffness_conditions(citation: dict[str, Any]) -> None:
@@ -557,6 +582,8 @@ def _jumper_template(row: dict[str, Any]) -> None:
 # 2008 edition, Appendix B.9, "Length").
 INCH_M = 0.0254
 FOOT_M = 0.3048
+# NIST SP 811 Appendix B.9, pressure (1 ksi = 1000 psi).
+KSI_MPA = 6.894757293168
 # The design-basis report prints SI values rounded beside its imperial primary
 # values (4,000 ft as 1,220 m; 24 inch as 609 mm). 0.5 % bounds that printed
 # rounding for every row; it is a transcription check, not a design tolerance.
@@ -627,8 +654,18 @@ def _check_slwr_design_basis(row: dict[str, Any]) -> None:
         low, high = row[key]
         if low > high:
             raise CatalogueValidationError(f"{key} range must be given low to high")
+    if "internal_design_pressure_printed" in row or "internal_design_pressure_mpa" in row:
+        printed = row.get("internal_design_pressure_printed", "")
+        match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*ksi", printed.strip(), re.IGNORECASE)
+        if not match or not math.isclose(
+            float(match[1]) * KSI_MPA, row.get("internal_design_pressure_mpa", 0),
+            rel_tol=CONSISTENCY_REL_TOL,
+        ):
+            raise CatalogueValidationError("internal design pressure must agree in ksi and MPa")
     wave = row.get("lazy_wave")
     if wave is not None:
+        if wave["buoyant_section_length_m"] >= row["line_length_m"]:
+            raise CatalogueValidationError("buoyant section must be shorter than the line length")
         # The hog bend (sag elevation plus arch height) must lie below the sea surface.
         if wave["sag_bend_elevation_m"] + wave["arch_height_m"] >= row["water_depth_m"]:
             raise CatalogueValidationError("hog bend elevation must be below the water depth")
@@ -729,6 +766,13 @@ def _check_scr_field_installation(row: dict[str, Any]) -> None:
     if not math.isclose(row["water_depth_m"], row["water_depth_ft"] * FOOT_M,
                         rel_tol=CONSISTENCY_REL_TOL, abs_tol=0.0):
         raise CatalogueValidationError("water_depth_m must equal water_depth_ft times the foot")
+    for field, gap in (
+        ("service_fluid", "export_product"), ("nominal_size_in", "nominal_size"),
+        ("riser_count", "riser_count"), ("top_termination", "top_termination"),
+        ("first_installed_year", "installation_year"),
+    ):
+        if row[field] is None and gap not in row["gaps"]:
+            raise CatalogueValidationError(f"null {field} requires a {gap} gap")
 
 
 def _validate(schema: dict[str, Any], document: Any) -> None:
@@ -800,6 +844,10 @@ def load_database(
         )
         _finite(data)
         _validate(schema, data)
+        if database == "line_pipe" and data["units"] != {
+            "od_m": "m", "wt_m": "m", "smys_mpa": "MPa", "smts_mpa": "MPa",
+        }:
+            raise CatalogueValidationError("line pipe units must be m and MPa")
         _validate({"$ref": "#/$defs/sources", "$defs": schema["$defs"]}, sources)
         return _join_rows(database, data["records"], sources["citations"], allow_synthetic)
     except CatalogueValidationError:
@@ -846,6 +894,8 @@ def _join_rows(
                 "engineering numeric values exceed supported arithmetic"
             ) from None
         result.append({**row, "citation": citation})
+    if database == "on_bottom_stability":
+        _check_safety_classes(result)
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     if database == "f110_friction_bounds":
@@ -922,7 +972,10 @@ def load_on_bottom_stability(
     and soil the factors present must increase strictly from safety class low
     to normal to high, as in DNV-RP-F109 (2010) Tables 3-5 to 3-8.
     """
-    rows = load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
+    return load_database("on_bottom_stability", directory, allow_synthetic=allow_synthetic)
+
+
+def _check_safety_classes(rows: list[dict[str, Any]]) -> None:
     cells: dict[tuple[str, str], dict[str, float]] = {}
     for row in rows:
         by_class = cells.setdefault((row["table"], row["soil"]), {})
@@ -938,7 +991,6 @@ def load_on_bottom_stability(
             raise CatalogueValidationError(
                 f"gamma_SC for Table {table}, {soil} must increase low < normal < high"
             )
-    return rows
 
 
 def load_seabed_roughness(
@@ -986,6 +1038,13 @@ def load_pipe_soil_dynamic_stiffness(
                 if not stronger[key] > weaker[key]:
                     raise CatalogueValidationError(f"{soil} {key} must rise with strength")
     return rows
+
+
+def load_pipeline_weight_coats(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Concrete and optional corrosion layers from assumed submerged-weight examples."""
+    return load_database("pipeline_weight_coats", directory, allow_synthetic=allow_synthetic)
 
 
 def load_f109_soil_friction(
@@ -1049,10 +1108,10 @@ def load_seawater_properties(
         if any((b <= a) if rising else (b >= a) for a, b in zip(values, values[1:])):
             trend = "rise as salinity rises" if rising else "fall as temperature rises"
             raise CatalogueValidationError(f"{key} must {trend}")
-    if rising:
-        pressures = [row["vapour_pressure_mpa"] for row in rows]
-        if any(b >= a for a, b in zip(pressures, pressures[1:])):
-            raise CatalogueValidationError("vapour_pressure_mpa must fall as salinity rises")
+    pressures = [row["vapour_pressure_mpa"] for row in rows]
+    if any((b >= a) if rising else (b <= a) for a, b in zip(pressures, pressures[1:])):
+        trend = "fall as salinity rises" if rising else "rise as temperature rises"
+        raise CatalogueValidationError(f"vapour_pressure_mpa must {trend}")
     if len({row[fixed] for row in rows}) != 1:
         raise CatalogueValidationError(f"{table} rows share {label}")
     return rows
@@ -1110,6 +1169,8 @@ def load_f109_peak_load_coefficients(
             raise CatalogueValidationError(
                 f"{table} must hold the M* rows {list(F109_PEAK_COEFFICIENT_M_ROWS)} once, in order"
             )
+        if len({row["citation_id"] for row in own}) != 1:
+            raise CatalogueValidationError(f"{table} requires one citation per coefficient grid")
         tables[coefficient] = {
             "table": table,
             "citation": own[0]["citation"],
@@ -1123,7 +1184,11 @@ def load_f109_peak_load_coefficients(
 def load_riser_buoyancy(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
-    """Load buoyancy modules using their explicit catalogue directory."""
+    """Load buoyancy modules with explicit rating conditions.
+
+    Record water_density_kg_m3 and gravity_m_s2 as key=value pairs in the
+    citation page or table. No seawater density or gravity is assumed.
+    """
     return load_database("riser_buoyancy", directory, allow_synthetic=allow_synthetic)
 
 

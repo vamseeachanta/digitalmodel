@@ -120,7 +120,7 @@ class VesselBuilder(BaseBuilder):
                     "SupportType": stinger.rollers[0].support_type,
                     "SupportPosition": [round(origin[0] + station, 3), origin[1],
                                         origin[2] + stinger.rollers[0].z_offset],
-                    "SupportOrientation": [0, 0, 0],
+                    "SupportOrientation": [stinger.rollers[0].heading_deg, 0, 0],
                 })
         if stinger.rollers:
             for roller in stinger.rollers:
@@ -132,7 +132,9 @@ class VesselBuilder(BaseBuilder):
                 supports.append({
                     "SupportType": roller.support_type,
                     "SupportPosition": [round(sx, 3), origin[1], round(sz, 3)],
-                    "SupportOrientation": [0, 0, 0],
+                    # Explicit support axes are vessel aligned. The source pitch
+                    # can differ from theta after a normal-to-vertical offset rewrite.
+                    "SupportOrientation": [roller.heading_deg, roller.pitch_deg, 0],
                 })
 
         result: dict[str, Any] = {
