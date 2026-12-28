@@ -179,6 +179,16 @@ def test_refuses_section_edits_instead_of_reporting_the_original_mesh(edit):
         orcaflex_line_domain([deck], 'L1')
 
 
+@pytest.mark.parametrize('header, column', [
+    ('linetype, length, targetsegmentlength', 'ClashCheck'),
+    ('LineType, Length, TargetSegmentLength', 'cLASHcheck'),
+])
+def test_refuses_one_row_clash_column_after_two_sections(header, column):
+    deck = _yml('[[pipe, 10, 1], [pipe, 20, 1]]', key=header) + f'  {column}: [Yes]\n'
+    with pytest.raises(ValueError, match='unsupported section edit'):
+        orcaflex_line_domain([deck], 'L1')
+
+
 @pytest.mark.parametrize('directive', ['IncludeFile', 'includefile', 'INCLUDEfile'])
 @pytest.mark.parametrize('fragments', [[], ['Length[1]: 20\n']], ids=['missing', 'supplied'])
 def test_refuses_unresolved_line_include(fragments, directive):

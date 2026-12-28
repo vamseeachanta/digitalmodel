@@ -21,8 +21,8 @@ _KEYS = ('LineType, Length, TargetSegmentLength',
          'LineType, Length, TargetSegmentLength, ClashCheck')
 _MODEL_KEYS = {name.casefold(): name for name in (
     'General', 'UnitsSystem', 'LineTypes', 'Lines', 'Name', 'Representation', *_KEYS)}
-_SECTION_FIELDS = {name.casefold() for name in (
-    'NumberOfSections', 'LineType', 'Length', 'TargetSegmentLength', 'NumberOfSegments')}
+_SECTION_FIELDS = {field.strip().casefold() for key in _KEYS for field in key.split(',')}
+_SECTION_FIELDS.update({'numberofsections', 'numberofsegments'})
 
 
 _INT, _FLOAT = 'tag:yaml.org,2002:int', 'tag:yaml.org,2002:float'
@@ -121,7 +121,7 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     one ``General`` with ``UnitsSystem: SI``, a ``LineTypes`` list naming each
     type once, and exactly one line named ``line_name`` (a ``str``) with
     ``Representation: Finite element`` and a non-empty ``LineType, Length,
-    TargetSegmentLength`` table (a ``ClashCheck`` column is allowed). Each
+    TargetSegmentLength`` table (``ClashCheck`` is allowed only as its fourth column). Each
     section names a defined line type. Data names are case insensitive.
     Line and type names match exactly. Duplicate model keys and section
     edits are refused. The selected line must have a standalone section
