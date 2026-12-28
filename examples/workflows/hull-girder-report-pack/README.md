@@ -22,6 +22,8 @@ The output contains a self-contained `report.html`, unrounded `results.json` and
 explicit destination, rejects changes supplied under canonical input identities,
 and rejects output-file symlinks before writing. Existing source inputs and the
 shared report renderer are unchanged.
+All three files are written with LF line endings, so the bytes and digests are
+the same on Windows and Linux (#9314).
 
 Verify the saved bytes:
 

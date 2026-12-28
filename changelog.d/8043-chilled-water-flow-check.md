@@ -1,0 +1,1 @@
+- Two published EnergyPlus cases check chilled-water mass flow. The screen rejects invalid pump settings, checks stated temperature limits and accounts for floating-point roundoff in unit counts and spare capacity (part of #8043).

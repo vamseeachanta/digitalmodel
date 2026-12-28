@@ -1,0 +1,1 @@
+- Geotechnical: module report revision AC works `mudmat_bearing_capacity` (undrained with load inclination and eccentricity, drained at 1 m embedment) and the `size_mudmat` grid by hand; no computed value changes (#7103 item 6).
