@@ -178,6 +178,64 @@
       ]
     }
   },
+  "ems": {
+    "f21_boolean_load": "ValueError: load_kw must be a real number",
+    "f21_nan_load": "ValueError: load_kw must be finite and >= 0",
+    "f21_negative_load": "ValueError: load_kw must be finite and >= 0",
+    "f22_bess_dispatch_kw": 50.0,
+    "grid_dispatch_kw": {
+      "bess": 50.0,
+      "diesel": 250.0,
+      "pv": 300.0
+    },
+    "inputs": {
+      "assets": [
+        [
+          "diesel",
+          "genset",
+          400.0,
+          0.25,
+          2
+        ],
+        [
+          "bess",
+          "bess",
+          50.0,
+          0.05,
+          1
+        ],
+        [
+          "pv",
+          "pv",
+          300.0,
+          0.0,
+          1
+        ]
+      ],
+      "bess": {
+        "capacity_kwh": 100.0,
+        "max_power_kw": 50.0,
+        "soc": 0.32,
+        "soc_max": 0.9,
+        "soc_min": 0.1
+      },
+      "dispatch_load_kw": 600.0,
+      "f22_bess_asset_kw": 30.0,
+      "update_load_kw": 900.0
+    },
+    "island_dispatch_kw": {
+      "bess": 19.99999999999996,
+      "diesel": 280.00000000000006,
+      "pv": 300.0
+    },
+    "island_update": {
+      "frequency_hz": 59.7,
+      "generation_kw": 720.0,
+      "grid_import_kw": 0.0,
+      "mode": "islanded",
+      "unserved_kw": 180.0
+    }
+  },
   "fault": {
     "infinite_bus": {
       "fault_current_a": 31377.732021175314,
