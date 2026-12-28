@@ -154,7 +154,8 @@ class SchemaValidator:
 
         Args:
             data: JSON object or DataFrame of objects. Numeric fields must be
-                finite reals. Missing cells require a nullable schema.
+                finite reals. Missing cells require a nullable schema. An empty
+                frame must still supply the schema's required columns.
             schema_name: Name of schema file
 
         Returns:
@@ -169,14 +170,17 @@ class SchemaValidator:
         cls.check_schema(schema)
         validator = cls(schema)
         if isinstance(data, pd.DataFrame):
-            # A header-only file still has a column contract, but no values to check.
-            missing = set(schema.get("required", ())) - set(data.columns)
-            if missing:
-                message = f"Missing required columns: {sorted(missing)}"
-                if self.strict:
-                    raise SchemaValidationError(message)
-                warnings.warn(message, UserWarning)
-                return False
+            if data.empty:
+                # Let the schema engine follow references and conjunctions.
+                # Only presence errors apply to headers without row values.
+                header = dict.fromkeys(data.columns)
+                for error in validator.iter_errors(header):
+                    if error.validator in ("required", "dependentRequired", "dependencies"):
+                        message = f"Missing required columns: {error.message}"
+                        if self.strict:
+                            raise SchemaValidationError(message) from error
+                        warnings.warn(message, UserWarning)
+                        return False
             # Represent missing cells as JSON null and let the schema decide.
             records = data.astype(object).where(data.notna(), None).to_dict(orient="records")
         else:

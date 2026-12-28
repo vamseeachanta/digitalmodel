@@ -290,6 +290,31 @@ def test_pdf_decimal_comma_weights_survive_publication(pdf_batch):
     assert pd.read_csv(target).weight_kg.tolist() == [0.75, 1.5, 0.5, 0.75]
 
 
+def test_pdf_decimal_convention_per_column(pdf_batch):
+    page, target = pdf_batch
+    page.extract_tables.return_value = [[
+        ["Model", "Diameter (m)", "Reaction"],
+        ["A", "1,250", "1,250"],
+        ["B", "0,750", np.int32(100)],
+        ["C", "1,500", "2,000"],
+    ]]
+    batch.main()
+    saved = pd.read_csv(target)
+    assert saved.diameter_m.tolist() == [1.25, 0.75, 1.5]
+    assert saved.reaction_force_kn.tolist() == [1250, 100, 2000]
+
+
+@pytest.mark.parametrize("conflict", ["1.25", "1,250,000"])
+def test_mixed_pdf_separators_preserve_catalogue(pdf_batch, conflict):
+    page, target = pdf_batch
+    page.extract_tables.return_value = [[
+        ["Model", "Diameter (m)"], ["A", "0,750"], ["B", conflict],
+    ]]
+    with pytest.raises(SystemExit, match="Extraction failed"):
+        batch.main()
+    assert target.read_text() == "reaction_force_kn_2\n1250\n"
+
+
 @pytest.mark.parametrize("second", ["Force", "Reaction (kN)"])
 def test_grouped_reaction_survives_publication(pdf_batch, second):
     page, target = pdf_batch

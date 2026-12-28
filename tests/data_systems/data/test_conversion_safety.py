@@ -57,6 +57,35 @@ def test_rollback_after_retry(tmp_path, partial):
         assert not new_output.exists()
 
 
+def test_stale_rollback_leaves_identical_reconversion_owned_by_new_run(tmp_path):
+    workbook(tmp_path, [100])
+    first = migration.convert_excel_to_parquet(tmp_path)
+    target = tmp_path / "parquet/loads_Peak.parquet"
+    original = target.read_bytes()
+    migration.rollback_migration(first.manifest_path)
+    assert not target.exists()
+    second = migration.convert_excel_to_parquet(tmp_path, update_catalog=True)
+    assert target.read_bytes() == original
+    result = CliRunner().invoke(cli, ["rollback", "-m", str(first.manifest_path)], input="y\n")
+    assert result.exit_code == 0
+    assert "still owned by this run" in result.output
+    catalog = DataCatalog.load_catalog(tmp_path / "catalog.yml")
+    assert catalog.load("loads_Peak").load.item() == 100
+    migration.rollback_migration(second.manifest_path)
+    assert not target.exists()
+
+
+def test_rollback_preserves_identical_file_replaced_outside_migration(tmp_path):
+    workbook(tmp_path, [100])
+    report = migration.convert_excel_to_parquet(tmp_path)
+    target = tmp_path / "parquet/loads_Peak.parquet"
+    replacement = tmp_path / "copy.parquet"
+    replacement.write_bytes(target.read_bytes())
+    replacement.replace(target)
+    migration.rollback_migration(report.manifest_path)
+    assert target.exists()
+
+
 def test_rollback_preserves_replaced_output(tmp_path):
     workbook(tmp_path, [100])
     migration.convert_excel_to_parquet(tmp_path)
@@ -162,6 +191,29 @@ def test_header_only_csv_requires_columns_even_without_rows(tmp_path):
     with pytest.raises(SchemaValidationError):
         strict.validate(pd.DataFrame({"wall": [np.nan, np.nan]}), "wall.json")
     assert strict.validate(pd.DataFrame({"wall": [np.int32(10)]}), "wall.json")
+
+
+@pytest.mark.parametrize("contract", [
+    {"allOf": [{"required": ["wall"]}]},
+    {"$defs": {"fields": {"required": ["wall"]}}, "$ref": "#/$defs/fields"},
+])
+def test_header_only_composed_requirements(tmp_path, contract):
+    schema = {"type": "object", "properties": {
+        "name": {"type": "string"}, "wall": {"type": "number"},
+    }, **contract}
+    (tmp_path / "wall.json").write_text(json.dumps(schema))
+    path = tmp_path / "wall.csv"
+    path.write_text("name\n")
+    strict = SchemaValidator(tmp_path, strict=True)
+    with pytest.raises(SchemaValidationError, match="wall"):
+        strict.validate(pd.read_csv(path), "wall.json")
+    catalog = DataCatalog(tmp_path / "catalog.yml", schema_dir=tmp_path)
+    catalog.add_entry(CatalogEntry("wall", "wall.csv", "csv", "1", "Wall", schema="wall.json"))
+    with pytest.warns(UserWarning, match="wall"), pytest.raises(SchemaValidationError):
+        catalog.load("wall", validate=True)
+    path.write_text("name,wall\n")
+    assert strict.validate(pd.read_csv(path), "wall.json")
+    assert catalog.load("wall", validate=True).empty
 
 
 @pytest.mark.parametrize("value", [1+2j, np.timedelta64(1, "s")])

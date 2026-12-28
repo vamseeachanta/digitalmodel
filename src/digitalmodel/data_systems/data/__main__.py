@@ -120,7 +120,7 @@ def rollback(manifest: Path):
     click.echo(f"⏪ Rolling back migration from {manifest}")
 
     # Confirm before proceeding
-    if not click.confirm("This will delete all Parquet files. Continue?", default=False):
+    if not click.confirm("Delete unchanged Parquet files still owned by this run?", default=False):
         click.echo("❌ Aborted.")
         return
 

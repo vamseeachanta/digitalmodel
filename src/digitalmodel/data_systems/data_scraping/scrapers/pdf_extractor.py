@@ -171,7 +171,8 @@ class PDFExtractor:
 
         Args:
             df: PDF table with finite real measurements or complete numeric
-                tokens, including grouped digits. Invalid cells fail the batch.
+                tokens. A comma that cannot group thousands establishes decimal
+                commas for that column. Conflicting separators fail the batch.
 
         Returns:
             Standardized DataFrame with fender specifications
@@ -203,10 +204,19 @@ class PDFExtractor:
                 suffix += 1
             names.append(name)
             if key in column_mappings and key != "product_name":
-                values = [
-                    number(cell.strip()) if isinstance(cell, str) else cell
-                    for cell in df_clean.iloc[:, index]
-                ]
+                cells = [cell.strip() if isinstance(cell, str) else cell
+                         for cell in df_clean.iloc[:, index]]
+                # Try grouped digits across the whole column first. One
+                # ungroupable comma rules that convention out for every row.
+                values = [number(cell, decimal_comma=False) if isinstance(cell, str) else cell
+                          for cell in cells]
+                if any(value is None and isinstance(cell, str) and "," in cell
+                       for cell, value in zip(cells, values)):
+                    if any(isinstance(cell, str) and ("." in cell or cell.endswith(","))
+                           for cell in cells):
+                        raise ValueError(f"Inconsistent decimal commas in {name}")
+                    values = [number(cell.replace(",", ".")) if isinstance(cell, str) else cell
+                              for cell in cells]
                 df_clean.isetitem(index, finite_values(name, values))
         df_clean.columns = names
 

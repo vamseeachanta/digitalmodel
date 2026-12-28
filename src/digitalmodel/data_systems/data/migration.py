@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
+from uuid import uuid4
 
 import pandas as pd
 import pyarrow as pa
@@ -348,7 +349,10 @@ def convert_excel_to_parquet(
     update_catalog: bool = False,
 ) -> MigrationReport:
     """
-    Batch convert all Excel files in directory to Parquet.
+    Convert a directory of workbooks to Parquet, with one owner per output.
+
+    Keep each run's .owner file beside its Parquet output for rollback.
+    It records the device, file ID and change time at creation.
 
     Args:
         source_dir: Directory containing Excel files
@@ -368,7 +372,7 @@ def convert_excel_to_parquet(
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # Initialize manifest and report
-    migration_id = f"migration_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    migration_id = uuid4().hex
     manifest = MigrationManifest(
         migration_id=migration_id,
         timestamp=datetime.now(),
@@ -398,9 +402,13 @@ def convert_excel_to_parquet(
             relative_dir = excel_file.parent.relative_to(source_dir)
             parquet_files = converter.convert_file(excel_file, output_dir / relative_dir)
 
-            # Calculate Parquet file sizes
+            # Only a successful exclusive creation can claim the destination.
             for pf in parquet_files:
-                report.total_size_parquet += pf.stat().st_size
+                info = pf.stat()
+                receipt = pf.with_suffix(f".parquet.{migration_id}.owner")
+                with receipt.open("x", encoding="ascii") as owner:
+                    owner.write(f"{info.st_dev}:{info.st_ino}:{info.st_ctime_ns}")
+                report.total_size_parquet += info.st_size
 
             # Validate if requested
             validation_results = {}
@@ -442,7 +450,7 @@ def convert_excel_to_parquet(
     # Keep earlier runs independently reversible, including after a partial retry.
     manifest_path = output_dir / "migration_manifest.json"
     if manifest_path.exists():
-        manifest_path = output_dir / f"migration_manifest_{manifest.timestamp:%Y%m%d_%H%M%S_%f}.json"
+        manifest_path = output_dir / f"migration_manifest_{migration_id}.json"
     manifest.save(manifest_path)
     report.manifest_path = manifest_path
 
@@ -573,9 +581,10 @@ def load_data(
 
 def rollback_migration(manifest_path: Path) -> None:
     """
-    Rollback migration by deleting generated Parquet files.
+    Remove unchanged Parquet files still owned by this run.
 
-    Preserves original Excel files.
+    A missing or mismatched ownership record leaves the file untouched,
+    including for legacy manifests and repeated rollbacks.
 
     Args:
         manifest_path: Path to migration manifest JSON
@@ -590,15 +599,20 @@ def rollback_migration(manifest_path: Path) -> None:
         parquet_files = [Path(pf) for pf in conversion["parquet_files"]]
 
         for parquet_file in parquet_files:
-            if not parquet_file.exists():
+            if not parquet_file.is_file():
                 continue
+            owner = parquet_file.with_suffix(f".parquet.{manifest.migration_id}.owner")
+            info = parquet_file.stat()
+            expected = f"{info.st_dev}:{info.st_ino}:{info.st_ctime_ns}"
             if (not parquet_file.is_absolute() or parquet_file.suffix != ".parquet"
                     or parquet_file.resolve() != parquet_file
                     or not parquet_file.is_relative_to(Path(manifest_path).resolve().parent)
-                    or not parquet_file.is_file()
+                    or owner.is_symlink() or not owner.is_file()
+                    or owner.read_bytes() != expected.encode()
                     or conversion.get("sha256", {}).get(str(parquet_file)) != _digest(parquet_file)):
                 logger.warning(f"Skipping unverified output {parquet_file}")
                 continue
+            owner.unlink()
             parquet_file.unlink()
             deleted_count += 1
             logger.debug(f"Deleted {parquet_file}")
