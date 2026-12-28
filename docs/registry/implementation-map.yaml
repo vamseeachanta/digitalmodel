@@ -38317,7 +38317,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_riser_tensioners
-  line: 1207
+  line: 1214
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -43672,7 +43672,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: _validate
-  line: 776
+  line: 783
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -58897,21 +58897,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_lateral_buckling
-  line: 922
+  line: 929
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_on_bottom_stability
-  line: 964
+  line: 971
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_riser_buoyancy
-  line: 1182
+  line: 1189
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -62166,7 +62166,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/engineering_databases.py
   symbol: load_seabed_roughness
-  line: 994
+  line: 1001
   families:
   - linear-wave-kinematics
   disposition: needs_review
