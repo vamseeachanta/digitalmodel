@@ -335,7 +335,8 @@ def test_wrong_ems_value_fails_oracle():
 
 def test_report_records_revision_q():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "Q" and "F21" in changes[-1]["change"]
+    q = next(c for c in changes if c["revision"] == "Q")
+    assert "F21" in q["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<b>F21, fixed in revision Q.</b>" in text and "<b>F22, open.</b>" in text
     assert "[H22]" in text and "Table 5f." in text
@@ -440,3 +441,44 @@ def test_f10_pv_bus_past_q_max_is_held_at_the_limit():
     assert held["q_limit"] == "max"
     assert held["slack_q_pu"] == pytest.approx(10.0 * (1.0 - v2), abs=1e-9)
     assert held["q_limited_buses"] == [2]
+
+
+def assert_goose_oracle(go):
+    """H23: SCL structure and binding cases by hand; F23 and F24 (revision R)."""
+    ref = "IED1/LLN0$DS_GOOSE1"
+    gc = go["scl_goose_control"]
+    # hex(1) == "0x1"; times and references pass through unchanged.
+    assert gc == {"cbRef": "IED1/LLN0$GO$gcb01", "appID": "0x1", "confRev": 1, "datSet": ref,
+                  "maxTime": 1000, "minTime": 4}
+    assert go["scl_fcda"] == [{"daName": "stVal", "daType": "BOOLEAN"},
+                              {"daName": "q", "daType": "QUALITY"}]
+    assert go["bind_carried"] == {"pass": True, "issues": []}
+    missing = f"input 'mag' is not an attribute of dataset '{ref}'"
+    assert go["bind_missing"] == {"pass": False, "issues": [missing]}
+    issues = go["bind_app_id_and_missing"]["issues"]
+    assert len(issues) == 3 and issues[0].startswith("app_id mismatch")
+    assert issues[1:] == [missing, f"input 't' is not an attribute of dataset '{ref}'"]
+    assert go["app_id_above_range"] == "ValueError: app_id must be in range 0x0000–0x3FFF, got 0x4000"
+    # F23 (open): retransmission times are not checked.
+    assert go["f23_min_above_max"] == go["f23_zero_min"] == "accepted"
+
+
+def test_goose_oracle_on_committed_and_replayed_results():
+    assert_goose_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["goose"])
+    assert_goose_oracle(builder().calculate()["goose"])
+
+
+def test_f24_unchecked_input_fails_oracle():
+    case = builder().calculate()["goose"]
+    case["bind_missing"] = {"pass": True, "issues": []}  # the unfixed binding check
+    with pytest.raises(AssertionError):
+        assert_goose_oracle(case)
+
+
+def test_report_records_revision_r():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "R" and "F24" in changes[-1]["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F24, fixed in revision R.</b>" in text and "<b>F23, open.</b>" in text
+    assert "[H23]" in text and "Table 5g." in text
+    assert "Revision R reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
