@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from filelock import SoftFileLock
+from filelock import FileLock, SoftFileLock
 
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import finite
@@ -265,12 +265,13 @@ def _input_stem(cfg: dict) -> str:
 
 
 def _write_pair(detail: Path, rows: list[dict], summary: Path, summaries: list[dict]) -> None:
-    """Publish nonempty, validated router rows to two CSV paths in one directory.
+    """Publish nonempty, validated router rows to distinct CSV paths in one directory.
 
     Writers can stage independently. The detail path identifies the pair, so
     only one writer can snapshot, replace or restore it at a time, including
-    across processes. Lock acquisition times out after 60 seconds without
-    changing either CSV. A failed restore leaves its backup beside the detail.
+    across processes. The OS releases ownership on process exit, even if the
+    lock file remains. Unsupported locks and the 60-second timeout leave both
+    CSVs unchanged. A failed restore leaves its backup beside the detail.
     """
     detail.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=detail.parent) as directory:
@@ -279,7 +280,11 @@ def _write_pair(detail: Path, rows: list[dict], summary: Path, summaries: list[d
         _write_csv(staged_detail, rows)
         _write_csv(staged_summary, summaries)
 
-        with SoftFileLock(detail.with_name(f".{detail.name}.lock"), timeout=60):
+        with FileLock(detail.with_name(f".{detail.name}.lock"), timeout=60) as lock:
+            # FileLock can fall back during acquisition. PID-based recovery
+            # can rename a live writer's lock after reading a stale owner.
+            if isinstance(lock, SoftFileLock):
+                raise OSError(f"OS locking is required to publish {detail} and {summary}")
             backup = None
             try:
                 if detail.exists():

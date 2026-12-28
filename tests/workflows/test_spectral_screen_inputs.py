@@ -1,10 +1,16 @@
 """Synthetic fatigue and motion spectra with independent integral checks."""
 
 import csv
+import errno
+import multiprocessing
 import os
+import socket
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from threading import Event
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -63,7 +69,7 @@ def test_quarter_year_exposure_with_calm_remainder(stress, method):
 def test_failed_summary_preserves_pair(stress, tmp_path, monkeypatch, existing):
     if existing:
         fatigue.router(dict(spectral_fatigue=stress))
-    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    before = {p: p.read_bytes() for p in tmp_path.glob("*.csv")}
     stress["sn_curve"]["log_intercept"] = 13
     replace = os.replace
 
@@ -75,13 +81,14 @@ def test_failed_summary_preserves_pair(stress, tmp_path, monkeypatch, existing):
     monkeypatch.setattr(os, "replace", locked_summary)
     with pytest.raises(PermissionError):
         fatigue.router(dict(spectral_fatigue=stress))
-    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+    assert {p: p.read_bytes() for p in tmp_path.glob("*.csv")} == before
+    assert not list(tmp_path.glob(".*.previous"))
 
 
 
 def test_failed_restore_keeps_previous_detail(stress, tmp_path, monkeypatch):
     fatigue.router(dict(spectral_fatigue=stress))
-    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    before = {p.name: p.read_bytes() for p in tmp_path.glob("*.csv")}
     (old_detail,) = [p for p in before if not p.endswith("_summary.csv")]
     stress["sn_curve"]["log_intercept"] = 13
     replace = os.replace
@@ -112,7 +119,7 @@ def test_cancelled_summary_preserves_pair(stress, tmp_path, monkeypatch, existin
     # Ctrl+C (KeyboardInterrupt) just before the summary is replaced.
     if existing:
         fatigue.router(dict(spectral_fatigue=stress))
-    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    before = {p: p.read_bytes() for p in tmp_path.glob("*.csv")}
     stress["sn_curve"]["log_intercept"] = 13
     replace = os.replace
 
@@ -124,7 +131,8 @@ def test_cancelled_summary_preserves_pair(stress, tmp_path, monkeypatch, existin
     monkeypatch.setattr(os, "replace", interrupted)
     with pytest.raises(KeyboardInterrupt):
         fatigue.router(dict(spectral_fatigue=stress))
-    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+    assert {p: p.read_bytes() for p in tmp_path.glob("*.csv")} == before
+    assert not list(tmp_path.glob(".*.previous"))
 
 
 @pytest.mark.parametrize("existing", [False, True])
@@ -178,6 +186,94 @@ def test_cancelled_writer_cannot_undo_another_run(stress, tmp_path, monkeypatch,
     assert not list(tmp_path.glob(".*.previous"))
 
 
+def _cancel_at_summary(stress, start, at_summary, cancel):
+    replace = os.replace
+
+    def interrupt(src, dst):
+        if Path(dst).name.endswith("_summary.csv"):
+            at_summary.set()
+            assert cancel.wait(15)
+            raise KeyboardInterrupt
+        return replace(src, dst)
+
+    assert start.wait(15)
+    stress["sn_curve"]["log_intercept"] = np.int32(13)
+    with patch.object(os, "replace", interrupt), pytest.raises(KeyboardInterrupt):
+        fatigue.router(dict(spectral_fatigue=stress))
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX stale-owner recovery")
+@pytest.mark.parametrize("existing", [False, True])
+def test_stale_lock_contenders_preserve_completed_pair(stress, tmp_path, monkeypatch, existing):
+    import fcntl
+
+    if existing:
+        fatigue.router(dict(spectral_fatigue=stress))
+    detail = fatigue._results_csv_path({}, stress)
+    lock = tmp_path / f".{detail.name}.lock"
+    with subprocess.Popen([sys.executable, "-c", "pass"]) as owner:
+        owner.wait()
+    lock.write_text(f"{owner.pid}\n{socket.gethostname()}\n", encoding="utf-8")
+
+    ctx = multiprocessing.get_context("spawn")
+    start, at_summary, cancel = ctx.Event(), ctx.Event(), ctx.Event()
+    first = ctx.Process(target=_cancel_at_summary, args=(stress, start, at_summary, cancel))
+    rename, flock = Path.rename, fcntl.flock
+
+    # Pause the contender just before it acts on the stale PID (old lock)
+    # or requests the kernel lock. Let the other process publish detail.
+    def before_rename(path, target):
+        if path == lock:
+            start.set()
+            assert at_summary.wait(15)
+        return rename(path, target)
+
+    def before_flock(fd, operation):
+        if operation & fcntl.LOCK_EX and not start.is_set():
+            start.set()
+            assert at_summary.wait(15)
+            try:
+                return flock(fd, operation)
+            except BlockingIOError:
+                cancel.set()  # The contender must wait through rollback.
+                raise
+        return flock(fd, operation)
+
+    first.start()
+    try:
+        monkeypatch.setattr(Path, "rename", before_rename)
+        monkeypatch.setattr(fcntl, "flock", before_flock)
+        stress["sn_curve"]["log_intercept"] = np.int32(14)
+        result = fatigue.router(dict(spectral_fatigue=stress))["spectral_fatigue"]
+    finally:
+        cancel.set()
+        first.join()
+    assert first.exitcode == 0
+    for key, column in (("results_csv", "damage_per_year_weighted"),
+                        ("summary_csv", "annual_damage")):
+        with open(result[key], newline="", encoding="utf-8") as stream:
+            assert float(next(csv.DictReader(stream))[column]) == pytest.approx(0.0009183602374780567)
+    assert not list(tmp_path.glob(".*.previous"))
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX flock fallback")
+def test_unsupported_flock_preserves_pair(stress, tmp_path, monkeypatch):
+    import fcntl
+
+    fatigue.router(dict(spectral_fatigue=stress))
+    before = {p: p.read_bytes() for p in tmp_path.glob("*.csv")}
+    stress["sn_curve"]["log_intercept"] = 13
+
+    def unsupported(fd, operation):
+        raise OSError(errno.ENOSYS, "flock unavailable")
+
+    monkeypatch.setattr(fcntl, "flock", unsupported)
+    with pytest.raises(OSError, match="OS locking"):
+        fatigue.router(dict(spectral_fatigue=stress))
+    assert {p: p.read_bytes() for p in tmp_path.glob("*.csv")} == before
+    assert not list(tmp_path.glob(".*.previous"))
+
+
 def test_interrupt_after_publish_keeps_new_pair(stress, tmp_path, monkeypatch):
     fatigue.router(dict(spectral_fatigue=stress))
     stress["sn_curve"]["log_intercept"] = 13
@@ -205,7 +301,7 @@ def test_interrupt_after_publish_keeps_new_pair(stress, tmp_path, monkeypatch):
 
 def test_cancelled_restore_keeps_previous_detail(stress, tmp_path, monkeypatch):
     fatigue.router(dict(spectral_fatigue=stress))
-    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    before = {p.name: p.read_bytes() for p in tmp_path.glob("*.csv")}
     (old_detail,) = [p for p in before if not p.endswith("_summary.csv")]
     stress["sn_curve"]["log_intercept"] = 13
     replace = os.replace
