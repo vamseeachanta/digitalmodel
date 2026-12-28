@@ -376,6 +376,49 @@ def test_mitigation_conflicts_name_the_barrier_holding_each_valve(order):
         assert text.count("with credited") == 2
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+def test_consequence_coverage_follows_each_threat(reverse):
+    data = shared_sdv_data()
+    _, p2, m1 = data["barriers"]
+    p2["elements"] = ["SDV-2"]
+    if reverse:
+        data["threats"].reverse()
+
+    # Only T2 can use M1. (0.001 + 0.002 x 0.1) x 0.1 = 0.00012/yr.
+    partial = analyse_bowtie(BowTie.model_validate(data))
+    (path,) = partial.consequences
+    assert path.frequency_per_year == pytest.approx(1.2e-4)
+    assert path.credited_barrier_ids == ()
+    assert path.unprotected and partial.unprotected_paths == ("C1",)
+
+    # Only T1 can use M2. (0.001 x 0.1 + 0.002 x 0.1) x 0.1 = 0.00003/yr.
+    data["barriers"].append(
+        dict(m1, barrier_id="M2", name="Second ESD", elements=["SDV-2"])
+    )
+    result = analyse_bowtie(BowTie.model_validate(data))
+    (covered,) = result.consequences
+    assert covered.frequency_per_year == pytest.approx(3e-5)
+    assert covered.credited_barrier_ids == ()
+    assert not covered.unprotected
+    assert result.unprotected_paths == ()
+    assert path.unprotected_threat_ids == ("T1",)
+    assert covered.unprotected_threat_ids == ()
+    assert dict(credit(result, "M1").credited_pfd_by_threat) == {"T1": None, "T2": 0.1}
+    assert dict(credit(result, "M2").credited_pfd_by_threat) == {"T1": 0.1, "T2": None}
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(1), np.complex128(1 + 2j)])
+def test_analysis_refuses_numeric_coercion_before_credit(bad):
+    data = shared_sdv_data()
+    data["barriers"][0]["pfd"] = bad
+    with pytest.raises(ValidationError, match="pfd"):
+        analyse_bowtie(data)
+    criteria = load_lopa_criteria().model_dump()
+    criteria["values"]["bpcs_max_rrf"]["value"] = bad
+    with pytest.raises(ValidationError, match="bpcs_max_rrf"):
+        analyse_bowtie(shared_sdv_data(), criteria)
+
+
 def test_uncredited_bpcs_mitigation_for_different_reasons_is_merged():
     """M1 (BPCS, claimed PFD 0.01 below the cap) fails on T1 as part of the
     cause and on T2 because P2 holds SDV-1: no credit either way, one record.

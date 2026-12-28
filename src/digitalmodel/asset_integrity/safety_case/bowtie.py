@@ -369,7 +369,7 @@ class ThreatPath:
 
 @dataclass(frozen=True)
 class ConsequencePath:
-    """Barrier IDs list only mitigation credited on every contributing threat."""
+    """Common barrier IDs and threats without any credited mitigation."""
 
     consequence_id: str
     top_event_frequency_per_year: float
@@ -378,10 +378,12 @@ class ConsequencePath:
     credited_barrier_ids: tuple[str, ...]
     frequency_per_year: float
     sif_requirement: SIFRequirement | None
+    unprotected_threat_ids: tuple[str, ...]
 
     @property
     def unprotected(self) -> bool:
-        return not self.credited_barrier_ids
+        """True if any contributing threat lacks credited mitigation."""
+        return bool(self.unprotected_threat_ids)
 
 
 @dataclass(frozen=True)
@@ -396,7 +398,7 @@ class BowTieResult:
 
     @property
     def unprotected_paths(self) -> tuple[str, ...]:
-        """Threat and consequence paths with no credited barrier."""
+        """Threats without prevention and consequences with a gap in mitigation."""
         return tuple(t.threat_id for t in self.threats if t.unprotected) + tuple(
             c.consequence_id for c in self.consequences if c.unprotected
         )
@@ -575,6 +577,10 @@ def analyse_bowtie(
 ) -> BowTieResult:
     """Run the LOPA over every threat and consequence path of ``bowtie``.
 
+    Accept a BowTie and optional LopaCriteria, or their validated mappings.
+    None selects the default criteria. Rates must be finite and positive,
+    probabilities in (0, 1], and the BPCS risk reduction limit at least one.
+
     Apply mitigation to each threat before summing its contribution to the
     consequence. Check the tolerable frequency once against the combined rate.
     """
@@ -617,6 +623,7 @@ def analyse_bowtie(
         on_path = [b for b in bowtie.barriers if b.path == consequence.consequence_id]
         by_threat: dict[str, list[tuple[str, BarrierCredit]]] = {}
         mitigated = []
+        unprotected_threats = []
         for threat, _, rate in raw:
             mitigation = _credit_path(
                 on_path,
@@ -624,10 +631,10 @@ def analyse_bowtie(
                 criteria,
                 preventive_elements[threat.threat_id],
             )
-            mitigation_pfd = math.prod(
-                c.credited_pfd for c in mitigation.values() if c.credited
-            )
-            mitigated.append(rate * mitigation_pfd)
+            pfds = [c.credited_pfd for c in mitigation.values() if c.credited]
+            if not pfds:
+                unprotected_threats.append(threat.threat_id)
+            mitigated.append(rate * math.prod(pfds))
             for barrier_id, credit in mitigation.items():
                 by_threat.setdefault(barrier_id, []).append((threat.threat_id, credit))
         for barrier_id, records in by_threat.items():
@@ -648,6 +655,7 @@ def analyse_bowtie(
                 tuple(b.barrier_id for b in on_path if credits[b.barrier_id].credited),
                 frequency,
                 requirement,
+                tuple(unprotected_threats),
             )
         )
 

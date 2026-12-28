@@ -35,7 +35,6 @@ from enum import Enum
 from pathlib import Path
 from typing import Annotated, TextIO
 
-import numpy as np
 from pydantic import (
     BaseModel,
     BeforeValidator,
@@ -46,15 +45,19 @@ from pydantic import (
     model_validator,
 )
 
-
-def _reject_flag(value):
-    # Pydantic strict floats still coerce NumPy flags to zero or one.
-    if isinstance(value, np.bool_):
-        raise ValueError("expected a number, got a boolean")
-    return value
+from digitalmodel.common import validate
 
 
-Number = Annotated[float, BeforeValidator(_reject_flag)]
+def _validate_number(value: object) -> float:
+    """Accept finite real scalars before Pydantic can coerce NumPy values."""
+    try:
+        return validate.finite("value", value)
+    except TypeError as exc:
+        # Pydantic collects ValueError as a field error, but propagates TypeError.
+        raise ValueError(str(exc)) from exc
+
+
+Number = Annotated[float, BeforeValidator(_validate_number)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 # IMO FSA (2018), annex section 2: frequency is non-negative; fatalities are
 # counts. Zero is permitted; there is no empirical rate or acceptance threshold.
