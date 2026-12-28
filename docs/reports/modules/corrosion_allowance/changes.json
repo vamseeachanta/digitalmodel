@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Identify the submarine pipeline limit as a screening assumption for the riser. Compare the allowance with that limit and report the remaining wall separately.",
+    "change": "Mark the pipeline limit, its clause attribution and its use for riser screening as assumed. Compare the allowance with that limit and report the remaining wall separately.",
     "date": "2026-12-27",
     "revision": "B"
   }

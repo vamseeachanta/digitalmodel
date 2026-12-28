@@ -116,9 +116,21 @@ def test_report_has_ten_sections_and_revision_table():
 
 
 def test_worked_example_marks_pipeline_limit_as_assumed_for_riser_screening():
+    from digitalmodel.corrosion_allowance import load_register
+
+    limit = load_register()["norsok.ca.cs_max"]
+    assert (limit.value, limit.unit) == (10.0, "mm")
+    assert limit.edition == "Rev. 4 (2004)"
+    assert limit.clause.startswith("4.3.1:")
+    rows = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["worked"]["rows"]
+    riser, = (r for r in rows if r["zone"] == "splash" and r["service"] == "riser")
+    assert riser["allowance_mm"] == 3.0 < limit.value
+    assert riser["above_norsok_max"] is False
+
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     example = page.split('<h2 id="s5">')[1].split('<h2 id="s6">')[0]
     assert "10.000 mm maximum for carbon-steel submarine pipelines" in example
+    assert "The value and its attribution to NORSOK M-001 Rev. 4, clause 4.3.1 are assumed" in example
     assert "This limit is assumed for riser screening" in example
     assert "The 3.000 mm riser allowance is below this limit" in example
     assert "Remaining wall is 12.700 − 3.000 = 9.700 mm" in example
