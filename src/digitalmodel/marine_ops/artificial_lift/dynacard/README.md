@@ -68,6 +68,31 @@ power = calculate_power_consumption(ctx)
 buckling = calculate_rod_buckling(ctx)
 ```
 
+### Fillage and motor sizing
+
+Corner detection takes paired, nonempty vectors of finite real positions
+and loads. A constant load cannot establish transfer. The detector scores
+each downstroke sample by remaining travel minus remaining load, each
+scaled by the full card span. A turn of at least 45° in those coordinates
+marks a sharp knee. Only a final step directly onto two consecutive flat
+load intervals can move that knee. At a rounded knee, a continuous taper
+can extend to the first such plateau. Without a plateau, a drop above 1%
+of the load span can move a rounded knee by one sample.
+
+These are sampling assumptions. Noisy or sparsely sampled cards can
+place the corner differently. In the synthetic regression cases, the
+50-inch and 20-inch effective strokes on a 100-inch card give 50% and
+20% fillage. With a 1.75-inch bore, 6 strokes per minute and 24 hours of
+operation, multiplying each effective stroke by the bore area and daily
+strokes and dividing by 9,702 cubic inches per barrel gives 107.10 and
+42.84 barrels per day.
+
+The motor model and prime mover type are text. Empty strings mean
+unspecified. For electric motors, an explicit NEMA design B or D takes
+precedence over descriptive text and frame numbers. A design declaration
+without a supported letter raises a validation error. The cyclic factor
+sizes the motor. Average energy uses the unfactored power.
+
 ## Reproduce the canonical generator comparison
 
 The corrected generator shapes and retrained classifier are retained. The

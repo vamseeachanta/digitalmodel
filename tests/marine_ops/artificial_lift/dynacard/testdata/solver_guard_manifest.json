@@ -1,20 +1,20 @@
 {
-  "base_revision": "c504e25fb1aee4600719b61b30cb9340f4538920",
+  "base_revision": "eceb40cd6ec04f9b019f36aed2b31260155fef6d",
   "criteria_sha256": "c63e809772284b9c01923fb7fb77fa74b4d84cde3230e76de9d1b590eaf2902f",
   "criteria_written_at": "2026-10-14T15:31:32.909890+00:00",
   "first_analytical_started_at": "2026-10-14T15:49:04.552536+00:00",
   "first_comparison_started_at": "2026-10-14T15:32:53Z",
-  "results_sha256": "efa33e52eb1958eaffaa7c3e3e06da0ff121c9045af00ab2e2a01a80cb21d939",
+  "results_sha256": "3fb0d1374a789ff8bdb727f3753d61550c88d8ee71377e9373b81e18ade7d8fc",
   "source_sha256": {
     "scripts/artificial_lift/build_solver_guard_evidence.py": "a2f622b34753aad96527e4a60528fce05c9453deba692952f676c02d2b3b402c",
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/comparison.py": "8730912b7f0973ace05065d27a04524b3dca81f704d1eaa9716bcedaf252ba0f",
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/constants.py": "5adaf71a06b0c9ba8f24ca569b8b189653d702ffbd2f946f9964d5bbb8ed203a",
-    "src/digitalmodel/marine_ops/artificial_lift/dynacard/data_loader.py": "bb361720d8c0c1cc78bc51036f9462b510776c682bcb05ef51e4dfd916946442",
+    "src/digitalmodel/marine_ops/artificial_lift/dynacard/data_loader.py": "dadaf391c43f6159814ec5a195eb30163668b5ea070bcd3bf2755bdd90d82e10",
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/adapter.py": "15096636be812edfb900da4c2a37b1ba3edb6dee6f8687365f0535df8f640e72",
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/damping.py": "95b285902b1d1a844d524d83b5c9182cee9f022f9089c9defea975c994534307",
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/solver.py": "e2c5cc3c90bb49ad858e25b1aec01be426c1a04d1c46dbcbb17bcbb0385916c6",
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/units.py": "4902cf9cccf7171e9fc4cf5d6d37b2a0f62aafd8b688959b150e4a016119a993",
-    "src/digitalmodel/marine_ops/artificial_lift/dynacard/models.py": "714207f332acccc9db178c6f4b767349e772e5de4182c38393cef3a2d5a74890",
+    "src/digitalmodel/marine_ops/artificial_lift/dynacard/models.py": "d1cdb9439e3306178d87fb4c352037f5236ef9153348a5cf350d04ec48f0ec95",
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/solver_guards.py": "53aa2fbc3fb03707d33da9a111835f1d7867631136005db068a2c1b606781a55",
     "tests/marine_ops/artificial_lift/dynacard/test_solver_analytical.py": "279fe1389b14b25cd2f2aa256518fbe3bd35e1b74c1ed570bce5207aa8850f25"
   }

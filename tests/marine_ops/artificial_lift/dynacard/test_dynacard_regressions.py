@@ -211,10 +211,10 @@ def test_unavailable_diagnosis():
         diag.classify_card(CardData(position=[], load=[]))
 
 
-def polygon(vertices):
+def polygon(vertices, samples=20):
     points = np.concatenate(
         [
-            np.linspace(a, b, 20, endpoint=False)
+            np.linspace(a, b, samples, endpoint=False)
             for a, b in zip(vertices, vertices[1:] + vertices[:1])
         ]
     )
@@ -763,3 +763,110 @@ def test_water_cut_from_rates():
     assert ctx.fluid_density == pytest.approx(62.4 * (0.5 * 1.03 + 0.5 * 141.5 / 166.5))
     explicit = parse_legacy_json(well_test({"WaterRate": 90, "WaterCut": 40}))
     assert explicit.well_test.water_cut == 40
+
+
+@pytest.mark.parametrize("disturbance", ["curvature", "step", "late_plateau"])
+def test_transfer_ignores_lower_branch_drift(ctx, disturbance):
+    card = polygon([(0, 3000), (0, 13000), (100, 13000), (55, 13000), (50, 5500)])
+    if disturbance == "curvature":
+        for i in range(80, 100):
+            u = (i - 80) / 20
+            card.load[i] -= 1200 * u * (1 - u)
+    elif disturbance == "step":
+        card.load[-1] += 170
+    else:
+        card.load[-2:] = [3000, 3000]
+
+    result = calculations.calculate_pump_fillage(card)
+    assert result.corners == [0, 20, 40, 80]
+    assert result.fillage == 50
+    production = calculations.calculate_theoretical_production(ctx, result)
+    # Swept volume per stroke times daily strokes, in 42 US gallons per barrel.
+    expected = math.pi * (1.75 / 2) ** 2 * 50 * 6 * 60 * 24 / (42 * 231)
+    assert production.theoretical_production == pytest.approx(expected)
+
+
+def test_transfer_reaches_flat_branch(ctx):
+    card = CardData(
+        position=np.array(
+            [0, 0, 25, 50, 75, 100, 90, 80, 70, 60] + list(range(50, 0, -5)),
+            dtype=np.int32,
+        ),
+        load=np.array(
+            [3000] + [13000] * 10 + [11000, 9000, 7000, 5000, 3140] + [3000] * 4,
+            dtype=np.int32,
+        ),
+    )
+    result = calculations.calculate_pump_fillage(card)
+    assert result.corners == [0, 1, 5, 16]
+    assert result.fillage == 20
+    production = calculations.calculate_theoretical_production(ctx, result)
+    expected = math.pi * (1.75 / 2) ** 2 * 20 * 6 * 60 * 24 / (42 * 231)
+    assert production.theoretical_production == pytest.approx(expected)
+
+
+def test_transfer_endpoint_at_finer_sampling():
+    vertices = [(0, 3000), (0, 13000), (100, 13000), (90, 8000), (20, 3000)]
+    card = polygon(vertices, samples=60)
+    assert calculations.calculate_pump_fillage(card).fillage == 20
+
+
+@pytest.mark.parametrize("field", ["position", "load"])
+def test_corner_samples_require_paired_finite_numbers(field):
+    for invalid in (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1),
+        np.datetime64("2026-12-27"),
+        1j,
+        "1",
+        "bad",
+    ):
+        data = dict(position=[0, 0, 100, 100], load=[3000, 13000, 13000, 3000])
+        data[field][1] = invalid
+        with pytest.raises((TypeError, ValueError)):
+            CornerDetector(CardData(**data))
+
+    # The lists are mutable after model construction.
+    card = rectangle([13000, 13000, 3000, 3000])
+    for column in (
+        [],
+        [None] * 4,
+        [np.nan] * 4,
+        [1, 2, 3],
+        np.ma.array([1, 2, 3, 4], mask=[0, 1, 0, 0]),
+    ):
+        setattr(card, field, column)
+        with pytest.raises(ValueError):
+            CornerDetector(card)
+
+
+@pytest.mark.parametrize("letter,factor", [("D", 1.375), ("B", 1.897)])
+def test_nema_design_letter_precedes_fallback(motor, letter, factor):
+    # DOE motor guide, printed page 4-6, distinguishes design and code letters.
+    suffix = "" if letter == "D" else " High efficiency D300 frame"
+    motor.ctx.motor.model = f"NEMA Design Letter: {letter}{suffix}"
+    result = motor.calculate()
+    assert result.nema_code == f"NEMA {letter}"
+    assert result.prime_mover_horsepower == round(factor * 10 / (0.85 * 0.90), 3)
+
+
+def test_invalid_motor_design_is_not_a_default(motor):
+    for invalid in (
+        "NEMA Design Letter: D300",
+        "NEMA Design Letter:",
+        None,
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        1j,
+        np.timedelta64(1),
+        np.datetime64("2026-12-27"),
+    ):
+        motor.ctx.motor.model = invalid
+        with pytest.raises(ValidationError):
+            motor.calculate()

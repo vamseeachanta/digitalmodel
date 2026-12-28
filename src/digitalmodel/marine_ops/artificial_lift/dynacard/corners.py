@@ -4,6 +4,7 @@
 import numpy as np
 from scipy.spatial import ConvexHull
 from typing import List, Tuple
+from digitalmodel.common import validate
 from .comparison import canonicalize_card_direction
 from .models import CardData
 
@@ -27,10 +28,15 @@ class CornerDetector:
         """Initialize corner detector with card data.
 
         Args:
-            card: Dynamometer card containing position and load arrays.
+            card: Nonempty paired, one-dimensional finite real position
+                and load samples. Either axis may contain negative values.
         """
-        position = np.asarray(card.position, dtype=np.float64)
-        load = np.asarray(card.load, dtype=np.float64)
+        if not isinstance(card, CardData):
+            raise TypeError("Corner detection requires a CardData record")
+        position = validate.finite_values("position", card.position)
+        load = validate.finite_values("load", card.load)
+        if position.ndim != 1 or not position.size or position.shape != load.shape:
+            raise ValueError("Card requires nonempty paired position and load samples")
         (
             self.position,
             self.load,
@@ -44,7 +50,7 @@ class CornerDetector:
         Returns list of 4 indices: [BL, TL, TR, BR]
         """
         # Method 1: Use convex hull to find extreme points
-        if not self.n_points or np.ptp(self.load) == 0:
+        if np.ptp(self.load) == 0:
             raise ValueError("A nonzero load span is required for distinct corner phases")
         corners = self._detect_via_convex_hull()
 
@@ -121,27 +127,11 @@ class CornerDetector:
 
     def _find_bottom_right_corner(self) -> int:
         """
-        Find the bottom right corner (traveling valve opening point).
-        This is where the load drops sharply during downstroke.
+        Locate the end of load transfer on the validated downstroke.
 
-        The knee is scored as ``retained_stroke - transferred_load`` along the
-        downstroke: the corner is the point that still holds plunger travel but
-        has already shed its fluid load.
-
-        Load is normalised against the DOWNSTROKE's own load range, not the
-        whole card's. That distinction is load-bearing, not cosmetic. A card's
-        peak load generally sits on the upstroke near TL, while the downstroke
-        begins somewhat below it. Normalising against the whole card therefore
-        gives the first point of the downstroke a non-zero score before any load
-        has transferred at all — on a pounding card that head start was ~0.18,
-        enough to beat the genuine transfer knee once the pound became severe.
-        The detector then returned a point at the top of the downstroke, net
-        stroke collapsed onto gross stroke, and a fully pounded-off pump was
-        reported at ~100% fillage: wrong, silent, and in the healthy direction.
-
-        Normalising against the downstroke's own range makes the start of the
-        downstroke score exactly zero by construction, which is what "no load
-        has transferred yet" should score.
+        Maximise retained travel minus remaining load, each scaled by the
+        full card span. Reject a knee before the load has transferred.
+        A taper may continue beyond the knee onto a flat unloaded branch.
         """
         top_candidates = np.flatnonzero(self.position == np.max(self.position))
         bottom_candidates = np.flatnonzero(self.position == np.min(self.position))
@@ -170,54 +160,34 @@ class CornerDetector:
 
         knee_offset = self._reject_untransferred_knee(downstroke, knee_offset)
 
-        # Follow sustained material transfer to its endpoint; stop at a step
-        # under 1 % of the load span, or where the lower branch begins. The
-        # lower branch is the rest of the downstroke when it runs straight
-        # to the bottom of the stroke (every sample within 1.5 % of the chord
-        # in normalised position-load space). A flat branch and a uniformly
-        # drifting branch are both straight, so drift after the transfer is
-        # not followed, even when a small step interrupts it short of the
-        # bottom.
-        endpoint = knee_offset
-        while endpoint + 1 < len(downstroke):
-            if self._straight_to_bottom(downstroke[endpoint:]):
-                break
-            taper_drop = (
-                self.load[downstroke[endpoint]]
-                - self.load[downstroke[endpoint + 1]]
-            )
-            if taper_drop <= 0.01 * load_span:
-                break
-            endpoint += 1
-        if self.position[downstroke[endpoint]] > np.min(self.position):
-            knee_offset = endpoint
-        return int(downstroke[knee_offset])
+        tail = downstroke[knee_offset:]
+        if knee_offset == 0 or tail.size < 3 or self.load[tail[1]] >= self.load[tail[0]]:
+            return int(tail[0])
 
-    #: Largest distance, as a fraction of the unit position-load square, that
-    #: a sample may lie from the chord and still count as the lower branch.
-    #: A 150 lbf step on a 10,000 lbf drifting branch lies 0.013 from it; the
-    #: end of a sloping transfer onto a flat branch lies 0.021 (the 20-sample
-    #: ``test_transfer_endpoint`` polygon) to 0.043 (``test_corners`` partial
-    #: card) from the chord, so 0.015 keeps both apart.
-    _LOWER_BRANCH_TOLERANCE = 0.015
+        # In the unit position-load square a 45-degree turn is halfway
+        # from vertical transfer to horizontal travel. After a sharp bend
+        # only an immediately adjacent plateau can refine the endpoint.
+        local = slice(knee_offset - 1, knee_offset + 2)
+        incoming, outgoing = np.arctan2(
+            -np.diff(remaining_load[local]), -np.diff(retained_stroke[local])
+        )
+        sharp = abs(incoming - outgoing) >= np.pi / 4
 
-    def _straight_to_bottom(self, indices: np.ndarray) -> bool:
-        """True when the samples at ``indices`` lie on one straight segment.
+        # A continuous taper onto two flat intervals locates the endpoint
+        # independently of the size of each load step.
+        changes = np.diff(self.load[tail])
+        stops = np.flatnonzero(changes >= 0)
+        if stops.size:
+            end = stops[0]
+            plateau = end + 1 < changes.size and changes[end] == changes[end + 1] == 0
+            if plateau and (end == 1 or not sharp):
+                return int(tail[end])
 
-        Position and load are scaled by their card spans, and each interior
-        sample's perpendicular distance from the chord joining the first and
-        last samples is compared with ``_LOWER_BRANCH_TOLERANCE``.
-        """
-        if len(indices) < 3:
-            return False
-        x = (self.position[indices] - np.min(self.position)) / np.ptp(self.position)
-        y = (self.load[indices] - np.min(self.load)) / np.ptp(self.load)
-        dx, dy = x[-1] - x[0], y[-1] - y[0]
-        length = float(np.hypot(dx, dy))
-        if length <= np.finfo(np.float64).eps:
-            return False
-        distance = np.abs(dx * (y - y[0]) - dy * (x - x[0])) / length
-        return bool(np.max(distance) <= self._LOWER_BRANCH_TOLERANCE)
+        # Without a plateau retain the original single-sample correction
+        # for a material drop on a rounded knee.
+        if not sharp and -changes[0] > 0.01 * load_span:
+            return int(tail[1])
+        return int(tail[0])
 
     #: Fraction of the downstroke's available load drop that must have occurred
     #: at the BR corner for it to be a plausible travelling-valve opening.

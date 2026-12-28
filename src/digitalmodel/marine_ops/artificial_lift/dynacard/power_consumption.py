@@ -4,7 +4,6 @@
 import re
 
 import numpy as np
-from typing import Optional
 from .models import (
     DynacardAnalysisContext,
     PowerConsumptionAnalysis,
@@ -159,7 +158,7 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
 
     def _resolve_prime_mover_type(self) -> str:
         """
-        Determine what actually drives the pumping unit.
+        Determine the driver from text fields. Empty strings mean unspecified.
 
         The cyclic load factor table is only valid for electric induction
         motors, so the driver has to be stated rather than assumed. It counts
@@ -174,8 +173,12 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
         motor = self.ctx.motor
         if motor is None:
             return PRIME_MOVER_UNSPECIFIED
+        if not isinstance(motor.model, str) or not isinstance(motor.prime_mover_type, str):
+            raise ValidationError(
+                "Motor model and prime mover type must be text", field="motor"
+            )
 
-        declared = (motor.prime_mover_type or '').strip().lower()
+        declared = motor.prime_mover_type.strip().lower()
         if declared:
             if declared in _ELECTRIC_ALIASES:
                 return PRIME_MOVER_ELECTRIC
@@ -270,7 +273,7 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
 
     def _get_nema_code(self) -> str:
         """
-        Determine NEMA motor code from motor model.
+        Read a text model, with an optional NEMA design declaration of B or D.
 
         NEMA B motors are general purpose.
         NEMA D motors are high-slip for pumping applications.
@@ -288,15 +291,15 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
             # Default to NEMA B for general purpose
             return 'NEMA B'
 
-        model = motor.model.upper()
-
-        # NEMA, an optional DESIGN/TYPE/CLASS word, then the letter, with any
-        # punctuation between them ("NEMA Design: D", "NEMA-D", "NEMAD").
+        # Keep the design letter separate from frame numbers such as D300.
+        model = re.sub(r"[\W_]+", " ", motor.model.upper()).strip()
         match = re.search(
-            r"NEMA[\W_]*(?:(?:DESIGN|TYPE|CLASS)[\W_]*)?([BD])(?![A-Z0-9])", model
+            r"\bNEMA ?(?:DESIGN(?: LETTER)? ?|TYPE ?|CLASS ?)?([BD])\b", model
         )
         if match:
             return f"NEMA {match[1]}"
+        if re.search(r"\bNEMA ?DESIGN\b", model):
+            raise ValidationError("Expected NEMA design B or D", field="motor.model")
         return 'NEMA D' if 'HIGH' in model and 'D' in model else 'NEMA B'
 
     def _get_cyclic_load_factor(self, motor_design: str, nema_code: str) -> float:

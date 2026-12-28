@@ -4,9 +4,11 @@
 # ABOUTME: Pydantic data models for dynacard analysis.
 # ABOUTME: Includes surface card, rod string, pump, and analysis result structures.
 
+from functools import partial
 from typing import Annotated, List, Optional, Dict, Any, Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 import numpy as np
+from digitalmodel.common import validate
 from .constants import (
     STEEL_YOUNGS_MODULUS_PSI,
     STEEL_DENSITY_LB_PER_FT3,
@@ -25,12 +27,15 @@ from .constants import (
 
 
 DailyHours = Annotated[float, Field(strict=True, ge=0, le=24, allow_inf_nan=False)]
+# Preserve the raw-card contract for missing-data diagnostics, but prevent
+# coercion of booleans, time values and text into plausible measurements.
+CardSample = Annotated[float, BeforeValidator(partial(validate.real, "card sample"))]
 
 
 class CardData(BaseModel):
     """Raw position and load data for a dynamometer card."""
-    position: List[float]
-    load: List[float]
+    position: List[CardSample]
+    load: List[CardSample]
     timestamp: Optional[str] = None
 
     def validate_measurements(self) -> None:
