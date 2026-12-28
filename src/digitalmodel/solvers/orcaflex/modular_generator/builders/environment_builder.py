@@ -463,7 +463,6 @@ class EnvironmentBuilder(BaseBuilder):
             raise ValueError("Expected current profile rows of [depth, factor]")
         if (points[1:, 0] < points[:-1, 0]).any():
             raise ValueError("Current profile depths must be nondecreasing")
-        profile = points.tolist()
         key = "CurrentDepth, CurrentFactor, CurrentRotation"
         rows = []
         if raw is not None and not isinstance(raw, dict):
@@ -473,7 +472,7 @@ class EnvironmentBuilder(BaseBuilder):
             if native.ndim != 2 or native.shape[1] != 3 or not len(native):
                 raise ValueError(f"Expected nonempty rows of [{key}]")
             validate.non_negative_values("CurrentDepth and CurrentFactor", native[:, :2])
-            rows = native.tolist()
+            rows = raw[key]
 
         # A factor edit leaves the complete depth sequence intact. A matching
         # depth at just one index cannot establish that after a deletion.
@@ -504,4 +503,6 @@ class EnvironmentBuilder(BaseBuilder):
                 result.insert(0, [0, factor, rotation])
             else:
                 result.append([seabed, factor, rotation])
-        return result
+        # Keep YAML integers intact for model digests. NumPy scalars need
+        # conversion to Python scalars before dumping.
+        return [[cell if type(cell) is int else float(cell) for cell in row] for row in result]

@@ -424,11 +424,11 @@ class MonolithicExtractor:
             canonical = []
             for row in rows:
                 cells = dict(zip(columns, row))
-                canonical.append([
-                    validate.non_negative("CurrentDepth", cells["CurrentDepth"]),
-                    validate.non_negative("CurrentFactor", cells["CurrentFactor"]),
-                    validate.finite("CurrentRotation", cells.get("CurrentRotation", 0)),
-                ])
+                rotation = cells.get("CurrentRotation", 0)
+                validate.non_negative("CurrentDepth", cells["CurrentDepth"])
+                validate.non_negative("CurrentFactor", cells["CurrentFactor"])
+                validate.finite("CurrentRotation", rotation)
+                canonical.append([cells["CurrentDepth"], cells["CurrentFactor"], rotation])
             del env[key]
             env[profile_key] = canonical
             result["profile"] = [row[:2] for row in canonical]
