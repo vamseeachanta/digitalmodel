@@ -28277,7 +28277,7 @@ identical_body_groups:
   members:
   - path: *aaa70209bcf
     symbol: *a15c5cbaee8
-    line: 209
+    line: 221
   - path: *a0421327e7a
     symbol: *a2ec3675a5b
     line: 227
@@ -31076,12 +31076,12 @@ rejected_candidates:
   families: *abfd1fc8fc7
 - path: *ad37d112f80
   symbol: *a2f4be8d665
-  line: 61
+  line: 53
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *ad37d112f80
   symbol: *a99825c9707
-  line: 136
+  line: 130
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: src/digitalmodel/marine_ops/marine_analysis/catenary/__init__.py
@@ -31203,22 +31203,22 @@ rejected_candidates:
   families: *a4e9ab42df0
 - path: *aaa70209bcf
   symbol: OrcaFlexReader.__init__
-  line: 24
+  line: 26
   reason: *a0957e52299
   families: *acfbf4d8720
 - path: *aaa70209bcf
   symbol: *a2572b10da7
-  line: 34
+  line: 36
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *aaa70209bcf
   symbol: *a5e28649a2c
-  line: 173
+  line: 185
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *aaa70209bcf
   symbol: *a370575074b
-  line: 249
+  line: 264
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: src/digitalmodel/marine_ops/marine_analysis/parsers/__init__.py
@@ -39049,14 +39049,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aaa70209bcf
   symbol: OrcaFlexFileError
-  line: 16
+  line: 18
   families:
   - *a4a6997f7bf
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aaa70209bcf
   symbol: OrcaFlexReader
-  line: 21
+  line: 23
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -40652,14 +40652,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
   symbol: AQWAReaderFixed
-  line: 28
+  line: 20
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
   symbol: AQWAReaderFixed._find_displacement_rao_sections
-  line: 121
+  line: 114
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -56136,7 +56136,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
   symbol: AQWAReaderFixed
-  line: 28
+  line: 20
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -56255,14 +56255,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aaa70209bcf
   symbol: OrcaFlexFileError
-  line: 16
+  line: 18
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aaa70209bcf
   symbol: OrcaFlexReader
-  line: 21
+  line: 23
   families:
   - *ada1ca9f368
   disposition: needs_review
