@@ -304,6 +304,122 @@
     ],
     "verdict_changes": true
   },
+  "bracelet_anode": {
+    "chosen_code": "DNV-RP-F103 (2010)",
+    "codes": [
+      {
+        "anode_capacity": 2000.0,
+        "basis": "DNV-RP-F103 (October 2010)",
+        "code": "DNV-RP-F103 (2010)",
+        "f_cm_field_joint": 0.01375,
+        "f_cm_linepipe": 0.001375,
+        "final_current_demand": 1.453078336790764,
+        "main_cause": null,
+        "mean_current_demand": 1.1417044074784575,
+        "mean_current_density": 0.06,
+        "ratio_to_chosen": 1.0,
+        "tables": "tables: dnv-rp-f103 2010 Table 5-1; dnv-rp-f103 2010 Table A.1; dnv-rp-f103 2010 Table A.2; dnv-rp-b401 2011 Table 10-8; dnv-rp-b401 2011 Table 10-6; dnv-rp-b401 2011 Table 10-6 with Sec. 5.4.1 (design protective potential)",
+        "utilisation_factor": 0.8,
+        "value": 156.27079077361387,
+        "verdict": true
+      },
+      {
+        "anode_capacity": 2000.0,
+        "basis": "DNVGL-RP-F103 (September 2019, amended May 2021)",
+        "code": "DNVGL-RP-F103 (2019, amended 2021)",
+        "f_cm_field_joint": 0.01375,
+        "f_cm_linepipe": 0.001375,
+        "final_current_demand": 1.8163479209884552,
+        "main_cause": "mean current density",
+        "mean_current_demand": 1.427130509348072,
+        "mean_current_density": 0.075,
+        "ratio_to_chosen": 1.25,
+        "tables": "tables: dnv-rp-f103 2019-09 Table 6-2; dnv-rp-f103 2019-09 Table A-1; dnv-rp-f103 2019-09 Table A-2; dnv-rp-f103 2019-09 [6.4.2] (anode utilisation factor); dnv-rp-f103 2019-09 Table 6-3; dnv-rp-f103 2019-09 Table 6-3 with [6.7.11] (design protective potential)",
+        "utilisation_factor": 0.8,
+        "value": 195.33848846701733,
+        "verdict": false
+      }
+    ],
+    "highest": {
+      "code": "DNVGL-RP-F103 (2019, amended 2021)",
+      "value": 195.33848846701733
+    },
+    "inputs": {
+      "bracelet_length_m": 0.5,
+      "bracelet_net_mass_kg": 100.0,
+      "bracelet_thickness_m": 0.05,
+      "design_life_years": 25.0,
+      "field_joint_area_fraction": 0.04,
+      "fluid_temperature_c": 60.0,
+      "length_m": 10000.0,
+      "outer_diameter_m": 0.3239,
+      "provided_net_mass_kg": 180.0,
+      "wall_thickness_m": 0.0159
+    },
+    "lowest": {
+      "code": "DNV-RP-F103 (2010)",
+      "value": 156.27079077361387
+    },
+    "most_onerous_code": "DNVGL-RP-F103 (2019, amended 2021)",
+    "not_comparable": [
+      {
+        "code": "ISO 15589-2 (2004)",
+        "reason": "cathodic_protection.iso_15589_2 holds no coating breakdown table, so it cannot run the same coated pipeline; its anode mass for a given breakdown factor is in the cathodic_protection entry"
+      },
+      {
+        "code": "DNVGL-RP-F103 (July 2016)",
+        "reason": "not on file; normalize_f103_edition maps it to the 2019 print, which carries the same tables"
+      }
+    ],
+    "refusals": {
+      "exposure": "exposure must be one of ['Non-Buried', 'Buried']",
+      "field_joint_area_fraction": "field_joint_area_fraction must be from 0 to below 1"
+    },
+    "spread_ratio": 1.25,
+    "sweep": [
+      {
+        "fluid_temperature_c": 20.0,
+        "most_onerous_code": "DNV-RP-F103 (2010)",
+        "required_kg": {
+          "DNV-RP-F103 (2010)": 130.22565897801155,
+          "DNVGL-RP-F103 (2019, amended 2021)": 130.22565897801155
+        },
+        "spread_ratio": 1.0,
+        "verdict_changes": false
+      },
+      {
+        "fluid_temperature_c": 40.0,
+        "most_onerous_code": "DNVGL-RP-F103 (2019, amended 2021)",
+        "required_kg": {
+          "DNV-RP-F103 (2010)": 130.22565897801155,
+          "DNVGL-RP-F103 (2019, amended 2021)": 156.27079077361387
+        },
+        "spread_ratio": 1.2,
+        "verdict_changes": false
+      },
+      {
+        "fluid_temperature_c": 60.0,
+        "most_onerous_code": "DNVGL-RP-F103 (2019, amended 2021)",
+        "required_kg": {
+          "DNV-RP-F103 (2010)": 156.27079077361387,
+          "DNVGL-RP-F103 (2019, amended 2021)": 195.33848846701733
+        },
+        "spread_ratio": 1.25,
+        "verdict_changes": true
+      },
+      {
+        "fluid_temperature_c": 90.0,
+        "most_onerous_code": "DNVGL-RP-F103 (2019, amended 2021)",
+        "required_kg": {
+          "DNV-RP-F103 (2010)": 182.3159225692162,
+          "DNVGL-RP-F103 (2019, amended 2021)": 260.4513179560231
+        },
+        "spread_ratio": 1.4285714285714282,
+        "verdict_changes": false
+      }
+    ],
+    "verdict_changes": true
+  },
   "codes": [
     {
       "basis": "DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020",

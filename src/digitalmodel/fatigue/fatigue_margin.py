@@ -138,7 +138,10 @@ def fatigue_margin_screen(
         Nominal alternating and mean stress [MPa]. Both are multiplied by
         Kf = 1 + q (Kt - 1).
     ultimate_strength_mpa:
-        Ultimate tensile strength Sut [MPa].
+        Ultimate tensile strength Sut [MPa]. The nominal tensile peak
+        (mean + amplitude) and the Kf-amplified mean must be below Sut, or the
+        screen is refused. The Kt elastic peak is not compared with Sut; it is
+        compared with Sy and only warns of local yielding.
     endurance_limit_mpa:
         Uncorrected rotating-beam endurance limit Se' [MPa]. The corrected
         limit is Se = (product of Marin factors) x Se'.
@@ -196,6 +199,12 @@ def fatigue_margin_screen(
     if sa == 0.0:
         raise ValueError("stress_amplitude_mpa must be > 0 for a fatigue screen")
 
+    # Ultimate-strength checks use nominal or Kf stresses, never the Kt elastic
+    # peak: the nominal tensile peak sigma_m,nom + sigma_a,nom and the
+    # Kf-amplified mean Kf sigma_m,nom must each stay below Sut. The elastic
+    # peak Kt (sigma_a,nom + |sigma_m,nom|) is compared only with Sy, below, and
+    # gives a local-yield warning; it may exceed Sut without refusing the case
+    # (25 MPa, 120 MPa, Kt 3: 435 MPa against Sut 430 MPa).
     if sm_nom + sa_nom >= sut:
         raise ValueError("nominal tensile peak reaches Sut: fatigue life is not established")
     if sm >= sut:
