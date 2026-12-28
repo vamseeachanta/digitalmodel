@@ -64,7 +64,11 @@ def test_notched_peak_warns_of_local_yield_and_keeps_goodman_margin():
         yield_strength_mpa=275, endurance_limit_mpa=172, kt=3, notch_sensitivity=0.6,
     )
     assert result["factor_of_safety"]["goodman"] == pytest.approx(1 / (55 / 172 + 264 / 430))
+    assert result["factor_of_safety"]["goodman"] == pytest.approx(1.070984, abs=1e-6)
+    # The 435 MPa elastic peak exceeds Sut 430 MPa but is checked only against
+    # Sy; the nominal 145 MPa peak and the 264 MPa Kf mean are below Sut.
     assert result["elastic_peak_stress_mpa"] == 435
+    assert result["infinite_life"] and result["life_cycles"] is None
     assert any("local yielding" in warning for warning in result["warnings"])
 
 
