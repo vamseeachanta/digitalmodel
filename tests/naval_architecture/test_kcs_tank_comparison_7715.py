@@ -136,6 +136,29 @@ def rudder():
     return kt.kcs_rudder_sensitivity()
 
 
+def test_workshop_grid_ct_at_all_six_speeds(result, rudder):
+    # Derived 1000 CT from kcs_bow2.dat and kcs_stn2.dat. Columns are the
+    # Case 2.1 speeds. The tank measurements are checked separately above.
+    speeds = [0.108, 0.152, 0.195, 0.227, 0.260, 0.282]
+    bare = {
+        -10: [3.659773369, 3.473059145, 3.459531623, 3.598916445, 3.836207617, 4.238341292],
+        0: [3.772235697, 3.578773097, 3.560701900, 3.697457667, 3.932486103, 4.333302774],
+        10: [3.884698026, 3.684487049, 3.661872178, 3.795998889, 4.028764589, 4.428264255],
+    }
+    with_rudder = {
+        1.3: [3.824941878, 3.628316608, 3.608115990, 3.743639633, 3.977607624, 4.377807072],
+        1.5: [3.833050521, 3.635938687, 3.615410465, 3.750744551, 3.984549396, 4.384653887],
+        2.0: [3.853322129, 3.654993884, 3.633646654, 3.768506846, 4.001903827, 4.401770925],
+    }
+    for series, key, expected in ((result, "stern_shape_cstern", bare),
+                                  (rudder, "rudder_1_plus_k2", with_rudder)):
+        for case in series["cases"]:
+            points = case["points"]
+            assert [p["froude_lpp"] for p in points] == speeds
+            assert [1000 * p["ct_holtrop"] for p in points] == pytest.approx(
+                expected[case[key]], abs=1e-9)
+
+
 def test_rudder_inputs_are_the_sourced_values(rudder):
     assert rudder["rudder_wetted_area_m2"] == 0.1152
     assert [c["rudder_1_plus_k2"] for c in rudder["cases"]] == [1.3, 1.5, 2.0]
