@@ -176,7 +176,7 @@ def test_flexible_example_yaml_module_floats_the_coated_pipe():
         return ((pipe.seawater_density - design.buoyancy_density) * 9.80665 * area
                 - pipe.submerged_weight_per_m)
 
-    # 575 x 9.80665 x 0.218420 = 1231.63 N/m; minus 1007.98 N/m = +223.65 N/m
+    # 575 x 9.80665 x 0.218419 = 1231.63 N/m; minus 1007.98 N/m = +223.65 N/m
     assert design.buoyancy_od == 0.65
     assert design.net_uplift_per_m == pytest.approx(uplift(0.65), rel=1e-12)
     assert design.net_uplift_per_m == pytest.approx(223.65, abs=0.01)
