@@ -22,6 +22,7 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.current_loads import (
@@ -473,3 +474,88 @@ def test_drag_per_metre_accepts_numpy_integer_and_zero_speed():
 def test_drag_per_metre_refuses_non_numeric_speed(speed):
     with pytest.raises(TypeError):
         drag_per_metre(speed, 1.0, 1.0)
+
+
+def test_audit_unknown_case_key():
+    with pytest.raises(ValueError, match="speed"):
+        reference_spread(speed=2)
+    assert reference_spread(surface_speed=2)[4].load.force == pytest.approx(133250)
+
+
+def test_audit_shallow_member_moment():
+    import numpy as np
+
+    # 512.5 times integral of (1-s)(1-s/2000)^(2/7) from 0 to 1.
+    load = member_load(PowerLawProfile(1, np.float32(2000)), 1, 1, 0, 1)
+    assert load.moment_bottom == pytest.approx(256.237797)
+    assert type(load.water_depth) is float
+
+
+def test_audit_step_ratios_match_cd():
+    from digitalmodel.current_loads.codes import evaluate, reference_bases
+
+    bases = reference_bases()
+    bases[6] = replace(bases[6], cd=0.80)
+    rows = [evaluate(bases[i], 1, 2, 100) for i in (4, 5, 0, 6)]
+    for order in (rows, rows[::-1]):
+        assert spread_by_step(order)["profile"] == pytest.approx(
+            {"force": 9 / 7, "moment": 8 / 7})
+    with pytest.raises(ValueError):
+        spread_by_step([rows[0], rows[1], rows[3]])
+    with pytest.raises(ValueError):
+        spread_by_step(rows + [evaluate(bases[0], 1, 3, 100)])
+
+
+@pytest.mark.parametrize("depths", [(0, 50, None), (0, None, 100)])
+def test_audit_missing_tabulated_depth(depths):
+    with pytest.raises(ValueError, match="depth"):
+        TabulatedProfile(depths, (1, 2, 1), 100)
+
+
+def test_audit_member_arithmetic_keeps_float_precision():
+    import numpy as np
+
+    for rho in (np.float16(1025), "1025"):
+        load = member_load(slab_profile(1, 100), 1, 1, s_bottom=np.float16(100), rho=rho)
+        assert load.force == pytest.approx(51250)
+        assert load.moment_bottom == load.moment_seabed == pytest.approx(2562500)
+    check = dnv_cd_reynolds_check(1, np.float16(2))
+    assert check["reynolds"] == pytest.approx(2 / 1.19e-6)
+    assert check["below_range"] is False
+
+
+def test_audit_shear_endpoint():
+    profile = linear_shear_profile(0.81, 20)
+    assert profile.speed(20) == 0
+    assert member_load(profile, 1, 1).force == pytest.approx(512.5 * 0.81**2 * 20 / 3)
+
+
+@pytest.mark.parametrize("empty", [True, False])
+def test_audit_undefined_step_ratios(empty):
+    rows = [] if empty else reference_spread(surface_speed=0)
+    with pytest.raises(ValueError, match="spread"):
+        spread_by_step(rows)
+
+
+@pytest.mark.parametrize("depths", [
+    np.ma.array([0.0, 50.0, 100.0], mask=True),
+    np.ma.array([0.0, 50.0, 100.0], mask=[False, True, False]),
+    [0.0, True, 100.0], [0.0, np.timedelta64(50, "s"), 100.0], [0.0, 50 + 0j, 100.0],
+    [0.0, "50", 100.0], [0.0, np.nan, 100.0],
+])
+def test_audit_r2_tabulated_depths_refuse_masked_and_non_real(depths):
+    with pytest.raises(ValueError, match="depths"):
+        TabulatedProfile(depths, (1.0, 2.0, 1.0), 100.0)
+
+
+def test_audit_r2_tabulated_masked_speed_and_bool_depth():
+    with pytest.raises(ValueError, match="speeds"):
+        TabulatedProfile((0.0, 50.0, 100.0), np.ma.array([1.0, 2.0, 1.0], mask=[0, 1, 0]), 100.0)
+    with pytest.raises(ValueError, match="water_depth"):
+        TabulatedProfile((0.0, 1.0), (1.0, 1.0), True)
+
+
+def test_audit_r2_tabulated_unmasked_and_int32_accepted():
+    profile = TabulatedProfile(np.ma.array(np.array([0, 50, 100], dtype=np.int32)),
+                               np.array([1, 2, 1], dtype=np.int32), np.int32(100))
+    assert profile.depths == (0.0, 50.0, 100.0) and profile.speed(25) == 1.5
