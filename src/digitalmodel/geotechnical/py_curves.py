@@ -21,13 +21,14 @@ from __future__ import annotations
 from bisect import bisect_right
 from dataclasses import dataclass
 import math
+import numbers
 from typing import Any, Mapping, Sequence
 
 from digitalmodel.geotechnical.database_schema import Quantity
 
 
 def _number(value: float, name: str, *, positive: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):  # NumPy scalars too (#5987)
         raise ValueError(f"{name} must be a finite number")
     try:
         value = float(value)
@@ -40,7 +41,7 @@ def _number(value: float, name: str, *, positive: bool = False) -> float:
 
 
 def _signed(value: float, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):  # NumPy scalars too (#5987)
         raise ValueError(f"{name} must be a finite number")
     try:
         value = float(value)

@@ -190,9 +190,8 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) 
     Accepted input: a list or tuple of mappings, each with a non-empty string
     ``case_id`` that is a plain file name (no path separator, not ``.`` or
     ``..``), all ids distinct (compared case-insensitively, as some file
-    systems do). Every case is checked before any file is written, so a
-    refused call writes nothing; a repeated id is refused rather than written
-    over the earlier case.
+    systems do). Check all targets for existing names before writing the
+    batch. Create each file exclusively to protect concurrent writes.
     """
     if not isinstance(cases, (list, tuple)):
         raise AnchorCaseError("cases must be a list of case specs")
@@ -210,11 +209,14 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) 
     documents = [yaml.safe_dump(dict(case), sort_keys=False) for case in cases]
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    paths = []
-    for document, case_id in zip(documents, names):
-        path = directory / f"{case_id}.yml"
-        path.write_text(document, encoding="utf-8")
-        paths.append(path)
+    paths = [directory / f"{name}.yml" for name in names]
+    existing = {entry.name.casefold() for entry in directory.iterdir()}
+    for path in paths:
+        if path.name.casefold() in existing:
+            raise AnchorCaseError(f"{path} already exists")
+    for content, path in zip(documents, paths):
+        with path.open("x", encoding="utf-8") as stream:
+            stream.write(content)
     return paths
 
 
