@@ -9399,6 +9399,8 @@
   "tests/well/tubulars/test_edition_labels.py": "energy-production",
   "tests/well/tubulars/test_sucker_rod.py": "energy-production",
   "tests/well/tubulars/test_tubing_design.py": "energy-production",
+  "tests/well/wellpath/__init__.py": "energy-production",
+  "tests/well/wellpath/test_minimum_curvature_survey_767.py": "energy-production",
   "tests/well_access/test_demand_by_pressure_class.py": "marine-operations",
   "tests/well_access/test_demand_projection.py": "marine-operations",
   "tests/well_access/test_router_inputs_7860.py": "marine-operations",
