@@ -1,0 +1,1 @@
+- The legacy `plateBucklingCal_G`, `_H`, `_J` and `_K` scripts read their own column's yield strength, Young's modulus and Poisson's ratio, and `_H` its own buckling factor `k4_H`, instead of column I's. The stored columns share one material and `k4_H` equals `k4_I`, so stored results do not change (#7844).
