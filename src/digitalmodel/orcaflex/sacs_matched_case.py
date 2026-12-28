@@ -44,6 +44,7 @@ TOL_POSITION_M = 1.0e-3  # converter writes 5 decimals; sacinp joints have 2
 TOL_LENGTH_M = 1.0e-4
 TOL_REL = 1.0e-6  # masses, section properties
 TOL_MASS_ROUNDING_T = 1.0e-6  # buoy masses are written to 8 decimals
+TOL_DIAMETER_ROUNDING_M = 5.0e-7  # pipe-mode OD and ID are written to 6 decimals
 
 PASSED, FAILED, UNSUPPORTED = "passed", "failed", "unsupported"
 STATUSES = (PASSED, FAILED, UNSUPPORTED)
@@ -382,6 +383,7 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
     add(Check("bounding box (m)", str([lo, hi]), actual_box, f"<= {TOL_POSITION_M} m", _status(bbox_ok)))
 
     # section properties ---------------------------------------------------------
+    mass_rel = TOL_REL  # widened only by the written diameters of pipe-mode WF groups
     for gid, g in model.groups.items():
         lt = types.get(gid)
         if lt is None:
@@ -389,6 +391,9 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
             continue
         if g.named_section is not None and lt.get("Category") == "General":
             _general_wf_checks(gid, g, lt, add)
+            continue
+        if g.named_section is not None:
+            mass_rel = max(mass_rel, _pipe_wf_checks(gid, g, lt, add))
             continue
         # The pinned converter rounds isotropic Poisson ratios to four decimals.
         expected = (g.od_m, g.od_m - 2 * g.wt_m, g.density_t_m3, g.young_kpa)
@@ -413,7 +418,8 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
     sw = model.self_weight()
     line_mass = converted_line_mass_t({"Lines": lines.values(), "LineTypes": types.values()})
     add(Check("member mass vs converted line mass (t)", round(sw["member_mass_t"], 4), round(line_mass, 4),
-              f"rel {TOL_REL}", _status(_close(line_mass, sw["member_mass_t"]))))
+              f"rel {mass_rel:.3g}", _status(_close(line_mass, sw["member_mass_t"], rel=mass_rel)),
+              "" if mass_rel == TOL_REL else "includes the pipe-mode OD and ID rounding of WF groups"))
     plate_buoys = {n: b for n, b in buoys.items() if n.startswith("PLATE_")}
     plate_masses = {n: _positive(b.get("Mass")) for n, b in plate_buoys.items()}
     plate_mass = sum(plate_masses.values())
@@ -455,6 +461,39 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
     # applied loads ----------------------------------------------------------------
     _load_checks(model, buoys, plate_buoys, place, add)
     return checks
+
+
+def _pipe_wf_checks(gid: str, g, lt: dict, add) -> float:
+    """A SECT WF group converted to an equivalent homogeneous pipe (#6154).
+
+    The pinned converter keeps the area A and the inertia I = sqrt(Iy Iz):
+    OD^2 - ID^2 = 4 A / pi and (OD^2 + ID^2) / 16 = I / A, and writes OD and
+    ID to six decimals (wf_local README, "Sections by hand"). OD and ID are
+    compared within half a final digit; area and mass may then differ from
+    the section by pi / 2 (OD + ID) x half a digit, relative to A. Returns
+    that relative bound for the member-mass check.
+    """
+    s = g.section
+    inertia = math.sqrt(s["Iy"] * s["Iz"])
+    total, diff = 16.0 * inertia / s["A"], 4.0 * s["A"] / math.pi
+    exp_od, exp_id = math.sqrt((total + diff) / 2.0), math.sqrt((total - diff) / 2.0)
+    actual = tuple(_positive(lt.get(k)) for k in ("OD", "ID", "MaterialDensity", "E"))
+    nu = g.young_kpa / (2 * g.shear_kpa) - 1
+    actual_nu = _real(lt.get("PoissonRatio"))
+    area = _pipe_area(lt)
+    ok = (math.isfinite(area)
+          and _within(actual[0], exp_od, TOL_DIAMETER_ROUNDING_M)
+          and _within(actual[1], exp_id, TOL_DIAMETER_ROUNDING_M)
+          and _close(actual[2], g.density_t_m3) and _close(actual[3], g.young_kpa)
+          and actual_nu is not None and _within(actual_nu, nu, 5e-5))
+    add(Check(f"GRUP {gid} equivalent pipe OD, ID (A, sqrt(Iy Iz)), density, E, Poisson ratio",
+              str((round(exp_od, 9), round(exp_id, 9), g.density_t_m3, g.young_kpa, nu)),
+              str((*actual, actual_nu)), f"OD, ID abs {TOL_DIAMETER_ROUNDING_M} m; rel {TOL_REL}; nu abs 5e-5",
+              _status(ok), "wide flange as the annulus of equal A and sqrt(Iy Iz)"))
+    rel = max(TOL_REL, math.pi / 2.0 * (exp_od + exp_id) * TOL_DIAMETER_ROUNDING_M / s["A"])
+    add(Check(f"GRUP {gid} area (m2)", round(s["A"], 8), round(area, 8), f"rel {rel:.3g}",
+              _status(_close(area, s["A"], rel=rel)), "OD and ID rounding to six decimals"))
+    return rel
 
 
 def _general_wf_checks(gid: str, g, lt: dict, add) -> None:
