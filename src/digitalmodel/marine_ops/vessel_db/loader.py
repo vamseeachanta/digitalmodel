@@ -334,8 +334,8 @@ def load_crane_curves(base: Optional[Path] = None) -> dict[str, Any]:
     """Build ``CraneCurve`` objects for installation vessels that publish SWL.
 
     Returns a dict ``{vessel_name: CraneCurve}``. Curves come from discrete
-    published anchor points; where only a single (or no) radius is published the
-    curve is a single point and ``capacity_at_radius`` returns the headline SWL.
+    published anchor points. One published radius establishes only that point.
+    A zero-radius placeholder represents a headline SWL with no published radius.
     Vessels with no usable SWL are omitted.
     """
     from digitalmodel.marine_ops.installation.models import CraneCurve
