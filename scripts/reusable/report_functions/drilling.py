@@ -50,6 +50,8 @@ UNITS = {
     "spm": "1/min",
     "V_trip": "ft/min",
     "K_c": "fraction",
+    "a_w": "ft/s",
+    "t_ramp": "s",
 }
 
 
@@ -189,9 +191,13 @@ def rig_calcs_case(D_h, D_p, D_pi, TD, liner, stroke, pump_eff, spm):
     }
 
 
-def swab_surge_case(D_h, D_p, D_pi, MW, TD, PV, YP, V_trip, K_c, dMW_ob, FG):
+def swab_surge_case(
+    D_h, D_p, D_pi, MW, TD, PV, YP, V_trip, K_c, dMW_ob, FG, a_w, t_ramp,
+):
     """Closed- and open-pipe swab and surge at one trip speed, the safe trip
-    speeds in the window from pore MW - dMW_ob to FG, and the F7 probe.
+    speeds in the window from pore MW - dMW_ob to FG, the F7 probe and the
+    H11 Joukowsky transients of the closed string (stop, ramped stop and
+    reversal from V_trip, wave speed a_w over the TD column).
 
     One gauge pipe-in-hole section; the friction length is TD, as in H8.
     """
@@ -210,6 +216,7 @@ def swab_surge_case(D_h, D_p, D_pi, MW, TD, PV, YP, V_trip, K_c, dMW_ob, FG):
         refusal = f"TypeError: {exc}"
     else:
         raise ValueError("Expected refusal of a boolean trip speed (F7)")
+    acoustic = dict(wave_speed_ft_s=a_w, column_length_ft=TD)
     return {
         "ss_displacement_factor": closed.displacement_factor(),
         "ss_effective_velocity_ft_min": at_speed.effective_velocity_ft_min,
@@ -222,6 +229,10 @@ def swab_surge_case(D_h, D_p, D_pi, MW, TD, PV, YP, V_trip, K_c, dMW_ob, FG):
         "ss_swab_limit_ft_min": limit.swab_limited_ft_min,
         "ss_surge_limit_ft_min": limit.surge_limited_ft_min,
         "ss_governing_limit_ft_min": limit.governing_ft_min,
+        "ss_transient_stop_psi": closed.transient_pressure(V_trip, 0.0, **acoustic),
+        "ss_transient_ramp_psi": closed.transient_pressure(
+            V_trip, 0.0, **acoustic, ramp_time_s=t_ramp),
+        "ss_transient_reversal_psi": closed.transient_pressure(V_trip, -V_trip, **acoustic),
         "f7_transient_bool_refusal": refusal,
     }
 
@@ -238,6 +249,9 @@ SWAB_SURGE_UNITS = {
     "ss_swab_limit_ft_min": "ft/min",
     "ss_surge_limit_ft_min": "ft/min",
     "ss_governing_limit_ft_min": "ft/min",
+    "ss_transient_stop_psi": "psi",
+    "ss_transient_ramp_psi": "psi",
+    "ss_transient_reversal_psi": "psi",
     "f7_transient_bool_refusal": "exception",
 }
 
