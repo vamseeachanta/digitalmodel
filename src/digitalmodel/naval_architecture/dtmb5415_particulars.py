@@ -9,7 +9,8 @@ field, in ``tests/fixtures/test_vectors/marine/dtmb5415_particulars.yaml``.
 
 What this module does not establish:
 
-* towing-tank resistance (CT against Fn) for DTMB 5415;
+* primary towing-tank readback (see dtmb5415_tank_comparison for the
+  provisional INSEAN 2340 comparison using a secondary transcription);
 * the Holtrop-Mennen inputs the page does not state: waterplane coefficient
   CWP, sonar-dome (bulb) transverse area ABT and its centre height hB,
   immersed transom area AT, and the stern-shape coefficient Cstern
@@ -46,7 +47,7 @@ _HOLTROP_GAPS = {
     "hb_m": "centre height of ABT above the keel: not stated",
     "at_m2": "immersed transom area at rest: not stated",
     "cstern": "stern-shape coefficient: a judgement of section shape, not stated",
-    "tank_ct": "towing-tank CT against Fn: not held in the repository",
+    "tank_ct": "primary readback not established, only a secondary INSEAN series",
 }
 
 
@@ -107,6 +108,20 @@ def holtrop_input_gaps() -> Dict[str, str]:
     return dict(_HOLTROP_GAPS)
 
 
+def integrated_results() -> Dict:
+    """INSEAN model geometry and scaled areas from the IGES reference run."""
+    path = _fixture_path().with_name(_HULL_FIXTURE)
+    return yaml.safe_load(path.read_text(encoding="utf-8"))["integration"]
+
+
+def tank_records() -> tuple[Dict, List[Dict]]:
+    """Source manifest and selected INSEAN 2340 runs, including repeats."""
+    directory = _fixture_path().with_name("dtmb5415")
+    sources = yaml.safe_load((directory / "sources.yml").read_text(encoding="utf-8"))
+    runs = yaml.safe_load((directory / "runs.yml").read_text(encoding="utf-8"))
+    return sources, runs
+
+
 def integrated_hull_inputs(condition_id: str = "full_scale") -> Dict:
     """CWP, ABT, hB and AT integrated from the SIMMAN 2008 hull IGES.
 
@@ -121,10 +136,8 @@ def integrated_hull_inputs(condition_id: str = "full_scale") -> Dict:
             f"{condition_id!r}: the integration is held at the INSEAN draft only; "
             "one of ['full_scale', 'insean_pmm_bare']"
         )
-    doc = yaml.safe_load(
-        _fixture_path().with_name(_HULL_FIXTURE).read_text(encoding="utf-8")
-    )
-    res = doc["integration"]["results"]
+    integration = integrated_results()
+    res = integration["results"]
     key = "full_scale" if condition_id == "full_scale" else "value"
     return {
         "cwp": res["cwp_on_stated_lwl_bwl"]["value"],
@@ -132,5 +145,5 @@ def integrated_hull_inputs(condition_id: str = "full_scale") -> Dict:
         "hb_m": None,
         "at_m2": res["at_m2"][key],
         "provenance": "integrated",
-        "iges_sha256": doc["integration"]["iges_sha256"],
+        "iges_sha256": integration["iges_sha256"],
     }

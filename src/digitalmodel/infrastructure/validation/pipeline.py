@@ -33,7 +33,12 @@ def _dtype_identity(dtype: Any) -> Any:
     one identity (#2313). Other dtypes keep ``str()`` so their digests do not move.
     """
     if isinstance(dtype, pd.CategoricalDtype):
-        return {"__category__": dtype.categories, "ordered": bool(dtype.ordered)}
+        categories = dtype.categories
+        identity = {"__category__": categories, "ordered": bool(dtype.ordered)}
+        if categories is not None and categories.dtype == object:
+            # JSON's fallback text alone cannot distinguish a Decimal or Fraction from a string.
+            identity["scalar_types"] = [(type(x).__module__, type(x).__qualname__) for x in categories]
+        return identity
     return str(dtype)
 
 
