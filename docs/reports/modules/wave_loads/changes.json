@@ -8,5 +8,10 @@
     "change": "Compare coefficient rules on the same 1/7 profile. Reject breaking waves and invalid integration counts. Split quadrature at current profile knots.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Resolve the surface wave load in deep water. Check peak shear and moment with eight points per panel.",
+    "date": "2026-12-27",
+    "revision": "C"
   }
 ]

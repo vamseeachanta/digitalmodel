@@ -37,6 +37,34 @@ def test_profile_kinks():
     assert morison_member_load(wave, 1, 1, 0, current=profile).base_shear == pytest.approx(expected, rel=1e-5)
 
 
+@pytest.mark.parametrize("period, start, end, speed, shear, moment", [
+    (7, 900, 950, .40, 90296.371276, 53984860.024257),
+    (5, 600, 625, .45, 77087.747758, 56858343.751931),
+])
+def test_deep_water_surface_load_at_minimum_resolution(period, start, end, speed, shear, moment):
+    # Independent reference: integrate U², 2Uu, u² and omega*u by adaptive
+    # quadrature, with and without the lever (1000 - s). The Airy velocity
+    # amplitude is omega*cosh(k*(1000-s))/sinh(1000*k) for a 1 m amplitude.
+    # Solve d/dtheta of A+B*cos+C*cos²+D*sin = 0
+    # in the first quadrant separately for force and moment.
+    wave = AiryWave(2, period, 1000, "none")
+    profile = TabulatedProfile((0, start, end, 1000), (speed, speed, 0, 0), 1000)
+    load = morison_member_load(wave, 1, 1.05, 1.2, current=profile,
+                               n_z=np.int32(8), n_phase=np.int32(8))
+    assert load.base_shear == pytest.approx(shear, rel=1e-8)
+    assert load.overturning_moment == pytest.approx(moment, rel=1e-8)
+
+
+@pytest.mark.parametrize("name", ["wave", "current"])
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.ma.masked, np.nan, np.timedelta64(8, "s"),
+                                 np.datetime64("NaT"), 1j, "invalid"])
+def test_member_requires_wave_and_profile_objects(name, bad):
+    args = dict(wave=AiryWave(2, 7, 1000), diameter=1, cd=1, cm=1)
+    args[name] = bad
+    with pytest.raises(ValueError, match=name):
+        morison_member_load(**args)
+
+
 def test_detuned_water_peak():
     cfg = dict(dynamic.DEFAULT, periods_s=[16.16], damping_ratios=[.01], mass_kg=1e7)
     row = next(r for r in dynamic.study(cfg) if r["case"] == "wave_current")
