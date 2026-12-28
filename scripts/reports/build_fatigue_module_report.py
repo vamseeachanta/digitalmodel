@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="6a3b62e635e6a234e45dab690394ddc52cde23b5",
+    reviewed_revision="f155c58490b63d4140d6fa87c31b12c1a2473825",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -99,6 +99,12 @@ SPEC = kit.ReportSpec(
               "the spectral checks from audit 035. Static spectra give zero "
               "cyclic range. Each mode needs a damping ratio and any supplied "
               "participation factors must be finite and real. "
+              "The worked results are unchanged."},
+             {"revision": "P", "date": "2026-12-28", "change":
+              "Reviewed source revision f155c58490 retains revision O and adds "
+              "the shared in-plane Findley search for stress histories (#5433 D7). "
+              "CriticalPlaneAnalysis checks the history and uses the shear range "
+              "and maximum normal stress on each plane. "
               "The worked results are unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
