@@ -57,13 +57,21 @@ OrcaFlexLoader.add_constructor('tag:yaml.org,2002:null', _construct_native_null)
 
 
 class _ConversionLoader(OrcaFlexLoader):
-    """Read native mappings only when every IncludeFile can be represented."""
+    """Load only native mappings with unique, nonblank text keys."""
 
     def flatten_mapping(self, node: yaml.MappingNode) -> None:
-        """Refuse repeated directives before a dict can discard an earlier one."""
+        """Check the expanded YAML mapping before dict construction loses order."""
         super().flatten_mapping(node)
-        if sum(key.value in ("IncludeFile", "includefile") for key, _ in node.value) > 1:
-            raise ValueError("Repeated IncludeFile directives in one mapping cannot be converted")
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node)
+            if not isinstance(key, str) or not key.strip():
+                raise ValueError("OrcaFlex mapping keys must be nonblank text")
+            if key == "includefile":
+                key = "IncludeFile"
+            if key in seen:
+                raise ValueError(f"Repeated {key} in one mapping cannot be converted")
+            seen.add(key)
 
 
 class OrcaFlexDumper(NoAliasSafeDumper):

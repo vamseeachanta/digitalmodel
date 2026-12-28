@@ -21,22 +21,38 @@ from typing import Any, Callable, Dict, List
 ListRule = Callable[[List[Any], List[Any]], List[Any]]
 
 
-def _merge(base: Dict[str, Any], override: Dict[str, Any], lists: ListRule) -> Dict[str, Any]:
+def _merge(
+    base: Dict[str, Any], override: Dict[str, Any], variation_lists: ListRule | None
+) -> Dict[str, Any]:
+    """Merge text-keyed mappings, with a named-object rule only for variations."""
+    if variation_lists is None and not base.keys().isdisjoint(override):
+        # A repeated property can belong to different objects even when the
+        # selectors differ (e.g. SelectedWave and SelectedWaveIndex).
+        for key in chain(base, override):
+            if isinstance(key, str) and (key == "New" or key.startswith("Selected")):
+                raise ValueError(f"Cannot preserve {key} order across overlapping assignments")
+
     result = dict(base)
     for key, value in override.items():
         held = result.get(key)
         if isinstance(held, dict) and isinstance(value, dict):
-            result[key] = _merge(held, value, lists)
-        elif isinstance(held, list) and isinstance(value, list):
-            result[key] = lists(held, value)
+            result[key] = _merge(held, value, variation_lists)
+        elif variation_lists is not None and isinstance(held, list) and isinstance(value, list):
+            result[key] = variation_lists(held, value)
         else:
+            if variation_lists is None:
+                # A replacement belongs at the position of its last assignment.
+                result.pop(key, None)
             result[key] = value
     return result
 
 
 def merge_native(base: Dict[str, Any], update: Dict[str, Any]) -> Dict[str, Any]:
-    """Apply a native YAML mapping in file order, without coercing its cells."""
-    return _merge(base, update, lambda held, new: new)
+    """Combine text-keyed native mappings without coercing their cells.
+
+    Refuse overlapping keys in a mapping with creation or selection commands.
+    """
+    return _merge(base, update, None)
 
 
 def merge_include(base: Dict[str, Any], include: Dict[str, Any]) -> Dict[str, Any]:

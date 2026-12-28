@@ -100,6 +100,62 @@ def test_repeated_includes_preserve_previous_output(paths, target, nested, capsy
         ModularToSingleConverter().merge_to_dict(master)
 
 
+@pytest.mark.parametrize("target", ["single", "spec"])
+@pytest.mark.parametrize("source,fragment,key", [
+    pytest.param(
+        "Environment: {WaterDepth: 100, IncludeFile: inc.yml, WaterDepth: 200}",
+        "WaterDepth: 50", "WaterDepth", id="depth",
+    ),
+    pytest.param(
+        "LineTypes: {IncludeFile: inc.yml, New: B, B: {OD: 0.45}}",
+        "New: A\nA: {OD: 0.30}", "New", id="create",
+    ),
+    pytest.param(
+        "Environment: {WaveTrains: [Wave1, Wave2], IncludeFile: inc.yml, "
+        "SelectedWave: Wave1, WaveDirection: 180}",
+        "SelectedWave: Wave2\nWaveDirection: 100", "SelectedWave", id="waves",
+    ),
+    pytest.param(
+        "Environment: {SelectedWave: Wave1, WaveDirection: 180, IncludeFile: inc.yml}",
+        "Environment: {SelectedWave: Wave2, WaveDirection: 100}",
+        "SelectedWave", id="wrapped-last",
+    ),
+    pytest.param(
+        "IncludeFile: inc.yml\nEnvironment: {SelectedWaveIndex: 1, WaveDirection: 180}",
+        "Environment: {SelectedWave: Wave2, WaveDirection: 100}",
+        "SelectedWave", id="select-by-index",
+    ),
+    pytest.param(
+        "Environment: {IncludeFile: inc.yml}",
+        "<<: {WaterDepth: 50}\nWaterDepth: 200", "WaterDepth", id="yaml-merge",
+    ),
+])
+def test_ambiguous_assignments_preserve_output(paths, target, source, fragment, key, capsys):
+    """Orcina's ordered commands cannot be collapsed into one dictionary."""
+    master, output = paths
+    master.write_text(source)
+    (master.parent / "inc.yml").write_text(fragment)
+    previous = output.read_bytes()
+
+    assert main(["auto", str(master), "--to", target, "-o", str(output)]) == 1
+    assert output.read_bytes() == previous
+    assert key in capsys.readouterr().out
+    with pytest.raises(ValueError, match=key):
+        ModularToSingleConverter().merge_to_dict(master)
+
+
+@pytest.mark.parametrize("include_last", [False, True])
+def test_depth_override_keeps_last_assignment_position(paths, include_last):
+    master, output = paths
+    (master.parent / "inc.yml").write_text("RefCurrentSpeed: 2\nWaterDepth: 50")
+    entries = ["  IncludeFile: inc.yml", "  Density: 1.025\n  WaterDepth: 200"]
+    master.write_text("Environment:\n" + "\n".join(reversed(entries) if include_last else entries))
+
+    assert main(["auto", str(master), "--to", "single", "-o", str(output)]) == 0
+    env = yaml.safe_load(output.read_text())["Environment"]
+    assert list(env.items())[-1] == ("WaterDepth", 50 if include_last else 200)
+
+
 @pytest.mark.parametrize("include_last", [False, True])
 def test_native_object_sequences_replace_in_order(paths, include_last):
     """Orcina, Text data files, Examples of setting data, object lists."""

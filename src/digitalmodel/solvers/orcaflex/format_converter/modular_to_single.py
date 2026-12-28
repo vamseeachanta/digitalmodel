@@ -135,18 +135,23 @@ class ModularToSingleConverter:
           includes in the section's context), while a top-level
           ``includefile`` key merges at the top level. Within each mapping
           native sequence assignments replace the earlier sequence in full.
+          Overlapping assignments with New or Selected* fail before writing.
         """
         active = {master.resolve()}
 
         def resolve(node, source, section=None):
+            """Expand a loaded YAML node relative to its file and optional section name."""
             if isinstance(node, list):
                 return [resolve(item, source) for item in node]
             if not isinstance(node, dict):
                 return node
+            # The loader allows at most one include. Keep the assignments on
+            # each side together so a merge sees the entire selection context.
             result = {}
+            local = {}
             for key, value in node.items():
                 if key not in ("includefile", "IncludeFile"):
-                    result = merge_native(result, {key: resolve(value, source, key)})
+                    local[key] = resolve(value, source, key)
                     continue
                 if not isinstance(value, str) or not value.strip():
                     warnings.append(f"Invalid include in {source.name}")
@@ -169,16 +174,21 @@ class ModularToSingleConverter:
                 if set(data) == {section} and isinstance(data[section], dict):
                     data = data[section]
                 active.add(path)
-                result = merge_native(result, resolve(data, path, section))
+                result = merge_native(local, resolve(data, path, section))
+                local = {}
                 active.remove(path)
-            return result
+            return merge_native(result, local)
 
         merged = {}
         for entry in master_data if isinstance(master_data, list) else [master_data]:
             if not isinstance(entry, dict) or not entry:
                 warnings.append("Expected a nonempty mapping in the master")
                 continue
-            merged = merge_include(merged, resolve(entry, master))
+            try:
+                merged = merge_include(merged, resolve(entry, master))
+            except ValueError as exc:
+                warnings.append(str(exc))
+                return {}
         if not merged:
             warnings.append("Master contains no model sections")
         return merged
