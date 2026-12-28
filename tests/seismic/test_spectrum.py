@@ -151,6 +151,16 @@ def test_housner_resonance_between_initial_periods():
     assert si == pytest.approx(0.05343262, rel=0.001)
 
 
+def test_housner_resonance_missed_by_first_midpoint():
+    # At 7.76 Hz the 0.125 s midpoint misses the peak near 0.128 s.
+    # Independent uniform PSV integrals at 0.000125 and 0.0000625 s
+    # spacing give 0.074896362 and 0.074896130 m respectively.
+    t = np.arange(1201) * 0.005
+    ag = np.sin(2 * np.pi * 7.76 * t)
+    si = housner_spectrum_intensity(t, ag, damping_ratio=0.005)
+    assert si == pytest.approx(0.074896130, rel=0.001)
+
+
 def test_undamped_velocity_pulse_gives_two_point_four_times_dv():
     t, ag = _pulse(0.5)
     si = housner_spectrum_intensity(t, ag, damping_ratio=0.0)

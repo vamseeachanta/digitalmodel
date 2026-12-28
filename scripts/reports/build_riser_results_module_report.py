@@ -35,6 +35,7 @@ CHANGES = [{
     ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in MODULES] + [
+    "src/digitalmodel/common/validate.py",
     "src/digitalmodel/structural/rainflow_cycles.py",
     "docs/domains/risers/results-exchange/README.md",
     "docs/domains/risers/results-exchange/basis-v1.md",
@@ -261,7 +262,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Strength: the governing equivalent stress at each station is the larger of the static value and the dynamic maximum. Utilisation u = σ<sub>eq</sub> / σ<sub>a</sub> with σ<sub>a</sub> = C<sub>f</sub> × (2/3) × SMYS, the legacy WSD form labelled in the repository strategy for API RP 2RD [S, B]. The peak station is labelled hang-off at 0 m, touchdown inside the swept touchdown range, and span otherwise. Units are converted by SI prefix (kPa × 0.001 = MPa) [S].</p>
 <p>Fatigue: each touchdown and hang-off history at each fibre is rainflow counted with <code>structural/rainflow_cycles</code> into a range histogram. Annual damage D = Σ n<sub>i</sub> (SCF × S<sub>i</sub>)<sup>m</sup> / a × (8760 × 3600 / T) × p, with a = 2 × 10⁶ × 80<sup>m</sup>, m = 3, T the recorded duration and p the annual occurrence. The governing damage is the largest station damage; its reciprocal is reported as a benchmark life, not a service life [S, F].</p>
-<p><code>validate_document</code> checks envelope ordering, each stress-to-allowable ratio, the peak value and station, the named FAT80 slope and intercept, each hot spot’s annual cycle count and damage from its histogram, and reciprocal life [S]. For touchdown it checks station membership and utilisation at that station. The dynamic station must lie within the recorded touchdown bounds. Both bounds are 20 m here, where utilisation is 180 / 360 = 0.500000. Reporting 30 m with zero utilisation fails validation [T].</p>
+<p><code>validate_document</code> checks envelope ordering, each stress-to-allowable ratio, the peak value and station, the named FAT80 slope and intercept, each hot spot’s annual cycle count and damage from its histogram, and reciprocal life [S]. It ignores surrounding whitespace when matching the FAT80 name. For touchdown it checks station membership and utilisation at that station. The dynamic station must lie within the recorded touchdown bounds. Both bounds are 20 m here, where utilisation is 180 / 360 = 0.500000. Reporting 30 m with zero utilisation fails validation [T].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public module-level names of the package; <code>__all__</code> exports <code>read_document</code> and <code>validate_document</code>.</p>
 <h2 id="s5">5. Worked example</h2>

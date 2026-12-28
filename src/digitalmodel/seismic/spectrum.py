@@ -189,9 +189,9 @@ def housner_spectrum_intensity(
 ) -> float:
     """Housner spectrum intensity SI (m) of one record (module docstring).
 
-    Starting from HOUSNER_PERIODS_S, bisect trapezoids until the change in
-    area is within 0.1%. The record must satisfy integrate_sdof and a
-    time step of at most 0.01 s (T/10 at the shortest period, 0.1 s).
+    Bisect each initial period interval at least twice. Accept a panel
+    when bisection changes its area by at most 0.1%. The record must have
+    at least two samples and a time step of at most 0.01 s (T/10 at 0.1 s).
 
     Args:
         time_s: Finite, uniform, increasing sample times (s); real numbers
@@ -217,14 +217,14 @@ def housner_spectrum_intensity(
     left, right = HOUSNER_PERIODS_S[:-1], HOUSNER_PERIODS_S[1:]
     low, high = values[:-1], values[1:]
     total = 0.0
-    # Compare each panel separately so errors on either side of a narrow
-    # resonance cannot cancel. Reuse both endpoints on subdivision.
-    for _ in range(12):
+    # A single midpoint can miss an off-centre resonance. Always test
+    # the two halves separately, reusing the midpoint as their endpoint.
+    for depth in range(12):
         mid = (left + right) / 2
         centre = psv(mid)
         coarse = (right - left) * (low + high) / 2
         fine = coarse / 2 + (right - left) * centre / 2
-        refine = np.abs(fine - coarse) > 0.001 * fine
+        refine = (depth == 0) | (np.abs(fine - coarse) > 0.001 * fine)
         total += float(np.sum(fine[~refine]))
         if not np.any(refine):
             return total

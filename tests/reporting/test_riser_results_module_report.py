@@ -9,6 +9,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -110,6 +111,32 @@ def test_named_fat80_rejects_recalculated_curve(slope, intercept):
     fatigue["life_years"] = 1 / fatigue["damage_per_year"]
     with pytest.raises(ValueError, match="FAT80"):
         validate_document(fatigue, "fatigue")
+
+
+@pytest.mark.parametrize("padding", [" ", "\t", "\u00a0"])
+def test_padded_fat80_rejects_doubled_life_after_json_round_trip(tmp_path, padding):
+    from digitalmodel.riser_results import read_document, validate_document
+
+    fatigue = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["dynamic_fatigue"]
+    fatigue["sn_curve"]["name"] += padding
+    fatigue["sn_curve"]["log_a"] = math.log10(2 * INTERCEPT)
+    for hot in fatigue["hot_spots"]:
+        hot["damage_per_year"] /= 2
+    fatigue["damage_per_year"] /= 2
+    fatigue["life_years"] *= 2
+    path = tmp_path / "fatigue.json"
+    path.write_text(json.dumps(fatigue), encoding="utf-8")
+    with pytest.raises(ValueError, match="FAT80"):
+        validate_document(read_document(path), "fatigue")
+
+
+def test_padded_fat80_accepts_matching_numpy_integer_slope():
+    from digitalmodel.riser_results import validate_document
+
+    fatigue = builder().calculate()["dynamic_fatigue"]
+    curve = fatigue["sn_curve"]
+    curve.update(name=f" {curve['name']} ", m=np.int32(3))
+    validate_document(fatigue, "fatigue")
 
 
 def test_fatigue_coverage_is_one_evaluated_sea():

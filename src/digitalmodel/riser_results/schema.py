@@ -11,6 +11,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.validate import finite, positive
+
 Document = dict[str, Any]
 
 # Public FAT80 comparison, https://strathprints.strath.ac.uk/52862/ §3.2.1, Fig. 16.
@@ -174,6 +176,12 @@ def _strength(doc: Document) -> None:
 
 
 def _fatigue(doc: Document) -> None:
+    """Check a single-sea fatigue document with both hot-spot regions.
+
+    S-N curves require nonblank name and source, a finite real log10(a)
+    and positive finite slope, intercept and thickness factor. Surrounding
+    whitespace does not distinguish a curve from the FAT80 benchmark.
+    """
     _keys(doc, ("sea_state", "hot_spots", "sn_curve", "damage_per_year", "life_years",
                 "duration_s", "annual_hours_basis"), "fatigue")
     sea = doc["sea_state"]
@@ -194,21 +202,15 @@ def _fatigue(doc: Document) -> None:
     year_multiplier = number(annual_hours * 3600 / duration * occurrence, "annual multiplier", 0)
     curve = doc["sn_curve"]
     _keys(curve, ("name", "source", "m", "log_a", "thickness_correction"), "sn_curve")
-    text(curve["name"], "sn_curve.name")
+    curve_name = text(curve["name"], "sn_curve.name").strip()
     text(curve["source"], "sn_curve.source")
-    slope = number(curve["m"], "slope", 0)
-    if slope == 0:
-        raise ValueError("slope: must be positive")
-    intercept = number(10 ** number(curve["log_a"], "log_a"), "S-N intercept", 0)
-    if intercept == 0:
-        raise ValueError("S-N intercept: must be positive")
-    if curve["name"] == FAT80_NAME and (
+    slope = positive("slope", curve["m"])
+    intercept = positive("S-N intercept", 10 ** finite("log_a", curve["log_a"]))
+    if curve_name == FAT80_NAME and (
         slope != FAT80_SLOPE or not math.isclose(intercept, FAT80_INTERCEPT)
     ):
         raise ValueError("FAT80: inconsistent slope or intercept")
-    thickness = number(curve["thickness_correction"], "thickness correction", 0)
-    if thickness == 0:
-        raise ValueError("thickness correction: must be positive")
+    thickness = positive("thickness correction", curve["thickness_correction"])
     hot_spots = doc["hot_spots"]
     if not isinstance(hot_spots, list) or not hot_spots:
         raise ValueError("hot_spots: expected nonempty array")

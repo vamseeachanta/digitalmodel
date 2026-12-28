@@ -57,7 +57,7 @@ INVENTORY = {
     "elastic_response_spectrum": ("Time [s]; acceleration [m/s²]; periods [s]; damping ratio [-].", "ResponseSpectrum; refuses dt above T/10."),
     "IntensityMeasures": ("-", "PGA [m/s²], Arias intensity [m/s], CAV [m/s], D5-95 [s]."),
     "intensity_measures": ("Time [s]; acceleration [m/s²]; gravity [m/s²].", "IntensityMeasures from the unfiltered record."),
-    "housner_spectrum_intensity": ("Time [s]; acceleration [m/s²]; damping ratio [-].", "Housner SI [m], PSV integrated over 0.1 s to 2.5 s. Halve each period interval until its area changes by at most 0.1%. Refuse after 12 unsuccessful refinements."),
+    "housner_spectrum_intensity": ("Time [s]; acceleration [m/s²]; damping ratio [-].", "Housner SI [m], PSV integrated over 0.1 s to 2.5 s. Bisect every initial interval twice to sample both quarter points. Continue bisecting where the local area changes by more than 0.1%. Refuse if still unconverged after 12 bisections per path."),
     "DesignSpectrum": ("-", "Period [s], Sa [g], T0, TS, TL [s]."),
     "asce7_design_spectrum": ("Periods [s]; SDS [g]; SD1 [g]; TL [s].", "ASCE 7 two-period design spectrum."),
     "Ec8Spectrum": ("-", "Period [s], Se [g], S, TB, TC, TD [s], eta."),
