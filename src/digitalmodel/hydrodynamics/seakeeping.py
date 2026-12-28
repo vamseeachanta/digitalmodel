@@ -22,6 +22,7 @@ References:
 import math
 from collections.abc import Mapping
 from numbers import Real
+from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
@@ -149,6 +150,35 @@ def motion_exceedance(m0: float, threshold: float) -> float:
     return math.exp(-(threshold ** 2) / (2.0 * m0))
 
 
+def _band_wave_spectrum(
+    ws: WaveSpectra,
+    spectrum_type: str,
+    hs: float,
+    tp: float,
+    gamma: float,
+    rao_freqs: np.ndarray,
+):
+    """Wave spectrum on a uniform grid over the RAO band, renormalised to Hs.
+
+    The sea state sets the resolution: a step of at most
+    ``SPECTRUM_STEP_PER_PEAK`` of the peak frequency resolves the spectrum
+    whatever the number of RAO samples. Raises ``SpectrumBandCoverageError``
+    when the band misses the spectral peak or most of its energy.
+    """
+    freq_min = float(rao_freqs[0])
+    freq_max = float(rao_freqs[-1])
+    step = SPECTRUM_STEP_PER_PEAK * 2.0 * math.pi / tp
+    n_points = max(len(rao_freqs), math.ceil((freq_max - freq_min) / step) + 1)
+    band = dict(freq_min=freq_min, freq_max=freq_max, n_points=n_points)
+    if spectrum_type == "jonswap":
+        return ws.jonswap(hs=hs, tp=tp, gamma=gamma, **band)
+    if spectrum_type == "pm":
+        return ws.pierson_moskowitz(hs=hs, tp=tp, **band)
+    if spectrum_type == "bretschneider":
+        return ws.bretschneider(hs=hs, tp=tp, **band)
+    raise ValueError(f"Unknown spectrum type: {spectrum_type}")
+
+
 def operability_analysis(
     rao_freqs: np.ndarray,
     rao_amplitudes: np.ndarray,
@@ -254,32 +284,9 @@ def operability_analysis(
         prob = entry["probability"]
         total_weight += prob
 
-        # Generate wave spectrum on the RAO frequency grid
-        freq_min = float(rao_freqs[0])
-        freq_max = float(rao_freqs[-1])
-        # The sea state sets the resolution: a step of at most 1% of the peak
-        # frequency resolves the spectrum whatever the number of RAO samples.
-        step = SPECTRUM_STEP_PER_PEAK * 2.0 * math.pi / tp
-        n_points = max(len(rao_freqs), math.ceil((freq_max - freq_min) / step) + 1)
-
         try:
-            if spectrum_type == "jonswap":
-                omega, S_wave = ws.jonswap(
-                    hs=hs, tp=tp, gamma=gamma,
-                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
-                )
-            elif spectrum_type == "pm":
-                omega, S_wave = ws.pierson_moskowitz(
-                    hs=hs, tp=tp,
-                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
-                )
-            elif spectrum_type == "bretschneider":
-                omega, S_wave = ws.bretschneider(
-                    hs=hs, tp=tp,
-                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
-                )
-            else:
-                raise ValueError(f"Unknown spectrum type: {spectrum_type}")
+            omega, S_wave = _band_wave_spectrum(
+                ws, spectrum_type, hs, tp, gamma, rao_freqs)
         except SpectrumBandCoverageError as exc:
             not_evaluated_weight += prob
             sea_state_results.append({
@@ -341,3 +348,309 @@ def operability_analysis(
         "not_evaluated_pct": not_evaluated_pct,
         "sea_state_results": sea_state_results,
     }
+
+
+# ---------------------------------------------------------------------------
+# 6-DOF analysis object (#1771)
+# ---------------------------------------------------------------------------
+
+DOF_NAMES = ("surge", "sway", "heave", "roll", "pitch", "yaw")
+"""Rigid-body modes accepted as RAO keys, in the usual 1-6 order."""
+
+_SPECTRUM_TYPES = ("jonswap", "pm", "bretschneider")
+
+
+@dataclass(frozen=True)
+class SeaState:
+    """One short-term sea state: Hs (m), Tp (s) and the spectrum shape.
+
+    ``gamma`` is used only by the JONSWAP shape; ``WaveSpectra`` checks its range.
+    """
+
+    hs: float
+    tp: float
+    spectrum_type: str = "jonswap"
+    gamma: float = 3.3
+
+    def __post_init__(self) -> None:
+        if not (math.isfinite(self.hs) and self.hs >= 0.0):
+            raise ValueError(f"hs must be finite and >= 0, got {self.hs!r}")
+        if not (math.isfinite(self.tp) and self.tp > 0.0):
+            raise ValueError(f"tp must be finite and positive, got {self.tp!r}")
+        if self.spectrum_type not in _SPECTRUM_TYPES:
+            raise ValueError(
+                f"unknown spectrum type {self.spectrum_type!r}; "
+                f"expected one of {_SPECTRUM_TYPES}"
+            )
+
+
+@dataclass(frozen=True)
+class DofResponse:
+    """Spectral statistics of one DOF in one sea state.
+
+    Units follow the RAO: m for translations, deg (or rad) for rotations.
+    ``zero_crossing_period`` is None when the response has no energy.
+    """
+
+    dof: str
+    m0: float
+    m2: float
+    significant_amplitude: float
+    zero_crossing_period: Optional[float]
+
+
+@dataclass(frozen=True)
+class MotionResponse:
+    sea_state: SeaState
+    dofs: Dict[str, DofResponse]
+
+
+@dataclass(frozen=True)
+class DofExtreme:
+    """Most probable maximum of one DOF over an exposure.
+
+    ``n_cycles`` and ``zero_crossing_period`` are None when the response has
+    no energy; the maximum is then 0.
+    """
+
+    dof: str
+    m0: float
+    zero_crossing_period: Optional[float]
+    n_cycles: Optional[float]
+    most_probable_maximum: float
+
+
+@dataclass(frozen=True)
+class MotionExtreme:
+    sea_state: SeaState
+    exposure_hours: float
+    dofs: Dict[str, DofExtreme]
+
+
+@dataclass(frozen=True)
+class OperabilityResult:
+    """Combined operability: a sea state is operable only if every limited DOF is.
+
+    ``operability_pct`` counts not-evaluated sea states as not operable (lower
+    bound); ``operability_upper_pct`` counts them as operable. ``per_dof``
+    holds the ``operability_analysis`` result of each limited DOF.
+    """
+
+    operability_pct: float
+    operability_upper_pct: float
+    not_evaluated_pct: float
+    per_dof: Dict[str, Dict]
+    sea_state_results: List[Dict] = field(default_factory=list)
+
+
+class SeakeepingAnalysis:
+    """Frequency-domain 6-DOF motion statistics from RAOs and a wave spectrum.
+
+    Each DOF is treated as an independent linear response,
+    S_x(w) = |RAO(w)|**2 * S_wave(w), with long-crested waves from one heading
+    (the heading of the supplied RAOs). Coupling enters only through the RAOs
+    themselves; no cross-spectra or combined point motions are computed.
+
+    The wave spectrum is built on the RAO band and renormalised to Hs over that
+    band (``WaveSpectra``), so the RAO band shall cover the spectral peak and
+    most of the energy; otherwise the sea state is refused (or, in
+    ``operability``, marked not evaluated). Moments of order two depend on the
+    upper cutoff of the RAO band (see ``wave_spectra.default_frequency_grid``),
+    so ``zero_crossing_period`` and extremes are only as good as that band.
+
+    Args:
+        frequencies: strictly increasing RAO frequencies (rad/s).
+        raos: mapping of DOF name (``DOF_NAMES``) to RAO amplitude at those
+            frequencies. Complex transfer values are accepted; their magnitude
+            is used.
+    """
+
+    def __init__(self, frequencies, raos: Mapping[str, np.ndarray]) -> None:
+        freqs = np.asarray(frequencies, dtype=float)
+        if freqs.ndim != 1 or freqs.size < 2:
+            raise ValueError("frequencies must be a 1-D array of at least two values")
+        if not np.all(np.isfinite(freqs)) or np.any(np.diff(freqs) <= 0.0):
+            raise ValueError("frequencies must be finite and strictly increasing")
+        if not isinstance(raos, Mapping) or not raos:
+            raise ValueError("raos must map at least one DOF name to an RAO array")
+        table: Dict[str, np.ndarray] = {}
+        for dof, values in raos.items():
+            if dof not in DOF_NAMES:
+                raise ValueError(f"unknown DOF {dof!r}; expected one of {DOF_NAMES}")
+            arr = np.asarray(values)
+            if arr.shape != freqs.shape:
+                raise ValueError(
+                    f"RAO for {dof} has length {arr.size}, frequencies have {freqs.size}"
+                )
+            if not np.all(np.isfinite(arr)):
+                raise ValueError(f"RAO for {dof} must be finite")
+            table[dof] = np.abs(arr).astype(float)
+        self.frequencies = freqs
+        self.raos = table
+        self._ws = WaveSpectra()
+
+    # -- internals ---------------------------------------------------------
+
+    def _wave(self, sea_state: SeaState):
+        return _band_wave_spectrum(
+            self._ws, sea_state.spectrum_type, sea_state.hs, sea_state.tp,
+            sea_state.gamma, self.frequencies,
+        )
+
+    def _grid(self, sea_state: SeaState):
+        """Union of the spectrum grid and the RAO nodes, with S on that grid."""
+        omega, s_wave = self._wave(sea_state)
+        grid = np.union1d(omega, self.frequencies)
+        return grid, omega, s_wave
+
+    def _moments(self, sea_state: SeaState, dof: str, grid, omega, s_wave):
+        """m0 and m2 by Simpson's rule per interval of piecewise-linear RAO and S.
+
+        Matches the integration used by ``operability_analysis`` for m0.
+        """
+        rao = np.interp(grid, self.frequencies, self.raos[dof])
+        s = np.interp(grid, omega, s_wave)
+        mid_w = (grid[:-1] + grid[1:]) / 2.0
+        rao_mid = (rao[:-1] + rao[1:]) / 2.0
+        s_mid = (s[:-1] + s[1:]) / 2.0
+        resp = compute_response_spectrum(rao, s)
+        resp_mid = compute_response_spectrum(rao_mid, s_mid)
+        h = np.diff(grid) / 6.0
+        out = {}
+        for n in (0, 2):
+            f = grid**n * resp
+            f_mid = mid_w**n * resp_mid
+            out[n] = float(np.sum(h * (f[:-1] + 4.0 * f_mid + f[1:])))
+        return out[0], out[2]
+
+    # -- public API ----------------------------------------------------------
+
+    def motion_spectra(self, sea_state: SeaState) -> Dict[str, np.ndarray]:
+        """Response spectral density of each DOF on the integration grid.
+
+        Returns a dict with ``frequencies`` (rad/s) and one array per DOF, in
+        RAO units squared times s.
+        """
+        grid, omega, s_wave = self._grid(sea_state)
+        s = np.interp(grid, omega, s_wave)
+        result: Dict[str, np.ndarray] = {"frequencies": grid}
+        for dof, rao in self.raos.items():
+            result[dof] = compute_response_spectrum(
+                np.interp(grid, self.frequencies, rao), s)
+        return result
+
+    def motion_response(self, sea_state: SeaState) -> MotionResponse:
+        """m0, m2, significant single amplitude 2*sqrt(m0) and Tz per DOF."""
+        grid, omega, s_wave = self._grid(sea_state)
+        dofs: Dict[str, DofResponse] = {}
+        for dof in self.raos:
+            m0, m2 = self._moments(sea_state, dof, grid, omega, s_wave)
+            tz = 2.0 * math.pi * math.sqrt(m0 / m2) if m0 > 0.0 and m2 > 0.0 else None
+            dofs[dof] = DofResponse(
+                dof=dof, m0=m0, m2=m2,
+                significant_amplitude=significant_amplitude(m0),
+                zero_crossing_period=tz,
+            )
+        return MotionResponse(sea_state=sea_state, dofs=dofs)
+
+    def extreme_motion(self, sea_state: SeaState, exposure_hours: float) -> MotionExtreme:
+        """Most probable maximum single amplitude over an exposure time.
+
+        Peaks are taken as Rayleigh distributed with P(A > a) =
+        exp(-a**2 / (2 m0)) (the narrow-band assumption of
+        ``motion_exceedance``), and the number of cycles as
+        N = exposure / Tz with Tz = 2 pi sqrt(m0 / m2). The most probable
+        maximum is the amplitude exceeded once in N cycles, N P(A > a) = 1,
+        which gives a = sqrt(2 m0 ln N). For a broad-band response the peak
+        distribution departs from Rayleigh, and this value is approximate.
+
+        Raises:
+            ValueError: if the exposure is not finite and positive, or is
+                shorter than one zero-crossing period of a DOF.
+        """
+        if not (isinstance(exposure_hours, Real) and math.isfinite(exposure_hours)
+                and exposure_hours > 0.0):
+            raise ValueError(
+                f"exposure_hours must be finite and positive, got {exposure_hours!r}")
+        response = self.motion_response(sea_state)
+        exposure_s = float(exposure_hours) * 3600.0
+        dofs: Dict[str, DofExtreme] = {}
+        for dof, rec in response.dofs.items():
+            if rec.zero_crossing_period is None:
+                dofs[dof] = DofExtreme(dof, rec.m0, None, None, 0.0)
+                continue
+            n = exposure_s / rec.zero_crossing_period
+            if n <= 1.0:
+                raise ValueError(
+                    f"exposure of {exposure_hours} h is not longer than one cycle "
+                    f"(Tz = {rec.zero_crossing_period:.4g} s) for {dof}"
+                )
+            dofs[dof] = DofExtreme(
+                dof=dof, m0=rec.m0, zero_crossing_period=rec.zero_crossing_period,
+                n_cycles=n, most_probable_maximum=math.sqrt(2.0 * rec.m0 * math.log(n)),
+            )
+        return MotionExtreme(sea_state=sea_state, exposure_hours=float(exposure_hours),
+                             dofs=dofs)
+
+    def operability(
+        self,
+        limit_table: Mapping[str, float],
+        scatter_diagram: List[Dict],
+        spectrum_type: str = "jonswap",
+        gamma: float = 3.3,
+    ) -> OperabilityResult:
+        """Operability over a scatter diagram against per-DOF amplitude limits.
+
+        Each limited DOF is evaluated with ``operability_analysis`` (significant
+        single amplitude against its limit). A sea state is operable when every
+        limited DOF is operable, not evaluated when any DOF is not evaluated,
+        and otherwise not operable; ``governing_dofs`` lists the DOFs that
+        exceed their limit.
+        """
+        if not isinstance(limit_table, Mapping) or not limit_table:
+            raise ValueError("limit_table must hold at least one DOF limit")
+        missing = [dof for dof in limit_table if dof not in self.raos]
+        if missing:
+            raise ValueError(f"no RAO supplied for limited DOF(s) {missing}")
+
+        per_dof = {
+            dof: operability_analysis(
+                self.frequencies, self.raos[dof], scatter_diagram, {dof: limit},
+                spectrum_type=spectrum_type, gamma=gamma,
+            )
+            for dof, limit in limit_table.items()
+        }
+
+        operable_w = not_eval_w = total_w = 0.0
+        rows: List[Dict] = []
+        for i, entry in enumerate(scatter_diagram):
+            prob = entry["probability"]
+            total_w += prob
+            states = {dof: per_dof[dof]["sea_state_results"][i] for dof in limit_table}
+            if any(r["operable"] is None for r in states.values()):
+                operable = None
+                not_eval_w += prob
+            else:
+                operable = all(r["operable"] for r in states.values())
+                if operable:
+                    operable_w += prob
+            rows.append({
+                "hs": entry["hs"],
+                "tp": entry["tp"],
+                "probability": prob,
+                "operable": operable,
+                "governing_dofs": [d for d, r in states.items() if r["operable"] is False],
+                "significant_amplitudes": {
+                    d: r["significant_amplitude"] for d, r in states.items()},
+            })
+
+        if total_w > 0.0:
+            pct = operable_w / total_w * 100.0
+            upper = (operable_w + not_eval_w) / total_w * 100.0
+            not_eval = not_eval_w / total_w * 100.0
+        else:
+            pct = upper = not_eval = 0.0
+        return OperabilityResult(
+            operability_pct=pct, operability_upper_pct=upper,
+            not_evaluated_pct=not_eval, per_dof=per_dof, sea_state_results=rows,
+        )

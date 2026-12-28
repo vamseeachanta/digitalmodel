@@ -34,7 +34,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/60 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
 | Vortex-induced vibration (VIV) screen | `orcaflex/viv_screening.py` | DNV-RP-C205, DNV-RP-F105 | 1/19 | 6/9 (66.7%) | 65 | 122/123 (99.2%) | 41/42 (97.6%) | PARTIAL |
 | Grid-normalized spectra | `hydrodynamics/wave_spectra.py` | DNV-RP-C205 §§3.5.1–2 | 3/104 | 1/3 (33.3%) | 179 | 130/132 (98.5%) | 22/24 (91.7%) | PARTIAL |
-| Single-axis spectral operability | `hydrodynamics/seakeeping.py` | DNV-RP-C205 in module notes | 2/22 | 5/5 (100.0%) | 63 | 55/60 (91.7%) | 19/24 (79.2%) | PARTIAL |
+| Spectral motion, extremes and operability | `hydrodynamics/seakeeping.py` | DNV-RP-C205 in module notes | 3/50 | 10/12 (83.3%) | 82 | 241/250 (96.4%) | 81/90 (90.0%) | PARTIAL |
 | Shared encounter-based resonance margin | — | No verified criterion | — | — | — | — | — | GAP |
 | Joint motion limits by vessel class and operation | — | No verified criterion | — | — | — | — | — | GAP |
 
@@ -53,7 +53,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Rolling motion decisions | `motion_forecast/decision.py` | Per criterion configuration | 1/8 | 1/2 (50.0%) | 8 | 42/42 (100.0%) | 8/8 (100.0%) | PARTIAL |
 | Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/28 | 6/7 (85.7%) | 76 | 126/126 (100.0%) | 40/42 (95.2%) | STRONG |
 
-The wave-only weather window row was remeasured on 2026-12-23 with Python 3.12, after the input checks of #6210, using the focused suite below. The other rows retain the original audit results.
+The wave-only weather window row was remeasured on 2026-12-23 with Python 3.12, after the input checks of #6210, using the focused suite below. The `hydrodynamics/seakeeping.py` row was remeasured on 2026-12-28 with Python 3.12 and coverage.py 7.18, after the 6-DOF `SeakeepingAnalysis` class of #1771, over its three direct suites plus `test_seakeeping_audit_4275.py` and `test_vessel_seakeeping_joint_operability.py`. The other rows retain the original audit results.
 
 ## Per-module review
 
@@ -125,6 +125,7 @@ The public names below are defined in the modules. Package exports are narrower,
 
 - `compute_response_spectrum` squares real amplitudes, `spectral_moments` integrates requested orders, `significant_amplitude` returns twice RMS and `motion_exceedance` applies a Rayleigh law. Docstrings reference PNA and Journée & Massie. Closed-form tests check variance and scaling.
 - `operability_analysis` generates a `WaveSpectra` grid per scatter cell from endpoints and count. Interior points of a nonuniform RAO grid can silently move. Exactly one criterion is required; none or more than one raises `ValueError`. A sea state whose sampled band misses the spectral peak is not evaluated and counts as not operable in `operability_pct`; `operability_upper_pct` counts it as operable. The [vessel workflow](../../examples/workflows/vessel-seakeeping/README.md) calls it separately for each DOF. Report tests exercise threshold equality. PM and Bretschneider dispatch here were missed.
+- `SeakeepingAnalysis` (#1771) holds RAOs for any of the six DOFs. `motion_spectra` and `motion_response` integrate each DOF independently (no cross-spectra) and report m0, m2, the significant amplitude and Tz in `DofResponse` records inside a `MotionResponse`. `extreme_motion` returns `DofExtreme` records in a `MotionExtreme`, with the Rayleigh most probable maximum over an exposure. `operability` takes a `SeaState` scatter and a limit per DOF and returns an `OperabilityResult` in which a sea state passes only when every limited DOF passes. `DOF_NAMES` lists the accepted keys. Tests use closed-form m0 = c²Hs²/16 for constant RAOs and the identity N·P(A > a) = 1 for the maximum; PM and Bretschneider dispatch is now exercised.
 
 ### Solver, load and drift evidence
 
