@@ -55,7 +55,9 @@ added mass, the gap ratio e/D and the onset reduced velocities. Bending
 stiffness is the steel pipe's unless the case carries the opt-in key
 ``geometry.concrete_stiffness_factor`` (CSF, for example the ``csf`` of
 :func:`concrete_stiffness_for_case`); :func:`evaluate_case` then applies it as
-F105 Sec. 6.7.2 does. A coated case without the key names the stiffening gap.
+assumed for F105 Sec. 6.7.2. Positive CSF needs a concrete coating layer, named
+by ``geometry.concrete_layer`` (default ``"concrete"``). A coated case without
+the key names the stiffening gap.
 
 :func:`region_sea_states` reads them by region of ``data/regional_metocean``,
 following the region's scatter references. Regions without a scatter raise
@@ -85,7 +87,12 @@ from digitalmodel.geotechnical.f105_soil_stiffness import (
 )
 
 from .concrete_stiffening import concrete_stiffness_factor
-from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
+from .models import (
+    BoundaryConditionF105,
+    PipeSpanInput,
+    hydrodynamic_diameter,
+    validated_csf,
+)
 from .span_allowable_length import SpanAllowableLength
 from .span_natural_frequency import SpanNaturalFrequency
 from .span_onset_screening import SpanOnsetScreening
@@ -456,6 +463,8 @@ def _span_input(case: dict[str, Any]) -> PipeSpanInput:
     if env.get("sea_state") is not None and env.get("wave_velocity_ms") is None:
         raise ValueError("wave_velocity_ms must be resolved for a sea state")
     crit = {name: case["criteria"][name]["value"] for name in FACTORS}
+    # Check the stiffness credit (and its layer) before the coating mass uses it.
+    csf = case_concrete_stiffness_factor(case)
     return PipeSpanInput(
         od_m=g["od_m"], wt_m=g["wt_m"], span_length_m=g["span_length_m"],
         e_modulus_pa=m["e_modulus_pa"], steel_density_kgm3=m["steel_density_kgm3"],
@@ -467,7 +476,7 @@ def _span_input(case: dict[str, Any]) -> PipeSpanInput:
         sag_m=g["sag_m"], effective_axial_force_N=load["effective_axial_force_n"],
         coating_mass_kgm=coating_mass_kg_per_m(case),
         hydrodynamic_od_m=g.get("outer_diameter_m", g["od_m"]),
-        concrete_stiffness_factor=case_concrete_stiffness_factor(case),
+        concrete_stiffness_factor=csf,
         **crit,
     )
 
@@ -476,14 +485,41 @@ def case_concrete_stiffness_factor(case: dict[str, Any]) -> float:
     """The case's opt-in ``geometry.concrete_stiffness_factor`` (CSF), 0 when absent.
 
     A caller input, for example the ``csf`` of :func:`concrete_stiffness_for_case`;
-    it must be a finite number of at least 0 (F105 Sec. 6.2.5 gives CSF >= 0).
+    the screen accepts finite CSF >= 0 (F105 Sec. 6.2.5 assumed), see
+    :func:`~.models.validated_csf`. Positive CSF credits the stiffness of a
+    concrete layer, so it needs one: a coating named by the optional
+    ``geometry.concrete_layer`` (text, default ``"concrete"``), the same name
+    :func:`concrete_stiffness_for_case` takes as ``layer``. A case whose
+    coatings are, for example, fusion-bonded epoxy only is refused. The first
+    layer of that name is the one credited (as in
+    :func:`concrete_stiffness_for_case`); its ``thickness_m`` must be a finite
+    real scalar > 0 (``digitalmodel.common.validate.positive``), so a zero,
+    negative, NaN, infinite, missing, Boolean, text, complex, datetime or
+    timedelta thickness is refused with ValueError when CSF is positive.
     """
-    value = case["geometry"].get("concrete_stiffness_factor", 0.0)
-    if (isinstance(value, bool) or not isinstance(value, (int, float))
-            or not math.isfinite(value) or value < 0):
-        raise ValueError(f"case {case['case_id']!r}: geometry.concrete_stiffness_factor "
-                         f"must be a finite number >= 0, got {value!r}")
-    return float(value)
+    g = case["geometry"]
+    name = f"case {case.get('case_id')!r}: geometry.concrete_stiffness_factor"
+    value = validated_csf(g.get("concrete_stiffness_factor", 0.0), name)
+    if value > 0:
+        layer = g.get("concrete_layer", "concrete")
+        if not isinstance(layer, str) or not layer.strip():
+            raise ValueError(f"case {case.get('case_id')!r}: geometry.concrete_layer "
+                             f"must be a nonempty layer name, got {layer!r}")
+        coatings = g.get("coatings") or []
+        if not coatings:
+            raise ValueError(f"{name} requires geometry.coatings when positive")
+        credited = next((c for c in coatings if isinstance(c, dict)
+                         and c.get("name") == layer), None)
+        if credited is None:
+            raise ValueError(f"{name} requires a concrete coating layer named {layer!r} "
+                             f"(geometry.concrete_layer) when positive")
+        # A zero-thickness ring has no area and no bending stiffness to credit.
+        thickness = f"case {case.get('case_id')!r}: coating {layer!r} thickness_m"
+        try:
+            validate.positive(thickness, credited.get("thickness_m"))
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+    return value
 
 
 def coating_mass_kg_per_m(case: dict[str, Any]) -> float:
@@ -531,7 +567,10 @@ def concrete_stiffness_for_case(
     """
     g, m = case["geometry"], case["material"]
     diameter = g["od_m"]
-    for coating in g.get("coatings", []):
+    coatings = g.get("coatings", [])
+    if sum(coating["name"] == layer for coating in coatings) > 1:
+        raise ValueError(f"multiple coating layers named {layer!r}")
+    for coating in coatings:
         if coating["name"] == layer:
             return concrete_stiffness_factor(
                 steel_od_m=g["od_m"], steel_wt_m=g["wt_m"],
@@ -950,9 +989,8 @@ _COATING_GAP = (
     "diameter enter the effective mass, added mass and onset screens"
 )
 _CSF_GAP = (
-    f"{NOT_ESTABLISHED}: field-joint bending stress check that {STANDARD} Sec. 6.2.5 "
-    "requires when the concrete stiffness factor (CSF, applied here as in Sec. 6.7.2) "
-    "is used"
+    f"{NOT_ESTABLISHED}: check field-joint bending stress when crediting concrete "
+    f"stiffness ({STANDARD} Sec. 6.2.5 assumed pending verification)"
 )
 
 

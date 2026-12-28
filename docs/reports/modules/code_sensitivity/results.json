@@ -464,6 +464,192 @@
   "codes_with_another_verdict": [
     "DNV Rules for Ships Pt.5 Ch.7 (2010)"
   ],
+  "corroded_pipe": {
+    "chosen_code": "ASME B31G (2012), modified (0.85 dL)",
+    "codes": [
+      {
+        "area_ratio": 0.2666666666666667,
+        "bulging_factor": 3.0000000000000004,
+        "code": "ASME B31G (2012), original",
+        "defect_free_pressure_mpa": 19.7175,
+        "failure_pressure_mpa": 15.870182926829266,
+        "flow_stress_mpa": 394.35,
+        "main_cause": "metal-loss area ratio",
+        "modelling_factor": 1.0,
+        "notes": [
+          "z = L^2/(D t) = 10; B31G applies no modelling factor; safe pressure = failure pressure x F"
+        ],
+        "ratio_to_chosen": 0.979852409305795,
+        "value": 11.426531707317071,
+        "verdict": null
+      },
+      {
+        "area_ratio": 0.3400000000000001,
+        "bulging_factor": 2.6339134382131846,
+        "code": "ASME B31G (2012), modified (0.85 dL)",
+        "defect_free_pressure_mpa": 21.372378646584178,
+        "failure_pressure_mpa": 16.196503448996936,
+        "flow_stress_mpa": 427.4475729316836,
+        "main_cause": null,
+        "modelling_factor": 1.0,
+        "notes": [
+          "z = L^2/(D t) = 10; B31G applies no modelling factor; safe pressure = failure pressure x F"
+        ],
+        "ratio_to_chosen": 1.0,
+        "value": 11.661482483277794,
+        "verdict": null
+      },
+      {
+        "area_ratio": 0.4000000000000001,
+        "bulging_factor": 2.024845673131659,
+        "code": "DNV-RP-F101 (2010), Part B",
+        "defect_free_pressure_mpa": 23.33333333333333,
+        "failure_pressure_mpa": 17.446481159781033,
+        "flow_stress_mpa": 455.00000000000006,
+        "main_cause": "bulging factor",
+        "modelling_factor": 0.9,
+        "notes": [
+          "flow stress is SMTS; the defect-free pressure is 2 t SMTS / (D - t); safe working pressure = F1 x F2 x capacity"
+        ],
+        "ratio_to_chosen": 0.9694581977677015,
+        "value": 11.30531979153811,
+        "verdict": null
+      }
+    ],
+    "deep_defect": {
+      "codes": [
+        {
+          "area_ratio": 0.5466666666666666,
+          "bulging_factor": 3.0000000000000004,
+          "code": "ASME B31G (2012), original",
+          "defect_free_pressure_mpa": 19.7175,
+          "failure_pressure_mpa": 10.930353260869564,
+          "flow_stress_mpa": 394.35,
+          "main_cause": "metal-loss area ratio",
+          "modelling_factor": 1.0,
+          "notes": [
+            "d/t=0.820 exceeds the ASME B31G validity limit 0.80; assess by repair/replace criteria",
+            "z = L^2/(D t) = 10; B31G applies no modelling factor; safe pressure = failure pressure x F"
+          ],
+          "ratio_to_chosen": 1.2412161683078393,
+          "value": 7.869854347826087,
+          "verdict": null
+        },
+        {
+          "area_ratio": 0.6970000000000001,
+          "bulging_factor": 2.6339134382131846,
+          "code": "ASME B31G (2012), modified (0.85 dL)",
+          "defect_free_pressure_mpa": 21.372378646584178,
+          "failure_pressure_mpa": 8.806164099337355,
+          "flow_stress_mpa": 427.4475729316836,
+          "main_cause": null,
+          "modelling_factor": 1.0,
+          "notes": [
+            "d/t=0.820 exceeds the ASME B31G validity limit 0.80; assess by repair/replace criteria",
+            "z = L^2/(D t) = 10; B31G applies no modelling factor; safe pressure = failure pressure x F"
+          ],
+          "ratio_to_chosen": 1.0,
+          "value": 6.340438151522895,
+          "verdict": null
+        },
+        {
+          "area_ratio": 0.8200000000000001,
+          "bulging_factor": 2.024845673131659,
+          "code": "DNV-RP-F101 (2010), Part B",
+          "defect_free_pressure_mpa": 23.33333333333333,
+          "failure_pressure_mpa": 7.058457374916975,
+          "flow_stress_mpa": 455.00000000000006,
+          "main_cause": "bulging factor",
+          "modelling_factor": 0.9,
+          "notes": [
+            "flow stress is SMTS; the defect-free pressure is 2 t SMTS / (D - t); safe working pressure = F1 x F2 x capacity"
+          ],
+          "ratio_to_chosen": 0.7213823823591134,
+          "value": 4.5738803789462,
+          "verdict": false
+        }
+      ],
+      "verdict_changes": false
+    },
+    "inputs": {
+      "defect_depth_mm": 5.08,
+      "defect_length_mm": 254.0,
+      "design_factor": 0.72,
+      "outside_diameter_mm": 508.0,
+      "smts_mpa": 455.0,
+      "smys_mpa": 358.5,
+      "wall_thickness_mm": 12.7
+    },
+    "maop_11_4": {
+      "codes": [
+        {
+          "area_ratio": 0.2666666666666667,
+          "bulging_factor": 3.0000000000000004,
+          "code": "ASME B31G (2012), original",
+          "defect_free_pressure_mpa": 19.7175,
+          "failure_pressure_mpa": 15.870182926829266,
+          "flow_stress_mpa": 394.35,
+          "main_cause": "metal-loss area ratio",
+          "modelling_factor": 1.0,
+          "notes": [
+            "z = L^2/(D t) = 10; B31G applies no modelling factor; safe pressure = failure pressure x F"
+          ],
+          "ratio_to_chosen": 0.979852409305795,
+          "value": 11.426531707317071,
+          "verdict": true
+        },
+        {
+          "area_ratio": 0.3400000000000001,
+          "bulging_factor": 2.6339134382131846,
+          "code": "ASME B31G (2012), modified (0.85 dL)",
+          "defect_free_pressure_mpa": 21.372378646584178,
+          "failure_pressure_mpa": 16.196503448996936,
+          "flow_stress_mpa": 427.4475729316836,
+          "main_cause": null,
+          "modelling_factor": 1.0,
+          "notes": [
+            "z = L^2/(D t) = 10; B31G applies no modelling factor; safe pressure = failure pressure x F"
+          ],
+          "ratio_to_chosen": 1.0,
+          "value": 11.661482483277794,
+          "verdict": true
+        },
+        {
+          "area_ratio": 0.4000000000000001,
+          "bulging_factor": 2.024845673131659,
+          "code": "DNV-RP-F101 (2010), Part B",
+          "defect_free_pressure_mpa": 23.33333333333333,
+          "failure_pressure_mpa": 17.446481159781033,
+          "flow_stress_mpa": 455.00000000000006,
+          "main_cause": "bulging factor",
+          "modelling_factor": 0.9,
+          "notes": [
+            "flow stress is SMTS; the defect-free pressure is 2 t SMTS / (D - t); safe working pressure = F1 x F2 x capacity"
+          ],
+          "ratio_to_chosen": 0.9694581977677015,
+          "value": 11.30531979153811,
+          "verdict": false
+        }
+      ],
+      "verdict_changes": true
+    },
+    "most_onerous_code": "DNV-RP-F101 (2010), Part B",
+    "not_comparable": [
+      {
+        "code": "RSTRENG effective area (ASME B31G (2012) Level 2)",
+        "reason": "needs a measured river-bottom depth profile; with one depth and length the profile is not established (asset_integrity.corroded_pipe.rstreng_effective_area)"
+      },
+      {
+        "code": "DNV-RP-F101 Part A (partial safety factors)",
+        "reason": "needs the sizing accuracy StD[d/t], the sizing method and a safety class; it answers the question with inspection uncertainty, which this case does not state (dnv_f101_psf)"
+      },
+      {
+        "code": "API 579-1/ASME FFS-1 Part 5",
+        "reason": "takes a thickness grid and a remaining strength factor, not one depth and length; not run in this entry"
+      }
+    ],
+    "spread_ratio": 1.031503990891639
+  },
   "highest": {
     "code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
     "value": 160.8
@@ -1127,7 +1313,7 @@
         "load_factor": 1.35,
         "main_cause": "safety or partial resistance factor",
         "notes": [
-          "buckling curve a (Table 6.2: hot-finished tube a, cold-formed c); chi = 0.4968; d/t = 30.5 against the class 3 limit 59.58",
+          "buckling curve a (Table 6.2, hot-finished, grade unspecified); chi = 0.4968; d/t = 30.5 against the class 3 limit 59.58",
           "load factor 1.35 on the unfactored force (an input: EN 1990 Table A1.2(B) recommends 1.35 for permanent and 1.5 for variable actions; the national annex sets it)",
           "gamma_M1 = 1 (EN 1993-1-1 6.1 recommends 1.00; the national annex sets it)"
         ],
@@ -1244,9 +1430,9 @@
   "viv": {
     "c205_il_damping_0_1": {
       "characteristic_ks": 2.5549198176622814,
-      "onset_vr": 1.0,
-      "value": 1.7710138082208844,
-      "verdict": false
+      "reason": "C205 pure in-line onset not established at Ks = 2.555 > 1.8",
+      "value": null,
+      "verdict": null
     },
     "chosen_code": "DNV-RP-F105 (2006), free-span onset",
     "cross_flow": {

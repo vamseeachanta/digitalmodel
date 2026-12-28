@@ -762,6 +762,14 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
     else:
         # A new grid, surrogate or validation file can be the only change.
         paths = [_relative(name) for name in (*artifacts, *record["sources"])]
+        # In a batch, share the Git history walk across versions of one atlas.
+        # Sibling publications are only candidates. Each must still match the
+        # exact artifact paths, bytes and source evidence of this record below.
+        folder = PurePosixPath(manifest).parent
+        if (_SNAPSHOT.get() is not None and len(folder.parts) == 3
+                and folder.parts[0] == "atlases"
+                and set(artifacts) == {str(folder / name) for name in ARTIFACT_NAMES}):
+            paths = [str(folder.parent), *sorted(record["sources"])]
         # Path filtering alone can drop retained commits behind a merge.
         commits = _git(root, "log", "--full-history", "--reverse", "--format=%H",
                        "HEAD", "--", *paths)

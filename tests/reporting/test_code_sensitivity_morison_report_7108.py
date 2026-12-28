@@ -114,7 +114,8 @@ def test_report_shows_revision_g():
 
 def test_report_records_morison_limits_and_steady_drag_option():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert any(row["revision"] == "K" and "U > 0.4 u_m" in row["change"] for row in changes)
+    (rev_m,) = [row for row in changes if row["revision"] == "M"]
+    assert "U > 0.4 u_m" in rev_m["change"]
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "smooth at or above 1e-2" in page and "rough at or below 1e-4" in page
     assert "long-crested limit" in page and "caller-supplied" in page
