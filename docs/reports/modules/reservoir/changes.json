@@ -13,5 +13,10 @@
     "change": "Split sample thickness at zone tops and break beds and transitions at missing facies (F2). Map rock codes to their assigned colors at midpoint depths. Check successive known picks, exclude invalid fractions and missing flags, and reject boolean volumes and factors.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Require finite zone tops before splitting intervals. Preserve adjacent pay flags when a sample is blank. The worked results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "D"
   }
 ]

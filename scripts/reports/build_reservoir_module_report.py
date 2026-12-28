@@ -42,6 +42,12 @@ CHANGES = [{
         "known picks, exclude invalid fractions and missing flags, and reject boolean volumes "
         "and factors."
     ),
+}, {
+    "revision": "D", "date": "2026-12-28",
+    "change": (
+        "Require finite zone tops before splitting intervals. Preserve adjacent pay flags "
+        "when a sample is blank. The worked results are unchanged."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + [
     "scripts/reports/build_reservoir_module_report.py",
@@ -60,12 +66,12 @@ INVENTORY = {
     "cutoffs.sample_thickness": ("Depth, strictly increasing [length].", "Per-sample thickness between midpoints [length]."),
     "cutoffs.net_flag": ("Porosity [-]; Vsh [-]; phi_min 0.10; vsh_max 0.40.", "Net-reservoir flag; NaN fails."),
     "cutoffs.pay_flag": ("Porosity; Sw; Vsh [-]; phi_min 0.10; sw_max 0.60; vsh_max 0.40.", "Net-pay flag; NaN fails."),
-    "cutoffs.net_to_gross": ("Depth; flag.", "Flagged thickness / gross thickness [-]."),
-    "cutoffs.pay_zones": ("Depth; flag; minimum thickness.", "Contiguous intervals: top, base, thickness [length]."),
+    "cutoffs.net_to_gross": ("Increasing finite depths and aligned flags.", "Flagged thickness / gross thickness [-]."),
+    "cutoffs.pay_zones": ("Increasing finite depths, aligned flags and a finite nonnegative minimum thickness.", "Contiguous intervals: top, base, thickness [length]."),
     "cutoffs.cutoff_summary": ("Depth; porosity; Sw; Vsh; cutoffs.", "Gross, net, pay [length], N/G, pay/gross and thickness-weighted pay porosity and Sw."),
     "facies_analysis.facies_proportions": ("Depth; facies codes; weighting.", "Facies fraction over valid samples; sums to 1."),
     "facies_analysis.proportions_by_group": ("{well: (depth, facies)}.", "Facies thickness fraction per well."),
-    "facies_analysis.proportions_by_zone": ("Depth; facies; zone tops.", "Facies thickness fraction per zone."),
+    "facies_analysis.proportions_by_zone": ("Increasing finite depths, aligned facies and finite zone tops.", "Facies thickness fraction per zone."),
     "facies_analysis.facies_thickness_stats": ("Depth; facies.", "Bed count, total, mean and maximum bed thickness per facies (F2)."),
     "facies_analysis.transition_matrix": ("Facies sequence.", "Vertical transition counts or row probabilities."),
     "well_correlation.Tops": ("-", "Type alias {well: {formation: depth}}."),
@@ -247,6 +253,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s2">2. Context and scope</h2>
 <p>The package <code>{PACKAGE}</code> gives the volumetric OOIP in field units with recovery-factor arithmetic, porosity, Vsh and Sw cutoffs on depth-sampled logs, facies proportions and bed statistics, formation-top isochores with datum flattening and a thickness trend, and multi-well log plots [S]. The knowledge pack <a href="../../../../src/digitalmodel/reservoir/docs/agent-pack.md">agent-pack.md</a> records the volumetric contract [D]. This report covers the module-level public names of the five modules (the package has no <code>__all__</code>), one worked example and a porosity-cutoff sweep. The plots are listed but not evaluated. The separate <code>marine_ops/reservoir</code> package is outside this report.</p>
 <h2 id="s3">3. Input basis</h2>
+<p>Only true or numeric 1 counts as pay. A blank, null or masked flag contributes no pay thickness and leaves adjacent flags intact. A missing zone top is an error because the interval boundary is unknown.</p>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The volumetric case is the one in <code>tests/reservoir/test_volumetrics.py</code> [T]. The cutoff defaults are the function defaults [S]; they are screening values, not values from a cited standard or a field study.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
 <tr><td>Area; net pay</td><td>1,000; 50</td><td>acre; ft</td><td>[H]</td></tr>
@@ -301,6 +308,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Check screening cutoffs against core and well-test measurements before applying them to a field.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -323,6 +332,10 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_reservoir_module_report.py` checks the hand calculation
 against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare field cutoffs with core and well-test measurements.
 """
 
 

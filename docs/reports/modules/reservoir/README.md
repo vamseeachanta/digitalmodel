@@ -15,3 +15,7 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_reservoir_module_report.py` checks the hand calculation
 against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare field cutoffs with core and well-test measurements.

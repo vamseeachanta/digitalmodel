@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "README.md": "2f8b428b0ef1d0cc9473f1a5cc2c09e9ad40663457265c73f2a69f4421bfaa9a",
-    "changes.json": "c9ba097178a470b1f8558fd4483e427915335e54b77e0c6f45bf8119558a8b9b",
-    "index.html": "b3bc15f7e1929d029a9ffd112c6bb9895336311305b70c0a6033ae65db942a08",
+    "README.md": "92c2c581410435ec44c3b559887f25438ddd0362a3d988393ed03a123a9aaa7e",
+    "changes.json": "7d984daca386838a841ea6954bdd35063d8f8c76118a57c38cc51267a1e5d4ce",
+    "index.html": "3da8565f93716eff24af39e5553635085233fcf78d649ed073c4b8bd4d072278",
     "results.json": "4f14b3a2960a50608e2d1f5e3239a587a5f949ad133ff18ee60815e6e4f98c99"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,15 +10,15 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_reservoir_module_report.py": "4f86063c4708b705166dea0cc865b6e8a2fcbe1150b063b82175c0c19659e33d",
+    "scripts/reports/build_reservoir_module_report.py": "ab8a82b23374de162ee91f287026ecf6db4e09abfdf90fd1f25c75d1ceafbd0b",
     "src/digitalmodel/reservoir/__init__.py": "1479e966e408017977ec0287e40f857e14e85fa8640b285d1de35a70f138d662",
-    "src/digitalmodel/reservoir/cutoffs.py": "4ba7d1c93118ce681da1b24ebb5f67e3fdbceccaf2ffefadd2758d3fd41ea525",
-    "src/digitalmodel/reservoir/facies_analysis.py": "5b267d6dac38de43ad041698d746a25be6c3d9e1f5456d4846c4a77ecad49f87",
+    "src/digitalmodel/reservoir/cutoffs.py": "e9b6016db4ed4cacad0cb691a7f8c9af366e2fdf0e0c88b0e2359227e735ce44",
+    "src/digitalmodel/reservoir/facies_analysis.py": "5630e06ee93d4d6268599c72c57594d49127f6f2bd72cc1a52bccf70a7f9c7ae",
     "src/digitalmodel/reservoir/stratigraphic.py": "8f20fc968eef57a07e269f729eb7db627bd99264c790e2c49032638dc7ea987d",
     "src/digitalmodel/reservoir/volumetrics.py": "eb274764e891a298592fcdcec8acc84735f3353bc0a9d9fa99dbd16d52bc2d0d",
     "src/digitalmodel/reservoir/well_correlation.py": "7f6ff6e5fd2290a0bedc5bba99c6980dccae474a80b36c0b0424be91f1c632ab",
     "tests/reporting/test_reservoir_module_report.py": "be2a6c8c07200552900a602ce2cc7c196d7983408a16abc39f5855000028e3fb",
-    "tests/reservoir/test_reservoir_expansion.py": "580d4c186d03bcddd32a743f0d8d38b25ef86b5a9229765d35d31b373fafcb79",
+    "tests/reservoir/test_reservoir_expansion.py": "8372f6881500092db0fc9e9421f1220b48bd19b605bebdc9b52a0e514e171ac5",
     "tests/reservoir/test_volumetrics.py": "adfb0e2eadf54373dce1a225ce476b8601f749d1354dff4cf5c17fba2f70ef3c"
   }
 }
