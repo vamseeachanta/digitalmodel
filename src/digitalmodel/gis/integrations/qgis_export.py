@@ -21,9 +21,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from digitalmodel.common.validate import finite_values
-from digitalmodel.gis.io._properties import _properties
+from digitalmodel.gis.io.geojson_handler import GeoJSONHandler
 
 if TYPE_CHECKING:
+    import pandas as pd
+
     from digitalmodel.gis.layers.feature_layer import FeatureLayer
 
 
@@ -65,15 +67,37 @@ def _json_property(value: object) -> object:
     return str(value)
 
 
-def _inline_geojson(layer: "FeatureLayer") -> str:
-    """Encode a WGS84 point layer with the same attribute names as the GeoPackage."""
-    collection = layer.to_geojson()
-    for feature in collection["features"]:
-        properties = _properties(feature["properties"], {"geometry"})
-        feature["properties"] = {
-            str(key): _json_property(value) for key, value in properties.items()
-        }
-    return json.dumps(collection, allow_nan=False)
+def _project_data(layer: FeatureLayer) -> tuple[pd.Series, pd.Series, dict[str, pd.Series]]:
+    """Separate checked WGS84 axes and assign unique field names in column order."""
+    data = layer.data
+    lon, lat = data.pop(layer.lon_col), data.pop(layer.lat_col)
+    # GeoPandas owns geometry. The GeoPackage driver owns geom and fid.
+    used = {"geometry", "geom", "fid"}
+    original = {str(key).casefold() for key in data.columns}
+    attributes = {}
+    for key, column in data.items():
+        field = str(key)
+        if field.casefold() == "geometry":
+            column = column.map(_json_property)
+        if field.casefold() in used:
+            field = "property_" + field
+            while field.casefold() in used or field.casefold() in original:
+                field = "property_" + field
+        attributes[field] = column
+        used.add(field.casefold())
+    return lon, lat, attributes
+
+
+def _inline_geojson(layer: FeatureLayer) -> str:
+    """Encode checked WGS84 points with the same attribute names as the GeoPackage."""
+    lon, lat, attributes = _project_data(layer)
+    features = [
+        GeoJSONHandler.create_point_feature(
+            float(x), float(y), {key: _json_property(value) for key, value in zip(attributes, row)}
+        )
+        for x, y, *row in zip(lon, lat, *attributes.values())
+    ]
+    return json.dumps(GeoJSONHandler.create_feature_collection(features), allow_nan=False)
 
 
 # ---------------------------------------------------------------------------
@@ -173,9 +197,12 @@ class QGISExporter:
         Parameters
         ----------
         layer:
-            WGS84 points with finite longitude and latitude in degrees.
-            A property named ``geometry`` gets a ``property_`` prefix repeated
-            until the name is unused.
+            WGS84 points with finite longitude in [-180, 180] and latitude
+            in [-90, 90] degrees. Inline attributes named ``geometry``, ``geom``,
+            ``fid`` or repeating a field name get a ``property_`` prefix until
+            unique. Names are compared without regard to case.
+        datasource:
+            Optional OGR source string in place of inline GeoJSON.
 
         Returns
         -------
@@ -240,7 +267,8 @@ class QGISExporter:
         layer:
             WGS84 points with finite longitude in [-180, 180] and latitude
             in [-90, 90] degrees. Empty layers retain their attribute columns.
-            A ``geometry`` attribute is renamed as in ``generate_project``.
+            Reserved and repeated attribute names are prefixed as in
+            ``generate_project``. A failed write removes the new GeoPackage.
         filepath:
             Destination file path (should end in ``.qgs``).
 
@@ -259,14 +287,15 @@ class QGISExporter:
         project = cls.generate_project(layer, datasource=source)
         # Build points only from the checked axes. GeoPandas.from_features
         # would let a property named geometry replace the point.
-        data = layer.data
-        points = gpd.points_from_xy(data.pop(layer.lon_col), data.pop(layer.lat_col))
-        if "geometry" in data:
-            data["geometry"] = data["geometry"].map(_json_property)
-        attributes = _properties(dict(data.items()), {"geometry"})
+        lon, lat, attributes = _project_data(layer)
+        points = gpd.points_from_xy(lon, lat)
         frame = gpd.GeoDataFrame(attributes, geometry=points, crs="EPSG:4326")
-        frame.to_file(package, driver="GPKG", layer="wells", index=False, geometry_type="Point")
-        filepath.write_text(project, encoding="utf-8")
+        try:
+            frame.to_file(package, driver="GPKG", layer="wells", index=False, geometry_type="Point")
+            filepath.write_text(project, encoding="utf-8")
+        except Exception:
+            package.unlink(missing_ok=True)
+            raise
         return filepath.resolve()
 
     # ------------------------------------------------------------------

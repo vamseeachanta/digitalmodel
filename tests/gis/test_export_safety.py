@@ -115,6 +115,54 @@ def test_project_empty_geometry_property(tmp_path):
     assert saved.empty and "property_geometry" in saved
 
 
+@pytest.mark.parametrize(("names", "fields"), [
+    (["geom"], ["property_geom"]),
+    (["fid"], ["property_fid"]),
+    (["FID"], ["property_FID"]),
+    (["Name", "name"], ["Name", "property_name"]),
+    (["Name", "Name"], ["Name", "property_Name"]),
+    (["GeOm", "PROPERTY_geom", "Geometry"],
+     ["property_property_GeOm", "PROPERTY_geom", "property_Geometry"]),
+])
+def test_project_field_names(tmp_path, names, fields):
+    data = wells(latitude=[28, 29]).data
+    expected = {}
+    for index, name in enumerate(names):
+        values = np.array([1, 1], dtype=np.int32) if name == "FID" else [f"a{index}", f"b{index}"]
+        data.insert(len(data.columns), name, values, allow_duplicates=True)
+        expected[fields[index]] = list(values)
+    layer = FeatureLayer(data, "wells")
+    project = QGISExporter.write_project(layer, tmp_path / "points.qgs")
+    path, table = ET.parse(project).findtext(".//datasource").split("|layername=")
+    saved = gpd.read_file(project.parent / path, layer=table)
+    inline = ET.fromstring(QGISExporter.generate_project(layer)).findtext(".//datasource")
+    for points in (saved, pyogrio.read_dataframe(inline)):
+        assert points.geometry.tolist() == [Point(-90, 28), Point(-89, 29)]
+        for field, values in expected.items():
+            assert points[field].tolist() == values
+    pd.testing.assert_frame_equal(layer.data, data)
+
+
+def test_inline_points_without_attributes():
+    layer = FeatureLayer(wells().data.drop(columns="well_name"), "points")
+    source = ET.fromstring(QGISExporter.generate_project(layer)).findtext(".//datasource")
+    assert pyogrio.read_dataframe(source).geometry.tolist() == [Point(-90, 28), Point(-89, 28)]
+
+
+def test_failed_package_write_keeps_previous_project(tmp_path, monkeypatch):
+    project = QGISExporter.write_project(wells(), tmp_path / "points.qgs")
+    before = {path: path.read_bytes() for path in tmp_path.iterdir()}
+
+    def fail_after_create(frame, package, **kwargs):
+        package.write_bytes(b"partial")
+        raise OSError("write failed")
+
+    monkeypatch.setattr(gpd.GeoDataFrame, "to_file", fail_after_create)
+    with pytest.raises(OSError, match="write failed"):
+        QGISExporter.write_project(wells(), project)
+    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+
 @pytest.mark.parametrize("column", ["longitude", "latitude"])
 def test_export_coordinate_domain(tmp_path, column):
     for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.inf, 1j,
@@ -194,6 +242,50 @@ def test_mixed_temporal_layer_precision():
                                                              milliseconds=125)
 
 
+@pytest.mark.parametrize("timestamps", [
+    ["13.01.2026", "12.01.2026"],
+    ["13/01/2026", "12/01/2026"],
+    ["12/01/2026", "13/01/2026"],
+    ["2026-01-13", "12.01.2026"],
+    ["2026-01-13", "06:30"],
+    ["2026-01-13", "today"],
+    ["2026-01-13", np.int32(2026)],
+])
+@pytest.mark.parametrize("target", ["kml", "frames", "layer"])
+def test_refuse_ambiguous_timestamps(tmp_path, timestamps, target):
+    layer = wells(timestamp=timestamps)
+    with pytest.raises(ValueError, match="timestamp"):
+        if target == "kml":
+            TemporalExporter.export_temporal_kml(layer, tmp_path / "events.kml")
+        elif target == "frames":
+            TemporalExporter.export_animated_geojson(layer, tmp_path / "events.json", freq="MS")
+        else:
+            TemporalLayer(layer.data)
+    assert not list(tmp_path.iterdir())
+
+
+def test_temporal_layer_requires_timestamp_column():
+    with pytest.raises(ValueError, match="timestamp"):
+        TemporalLayer(wells().data)
+
+
+@pytest.mark.parametrize("column", ["longitude", "latitude"])
+def test_temporal_layer_requires_finite_coordinates(column):
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.inf, 1j,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), "bad"):
+        data = wells(timestamp=["2026-01-01", "2026-01-02"],
+                     **{column: pd.Series([np.int32(1), bad], dtype=object)}).data
+        with pytest.raises(ValueError, match=column):
+            TemporalLayer(data)
+
+
+def test_numeric_timestamps_preserve_nanoseconds():
+    start = pd.Timestamp("2026-01-01").value
+    for ticks in (np.array([0, 1], dtype=np.int32), [start, start + 1]):
+        layer = TemporalLayer(wells(timestamp=ticks).data)
+        assert [stamp.value for stamp in layer.data.timestamp] == list(ticks)
+
+
 @pytest.mark.parametrize("export", [TemporalExporter.export_temporal_kml,
                                     TemporalExporter.export_animated_geojson])
 def test_timestamp_domain(export, tmp_path):
@@ -201,6 +293,9 @@ def test_timestamp_domain(export, tmp_path):
                     {"timestamp": ["2026-01-01", pd.NaT]},
                     {"timestamp": ["2026-01-01", "invalid"]},
                     {"timestamp": [False, np.bool_(True)]},
+                    {"timestamp": [1, np.inf]}, {"timestamp": [1, 1j]},
+                    {"timestamp": pd.Series([1, np.ma.masked], dtype=object)},
+                    {"timestamp": np.array([0, np.iinfo(np.uint64).max], dtype=np.uint64)},
                     {"timestamp": [np.timedelta64(1, "s"), np.timedelta64(2, "s")]}):
         with pytest.raises(ValueError, match="timestamp"):
             export(wells(**columns), tmp_path / "out")

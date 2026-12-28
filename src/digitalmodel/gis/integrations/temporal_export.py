@@ -28,10 +28,12 @@ class TemporalExporter:
         cls, layer, filepath: str | Path,
         time_col: str = "timestamp", name_col: str = "name",
     ) -> Path:
-        """Write timestamped WGS84 points. ISO dates and times may mix precision.
+        """Write timestamped WGS84 points.
 
         Longitude and latitude are finite degrees in [-180, 180] and [-90, 90].
-        Every row needs a timestamp in the named column.
+        Each row needs a date or datetime. Text requires an ISO calendar date
+        with an optional time of any supported precision. Numeric columns use
+        finite Unix nanoseconds in the pandas timestamp range.
         """
         filepath = Path(filepath)
         filepath.parent.mkdir(parents=True, exist_ok=True)
@@ -91,7 +93,9 @@ class TemporalExporter:
     ) -> Path:
         """Export frames of GeoJSON FeatureCollections grouped by time period.
 
-        Every WGS84 point needs a timestamp. ISO dates and times may mix precision.
+        Each point needs a date or datetime in a common time zone. Text requires
+        an ISO calendar date with an optional time of any supported precision.
+        Numeric columns use finite Unix nanoseconds in the pandas timestamp range.
         Longitude and latitude are finite degrees in [-180, 180] and [-90, 90].
         Output: ``{"frames": [{"timestamp": "...", "features": {...}}, ...]}``
         """
