@@ -385,7 +385,7 @@ def generate_type_curve(
 
 @dataclass(frozen=True)
 class Reserves:
-    """Cumulative remaining oil categories in bbl, in order of decreasing certainty."""
+    """Interpolated remaining oil quantiles in bbl, in ascending order."""
 
     one_p_bbl: float
     two_p_bbl: float
@@ -397,8 +397,8 @@ def classify_reserves(
 ) -> Reserves:
     """Estimate remaining 1P/2P/3P from equally likely field EUR realizations.
 
-    PRMS §2.2.1.2 uses exceedance P90/P50/P10, hence ascending distribution
-    quantiles 0.1/0.5/0.9. Linear interpolation is used between samples.
+    Linear interpolation estimates the 0.1/0.5/0.9 quantiles. The fraction of
+    samples reaching each estimate may differ from 90%, 50% or 10%.
     This screening calculation assumes the caller has established commercial
     eligibility and supplied joint field scenarios, including dependencies.
     """

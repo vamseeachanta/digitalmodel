@@ -3,5 +3,10 @@
     "change": "Initial module report: code review, hand-calculated worked example (reference-case allowances, ASME B31.4 wall, API 570 remaining life, API 579 FCA) and a design-life sweep. spread_summary raised KeyError at a design life of 17.5 years or less, where the NORSOK thick-coating row holds no minimum, and divided by zero at zero life; a ratio with a missing term or a zero denominator is now None.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Mark the pipeline limit, its clause attribution and its use for riser screening as assumed. Compare the allowance with that limit and report the remaining wall separately.",
+    "date": "2026-12-27",
+    "revision": "B"
   }
 ]

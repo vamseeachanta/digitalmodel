@@ -167,3 +167,37 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_interpolated_estimate_has_four_of_five_exceedances():
+    data = builder().calculate()
+    res = data["reserves"]
+    assert sum(r["eur_bbl"] - res["produced_bbl"] >= res["one_p_bbl"]
+               for r in data["b_sweep"]) == 4
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "4 of 5 scenarios (80%)" in page and "as the PRMS exceedance" not in page
+    assert "giving 0.378 MMbbl" in page
+
+
+def test_omitted_fluid_defaults():
+    from digitalmodel.field_development.production_profile import generate_production_profile
+    from digitalmodel.field_development.production_schedule import WellSchedule
+
+    well = WellSchedule(0, 90, 365, 20000, 0, 0.5, 1500)
+    period, = generate_production_profile([well], period_ends_days=[365])
+    assert period.water_bbl == period.associated_gas_scf == 0
+    gas, = generate_production_profile([well], period_ends_days=[365], solution_gor_scf_per_bbl=500)
+    assert gas.associated_gas_scf == gas.solution_gas_scf == 6_400_000 * 500
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "dry oil" in page and "associated GOR defaults to solution GOR" in page
+
+
+def test_constant_production_requires_end_day():
+    from digitalmodel.field_development.production_schedule import WellSchedule, estimated_ultimate_recovery
+
+    well = WellSchedule(0, 90, 365, 20000, 0, 0.5, 1500)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="Unbounded"):
+        estimated_ultimate_recovery([well])
+    assert estimated_ultimate_recovery([well], end_day=1825) == pytest.approx(35_600_000)
+    assert "positive constant production requires a finite end day" in page

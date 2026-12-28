@@ -61,3 +61,66 @@ def test_coated_legacy_chain_runs_and_matches_hand_values():
     assert cfg["equivalentPipe"]["massPerUnitLength"] == pytest.approx(mass, rel=1e-12)
     assert cfg["equivalentPipe"]["weightPerUnitLength"] == pytest.approx(
         (mass - outer * 1025) * 9.81, rel=1e-12)
+
+
+def test_changed_wall_cannot_reuse_old_bore():
+    cfg = _cfg(False)
+    sizing = PipeSizing(cfg)
+    sizing.evaluate_pipe_system_properties()
+    geom = cfg["Outer_Pipe"]["Geometry"]
+    geom["Design_WT"] = 0.005
+    with pytest.raises(ValueError, match="inconsistent"):
+        sizing.evaluate_pipe_system_properties()
+    geom["Nominal_ID"] = None
+    pipe = sizing.get_pipe_system_properties()["section_properties"]["pipe"]
+    assert pipe["EI"] == pytest.approx(200e9 * math.pi * (0.2**4 - 0.19**4) / 64)
+
+
+@pytest.mark.parametrize("null_g", [False, True])
+def test_derived_shear_modulus_tracks_material(null_g):
+    cfg = _cfg(False)
+    mat = cfg["Material"]["steel"]
+    if null_g:
+        mat["G"] = None
+    sizing = PipeSizing(cfg)
+    j = math.pi * (0.2**4 - 0.18**4) / 32
+    for e in (200e9, 180e9):
+        mat["E"] = e
+        pipe = sizing.get_pipe_system_properties()["section_properties"]["pipe"]
+        assert pipe["GJ"] == pytest.approx(e / 2.6 * j)
+    mat["G"] = 70e9
+    assert sizing.get_pipe_system_properties()["section_properties"]["pipe"]["GJ"] == pytest.approx(70e9 * j)
+
+
+def test_solid_limit_and_negative_bore():
+    cfg = _cfg(False)
+    cfg["Outer_Pipe"] = _pipe(0.2, 0.1)
+    pipe = PipeSizing(cfg).get_pipe_system_properties()["section_properties"]["pipe"]
+    assert pipe["A"] == pytest.approx(math.pi * 0.1**2)
+    cfg["Outer_Pipe"] = _pipe(0.2, 0.11)
+    with pytest.raises(ValueError, match="Nominal_ID"):
+        PipeSizing(cfg).evaluate_pipe_system_properties()
+
+
+def test_buoyancy_includes_strakes():
+    cfg = _legacy_cfg()
+    cfg["geometry"]["Strakes"]["BaseThickness"] = 0.1
+    cfg["Material"]["Strakes"] = {"MassPerUnitLength": 8, "WeightPerUnitLength": 30}
+    cfg["Material"]["Buoyancy"] = {"Rho": 500}
+    cfg["LazyWaveCatenaryDefinition"] = {"UniformBuoyancy": {"Thickness": 2}}
+    out = PipeSizing({}).pipeProperties(cfg, 1000, True)["equivalentPipe"]
+    area = math.pi / 4 * IN2
+    mass = area * (19 * 7800 + 44 * 900 + 81 * 1000 + 112 * 500)
+    assert out["massPerUnitLength"] == pytest.approx(mass + 8)
+    assert out["weightPerUnitLength"] == pytest.approx((mass - area * 256 * 1025) * 9.81 + 30)
+
+
+def test_optional_pipe_inputs():
+    cfg = _cfg(False)
+    del cfg["Inner_Pipe"], cfg["Outer_Pipe"]["Geometry"]["Nominal_ID"]
+    pipe = PipeSizing(cfg).get_pipe_system_properties()["section_properties"]["pipe"]
+    assert pipe["MassPerUnitLength"] == pytest.approx(7800 * math.pi * 0.01 * 0.19)
+    legacy = _legacy_cfg()
+    del legacy["geometry"]["Strakes"]
+    result = PipeSizing({}).pipeProperties(legacy, 1000)["equivalentPipe"]
+    assert result["massPerUnitLength"] == pytest.approx(136.203, abs=0.0005)

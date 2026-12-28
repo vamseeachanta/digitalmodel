@@ -62,3 +62,13 @@ def test_whole_number_floats_are_still_accepted():
     assert tensioner_system_factor(8.0, 1.0, 0.9) == pytest.approx(8.0 / 6.3, rel=1e-12)
     assert minimum_top_tension_16q(1000.0, n_units=8.0, n_fail=1.0, efficiency=0.9) == pytest.approx(
         1269.8412698, rel=1e-9)
+
+
+@pytest.mark.parametrize("rating", [-150, 0, math.nan, math.inf])
+@pytest.mark.parametrize("basis", ["per_unit", "system"])
+def test_invalid_capacity_cannot_pass(rating, basis):
+    rig = _rig()
+    rig.tensioner_capacity_kips = rating
+    rig.tensioner_capacity_basis = basis
+    with pytest.raises(ValueError, match="tensioner_capacity_kips"):
+        check_rig_capability(2662, rig, n_fail=1)

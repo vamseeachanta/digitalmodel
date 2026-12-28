@@ -82,13 +82,13 @@ def test_stroke_budget_sums_by_direction():
     assert isclose(result.upstroke_m, 4.75, rel_tol=REL)
     assert isclose(result.downstroke_m, 9.85, rel_tol=REL)
     assert isclose(result.total_stroke_m, 14.6, rel_tol=REL)
-    # Net upstroke subtracts only the non-wave downstroke: 4.75 - 4.35.
-    assert isclose(result.net_upstroke_m, 0.40, rel_tol=1e-12)
+    # No guaranteed simultaneous downward excursion.
+    assert isclose(result.net_upstroke_m, 4.75, rel_tol=1e-12)
 
 
-def test_stroke_budget_net_upstroke_may_be_negative():
+def test_downward_offset_does_not_cancel_upward_wave():
     result = stroke_budget(StrokeBudgetInput(0.0, 1.0, 2.0, 3.0, 0.0, 0.0, 0.0))
-    assert isclose(result.net_upstroke_m, -1.0, rel_tol=REL)
+    assert isclose(result.net_upstroke_m, 1.0, rel_tol=REL)
 
 
 def test_stop_margin_sign():

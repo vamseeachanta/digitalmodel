@@ -1,0 +1,1 @@
+- Correct pipe geometry, strake loads, wireline capacity, effective tension and stroke margins. Flag clipped fatigue loads and count half cycles by weight. Exclude wave height and period from SCF matching and reject ambiguous locations and conflicting aliases. Clarify the corrosion allowance, drift and production examples.

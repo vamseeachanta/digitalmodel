@@ -1221,6 +1221,8 @@ class API579_components():
         cfg_temp = AttributeDict(copy.deepcopy(cfg_temp))
         geometry = cfg_temp['Outer_Pipe']['Geometry']
         geometry['Design_WT'] = measured_thickness
+        if geometry.get('Nominal_OD') is not None:
+            geometry['Nominal_ID'] = None  # Recompute the bore for the measured wall.
         # Callers pass a wall with the assessed FCA already deducted and read
         # the zero-allowance result, so the design allowance does not apply.
         geometry['Corrosion_Allowance'] = 0

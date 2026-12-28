@@ -1,6 +1,5 @@
 """Faults found by the after-merge read of #6511 (SCF match, empty gate result, null design life)."""
 
-import logging
 import sys
 
 import matplotlib
@@ -50,12 +49,12 @@ def _stress(path):
 def test_location_inside_another_name_does_not_match(tmp_path, monkeypatch, single):
     files = ["FC001_Strut12_cycles.csv", "FC001_Strut1_cycles.csv"]
     lookup, scf, cycles, out = _cli_inputs(tmp_path, {"location": ["Strut1"], "scf": [1.5]}, files)
-    for name in files if not single else files[:1]:
-        _run_cli(monkeypatch, lookup, scf, cycles, out, single=name if single else None)
-    # Strut12 has no SCF entry: 250 x 1.0
-    assert _stress(out / "FC001_Strut12_cycles_stress.csv") == pytest.approx(250.0)
+    with pytest.raises(ValueError, match="Strut12_cycles.csv"):
+        _run_cli(monkeypatch, lookup, scf, cycles, out, single=files[0] if single else None)
+    assert not (out / "FC001_Strut12_cycles_stress.csv").exists()
     if not single:
-        # Strut1 matches as a whole token: 250 x 1.5
+        (cycles / files[0]).unlink()
+        _run_cli(monkeypatch, lookup, scf, cycles, out)
         assert _stress(out / "FC001_Strut1_cycles_stress.csv") == pytest.approx(375.0)
 
 
@@ -63,15 +62,13 @@ def test_location_inside_another_name_does_not_match(tmp_path, monkeypatch, sing
 @pytest.mark.parametrize("ids", [[1, 2, 3], [1.0, 2.0, 3.0, np.nan]], ids=["int", "float-with-blank"])
 def test_numeric_location_ids(tmp_path, monkeypatch, single, ids):
     scfs = [2.0, 1.1, 1.3, 9.9][: len(ids)]
-    files = ["FC010_Strut3_cycles.csv", "FC010_3_cycles.csv"]
+    files = ["FC010_3_cycles.csv", "FC010_Strut3_cycles.csv"]
     lookup, scf, cycles, out = _cli_inputs(tmp_path, {"location": ids, "scf": scfs}, files)
-    if single:
-        for name in files:
-            _run_cli(monkeypatch, lookup, scf, cycles, out, single=name)
-    else:
-        _run_cli(monkeypatch, lookup, scf, cycles, out)
-    # "1" is not a token of FC010_Strut3_cycles, so no SCF: 250 x 1.0 (main gave 500.0 or TypeError)
-    assert _stress(out / "FC010_Strut3_cycles_stress.csv") == pytest.approx(250.0)
+    with pytest.raises(ValueError, match="Strut3_cycles.csv"):
+        _run_cli(monkeypatch, lookup, scf, cycles, out, single=files[1] if single else None)
+    assert not list(out.glob("*_stress.csv"))
+    (cycles / files[1]).unlink()
+    _run_cli(monkeypatch, lookup, scf, cycles, out, single=files[0] if single else None)
     # "3" is a whole token of FC010_3_cycles: 250 x 1.3 = 325.0
     assert _stress(out / "FC010_3_cycles_stress.csv") == pytest.approx(325.0)
 
@@ -96,24 +93,158 @@ def test_location_zero_is_labelled_in_the_batch_summary(tmp_path, monkeypatch, i
     # Round 2 point 1: the summary row of a location-0 file said "default" while its SCF was applied
     files = ["FC001_0_cycles.csv", "FC001_1_cycles.csv", "FC001_9_cycles.csv"]
     lookup, scf, cycles, out = _cli_inputs(tmp_path, {"location": ids, "scf": [2.0, 1.5, 1.3]}, files)
+    with pytest.raises(ValueError, match="9_cycles.csv"):
+        _run_cli(monkeypatch, lookup, scf, cycles, out)
+    (cycles / files[2]).unlink()
     _run_cli(monkeypatch, lookup, scf, cycles, out)
     summary = pd.read_csv(out / "stress_conversion_summary.csv", dtype={"location": str}).set_index("file")
-    # 250 x 2.0 = 500.0 and 250 x 1.5 = 375.0; "9" has no SCF entry, so 250 x 1.0 = 250.0
+    # 250 x 2.0 = 500.0 and 250 x 1.5 = 375.0
     assert summary.loc["FC001_0_cycles.csv", "max_stress_mpa"] == pytest.approx(500.0)
     assert float(summary.loc["FC001_0_cycles.csv", "location"]) == 0.0
     assert float(summary.loc["FC001_1_cycles.csv", "location"]) == 1.0
     assert summary.loc["FC001_1_cycles.csv", "max_stress_mpa"] == pytest.approx(375.0)
-    assert summary.loc["FC001_9_cycles.csv", "location"] == "default"
-    assert summary.loc["FC001_9_cycles.csv", "max_stress_mpa"] == pytest.approx(250.0)
 
 
-def test_unmatched_file_logs_a_warning(tmp_path, monkeypatch, caplog):
+def test_unmatched_file_is_rejected(tmp_path, monkeypatch):
+    inputs = _cli_inputs(tmp_path, {"location": ["Strut1_top"], "scf": [1.15]}, ["FC001_cycles.csv"])
+    with pytest.raises(ValueError, match="FC001_cycles.csv matches no SCF location"):
+        _run_cli(monkeypatch, *inputs)
+    assert not (inputs[-1] / "FC001_cycles_stress.csv").exists()
+
+
+def test_decimal_text_pattern_matches_integer_location(tmp_path):
     lookup, scf, cycles, out = _cli_inputs(
-        tmp_path, {"location": ["Strut1_top"], "scf": [1.15]}, ["FC001_cycles.csv"])
-    with caplog.at_level(logging.WARNING):
-        _run_cli(monkeypatch, lookup, scf, cycles, out)
-    assert "FC001_cycles.csv matches no SCF location" in caplog.text
-    assert _stress(out / "FC001_cycles_stress.csv") == pytest.approx(250.0)
+        tmp_path, {"location": [3], "scf": [2]}, ["FC001_3_cycles.csv"])
+    pd.DataFrame({"tension_kn": [0, 250], "stress_mpa": [0, 100]}).to_csv(lookup, index=False)
+    conv = TensionStressConverter(lookup, scf, out)
+    summary = conv.process_batch(cycles, locations={"3.0": "3.0"})
+    assert summary["max_stress_mpa"].iloc[0] == pytest.approx(200.0)
+
+
+@pytest.mark.parametrize("single", [True, False])
+def test_specific_decimal_location_beats_shorter_match(tmp_path, monkeypatch, single):
+    name = "FC001_Strut1_3.0_cycles.csv"
+    lookup, scf, cycles, out = _cli_inputs(
+        tmp_path, {"location": ["Strut1", "Strut1_3.0"], "scf": [1.1, 2.0]}, [name])
+    # 250 kN × 0.4 MPa/kN × 2.0 = 200 MPa at the more specific location.
+    lookup.write_text("tension_kn,stress_mpa\n0,0\n250,100\n", encoding="utf-8")
+    _run_cli(monkeypatch, lookup, scf, cycles, out, single=name if single else None)
+    assert _stress(out / "FC001_Strut1_3.0_cycles_stress.csv") == pytest.approx(200.0)
+
+
+@pytest.mark.parametrize("single", [True, False], ids=["single", "batch"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_token_count_beats_character_length(tmp_path, monkeypatch, single, reverse):
+    name = "FC001_Strut1_3.0_top_cycles.csv"
+    rows = [{"location": "Strut1", "scf": 1.1}, {"location": "3.0_top", "scf": 2.0}]
+    lookup, scf, cycles, out = _cli_inputs(tmp_path, rows[::-1] if reverse else rows, [name])
+    lookup.write_text("tension_kn,stress_mpa\n0,0\n250,100\n", encoding="utf-8")
+    _run_cli(monkeypatch, lookup, scf, cycles, out, single=name if single else None)
+    # The two tokens in 3_top win even though Strut1 has more characters.
+    assert _stress(out / "FC001_Strut1_3.0_top_cycles_stress.csv") == pytest.approx(200.0)
+
+
+@pytest.mark.parametrize("single", [True, False], ids=["single", "batch"])
+def test_decimal_sea_state_in_rainflow_filename(tmp_path, monkeypatch, single):
+    lookup, scf, cycles, out = _cli_inputs(tmp_path, {"location": ["Strut1"], "scf": [1.1]}, [])
+    lookup.write_text("tension_kn,stress_mpa\n0,0\n250,100\n", encoding="utf-8")
+    loads = tmp_path / "loads"
+    loads.mkdir()
+    (loads / "FC001_Strut1_Hs_2.5.csv").write_text("load\n0\n250\n0\n", encoding="utf-8")
+    RainflowCounter(output_dir=cycles).process_batch(loads, "*.csv")
+    name = "FC001_Strut1_Hs_2.5_cycles.csv"
+    _run_cli(monkeypatch, lookup, scf, cycles, out, single=name if single else None)
+    assert _stress(out / "FC001_Strut1_Hs_2.5_cycles_stress.csv") == pytest.approx(110.0)
+
+
+@pytest.mark.parametrize("single", [True, False], ids=["single", "batch"])
+@pytest.mark.parametrize("field,other", [("Tp_10.0", 10), ("Hs_2.0", 2)])
+def test_sea_state_cannot_select_scf(tmp_path, monkeypatch, single, field, other):
+    stem = f"FC001_3_{field}"
+    loads = tmp_path / "loads"
+    loads.mkdir()
+    (loads / f"{stem}.csv").write_text("load\n0\n250\n0\n", encoding="utf-8")
+    rows = [{"location": other, "scf": 1.1}, {"location": 3, "scf": 2.0}]
+    lookup, scf, cycles, output = _cli_inputs(tmp_path, rows, [])
+    lookup.write_text("tension_kn,stress_mpa\n0,0\n250,100\n", encoding="utf-8")
+    RainflowCounter(output_dir=cycles).process_batch(loads, "*.csv")
+
+    reversed_scf = tmp_path / "reversed.csv"
+    pd.DataFrame(rows[::-1]).to_csv(reversed_scf, index=False)
+    for table in (scf, reversed_scf):
+        out = output / table.stem
+        _run_cli(monkeypatch, lookup, table, cycles, out, single=f"{stem}_cycles.csv" if single else None)
+        # Both halves have a 250 kN range. Location 3 gives 100 MPa × 2 = 200 MPa.
+        result = out / f"{stem}_cycles_stress.csv"
+        assert _stress(result) == pytest.approx(200.0)
+        assert "# Location: 3\n" in result.read_text(encoding="utf-8")
+        if not single:
+            summary = pd.read_csv(out / "stress_conversion_summary.csv")
+            assert summary.loc[0, "max_stress_mpa"] == pytest.approx(200.0)
+
+
+def test_sea_state_separates_location_patterns():
+    match = tension_stress_conversion.match_location
+    name = "FC001_Strut1_hs_2_TP_10.0_3.0_top_cycles.csv"
+    locations = {"Strut1_3_top": "A", "3_top": np.int32(3), "TP_10": "B"}
+    assert match(name, locations) == 3
+    with pytest.raises(ValueError, match="no SCF location"):
+        match(name, {np.int32(2): "A", "10": "B", "hs": "C"})
+
+
+@pytest.mark.parametrize("value", ["NaN", "inf", "bad", ""])
+def test_malformed_sea_state_refused(value):
+    with pytest.raises(ValueError):
+        tension_stress_conversion.match_location(f"FC001_3_Tp_{value}_cycles.csv", {3: 3})
+
+
+@pytest.mark.parametrize("other", [2, 10])
+def test_ambiguous_locations_stop_batch_before_output(tmp_path, other):
+    lookup, scf, cycles, out = _cli_inputs(
+        tmp_path, {"location": [3, other], "scf": [2.0, 1.1]},
+        ["FC000_3_cycles.csv", f"FC001_3_{other}.0_cycles.csv"])
+    conv = TensionStressConverter(lookup, scf, out)
+    with pytest.raises(ValueError, match="ambiguous SCF"):
+        conv.process_batch(cycles, locations={3: 3, other: other})
+    assert not list(out.iterdir())
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("prefix", ["", "Strut1_"])
+def test_conflicting_patterns_refused_before_batch_output(tmp_path, reverse, prefix):
+    lookup, scf, cycles, out = _cli_inputs(
+        tmp_path, {"location": ["A", "B"], "scf": [1.1, 2.0]},
+        ["FC000_other_cycles.csv", f"FC001_{prefix}3.0_cycles.csv"])
+    conv = TensionStressConverter(lookup, scf, out)
+    pairs = [(prefix + "3", "A"), (prefix + "3.0", "B")]
+    locations = dict(reversed(pairs) if reverse else pairs)
+    locations["other"] = "A"
+    with pytest.raises(ValueError, match="conflicting SCF"):
+        conv.process_batch(cycles, locations=locations)
+    assert not list(out.iterdir())
+
+
+def test_equivalent_aliases_keep_specific_location():
+    match = tension_stress_conversion.match_location
+    locations = {"Strut1": "A", "Strut1_3.0": np.int32(3), "Strut1_3.00": "3"}
+    assert match("FC001_Strut1_3_cycles.csv", locations) == 3
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.nan, np.inf, None, np.timedelta64(3, "D"),
+    np.datetime64("2020-01-01"), 3 + 0j, 3.5, " ", "Strut1__3", "3.0.0", "NaN",
+])
+def test_invalid_mapping_refused_even_with_valid_match(bad):
+    match = tension_stress_conversion.match_location
+    with pytest.raises((TypeError, ValueError)):
+        match("FC001_good_cycles.csv", {"good": "A", bad: "B"})
+    with pytest.raises((TypeError, ValueError)):
+        match("FC001_good_cycles.csv", {"good": "A", "other": bad})
+
+
+def test_masked_mapping_target_refused():
+    with pytest.raises((TypeError, ValueError)):
+        tension_stress_conversion.match_location("FC001_3_cycles.csv", {3: np.ma.masked})
 
 
 # Review point 2: a file whose every cycle is gated out gives zero cycles, not a batch abort.

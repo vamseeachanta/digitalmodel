@@ -18,5 +18,10 @@
     "change": "Review fix F2 (#6749): the batch-processor converters need an explicit tension-stress table and refuse tension ranges outside it instead of clamping. No finding stays open.",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "Document wave scoring and factor clipping, require supplied SCF mappings to match and sum cycle weights in exports.",
+    "date": "2026-12-27",
+    "revision": "E"
   }
 ]

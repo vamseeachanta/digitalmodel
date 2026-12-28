@@ -64,6 +64,8 @@ class ScalingFactors:
     wave_reference: str
     wind_match_quality: str
     wave_match_quality: str
+    wind_clipped: bool = False
+    wave_clipped: bool = False
 
 
 @dataclass
@@ -297,10 +299,10 @@ class LoadScalingProcessor:
             upper = _number(validation[high], high)
             if lower > upper:
                 raise ValueError(f"{low} exceeds {high}")
-            return np.clip(factor, lower, upper)
+            return np.clip(factor, lower, upper), not lower <= factor <= upper
 
-        wind_factor = clip_factor(wind_factor, "wind")
-        wave_factor = clip_factor(wave_factor, "wave")
+        wind_factor, wind_clipped = clip_factor(wind_factor, "wind")
+        wave_factor, wave_clipped = clip_factor(wave_factor, "wave")
 
         # Determine match quality
         wind_match = "exact" if abs(v_fatigue - v_reference) < 1.0 else "approximate"
@@ -312,7 +314,9 @@ class LoadScalingProcessor:
             wind_reference=wind_ref,
             wave_reference=wave_ref,
             wind_match_quality=wind_match,
-            wave_match_quality=wave_match
+            wave_match_quality=wave_match,
+            wind_clipped=wind_clipped,
+            wave_clipped=wave_clipped,
         )
         
     def apply_scaling(self, config: str, fatigue_idx: int, strut: int) -> LoadCase:
@@ -497,6 +501,8 @@ class LoadScalingProcessor:
                 'Wave Factor': load_case.scaling_factors.wave_factor,
                 'Wind Reference': load_case.scaling_factors.wind_reference,
                 'Wave Reference': load_case.scaling_factors.wave_reference,
+                'Wind Clipped': load_case.scaling_factors.wind_clipped,
+                'Wave Clipped': load_case.scaling_factors.wave_clipped,
                 'Wind Match': load_case.scaling_factors.wind_match_quality,
                 'Wave Match': load_case.scaling_factors.wave_match_quality
             })

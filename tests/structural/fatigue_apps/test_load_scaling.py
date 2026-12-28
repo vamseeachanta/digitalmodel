@@ -153,6 +153,7 @@ def test_scaling_factors_are_clipped_to_the_configured_limits(processor):
         FATIGUE.iloc[1], "wind02", "wave02"
     )
     assert (second.wind_factor, second.wave_factor) == pytest.approx((3.0, 1.5))
+    assert second.wind_clipped and second.wave_clipped
 
 
 def test_scaled_effective_tension_hand_values(processor):
@@ -356,3 +357,29 @@ def test_documented_rainflow_hand_off_reads_the_written_tension_files(processor,
     # [860, 920, 740] kN: half cycles of 60 and 180 kN
     assert summary["total_cycles"].iloc[0] == pytest.approx(1.0)
     assert summary["max_range"].iloc[0] == pytest.approx(180.0)
+
+
+def test_direction_can_outweigh_closer_period(processor):
+    p = processor()
+    refs = p.reference_metadata
+    refs.loc[refs["env reference"] == "wave02", "Wave Dir [deg]"] = 90
+    # wave01 scores 0 + 0.3 * 5/10, wave02 scores 0.7 * 90/180 + 0.3 * 1/10.
+    assert p.select_reference_conditions(FATIGUE.iloc[1]) == ("wind02", "wave01")
+    assert p.apply_scaling("cfg", 1, 1).scaled_tension == pytest.approx([900, 960, 840])
+
+
+def test_clipping_flags(processor):
+    p = processor()
+    p.fatigue_seastates.loc[1, "Wind Speed (m/s)"] = 35
+    case = p.apply_scaling("cfg", 1, 1)
+    assert case.scaled_tension == pytest.approx([2060, 2240, 1820])
+    assert case.scaling_factors.wind_clipped and not case.scaling_factors.wave_clipped
+
+
+def test_half_cycles_contribute_half_in_statistics_and_export(tmp_path):
+    counter = RainflowCounter()
+    counter.count_cycles(np.array([860., 920., 740.]))
+    assert counter.get_cycle_statistics()["total_cycles"] == 1
+    path = tmp_path / "cycles.csv"
+    counter.export_results(path)
+    assert "# Total Cycles: 1.0" in path.read_text().splitlines()

@@ -8,5 +8,10 @@
     "change": "Widen production inputs before arithmetic and retain the rate at the economic limit.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Distinguish interpolated quantiles from scenario exceedances and document fluid defaults and constant production.",
+    "date": "2026-12-27",
+    "revision": "C"
   }
 ]
