@@ -153,7 +153,7 @@ def evaluate(basis: CodeBasis, diameter: float, surface_speed: float, water_dept
         return SpreadRow(basis, None, None)
     profile = PROFILE_RULES[basis.profile](surface_speed, water_depth)
     load = member_load(profile, diameter, basis.cd)
-    f0 = 0.5 * load.rho * basis.cd * diameter * profile.speed(0.0) ** 2
+    f0 = 0.5 * load.rho * load.cd * load.diameter * profile.speed(0.0) ** 2
     return SpreadRow(basis, load, f0)
 
 
@@ -164,6 +164,9 @@ def reference_spread(cd_2sk: float | None = None, **case: float) -> list[SpreadR
     the surface speed is not above the Sec. 6.7.1.5 limit, because the DNV-RP-C205
     rows then use C_DS outside the range the clause states.
     """
+    unknown = case.keys() - REFERENCE_CASE.keys()
+    if unknown:
+        raise ValueError(f"unknown reference case keys: {sorted(unknown)}")
     params = {**REFERENCE_CASE, **case}
     check = dnv_cd_reynolds_check(params["diameter"], params["surface_speed"])
     if check["below_range"]:
@@ -221,10 +224,19 @@ def spread_by_step(rows: list[SpreadRow]) -> dict[str, dict[str, float]]:
     ``profile``: slab over 1/7 power law at the same Cd.
     ``cd``: rough over smooth Cd with the same profile.
     """
-    key = {(r.basis.profile, r.basis.surface): r.load for r in rows
-           if not r.basis.component_only and r.load is not None}
-    slab, power = key[("slab", "smooth")], key[("power_1_7", "smooth")]
-    rough, smooth = key[("slab", "rough")], key[("slab", "smooth")]
+    def select(profile: str, surface: str, cd: float | None = None) -> MemberLoad:
+        matches = [r.load for r in rows if not r.basis.component_only and r.load is not None
+                   and r.basis.profile == profile and r.basis.surface == surface
+                   and (cd is None or r.load.cd == cd)]
+        if not matches or any(load != matches[0] for load in matches[1:]):
+            raise ValueError(f"spread needs an unambiguous {profile} {surface} load")
+        return matches[0]
+
+    slab = smooth = select("slab", "smooth")
+    rough = select("slab", "rough")
+    power = select("power_1_7", "smooth", slab.cd)
+    if any(load.force <= 0 or load.moment_seabed <= 0 for load in (power, smooth)):
+        raise ValueError("spread ratios require positive denominator loads")
     return {
         "profile": {"force": slab.force / power.force, "moment": slab.moment_seabed / power.moment_seabed},
         "cd": {"force": rough.force / smooth.force, "moment": rough.moment_seabed / smooth.moment_seabed},
