@@ -104,6 +104,7 @@ class _CurveParameters(BaseModel):
     Slopes, knee counts, stress limits and reference thickness are positive.
     Log intercepts and the thickness exponent may be zero or negative.
     Only single-slope curves omit both second-segment coefficients.
+    A cut-off in MPa is required for Eurocode 3 and optional elsewhere.
     """
 
     curve_id: str
@@ -249,16 +250,15 @@ class SNCurveRecord(_CurveParameters):
 
         DNV-RP-C203 and every BS 7608 class in air switch at the knee stress.
         Other bilinear curves switch at the stated endurance limit. Single-slope
-        curves use the first segment throughout.
+        curves use the first segment throughout. Supply finite, nonnegative
+        stresses after any thickness correction. The cut-off is positive
+        when supplied and required for Eurocode 3.
 
         Raises :class:`UnconfirmedSNCurveError` for an unconfirmed curve, and
         ValueError or TypeError for negative, nonfinite or non-numeric stress.
         """
         self.require_confirmed()
-        return _bilinear_cycles(
-            stress_range, self.log_a1, self.m1, self.m2, self.log_a2, self.switch_stress,
-            self.cutoff_mpa,
-        )
+        return _bilinear_cycles(self, stress_range, self.n_transition)
 
 
 def _knee_stress(
@@ -305,32 +305,31 @@ def _switch_stress(curve: _CurveParameters, n_knee: Optional[float]) -> Optional
 
 
 def _bilinear_cycles(
+    curve: _CurveParameters,
     stress_range: Union[float, np.ndarray],
-    log_a1: float,
-    m1: float,
-    m2: Optional[float],
-    log_a2: Optional[float],
-    s_switch: Optional[float],
-    cutoff_mpa: Optional[float] = None,
+    n_knee: Optional[float],
 ) -> Union[float, np.ndarray]:
-    """Allowable cycles; m1 at and above ``s_switch``, m2 below it, and a
-    single slope when ``s_switch`` is ``None`` (see :func:`_switch_stress`).
+    """Allowable cycles for a validated curve and nonnegative finite stresses.
 
+    The knee count is positive when supplied and required for a cycle-defined
+    switch. A supplied cut-off must be a positive finite stress in MPa.
     ``stress_range`` (MPa) must be a real number or an array of them: Python
     or NumPy int/float, including an object-dtype array or pandas Series whose
     elements are all such numbers and Python ints beyond int64. Zero or
     stress below the cut-off gives ``inf``. Negative or nonfinite stress
     raises ValueError. None, booleans, text,
     dates, timedeltas (including np.timedelta64 and NaT) and other types
-    raise TypeError (#6489). A Python int beyond float range raises
+    raise TypeError or ValueError (#6489). A Python int beyond float range raises
     OverflowError.
     """
-    if np.ma.is_masked(stress_range):
-        raise ValueError("stress_range contains masked values")
-    if isinstance(stress_range, (list, tuple)):
-        # Keep booleans visible when mixed with real measurements.
-        if any(isinstance(x, (bool, np.bool_)) for x in np.asarray(stress_range, dtype=object).flat):
-            raise TypeError("stress_range cannot contain booleans")
+    # Assignment and model_copy(update=...) bypass field validation. Use
+    # the same checked, normalized values for the switch and both branches.
+    curve = type(curve).model_validate(vars(curve))
+    s_switch = _switch_stress(curve, n_knee)
+    if curve.standard == "Eurocode 3" and curve.cutoff_mpa is None:
+        raise ValueError("Eurocode 3 requires cutoff_mpa")
+
+    # Preserve the public TypeError and OverflowError for object columns.
     raw = np.asarray(stress_range)
     if raw.dtype.kind == "O" and all(
         isinstance(x, numbers.Real)
@@ -351,24 +350,20 @@ def _bilinear_cycles(
             f"stress_range must be real numbers in MPa, got {type(stress_range).__name__}"
             f" (dtype {raw.dtype})"
         )
-    S = raw.astype(float)
-    if np.isnan(S).any():
+    if np.isnan(raw).any():
         raise ValueError("stress_range must not contain NaN")
-    if not np.isfinite(S).all() or (S < 0).any():
-        raise ValueError("stress_range must be finite and nonnegative")
+    S = validate.non_negative_values("stress_range", stress_range)
     scalar = S.ndim == 0
     S = np.atleast_1d(S)
 
     N = np.full_like(S, np.inf)
-    mask_pos = S > 0 if cutoff_mpa is None else S >= cutoff_mpa
-
-    if s_switch is not None and m2 is not None and log_a2 is not None:
-        high = mask_pos & (S >= s_switch)
-        low = mask_pos & (S < s_switch)
-        N[high] = 10**log_a1 * S[high] ** (-m1)
-        N[low] = 10**log_a2 * S[low] ** (-m2)
-    else:
-        N[mask_pos] = 10**log_a1 * S[mask_pos] ** (-m1)
+    active = S > 0 if curve.cutoff_mpa is None else S >= curve.cutoff_mpa
+    high = active
+    if s_switch is not None:
+        high = active & (S >= s_switch)
+        low = active & (S < s_switch)
+        N[low] = 10**curve.log_a2 * S[low] ** (-curve.m2)
+    N[high] = 10**curve.log_a1 * S[high] ** (-curve.m1)
 
     return float(N[0]) if scalar else N
 
@@ -1053,7 +1048,9 @@ def _build_pd5500_curves() -> List[SNCurveRecord]:
 
 def _build_abs_curves() -> List[SNCurveRecord]:
     """ABS Guide for Fatigue Assessment of Offshore Structures (June 2020),
-    Section 3, Tables 1 and 2, MPa.
+    Section 3, Tables 1 and 2, MPa. For confirmed non-tubular details,
+    3.1.4, Eq. (3.1) gives a 22 mm reference and exponent 0.25.
+    Apply the thickness factor to the supplied stress once, before lookup.
 
     B, E and F come from Tables 1 (air) and 2 (seawater with CP). E and F use
     the same two branches as the structural fatigue calculator. For B only
@@ -1092,7 +1089,7 @@ def _build_abs_curves() -> List[SNCurveRecord]:
                     switch = None
                     note += ". Primary branch only. Long-life continuation not established."
                 edition = "June 2020"
-                source = f"{guide}, Table {2 if cp else 1}"
+                source = f"{guide}, 3.1.4 Eq. (3.1), Table {2 if cp else 1}"
             else:
                 intercept, limit = legacy[cls]
                 m1, log_a1, log_a2 = 3, intercept - (0.25 if cp else 0), None
@@ -1112,6 +1109,7 @@ def _build_abs_curves() -> List[SNCurveRecord]:
                 curve_class=cls, environment=environment,
                 m1=m1, log_a1=log_a1, m2=5 if log_a2 is not None else None,
                 log_a2=log_a2, n_transition=knee, endurance_limit=switch,
+                thickness_ref=22.0 if cls in branches else 25.0,
                 note=note, unconfirmed=reason,
             ))
     return out

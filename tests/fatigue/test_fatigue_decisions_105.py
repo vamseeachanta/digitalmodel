@@ -454,3 +454,56 @@ def test_rainflow_numbers_checked_before_coercion():
                 rainflow_miner_damage(**{**data, field: value})
     with pytest.raises(ValueError, match="stress_history"):
         rainflow_miner_damage(pd.Series([np.nan, np.nan]), 3, 1000, "none")
+
+
+@pytest.mark.parametrize("use_api", [False, True], ids=["record", "api"])
+@pytest.mark.parametrize("update", ["assign", "copy"])
+def test_ec3_rechecks_cutoff_at_calculation(use_api, update):
+    name = "EC3:Cat100:air"
+    # Work on a private copy so assignment cannot alter the cached catalogue.
+    curve = api.get_curve(name) if use_api else library.get_library_curve(name).model_copy()
+    for bad in [*_BAD_MEASUREMENTS, None, 0, -1, pd.NA]:
+        if update == "copy":
+            curve = curve.model_copy(update={"cutoff_mpa": bad})
+        else:
+            curve.cutoff_mpa = bad
+        with pytest.raises((TypeError, ValueError), match="cutoff_mpa"):
+            if use_api:
+                api.calculate_endurance(curve, 100)
+            else:
+                curve.cycles(100)
+
+    curve.cutoff_mpa = np.int32(40)
+    stresses = np.array([39, 40, 100], dtype=np.int32)
+    life = api.calculate_endurance(curve, stresses) if use_api else curve.cycles(stresses)
+    assert life == pytest.approx([np.inf, 10**16.036 / 40**5, 10**12.301 / 100**3])
+
+
+@pytest.mark.parametrize("environment", ["air", "seawater_cp"])
+@pytest.mark.parametrize("cls", ["B", "E", "F"])
+def test_abs_plate_thickness_parameters(cls, environment):
+    name = f"ABS:{cls}:{environment}"
+    for curve in (library.get_library_curve(name), api.get_curve(name)):
+        assert (curve.thickness_ref, curve.thickness_exponent) == (22.0, 0.25)
+
+
+def test_abs_e_thickness_corrected_life():
+    # ABS June 2020, Section 3, 3.1.4 Eq. (3.1) and Table 1.
+    curve = api.get_curve("ABS:E:air")
+    for t in (22, 25):
+        stress = 100 * algebra.thickness_factor(
+            np.int32(t), curve.thickness_ref, curve.thickness_exponent
+        )
+        expected = 1.04e12 / 100**3 * (22 / t)**0.75
+        assert api.calculate_endurance(curve, stress) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("use_api", [False, True], ids=["record", "api"])
+def test_ec3_stress_rows_keep_masks(use_api):
+    name = "EC3:Cat100:air"
+    for stress in ([np.ma.array([100], mask=True)], pd.Series([np.nan, np.nan])):
+        with pytest.raises((TypeError, ValueError), match="stress_range"):
+            if use_api:
+                api.calculate_endurance(api.get_curve(name), stress)
+            else:
+                library.get_library_curve(name).cycles(stress)

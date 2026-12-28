@@ -33,7 +33,6 @@ from .sn_library import (
     SNCurveRecord,
     _bilinear_cycles,
     _CurveParameters,
-    _switch_stress,
     get_library_curve,
     require_confirmed_curve,
     search_curves as _search_curves,
@@ -248,7 +247,10 @@ def calculate_endurance(
         if S >= S_s:  N = 10^(log_a1) · S^(-m1)
         else:         N = 10^(log_a2) · S^(-m2)   (if m2 defined)
 
-    For single-slope curves, one slope is used throughout.
+    For single-slope curves, one slope is used throughout. Supply finite,
+    nonnegative stresses after any thickness correction. Curve parameters
+    are rechecked at calculation time, including the positive cut-off in MPa
+    required for Eurocode 3.
 
     Parameters
     ----------
@@ -282,11 +284,7 @@ def calculate_endurance(
     >>> calculate_endurance(c, 100.0)  # ≈ 1.46e6
     """
     require_confirmed_curve(curve.curve_id, curve.unconfirmed)
-    s_switch = _switch_stress(curve, curve.knee_point)
-    return _bilinear_cycles(
-        stress_range, curve.log_a1, curve.m1, curve.m2, curve.log_a2, s_switch,
-        curve.cutoff_mpa,
-    )
+    return _bilinear_cycles(curve, stress_range, curve.knee_point)
 
 
 def compare_curves(
