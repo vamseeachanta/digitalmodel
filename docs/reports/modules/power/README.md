@@ -85,6 +85,12 @@ worked by hand (appID 0x1, two FCDA entries) with three binding cases. It
 fixes F24 (a subscriber input the dataset does not carry passed
 `validate_binding`). F23 is open: retransmission times are not checked.
 
+Revision S reviews `datacenter/topology` and `datacenter/validator`: a three-component path
+is worked by hand (cascaded efficiency 0.3, effective capacity 30 kVA
+against a propagated 80 kVA), with SPOF cases and local tier levels. It
+fixes F25 (a component listed twice in one path was reported as shared by
+two paths).
+
 Rebuild from the repository root:
 
 ```sh

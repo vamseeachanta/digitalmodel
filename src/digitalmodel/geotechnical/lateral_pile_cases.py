@@ -660,9 +660,10 @@ def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, 
     curve is built: ``diameter_m`` finite and positive; the layer bounds as
     in ``_ordered_layers``; in every layer ``initial_modulus_kpa`` and
     ``ucs_kpa`` finite and positive, ``rqd_percent`` in [0, 100] and ``k_rm``
-    in [0.00005, 0.0005]; ``depths`` finite and non-negative. Booleans,
-    masked values, NaN, None, time values, complex values and text (also
-    numeric text such as "5000") are refused.
+    in [0.00005, 0.0005]. ``depths`` is a possibly empty one-dimensional
+    sequence of finite, non-negative depths covered by the layers. A node
+    on an interface takes the upper layer. Booleans, masked values, NaN,
+    None, time values, complex values and text (including "5000") are refused.
     """
     method = "reese_1997_weak_rock"
     diameter = validate.positive("geometry.diameter_m", diameter_m)
@@ -681,9 +682,12 @@ def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, 
                                              0.0, 100.0),
             "k_rm": validate.in_range(f"{name}.k_rm", layer["k_rm"], *K_RM_RANGE),
         }
-    validate.non_negative_values("depths", depths)
+    # Compare nodes and layer bounds in the same precision at interfaces.
+    depths_m = validate.non_negative_values("depths", depths)
+    if depths_m.ndim != 1:
+        raise ValueError("depths must be one-dimensional")
     curves = []
-    for depth in depths:
+    for depth in depths_m:
         layer = _layer_at(ordered, depth, method)
         curves.append(reese_1997_weak_rock_py(depth_below_rock_m=depth, diameter_m=diameter,
                                               **inputs[id(layer)]))
