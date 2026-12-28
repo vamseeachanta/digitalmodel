@@ -33,6 +33,24 @@ def test_tip_at_float32_interface():
     assert result["total_capacity_kn"] == pytest.approx(592.98, abs=.01)
 
 
+def test_float32_rounding_shortfall_at_clay_toe():
+    thicknesses = np.array([1, 1, 1, 1.8, 5.2, 5], dtype=np.float32)
+    case = _cases(thicknesses)[1]
+    result = cases.evaluate_case(case)
+    # Ten equal slices per layer. Sum pi h Su min(1, 0.5 (9 z / Su)^n)
+    # at their midpoints, with n = 1/4 above z = 20/9 m and 1/2 below.
+    shaft = 451.555499756
+    toe = 9 * 20 * math.pi / 4
+    assert result["end_bearing_kn"] == pytest.approx(toe)
+    assert result["skin_friction_kn"] == pytest.approx(shaft, abs=1e-5)
+    assert result["total_capacity_kn"] == pytest.approx(shaft + toe, abs=1e-5)
+
+    # One float32 step shorter lies outside the sum of half-step errors.
+    thicknesses[4] = np.nextafter(thicknesses[4], np.float32(0))
+    deeper = cases.evaluate_case(_cases(thicknesses)[1])
+    assert deeper["end_bearing_kn"] == pytest.approx(9 * 100 * math.pi / 4)
+
+
 def test_cases_own_their_layers():
     first, second = _cases([10])
     first["soil"]["layers"][0]["su_top_kpa"] = 100

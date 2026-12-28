@@ -211,22 +211,38 @@ def _softening_brackets(model, last_tip):
     Between knots the force and displacement are affine in tip displacement.
     At each element, split these intervals wherever its midpoint reaches a
     shaft knot. This retains peaks even when both trace endpoints miss them.
+
+    Accept a load_displacement_curve model with finite positive stiffness,
+    element lengths and perimeters, nonnegative spring pairs increasing in
+    displacement from the origin, and a finite positive final tip motion.
     """
-    ea = model["axial_stiffness_kn"]
-    tip_z, tip_q = np.asarray(model["tip_qz_kn"]).T
+    ea = validate.positive("axial_stiffness_kn", model["axial_stiffness_kn"])
+    last_tip = validate.positive("last_tip", last_tip)
+    tip_z, tip_q = np.asarray(_curve("tip_qz_kn", model["tip_qz_kn"])).T
     tips = np.append(tip_z[tip_z < last_tip], last_tip)
     force = np.interp(tips, tip_z, tip_q)
     z = tips
     for segment in reversed(model["segments"]):
-        h = segment["thickness_m"]
-        area = segment["perimeter_m"] * h
-        mid, friction = np.asarray(segment["tz_kpa"]).T
+        h = validate.positive("thickness_m", segment["thickness_m"])
+        area = validate.positive("perimeter_m", segment["perimeter_m"]) * h
+        mid, friction = np.asarray(_curve("tz_kpa", segment["tz_kpa"])).T
         # z_bottom + F_bottom h/(2EA) = z_mid - t(z_mid) p h²/(4EA).
         bottom = z + force * h / (2 * ea)
         knots = mid - friction * area * h / (4 * ea)
-        if np.any(np.diff(knots) <= 0) or np.any(np.diff(bottom) <= 0):
+        if np.any(np.diff(knots) <= 0):
             raise ValueError("ambiguous spring branch, use shorter segments")
-        refined = np.union1d(tips, np.interp(knots, bottom, tips))
+        # The element law must be invertible, but bottom can reverse after
+        # softening. Split each affine interval in either direction. Flat
+        # intervals and contacts at existing endpoints need no extra knot.
+        left, right = bottom[:-1], bottom[1:]
+        lower, upper = np.minimum(left, right), np.maximum(left, right)
+        crossings = []
+        for knot in knots:
+            i = np.flatnonzero((lower < knot) & (knot < upper))
+            if i.size:
+                fraction = (knot - left[i]) / (right[i] - left[i])
+                crossings.append(tips[i] + fraction * (tips[i + 1] - tips[i]))
+        refined = np.unique(np.concatenate([tips, *crossings])) if crossings else tips
         z = np.interp(refined, tips, z)
         force = np.interp(refined, tips, force)
         shaft = area * np.interp(z + force * h / (2 * ea), knots, friction)

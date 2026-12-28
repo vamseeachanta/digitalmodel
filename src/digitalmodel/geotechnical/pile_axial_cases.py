@@ -64,6 +64,8 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import load_pile_axial_capacity
 from digitalmodel.geotechnical.pile_axial_cpt import SOURCE as UNIFIED_CPT_SOURCE
@@ -298,7 +300,14 @@ def expand_cases(
 
 
 def _strata(soil: dict[str, Any], length: float) -> list[dict[str, Any]]:
-    """Soil as a list of strata from the mudline: top, bottom, gamma', su law."""
+    """Return strata for a checked sand, clay or layered profile and positive length.
+
+    Thicknesses and unit weights are finite positive reals. Clay strengths
+    and gradients are finite and nonnegative. An interface within the input
+    rounding bound of the tip belongs to the layer above it.
+    """
+    length = validate.positive("penetration_m", length)
+    _check_profile(soil)
     if soil["type"] != "layered":
         return [{"type": soil["type"], "top_m": 0.0, "bottom_m": math.inf,
                  "gamma": soil["submerged_unit_weight_kn_m3"],
@@ -308,11 +317,19 @@ def _strata(soil: dict[str, Any], length: float) -> list[dict[str, Any]]:
                  "soil": soil.get("soil", "sand")}]
     strata, top = [], 0.0
     thicknesses = []
+    rounding_bound = 0.0
     for layer in soil["layers"]:
-        thicknesses.append(float(layer["thickness_m"]))
+        raw = layer["thickness_m"]
+        thicknesses.append(float(raw))  # validated by _check_profile
         bottom = math.fsum(thicknesses)
-        # A decimal interface such as 3.1 + 4.1 can fall just short of a 7.2 m tip.
-        if math.isclose(bottom, length, rel_tol=0.0, abs_tol=1e-9):
+        # fsum cannot recover precision already lost on input. Allow half
+        # a step per stored thickness, keeping the existing 1 nm tolerance.
+        dtype = np.asarray(raw).dtype
+        if dtype.kind == "f" and dtype.itemsize < 8:
+            info = np.finfo(dtype)
+            exponent = max(math.frexp(float(raw))[1] - 1, info.minexp)
+            rounding_bound += math.ldexp(0.5, exponent - info.nmant)
+        if math.isclose(bottom, length, rel_tol=0.0, abs_tol=max(1e-9, rounding_bound)):
             bottom = length
         strata.append({"type": layer["type"], "top_m": top, "bottom_m": bottom,
                        "gamma": layer["submerged_unit_weight_kn_m3"],

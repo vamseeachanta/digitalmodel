@@ -127,7 +127,9 @@ def characteristic_cyclic_loading_factor(
 ) -> CyclicLoadingFactor:
     """Characteristic Ucy by the iteration of Sec. 3.2.5.3, starting from Ucy = 1.
 
-    Domain: 0 <= Td,mean <= Td, Td > 0 (kN); Neqv >= 1; Ucy0 > 0; OCR >= 1.
+    Finite real inputs require 0 <= Td,mean <= Td, Td > 0 (kN),
+    1 <= Neqv <= 25, Ucy0 > 0 and OCR >= 1. The upper cycle count is a
+    screening limit to avoid extrapolation beyond the plotted range.
     The fixed-point iteration of the RP is tried first; if a trial leaves [0, 1] or it
     does not converge, a bisection on [0, 1] finds the root of x = (Td,mean / Td) Ucy(x).
     Raises ValueError when no root lies in [0, 1] (Eq. (3.11) is fitted there only);
