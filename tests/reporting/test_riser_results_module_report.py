@@ -113,12 +113,19 @@ def test_named_fat80_rejects_recalculated_curve(slope, intercept):
         validate_document(fatigue, "fatigue")
 
 
-@pytest.mark.parametrize("padding", [" ", "\t", "\u00a0"])
-def test_padded_fat80_rejects_doubled_life_after_json_round_trip(tmp_path, padding):
+@pytest.mark.parametrize("rename", [
+    pytest.param(lambda name: name + " ", id="space"),
+    pytest.param(lambda name: name + "\t", id="tab"),
+    pytest.param(lambda name: name + "\u00a0", id="nonbreaking-space"),
+    pytest.param(str.upper, id="uppercase"),
+    pytest.param(lambda name: name.replace(" screening", "  screening"), id="double-space"),
+    pytest.param(lambda name: "\t\u00a0".join(name.lower().split()), id="mixed"),
+])
+def test_fat80_rejects_doubled_life_after_json_round_trip(tmp_path, rename):
     from digitalmodel.riser_results import read_document, validate_document
 
     fatigue = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["dynamic_fatigue"]
-    fatigue["sn_curve"]["name"] += padding
+    fatigue["sn_curve"]["name"] = rename(fatigue["sn_curve"]["name"])
     fatigue["sn_curve"]["log_a"] = math.log10(2 * INTERCEPT)
     for hot in fatigue["hot_spots"]:
         hot["damage_per_year"] /= 2
@@ -130,13 +137,17 @@ def test_padded_fat80_rejects_doubled_life_after_json_round_trip(tmp_path, paddi
         validate_document(read_document(path), "fatigue")
 
 
-def test_padded_fat80_accepts_matching_numpy_integer_slope():
+def test_fat80_accepts_matching_numpy_integers_without_renaming():
     from digitalmodel.riser_results import validate_document
 
     fatigue = builder().calculate()["dynamic_fatigue"]
     curve = fatigue["sn_curve"]
-    curve.update(name=f" {curve['name']} ", m=np.int32(3))
+    name = f" {curve['name'].upper()} "
+    curve.update(name=name, m=np.int32(3))
+    fatigue["duration_s"] = np.int32(fatigue["duration_s"])
+    fatigue["hot_spots"][0]["range_histogram"][0]["cycles"] = np.int32(1)
     validate_document(fatigue, "fatigue")
+    assert curve["name"] == name
 
 
 def test_fatigue_coverage_is_one_evaluated_sea():

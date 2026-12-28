@@ -189,9 +189,10 @@ def housner_spectrum_intensity(
 ) -> float:
     """Housner spectrum intensity SI (m) of one record (module docstring).
 
-    Bisect each initial period interval at least twice. Accept a panel
-    when bisection changes its area by at most 0.1%. The record must have
-    at least two samples and a time step of at most 0.01 s (T/10 at 0.1 s).
+    Bisect each initial period interval at least twice. Require the frequency
+    spacing to resolve the estimated resonance width before accepting a local
+    area change of at most 0.1%. The record must have at least two samples
+    and a time step of at most 0.01 s (T/10 at 0.1 s).
 
     Args:
         time_s: Finite, uniform, increasing sample times (s); real numbers
@@ -214,17 +215,22 @@ def housner_spectrum_intensity(
         return elastic_response_spectrum(time, acc, periods, damping_ratio=damping).psv_m_s
 
     values = psv(HOUSNER_PERIODS_S)
+    duration = time[-1] - time[0]
     left, right = HOUSNER_PERIODS_S[:-1], HOUSNER_PERIODS_S[1:]
     low, high = values[:-1], values[1:]
     total = 0.0
-    # A single midpoint can miss an off-centre resonance. Always test
-    # the two halves separately, reusing the midpoint as their endpoint.
     for depth in range(12):
         mid = (left + right) / 2
         centre = psv(mid)
         coarse = (right - left) * (low + high) / 2
         fine = coarse / 2 + (right - left) * centre / 2
-        refine = (depth == 0) | (np.abs(fine - coarse) > 0.001 * fine)
+        # Even the quarter points can straddle a narrow peak and look linear.
+        # Resolve the larger of the record bandwidth (1/duration) and the
+        # damping width (zeta*f) with at least four steps. The shorter-period
+        # half has the larger frequency gap, both absolute and relative.
+        gap_hz = 1 / left - 1 / mid
+        unresolved = (gap_hz * duration > 0.25) & (gap_hz * mid > damping / 4)
+        refine = (depth == 0) | unresolved | (np.abs(fine - coarse) > 0.001 * fine)
         total += float(np.sum(fine[~refine]))
         if not np.any(refine):
             return total

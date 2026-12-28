@@ -161,6 +161,16 @@ def test_housner_resonance_missed_by_first_midpoint():
     assert si == pytest.approx(0.074896130, rel=0.001)
 
 
+def test_housner_resonance_missed_by_quarter_points():
+    # The 0.105–0.110 s panel looks linear at its midpoint despite a peak
+    # at 0.10916 s. Uniform PSV integration at 0.0000625 and 0.00003125 s
+    # gives 0.059781863 and 0.059781668 m for the same Newmark step.
+    t = np.arange(2401) * 0.005
+    ag = np.sin(2 * np.pi * 9.098 * t)
+    si = housner_spectrum_intensity(t, ag, damping_ratio=0.005)
+    assert si == pytest.approx(0.059781668, rel=0.001)
+
+
 def test_undamped_velocity_pulse_gives_two_point_four_times_dv():
     t, ag = _pulse(0.5)
     si = housner_spectrum_intensity(t, ag, damping_ratio=0.0)
