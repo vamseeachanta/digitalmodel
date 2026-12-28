@@ -1,20 +1,27 @@
-"""Contract tests for the committed module-family map and its generator."""
+"""Check generate_module_families.py against module-family-rules.json and the original map."""
 
 from __future__ import annotations
 
 import json
-import sys
+import subprocess
 from pathlib import Path
 
 import pytest
 
+from scripts.ci import generate_module_families as gen
+from scripts.ci import select_family_tests as selector
+
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts" / "ci"))
-
-import generate_module_families as gen  # noqa: E402
-import select_family_tests as selector  # noqa: E402
-
 MAP = ROOT / "config/ci/module-families.json"
+BEFORE_MIGRATION = "027141f6b664872941618a71c077b5d68dffa947"
+EMPTY = {"schema_version": 2, "module_to_family": {}, "test_file_to_family": {}}
+
+
+def inventory_at_commit(commit):
+    """fast_gate recognises this history reader and fetches main before the test."""
+    return json.loads(subprocess.check_output(
+        ["git", "show", f"{commit}:config/ci/module-families.json"], cwd=ROOT,
+    ))
 
 
 @pytest.fixture(scope="module")
@@ -27,8 +34,19 @@ def committed() -> dict:
     return selector.load_family_map(MAP)
 
 
-def test_committed_map_is_current(rules):
-    assert MAP.read_text(encoding="utf-8") == gen.render(gen.build_map(gen.tracked_paths(ROOT), rules))
+def test_committed_map_is_current():
+    assert gen.main(["--check"]) == 0
+
+
+def test_every_original_assignment_and_engine_dependency_matches(rules):
+    original = inventory_at_commit(BEFORE_MIGRATION)
+    # Use the original source paths, including package initializers. Three tests
+    # tracked at that commit had no recorded assignment to compare.
+    sources = subprocess.check_output(
+        ["git", "ls-tree", "-rz", "--name-only", BEFORE_MIGRATION, "--", "src/digitalmodel"],
+        cwd=ROOT, encoding="utf-8",
+    ).split("\0")
+    assert gen.build_map([*sources, *original["test_file_to_family"]], rules) == original
 
 
 def test_every_tracked_module_and_test_file_has_one_home(committed):
@@ -61,12 +79,12 @@ def test_rules_resolve_longest_prefix(rules):
     assert gen.longest_prefix("a.b.c", prefixes, ".") == "long"
     assert gen.longest_prefix("a.bc", prefixes, ".") == "short"
     assert gen.longest_prefix("ab", prefixes, ".") is None
-    assert gen.module_family("digitalmodel.units", rules) == "ENGINE"
-    assert gen.module_family("digitalmodel.unitsx", rules) == "platform"
-    assert gen.module_family("digitalmodel.riser_bom.parts", rules) == "subsea"
-    assert gen.test_family("tests/solver/smoke_test.py", rules) == "solvers"
-    assert gen.test_family("tests/reporting/test_x.py", rules) == "ENGINE"
-    assert gen.test_family("tests/test_root_file.py", rules) == "platform"
+    assert gen.family_for_path("src/digitalmodel/units.py", rules) == "ENGINE"
+    assert gen.family_for_path("src/digitalmodel/unitsx.py", rules) == "platform"
+    assert gen.family_for_path("src/digitalmodel/riser_bom/parts.py", rules) == "subsea"
+    assert gen.family_for_path("tests/solver/smoke_test.py", rules) == "solvers"
+    assert gen.family_for_path("tests/reporting/test_x.py", rules) == "ENGINE"
+    assert gen.family_for_path("tests/test_root_file.py", rules) == "platform"
 
 
 def test_duplicate_module_and_bad_rules_are_refused(rules, tmp_path):
@@ -85,3 +103,77 @@ def test_check_reports_drift(tmp_path):
     assert gen.main(["--check", "--out", str(out)]) == 1
     assert gen.main(["--out", str(out)]) == 0
     assert gen.main(["--check", "--out", str(out)]) == 0
+
+
+@pytest.fixture
+def new_files(tmp_path, monkeypatch):
+    paths = [
+        "src/digitalmodel/fatigue/new.py", "tests/fatigue/test_new.py",
+        "src/digitalmodel/new_package/__init__.py", "tests/new_package/test_new.py",
+        "src/digitalmodel/reporting/new.py",
+    ]
+    monkeypatch.setattr(gen, "tracked_paths", lambda root: paths)
+    path = tmp_path / "families.json"
+    path.write_text(json.dumps(EMPTY), encoding="utf-8")
+    return path
+
+
+def test_new_tracked_files_need_no_entry(new_files):
+    before = new_files.read_bytes()
+    assert gen.main(["--check", "--out", str(new_files)]) == 0
+    inventory = selector.load_family_map(new_files)
+    assert inventory["module_to_family"]["digitalmodel.new_package"] == "platform"
+    result = selector.select_tests(["src/digitalmodel/fatigue/new.py"], inventory)
+    assert result["families"] == ["structural"]
+    assert result["test_roots"] == ["tests/fatigue/test_new.py"]
+    engine = selector.select_tests(["src/digitalmodel/reporting/new.py"], inventory)
+    assert engine["families"] == sorted(inventory["families"])
+    assert new_files.read_bytes() == before
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_matching_rows_pass_and_cleanup_is_idempotent(new_files, rules, legacy):
+    inventory = gen.build_map(gen.tracked_paths(ROOT), rules)
+    record = inventory if legacy else dict(
+        EMPTY, module_to_family={"digitalmodel.fatigue.new": "structural"},
+        test_file_to_family={"tests/fatigue/test_new.py": "structural"},
+    )
+    new_files.write_text(json.dumps(record), encoding="utf-8")
+    before = new_files.read_bytes()
+    args = ["--out", str(new_files)]
+    assert gen.main(["--check", *args]) == 0
+    assert new_files.read_bytes() == before
+    assert gen.main(["--prune", *args]) == 0
+    clean = new_files.read_bytes()
+    assert json.loads(clean) == EMPTY
+    assert selector.load_family_map(new_files) == inventory
+    assert gen.main(["--prune", *args]) == 0
+    assert new_files.read_bytes() == clean
+
+
+@pytest.mark.parametrize(("field", "name", "family"), [
+    ("module_to_family", "digitalmodel.fatigue.new", "subsea"),
+    ("test_file_to_family", "tests/fatigue/test_new.py", "subsea"),
+    ("module_to_family", "digitalmodel.gone", "platform"),
+    ("module_to_family", "digitalmodel.fatigue.new", "unknown"),
+])
+def test_invalid_rows_fail_without_rewriting(new_files, field, name, family):
+    record = {**EMPTY, field: {name: family}}
+    new_files.write_text(json.dumps(record), encoding="utf-8")
+    before = new_files.read_bytes()
+    args = ["--out", str(new_files)]
+    assert gen.main(["--check", *args]) == 1
+    with pytest.raises(ValueError, match=name):
+        selector.load_family_map(new_files)
+    assert gen.main(["--prune", *args]) == 1
+    assert new_files.read_bytes() == before
+
+
+def test_legacy_map_cannot_drop_an_engine_dependency(new_files, rules):
+    record = gen.build_map(gen.tracked_paths(ROOT), rules)
+    record["family_to_engine_deps"]["structural"] = []
+    new_files.write_text(json.dumps(record), encoding="utf-8")
+    before = new_files.read_bytes()
+    assert gen.main(["--check", "--out", str(new_files)]) == 1
+    assert gen.main(["--prune", "--out", str(new_files)]) == 1
+    assert new_files.read_bytes() == before

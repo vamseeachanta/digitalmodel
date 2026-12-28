@@ -1,23 +1,12 @@
 # # Copyright (c) 2024 Digital Model Project
 # # Licensed under the MIT License. See LICENSE file for details.
 
-"""Write config/ci/module-families.json from tracked Git paths and short rules.
+"""Derive test families from Git paths and check or prune redundant assignments.
 
-Every tracked ``src/digitalmodel/**/*.py`` module and ``tests/**/*.py`` file
-gets exactly one family from ``config/ci/module-family-rules.json``:
-
-- a module takes ENGINE when it equals an ``engine_exact`` name or equals or
-  lies below an ``engine_prefixes`` name; otherwise the longest
-  ``module_prefixes`` match; otherwise ``default_family``;
-- a test file takes the longest ``test_prefixes`` match; otherwise the family
-  of the module ``digitalmodel.<first folder under tests/>``; otherwise
-  ``default_family``.
-
-Each application family records every ENGINE module as a dependency until
-dependencies are measured, so an ENGINE change selects all families.
-
-Run ``python scripts/ci/generate_module_families.py`` to write the map and
-``--check`` to fail when the committed map has drifted.
+Run with --check for a read-only check, or --prune to compact an old map.
+No individual path currently needs an exception to module-family-rules.json.
+The complete version-one inventory, including every ENGINE dependency, is
+built in memory for the advisory selector.
 """
 
 from __future__ import annotations
@@ -26,16 +15,88 @@ import argparse
 import json
 import subprocess
 import sys
-from pathlib import Path
-
-if __package__:
-    from .select_family_tests import module_for_path, unique_object, validate_family_map
-else:
-    from select_family_tests import module_for_path, unique_object, validate_family_map
+from pathlib import Path, PureWindowsPath
 
 ROOT = Path(__file__).resolve().parents[2]
 RULES = ROOT / "config/ci/module-family-rules.json"
 OUTPUT = ROOT / "config/ci/module-families.json"
+EMPTY_RECORD = {"schema_version": 2, "module_to_family": {}, "test_file_to_family": {}}
+
+
+def relative_path(path: str) -> str:
+    """Accept normalized repository paths with an optional leading dot slash."""
+    if not isinstance(path, str):
+        raise ValueError("path must be a string")
+    normalized = path.removeprefix("./")
+    if (
+        not normalized or PureWindowsPath(normalized).drive
+        or "\\" in normalized or any(ord(char) < 32 for char in normalized)
+        or any(part in {"", ".", ".."} for part in normalized.split("/"))
+    ):
+        raise ValueError("path must be normalized and repository-relative")
+    return normalized
+
+
+def unique_object(pairs: list[tuple]) -> dict:
+    """Reject duplicate inventory keys instead of silently dropping homes."""
+    result: dict = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate inventory key")
+        result[key] = value
+    return result
+
+
+def validate_family_map(inventory: dict) -> None:
+    """Check the version-one inventory consumed by the advisory selector."""
+    if (
+        not isinstance(inventory, dict)
+        or type(inventory.get("schema_version")) is not int
+        or inventory["schema_version"] != 1
+    ):
+        raise ValueError("expected inventory schema_version 1")
+    families = inventory.get("families")
+    if (
+        not isinstance(families, list) or not families
+        or any(not isinstance(name, str) or not name for name in families)
+        or len(set(families)) != len(families) or "ENGINE" not in families
+    ):
+        raise ValueError("expected unique families including ENGINE")
+    for field in ("module_to_family", "test_file_to_family"):
+        homes = inventory.get(field)
+        if not isinstance(homes, dict) or not homes:
+            raise ValueError(f"expected nonempty {field}")
+        for path, family in homes.items():
+            if not isinstance(family, str) or family not in families:
+                raise ValueError(f"unknown family in {field}")
+            if field == "module_to_family":
+                if not isinstance(path, str) or not (
+                    path == "digitalmodel" or path.startswith("digitalmodel.")
+                ):
+                    raise ValueError("invalid module name")
+                # The inventory derives names from file paths, including legacy
+                # filenames that are not valid import identifiers.
+                relative_path(path.replace(".", "/"))
+            elif relative_path(path) != path or not path.endswith(".py"):
+                raise ValueError("invalid test file path")
+    deps = inventory.get("family_to_engine_deps")
+    if not isinstance(deps, dict) or set(deps) != set(families) - {"ENGINE"}:
+        raise ValueError("expected dependencies for each application family")
+    for modules in deps.values():
+        if not isinstance(modules, list) or any(
+            not isinstance(module, str)
+            or inventory["module_to_family"].get(module) != "ENGINE"
+            for module in modules
+        ):
+            raise ValueError("dependency must name a recorded ENGINE module")
+
+
+def module_for_path(path: str) -> str | None:
+    """Translate a Python source path, treating package initializers exactly."""
+    if not path.startswith("src/digitalmodel/") or not path.endswith(".py"):
+        return None
+    module = path.removeprefix("src/").removesuffix(".py").replace("/", ".")
+    return module.removesuffix(".__init__")
 
 
 def load_rules(path: Path) -> dict:
@@ -56,22 +117,25 @@ def longest_prefix(name: str, prefixes: dict, sep: str) -> str | None:
     return prefixes[max(hits, key=len)] if hits else None
 
 
-def module_family(module: str, rules: dict) -> str:
+def family_for_path(path: str, rules: dict) -> str:
+    """Route a source or test path by the longest matching component prefix."""
+    module = module_for_path(path)
+    if module is None:
+        if not path.startswith("tests/") or not path.endswith(".py"):
+            raise ValueError(f"not a source or test file: {path}")
+        family = longest_prefix(path, rules["test_prefixes"], "/")
+        if family is not None:
+            return family
+        # A test directory mirrors the top-level package. A root test has none.
+        parts = path.split("/")
+        if len(parts) == 2:
+            return rules["default_family"]
+        module = "digitalmodel." + parts[1]
     if module in rules["engine_exact"] or longest_prefix(
         module, dict.fromkeys(rules["engine_prefixes"], "ENGINE"), "."
     ):
         return "ENGINE"
     return longest_prefix(module, rules["module_prefixes"], ".") or rules["default_family"]
-
-
-def test_family(path: str, rules: dict) -> str:
-    family = longest_prefix(path, rules["test_prefixes"], "/")
-    parts = path.split("/")
-    if family is None and len(parts) > 2:
-        module = "digitalmodel." + parts[1]
-        if module_family(module, rules) == "ENGINE" or longest_prefix(module, rules["module_prefixes"], "."):
-            family = module_family(module, rules)
-    return family or rules["default_family"]
 
 
 def build_map(paths: list[str], rules: dict) -> dict:
@@ -83,9 +147,9 @@ def build_map(paths: list[str], rules: dict) -> dict:
         if module is not None:
             if module in modules:
                 raise ValueError(f"two files give module {module}")
-            modules[module] = module_family(module, rules)
+            modules[module] = family_for_path(path, rules)
         elif path.startswith("tests/") and path.endswith(".py"):
-            tests[path] = test_family(path, rules)
+            tests[path] = family_for_path(path, rules)
     engine = sorted(name for name, family in modules.items() if family == "ENGINE")
     inventory = {
         "schema_version": 1,
@@ -111,19 +175,70 @@ def tracked_paths(root: Path) -> list[str]:
     return [p for p in out.split("\0") if p]
 
 
+def read_record(path: Path) -> dict:
+    record = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    if not isinstance(record, dict):
+        raise ValueError("expected a family map object")
+    return record
+
+
+def checked_map(record: dict, rules: dict) -> dict:
+    """Expand the sparse file. An old row is an assertion, never an override."""
+    inventory = build_map(tracked_paths(ROOT), rules)
+    # Open branches may still have the complete generated file. Check its
+    # metadata and dependency lists too, before allowing it to be compacted.
+    version = record.get("schema_version")
+    if type(version) is not int or version not in (1, 2):
+        raise ValueError("expected family map schema_version 1 or 2")
+    if version == 1:
+        validate_family_map(record)
+    expected = inventory if version == 1 else EMPTY_RECORD
+    if record.keys() != expected.keys():
+        raise ValueError("invalid family map fields")
+    for field, value in record.items():
+        if field not in ("module_to_family", "test_file_to_family"):
+            if value != expected[field]:
+                raise ValueError(f"incorrect {field}")
+            continue
+        if not isinstance(value, dict):
+            raise ValueError(f"expected a mapping for {field}")
+        for name, family in value.items():
+            if name not in inventory[field]:
+                raise ValueError(f"untracked {field} entry: {name}")
+            actual = inventory[field][name]
+            if family != actual:
+                raise ValueError(f"{name}: expected {actual}, found {family!r}")
+    return inventory
+
+
+def load_family_map(path: Path) -> dict:
+    """Expand the repository map or read a standalone version-one inventory."""
+    record = read_record(path)
+    if path.resolve() != OUTPUT.resolve() and record.get("schema_version") == 1:
+        validate_family_map(record)
+        return record
+    return checked_map(record, load_rules(RULES))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", action="store_true", help="Fail if the committed map differs.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Validate without writing.")
+    mode.add_argument("--prune", action="store_true", help="Remove redundant rows from an existing map.")
     parser.add_argument("--rules", type=Path, default=RULES)
     parser.add_argument("--out", type=Path, default=OUTPUT)
     args = parser.parse_args(argv)
-    text = render(build_map(tracked_paths(ROOT), load_rules(args.rules)))
-    if args.check:
-        if not args.out.is_file() or args.out.read_text(encoding="utf-8") != text:
-            print(f"{args.out} is stale; run python scripts/ci/generate_module_families.py", file=sys.stderr)
-            return 1
-        return 0
-    args.out.write_text(text, encoding="utf-8")
+    try:
+        # The original no-flag invocation can also initialise a new output.
+        record = read_record(args.out) if args.check or args.prune or args.out.exists() else {}
+        if not record and not (args.check or args.prune):
+            record = EMPTY_RECORD
+        checked_map(record, load_rules(args.rules))
+        if not args.check:
+            args.out.write_text(render(EMPTY_RECORD), encoding="utf-8")
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        print(f"{args.out}: {error}", file=sys.stderr)
+        return 1
     return 0
 
 
