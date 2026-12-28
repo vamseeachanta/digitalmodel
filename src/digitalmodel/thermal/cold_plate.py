@@ -145,6 +145,8 @@ class ColdPlate:
         dh = 4 * a_ch / (2 * (self.channel_w + self.fin_h))
         v = self.m_dot / w["rho"] / (self.n_channels * a_ch)
         re = w["rho"] * v * dh / w["mu"]
+        if re >= 2300:
+            raise ValueError("laminar channel correlations require Reynolds number below 2300")
         pr = w["mu"] * w["cp"] / w["k"]
         fre = fre_rect(alpha)
         dp_fd = 4 * fre / re * self.plate_l / dh * 0.5 * w["rho"] * v**2

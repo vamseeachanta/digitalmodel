@@ -41,30 +41,37 @@ def flaw_limits_record(flag, not_assessed, digest):
             'input_digest': digest}
 
 
+def _is_bool(value):
+    return type(value).__name__ in ('bool', 'bool_')
+
+
 def _is_true(value):
     """True only for a boolean True (Python or NumPy), never 1 or 'True'."""
-    return type(value).__name__ in ('bool', 'bool_') and bool(value)
+    return _is_bool(value) and bool(value)
 
 
 def solution_basis_record(tables):
     """Stress-intensity basis per saved table (#3279 A74).
 
     ``tables`` maps a table name to a DataFrame. A table is qualified only
-    when every row records ``stress_intensity_solution_qualified`` True; a
-    missing column, a None or a False makes it unqualified.
+    when every assessed row explicitly qualifies a table solution.
+    Only an explicit boolean False marks a skipped row.
     """
     record = {}
     for name, table in tables.items():
         columns = getattr(table, 'columns', None)
         if columns is None or not hasattr(table, '__len__'):
             continue
+        valid_flags = True
         if 'assessed' in columns:
-            table = table[table['assessed'] == True]  # noqa: E712
+            flags = table['assessed']
+            valid_flags = all(_is_bool(value) for value in flags)
+            table = table.loc[flags.map(_is_true)]
         basis_column = 'stress_intensity_solution_basis'
         qualified_column = 'stress_intensity_solution_qualified'
         bases = (sorted({str(value) for value in table[basis_column]})
                  if basis_column in columns else [])
-        qualified = (len(table) > 0 and qualified_column in columns and
+        qualified = (valid_flags and bases == ['table'] and qualified_column in columns and
                      all(_is_true(value) for value in table[qualified_column]))
         record[name] = {'bases': bases, 'qualified': bool(qualified)}
     return record
