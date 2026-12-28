@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for field_development/lng_train_energy.py: public API review of Cited, TrainBalance, train_balance, storage_hours, cargoes_per_year and run_inputs, worked by hand on the synthetic docstring case (1000 t/h, 250 MW, 45 t/h) and on the repository's cited two-train input set (175 MW per train, 350 MW plant, 126.144 h of storage, 128.452 cargoes a year). Two fixes: finite inputs whose rate, power or count overflows returned inf or nan (F1) and now raise ValueError; a source that is not text was accepted as a citation, None as the text 'None' (F2), and now raises TypeError.",
+    "date": "2026-12-28",
+    "revision": "A"
+  }
+]

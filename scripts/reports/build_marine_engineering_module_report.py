@@ -74,18 +74,20 @@ SPEC = kit.ReportSpec(
               "source revision to 63d50dde, the #8848 branch commit that holds every bound source byte; "
               "a rebind to the squash commit follows the merge. No reported value changes. F2 stays open."},
              {"revision": "H", "date": "2026-12-27", "change":
+              "Rebinds the reviewed source revision to main commit 6fb22c38 (the squash merge of #8848), "
+              "which holds every bound source byte. Revision G named 63d50dde, a #8848 branch commit "
+              "that the squash merge left off main. No reported value changes. F2 stays open."},
+             {"revision": "I", "date": "2026-12-28", "change":
               "Adds environmental_loading. H7 checks separate wind and current lookups and H8 checks "
               "current reference areas after #6099. Covers F6, F8 and F9. F7, port-side signs and F2 "
-              "remain open. Spread and fatigue results are unchanged. Rebinds the reviewed source "
-              "revision to main commit 6fb22c38, the squash merge of #8848, which holds every bound "
-              "source byte."}],
+              "remain open. Spread and fatigue results are unchanged."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
                   "against an independent closed-form catenary, records F1 (fixed in revision B)\n"
                   "and open finding F2. Revision D adds `calm_buoy_fatigue`: a synthetic\n"
                   "constant-amplitude tension history worked by hand and the F3 to F5 refusals.\n"
-                  "Revision H adds `environmental_loading` with two hand checks against the public\n"
+                  "Revision I adds `environmental_loading` with two hand checks against the public\n"
                   "synthetic moored-vessel benchmark. H7 sums loads at different headings and\n"
                   "H8 checks the current reference area. Both supply wind areas explicitly.\n"
                   "The other sub-packages are outside this revision. Code conformance and dynamic\n"
@@ -383,7 +385,7 @@ def sections(data):
         "Vessel coefficients and the port-side sign convention are not established. "
         "Screening result. Verify with a qualified engineer before use.</p>"
         f"<p>The spread-mooring screen of <code>marine_ops/marine_engineering</code> reproduces an independent closed-form catenary for a synthetic four-line chain spread in 200 m of water. A pretension of 1 000 000 N gives H0 = 715 000 N and anchors at {data['anchor_radius_m']:.3f} m [H1]. A 400 000 N load along +x moves the platform {i['offset_x_m']:.3f} m, and the line anchored on the far side carries {i['L3_fairlead_tension_N']:.0f} N [H2]. The line forces close on the load to within 0.001 N, and every line meets T − H = w h [H3]. Losing that line (L3, found as the worst of the four by the screen) gives a quasi-static offset of {data['l3_removed_offset_x_m']:.3f} m with the opposite line slack and a smallest safety factor of {data['worst_case_min_safety_factor']:.3f} on MBL [H4]. No defect changes a reported value for a balanced spread. F1 is fixed in revision B: a one-sided spread that returns an offset of {data['f1_one_sided_offset_m']:.3f} m, beyond its own {data['f1_one_sided_anchor_radius_m']:.3f} m anchor radius, now carries a zero-offset imbalance of {data['f1_one_sided_zero_load_residual_N']:.3f} N and a passed-anchor warning; the balanced spread carries none. Revision D adds the CALM buoy mooring fatigue route: ten 200 kN cycles in 100 s on 84 mm studless chain, repeated for 20 years, give a stress range of {l1['stress_range_MPa']:.3f} MPa and a design-life damage of {l1['damage']:.3f} (fatigue life {l1['fatigue_life_years']:.3f} years) against the hand value [H6]; halving the range divides the damage by 8, as m = 3 requires. The input refusals F3 to F5 (fixed by #8289) hold on every probe. Open finding F2: the other sub-packages are not covered. Code conformance and transient overshoot are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds the spread-mooring screen (the engine of the Deckhand mooring line-loss tool), a CALM buoy fatigue module, OCIMF environmental loading, hydrodynamic coefficient parsing and plotting, an FPSO mooring workflow, a component database and visualisation helpers. The report covers the spread-mooring screen, the CALM tension history and, in revision H, the <code>environmental_loading</code> CSV lookup and force methods. Plotting and sample generation are inventoried only. The screen's line law, the elastic multi-segment catenary, lives in <code>marine_analysis/catenary</code>, and the fatigue route's S-N curves live in <code>mooring_fatigue/curves</code>; both are bound as sources. The other sub-packages are follow-ups (F2).</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package holds the spread-mooring screen (the engine of the Deckhand mooring line-loss tool), a CALM buoy fatigue module, OCIMF environmental loading, hydrodynamic coefficient parsing and plotting, an FPSO mooring workflow, a component database and visualisation helpers. The report covers the spread-mooring screen, the CALM tension history and, in revision I, the <code>environmental_loading</code> CSV lookup and force methods. Plotting and sample generation are inventoried only. The screen's line law, the elastic multi-segment catenary, lives in <code>marine_analysis/catenary</code>, and the fatigue route's S-N curves live in <code>mooring_fatigue/curves</code>; both are bound as sources. The other sub-packages are follow-ups (F2).</p>{inventory}",
         "<p>All inputs are synthetic. The chain is near-inextensible (EA 1e15 N) so that the closed-form catenary is an exact comparator.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Water depth", "200 m; fairleads at z = −10 m, so rise h = 190 m", "Synthetic"),

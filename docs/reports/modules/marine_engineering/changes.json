@@ -35,8 +35,13 @@
     "revision": "G"
   },
   {
-    "change": "Adds environmental_loading. H7 checks separate wind and current lookups and H8 checks current reference areas after #6099. Covers F6, F8 and F9. F7, port-side signs and F2 remain open. Spread and fatigue results are unchanged. Rebinds the reviewed source revision to main commit 6fb22c38, the squash merge of #8848, which holds every bound source byte.",
+    "change": "Rebinds the reviewed source revision to main commit 6fb22c38 (the squash merge of #8848), which holds every bound source byte. Revision G named 63d50dde, a #8848 branch commit that the squash merge left off main. No reported value changes. F2 stays open.",
     "date": "2026-12-27",
     "revision": "H"
+  },
+  {
+    "change": "Adds environmental_loading. H7 checks separate wind and current lookups and H8 checks current reference areas after #6099. Covers F6, F8 and F9. F7, port-side signs and F2 remain open. Spread and fatigue results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "I"
   }
 ]
