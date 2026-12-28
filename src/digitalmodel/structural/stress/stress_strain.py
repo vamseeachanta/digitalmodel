@@ -330,6 +330,30 @@ def _offset_yield_stress(strains, stresses, elastic_modulus: float,
     return None
 
 
+# Provenance strings that fit_ramberg_osgood() returns with its parameters.
+YIELD_STRENGTH_SOURCES = ("offset_0.2pct", "max_sampled_stress")
+
+
+def _model_parameter(key: str, value: object) -> object:
+    """Check one keyword of generate_curve().
+
+    ``yield_strength_source`` is fit metadata: it must be one of
+    ``YIELD_STRENGTH_SOURCES`` (or None) and is passed on unchanged.  Every
+    other keyword is a numeric model parameter: None (not supplied) or a real,
+    finite scalar, checked with ``digitalmodel.common.validate.finite``.
+    """
+    if value is None:
+        return None
+    if key == "yield_strength_source":
+        if not isinstance(value, str) or value not in YIELD_STRENGTH_SOURCES:
+            raise ValueError(
+                f"yield_strength_source must be one of {YIELD_STRENGTH_SOURCES}, "
+                f"got {value!r}"
+            )
+        return value
+    return finite(key, value)
+
+
 class StressStrainAnalyzer:
     """
     Comprehensive stress-strain analyzer
@@ -364,7 +388,7 @@ class StressStrainAnalyzer:
             raise ValueError(f"Unsupported model: {model}")
 
         stress_model = self.models[model]
-        parameters = {key: finite(key, value) if value is not None else None
+        parameters = {key: _model_parameter(key, value)
                       for key, value in parameters.items()}
         strains = [finite("strain", x) for x in strain_range]
         stresses = [
@@ -441,7 +465,11 @@ class StressStrainAnalyzer:
             curve: Stress-strain curve data
 
         Returns:
-            Dictionary of engineering properties
+            Dictionary of engineering properties.  ``proportional_limit`` is
+            the stress where the sampled curve crosses the line 1 % off the
+            initial-slope line ``E * strain``; it is None when no crossing is
+            bracketed by two samples (no sample deviates, or the first sample
+            that deviates follows one that already deviates).
         """
         strains = np.array(curve.strains)
         stresses = np.array(curve.stresses)
@@ -471,6 +499,10 @@ class StressStrainAnalyzer:
                 sign = math.copysign(1.0, error[i])
                 before = sign * error[i - 1] - 0.01 * abs(stresses[i - 1])
                 after = abs(error[i]) - 0.01 * abs(stresses[i])
+                if before > 0:
+                    # Both samples already lie beyond the 1 % line: no
+                    # bracketed crossing, so the limit is not established.
+                    break
                 fraction = -before / (after - before)
                 properties["proportional_limit"] = stresses[i - 1] + fraction * (stresses[i] - stresses[i - 1])
                 break

@@ -85,3 +85,58 @@ def test_invalid_bilinear(tmp_path, key, value):
     with pytest.raises((TypeError, ValueError)):
         router({"stress_strain": settings})
     assert not list(tmp_path.iterdir())
+
+
+def test_proportional_needs_bracket():
+    # Nonzero first strain: E = (400 - 200) / (0.003 - 0.001) = 100,000 MPa,
+    # so E*strain - stress = -100, -100, 0 MPa.  Samples 0 and 1 both lie
+    # beyond the 1 % line (100 > 2 and 100 > 4 MPa): no bracketed crossing.
+    # The unbracketed interpolation gave 200 + 49 * 200 = 10,000 MPa.
+    analyzer = ss.StressStrainAnalyzer()
+    curve = analyzer.generate_curve(ss.MaterialModel.BILINEAR, [0.001, 0.003, 0.004],
+                                    elastic_modulus=200000, yield_strength=400,
+                                    hardening_modulus=0)
+    props = analyzer.calculate_engineering_properties(curve)
+    assert props["ultimate_strength"] == 400
+    assert props["proportional_limit"] is None
+
+
+@pytest.mark.parametrize("source", ss.YIELD_STRENGTH_SOURCES)
+def test_fit_metadata_reused(source):
+    curve = ss.StressStrainAnalyzer().generate_curve(
+        ss.MaterialModel.RAMBERG_OSGOOD, [0, .00325], elastic_modulus=200000,
+        yield_strength=250, k=.002, n=10, yield_strength_source=source)
+    assert curve.stresses[1] == pytest.approx(250)
+    assert curve.fitted_parameters["yield_strength_source"] == source
+
+
+def test_compare_reuses_fit():
+    pytest.importorskip("scipy")
+    stress = [0, 100, 200, 300]  # linear: never reaches the 0.2 % offset line
+    for data in (CURVE, ss.StressStrainCurve([s / 200000 for s in stress], stress)):
+        result = ss.StressStrainAnalyzer().compare_models(
+            data, [ss.MaterialModel.RAMBERG_OSGOOD])["ramberg_osgood"]
+        assert "error" not in result
+        assert result["parameters"]["yield_strength_source"] in ss.YIELD_STRENGTH_SOURCES
+
+
+@pytest.mark.parametrize("key,value", [
+    ("yield_strength_source", "offset"), ("yield_strength_source", 1.0),
+    ("yield_strength_source", True), ("yield_strength_source", b"offset_0.2pct"),
+    ("k", "0.002"), ("k", math.nan), ("n", True), ("n", __import__("numpy").bool_(True)),
+    ("n", __import__("numpy").timedelta64(10)), ("k", 0.002 + 0j),
+])
+def test_bad_model_keyword(key, value):
+    settings = dict(elastic_modulus=200000, yield_strength=250, k=.002, n=10)
+    settings[key] = value
+    with pytest.raises((TypeError, ValueError)):
+        ss.StressStrainAnalyzer().generate_curve(ss.MaterialModel.RAMBERG_OSGOOD,
+                                                 [0, .00325], **settings)
+
+
+def test_int32_parameter():
+    import numpy as np
+    curve = ss.StressStrainAnalyzer().generate_curve(
+        ss.MaterialModel.LINEAR_ELASTIC, np.array([0, 1], dtype=np.int32),
+        elastic_modulus=np.int32(200))
+    assert curve.stresses == [0, 200]
