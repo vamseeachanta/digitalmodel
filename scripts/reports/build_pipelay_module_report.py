@@ -36,8 +36,8 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
            {"revision": "B", "date": "2026-12-27", "change":
             "Use touchdown tension for the route, isolate the compression regression "
             "and state the concrete strain assumption."},
-             {"revision": "C", "date": "2026-12-28", "change":
-              "Pin the reviewed package on main and record the shared limit checks used to rebuild it. Worked values are unchanged."}]
+           {"revision": "C", "date": "2026-12-28", "change":
+            "Pin the reviewed package on main and record the shared limit checks used to rebuild it. Worked values are unchanged."}]
 # Synthetic S-lay case in SI units (N, m, Pa reported as MPa); not a project pipe.
 INPUTS = {
     "outer_diameter_m": 0.3239,

@@ -9,7 +9,6 @@ Only public package functions run; no licensed solver is used.
 import dataclasses
 from fractions import Fraction
 import math
-import dataclasses
 from pathlib import Path
 import sys
 
