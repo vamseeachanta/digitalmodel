@@ -7915,6 +7915,7 @@
   "tests/solvers/openfoam/validation/test_sloshing_response_sweep_script.py": "solvers",
   "tests/solvers/openfoam/validation/test_sloshing_sweep.py": "solvers",
   "tests/solvers/openfoam/validation/test_square_cylinder_summary.py": "solvers",
+  "tests/solvers/openfoam/validation/test_validation_case_criterion_8261.py": "solvers",
   "tests/solvers/openfoam/validation/test_wake_profile_statistics.py": "solvers",
   "tests/solvers/openfoam/validation/test_wall_skin_friction.py": "solvers",
   "tests/solvers/openfoam/validation/test_wave_absorption.py": "solvers",
