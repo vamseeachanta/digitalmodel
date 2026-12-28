@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.motion_forecast import (
     AnalyticRAO, GridRAO, WaveComponent, WaveForecast, reconstruct_motion,
@@ -168,3 +169,80 @@ def test_offset_domain(offset):
     motion = _reduced(("heave", "pitch"), "pitch")
     with pytest.raises((TypeError, ValueError)):
         rolling_decision(motion, load_criteria()["helideck_landing"], offset=offset)
+
+
+@pytest.mark.parametrize("rotation,offset", [
+    ("PitchPositiveBow", (np.int32(35), 0, 0)),
+    ("RollPositiveStarboard", (0, np.int32(-35), 0)),
+])
+def test_orcaflex_directions_at_helideck(tmp_path, rotation, offset):
+    # Orcina vessel type directions are independent. At the forward or
+    # starboard point the two motions in this case add to -A sin(omega t).
+    data = yaml.safe_load((Path(__file__).parent / "fixtures/orcaflex_rao_min.yml").read_text())
+    vessel = data["VesselTypes"][0]
+    row = vessel["Draughts"][0]["DisplacementRAOs"]["RAOs"][0]["RAOPeriodOrFrequency"][0]
+    waves = WaveForecast([WaveComponent(2*np.pi/10, 1, 0)], horizon=10)
+    path = tmp_path / "directions.yml"
+    amplitude = 0.8 + 35 * np.deg2rad(1.5)
+    speed = amplitude * (4 * np.sin(np.pi/10) - np.sin(np.pi/5))
+    for heave, angle in [("up", "up"), ("up", "down"), ("down", "down"), ("down", "up")]:
+        vessel["HeavePositive"] = heave
+        vessel[rotation] = angle
+        row[6] = 90 if heave == "up" else -90
+        row[7:11] = [0, 0, 0, 0]
+        start = 9 if rotation == "PitchPositiveBow" else 7
+        row[start:start+2] = [1.5, 90 if angle == "up" else -90]
+        path.write_text(yaml.safe_dump(data))
+        grid = GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
+        motion = reconstruct_motion(waves, grid, dt=0.5)
+        status = rolling_decision(motion, load_criteria()["helideck_landing"], offset=offset)
+        assert status.current_value == pytest.approx(speed)
+        assert status.display == "NO-GO"
+        assert motion.dof["heave"][5] == pytest.approx(-0.8)
+
+
+@pytest.mark.parametrize("key", ["HeavePositive", "PitchPositiveBow", "RollPositiveStarboard"])
+def test_orcaflex_needs_explicit_directions(tmp_path, key):
+    data = yaml.safe_load((Path(__file__).parent / "fixtures/orcaflex_rao_min.yml").read_text())
+    vessel = data["VesselTypes"][0]
+    path = tmp_path / "unknown.yml"
+    for bad in ("", "sideways", True, None, np.nan):
+        if bad == "":
+            del vessel[key]
+        else:
+            vessel[key] = bad
+        path.write_text(yaml.safe_dump(data))
+        with pytest.raises(ValueError, match=key):
+            GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
+
+
+@pytest.mark.parametrize("bad", [True, "0.8", None, float("nan")])
+def test_orcaflex_invalid_amplitude_column(tmp_path, bad):
+    data = yaml.safe_load((Path(__file__).parent / "fixtures/orcaflex_rao_min.yml").read_text())
+    for heading in data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]["RAOs"]:
+        for row in heading["RAOPeriodOrFrequency"]:
+            row[5] = bad
+    path = tmp_path / "bad-heave.yml"
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises((TypeError, ValueError)):
+        GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("RAOResponseUnits", "radians"), ("RAOWaveUnit", "steepness"),
+    ("RAODirection", True), ("RAOPeriodOrFrequency", True),
+])
+def test_orcaflex_rejects_unsupported_grid_input(tmp_path, key, value):
+    data = yaml.safe_load((Path(__file__).parent / "fixtures/orcaflex_rao_min.yml").read_text())
+    vessel = data["VesselTypes"][0]
+    heading = vessel["Draughts"][0]["DisplacementRAOs"]["RAOs"][0]
+    if key == "RAODirection":
+        heading[key] = value
+    elif key == "RAOPeriodOrFrequency":
+        heading[key][0][0] = value
+    else:
+        vessel[key] = value
+    path = tmp_path / "unsupported.yml"
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises((TypeError, ValueError)):
+        GridRAO.from_file(str(path), RAOSource.ORCAFLEX)

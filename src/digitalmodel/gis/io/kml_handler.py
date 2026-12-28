@@ -14,7 +14,8 @@ from pathlib import Path
 import pandas as pd
 from lxml import etree
 
-from digitalmodel.gis.io._properties import _properties
+from digitalmodel.common.validate import finite_values
+from digitalmodel.gis.io._properties import _features_with_properties
 
 KML_NS = "http://www.opengis.net/kml/2.2"
 NSMAP = {None: KML_NS}
@@ -284,9 +285,13 @@ class KMLHandler:
         Coordinate tuples are unpacked so that the first coordinate's
         longitude and latitude appear in dedicated columns.  All entries
         from the ``properties`` dict are flattened into the DataFrame.
+        Each position has two or three finite real ordinates. String
+        property names share one mapping and their values may be missing.
         """
+        reserved = {"name", "description", "geometry_type", "coordinates",
+                    "longitude", "latitude", "altitude"}
         rows: list[dict] = []
-        for feature in features:
+        for feature, properties in _features_with_properties(features, reserved):
             row: dict = {
                 "name": feature.get("name"),
                 "description": feature.get("description"),
@@ -294,14 +299,17 @@ class KMLHandler:
             }
 
             coords = feature.get("coordinates", [])
-            if coords:
-                row["longitude"] = coords[0][0]
-                row["latitude"] = coords[0][1]
-                if len(coords[0]) > 2:
-                    row["altitude"] = coords[0][2]
+            for i, position in enumerate(coords):
+                point = finite_values("KML position", position)
+                if point.ndim != 1 or point.size not in (2, 3):
+                    raise ValueError("KML positions require longitude, latitude and optional altitude")
+                if i == 0:
+                    row["longitude"], row["latitude"] = point[:2]
+                    if point.size == 3:
+                        row["altitude"] = point[2]
 
             row["coordinates"] = coords
-            row.update(_properties(feature.get("properties", {}), set(row) | {"longitude", "latitude", "altitude"}))
+            row.update(properties)
             rows.append(row)
 
         return pd.DataFrame(rows)

@@ -102,3 +102,48 @@ def test_unbounded_depth_range_keeps_unknown_depth():
     pd.testing.assert_frame_equal(layer.filter_by_depth_range().data, data)
     assert layer.filter_by_depth_range(min_depth_m=40).data.longitude.tolist() == [0]
     assert layer.filter_by_depth_range(max_depth_m=40).data.longitude.tolist() == [0]
+
+
+@pytest.mark.parametrize("handler", [GeoJSON, ShapefileHandler, KML, FeatureLayer])
+def test_collection_property_names(handler):
+    features = []
+    for lon, lat, props in [
+        (np.int32(-90), 28, {"longitude": -80, "depth": None}),
+        (-89, 29, {"longitude": -81, "property_longitude": -70, "depth": np.nan}),
+    ]:
+        if handler is KML:
+            features.append(dict(geometry_type="Point", coordinates=[(lon, lat)], properties=props))
+        else:
+            features.append(GeoJSON.create_point_feature(lon, lat, props))
+    for ordered in (features, features[::-1]):
+        if handler is FeatureLayer:
+            df = handler.from_geojson(GeoJSON.create_feature_collection(ordered), "test").data
+        else:
+            df = handler.features_to_dataframe(ordered)
+        df = df.sort_values("longitude")
+        assert df.longitude.tolist() == [-90, -89]
+        assert df.property_property_longitude.tolist() == [-80, -81]
+        assert pd.isna(df.property_longitude.iloc[0])
+        assert df.property_longitude.iloc[1] == -70
+        assert df.depth.isna().all()
+
+
+@pytest.mark.parametrize("handler", [GeoJSON, ShapefileHandler, KML, FeatureLayer])
+def test_collection_refuses_invalid_point(handler):
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1),
+                np.datetime64("2026-01-01"), 1j, "1", "bad"):
+        for coords in ([bad, 0], [0, bad]):
+            feature = dict(geometry=dict(type="Point", coordinates=coords))
+            with pytest.raises((TypeError, ValueError)):
+                if handler is KML:
+                    KML.features_to_dataframe([dict(geometry_type="Point", coordinates=[coords])])
+                elif handler is FeatureLayer:
+                    FeatureLayer.from_geojson({"features": [feature]}, "points")
+                else:
+                    handler.features_to_dataframe([feature])
+
+
+def test_feature_layer_distinct_coordinate_names():
+    point = GeoJSON.create_point_feature(-90, 28)
+    with pytest.raises(ValueError):
+        FeatureLayer.from_geojson({"features": [point]}, "points", lon_col="x", lat_col="x")

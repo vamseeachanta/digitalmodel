@@ -8,6 +8,9 @@ VesselTypes:
     RAOPhaseConvention: leads
     RAOPhaseUnitsConvention: degrees
     RAOPhaseRelativeToConvention: crest
+    HeavePositive: up
+    RollPositiveStarboard: down
+    PitchPositiveBow: down
     Draughts:
       - Name: Loaded
         DisplacementRAOs:

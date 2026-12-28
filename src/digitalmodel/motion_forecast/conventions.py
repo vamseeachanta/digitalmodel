@@ -1,7 +1,7 @@
 """RAO phase / heading conventions (digitalmodel #1358).
 
-There is no phase-convention normalisation anywhere in the RAO parsers today —
-``aqwa_lis_parser`` and ``orcaflex_yml_parser`` both store phase **raw** (deg).
+The AQWA and OrcaFlex parsers store raw phases in the source units.
+GridRAO normalizes phases and OrcaFlex vertical motion directions.
 Phase signs and heading conventions can differ by source.
 
 Canonical internal convention:
@@ -32,7 +32,7 @@ from digitalmodel.common.validate import finite_values
 class RAOSource(Enum):
     """Origin of an RAO dataset — selects the phase-normalisation rule."""
 
-    ORCAFLEX = "orcaflex"   # requires the three RAOPhase* settings
+    ORCAFLEX = "orcaflex"   # phase settings and positive directions for vertical motion
     AQWA = "aqwa"           # phase lag -> negated to canonical lead
     CANONICAL = "canonical"  # already in internal convention (e.g. analytic)
 
@@ -57,7 +57,7 @@ def normalize_phase_deg(
     Parameters
     ----------
     phase_deg:
-        Raw RAO phase array as parsed. Degrees, except for an OrcaFlex source
+        Finite real phase array. Degrees, except for an OrcaFlex source
         whose ``phase_units`` is ``radians``.
     source:
         Which solver produced it (selects the sign rule).
@@ -87,7 +87,7 @@ def normalize_phase_deg(
             phase = np.rad2deg(phase)
         lead = phase if phase_convention == "leads" else -phase
         return lead + _ORCAFLEX_REFERENCE_SHIFT_DEG[phase_reference]
-    return _PHASE_SIGN[source] * np.asarray(phase_deg, dtype=float)
+    return _PHASE_SIGN[source] * finite_values("RAO phase", phase_deg)
 
 
 def heading_going_to_deg(heading_deg: float, coming_from: bool) -> float:

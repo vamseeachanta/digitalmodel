@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from digitalmodel.gis.io._properties import _properties
+from digitalmodel.common.validate import finite_values
+from digitalmodel.gis.io._properties import _features_with_properties
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +124,10 @@ class ShapefileHandler:
         ``longitude`` and ``latitude`` columns.  All entries from
         ``properties`` are flattened into columns.
 
+        Point and polygon ordinates must be finite real numbers. Property
+        names are strings and share one mapping across all rows. Values
+        may be missing.
+
         Args:
             features: List of feature dicts with ``geometry`` and
                 ``properties`` keys.
@@ -131,28 +136,29 @@ class ShapefileHandler:
             DataFrame with longitude, latitude, and property columns.
         """
         rows: list[dict] = []
-        for feature in features:
-            geometry = feature.get("geometry", {})
-            properties = feature.get("properties", {}) or {}
+        for feature, properties in _features_with_properties(features, {"longitude", "latitude"}):
+            geometry = feature.get("geometry") or {}
             geom_type = geometry.get("type", "")
             coordinates = geometry.get("coordinates")
 
             longitude = None
             latitude = None
 
-            if geom_type == "Point" and coordinates:
-                longitude = coordinates[0]
-                latitude = coordinates[1]
+            if geom_type == "Point":
+                point = finite_values("point coordinates", coordinates)
+                if point.ndim != 1 or point.size < 2:
+                    raise ValueError("point requires longitude and latitude")
+                longitude, latitude = point[:2]
             elif geom_type == "Polygon" and coordinates:
+                coordinates = [finite_values("polygon ring", ring) for ring in coordinates]
                 ring = coordinates[0]
-                if ring:
-                    longitude = sum(c[0] for c in ring) / len(ring)
-                    latitude = sum(c[1] for c in ring) / len(ring)
+                if len(ring):
+                    longitude, latitude = ring[:, :2].mean(axis=0)
 
             row = {
                 "longitude": longitude,
                 "latitude": latitude,
-                **_properties(properties, {"longitude", "latitude"}),
+                **properties,
             }
             rows.append(row)
 

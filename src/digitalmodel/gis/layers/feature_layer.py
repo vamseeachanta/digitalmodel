@@ -11,7 +11,8 @@ from typing import Optional
 
 import pandas as pd
 
-from digitalmodel.gis.io._properties import _properties
+from digitalmodel.common.validate import finite_values
+from digitalmodel.gis.io._properties import _features_with_properties
 
 from digitalmodel.gis.core.geometry import GeoBoundingBox, GeoPoint
 
@@ -149,8 +150,9 @@ class FeatureLayer:
     ) -> FeatureLayer:
         """Construct a FeatureLayer from a GeoJSON FeatureCollection dict.
 
-        Only ``Point`` geometries are extracted; other geometry types are
-        ignored.
+        Only points are extracted. Coordinates must be finite real numbers.
+        Distinct axis names are reserved across all string-keyed properties,
+        whose values may be missing.
 
         Parameters
         ----------
@@ -167,24 +169,20 @@ class FeatureLayer:
         -------
         FeatureLayer
         """
+        if not all(isinstance(col, str) and col for col in (lon_col, lat_col)) or lon_col == lat_col:
+            raise ValueError("coordinate names must be distinct nonempty strings")
         rows: list[dict] = []
-        for feature in feature_collection.get("features", []):
+        features = feature_collection.get("features", [])
+        for feature, properties in _features_with_properties(features, {lon_col, lat_col}):
             geometry = feature.get("geometry") or {}
-            properties = feature.get("properties") or {}
 
             if geometry.get("type") != "Point":
                 continue
 
-            coords = geometry.get("coordinates", [])
-            if len(coords) < 2:
-                continue
-
-            row = {
-                lon_col: float(coords[0]),
-                lat_col: float(coords[1]),
-                **_properties(properties, {lon_col, lat_col}),
-            }
-            rows.append(row)
+            coords = finite_values("point coordinates", geometry.get("coordinates"))
+            if coords.ndim != 1 or coords.size < 2:
+                raise ValueError("point requires longitude and latitude")
+            rows.append({lon_col: coords[0], lat_col: coords[1], **properties})
 
         df = pd.DataFrame(rows) if rows else pd.DataFrame(columns=[lon_col, lat_col])
         return cls(data=df, name=name, lon_col=lon_col, lat_col=lat_col)

@@ -58,7 +58,9 @@ def test_aqwa_normalises_to_orcaflex():
         GridRAO(raw, RAOSource.ORCAFLEX)
     raw.metadata.additional_info.update(RAOPhaseConvention="leads",
                                         RAOPhaseUnitsConvention="degrees",
-                                        RAOPhaseRelativeToConvention="crest")
+                                        RAOPhaseRelativeToConvention="crest",
+                                        HeavePositive="up", PitchPositiveBow="down",
+                                        RollPositiveStarboard="down")
     orca = GridRAO(raw, RAOSource.ORCAFLEX)
     Ha = aqwa.H("heave", 0.8, 0.0)
     Ho = orca.H("heave", 0.8, 0.0)
@@ -66,3 +68,13 @@ def test_aqwa_normalises_to_orcaflex():
     # both carry amplitude 1 at the canonical lead angle -psi
     assert np.isclose(abs(Ha), 1.0)
     assert np.isclose(np.angle(Ha, deg=True), -psi)
+
+
+@pytest.mark.parametrize("field", ["amplitude", "phase"])
+def test_grid_requires_real_finite_responses(field):
+    rao = _one_freq_rao(np.int32(30))
+    for bad in (True, np.bool_(False), np.ma.masked, None, np.nan, np.inf, 1j,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), "0", "bad"):
+        setattr(rao.heave, field, [[bad]])
+        with pytest.raises((TypeError, ValueError)):
+            GridRAO(rao, RAOSource.CANONICAL)

@@ -46,6 +46,8 @@ The tension calculation is a linear lumped screen: slack onset invalidates its a
 
 Internal phase is `omega*t + phase + arg(H)`, with a negative projected spatial phase; rotations are converted from degrees to radians for the point-of-interest lever arm `heave - rx*pitch + ry*roll`, and `rz` contributes no vertical term. [src/digitalmodel/motion_forecast/conventions.py:L12-L18] [src/digitalmodel/motion_forecast/reconstruct.py:L171-L183] [src/digitalmodel/motion_forecast/reconstruct.py:L196-L224]
 
+For OrcaFlex forecasts, the [vessel conventions](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes%2CConventions.htm) and [setting names](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Importinghydrodynamicdata%2CGenerictextfiles.htm) distinguish phase from positive motion direction. `GridRAO` requires leads or lags, degrees or radians and a crest or trough reference. It also requires `HeavePositive`, `PitchPositiveBow` and `RollPositiveStarboard` to be `up` or `down`. The forecast uses x forward, y to port and z up. Positive pitch lowers the bow and positive roll lowers starboard. Each opposite direction reverses that complex transfer before interpolation. Rotational responses are assumed to be degrees per metre of wave amplitude. A conflicting `RAOResponseUnits` or `RAOWaveUnit` is refused. [src/digitalmodel/motion_forecast/rao_adapter.py:L72-L135] [tests/motion_forecast/test_motion_screens.py:L178-L217]
+
 ### Outputs
 
 | Output | Unit / interpretation | Source |

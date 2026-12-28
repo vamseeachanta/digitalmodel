@@ -12,8 +12,8 @@ from tempfile import NamedTemporaryFile
 
 import pandas as pd
 
-from digitalmodel.common.validate import in_range
-from digitalmodel.gis.io._properties import _properties
+from digitalmodel.common.validate import finite_values, in_range
+from digitalmodel.gis.io._properties import _features_with_properties
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +96,10 @@ class GeoJSONHandler:
         extracting lon/lat directly, and Polygon geometries by computing
         the centroid.
 
+        Point and polygon ordinates must be finite real numbers. Property
+        names are strings and share one mapping across all rows. Values
+        may be missing.
+
         Args:
             features: List of GeoJSON Feature dicts.
 
@@ -103,25 +107,27 @@ class GeoJSONHandler:
             DataFrame with longitude, latitude, and property columns.
         """
         rows = []
-        for feature in features:
-            geometry = feature.get("geometry", {})
-            properties = feature.get("properties", {}) or {}
+        for feature, properties in _features_with_properties(features, {"longitude", "latitude"}):
+            geometry = feature.get("geometry") or {}
             geom_type = geometry.get("type", "")
             coordinates = geometry.get("coordinates")
 
             longitude = None
             latitude = None
 
-            if geom_type == "Point" and coordinates:
-                longitude = coordinates[0]
-                latitude = coordinates[1]
+            if geom_type == "Point":
+                point = finite_values("point coordinates", coordinates)
+                if point.ndim != 1 or point.size < 2:
+                    raise ValueError("point requires longitude and latitude")
+                longitude, latitude = point[:2]
             elif geom_type == "Polygon" and coordinates:
+                coordinates = [finite_values("polygon ring", ring) for ring in coordinates]
                 longitude, latitude = _polygon_centroid(coordinates)
 
             row = {
                 "longitude": longitude,
                 "latitude": latitude,
-                **_properties(properties, {"longitude", "latitude"}),
+                **properties,
             }
             rows.append(row)
 
