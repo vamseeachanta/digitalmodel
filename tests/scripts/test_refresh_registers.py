@@ -1,9 +1,9 @@
 """Run refreshes in isolated copies. The checked-in gates and pins stay untouched."""
 
 import ast
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import shutil
 import sys
@@ -103,9 +103,10 @@ def test_calls_and_inline_evidence(call, monkeypatch):
         "  C1_evidence: [{file: solver.py, line: 4}]\n"
         "  evidence: [{file: other.py, line: 4}]\n"
     )
-    register.write_text(before, encoding="utf-8")
+    register.write_bytes(before.encode())
     args = ["locators", str(register), "--revision", "HEAD"]
-    assert refresh.main(args) == refresh.main(args) == 0
+    assert refresh.main(args) == 0
+    assert refresh.main(args) == 1  # line 5 was not a launch at the supplied revision
     assert refresh.read(register) == before.replace("4", "5", 2)
     for invalid in [
         original.replace("args)", "other)"),
@@ -338,12 +339,51 @@ def test_stale_evidence_moves_even_when_calls_are_current(monkeypatch, calls_mov
     moved = [n + 1 for n in recorded]
     calls = moved if calls_moved else recorded
     args = solver_register(module, calls, [{"file": str(module), "line": n} for n in recorded])
-    assert refresh.main(args) == refresh.main(args) == 0
+    assert refresh.main(args) == 0
+    assert refresh.main(args) == 1  # the old revision cannot confirm the new citations
+    monkeypatch.setattr(refresh, "previous", lambda rev, path: refresh.read(path))
+    assert refresh.main(args) == 0
     row = yaml.safe_load(refresh.read(Path("solver.yml")))["rows"][0]
     assert row["calls"] == moved
     assert [e["line"] for e in row["C1_evidence"]] == moved
     current = refresh.launches(refresh.read(module))
     assert all(e["line"] in current for e in row["C1_evidence"])
+
+
+@pytest.mark.parametrize("calls_moved", [True, False])
+def test_old_licence_check_at_current_launch_requires_review(monkeypatch, calls_moved):
+    module = copy("src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py")
+    original = refresh.read(module)
+    monkeypatch.setattr(refresh, "previous", lambda rev, path: original)
+    recorded = sorted(refresh.launches(original))
+    lines = original.splitlines()
+    citation = next(i for i, s in enumerate(lines, 1) if "excerpt = license_failure_excerpt(" in s)
+    shift = citation - recorded[0]
+    module.write_bytes(("# inserted\n" * shift + original).encode())
+    current = sorted(refresh.launches(refresh.read(module)))
+    assert current[0] == citation
+    assert refresh.read(module).splitlines()[citation + shift - 1] == lines[citation - 1]
+    calls = current if calls_moved else recorded
+    args = solver_register(module, calls, [{"file": module.as_posix(), "line": citation}])
+    before = Path("solver.yml").read_bytes()
+    assert refresh.main(args) == 1
+    assert Path("solver.yml").read_bytes() == before
+
+
+def test_unchanged_batch_evidence_uses_line_bounds(monkeypatch):
+    module = copy("src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py")
+    batch = copy(module.parent / "scripts/run_diffraction_analysis.bat")
+    monkeypatch.setattr(refresh, "previous", lambda rev, path: (ROOT / path).read_text("utf-8"))
+    batch.write_bytes(batch.read_text("utf-8").replace("\n", "\r\n").encode())
+    calls = sorted(refresh.launches(refresh.read(module)))
+    count = len(refresh.read(batch).splitlines())
+    args = solver_register(module, calls, [{"file": batch.as_posix(), "line": count}])
+    assert refresh.main(args) == 0
+    batch.write_bytes(b"rem inserted\r\n" + batch.read_bytes())
+    assert refresh.main(args) == 1
+    batch.write_bytes((ROOT / batch).read_bytes())
+    args = solver_register(module, calls, [{"file": batch.as_posix(), "line": count + 1}])
+    assert refresh.main(args) == 1
 
 
 def test_unverifiable_or_ambiguous_evidence_is_refused(monkeypatch):
@@ -415,3 +455,138 @@ def test_row_update_keeps_comments_of_the_next_row():
     Path("tests/test_reviewed.py").unlink()
     assert refresh.main(["criteria", "review.yml"]) == 1
     assert refresh.read(register) == inside + text[following:]
+
+
+def test_gap_refresh_preserves_omitted_review_fields():
+    module = copy("src/digitalmodel/solvers/calculix/elbow_response.py").as_posix()
+    register = Path("coverage.yml")
+    tests = Path("tests/test_reviewed.py")
+    old = {
+        "module": module,
+        "line": 118,
+        "operator": "relative post-peak drop",
+        "class": "gap",
+        "follow_up": 1,
+        "reason": "Review the drop after the peak.",
+    }
+    register.write_text(yaml.safe_dump({"rows": [old]}), encoding="utf-8")
+    item = {"module": module, "expression": "drop > tol", "class": "gap", "follow_up": 1}
+    data = {"register": str(register), "tests": tests.as_posix(), "rows": [item]}
+    review(data)
+    twice("criteria", register, tests)
+    assert yaml.safe_load(refresh.read(register))["rows"] == [dict(old, line=119)]
+    item.pop("follow_up")
+    item["reason"] = "Updated after review."
+    review(data)
+    assert refresh.main(["criteria", "review.yml"]) == 0
+    assert yaml.safe_load(refresh.read(register))["rows"] == [
+        dict(old, line=119, reason=item["reason"])
+    ]
+    before = register.read_bytes(), tests.read_bytes()
+    for field, invalid in (("reason", None), ("operator", ""), ("follow_up", 0)):
+        review(dict(data, rows=[dict(item, **{field: invalid})]))
+        assert refresh.main(["criteria", "review.yml"]) == 1
+        assert (register.read_bytes(), tests.read_bytes()) == before
+
+
+def test_bad_or_missing_coverage_numbers_stop_publication():
+    Path("criterion.py").write_text("ok = result < limit\n", encoding="utf-8")
+    register = Path("coverage.yml")
+    row = {"module": "criterion.py", "operator": "result < limit", "class": "gap"}
+    item = dict(row, expression="result < limit", follow_up=1)
+    review({"register": str(register), "tests": "test_reviewed.py", "rows": [item]})
+    for bad in (
+        {},
+        {"line": None},
+        {"line": float("nan")},
+        {"line": True},
+        {"line": "1"},
+        {"line": 1, "follow_up": True},
+        {"line": 1, "follow_up": float("nan")},
+    ):
+        before = yaml.safe_dump({"rows": [dict(row, follow_up=1) | bad]}).encode()
+        register.write_bytes(before)
+        assert refresh.main(["criteria", "review.yml"]) == 1, bad
+        assert register.read_bytes() == before
+        assert not Path("test_reviewed.py").exists()
+
+    for bad in (
+        True,
+        np.bool_(True),
+        np.int32(1),
+        np.ma.masked,
+        np.ma.array(1, mask=True),
+        float("nan"),
+        float("inf"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(1),
+        datetime(2026, 1, 1),
+        np.datetime64("2026-01-01"),
+        1 + 0j,
+        "1",
+        "bad",
+        0,
+        -1,
+        1.5,
+    ):
+        with pytest.raises((TypeError, ValueError)):
+            refresh.criterion(dict(item, follow_up=bad))
+        with pytest.raises((TypeError, ValueError)):
+            refresh.criterion(dict(item, line=bad))
+
+
+def test_publication_refuses_windows_roots_and_drives(monkeypatch):
+    writes = []
+    monkeypatch.setattr(refresh, "replace", lambda path, data: writes.append(path))
+    for target in (
+        r"\tests\test_reviewed.py",
+        "/tests/test_reviewed.py",
+        "C:tests/test_reviewed.py",
+        r"C:\tests\test_reviewed.py",
+        r"\\<server>\<share>\test_reviewed.py",
+        r"tests\..\outside.py",
+        ".GIT/config",
+    ):
+        with pytest.raises(ValueError, match="unsafe repository path"):
+            refresh.publish({"first": "safe", target: "unsafe"}, False)
+        assert writes == []
+    assert refresh.path_for("tests/test_reviewed.py") == Path("tests/test_reviewed.py")
+
+
+@pytest.mark.parametrize("windows_module", [False, True])
+def test_generated_register_path_is_portable(monkeypatch, tmp_path, windows_module):
+    register = copy("docs/standards/analysis-criteria-operator-coverage.yml")
+    module = copy("src/digitalmodel/ansys/cylinder_agreement.py")
+    tests = Path("tests/generated/test_reviewed.py")
+    review(
+        {
+            "register": register.as_posix(),
+            "tests": tests.as_posix(),
+            "rows": [
+                {
+                    "module": str(PureWindowsPath(module)) if windows_module else module.as_posix(),
+                    "class": "gap",
+                    "follow_up": 1,
+                    "expression": "difference <= tolerance",
+                }
+            ],
+        }
+    )
+    # Give the generator a Windows path, but keep all I/O in the local scratch tree.
+    native_path = refresh.path_for
+
+    def windows_register(value):
+        if value == register.as_posix():
+            return PureWindowsPath(value)
+        if isinstance(value, PureWindowsPath):
+            value = value.as_posix()
+        return native_path(value)
+
+    monkeypatch.setattr(refresh, "path_for", windows_register)
+    assert refresh.main(["criteria", "review.yml"]) == 0
+    code = refresh.read(tests)
+    assert repr(register.as_posix()) in code
+    namespace = {"__file__": str(tmp_path / tests)}
+    exec(compile(code, str(tests), "exec"), namespace)
+    namespace["test_reviewed_comparison"](module.as_posix())
