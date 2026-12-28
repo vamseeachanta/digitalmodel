@@ -6,21 +6,20 @@ Velocity triangle (ship heading along +x, angles measured from the bow)::
 
     u = V_ship + U_true cos(TWA)       (component from ahead)
     v = U_true sin(TWA)
-    AWS = sqrt(u^2 + v^2),  AWA = atan2(v, u)
+    AWS = sqrt(u^2 + v^2),  AWA = atan2(abs(v), u)
 
 Lift ``L`` acts normal to the apparent wind and drag ``D`` along it::
 
     L = 0.5 rho AWS^2 A CL,   D = 0.5 rho AWS^2 A CD
     X (thrust, forward) = L sin(AWA) - D cos(AWA)
-    Y (side force)      = L cos(AWA) + D sin(AWA)
+    Y (side force)      = s (L cos(AWA) + D sin(AWA))
     M_heel              = Y * z_lever
 
 Side convention: the coefficients are for one side and the rig is assumed
 mirror-symmetric (sails trimmed, rotor spin reversed, for the other side).
-Wind angles are folded to [0, 180] for the polar, but ``Y`` and ``M_heel``
-keep the side of the wind: positive for a wind angle in [0, 180] deg,
-negative for one in (180, 360) deg or below 0 deg (MEPC.1/Circ.896 states
-no side convention; this is the module's own).
+The module folds the angle for the polar and applies s = side_sign(TWA)
+to the resolved side force. The multiplier is +1 through 180 degrees and
+-1 above 180 degrees (modulo 360). The resolved force can itself be negative.
 
 ``X / (0.5 rho AWS^2 A)`` is the wind propulsion coefficient CFx of
 MEPC.1/Circ.896 para 2.4.2, and ``F = CFx 0.5 rho Vk^2 A`` is its para

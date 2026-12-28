@@ -71,9 +71,14 @@
       "revision": "R14"
     },
     {
-      "change": "The mooring design module now uses updated chain capacities and integrates individual line sections. Its source and test digests change. The separate static solver gives the same five line solutions under the existing criteria. Python 3.12.14 replaces 3.12.16 in the run metadata.",
-      "date": "2026-12-26",
+      "change": "The source pin of the simplified catenary module is refreshed for #7846 (finding F2): solve_catenary_dict now refuses a q or X given with F that the force route does not reproduce within 0.0005 m. This record calls the force-based solver directly with no q or X; the five static line solutions and acceptance criteria are unchanged. Python 3.12.3 replaces 3.12.16 as run metadata only.",
+      "date": "2026-12-27",
       "revision": "R15"
+    },
+    {
+      "change": "The mooring design module now uses updated chain capacities and integrates individual line sections. The source and test digests reflect those changes. The separate static solver gives the same five line solutions under the existing criteria. Python 3.12.16 replaces 3.12.3 in the run metadata.",
+      "date": "2026-12-28",
+      "revision": "R16"
     }
   ]
 }

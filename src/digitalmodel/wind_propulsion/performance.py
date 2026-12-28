@@ -33,12 +33,17 @@ import csv
 import math
 from bisect import bisect_right
 from dataclasses import dataclass, field, replace
+from fractions import Fraction
 from importlib import resources
 from typing import Sequence
 
+import numpy as np
+
+from digitalmodel.common import validate
 from digitalmodel.wind_propulsion.aero import (
     RHO_AIR_CIRC896,
     Rig,
+    _finite as _aero_finite,
     fold_angle,
     sail_forces_true_wind,
     side_sign,
@@ -52,13 +57,11 @@ KNOT_MPS_CIRC896 = 0.5144
 ETA_D_CIRC896 = 0.7
 
 
-def _finite(name: str, value: float, minimum: float | None = 0.0) -> float:
-    """Return ``value`` as float; refuse NaN, infinity and values below ``minimum``."""
-    x = float(value)
-    if not math.isfinite(x) or (minimum is not None and x < minimum):
-        bound = "" if minimum is None else f" and >= {minimum:g}"
-        raise ValueError(f"{name} must be finite{bound}, got {value!r}")
-    return x
+def _finite(name: str, value: float, *, minimum: float | None = None, strict: bool = False) -> float:
+    # NumPy treats timedelta64 as an integer, so check the scalar's dtype.
+    if isinstance(value, np.generic) and value.dtype.kind in "iuf":
+        value = float(value)
+    return _aero_finite(name, value, minimum=minimum, strict=strict)
 
 
 @dataclass(frozen=True)
@@ -71,8 +74,8 @@ class HullResistance:
 
     def __post_init__(self) -> None:
         for i, (v, r) in enumerate(zip(self.speed_mps, self.resistance_kn)):
-            _finite(f"speed_mps[{i}]", v)
-            _finite(f"resistance_kn[{i}]", r)
+            _finite(f"speed_mps[{i}]", v, minimum=0)
+            _finite(f"resistance_kn[{i}]", r, minimum=0)
         if len(self.speed_mps) < 2 or any(b <= a for a, b in zip(self.speed_mps, self.speed_mps[1:])):
             raise ValueError("speed_mps needs at least 2 strictly increasing points")
         if len(self.resistance_kn) != len(self.speed_mps):
@@ -117,15 +120,22 @@ def speed_estimate(
 ) -> SpeedEstimate:
     """Steady speed where sail thrust plus propeller thrust equals resistance.
 
-    The search runs over [0, top of resistance curve]; if the surplus is
+    Supply a Rig and HullResistance. Wind speed at 10 m must be nonnegative,
+    air density and speed tolerance positive. Wind angle and propeller thrust
+    may have either sign. All five numerical inputs must be finite real scalars.
+
+    The search runs over [0, top of resistance curve]. If the surplus is
     still positive at the top, the top speed is returned with
     ``converged=False``.
     """
 
-    propeller_thrust_kn = _finite("propeller_thrust_kn", propeller_thrust_kn, None)
-    tol_mps = _finite("tol_mps", tol_mps)
-    if tol_mps == 0:
-        raise ValueError("tol_mps must be positive")
+    if not isinstance(rig, Rig) or not isinstance(resistance, HullResistance):
+        raise TypeError("speed_estimate requires a Rig and HullResistance")
+    tws10_mps = validate.non_negative("tws10_mps", tws10_mps)
+    twa_deg = validate.finite("twa_deg", twa_deg)
+    propeller_thrust_kn = validate.finite("propeller_thrust_kn", propeller_thrust_kn)
+    rho = validate.positive("rho", rho)
+    tol_mps = validate.positive("tol_mps", tol_mps)
 
     def surplus(v: float) -> tuple[float, object]:
         f = sail_forces_true_wind(rig, v, tws10_mps, twa_deg, rho)
@@ -163,10 +173,13 @@ class WindBin:
     probability: float
 
     def __post_init__(self) -> None:
-        _finite("tws10_mps", self.tws10_mps)
-        _finite("twa_deg", self.twa_deg, minimum=None)
-        if self.tws10_mps < 0.0 or not 0.0 <= self.probability <= 1.0:
-            raise ValueError("tws10_mps must be >= 0 and probability in [0, 1]")
+        _finite("tws10_mps", self.tws10_mps, minimum=0)
+        _finite("twa_deg", self.twa_deg)
+        probability = _finite("probability", self.probability, minimum=0)
+        if probability > 1.0:
+            raise ValueError("probability must be in [0, 1]")
+        # Fraction needs a Python float for single-precision NumPy weights.
+        object.__setattr__(self, "probability", probability)
 
 
 @dataclass(frozen=True)
@@ -246,9 +259,9 @@ def route_saving(
                               f.side_force_n / 1000.0, f.heel_moment_nm / 1000.0, drive_kw, saving))
     fuel = None
     if hours is not None:
-        _finite("hours", hours)
+        _finite("hours", hours, minimum=0)
     if sfoc_g_per_kwh is not None:
-        _finite("sfoc_g_per_kwh", sfoc_g_per_kwh)
+        _finite("sfoc_g_per_kwh", sfoc_g_per_kwh, minimum=0)
     if hours is not None and sfoc_g_per_kwh is not None:
         fuel = expected * hours * sfoc_g_per_kwh / 1e6
     return RouteSaving(ship_speed_mps, p_req, expected, expected / p_req if p_req else 0.0,
@@ -259,10 +272,13 @@ def route_saving(
 
 
 @dataclass(frozen=True)
-class WindMatrixCell:
-    tws10_mps: float  # bin-centre speed (Circ.896 2.4.3.1.2)
-    twa_deg: float
-    probability: float
+class WindMatrixCell(WindBin):
+    """Bin centre (Circ.896 para 2.4.3.1.2) and matrix angle in [0, 360) degrees."""
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if not 0 <= self.twa_deg < 360:
+            raise ValueError("matrix twa_deg must be in [0, 360)")
 
 
 def load_circ896_wind_matrix() -> list[WindMatrixCell]:
@@ -289,12 +305,21 @@ def load_circ896_wind_matrix() -> list[WindMatrixCell]:
 
 
 @dataclass(frozen=True)
-class ForceCell:
-    tws10_mps: float
-    twa_deg: float
-    probability: float
+class ForceCell(WindMatrixCell):
     force_kn: float
     power_kw: float
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        _finite("force_kn", self.force_kn)  # head winds may give negative thrust
+        _finite("power_kw", self.power_kw, minimum=0)
+
+    def _order_key(self) -> tuple[float, ...]:
+        # Assumed tie order follows Appendix 2 rows then columns. The last
+        # two fields distinguish caller cells with identical coordinates.
+        # Negate in Python to avoid wraparound for unsigned NumPy forces.
+        force = int(self.force_kn) if isinstance(self.force_kn, np.integer) else self.force_kn
+        return (-force, self.tws10_mps, self.twa_deg, self.probability, self.power_kw)
 
 
 def force_matrix(
@@ -310,7 +335,12 @@ def force_matrix(
     zero outside the operating limit (item .6, 2.4.4.2), and F limited to the
     ship resistance when ``resistance_kn`` is given (item .8).
     """
-    v = v_ref_kn * KNOT_MPS_CIRC896
+    v = _finite("v_ref_kn", v_ref_kn, minimum=0, strict=True) * KNOT_MPS_CIRC896
+    _finite("rho", rho, minimum=0, strict=True)
+    if resistance_kn is not None:
+        _finite("resistance_kn", resistance_kn, minimum=0)
+    if not isinstance(cells, Sequence) or not cells or not all(isinstance(c, WindMatrixCell) for c in cells):
+        raise ValueError("cells must be a non-empty sequence of WindMatrixCell")
     out: list[ForceCell] = []
     for c in cells:
         f = sail_forces_true_wind(rig, v, c.tws10_mps, c.twa_deg, rho)
@@ -330,35 +360,58 @@ class AvailableEffectivePower:
     eta_d: float
 
 
+def _probability_cutoff(ordered: Sequence[ForceCell]) -> tuple[int, float]:
+    """Find the first half-weight prefix and validate the entire matrix.
+
+    Input domain: a non-empty sequence of ``ForceCell`` whose probabilities
+    ``ForceCell`` has already checked as finite reals in [0, 1].
+
+    The weights are summed exactly. Each comparison allows for the rounding
+    a caller makes when computing the n weights in floating point (a running
+    sum, a remainder such as 0.5 - sum or 1 - sum, or a division by a computed
+    total, whose error spans all n cells): at most n * u * (exact sum),
+    u = 2**-53, at both 1/2 and 1.
+    """
+    u = Fraction(1, 2**53)
+    half = Fraction(1, 2)
+    slack = len(ordered) * u
+    total = Fraction(0)
+    selected = None
+    for q, cell in enumerate(ordered, start=1):
+        total += Fraction(cell.probability)
+        if selected is None and total * (1 + slack) >= half:
+            selected = q, float(max(half, total))
+    if total * (1 - slack) > 1:
+        raise ValueError("matrix probabilities sum above 1")
+    if selected is None:
+        raise ValueError("matrix probabilities sum below 1/2")
+    return selected
+
+
 def available_effective_power(
     cells: Sequence[ForceCell], v_ref_kn: float, eta_d: float = ETA_D_CIRC896
 ) -> AvailableEffectivePower:
-    """(f_eff * P_eff) [kW], MEPC.1/Circ.896 para 2.3.1.
+    """(f_eff * P_eff) [kW], IMO MEPC.1/Circ.896 (14 Dec 2021) para 2.3.1.
 
     Elements sorted by force, descending; q is the smallest count with
     cumulative W >= 1/2 (and the cumulative W of q-1 elements < 1/2).
+    The comparisons allow for caller rounding of the weights: n * u * sum
+    at both 1/2 and 1 (u = 2**-53, n cells, exact sums).
+    For exactly equal forces the module assumes ascending wind speed,
+    angle, probability and drive power. An IMO tie rule is not established.
     """
-    if not cells:
-        raise ValueError("cells must be non-empty")
-    if _finite("v_ref_kn", v_ref_kn) <= 0.0:
-        raise ValueError(f"v_ref_kn must be > 0, got {v_ref_kn!r}")
-    if not 0.0 < _finite("eta_d", eta_d) <= 1.0:
+    if not isinstance(cells, Sequence) or not cells or not all(isinstance(c, ForceCell) for c in cells):
+        raise ValueError("cells must be a non-empty sequence of ForceCell")
+    _finite("v_ref_kn", v_ref_kn, minimum=0, strict=True)
+    if _finite("eta_d", eta_d, minimum=0, strict=True) > 1.0:
         raise ValueError(f"eta_d must be in (0, 1], got {eta_d!r}")
-    ordered = sorted(cells, key=lambda c: c.force_kn, reverse=True)
-    cum = 0.0
-    q = 0
-    for c in ordered:
-        q += 1
-        cum += c.probability
-        if cum >= 0.5:
-            break
-    else:
-        raise ValueError("matrix probabilities sum below 1/2")
+    ordered = sorted(cells, key=ForceCell._order_key)
+    q, sw = _probability_cutoff(ordered)
     used = ordered[:q]
-    sw = sum(c.probability for c in used)
-    fore = KNOT_MPS_CIRC896 * v_ref_kn / eta_d * sum(c.force_kn * c.probability for c in used)
-    aft = sum(c.power_kw * c.probability for c in used)
-    return AvailableEffectivePower((fore - aft) / sw, q, sw, v_ref_kn, eta_d)
+    fore = KNOT_MPS_CIRC896 * v_ref_kn / eta_d * math.fsum(c.force_kn * c.probability for c in used)
+    aft = math.fsum(c.power_kw * c.probability for c in used)
+    power = _finite("feff_peff_kw", (fore - aft) / sw)
+    return AvailableEffectivePower(power, q, sw, v_ref_kn, eta_d)
 
 
 # --- lookup table ----------------------------------------------------------

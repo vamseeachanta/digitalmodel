@@ -5,6 +5,10 @@
 independent hand calculations and records finding F1, fixed for issue #6738. All inputs are
 synthetic; standard curve values and physical validation are `NOT_EVALUATED`.
 
+The ninth revision updated damage accumulation. Revisions J through M cover
+S-N stress range checks, numeric sequences and large integer coefficients.
+The worked example gives the same results.
+
 ## Rebuild
 
 From the repository root, in the project test environment:

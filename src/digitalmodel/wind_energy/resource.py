@@ -20,6 +20,10 @@ class Weibull:
     k: float  # shape
     A: float  # scale, m/s
 
+    def __post_init__(self) -> None:
+        _v.positive("k", self.k)
+        _v.positive("A", self.A)
+
     @property
     def mean(self) -> float:
         return self.A * gamma(1.0 + 1.0 / self.k)
@@ -129,7 +133,13 @@ def joint_frequency(speed, direction_deg, speed_edges, n_sectors: int = 12) -> n
     ok = np.isfinite(u) & np.isfinite(d)
     u, d = u[ok], d[ok]
     s = sector_index(d, n_sectors)
-    b = np.clip(np.digitize(u, speed_edges) - 1, 0, len(speed_edges) - 2)
+    edges = np.asarray(speed_edges, dtype=float)
+    if edges.ndim != 1 or edges.size < 2 or not np.all(edges[1:] > edges[:-1]):
+        raise ValueError("speed_edges must be strictly increasing")
+    if np.any((u < edges[0]) | (u > edges[-1])):
+        raise ValueError("speed outside speed_edges")
+    # Interior edges start a bin. The last bin includes the upper endpoint.
+    b = np.searchsorted(edges[1:-1], u, side="right")
     table = np.zeros((n_sectors, len(speed_edges) - 1))
     np.add.at(table, (s, b), 1.0)
     return table / table.sum()

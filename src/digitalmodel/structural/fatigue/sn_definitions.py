@@ -45,7 +45,11 @@ from .sn_curves import PowerLawSNCurve
 
 
 def _finite(value: float, name: str, *, positive: bool = False) -> None:
-    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+    try:
+        finite = isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
+    except (OverflowError, TypeError):
+        finite = False
+    if not finite:
         raise ValueError(f"{name} must be a finite real number")
     if positive and value <= 0:
         raise ValueError(f"{name} must be positive")
@@ -100,6 +104,8 @@ class SNDefinition:
 
 def intercept_cycles_pa_m(definition: SNDefinition) -> float:
     """Return A = 10**log10(A), in cycles * Pa**m; source clause not stated."""
+    if not isinstance(definition, SNDefinition):
+        raise ValueError("definition must be an SNDefinition")
     return 10.0**definition.log10_intercept_cycles_pa_m
 
 
@@ -149,6 +155,8 @@ def thickness_stress_factor(definition: ThicknessDefinition) -> float:
     Related: `sn_curves.ThicknessCorrection.apply_thickness_effect` returns a
     corrected curve; this function returns only the stress factor.
     """
+    if not isinstance(definition, ThicknessDefinition):
+        raise ValueError("definition must be a ThicknessDefinition")
     return _positive_output(lambda: thickness_correction(
         1.0, definition.actual_thickness_m, definition.reference_thickness_m,
         definition.exponent_dimensionless,

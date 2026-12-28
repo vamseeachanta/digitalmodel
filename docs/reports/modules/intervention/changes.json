@@ -8,5 +8,10 @@
     "change": "Refuse blank output directories and durations as net prices. Distinguish the synthetic check from the BSEE production example.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Convert foreign oil rates through litres per day before using petroleum barrels. This avoids differences in gallon and barrel definitions. State the payback conditions.",
+    "date": "2026-12-27",
+    "revision": "C"
   }
 ]

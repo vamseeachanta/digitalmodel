@@ -6,6 +6,7 @@ import csv
 import math
 from importlib import resources
 
+import numpy as np
 import pytest
 
 from digitalmodel.wind_propulsion import (
@@ -320,7 +321,7 @@ def test_implicit_calm_drag():
     assert out.expected_power_saving_kw == pytest.approx(0.5 * (5 - 1.53125) * 5 / 0.7)
 
 
-@pytest.mark.parametrize("kwargs", [{"tol_mps": 0}, {"tol_mps": math.nan}, {"propeller_thrust_kn": math.nan}])
+@pytest.mark.parametrize("kwargs", [{"tol_mps": 0}, {"tol_mps": -1}, {"tol_mps": math.nan}, {"propeller_thrust_kn": math.nan}])
 def test_speed_input_domain(kwargs):
     hull = HullResistance((0, 12), (0, 12), TEST_SRC)
     with pytest.raises(ValueError):
@@ -334,6 +335,13 @@ def test_polar_domain():
         flat_wing(0, -0.1)
     with pytest.raises(ValueError, match="cp"):
         RotorCoefficients((0, 2), (0, 3), (1.2, 0.5), TEST_SRC, cp=(0, math.inf))
+
+
+def test_speed_numpy_integers():
+    # With no sail force, R = 2 V² = 50 kN at the 5 m/s knot.
+    result = speed_estimate(flat_wing(0, 0), linear_resistance(), np.int32(10),
+                            np.int32(90), propeller_thrust_kn=np.int32(50))
+    assert result.converged and result.speed_mps == pytest.approx(5)
 
 
 def test_speed_tolerance_below_float_resolution():

@@ -89,3 +89,10 @@ def test_inputs_are_checked():
     entry = REGISTRY[MODULE]
     assert entry.source_modules == ("digitalmodel.naval_architecture.abs_tank_accelerations",
                                     "digitalmodel.naval_architecture.csr_tank_accelerations")
+
+
+@pytest.mark.parametrize("change", [dict(x_m=-1), dict(x_m=321), dict(offset_starboard_m=30),
+                                    dict(offset_starboard_m=-30)])
+def test_point_outside_hull(change):
+    with pytest.raises(ValueError):
+        code_sensitivity(MODULE, {**CASE, "sea": "oblique", **change}, ABS)
