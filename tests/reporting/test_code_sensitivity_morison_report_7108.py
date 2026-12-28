@@ -110,3 +110,21 @@ def test_wrong_morison_value_fails_oracle():
 def test_report_shows_revision_g():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "5.6 Morison base shear" in text and "Table 18." in text
+
+
+def test_morison_report_precision_matches_independent_integrals():
+    """The stored forces and ratios are reproducible to 13 significant figures."""
+    mo = builder().calculate_morison()
+    high = peak(CD_DNV, CM_DNV, 1.0, 1.0)
+    low = peak(1.05, 1.2, 0.95, 0.80)
+    for row in mo["codes"]:
+        cd, cm, fk, b = ((CD_DNV, CM_DNV, 1.0, 1.0) if row["code"] == DNV
+                         else (1.05, 1.2, 0.95, 0.80))
+        force = peak(cd, cm, fk, b)
+        assert row["value"] == float(f"{force:.13g}")
+        assert row["drag_only_n"] == float(f"{peak(cd, 0, fk, b):.13g}")
+        assert row["inertia_only_n"] == float(f"{peak(0, cm, fk, b):.13g}")
+        assert row["ratio_to_chosen"] == float(f"{force / high:.13g}")
+    assert mo["lowest"]["value"] == float(f"{low:.13g}")
+    assert mo["highest"]["value"] == float(f"{high:.13g}")
+    assert mo["spread_ratio"] == float(f"{high / low:.13g}")

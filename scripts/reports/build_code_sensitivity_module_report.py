@@ -131,6 +131,9 @@ CHANGES = [{
         "17.446, Q 2.025, F1 0.9); spread 1.0315. At MAOP 11.4 MPa only the DNV row fails. At d/t "
         "0.82 both B31G verdicts are withheld (limit 0.80). No defect found; no code change."
     ),
+}, {
+    "revision": "L", "date": "2026-12-28",
+    "change": "Store Morison forces and ratios to 13 significant figures to keep integration round-off out of the report. Displayed values are unchanged.",
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
@@ -154,6 +157,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MOD
     "src/digitalmodel/cathodic_protection/f103_tables.py",
     "tests/code_sensitivity/test_bracelet_anode_codes.py",
     "tests/code_sensitivity/test_morison_codes.py",
+    "tests/reporting/test_code_sensitivity_morison_report_7108.py",
     "src/digitalmodel/hydrodynamics/fender_design.py",
     "src/digitalmodel/hydrodynamics/berthing_energy.py",
     "tests/code_sensitivity/test_berthing_energy_codes.py",
@@ -548,8 +552,9 @@ def calculate_berth():
 
 
 def calculate_morison():
-    """Call the public API on the synthetic cylinder."""
+    """Report finite base shears and ratios for the synthetic cylinder."""
     from digitalmodel.code_sensitivity import code_sensitivity
+    from digitalmodel.common import validate
 
     module, chosen, t = "morison_member", MORISON["chosen_code"], MORISON
     r = code_sensitivity(module, t["inputs"], chosen)
@@ -566,6 +571,12 @@ def calculate_morison():
             refusals[key] = "accepted"
         except ValueError as exc:
             refusals[key] = str(exc)
+    # Quadrature round-off varies by platform. Round only the report fields,
+    # after the API has calculated the ratios from full precision forces.
+    for row in [*rows, r["lowest"], r["highest"], r]:
+        for field in ("value", "ratio_to_chosen", "drag_only_n", "inertia_only_n", "spread_ratio"):
+            if field in row:
+                row[field] = float(f"{validate.finite(field, row[field]):.13g}")
     return {"inputs": t["inputs"], "chosen_code": chosen, "codes": rows,
             "lowest": r["lowest"], "highest": r["highest"], "spread_ratio": r["spread_ratio"],
             "most_onerous_code": r["most_onerous_code"], "not_comparable": r["not_comparable"],
@@ -1101,7 +1112,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 16. Fender rated energy needed for a 50,000 t (40,000 DWT) bulk carrier at an open berth, keel clearance 0.3 of the draught, quarter-point contact, PIANC WG33 (2002) chosen.</p>
 <table><thead><tr><th>Water depth [m]</th><th>Keel clearance over draught [-]</th>{"".join(f"<th>{esc(c)} [kNm]</th>" for c in berth_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{berth_sweep}</tbody></table>
 <p class="caption">Table 17. Fender rated energy needed over water depth, draught 11 m, {bi['fender_rated_energy_knm']:.0f} kNm fender. The keel-clearance Cm of PIANC 2002, WG211, EAU and ROM falls from 1.8 to 1.5 between 0.1 and 0.5; BS 6349-4 does not depend on depth; the UFC Cm falls with (T/d)^3.5.</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>The <a href="results.json">stored results</a> retain 13 significant figures for Morison forces and ratios. The tables show rounded values.</p>
 <table><thead><tr><th>Code</th><th>u<sub>m</sub> [m/s]</th><th>F<sub>k</sub> [-]</th><th>Blockage [-]</th><th>KC [-]</th><th>Re [-]</th><th>C<sub>d</sub> [-]</th><th>C<sub>m</sub> [-]</th><th>Drag only [N]</th><th>Inertia only [N]</th><th>Maximum base shear [N]</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{morison_rows}</tbody></table>
 <p class="caption">Table 18. Morison maximum base shear on a 1.5 m vertical cylinder in 40 m, Airy wave 5 m and 9 s with 0.6 m/s current, DNV-RP-C205 chosen (revision G).</p>
 <table><thead><tr><th>Edition</th><th>i<sub>cm</sub> [A/m²]</th><th>f<sub>cm</sub> linepipe [-]</th><th>f<sub>cm</sub> field joint [-]</th><th>ε [Ah/kg]</th><th>u [-]</th><th>I<sub>cm</sub> [A]</th><th>I<sub>cf</sub> [A]</th><th>Net mass [kg]</th><th>180 kg</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{bracelet_rows}</tbody></table>
@@ -1147,7 +1158,7 @@ nav a {{ margin-right: 1em; }}
 <li>[S] Module source, including the rule, edition and clause named in <code>src/digitalmodel/tug/towline.py</code>, in <code>data/corrosion_basis_register.yml</code>, in <code>src/digitalmodel/lifting_lug/code_checks.py</code>, in <code>src/digitalmodel/hydrodynamics/fender_design.py</code> and in <code>src/digitalmodel/cathodic_protection/f103_tables.py</code>; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>Delivery files: <a href="results.json">stored results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''

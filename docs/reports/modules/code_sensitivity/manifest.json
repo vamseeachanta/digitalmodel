@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "affbd9789d24d561a4405193ca5205108bdc08cf3121db07ea265358f4409bea",
-    "changes.json": "6cd2ba255fed686994d25236afc9d9feb0afe53e2a64e9edaa316d6268a827f1",
-    "index.html": "5f10ff7186d73bcab96c1d86d12eb820184194cab9c320f87047290a85f61869",
-    "results.json": "ad1a2247e0a965fdb67c9d713bac5b2b57dcdf290c146f1404c9910325d1869b"
+    "changes.json": "b007c988d26f1a6e6373a96768d54ca09437f52b96616456587a46d526220b6c",
+    "index.html": "1a4ef5de59e5dd70673fb2fad24072611f33704f7536753eead7586f10da2f40",
+    "results.json": "810ee8820aeb10f5edb747b691a1d852e47cd4bdb91a7e8cf427f4dd624109db"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_code_sensitivity_module_report.py": "e9cc30b3ff2a6fbef773352766b95c6e52c4f0ebf8a1bac6aaea93a46ed4b5a9",
+    "scripts/reports/build_code_sensitivity_module_report.py": "1b0a12eb9f440268ba78a81b64c896fa8fd0bbbbf1770f9f5ae9b7b83dacacd1",
     "src/digitalmodel/asset_integrity/corroded_pipe.py": "8166f0e07fcdfe6402749404b531d692ee27c651159fdff5ebe3ed50677e816b",
     "src/digitalmodel/asset_integrity/dnv_rp_f101.py": "4fdab7833afc60da2179184d04f8d2b355a0375d3973c9141cdd10a046843e26",
     "src/digitalmodel/cathodic_protection/dnv_rp_f103.py": "04160a1f9ac15763dd71be3357ab025760bc775a53f5278cba1e3c6d08fb689e",
@@ -56,6 +56,7 @@
     "tests/code_sensitivity/test_wind_basis.py": "e3097fbebbb25edbcfb104dfe5fe5c1de345595756e1ba138bb9b26baee41f9b",
     "tests/reporting/test_code_sensitivity_corroded_pipe_report_7108.py": "04ed8e69a6750d727d9c40ad410dd479d1f372192da74188b5835600e9832ef8",
     "tests/reporting/test_code_sensitivity_module_report.py": "56defe31ce2445de269edbdf2e094bfa0ceae93fbd1d4650031cbeccef7199fd",
+    "tests/reporting/test_code_sensitivity_morison_report_7108.py": "1945962248fc5569cd8c94e1811677af4fe8676129d8d9bbb0132aa34854cb16",
     "tests/reporting/test_code_sensitivity_viv_report_7108.py": "a21ca7d45b553c7e8b8ab3a058d4c28f27f3175226b00ac4e5eece1ae0a2b63a",
     "tests/wind/test_wind_mooring.py": "dd52fb42baa37b544809c890798d87ceadc267d11ef82c5f91812f8933778002"
   }
