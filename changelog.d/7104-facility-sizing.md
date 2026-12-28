@@ -1,0 +1,1 @@
+- Field development: `water_injection_pump_power` refuses finite inputs whose hydraulic or shaft power overflows (was inf kW) and returns 0.0 kW for a flow of -0.0 (was -0.0); new module report for `facility_sizing.py` (#7104).

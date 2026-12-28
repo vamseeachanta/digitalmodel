@@ -505,8 +505,8 @@ class ResultsExtractor:
         """
         records: list[ConvergenceRecord] = []
         conv_pattern = re.compile(
-            r"FORCE\s+CONVERGENCE\s+VALUE\s*=\s*([-\d.E+]+)\s+"
-            r"CRITERION\s*=\s*([-\d.E+]+)",
+            rf"FORCE\s+CONVERGENCE\s+VALUE\s*=\s*({_PRNSOL_NUMBER_RE.pattern})\s+"
+            rf"CRITERION\s*=\s*({_PRNSOL_NUMBER_RE.pattern})(?=\s|$)",
             re.IGNORECASE,
         )
 
@@ -521,12 +521,12 @@ class ResultsExtractor:
 
             m_conv = conv_pattern.search(line)
             if m_conv:
-                force_val = float(m_conv.group(1))
-                check = _force_check(m_conv.group(1), m_conv.group(2))
+                force, limit = (token.upper().replace("D", "E") for token in m_conv.groups())
+                check = _force_check(force, limit)
                 records.append(ConvergenceRecord(
                     substep=current_substep,
                     iteration=current_iter,
-                    force_convergence=force_val,
+                    force_convergence=float(force),
                     converged=check.status == "PASS",
                     force_check=check.to_record(),
                 ))
