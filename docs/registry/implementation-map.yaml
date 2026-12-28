@@ -10743,12 +10743,12 @@ families:
     signals: *a84c9fb2c69
     relation: independent
     module: hydrodynamics/aqwa
-    file_sha256: 8a0e82a0d01bafdd8d84d54e6e3ab2dc7258fd1b1e34613b0e02f24434ac6296
+    file_sha256: 3af156f1062acc606c73859d4a5723515fd95168a5c1d18e76e5d0496f449e5e
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py:L184-L358'
-    body_sha256: ed932c7cced7e6a840fa0ee35851f7088d21825742b32a5536ccec92fefc2bb3
+      evidence: 'src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py:L184-L359'
+    body_sha256: 29eb1e9dd17f8c1bd7b07f25bec6ebf24713fda8efc5f1fa32d66654fa501d8d
   - path: src/digitalmodel/hydrodynamics/bemrosetta/__init__.py
     symbol: get_module_info
     line: 149
@@ -29978,17 +29978,17 @@ rejected_candidates:
   families: *a4e9ab42df0
 - path: *a376d17dac6
   symbol: AqwaDATFiles.validate_ldrg_option
-  line: 567
+  line: 569
   reason: *a0957e52299
   families: *a4e9ab42df0
 - path: *a376d17dac6
   symbol: AqwaDATFiles.validate_cog_element
-  line: 576
+  line: 578
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: *a376d17dac6
   symbol: AqwaDATFiles._read_decks_from_file
-  line: 593
+  line: 595
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: &a990e15beba src/digitalmodel/hydrodynamics/aqwa/aqwa_post_process.py
@@ -44005,7 +44005,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a376d17dac6
   symbol: AqwaDATFiles.validate_ldrg_option
-  line: 567
+  line: 569
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -44068,7 +44068,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py
   symbol: ViscousDampingDetermination._validate_frequency_alignment
-  line: 397
+  line: 398
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -54701,7 +54701,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/aqwa/viscous_damping_determination.py
   symbol: ViscousDampingDetermination._resolve_hydro_property
-  line: 360
+  line: 361
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -59706,14 +59706,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/wang_passing_ship.py
   symbol: wang_passing_forces
-  line: 445
+  line: 447
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/wang_passing_ship.py
   symbol: wang_forces_scalar
-  line: 581
+  line: 583
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

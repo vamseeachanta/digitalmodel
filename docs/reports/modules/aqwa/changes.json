@@ -13,5 +13,10 @@
     "revision": "C",
     "date": "2026-12-27",
     "change": "LIS velocity and acceleration retain small responses. Deck 6 and damping checks reject inconsistent grids. Complex harmonic responses use their magnitudes."
+  },
+  {
+    "revision": "D",
+    "date": "2026-12-28",
+    "change": "Deck 7 stiffness, added mass and damping are selected by LIS structure. A different structure can no longer supply missing restoring coefficients."
   }
 ]
