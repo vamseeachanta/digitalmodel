@@ -373,6 +373,81 @@ def test_reduction_refuses_linked_outputs(tmp_path, reducer, name, link):
     assert list(out.iterdir()) == [out / name]
 
 
+@pytest.fixture
+def plot_dir(tmp_path):
+    folder = study.ROOT / "docs/domains/openfoam/kcs-scaling"
+    for name in ("manifest.json", "trend.json"):
+        (tmp_path / name).write_bytes((folder / name).read_bytes())
+    return tmp_path
+
+
+@pytest.mark.parametrize("link", ["symlink", "hardlink"])
+def test_plot_preserves_linked_manifest(plot_dir, link):
+    from scripts.reusable.kcs_scaling import plot
+
+    source = plot_dir / "run" / "manifest.json"
+    source.parent.mkdir()
+    original = b'{"allrun_rc": 0}\n'
+    source.write_bytes(original)
+    target = plot_dir / "comparison.png"
+    if link == "symlink":
+        target.symlink_to(source)
+    else:
+        target.hardlink_to(source)
+
+    with pytest.raises(ValueError, match="linked output.*comparison.png"):
+        plot(plot_dir)
+    assert source.read_bytes() == original
+    assert target.samefile(source)
+
+
+def test_plot_requires_directory_path():
+    from scripts.reusable.kcs_scaling import plot
+
+    for value in (
+        False,
+        np.bool_(True),
+        np.int32(1),
+        np.ma.masked,
+        float("nan"),
+        None,
+        timedelta(0),
+        np.timedelta64(1, "s"),
+        datetime(2000, 1, 1),
+        np.datetime64("NaT"),
+        0j,
+        "bad",
+    ):
+        with pytest.raises(TypeError, match="out must be a pathlib.Path"):
+            plot(value)
+
+
+@pytest.mark.parametrize("field", ["cv", "cf_ittc57", "ct_40_step_means_from_1201"])
+def test_plot_rejects_invalid_evidence(plot_dir, field):
+    import json
+
+    from scripts.reusable.kcs_scaling import plot
+
+    trace = field.startswith("ct_")
+    path = plot_dir / ("manifest.json" if trace else "trend.json")
+    data = json.loads(path.read_text())
+    rows = data["runs"] if trace else data
+    for value in (float("nan"), False, None, "bad"):
+        if trace:
+            rows[0][field][0] = value
+        else:
+            rows[0][field] = value
+        path.write_text(json.dumps(data))
+        with pytest.raises(ValueError, match=field):
+            plot(plot_dir)
+    for row in rows:
+        del row[field]
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match=field):
+        plot(plot_dir)
+    assert not (plot_dir / "comparison.png").exists()
+
+
 def test_generated_block_case(tmp_path):
     config = study.configuration(1)
     case = study.generate(tmp_path, config, structured=True)

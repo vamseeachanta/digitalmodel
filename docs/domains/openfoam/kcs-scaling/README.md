@@ -96,6 +96,9 @@ PYTHONPATH=src python scripts/reusable/kcs_scaling.py reduce --root "$ROOT" --ou
 The reducer rejects output paths that resolve to an input run directory.
 It also refuses to write through symbolic or hard links at the report filenames.
 Both checks run before reading the archives to protect each run’s `manifest.json`.
+The standalone `plot` command also refuses symbolic and hard links at
+`comparison.png`. It requires finite Cv and Cf values and a complete, finite
+force trace for each case.
 
 The same public surface, solver and fluid settings apply at L. The block grid
 removes solid cells from a graded Cartesian block and relaxes exposed nodes toward

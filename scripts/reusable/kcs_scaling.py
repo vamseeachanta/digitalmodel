@@ -245,20 +245,38 @@ def reduce_cases(root: Path, out: Path) -> bool:
     return all(row["status"] == "PASS" for row in rows)
 
 
-def plot(out: Path):
-    """Rebuild both plots offline from the published evidence."""
+def plot(out: Path) -> None:
+    """Rebuild comparison.png in a pathlib.Path directory of published results.
+
+    Each of the three cases supplies finite real Cv, Cf and 20 trace means.
+    Refuse symbolic and hard links at the figure path.
+    """
     import numpy as np
     from matplotlib.figure import Figure
 
+    from digitalmodel.common.validate import finite_values
+
+    if not isinstance(out, Path):
+        raise TypeError("out must be a pathlib.Path")
     rows = json.loads((out / "trend.json").read_text())
     manifest = json.loads((out / "manifest.json").read_text())
+    labels = ["Snappy · L", "Snappy · 2L", "Block · L"]
+    x = np.arange(len(labels))
+    steps = np.arange(1220.5, 2001, 40)
+    trace = "ct_40_step_means_from_1201"
+    means = finite_values(trace, [run.get(trace) for run in manifest["runs"]])
+    cv = finite_values("cv", [row.get("cv") for row in rows])
+    cf = finite_values("cf_ittc57", [row.get("cf_ittc57") for row in rows])
+    if means.shape != (len(labels), len(steps)):
+        raise ValueError(f"Expected one complete {trace} series per case")
+    if cv.shape != x.shape or cf.shape != x.shape:
+        raise ValueError("Expected one cv and cf_ittc57 pair per case")
+
     fig = Figure(figsize=(10, 3.6), layout="constrained")
     history, friction = fig.subplots(1, 2, width_ratios=(1.35, 1))
     colors = ["#016b77", "#ca5310", "#544490"]
-    labels = ["Snappy · L", "Snappy · 2L", "Block · L"]
-    for run, color, label in zip(manifest["runs"], colors, labels, strict=True):
-        y = 1000 * np.array(run["ct_40_step_means_from_1201"])
-        history.plot(np.arange(1220.5, 2001, 40), y, color=color, label=label, lw=2.3)
+    for values, color, label in zip(means, colors, labels, strict=True):
+        history.plot(steps, 1000 * values, color=color, label=label, lw=2.3)
     history.axvline(1600, color="#7b8795", ls="--", lw=1)
     history.set(
         xlim=(1200, 2000),
@@ -274,11 +292,10 @@ def plot(out: Path):
         ncol=3,
         handlelength=1,
     )
-    x = np.arange(3)
-    friction.bar(x, [1000 * r["cv"] for r in rows], width=0.54, color=colors)
+    friction.bar(x, 1000 * cv, width=0.54, color=colors)
     friction.scatter(
         x,
-        [1000 * r["cf_ittc57"] for r in rows],
+        1000 * cf,
         marker="_",
         s=1250,
         color="#202631",
@@ -300,7 +317,10 @@ def plot(out: Path):
         ax.tick_params(length=0, pad=6)
         ax.grid(axis="y", color="#dbe2ea")
         ax.set_axisbelow(True)
-    fig.savefig(out / "comparison.png", dpi=160)
+    target = out / "comparison.png"
+    if target.is_symlink() or (target.exists() and target.stat().st_nlink > 1):
+        raise ValueError(f"Refusing linked output file: {target.name}")
+    fig.savefig(target, dpi=160)
 
 
 if __name__ == "__main__":
