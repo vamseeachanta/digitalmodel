@@ -12,12 +12,18 @@ Builder edits require a module report with the standard five files, a
 SHA-256 manifest and a builder accepting `--output-dir`. Existing scratch
 arguments are supplied separately. Any change to the calculation file
 stops the rebuild. Handle changed calculations under separate review.
+Replay accepts trusted Python source text and an optional list or tuple of
+extra repository files. It writes the exact UTF-8 builder bytes proposed
+for publication, checks them again after execution and verifies the
+manifest against the replayed files.
 
 ## Append a revision
 
 `append-revision revision.yml` supports builders with top-level `CHANGES`
-and `SOURCES` lists. Supply the approved text verbatim, including each
-finding identifier. This example illustrates the format only.
+and `SOURCES` lists. Supply a calendar date in `YYYY-MM-DD` form, approved
+text and nonempty lists of finding identifiers and source paths. The date
+must be at least the latest merged revision date. This example illustrates
+the format only.
 
 ```yaml
 module: thermal
@@ -27,9 +33,10 @@ findings: [F1]
 sources: [src/digitalmodel/thermal/README.md]
 ```
 
-The next letter follows the merged history, including Z to AA. A divergent
-local history stops the command. The rebuilt history must agree with the
-visible table and embedded JSON.
+The command reads the merged history from `origin/main` using a forward-slash
+Git path. Positive integer revision positions start at A and roll over from
+Z to AA. A divergent local history stops the command. The rebuilt history
+must agree with the visible table and embedded JSON.
 
 ## Generate regression tests
 
@@ -53,6 +60,12 @@ revisions:
 `svg chart.yaml` prints inline SVG. Each series selects a list of result rows.
 The axis fields select values within each row. Supply the units as recorded.
 The tool does no unit conversion or extrapolation. Use `linear` or `log`.
+Each axis needs two increasing finite limits, both positive for `log`.
+SVG endpoints must be finite. Each series needs at least two rows with both
+coordinates present. Coordinates and reference values must be finite and
+within the inclusive limits. Python and NumPy real numbers are accepted.
+Booleans, masked values, time values, complex numbers, nulls and text are
+invalid numeric inputs.
 
 ```yaml
 module: thermal
@@ -88,12 +101,23 @@ tables:
 python scripts/reusable/module_report_tools.py ownership docs/reports/modules/thermal/manifest.json --dry
 ```
 
-The same command takes `report.yaml` for a scanner candidate with explicit
-evidence. The builder must assign `outputs` once, as a dictionary literal
-naming `index.html`, `results.json`, `changes.json` and `README.md`. It may
-only read that mapping afterwards. Any item assignment, `update`,
-`setdefault`, `|=` or alias stops the command. A successful check with no diff preserves an existing entry.
-The command runs the repository registry validator before writing.
+Use the current module manifest or supply `report.yaml` with the builder,
+module directory and reporting test. Use exact repository spellings with
+forward slashes. This static check supports the standard builder layout.
+Inside a function, assign a dictionary literal to `outputs` alone, with
+one entry each for `index.html`, `results.json`, `changes.json` and `README.md`.
+Immediately follow it with the direct write loop.
+
+```python
+for name, text in outputs.items():
+    (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
+```
+
+Only that loop may write to `output_dir / name`. Write `manifest.json`
+separately. Aliases, changes to the mapping, extra filenames, indirect
+writers and assignments to the filename inside the loop stop the command.
+Review other layouts manually. A successful check with no diff preserves
+an existing entry. The repository registry validator runs before writing.
 
 ```yaml
 builder: scripts/reports/build_power_module_report.py
@@ -108,19 +132,29 @@ ancestors of `origin/main` newest first in topological order. The candidate
 must contain all recorded package bytes together. Kit reports also check
 bound package tests. A missing match stops the edit. A bound reporting test
 may check the reviewed commit only through the kit's
-`check_reviewed_revision`. A test that pins the old SHA or makes its own
-reviewed-source statement stops the edit. The ovality report stops here:
-its test expects the two F1 files to differ from the reviewed commit.
+`check_reviewed_revision`. A test that pins the old SHA or checks the
+revision independently stops the edit. This includes ovality's F1 source
+exceptions and the separate history check in added resistance. Use
+`rebind docs/reports/modules/on_bottom_stability/manifest.json --dry`
+to try the matching-tree search on a supported report.
 
 ## Review a digest patch
 
 `refresh-digests changed-files.json` always writes a patch to stdout.
 Use a JSON list such as `["src/digitalmodel/thermal/natick.py"]`. Each entry
 must be text naming an existing repository file with forward slashes.
-Numbers, booleans, null and backslash paths stop the command. The tool
+Every directory and filename must match the case on disk, even on a
+case-insensitive filesystem. A mismatched spelling, symlink, number,
+boolean, null or backslash path stops the command. The tool
 checks each affected report before emitting any patch. It accepts only
 matching source hashes, register entries and their corresponding artifact
 hashes. Paths and manifest keys use forward slashes on every platform. For a
 report with a reviewed commit, each changed bound source must have the same
-bytes at that commit. Otherwise use `rebind` or a separate review. A changed reviewed commit, calculation, history or prose requires
-separate review. An empty patch means no updates were needed.
+bytes at that commit. Otherwise use `rebind` or a separate review. A changed
+reviewed commit, calculation, history or prose requires separate review.
+An empty patch means no updates were needed.
+
+## Continual improvement
+
+Keep native Windows replay and patch application in the cross-platform
+test plan as new builder layouts are introduced.

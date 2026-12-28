@@ -15,6 +15,7 @@ import hashlib
 from html import escape
 import json
 import math
+import operator
 import os
 from pathlib import Path, PurePath
 import re
@@ -24,10 +25,12 @@ import sys
 import tempfile
 from unittest.mock import patch
 
+import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "src")]
+from digitalmodel.common import validate  # noqa: E402
 from scripts import check_generated_html as scanner  # noqa: E402
 from scripts.reports import module_report_kit as kit  # noqa: E402
 
@@ -94,6 +97,7 @@ def posix(path):
 
 
 def local(name):
+    """Require an existing repository file with exact spelling and no symlinks."""
     if isinstance(name, PurePath):
         name = posix(name)
     path = Path(label(name))
@@ -106,6 +110,11 @@ def local(name):
         and (ROOT / path).is_file(),
         f"missing or unsafe repository file: {name}",
     )
+    # Windows Path equality folds case, but Git and manifest keys do not.
+    parent = ROOT
+    for part in path.parts:
+        require(part in os.listdir(parent), f"repository path case mismatch: {name}")
+        parent = parent / part
     return path
 
 
@@ -198,7 +207,11 @@ class Report:
         )
 
     def replay(self, code, additional=()):
-        """Keep calculation scratch and generated artifacts outside the source copy."""
+        """Replay trusted Python source text with a list or tuple of extra file paths."""
+        require(isinstance(code, str) and code.strip(), "expected builder source text")
+        require(isinstance(additional, (list, tuple)), "expected a sequence of sources")
+        paths = set(self.bound) | {posix(local(p)) for p in additional}
+        builder_bytes = code.encode("utf-8")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "repo"
             output = Path(tmp) / "output"
@@ -226,11 +239,12 @@ class Report:
                         target = root / file.relative_to(ROOT)
                         target.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copyfile(file, target)
-            for name in set(self.bound) | set(additional):
+            for name in paths:
                 target = root / local(name)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, target)
-            (root / self.builder).write_text(code, encoding="utf-8")
+            # Hash the exact bytes edits() will publish, even on CRLF platforms.
+            (root / self.builder).write_bytes(builder_bytes)
             args = [
                 sys.executable,
                 "-B",
@@ -251,17 +265,21 @@ class Report:
                     f"{self.builder} failed: {proc.stderr.decode(errors='replace')}"
                 )
             require(
-                {p.name for p in output.iterdir()} == set(kit.ARTIFACTS),
+                output.is_dir()
+                and {p.name for p in output.iterdir()} == set(kit.ARTIFACTS),
                 "unexpected report outputs",
             )
             files = {n: (output / n).read_bytes() for n in kit.ARTIFACTS}
             after = read(output / "manifest.json")
             self.check_artifacts(after, files)
             require(
+                (root / self.builder).read_bytes() == builder_bytes,
+                "replayed builder differs from the source to publish",
+            )
+            require(
                 files["results.json"] == self.files["results.json"],
                 f"{self.directory}: calculation results changed, review separately",
             )
-            paths = set(self.bound) | set(additional)
             require(
                 sources(after) == {p: digest((root / p).read_bytes()) for p in paths},
                 "rebuilt source declarations or digests disagree",
@@ -315,6 +333,9 @@ def extend_list(code, name, values):
 
 
 def letter(index):
+    """Convert a positive integer revision number to its letter sequence."""
+    validate.positive("revision index", index)
+    index = operator.index(index)
     result = ""
     while index:
         index, remainder = divmod(index - 1, 26)
@@ -323,15 +344,25 @@ def letter(index):
 
 
 def append_revision(cfg, path, dry):
+    """Accept a revision mapping with a calendar date, text and source paths."""
     fields(cfg, "module date change findings sources")
     report = Report(module_dir(cfg["module"]))
-    when = date.fromisoformat(str(cfg["date"])).isoformat()
+    when = cfg["date"]
+    if type(when) is date:  # YAML date, excluding datetime timestamps
+        when = when.isoformat()
+    require(isinstance(when, str), "expected a calendar date")
+    try:
+        require(date.fromisoformat(when).isoformat() == when, "noncanonical date")
+    except ValueError as exc:
+        raise ValueError("expected a valid YYYY-MM-DD date") from exc
     change = label(cfg["change"])
     findings = rows(cfg["findings"])
     for finding in findings:
         require(re.fullmatch(r"[\w-]+", label(finding)), f"invalid finding {finding}")
     support = [posix(local(p)) for p in rows(cfg["sources"])]
-    merged = json.loads(git("show", f"origin/main:{report.directory}/changes.json"))
+    merged = json.loads(
+        git("show", f"origin/main:{posix(report.directory)}/changes.json")
+    )
     require(
         [r["revision"] for r in merged] == [letter(i + 1) for i in range(len(merged))],
         "merged revision letters are not consecutive",
@@ -541,8 +572,10 @@ def refresh(cfg, path, dry):
 
 
 def owner(cfg, path):
+    """Check a module manifest or a YAML builder, output directory and test."""
     if path.suffix == ".json":
         report = from_manifest(path)
+        require(cfg == report.manifest, "expected the current report manifest")
         tests = [
             p
             for p in report.bound
@@ -558,7 +591,7 @@ def owner(cfg, path):
         builder, test = local(cfg["builder"]), local(cfg["test"])
         directory = Path(label(cfg["output_dir"]))
         require(
-            directory == module_dir(directory.name),
+            cfg["output_dir"] == posix(module_dir(directory.name)),
             "expected a module-only output directory",
         )
         require(
@@ -584,36 +617,62 @@ def owner(cfg, path):
         and "index.html" in source,
         "missing or ambiguous declared destination",
     )
-    # Only the report kit's stylesheet and example page are known read-only inputs.
     tree = ast.parse(source)
-    outputs = [
-        n.value
+    assignments = [
+        n
         for n in ast.walk(tree)
         if isinstance(n, ast.Assign)
         and any(isinstance(t, ast.Name) and t.id == "outputs" for t in n.targets)
     ]
     require(
-        len(outputs) == 1
-        and isinstance(outputs[0], ast.Dict)
-        and {ast.literal_eval(k) for k in outputs[0].keys}
-        == set(kit.ARTIFACTS) - {"manifest.json"},
+        len(assignments) == 1 and len(assignments[0].targets) == 1,
+        "expected one unaliased outputs assignment",
+    )
+    assignment_node = assignments[0]
+    outputs = assignment_node.value
+    expected = set(kit.ARTIFACTS) - {"manifest.json"}
+    require(
+        isinstance(outputs, ast.Dict)
+        and len(outputs.keys) == len(expected)
+        and {ast.literal_eval(k) for k in outputs.keys} == expected,
         "cannot establish the complete set of module outputs",
     )
-    # Any later change to the mapping could add an output: allow only reads.
-    allowed = {id(t) for t in outputs_targets(tree)}
     parents = {
-        id(child): node
-        for node in ast.walk(tree)
-        for child in ast.iter_child_nodes(node)
+        child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)
     }
+    # The standard builder writes each key directly. Require the loop to
+    # follow the literal in the same function, with no intervening alias,
+    # extra iterable, or opportunity to reassign the filename.
+    function = parents[assignment_node]
+    require(
+        isinstance(function, ast.FunctionDef), "expected outputs in a builder function"
+    )
+    body = function.body
+    index = body.index(assignment_node) + 1
+    loop = body[index] if index < len(body) else None
+    require(
+        isinstance(loop, ast.For)
+        and ast.unparse(loop.iter) == "outputs.items()"
+        and isinstance(loop.target, ast.Tuple)
+        and len(loop.target.elts) == 2
+        and all(isinstance(t, ast.Name) for t in loop.target.elts)
+        and loop.target.elts[0].id == "name"
+        and loop.target.elts[1].id != "name"
+        and len(loop.body) == 1
+        and isinstance(loop.body[0], ast.Expr)
+        and not loop.orelse,
+        "expected a direct write loop over outputs.items()",
+    )
+    writes = set()
+    writers = {"write_text", "write_bytes"}
     for node in ast.walk(tree):
         if (
             isinstance(node, ast.Name)
             and node.id == "outputs"
-            and id(node) not in allowed
+            and node is not assignment_node.targets[0]
         ):
-            parent = parents.get(id(node))
-            grand = parents.get(id(parent))
+            parent = parents.get(node)
+            grand = parents.get(parent)
             read_only = (
                 isinstance(parent, ast.Attribute)
                 and parent.attr in ("items", "keys", "values")
@@ -625,40 +684,40 @@ def owner(cfg, path):
                 isinstance(parent, (ast.For, ast.comprehension)) and parent.iter is node
             )
             require(read_only, "unverified change to the module outputs")
-    writes = set()
-    for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             text = node.value
+            # The kit's stylesheet and example page are known read-only inputs.
             if text in kit.STYLE:
                 continue
             require(
                 not re.search(r"docs/(?!reports/modules/)[\w_-]+/[^ \n]*\.html", text),
                 "additional HTML destination needs manual review",
             )
-        if isinstance(node, ast.Call):
-            call = ast.unparse(node.func).split(".")[-1]
+        if isinstance(node, ast.Attribute) and node.attr in writers:
+            call = parents[node]
             require(
-                call
-                not in {"open", "write", "writelines", "copyfile", "copy", "to_html"},
-                f"unclassified file operation {call}",
+                isinstance(call, ast.Call) and call.func is node,
+                "cannot verify outputs through an indirect writer",
             )
-            if call in {"write_text", "write_bytes"}:
-                writes.add(ast.unparse(node.func.value))
+            target = ast.unparse(node.value)
+            if target == "output_dir / name":
+                require(
+                    call is loop.body[0].value, "write outside verified outputs loop"
+                )
+            writes.add(target)
+        if isinstance(node, ast.Call):
+            method = ast.unparse(node.func).split(".")[-1]
+            require(
+                method
+                not in {"open", "write", "writelines", "copyfile", "copy", "to_html"}
+                and (method not in writers or isinstance(node.func, ast.Attribute)),
+                f"unclassified file operation {method}",
+            )
     require(
         writes == {"output_dir / name", "output_dir / 'manifest.json'"},
         "ambiguous builder write",
     )
     return posix(builder), posix(directory), posix(test)
-
-
-def outputs_targets(tree):
-    return [
-        t
-        for n in ast.walk(tree)
-        if isinstance(n, ast.Assign)
-        for t in n.targets
-        if isinstance(t, ast.Name) and t.id == "outputs"
-    ]
 
 
 def ownership(cfg, path, dry):
@@ -888,30 +947,31 @@ def refusal_tables(cfg, path, dry):
     write(report.edits(code, files), dry)
 
 
-def finite(n):
-    require(
-        type(n) in (int, float) and math.isfinite(n),
-        f"expected finite number, got {n!r}",
-    )
-    return n
-
-
 def axis(spec, start, end):
+    """Map increasing finite limits to finite SVG endpoints, positive limits for log."""
     fields(spec, "limits scale label unit")
-    low, high = map(finite, rows(spec["limits"]))
-    scale = spec["scale"]
+    start = validate.finite("axis start", start)
+    end = validate.finite("axis end", end)
+    # Preserve mixed types and masks until the validator has inspected each cell.
+    limits = validate.finite_values(
+        "axis limits", np.asarray(rows(spec["limits"]), dtype=object)
+    )
+    require(limits.shape == (2,), "expected two scalar axis limits")
+    low, high = limits.tolist()
+    scale = label(spec["scale"])
     require(
         scale in ("log", "linear") and low < high and (scale != "log" or low > 0),
         "invalid scale or axis limits",
     )
     transform = math.log10 if scale == "log" else float
-    span = finite(transform(high) - transform(low))
-    require(span > 0, "indistinguishable axis limits")
+    span = validate.positive("axis span", transform(high) - transform(low))
 
     def coordinate(value):
-        require(low <= finite(value) <= high, f"{value} outside axis limits")
+        """Accept a finite scalar within the inclusive axis limits."""
+        value = validate.in_range("coordinate", value, low, high)
         fraction = (transform(value) - transform(low)) / span
-        return f"{finite(start + fraction * (end - start)):.3f}"
+        pixel = validate.finite("SVG coordinate", start + fraction * (end - start))
+        return f"{pixel:.3f}"
 
     title = f"{label(spec['label'])} [{label(spec['unit'])}] ({scale})"
     return coordinate, escape(title)
