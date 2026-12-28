@@ -23,5 +23,10 @@
     "change": "Fixes F4 in the shared tonnage equations: gross_tonnage and tonnage took a bool volume or dimension (True as 1 m3 or 1 m) and returned inf or NaN for inputs whose products overflow (1e308 m3; a draught and depth whose 4d and 3D overflow). Both now raise ValueError, as the naval_architecture facade does. The worked tonnage cases are unchanged.",
     "date": "2026-12-28",
     "revision": "E"
+  },
+  {
+    "change": "Fixes F3 in the shared tonnage equations: tonnage accepted a moulded draught above the moulded depth and capped (4d/3D)^2 at 1, where the naval_architecture facade refuses it. tonnage now raises ValueError for d > D; d = D and the Reg 4 unity cap for 0.75 D < d <= D are unchanged. The worked tonnage cases are unchanged.",
+    "date": "2026-12-28",
+    "revision": "F"
   }
 ]
