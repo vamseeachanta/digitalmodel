@@ -47,7 +47,7 @@ from typing import Any, Literal, Mapping, Sequence, cast
 import yaml  # type: ignore[import-untyped]
 
 from digitalmodel.cathodic_protection import _kernels as kernel
-from digitalmodel.cathodic_protection._edition import normalize_edition
+from digitalmodel.cathodic_protection._edition import ASSUMED_LOCATOR, normalize_edition
 from digitalmodel.cathodic_protection.anode_depletion import DepletionProfile
 from digitalmodel.cathodic_protection.b401_tables import (
     B401_WIKI_PATH,
@@ -91,6 +91,7 @@ from digitalmodel.cathodic_protection.report_elevation import (
     percentage_text,
 )
 from digitalmodel.cathodic_protection.report_recommendations import (
+    _count as _anode_count,
     arrangement_options,
     conclusions_block,
     failed_keys,
@@ -101,6 +102,7 @@ from digitalmodel.cathodic_protection.report_verification import (
     aggregate_table, measured_options, published_basis_matches, published_recommendations, published_status, verification_summary,
 )
 from digitalmodel.citations.schema import Citation
+from digitalmodel.common import validate
 from digitalmodel.reporting._metadata import package_code_edition
 from digitalmodel.reporting.adapters import report_adapter
 from digitalmodel.reporting.figures import figure_from_columns
@@ -578,6 +580,12 @@ def _references_section(
 def _b401_sections(
     inputs: Mapping[str, Any], results: Mapping[str, Any]
 ) -> list[Section]:
+    """Lay out B401 engine results for the specified edition.
+
+    The single-family demand curve uses positive life and zone areas, a
+    coating fraction in [0, 1] and nonnegative rates, densities and currents.
+    Sizing counts are nonnegative integers.
+    """
     if results.get("mode") == "b401_components":
         from digitalmodel.cathodic_protection.b401_component_report import (
             build_b401_component_sections,
@@ -605,14 +613,13 @@ def _b401_sections(
     req = _mapping(results.get("anode_requirements"))
     ver = _mapping(results.get("current_output_verification"))
     status = _mapping(results.get("status"))
-    design_life = float(results.get("design_life_years") or 0.0)
+    design_life = validate.positive("design_life_years", results.get("design_life_years"))
     edition = normalize_edition(str(results.get("edition")))
-    # Clause locators follow the repository's edition records
-    # (b401_structures_phases_schema.RULES: 2021 [4.7.1] anode mass, [4.8.1]-[4.8.5]
-    # output adequacy). No 2021 record locates the current-demand clause, so the 2021
-    # demand subtitle names no clause rather than an assumed Sec. 4.4.
+    # The 2021 mass and output locators follow b401_structures_phases_schema.RULES.
+    # Omit the unchecked demand locator even though reference_data records one.
     chapter = 4 if edition == "2021" else 7
-    demand_clause = "" if edition == "2021" else f" Sec. {chapter}.4"
+    assumption = f" {ASSUMED_LOCATOR}" if edition == "2021" else ""
+    demand_clause = "" if edition == "2021" else " Sec. 7.4"
     coating_table = table_label(edition, 4)
     resistance_table = table_label(edition, 7)
     zones = [z for z in areas if z != "total_m2"]
@@ -710,7 +717,7 @@ def _b401_sections(
                 d.get("I_final_A", ""),
             ]
         )
-    connected = results.get("connected_current_allowance_A")
+    connected = validate.non_negative("connected_current_allowance_A", results.get("connected_current_allowance_A", 0))
     if connected:
         demand_rows.append(["Connected allowances", "", *([""] if has_area_basis else []),
                             *([""] * 6), connected, connected, connected])
@@ -725,9 +732,8 @@ def _b401_sections(
             "",
             "",
             "",
-            round(float(demand.get("total_initial_A", 0.0)), 4),
-            round(float(demand.get("total_mean_A", 0.0)), 4),
-            round(float(demand.get("total_final_A", 0.0)), 4),
+            *(round(validate.non_negative(key, demand.get(key)), 4)
+              for key in ("total_initial_A", "total_mean_A", "total_final_A")),
         ]
     )
     steps = max(DEMAND_CURVE_SAMPLES - 1, 1)
@@ -735,10 +741,10 @@ def _b401_sections(
     series: dict[str, list[float]] = {}
     for z in zones:
         fc = _mapping(breakdown.get(z))
-        a = float(fc.get("a", 1.0))
-        b = float(fc.get("b_per_yr", 0.0))
-        area = float(areas.get(z, 0.0))
-        i_mean = float(_mapping(densities.get(z)).get("i_mean_A_m2", 0.0))
+        a = validate.in_range("a", fc.get("a", 1.0), 0, 1)
+        b = validate.non_negative("b_per_yr", fc.get("b_per_yr", 0.0))
+        area = validate.positive("area_m2", areas[z])
+        i_mean = validate.non_negative("i_mean_A_m2", _mapping(densities.get(z)).get("i_mean_A_m2"))
         series[z] = [
             round(
                 kernel.current_demand(
@@ -749,7 +755,7 @@ def _b401_sections(
             for t in t_years
         ]
     if connected:
-        series["Connected allowances"] = [float(connected) for _ in t_years]
+        series["Connected allowances"] = [connected] * len(t_years)
     current_demand = Section(
         key="current-demand",
         title="Current demand",
@@ -798,15 +804,13 @@ def _b401_sections(
     )
 
     # Anode requirements --------------------------------------------------
-    n_mass = ver.get("count_by_mass", req.get("anode_count", 0))
-    n_initial = ver.get("count_by_initial_current", 0)
-    n_final = ver.get("count_by_final_current", 0)
-    recommended = ver.get(
-        "recommended_anode_count", max(int(n_mass), int(n_initial), int(n_final))
-    )
+    n_mass = _anode_count(ver.get("count_by_mass", req.get("anode_count", 0)))
+    n_initial = _anode_count(ver.get("count_by_initial_current", 0))
+    n_final = _anode_count(ver.get("count_by_final_current", 0))
+    recommended = _anode_count(ver.get("recommended_anode_count", max(n_mass, n_initial, n_final)))
     req_rows: list[Row] = [
         [
-            f"Total net anode mass required (Sec. {chapter}.7)",
+            f"Total net anode mass required (Sec. {chapter}.7{assumption})",
             req.get("total_mass_kg", ""),
             "kg",
         ],
@@ -822,7 +826,7 @@ def _b401_sections(
     anode_requirements = Section(
         key="anode-requirements",
         title="Anode requirements",
-        subtitle=f"N = max(N_mass, N_initial, N_final), DNV-RP-B401 Sec. {chapter}.7-{chapter}.8",
+        subtitle=f"N = max(N_mass, N_initial, N_final), DNV-RP-B401 Sec. {chapter}.7-{chapter}.8{assumption}",
         blocks=[
             _kv_table(
                 "Anode mass and count",
@@ -862,7 +866,7 @@ def _b401_sections(
     adequacy = Section(
         key="adequacy",
         title="Adequacy",
-        subtitle=f"DNV-RP-B401 Sec. {chapter}.8 current-output verification ({resistance_table} resistance)",
+        subtitle=f"DNV-RP-B401 Sec. {chapter}.8{assumption} current-output verification ({resistance_table} resistance)",
         blocks=[
             _use_status_block(status),
             _status_block(status, "Anode design adequacy"),
@@ -916,12 +920,14 @@ def _b401_sections(
 def _f103_sections(
     inputs: Mapping[str, Any], results: Mapping[str, Any]
 ) -> list[Section]:
+    """Lay out F103 results with Boolean spacing, nonnegative integer counts and finite nonnegative output."""
     geom = _mapping(results.get("pipeline_geometry_m"))
     fc = _mapping(results.get("coating_breakdown_factors"))
     dens = _mapping(results.get("current_densities_A_m2"))
     demand = _mapping(results.get("current_demand_A"))
     req = _mapping(results.get("anode_requirements"))
     tables = f103_edition_source(results.get("edition"))
+    assumption = f". Table numbers {ASSUMED_LOCATOR}" if tables.revision == "2019-09" else ""
     spacing = _mapping(results.get("anode_spacing_m"))
     atten = _mapping(results.get("attenuation_analysis"))
     status = _mapping(results.get("status"))
@@ -976,7 +982,7 @@ def _f103_sections(
         key="current-demand",
         title="Coating breakdown and current demand",
         subtitle=(f"DNV-RP-F103 {tables.current_density_table} density, "
-                  f"{tables.linepipe_table} breakdown, {tables.field_joint_table} field joints"),
+                  f"{tables.linepipe_table} breakdown, {tables.field_joint_table} field joints{assumption}"),
         blocks=[
             TableBlock(
                 title="Coating breakdown factors",
@@ -1036,9 +1042,9 @@ def _f103_sections(
         ],
     )
 
-    n_mass = req.get("anode_count_by_mass", 0)
-    n_final = req.get("anode_count_by_final_current", 0)
-    n_total = req.get("anode_count", max(int(n_mass), int(n_final)))
+    n_mass = _anode_count(req.get("anode_count_by_mass", 0))
+    n_final = _anode_count(req.get("anode_count_by_final_current", 0))
+    n_total = _anode_count(req.get("anode_count", max(n_mass, n_final)))
     anode_requirements = Section(
         key="anode-requirements",
         title="Anode requirements",
@@ -1117,8 +1123,8 @@ def _f103_sections(
                     [
                         "Total output (N anodes)",
                         round(
-                            float(req.get("anode_current_output_A", 0.0))
-                            * float(n_total),
+                            validate.non_negative("anode_current_output_A", req.get("anode_current_output_A"))
+                            * n_total,
                             4,
                         ),
                         "A",
@@ -1874,8 +1880,6 @@ def _design_input_provenance(inputs: Mapping[str, Any], results: Mapping[str, An
     NaN, None, infinities, complex, timedelta, datetime and text are refused by
     :func:`digitalmodel.common.validate.positive`.
     """
-    from digitalmodel.common import validate
-
     evidence = _mapping(_mapping(inputs.get("structure")).get("verification_evidence"))
     basis = _mapping(evidence.get("output_basis"))
     label = "based on previous project experience" if evidence else "illustrative input"
@@ -1906,7 +1910,9 @@ def _verification_wording(text: str, cited: bool) -> str:
     number = "2" if cited else "1"
     text = re.sub(r"\[published-jacket-paper(?:,\s*([^]]+))?\]", lambda m: "[1]" + (", " + m[1] if m[1] else ""), text)
     text = re.sub(r"\[b401-[^]]+\]", f"[{number}]", text)
-    text = re.sub(r"Sec\.\s*\d+(?:\.\d+)*(?:-\d+(?:\.\d+)*)?", "", text)
+    # The verification layout omits section numbers and their qualification together.
+    text = re.sub(r"Sec\.\s*\d+(?:\.\d+)*(?:-\d+(?:\.\d+)*)?"
+                  rf"(?: {re.escape(ASSUMED_LOCATOR)})?", "", text)
     replacements = {
         "stand_off": "stand-off", "buried_mudline": "buried at mudline",
         "Count verified": "Installed count",
@@ -2039,8 +2045,6 @@ def _verification_presentation(sections: list[Section], *, published: bool = Fal
                         "with declared input basis breakdown constants",
                         "with the declared coating breakdown constants",
                     )
-                if cited and block.svg and 'data-type="depth_true"' in block.svg:
-                    block.caption += " Criterion input: based on previous project experience."
                 if block.svg:
                     block.svg = re.sub(r">([^<>]+)<", lambda m: ">" + _verification_wording(m[1], cited) + "<", block.svg)
                 if block.plotly:

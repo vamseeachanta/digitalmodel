@@ -159,9 +159,14 @@ def test_default_temperature():
     assert "seawater temperature 10 °C" in report(cfg).model_dump_json()
 
 
-@pytest.mark.parametrize("name,expected", [("jacket", "4.7-4.8"), ("pipeline", "Table 6-2 density, Table A-1")])
-def test_source_edition(name, expected):
-    assert expected in report(case(name)).model_dump_json()
+ASSUMED = "assumed (repository edition record, not checked against the standard)"
+
+
+def test_f103_table_locators_follow_records():
+    spec = report(case("pipeline"))
+    subtitle = next(s.subtitle for s in spec.sections if s.key == "current-demand")
+    assert "Table 6-2 density, Table A-1 breakdown, Table A-2 field joints" in subtitle
+    assert ASSUMED in subtitle
 
 
 def test_flush_retrofit():
@@ -334,19 +339,25 @@ def test_reference_numbering_independent_of_basis(resistivity):
     assert not re.search(r"\[1\] DNV-RP-B401", text)
 
 
-def _design_sources(cfg):
-    spec = anode_design_report(run_cathodic_protection(cfg))
+def _design_sources(spec):
     table = next(b for b in blocks(spec) if getattr(b, "title", "") == "Design data")
     return {r[0]: r[-1] for r in table.rows}
 
 
 @pytest.mark.parametrize("resistivity", [0.44, np.float32(0.22), 0.2200001])
 def test_input_provenance_independent_of_basis(resistivity):
-    """A changed resistivity does not relabel the paper's mass and length (#9141 R3 P2)."""
-    published = _design_sources(case())
+    """A change of output basis never changes the source of an unchanged input."""
+    original = report(case())
     cfg = case()
     cfg["inputs"]["environment"]["seawater_resistivity_ohm_m"] = resistivity
-    changed = _design_sources(cfg)
+    modified = report(cfg)
+    for spec in (original, modified):
+        assert "illustrative input" not in render_html(spec)
+        monitoring = next(b.markdown for b in blocks(spec)
+                          if getattr(b, "markdown", "").startswith("### Monitoring"))
+        assert cfg["inputs"]["structure"]["report_geometry"]["criterion_source"] in monitoring
+    published = _design_sources(original)
+    changed = _design_sources(modified)
     assert published["Anode net mass"] == changed["Anode net mass"] == "[1], p. 242, Section 2"
     assert published["Anode length"] == changed["Anode length"] == "[1], p. 242, Section 2"
     assert published["Seawater resistivity"] == "[1], p. 242, Section 2"
@@ -356,28 +367,144 @@ def test_input_provenance_independent_of_basis(resistivity):
         k: v for k, v in published.items() if k != "Seawater resistivity"}
 
 
+@pytest.mark.parametrize("resistivity", [0.22, 0.44])
+def test_monitoring_and_diagram_share_the_declared_criterion(resistivity):
+    cfg = case()
+    cfg["inputs"]["environment"]["seawater_resistivity_ohm_m"] = resistivity
+    geometry = cfg["inputs"]["structure"]["report_geometry"]
+    geometry.update(criterion_V=-0.85, criterion_source="project survey specification")
+    spec = report(cfg)
+    monitoring = next(b.markdown for b in blocks(spec)
+                      if getattr(b, "markdown", "").startswith("### Monitoring"))
+    caption = next(f.caption for f in spec.figure_blocks() if "depth_true" in (f.svg or ""))
+    for text in (monitoring, caption):
+        assert "-0.850 V" in text and "-0.800 V" not in text
+        assert text.count(geometry["criterion_source"]) == 1
+        assert "based on previous project experience" not in text
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, None, math.nan, math.inf, complex(-0.8),
+    np.datetime64("2026-01-01"), np.timedelta64(-1, "D"), "-0.8", "bad", 0,
+])
+@pytest.mark.parametrize("options", [advice.arrangement_options, verification.measured_options])
+def test_options_refuse_invalid_criterion(options, bad):
+    cfg = run_cathodic_protection(case())
+    cfg["inputs"]["structure"]["report_geometry"]["criterion_V"] = bad
+    with pytest.raises((TypeError, ValueError)):
+        options(cfg["inputs"], cfg["results"])
+
+
+def test_missing_survey_column_and_numpy_days():
+    cfg = case()
+    geometry = cfg["inputs"]["structure"]["report_geometry"]
+    for row in geometry["monitoring"]:
+        row["elapsed_days"] = np.int32(row["elapsed_days"])
+    assert "do not meet" in monitoring_conclusion(cfg["inputs"])
+    for row in geometry["monitoring"]:
+        del row["potential_V"]
+    assert "not evaluated" in monitoring_conclusion(cfg["inputs"])
+
+
+def test_report_refuses_a_missing_mean_density_column():
+    cfg = run_cathodic_protection(case())
+    for zone in cfg["results"]["current_densities_A_m2"].values():
+        del zone["i_mean_A_m2"]
+    with pytest.raises((TypeError, ValueError), match="i_mean_A_m2"):
+        anode_design_report(cfg)
+
+
+def test_measured_options_refuse_non_numeric_density():
+    cfg = run_cathodic_protection(case())
+    basis = cfg["inputs"]["structure"]["verification_evidence"]["higher_density_basis"]
+    basis["zones"][basis["affected_zone"]]["initial"] = np.bool_(True)
+    with pytest.raises((TypeError, ValueError), match="density"):
+        verification.measured_options(cfg["inputs"], cfg["results"])
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("count", True), ("count", np.timedelta64(1, "D")), ("count", 1.5),
+    ("count", None), ("individual_anode_mass_kg", "323.4"), ("length_m", np.bool_(True)),
+    ("utilization_factor", np.bool_(True)), ("density_kg_m3", np.complex128(2750)),
+])
+def test_anode_inputs_refuse_coercion(field, bad):
+    cfg = case()
+    cfg["inputs"]["anode"][field] = bad
+    with pytest.raises((TypeError, ValueError)):
+        run_cathodic_protection(cfg)
+
+
+@pytest.mark.parametrize("field", ["seawater_temperature_C", "seawater_resistivity_ohm_m"])
+def test_environment_accepts_real_scalars_only(field):
+    cfg = case()
+    cfg["inputs"]["environment"][field] = np.int32(1)
+    assert run_cathodic_protection(cfg)["results"]["status"]
+    cfg["inputs"]["environment"][field] = np.bool_(True)
+    with pytest.raises((TypeError, ValueError)):
+        run_cathodic_protection(cfg)
+
+
+@pytest.mark.parametrize("field", ["area_m2", "depth_m", "mean"])
+def test_published_zone_rejects_boolean_quantities(field):
+    cfg = case()
+    zone = cfg["inputs"]["structure"]["zones"][0]
+    target = zone["effective_current_density_A_m2"] if field == "mean" else zone
+    target[field] = np.bool_(True)
+    with pytest.raises((TypeError, ValueError)):
+        run_cathodic_protection(cfg)
+
+
+def test_numpy_connected_count_preserves_well_load():
+    cfg = case()
+    allowance = cfg["inputs"]["structure"]["connected_current_allowances"][0]
+    allowance["count"] = np.int32(9)
+    assert run_cathodic_protection(cfg)["results"]["connected_current_allowance_A"] == 9 * 2
+
+
+@pytest.mark.parametrize("name,group,field", [
+    ("jacket", "current_output_verification", "count_by_initial_current"),
+    ("pipeline", "anode_requirements", "anode_count_by_final_current"),
+])
+def test_report_counts_are_nonnegative_integers(name, group, field):
+    cfg = run_cathodic_protection(case(name))
+    for bad in (np.bool_(True), np.timedelta64(1, "D"), np.ma.masked, 1.5, -1, "1", math.nan):
+        cfg["results"][group][field] = bad
+        with pytest.raises((TypeError, ValueError)):
+            anode_design_report(cfg)
+
+
 def test_changed_mass_is_declared_input():
     """Only the changed paper value loses its locator."""
     cfg = case()
     cfg["inputs"]["anode"]["individual_anode_mass_kg"] = 330.0
-    sources = _design_sources(cfg)
+    sources = _design_sources(report(cfg))
     assert sources["Anode net mass"] == "declared input; differs from [1], p. 242, Section 2"
     assert sources["Anode length"] == "[1], p. 242, Section 2"
     assert sources["Design life"] == "based on previous project experience"
 
 
-@pytest.mark.parametrize("edition,demand,adequacy", [
-    ("2021", "DNV-RP-B401: I = A", "DNV-RP-B401 Sec. 4.8 "),
-    ("2010", "DNV-RP-B401 Sec. 7.4: I = A", "DNV-RP-B401 Sec. 7.8 "),
+@pytest.mark.parametrize("edition,demand,chapter", [
+    ("2021", "DNV-RP-B401: I = A", "4"),
+    ("2017", "DNV-RP-B401 Sec. 7.4: I = A", "7"),
+    ("2010", "DNV-RP-B401 Sec. 7.4: I = A", "7"),
 ])
-def test_b401_clause_locators_follow_records(edition, demand, adequacy):
-    """2021 cites only clauses in the edition record; no assumed Sec. 4.4 (#9141 R3 P3)."""
+def test_b401_clause_locators_follow_records(edition, demand, chapter):
+    """Mark the 2021 locators as assumptions wherever the report prints them."""
     cfg = case("jacket")
     cfg["inputs"].setdefault("design_data", {})["edition"] = edition
-    spec = anode_design_report(run_cathodic_protection(cfg))
+    routed = run_cathodic_protection(cfg)
+    spec = anode_design_report(routed)
     subtitles = {s.key: s.subtitle for s in spec.sections}
     assert subtitles["current-demand"].startswith(demand)
-    assert subtitles["adequacy"].startswith(adequacy)
+    mass = next(b for b in blocks(spec) if getattr(b, "title", "") == "Anode mass and count")
+    for text, clause in (
+        (mass.rows[0][0], f"{chapter}.7"),
+        (subtitles["anode-requirements"], f"{chapter}.7-{chapter}.8"),
+        (subtitles["adequacy"], f"{chapter}.8"),
+        (routed["results"]["status"]["reason"], f"{chapter}.8"),
+    ):
+        assert f"Sec. {clause}" in text
+        assert (ASSUMED in text) == (edition == "2021")
     assert "Sec. 4.4" not in render_html(spec)
 
 

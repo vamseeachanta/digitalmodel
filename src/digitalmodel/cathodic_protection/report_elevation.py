@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from html import escape
 from typing import Any
 
+from digitalmodel.common import validate
 from digitalmodel.reporting.spec import Block, FigureBlock, TableBlock, TextBlock
 from digitalmodel.common.limits import display_round, within_limit
 
@@ -74,15 +75,11 @@ def _mapping(raw: Any, fields: set[str], required: set[str]) -> Mapping[str, Any
 
 
 def _number(raw: Any) -> float:
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-        raise ValueError("geometry coordinate must be a finite number")
+    """Accept finite real geometry and survey scalars, including NumPy numbers."""
     try:
-        value = float(raw)
-    except OverflowError as error:
+        return validate.finite("geometry coordinate", raw)
+    except (TypeError, ValueError) as error:
         raise ValueError("geometry coordinate must be a finite number") from error
-    if not math.isfinite(value):
-        raise ValueError("geometry coordinate must be a finite number")
-    return value
 
 
 def _text(raw: Any) -> str:
@@ -550,7 +547,7 @@ def _depth_blocks(raw: Mapping[str, Any]) -> list[Block]:
         for r in readings
     ]
     return [FigureBlock(title="Depth-true potential diagram", figure_id=FIG_ELEVATION,
-                        svg="".join(parts), caption=f"Published-source depth diagram; {raw['attribution']}; {raw['citation']}. Member geometry is not published. Criterion: more negative than {criterion:.3f} V versus Ag/AgCl/seawater ({raw['criterion_source']})."),
+                        svg="".join(parts), caption=f"Published-source depth diagram; {raw['attribution']}; {raw['citation']}. Member geometry is not published. Criterion: more negative than {criterion:.3f} V versus Ag/AgCl/seawater. Criterion input: {raw['criterion_source']}."),
             TableBlock(title="Measured potentials at the stated time of measurement", columns=["Elevation", "Elapsed time", "Potential versus Ag/AgCl", "Criterion check"], units=["m", "days", "V", "-"], rows=rows)]
 
 

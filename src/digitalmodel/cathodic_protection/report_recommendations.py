@@ -23,6 +23,8 @@ from digitalmodel.cathodic_protection.b401_tables import (
 from digitalmodel.reporting.spec import Block, TableBlock, TextBlock
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
+from digitalmodel.cathodic_protection.report_elevation import _depth_data
+from digitalmodel.common import validate
 
 
 def _check_arrangement(inputs: Mapping[str, Any], count: int, length: float | None = None,
@@ -87,7 +89,11 @@ def _arrangement_rows(results: Mapping[str, Any]) -> list[list[Any]]:
 
 
 def arrangement_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> list[Block]:
-    """Show independently rechecked design choices and condition-based actions."""
+    """Recheck a single-family B401 arrangement with finite sizing quantities.
+
+    Cited surveys require a finite negative criterion in V and nonempty
+    source text. Illustrative cases use the edition's protection potential.
+    """
     if not failed_keys(results):
         return []
     values = _quantities(results)
@@ -98,7 +104,6 @@ def arrangement_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -
         raise ValueError("increased-count arrangement did not pass its recheck")
     original_rows, increased_rows = _arrangement_rows(results), _arrangement_rows(increased)
     rows = [[a[0], a[1], b[1]] for a, b in zip(original_rows, increased_rows)]
-    criterion = protection_potential(normalize_edition(str(results.get("edition")))).value
     edition = normalize_edition(str(results["edition"]))
     retrofit_subject = "retrofit evidence" if edition == "2021" else "retrofit documentation"
     selected = {subject: _rule_source(edition, subject)
@@ -110,7 +115,16 @@ def arrangement_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -
         f"[b401-protection-criterion] {standard}, protective potential criterion; "
         f"[b401-retrofit] {standard}, {selected[retrofit_subject]}."
     )
-    evidence = _mapping(_mapping(inputs.get("structure")).get("verification_evidence"))
+    structure = _mapping(inputs.get("structure"))
+    evidence = _mapping(structure.get("verification_evidence"))
+    if evidence:
+        survey = structure["report_geometry"]
+        _depth_data(survey)
+        criterion = survey["criterion_V"]
+        criterion_source = survey["criterion_source"]
+    else:
+        criterion = protection_potential(edition).value
+        criterion_source = "illustrative input"
     attachment = (
         "Clamped attachment is the published proposal for the measured lower-level deficiency "
         "[published-jacket-paper, p. 244, Section 5]. "
@@ -124,7 +138,7 @@ def arrangement_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -
     alternatives: list[Block] = []
     if values["checked"] and kind == "stand-off":
         geometry = _geometry_option(inputs, results)
-        density = float(anode.get("density_kg_m3", kernel.ANODE_DENSITY_ALZNI))
+        density = validate.positive("density_kg_m3", anode.get("density_kg_m3", kernel.ANODE_DENSITY_ALZNI))
         geometry_rows = [["Anode count", int(values["checked"]), int(values["checked"])],
                          ["Length (m)", _mapping(inputs["anode"])["length_m"], geometry["length"]],
                          ["Net mass per anode (kg)", values["mass"], geometry["mass"]],
@@ -137,7 +151,7 @@ def arrangement_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -
     return [TextBlock(markdown=f"### Design increase and recheck\n\nAn increase to {values['needed']:.0f} anodes adds {values['additional']:.0f} units and {values['additional'] * values['mass']:.12g} kg net alloy. Count = max(count by mass, initial output, final output). Each option below is recalculated against the same demands [b401-anode-mass; b401-output-adequacy]."),
             TableBlock(title="Original and increased-count arrangement", columns=["Check or quantity", "Original", "Rechecked"], rows=rows),
             *alternatives,
-            TextBlock(markdown=f"### Monitoring\n\nStructure potentials versus Ag/AgCl/seawater should be recorded at all monitoring levels and at remote or shielded members, buried interfaces and locations distant from anodes. A potential more positive than {criterion:.3f} V triggers investigation and intervention planning; protection requires a potential more negative than {criterion:.3f} V (illustrative input). Remaining anode mass and output should be recorded with elapsed service time. A survey before intervention and a survey after connection should confirm the response at the same locations. A measured depletion rate that cannot support the remaining life triggers additional sizing [b401-retrofit]."),
+            TextBlock(markdown=f"### Monitoring\n\nStructure potentials versus Ag/AgCl/seawater should be recorded at all monitoring levels and at remote or shielded members, buried interfaces and locations distant from anodes. A potential more positive than {criterion:.3f} V triggers investigation and intervention planning; protection requires a potential more negative than {criterion:.3f} V ({criterion_source}). Remaining anode mass and output should be recorded with elapsed service time. A survey before intervention and a survey after connection should confirm the response at the same locations. A measured depletion rate that cannot support the remaining life triggers additional sizing [b401-retrofit]."),
             TextBlock(markdown=f"### Retrofit\n\nAdditional electrically connected {material} {kind} anodes provide a provisional aggregate allowance of {retrofit_count} units ({retrofit_count * values['mass']:.12g} kg), from the maximum mass and phase-output shortfall [b401-retrofit; b401-output-adequacy]. This aggregate quantity does not determine lower-level allocation. {attachment}Intervention planning is triggered at the time a potential exceeds the stated criterion or measured remaining capacity cannot support the remaining life. Latest intervention year and local retrofit quantity are not evaluated: elapsed service, remaining mass, future demand and a spatial survey are required."),
             TextBlock(markdown=sources)]
 
@@ -169,12 +183,9 @@ def failed_keys(results: Mapping[str, Any]) -> list[str]:
 
 
 def _number(value: Any, *, positive: bool = False) -> float:
-    if isinstance(value, bool):
-        raise ValueError("recommendation requires numeric quantities")
-    number = float(value)
-    if not math.isfinite(number) or number < 0 or (positive and number <= 0):
-        raise ValueError("recommendation requires finite non-negative quantities")
-    return number
+    """Accept finite nonnegative reals and require positive divisors."""
+    check = validate.positive if positive else validate.non_negative
+    return check("recommendation quantity", value)
 
 
 def _count(value: Any) -> int:

@@ -11,7 +11,10 @@ from typing import Any, Mapping
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import DEFAULT_EDITION
 from digitalmodel.cathodic_protection.engine_adapter import _b401_anode_geometry
-from digitalmodel.cathodic_protection.report_elevation import latest_readings, monitoring_conclusion, percentage_text
+from digitalmodel.cathodic_protection.report_elevation import (
+    _depth_data, latest_readings, monitoring_conclusion, percentage_text,
+)
+from digitalmodel.common import validate
 from digitalmodel.reporting.spec import StatusBlock, TableBlock
 from digitalmodel.common.limits import within_limit
 
@@ -180,37 +183,49 @@ def _quantity_rows(demands: list[float], hours: float, results: Mapping[str, Any
 
 
 def measured_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> list[Any]:
-    """Size options from cited density increases without asserting local protection."""
+    """Size options from a cited survey with a finite negative criterion in V.
+
+    Require a named source, positive life and zone areas, and finite
+    nonnegative current allowances, densities and elapsed survey days.
+    """
     from digitalmodel.reporting.spec import TextBlock
 
-    if not published_basis_matches(inputs) or not measured_failure(inputs):
+    if not published_basis_matches(inputs):
         return []
     structure = inputs["structure"]
     basis = structure["verification_evidence"]["higher_density_basis"]
-    zones = structure["report_geometry"]["zones"]
+    survey = structure["report_geometry"]
+    _, _, _, readings = _depth_data(survey)
+    failing = _failing_readings(inputs)
+    if not failing:
+        return []
+    criterion = survey["criterion_V"]
+    zones = survey["zones"]
     affected = [z for z in zones if z.get("calculation_zone") == basis["affected_zone"]]
     if len(affected) != 1 or any(
         not affected[0]["lower_m"] <= row["elevation_m"] < affected[0]["upper_m"]
-        for row in _failing_readings(inputs)
+        for row in failing
     ):
         return []
     targets = published_outputs(inputs)
     initial, final = _model_outputs(inputs, results)
     view = dict(results, model_initial_output=initial, model_final_output=final, published_initial_output=targets["initial_output"]["printed"],
                 published_final_output=targets["final_output"]["printed"])
-    demands = [float(results.get("connected_current_allowance_A", 0.0))] * 3
+    demands = [validate.non_negative("connected_current_allowance_A", results.get("connected_current_allowance_A", 0.0))] * 3
     addition = []
     for zone in structure["zones"]:
-        densities = basis["zones"].get(zone["zone"], zone["effective_current_density_A_m2"])
+        area = validate.positive("area_m2", zone["area_m2"])
+        original = zone["effective_current_density_A_m2"]
+        densities = basis["zones"].get(zone["zone"], original)
         for i, phase in enumerate(("initial", "mean", "final")):
-            demands[i] += float(zone["area_m2"]) * float(densities[phase])
-        if zone["zone"] == basis["affected_zone"]:
-            addition = [float(zone["area_m2"]) * (float(densities[p]) - float(zone["effective_current_density_A_m2"][p]))
-                        for p in ("initial", "mean", "final")]
+            density = validate.non_negative(f"{phase} density", densities[phase])
+            demands[i] += area * density
+            if zone["zone"] == basis["affected_zone"]:
+                addition.append(area * (density - validate.non_negative(f"{phase} density", original[phase])))
     if len(addition) != 3 or min(addition) <= 0:
         raise ValueError("positive zone additions require cited area and phase densities")
-    life = float(results["design_life_years"])
-    elapsed = max(float(r["elapsed_days"]) for r in structure["report_geometry"]["monitoring"])
+    life = validate.positive("design_life_years", results["design_life_years"])
+    elapsed = max(r["elapsed_days"] for r in readings)
     remaining = life - elapsed / 365
     if remaining <= 0:
         raise ValueError("remaining life must be established at the latest reading")
@@ -223,9 +238,9 @@ def measured_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> l
     zone_rows += _quantity_rows(addition,remaining*8760,view,retrofit=True)
     return [TextBlock(markdown="### Increase at design\n\nThe higher seawater bare-steel densities identified by the paper are used to recheck initial design [1], p. 244, Table 3. Other density rows retain Table 2 values [1], p. 242. Count is the maximum of mass, initial-output and final-output requirements. The arithmetic establishes aggregate capacity, not potentials. Member geometry, distribution and electrical continuity are needed to establish local protection."),
             TableBlock(title="Increase at design: demand and recheck",columns=["Quantity","Value","Unit","Source or arithmetic"],rows=design_rows),
-            TextBlock(markdown="### Retrofit\n\nThe 30 m to mudline bare zone includes both failing levels. Additional phase current equals its published area multiplied by the density increment [1], pp. 242 and 244, Tables 1–3. End-of-life output first sizes the addition, then initial output and remaining-life mass are rechecked. The final-only count fails the initial and mass rechecks; the all-check count below passes these additional-load checks. The paper's authors propose clamped anodes at -70.5 m and -84.1 m [1], p. 244, Section 5; installation is not established. Added anodes belong in this zone. The split is not evaluated: per-level anode distribution and member geometry are required. A potential more positive than -0.800 V triggers intervention planning; this trigger is met at both lowest levels at day 518. A date is not evaluated: current readings, measured depletion of the lower anodes, corrosion allowance and wall-thickness evidence are needed. The addition does not establish total zone adequacy or measured protection without the existing allocation and post-intervention readings."),
+            TextBlock(markdown=f"### Retrofit\n\nThe 30 m to mudline bare zone includes both failing levels. Additional phase current equals its published area multiplied by the density increment [1], pp. 242 and 244, Tables 1–3. End-of-life output first sizes the addition, then initial output and remaining-life mass are rechecked. The final-only count fails the initial and mass rechecks; the all-check count below passes these additional-load checks. The paper's authors propose clamped anodes at -70.5 m and -84.1 m [1], p. 244, Section 5; installation is not established. Added anodes belong in this zone. The split is not evaluated: per-level anode distribution and member geometry are required. A potential more positive than {criterion:.3f} V triggers intervention planning; this trigger is met at both lowest levels at day 518. A date is not evaluated: current readings, measured depletion of the lower anodes, corrosion allowance and wall-thickness evidence are needed. The addition does not establish total zone adequacy or measured protection without the existing allocation and post-intervention readings."),
             TableBlock(title="Retrofit: lower-zone addition and recheck",columns=["Quantity","Value","Unit","Source or arithmetic"],rows=zone_rows),
-            TextBlock(markdown="### Monitoring\n\nAll levels and remote or shielded locations require potential surveys versus Ag/AgCl/seawater; protection requires more negative than -0.800 V (input: based on previous project experience). Readings more positive than -0.800 V trigger investigation and intervention planning. Surveys before and after intervention should use the same locations. Remaining mass and depletion should be measured against remaining life. The recurring interval is not evaluated: current surveys, depletion history, corrosion allowance and affected-member condition are needed. Monitoring alone is not a demonstrated correction of the measured failure; retrofit assessment is recommended because the trigger is already met.")]
+            TextBlock(markdown=f"### Monitoring\n\nAll levels and remote or shielded locations require potential surveys versus Ag/AgCl/seawater; protection requires more negative than {criterion:.3f} V (input: {survey['criterion_source']}). Readings more positive than {criterion:.3f} V trigger investigation and intervention planning. Surveys before and after intervention should use the same locations. Remaining mass and depletion should be measured against remaining life. The recurring interval is not evaluated: current surveys, depletion history, corrosion allowance and affected-member condition are needed. Monitoring alone is not a demonstrated correction of the measured failure; retrofit assessment is recommended because the trigger is already met.")]
 
 
 def published_recommendations(inputs: Mapping[str, Any], results: Mapping[str, Any],
