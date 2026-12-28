@@ -5,6 +5,7 @@ import math
 import numbers
 import re
 
+from digitalmodel.structural.pipe_capacity._pressure_results import PressureResults
 from digitalmodel.structural.pipe_capacity.burst_regime import (
     barlow_burst_pressure,
     barlow_required_wall,
@@ -313,10 +314,13 @@ class DNVWallThickness:
         return D * ((target / (35.0 * fy * alpha_fab)) ** (1.0 / 2.5))
 
 
-class PipeCapacity(APIStd2RDCollapseInverse):
+class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
     def __init__(self, cfg):
         self.cfg = cfg
-        self._indexed_results = set()
+
+    @property
+    def _result_key(self):
+        return self.cfg["basename"]
 
     def evaluate_pipe_wall(self):
         if self.cfg["Outer_Pipe"] != None:
@@ -325,7 +329,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             self.evaluate_load_conditions(pipe_flag="Inner_Pipe")
 
     def evaluate_load_conditions(self, pipe_flag):
-        self._indexed_results = set()
+        """Evaluate the current design list for Outer_Pipe or Inner_Pipe."""
+        self._clear_load_indices(pipe_flag)
         for load_condition_index in range(0, len(self.cfg["Design"])):
             for code_index in range(
                 0, len(self.cfg["Design"][load_condition_index]["Code"])
@@ -488,41 +493,6 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             load_condition_index=load_condition_index,
             custom_tag="With Corrosion Allowance",
         )
-
-    def update_pressure_results(
-        self,
-        minimum_thickness,
-        pipe_flag,
-        pressure,
-        specification_code,
-        thickness,
-        load_condition,
-        custom_tag,
-        load_condition_index=None,
-    ):
-
-        result = self.cfg.setdefault(self.cfg["basename"], {}).setdefault(
-            pipe_flag, {}).setdefault(load_condition, {}).setdefault(specification_code, {})
-        values = {
-            "thickness": {custom_tag: thickness},
-            "Design_WT_Max_Pressure": {custom_tag: pressure},
-            "minimum_thickness": {custom_tag: minimum_thickness},
-        }
-        if load_condition_index is not None:
-            key = (pipe_flag, load_condition, specification_code)
-            # A new sweep may have fewer cases than the previous one.
-            if key not in self._indexed_results:
-                result["by_load_index"] = {}
-                result["governing_load_index"] = {}
-                self._indexed_results.add(key)
-            cases = result["by_load_index"]
-            update_deep_dictionary(cases, {load_condition_index: values})
-            # Keep the source row of the largest wall for each corrosion case.
-            governing = result.setdefault("governing_load_index", {})
-            previous = governing.get(custom_tag)
-            if previous not in cases or minimum_thickness >= cases[previous]["minimum_thickness"][custom_tag]:
-                governing[custom_tag] = load_condition_index
-        update_deep_dictionary(result, values)
 
     def internal_pressure_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness

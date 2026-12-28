@@ -3292,6 +3292,7 @@
   "digitalmodel.structural.parametric_coordinator": "structural",
   "digitalmodel.structural.parametric_report": "structural",
   "digitalmodel.structural.pipe_capacity.PipeSizing": "structural",
+  "digitalmodel.structural.pipe_capacity._pressure_results": "structural",
   "digitalmodel.structural.pipe_capacity.api_std_2rd": "structural",
   "digitalmodel.structural.pipe_capacity.api_tr_5c3": "structural",
   "digitalmodel.structural.pipe_capacity.burst_regime": "structural",

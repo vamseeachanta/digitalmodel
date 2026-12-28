@@ -13,6 +13,7 @@ Units are consistent but arbitrary (psi and in).
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.pipe_capacity.common.PipeCapacity import (
@@ -188,10 +189,13 @@ def test_riser_fluid_column(cls, side):
     ) == pytest.approx(expected)
 
 
-@pytest.mark.parametrize("targets", [(60, 30), (30, 60)])
-def test_indexed_wall_results(cls, targets):
-    code = "API RP 1111-2009 Risers"
-    cfg = {
+RISER = "API RP 1111-2009 Risers"
+PIPELINE = "API RP 1111-2009 Pipelines"
+
+
+def _indexed_config(targets):
+    code = RISER
+    return {
         "basename": "Result",
         PIPE: {
             "Geometry": {"Nominal_OD": 300, "Design_WT": 25, "Corrosion_Allowance": 1},
@@ -204,8 +208,15 @@ def test_indexed_wall_results(cls, targets):
             for target in targets
         ],
     }
+
+
+@pytest.mark.parametrize("targets", [(60, 30), (30, 60)])
+def test_indexed_wall_results(cls, targets):
+    cfg = _indexed_config(targets)
+    cfg["Result"] = {PIPE: None, "Inner_Pipe": None}
     cls(cfg).evaluate_load_conditions(PIPE)
-    result = cfg["Result"][PIPE]["internal_pressure"][code]
+    assert cfg["Result"]["Inner_Pipe"] is None
+    result = cfg["Result"][PIPE]["internal_pressure"][RISER]
     # Module report H2, one root on each side of D/t = 15.
     walls = {60: 150 * (1 - math.exp(-60 / 398.925)), 30: 300 * 30 / (797.85 + 30)}
     assert result["governing_load_index"]["Zero Corrosion Allowance"] == targets.index(60)
@@ -213,3 +224,54 @@ def test_indexed_wall_results(cls, targets):
         row = result["by_load_index"][index]["minimum_thickness"]
         assert row["Zero Corrosion Allowance"] == pytest.approx(walls[target])
         assert row["With Corrosion Allowance"] == pytest.approx(walls[target] + 1)
+
+
+@pytest.mark.parametrize("initial", [None, {PIPE: None}, {PIPE: {"internal_pressure": {RISER: None}}}])
+def test_null_result_mappings(cls, initial):
+    cfg = _indexed_config([np.int32(30)])
+    cfg["Result"] = initial
+    cls(cfg).evaluate_load_conditions(PIPE)
+    row = cfg["Result"][PIPE]["internal_pressure"][RISER]["by_load_index"][0]
+    assert row["minimum_thickness"]["Zero Corrosion Allowance"] == pytest.approx(9000 / 827.85)
+
+
+def test_repeated_sweep_discards_absent_codes_and_empty_design(cls):
+    cfg = _indexed_config([60, 30])
+    cfg["DesignFactors"][PIPELINE] = cfg["DesignFactors"][RISER]
+    cfg["Design"][0]["Code"][0][PIPE] = PIPELINE
+    other = {"internal_pressure": {RISER: {"governing_load_index": {"tag": 3}}}}
+    cfg["Result"] = {"Inner_Pipe": other, PIPE: {"internal_pressure": {RISER: {"note": "keep"}}}}
+    engine = cls(cfg)
+    engine.evaluate_load_conditions(PIPE)
+    results = cfg["Result"][PIPE]["internal_pressure"]
+    tag = "Zero Corrosion Allowance"
+    assert results[RISER]["governing_load_index"][tag] == 1
+    cfg["Design"].pop()
+    engine.evaluate_load_conditions(PIPE)
+    assert not results[RISER].get("by_load_index")
+    assert not results[RISER].get("governing_load_index")
+    assert results[RISER]["note"] == "keep"
+    assert results[PIPELINE]["governing_load_index"][tag] == 0
+    cfg["Design"].clear()
+    cls(cfg).evaluate_load_conditions(PIPE)
+    for code in (PIPELINE, RISER):
+        assert not results[code].get("by_load_index")
+        assert not results[code].get("governing_load_index")
+    assert cfg["Result"]["Inner_Pipe"]["internal_pressure"][RISER]["governing_load_index"] == {"tag": 3}
+
+
+@pytest.mark.parametrize("field", ["minimum_thickness", "pressure", "thickness", "load_condition_index"])
+def test_pressure_result_numeric_domain(cls, field):
+    cfg = {"basename": "Result"}
+    engine = cls(cfg)
+    values = dict(minimum_thickness=np.int32(1), pipe_flag=PIPE, pressure=np.int32(30),
+                  specification_code=RISER, thickness=np.int32(25), load_condition="internal_pressure",
+                  custom_tag="tag", load_condition_index=np.int32(0))
+    for bad in (True, np.bool_(True), np.ma.masked, np.ma.array(1, mask=True), math.nan,
+                math.inf, -1, None, np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError), match=field):
+            engine.update_pressure_results(**{**values, field: bad})
+    assert "Result" not in cfg
+    engine.update_pressure_results(**values)
+    result = cfg["Result"][PIPE]["internal_pressure"][RISER]
+    assert result["by_load_index"][0]["minimum_thickness"]["tag"] == 1

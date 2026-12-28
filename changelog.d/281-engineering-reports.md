@@ -1,1 +1,1 @@
-- Correct six module reports, distinguish midship area from displacement, guard frame and depth inputs, retain indexed pipe sizing results, resolve pressure columns and keep pipe layers consistent with their geometry.
+- Correct six module reports, preserve independent midship coefficients through hull catalog and variant generation, guard frame and depth inputs, initialize null pipe results and retain only current sweep indices, resolve pressure columns and keep pipe layers consistent with their geometry.

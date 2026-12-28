@@ -20,6 +20,8 @@ from typing import Optional
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from digitalmodel.common.validate import in_range
+
 
 # ---------------------------------------------------------------------------
 # Enumerations
@@ -154,11 +156,24 @@ class HullProfile(BaseModel):
         None,
         description="Block coefficient Cb (0 < Cb <= 1)",
     )
+    midship_coefficient: Optional[float] = Field(
+        None, gt=0, le=1, exclude_if=lambda value: value is None,
+        description="Independent midship area divided by beam and draft (0 < Cm <= 1)",
+    )
     displacement: Optional[float] = Field(
         None,
         gt=0,
         description="Displacement in tonnes",
     )
+
+    @field_validator("midship_coefficient", mode="before")
+    @classmethod
+    def validate_midship_coefficient(cls, value: object) -> float:
+        """Omit Cm for inference. A supplied Cm must be real and in (0, 1]."""
+        try:
+            return in_range("midship_coefficient", value, 0, 1, low_inclusive=False)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     @field_validator("stations")
     @classmethod
@@ -275,6 +290,8 @@ class HullProfile(BaseModel):
             data["keel_profile"] = [list(p) for p in self.keel_profile]
         if self.block_coefficient is not None:
             data["block_coefficient"] = self.block_coefficient
+        if self.midship_coefficient is not None:
+            data["midship_coefficient"] = self.midship_coefficient
         if self.displacement is not None:
             data["displacement"] = self.displacement
         return data
@@ -315,6 +332,8 @@ class HullProfile(BaseModel):
             ]
         if "block_coefficient" in data:
             kwargs["block_coefficient"] = data["block_coefficient"]
+        if "midship_coefficient" in data:
+            kwargs["midship_coefficient"] = data["midship_coefficient"]
         if "displacement" in data:
             kwargs["displacement"] = data["displacement"]
         return cls(**kwargs)
