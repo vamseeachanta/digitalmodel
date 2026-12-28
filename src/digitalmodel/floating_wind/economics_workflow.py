@@ -77,9 +77,19 @@ class FloatingWindEconomicsWorkflow:
     """Run a floating-wind LCOE/TOTEX case from a cfg dict."""
 
     def router(self, cfg: dict) -> dict:
+        """Run a flat or wrapped project in a mutable configuration dictionary.
+
+        The project, optional reliability mapping and sensitivity list use
+        their model bounds on finite real scalars (including NumPy numbers).
+        A previous result is replaced on each run.
+        """
         spec = cfg.get("floating_wind_economics") or {}
         _check_keys(spec)
-        econ = ProjectEconomics.from_mapping(spec.get("project", spec))
+        if "project" in spec:
+            project = spec["project"]
+        else:
+            project = {key: value for key, value in spec.items() if key not in WORKFLOW_KEYS}
+        econ = ProjectEconomics.from_mapping(project)
         result = compute_lcoe(econ)
 
         summary: dict[str, Any] = {

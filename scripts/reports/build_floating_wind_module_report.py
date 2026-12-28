@@ -2088,7 +2088,9 @@ the 1.0 m GM screening default as assumed.
 Revision AH checks boolean inputs and named modal bands and limits the
 reported motion result to the H10 spar.
 Revision AI identifies the synthetic model masses in F45 and rejects
-unknown cost inputs.
+unknown cost inputs. The workflow accepts project fields directly or in
+a `project` block, which takes precedence. In both forms the router handles
+`reliability` and `sensitivities` separately and replaces `result` on rerun.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:
