@@ -784,8 +784,18 @@ def generate_atlas(
     workflow_id: str | None = None,
     content_fingerprint: str | None = None,
 ) -> Atlas:
-    """Build from validated axes and a finite, nonnegative relative tolerance."""
+    """Build from workflow axes and a finite, nonnegative relative tolerance.
+
+    Weather grids require positive finite Hs limits (m) and durations (h)
+    in strictly increasing order. A single point supplies no validation.
+    """
     tolerance = validate.non_negative("tolerance", tolerance)
+    if basename == "weather_window":
+        if (len(axes) != 2 or {ax.name for ax in axes} != {"hs_limit_m", "required_window_hours"}
+                or any(ax.is_categorical for ax in axes)):
+            raise ValueError("Weather requires continuous hs_limit_m and required_window_hours axes")
+        # Recheck mutable grids and normalize NumPy scalars before hashing.
+        axes = [Axis.from_dict(ax.to_dict()) for ax in axes]
     response_kwargs = response_kwargs or {}
     fn = RESPONSE_FUNCS[basename]
 
@@ -889,7 +899,8 @@ def generate_atlas(
         "worst_samples": worst_samples,
         "local_error_map": local_error_map,
     }
-    if basename == "weather_window" and not undefined and not atlas.validation["passes"]:
+    if (basename == "weather_window" and regular_count and not undefined
+            and not atlas.validation["passes"]):
         # Split a failing centre first to keep both halves of a coarse cell
         # covered before targeting a narrow persistence jump.
         regular = max(samples[:regular_count], key=lambda s: s["rel_error"])

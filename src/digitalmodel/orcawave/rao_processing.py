@@ -196,8 +196,10 @@ def interpolate_rao(
 ) -> Tuple[float, float]:
     """Bilinear interpolation of RAO at arbitrary period and heading.
 
-    For a 0–180 degree table, queries in the other half assume xz symmetry
-    about a centreline origin. Supply full-circle data for asymmetric bodies.
+    For distinct directions spanning 0–180 degrees, queries in the other
+    half assume xz symmetry about a centreline origin. A sum can be mirrored
+    only when its terms have the same reflection sign. Supply full-circle
+    data for asymmetric bodies or mixed signs.
 
     Args:
         table: Complete finite grid of nonnegative amplitudes and real phases.
@@ -238,14 +240,19 @@ def interpolate_rao(
     order = np.argsort(periods)
     by_heading = [np.interp(target_period, periods[order], row[order]) for row in z]
     heading = target_heading_deg % 360
-    mirror = heading > 180 and headings.min() == 0 and headings.max() == 180
-    if mirror:
+    if heading > 180 and directions[0] == 0 and directions[-1] == 180:
+        # Reflection y -> -y reverses transverse translation and rotations
+        # about x and z. A weighted sum inherits its components' common sign.
+        signs = {
+            -1 if dof.strip().lower() in {"sway", "roll", "yaw"} else 1
+            for dof in table.dof.split("+")
+        }
+        if len(signs) != 1:
+            raise ValueError("Combined RAOs with mixed reflection signs need full-circle data")
         warnings.warn("Assuming port-starboard symmetry for a 0–180° RAO table", stacklevel=2)
-        heading = 360 - heading
-    z_interp = np.interp(heading, directions, by_heading, period=360)
-    # Under y -> -y, transverse translation and rotations about x and z reverse.
-    if mirror and table.dof.lower() in {"sway", "roll", "yaw"}:
-        z_interp = -z_interp
+        z_interp = signs.pop() * np.interp(360 - heading, directions, by_heading)
+    else:
+        z_interp = np.interp(heading, directions, by_heading, period=360)
 
     amp_out, pha_out = complex_to_amplitude_phase(np.array([z_interp]))
     return float(amp_out[0]), float(pha_out[0])
@@ -263,13 +270,17 @@ def combine_raos_multi_body(
     is a simple vector sum of the complex RAOs.
 
     Args:
-        rao_a: RAO table for body A.
-        rao_b: RAO table for body B (must share the same period/heading grid).
-        coupling_factor: Coupling coefficient in [0, 1]. 0 = independent sum.
+        rao_a: Complete grid of finite nonnegative amplitudes and real phases
+            at distinct positive periods and finite headings.
+        rao_b: Same domain, units and ordered grid as body A.
+        coupling_factor: Finite real coefficient in [0, 1]. 0 = independent sum.
 
     Returns:
         Combined RAOTable.
     """
+    coupling_factor = validate.in_range("coupling_factor", coupling_factor, 0, 1)
+    rao_a = RAOTable.model_validate(rao_a)
+    rao_b = RAOTable.model_validate(rao_b)
     if rao_a.unit != rao_b.unit:
         raise ValueError("RAO units must match")
     if rao_a.periods != rao_b.periods or rao_a.headings_deg != rao_b.headings_deg:
@@ -278,6 +289,11 @@ def combine_raos_multi_body(
     pha_a = np.array(rao_a.phases_deg)
     amp_b = np.array(rao_b.amplitudes)
     pha_b = np.array(rao_b.phases_deg)
+    shape = (len(rao_a.headings_deg), len(rao_a.periods))
+    if 0 in shape or any(a.shape != shape for a in (amp_a, pha_a, amp_b, pha_b)):
+        raise ValueError("RAO amplitudes and phases must cover every heading and period")
+    if min(rao_a.periods) <= 0 or len(set(rao_a.periods)) != len(rao_a.periods):
+        raise ValueError("RAO periods must be positive and distinct")
 
     za = amplitude_phase_to_complex(amp_a, pha_a)
     zb = amplitude_phase_to_complex(amp_b, pha_b)
@@ -287,7 +303,7 @@ def combine_raos_multi_body(
     amp_out, pha_out = complex_to_amplitude_phase(z_combined)
 
     return RAOTable(
-        dof=f"{rao_a.dof}+{rao_b.dof}",
+        dof=rao_a.dof if coupling_factor == 1 else f"{rao_a.dof}+{rao_b.dof}",
         unit=rao_a.unit,
         periods=list(rao_a.periods),
         headings_deg=list(rao_a.headings_deg),

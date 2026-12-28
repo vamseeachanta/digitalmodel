@@ -75,7 +75,7 @@ class MeshSummary(BaseModel):
 
 
 class GDFMesh(BaseModel):
-    """A complete WAMIT GDF mesh."""
+    """Metric WAMIT GDF mesh with dimensional coordinates in metres."""
 
     model_config = ConfigDict(revalidate_instances="always")
 
@@ -96,7 +96,11 @@ class GDFMesh(BaseModel):
     @field_validator("ulen", "gravity", mode="before")
     @classmethod
     def positive_scale(cls, value, info):
-        """Reference length and gravitational acceleration must be positive."""
+        """Require finite positive ULEN (m) and gravity in [9.7, 9.9] m/s²."""
+        # WAMIT 7.5 §6.1 uses GRAV to identify the length unit. Apply this
+        # metric-only policy both at construction and after a mesh edit.
+        if info.field_name == "gravity":
+            return validate.in_range("metric gravity (m/s²)", value, 9.7, 9.9)
         return validate.positive(info.field_name, value)
 
 
@@ -118,11 +122,14 @@ def read_gdf(text: str) -> GDFMesh:
         ...
 
     Args:
-        text: GDF file content.
+        text: Metric GDF text with positive ULEN, gravity in [9.7, 9.9] m/s²
+            (default 9.81), binary symmetry flags and finite XYZ triples.
 
     Returns:
         Parsed GDFMesh.
     """
+    if not isinstance(text, str):
+        raise ValueError("Expected GDF text")
     lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
     if len(lines) < 4:
         raise ValueError("GDF requires four header records")
@@ -131,11 +138,6 @@ def read_gdf(text: str) -> GDFMesh:
     parts1 = lines[1].split()
     ulen = float(parts1[0])
     gravity = float(parts1[1]) if len(parts1) > 1 else 9.81
-
-    # WAMIT 7.5 §6.1. Coordinates are dimensional, ULEN is a
-    # reference length. Only terrestrial SI gravity is supported here.
-    if not 9.7 <= gravity <= 9.9:
-        raise ValueError("GDF requires metric coordinates and gravity in m/s²")
 
     parts2 = lines[2].split()
     isx = int(parts2[0])

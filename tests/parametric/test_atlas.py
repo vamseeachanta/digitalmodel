@@ -589,3 +589,43 @@ def test_weather_validation_controls():
             generate_atlas(*args, tolerance=bad)
     with pytest.raises(ValueError):
         generate_atlas_adaptive(*args, max_rounds=1.5)
+
+
+@pytest.mark.parametrize("adaptive", [False, True])
+@pytest.mark.parametrize("hours", [72, np.int32(72)])
+def test_single_point_weather_grid_has_no_validation_evidence(adaptive, hours):
+    from digitalmodel.parametric.generate import generate_atlas_adaptive
+
+    build = generate_atlas_adaptive if adaptive else generate_atlas
+    axes = [Axis("hs_limit_m", grid=[2.15]), Axis("required_window_hours", grid=[hours])]
+    result = build("weather_window", "linear", "operability_pct", axes)
+    assert len(result.grid) == 1
+    assert result.validation["passes"] is False
+    assert result.validation["n_holdout"] == 0
+    assert result.validation["worst_samples"] == []
+    assert "refinement_point" not in result.validation
+    if adaptive:
+        assert result.validation["densification_log"] == []
+
+
+def test_weather_grid_requires_both_numeric_axes():
+    for name in ("hs_limit_m", "required_window_hours"):
+        with pytest.raises(ValueError, match="axes"):
+            generate_atlas("weather_window", "linear", "operability_pct", [Axis(name, grid=[2])])
+        for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                    np.datetime64("2000-01-01"), 1+0j, "wrong", 0, -1):
+            axes = [Axis("hs_limit_m", grid=[2]), Axis("required_window_hours", grid=[72])]
+            next(ax for ax in axes if ax.name == name).grid[0] = bad
+            with pytest.raises((TypeError, ValueError)):
+                generate_atlas("weather_window", "linear", "operability_pct", axes)
+
+
+def test_weather_edition_matches_dnv_archive():
+    from digitalmodel.parametric import refresh
+
+    # DNV service documents archive, identifier DNV-RP-H103:201402.
+    standard = {"id": "DNV-RP-H103", "edition": "2014-02"}
+    assert standard in refresh.STANDARDS["weather_window"]
+    atlas = Atlas.load(refresh.DEFAULT_ATLAS_ROOT, "weather_window")
+    assert atlas.provenance["standards"] == refresh.STANDARDS["weather_window"]
+    assert atlas.atlas_id == refresh.content_fingerprint("weather-window")[:12]

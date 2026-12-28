@@ -18,7 +18,7 @@ H numbers below point to the [R2 topic index](../research/hydrodynamics-academic
 
 ## Coverage table
 
-The six OrcaWave rows were measured again for FIX 083 with Python 3.12.16 and the command below. The rerun had 1,478 passes, five skips and four expected failures. The other rows, totals and ranked gaps describe the original audit snapshot.
+The six OrcaWave rows were measured again for FIX 083 with Python 3.12.16 and the command below. The rerun had 1,483 passes, five skips and four expected failures. The other rows, totals and ranked gaps describe the original audit snapshot.
 
 Paths start at `src/digitalmodel/`. The **Direct** column counts primary test files / `test_*` definitions before parametrization. The **Names** column gives the fraction of public top-level functions and classes referenced as Python names or attributes in those files. Imports alone do not count. Methods are discussed below. The primary suite mirrors the module path under `tests/` with a `test_` filename prefix, except for the explicit mappings in [the audit test](../../tests/docs/test_hydrodynamics_coverage_audit.py).
 
@@ -26,11 +26,11 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 
 | Component | Module Path | Standards Refs | Direct | Names | Tests | Statements | Branches | Status |
 |---|---|---|---|---|---|---|---|---|
-| CSV and complex RAO interpolation | `orcawave/rao_processing.py` | None | 1/14 | 8/10 (80.0%) | 62 | 155/160 (96.9%) | 47/52 (90.4%) | STRONG |
+| CSV and complex RAO interpolation | `orcawave/rao_processing.py` | None | 1/14 | 8/10 (80.0%) | 66 | 163/168 (97.0%) | 52/57 (91.2%) | STRONG |
 | Response moments and extremes | `orcawave/motion_statistics.py` | ISO 2631-1, ISO 8041 for MSI | 1/17 | 7/12 (58.3%) | 62 | 159/186 (85.5%) | 53/77 (68.8%) | PARTIAL |
 | Added mass, damping and excitation | `orcawave/hydro_coefficients.py` | None | 1/14 | 9/12 (75.0%) | 54 | 134/141 (95.0%) | 56/62 (90.3%) | PARTIAL |
 | Angular spectra and moments | `orcawave/wave_spectrum.py` | DNV-RP-C205 (2014) §3.5.5 | 1/26 | 11/14 (78.6%) | 94 | 179/189 (94.7%) | 53/59 (89.8%) | PARTIAL |
-| Vessel lookup and synthetic response | `orcawave/vessel_database.py` | None | 1/15 | 5/8 (62.5%) | 72 | 128/130 (98.5%) | 18/20 (90.0%) | PARTIAL |
+| Vessel lookup and synthetic response | `orcawave/vessel_database.py` | None | 1/15 | 5/8 (62.5%) | 74 | 128/130 (98.5%) | 18/20 (90.0%) | PARTIAL |
 | Natural periods and encounter frequency | `naval_architecture/seakeeping.py` | None | 1/15 | 7/10 (70.0%) | 52 | 64/64 (100.0%) | 21/22 (95.5%) | PARTIAL |
 | Hull geometry inputs | `naval_architecture/hull_form.py` | None | 1/19 | 12/19 (63.2%) | 29 | 123/161 (76.4%) | 38/68 (55.9%) | PARTIAL |
 | Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/60 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
@@ -64,7 +64,8 @@ The public names below are defined in the modules. Package exports are narrower,
 ### `orcawave/rao_processing.py`
 
 - `RAOEntry`, `RAOTable` and `RAOComparisonResult` describe a single degree of freedom (DOF). `read_rao_csv` and `rao_table_to_csv` transpose period rows into heading × period arrays and back. The header also mentions YAML, but the module exposes only CSV.
-- `amplitude_phase_to_complex`, `complex_to_amplitude_phase` and `interpolate_rao` use complex values. Queries clamp positive periods and interpolate headings modulo 360°. Equivalent headings must have the same complex response at every period. The interpolator checks agreement before combining duplicates. For a 0–180° grid, a query beyond 180° warns and assumes port-starboard symmetry. Reflection reverses sway, roll and yaw. The synthetic FPSO roll at 12 s is 3.100 deg/m at both beam headings, with opposite signs. `combine_raos_multi_body` requires identical ordered grids and matching units for its weighted sum. `compare_raos` uses the exact grid intersection and wraps phase differences.
+- `amplitude_phase_to_complex`, `complex_to_amplitude_phase` and `interpolate_rao` use complex values. Queries clamp positive periods and interpolate headings modulo 360°. Equivalent headings must have the same complex response at every period. The interpolator checks agreement and collapses duplicates before deciding coverage. On a 0–180° grid, even with a closing 360° copy, a query beyond 180° warns and assumes port-starboard symmetry. Reflection reverses sway, roll and yaw. The synthetic FPSO roll at 12 s is 3.099970 deg/m at both beam headings, with opposite signs.
+- `combine_raos_multi_body` requires complete, identically ordered grids, matching units and a coupling factor in [0, 1]. A sum inherits the common reflection sign of its contributing terms. Two independent FPSO roll responses at 12 s and 270° sum to 6.199939 deg/m at 180° phase, using unrounded amplitudes. A sum of terms with different reflection signs needs full-circle data for the opposite side. `compare_raos` uses the exact grid intersection and wraps phase differences.
 - The [executable convention note](../examples/rao-complex-conventions.md) and direct tests cover phase and CSV round trips. The motion integration test checks phases of ±120° and a nonuniform grid. `orcawave/qa_gates.py` checks long-period heave. The STRONG rating covers in-grid interpolation. Solver phase conventions and coupled-body physics require separate handling. `hydrodynamics/interpolator.py` interpolates amplitude and phase separately in frequency and direction.
 
 ### `orcawave/motion_statistics.py`

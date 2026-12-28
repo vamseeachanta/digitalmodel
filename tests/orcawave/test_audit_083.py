@@ -279,3 +279,85 @@ def test_interpolation_input_domains():
         rao.interpolate_rao(table(periods=[5, 10]), 5, 0)
     with pytest.raises(ValueError):
         rao.interpolate_rao(table(), 0, 0)
+
+
+def test_combined_fpso_roll_reflects_the_sum():
+    data = get_representative_raos("FPSO")
+    roll = table("deg/m", data.periods, data.headings_deg, data.roll_rao)
+    # R4 at 12 s < Tn: the excitation slope is capped at the 14 s slope.
+    ratio = 14 / 12
+    beam = np.degrees((2 * np.pi / 14)**2 / 9.81) / np.hypot(1 - ratio**2, .1 * ratio)
+    pair = rao.combine_raos_multi_body(roll, roll)
+    for response, scale in [(pair, 2), (rao.combine_raos_multi_body(pair, roll, .5), 2.5)]:
+        with pytest.warns(UserWarning, match="symmetry"):
+            amplitude, phase = rao.interpolate_rao(response, np.int32(12), np.int32(270))
+        assert amplitude == pytest.approx(scale * beam)
+        assert abs(phase) == pytest.approx(180)
+
+
+def test_combined_reflection_requires_a_common_sign():
+    heave = table(headings=[0, 90, 180], values=[[1], [3], [2]])
+    sway = heave.model_copy(update={"dof": "Sway"})
+    even = rao.combine_raos_multi_body(heave, heave)
+    with pytest.warns(UserWarning, match="symmetry"):
+        assert rao.interpolate_rao(even, 5, 270) == pytest.approx((6, 0))
+    sway_only = rao.combine_raos_multi_body(sway, heave, np.int32(1))
+    with pytest.warns(UserWarning, match="symmetry"):
+        assert abs(rao.interpolate_rao(sway_only, 5, 270)[1]) == pytest.approx(180)
+    mixed = rao.combine_raos_multi_body(heave, sway)
+    assert rao.interpolate_rao(mixed, 5, 90) == pytest.approx((6, 0))
+    # The components cannot be separated after adding their complex ordinates.
+    with pytest.raises(ValueError, match="reflection"):
+        rao.interpolate_rao(mixed, 5, 270)
+
+
+def test_combination_rechecks_both_grids_and_coupling():
+    data = table(periods=[5, 10], values=[[1, 2]])
+    assert rao.combine_raos_multi_body(data, data, np.int32(1)).amplitudes == [[1, 2]]
+    for bad in (*_BAD_NUMBERS, -.1, 1.1):
+        with pytest.raises((TypeError, ValueError)):
+            rao.combine_raos_multi_body(data, data, bad)
+    for periods in ([0, 10], [5, 5]):
+        bad_grid = data.model_copy(update={"periods": periods})
+        with pytest.raises(ValueError, match="periods"):
+            rao.combine_raos_multi_body(bad_grid, bad_grid)
+    for field in ("amplitudes", "phases_deg"):
+        for row in ([1], *([1, value] for value in _BAD_NUMBERS)):
+            broken = data.model_copy(update={field: [row]})
+            for a, b in ((data, broken), (broken, data)):
+                with pytest.raises((TypeError, ValueError)):
+                    rao.combine_raos_multi_body(a, b)
+
+
+def test_closing_heading_preserves_fpso_reflection():
+    data = get_representative_raos("FPSO")
+    roll = table("deg/m", data.periods, data.headings_deg, data.roll_rao)
+    beam, _ = rao.interpolate_rao(roll, 12, 90)
+    roll.headings_deg.append(360)
+    roll.amplitudes.append(roll.amplitudes[0].copy())
+    roll.phases_deg.append([360] * len(roll.periods))
+    with pytest.warns(UserWarning, match="symmetry"):
+        amplitude, phase = rao.interpolate_rao(roll, 12, 270)
+    assert amplitude == pytest.approx(beam)
+    assert abs(phase) == pytest.approx(180)
+
+
+def test_gdf_metric_gravity_on_construction_and_revalidation():
+    # WAMIT 7.5 §6.1 identifies feet by GRAV=32.174. At 1025 kg/m³
+    # a 2 ft cube displaces 1025 * (2 * 0.3048)**3 kg, not 1025 * 8 kg.
+    hull = box()
+    for gravity in (9.7, 9.9):
+        hull.gravity = gravity
+        assert mesh.compute_displaced_volume(hull) == pytest.approx(8)
+        assert mesh.read_gdf(mesh.write_gdf(hull)).gravity == gravity
+    for bad in _BAD_NUMBERS:
+        with pytest.raises((TypeError, ValueError)):
+            mesh.read_gdf(bad)
+    for gravity in (32.174, 9.6999, 9.9001, *_BAD_NUMBERS):
+        hull.gravity = gravity
+        with pytest.raises((TypeError, ValueError)):
+            mesh.compute_displaced_volume(hull)
+        with pytest.raises((TypeError, ValueError)):
+            check_balance(hull, np.int32(8 * 1025))
+        with pytest.raises((TypeError, ValueError)):
+            mesh.GDFMesh(gravity=gravity, panels=hull.panels)
