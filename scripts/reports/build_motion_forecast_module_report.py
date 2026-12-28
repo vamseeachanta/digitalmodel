@@ -326,20 +326,26 @@ def calculate_top_tension():
         dof["heave"] = amplitude * np.sin(omega * t)
         return MeasuredMotion(t=t, dof=dof)
 
+    def sig(value, digits):
+        # Last-place float noise differs between numpy builds; the committed
+        # record keeps digits well inside every tolerance of the oracle.
+        return float(f"{value:.{digits}g}")
+
     def screen(result, settled_from=None):
-        out = {"daf": result.daf, "min_tension_N": result.min_tension,
+        out = {"daf": sig(result.daf, 10), "min_tension_N": sig(result.min_tension, 10),
                "snatch": bool(result.snatch), "daf_valid": bool(result.daf_valid)}
         if settled_from is not None:
             tail = result.tension[result.t >= settled_from]
-            out["tension_amplitude_N"] = float((tail.max() - tail.min()) / 2.0)
+            out["tension_amplitude_N"] = sig((tail.max() - tail.min()) / 2.0, 10)
         return out
 
     return {
-        "m_kg": line.m, "k_N_per_m": line.k, "c_Ns_per_m": float(line.c), "wn_rad_s": line.wn,
-        "displacement_transmissibility_r_0_5": displacement_transmissibility(1.0, line),
-        "force_transmissibility_r_0_5_N_per_m": force_transmissibility(1.0, line),
-        "displacement_transmissibility_r_1": displacement_transmissibility(2.0, line),
-        "force_transmissibility_r_1_N_per_m": force_transmissibility(2.0, line),
+        "m_kg": line.m, "k_N_per_m": line.k, "c_Ns_per_m": sig(line.c, 13),
+        "wn_rad_s": sig(line.wn, 13),
+        "displacement_transmissibility_r_0_5": sig(displacement_transmissibility(1.0, line), 13),
+        "force_transmissibility_r_0_5_N_per_m": sig(force_transmissibility(1.0, line), 13),
+        "displacement_transmissibility_r_1": sig(displacement_transmissibility(2.0, line), 13),
+        "force_transmissibility_r_1_N_per_m": sig(force_transmissibility(2.0, line), 13),
         "still_water": screen(dynamic_tension(heave(0.0, 1.0, 20.0, 0.1), line)),
         "steady_r_0_5": screen(dynamic_tension(heave(1.0, 1.0, 300.0, 0.05), line), 150.0),
         "resonant_2_m": screen(dynamic_tension(heave(2.0, 2.0, 60.0, 0.05), line)),
