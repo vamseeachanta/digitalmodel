@@ -15400,7 +15400,7 @@
     {
       "manifest": "atlases/weather_window/c6eda5352965/manifest.yaml",
       "workflow_id": "weather-window",
-      "recorded_code_version": "c0a5b56e3e",
+      "recorded_code_version": "b61ccbec2d",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
       "content_fingerprint": "c6eda53529656563db21820dd8451b316788549e2baee3c0844dd94d975fd015",
@@ -15470,7 +15470,7 @@
         "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
       },
       "artifacts": {
-        "atlases/weather_window/c6eda5352965/manifest.yaml": "c2217251305f604a74457558f610538d71b643d89f5f725458af2815df9b8ae0",
+        "atlases/weather_window/c6eda5352965/manifest.yaml": "c06051ccf6e95e69d32ef2ae3a5905aa38ca194959fc8619cf2973fad811669a",
         "atlases/weather_window/c6eda5352965/grid.parquet": "fa9ef49d33650bbb46fcbcc1f4f835881b1eb684df0bd949384807d3add0630f",
         "atlases/weather_window/c6eda5352965/surrogate.json": "5b9b8fe47add4078ce558fd78175432af7cb1be46a8729b23773ea006587cceb",
         "atlases/weather_window/c6eda5352965/validation.json": "de54f4ecd6cbeef5dbc8e1ad4cefaf5099dca5113195785f4848bf1b843d0422"

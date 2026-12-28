@@ -35,7 +35,7 @@ validation:
   passes: true
 provenance:
   basename: weather_window
-  code_version: c0a5b56e3e
+  code_version: b61ccbec2d
   standards:
   - id: DNV-OS-H101
     edition: 2011-10
