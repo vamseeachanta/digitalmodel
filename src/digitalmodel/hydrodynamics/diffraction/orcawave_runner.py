@@ -55,7 +55,7 @@ import numpy as np
 from pydantic import BaseModel, Field, field_validator
 
 from digitalmodel.ansys.runner import license_failure_excerpt
-from digitalmodel.common.validate import finite_values
+from digitalmodel.common.validate import finite, finite_values
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
     hz_to_rad_per_s,
     radians_to_degrees,
@@ -686,11 +686,8 @@ class OrcaWaveRunner:
             return False
 
     def _execute_via_api(self, start: float) -> RunResult:
-        """Execute diffraction analysis using OrcFxAPI Python binding.
-
-        Loads the generated .yml input file into OrcFxAPI.Diffraction,
-        runs Calculate(), and saves results.
-        """
+        """Run a prepared single body from a finite monotonic start time in seconds."""
+        start = finite("start", start)
         import OrcFxAPI
 
         self._result.status = RunStatus.RUNNING
@@ -720,10 +717,6 @@ class OrcaWaveRunner:
             self._result.status = RunStatus.COMPLETED
             self._result.return_code = 0
             self._result.duration_seconds = elapsed
-            self._result.stdout = (
-                f"OrcFxAPI: Calculated {len(diffraction.frequencies)} "
-                f"frequencies x {len(diffraction.headings)} headings"
-            )
             # #611: expose real result paths instead of overloading log_file.
             # log_file stays None here (no subprocess log on the API path).
             self._result.owr_path = results_file
@@ -739,6 +732,11 @@ class OrcaWaveRunner:
                 data_file=data_file,
             )
             self._result.diffraction_results = results
+            grid = results.raos.surge
+            self._result.stdout = (
+                f"OrcFxAPI: Calculated {grid.frequencies.count} "
+                f"frequencies x {grid.headings.count} headings"
+            )
             self._run_validation(results, output_dir)
 
         except Exception as e:

@@ -481,6 +481,30 @@ def test_package_reserves_hardlinked_sources(tmp_path):
     assert [ref.mesh_file for ref in mesh_packaging.iter_mesh_references(packaged)] == ["a_2.gdf", "b.gdf"]
 
 
+@pytest.mark.parametrize("quality_gates", [True, False])
+def test_linked_destinations_keep_distinct_hulls(tmp_path, quality_gates):
+    fixture = Path(__file__).resolve().parents[3] / "examples/hydrodynamics/diffraction/unit_box_rao/unit_box.gdf"
+    shallow = fixture.read_bytes()
+    deep = shallow.replace(b"-1.000000", b"-2.000000")
+    assert shallow != deep
+    a, b = tmp_path / "a.gdf", tmp_path / "b.gdf"
+    a.write_bytes(shallow)
+    b.write_bytes(deep)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / a.name).hardlink_to(a)
+    (out / "a_2.gdf").write_bytes(b"old mesh")
+    (out / b.name).hardlink_to(out / "a_2.gdf")
+
+    spec = DiffractionSpec.model_validate(_multibody_spec_data(a.name, b.name))
+    packaged, paths, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=quality_gates)
+
+    assert [out / ref.mesh_file for ref in mesh_packaging.iter_mesh_references(packaged)] == paths
+    assert [p.read_bytes() for p in paths] == [shallow, deep]
+    assert not paths[0].samefile(paths[1])
+    assert [a.read_bytes(), b.read_bytes()] == [shallow, deep]
+
+
 def test_quality_report_cannot_truncate_mesh_input(tmp_path):
     source = tmp_path / "hull.gdf"
     original = (Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf").read_bytes()

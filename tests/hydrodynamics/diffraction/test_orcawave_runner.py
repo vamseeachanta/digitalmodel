@@ -761,6 +761,21 @@ def _run_api(runner, fake_diff):
 class TestOrcaWaveAdapterSuccess:
     """Mocked-OrcFxAPI success builds valid DiffractionResults + PASS."""
 
+    @pytest.mark.parametrize("bad", [
+        True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, np.timedelta64(1, "s"),
+        np.datetime64("2026-01-01"), 1 + 2j, "invalid",
+    ])
+    def test_invalid_start_refused_before_api_call(self, bad, ship_raos_spec_path, tmp_path):
+        runner = OrcaWaveRunner(RunConfig(output_dir=tmp_path, use_api=True))
+        runner.prepare(_load_spec(ship_raos_spec_path))
+        module = MagicMock()
+        module.Diffraction.return_value = _make_fake_diffraction()
+        with patch.dict("sys.modules", {"OrcFxAPI": module}), pytest.raises(
+            (TypeError, ValueError), match="start"
+        ):
+            runner._execute_via_api(bad)
+        module.Diffraction.assert_not_called()
+
     def test_adapter_builds_valid_results_and_passes(
         self, ship_raos_spec_path, tmp_path
     ):
@@ -801,6 +816,28 @@ class TestOrcaWaveAdapterSuccess:
 
 class TestOrcaWaveLoadResultsFallback:
     """Empty live attrs -> mandatory d.LoadResults(.owr) fallback fires."""
+
+    @pytest.mark.parametrize("field", ["frequencies", "headings"])
+    @pytest.mark.parametrize("state", ["missing", "null", "empty"])
+    def test_run_reports_recovered_grid(self, ship_raos_spec_path, tmp_path, field, state):
+        runner = OrcaWaveRunner(RunConfig(output_dir=tmp_path, use_api=True))
+        fake = _make_fake_diffraction(n_freq=3, n_head=2)
+        fake.headings = np.array([0, 90], dtype=np.int32)
+        saved = getattr(fake, field)
+        if state == "missing":
+            delattr(fake, field)
+        else:
+            setattr(fake, field, None if state == "null" else [])
+        fake.LoadResults.side_effect = lambda path: setattr(fake, field, saved)
+        module = MagicMock()
+        module.Diffraction.return_value = fake
+        with patch.dict("sys.modules", {"OrcFxAPI": module}):
+            result = runner.run(_load_spec(ship_raos_spec_path))
+
+        assert result.status == RunStatus.COMPLETED, result.error_message
+        fake.LoadResults.assert_called_once_with(str(result.owr_path.resolve()))
+        assert result.stdout == "OrcFxAPI: Calculated 3 frequencies x 2 headings"
+        assert result.diffraction_results.raos.surge.magnitude.shape == (3, 2)
 
     def test_fallback_invoked_and_builds_results(
         self, ship_raos_spec_path, tmp_path

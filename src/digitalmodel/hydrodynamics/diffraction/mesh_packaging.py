@@ -184,9 +184,12 @@ class _DestinationNames:
     references to the same source reuse their name.
     """
 
-    def __init__(self, output_dir: Path, inputs: set[Path]) -> None:
-        """Reserve all input file paths before claiming names in output_dir."""
+    def __init__(self, output_dir: Path, sources: list[Path], spec_path: Path | None) -> None:
+        """Reserve mesh paths and the source YAML, if known, before naming files."""
         self._output_dir = output_dir
+        inputs = set(sources)
+        if spec_path is not None:
+            inputs.add(spec_path)
         self.reserved = ReservedInputs(inputs)
         self._claimed: dict[str, Path] = {}
 
@@ -215,10 +218,7 @@ def mesh_destinations(
     sources: list[Path], output_dir: Path, solver: str, spec_path: Path | None,
 ) -> tuple[list[Path], ReservedInputs]:
     """Plan OrcaWave or AQWA files from mesh paths and an optional source YAML."""
-    inputs = set(sources)
-    if spec_path is not None:
-        inputs.add(spec_path)
-    names = _DestinationNames(output_dir, inputs)
+    names = _DestinationNames(output_dir, sources, spec_path)
     ready = _SOLVER_READY_EXTENSIONS[solver]
     destinations = []
     for source in sources:
@@ -229,6 +229,17 @@ def mesh_destinations(
             name = source.with_suffix(target_suffix).name
         destinations.append(output_dir / names.claim(name, source.resolve()))
     return destinations, names.reserved
+
+
+def copy_mesh_file(source: Path, dest: Path) -> None:
+    """Publish a readable mesh at a planned file path in an existing directory."""
+    if dest.exists() and dest.samefile(source):
+        return
+    # Replace the directory entry so other hard links retain their own bytes.
+    with tempfile.TemporaryDirectory(dir=dest.parent) as staging:
+        staged = Path(staging) / dest.name
+        shutil.copy2(source, staged)
+        staged.replace(dest)
 
 
 def _set_mesh_reference(owner: Any, packaged_name: str, target_format: str) -> None:
@@ -357,10 +368,7 @@ def package_spec_meshes(
             if extension in ready or extension in _slot_passthrough_extensions(
                 slot
             ):
-                if not dest.exists() or not dest.samefile(source):
-                    # Never let a directory redirect the write to dest/source.name.
-                    shutil.copyfile(source, dest)
-                    shutil.copystat(source, dest)
+                copy_mesh_file(source, dest)
             else:
                 if pipeline is None:
                     from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import (
