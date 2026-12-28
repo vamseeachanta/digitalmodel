@@ -33,6 +33,7 @@ is never assigned to permanent cement.</p>
 <tr><td>7</td><td>2026-12-24</td><td>Add the pressure-test section. Its three limits now hold within float round-off, so a record that sits exactly on a limit in decimal inputs is no longer refused.</td></tr>
 <tr><td>8</td><td>2026-12-24</td><td>Add the cement-bond section. Its minimum bonded length now holds within float round-off and a run is measured base minus top, so a log whose run spans exactly the minimum in decimal depths is no longer refused.</td></tr>
 <tr><td>9</td><td>2026-12-24</td><td>Envelope count per state: an element unverified anywhere in the state is unverified in every envelope; a state passes when any element-disjoint set of the required size qualifies (issue 3831, follow-up to PR 6915).</td></tr>
+<tr><td>10</td><td>2026-12-25</td><td>Plug placement: raise only when the reference is shallower than the above-minimum; otherwise a required top above MD 0 is set to MD 0 and the base extends to the length-minimum (follow-up to PR 7047).</td></tr>
 </tbody>
 </table>
 
@@ -85,9 +86,13 @@ reference + below-minimum and top = min(reference - above-minimum, base -
 length-minimum). <code>check_plug_placement</code> reports
 <code>plug_length</code>, <code>above_reference</code> and
 <code>below_reference</code> (each limit inclusive within float round-off of
-64 machine epsilons of the largest depth involved). When the required top would
-lie above MD 0 (reference shallower than the above-minimum), no interval in the
-well meets the rule and both functions raise <code>ValueError</code>.
+64 machine epsilons of the largest depth involved). The rule needs the reference
+at or below the above-minimum (within round-off): when the reference is
+shallower than the above-minimum, no interval in the well meets the rule and
+both functions raise <code>ValueError</code>. When only base - length-minimum
+lies above MD 0, the required top is MD 0 and the base extends to the larger
+of reference + below-minimum and the length-minimum, which is still the
+shortest interval that meets all three limits.
 <code>flow_zone</code> builds the <code>FlowZone</code> for the
 permanent-barrier screen above. That screen has no below-reference criterion:
 the below-reference rule is checked only by <code>check_plug_placement</code>.

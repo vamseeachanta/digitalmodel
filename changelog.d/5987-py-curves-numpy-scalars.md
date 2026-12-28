@@ -1,0 +1,1 @@
+- geotechnical: the p-y input checks (`py_curves._number`, `_signed`) accept NumPy real scalars (`np.int64`, `np.float32`), as the pile checks already do; bool, `np.bool_`, NaN and text are still refused. The strict xfail on benchmark case `py-int64-depth` is removed (#5987).

@@ -12,10 +12,14 @@ return a nonempty dict of computed results. Its file is bound automatically.
 Remove --dry to create the pair. Fill in the sections, reviewed revision, change
 history and independent checks before publishing. Run the printed commands in
 the project test environment. A rerun preserves identical files and refuses edits.
+The report folder docs/reports/modules/<slug> must be absent, empty or already
+built by this builder (its manifest.json names it as generator); the scaffold and
+the generated builder both refuse a folder that holds another report.
 """
 
 import argparse
 import ast
+import json
 import keyword
 import re
 from pathlib import Path
@@ -46,6 +50,27 @@ def repo_path(name):
     if path.resolve() != path or path.is_symlink():
         raise ValueError(f"refusing symlink in {name}")
     return path
+
+
+def owner_conflict(path, builder):
+    """Return why the report folder belongs to someone else, or None if free.
+
+    Accepts a missing or empty folder and one whose manifest.json names this
+    builder as generator, so the draft can be rebuilt. Anything else, including
+    an unreadable manifest or one without a generator, is someone else's work.
+    """
+    if path.is_symlink() or (path.exists() and not path.is_dir()):
+        return f"{path.name} is not a plain directory"
+    if not path.exists() or not any(path.iterdir()):
+        return None
+    try:
+        manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+        generator = manifest.get("generator")
+    except (OSError, ValueError, AttributeError):
+        generator = None
+    if generator != builder:
+        return f"it holds a report not built by {builder}"
+    return None
 
 
 def calculation(entry):
@@ -107,6 +132,7 @@ def render(config):
     return {
         builder: f'''"""Build a draft module report with the author's calculation."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -142,9 +168,26 @@ def sections(data):
     ]
 
 
+def check_destination(output_dir):
+    """Write only to a missing or empty folder, or one this builder made."""
+    path = Path(output_dir)
+    if path.is_symlink() or (path.exists() and not path.is_dir()):
+        raise ValueError(f"{{path}} is not a plain directory")
+    if not path.exists() or not any(path.iterdir()):
+        return
+    try:
+        manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+        generator = manifest.get("generator")
+    except (OSError, ValueError, AttributeError):
+        generator = None
+    if generator != SPEC.builder:
+        raise ValueError(f"refusing to replace {{path}}: it holds another report")
+
+
 def build(scratch, output_dir):
     if Path(output_dir).resolve() == ROOT:
         raise ValueError("Choose an output directory other than the checkout root")
+    check_destination(output_dir)
     scratch = kit.check_scratch(scratch)
     data = kit.canonical(calculate({argument}))
     if not isinstance(data, dict) or not data:
@@ -184,6 +227,10 @@ def scaffold(config, dry):
     if not repo_path("scripts/reports/module_report_kit.py").is_file():
         raise ValueError("missing scripts/reports/module_report_kit.py")
     files = render(config)
+    builder, test = files
+    report = f"docs/reports/modules/{config['slug']}"
+    if reason := owner_conflict(repo_path(report), builder):
+        raise ValueError(f"refusing report folder {report}: {reason}")
     pending = {}
     for name, content in files.items():
         path = repo_path(name)
@@ -201,11 +248,7 @@ def scaffold(config, dry):
             with path.open("x", encoding="utf-8", newline="\n") as stream:
                 stream.write(content)
         print("would create" if dry else "created", path.relative_to(ROOT))
-    builder, test = files
-    print(
-        f"python {builder} --scratch ../report-scratch "
-        f"--output-dir docs/reports/modules/{config['slug']}"
-    )
+    print(f"python {builder} --scratch ../report-scratch --output-dir {report}")
     print(f"python -m pytest {test}")
 
 
