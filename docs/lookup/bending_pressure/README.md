@@ -62,7 +62,7 @@ Both sweeps refined where a pass flag flipped or the utilisation, capped at 2, m
   | F101 (`util_normal`) | 0.016 | 0.10 | 0.10 |
   | API (`util_seamless_installation`) | 0.0008 | 0.011 | 0.015 |
 
-  The F101 error is **not established** at a useful sample size. UF grows with the fourth power of the moment ratio and the square of the pressure ratio, so most random points lie far past UF = 2: only 9 of the 2,000 were compared. 191 F101 points and 435 API points sit on a flag boundary and are not trusted.
+  Only 9 of the 2,000 F101 points were trusted and had direct UF at most 2. This sample is too small to establish interpolation accuracy. The broad load ranges often put UF above the cap, especially for thin walls with low capacities. For factored moment, axial-force and pressure ratios `a`, `b` and `q`, respectively, `UF = (a + b²)² + q² = a² + 2ab² + b⁴ + q²`. Doubling moment alone at zero axial force and pressure quadruples UF. The fourth power applies to the axial-force ratio. Flag boundaries excluded 191 F101 points and 435 API points.
 - **Screening only.** The tables and the functions they call are screening aids. The F101 function leaves alpha_c (taken as 1), temperature de-rating, the fabrication factor and the t2 thickness basis unqualified; its `standard_compliance` is `NOT_EVALUATED`. A design decision needs an applicable, verified design check, not this table or these functions.
 - **Validity.** `in_lcc_d_t_range` marks D/t <= 45, the upper limit of the DNV load-controlled criterion. This flag alone does not establish applicability. The restricted counts below also require D/t >= 15 and |S|/S_p < 0.4. Equality within the repository rounding tolerance is excluded at that strict limit.
 
@@ -103,8 +103,8 @@ The diameter is D = 0.3239 m throughout. For F101, f_y = 0.96 SMYS goes into p_c
 |---|---|---|---|---|
 | H1 | 20, 0, 400, 0, 448, normal | t = 0.016195 m; M_p = 430.08e6 x 0.307705^2 x 0.016195 = 659.476 kN m; a = 1.311 x 400/659.476 = 0.795176 | 0.632305 = a^2 | 0.762030 |
 | H2 | 20, 20, 0, 0, 448, normal | p_el = 56.8681, p_p = 43.008, p_c = 37.2295 MPa; q = 1.311 x 20/37.2295 = 0.704281 | 0.496011 = q^2 | 0.537209 |
-| H3 | 30, 0, 0, 3000, 358, high | t = 0.0107967 m; S_p = 343.68e6 pi x 0.313103 x 0.0107967 = 3,649.90 kN; b = 1.449 x 3000/3649.90 = 1.19098 | 2.01202 = b^4 | 1.18691 |
-| H4 | 15, 30, 700, -1000, 482, low | M_p = 913.132 kN m, S_p = 9,489.33 kN, p_c = 57.7795 MPa; g = 1.196; a = 0.916845, b = 0.126035, q = 0.620981 | 1.25560 | 1.03347 |
+| H3 | 30, 0, 0, 3000, 358, high | t = 0.0107967 m; S_p = 343.68e6 pi x 0.313103 x 0.0107967 = 3,649.90 kN; b = 1.449 x 3000/3649.90463 = 1.190990 | 2.01202 = b^4 | 1.18691 |
+| H4 | 15, 30, 700, -1000, 482, low | M_p = 913.132 kN m, S_p = 9,489.33 kN, p_c = 57.7795 MPa; g = 1.196; a = 0.916845, b = 0.126036, q = 0.620982 | 1.25560 | 1.03347 |
 | H6 | 20, 20, 400, 0, 448, normal | a = 0.795176, q = 0.704281 | 1.12832 (fails) | 0.932353 (passed) |
 
 H6 is a cell the legacy screen passed and the D607 form fails (#6368). The first build's H5a and H5b (D/t 2.2 and 2.5, the thin-wall break of #6369) are now refused.
@@ -137,7 +137,7 @@ The confirmation column records the original source review. Independent verifica
 
 The collapse calculation follows the equation attributed to EPRG (2022), Sec. 3.1, Eq. (3) in `pipeline_pressure_dnv`. The reference uses the external-pressure branch attributed to DNV-OS-F101 (2013), Sec. 5 D607, Eq. (5.28) in `local_buckling_lcc`. Its equation number is unverified. The API screen uses the module's 2009 Eq. (10) and Sec. 4.3.2.2 Eq. (13) implementation with the printed collapse factors. It omits the May 2011 erratum adjustment.
 
-An independent calculation solved the dimensionless collapse equation with Brent's method and evaluated both interaction calculations at every node. All 541,440 rows agreed within 1% and all verdicts matched. A separate multilinear interpolation reproduced both seeded error samples.
+For the original build, an independent calculation solved the dimensionless collapse equation with Brent's method and evaluated both interaction calculations at every node. All 541,440 rows agreed within 1% and all verdicts matched. A separate multilinear interpolation reproduced both seeded error samples.
 
 ## Probes (`range_probes`)
 
