@@ -1,0 +1,1 @@
+- Code sensitivity module report revision I: the plate_buckling adapter worked by hand for an 800 x 15.000 mm plate at 200 MPa (DNV-RP-C201 utilisation 0.922, pass; Classification Note 30.1 method 1.057, fail; spread 1.146), with a thickness sweep; no code change (part of #7108).
