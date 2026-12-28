@@ -23,7 +23,7 @@ A made-up bulk carrier of about 58,000 t dwt at a breasting-dolphin berth. The c
 | Side area above water at ballast draft | 2,900 m² | assumed |
 | Ship design MBL | 640 kN (65.3 t) | 0.1 A₁ + 350, IMO MSC.1/Circ.1175/Rev.2, annex, appendix A, 3.2.1 |
 | Lines | 6 pairs: head, forward breast, forward spring, aft spring, aft breast, stern; 39 to 55 m long | assumed layout, in the script |
-| Pretension | 7 % of the rope MBL in every pair | the balance on 5 to 8 % lands on 7 % for this layout; PIANC MarCom WG 153B (2022), p. 7-166 gives 5 to 10 % |
+| Pretension | 7 % of the rope MBL in every pair | the balance on 5 to 8 % lands on 7 % for this layout; 5 to 10 % assumed for PIANC MarCom WG 153B (2022), p. 7-166 |
 | Tail | 11 m PP/PET, the weakest catalogue rope of at least 1.25 times the HMPE MBL | OCIMF MEG4 (2018), figure 1.3, pp. 8 and 9: tail 125 to 130 % |
 | Displacement | 70,000 t | assumed, loaded |
 | Added mass | surge 10 %, sway 80 %, yaw 50 % of the ship value | assumed, replace with values for the draft and depth |

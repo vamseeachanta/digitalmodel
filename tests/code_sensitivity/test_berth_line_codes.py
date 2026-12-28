@@ -7,8 +7,8 @@ OCIMF MEG4 (2018), pp. 97 and 153 (paraphrased in berth_limits): 0.50 x 640 = 32
 UFC 4-159-03, Moorings, Digital UFC version 12/04/2026 (published 4 Dec 2026), 3-2.8, Table 3-4: factor of safety
   3.0 on new line, 784.532 / 3 = 261.511 kN, fails (unchanged from the 12 March 2020 PDF, Table 3-7, p. 23).
   Wet nylon (Table 3-4 note b): 0.85 x 261.511 = 222.284 kN. Wire: MEG4 0.55 x 640 = 352 kN; UFC 261.511 kN.
-PIANC MarCom WG 153B (2022), 7.5, p. 7-171: brake at 0.60 x 640 = 384.0 kN, not a working limit of the line, so not
-  comparable; 7.5 % is inside its typical 5 to 10 % (p. 7-166).
+PIANC MarCom WG 153B (2022), assumed brake setting (7.5, p. 7-171) of 0.60 x 640 = 384.0 kN.
+  The example uses the midpoint of the assumed pretension range (p. 7-166), (5 + 10) / 2 = 7.5 %.
 """
 from __future__ import annotations
 
@@ -67,6 +67,16 @@ def test_pianc_is_shown_but_left_out_of_the_spread():
     assert p["steps"]["pretension, low end of the typical range"]["value"] == 5.0
     assert p["steps"]["pretension, high end of the typical range"]["value"] == 10.0
     assert any("7.5 % of MBL is inside 5 to 10 %" in n for n in p["notes"])
+
+
+def test_pianc_assumed_brake_and_pretension():
+    # The fitted line stays at 784.532 kN. Only the ship design MBL sets the brake.
+    for ship_mbl, expected_kn in ((640.0, 384.0), (1000.0, 600.0)):
+        p = row(run(ship_design_mbl_kn=ship_mbl), PIANC)
+        assert p["value"] == p["steps"]["brake holding load"]["value"] == expected_kn
+        assert expected_kn == 0.60 * ship_mbl
+        assert "7.5, p. 7-171" in p["basis"] and "assumed" in p["basis"]
+        assert any("5 to 10 % of MBL" in n and "p. 7-166, assumed" in n for n in p["notes"])
 
 
 def test_wet_nylon_and_wire():

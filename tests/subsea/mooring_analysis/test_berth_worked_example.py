@@ -41,6 +41,13 @@ def test_ship_design_mbl_and_line_count_from_the_imo_rule(res):
     assert res["lines_required"] == pytest.approx(6.407)
 
 
+def test_assumed_pretension_midpoint(ex, res):
+    assert ex.PRETENSION_RANGE_PERCENT == (5.0, 10.0)
+    assert ex.PRETENSION_TARGET_PERCENT == sum(ex.PRETENSION_RANGE_PERCENT) / 2 == 7.5
+    for html in (ex.render(res), ex.REPORT.read_text(encoding="utf-8")):
+        assert "5 to 10 % of MBL (PIANC MarCom WG 153B (2022), p. 7-166, assumed), target 7.5 %" in html
+
+
 def test_80_t_ropes_from_the_catalogue(res):
     pp, none = res["ropes"]["PP/PET 80 t"]
     hm, tail = res["ropes"]["HMPE 80 t + tail"]

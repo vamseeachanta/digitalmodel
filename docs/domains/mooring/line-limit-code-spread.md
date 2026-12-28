@@ -18,18 +18,18 @@
 | Winch brake | 60 % of ship design MBL (6.3.4.1, p. 157) | none found in a text search | 60 % of ship design MBL (7.5, p. 7-171, assumed) | not established |
 | Pretension | no percentage (1.4.3, p. 11; 1.7.1, p. 19) | none found for ships at piers | 5 to 10 % of MBL typical (chapter 7, p. 7-166, assumed) | not established |
 | Vertical angle | 25 deg guideline (3.4.2) | no rule (3-11 refers to UFS 4-159-03); the 2020 edition said "limit the vertical angles", no number (Table 3-18, p. 51) | not held | not established |
-| **Allowed tension, this line** | **320.0 kN, 300 kN passes** | **261.5 kN, 300 kN fails** | brake renders at 384.0 kN; not comparable | — |
+| **Allowed tension, this line** | **320.0 kN, 300 kN passes** | **261.5 kN, 300 kN fails** | assumed brake setting of 384.0 kN (excluded from spread) | — |
 
-Table 1. What each code allows for the same line. MEG4 and PIANC values are paraphrased in `berth_limits` and `berth_pretension`; read the book before citing them. UFC 4-159-03 is read from the current edition, the Digital UFC version 12/04/2026 (published 4 December 2026 on digital.wbdg.org, linked from wbdg.org/dod/ufc/ufc-4-159-03). It has no page numbers, so clauses and tables are cited without pages. Its factors of safety are those of the superseded 12 March 2020 PDF (3-2.8, Table 3-7, p. 23); only the table number changed. The 2026 UFC keeps the requirements and refers to UFS 4-159-03 for the guidance chapters (heavy weather, vertical angles, design methods); UFS 4-159-03 has no page on WBDG on 21 December 2026, so those values are given from the 2020 edition and marked not established.
+Table 1. What each code allows for the same line. The [PIANC publication page](https://www.pianc.org/publication/recommendations-for-the-design-and-assessment-of-marine-oil-gas-and-petrochemical-terminals/) confirms the October 2022 edition. It does not show either clause. The brake setting and pretension range remain assumptions. UFC 4-159-03 is read from the current edition, the Digital UFC version 12/04/2026 (published 4 December 2026 on digital.wbdg.org, linked from wbdg.org/dod/ufc/ufc-4-159-03). It has no page numbers, so clauses and tables are cited without pages. Its factors of safety are those of the superseded 12 March 2020 PDF (3-2.8, Table 3-7, p. 23); only the table number changed. The 2026 UFC keeps the requirements and refers to UFS 4-159-03 for the guidance chapters (heavy weather, vertical angles, design methods); UFS 4-159-03 has no page on WBDG on 21 December 2026, so those values are given from the 2020 edition and marked not established.
 
 With wet nylon the UFC limit falls to 222.3 kN, and MEG4 stays at 320.0 kN. For wire, MEG4 allows 352.0 kN and UFC 261.5 kN.
 
 ## Where the spread comes from
 
 - **Strength basis.** MEG4 uses the 640 kN ship design MBL. UFC uses the 784.5 kN new line strength. The ratios of working limits are 1.224 for synthetic line and 1.346 for wire.
-- **Different questions.** UFC's factor is a quasi-static design factor for the whole mooring. It drops to 75 % of the intact value with one line lost; the 2020 edition also gave 2.5 for heavy weather moorings, a value the 2026 UFC moved to UFS 4-159-03. MEG4's 50 % is a working limit for a ship's line. PIANC's 60 % is where the winch brake should render, and it is taken on the ship design MBL, not the line MBL. It is shown for each line but left out of the spread.
+- **Different questions.** UFC's factor is a quasi-static design factor for the whole mooring. It drops to 75 % of the intact value with one line lost; the 2020 edition also gave 2.5 for heavy weather moorings, a value the 2026 UFC moved to UFS 4-159-03. MEG4's 50 % is a working limit for a ship's line. The PIANC row assumes a brake setting of 60 % of ship design MBL. The spread excludes brake settings.
 - **Brake check.** The brake holds 0.60 × 640 = 384 kN, above both MEG4 working limits and below the line strength of 784.5 kN.
-- **Pretension is guidance, not a limit.** Only PIANC gives a number. The 7.5 % of the case is inside its 5 to 10 %.
+- **Pretension target.** The example uses the midpoint of the assumed PIANC range, (5 + 10) / 2 = 7.5 % of line MBL.
 
 ## Not compared
 

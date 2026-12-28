@@ -8,7 +8,7 @@ The calculation is `balance_pretension` in `digitalmodel.subsea.mooring_analysis
 
 | Source | Pretension |
 |---|---|
-| PIANC MarCom WG 153B (2022), chapter 7, p. 7-166 | 5 to 10 % of MBL is typical in a mooring analysis of ships at jetties. It lowers ship movement and dynamic peaks, shares load between lines of different length, and adds fender friction |
+| PIANC MarCom WG 153B (2022), chapter 7, p. 7-166, assumed | 5 to 10 % of MBL is typical in a mooring analysis of ships at jetties. It lowers ship movement and dynamic peaks, shares load between lines of different length, and adds fender friction |
 | OCIMF MEG4 (2018), 1.4.3 (p. 11) | No percentage. Opposing springs work against each other, so too much pretension weakens their hold. Springs at different vertical angles can make the ship surge along the jetty |
 | OCIMF MEG4 (2018), 1.7.1 (p. 19) | No percentage. Pretension reduces movement and improves load sharing. Tend spring lines together and keep the ship from moving along the berth |
 | OCIMF MEG4 (2018), 6.2.1.2 (p. 147) | Constant-tension winches should not be left in automatic mode with the cargo system connected, because the ship can move out of position |
@@ -16,7 +16,7 @@ The calculation is `balance_pretension` in `digitalmodel.subsea.mooring_analysis
 
 Table 1. Paraphrased. Check the source before citing it. BS 6349-4 and PIANC WG 186 are not checked: `not established`.
 
-The range is an input with no default. A project may set a narrower range than PIANC, for example 5 to 8 % of MBL.
+The range is an input with no default. A project may set a narrower range than the assumed PIANC range, for example 5 to 8 % of MBL.
 
 ## Method
 
@@ -50,10 +50,10 @@ Table 2. With equal pretension the ship would slide 3.1 m aft before the lines b
 
 | Share of ship design MBL | What it is | Source |
 |---:|---|---|
-| 5 to 10 % | Typical pretension in a mooring analysis at jetties | PIANC MarCom WG 153B (2022), p. 7-166 |
+| 5 to 10 % | Typical pretension in a mooring analysis at jetties | PIANC MarCom WG 153B (2022), p. 7-166, assumed |
 | 50 % | Working limit of a synthetic line, and the most a winch may pull before it renders | OCIMF MEG4 (2018), pp. 97 and 153 |
 | 55 % | Working limit of a steel wire line | MEG4, p. 97 |
-| 60 % | Winch brake setting. The brake holds up to here and then slips, with one layer of line on the drum | MEG4 6.3.4.1, p. 157; PIANC WG 153B 7.5, p. 7-171 |
+| 60 % | Winch brake setting. The brake holds up to here and then slips, with one layer of line on the drum | MEG4 6.3.4.1, p. 157; PIANC WG 153B 7.5, p. 7-171, assumed |
 | 80 % | Load a new brake must be able to hold under ISO 3730, before it is turned down to 60 % | MEG4 6.3.4.1, p. 157 |
 
 Table 3. Paraphrased. Check the source before citing it. ISO 3730 itself was not checked.

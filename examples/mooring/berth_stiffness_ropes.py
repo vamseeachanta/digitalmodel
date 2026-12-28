@@ -24,7 +24,7 @@ KN_PER_TONNE = 9.80665
 SIDE_AREA_M2 = 2900.0  # side area above water at ballast draft, generic Supramax-size ship
 TAIL_LENGTH_M = 11.0
 TAIL_MBL_FACTOR = 1.25  # tail breaking load over line breaking load, low end of OCIMF MEG4 (2018) figure 1.3
-PRETENSION_RANGE_PERCENT = (5.0, 8.0)  # PIANC MarCom WG 153B (2022), p. 7-166 gives 5 to 10 %
+PRETENSION_RANGE_PERCENT = (5.0, 8.0)  # 5 to 10 % assumed for PIANC MarCom WG 153B (2022), p. 7-166
 PRETENSION_TARGET_PERCENT = 7.0
 
 # Metres: x forward, y toward the berth, z up. Ship centre at x = 0, y = 0; hull side at y = 16. Pairs of lines.

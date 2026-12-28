@@ -27,9 +27,9 @@ Point = tuple[float, float, float]
 GUIDANCE = (
     {
         "source": "PIANC MarCom WG 153B (2022)",
-        "locator": "Chapter 7, pre-tensioning characteristics, p. 7-166",
+        "locator": "Chapter 7, pre-tensioning characteristics, p. 7-166, assumed",
         "range_percent_mbl": (5.0, 10.0),
-        "says": "5 to 10 % of MBL is a typical value in mooring analysis for ships at jetties.",
+        "says": "The assumed pretension range for ships at jetties is 5 to 10 % of line MBL.",
     },
     {
         "source": "OCIMF MEG4 (2018)",

@@ -70,8 +70,8 @@ UFC_4_159_03_LIMITS = {
     ),
 }
 
-#: PIANC MarCom WG 153B (2022). Paraphrased, see docs/domains/mooring/berth-pretension.md table 3. It gives the winch
-#: brake setting; a working limit of the line itself is not established from the clauses held in this repository.
+#: Assumed PIANC MarCom WG 153B (2022) winch brake setting. See docs/domains/mooring/berth-pretension.md
+#: table 3. A working limit for the line is not established.
 PIANC_WG153B_LIMITS = {
     "brake_fraction_of_ship_mbl": Limit(0.60, "PIANC MarCom WG 153B (2022), 7.5, p. 7-171, winch brake setting (assumed: clause not confirmed from the book)"),
 }
