@@ -13,12 +13,14 @@ DNV-OS-E301 conformance is not implemented and remains `NOT_EVALUATED` there.
 
 ## DYNMOOR anchor reactions
 
-For a uniform CATINB line, lift-off and a coincident load row count as
-one point. Below lift-off, the table interpolates bed contact and pull.
-Above lift-off, `anchor_pull` evaluates the suspended catenary at the
-specified horizontal load. `qinter_table` first solves for that load from
-the span, including axial and spring stretch. Stored rows retain their
-indices. Both lookups require finite nonnegative inputs within the table.
+For a uniform CATINB line, `anchor_pull` evaluates the same catenary
+equilibrium as the stored rows. Below lift-off, bed contact determines
+the loss of tension to weight and friction along the slope. Only the
+remaining tangent tension contributes vertical pull. Above lift-off,
+the full line hangs free. `qinter_table` solves for horizontal load from
+the span, including axial and spring stretch, across both transitions.
+Stored rows retain their indices. Both lookups require finite nonnegative
+inputs within the table range.
 
 ## DYNMOOR segmented lines
 

@@ -163,6 +163,40 @@ def test_touchdown_in_top_segment():
     assert table.t[1] == pytest.approx(100000 / 49**2 + 1000)
 
 
+@pytest.mark.parametrize("by_span", [False, True], ids=["load", "span"])
+@pytest.mark.parametrize("horizontal,strength,modulus,contact", [
+    (100, 100, 0, 17.8547185321028),  # Drag absorbs all the touchdown tension.
+    (200, 100, 0, 9.16047358568205),
+    (200, 0.25, 1000, 9.16047358568205),  # No lift-off row within the table.
+])
+def test_grounded_anchor_on_frictional_slope(by_span, horizontal, strength, modulus, contact):
+    kind = replace(line((125,), strength=strength, modulus=modulus),
+                   bottom_slope_deg=5, bottom_friction_percent=np.int32(100))
+    table = dm.build_line_table(kind)
+    # Check contact independently by summing bed rise and suspended rise.
+    angle = math.radians(5)
+    sine, cosine = math.sin(angle), math.cos(angle)
+    touchdown = horizontal / cosine
+    top_vertical = touchdown * sine + 10 * (125 - contact)
+    rise = (math.hypot(horizontal, top_vertical) - touchdown) / 10
+    assert contact * sine + rise == pytest.approx(100, abs=1e-12)
+    tangent = max(0, touchdown - 10 * contact * (sine + cosine))
+    span = contact * cosine + horizontal / 10 * (
+        math.asinh(top_vertical / horizontal) - math.asinh(math.tan(angle))
+    )
+    if modulus:
+        # The whole grounded part carries tension in this case.
+        span += (horizontal * (125 - contact)
+                 + contact * cosine * (touchdown + tangent) / 2) / 1_000_000
+    if by_span:
+        grounded, pull = dm.qinter_table(table, span)
+        uplift = pull * 1000
+    else:
+        uplift, grounded = dm.anchor_pull(table, np.int32(horizontal))
+    assert uplift == pytest.approx(tangent * sine, abs=1e-9)
+    assert grounded == pytest.approx(contact, abs=1e-9)
+
+
 def test_anchor_lift_off():
     table = dm.build_line_table(line())
     uplift = 5 * (100 * math.sqrt(1 + 2500**2 / 240000) - 500)
