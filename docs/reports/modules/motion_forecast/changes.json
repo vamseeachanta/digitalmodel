@@ -23,5 +23,55 @@
     "change": "Review wave_forecast, the short-crested phased forecast and its horizons, and work the predictable-zone width by hand: two equal components at 0.5 and 1.0 rad/s have deep-water group velocities g and g / 2, so a 1000 m aperture gives 1000 / g = 101.971621 s. Three fixes: n_freq 0 returned a forecast with no components (F14); a NaN or infinite mean heading was put on every component or reported as a degenerate spread (F15); dpz_horizon returned NaN for a NaN aperture and 0 s for an energetic fraction of 0 (F16). All are now refused with ValueError.",
     "date": "2026-12-27",
     "revision": "E"
+  },
+  {
+    "change": "Fix F7: GridRAO takes mirror_xz for a hull symmetric about its xz plane. A 0-180 deg grid is extended to -180-180 deg by the reflection y -> -y (heading beta to -beta): surge, heave and pitch keep their sign, sway, roll and yaw change it (derived here). Worked by hand on a three-heading grid: yaw at 270 deg is minus yaw at 90 deg. The option is off by default, and a grid that does not run from 0 to 180 deg is refused.",
+    "date": "2026-12-27",
+    "revision": "F"
+  },
+  {
+    "change": "Review measured and measured_source, the measured-motion record and its ingest, and work them by hand: a 20 s window on a record from 100 to 160 s at 1 s keeps t >= 140 s, so 21 samples, and a two-row CSV has now = 10.5 s with the second row's values. Three fixes: an infinite time stamp passed the ascending check and became now (F17); window(NaN) raised 't must be a non-empty 1-D array' and window(True) was read as 1 s (F18); a negative or NaN noise_std in SyntheticMMS returned the noiseless truth and an infinite one gave infinite motions (F19). All are now refused with ValueError.",
+    "date": "2026-12-27",
+    "revision": "G"
+  },
+  {
+    "change": "Review reference_compare, the forecast-against-reference error by lead time, and work it by hand: a 1 m, 10 s cosine sampled at 0.5 s over two 20 s bins has m0 = 0.5 m2, so a reference of s times the forecast gives nrmse = |1 - s|: 1 against a flat sea, 0 against itself, 2 against its negative and 0.5 at half height, with 40 samples per bin. One fix: a component with a NaN phase or heading, or an infinite or boolean amplitude, returned NaN (or a silent 1 m) in a bin holding samples, which reads like an empty bin (F20). It is now refused by name.",
+    "date": "2026-12-27",
+    "revision": "H"
+  },
+  {
+    "change": "Review recalibrate, the per-DOF affine output correction gain x + bias, and work it by hand: with the forecast sin(2 pi t / 10) sampled at 0.5 s over 20 s and a measured heave of 2 x + 0.5, least squares gives gain 2 and bias 0.5; a constant forecast falls back to gain 1 and a bias equal to the mean difference. One fix: a DOF whose overlaps hold no finite measured and forecast pair gave NaN gain, bias and RMSE with only a NumPy warning (F21). It is now refused by name.",
+    "date": "2026-12-27",
+    "revision": "I"
+  },
+  {
+    "change": "Review reconcile and work seam_offset and overlap_error by hand: a forecast on even nodes 0 to 10 s (heave t, roll t squared) against a measured record at 1 s from 2 to 8 s (heave 2t + 0.5, roll t squared) gives the heave seam offset 8.5 m, heave bias 5.5 m and RMSE sqrt(239.75 / 7), and, from the linear resampling, roll bias -3/7 and RMSE sqrt(3/7). One fix: min_overlap_samples accepted True, 0, negative, fractional and NaN values and raised TypeError for None or text (F22). It now shall be an integer >= 1. One open finding: a NaN sample in the overlap gives NaN RMSE and bias without a warning (F23).",
+    "date": "2026-12-27",
+    "revision": "J"
+  },
+  {
+    "change": "Fix F23 in reconcile.overlap_error: a sample whose measured or forecast value is not finite is dropped from that DOF, as aggregate_skill drops MRU dropouts, and counted in dropped_samples. A DOF left with fewer than min_overlap_samples finite pairs gets None RMSE, bias and correlation instead of NaN. Worked by hand: with the revision J records and the heave sample at 5 s lost, the heave residual t + 0.5 at 2, 3, 4, 6, 7 and 8 s gives bias 33 / 6 = 5.5 m and RMSE sqrt(209.5 / 6).",
+    "date": "2026-12-27",
+    "revision": "K"
+  },
+  {
+    "change": "Work reconcile.measured_status by hand at 1 s from 0 to 4 s. Helideck inclination hypot(roll, pitch) of 0, 1, 2, 5 and 5 deg against caution 3 and limit 4 deg is NO_GO now; a latest 3 deg stays GO (strict boundary) and 3.5 deg is MARGINAL. Heave 0, 0, 0, 0.6 and 1.4 m gives (3 x 1.4 - 4 x 0.6 + 0) / 2 = 0.9 m/s at 4 s, MARGINAL against 0.5 and 1.0 m/s. A latest dropout is NO_GO and one sample is refused. No defect is found. One open finding: an earlier dropout leaves the latest state GO, while rolling_decision gives NO_GO for any non-finite value (F24).",
+    "date": "2026-12-27",
+    "revision": "L"
+  },
+  {
+    "change": "Work top_tension by hand for a lumped line of m = 10 000 kg and k = EA/L = 40 000 N/m with zeta 0.05: wn = 2 rad/s and c = 2000 N s/m. The base-excited transmissibility is sqrt(1.0025 / 0.565) = 1.332042 at r = 0.5 and sqrt(101) at r = 1, and the force per metre of base heave is m omega^2 times it. A still record keeps the static tension (DAF 1); 1 m heave at 1 rad/s gives a steady tension amplitude within 1 % of 13 320 N; 2 m at resonance goes slack and the DAF is flagged invalid. No defect is found.",
+    "date": "2026-12-28",
+    "revision": "M"
+  },
+  {
+    "change": "Work irf by hand. A flat heave RAO of 0.5 m/m up to omega_max 6 rad/s has h(tau) = 0.5 sin(6 tau) / (pi tau): h(0) = 3 / pi = 0.954930 and h(1 s) = -0.044470 per second. A 0.5 m, 10 s wave convolved with it gives 0.25 m at 60 s, within 0.15 % of a |H|. A lightly damped resonance (zeta 0.01 at 0.8 rad/s) is refused at tau_max 60 s. One fix: reconstruct_motion and reconstruct_motion_irf summed a DOF listed twice into one key, so dofs=('heave', 'heave') gave 0.5 m against 0.25 m; a repeated DOF is now refused (F25).",
+    "date": "2026-12-28",
+    "revision": "N"
+  },
+  {
+    "change": "Work cummins by hand. A constant retardation kernel kappa turns the memory integral into kappa x(t), an added stiffness: (1000 + 1000) x'' + (6000 + 2000) x = 8000 N gives wn = 2 rad/s and x = 1 - cos(2 t), peak 2 m at pi/2 s, and the run equals a stiffness-only run within 1e-12 m. A flat damping of 500 to 3 rad/s gives K(0) = 3000 / pi = 954.930 and K(t) = (1000 / pi) sin(3 t) / t; Ogilvie's relation returns A_inf = 2000 within 0.012 %. The coupled solver with diagonal matrices equals the one-DOF solver. No defect is found.",
+    "date": "2026-12-28",
+    "revision": "O"
   }
 ]

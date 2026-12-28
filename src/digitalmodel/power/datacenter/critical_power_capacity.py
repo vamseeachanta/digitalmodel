@@ -21,14 +21,19 @@ Method
   smaller path.
   ``"block_redundant"``: active blocks plus one reserve block (the last
   rating). Each active block carries an equal share; when an active block is
-  lost its share transfers to the reserve. Usable capacity is the sum of the
-  active blocks.
+  lost its share transfers to the reserve. Usable capacity is the largest
+  equal-share load: n_active x min(usable rating of each live active block,
+  reserve rating / blocks lost), and 0 when the reserve is out while a block
+  is lost.
 
 - Worst single failure: each path, module or block is taken out in turn; the
   shortfall is the load not carried. Concurrent maintainability (capacity view)
   passes when every single removal leaves no shortfall. Fault tolerance
   (capacity view) passes when that holds and no shared output bus exists
-  (2N, block redundant).
+  (2N, block redundant). Decimal inputs are compared exactly, so the worst
+  unit is the true largest shortfall whatever the order of the ratings; a
+  shortfall within one float step of roundoff counts as zero (see
+  ``_carries_load``).
 - ``maintenance_mode=True``: the unit whose removal leaves the worst further
   single failure is taken out first (planned maintenance); the result then
   describes that state and the worst further failure. At least two units.
@@ -54,6 +59,8 @@ import re
 from fractions import Fraction
 from numbers import Integral, Real
 from typing import Any, Mapping, Sequence
+
+from digitalmodel.common import validate
 
 __all__ = [
     "HOURS_PER_YEAR",
@@ -99,19 +106,40 @@ def _output(name: str, value: Real) -> float:
     return x
 
 
-def _finite(name: str, value: Any, *, positive: bool = True) -> Fraction:
-    """Compare decimal inputs exactly, including equality at a load boundary."""
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a number")
-    x = _output(name, value)
-    if x < 0 or (positive and x == 0):
-        raise ValueError(f"{name} must be a finite number {'> 0' if positive else '>= 0'}")
-    return Fraction(str(value))
+def _finite(
+    name: str, value: Any, *, positive: bool = True, high: float | None = None
+) -> Fraction:
+    """Compare decimal inputs exactly, including equality at a load boundary.
+
+    Domain: a real scalar (Python or NumPy integer or float, Decimal,
+    Fraction), finite and > 0 (``positive``) or >= 0, and <= ``high`` when
+    given. ``digitalmodel.common.validate`` refuses booleans, NumPy booleans,
+    masked values, NaN, infinities, None, timedelta, datetime, complex and
+    text; every refusal is raised as ValueError.
+    """
+    try:
+        if high is not None:
+            validate.in_range(name, value, 0, high, low_inclusive=not positive)
+        elif positive:
+            validate.positive(name, value)
+        else:
+            validate.non_negative(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    exact = Fraction(str(value))
+    # validate compares float(value); a Decimal or Fraction just above
+    # ``high`` rounds to it, so check the exact value too.
+    if high is not None and exact > Fraction(str(high)):
+        raise ValueError(f"{name} must be in {'(0' if positive else '[0'}, {high}], got {value}")
+    return exact
 
 
 def _sequence(name: str, values: Sequence[float]) -> None:
+    """Domain: a nonempty list or tuple of finite real numbers (checked by
+    ``validate.finite_values``; each entry is then checked as a scalar)."""
     if not isinstance(values, Sequence) or isinstance(values, (str, bytes, bytearray)) or not values:
         raise ValueError(f"{name} must be a nonempty sequence of numbers")
+    validate.finite_values(name, values)
 
 
 def _topology(topology: Any) -> tuple[str, int]:
@@ -138,25 +166,31 @@ def _derating(derating_factors: Mapping[str, float] | float) -> Fraction:
         items = [("derating", derating_factors)]
     product = Fraction(1)
     for name, value in items:
-        f = _finite(f"derating factor {name}", value)
-        if f > 1.0:
-            raise ValueError(f"derating factor {name} must be in (0, 1]")
-        product *= f
+        product *= _finite(f"derating factor {name}", value, high=1)
     return product
 
 
+def _deficit(available: Fraction, need: Fraction) -> Fraction:
+    """``need`` minus ``available``, zero when ``_carries_load`` holds."""
+    return Fraction(0) if _carries_load(available, need) else need - available
+
+
 def _shortfall(kind: str, usable: Sequence[Fraction], out: set[int], load: Fraction) -> Fraction:
-    """Load not carried with the units in ``out`` removed."""
+    """Load not carried with the units in ``out`` removed.
+
+    Each comparison allows the one float step of ``_carries_load``, as
+    ``power_path_availability`` does, so caller-derated ratings get one verdict.
+    """
     n = len(usable)
     if kind == "parallel":
-        return max(0, load - sum(u for i, u in enumerate(usable) if i not in out))
+        return _deficit(sum(u for i, u in enumerate(usable) if i not in out), load)
     if kind == "2N":
         live = [usable[i] for i in range(n) if i not in out]
         if not live:
             return load
         if len(live) == 1:
-            return max(0, load - live[0])
-        return sum(max(0, load / 2 - u) for u in live)
+            return _deficit(live[0], load)
+        return sum(_deficit(u, load / 2) for u in live)
     # block redundant: actives 0..n-2, reserve n-1
     reserve = n - 1
     share = load / (n - 1)
@@ -166,14 +200,28 @@ def _shortfall(kind: str, usable: Sequence[Fraction], out: set[int], load: Fract
         if i in out:
             transferred += share
         else:
-            short += max(0, share - usable[i])
+            short += _deficit(usable[i], share)
     if transferred:
-        cover = usable[reserve] if reserve not in out else 0
-        short += max(0, transferred - cover)
+        cover = usable[reserve] if reserve not in out else Fraction(0)
+        short += _deficit(cover, transferred)
     return short
 
 
+def _block_capacity(usable: Sequence[Fraction], out: set[int]) -> Fraction:
+    """Largest load that equal sharing over the active blocks carries."""
+    reserve = len(usable) - 1
+    limits = [usable[i] for i in range(reserve) if i not in out]
+    lost = reserve - len(limits)
+    if lost:
+        if reserve in out:
+            return Fraction(0)  # a lost block's share has nowhere to go
+        limits.append(usable[reserve] / lost)
+    return reserve * min(limits)
+
+
 def _remaining(kind: str, usable: Sequence[Fraction], out: set[int]) -> Fraction:
+    if kind == "block":
+        return _block_capacity(usable, out)
     live = [u for i, u in enumerate(usable) if i not in out]
     if kind == "2N":
         return min(live) if len(live) == 2 else (live[0] if live else 0)
@@ -181,16 +229,7 @@ def _remaining(kind: str, usable: Sequence[Fraction], out: set[int]) -> Fraction
 
 
 def _usable_capacity(kind: str, usable: Sequence[Fraction], out: set[int]) -> Fraction:
-    if kind == "parallel":
-        return sum(u for i, u in enumerate(usable) if i not in out)
-    if kind == "2N":
-        return _remaining(kind, usable, out)
-    reserve = len(usable) - 1
-    actives = [i for i in range(reserve) if i not in out]
-    total = sum(usable[i] for i in actives)
-    if reserve not in out and len(actives) < reserve:
-        total += usable[reserve]  # reserve stands in for one removed block
-    return total
+    return _remaining(kind, usable, out)
 
 
 def _path_loads(
@@ -244,7 +283,17 @@ def critical_power_capacity_screen(
     each path A and B (``"2N"``) or each block with the reserve block last
     (``"block_redundant"``) [kW]. ``derating_factors`` maps a name to a factor
     in (0, 1] (ambient, altitude, continuous load and so on), applied to every
-    path. Omission assumes a factor of 1. See the module docstring for limits.
+    path. Omission assumes a factor of 1. ``usable_kw`` is the load the
+    in-service units carry; ``installed_kw`` is the sum of their usable ratings.
+    See the module docstring for limits.
+
+    Accepted domain: ``design_it_load_kw`` a finite real > 0; ``topology`` one
+    of the labels in ``TOPOLOGIES``; ``path_ratings_kw`` a nonempty list or
+    tuple of finite reals > 0; ``derating_factors`` one real in (0, 1] or a
+    mapping of such reals; ``maintenance_mode`` a Python bool. Numbers are
+    checked with ``digitalmodel.common.validate``. Shortfalls, the declared
+    N+k check and the single points of failure allow the one float step of
+    roundoff that ``power_path_availability`` allows (see ``_carries_load``).
     """
     load = _finite("design_it_load_kw", design_it_load_kw)
     kind, k = _topology(topology)
@@ -324,7 +373,7 @@ def critical_power_capacity_screen(
     fault_tolerant = maintainable and kind in ("2N", "block")
     if kind == "parallel" and k:
         firm = sum(sorted(usable)[:-k])
-        if firm < load:
+        if not _carries_load(firm, load):
             warnings.append(
                 f"declared N+{k} fails: loss of the {k} largest modules leaves "
                 f"{float(load - firm):g} kW unserved"
@@ -343,6 +392,9 @@ def critical_power_capacity_screen(
         "derating_product": _output("derating_factors", factor),
         "usable_kw_per_path": [_output("path_ratings_kw", u) for u in usable],
         "usable_kw": _output("path_ratings_kw", _usable_capacity(kind, usable, out)),
+        "installed_kw": _output(
+            "path_ratings_kw", sum(u for i, u in enumerate(usable) if i not in out)
+        ),
         "path_load_kw": [_output("path_load_kw", pl) for pl in loads],
         "utilisation": _output("utilisation", util),
         "normal_shortfall_kw": _output("normal_shortfall_kw", normal_short),
@@ -371,6 +423,10 @@ def capacity_outage_table(
     unavailabilities (0 <= q <= 1). Rows ascend in capacity out (same units as
     the ratings), with the probability of exactly that outage and the cumulative
     probability of that outage or more.
+
+    Accepted domain: ``unit_ratings`` a nonempty list or tuple of finite reals
+    > 0; ``forced_outage_rates`` one real in [0, 1] per unit. Checked with
+    ``digitalmodel.common.validate``.
     """
     units = _units(unit_ratings, forced_outage_rates)
     return _rows(_outages(units))
@@ -384,9 +440,7 @@ def _units(unit_ratings, forced_outage_rates) -> list[tuple[Fraction, Fraction]]
     units = []
     for i, (rating, rate) in enumerate(zip(unit_ratings, forced_outage_rates)):
         c = _finite(f"unit_ratings[{i}]", rating)
-        q = _finite(f"forced_outage_rates[{i}]", rate, positive=False)
-        if q > 1:
-            raise ValueError(f"forced_outage_rates[{i}] must be in [0, 1]")
+        q = _finite(f"forced_outage_rates[{i}]", rate, positive=False, high=1)
         units.append((c, q))
     _output("unit_ratings", sum(c for c, _ in units))
     return units
@@ -455,12 +509,21 @@ def power_path_availability(
     ``meets_n_plus_k`` compares the serviceable count with N + k. Units with
     q = 1 are always out. Omit ``n_plus_k`` to skip the reserve check.
     An annual failure frequency is not a dimensionless forced outage probability.
+
+    Accepted domain: ``unit_ratings`` a nonempty list or tuple of finite reals
+    > 0; ``forced_outage_rates`` one real in [0, 1] per unit; ``load_kw`` a
+    finite real > 0; ``n_plus_k`` a Python or NumPy integer >= 0 (not a bool
+    or np.timedelta64), or omitted. Checked with ``digitalmodel.common.validate``.
     """
     load = _finite("load_kw", load_kw)
-    if n_plus_k is not _OMITTED and (
-        isinstance(n_plus_k, bool) or not isinstance(n_plus_k, Integral) or n_plus_k < 0
-    ):
-        raise ValueError("n_plus_k must be a whole number >= 0")
+    if n_plus_k is not _OMITTED:
+        # validate refuses np.timedelta64, which is a NumPy integer.
+        try:
+            validate.non_negative("n_plus_k", n_plus_k)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("n_plus_k must be a whole number >= 0") from exc
+        if not isinstance(n_plus_k, Integral):
+            raise ValueError("n_plus_k must be a whole number >= 0")
     units = _units(unit_ratings, forced_outage_rates)
     table = _outages(units)
     installed_cap = sum(c for c, _ in units)

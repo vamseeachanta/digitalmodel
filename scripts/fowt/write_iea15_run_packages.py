@@ -298,14 +298,16 @@ def main(argv: list[str]) -> int:
                                          encoding="utf-8", newline="\n")
         ModularModelGenerator(folder / "spec.yml").generate(folder / "model")
         needs_hydro = name in WAVE_CASES
+        generated = {"spec.yml", "run.md"}
         if needs_hydro and verified is not None:
             (folder / "hydro").mkdir()
             for file, content in verified.items():
                 destination = WAMIT_IMPORT if file == WAMIT_OUTPUT else file
                 (folder / "hydro" / destination).write_bytes(content)
+                generated.add(f"hydro/{destination}")
         (folder / "run.md").write_text(run_md(name, spec, eq, x, basis), encoding="utf-8",
                                        newline="\n")
-        record_case_folder(folder)
+        record_case_folder(folder, generated=generated)
         digest = hashlib.sha256((folder / "model" / "includes" / "20_generic_objects.yml")
                                 .read_bytes()).hexdigest()
         index.append({"case": name, "needs_wamit_import": needs_hydro,
@@ -317,7 +319,7 @@ def main(argv: list[str]) -> int:
                                      encoding="utf-8", newline="\n")
     ModularModelGenerator(folder / "spec.yml").generate(folder / "model")
     (folder / "run.md").write_text(text, encoding="utf-8", newline="\n")
-    record_case_folder(folder)
+    record_case_folder(folder, generated={"spec.yml", "run.md"})
     digest = hashlib.sha256((folder / "model" / "includes" / "20_generic_objects.yml")
                             .read_bytes()).hexdigest()
     index.append({"case": "LC0_flexible_statics", "needs_wamit_import": False,

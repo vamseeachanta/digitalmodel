@@ -69,8 +69,8 @@ def chain_chart():
         if "; " in choice:
             out.append(_text(x + w/2, top + 134, choice.split("; ")[1], "s", "middle"))
     y = 240
-    out.append(_text(15, y, "Current speed uses a mean of at least ten minutes (DNV-RP-C205 4.1.7.2, p45). "
-                     "The vertical current profile still affects the force over the immersed depth.", "s"))
+    out.append(_text(15, y, "Current here is a mean current: DNV-RP-C205 4.1.7.2 (p45) finds a 10 min or longer mean sufficient; "
+                     "dynamic response needs shorter means. The current profile acts over the immersed depth.", "s"))
     out.append(_text(15, y + 20, "Colour gives the kind of step: blue speed and pressure, sky blue height, green density, "
                      "orange coefficient, purple area, grey direction, vermillion force.", "s"))
     return _close(out)

@@ -1,0 +1,1 @@
+- Fix the notes of `summarise_unity_checks` and the pile FOS summaries, which could state a false inequality such as "UC 1 > 1" for a UC of 1.00004; inputs are now checked with `common.validate` and every refusal is a ValueError (#7511 after-merge read).

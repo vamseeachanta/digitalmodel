@@ -6,20 +6,27 @@ import math
 import os
 import tempfile
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
+    DesignLoads,
     PipeGeometry,
     PipeMaterial,
 )
+from digitalmodel.structural.analysis.wall_thickness_codes import ApiStd2rdStrategy
 from digitalmodel.structural.analysis.wall_thickness_mt_report import (
     API_RP_1111_CONDITIONS,
     _compute_capacity_limits,
     _find_limit_bisection,
     _trace_envelope,
+    _trace_envelope_method1,
+    _trace_envelope_method2,
     _von_mises_util_single,
+    end_thrust,
     generate_mt_report,
+    wall_tension,
 )
 
 
@@ -435,3 +442,205 @@ def test_cross_code_comparison(geometry, material):
         assert code.value in html
         assert "Executive Summary" in html
         assert "PASS" in html or "FAIL" in html
+
+
+@pytest.mark.parametrize("code", [DesignCode.API_RP_2RD, DesignCode.API_STD_2RD])
+def test_mt_rejects_consumed_wall(code, material):
+    # 20.000 mm nominal minus 20.000 mm lost leaves no pressure boundary.
+    with pytest.raises(ValueError, match="Remaining wall"):
+        generate_mt_report(PipeGeometry(0.5, 0.02, 0.02), material, 10e6, 0, code)
+
+
+@pytest.mark.parametrize("code", [None, "API-RP-1111", []])
+def test_mt_rejects_invalid_code(geometry, material, code):
+    with pytest.raises(ValueError, match="code"):
+        generate_mt_report(geometry, material, 0, 0, code)
+
+
+@pytest.mark.parametrize("field", ["geometry", "material", "fabrication_type"])
+def test_mt_rejects_missing_section_or_unparsed_route(geometry, material, field):
+    args = dict(geometry=geometry, material=material)
+    if field == "fabrication_type":
+        material.fabrication_type = "seamless"
+    else:
+        args[field] = None
+    with pytest.raises(ValueError, match=field):
+        generate_mt_report(**args, internal_pressure=10e6, external_pressure=0,
+                           code=DesignCode.API_STD_2RD)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("outer_diameter", True), ("outer_diameter", -1.0),
+    ("corrosion_allowance", False), ("fabrication_tolerance", False),
+    ("poissons_ratio", False), ("youngs_modulus", True),
+])
+def test_mt_rechecks_section_inputs(geometry, material, field, value):
+    setattr(geometry if hasattr(geometry, field) else material, field, value)
+    with pytest.raises((ValueError, TypeError), match=field):
+        generate_mt_report(geometry, material, 1e6, 0)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("D", -0.5), ("D", 0), ("d_i", 0.5), ("d_i", -0.48),
+    ("d_i", 0), ("d_i", True), ("d_i", None), ("D", ""),
+    ("internal_pressure", -1), ("external_pressure", float("nan")),
+    ("internal_pressure", True), ("external_pressure", []),
+    ("effective_tension", True), ("effective_tension", float("nan")),
+])
+def test_mt_rejects_bad_tension_conversion(field, value):
+    args = dict(D=0.5, d_i=0.48, internal_pressure=4e6, external_pressure=0)
+    args[field] = value
+    with pytest.raises((TypeError, ValueError), match=field):
+        (wall_tension if field == "effective_tension" else end_thrust)(**args)
+
+
+def test_mt_preserves_compression():
+    # -1 MN + 4 MPa x pi/4 x (0.48 m)^2 = -276177.053 N.
+    assert wall_tension(-1e6, 0.5, 0.48, 4e6, 0) == pytest.approx(-276177.053, abs=0.001)
+
+
+def test_mt_small_pipe_bending_limit():
+    # Zero hoop and axial stress give M = 0.72 x 450 MPa x Z.
+    D, d = 0.0267, 0.02096
+    area = math.pi * (D**2 - d**2) / 4
+    modulus = math.pi * (D**4 - d**4) / (32 * D)
+    limit = _find_limit_bisection(area, modulus, 0, 450e6, 0.72, 0, 0, "M")
+    assert limit == pytest.approx(375.5189145, abs=1e-5)
+    assert limit <= 324e6 * modulus
+    html = generate_mt_report(PipeGeometry(D, 0.00287), PipeMaterial("test", 450e6, 530e6), 0, 0)
+    assert "<td>0.3755</td>" in html
+
+
+def _std2rd_traces(monkeypatch, geometry, internal, external):
+    from plotly.graph_objects import Figure
+
+    traces = {}
+
+    def capture(fig, **kwargs):
+        traces.update((trace.name, trace) for trace in fig.data)
+        return ""
+
+    monkeypatch.setattr(Figure, "to_html", capture)
+    generate_mt_report(geometry, PipeMaterial("test", 450e6, 530e6),
+                       internal, external, DesignCode.API_STD_2RD)
+    return traces
+
+
+SLS_M2 = "SLS (Operating) — Method 2 (Cosine)"
+SLS_M1 = "SLS (Operating) — Method 1 (Linear)"
+
+
+@pytest.mark.parametrize("pressure", [10e6, 30e6])
+def test_mt_method2_domain(monkeypatch, pressure):
+    traces = _std2rd_traces(monkeypatch, PipeGeometry(0.5, 0.02), pressure, 0)
+    # p_b = 0.45(450 + 530) ln(500/460) = 36.77129 MPa.
+    if pressure == 30e6:  # 30 > 0.8 x 36.77129 MPa
+        assert SLS_M2 not in traces
+        return
+    # Effective-tension zeros: +/- sqrt(0.8^2 - (10/p_b)^2) x A x SMYS
+    # = +/- 10210.762 kN. Closed-end thrust 10 MPa x pi/4 x 0.46^2 = 1661.903 kN
+    # moves them to -8548.859 and +11872.664 kN of wall tension.
+    for name in (SLS_M2, SLS_M1):
+        trace = traces[name]
+        assert (min(trace.x), max(trace.x)) == pytest.approx((-8548.85908, 11872.66410))
+    trace = traces[SLS_M2]
+    assert max(trace.y) == pytest.approx(1560.08945)  # factor x 450e6 x 0.48^2 x 0.02 / 1000
+    assert trace.x[trace.y.index(max(trace.y))] == pytest.approx(1661.90251)
+    assert trace.y[0] == pytest.approx(0, abs=1e-9)
+
+
+def test_mt_method2_uses_collapse_for_external_pressure(monkeypatch):
+    # p_el = 2 x 207 GPa x 0.04^3 / 0.91 = 29.1165 MPa, p_y = 36 MPa,
+    # p_c = p_el p_y / sqrt(p_el^2 + p_y^2) = 22.638746 MPa.
+    # T_e limit = sqrt(0.8^2 - (13/22.638746)^2) x 13571.680 = 7559.464 kN.
+    # Thrust = -13 MPa x pi/4 x 0.5^2 = -2552.544 kN.
+    traces = _std2rd_traces(monkeypatch, PipeGeometry(0.5, 0.02), 0, 13e6)
+    trace = traces[SLS_M2]
+    assert (min(trace.x), max(trace.x)) == pytest.approx((-10112.00836, 5006.92029))
+
+
+def test_mt_method2_uses_corroded_wall_for_pressure(monkeypatch):
+    # 16 mm remaining: p_b = 0.45 x 980 x ln(500/468) = 29.167653 MPa,
+    # SLS limit 0.8 x 29.167653 = 23.334 MPa < 24 MPa, so no SLS curve.
+    # ALS limit 1.0 x 29.167653 MPa still admits a curve.
+    traces = _std2rd_traces(monkeypatch, PipeGeometry(0.5, 0.02, 0.004), 24e6, 0)
+    assert SLS_M2 not in traces
+    assert "ALS (Accidental) — Method 2 (Cosine)" in traces
+
+
+@pytest.mark.parametrize("field,value", [
+    ("p_capacity", 0.0), ("p_capacity", float("nan")), ("p_capacity", True),
+    ("thrust", float("nan")), ("thrust", None), ("thrust", np.timedelta64(1, "s")),
+    ("n_points", True), ("n_points", 2.5), ("n_points", 0),
+    ("p_net", float("nan")), ("p_net", 1j), ("t", 0.25), ("f_d", np.bool_(True)),
+])
+def test_mt_method2_rejects_bad_inputs(field, value):
+    args = dict(D=0.5, t=0.02, A=0.03, smys=450e6, smts=530e6, f_d=0.8,
+                p_net=1e6, T_neg=-1e7, T_pos=1e7, M_p=2e6, T_y=1.3e7,
+                n_points=np.int32(10), p_capacity=3e7, thrust=0.0)
+    args[field] = value
+    with pytest.raises((TypeError, ValueError), match=field if field != "t" else "t must"):
+        _trace_envelope_method2(**args)
+
+
+def test_mt_method2_accepts_numpy_integers():
+    T, M = _trace_envelope_method2(np.float32(0.5), 0.02, 0.03, np.int64(450_000_000),
+                                   530e6, 0.8, np.int32(0), -1e7, 1e7, 2e6, 1.3e7,
+                                   n_points=np.int32(4), thrust=np.int32(5))
+    assert len(T) == 5 and T[2] == pytest.approx(5.0)
+
+
+def test_mt_envelope_table_moment_at_shown_tension():
+    D, d = 0.0267, 0.02096
+    area = math.pi * (D**2 - d**2) / 4
+    modulus = math.pi * (D**4 - d**4) / (32 * D)
+    html = generate_mt_report(PipeGeometry(D, 0.00287), PipeMaterial("test", 450e6, 530e6), 0, 0)
+    # The row computed at 67.680937 kN is shown as 67.68 kN; its moment is
+    # Z x (324 MPa - 67680 N / A) = 0.01044 kN.m, not 0.01043 at 67.680937 kN.
+    shown = modulus * (324e6 - 67680 / area) / 1e3
+    assert f"{shown:.4g}" == "0.01044"
+    assert "<tr><td>67.68</td><td>0.01044</td>" in html
+    assert "<td>68</td>" not in html
+
+
+def test_mt_fractional_pressure_labels(material):
+    html = generate_mt_report(PipeGeometry(0.5, 0.02), material, 400_000, 0)
+    for label in ("0.4", "0.6 (+50%)", "0.8 (+100%)"):
+        assert f'<td rowspan="4">{label}</td>' in html
+        assert f"P_i = {label.split()[0]} MPa" in html
+
+
+def test_mt_method2_exact_limit_point_at_thrust():
+    # p_net = f_d x p_cap gives margin 0: the only point is T_e = 0, T_w = thrust.
+    T, M = _trace_envelope_method2(0.5, 0.02, 0.03, 450e6, 530e6, 0.8, 24e6,
+                                   -1e7, 1e7, 2e6, 1.3e7, p_capacity=30e6,
+                                   thrust=np.int32(4_888_824))
+    assert (T, M) == ([4_888_824.0], [0.0])
+
+
+def test_mt_exact_pressure_limit_point_at_thrust(monkeypatch):
+    # p_b = 0.45 x 980 MPa x ln(500/460) = 36.771290 MPa; p_i = 0.8 p_b.
+    # Thrust = p_i x pi/4 x 0.46^2 = 29.417032 MPa x 0.166190 m^2 = 4888.824 kN.
+    p_b = 0.45 * (450e6 + 530e6) * math.log(0.5 / 0.46)
+    p_i = 0.8 * p_b
+    thrust = p_i * math.pi / 4 * 0.46**2 / 1e3
+    assert thrust == pytest.approx(4888.824, abs=1e-3)
+    traces = _std2rd_traces(monkeypatch, PipeGeometry(0.5, 0.02), p_i, 0)
+    for name in (SLS_M1, SLS_M2):
+        # The chart mirrors the lone point (M and -M), so it appears twice.
+        assert list(traces[name].x) == [pytest.approx(thrust)] * 2
+        assert [abs(m) for m in traces[name].y] == [0.0, 0.0]
+
+
+@pytest.mark.parametrize("field,value", [
+    ("T_neg", True), ("T_pos", float("nan")), ("T_neg", None),
+    ("thrust", np.timedelta64(1, "s")), ("n_points", 0), ("n_points", 2.5),
+    ("n_points", np.bool_(True)), ("f_d", float("nan")),
+])
+def test_mt_method1_rejects_bad_inputs(geometry, material, field, value):
+    args = dict(f_d=0.8, T_neg=-1e7, T_pos=1e7, n_points=np.int32(10), thrust=0.0)
+    args[field] = value
+    strategy = ApiStd2rdStrategy()
+    with pytest.raises((TypeError, ValueError), match=field):
+        _trace_envelope_method1(strategy, geometry, material,
+                                DesignLoads(internal_pressure=1e6), **args)

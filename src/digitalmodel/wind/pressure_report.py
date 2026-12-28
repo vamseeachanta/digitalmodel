@@ -278,7 +278,7 @@ def gust_why(study):
         f"For slow surge, compare spectral density near the vessel's natural period. "
         f"The NPD to API ratio (alpha 0.025) is {s[120.0]/b[0.025][k120][1]:.2f} at 120 s "
         f"and {s[600.0]/b[0.025][k600][1]:.2f} at 600 s. With the API upper bound "
-        f"(alpha 0.01, API RP 2SK B.1, p59), the ratio at 600 s is {s[600.0]/b[0.01][k600][1]:.2f}.")
+        f"(alpha 0.01; attributed to API RP 2SK B.1, p59, assumed pending verification), the ratio at 600 s is {s[600.0]/b[0.01][k600][1]:.2f}.")
 
 
 def figures():

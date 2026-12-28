@@ -121,6 +121,11 @@ class SubseaFieldCatalog:
                 "SubseaFieldCatalog requires at least one field. "
                 "Check that the JSON data file is not empty."
             )
+        for field in fields:
+            if not math.isfinite(field.water_depth_m):
+                raise ValueError("water_depth_m must be finite")
+            if not math.isfinite(field.capacity_bopd):
+                raise ValueError("capacity_bopd must be finite")
         self._fields: list[GoMField] = list(fields)
 
     # ------------------------------------------------------------------
@@ -276,6 +281,10 @@ class SubseaFieldCatalog:
         >>> catalog.query(water_depth_min_m=1500, water_depth_max_m=2500)
         >>> catalog.query(host_type="Semi")
         """
+        for name, bound in (("water_depth_min_m", water_depth_min_m),
+                            ("water_depth_max_m", water_depth_max_m)):
+            if bound is not None and not math.isfinite(bound):
+                raise ValueError(f"{name} must be finite")
         if (
             water_depth_min_m is not None
             and water_depth_max_m is not None

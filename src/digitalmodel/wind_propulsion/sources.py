@@ -53,6 +53,8 @@ REFERENCES: dict[str, Source] = {
         CIRC_896,
         "para 2.3.1 (formula, q defined by the 1/2 cumulative-probability rule)",
         "confirmed",
+        "An IMO tie rule is not established. For equal forces the assumed module order "
+        "is ascending wind speed, angle, probability and drive power.",
     ),
     "eta_d_default_0p7": Source(CIRC_896, "para 2.3.1.4", "confirmed"),
     "knot_factor_0p5144": Source(CIRC_896, "para 2.3.1.2", "confirmed"),
@@ -99,7 +101,7 @@ REFERENCES: dict[str, Source] = {
         "para 2.4.3.1.2 (Annex page 14) states the bin centre for closed bins only",
         "to verify",
         "25.5 m/s for the >=25 m/s bin is the module's own choice; every printed entry of that "
-        "row is 0.0000 (Appendix 2, Table 1, Annex page 23), so it changes no matrix result",
+        "row is 0.0000 (Appendix 2, Table 1, Annex page 23), so power is unchanged but q can vary",
     ),
     "ittc_wind_assisted_power_prediction": Source(
         "ITTC Specialist Committee on Wind Assisted and Wind Powered Ships "

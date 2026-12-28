@@ -19,9 +19,12 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from collections.abc import Set
 from dataclasses import InitVar, dataclass, field
+from decimal import Decimal
 from enum import Enum
 from fractions import Fraction
+from numbers import Real
 from pathlib import Path
 from types import MappingProxyType
 from typing import Iterable, Mapping
@@ -106,7 +109,7 @@ def _text(value: str, name: str) -> str:
 
 
 def _positive(value: float, name: str) -> float:
-    if isinstance(value, bool):
+    if isinstance(value, bool) or not isinstance(value, (Real, Decimal, str)):
         raise ValueError(f"{name} must be a finite positive number")
     try:
         number = float(value)
@@ -361,6 +364,9 @@ def check_panels(
     waterline_note="",
 ) -> tuple[Check, Check]:
     """G4.4b/c; shortest wavelength requires an independent dispersion basis."""
+    for values in (aspect_ratios, at_waterline):
+        if isinstance(values, (Mapping, Set, str, bytes, bytearray, memoryview)):
+            raise ValueError("panel ratios and waterline flags must be ordered values")
     ratios, flags = list(aspect_ratios), list(at_waterline)
     if (
         not ratios
