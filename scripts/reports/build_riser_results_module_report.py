@@ -140,7 +140,7 @@ def refusals(strength):
         return {"refused": False, "message": ""}
 
     cases = {
-        "utilisation at 20 m raised from 0.5 to 0.4 without the stress": lambda d: d["von_mises_utilisation"].__setitem__(2, 0.4),
+        "utilisation at 20 m lowered from 0.5 to 0.4 without the stress": lambda d: d["von_mises_utilisation"].__setitem__(2, 0.4),
         "peak moved to the 10 m station": lambda d: d["max_utilisation"].__setitem__("arc_length_m", 10.0),
         "allowable set to zero": lambda d: d["utilisation_method"].__setitem__("allowable_MPa", 0),
         "touchdown placed between stations (15 m)": lambda d: d["touchdown"].__setitem__("arc_length_m", 15.0),
@@ -262,7 +262,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Strength: the governing equivalent stress at each station is the larger of the static value and the dynamic maximum. Utilisation u = σ<sub>eq</sub> / σ<sub>a</sub> with σ<sub>a</sub> = C<sub>f</sub> × (2/3) × SMYS, the legacy WSD form labelled in the repository strategy for API RP 2RD [S, B]. The peak station is labelled hang-off at 0 m, touchdown inside the swept touchdown range, and span otherwise. Units are converted by SI prefix (kPa × 0.001 = MPa) [S].</p>
 <p>Fatigue: each touchdown and hang-off history at each fibre is rainflow counted with <code>structural/rainflow_cycles</code> into a range histogram. Annual damage D = Σ n<sub>i</sub> (SCF × S<sub>i</sub>)<sup>m</sup> / a × (8760 × 3600 / T) × p, with a = 2 × 10⁶ × 80<sup>m</sup>, m = 3, T the recorded duration and p the annual occurrence. The governing damage is the largest station damage; its reciprocal is reported as a benchmark life, not a service life [S, F].</p>
-<p><code>validate_document</code> checks envelope ordering, each stress-to-allowable ratio, the peak value and station, the named FAT80 slope and intercept, each hot spot’s annual cycle count and damage from its histogram, and reciprocal life [S]. It matches the FAT80 name regardless of case, surrounding whitespace or repeated spaces between words, including on export retries. For touchdown it checks station membership and utilisation at that station. The dynamic station must lie within the recorded touchdown bounds. Both bounds are 20 m here, where utilisation is 180 / 360 = 0.500000. Reporting 30 m with zero utilisation fails validation [T].</p>
+<p><code>validate_document</code> checks envelope ordering, each stress-to-allowable ratio, the peak value and station, the named FAT80 slope and intercept, each hot spot’s annual cycle count and damage from its histogram, and reciprocal life [S]. The exporter’s citation or a FAT80 identifier in the name triggers the benchmark check, including on export retries. The identifier ignores case and allows spaces or punctuation between FAT and 80. A different curve needs its own name and source. For touchdown it checks station membership and utilisation at that station. The dynamic station must lie within the recorded touchdown bounds. Both bounds are 20 m here, where utilisation is 180 / 360 = 0.500000. Reporting 30 m with zero utilisation fails validation [T].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public module-level names of the package; <code>__all__</code> exports <code>read_document</code> and <code>validate_document</code>.</p>
 <h2 id="s5">5. Worked example</h2>

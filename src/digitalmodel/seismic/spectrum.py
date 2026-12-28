@@ -190,8 +190,8 @@ def housner_spectrum_intensity(
     """Housner spectrum intensity SI (m) of one record (module docstring).
 
     Bisect each initial period interval at least twice. Require the frequency
-    spacing to resolve the estimated resonance width before accepting a local
-    area change of at most 0.1%. The record must have at least two samples
+    spacing to resolve the estimated resonance width and the sum of absolute
+    area changes to be at most 0.1% of SI. Records need at least two samples
     and a time step of at most 0.01 s (T/10 at 0.1 s).
 
     Args:
@@ -218,7 +218,8 @@ def housner_spectrum_intensity(
     duration = time[-1] - time[0]
     left, right = HOUSNER_PERIODS_S[:-1], HOUSNER_PERIODS_S[1:]
     low, high = values[:-1], values[1:]
-    total = 0.0
+    accepted_area = accepted_change = 0.0
+    tolerance = 0.001
     for depth in range(12):
         mid = (left + right) / 2
         centre = psv(mid)
@@ -230,10 +231,16 @@ def housner_spectrum_intensity(
         # half has the larger frequency gap, both absolute and relative.
         gap_hz = 1 / left - 1 / mid
         unresolved = (gap_hz * duration > 0.25) & (gap_hz * mid > damping / 4)
-        refine = (depth == 0) | unresolved | (np.abs(fine - coarse) > 0.001 * fine)
-        total += float(np.sum(fine[~refine]))
-        if not np.any(refine):
-            return total
+        change = np.abs(fine - coarse)
+        # Keep the error estimates of completed intervals in the same budget.
+        # A large relative change in a tiny interval need not spoil the integral.
+        if depth > 0 and not unresolved.any():
+            total = accepted_area + float(fine.sum())
+            if accepted_change + change.sum() <= tolerance * total:
+                return total
+        refine = (depth == 0) | unresolved | (change > tolerance * fine)
+        accepted_area += float(fine[~refine].sum())
+        accepted_change += float(change[~refine].sum())
         left, right = np.r_[left[refine], mid[refine]], np.r_[mid[refine], right[refine]]
         low, high = np.r_[low[refine], centre[refine]], np.r_[centre[refine], high[refine]]
     raise ValueError("Housner spectrum intensity did not converge")

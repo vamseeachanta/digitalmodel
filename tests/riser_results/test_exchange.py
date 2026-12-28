@@ -479,7 +479,10 @@ def test_fatigue_validator_independent_arithmetic(case, settings, snapshot, run)
     _, fatigue = build_documents(snapshot, case, settings, run)
     fatigue.update(duration_s=7200, annual_hours_basis=1000)
     fatigue["sea_state"]["occurrence"] = 0.2
-    fatigue["sn_curve"].update(name="Synthetic curve", m=2, log_a=8, thickness_correction=2)
+    fatigue["sn_curve"].update(
+        name="Synthetic curve", source="Independent arithmetic fixture",
+        m=2, log_a=8, thickness_correction=2,
+    )
     # 1000*3600/7200*0.2 = 100 repetitions/year; stress factor = 1.5*2.
     # D = 100*(0.5*60^2 + 2*120^2)/1e8 = 0.0306, cycles = 250.
     for hot in fatigue["hot_spots"]:
@@ -498,7 +501,7 @@ def test_fatigue_validator_independent_arithmetic(case, settings, snapshot, run)
         validate_document(fatigue, "fatigue")
 
 
-@pytest.mark.parametrize("kind", ["strength", "fatigue"])
+@pytest.mark.parametrize("kind", ["strength", "fatigue", "renamed-curve"])
 def test_retry_rejects_inconsistent_arithmetic_without_reading(
         tmp_path, case, settings, snapshot, kind):
     sim, inp, out = tmp_path / "synthetic.sim", tmp_path / "synthetic.dat", tmp_path / "results"
@@ -518,6 +521,13 @@ def test_retry_rejects_inconsistent_arithmetic_without_reading(
     if kind == "strength":
         doc["von_mises_stress_MPa"][2] = 720
         doc["envelopes"]["von_mises_stress_MPa"]["max"][2] = 720
+    elif kind == "renamed-curve":
+        # Only the original citation identifies the benchmark on this retry.
+        doc["sn_curve"].update(name="Screening curve", log_a=math.log10(2 * 2_000_000 * 80**3))
+        for hot in doc["hot_spots"]:
+            hot["damage_per_year"] /= 2
+        doc["damage_per_year"] /= 2
+        doc["life_years"] *= 2
     else:
         doc["hot_spots"][0]["range_histogram"][0]["stress_range_MPa"] = 400
     path.write_text(json.dumps(doc))

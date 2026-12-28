@@ -26,12 +26,11 @@ from typing import Any, Protocol
 from digitalmodel.structural.rainflow_cycles import count_cycles
 
 from .schema import (
-    FAT80_INTERCEPT, FAT80_NAME, FAT80_SLOPE, Document, number, read_document,
+    FAT80_INTERCEPT, FAT80_NAME, FAT80_SLOPE, SN_SOURCE, Document, number, read_document,
     text, validate_document, vector,
 )
 
 METHOD_SOURCE = "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py:ApiRp2rdStrategy"
-SN_SOURCE = "https://strathprints.strath.ac.uk/52862/ section 3.2.1 / Figure 16"
 FACTOR_SOURCE = "docs/domains/risers/results-exchange/basis-v1.md#strength-screening-inputs"
 FACTORS = {
     "length": {"m": 1.0, "mm": 0.001},

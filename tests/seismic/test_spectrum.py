@@ -1,6 +1,6 @@
 """Elastic response spectrum and intensity measures (#1182), closed-form checks.
 
-All records are synthetic harmonic or impulse signals in SI units; the
+All records are synthetic signals in SI units; the
 expected values use analytical checks or independent numerical refinement.
 """
 
@@ -169,6 +169,17 @@ def test_housner_resonance_missed_by_quarter_points():
     ag = np.sin(2 * np.pi * 9.098 * t)
     si = housner_spectrum_intensity(t, ag, damping_ratio=0.005)
     assert si == pytest.approx(0.059781668, rel=0.001)
+
+
+@pytest.mark.parametrize("damping, expected_m", [(0.0, 0.669098), (0.002, 0.619291)])
+def test_housner_lightly_damped_noise(damping, expected_m):
+    # Independent Newmark displacement recurrence, trapezoids every 0.000125 s.
+    t = np.arange(8001) * 0.005
+    ag = np.random.default_rng(2).standard_normal(t.size) * np.exp(
+        -((t - 40 / 3) / 10) ** 2
+    )
+    si = housner_spectrum_intensity(t, ag, damping_ratio=damping)
+    assert si == pytest.approx(expected_m, rel=0.001)
 
 
 def test_undamped_velocity_pulse_gives_two_point_four_times_dv():

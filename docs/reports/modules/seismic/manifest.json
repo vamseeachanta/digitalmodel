@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "9a564e30eb15bdfd9f98154a945490357c5905a922462ca009fc2797e2547253",
     "changes.json": "c93ed56e9ac4bdadda45544f84acf1e9126030728f4e3bc2bc2a9518418dacd6",
-    "index.html": "bb3f07e8af9125b3912d5f91b04f7564f84a27e863bcf947602ac7fae232b15e",
+    "index.html": "0ed69876ae53316750efda433cd11dd18fc5a4477bb805441184c7dbd3771f27",
     "results.json": "29d3bf03185a805162c80fdad4fcd063c0db852fa63657b28339c0a0ed51abf9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,17 +10,17 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_seismic_module_report.py": "103e0c237895538f55ff14c82bd192eab7fd0d2284e3b374f5f34d0689615bcf",
+    "scripts/reports/build_seismic_module_report.py": "0a0feea123cebca14972468574ec054c81e3723b79c329ced7e90f2782256c8f",
     "src/digitalmodel/common/validate.py": "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62",
     "src/digitalmodel/seismic/__init__.py": "2ebeb390b04dc3fca2c1e7100f572830243dff489908e22318221123c07a1e22",
     "src/digitalmodel/seismic/design_spectra.py": "230b1c923c92655aca3c1981bf7e83f80ce6f8102892f916f99ee6baf45b7d4b",
     "src/digitalmodel/seismic/sdof.py": "8346c9c8605a9c9667eb247a3763737bbffcf9991e055f75e751d136cfb89ccb",
-    "src/digitalmodel/seismic/spectrum.py": "7e5eee315e0de96b4011f99c8f789931125ae97a3113ce883d25e6d22c82ee78",
+    "src/digitalmodel/seismic/spectrum.py": "1e8484fa4824f09f0a08096bc483170b7ca34a753a954c21043b049d3b8937f0",
     "tests/reporting/test_seismic_module_report.py": "5f6e3981aca54b881296c6fef2c3ba5c7d2464d98ff9bf05dec9e030930b5bd2",
     "tests/seismic/test_design_spectra.py": "2ba28a8d235b20ac15f1e968d6b9a026467940edc67ba421da9b8f5fe1c13719",
     "tests/seismic/test_ec8_spectrum.py": "3c722dceab2b7dd4ad2d80fc27ac27651872151ea9a67e852c2e64525bddb0f9",
     "tests/seismic/test_review_findings_7124.py": "59ae8e4c0becd6ed213a9137cb49cbb2c59d7d12862f5359a04cca6c485ce36c",
     "tests/seismic/test_sdof.py": "8dfa44b4cbc7cfdcbb6251c2904fa64890ec29fef8f2a7114362e151b6004d4a",
-    "tests/seismic/test_spectrum.py": "2caa61d8225fde64b1a1e59a6d7e08518a8a19dbfae41d788e85f08d15d2988d"
+    "tests/seismic/test_spectrum.py": "9f7780b4c7b4db81ac9575860fecb459e5acab579c67d684062ede0021faff3e"
   }
 }

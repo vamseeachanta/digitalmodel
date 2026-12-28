@@ -548,7 +548,7 @@
   ],
   "refusals": [
     {
-      "check": "utilisation at 20 m raised from 0.5 to 0.4 without the stress",
+      "check": "utilisation at 20 m lowered from 0.5 to 0.4 without the stress",
       "message": "utilisation: inconsistent equivalent stress / allowable",
       "refused": true
     },

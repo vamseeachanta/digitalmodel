@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "a23a41b69e65f8724581bdc7bacb8878df329293e2deea81d555f61402bbca05",
     "changes.json": "a366f025834d94f170c47dc4239fd42d4ffbde3189423950410d79b88b603862",
-    "index.html": "025463ce87749959ad0b2d069b30ddf85f2c3b0b3301a02156f939576b24cd7a",
-    "results.json": "71bb35e619cd84f2722d1e8dc48f2af189d9e2df5bdd1843846cf7c32db5282f"
+    "index.html": "5d725b61aa3763c64ba3c6474158bdcd7edfd521ea837862716b5860668b942b",
+    "results.json": "7942ad693ed760c4915588caa134262b1c583666c7f71289027089828c641165"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
@@ -12,15 +12,15 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/domains/risers/results-exchange/README.md": "ec2a469e39a744b817818459ac18c4a629fc2944d702b8a78fbc8e371e73cbdf",
     "docs/domains/risers/results-exchange/basis-v1.md": "ea631910e280cf16719a6475f73659a1ec28375aeb8460f37aca27f0ba8ab968",
-    "scripts/reports/build_riser_results_module_report.py": "c92272fa96ceaee4ead7ed930010bd4d48e5325605aca46eccd1b6393c35e042",
+    "scripts/reports/build_riser_results_module_report.py": "e6d67bca39184a0d3e116fa5d1ce08843f4f23d0f127a10002d5985ec5c9ac53",
     "src/digitalmodel/common/validate.py": "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62",
     "src/digitalmodel/riser_results/__init__.py": "81a38d940b34f1a75089fa0edb84677705ce9e4c6e48043618316204fe114344",
     "src/digitalmodel/riser_results/__main__.py": "2fab5a3b8eaff6015c647e20d7551da5cad671ae2cff8f5c23680ada8b368467",
-    "src/digitalmodel/riser_results/exporter.py": "36f5b89d1328055c0c33ef1e9c22da70a18b03c6ca99cf67074048b2d7fbe3e2",
+    "src/digitalmodel/riser_results/exporter.py": "072531627019df1fb348947e0d4a9f35b1b705d095e36bd3ffb6dc3ae7db7e94",
     "src/digitalmodel/riser_results/native.py": "2b006721f2f3af997e9f49e51277864316ae2137bfe39fcb9996420def6fb958",
-    "src/digitalmodel/riser_results/schema.py": "8f9dc1528a20a9cf3e0a803ff888d876b1ea7c11dd063c9a530d90a6e3c698b3",
+    "src/digitalmodel/riser_results/schema.py": "8cfa7d1178f8fd1659d0bcaf3c0e5bed63c61d67204e1a43c5032eb8c2c2a447",
     "src/digitalmodel/structural/rainflow_cycles.py": "c3b0443cac3a388bfdd9a31871356abfb1fbd131f8d01f3a70bc009172a0d9de",
-    "tests/reporting/test_riser_results_module_report.py": "3d40e5b6e243e910cbabaa511a100b962a7420d3786334ce9a81b10bd383e2ce",
-    "tests/riser_results/test_exchange.py": "e7645924ed7d0b65ce4d91772044c56e843533cd56335b1b1956e0770d2a7b4e"
+    "tests/reporting/test_riser_results_module_report.py": "ff910853f120fb7257d2c90d018294821ba9ed8bffb2e39983189e991e68f672",
+    "tests/riser_results/test_exchange.py": "890789b4b6736a0e0b392f793ef6647d768e568df9045268a12521903ce0bbe7"
   }
 }

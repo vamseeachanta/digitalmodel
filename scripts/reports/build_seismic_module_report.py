@@ -57,7 +57,7 @@ INVENTORY = {
     "elastic_response_spectrum": ("Time [s]; acceleration [m/s²]; periods [s]; damping ratio [-].", "ResponseSpectrum; refuses dt above T/10."),
     "IntensityMeasures": ("-", "PGA [m/s²], Arias intensity [m/s], CAV [m/s], D5-95 [s]."),
     "intensity_measures": ("Time [s]; acceleration [m/s²]; gravity [m/s²].", "IntensityMeasures from the unfiltered record."),
-    "housner_spectrum_intensity": ("Time [s]; acceleration [m/s²]; damping ratio [-].", "Housner SI [m], PSV integrated over 0.1 s to 2.5 s. Bisect each initial interval at least twice. Limit the larger frequency gap to one quarter of the greater of inverse record duration and damping ratio times midpoint frequency. Also require the local area to change by at most 0.1%. These sampling rules are numerical assumptions. Refuse if still unconverged after 12 bisections per path."),
+    "housner_spectrum_intensity": ("Time [s]; acceleration [m/s²]; damping ratio [-].", "Housner SI [m], PSV integrated over 0.1 s to 2.5 s. Bisect each initial interval at least twice. Limit the larger frequency gap to one quarter of the greater of inverse record duration and damping ratio times midpoint frequency. Refine intervals with large local changes. Require the sum of absolute area changes across all intervals to be at most 0.1% of the total area. These sampling rules are numerical assumptions. Refuse if still unconverged after 12 bisections per path."),
     "DesignSpectrum": ("-", "Period [s], Sa [g], T0, TS, TL [s]."),
     "asce7_design_spectrum": ("Periods [s]; SDS [g]; SD1 [g]; TL [s].", "ASCE 7 two-period design spectrum."),
     "Ec8Spectrum": ("-", "Period [s], Se [g], S, TB, TC, TD [s], eta."),
