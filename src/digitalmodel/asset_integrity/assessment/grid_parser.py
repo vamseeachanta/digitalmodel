@@ -344,6 +344,9 @@ class GridParser:
                 f"Expected a 2-D array; got ndim={array.ndim}.  "
                 "Reshape the array before calling from_numpy()."
             )
+        # pandas raises TypeError for a unitless datetime64 or timedelta64 NaT.
+        if array.dtype.kind in "mM":
+            raise ValueError(f"Thickness grid readings must be real numbers, got {array.dtype}")
         df = pd.DataFrame(array)
         df.attrs[AXIAL_COORDINATES_ATTR] = GENERATED_COORDINATES
         return GridParser.from_dataframe(

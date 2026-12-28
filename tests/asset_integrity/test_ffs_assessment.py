@@ -1162,6 +1162,13 @@ class TestInspectionInputBoundaries:
         with pytest.raises(ValueError, match="readings"):
             GridParser.from_numpy(np.array([[0.30, "0.5\x00"]], dtype=object))
 
+    @pytest.mark.parametrize("nat", [np.datetime64("NaT"), np.timedelta64("NaT")])
+    def test_unitless_numpy_nat_is_an_invalid_reading(self, nat):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        with pytest.raises(ValueError, match="readings"):
+            GridParser.from_numpy(np.array([[nat]]))
+
     def test_csv_reading_cannot_hide_units_after_nul(self):
         from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
 

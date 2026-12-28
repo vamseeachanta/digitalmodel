@@ -855,7 +855,7 @@
     "src/digitalmodel/asset_integrity/assessment/ffs_coordinator.py": "621d0c8d768fa819b23c17bb2d1c48ff1c0324495c66951bedf7e321c57a498e",
     "src/digitalmodel/asset_integrity/assessment/ffs_decision.py": "229492ee99e551dcf19950ba5cd962d251db6975d3ee4d6b97c4d7c47a532cdd",
     "src/digitalmodel/asset_integrity/assessment/ffs_router.py": "e6360e343447f1f9fba7e104b85415ca4fbfa99862e393ca1a9f6f28def6f0b3",
-    "src/digitalmodel/asset_integrity/assessment/grid_parser.py": "fea9a9729d6d1b02827da4137aeb0ea196fd3d70893bf3ac5c429f565c25b68c",
+    "src/digitalmodel/asset_integrity/assessment/grid_parser.py": "c78f72b2b8b4b255e02405d564f886d6c0cc4285d8709e4e194760e943d848c0",
     "src/digitalmodel/asset_integrity/assessment/level1_screener.py": "1382ec7a13e6013b28180ee1db480859d769398aa9c967d3ad688370ac461664",
     "src/digitalmodel/asset_integrity/assessment/level2_engine.py": "5a27dbda55daa55f82dd3ff2d5f743c1524229ec8996488c1e3906fbd44311ad",
     "src/digitalmodel/asset_integrity/assessment/measurement_sufficiency.py": "21463960413efddf68df97479852bf1ce2587d2073d18cc21b51b65dcdd00bf0",
