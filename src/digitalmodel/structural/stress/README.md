@@ -163,6 +163,18 @@ Main class for pipe stress analysis under combined loading.
 #### StressStrainAnalyzer
 Main class for stress-strain curve analysis and material modeling.
 
+`StressStrainCurve` requires two equal-length, one-dimensional arrays of finite
+real numbers with at least two paired readings. Strain must increase strictly.
+Stress can level off or fall after the elastic segment.
+
+`get_elastic_modulus()` assumes the first two readings are elastic. It uses
+their stress difference divided by their strain difference. A zero, negative
+or nonfinite slope raises `ValueError`. In that case `compare_models()` returns
+an `error` for each fit and omits the predicted curves. It never skips ahead
+to a later segment. Review the initial readings for seating effects before
+using the estimate. [ASTM E111-17(2025)e1 §1.2](https://store.astm.org/e0111-17r25e01.html)
+excludes initial tangent and secant modulus determinations from its scope.
+
 **Methods:**
 - `generate_curve(model, strain_range, **parameters)` - Generate stress-strain curve
 - `fit_ramberg_osgood(experimental_data)` - Fit Ramberg-Osgood parameters
@@ -263,3 +275,8 @@ When contributing to this module:
 2. Timoshenko, S.P. and Goodier, J.N., "Theory of Elasticity"
 3. Hill, R., "The Mathematical Theory of Plasticity"
 4. Ramberg, W. and Osgood, W.R., "Description of Stress-Strain Curves by Three Parameters"
+
+## Continual improvement
+
+Compare first-segment estimates with independently measured elastic moduli on
+reference coupons with documented seating and measurement uncertainty.

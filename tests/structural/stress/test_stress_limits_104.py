@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.stress import stress_strain as ss
@@ -51,6 +52,55 @@ def test_proof_stress():
     fit = ss.StressStrainAnalyzer().fit_ramberg_osgood(CURVE)
     assert fit["elastic_modulus"] == pytest.approx(200000)
     assert fit["yield_strength"] == pytest.approx(400 / (1 - 10000 / 200000))
+
+
+@pytest.mark.parametrize("first_stress", [0, 1])
+def test_invalid_initial_modulus_stops_model_comparison(first_stress):
+    # The later 200 GPa response cannot establish the first segment's slope.
+    curve = ss.StressStrainCurve(
+        [0, .00001, .0005, .001, .0015, .002],
+        [first_stress, 0, 100, 200, 300, 400],
+    )
+    results = ss.StressStrainAnalyzer().compare_models(curve)
+    for model in ("linear_elastic", "bilinear", "ramberg_osgood"):
+        assert set(results[model]) == {"error"}
+        assert "elastic modulus" in results[model]["error"]
+    with pytest.raises(ValueError, match="elastic modulus"):
+        curve.get_elastic_modulus()
+
+
+def test_initial_modulus_rejects_overflow():
+    curve = ss.StressStrainCurve([0, 1e-310], [0, 1])
+    with pytest.raises(ValueError, match="elastic modulus"):
+        curve.get_elastic_modulus()
+
+
+def test_initial_modulus_promotes_int32_before_subtraction():
+    # A 4 GPa rise over 0.02 strain gives 200 GPa, even with a later plateau.
+    stresses = np.array([-2_000_000_000, 2_000_000_000, 2_000_000_000], dtype=np.int32)
+    curve = ss.StressStrainCurve([-.01, .01, .02], stresses)
+    assert curve.get_elastic_modulus() == pytest.approx(200e9)
+
+
+@pytest.mark.parametrize("column", ["strains", "stresses"])
+@pytest.mark.parametrize("bad", [
+    [0, True, 2], [0, np.bool_(True), 2], [0, 1, math.nan], [0, 1, None],
+    [0, 1, np.timedelta64(2, "s")], [0, 1, np.datetime64("2026-01-01")],
+    [0, 1, 2 + 0j], [0, 1, "bad"], [0, 1, "2"], [math.nan] * 3,
+    np.ma.array([0, 1, 2], mask=[False, False, True]), np.array([[0], [1], [2]]),
+])
+def test_coupon_rejects_invalid_samples(column, bad):
+    data = dict(strains=[0, 1, 2], stresses=[0, 100, 200])
+    data[column] = bad
+    with pytest.raises(ValueError, match=column):
+        ss.StressStrainCurve(**data)
+
+
+def test_initial_modulus_rechecks_edited_curve():
+    curve = ss.StressStrainCurve([0, .001, .002], [0, 200, 400])
+    curve.stresses[-1] = math.nan
+    with pytest.raises(ValueError, match="stresses"):
+        curve.get_elastic_modulus()
 
 
 def test_missing_optimizer(monkeypatch):

@@ -14,7 +14,7 @@ from abc import ABC, abstractmethod
 from enum import Enum
 import logging
 
-from digitalmodel.common.validate import finite, non_negative, positive
+from digitalmodel.common.validate import finite, finite_values, non_negative, positive
 
 logger = logging.getLogger(__name__)
 
@@ -101,16 +101,17 @@ class StressStrainCurve:
         self.validate()
 
     def validate(self) -> None:
-        """Validate stress-strain curve data"""
-        if len(self.strains) != len(self.stresses):
+        """Require at least two finite real pairs in strictly increasing strain order."""
+        strains = finite_values("strains", self.strains)
+        stresses = finite_values("stresses", self.stresses)
+        if strains.ndim != 1 or stresses.ndim != 1:
+            raise ValueError("strains and stresses must be one-dimensional")
+        if len(strains) != len(stresses):
             raise ValueError("Strain and stress arrays must have same length")
-        if len(self.strains) < 2:
+        if len(strains) < 2:
             raise ValueError("Curve must have at least 2 points")
-
-        # Check for monotonic strain increase
-        for i in range(1, len(self.strains)):
-            if self.strains[i] <= self.strains[i-1]:
-                raise ValueError("Strains must be monotonically increasing")
+        if (strains[1:] <= strains[:-1]).any():
+            raise ValueError("Strains must be monotonically increasing")
 
     def add_point(self, strain: float, stress: float) -> None:
         """Add a point to the curve"""
@@ -141,12 +142,16 @@ class StressStrainCurve:
             return float(np.interp(strain, self.strains, self.stresses))
 
     def get_elastic_modulus(self) -> float:
-        """Calculate elastic modulus from initial slope"""
-        if len(self.strains) < 2:
-            raise ValueError("Need at least 2 points to calculate modulus")
+        """Return the finite, positive first-segment slope in the stress units.
 
-        # Use only the initial segment. Later points may already be plastic.
-        return (self.stresses[1] - self.stresses[0]) / (self.strains[1] - self.strains[0])
+        Require a valid curve and assume the first two readings are elastic.
+        Later readings may already be plastic and cannot replace this segment.
+        """
+        self.validate()  # Samples are mutable after construction.
+        # Convert before subtracting to avoid fixed-width integer overflow.
+        strain0, strain1 = map(float, self.strains[:2])
+        stress0, stress1 = map(float, self.stresses[:2])
+        return positive("initial elastic modulus", (stress1 - stress0) / (strain1 - strain0))
 
 
 class StressStrainModel(ABC):
