@@ -4,7 +4,7 @@ A typed ``mooring`` section names the vessel its fairleads connect to, but the
 mooring schema has no place to define that vessel.  These tests check that a
 ``generic`` section may carry the host objects next to ``mooring``, that the
 example specification generates and passes post-validation, and that the
-emitted includes match the committed golden.  No OrcaFlex licence is used.
+emitted includes match the committed golden. Only the solver test needs a licence.
 """
 
 from __future__ import annotations
@@ -50,6 +50,29 @@ def test_mooring_with_generic_host_is_accepted(example):
     spec = ProjectInputSpec(**example)
     assert spec.is_mooring() and spec.is_generic()
     assert [v.name for v in spec.generic.vessels] == ["FPSO"]
+
+
+@pytest.mark.solver
+@pytest.mark.parametrize("spread", ["load_offset_spread", "mooring_spread_catenary"])
+def test_native_spread_load_and_statics(spread, tmp_path):
+    """Load both generated masters and require a solved tension at each End B."""
+    source = EXAMPLE.parents[1] / spread / "spec.yml"
+    ModularModelGenerator(source).generate(tmp_path)
+    include = tmp_path / "includes/20_generic_objects.yml"
+    objects = yaml.safe_load(include.read_text(encoding="utf-8"))
+    names = [line["Name"] for line in objects["Lines"]]
+    assert names == ["Leg1", "Leg2", "Leg3", "Leg4"]
+
+    api = pytest.importorskip("OrcFxAPI")
+    model = api.Model()
+    model.LoadData(str(tmp_path / "master.yml"))
+    chain = model["chain_76mm_R4"]
+    assert chain.MassPerUnitLength == pytest.approx(0.1149424)
+    assert chain.OD == pytest.approx(0.1368)
+    model.CalculateStatics()
+    for name in names:
+        tension = model[name].StaticResult("Effective Tension", api.oeEndB)
+        assert math.isfinite(tension) and tension > 0, (name, tension)
 
 
 def test_host_merge_preserves_omitted_and_explicit_null_fields(example, tmp_path):
