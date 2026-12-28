@@ -13,6 +13,7 @@ from digitalmodel.data_systems.data_scraping import cli, process_all_fender_pdfs
 from digitalmodel.data_systems.data_scraping.scrapers.dynamic_scraper import DynamicScraper
 from digitalmodel.data_systems.data_scraping.scrapers.fender_scraper import FenderScraper
 from digitalmodel.data_systems.data_scraping.scrapers.fpso_scraper import FPSOScraper
+from digitalmodel.data_systems.data_scraping.scrapers.measurements import number
 from digitalmodel.data_systems.data_scraping.scrapers.pdf_extractor import PDFExtractor
 from digitalmodel.data_systems.data_scraping.scrapers.pipelay_scraper import PipelayVesselScraper
 from digitalmodel.data_systems.data_scraping.validators.validate_ocimf_data import OCIMFValidator
@@ -35,6 +36,21 @@ def test_decimal_comma(scraper):
     assert scraper.parse_capacity("SWL: 12,5 t") == {"working_load_t": 12.5}
     assert scraper.parse_weight("1,5 tonnes") == 1500
     assert scraper.parse_weight("1,500 kg") == 1500
+
+
+def test_leading_zero_is_never_a_thousands_group(scraper, tmp_path):
+    assert FPSOScraper(output_dir=tmp_path).parse_dimension("0,750 m") == 0.75
+    assert scraper.parse_weight("0,750 t") == 750
+    assert scraper.extract_tables(HTML.replace("12,5", "0,750"))[0].iat[0, 0] == 0.75
+    assert number("0,750", decimal_comma=False) is None
+
+
+def test_measurement_requires_a_complete_numeric_token():
+    for invalid in (
+        None, True, np.bool_(False), np.nan, np.ma.masked, np.timedelta64(1, "s"),
+        np.datetime64("2025-01-01"), 1 + 2j, "1,23,4", "0,750.0", "1\n250", "1,250 000", "9" * 400,
+    ):
+        assert number(invalid) is None
 
 
 def test_shared_dimension_unit(scraper):
@@ -263,6 +279,15 @@ def pdf_batch(tmp_path, monkeypatch):
     pdf.open.return_value.__enter__.return_value.pages = [page]
     monkeypatch.setitem(sys.modules, "pdfplumber", pdf)
     return page, target
+
+
+def test_pdf_decimal_comma_weights_survive_publication(pdf_batch):
+    page, target = pdf_batch
+    page.extract_tables.return_value = [
+        [["Model", "Weight"], ["A", "0,750"], ["B", "1,5"], ["C", "+0,500"], ["D", "00,750"]]
+    ]
+    batch.main()
+    assert pd.read_csv(target).weight_kg.tolist() == [0.75, 1.5, 0.5, 0.75]
 
 
 @pytest.mark.parametrize("second", ["Force", "Reaction (kN)"])

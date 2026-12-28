@@ -17,7 +17,12 @@ from .measurements import NUMBER, number
 
 
 def parse_imo(value: object) -> str | None:
-    """Return seven checksum-valid digits from an integral ID or optional IMO-prefixed text."""
+    """Accept a seven-digit integral scalar or digits with an optional IMO prefix.
+
+    The check digit is assumed to be the weighted sum of the first six
+    digits modulo 10, with weights 7 through 2 from left to right.
+    Return None for invalid input. Registry assignment is unverified.
+    """
     if isinstance(value, str):
         match = re.fullmatch(r"(?:IMO\s*)?([1-9][0-9]{6})", value.strip(), re.I)
         if not match:
