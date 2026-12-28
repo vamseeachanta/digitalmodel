@@ -861,17 +861,23 @@ class RiserVessel(BaseModel):
 
     @field_validator("orientation", mode="before")
     @classmethod
-    def validate_heading_only(cls, v) -> list[float]:
-        """Three finite real angles in degrees with zero roll and pitch (#3986)."""
-        v = _v.finite_values("orientation", v)
-        if v.shape != (3,):
+    def validate_vector3(cls, v) -> list[float]:
+        """Require exactly three finite real angles in degrees before coercion."""
+        angles = _v.finite_values("orientation", v)
+        if angles.shape != (3,):
             raise ValueError("orientation must have 3 components")
+        return angles.tolist()
+
+    @field_validator("orientation")
+    @classmethod
+    def validate_heading_only(cls, v: list[float]) -> list[float]:
+        """The builder emits only the heading; refuse roll and pitch (#3986)."""
         if v[0] or v[1]:
             raise ValueError(
                 f"orientation {v}: roll and pitch are not emitted by the riser "
                 "vessel builder (only the heading, orientation[2]); set them to 0"
             )
-        return v.tolist()
+        return v
 
 
 class RiserLine(BaseModel):
