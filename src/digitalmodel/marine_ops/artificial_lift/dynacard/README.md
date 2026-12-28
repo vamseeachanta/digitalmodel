@@ -93,10 +93,11 @@ strokes and dividing by 9,702 cubic inches per barrel gives 107.10 and
 The motor model and prime mover type are text. Empty strings mean
 unspecified. For electric motors, an explicit NEMA design B or D takes
 precedence over descriptive text and frame numbers, including when the
-frame appears before the design. A design declaration without a supported
-letter raises a validation error. An electric motor with no designation
-defaults to B. The cyclic factor sizes the motor. Average energy uses
-the unfactored power.
+frame appears before the design. Descriptions such as `NEMA D oilfield
+design` retain the stated letter. A lone `NEMA Design`, an incomplete
+`Design Letter` or a code such as `Design D300` raises a validation error.
+An electric motor with no designation defaults to B. The cyclic factor
+sizes the motor. Average energy uses the unfactored power.
 
 ## Reproduce the canonical generator comparison
 
@@ -266,9 +267,16 @@ field parity record. It takes uniformly timed, paired finite positions
 and loads. When both final measurements repeat the first pair, the solver
 omits that pair from the time grid and smoothing filter, then closes
 the output card. A distinct last measurement stays in the calculation.
-The synthetic harmonic regression checks that the same cycle gives
-the same compression verdict with either representation. Smoothing can
-still change the minimum load.
+The solver selects upstroke damping where centered surface travel is
+positive and downstroke damping elsewhere. The Savitzky–Golay filter
+wraps around the cycle. It skips windows longer than a quarter cycle
+because a wide window can erase short load peaks. This cutoff is a
+sampling assumption. Smoothing can still change the minimum load.
+
+For the synthetic 24-sample harmonic card, the default 21-sample window
+exceeds the six-sample limit. Every starting point gives a minimum of
+−580.47 lbf and triggers the compression warning, with or without closure.
+The independent undamped harmonic calculation gives −582.74 lbf.
 
 ```python
 workflow = DynacardWorkflow(ctx, solver_method="finite_difference")

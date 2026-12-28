@@ -857,8 +857,35 @@ def test_nema_design_letter_precedes_fallback(motor, letter, factor):
     assert result.prime_mover_horsepower == round(factor * 10 / (0.85 * 0.90), 3)
 
 
+@pytest.mark.parametrize(
+    "model,letter,factor",
+    [
+        ("NEMA D high slip, oilfield design", "D", 1.375),
+        ("NEMA D design", "D", 1.375),
+        ("NEMA D - severe duty design", "D", 1.375),
+        ("NEMA B energy efficient design", "B", 1.897),
+        ("Premium efficiency design", "B", 1.897),
+        ("NEMA D design for continuous duty", "D", 1.375),
+    ],
+)
+def test_motor_design_in_vendor_prose(motor, model, letter, factor):
+    from digitalmodel.marine_ops.artificial_lift.dynacard.power_consumption import (
+        calculate_power_consumption,
+    )
+
+    motor.ctx.motor.model = model
+    if "NEMA" not in model:
+        motor.ctx.motor.prime_mover_type = "electric"
+    result = calculate_power_consumption(motor.ctx)
+    assert result.nema_code == f"NEMA {letter}"
+    assert result.prime_mover_horsepower == round(factor * 10 / (0.85 * 0.90), 3)
+
+
 def test_invalid_motor_design_is_not_a_default(motor):
     for invalid in (
+        "NEMA Design",
+        "NEMA Design C",
+        "NEMA frame 286T, Design Letter:",
         "NEMA Design Letter: D300",
         "NEMA Design Letter:",
         None,
@@ -895,6 +922,7 @@ def test_fd_cycle_closure_preserves_compression(fd):
     workflow = DynacardWorkflow(fd.ctx, solver_method="finite_difference")
     original = workflow.run_full_analysis()
     assert original.buckling_detected
+    assert min(original.downhole_card.load) == pytest.approx(min(reference), rel=0.01)
     fd.ctx.surface_card = CardData(
         position=np.append(position, position[0]), load=np.append(load, load[0])
     )
@@ -906,6 +934,28 @@ def test_fd_cycle_closure_preserves_compression(fd):
         np.testing.assert_array_equal(getattr(closed.downhole_card, field), samples + samples[:1])
     fd.savgol_window = np.int32(0)
     assert min(fd.solve().downhole_card.load) == pytest.approx(min(reference), rel=0.01)
+
+
+@pytest.mark.parametrize("samples,window,damping", [
+    (24, 21, None),  # Default window would erase the third harmonic.
+    (96, 21, None),  # A short window still crosses the cycle boundary.
+    (24, 0, (0.1, 0.2)),  # Stroke direction must also be periodic.
+])
+def test_fd_compression_at_every_start(fd, samples, window, damping):
+    theta = 2 * np.pi * np.arange(samples) / samples
+    position = 60 * (1 - np.cos(theta))
+    load = 9000 + 1800 * np.sin(theta) + 1300 * np.sin(3 * theta)
+    fd.savgol_window = np.int32(window)
+    fd.fluid_damping = damping
+    for start in range(samples):
+        for closed in (False, True):
+            indices = (start + np.arange(samples + closed)) % samples
+            fd.ctx.surface_card = CardData(position=position[indices], load=load[indices])
+            loads = fd.solve().downhole_card.load
+            assert fd.detect_buckling(), (start, closed, min(loads))
+            if start == 0 and not closed:
+                baseline = np.asarray(loads)
+            np.testing.assert_allclose(loads, baseline[indices], atol=1e-7)
 
 
 INVALID_FD_VALUES = (

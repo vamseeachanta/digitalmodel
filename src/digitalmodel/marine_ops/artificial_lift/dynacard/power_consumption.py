@@ -273,7 +273,9 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
 
     def _get_nema_code(self) -> str:
         """
-        Read a text model, with an optional NEMA design declaration of B or D.
+        Read vendor text with an optional B or D design declaration.
+        Empty text means unspecified. Reject incomplete NEMA declarations
+        and unsupported design letters, including frame numbers like D300.
 
         NEMA B motors are general purpose.
         NEMA D motors are high-slip for pumping applications.
@@ -293,14 +295,14 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
 
         # Keep the design letter separate from frame numbers such as D300.
         model = re.sub(r"[\W_]+", " ", motor.model.upper()).strip()
-        # A frame or standard number can separate NEMA from the design.
+        # A separated design can follow the frame. Ignore "design" in prose.
         design = re.search(
-            r"\b(?:NEMA)?DESIGN(?: LETTER)?(?: |$|(?=[BD]\b))(\w*)", model
+            r"\b(?:NEMA)?DESIGN(?: LETTER)?(?: |(?=[BD]\b))([A-Z]\d*)\b", model
         )
-        if design:
-            if design[1] not in ("B", "D"):
-                raise ValidationError("Expected NEMA design B or D", field="motor.model")
+        if design and design[1] in ("B", "D"):
             return f"NEMA {design[1]}"
+        if design or re.search(r"\b(?:NEMA ?DESIGN$|(?:NEMA)?DESIGN LETTER\b)", model):
+            raise ValidationError("Expected NEMA design B or D", field="motor.model")
         match = re.search(r"\bNEMA ?(?:(?:TYPE|CLASS) ?)?([BD])\b", model)
         return f"NEMA {match[1]}" if match else "NEMA B"
 

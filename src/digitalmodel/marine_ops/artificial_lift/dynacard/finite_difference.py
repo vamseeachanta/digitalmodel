@@ -46,12 +46,14 @@ class FiniteDifferenceSolver:
     def solve(self) -> AnalysisResults:
         """Solve one uniformly sampled cycle, preserving optional closure.
 
-        Require at least three paired finite real position and load samples,
-        positive SPM, rod lengths, diameters, moduli, densities and dry
-        line weights. Fluid density, section damping and the optional pair
-        of damping rates must be nonnegative. Use at least two nodes.
+        Require at least three paired finite real position and load samples
+        excluding closure. Require positive SPM, rod lengths, diameters, moduli,
+        densities and dry line weights. Fluid density, section damping and the
+        optional pair of damping rates must be nonnegative. Use at least two
+        nodes, specified as an integer.
         Window and polynomial order are nonnegative integers. A zero window
         disables smoothing, otherwise the order must be below the window.
+        Skip windows longer than a quarter cycle to preserve short cards.
         """
         self.results = AnalysisResults()
         card = self.ctx.surface_card
@@ -121,12 +123,12 @@ class FiniteDifferenceSolver:
         else:
             c_up = c_down = 0.0
 
-        # Find upstroke/downstroke transition
-        up_dn_idx = int(np.mean(np.where(u_surf == np.min(u_surf))[0]))
+        # Select the stroke from centered surface travel across the cycle seam.
+        rising = np.roll(u_surf, -1) > np.roll(u_surf, 1)
+        damping = np.where(rising, c_up, c_down)
 
         # March through space from x=1 to x=Nx-1
         # Periodic neighbours preserve acceleration at phase zero.
-        damping = np.where(np.arange(Nt) < up_dn_idx, c_up, c_down)
         for i in range(1, Nx - 1):
             ea_plus = (stiffness[i + 1] + stiffness[i]) / 2
             ea_minus = (stiffness[i - 1] + stiffness[i]) / 2
@@ -145,8 +147,8 @@ class FiniteDifferenceSolver:
         # Recover force with the same interface stiffness as the march.
         F_dh = (stiffness[-1] + stiffness[-2]) / (2 * dx) * (u[-1] - u[-2])
 
-        if 0 < window < Nt:
-            F_dh = savgol_filter(F_dh, int(window), int(order))
+        if 0 < window <= Nt // 4:
+            F_dh = savgol_filter(F_dh, int(window), int(order), mode="wrap")
         if closed:
             U_dh = np.append(U_dh, U_dh[0])
             F_dh = np.append(F_dh, F_dh[0])
