@@ -41,6 +41,8 @@ class InputReference:
             raise ValueError("interval requires two ordered test endpoints")
 
     def assess(self, value):
+        if value is None and self.interval:
+            return True, "input not supplied, interval assessment not established"
         inside = (self.values[0] <= value <= self.values[1] if self.interval
                   else value in self.values)
         label = "catalogue sizes" if self.catalogue else "tested inputs"
@@ -91,7 +93,8 @@ _REFERENCES = {
                                    for k, v in {"outside_diameter_mm": (508.0,), "wall_thickness_mm": (8.0, 12.7),
                                                 "effective_length_m": (15.0, 30.0), "yield_strength_mpa": (345.0,),
                                                 "youngs_modulus_mpa": (210_000.0,), "axial_force_kn": (2500.0,),
-                                                "ec3_load_factor": (1.35, 1.5), "ec3_buckling_curve": ("a", "c"),
+                                                "ec3_load_factor": (1.35, 1.5), "ec3_buckling_curve": ("auto", "a", "c"),
+                                                "manufacturing_route": ("hot_finished", "cold_formed"),
                                                 "ec3_gamma_m1": (1.0, 1.1)}.items()},
     "berthing_energy": {k: InputReference(v, "tests/code_sensitivity/test_berthing_energy_codes.py")
                         for k, v in {"displacement_t": (50_000.0,), "lbp_m": (175.0,), "beam_m": (30.0,),
@@ -382,7 +385,7 @@ def _side_table(rows):
     return head + ''.join(body) + '</tbody></table>'
 
 
-def _capacity_section(result, chosen, rows, preparation, detail=None):
+def _capacity_section(result, chosen, rows, preparation, detail, solved):
     unit = result["unit"]
     side = [("Kind", "Basis", f"Value ({unit})", "Verdict", "Ratio to chosen", "Status / evidence")]
     side += [("Code in digitalmodel", r["code"], _num(r["value"]), r["verdict"], _num(r["ratio_to_chosen"]),
@@ -423,7 +426,7 @@ def _capacity_section(result, chosen, rows, preparation, detail=None):
     if preparation:
         out.append(f'<p>FE input prepared for this case: {_esc(preparation.filename)} '
                    f'(SHA-256 {_esc(preparation.sha256)}), written by {_esc(preparation.tool)}. '
-                   + ('It is in the appendix and was solved for the values above.</p>' if detail else
+                   + ('It is in the appendix and was solved for the matching rows above.</p>' if solved else
                       'It is in the appendix. It has not been solved.</p>'))
     out.append('</section>')
     return out
@@ -489,7 +492,9 @@ def render_report(result: Mapping[str, Any], *, references=None, fea=None, revis
               '<div class="signoff"><h2>Sign-off</h2>',
               _table(("Prepared", "Checked", "Approved", "Date"), [("", "", "", "")]),
               '</div></section>']
-    capacity = _capacity_section(result, chosen, rows, preparation, fea_detail)
+    solved = preparation is not None and any(
+        r.kind == FEA and r.established and r.deck_sha256 == preparation.sha256 for r in rows)
+    capacity = _capacity_section(result, chosen, rows, preparation, fea_detail, solved)
     if improvements:
         capacity += ['<section class="improve"><h1>Continual improvement</h1>',
                      '<p>Long-term items for the method, the tools and the template; none changes '
@@ -520,7 +525,7 @@ def render_report(result: Mapping[str, Any], *, references=None, fea=None, revis
     appendix += ['<h2>Exclusions</h2>', _table(("Code", "Reason"),
                  [(r["code"], r["reason"]) for r in result["not_comparable"]])]
     if preparation:
-        appendix += [f'<h2>{"FE input (solved)" if fea_detail else "Prepared FE input (not solved)"}</h2>',
+        appendix += [f'<h2>{"FE input (solved)" if solved else "Prepared FE input (not solved)"}</h2>',
                      f'<p>{_esc(preparation.filename)}, SHA-256 {_esc(preparation.sha256)}, '
                      f'from {_esc(preparation.tool)}.</p>',
                      '<ul>' + ''.join(f'<li>{_esc(a)}</li>' for a in preparation.assumptions) + '</ul>',

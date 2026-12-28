@@ -3,7 +3,8 @@
 """Welch and Reese (1972) stiff clay above the water table, static p-y (#7317).
 
 Comparator: the equations of FHWA-SA-91-048 (COM624P manual, August 1993,
-public domain) pp. 324-326 (Eqs. 3.8-3.10) and pp. 336-338 (Eq. 3.27, step 5),
+via ROSA P, reproduction subject to approval per p. 2)
+pp. 324-326 (Eqs. 3.8-3.10) and pp. 336-338 (Eq. 3.27, step 5),
 evaluated by hand here with ``math`` only. The soil and pile values are
 assumed examples, not site data.
 """
