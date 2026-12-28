@@ -585,3 +585,20 @@ def test_reconstructed_axis_types(two_identical_results, field):
         axis[0] = value
         with pytest.raises((TypeError, ValueError), match="frequency|heading"):
             type(b).from_dict(raw)
+
+
+@pytest.mark.parametrize("position", range(4))
+def test_diagnostic_requires_real_arrays(position):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_evidence import matrix_diagnostic
+
+    axis = np.linspace(1.0, 1.32, 5)
+    values = np.broadcast_to(np.arange(5, dtype=np.int32)[:, None, None], (5, 6, 6))
+    args = [values, values, axis, axis]
+    assert matrix_diagnostic(*args)["comparison_status"] == "DIAGNOSTIC"
+    original = args[position]
+    for bad in (True, np.bool_(False), np.timedelta64(1, "s"), np.datetime64("2025-01-01"),
+                1 + 0j, "bad", None, np.nan, np.ma.masked):
+        array = np.ma.array(original, copy=True) if bad is np.ma.masked else original.astype(object)
+        array[(0,) * array.ndim] = bad
+        args[position] = array
+        assert matrix_diagnostic(*args)["comparison_status"] == "REFUSED"
