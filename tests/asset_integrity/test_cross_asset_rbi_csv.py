@@ -127,12 +127,15 @@ def test_same_extra_column_twice_after_strip_refused():
         load_asset_register(_csv(["BR-1,bridge,4,D,1,2,50,a,b"], HEADER + ",owner, owner"))
 
 
-def test_trailing_comma_on_rows_keeps_columns_aligned():
-    # On main the first column became the index: "asset 'bridge' ... got 'D'".
-    df = load_asset_register(_csv([r + "," for r in ROWS]))
+def test_trailing_comma_on_every_row_requires_a_matching_header():
+    rows = [r + "," for r in ROWS]
+    with pytest.raises(ValueError, match="more fields than the header"):
+        load_asset_register(_csv(rows))
+    df = load_asset_register(_csv(rows, HEADER + ",owner"))
     assert list(df["asset_id"]) == ["BR-1", "PL-1", "VS-1", "WT-1"]
     assert df["condition_rating"].tolist() == [4.0, 7.0, 6.0, 3.0]
     assert df["est_cost"].tolist() == [50.0, 30.0, 10.0, 80.0]
+    assert df["owner"].tolist() == [""] * len(rows)
 
 
 def test_non_empty_field_past_header_refused_not_dropped():
@@ -239,13 +242,30 @@ def test_leading_empty_lines_skipped(lead):
     assert reg["est_cost"].tolist() == [50.0]
 
 
-# Second-reader round 4, point 1: a record one field wider than the header,
-# the surplus field empty or quoted empty, lost that field and passed.
+# An unquoted decimal comma can turn a missing cost into a funded cost of 1.
 @pytest.mark.parametrize("extra", [",", ',""', ",x"])
-def test_over_wide_record_refused(extra):
-    rows = [ROWS[0], "VS-1,vessel,3,E,1,5,1" + extra]
-    with pytest.raises(ValueError, match="Expected 7 fields in line 3, saw 8"):
+@pytest.mark.parametrize("position", ["only", "first", "later"])
+def test_over_wide_record_refused(extra, position):
+    bad = "B,pipe,3,E,1,5,1" + extra
+    good = "A,pipe,7,E,1,5,10"
+    rows = {"only": [bad], "first": [bad, good], "later": [good, bad]}[position]
+    line = 3 if position == "later" else 2
+    with pytest.raises(ValueError, match=f"Expected 7 fields in line {line}, saw 8"):
         load_asset_register(_csv(rows))
+
+
+def test_width_counts_csv_fields_across_quoted_commas_and_newlines():
+    row = 'A,"pipe, north\n\nsection",7,E,1,5,10'
+    text = "\t \r\n" + HEADER + "\r\n" + row + "\r\n"
+    with pytest.raises(ValueError, match="more fields than the header"):
+        load_asset_register(io.StringIO(text + 'B,pipe,3,E,1,5,1,""\r\n'))
+    df = load_asset_register(io.StringIO(text))
+    assert df.loc[0, "asset_class"] == "pipe, north\n\nsection"
+
+
+def test_malformed_quoted_field_refused():
+    with pytest.raises(ValueError, match="invalid CSV"):
+        load_asset_register(_csv(['A,"pipe"x,7,E,1,5,10']))
 
 
 @pytest.mark.parametrize("text", ["7\x00bad", "7\x00", "\x00"])

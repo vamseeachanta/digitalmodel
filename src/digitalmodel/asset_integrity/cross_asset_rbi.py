@@ -24,17 +24,19 @@ embedded, so the defaults (no edges) leave every result unchanged.
 
 from __future__ import annotations
 
+import csv
 import io
 import math
 import os
 import re
-import warnings
 from decimal import Decimal
 from fractions import Fraction
 from typing import IO, Optional, Sequence, Union
 
 import numpy as np
 import pandas as pd
+
+from digitalmodel.common.validate import finite
 
 from .rbi_screening import (
     RBIParameters,
@@ -185,53 +187,30 @@ def adjusted_pof_category(
     return min(5, max(1, cat))
 
 
-# read_csv's name for the Nth exact repeat of a header name X: "X.N".
+# Preserve the ban on ambiguous pairs of header names such as X and X.1.
 _MANGLED = re.compile(r"(.+)\.(\d+)", re.DOTALL)
 
 
-def _parse_number(asset: str, column: str, text: str) -> float:
-    try:
-        value = float(text)
-    except ValueError:
-        value = math.nan
-    if not math.isfinite(value):
-        raise ValueError(
-            f"asset {asset!r}: {column} must be a finite number, got {text!r}"
-        )
-    return value
-
-
 def load_asset_register(
-    source: Union[str, os.PathLike, IO[str]],
+    source: Union[str, os.PathLike, IO[str], IO[bytes]],
 ) -> pd.DataFrame:
-    """Read an asset register CSV for :func:`prioritize_backlog`.
+    """Read a UTF-8 CSV path or a stream returning text or UTF-8 bytes.
 
-    ``source`` is a path or an open text file. The header must hold
-    :data:`REQUIRED_COLUMNS` (any order; extra columns kept as text). Header
-    names and cells are stripped of surrounding spaces; header names that are
-    equal after the strip are refused, exact repeats included. pandas renames
-    an exact repeat ``X`` to ``X.1``, so a header holding both ``X`` and
-    ``X.N`` (N a whole number) is refused as a duplicate, even when ``X.N``
-    was written in the file. Every cell is read as text, so ``asset_id``
-    "007" keeps its zeros.
+    The header must include :data:`REQUIRED_COLUMNS` in any order. Strip
+    surrounding whitespace from names and cells, keeping extra columns and
+    IDs such as "007" as text. Reject duplicate names and ambiguous pairs
+    such as "X" and "X.1".
 
-    ``source`` is read whole as UTF-8 text. Empty lines and lines of only
-    spaces or tabs are skipped, leading ones included; any other record is kept, so one holding only a quoted
-    empty or blank field (``""``) is refused as a blank ``asset_id``. CSV
-    line numbers in messages count the header as line 1 and do not count
-    skipped empty lines. A NUL character anywhere is refused (pandas would
-    cut the field at it and keep the rest).
+    Skip empty lines and lines containing only spaces or tabs. Quoted blanks
+    are data. Reject NUL characters and any record wider than the header,
+    including an empty trailing field. Record numbers count the header as
+    one and omit skipped lines. NUL errors identify the physical line.
 
-    Refused with ValueError naming the asset: a blank or duplicate
-    ``asset_id``; a :data:`NUMERIC_COLUMNS` cell that is blank, not a number,
-    NaN or infinite (``float`` syntax, so "1,5" and "True" are refused); a
-    ``consequence_class`` other than A-E (any case) or 1-5. Digit classes are
-    returned as int, letters upper-case. Range checks (rating 0-9, costs and
-    intervals) stay in :func:`prioritize_backlog`. The
-    :data:`OPTIONAL_NUMERIC_COLUMNS`, when present, are parsed the same way.
-    A missing column, a row
-    with more fields than the header, or an empty register is refused; a source that is not a path or file raises
-    TypeError.
+    Require at least one asset, unique nonblank IDs, a consequence class
+    A-E (case insensitive) or 1-5, and finite float syntax in required and
+    present optional numeric columns. Return letter classes in uppercase
+    and digit classes as integers. Range checks stay in
+    :func:`prioritize_backlog`.
     """
     if not isinstance(source, (str, os.PathLike)) and not hasattr(source, "read"):
         raise TypeError(
@@ -246,32 +225,41 @@ def load_asset_register(
         text = text.decode("utf-8")
     if not isinstance(text, str):
         raise TypeError(f"source.read() must return text, got {type(text).__name__}")
-    # The C parser cuts a field at a NUL ("7\x00bad" reads as "7"). It is
-    # kept (not the Python parser) because it refuses a record with more
-    # fields than the header ("Expected 7 fields in line 3, saw 8"), even
-    # when the surplus field is empty, which the Python parser drops.
     if "\x00" in text:
         line = text.count("\n", 0, text.index("\x00")) + 1
         raise ValueError(f"asset register has a NUL character on line {line}")
-    # index_col=False: a row longer than the header must not shift columns
-    # (pandas would take the first column as the index). pandas then drops the
-    # extra fields with only a ParserWarning, so refuse instead of losing data.
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", pd.errors.ParserWarning)
-        try:
-            raw = pd.read_csv(
-                io.StringIO(text), dtype=str, keep_default_na=False, index_col=False
-            )
-        except pd.errors.ParserWarning as exc:
-            raise ValueError(
-                "asset register has a row with more fields than the header"
-            ) from exc
-    raw.columns = [str(c).strip() for c in raw.columns]
-    # "asset_id" and "asset_id " are distinct to read_csv but equal after the
-    # strip; to_dict would keep only the last and hide the first's cells.
-    # An exact repeat is renamed by read_csv before the strip ("est_cost" ->
-    # "est_cost.1"), and its cells would skip every check; refuse it too.
-    names = list(raw.columns)
+
+    # Parse once. pandas can discard an empty surplus field on the first
+    # record without warning, so check every width before building the frame.
+    text = text.removeprefix("\ufeff")
+    stream = io.StringIO(text, newline="")
+    reader = csv.reader(stream, strict=True)
+    names: list[str] = []
+    rows: list[list[str]] = []
+    start = 0
+    try:
+        for row in reader:
+            # Inspect the original record to distinguish spaces from quoted
+            # spaces without splitting a multiline quoted field.
+            end = stream.tell()
+            blank = len(row) <= 1 and not text[start:end].strip(" \t\r\n")
+            start = end
+            if blank:
+                continue
+            if not names:
+                names = [(name or f"Unnamed: {i}").strip() for i, name in enumerate(row)]
+                continue
+            if len(row) > len(names):
+                raise ValueError(
+                    "asset register has a row with more fields than the header. "
+                    f"Expected {len(names)} fields in line {len(rows) + 2}, saw {len(row)}"
+                )
+            # Keep short records so a missing measurement names its asset and column.
+            row.extend([""] * (len(names) - len(row)))
+            rows.append([cell.strip() for cell in row])
+    except csv.Error as exc:
+        raise ValueError(f"invalid CSV on line {reader.line_num}: {exc}") from exc
+
     dup = {c for c in names if names.count(c) > 1}
     dup |= {
         base
@@ -281,18 +269,18 @@ def load_asset_register(
     dup = sorted(dup)
     if dup:
         raise ValueError(f"asset register has duplicate columns {dup}")
-    missing = [c for c in REQUIRED_COLUMNS if c not in raw.columns]
+    missing = [c for c in REQUIRED_COLUMNS if c not in names]
     if missing:
         raise ValueError(f"asset register is missing columns {missing}")
-    if raw.empty:
+    if not rows:
         raise ValueError("asset register has no rows")
-    df = raw.apply(lambda col: col.str.strip())
 
     seen: set[str] = set()
     classes: list[Union[int, str]] = []
-    optional = [c for c in OPTIONAL_NUMERIC_COLUMNS if c in df.columns]
+    optional = [c for c in OPTIONAL_NUMERIC_COLUMNS if c in names]
     numbers: dict[str, list[float]] = {c: [] for c in (*NUMERIC_COLUMNS, *optional)}
-    for line, rec in enumerate(df.to_dict("records"), start=2):
+    for line, row in enumerate(rows, start=2):
+        rec = dict(zip(names, row, strict=True))
         asset = rec["asset_id"]
         if not asset:
             raise ValueError(f"CSV line {line}: asset_id is blank")
@@ -300,7 +288,12 @@ def load_asset_register(
             raise ValueError(f"duplicate asset_id {asset!r} at CSV line {line}")
         seen.add(asset)
         for column in numbers:
-            numbers[column].append(_parse_number(asset, column, rec[column]))
+            try:
+                numbers[column].append(finite(column, float(rec[column])))
+            except ValueError as exc:
+                raise ValueError(
+                    f"asset {asset!r}: {column} must be a finite number, got {rec[column]!r}"
+                ) from exc
         text = rec["consequence_class"]
         cls: Union[int, str] = int(text) if text.isascii() and text.isdigit() else text.upper()
         try:
@@ -309,6 +302,7 @@ def load_asset_register(
             raise ValueError(f"asset {asset!r}: {exc}") from exc
         classes.append(cls)
 
+    df = pd.DataFrame(rows, columns=names)
     for column, values in numbers.items():
         df[column] = pd.Series(values, index=df.index, dtype="float64")
     df["consequence_class"] = pd.Series(classes, index=df.index, dtype=object)
