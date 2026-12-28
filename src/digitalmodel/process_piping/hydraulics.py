@@ -51,6 +51,7 @@ from typing import Any, Literal, Mapping, Sequence
 
 from digitalmodel.common import validate
 from digitalmodel.common.hydraulics import swamee_jain_friction_factor
+from digitalmodel.common.limits import within_limit
 from digitalmodel.water_pipelines.rising_main import (
     WATER_20C,
     Fluid,
@@ -480,7 +481,8 @@ def solve_network(
     # Trial flows may be laminar during iteration. Check the balanced solution.
     # Tree-only flows have no loop error, however small the demand.
     for i, (pipe, result) in enumerate(zip(pipes, results)):
-        if (pipe.hazen_williams_c is not None and result.reynolds < LAMINAR_LIMIT_RE
+        if (pipe.hazen_williams_c is not None
+                and not within_limit(LAMINAR_LIMIT_RE, result.reynolds)
                 and abs(result.flow_m3_s) > flow_resolution.get(i, 0.0)):
             raise ValueError(f"{pipe.label}: laminar flow outside Hazen-Williams range")
     heads = {root: h_ref}

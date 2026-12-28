@@ -479,3 +479,14 @@ def test_network_accepts_incompressible_limit_but_refuses_invalid_fluid_properti
                     np.timedelta64(1, "D"), np.datetime64("2022-01-01"), 1+0j, "bad"):
             with pytest.raises((TypeError, ValueError), match=field):
                 solve_network(pipes, {}, fluid=replace(fluid, **{field: bad}))
+
+
+def test_hazen_williams_reynolds_boundary():
+    pipe = Pipe("A", "B", 100, .15, hazen_williams_c=140)
+    # From Re = 4 Q / (pi D nu). Recovering Re through the velocity rounds down.
+    q = 2300 * NU * math.pi * pipe.diameter_m / 4
+    result = solve_network([pipe], {"A": -q, "B": q})
+    assert result.reynolds[0] == pytest.approx(2300, abs=1e-12)
+    below = 2299 * NU * math.pi * pipe.diameter_m / 4
+    with pytest.raises(ValueError, match="laminar"):
+        solve_network([pipe], {"A": -below, "B": below})
