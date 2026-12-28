@@ -13,5 +13,10 @@
     "change": "Dry pickup governs at 19613.3 N and raises crane utilisation from 50% to 100%. The native transient peak is refined until it converges or is withheld.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to 9b3d36da. The native transient now marches at least 32 cells before its convergence test, and forwarded well inputs refuse Boolean values. No reported value changes.",
+    "date": "2026-12-27",
+    "revision": "D"
   }
 ]

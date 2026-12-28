@@ -14,7 +14,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/capping_stack"
-REVIEWED_REVISION = "bc8186a45347f43dbe02e32de898e74b1a09b763"
+REVIEWED_REVISION = "9b3d36da8a27af82789f65dec789010f804ca2ad"
 CHANGES = [{
     "revision": "A", "date": "2026-10-28",
     "change": "Initial scalar module report added to expose the input, method and answer chain and its limits.",
@@ -24,6 +24,9 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-26",
     "change": "Dry pickup governs at 19613.3 N and raises crane utilisation from 50% to 100%. The native transient peak is refined until it converges or is withheld.",
+}, {
+    "revision": "D", "date": "2026-12-27",
+    "change": "Rebinds the reviewed source revision to 9b3d36da. The native transient now marches at least 32 cells before its convergence test, and forwarded well inputs refuse Boolean values. No reported value changes.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
