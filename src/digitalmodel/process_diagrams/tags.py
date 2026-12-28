@@ -11,9 +11,8 @@ optional variable modifier, one or more succeeding letters (the functions the
 device performs), and the loop number. Every device on a loop shares the number,
 so ``PDIC-1204`` and its final element ``PDV-1204`` are the same loop.
 
-A ``Z`` in the modifier position marks a safety-instrumented function, which is
-how a reader distinguishes a trip from an alarm without tracing bubble geometry
-(ISA-5.1-2009 permits this or an explicit ``(SIS)`` suffix).
+A Z modifier or (SIS) suffix marks a safety function in this grammar.
+Only the documented control logic establishes an automatic trip.
 """
 
 from __future__ import annotations
@@ -99,7 +98,12 @@ class Tag:
         return self.variable_modifier == "Z" or self.sis_suffix
 
     @property
-    def is_trip(self) -> bool:
+    def is_trip(self) -> None:
+        """Trip status is unknown from a tag alone. Consult the control logic."""
+        return None
+
+    @property
+    def has_hh_ll(self) -> bool:
         """True where the tag carries a high-high or low-low function modifier."""
         return self.function_modifier in ("HH", "LL")
 

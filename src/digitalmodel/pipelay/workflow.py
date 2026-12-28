@@ -16,17 +16,15 @@ Three lay methods are supported, selected by ``pipelay.method``:
   allowable strain limit.
 - ``Reel-Lay``: reel + straightener residual-curvature screening. The pipe is
   spooled onto a reel of given core radius, then passed through a
-  straightener. The reeling bending strain ``D / (2 * R_reel)`` must stay below
-  the plastic-strain limit, and the residual curvature / out-of-straightness
+  straightener. The total nominal bending strain at the steel outer fibre
+  is compared with its allowable limit. The residual curvature
   after straightening is reported.
 
 - ``S-Lay-ILS``: strain at the ends of a rigid in-line structure laid over a
   stinger, via :mod:`digitalmodel.installation.pipelay.ils.workflow`.
 
 References:
-    - Bai & Bai (2014): Subsea Pipeline Design, Analysis and Installation,
-      Ch. 5 (J-lay) and Ch. 6 (reel-lay).
-    - DNV-OS-F101: Submarine Pipeline Systems, Section 11 (installation).
+    - docs/screening-basis.md, E1-E7 (catenary, bending and operability).
 """
 
 from __future__ import annotations
@@ -43,7 +41,7 @@ from digitalmodel.orcaflex.pipelay_analysis import (
     calculate_stinger_radius,
 )
 from digitalmodel.pipelay.validation import (
-    OUTPUT_DEFAULTS, validate_outputs, validate_settings, validate_units,
+    OUTPUT_DEFAULTS, finite_number, validate_outputs, validate_settings, validate_units,
 )
 from digitalmodel.pipelay.evidence import write_evidence_manifest
 from digitalmodel.pipelay.moment_curvature import TubeSection
@@ -53,7 +51,10 @@ from digitalmodel.common.limits import within_limit
 
 def _operability(operability_cfg: Dict[str, Any], *, welding_required=False) -> Dict[str, Any]:
     """Run the lay-rate vs sea-state operability assessment, if requested."""
-    op = LayOperability(**operability_cfg)
+    op = LayOperability(**{
+        key: finite_number(value, f"operability.{key}", inclusive=True)
+        for key, value in operability_cfg.items()
+    })
     return {
         "max_hs_lay_m": op.max_hs_lay,
         "max_hs_welding_m": op.max_hs_welding,
@@ -102,17 +103,15 @@ def run_jlay(settings: Dict[str, Any]) -> Dict[str, Any]:
 def run_reel_lay(settings: Dict[str, Any]) -> Dict[str, Any]:
     """Reel-lay reeling-strain + residual-curvature screening (offline).
 
-    The reeling bending strain is ``epsilon = D / (2 * R_reel)`` where
-    ``R_reel`` is the reel core radius plus the part of the pipe already
-    wound on. The pipe yields plastically on the reel (this is intended in
-    reel-lay) but must stay below an allowable plastic strain. After
-    straightening, a residual curvature remains; the residual
-    out-of-straightness over a span is reported.
+    The total nominal bending strain is D/(2R), with steel diameter D
+    and first-wrap centreline radius R equal to core radius plus half
+    the coated diameter. The allowable applies to this total strain.
+    The optional cycle reports accumulated plastic strain separately.
 
     When ``config.cycle_aligner_radius_m`` is given, ``reeling_cycle`` adds
     the section result of ``reeling_stages.reeling_cycle_eca_inputs``: the
     tube (D, t, E, yield stress = ``pipe.smys``) is traced through reel on at
-    ``reel_core_radius_m``, a straight reel-off span, the aligner (same sense)
+    the first-wrap centreline radius, a straight reel-off span, the aligner (same sense)
     and the straightener (``cycle_straightener_curvature_1_per_m``, default
     the zero-residual setting), with hardening ratio ``cycle_hardening_ratio``
     (default 0). It reports the peak strain, the accumulated plastic strain,
@@ -120,7 +119,7 @@ def run_reel_lay(settings: Dict[str, Any]) -> Dict[str, Any]:
     ``residual_out_of_straightness_span_m``. The fixed-efficiency outputs and
     ``screening_status`` are unchanged.
 
-    Reference: Bai & Bai (2014) Ch. 6.
+    See docs/screening-basis.md E5-E6.
     """
     pipe, config, defaults = validate_settings(settings, LayMethod.REEL_LAY.value)
     cycle = config.pop('cycle', None)
@@ -133,7 +132,7 @@ def run_reel_lay(settings: Dict[str, Any]) -> Dict[str, Any]:
             'aligner_radius_m': cycle['cycle_aligner_radius_m'],
             'hardening_ratio': cycle['cycle_hardening_ratio'],
             **reeling_cycle_eca_inputs(
-                section, config['reel_core_radius_m'], cycle['cycle_aligner_radius_m'],
+                section, result['reel_centreline_radius_m'], cycle['cycle_aligner_radius_m'],
                 config['residual_out_of_straightness_span_m'],
                 hardening_ratio=cycle['cycle_hardening_ratio'],
                 straightener_curvature_1_per_m=cycle.get('cycle_straightener_curvature_1_per_m'),
@@ -155,11 +154,12 @@ def _reel_result(pipe, config) -> Dict[str, Any]:
     D = pipe.outer_diameter
 
     # screening-basis.md E5-E6: innermost wrap and residual-curvature assumption.
-    reeling_strain = D / (2.0 * reel_core_radius)
+    centreline_radius = reel_core_radius + pipe.total_od / 2.0
+    reeling_strain = D / (2.0 * centreline_radius)
     reeling_utilisation = reeling_strain / allowable_reeling_strain
 
     # E6: the straightener removes the supplied fraction of reel curvature.
-    reel_curvature = 1.0 / reel_core_radius
+    reel_curvature = 1.0 / centreline_radius
     residual_curvature = (1.0 - straightener_efficiency) * reel_curvature
     residual_radius = (
         1.0 / residual_curvature if residual_curvature > 0 else None
@@ -172,6 +172,7 @@ def _reel_result(pipe, config) -> Dict[str, Any]:
     return {
         "method": LayMethod.REEL_LAY.value,
         "reel_core_radius_m": reel_core_radius,
+        "reel_centreline_radius_m": centreline_radius,
         "pipe_outer_diameter_m": D,
         "pipe_submerged_weight_N_per_m": round(pipe.submerged_weight_per_m, 3),
         "reeling_bending_strain": round(reeling_strain, 6),
@@ -233,12 +234,9 @@ def router(cfg: dict) -> dict:
 
     if result["method"] != "S-Lay-ILS":
         # Minimum stinger radius is a useful reference for the other methods.
-        result["min_stinger_radius_m"] = round(
-            calculate_stinger_radius(
-                result["pipe_outer_diameter_m"],
-                float(settings.get("config", {}).get("allowable_overbend_strain", 0.002)),
-            ),
-            1,
+        result["min_stinger_radius_m"] = calculate_stinger_radius(
+            result["pipe_outer_diameter_m"],
+            float(settings.get("config", {}).get("allowable_overbend_strain", 0.002)),
         )
 
     if result["method"] != "S-Lay-ILS":
