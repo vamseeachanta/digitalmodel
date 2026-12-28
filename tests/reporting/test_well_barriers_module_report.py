@@ -584,6 +584,28 @@ def test_rebuild_preserves_local_edits(tmp_path):
     assert readme.read_text() == "local edits"
 
 
+@pytest.mark.parametrize("edit", ["notes", "schema", "source", "artifact", "whitespace"])
+def test_rebuild_refuses_manifest_edits_before_writing(tmp_path, edit):
+    module = builder()
+    module.build(tmp_path)
+    path = tmp_path / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    if edit == "notes":
+        manifest["review_notes"] = "local change"
+    elif edit == "schema":
+        manifest["schema_version"] = True
+    elif edit == "source":
+        manifest["sources"][module.SOURCES[0]] = "0" * 64
+    elif edit == "artifact":
+        manifest["artifacts"]["extra"] = "0" * 64
+    path.write_bytes(module.json_text(manifest).encode() + (b" " if edit == "whitespace" else b""))
+    before = {name: (tmp_path / name).read_bytes() for name in ARTIFACTS}
+    module.README += "Updated build instructions."
+    with pytest.raises(FileExistsError):
+        module.build(tmp_path)
+    assert {name: (tmp_path / name).read_bytes() for name in ARTIFACTS} == before
+
+
 def test_report_distinguishes_coordinates_and_pressure_units():
     from digitalmodel.well.barriers import (
         CementBondCriteria, PressureTestCriteria, assess_cement_bond, assess_pressure_test,

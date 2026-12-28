@@ -35,7 +35,7 @@
     "revision": "G"
   },
   {
-    "change": "Correct the coordinate, hold-time and round-off descriptions. Protect existing files during rebuilds. Calculation results are unchanged.",
+    "change": "Correct the coordinate, hold-time and round-off descriptions. Protect all five files, including the manifest, during rebuilds. Calculation results are unchanged.",
     "date": "2026-12-28",
     "revision": "H"
   }

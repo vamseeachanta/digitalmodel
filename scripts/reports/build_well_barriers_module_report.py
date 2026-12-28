@@ -80,7 +80,7 @@ CHANGES = [{
     ),
 }, {
     "revision": "H", "date": "2026-12-28",
-    "change": "Correct the coordinate, hold-time and round-off descriptions. Protect existing files during rebuilds. Calculation results are unchanged.",
+    "change": "Correct the coordinate, hold-time and round-off descriptions. Protect all five files, including the manifest, during rebuilds. Calculation results are unchanged.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "basis.py", "pressure_test.py", "cement_bond.py", "plug_placement.py",
@@ -765,11 +765,28 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_well_barriers_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+A rebuild checks the four existing files and the exact manifest bytes before
+writing. For an incomplete or edited report, choose a fresh output directory.
+
+## Continual improvement
+
+Compare synchronized and independent proof-test intervals for series events.
 """
 
 
+def _manifest_bytes(directory, outputs, sources):
+    """Bind the report file names in a directory and the source digest mapping."""
+    return json_text({
+        "schema_version": 1,
+        "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+        "sources": sources,
+        "artifacts": {n: hashlib.sha256((directory / n).read_bytes()).hexdigest() for n in outputs},
+    }).encode("utf-8")
+
+
 def _check_outputs(directory, outputs):
-    """Only replace unmodified artifacts of a previous well barriers build."""
+    """Accept a Path and report names only for a fresh or intact previous build."""
     manifest = directory / "manifest.json"
     targets = [manifest, *(directory / name for name in outputs)]
     for path in targets:
@@ -778,19 +795,20 @@ def _check_outputs(directory, outputs):
     if not any(path.exists() for path in targets):
         return
     try:
-        previous = json.loads(manifest.read_text(encoding="utf-8"))
-        owned = "scripts/reports/build_well_barriers_module_report.py" in previous["sources"]
-        digests = previous["artifacts"]
-        if owned and all(hashlib.sha256((directory / name).read_bytes()).hexdigest() == digests[name]
-                         for name in outputs):
+        # Reconstruct the previous manifest independently. Source files can
+        # change between builds, so use their digests recorded in the old page.
+        page = (directory / "index.html").read_text(encoding="utf-8")
+        sources = dict(re.findall(
+            r"<li><code>([^<]+)</code>; SHA-256: <code>([0-9a-f]{64})</code></li>", page))
+        if sources.keys() == set(SOURCES) and manifest.read_bytes() == _manifest_bytes(directory, outputs, sources):
             return
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, UnicodeError):
         pass
     raise FileExistsError("Output files are unrelated, incomplete or modified. Choose a fresh directory.")
 
 
 def build(output_dir):
-    """Write deterministic artifacts and bind their bytes in a manifest."""
+    """Write a report to a nonblank directory path (string or path-like)."""
     if not str(output_dir).strip():
         raise ValueError("output directory must not be blank")
     data = calculate()
@@ -801,13 +819,8 @@ def build(output_dir):
     _check_outputs(output_dir, outputs)
     for name, text in outputs.items():
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
-    manifest = {
-        "schema_version": 1,
-        "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
-        "sources": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES},
-        "artifacts": {n: hashlib.sha256((output_dir / n).read_bytes()).hexdigest() for n in outputs},
-    }
-    (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
+    sources = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES}
+    (output_dir / "manifest.json").write_bytes(_manifest_bytes(output_dir, outputs, sources))
 
 
 def main():
