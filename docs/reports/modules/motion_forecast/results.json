@@ -426,6 +426,35 @@
     "nan_phase_refusal": "forecast.components[0].phase must be finite, got nan",
     "period_s": 10.0
   },
+  "top_tension": {
+    "c_Ns_per_m": 2000.0,
+    "displacement_transmissibility_r_0_5": 1.332042147676,
+    "displacement_transmissibility_r_1": 10.04987562112,
+    "force_transmissibility_r_0_5_N_per_m": 13320.42147676,
+    "force_transmissibility_r_1_N_per_m": 401995.0248448,
+    "k_N_per_m": 40000.0,
+    "m_kg": 10000.0,
+    "resonant_2_m": {
+      "daf": 17.05067157,
+      "daf_valid": false,
+      "min_tension_N": -751394.8129,
+      "snatch": true
+    },
+    "steady_r_0_5": {
+      "daf": 1.308977462,
+      "daf_valid": true,
+      "min_tension_N": 33771.20462,
+      "snatch": false,
+      "tension_amplitude_N": 13327.68765
+    },
+    "still_water": {
+      "daf": 1.0,
+      "daf_valid": true,
+      "min_tension_N": 50000.0,
+      "snatch": false
+    },
+    "wn_rad_s": 2.0
+  },
   "wave_forecast": {
     "dpz_two_components": {
       "amplitude_m": [

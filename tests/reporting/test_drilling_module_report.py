@@ -58,6 +58,25 @@ def assert_hand_values(data):
     assert data["f2_overbalance_refusal"].startswith("ValueError: dMW_ob")
     assert_seat_values(data)
     assert_hydraulics_values(data)
+    assert_rig_values(data)
+
+
+def assert_rig_values(case):
+    # H9: triplex output and bottoms-up for the H8 annulus, independent of the
+    # module's scale factors: 231 in^3/US gal and 42 US gal/bbl (NIST SP 811
+    # (2008), App. B.8) and 12 in/ft.
+    liner, stroke, eff, spm = 6.5, 12.0, 0.95, 100.0
+    per_stroke = 3 * math.pi / 4 * liner**2 * stroke * eff / (231 * 42)
+    assert case["rig_volume_per_stroke_bbl"] == pytest.approx(per_stroke, **EXACT)
+    assert case["rig_flow_gpm"] == pytest.approx(per_stroke * spm * 42, **EXACT)
+    assert round(case["rig_volume_per_stroke_bbl"], 6) == 0.116972
+    assert round(case["rig_flow_gpm"], 3) == 491.282
+    annular = math.pi / 4 * (DH**2 - DP**2) * 12 / (231 * 42) * TD
+    assert case["rig_annular_volume_bbl"] == pytest.approx(annular, **EXACT)
+    assert round(case["rig_annular_volume_bbl"], 3) == 917.998
+    assert case["rig_bottoms_up_strokes"] == pytest.approx(annular / per_stroke, **EXACT)
+    assert case["rig_bottoms_up_min"] == pytest.approx(annular / per_stroke / spm, **EXACT)
+    assert round(case["rig_bottoms_up_min"], 3) == 78.480
 
 
 def assert_hydraulics_values(case):
@@ -140,7 +159,7 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics"])
+@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics", "rig"])
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error):
     module = builder()
     original = module.calculate
@@ -152,6 +171,9 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error)
         elif error == "hydraulics":
             # The former 239400 constant (#5434) gives a 16 % lower loss.
             data["hyd_annular_loss_psi"] *= 0.84
+        elif error == "rig":
+            # A duplex-style double count of the swept volume.
+            data["rig_volume_per_stroke_bbl"] *= 2
         else:
             data.update(kick_tight_passes=True, kick_tight_status="meets minimum volume")
         return data
@@ -184,6 +206,8 @@ def test_rendered_hand_steps_match_independent_values():
         "= 8 800 ft", "= 3 000 ft", "= 228.800 psi",
         "= 14.960 bbl", "−0.040 bbl", "no tolerance",
         "= 207.492 ft/min", "= 541.775 psi", "= 14.521 ppg",
+        "= 0.116972 bbl", "= 491.282 gal/min", "= 917.998 bbl", "= 7 848 strokes",
+        "= 78.480 min",
     ):
         assert text in section, text
 

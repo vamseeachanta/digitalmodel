@@ -52,6 +52,11 @@ caution 3 and limit 4 deg is NO_GO, a latest 3 deg stays GO, and heave
 0, 0, 0, 0.6, 1.4 m gives 0.9 m/s at 4 s (MARGINAL). F24 is open: an earlier
 dropout leaves the measured state GO.
 
+Revision M works `top_tension` by hand: m 10 000 kg on k 40 000 N/m with zeta
+0.05 gives wn 2 rad/s, transmissibility sqrt(101) at resonance and a steady
+tension amplitude of 13 320 N per metre of heave at 1 rad/s. A 2 m heave at
+resonance goes slack and the DAF is flagged not valid. No defect is found.
+
 Rebuild from the repository root:
 
 ```sh

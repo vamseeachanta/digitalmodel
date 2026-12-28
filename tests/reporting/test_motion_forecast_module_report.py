@@ -333,3 +333,49 @@ def test_backward_difference_fails_measured_status_oracle():
     ms["heave_velocity"]["values"][-1] = 0.8
     with pytest.raises(AssertionError):
         assert_measured_status_oracle(ms)
+
+
+def assert_top_tension_oracle(tt):
+    """Revision M: lumped SDOF top tension, m = 9000 + 1000 kg, EA/L = 4e6 / 100 N/m.
+
+    k = 40 000 N/m and wn = sqrt(k / m) = 2 rad/s; c = 2 x 0.05 x sqrt(k m) =
+    2000 N s/m. Base-excited transmissibility
+    |X/Z| = sqrt((1 + (2 zeta r)^2) / ((1 - r^2)^2 + (2 zeta r)^2)):
+    r = 0.5 gives sqrt(1.0025 / 0.565); r = 1 gives sqrt(101).
+    Force per unit base displacement is m omega^2 |X/Z|.
+    """
+    assert (tt["m_kg"], tt["k_N_per_m"]) == (10000.0, 40000.0)
+    assert tt["c_Ns_per_m"] == pytest.approx(2000.0, rel=1e-12)
+    assert tt["wn_rad_s"] == pytest.approx(2.0, rel=1e-12)
+    half = math.sqrt(1.0025 / 0.565)
+    assert tt["displacement_transmissibility_r_0_5"] == pytest.approx(half, rel=1e-12)
+    assert tt["force_transmissibility_r_0_5_N_per_m"] == pytest.approx(10000.0 * half, rel=1e-12)
+    assert tt["displacement_transmissibility_r_1"] == pytest.approx(math.sqrt(101.0), rel=1e-12)
+    assert tt["force_transmissibility_r_1_N_per_m"] == pytest.approx(40000.0 * math.sqrt(101.0), rel=1e-12)
+    still = tt["still_water"]
+    assert (still["daf"], still["min_tension_N"], still["snatch"]) == (1.0, 50000.0, False)
+    # Heave 1 m at omega 1 rad/s: steady tension amplitude m omega^2 |X/Z| x 1 m.
+    steady = tt["steady_r_0_5"]
+    assert steady["tension_amplitude_N"] == pytest.approx(10000.0 * half, rel=1e-2)
+    assert steady["snatch"] is False
+    resonant = tt["resonant_2_m"]
+    assert resonant["snatch"] is True and resonant["daf_valid"] is False
+    assert resonant["min_tension_N"] <= 0.0
+
+
+def test_top_tension_hand_case():
+    assert_top_tension_oracle(builder().calculate_top_tension())
+
+
+def test_committed_top_tension_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_top_tension_oracle(data["top_tension"])
+
+
+def test_displacement_in_place_of_force_fails_top_tension_oracle():
+    # Reporting |X/Z| where m omega^2 |X/Z| is meant drops the inertia factor.
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    tt = data["top_tension"]
+    tt["force_transmissibility_r_1_N_per_m"] = tt["displacement_transmissibility_r_1"]
+    with pytest.raises(AssertionError):
+        assert_top_tension_oracle(tt)
