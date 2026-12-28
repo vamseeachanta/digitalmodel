@@ -53,6 +53,7 @@ definitions); IADC *Drilling Manual*, well-control chapter.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 import math
 
 from digitalmodel.common.validate import finite
@@ -117,10 +118,15 @@ def bottom_hole_pressure(MW: float, TD: float, dMW_ob: float = 0.0) -> float:
     pore pressure, so it raises ValueError (F2 of the module report, #7856).
     """
     mw = _pos("MW", MW)
+    ob = _overbalance(mw, dMW_ob)
+    return _G * (mw - ob) * _pos("TD", TD)
+
+
+def _overbalance(mw: float, dMW_ob: float) -> float:
     ob = _nonneg("dMW_ob", dMW_ob)
     if ob >= mw:
-        raise ValueError(f"dMW_ob ({dMW_ob!r}) must be less than MW ({MW!r})")
-    return _G * (mw - ob) * _pos("TD", TD)
+        raise ValueError(f"dMW_ob ({dMW_ob!r}) must be less than MW ({mw!r})")
+    return ob
 
 
 def shut_in_surface_pressure(
@@ -131,8 +137,14 @@ def shut_in_surface_pressure(
     td = _pos("TD", TD)
     h = _influx_height(h_i, td)
     mw = _pos("MW", MW)
-    return (bottom_hole_pressure(mw, td, dMW_ob) - _G * _pos("rho_i", rho_i) * h
-            - _G * mw * (td - h) + finite("P_app", P_app))
+    ob = _overbalance(mw, dMW_ob)
+    rho = _pos("rho_i", rho_i)
+    applied = finite("P_app", P_app)
+    # Cancel the common mud head first. Preserve decimal input balance at
+    # zero because even a tiny negative pressure signals a holding margin.
+    influx_head = (Decimal(str(mw)) - Decimal(str(rho))) * Decimal(str(h))
+    overbalance_head = Decimal(str(ob)) * Decimal(str(td))
+    return float(Decimal(str(_G)) * (influx_head - overbalance_head) + Decimal(str(applied)))
 
 
 def mudline_differential(
@@ -215,6 +227,11 @@ def masp_screen(
 ) -> MaspScreen:
     """Evaluate every static case and name the governing (largest) surface case.
 
+    All inputs are finite reals. WD, TD, MW, FG, densities and D_h are
+    positive. With air_gap_ft >= 0 and Z_ml = WD + air_gap_ft, require
+    Z_ml < D_shoe <= TD and 0 <= h_i <= TD - Z_ml. Also require
+    0 <= D_p < D_h, 0 <= dMW_ob < MW and 0 <= f_hc <= 1. P_app and dFG
+    may have either sign.
     Inputs as in the module docstring. One ``rho_i``, ``dMW_ob`` and ``D_h``
     apply to every case; call the single-case functions to mix them as the
     legacy workbook does.
