@@ -27,12 +27,12 @@ References
 from typing import List, Optional, Union
 
 import numpy as np
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from .sn_library import (
     SNCurveRecord,
     _bilinear_cycles,
-    _check_endurance_limit,
+    _CurveParameters,
     _switch_stress,
     get_library_curve,
     require_confirmed_curve,
@@ -71,8 +71,8 @@ class CurveInfo(BaseModel):
     endurance_limit: Optional[float] = None
 
 
-class SNCurve(BaseModel):
-    """Full S-N curve parameters for engineering calculations.
+class SNCurve(_CurveParameters):
+    """Full S-N curve parameters. Supply m2 and log_a2 together.
 
     Attributes
     ----------
@@ -109,25 +109,11 @@ class SNCurve(BaseModel):
         refuses it, and also refuses a withdrawn library ``curve_id`` (#5886).
     """
 
-    curve_id: str
-    standard: str
     weld_class: str = ""
     environment: str = "air"
-    m1: float = Field(gt=0, allow_inf_nan=False)
-    log_a1: float = Field(allow_inf_nan=False)
-    m2: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
-    log_a2: Optional[float] = Field(default=None, allow_inf_nan=False)
     knee_point: Optional[float] = Field(default=1e7, gt=0, allow_inf_nan=False)
-    cutoff_mpa: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
-    endurance_limit: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
-    thickness_ref: float = 25.0
-    thickness_exponent: float = 0.25
     note: str = ""
     unconfirmed: Optional[str] = None
-
-    _endurance_limit = field_validator("endurance_limit", mode="before")(
-        lambda value: _check_endurance_limit(value)
-    )
 
 
 class ComparisonData(BaseModel):
@@ -296,16 +282,7 @@ def calculate_endurance(
     >>> calculate_endurance(c, 100.0)  # ≈ 1.46e6
     """
     require_confirmed_curve(curve.curve_id, curve.unconfirmed)
-    s_switch = _switch_stress(
-        curve.standard,
-        curve.log_a1,
-        curve.m1,
-        curve.m2,
-        curve.log_a2,
-        curve.knee_point,
-        curve.endurance_limit,
-        curve.curve_id,
-    )
+    s_switch = _switch_stress(curve, curve.knee_point)
     return _bilinear_cycles(
         stress_range, curve.log_a1, curve.m1, curve.m2, curve.log_a2, s_switch,
         curve.cutoff_mpa,

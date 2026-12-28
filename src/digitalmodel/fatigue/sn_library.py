@@ -61,7 +61,7 @@ from types import MappingProxyType
 from typing import Dict, List, Mapping, Optional, Union
 
 import numpy as np
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 from digitalmodel.citations.schema import Citation, validate_citation
 from digitalmodel.common import validate
@@ -98,8 +98,50 @@ class Environment(str, Enum):
     FREE_CORROSION = "free_corrosion"
 
 
-class SNCurveRecord(BaseModel):
-    """Immutable record for a single S-N design curve.
+class _CurveParameters(BaseModel):
+    """Both curve models use the same real, finite parameters.
+
+    Slopes, knee counts, stress limits and reference thickness are positive.
+    Log intercepts and the thickness exponent may be zero or negative.
+    Only single-slope curves omit both second-segment coefficients.
+    """
+
+    curve_id: str
+    standard: str
+    m1: float = Field(gt=0, allow_inf_nan=False)
+    log_a1: float = Field(allow_inf_nan=False)
+    m2: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    log_a2: Optional[float] = Field(default=None, allow_inf_nan=False)
+    cutoff_mpa: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    endurance_limit: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    thickness_ref: float = 25.0
+    thickness_exponent: float = 0.25
+
+    @field_validator(
+        "m1", "log_a1", "m2", "log_a2", "n_transition", "knee_point",
+        "cutoff_mpa", "endurance_limit", "thickness_ref", "thickness_exponent",
+        mode="before", check_fields=False,
+    )
+    @classmethod
+    def _validate_number(cls, value, info: ValidationInfo):
+        """Check before float coercion. Field types decide which allow None."""
+        if value is None:
+            return None
+        name = info.field_name
+        if name in {"log_a1", "log_a2", "thickness_exponent"}:
+            return validate.finite(name, value)
+        return validate.positive(name, value)
+
+    @model_validator(mode="after")
+    def _validate_segments(self):
+        """Require a complete second line or a single slope."""
+        if (self.m2 is None) != (self.log_a2 is None):
+            raise ValueError("m2 and log_a2 must be supplied together")
+        return self
+
+
+class SNCurveRecord(_CurveParameters):
+    """Record for a single S-N design curve. Supply m2 and log_a2 together.
 
     Attributes
     ----------
@@ -147,27 +189,13 @@ class SNCurveRecord(BaseModel):
         :class:`UnconfirmedSNCurveError` with this text.
     """
 
-    curve_id: str
-    standard: str
     standard_edition: str = ""
     curve_class: str
     environment: str = "air"
-    m1: float = Field(gt=0, allow_inf_nan=False)
-    log_a1: float = Field(allow_inf_nan=False)
-    m2: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
-    log_a2: Optional[float] = Field(default=None, allow_inf_nan=False)
     n_transition: Optional[float] = Field(default=1e7, gt=0, allow_inf_nan=False)
-    cutoff_mpa: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
-    endurance_limit: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
-    thickness_ref: float = 25.0
-    thickness_exponent: float = 0.25
     note: str = ""
     source: str = ""
     unconfirmed: Optional[str] = None
-
-    _endurance_limit = field_validator("endurance_limit", mode="before")(
-        lambda value: _check_endurance_limit(value)
-    )
 
     def require_confirmed(self) -> None:
         """Raise :class:`UnconfirmedSNCurveError` for an unconfirmed curve.
@@ -208,16 +236,7 @@ class SNCurveRecord(BaseModel):
     def switch_stress(self) -> Optional[float]:
         """Stress range (MPa) at which :meth:`cycles` changes segment;
         ``None`` for a single-slope curve. See :func:`_switch_stress`."""
-        return _switch_stress(
-            self.standard,
-            self.log_a1,
-            self.m1,
-            self.m2,
-            self.log_a2,
-            self.n_transition,
-            self.endurance_limit,
-            self.curve_id,
-        )
+        return _switch_stress(self, self.n_transition)
 
     def cycles(self, stress_range: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
         """Return allowable cycles *N* for given *stress_range* (MPa).
@@ -240,16 +259,6 @@ class SNCurveRecord(BaseModel):
             stress_range, self.log_a1, self.m1, self.m2, self.log_a2, self.switch_stress,
             self.cutoff_mpa,
         )
-
-
-def _check_endurance_limit(value: object) -> Optional[float]:
-    """``None`` or a finite positive real stress (MPa).
-
-    Refuses NaN, infinity, zero, negatives, booleans, text, dates and
-    timedeltas, so a missing switch cannot leave a bilinear curve with no
-    branch (#9130 review r2).
-    """
-    return None if value is None else validate.positive("endurance_limit", value)
 
 
 def _knee_stress(
@@ -279,34 +288,20 @@ _KNEE_SWITCH_CURVES = frozenset(
 )
 
 
-def _switch_stress(
-    standard: str,
-    log_a1: float,
-    m1: float,
-    m2: Optional[float],
-    log_a2: Optional[float],
-    n_knee: Optional[float],
-    endurance_limit: Optional[float],
-    curve_id: str,
-) -> Optional[float]:
-    """Stress at which a bilinear curve changes segment, or ``None``.
+def _switch_stress(curve: _CurveParameters, n_knee: Optional[float]) -> Optional[float]:
+    """Return None only for a single slope.
 
-    DNV-RP-C203 and every BS 7608 class in air switch at the stress calculated
-    from the transition count. Other curves switch at the stated endurance
-    limit, and use a single slope when none is stated. For those standards the
-    stored endurance limit is rounded and log a1 is rounded to 3 decimals, so
-    a knee-stress switch would move the switch point by up to 0.036 MPa
-    (Eurocode 3 Cat160: 117.890 to 117.854 MPa).
-
-    A bilinear curve that switches at the endurance limit needs a finite
-    positive one: ``None``, NaN or a non-numeric value raises, because no
-    branch would match and every life would be infinite (#9130 review r2).
+    DNV-RP-C203, BS 7608 in air and API RP 2A WJ in air use a positive
+    knee count. Other bilinear curves need a positive endurance limit in MPa.
     """
-    if m2 is None or log_a2 is None:
+    # Copies made with model_copy(update=...) bypass Pydantic validation.
+    curve._validate_segments()
+    if curve.m2 is None:
         return None
-    if standard in _KNEE_SWITCH_STANDARDS or curve_id in _KNEE_SWITCH_CURVES:
-        return _knee_stress(log_a1, m1, m2, log_a2, n_knee)
-    return validate.positive(f"{curve_id} endurance_limit (switch stress)", endurance_limit)
+    if curve.standard in _KNEE_SWITCH_STANDARDS or curve.curve_id in _KNEE_SWITCH_CURVES:
+        return _knee_stress(curve.log_a1, curve.m1, curve.m2, curve.log_a2,
+                            validate.positive("knee count", n_knee))
+    return validate.positive(f"{curve.curve_id} endurance_limit (switch stress)", curve.endurance_limit)
 
 
 def _bilinear_cycles(
@@ -770,8 +765,10 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
             note=("BS 7608:2014+A1:2015, clause 16.2, Table 18, Class C; "
                   "clause 16.4, variable-amplitude loading"
                   if cls == "C" else
+                  "BS 7608:2014+A1:2015, clause 16.2, Table 18, Class E (locator assumed)"
+                  if cls == "E" else
                   f"BS 7608:2014+A1:2015, clause 16.2, Table 18, Class {cls}"
-                  if cls in {"E", "W1", "S1"} else f"BS 7608:2014, clause 16.2, Table 18, Class {cls}"),
+                  if cls in {"W1", "S1"} else f"BS 7608:2014, clause 16.2, Table 18, Class {cls}"),
         ))
         m_corrosion, log_a_corrosion = corrosion.get(
             cls, (p["m1"], p["log_a1"] - _LOG10_3)

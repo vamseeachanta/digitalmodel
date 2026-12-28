@@ -331,7 +331,7 @@ def test_aws_locator():
     assert "Table 2.5" not in curve.note
 
 
-# Second-reader round 2 on #9130.
+# Switch stress and sources from the first review of #9130.
 
 @pytest.mark.parametrize("cls,env", [("E", "air"), ("F", "seawater_cp")])
 @pytest.mark.parametrize("bad", [np.nan, np.inf, 0, -5, True, np.bool_(True), "27", np.timedelta64(30, "s"), 1j])
@@ -390,3 +390,67 @@ def test_ec3_note_cites_clause_7_1():
 
 def test_bs_e_clause_locator_marked_assumed():
     assert "locator assumed" in library.get_library_curve("BS7608:E:air").source
+    assert "locator assumed" in api.get_curve("BS7608:E:air").note
+
+
+@pytest.mark.parametrize("model", [library.SNCurveRecord, api.SNCurve])
+@pytest.mark.parametrize("name,c", [("ABS:E:air", 2.30e15), ("ABS:F:seawater_cp", 9.97e14)])
+@pytest.mark.parametrize("field", ["m2", "log_a2"])
+def test_abs_second_segment_is_a_pair(model, name, c, field):
+    data = library.get_library_curve(name).model_dump()
+    curve = model(**dict(data, m2=np.int32(5)))
+    stress = np.int32(20)
+    life = (curve.cycles(stress) if model is library.SNCurveRecord
+            else api.calculate_endurance(curve, stress))
+    assert life == pytest.approx(c / 20**5)
+    for missing in (None, np.nan, pd.NA):
+        with pytest.raises((ValueError, TypeError), match=field):
+            model(**{**data, field: missing})
+    data.pop(field)
+    with pytest.raises(ValueError, match=field):
+        model(**data)
+    # Pydantic's model_copy(update=...) bypasses construction checks.
+    curve = curve.model_copy(update={field: None})
+    with pytest.raises(ValueError, match=field):
+        if model is library.SNCurveRecord:
+            curve.cycles(20)
+        else:
+            api.calculate_endurance(curve, 20)
+
+
+def test_bilinear_knee_count_cannot_be_missing():
+    record = library.get_library_curve("BS7608:E:air")
+    curve = api.get_curve("BS7608:E:air")
+    with pytest.raises((TypeError, ValueError), match="knee"):
+        record.model_copy(update={"n_transition": None}).cycles(20)
+    with pytest.raises((TypeError, ValueError), match="knee"):
+        api.calculate_endurance(curve.model_copy(update={"knee_point": None}), 20)
+
+
+_BAD_MEASUREMENTS = [
+    True, np.bool_(True), np.ma.masked, np.nan, np.inf, np.timedelta64(5, "ns"),
+    np.datetime64("2026-01-01"), 1 + 0j, "5", "bad",
+]
+
+
+@pytest.mark.parametrize("model", [library.SNCurveRecord, api.SNCurve])
+def test_curve_numbers_checked_before_coercion(model):
+    data = library.get_library_curve("ABS:E:air").model_dump()
+    knee = "n_transition" if model is library.SNCurveRecord else "knee_point"
+    for field in ("m1", "log_a1", "m2", "log_a2", knee, "cutoff_mpa",
+                  "endurance_limit", "thickness_ref", "thickness_exponent"):
+        for bad in _BAD_MEASUREMENTS:
+            with pytest.raises((TypeError, ValueError), match=field):
+                model(**{**data, field: bad})
+
+
+def test_rainflow_numbers_checked_before_coercion():
+    data = dict(stress_history=[0, 100, 0], sn_slope_m=3, sn_intercept=1000,
+                ultimate_strength_mpa=500)
+    for field in data:
+        for bad in _BAD_MEASUREMENTS + [None]:
+            value = [0, bad, 0] if field == "stress_history" else bad
+            with pytest.raises((TypeError, ValueError), match=field):
+                rainflow_miner_damage(**{**data, field: value})
+    with pytest.raises(ValueError, match="stress_history"):
+        rainflow_miner_damage(pd.Series([np.nan, np.nan]), 3, 1000, "none")
