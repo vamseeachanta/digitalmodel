@@ -87,6 +87,16 @@ PYTHONPATH=src python scripts/reusable/kcs_scaling.py run --out "$TMPDIR/kcs-res
 PYTHONPATH=src python scripts/reusable/kcs_scaling.py plot
 ```
 
+To reuse the archives, set `ROOT` to the directory printed by `run`.
+
+```sh
+PYTHONPATH=src python scripts/reusable/kcs_scaling.py reduce --root "$ROOT" --out "$TMPDIR/kcs-results"
+```
+
+The reducer rejects output paths that resolve to an input run directory.
+It also refuses to write through symbolic or hard links at the report filenames.
+Both checks run before reading the archives to protect each run’s `manifest.json`.
+
 The same public surface, solver and fluid settings apply at L. The block grid
 removes solid cells from a graded Cartesian block and relaxes exposed nodes toward
 the workshop triangles. Its fitted area and displacement were within 5% of the

@@ -183,11 +183,24 @@ def read_run(root: Path, config) -> tuple[dict, dict]:
 
 
 def reduce_cases(root: Path, out: Path) -> bool:
-    """Read three runs under root and write to out. Both must be directory Paths."""
+    """Read three runs under root and write their report to out.
+
+    Both arguments must be pathlib.Path objects naming directories. The
+    output directory may be new and must resolve to a different location
+    from each input run. Reject symlinks and hard-linked files at report paths.
+    """
     for name, path in (("root", root), ("out", out)):
         if not isinstance(path, Path):
             raise TypeError(f"{name} must be a pathlib.Path")
     configs = cases()
+    if out.resolve() in {(root / "runs" / c.name).resolve() for c in configs}:
+        raise ValueError("out must differ from every input run directory")
+    # The CLI also writes the figure immediately after reduction.
+    for name in ("manifest.json", "trend.json", "trend.csv", "comparison.png"):
+        target = out / name
+        if target.is_symlink() or (target.exists() and target.stat().st_nlink > 1):
+            raise ValueError(f"Refusing linked output file: {name}")
+
     results = [read_run(root, c) for c in configs]
     rows, runs = zip(*results)
     if (

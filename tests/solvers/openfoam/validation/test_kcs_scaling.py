@@ -318,6 +318,61 @@ def test_reduction_requires_directory_paths(tmp_path, key):
             runner.reduce_cases(**{**paths, key: value})
 
 
+@pytest.fixture
+def reducer(monkeypatch):
+    from scripts.reusable import kcs_scaling as runner
+
+    def read_run(root, config):
+        row = {"cells": 1, "failures": "", "status": "PASS"}
+        return row, {"build": "test", "sha256": {"kcs.stl": "same"}}
+
+    monkeypatch.setattr(runner, "read_run", read_run)
+    return runner.reduce_cases
+
+
+@pytest.mark.parametrize("case", ["kcs_1x", "kcs_2x", "kcs_block"])
+@pytest.mark.parametrize("destination", ["direct", "parent", "symlink"])
+def test_reduction_preserves_run_manifest(tmp_path, reducer, case, destination):
+    run = tmp_path / "runs" / case
+    run.mkdir(parents=True)
+    manifest = run / "manifest.json"
+    original = b'{"allrun_rc": 0}\n'
+    manifest.write_bytes(original)
+    out = run
+    if destination == "parent":
+        out = run / ".." / case
+    elif destination == "symlink":
+        out = tmp_path / "report"
+        out.symlink_to(run, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="out.*input run"):
+        reducer(tmp_path, out)
+    assert manifest.read_bytes() == original
+    assert list(run.iterdir()) == [manifest]
+
+
+@pytest.mark.parametrize(
+    "name", ["manifest.json", "trend.json", "trend.csv", "comparison.png"]
+)
+@pytest.mark.parametrize("link", ["symlink", "hardlink"])
+def test_reduction_refuses_linked_outputs(tmp_path, reducer, name, link):
+    source = tmp_path / "runs" / "kcs_1x" / "manifest.json"
+    source.parent.mkdir(parents=True)
+    original = b'{"allrun_rc": 0}\n'
+    source.write_bytes(original)
+    out = tmp_path / "report"
+    out.mkdir()
+    if link == "symlink":
+        (out / name).symlink_to(source)
+    else:
+        (out / name).hardlink_to(source)
+
+    with pytest.raises(ValueError, match="linked output"):
+        reducer(tmp_path, out)
+    assert source.read_bytes() == original
+    assert list(out.iterdir()) == [out / name]
+
+
 def test_generated_block_case(tmp_path):
     config = study.configuration(1)
     case = study.generate(tmp_path, config, structured=True)
