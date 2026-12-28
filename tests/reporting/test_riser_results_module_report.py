@@ -113,27 +113,39 @@ def test_named_fat80_rejects_recalculated_curve(slope, intercept):
         validate_document(fatigue, "fatigue")
 
 
-@pytest.mark.parametrize("rename", [
-    pytest.param(lambda name: name + " ", id="space"),
-    pytest.param(lambda name: name + "\t", id="tab"),
-    pytest.param(lambda name: name + "\u00a0", id="nonbreaking-space"),
-    pytest.param(lambda name: name.replace("-", " "), id="space-for-hyphen"),
-    pytest.param(lambda name: name.replace("-", "\u2011"), id="nonbreaking-hyphen"),
-    pytest.param(lambda name: name + "\u200b", id="zero-width-space"),
-    pytest.param(lambda name: "FAT80", id="short"),
-    pytest.param(lambda name: "FAT 80", id="short-spaced"),
-    pytest.param(str.upper, id="uppercase"),
-    pytest.param(lambda name: name.replace(" screening", "  screening"), id="double-space"),
-    pytest.param(lambda name: "\t\u00a0".join(name.lower().split()), id="mixed"),
+FAT80_NAME = "FAT80 single-slope screening benchmark"
+PAPER_URL = "https://strathprints.strath.ac.uk/52862/"
+OTHER_SOURCE = "Alternate benchmark citation"
+UNDERSCORED_NAME = "FAT80_single-slope_screening_benchmark"
+COMPACT_CITATION = PAPER_URL + " section 3.2.1/Figure 16"
+
+
+@pytest.mark.parametrize("name, source", [
+    pytest.param(FAT80_NAME + " ", OTHER_SOURCE, id="space"),
+    pytest.param(FAT80_NAME + "\t", OTHER_SOURCE, id="tab"),
+    pytest.param(FAT80_NAME + "\u00a0", OTHER_SOURCE, id="nonbreaking-space"),
+    pytest.param(FAT80_NAME.replace("-", " "), OTHER_SOURCE, id="space-for-hyphen"),
+    pytest.param(FAT80_NAME.replace("-", "\u2011"), OTHER_SOURCE, id="nonbreaking-hyphen"),
+    pytest.param(FAT80_NAME + "\u200b", OTHER_SOURCE, id="zero-width-space"),
+    pytest.param("FAT80", OTHER_SOURCE, id="short"),
+    pytest.param("FAT 80", OTHER_SOURCE, id="short-spaced"),
+    pytest.param(FAT80_NAME.upper(), OTHER_SOURCE, id="uppercase"),
+    pytest.param(FAT80_NAME.replace(" screening", "  screening"), OTHER_SOURCE, id="double-space"),
+    pytest.param("\t\u00a0".join(FAT80_NAME.lower().split()), OTHER_SOURCE, id="mixed"),
+    # Exercise each identifier alone as well as the two reported combinations.
+    pytest.param("IIW_FAT80", OTHER_SOURCE, id="leading-underscore"),
+    pytest.param(UNDERSCORED_NAME, OTHER_SOURCE, id="trailing-underscore"),
+    pytest.param("Screening curve", PAPER_URL, id="url-only"),
+    pytest.param("Screening curve", COMPACT_CITATION, id="compact-citation"),
+    pytest.param("Screening curve", PAPER_URL.rstrip("/").upper() + "#fig16", id="url-fragment"),
+    pytest.param("IIW_FAT80", PAPER_URL, id="iiw-and-url"),
+    pytest.param(UNDERSCORED_NAME, COMPACT_CITATION, id="underscores-and-citation"),
 ])
-def test_fat80_rejects_doubled_life_after_json_round_trip(tmp_path, rename):
+def test_fat80_rejects_doubled_life_after_json_round_trip(tmp_path, name, source):
     from digitalmodel.riser_results import read_document, validate_document
 
     fatigue = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["dynamic_fatigue"]
-    # Exercise the identifier independently of the exporter's citation.
-    fatigue["sn_curve"]["source"] = "Alternate benchmark citation"
-    fatigue["sn_curve"]["name"] = rename(fatigue["sn_curve"]["name"])
-    fatigue["sn_curve"]["log_a"] = math.log10(2 * INTERCEPT)
+    fatigue["sn_curve"].update(name=name, source=source, log_a=math.log10(2 * INTERCEPT))
     for hot in fatigue["hot_spots"]:
         hot["damage_per_year"] /= 2
     fatigue["damage_per_year"] /= 2
