@@ -1628,6 +1628,7 @@ tests = [
   "tests/geotechnical/test_soft_clay_example.py",
   "tests/geotechnical/test_soil_sensitivity.py",
   "tests/geotechnical/test_spudcan.py",
+  "tests/geotechnical/test_spudcan_layered_cases_7321.py",
   "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/geotechnical/test_weak_pocket.py",
   "tests/gis/test_blender_export.py",
@@ -1968,6 +1969,7 @@ tests = [
   "tests/structural/fatigue/test_rainflow_independent_histories.py",
   "tests/structural/fatigue/test_reliability_benchmark.py",
   "tests/structural/fatigue/test_scatter_fatigue.py",
+  "tests/structural/fatigue/test_sn_calculation_inputs.py",
   "tests/structural/fatigue/test_sn_comparison_report.py",
   "tests/structural/fatigue/test_sn_curves.py",
   "tests/structural/fatigue/test_sn_curves_new.py",
@@ -4156,6 +4158,7 @@ tests = [
   "tests/geotechnical/test_openpile_matched_cases.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
+  "tests/geotechnical/test_spudcan_layered_cases_7321.py",
   "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/bemrosetta/test_cli.py",
@@ -4383,6 +4386,7 @@ tests = [
   "tests/data_systems/test_solver_reference_export.py",
   "tests/data_systems/test_vessel_specs.py",
   "tests/data_systems/test_vessel_specs_review.py",
+  "tests/geotechnical/test_spudcan_layered_cases_7321.py",
   "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
 ]
 
@@ -4799,6 +4803,7 @@ tests = [
   "tests/geotechnical/test_slope_workflow.py",
   "tests/geotechnical/test_soil_sensitivity.py",
   "tests/geotechnical/test_spudcan.py",
+  "tests/geotechnical/test_spudcan_layered_cases_7321.py",
   "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/geotechnical/test_weak_pocket.py",
   "tests/test_geotechnical_anchors.py",
@@ -9423,6 +9428,7 @@ tests = [
   "tests/geotechnical/test_openpile_matched_cases.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
+  "tests/geotechnical/test_spudcan_layered_cases_7321.py",
   "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/rao_analysis/test_rao_analysis.py",
@@ -9787,6 +9793,7 @@ tests = [
   "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_liquefaction_hand_values.py",
   "tests/geotechnical/test_openpile_matched_cases.py",
+  "tests/geotechnical/test_spudcan_layered_cases_7321.py",
   "tests/geotechnical/test_suction_caisson_cases_7318.py",
 ]
 
