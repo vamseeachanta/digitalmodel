@@ -158,8 +158,11 @@
    "src/digitalmodel/base_configs/modules/api579_dent_screen/api579_dent_screen.yml",
    "src/digitalmodel/base_configs/workflow_keys.yml",
    "src/digitalmodel/codes.py",
+   "src/digitalmodel/common/block_keys.py",
    "src/digitalmodel/common/input_keys.py",
    "src/digitalmodel/common/limits.py",
+   "src/digitalmodel/common/validate.py",
+   "src/digitalmodel/common/workflow_inputs.py",
    "src/digitalmodel/engine.py",
    "src/digitalmodel/solvers/orcaflex/output_control.py"
   ],
