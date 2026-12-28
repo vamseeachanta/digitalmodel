@@ -308,11 +308,49 @@ def test_runner_documented_ids_select_and_require_history(example, tmp_path):
         "WD01,0,,\nWD02,45,,\nW01,,0,2.7\nW02,,45,6\n")
     refs = example.load_reference_definitions(tmp_path / "reference_seastates.csv")
     state = pd.Series({"Wind Dir (deg)": 45, "Wave Dir (deg)": 45, "Tp (s)": 6})
-    assert runner.ScalingWorkflow.select_references(refs, state) == ("wind02", "wave02")
-    # A directional run never substitutes synthetic data for a missing history.
-    example.reference_metadata = refs
-    with pytest.raises(FileNotFoundError):
-        example.load_time_series("A", "wind02", 1)
+    selected = runner.ScalingWorkflow.select_references(refs, state)
+    assert selected == ("wind02", "wave02")
+    (tmp_path / "A_mwl_wind01_Strut1.csv").write_text("t,F\n0,200\n")
+    (tmp_path / "A_mwl_wave01_Strut1.csv").write_text("t,F\n0,100\n")
+    args = (np.int32(1), "A", np.int32(1), np.int32(1), np.int32(1))
+    for name, force in zip(selected, [220, 30]):
+        path = tmp_path / f"A_mwl_{name}_Strut1.csv"
+        with pytest.raises(FileNotFoundError) as error:
+            example.process_fatigue_condition(*args, references=selected)
+        assert error.value.filename == str(path)
+        path.write_text(f"t,F\n0,{force}\n")
+    assert example.process_fatigue_condition(*args, references=selected)["combined"].tolist() == [250]
+    assert example.process_fatigue_condition(*args)["combined"].tolist() == [300]
+
+
+def test_runner_requires_default_history(example):
+    with pytest.raises(FileNotFoundError, match="wind01"):
+        example.process_fatigue_condition(1, "A", 1, 1, 1)
+
+
+def test_runner_invalid_arguments(example, tmp_path):
+    for name in ("wind01", "wave01"):
+        (tmp_path / f"A_mwl_{name}_Strut1.csv").write_text("t,F\n0,100\n")
+    args = dict(condition_id=1, config="A", wind_scale=1, wave_scale=1, strut=1)
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, np.inf, None,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "../bad"):
+        for key in (*args, "references"):
+            with pytest.raises((TypeError, ValueError)):
+                example.process_fatigue_condition(**{**args, key: bad})
+    for bad_pair in (("wind01",), ("wave01", "wind01"), ("wind01", None)):
+        with pytest.raises((TypeError, ValueError)):
+            example.process_fatigue_condition(**args, references=bad_pair)
+    for key, value in (("strut", 0), ("strut", 9), ("strut", 1.5), ("condition_id", 1.5),
+                       ("wind_scale", -1), ("wave_scale", -1)):
+        with pytest.raises(ValueError):
+            example.process_fatigue_condition(**{**args, key: value})
+
+
+@pytest.mark.parametrize("csv", ["t,F\n0,\n1,\n", "t\n0\n", "t,F\n0,True\n"])
+def test_runner_invalid_history(example, tmp_path, csv):
+    (tmp_path / "A_mwl_wind01_Strut1.csv").write_text(csv)
+    with pytest.raises(ValueError):
+        example.load_time_series("A", "wind01", 1)
 
 
 # Closing round, open point 2: native Matplotlib rendering (Agg), no savefig stub.

@@ -12,7 +12,7 @@ The load scaling module performs:
 3. Combining wind and wave loads to get effective tension
 """
 
-import os
+import re
 import sys
 import pandas as pd
 import numpy as np
@@ -36,6 +36,7 @@ logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+CONFIG_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
 
 from digitalmodel.common import validate
@@ -88,40 +89,27 @@ class LoadScalingProcessor:
         return df
     
     def load_time_series(self, config: str, env_type: str, strut: int) -> Tuple[np.ndarray, np.ndarray]:
+        """Read finite time and tension columns from a required history CSV.
+
+        Config is a filename stem (letters, digits, underscores, internal dots
+        or hyphens). Use wind or wave followed by digits and a whole strut
+        number from 1 through 8. A missing file raises FileNotFoundError.
         """
-        Load time series data for a specific reference condition
-        
-        Args:
-            config: Configuration name (e.g., 'fsts_l015')
-            env_type: 'wind01' or 'wave01'
-            strut: Strut number (1-8)
-        
-        Returns:
-            Tuple of (time, tension) arrays
-        """
-        # Construct filename
-        filename = f"{config}_mwl_{env_type}_Strut{strut}.csv"
-        filepath = self.sample_data_dir / filename
-        
-        if not filepath.exists():
-            if hasattr(self, "reference_metadata"):
-                raise FileNotFoundError(filepath)
-            logger.warning(f"File not found: {filepath}")
-            # Return synthetic data for missing files
-            time = np.arange(0, 200, 0.1)
-            if 'wind' in env_type:
-                tension = 600 + 50 * np.random.randn(len(time))
-            else:
-                tension = 400 * np.sin(2 * np.pi * 0.3 * time) + 20 * np.random.randn(len(time))
-            return time, tension
-        
-        # Load actual data
-        df = pd.read_csv(filepath)
-        time = df.iloc[:, 0].values
-        tension = df.iloc[:, 1].values
-        
-        return time, tension
-    
+        if not isinstance(config, str) or not CONFIG_NAME.fullmatch(config):
+            raise ValueError("Invalid configuration name")
+        if not isinstance(env_type, str) or not re.fullmatch(r"(wind|wave)[0-9]+", env_type):
+            raise ValueError("Expected a wind or wave reference ID")
+        number = validate.in_range("strut", strut, 1, 8)
+        if not number.is_integer():
+            raise ValueError("strut must be an integer")
+
+        filename = f"{config}_mwl_{env_type}_Strut{int(number)}.csv"
+        df = pd.read_csv(self.sample_data_dir / filename)
+        if df.empty or df.shape[1] < 2:
+            raise ValueError(f"{filename} requires time and tension samples")
+        return (validate.finite_values("time", df.iloc[:, 0]),
+                validate.finite_values("tension", df.iloc[:, 1]))
+
     def calculate_scaling_factors(self, fatigue_conditions: pd.DataFrame) -> pd.DataFrame:
         """Calculate all scaling factors for fatigue conditions.
 
@@ -180,12 +168,21 @@ class LoadScalingProcessor:
                                  wave_scale: float,
                                  strut: int,
                                  references: Tuple[str, str] = ("wind01", "wave01")) -> Dict:
+        """Combine two measured histories on coincident timestamps.
+
+        Supply an integral condition ID, finite nonnegative scale factors,
+        and a tuple of wind then wave IDs. Configuration and strut follow
+        load_time_series. Both files are required even for the default pair.
         """
-        Process a single fatigue condition for one strut
-        
-        Returns scaled and combined loads
-        """
-        # Load reference time series
+        if not validate.finite("condition_id", condition_id).is_integer():
+            raise ValueError("condition_id must be an integer")
+        wind_scale = validate.non_negative("wind_scale", wind_scale)
+        wave_scale = validate.non_negative("wave_scale", wave_scale)
+        if (not isinstance(references, tuple) or len(references) != 2
+                or not all(isinstance(ref, str) and ref.startswith(kind)
+                           for ref, kind in zip(references, ("wind", "wave")))):
+            raise ValueError("Expected a wind and wave reference pair")
+
         time_wind, tension_wind = self.load_time_series(config, references[0], strut)
         time_wave, tension_wave = self.load_time_series(config, references[1], strut)
         
@@ -216,7 +213,9 @@ class LoadScalingProcessor:
         }
     
     def process_all_conditions(self, config: str = 'fsts_l015'):
-        """Process all fatigue conditions for a configuration"""
+        """Process all struts for a configuration stem accepted by load_time_series."""
+        if not isinstance(config, str) or not CONFIG_NAME.fullmatch(config):
+            raise ValueError("Invalid configuration name")
         logger.info(f"\nProcessing configuration: {config}")
         logger.info("=" * 60)
         
@@ -235,12 +234,12 @@ class LoadScalingProcessor:
         
         directional = any(c.startswith(("Wind Dir", "Wave Dir", "Tp (")) for c in fatigue_conditions)
         if directional:
-            self.reference_metadata = self.load_reference_definitions(INPUT_DIR / "reference_seastates.csv")
+            reference_metadata = self.load_reference_definitions(INPUT_DIR / "reference_seastates.csv")
 
         # Process each fatigue condition
         for idx, condition in fatigue_conditions.iterrows():
             condition_id = scaling_df.loc[idx, 'condition_id']
-            references = (ScalingWorkflow.select_references(self.reference_metadata, condition)
+            references = (ScalingWorkflow.select_references(reference_metadata, condition)
                           if directional else ("wind01", "wave01"))
             wind_scale = scaling_df.loc[idx, 'wind_scale_factor']
             wave_scale = scaling_df.loc[idx, 'wave_scale_factor']
