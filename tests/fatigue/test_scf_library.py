@@ -126,7 +126,7 @@ class TestEfthymiouTYJoint:
 # -- Test: Efthymiou T/Y axial golden values (published exponents) -------------
 
 class TestEfthymiouTYAxialGolden:
-    """Golden SCFs vs published Efthymiou (1988, OTC 4829) / DNV-RP-C203 App. B.
+    """Golden SCFs for Efthymiou (1988). DNV-RP-C203 App. B attribution assumed.
 
     The chord-saddle term is ``gamma * tau^1.1 * (1.11 - 3(beta-0.52)^2) *
     sin(theta)^1.6`` (the published ``tau^1.1`` form). For short chords

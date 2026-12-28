@@ -16,7 +16,7 @@ the nominal stress range to obtain the hotspot stress range.
 
 References
 ----------
-- DNV-RP-C203 (October 2011), Appendix B (T/Y joints). Equivalence to
+- DNV-RP-C203 (October 2011), Appendix B (T/Y attribution assumed). Equivalence to
   the 2021 amendment is assumed. See also Appendix D (2021) for plates.
 - Efthymiou (1988), Offshore Tubular Joints conference, Surrey
 - ISO 19902:2020, Annex A.16.5
@@ -328,7 +328,7 @@ def efthymiou_ty_axial(
 ) -> SCFResult:
     """T/Y axial SCF, DNV-RP-C203 (October 2011) App. B Table B-1.
 
-    Equivalence to the 2021 amendment is assumed.
+    The October 2011 equation attribution and 2021 equivalence are assumed.
 
     Validity range (DNV-RP-C203 App. B), enforced: ``0.2 <= beta <= 1.0``,
     ``0.2 <= tau <= 1.0``, ``8 <= gamma <= 32``, ``4 <= alpha <= 40``,
@@ -440,7 +440,8 @@ def efthymiou_ty_ipb(geom: TubularJointGeometry) -> SCFResult:
     """Efthymiou SCF for T/Y joint under in-plane bending.
 
     DNV-RP-C203 (October 2011) App. B, Table B-1, Eqns 8 and 9; Efthymiou (1988).
-    No short-chord correction — DNV-RP-C203 App. B marks IPB crowns 'None'.
+    The October 2011 equation attribution and 2021 equivalence are assumed.
+    The model applies no short-chord correction to IPB crowns.
 
     Validity range of Tables B-1 to B-5, enforced as in
     :func:`efthymiou_ty_axial`: 0.2 ≤ β ≤ 1.0, 0.2 ≤ τ ≤ 1.0, 8 ≤ γ ≤ 32,
@@ -471,12 +472,13 @@ def efthymiou_ty_ipb(geom: TubularJointGeometry) -> SCFResult:
         scf_chord=round(scf_chord, 3),
         scf_brace=round(scf_brace, 3),
         method="Efthymiou T/Y in-plane bending "
-        "(DNV-RP-C203 App. B Table B-1, Eqns 8-9)",
+        f"({_TY_SOURCE}, Eqns 8-9)",
     )
 
 
 def efthymiou_ty_opb(geom: TubularJointGeometry) -> SCFResult:
     """Efthymiou SCF for T/Y joint under out-of-plane bending.
+    The October 2011 equation attribution is assumed.
 
     DNV-RP-C203 (October 2011) App. B, Table B-1, Eqns 10 and 11; Efthymiou
     (1988). The 2021 match is assumed.
