@@ -310,7 +310,9 @@ def _contents() -> str:
 
 
 def _findings(results: dict, intact: dict, damaged: dict) -> str:
-    """Bind numbered findings to their governing cases and stated criteria."""
+    """Bind findings to governing cases. Standalone extracts may omit the inertia origin."""
+    inertia = (INERTIA_ASSUMPTION[results["adopted_reading"]] + " "
+               if "adopted_reading" in results else "")
     output = "<h3>6.1 Governing stationkeeping condition</h3>"+_damaged_capacity()
     for case in (intact, damaged):
         output += (f"<p>For {escape(_case_name(case))}, line {case['governing']['line']} "
@@ -325,7 +327,7 @@ def _findings(results: dict, intact: dict, damaged: dict) -> str:
                "<h3>6.3 Published inertia inconsistency</h3><p>The published RNA inertia "
                "about the centre of gravity and about tower top disagrees with the "
                "parallel-axis identity by 27.2 %, 34.2 % and 35.9 % on the three diagonals. "
-               f"{INERTIA_ASSUMPTION[results['adopted_reading']]} "
+               f"{inertia}"
                "The inconsistency remains unresolved. Appendix A quantifies "
                "the effects of both readings and of additional damping.</p>"
                f"<h3>6.4 Symmetry approximation</h3><p>The 0° sway, roll and yaw response "
