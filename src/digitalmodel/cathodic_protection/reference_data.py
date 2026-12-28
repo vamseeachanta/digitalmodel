@@ -15,16 +15,19 @@ from __future__ import annotations
 import argparse
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
+from decimal import Decimal
 import json
 from pathlib import Path
 import subprocess
 from typing import Any
 
+import yaml
+
 from digitalmodel.cathodic_protection.engine_adapter import (
     KEY_B401,
     run_cathodic_protection,
 )
-from digitalmodel.cathodic_protection.sensitivity import load_sweep
+from digitalmodel.cathodic_protection.sensitivity import _number, _sweep_files
 
 TOOL = "digitalmodel.cathodic_protection.reference_data"
 DEMAND_KEYS = {
@@ -52,11 +55,16 @@ def _commit() -> str:
     return out.stdout.strip() or "not established"
 
 
-def _half_digit(printed: float) -> float:
-    """Half a unit of the last printed digit, e.g. 2688.3 -> 0.05."""
-    text = repr(float(printed))
-    decimals = len(text.split(".")[1]) if "." in text and not text.endswith(".0") else 0
-    return 0.5 * 10 ** -decimals
+class _ReferenceLoader(yaml.SafeLoader):
+    """Keep the resolution of published YAML scalars, including trailing zeros."""
+
+    def construct_mapping(self, node, deep=False):
+        row = super().construct_mapping(node, deep=deep)
+        if "printed" in row:
+            _number(row["printed"], "printed", positive=True)
+            token = next(value.value for key, value in node.value if key.value == "printed")
+            row["half_digit"] = float(Decimal("0.5").scaleb(Decimal(token).as_tuple().exponent))
+        return row
 
 
 def _targets(evidence: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
@@ -100,6 +108,9 @@ def _inputs(inputs: Mapping[str, Any], result: Mapping[str, Any]) -> list[dict[s
 
 
 def _compare(quantity: str, value: float, target: Mapping[str, Any]) -> dict[str, Any]:
+    expected = "A" if quantity in DEMAND_KEYS else "-"
+    if target.get("unit") != expected:
+        raise ValueError(f"{quantity} requires unit {expected}")
     published = target["printed"]
     diff = value - published
     return {
@@ -114,12 +125,13 @@ def _potentials(geometry: Mapping[str, Any], monitoring: Mapping[str, Any]) -> l
     days, deepest = monitoring.get("elapsed_days"), monitoring.get("deepest")
     if type(days) is not int or type(deepest) is not int or deepest < 1:
         raise ValueError("monitoring requires integer elapsed_days and deepest")
-    criterion = geometry.get("criterion_V")
-    if not isinstance(criterion, (int, float)):
-        raise ValueError("report_geometry.criterion_V is required")
+    criterion = _number(geometry.get("criterion_V"), "report_geometry.criterion_V")
     readings = [row for row in geometry.get("monitoring", []) if row.get("elapsed_days") == days]
     if len(readings) < deepest:
         raise ValueError(f"monitoring at {days} days has fewer than {deepest} levels")
+    for row in readings:
+        _number(row.get("elevation_m"), "elevation_m")
+        _number(row.get("potential_V"), "potential_V")
     readings = sorted(readings, key=lambda row: row["elevation_m"])[:deepest]
     basis = geometry.get("criterion_source", "not established")
     rows = []
@@ -139,7 +151,11 @@ def _potentials(geometry: Mapping[str, Any], monitoring: Mapping[str, Any]) -> l
 
 def build_reference(config: str | Path, *, commit: str | None = None) -> dict[str, Any]:
     """Return the reference-data mapping for the configured case."""
-    spec, base = load_sweep(config)
+    spec, path = _sweep_files(config)
+    with path.open(encoding="utf-8") as stream:
+        base = yaml.load(stream, Loader=_ReferenceLoader)
+    if not isinstance(base, dict):
+        raise ValueError("base input must be a mapping")
     run_id = _require(spec, "run_id")
     demand_targets = _require(spec, "demand_targets")
     count_target = _require(spec, "count_target")
@@ -163,12 +179,13 @@ def build_reference(config: str | Path, *, commit: str | None = None) -> dict[st
 
     outputs = []
     for quantity in demand_targets:
-        row = _compare(quantity, ver[DEMAND_KEYS[quantity]], _target(targets, quantity))
-        tolerance = _half_digit(row["published"])
+        target = _target(targets, quantity)
+        row = _compare(quantity, ver[DEMAND_KEYS[quantity]], target)
+        tolerance = target["half_digit"]
         row["criterion"] = (f"|computed - published| <= {tolerance:g} A, half the printed "
                             "resolution; demand = sum(area x density) + connected allowance, "
                             "DNV-RP-B401 (2021) [4.4.1], Eq. (4.1)")
-        row["check_status"] = "PASS" if abs(row["difference"]) <= tolerance + 1e-9 else "FAIL"
+        row["check_status"] = "PASS" if abs(row["value"] - row["published"]) <= tolerance + 1e-9 else "FAIL"
         outputs.append(row)
     count = _compare("count_by_initial_current", ver["count_by_initial_current"],
                      _target(targets, count_target))
@@ -214,6 +231,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--output", type=Path)
     parser.add_argument("--commit", help="producing commit; default git HEAD")
     args = parser.parse_args(argv)
+    if args.output:
+        _, base = _sweep_files(args.config)
+        for source in (args.config, base):
+            if args.output.resolve() == source.resolve() or (
+                args.output.exists() and args.output.samefile(source)
+            ):
+                raise ValueError("output must differ from config and base input")
     payload = json.dumps(build_reference(args.config, commit=args.commit),
                          indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     if args.output:

@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import FrozenInstanceError, replace
+from decimal import Decimal
 
 import pytest
 
@@ -159,3 +160,26 @@ def test_overflowing_longitudinal_result_is_rejected():
     x = illustrative_inputs(inner_radius_m=3.0, pressure_pa=1e308)
     with pytest.raises(ValueError, match='result'):
         longitudinal_pressure_limits(x)
+
+
+def test_zero_hoop_denominator_before_unit_conversion():
+    # 138 x 0.9 - 0.6 x 207 = 0 MPa, so no finite wall can carry the demand.
+    x = illustrative_inputs(pressure_pa=207e6, allowable_stress_pa=138e6,
+                            joint_efficiency_ratio=0.9)
+    with pytest.raises(ValueError, match="denominator"):
+        hoop_pressure_limits(x)
+
+
+def test_decimal_transitions_select_rational_at_equality():
+    # p/(S E) = 8/128 = 0.0625. Both capacities use SI lengths and Pa.
+    result = select_pressure_limits(illustrative_inputs(),
+                                    hoop_transition_ratio=Decimal("0.0625"),
+                                    longitudinal_transition_ratio=Decimal("0.0625"))
+    assert result.hoop_pressure_limit_pa == pytest.approx(128e6 * .024 / .3144)
+    assert result.longitudinal_pressure_limit_pa == pytest.approx(256e6 * .020 / .294)
+
+
+@pytest.mark.parametrize("calculate", [hoop_pressure_limits, longitudinal_pressure_limits])
+def test_missing_cylinder_inputs(calculate):
+    with pytest.raises(ValueError, match="inputs"):
+        calculate(None)
