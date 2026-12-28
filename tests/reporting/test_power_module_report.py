@@ -301,6 +301,47 @@ def test_f20_counted_once_fails_oracle():
         assert_commissioning_oracle(case)
 
 
+def assert_ems_oracle(em):
+    """H22: merit-order dispatch and one islanded cycle by hand; F21 and F22 (revision Q)."""
+    # Order (priority, cost): pv (1, 0), bess (1, 0.05), diesel (2, 0.25). SOC 0.32, floor 0.10.
+    assert em["grid_dispatch_kw"] == {"pv": 300.0, "bess": 50.0, "diesel": 250.0}
+    # Island floor 0.10 + 0.20 = 0.30, margin 0.02: 50 x 0.02 / 0.05 = 20 kW; diesel 600 - 320.
+    isl = em["island_dispatch_kw"]
+    assert isl["pv"] == 300.0
+    assert isl["bess"] == pytest.approx(50.0 * 0.02 / 0.05, rel=1e-12)
+    assert isl["diesel"] == pytest.approx(600.0 - 300.0 - 20.0, rel=1e-12)
+    # H18 record trips; 900 kW against 300 + 20 + 400 = 720 kW leaves 180 kW unserved.
+    up = em["island_update"]
+    assert up["mode"] == "islanded" and up["frequency_hz"] == 59.7 and up["grid_import_kw"] == 0.0
+    assert up["generation_kw"] == pytest.approx(720.0, rel=1e-12)
+    assert up["unserved_kw"] == pytest.approx(180.0, rel=1e-12)
+    assert em["f21_nan_load"] == em["f21_negative_load"] == "ValueError: load_kw must be finite and >= 0"
+    assert em["f21_boolean_load"] == "ValueError: load_kw must be a real number"
+    # F22 (open): the 30 kW BESS asset rating is not used; the 50 kW controller limit governs.
+    assert em["inputs"]["f22_bess_asset_kw"] == 30.0 and em["f22_bess_dispatch_kw"] == 50.0
+
+
+def test_ems_oracle_on_committed_and_replayed_results():
+    assert_ems_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["ems"])
+    assert_ems_oracle(builder().calculate()["ems"])
+
+
+def test_wrong_ems_value_fails_oracle():
+    case = builder().calculate()["ems"]
+    case["island_dispatch_kw"]["bess"] = 50.0  # the island reserve ignored
+    with pytest.raises(AssertionError):
+        assert_ems_oracle(case)
+
+
+def test_report_records_revision_q():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "Q" and "F21" in changes[-1]["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F21, fixed in revision Q.</b>" in text and "<b>F22, open.</b>" in text
+    assert "[H22]" in text and "Table 5f." in text
+    assert "Revision Q reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
 def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 

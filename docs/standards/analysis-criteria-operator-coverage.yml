@@ -325,11 +325,12 @@ rows:
       tension_diff_percent against 0 % (closed #8293 in #8313)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/__init__.py
-    line: 192
+    line: 240
     operator: >-
-      relative_error(quantity, measured) <= tolerance (local relative error, line 185; a zero reference returns abs(measured), line 189)
-    class: gap
-    follow_up: 8261
+      within_tolerance passes on the status of Criterion(operator=relative_error,
+      comparator=<=, limit tolerance) from ValidationCase.criterion; no denominator
+      floor, so a zero reference is NOT_EVALUATED (#8261)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/cylinder_stats.py
     line: 99
     operator: >-
@@ -462,7 +463,7 @@ rows:
       lines 777, 952 and 989 (#8425, #8436)
     class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py
-    line: 468
+    line: 474
     operator: "tension_value > capacity_kn gives FAIL (tensioner capacity check, kN)"
     class: signed-by-design
     reason: >-
