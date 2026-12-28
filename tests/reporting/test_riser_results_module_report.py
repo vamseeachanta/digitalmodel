@@ -135,9 +135,17 @@ COMPACT_CITATION = PAPER_URL + " section 3.2.1/Figure 16"
     # Exercise each identifier alone as well as the two reported combinations.
     pytest.param("IIW_FAT80", OTHER_SOURCE, id="leading-underscore"),
     pytest.param(UNDERSCORED_NAME, OTHER_SOURCE, id="trailing-underscore"),
+    pytest.param("IIWFAT80", OTHER_SOURCE, id="prefix"),
+    pytest.param("FAT80MPa", OTHER_SOURCE, id="units"),
+    pytest.param("FAT 80MPa", OTHER_SOURCE, id="spaced-units"),
+    pytest.param("FAT80m3", OTHER_SOURCE, id="slope-suffix"),
     pytest.param("Screening curve", PAPER_URL, id="url-only"),
     pytest.param("Screening curve", COMPACT_CITATION, id="compact-citation"),
     pytest.param("Screening curve", PAPER_URL.rstrip("/").upper() + "#fig16", id="url-fragment"),
+    pytest.param("Screening curve", PAPER_URL + ", section 3.2.1 / Figure 16", id="comma-citation"),
+    pytest.param("Screening curve", PAPER_URL.replace("https:", "http:"), id="http-citation"),
+    pytest.param("Screening curve", "Toumpis et al. 2015, " + PAPER_URL, id="author-first"),
+    pytest.param("Screening curve", PAPER_URL.removeprefix("https://"), id="bare-address"),
     pytest.param("IIW_FAT80", PAPER_URL, id="iiw-and-url"),
     pytest.param(UNDERSCORED_NAME, COMPACT_CITATION, id="underscores-and-citation"),
 ])
