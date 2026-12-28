@@ -7435,6 +7435,7 @@
   "tests/riser_database/test_hybrid_riser_tower_offset_7295.py": "subsea",
   "tests/riser_database/test_landing_string_bridge_7294.py": "subsea",
   "tests/riser_database/test_landing_string_build_7294.py": "subsea",
+  "tests/riser_database/test_landing_string_combined_motion_source_7294.py": "subsea",
   "tests/riser_database/test_landing_string_dogleg_7294.py": "subsea",
   "tests/riser_database/test_landing_string_drag_7294.py": "subsea",
   "tests/riser_database/test_landing_string_inclined_ledger_7294.py": "subsea",
