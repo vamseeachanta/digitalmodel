@@ -44,6 +44,7 @@ the held source example. ``MODULAR_BRIDGE_GAPS`` lists what is not carried.
 from __future__ import annotations
 
 import math
+from numbers import Integral
 from typing import Any
 
 from digitalmodel.common import validate
@@ -73,23 +74,18 @@ MODULAR_BRIDGE_GAPS = (
 )
 
 
-def _number(name: str, value: Any) -> float:
+def _number(name: str, value: Any, check=validate.finite) -> float:
+    """Apply a shared finite-real check and report invalid types as ValueError."""
     try:
-        return validate.finite(name, value)
+        return check(name, value)
     except TypeError as exc:
         raise ValueError(str(exc)) from None
 
 
-def _positive(name: str, value: Any) -> float:
-    number = _number(name, value)
-    if number <= 0:
-        raise ValueError(f"{name} must be positive")
-    return number
-
-
 def _diameters(name: str, pipe: dict[str, Any]) -> tuple[float, float]:
-    od = _positive(f"{name}.outer_diameter_m", pipe["outer_diameter_m"])
-    bore = _positive(f"{name}.inner_diameter_m", pipe["inner_diameter_m"])
+    """Return finite positive diameters in metres with the bore below the OD."""
+    od = _number(f"{name}.outer_diameter_m", pipe["outer_diameter_m"], validate.positive)
+    bore = _number(f"{name}.inner_diameter_m", pipe["inner_diameter_m"], validate.positive)
     if bore >= od:
         raise ValueError(f"{name} inner diameter must be below outer diameter")
     return od, bore
@@ -98,12 +94,13 @@ def _diameters(name: str, pipe: dict[str, Any]) -> tuple[float, float]:
 def _tensioner_ring(ring: Any, top_z: float) -> dict[str, Any]:
     """Orcina B01, 11.5e, 08_buoys.yml, 6DBuoys / Tensioner Ring.
 
+    Mass and height must be positive, volume zero and elevation finite.
     The source connector has no displacement, inertia or hydrodynamic loads.
     Its position is global. The line and all links attach at its local origin.
     """
     if not isinstance(ring, dict) or set(ring) != {"mass_kg", "volume_m3", "height_m"}:
         raise ValueError("tensioner_ring requires mass_kg, volume_m3 and height_m")
-    mass = _positive("tensioner_ring.mass_kg", ring["mass_kg"]) / drs.TE
+    mass = _number("tensioner_ring.mass_kg", ring["mass_kg"], validate.positive) / drs.TE
     if mass == 0:
         raise ValueError("tensioner_ring.mass_kg underflows in tonnes")
     if _number("tensioner_ring.volume_m3", ring["volume_m3"]) != 0:
@@ -117,7 +114,7 @@ def _tensioner_ring(ring: Any, top_z: float) -> dict[str, Any]:
     return {
         "name": _RING_NAME, "connection": "Free", "position": [0.0, 0.0, top_z],
         "mass": mass, "non_displacing": True, "volume": 0.0,
-        "height": _positive("tensioner_ring.height_m", ring["height_m"]),
+        "height": _number("tensioner_ring.height_m", ring["height_m"], validate.positive),
         "damping_relative_to": "Earth",
         **{key: [0.0, 0.0, 0.0] for key in zero_vectors},
         "slam_area": 0.0, "slam_force_data_entry": 0.0, "slam_force_data_exit": 0.0,
@@ -199,7 +196,11 @@ def _stream_order_raw_train(wave: dict[str, Any]) -> list[dict[str, Any]] | None
 
 
 def initial_link_tension(table: list[list[float]], length: float) -> float:
-    """Tension (kN) at ``length`` (m) in a length-tension table, linear between rows."""
+    """Interpolate tension (kN) at a finite length (m) inside the table.
+
+    Supply at least two finite real pairs with increasing non-negative
+    lengths and positive tensions. Both the table and rows are lists or tuples.
+    """
     length = _number("link length", length)
     if not isinstance(table, (list, tuple)) or len(table) < 2:
         raise ValueError("tensioner table requires at least two rows")
@@ -208,7 +209,7 @@ def initial_link_tension(table: list[list[float]], length: float) -> float:
         if not isinstance(row, (list, tuple)) or len(row) != 2:
             raise ValueError("tensioner table requires length and tension pairs")
         x = _number("tensioner table length", row[0])
-        tension = _positive("tensioner table tension", row[1])
+        tension = _number("tensioner table tension", row[1], validate.positive)
         if x < 0 or (points and x <= points[-1][0]):
             raise ValueError("tensioner table lengths must be non-negative and increasing")
         points.append((x, tension))
@@ -224,11 +225,18 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     """Write one drilling riser case spec as a modular-generator ``ProjectInputSpec`` dict.
 
     Args:
-        case: A case from ``base_case_spec`` or ``expand_matrix``.
+        case: A case from ``base_case_spec`` or ``expand_matrix``. Dimensions,
+            water depth, seawater density and wave period must be positive.
+            Contents density and wave height must be non-negative. Choke and
+            kill count is a non-negative integer and tensioner count a positive
+            integer (Python or NumPy). The B01 ring has zero volume.
         bridge: Every key of ``BRIDGE_KEYS``: segment length (m), plan
             radius of the tensioner points about the riser axis (m), riser
             top elevation above mean water level (m), seabed normal and
-            shear stiffness (kN/m/m2). No value is defaulted.
+            shear stiffness (kN/m/m2). Length and radius must be positive,
+            stiffnesses non-negative and elevation below the host connections.
+            Physical scalars must be finite reals (Python or NumPy numbers,
+            Decimal, Fraction or zero-dimensional numeric arrays).
 
     Raises:
         ValueError: A bridge key is missing, unknown or not a finite number,
@@ -255,8 +263,8 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     if length is None:
         raise ValueError("structure.riser_length_m is None (a varied water depth): the stack-up "
                          "length for this depth is not established; supply it in the case")
-    length = _positive("riser_length_m", length)
-    depth = _positive("water_depth_m", env["water_depth_m"])
+    length = _number("riser_length_m", length, validate.positive)
+    depth = _number("water_depth_m", env["water_depth_m"], validate.positive)
     top_z = b["top_elevation_m"]
     ring = _tensioner_ring(s.get("tensioner_ring"), top_z)
     base_height = _number("riser base height", depth + top_z - length)
@@ -265,35 +273,37 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                          f"{length} m exceeds water depth {depth} m + top elevation {top_z} m")
     pipe = case["line_types"][0]
     od, bore = _diameters("riser", pipe)
-    rho_s = _positive("steel_density_kg_per_m3", pipe["steel_density_kg_per_m3"])
-    e = _positive("youngs_modulus_pa", pipe["youngs_modulus_pa"])
-    nu = _positive("poisson_ratio", pipe["poisson_ratio"])
+    rho_s = _number("steel_density_kg_per_m3", pipe["steel_density_kg_per_m3"], validate.positive)
+    e = _number("youngs_modulus_pa", pipe["youngs_modulus_pa"], validate.positive)
+    nu = _number("poisson_ratio", pipe["poisson_ratio"], validate.positive)
     if nu > 0.5:
         raise ValueError("poisson_ratio exceeds 0.5")
     for key in ("drag_coefficient", "added_mass_coefficient"):
-        if _number(key, pipe[key]) < 0:
-            raise ValueError(f"{key} must be non-negative")
-    mud = _positive("contents_density_kg_per_m3", s["contents_density_kg_per_m3"])
-    sea = _positive("seawater_density_kg_per_m3", env["seawater_density_kg_per_m3"])
+        _number(key, pipe[key], validate.non_negative)
+    mud = _number("contents_density_kg_per_m3", s.get("contents_density_kg_per_m3"),
+                  validate.non_negative)
+    sea = _number("seawater_density_kg_per_m3", env["seawater_density_kg_per_m3"], validate.positive)
     ck = s["choke_and_kill"]
     ck_od, ck_bore = _diameters("choke_and_kill", ck)
-    if type(ck["count"]) is not int or ck["count"] < 0:
+    ck_count = ck.get("count")
+    _number("choke_and_kill count", ck_count, validate.non_negative)
+    if not isinstance(ck_count, Integral):
         raise ValueError("choke_and_kill count must be a non-negative integer")
     try:
         a_main = math.pi / 4.0 * (od**2 - bore**2)
         ck_eff = drs._tube(ck_od, ck_bore, rho_s, mud, sea)["effective_kg_m"]
-        mass_kg_m = _positive("line mass", rho_s * a_main + ck["count"] * ck_eff)
-        ei = _positive("bending stiffness", e * math.pi / 64.0 * (od**4 - bore**4))
-        ea = _positive("axial stiffness", e * a_main)
+        mass_kg_m = _number("line mass", rho_s * a_main + int(ck_count) * ck_eff, validate.positive)
+        ei = _number("bending stiffness", e * math.pi / 64.0 * (od**4 - bore**4), validate.positive)
+        ea = _number("axial stiffness", e * a_main, validate.positive)
     except OverflowError as exc:
         raise ValueError("riser properties exceed the numeric range") from exc
     t = s["tensioners"]
     count = t.get("count")
-    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+    _number("tensioner count", count, validate.positive)
+    if not isinstance(count, Integral):
         raise ValueError("tensioner count must be a positive integer")
-    damping = _number("damping_kn_s_m", t.get("damping_kn_s_m"))
-    if damping < 0:
-        raise ValueError("damping_kn_s_m must be non-negative")
+    count = int(count)
+    damping = _number("damping_kn_s_m", t.get("damping_kn_s_m"), validate.non_negative)
     host_z = _number("connection_height_on_host_m", t.get("connection_height_on_host_m"))
     dz = host_z - top_z
     if dz <= 0:
@@ -318,12 +328,10 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     wave, current = env["wave"], env["current"]
     written_current = _current(current)
     raw_trains = _stream_order_raw_train(wave)
-    height = _number("wave height_m", wave["height_m"])
-    if height < 0:
-        raise ValueError("wave height_m must be non-negative")
+    height = _number("wave height_m", wave["height_m"], validate.non_negative)
     trains = [{"name": "Wave 1", "type": wave["type"],
                "height": height,
-               "period": _positive("wave period_s", wave["period_s"]),
+               "period": _number("wave period_s", wave["period_s"], validate.positive),
                "direction": _number("wave heading_deg", wave["heading_deg"])}]
     return {
         "metadata": {"name": case["case_id"],

@@ -175,8 +175,8 @@ def test_still_water_reaches_the_generated_model(tmp_path):
 
 
 @pytest.mark.parametrize("depths", [np.array([1020.0, 1100.0]), range(1000, 1200, 100)])
-def test_matrix_iterable_axes_match_lists(depths):
-    cases = drs.expand_matrix(ROW, water_depths_m=depths, mud_densities_kg_m3=iter([2200]),
+def test_matrix_array_and_range_axes_match_lists(depths):
+    cases = drs.expand_matrix(ROW, water_depths_m=depths, mud_densities_kg_m3=(2200,),
                               wave_heights_m=np.array([0.0, 1.5]))
     expected = drs.expand_matrix(ROW, water_depths_m=list(depths), mud_densities_kg_m3=[2200],
                                  wave_heights_m=[0.0, 1.5])
@@ -184,9 +184,10 @@ def test_matrix_iterable_axes_match_lists(depths):
     assert cases == expected
 
 
-@pytest.mark.parametrize("bad", [1020, np.array(1020), "1020", b"1020", {1020}, {1020: 1}])
+@pytest.mark.parametrize("bad", [1020, np.array(1020), "1020", b"1020", bytearray(b"12"), {1020},
+                                  {1020: 1}, iter([1020]), [None, None]])
 def test_matrix_refuses_non_sequence_depths(bad):
-    with pytest.raises(ValueError, match="water_depth_m"):
+    with pytest.raises(ValueError, match="water_depths_m"):
         drs.expand_matrix(ROW, water_depths_m=bad, mud_densities_kg_m3=[2200],
                           wave_heights_m=[1.5])
 
@@ -199,7 +200,7 @@ def test_matrix_preserves_still_water_and_b01_wave_height():
 
 @pytest.mark.parametrize("bad", [-1, math.nan, math.inf, -math.inf, False, "0", None])
 def test_matrix_and_edited_case_refuse_invalid_wave_heights(bad):
-    with pytest.raises(ValueError, match="height_m"):
+    with pytest.raises(ValueError, match="wave_heights_m"):
         drs.expand_matrix(ROW, water_depths_m=[1020], mud_densities_kg_m3=[1500],
                           wave_heights_m=[1.5, bad])
     case = drs.base_case_spec(ROW)
@@ -417,9 +418,32 @@ def test_bridge_refuses_invalid_tensioners(key, value):
         bridge_mod.to_modular_spec(case, bridge=_bridge())
 
 
-@pytest.mark.parametrize("bad", [True, None, "heavy", math.nan, -1, 0])
-def test_matrix_and_edited_case_require_positive_mud_density(bad):
-    with pytest.raises(ValueError, match="contents_density"):
+@pytest.mark.parametrize("group", ["choke_and_kill", "tensioners"])
+@pytest.mark.parametrize("dtype", [np.int32, np.int64])
+def test_numpy_counts_match_python_counts(group, dtype):
+    case = drs.base_case_spec(ROW)
+    b = _bridge()
+    expected = bridge_mod.to_modular_spec(case, bridge=b)
+    counts = case["structure"][group]
+    counts["count"] = dtype(counts["count"])
+    assert bridge_mod.to_modular_spec(case, bridge=b) == expected
+
+
+def test_zero_mud_matrix_reaches_generated_line(tmp_path):
+    case, = drs.expand_matrix(ROW, water_depths_m=[np.int32(1020)],
+                              mud_densities_kg_m3=[np.int32(0)], wave_heights_m=[0])
+    data = bridge_mod.to_modular_spec(case, bridge=_bridge())
+    ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
+    line, = yaml.safe_load((tmp_path / "includes" / "07_riser_lines.yml").read_text())["Lines"]
+    assert line["ContentsDensity"] == 0.0
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), None, "heavy", math.nan, -1, np.ma.masked, np.ma.array(1, mask=True),
+    np.timedelta64(1, "s"), np.datetime64("NaT"), 1 + 0j,
+])
+def test_matrix_and_edited_case_refuse_invalid_mud_density(bad):
+    with pytest.raises(ValueError, match="mud_densities_kg_m3"):
         drs.expand_matrix(ROW, water_depths_m=[1020], mud_densities_kg_m3=[bad],
                           wave_heights_m=[1.5])
     case = drs.base_case_spec(ROW)

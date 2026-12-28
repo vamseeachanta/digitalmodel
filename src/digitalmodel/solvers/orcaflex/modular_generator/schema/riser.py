@@ -649,10 +649,10 @@ def _buoy_scalar(check):
     """Check a buoy scalar with ``digitalmodel.common.validate`` before pydantic.
 
     Pydantic's strict float mode still turns a NumPy boolean into 0.0 or 1.0,
-    so the real-scalar check runs first. Accepted: a Python or NumPy integer or
-    float (a zero-dimensional numeric array too) that is finite and passes
-    ``check``. Refused: bool, numpy.bool_, None, text, complex, NaN, infinity,
-    datetime, timedelta and numpy.timedelta64/datetime64.
+    so the real-scalar check runs first. A Python or NumPy integer or float,
+    Decimal, Fraction or zero-dimensional numeric array must be finite and
+    pass ``check``. The check refuses booleans (including NumPy), masked
+    values, None, text, complex numbers, NaN, infinity, dates and time spans.
     """
     def _check(value, info):
         try:

@@ -89,11 +89,11 @@ def test_convergence_quality_bands(converged, total, quality):
     assert status.overall_converged is False
 
 
-def test_convergence_unknown_difference_is_a_problem_line():
+def test_convergence_unknown_difference_is_refused():
+    # A NaN difference is refused, not read as unconverged without a message (#8226).
     analyzer = PretensionAnalyzer(tolerance=0.05)
-    metrics = analyzer.calculate_metrics(pretension_table([1.0, float("nan")]))
-    assert metrics.problem_lines == ["L2"]
-    assert analyzer.assess_convergence(metrics).overall_converged is False
+    with pytest.raises(ValueError, match="tension_diff_percent must be finite"):
+        analyzer.calculate_metrics(pretension_table([1.0, float("nan")]))
 
 
 # ---------------------------------------------------------------------------

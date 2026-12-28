@@ -9,11 +9,14 @@ licensed P1 step); the analytical OrcaFlex FOWT check produces real results
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 import math
 import shutil
 from pathlib import Path
 
 import yaml
+
+from digitalmodel.common import validate
 
 from digitalmodel.orcaflex.batch_parametric import (
     CaseResult,
@@ -31,6 +34,12 @@ _ORCAWAVE_BASE_SPEC = Path(
 # --- ANSYS: padeye geometry sweep -> per-case APDL .inp ----------------------
 
 
+def _values(name, values):
+    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence) or not values:
+        raise ValueError(f"{name} requires a non-empty sequence of numbers")
+    return [validate.finite(name, value) for value in values]
+
+
 def ansys_padeye_sweep(
     out_dir: str | Path,
     *,
@@ -44,9 +53,9 @@ def ansys_padeye_sweep(
     study = ParametricStudy(
         name="ansys-padeye",
         parameters=[
-            ParameterSweep(name="thickness_mm", values=list(thicknesses_mm), unit="mm"),
+            ParameterSweep(name="thickness_mm", values=_values("thicknesses_mm", thicknesses_mm), unit="mm"),
             ParameterSweep(
-                name="hole_diameter_mm", values=list(hole_diameters_mm), unit="mm"
+                name="hole_diameter_mm", values=_values("hole_diameters_mm", hole_diameters_mm), unit="mm"
             ),
         ],
         output_dir=str(out_dir),
@@ -93,7 +102,7 @@ def orcawave_depth_sweep(
     study = ParametricStudy(
         name="orcawave-water-depth",
         parameters=[
-            ParameterSweep(name="water_depth", values=list(water_depths_m), unit="m")
+            ParameterSweep(name="water_depth", values=_values("water_depths_m", water_depths_m), unit="m")
         ],
         output_dir=str(out_dir),
     )
@@ -126,18 +135,27 @@ def orcawave_depth_sweep(
 # --- OrcaFlex: FOWT watch-circle sweep -> real analytical results ------------
 
 
+# Distinguishes an omitted ``cable`` from an explicit ``cable=None``.
+_OMITTED = object()
+
+
 def orcaflex_fowt_watch_circle_sweep(
     *,
     watch_circle_radii_m=(15.0, 25.0, 35.0),
-    mbr_limits_m=(4.5,),
-    cable=None,
+    mbr_limits_m=None,
+    cable=_OMITTED,
 ):
     """Sweep FOWT watch-circle radius x cable MBR limit -> closed-form MBR check
     per case (offline). A single ``mbr_limits_m`` value gives a 1-D sweep; several
-    give a 2-D response grid (atlas-ready, P2)."""
+    give a 2-D response grid (atlas-ready, P2).
+
+    Only omitting ``cable`` selects the example cable; an explicit ``None``
+    is a missing cable and is refused."""
     from digitalmodel.orcaflex.fowt_mooring_workflow import FOWTMooringWorkflow
 
-    base_cable = cable or {
+    if cable is None:
+        raise ValueError("cable is None; omit it to use the example cable")
+    base_cable = cable if cable is not _OMITTED else {
         "suspended_length": 320.0,
         "hang_off_elevation": 90.0,
         "nominal_horizontal_span": 260.0,
@@ -145,13 +163,18 @@ def orcaflex_fowt_watch_circle_sweep(
         "mooring_type": "hybrid",
         "floater_type": "semi",
     }
+    required = {"suspended_length", "hang_off_elevation", "nominal_horizontal_span"}
+    if not isinstance(base_cable, Mapping) or not required.issubset(base_cable):
+        raise ValueError("cable requires suspended length, hang-off elevation and nominal span")
+    if mbr_limits_m is None:
+        mbr_limits_m = (base_cable.get("mbr_limit_m"),)
     study = ParametricStudy(
         name="orcaflex-fowt-watch-circle",
         parameters=[
             ParameterSweep(
-                name="watch_circle_radius", values=list(watch_circle_radii_m), unit="m"
+                name="watch_circle_radius", values=_values("watch_circle_radii_m", watch_circle_radii_m), unit="m"
             ),
-            ParameterSweep(name="mbr_limit_m", values=list(mbr_limits_m), unit="m"),
+            ParameterSweep(name="mbr_limit_m", values=_values("mbr_limits_m", mbr_limits_m), unit="m"),
         ],
     )
 
@@ -173,11 +196,10 @@ def orcaflex_fowt_watch_circle_sweep(
                 "mbr_limit_m": cfg["mbr_limit_m"],
             },
             status="completed",
-            min_clearance_m=round(float(r["margin_m"]), 3),
             # A folded cable has zero radius: report an infinite utilisation, so
             # the case is not dropped when the critical case is selected.
-            max_utilisation=round(limit / governing, 4) if governing else math.inf,
-            notes=f"passes={r['passes']} governing_bend_radius_m={governing}",
+            max_utilisation=limit / governing if governing else math.inf,
+            notes=f"passes={r['passes']} governing_bend_radius_m={governing} mbr_margin_m={r['margin_m']}",
         )
 
     return run_sweep(study, runner)
