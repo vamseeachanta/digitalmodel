@@ -16,6 +16,7 @@ Status: Geometry quality validation
 """
 
 import numpy as np
+from collections import Counter
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass, field
@@ -312,15 +313,16 @@ class GeometryQualityChecker:
         Check normal orientation consistency
 
         Args:
-            nodes: Nx3 array of node coordinates
-            panels: Mx3 or Mx4 array of panel connectivity
+            nodes: Nx3 array of finite real node coordinates
+            panels: Mx3 or Mx4 array of zero-based integer node indices
 
         Returns:
             (normals_consistent, list of issues)
 
         Winding consistency is checked on every mesh. Outward orientation is
         checked through the enclosed volume when the surface closes (directly,
-        or through a cap on the waterline plane or an x=0/y=0 symmetry plane).
+        or through a horizontal cap or an x=0/y=0 symmetry plane). The cap
+        contributes zero to the axis integrals even at a bottom opening.
         A sheet that encloses no volume, such as a free-surface lid, has no
         outward direction to test and is judged on winding alone. A surface
         with holes records orientation as not established without failing
@@ -357,15 +359,21 @@ class GeometryQualityChecker:
             )
 
         # Signed volumes from disconnected hulls must never cancel.
+        boundary_degree = Counter(
+            node for edge, count in undirected.items() if count == 1 for node in edge
+        )
         for surface in _surfaces(panels):
             edges = undirected if len(surface) == len(panels) else _edge_topology(surface)[0]
             boundary = [e for e, count in edges.items() if count == 1]
             z0, off_plane = _boundary_planes(nodes, boundary)
             vertices = nodes[np.unique(surface)]
-            if z0 is not None and z0 < vertices[:, 2].max():
-                # A submerged opening (e.g. a moonpool with a damping lid)
-                # is not a waterline cap for a separate closed hull.
-                issues.append("Normal orientation not established: opening below surface top")
+            # A non-matching seam (e.g. a moonpool wall meeting the hull)
+            # can share vertices without sharing edges. Branching at multiple
+            # vertices leaves no independent cap. A single point is contact.
+            if z0 is not None and len({
+                node for edge in boundary for node in edge if boundary_degree[node] > 2
+            }) > 1:
+                issues.append("Normal orientation not established: branching boundary")
                 continue
             if off_plane:
                 issues.append(
@@ -543,12 +551,13 @@ class GeometryQualityChecker:
         panels: np.ndarray
     ) -> GeometryQualityReport:
         """
-        Generate complete quality report
+        Generate a quality report from finite coordinates and integer panels.
 
         Args:
             geometry_file: Path to geometry file
-            nodes: Nx3 array of node coordinates
-            panels: Mx3 or Mx4 array of panel connectivity
+            nodes: Nx3 array of finite real node coordinates
+            panels: Mx3 or Mx4 array of zero-based indices into nodes.
+                BEMRosetta pads triangles with -1 in the fourth column only.
 
         Returns:
             GeometryQualityReport object
@@ -560,6 +569,15 @@ class GeometryQualityChecker:
 
         # D1-08: NaN/inf coordinates make every check below meaningless.
         nodes = _require_finite_nodes(nodes)
+
+        # Translate the reader's padding to a collapsed edge once, before
+        # any topology, indexing or area checks. Keep the source mesh intact.
+        if (isinstance(panels, np.ndarray) and panels.dtype.kind == "i"
+                and panels.ndim == 2 and panels.shape[1] == 4):
+            triangles = panels[:, 3] == -1
+            if triangles.any():
+                panels = panels.copy()
+                panels[triangles, 3] = panels[triangles, 2]
 
         report = GeometryQualityReport(
             geometry_file=geometry_file,

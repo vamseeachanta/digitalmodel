@@ -175,6 +175,30 @@ def test_auxiliary_input_preserved(box, slot, alias):
     assert result.exit_code == 1 and "--out" in result.output, result.output
 
 
+@pytest.mark.parametrize("destination", [
+    "meshes/control.gdf", "absolute", "meshes/x/../control.gdf",
+    "meshes/../meshes/control.gdf", "hardlink",
+])
+def test_nested_mesh_preserved(box, monkeypatch, destination):
+    monkeypatch.chdir(box.parent)
+    mesh = box.parent / "meshes/control.gdf"
+    mesh.parent.mkdir()
+    original = box.read_bytes()
+    mesh.write_bytes(original)
+    template = box.parent / "template.yml"
+    template.write_text("vessel: {control_surface: {type: mesh, mesh_file: meshes/control.gdf}}")
+    out = mesh if destination == "absolute" else Path(destination)
+    if destination == "hardlink":
+        out = mesh.parent / "alias.yml"
+        out.hardlink_to(mesh)
+        # Only the template directory identifies the source from this cwd.
+        monkeypatch.chdir(mesh.parent)
+    result = resolve(box, "--template", str(template), output=out)
+    assert mesh.read_bytes() == original
+    assert result.exit_code == 1 and "--out" in result.output, result.output
+    assert not (mesh.parent / "x").exists()
+
+
 @pytest.mark.parametrize("depth, z, pitch", [(1, 0, 0), (3, -1, 0), (5, 0, 90)])
 def test_seabed(box, depth, z, pitch):
     assert resolve(box).exit_code == 0

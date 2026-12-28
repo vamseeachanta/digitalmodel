@@ -821,9 +821,11 @@ def resolve_cmd(
 ):
     """Resolve a mesh into a DiffractionSpec YAML.
 
-    A mesh cannot establish mass (kg), centre of gravity (m), radii of
-    gyration (m) or water depth (m). Displacement in tonnes does not
-    replace --mass. Use --estimate-inertia only for an uncited estimate.
+    Supply positive finite dimensions (m), mass (kg), displacement (t)
+    and radii of gyration (m) when known. The centre of gravity is a
+    finite coordinate triple (m). Water depth is positive (m) or infinite.
+    Displacement does not replace --mass. Use --estimate-inertia only
+    for an uncited estimate.
 
     Defaults are 30 frequencies from 0.2 to 2.0 rad/s and headings from 0
     to 180 degrees every 15 degrees. Override in --template using angular
@@ -833,7 +835,8 @@ def resolve_cmd(
     diffraction run-orcawave SPEC --dry-run.
 
     --out must be distinct from the template and all referenced meshes.
-    Relative mesh paths in the resolved spec are relative to its directory.
+    Relative meshes resolve beside the output spec. The overwrite check
+    also protects inputs relative to the template and working directory.
     """
     from .mesh_packaging import iter_mesh_references, resolve_mesh_path
     from digitalmodel.hydrodynamics.diffraction.resolver import (
@@ -885,13 +888,16 @@ def resolve_cmd(
             ),
         )
         out = Path(out_path)
-        # SpecConverter resolves beside the supplied path. DiffractionSpec
-        # records the resolved directory, which can differ for a symlink.
+        # Protect both input and output locations, including the directories
+        # on either side of a symlink. Do this before creating directories.
         target = out.resolve()
+        directories = {Path.cwd(), out.parent, target.parent}
+        if template is not None:
+            directories.update((template.parent, template.resolve().parent))
         sources = {
             resolve_mesh_path(ref.mesh_file, directory)
             for ref in iter_mesh_references(spec)
-            for directory in (out.parent, target.parent)
+            for directory in directories
         }
         if template is not None:
             sources.add(template)

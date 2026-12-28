@@ -96,6 +96,82 @@ def test_masked_response_axis(runner, two_identical_results):
     assert report.overall_consensus != "FULL"
 
 
+@pytest.mark.parametrize("field,value", [
+    ("phase", np.nan), ("magnitude", np.nan), ("phase", None),
+    ("phase", np.ma.masked), ("magnitude", np.bool_(True)),
+])
+def test_refused_response_reports(runner, two_identical_results, field, value):
+    runner.config.dry_run = True
+    roll = two_identical_results["SolverB"].raos.roll
+    samples = getattr(roll, field)
+    samples = np.ma.array(samples) if value is np.ma.masked else samples.astype(object)
+    samples[:, 0] = value
+    setattr(roll, field, samples)
+    result = runner.run_from_results(two_identical_results)
+    assert result.success, result.error_message
+    report = json.loads(result.report_json_path.read_text())
+    assert report["comparison_status"] == "REFUSED"
+    pair = next(iter(report["pairwise_results"].values()))
+    assert pair["rao_comparisons"]["roll"]["complex_relative_rms_error"] is None
+    assert "REFUSED" in result.report_html_path.read_text()
+    data = yaml.safe_load(result.hydro_data_yaml_path.read_text())
+    solver = data["solvers"]["SolverB"]
+    key = "phase_deg" if field == "phase" else field
+    rows = solver["raos"]["roll"][key]
+    assert all(row[0] is None and row[1] is not None for row in rows)
+    assert solver["raw_data_refusals"] == [
+        f"roll.{key}:{i},0" for i in range(len(samples))
+    ]
+
+
+@pytest.mark.parametrize("label", ["added_mass", "damping"])
+@pytest.mark.parametrize("invalid", ["nan", "complex", "timedelta"])
+def test_refused_sample_frequency_reports(runner, two_identical_results, label, invalid):
+    runner.config.dry_run = True
+    group = getattr(two_identical_results["SolverB"], label)
+    sample = group.matrices[0]
+    sample.frequency = {"nan": np.nan, "complex": complex(sample.frequency),
+                        "timedelta": np.timedelta64(1, "s")}[invalid]
+    result = runner.run_from_results(two_identical_results)
+    assert result.success, result.error_message
+    assert result.report.comparison_status == "REFUSED"
+    assert result.report_json_path.is_file() and result.report_html_path.is_file()
+    data = yaml.safe_load(result.hydro_data_yaml_path.read_text())
+    solver = data["solvers"]["SolverB"]
+    assert solver[f"{label}_frequencies_rad_s"] == [
+        None, *(round(m.frequency, 6) for m in group.matrices[1:])
+    ]
+    assert solver["raw_data_refusals"] == [f"{label}.frequency:0"]
+
+
+@pytest.mark.parametrize("field", ["frequency", "matrix", "axis", "count"])
+def test_matrix_inputs_before_coercion(two_identical_results, field):
+    from digitalmodel.hydrodynamics.diffraction.benchmark_abscissa import AbscissaOrderError
+    from digitalmodel.hydrodynamics.diffraction.benchmark_matrix_alignment import _matrix_samples
+
+    group = two_identical_results["SolverA"].added_mass
+    axis = group.frequencies
+    axis.values = np.arange(1, len(group.matrices) + 1, dtype=np.int32)
+    axis.count = np.int32(len(axis.values))
+    for matrix, frequency in zip(group.matrices, axis.values):
+        matrix.frequency = frequency
+    np.testing.assert_array_equal(_matrix_samples(group)[0], axis.values)
+    for bad in (True, np.bool_(True), np.timedelta64(1, "s"), np.datetime64("2025-01-01"),
+                1 + 0j, "bad", None, np.nan, np.ma.masked):
+        if field == "frequency":
+            group.matrices[0].frequency = bad
+        elif field == "matrix":
+            group.matrices[0].matrix = np.full((6, 6), 1, dtype=object)
+            group.matrices[0].matrix[0, 0] = bad
+        elif field == "axis":
+            axis.values = np.arange(1, len(group.matrices) + 1, dtype=object)
+            axis.values[0] = bad
+        else:
+            axis.count = complex(len(axis.values)) if isinstance(bad, complex) else bad
+        with pytest.raises(AbscissaOrderError):
+            _matrix_samples(group)
+
+
 def _convention_pair(results, phase_b_sign):
     results["SolverA"].phase_convention = "iso_lead"
     results["SolverB"].phase_convention = "orcina_lag"

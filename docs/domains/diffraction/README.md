@@ -136,15 +136,22 @@ The tests use the [Ansys moonpool barge principal dimensions](https://ansyshelp.
 ### Mesh and response checks
 
 `diffraction resolve` protects the template and every body, damping lid,
-control surface and free surface zone mesh from output aliases. Relative
-mesh references resolve beside the output specification.
+control surface and free surface zone mesh from output aliases. For this
+check it looks for relative paths in the working directory and beside both
+the template and the output, including symlink targets. Packaging still
+resolves relative paths beside the output specification.
 
 For general GDF specifications, `length_units` applies to mesh coordinates.
 The resolver and AQWA writer convert these to metres. The waterline,
 depth and centre of gravity are already in metres. In finite water,
 `validate-spec` requires positive clearance for both solver placements.
 It checks signed volume separately on each closed component, including
-components closed entirely by symmetry planes.
+components closed entirely by symmetry planes. For the orientation check
+alone, a horizontal opening can be capped at its own height, including at
+the bottom. If open edges branch at multiple vertices, as at a moonpool
+seam with mismatched panels, an independent cap is ambiguous and orientation
+remains unestablished. The quality report treats a fourth index of `-1`
+from a triangle reader as a repeated third vertex.
 
 AQWA readback treats a blank or zero second structure on an `SSTF` card
 as the current structure. It reads the row separately and sums repeated
@@ -164,7 +171,12 @@ Hydrodynamic YAML records separate added-mass and damping axes when they
 differ from the response grid. Each matrix axis must be in rad/s, positive,
 increasing and contain the sampled frequencies in order. For incomplete
 sets, the comparison stays refused and the export labels only the samples
-present. Convert Hz to rad/s before export.
+present. Convert Hz to rad/s before export. Invalid response cells, matrix
+sample frequencies and matrices keep their positions as `null` in YAML.
+Each solver's `raw_data_refusals` lists zero-based row and column indices
+for responses and sample indices for matrix data. JSON and HTML retain
+the refusal. The runner omits plots and raw HTML tables when the input
+arrays fail validation.
 
 ### CLI Tools (Recommended)
 

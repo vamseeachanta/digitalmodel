@@ -479,6 +479,51 @@ def test_disconnected_orientation():
     assert "inward" in " ".join(report.normal_issues)
 
 
+def test_inverted_bottom_open_dat(cube_mesh, tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.quality_gates import run_mesh_quality_gate
+
+    nodes, _ = cube_mesh
+    nodes = nodes * [20, 8, 3] - [0, 0, 0.5]
+    faces = np.array([[4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6],
+                      [0, 4, 7, 3], [1, 2, 6, 5]], dtype=np.int32)
+    path = tmp_path / "open.dat"
+    for inverted in (False, True):
+        with path.open("w") as stream:
+            stream.write("8 5\n")
+            np.savetxt(stream, nodes)
+            np.savetxt(stream, (faces[:, ::-1] if inverted else faces) + 1, fmt="%d")
+            stream.write("0 0 0 0\n")
+        gate = run_mesh_quality_gate(path, curvature=False)
+        if inverted:
+            # Cap at z = -2 m. Reversing the faces gives -20 x 8 x (1 + 2) m³.
+            assert gate.status == "FAIL"
+            assert any("signed enclosed volume -480 " in issue for issue in gate.blocking)
+        else:
+            assert gate.status == "WARNING" and not gate.blocking
+
+
+@pytest.mark.parametrize("suffix", [".stl", ".dat"])
+def test_triangle_mesh_gate(cube_mesh, tmp_path, suffix):
+    from digitalmodel.hydrodynamics.bemrosetta.models import PanelMesh
+    from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
+    from digitalmodel.hydrodynamics.diffraction.quality_gates import run_mesh_quality_gate
+
+    nodes, faces = cube_mesh
+    path = tmp_path / ("triangles" + suffix)
+    for inverted in (False, True):
+        panels = faces[:, ::-1] if inverted else faces
+        mesh = PanelMesh(vertices=nodes, panels=panels.astype(np.int32))
+        MeshPipeline().convert_by_name(mesh, suffix[1:], path)
+        gate = run_mesh_quality_gate(path, curvature=False)
+        assert gate.report.is_watertight
+        assert gate.report.degenerate_panel_count == 0
+        if inverted:
+            assert gate.status == "FAIL"
+            assert any("signed enclosed volume -1 " in issue for issue in gate.blocking)
+        else:
+            assert gate.status == "PASS"
+
+
 def test_symmetry_only_closure(checker):
     nodes, panels = _make_cube_mesh()
     nodes += [2, 0.5, 0]

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction.benchmark_abscissa import (
     AbscissaConfig,
     AbscissaOrderError,
@@ -21,25 +22,32 @@ class AlignedMatrices:
 
 
 def _matrix_samples(matrix_set: AddedMassSet | DampingSet) -> tuple[np.ndarray, np.ndarray]:
-    """Validate collection and per-matrix axes before positional access."""
-    frequencies = np.asarray(matrix_set.frequencies.values, dtype=float)
+    """Require a positive count and one finite real 6x6 matrix per frequency.
+
+    Sample frequencies must match the positive, increasing rad/s axis.
+    Validate before NumPy can coerce booleans or discard masks.
+    """
+    try:
+        count = validate.positive("frequency count", matrix_set.frequencies.count)
+        frequencies = validate.finite_values("frequencies", matrix_set.frequencies.values)
+        actual_frequencies = validate.finite_values(
+            "sample frequencies", [m.frequency for m in matrix_set.matrices],
+        )
+        values = np.stack([
+            validate.finite_values("matrix", m.matrix) for m in matrix_set.matrices
+        ])
+    except (TypeError, ValueError) as exc:
+        raise AbscissaOrderError(str(exc)) from exc
     if (
         frequencies.ndim != 1
-        or frequencies.size == 0
-        or not np.all(np.isfinite(frequencies))
         or np.any(frequencies <= 0)
         or np.any(np.diff(frequencies) <= 0)
-        or matrix_set.frequencies.count != frequencies.size
+        or count != frequencies.size
         or len(matrix_set.matrices) != frequencies.size
     ):
         raise AbscissaOrderError("matrix count and positive increasing axis must agree")
-    actual_frequencies = np.asarray([matrix.frequency for matrix in matrix_set.matrices])
     if not np.array_equal(actual_frequencies, frequencies):
         raise AbscissaOrderError("per-matrix frequencies must match the collection axis")
-    try:
-        values = np.asarray([matrix.matrix for matrix in matrix_set.matrices], dtype=float)
-    except (TypeError, ValueError) as exc:
-        raise AbscissaOrderError("matrix samples must be numeric rectangular arrays") from exc
     if values.shape != (frequencies.size, 6, 6):
         raise AbscissaOrderError("each matrix sample must have shape (6, 6)")
     return frequencies, values

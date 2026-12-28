@@ -195,7 +195,8 @@ class BenchmarkRunner:
                 input comparison table (geometry, mass, mesh info, etc.).
 
         Returns:
-            BenchmarkRunResult with all outputs populated.
+            BenchmarkRunResult with JSON, YAML and HTML. Invalid response
+            samples or matrix axes preclude plotting the raw solver arrays.
         """
         result = BenchmarkRunResult(
             config=self.config,
@@ -210,8 +211,16 @@ class BenchmarkRunner:
             report = self._compare(solver_results)
             result.report = report
 
-            # 2. Generate plots (skip in dry_run mode)
-            if not self.config.dry_run:
+            # Plotters index and format raw arrays. Keep the comparison
+            # summary when those arrays failed validation.
+            plot_inputs = solver_results
+            if "INVALID_ABSCISSA" in report.refusal_reasons or any(
+                comp.refusal_reason and comp.magnitude_stats.quality == "INSUFFICIENT_DATA"
+                for pair in report.pairwise_results.values()
+                for comp in pair.rao_comparisons.values()
+            ):
+                plot_inputs = None
+            if plot_inputs and not self.config.dry_run:
                 plot_paths = self._generate_plots(solver_results, report)
                 result.plot_paths = plot_paths
 
@@ -229,7 +238,7 @@ class BenchmarkRunner:
             result.report_html_path = self._generate_html_report(
                 report,
                 result.plot_paths,
-                solver_results=solver_results,
+                solver_results=plot_inputs,
                 solver_metadata=solver_metadata,
             )
 
@@ -355,10 +364,11 @@ class BenchmarkRunner:
         Exports per-solver RAO arrays (magnitude + phase), added mass and
         radiation damping 6x6 matrices at every frequency, plus the
         comparison correlation metrics.  This is the canonical structured
-        data file for each benchmark case. Require finite RAOs and degree
-        headings. Matrix axes must be positive, increasing rad/s values
-        covering the individual samples in order. Only sampled frequencies
-        are exported. Invalid matrices export as null.
+        data file for each benchmark case. Require nonnegative magnitudes,
+        finite phases and headings in degrees, and positive increasing
+        matrix axes in rad/s covering the samples in order. Keep the slots
+        of invalid RAO cells, matrix frequencies and 6x6 matrices as null
+        and record their zero-based indices in raw_data_refusals.
         """
         output_dir = Path(self.config.output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -405,18 +415,29 @@ class BenchmarkRunner:
         # -- build per-solver section ----------------------------------------
         solvers_data: Dict[str, Any] = {}
         for solver_name, dr in solver_results.items():
+            raw_data_refusals = []
             raos_dict: Dict[str, Any] = {}
             for dof_name in dof_names:
                 comp = getattr(dr.raos, dof_name)
                 if comp.frequencies.unit != Unit.FREQUENCY.value:
                     raise ValueError(f"{dof_name} frequencies must be in rad/s")
-                raos_dict[dof_name] = {
-                    "unit": comp.unit,
-                    "magnitude": _round_list(validate.non_negative_values("magnitude", comp.magnitude)),
-                    "phase_deg": _round_list(validate.finite_values("phase", comp.phase), 4),
-                }
-
-            raw_data_refusals = []
+                raos_dict[dof_name] = {"unit": comp.unit}
+                for key, samples, check, decimals in (
+                    ("magnitude", comp.magnitude, validate.non_negative, 6),
+                    ("phase_deg", comp.phase, validate.finite, 4),
+                ):
+                    # Read the original cells so masks and types survive.
+                    rows = []
+                    for i, row in enumerate(samples):
+                        cells = []
+                        for j, cell in enumerate(row):
+                            try:
+                                cells.append(round(check(key, cell), decimals))
+                            except (TypeError, ValueError):
+                                cells.append(None)
+                                raw_data_refusals.append(f"{dof_name}.{key}:{i},{j}")
+                        rows.append(cells)
+                    raos_dict[dof_name][key] = rows
 
             def matrix_arrays(matrix_set, label):
                 arrays = []
@@ -451,17 +472,24 @@ class BenchmarkRunner:
                 if group.frequencies.unit != Unit.FREQUENCY.value:
                     raise ValueError(f"{label} frequencies must be in rad/s")
                 frequencies = validate.finite_values(f"{label} frequencies", group.frequencies.values)
-                samples = validate.finite_values(
-                    f"{label} sample frequencies", [m.frequency for m in group.matrices],
-                )
+                samples = []
+                for index, sample in enumerate(group.matrices):
+                    try:
+                        samples.append(validate.positive("sample frequency", sample.frequency))
+                    except (TypeError, ValueError):
+                        samples.append(None)
+                        raw_data_refusals.append(f"{label}.frequency:{index}")
                 # Refused comparisons can retain a subset of the declared
                 # grid. Label only the samples actually present, in order.
+                known = [value for value in samples if value is not None]
                 if (frequencies.ndim != 1 or np.any(frequencies <= 0)
                         or np.any(np.diff(frequencies) <= 0)
-                        or not np.array_equal(frequencies[np.isin(frequencies, samples)], samples)):
+                        or not np.array_equal(frequencies[np.isin(frequencies, known)], known)):
                     raise ValueError(f"{label} frequencies must increase and match samples")
                 if not np.array_equal(samples, dr.raos.surge.frequencies.values):
-                    solvers_data[solver_name][f"{label}_frequencies_rad_s"] = _round_list(samples)
+                    solvers_data[solver_name][f"{label}_frequencies_rad_s"] = [
+                        round(value, 6) if value is not None else None for value in samples
+                    ]
             if grid is None:
                 solvers_data[solver_name]["grid"] = grids[solver_name]
 
