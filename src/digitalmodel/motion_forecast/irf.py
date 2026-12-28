@@ -152,7 +152,8 @@ def reconstruct_motion_irf(
         raise TypeError(f"dofs must be a list or tuple of DOF names, got {dofs!r}")
     dofs = tuple(_dof_name(d) for d in dofs)
     if len(set(dofs)) != len(dofs):
-        raise ValueError("dofs must be distinct")
+        # A repeated DOF summed into one key gave twice the motion (#7107 F25).
+        raise ValueError(f"dofs must be distinct, got {dofs}")
     loc = validate.finite_values("asset_location", asset_location)
     if loc.shape != (2,):
         raise ValueError(f"asset_location must be (x, y), got {asset_location!r}")

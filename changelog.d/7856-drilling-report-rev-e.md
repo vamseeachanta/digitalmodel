@@ -1,0 +1,1 @@
+- Check triplex pump output and bottoms-up time from `well.drilling.rig_calcs` by hand in drilling report revision E (H9); no defect is found (#7856).

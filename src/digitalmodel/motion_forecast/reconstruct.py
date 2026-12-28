@@ -166,7 +166,7 @@ def reconstruct_motion(
     xa, ya = asset_location
     dx, dy = xa - xr, ya - yr
 
-    out: Dict[str, np.ndarray] = {d: np.zeros_like(t) for d in dofs}
+    out: Dict[str, np.ndarray] = {d: np.zeros_like(t) for d in _distinct(dofs)}
 
     for comp in forecast.components:
         k = wavenumber(comp.omega, forecast.water_depth)
@@ -239,3 +239,14 @@ def time_derivative(t: np.ndarray, x: np.ndarray) -> np.ndarray:
     if t.size == 2:
         return np.gradient(x, t)
     return np.gradient(x, t, edge_order=2)
+
+
+def _distinct(dofs: Sequence[str]) -> Tuple[str, ...]:
+    """DOF names as a tuple; a repeated name is refused (#7107 F25).
+
+    A repeated DOF summed into one output key gave twice the motion.
+    """
+    names = tuple(dofs)
+    if len(set(names)) != len(names):
+        raise ValueError(f"dofs must be distinct, got {names}")
+    return names
