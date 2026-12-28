@@ -28,5 +28,10 @@
     "change": "Preserve the supplied midship coefficient through the hull catalog and scaled variants.",
     "date": "2026-12-28",
     "revision": "F"
+  },
+  {
+    "change": "Keep an omitted midship coefficient absent when serializing a generated hull profile.",
+    "date": "2026-12-28",
+    "revision": "G"
   }
 ]

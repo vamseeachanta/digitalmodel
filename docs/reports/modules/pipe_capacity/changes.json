@@ -18,5 +18,10 @@
     "change": "Initialize null result mappings and refresh indexed loads for the selected pipe on every sweep.",
     "date": "2026-12-28",
     "revision": "D"
+  },
+  {
+    "change": "Recheck the governing wall when a single pressure case is recalculated.",
+    "date": "2026-12-28",
+    "revision": "E"
   }
 ]
