@@ -52,9 +52,11 @@ import hashlib
 import json
 import math
 from dataclasses import dataclass, field
+from numbers import Integral
 from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture.kcs_geometry import (
     check_surface,
     enclosed_volume,
@@ -1170,6 +1172,12 @@ def ingest_triangles(
     The CAD-free half of the stage, so the whole pipeline downstream of the
     reader is testable without ``rhino3dm`` and without a client file.
 
+    Supply finite real XYZ triangles, a directory and simple region names.
+    When given, draft is a finite waterline relative to the keel, weld
+    tolerance is nonnegative and subdivision depth is a nonnegative integer.
+    The force and capping switches require booleans. Output names, resolved
+    paths and existing file identities must be distinct at preflight.
+
     Order matters and is deliberate: scale to metres, weld, rotate onto ship
     axes, drop degenerates, CAP if asked, gate on closure, orient, translate
     onto the origin, then measure. Measuring before the gate would put numbers
@@ -1198,9 +1206,33 @@ def ingest_triangles(
     See ``hull_regions``. Capping applies to the HULL only; an already-closed
     appendage has no boundary loop to cap.
     """
-    tris: List[Tri] = [tuple(tri) for tri in triangles]  # type: ignore[misc]
-    if not tris:
+    if not all(isinstance(flag, bool) for flag in (
+        force, force_units, cap_open_boundaries, cap_below_waterline
+    )):
+        raise ValueError("force and capping switches must be boolean")
+    if not isinstance(stl_name, str) or not stl_name.strip():
+        raise ValueError("stl_name must be nonempty text")
+    if appendages is not None and (
+        not isinstance(appendages, Mapping)
+        or any(not isinstance(name, str) or not name.strip() for name in appendages)
+    ):
+        raise ValueError("appendages must map nonempty names to triangles")
+    if draft_m is not None:
+        draft_m = validate.finite("draft_m", draft_m)
+    if weld_tolerance is not None:
+        weld_tolerance = validate.non_negative("weld_tolerance", weld_tolerance)
+    if subdivision_depth is not None:
+        validate.non_negative("subdivision_depth", subdivision_depth)
+        if not isinstance(subdivision_depth, Integral):
+            raise ValueError("subdivision_depth must be an integer")
+        subdivision_depth = int(subdivision_depth)
+    if len(triangles) == 0:
         raise HullIngestError("no triangles to ingest")
+    # Present each XYZ vector as a row so nested NumPy masks are visible.
+    vertices = validate.finite_values("hull vertices", [p for tri in triangles for p in tri])
+    if vertices.shape[1:] != (3,) or any(len(tri) != 3 for tri in triangles):
+        raise ValueError("each hull triangle requires three XYZ vertices")
+    tris = [tuple(map(tuple, tri)) for tri in vertices.reshape(-1, 3, 3).tolist()]
 
     note_list: List[str] = list(notes or [])
 
@@ -1210,7 +1242,7 @@ def ingest_triangles(
         digest = _sha256_of_file(source_path)
     else:
         resolved_name = source_name or "<in-memory>"
-        digest = _sha256_of_triangles(tris)
+        digest = _sha256_of_triangles(triangles)
         note_list.append(
             "source_sha256 is the digest of the ingested triangles, not of a "
             "source file: no source file was supplied"
@@ -1236,6 +1268,8 @@ def ingest_triangles(
 
     # --- orientation ------------------------------------------------------- #
     if forward is not None:
+        if not isinstance(forward, str) or len(forward) != 2:
+            raise HullIngestError("forward must be a signed horizontal axis")
         orientation = OrientationDecision(
             forward=forward, source="caller", longitudinal_axis=forward[1]
         )
@@ -1389,7 +1423,8 @@ def ingest_triangles(
     from digitalmodel.naval_architecture import hull_regions  # noqa: PLC0415
 
     hull_regions._check_destinations(
-        [f"{stl_name}.stl", *(f"{name}.stl" for name in appendages or {})]
+        out, [f"{stl_name}.stl", f"{stl_name}_manifest.json",
+              *(f"{name}.stl" for name in appendages or {})],
     )
     stl_path = write_stl(tris, out / f"{stl_name}.stl", name=stl_name)
 

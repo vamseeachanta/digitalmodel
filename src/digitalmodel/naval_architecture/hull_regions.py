@@ -34,6 +34,7 @@ is a HULL step and is applied to the hull region only.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import (
@@ -117,25 +118,32 @@ def prepare_appendage(
     somewhere amidships. Only the hull's decision is used, which is why this
     takes the components rather than re-deriving them.
 
-    ``force`` mirrors the hull gate: an appendage that is not closed is
-    refused, because snappyHexMesh's inside/outside test on an open surface
-    silently keeps the interior.
+    Supply a nonempty region name, finite real XYZ triangles, positive
+    scale, a signed horizontal axis, three finite offsets and nonnegative
+    weld tolerance. Boolean ``force`` permits an open mesh. A closed mesh
+    must enclose volume distinguishable from summation roundoff.
     """
     # Imported here, not at module scope: ``hull_ingest`` imports this module,
     # so a top-level import would close the cycle.
     from digitalmodel.naval_architecture import hull_ingest  # noqa: PLC0415
 
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("appendage name must be nonempty text")
+    if not isinstance(forward, str) or not isinstance(force, bool):
+        raise ValueError("forward must be a signed axis and force must be boolean")
     scale_to_m = validate.positive("scale_to_m", scale_to_m)
+    weld_tolerance = validate.non_negative("weld_tolerance", weld_tolerance)
     if not isinstance(offset, (list, tuple)) or len(offset) != 3:
         raise ValueError("offset requires three coordinates")
     offset = tuple(validate.finite("offset", c) for c in offset)
-    tris = [tuple(tri) for tri in triangles]  # type: ignore[misc]
-    if not tris:
+    if len(triangles) == 0:
         raise hull_ingest.HullIngestError(f"appendage {name!r} has no triangles")
-    if scale_to_m != 1.0:
-        tris = [
-            tuple(tuple(c * scale_to_m for c in p) for p in tri) for tri in tris
-        ]  # type: ignore[misc]
+    # Validate rows of coordinates before conversion can hide a masked vertex.
+    vertices = validate.finite_values("appendage vertices", [p for tri in triangles for p in tri])
+    if vertices.shape[1:] != (3,) or any(len(tri) != 3 for tri in triangles):
+        raise ValueError("each appendage triangle requires three XYZ vertices")
+    vertices = (vertices * scale_to_m).reshape(-1, 3, 3)
+    tris = [tuple(map(tuple, tri)) for tri in vertices.tolist()]
     tris = hull_ingest.weld_vertices(tris, weld_tolerance)
     tris = hull_ingest._rotate_to_ship_axes(tris, forward)
     tris = [tri for tri in tris if _area(*tri) > 0.0]
@@ -162,8 +170,13 @@ def prepare_appendage(
         )
     if check.closed:
         tris = orient_consistently(tris)
-        if not enclosed_volume(tris, _bounds(tris)[1][2]) > 0:
-            raise ValueError(f"appendage {name!r} must enclose positive volume")
+        volume = enclosed_volume(tris, check.bounds["z"][1])
+        # The flux sum can cancel to a small positive residue. Allow one
+        # rounding step per face at the scale of the enclosing box (m³).
+        box_volume = math.prod(hi - lo for lo, hi in check.bounds.values())
+        roundoff = len(tris) * math.ulp(box_volume)
+        if not math.isfinite(volume) or volume <= roundoff:
+            raise ValueError(f"appendage {name!r} must enclose positive volume above roundoff")
     tris = [
         tuple(
             (p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]) for p in tri
@@ -175,18 +188,31 @@ def prepare_appendage(
     )
 
 
-def _check_destinations(filenames: Sequence[str]) -> None:
-    """Preflight all region filenames, including on case-insensitive filesystems."""
-    seen = set()
+def _check_destinations(out: Path, filenames: Sequence[str]) -> None:
+    """Require simple, distinct output names and file identities before writing."""
+    seen_names = set()
+    seen_paths = set()
+    seen_files = set()
     for filename in filenames:
         path = PureWindowsPath(filename)
         if (path.name != filename or path.is_reserved() or ":" in filename
                 or filename in {"", ".", "..", ".stl"} or "\0" in filename):
             raise ValueError("each STL must have a simple filename")
-        key = filename.casefold()
-        if key in seen:
-            raise ValueError(f"{filename!r} collides with another region STL")
-        seen.add(key)
+        destination = out / filename
+        # A symlink can point at a hull that has not been written yet.
+        resolved = str(destination.resolve()).casefold()
+        if filename.casefold() in seen_names or resolved in seen_paths:
+            raise ValueError(f"{filename!r} collides with another region output")
+        seen_names.add(filename.casefold())
+        seen_paths.add(resolved)
+        try:
+            info = destination.stat()
+        except FileNotFoundError:
+            continue
+        identity = (info.st_dev, info.st_ino)
+        if identity in seen_files:
+            raise ValueError(f"{filename!r} collides with another region output")
+        seen_files.add(identity)
 
 
 def write_region_stls(
@@ -194,14 +220,22 @@ def write_region_stls(
 ) -> Tuple[PreparedRegion, ...]:
     """Emit one STL per region and return the regions with their file names.
 
-    The hull region is NOT written here; ``ingest_triangles`` already wrote it
-    under the caller's chosen ``stl_name`` and re-writing it would give two
-    files a chance to differ.
+    Accept prepared regions with finite XYZ triangles and distinct simple
+    output names in one directory. Skip the hull because ``ingest_triangles``
+    already wrote it under the caller's chosen ``stl_name``.
     """
-    _check_destinations([
+    out = Path(out_dir)
+    _check_destinations(out, [
         r.stl_file if r.role == HULL else f"{r.name}.stl" for r in regions
     ])
-    out = Path(out_dir)
+    for region in regions:
+        if not isinstance(region.name, str) or not region.name.strip():
+            raise ValueError("region name must be nonempty text")
+        vertices = validate.finite_values(
+            "region vertices", [p for tri in region.triangles for p in tri]
+        )
+        if vertices.shape[1:] != (3,) or any(len(tri) != 3 for tri in region.triangles):
+            raise ValueError("each region requires triangles with three XYZ vertices")
     out.mkdir(parents=True, exist_ok=True)
     placed: List[PreparedRegion] = []
     for region in regions:

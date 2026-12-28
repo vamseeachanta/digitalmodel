@@ -28,10 +28,12 @@ in closed form, so the assertions are arithmetic and not a previous run.
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.appendage_submergence import (
@@ -721,3 +723,98 @@ def test_flat_tetrahedron_has_zero_volume():
 def test_invalid_placement_refused(change):
     with pytest.raises(ValueError):
         _prepare(FIN, **change)
+
+
+@pytest.mark.parametrize("scale", [1e-4, 1, 1e4])
+def test_tilted_flat_appendage_at_different_scales(scale):
+    # A solid box survives scaling, even at 4e-12 m³.
+    assert _prepare(FIN, scale=scale).watertight
+    # All four vertices satisfy z = x + y. Flux summation can leave residue.
+    a, b, c, d = (0, 0, 0), (1, 0, 1), (0, 1, 1), (1, 1, 2)
+    with pytest.raises(ValueError, match="volume"):
+        _prepare([(a, b, c), (a, d, b), (a, c, d), (b, d, c)], scale=scale)
+
+
+@pytest.mark.parametrize("height", [2.0, math.nextafter(2.0, 3.0)])
+def test_ingest_refuses_unresolved_appendage_volume(tmp_path, height):
+    # A single representable step out of plane gives only ulp(2) / 6 m³.
+    a, b, c = (0, 0, 0), (1, 0, 1), (0, 1, 1)
+    d = (1, 1, height)
+    fin = [(a, b, c), (a, d, b), (a, c, d), (b, d, c)]
+    with pytest.raises(ValueError, match="volume"):
+        ingest(tmp_path, appendages={"fin": fin})
+    assert not (tmp_path / "fin.stl").exists()
+
+
+@pytest.mark.parametrize("alias", ["hull.stl", "boss.stl", "hull_manifest.json"])
+def test_hard_linked_outputs_are_refused_before_writing(tmp_path, alias):
+    target = tmp_path / alias
+    target.write_text("original")
+    os.link(target, tmp_path / "fin.stl")
+    with pytest.raises(ValueError, match="collides"):
+        ingest(tmp_path, appendages={"fin": FIN, "boss": FIN})
+    assert target.read_text() == "original"
+    assert set(tmp_path.iterdir()) == {target, tmp_path / "fin.stl"}
+
+
+def test_dangling_link_to_future_hull_is_refused(tmp_path):
+    (tmp_path / "fin.stl").symlink_to("hull.stl")
+    with pytest.raises(ValueError, match="collides"):
+        ingest(tmp_path, appendages={"fin": FIN})
+    assert not (tmp_path / "hull.stl").exists()
+
+
+def test_region_writer_checks_existing_identities(tmp_path):
+    from dataclasses import replace
+
+    from digitalmodel.naval_architecture.hull_regions import write_region_stls
+
+    fin = _prepare(FIN)
+    boss = replace(fin, name="boss")
+    target = tmp_path / "boss.stl"
+    target.write_text("original")
+    os.link(target, tmp_path / "fin.stl")
+    with pytest.raises(ValueError, match="collides"):
+        write_region_stls([fin, boss], tmp_path)
+    assert target.read_text() == "original"
+
+
+def test_region_coordinates_and_controls_are_checked_before_conversion(tmp_path):
+    from digitalmodel.naval_architecture.hull_regions import prepare_appendage
+
+    options = dict(scale_to_m=np.int32(1), forward="+x", offset=(0, 0, 0),
+                   weld_tolerance=np.int32(0))
+    assert prepare_appendage("fin", FIN, **options).watertight
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        broken = [((*FIN[0][0][:2], bad), *FIN[0][1:]), *FIN[1:]]
+        with pytest.raises((TypeError, ValueError)):
+            _prepare(broken)
+        with pytest.raises((TypeError, ValueError)):
+            prepare_appendage("fin", FIN, **{**options, "weld_tolerance": bad})
+    for bad in (True, np.bool_(True), np.timedelta64(1, "s"), np.nan, 1.5):
+        with pytest.raises((TypeError, ValueError)):
+            ingest(tmp_path, appendages={"fin": FIN}, subdivision_depth=bad)
+    with pytest.raises((TypeError, ValueError)):
+        ingest(tmp_path, force="false")
+    with pytest.raises((TypeError, ValueError)):
+        ingest_triangles(HULL, tmp_path, units_in="m", forward="+x", draft_m=True)
+
+
+@pytest.mark.parametrize("route", ["hull", "appendage", "writer"])
+def test_masked_vertex_in_a_triangle_sequence_is_refused(tmp_path, route):
+    from dataclasses import replace
+
+    from digitalmodel.naval_architecture.hull_regions import write_region_stls
+
+    tris = HULL if route == "hull" else FIN
+    vertex = np.ma.array(tris[0][0], mask=[True, False, False])
+    broken = [(vertex, *tris[0][1:]), *tris[1:]]
+    with pytest.raises(ValueError, match="finite"):
+        if route == "hull":
+            ingest_triangles(broken, tmp_path, forward="+x", units_in="m")
+        elif route == "appendage":
+            _prepare(broken)
+        else:
+            write_region_stls([replace(_prepare(FIN), triangles=broken)], tmp_path)
+    assert not list(tmp_path.iterdir())
