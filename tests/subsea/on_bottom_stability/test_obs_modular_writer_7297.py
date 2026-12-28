@@ -35,10 +35,10 @@ BRIDGE = {
 LOADS = [{"name": "l1", "peak_horizontal_n_per_m": 500.0, "peak_lift_n_per_m": 200.0}]
 
 
-def _case(soil="clay", content=0.0, depth=50.0, hydrodynamic_sets=None):
+def _case(soil="clay", content=0.0, depth=50.0, hydrodynamic_sets=None, table="3-5"):
     return sc.expand_cases(
         pipes=[{"name": "p324", "od_m": OD, "wt_m": WT}], coating_thicknesses_m=[COAT],
-        soils=[soil], peak_load_sets=LOADS, table="3-5", steel_density_kgm3=RHO_S,
+        soils=[soil], peak_load_sets=LOADS, table=table, steel_density_kgm3=RHO_S,
         coating_density_kgm3=RHO_C, content_density_kgm3=content,
         water_density_kgm3=RHO_W, pipe_coating="concrete",
         water_depth_m=None if hydrodynamic_sets else depth,
@@ -104,7 +104,7 @@ def test_case_without_a_set_writes_zero_current_and_no_waves():
 def test_cited_gulf_set_is_written_as_a_cross_flow_jonswap_train():
     sets = sc.hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
                                       water_depths_m=[1500])
-    data = sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE)
+    data = sc.to_modular_spec(_case(hydrodynamic_sets=sets, table="3-8"), bridge=BRIDGE)
     env = data["environment"]
     assert env["water"]["depth"] == 1500.0
     assert env["waves"] == {"type": "jonswap", "height": 13.1, "tp": 15.1, "direction": 90.0}
@@ -121,7 +121,7 @@ def test_set_without_hs_writes_no_waves():
     sets = sc.hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
                                       water_depths_m=[200])
     assert sets[0]["hs_m"]["value"] == sc.NOT_ESTABLISHED
-    env = sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE)["environment"]
+    env = sc.to_modular_spec(_case(hydrodynamic_sets=sets, table="3-8"), bridge=BRIDGE)["environment"]
     assert "waves" not in env
 
 
@@ -213,7 +213,7 @@ def test_spec_carries_the_case_gaps_and_the_bridge_gaps():
 def test_set_without_hs_and_tp_names_the_missing_waves():
     sets = sc.hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
                                       water_depths_m=[200])
-    data = sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE)
+    data = sc.to_modular_spec(_case(hydrodynamic_sets=sets, table="3-8"), bridge=BRIDGE)
     wave_gaps = [g for g in data["metadata"]["gaps"] if "no waves are written" in g]
     assert len(wave_gaps) == 1
     assert wave_gaps[0].startswith(sc.NOT_ESTABLISHED)
@@ -230,5 +230,6 @@ def test_case_without_a_set_names_the_missing_waves():
 def test_cited_set_names_no_missing_waves():
     sets = sc.hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
                                       water_depths_m=[1500])
-    gaps = sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE)["metadata"]["gaps"]
+    data = sc.to_modular_spec(_case(hydrodynamic_sets=sets, table="3-8"), bridge=BRIDGE)
+    gaps = data["metadata"]["gaps"]
     assert not [g for g in gaps if "no waves are written" in g]
