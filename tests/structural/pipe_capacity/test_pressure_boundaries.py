@@ -39,8 +39,8 @@ def test_corroded_external_envelope():
 
 
 def test_corroded_external_tension():
-    # 800 psi, CA 0.125 in: remaining area pi/4 (12² - 11.25²) = 13.695518 in², Ty = 65 ksi x
-    # 13.695518 = 890.209 kip = 3959.81 kN; sqrt(0.25 - (800 / 1803.098)²) = 0.230535;
+    # 800 psi, CA 0.125 in: remaining area pi/4 (12² - 11.25²) = 13.695380 in², Ty = 65 ksi x
+    # 13.695380 = 890.200 kip = 3959.81 kN; sqrt(0.25 - (800 / 1803.098)²) = 0.230537;
     # Tlimit = 912.883 kN. The nominal area pi/4 (12² - 11²) gave 1204.089 kN (31.9 % high).
     data = pipe_data()
     data.update(CorrosionAllowance=np.int32(0), externalPressure=800)
@@ -194,3 +194,56 @@ def test_wsd_usage_factor():
 def test_impossible_bore(method):
     with pytest.raises(ValueError):
         method(100, 60, 450, 535 if method is f201.bursting_resistance else 1)
+
+
+@pytest.mark.parametrize("change", ["corrosion", "temperature"])
+def test_dnv_revised_inputs_clear_checks(change):
+    pipe = make_pipe(pli=4.1, plt=4.8, ph=6, external=.5, minimumInternal=0,
+                     fluidTemperature=25)
+    set_loads(pipe, moment={}, tension={}, strain={})
+    pipe.pressureContainment("operation")
+    pipe.localBucklingUnderExternalPressure(.5, "Seamless")
+    pipe.propagationBuckling(.5, "Seamless")
+    pipe.localBucklingCombinedLoadingLoadControlled(.5, "Seamless", "operation")
+    pipe.localBucklingCombinedLoadingDisplacementControlled(.5, "Seamless", "operation")
+    assert pipe.incidentPressureburstCheckPass and pipe.propagationBucklingCheckPass
+    assert pipe.incidentPressureContainmentLimits["wall"] == pytest.approx(4.165341)
+    assert pipe.propagationPressure / 1.449 == pytest.approx(.534141, abs=1e-6)
+    outputs = (
+        "incidentPressureburstCheckPass", "incidentPressureburstcheckMargin",
+        "incidentPressureContainmentLimits", "burstResistance", "systemPressureTestLimit",
+        "systemPressureTestCheckPass", "systemPressureTestCheckMargin", "collapsePressure",
+        "propagationPressure", "propagationBucklingCheckPass", "propagationBucklingCheckMargin",
+        "propagationBucklingCheckStatus", "localBucklingExternalPressureCheckPass",
+        "localBucklingExternalPressureCheckMargin", "plasticTensionCapacity", "plasticMomentCapacity",
+        "localBucklingCombinedLoadingLoadControlledCheckPass",
+        "localBucklingCombinedLoadingLoadControlledCheckMargin",
+        "localBucklingCombinedLoadingDisplacementControlledCheckPass",
+        "localBucklingCombinedLoadingDisplacementControlledCheckMargin",
+    )
+    assert all(getattr(pipe, key) is not None for key in outputs)
+    if change == "corrosion":
+        pipe.updateCorrosionAllowance(.125)
+    else:
+        pipe.temperatureDeratingValues(np.int32(150))
+    assert all(getattr(pipe, key) is None for key in outputs)
+    if change == "corrosion":
+        pipe.pressureContainment("operation")
+        assert pipe.incidentPressureContainmentLimits["wall"] == pytest.approx(3.090414)
+        assert not pipe.incidentPressureburstCheckPass
+    else:
+        pipe.propagationBuckling(.5, "Seamless")
+        # Same assumed 50 MPa reduction as test_hot_propagation.
+        assert pipe.propagationPressure / 1.449 == pytest.approx(.474548, abs=1e-6)
+        assert not pipe.propagationBucklingCheckPass
+
+
+@pytest.mark.parametrize("method", ["temperatureDeratingValues", "updateCorrosionAllowance"])
+def test_dnv_update_domain(method):
+    pipe = make_pipe(fluidTemperature=25)
+    for bad in (None, True, np.bool_(False), np.ma.masked, np.ma.array(.2, mask=True),
+                np.datetime64("2020-01-01"), np.timedelta64(1, "s"), math.nan, math.inf,
+                .1 + 0j, ".1", "bad"):
+        with pytest.raises((TypeError, ValueError)):
+            getattr(pipe, method)(bad)
+        assert pipe.fy_temp == pipe.corrosionAllowance == 0

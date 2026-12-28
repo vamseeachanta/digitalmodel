@@ -53,18 +53,30 @@ class PressureResults:
         result.setdefault("Design_WT_Max_Pressure", {})[custom_tag] = pressure
         result.setdefault("minimum_thickness", {})[custom_tag] = minimum_thickness
 
-    def _check_demands(self, pipe_flag, load_condition_index,
-                       keys=("InternalPressure", "ExternalPressure")):
-        """Refuse a missing or invalid pressure demand before any search.
+    def _check_assessment(self, load_condition_index, pipe_flag, specification_code,
+                          thickness, keys):
+        """Check direct evaluator inputs and return the assessed wall in inches.
 
-        ``keys`` names the demands the calculation uses: both pressures for
-        internal pressure (burst), ExternalPressure alone for external pressure
-        (collapse) and collapse propagation. Each one is required. Accepted
-        domain: a real, finite, nonnegative number (no Booleans, NaN, None,
-        text, complex or time values). A fluid-column mapping is resolved for
-        this check only; several burst routes still do arithmetic on the raw
-        mapping and do not support it (follow-up #4277).
+        Require an existing pipe, code string, nonnegative integer case index
+        and finite wall below OD/2. Only routes with a consumed-wall limit
+        accept zero. Used pressure demands are finite and nonnegative. A
+        fluid column is resolved here only for validation. Several burst
+        routes still require scalar pressures (#4277).
         """
+        if not isinstance(pipe_flag, str) or not self.cfg.get(pipe_flag):
+            raise ValueError("pipe_flag must name a configured pipe")
+        if not isinstance(specification_code, str) or not specification_code.strip():
+            raise ValueError("specification_code must be a nonempty string")
+        validate.in_range("load_condition_index", load_condition_index, 0, len(self.cfg["Design"]) - 1)
+        try:
+            od = validate.positive("Nominal_OD", self.cfg[pipe_flag]["Geometry"]["Nominal_OD"])
+            thickness = validate.in_range(
+                "thickness", thickness, 0, od / 2, high_inclusive=False,
+                low_inclusive="API STD 2RD" in specification_code or "API RP 1111" in specification_code,
+            )
+        except TypeError as exc:
+            # The collapse evaluator reports malformed geometry as ValueError.
+            raise ValueError(str(exc)) from exc
         design = self.cfg["Design"][load_condition_index]
         for key in keys:
             if key not in design or not isinstance(design[key], dict) \
@@ -74,8 +86,11 @@ class PressureResults:
             value = design[key][pipe_flag]
             name = f"Design[{load_condition_index}].{key}.{pipe_flag}"
             if isinstance(value, dict):
+                for field in ("fluid_density", "fluid_column"):
+                    validate.non_negative(f"{name}.{field}", value.get(field))
                 value = resolve_pressure_value(value)
             validate.non_negative(name, value)
+        return thickness
 
     def api_std_2rd_k(self, pipe_flag, specification_code, load_condition):
         """Burst factor k of API STD 2RD for this pipe, with no silent choice.
@@ -292,10 +307,10 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
     def internal_pressure_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness
     ):
-        # Refuse a missing or invalid demand before any search, also when this
-        # evaluator is called directly; only the pressures this check uses.
-        self._check_demands(
-            pipe_flag, load_condition_index, ("InternalPressure", "ExternalPressure")
+        """Assess a required wall and both pressures under _check_assessment."""
+        thickness = self._check_assessment(
+            load_condition_index, pipe_flag, specification_code, thickness,
+            ("InternalPressure", "ExternalPressure"),
         )
         if "ASME B31" in specification_code:
             pressure = self.evaluate_burst_pressure_modified_burlow_equation(
@@ -307,7 +322,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                 )
             )
 
-        if "API STD 2RD-2013" in specification_code:
+        elif "API STD 2RD-2013" in specification_code:
             pressure = self.evaluate_burst_pressure_API_STD_2RD(
                 pipe_flag, specification_code, load_condition_index, thickness
             )
@@ -315,7 +330,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                 pipe_flag, specification_code, load_condition_index
             )
 
-        if "API RP 1111-2009" in specification_code:
+        elif "API RP 1111-2009" in specification_code:
             pressure = self.evaluate_burst_pressure_API_RP_1111(
                 pipe_flag, specification_code, load_condition_index, thickness
             )
@@ -323,14 +338,14 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                 pipe_flag, specification_code, load_condition_index
             )
 
-        if "API RP 16Q-2017" in specification_code:
+        elif "API RP 16Q-2017" in specification_code:
             api_rp_16q = API_RP_16Q(self.cfg)
             pressure = api_rp_16q.get_burst_pressure(pipe_flag, load_condition_index, thickness)
             minimum_thickness = api_rp_16q.get_burst_minimum_thickness(
                 pipe_flag, load_condition_index
             )
 
-        if "30 CFR Part 250" in specification_code:
+        elif "30 CFR Part 250" in specification_code:
             cfr_30_part_250 = CFR_30_Part_250(self.cfg)
             pressure = cfr_30_part_250.get_burst_pressure(
                 pipe_flag, load_condition_index, thickness
@@ -338,6 +353,8 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
             minimum_thickness = cfr_30_part_250.get_burst_minimum_thickness(
                 pipe_flag, load_condition_index
             )
+        else:
+            raise ValueError(f"unsupported specification_code {specification_code!r} for internal_pressure")
 
         return minimum_thickness, pressure
 
@@ -490,9 +507,10 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
     def external_pressure_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness
     ):
-        # Refuse a missing or invalid demand before any search, also when this
-        # evaluator is called directly; only the pressures this check uses.
-        self._check_demands(pipe_flag, load_condition_index, ("ExternalPressure",))
+        """Assess a required wall and external pressure under _check_assessment."""
+        thickness = self._check_assessment(
+            load_condition_index, pipe_flag, specification_code, thickness, ("ExternalPressure",)
+        )
         if "API STD 2RD-2013" in specification_code:
             minimum_thickness = self.evaluate_collapse_minimum_thickness_API_STD_2RD(
                 pipe_flag, specification_code, load_condition_index
@@ -501,10 +519,12 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                 pipe_flag, specification_code, load_condition_index, thickness
             )
 
-        if "API TR 5C3-2018" in specification_code:
+        elif "API TR 5C3-2018" in specification_code:
             api_tr_5c3 = API_TR_5C3(self.cfg, pipe_flag, load_condition_index)
             pressure = api_tr_5c3.get_collapse_pressure(thickness)
             minimum_thickness = api_tr_5c3.get_collapse_minimum_thickness()
+        else:
+            raise ValueError(f"unsupported specification_code {specification_code!r} for external_pressure")
 
         return minimum_thickness, pressure
 
@@ -535,9 +555,10 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
     def collapse_propagation_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness
     ):
-        # Refuse a missing or invalid demand before any search, also when this
-        # evaluator is called directly; only the pressures this check uses.
-        self._check_demands(pipe_flag, load_condition_index, ("ExternalPressure",))
+        """Assess a required wall and external pressure under _check_assessment."""
+        thickness = self._check_assessment(
+            load_condition_index, pipe_flag, specification_code, thickness, ("ExternalPressure",)
+        )
         if (
             "API STD 2RD-2013" in specification_code
             or "API RP 1111-2009" in specification_code
@@ -550,6 +571,8 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                     pipe_flag, specification_code, load_condition_index
                 )
             )
+        else:
+            raise ValueError(f"unsupported specification_code {specification_code!r} for collapse_propagation")
 
         return minimum_thickness, pressure
 
@@ -747,13 +770,24 @@ class VonMises_Pipe:
         self.vm_stress = self.get_stress()
 
     def init_calculate_required_properties(self, pipe_flag, load_condition_index):
+        """Read a configured pipe and integer case index, with inch/psi geometry and loads.
+
+        Require positive diameters and wall below OD/2, nonnegative pressures,
+        a finite bending moment (kN m) and exactly one signed finite force (kN).
+        """
+        if not isinstance(pipe_flag, str) or not self.cfg.get(pipe_flag):
+            raise ValueError("pipe_flag must name a configured pipe")
+        validate.in_range("load_condition_index", load_condition_index, 0, len(self.cfg["Design"]) - 1)
         self.pipe_flag = pipe_flag
-        self.D_o = self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-        self.D_i = self.cfg[pipe_flag]["Geometry"]["Nominal_ID"]
-        self.t = self.cfg[pipe_flag]["Geometry"]["Design_WT"]
+        geometry = self.cfg[pipe_flag]["Geometry"]
+        self.D_o = validate.positive("Nominal_OD", geometry["Nominal_OD"])
+        self.D_i = validate.in_range("Nominal_ID", geometry["Nominal_ID"], 0, self.D_o,
+                                     low_inclusive=False, high_inclusive=False)
+        self.t = validate.in_range("Design_WT", geometry["Design_WT"], 0, self.D_o / 2,
+                                   low_inclusive=False, high_inclusive=False)
         self.loads = self.cfg["Design"][load_condition_index]
-        self.P_o = self.loads["ExternalPressure"][pipe_flag]
-        self.P_i = self.loads["InternalPressure"][pipe_flag]
+        self.P_o = validate.non_negative("ExternalPressure", self.loads["ExternalPressure"][pipe_flag])
+        self.P_i = validate.non_negative("InternalPressure", self.loads["InternalPressure"][pipe_flag])
 
         # The assessed pipe's own section and strength. The concentric
         # equivalent section holds only mass and stiffness, not SMYS.
@@ -765,21 +799,17 @@ class VonMises_Pipe:
             raise ValueError(f"{pipe_flag} section_properties are required for the von Mises check")
         self.section_properties = own
 
-        self.M = self.loads["BendingMoment"] * 8.850746 * 1000
-        # Closed-end equilibrium: T_wall = T_eff + P_i*A_i - P_o*A_o, all in lbf
-        # (#4277 item 24); pressure times diameter is a force per length.
-        A_i = math.pi / 4 * self.D_i**2
-        A_o = math.pi / 4 * self.D_o**2
-        if self.loads["AxialForce"] is None:
-            self.T_eff = Q_(self.loads["EffectiveTension"], 'kN').to('lbf').magnitude
-            self.T = self.T_eff + self.P_i * A_i - self.P_o * A_o
-        elif self.loads["EffectiveTension"] is None:
-            self.T = Q_(self.loads["AxialForce"], 'kN').to('lbf').magnitude
-            self.T_eff = self.T - self.P_i * A_i + self.P_o * A_o
+        self.M = validate.finite("BendingMoment", self.loads["BendingMoment"]) * 8.850746 * 1000
+        # T_wall = T_eff + Pi Ai - Po Ao in lbf (#4277).
+        axial, effective = self.loads["AxialForce"], self.loads["EffectiveTension"]
+        if (axial is None) == (effective is None):
+            raise ValueError("supply exactly one of AxialForce and EffectiveTension")
+        if axial is None:
+            self.T_eff = Q_(validate.finite("EffectiveTension", effective), "kN").to("lbf").magnitude
+            self.T = self._wall_tension()
         else:
-            raise (
-                "Set Axial force or Effective tension to None to proceed with calculation"
-            )
+            self.T = Q_(validate.finite("AxialForce", axial), "kN").to("lbf").magnitude
+            self.T_eff = self.T - math.pi / 4 * (self.P_i * self.D_i**2 - self.P_o * self.D_o**2)
 
     def _smys(self):
         """SMYS of the assessed pipe: real, finite and positive."""
@@ -792,8 +822,8 @@ class VonMises_Pipe:
 
         A supplied axial (wall) force stays fixed. Otherwise closed-end equilibrium
         T_wall = T_eff + P_i*A_i - P_o*A_o is evaluated with the pressures and the
-        bore of the current trial, so the burst and thickness searches see the
-        pressure thrust change with each trial.
+        current bore. The stress equations cancel this pressure contribution
+        against the mean of the hoop and radial stresses.
         """
         if self.loads["AxialForce"] is not None:
             return self.T
@@ -801,42 +831,33 @@ class VonMises_Pipe:
         A_o = math.pi / 4 * self.D_o**2
         return self.T_eff + self.P_i * A_i - self.P_o * A_o
 
+    def _stress_terms(self, t):
+        """Return the two fibre quadratics for a finite wall 0 < t < OD/2 (in).
+
+        For q = Pi - Po, von Mises squared is 3(hoop - radial)²/4 plus
+        (axial - (hoop + radial)/2)². The mean of hoop and radial stress
+        is -Po + q Di²/(Do² - Di²). Closed-end thrust cancels this mean
+        for a specified effective tension, but a fixed wall force does not.
+        """
+        od = self.D_o
+        t = validate.in_range("t", t, 0, od / 2, low_inclusive=False, high_inclusive=False)
+        bore = od - 2 * t
+        diff = 4 * t * (od - t)  # OD² - bore²
+        area = math.pi / 4 * diff
+        inertia = math.pi / 64 * diff * (od**2 + bore**2)
+        bending = self.M * (od - t) / (2 * inertia)
+        transverse = math.sqrt(3) * od * bore / diff
+        if self.loads["AxialForce"] is None:
+            offset, slope = self.T_eff / area, 0.0
+        else:
+            offset, slope = self.T / area + self.P_o, bore**2 / diff
+        return transverse, slope, (offset + bending, offset - bending)
+
     def get_stress(self):
-        # Annular section and closed-end pressure thrust at the trial wall.
-        self.D_i = self.D_o - 2 * self.t
-        T_wall = self._wall_tension()
-        section_properties = {
-            "A": math.pi / 4 * (self.D_o**2 - self.D_i**2),
-            "I": math.pi / 64 * (self.D_o**4 - self.D_i**4),
-        }
-
-        sigma_radial = (
-            -1 * (self.P_o * self.D_o + self.P_i * self.D_i) / (self.D_o + self.D_i)
-        )
-        sigma_hoop = (self.P_i - self.P_o) * self.D_o / (2 * self.t) - self.P_i
-        sigma_axial_addition = T_wall / section_properties["A"] + (
-            self.M / 2 / section_properties["I"]
-        ) * (self.D_o - self.t)
-        sigma_axial_subtraction = T_wall / section_properties["A"] - (
-            self.M / 2 / section_properties["I"]
-        ) * (self.D_o - self.t)
-        sigma_under_root_addition = (
-            (sigma_radial - sigma_hoop) ** 2
-            + (sigma_hoop - sigma_axial_addition) ** 2
-            + (sigma_axial_addition - sigma_radial) ** 2
-        )
-        sigma_under_root_subtraction = (
-            (sigma_radial - sigma_hoop) ** 2
-            + (sigma_hoop - sigma_axial_subtraction) ** 2
-            + (sigma_axial_subtraction - sigma_radial) ** 2
-        )
-
-        sigma_under_root = max(sigma_under_root_addition, sigma_under_root_subtraction)
-        sigma = math.sqrt(sigma_under_root / 2)
-
-        self.D_i = self.cfg[self.pipe_flag]["Geometry"]["Nominal_ID"]
-
-        return sigma
+        """Maximum fibre stress (psi) at the current wall and nonnegative pressures."""
+        transverse, slope, offsets = self._stress_terms(self.t)
+        q = validate.non_negative("InternalPressure", self.P_i) - self.P_o
+        return max(math.hypot(transverse * q, c - slope * q) for c in offsets)
 
     def get_burst_minimum_thickness(self, internal_pressure=None):
         import numpy as np
@@ -918,36 +939,29 @@ class VonMises_Pipe:
         return min_wall_thickness_at_limit
 
     def get_burst_pressure(self, t=None):
-        """Upper von Mises crossing above balanced pressure, in psi."""
-        original = self.P_i, self.t, self.D_i
-        limit = self.loads["allowable_stress_to_yield_ratio"] * self._smys()
-        if not is_finite_real(limit) or limit <= 0:
-            raise ValueError("allowable stress must be finite and positive")
-        try:
-            if t is not None:
-                self.t = t
-            if not 0 < self.t < self.D_o / 2:
-                raise ValueError("t must be positive and below OD/2")
-            low = self.P_i = self.P_o
-            if self.get_stress() > limit:
-                raise ValueError("stress exceeds allowable at balanced pressure")
-            high = max(low + 1, original[0])
-            for _ in range(64):
-                self.P_i = high
-                if self.get_stress() >= limit:
-                    break
-                high = low + 2 * (high - low)
-            else:
-                raise ValueError("burst pressure could not be bracketed")
-            for _ in range(64):
-                self.P_i = (low + high) / 2
-                if self.get_stress() <= limit:
-                    low = self.P_i
-                else:
-                    high = self.P_i
-            return low
-        finally:
-            self.P_i, self.t, self.D_i = original
+        """Highest passing Pi >= Po (psi) at nominal or specified 0 < t < OD/2.
+
+        Require finite positive SMYS and a finite allowable ratio in (0, 1].
+        Intersect both fibres' passing intervals with nonnegative overpressure.
+        """
+        ratio = validate.in_range("allowable_stress_to_yield_ratio",
+                                  self.loads["allowable_stress_to_yield_ratio"],
+                                  0, 1, low_inclusive=False)
+        limit = ratio * self._smys()
+        transverse, slope, offsets = self._stress_terms(self.t if t is None else t)
+        # Complete the square in (transverse*q)² + (c - slope*q)².
+        norm = math.hypot(transverse, slope)
+        low, high = 0.0, math.inf
+        for c in offsets:
+            centre = (c / norm) * (slope / norm)
+            minimum = abs(c) * (transverse / norm)
+            if minimum > limit:
+                raise ValueError("no feasible internal pressure at the allowable stress")
+            radius = math.sqrt((limit - minimum) * (limit + minimum)) / norm
+            low, high = max(low, centre - radius), min(high, centre + radius)
+        if low > high:
+            raise ValueError("no feasible internal pressure at or above external pressure")
+        return validate.finite("burst pressure", self.P_o + high)
 
 
 class CFR_30_Part_250:

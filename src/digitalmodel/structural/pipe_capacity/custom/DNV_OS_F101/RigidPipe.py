@@ -39,14 +39,14 @@ def _capacity_scale(units, key, scales):
 
 
 
-# DNV-OS-F101 (Oct 2013) Figure 2, C-Mn yield de-rating (MPa) against
-# temperature (C), read from the chart on PDF page 70 to +/-2 MPa.
+CONFIGURED_TEMPERATURE = object()
 #: gamma_F for a favourable functional load effect under ULS combinations a and
 #: b. DNV-OS-F101 (August 2012) Table 4-4, footnote 1 (Sec.4, page 61): "If the
 #: functional load effect reduces the combined load effects, gammaF shall be
 #: taken as 1/1.1." Applied to both combinations by the ruling on #4636 item 2.
 _FAVOURABLE_FUNCTIONAL_FACTOR = 1 / 1.1
 _FAVOURABLE_FUNCTIONAL_STATES = ("ULS", "ULS_Local")
+# Assumed C-Mn chart points in °C and MPa. The Oct 2013 Figure 2 reading is unconfirmed.
 _C_MN_DERATING_POINTS = ((50.0, 0.0), (100.0, 30.0), (150.0, 50.0), (200.0, 70.0))
 _MPA_PER_KSI = 6.894757293168361
 
@@ -150,16 +150,31 @@ class DNVOSF101Pipe(RigidPipe):
         if self.thicknessFabricationTolerance is None:
             self.thicknessFabricationTolerance = thicknessFabricationTolerance
 
-    # ACTION: Find reference for corrosion allowance per DNV standards or default value
-    def updateCorrosionAllowance(self, CorrosionAllowance=None):
-        """Set the corrosion allowance (in) and refresh derived thicknesses.
+    def _invalidate_checks(self):
+        """Withhold the previous section's limits and verdicts until recalculation."""
+        self.burstResistance = self.incidentPressureContainmentLimits = None
+        self.incidentPressureburstCheckPass = self.incidentPressureburstcheckMargin = None
+        self.systemPressureTestLimit = None
+        self.systemPressureTestCheckPass = self.systemPressureTestCheckMargin = None
+        self.dOverTRatio = self.tOverDRatio = None
+        self.elasticCollapseCapacity = self.plasticCollapseCapacity = self.collapsePressure = None
+        self.localBucklingExternalPressureCheckMargin = self.localBucklingExternalPressureCheckPass = None
+        self.propagationPressure = self.propagationBucklingCheckStatus = None
+        self.propagationBucklingCheckMargin = self.propagationBucklingCheckPass = None
+        self.plasticTensionCapacity = self.plasticMomentCapacity = self.Msd = self.Ssd = None
+        self.localBucklingCombinedLoadingLoadControlledCheckApplicable = None
+        self.localBucklingCombinedLoadingLoadControlledCheckMargin = None
+        self.localBucklingCombinedLoadingLoadControlledCheckPass = None
+        self.localBucklingCombinedLoadingDisplacementControlledCriterion = None
+        self.localBucklingCombinedLoadingDisplacementControlledCheckApplicable = None
+        self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = None
+        self.localBucklingCombinedLoadingDisplacementControlledCheckPass = None
 
-        Accepted domain: None (keep the current value) or a real, finite,
-        nonnegative value (no Booleans, NaN, text, complex or time values)
-        below the nominal wall less the fabrication tolerance.
+    def updateCorrosionAllowance(self, CorrosionAllowance):
+        """Set finite corrosion (in) from zero to below nominal wall less tolerance.
+
+        A changed allowance invalidates prior checks and refreshes derived walls.
         """
-        if CorrosionAllowance is None:
-            return
         allowance = validate.non_negative("CorrosionAllowance", CorrosionAllowance)
         tolerance = self.thicknessFabricationTolerance or 0.0
         if allowance >= self.nominalWallThickness - tolerance:
@@ -167,6 +182,8 @@ class DNVOSF101Pipe(RigidPipe):
                 f"CorrosionAllowance {allowance} leaves no wall: nominal "
                 f"{self.nominalWallThickness} less tolerance {tolerance}"
             )
+        if allowance != self.corrosionAllowance:
+            self._invalidate_checks()
         self.corrosionAllowance = allowance
         if self.thickness1:  # thicknesses derived from the previous allowance
             self.DNVThickness()
@@ -187,26 +204,24 @@ class DNVOSF101Pipe(RigidPipe):
             self.ovality = 0.005
 
     # Temperature Derating
-    def temperatureDeratingValues(self, fluidTemperature=None, material="C-Mn"):
-        """Set the yield and tensile de-rating fy,temp and fu,temp in ksi.
+    def temperatureDeratingValues(self, fluidTemperature=CONFIGURED_TEMPERATURE, material="C-Mn"):
+        """Refresh C-Mn strengths for a finite temperature up to 200 °C.
 
-        DNV-OS-F101 (Oct 2013) Sec. 5 C304: C-Mn steel is de-rated above
-        50 C. Values come from the C-Mn curve of Figure 2, read from the chart
-        (public text, PDF page 70) to +/-2 MPa, with linear interpolation
-        between the read points. Per the guidance note, the yield de-rating
-        is also applied to fu. Only C-Mn is implemented: 22Cr/25Cr follow a
-        separate curve, and 13Cr normally requires testing (guidance note 2).
-        Temperatures above the chart's last point (200 C) are refused.
+        Omission uses the configured temperature. The assumed DNV-OS-F101
+        (Oct 2013) Figure 2 points give no reduction through 50 °C. Apply
+        the same interpolated reduction to yield and tensile strength.
         """
-        if material != "C-Mn":
+        if not isinstance(material, str) or material != "C-Mn":
             raise ValueError(
                 f"temperature de-rating is implemented for C-Mn steel only; got {material!r}"
             )
-        if fluidTemperature is None:
+        if fluidTemperature is CONFIGURED_TEMPERATURE:
             fluidTemperature = self.Parameters.loadPressure.fluidTemperature
-        deratingMPa = _c_mn_yield_derating_mpa(fluidTemperature)
-        self.fy_temp = deratingMPa / _MPA_PER_KSI
-        self.fu_temp = self.fy_temp
+        temperature = validate.finite("fluidTemperature", fluidTemperature)
+        reduction = _c_mn_yield_derating_mpa(temperature) / _MPA_PER_KSI
+        if reduction != getattr(self, "fy_temp", None):
+            self._invalidate_checks()
+        self.fy_temp = self.fu_temp = reduction
         self.updateStrengthValues()
 
     # Material strength values and derated values

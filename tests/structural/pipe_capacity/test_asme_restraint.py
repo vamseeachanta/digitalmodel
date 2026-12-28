@@ -1,4 +1,4 @@
-"""Modified Barlow and plane-stress von Mises checks, inches and psi."""
+"""Outside-diameter pressure and plane-stress von Mises checks, inches and psi."""
 
 import math
 
@@ -42,7 +42,8 @@ def wall(result):
 
 
 def test_outside_diameter(methods):
-    # 49 CFR 192.105 and 195.106: P = 2 S t / D x F E T at every D/t (D/t = 20 here).
+    # 49 CFR 192.105(a) uses 2StFET/D. Section 195.106(a) uses 2StEF/D.
+    # With T = 1 both give 2 x 60000 x .6 x .6 / 12 = 3600 psi.
     result = methods[0](case(t=.6, Pi=1800))
     assert result["MaximumDesignPressure"] == pytest.approx(3600)
     assert wall(result) == pytest.approx(.3)

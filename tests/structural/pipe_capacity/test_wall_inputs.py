@@ -416,3 +416,124 @@ def test_omitted_temperature():
     cfg["Design"][0]["Material"]["temperature_derating"][PIPE][GAS] = .95
     MaterialProperties(cfg).set_up_temperature_derating(PIPE)
     assert cfg["Design"][0]["Material"]["temperature_derating"][PIPE][GAS] == .95
+
+
+@pytest.mark.parametrize("module", [common, custom])
+@pytest.mark.parametrize("moment, external, low, high", [
+    (0, 0, 74.028843, 3205.654402),
+    (10, 500, 1009.863934, 3439.733722),
+    (-10, 500, 1009.863934, 3439.733722),
+])
+def test_fixed_force_interval(module, moment, external, low, high):
+    # Hand roots at 52 ksi. With q = Pi - Po, radial and hoop relative to
+    # -Po are -15q/31 and 15q. Axial is 3200000/(4.4482216152605 A)
+    # +/- M (12 - .375)/(2 I). Check the governing fibre at both ends.
+    cfg = config("API RP 16Q-2017", np.int32(2000))
+    cfg[PIPE]["Geometry"]["Corrosion_Allowance"] = 0
+    cfg["Design"][0].update(AxialForce=np.int32(3200), EffectiveTension=None,
+                            BendingMoment=moment, ExternalPressure={PIPE: external})
+    CommonSizing(cfg).evaluate_pipe_system_properties()
+    vm = module.VonMises_Pipe(cfg, PIPE, 0)
+    for pressure, passes in [(external, False), (low + .01, True), (2000, True),
+                             (high - .01, True), (high + .01, False)]:
+        vm.P_i = pressure
+        assert (vm.get_stress() <= 52000) == passes
+        assert vm.get_burst_pressure() == pytest.approx(high, abs=1e-6)
+        assert (vm.P_i, vm.D_i, vm.t) == (pressure, 11.25, .375)
+
+
+@pytest.mark.parametrize("force", [4000, -3200])
+def test_no_feasible_internal_overpressure(force):
+    # At 4000 kN the minimum exceeds 52 ksi. At -3200 both roots are negative.
+    cfg = config("API RP 16Q-2017", 2000)
+    cfg["Design"][0].update(AxialForce=force, EffectiveTension=None)
+    CommonSizing(cfg).evaluate_pipe_system_properties()
+    vm = common.VonMises_Pipe(cfg, PIPE, 0)
+    with pytest.raises(ValueError, match="no feasible"):
+        vm.get_burst_pressure()
+    assert (vm.P_i, vm.D_i, vm.t) == (2000, 11.25, .375)
+
+
+INVALID_SCALARS = (None, True, np.bool_(True), np.ma.masked, np.ma.array(.25, mask=True),
+                   math.nan, math.inf, np.timedelta64(1, "s"), np.datetime64("2020-01-01"),
+                   .25 + 0j, ".25", "bad")
+
+
+@pytest.mark.parametrize("module", [common, custom])
+@pytest.mark.parametrize("code, mode", [("API RP 16Q-2017", LOAD), ("30 CFR Part 250", LOAD),
+                                        ("API TR 5C3-2018", "external_pressure"),
+                                        ("API RP 1111-2009", "collapse_propagation")])
+def test_required_assessed_wall(module, code, mode):
+    cfg = config(code)
+    cfg["DesignFactors"][code][LOAD] = {"Fd": .72, "Fp": .8}
+    CommonSizing(cfg).evaluate_pipe_system_properties()
+    check = getattr(module.PipeCapacity(cfg), mode + "_specification_code_based_evaluation")
+    for bad in (*INVALID_SCALARS, -.1, 6):
+        with pytest.raises((TypeError, ValueError), match="thickness"):
+            check(0, PIPE, code, bad)
+    assert "Result" not in cfg
+
+
+@pytest.mark.parametrize("field", ["BendingMoment", "AxialForce", "EffectiveTension",
+                                   "allowable_stress_to_yield_ratio"])
+def test_16q_numeric_loads(field):
+    cfg = config("API RP 16Q-2017")
+    CommonSizing(cfg).evaluate_pipe_system_properties()
+    case = cfg["Design"][0]
+    if field == "AxialForce":
+        case["EffectiveTension"] = None
+    for bad in INVALID_SCALARS:
+        case[field] = bad
+        with pytest.raises((TypeError, ValueError), match=field):
+            common.VonMises_Pipe(cfg, PIPE, 0).get_burst_pressure()
+
+
+@pytest.mark.parametrize("rerun", [False, True])
+def test_supplied_factor_must_be_numeric(rerun):
+    for bad in (*INVALID_SCALARS, 1 + 0j, 0, -.1, 1.1):
+        cfg = config(GAS, 2800)
+        cfg[PIPE]["Geometry"]["Corrosion_Allowance"] = 0
+        factors = cfg["Design"][0]["Material"]["temperature_derating"][PIPE]
+        if rerun:
+            factors[GAS] = .8
+            PipeComponents().evaluate_pipe_capacity(cfg)
+            result = cfg["Result"][PIPE][LOAD][GAS]
+            assert result["Design_WT_Max_Pressure"][NOMINAL] == pytest.approx(2340)
+            assert result["minimum_thickness"][NOMINAL] == pytest.approx(33600 / 77680)
+        factors[GAS] = bad
+        with pytest.raises((TypeError, ValueError), match="temperature_derating"):
+            PipeComponents().evaluate_pipe_capacity(cfg)
+        if not rerun:
+            assert "Result" not in cfg
+
+
+def test_missing_temperature_column_after_omission():
+    cfg = swept({PIPE: np.int32(400)})
+    case = cfg["Design"][0]
+    PipeComponents().evaluate_pipe_capacity(cfg)
+    assert case["Material"]["temperature_derating_supplied"][PIPE][GAS] is None
+    case["Temperature"] = {"Operating": {}, "Maximum": {}}
+    with pytest.raises(ValueError, match="Temperature"):
+        PipeComponents().evaluate_pipe_capacity(cfg)
+    case["Temperature"] = np.int32(100)
+    PipeComponents().evaluate_pipe_capacity(cfg)
+    assert case["Material"]["temperature_derating"][PIPE][GAS] == 1
+    case["Material"]["temperature_derating"][PIPE][GAS] = np.bool_(True)
+    with pytest.raises(TypeError, match="temperature_derating"):
+        PipeComponents().evaluate_pipe_capacity(cfg)
+
+
+@pytest.mark.parametrize("module", [common, custom])
+@pytest.mark.parametrize("mode", [LOAD, "external_pressure", "collapse_propagation"])
+def test_direct_evaluator_selectors(module, mode):
+    cfg = config()
+    check = getattr(module.PipeCapacity(cfg), mode + "_specification_code_based_evaluation")
+    with pytest.raises(ValueError, match="specification_code"):
+        check(0, PIPE, "unknown", .25)
+    for bad in INVALID_SCALARS:
+        with pytest.raises((TypeError, ValueError), match="load_condition_index"):
+            check(bad, PIPE, GAS, .25)
+        with pytest.raises(ValueError, match="pipe_flag"):
+            check(0, bad, GAS, .25)
+        with pytest.raises(ValueError, match="specification_code"):
+            check(0, PIPE, bad, .25)

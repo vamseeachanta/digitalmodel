@@ -491,10 +491,10 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
     def internal_pressure_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness
     ):
-        # Refuse a missing or invalid demand before any search, also when this
-        # evaluator is called directly; only the pressures this check uses.
-        self._check_demands(
-            pipe_flag, load_condition_index, ("InternalPressure", "ExternalPressure")
+        """Assess a required wall and both pressures under _check_assessment."""
+        thickness = self._check_assessment(
+            load_condition_index, pipe_flag, specification_code, thickness,
+            ("InternalPressure", "ExternalPressure"),
         )
         if "ASME B31" in specification_code:
             pressure = self.evaluate_burst_pressure_modified_burlow_equation(
@@ -506,7 +506,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                 )
             )
 
-        if "API STD 2RD-2013" in specification_code:
+        elif "API STD 2RD-2013" in specification_code:
             pressure = self.evaluate_burst_pressure_API_STD_2RD(
                 pipe_flag, specification_code, load_condition_index, thickness
             )
@@ -514,7 +514,7 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                 pipe_flag, specification_code, load_condition_index
             )
 
-        if "API RP 1111-2009" in specification_code:
+        elif "API RP 1111-2009" in specification_code:
             pressure = self.evaluate_burst_pressure_API_RP_1111(
                 pipe_flag, specification_code, load_condition_index, thickness
             )
@@ -522,14 +522,14 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                 pipe_flag, specification_code, load_condition_index
             )
 
-        if "API RP 16Q-2017" in specification_code:
+        elif "API RP 16Q-2017" in specification_code:
             api_rp_16q = API_RP_16Q(self.cfg)
             pressure = api_rp_16q.get_burst_pressure(pipe_flag, load_condition_index, thickness)
             minimum_thickness = api_rp_16q.get_burst_minimum_thickness(
                 pipe_flag, load_condition_index
             )
 
-        if "30 CFR Part 250" in specification_code:
+        elif "30 CFR Part 250" in specification_code:
             cfr_30_part_250 = CFR_30_Part_250(self.cfg)
             pressure = cfr_30_part_250.get_burst_pressure(
                 pipe_flag, load_condition_index, thickness
@@ -538,12 +538,14 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                 pipe_flag, load_condition_index
             )
 
-        if _is_dnv_f101(specification_code) or _is_dnv_f201(specification_code):
+        elif _is_dnv_f101(specification_code) or _is_dnv_f201(specification_code):
             dnv = DNVWallThickness(
                 self.cfg, pipe_flag, load_condition_index, specification_code
             )
             minimum_thickness = dnv.get_burst_minimum_thickness()
             pressure = dnv.get_burst_pressure(thickness)
+        else:
+            raise ValueError(f"unsupported specification_code {specification_code!r} for internal_pressure")
 
         return minimum_thickness, pressure
 
@@ -695,9 +697,10 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
     def external_pressure_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness
     ):
-        # Refuse a missing or invalid demand before any search, also when this
-        # evaluator is called directly; only the pressures this check uses.
-        self._check_demands(pipe_flag, load_condition_index, ("ExternalPressure",))
+        """Assess a required wall and external pressure under _check_assessment."""
+        thickness = self._check_assessment(
+            load_condition_index, pipe_flag, specification_code, thickness, ("ExternalPressure",)
+        )
         if "API STD 2RD-2013" in specification_code:
             minimum_thickness = self.evaluate_collapse_minimum_thickness_API_STD_2RD(
                 pipe_flag, specification_code, load_condition_index
@@ -706,17 +709,19 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                 pipe_flag, specification_code, load_condition_index, thickness
             )
 
-        if "API TR 5C3-2018" in specification_code:
+        elif "API TR 5C3-2018" in specification_code:
             api_tr_5c3 = API_TR_5C3(self.cfg, pipe_flag, load_condition_index)
             pressure = api_tr_5c3.get_collapse_pressure(thickness)
             minimum_thickness = api_tr_5c3.get_collapse_minimum_thickness()
 
-        if _is_dnv_f101(specification_code) or _is_dnv_f201(specification_code):
+        elif _is_dnv_f101(specification_code) or _is_dnv_f201(specification_code):
             dnv = DNVWallThickness(
                 self.cfg, pipe_flag, load_condition_index, specification_code
             )
             pressure = dnv.get_collapse_pressure(thickness)
             minimum_thickness = dnv.get_collapse_minimum_thickness()
+        else:
+            raise ValueError(f"unsupported specification_code {specification_code!r} for external_pressure")
 
         return minimum_thickness, pressure
 
@@ -747,9 +752,10 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
     def collapse_propagation_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness
     ):
-        # Refuse a missing or invalid demand before any search, also when this
-        # evaluator is called directly; only the pressures this check uses.
-        self._check_demands(pipe_flag, load_condition_index, ("ExternalPressure",))
+        """Assess a required wall and external pressure under _check_assessment."""
+        thickness = self._check_assessment(
+            load_condition_index, pipe_flag, specification_code, thickness, ("ExternalPressure",)
+        )
         if (
             "API STD 2RD-2013" in specification_code
             or "API RP 1111-2009" in specification_code
@@ -763,12 +769,14 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                 )
             )
 
-        if _is_dnv_f101(specification_code) or _is_dnv_f201(specification_code):
+        elif _is_dnv_f101(specification_code) or _is_dnv_f201(specification_code):
             dnv = DNVWallThickness(
                 self.cfg, pipe_flag, load_condition_index, specification_code
             )
             minimum_thickness = dnv.get_propagation_minimum_thickness()
             pressure = dnv.get_propagation_pressure(thickness)
+        else:
+            raise ValueError(f"unsupported specification_code {specification_code!r} for collapse_propagation")
 
         return minimum_thickness, pressure
 

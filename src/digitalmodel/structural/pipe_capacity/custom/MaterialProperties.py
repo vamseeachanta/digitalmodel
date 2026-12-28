@@ -103,13 +103,19 @@ class MaterialProperties:
         the one recorded in ``temperature_derating_calculated`` is that result,
         so the supplied factor kept in ``temperature_derating_supplied`` (None
         when none was given) is used; any other value is a new supplied factor.
-        Nothing is written here, so a refused input leaves the configuration as it was.
+        Each explicit factor must be a finite real in (0, 1]. Only the stored
+        record of an omitted factor may be None.
         """
         material = condition.get("Material", {})
         current = material.get("temperature_derating", {}).get(pipe_flag, {})
         calculated = material.get("temperature_derating_calculated", {}).get(pipe_flag, {})
-        if code in current and not (code in calculated and current[code] == calculated[code]):
-            return current[code]
+        if code in current:
+            # Validate before equality. A Boolean or complex value can equal
+            # the previous numeric result, and explicit null is never omission.
+            factor = validate.in_range("temperature_derating", current[code],
+                                       0, 1, low_inclusive=False)
+            if code not in calculated or factor != calculated[code]:
+                return factor
         return material.get("temperature_derating_supplied", {}).get(pipe_flag, {}).get(code)
 
     def temperatureDerating(self, data):
