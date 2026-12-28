@@ -113,8 +113,9 @@ PLATE_LONGITUDINAL_BUCKLING = ModuleEntry(
     note="The same plate, yield and applied stress go through both methods, with the material factor shared. "
          "C201 reduces the yield by C_x = (lambda_p - 0.22) / lambda_p^2 (the Winter curve) above lambda_p = 0.673; "
          "the Classification Note, as recorded, by 1 / sqrt(1 + lambda^4) below lambda = 1 and 1 / (sqrt(2) lambda) "
-         "above. The two slenderness values are the same quantity (0.525 is sqrt(3 (1 - nu^2)) / pi to 3 figures), "
-         "so the spread is the reduction formula alone. The Classification Note rows rest on clauses recorded from "
+         "above. Both the reduction and the slenderness formulas contribute to the spread. C201 uses 0.525, "
+         "while the Classification Note coefficient sqrt(3 (1 - nu^2)) / pi varies with Poisson’s ratio. "
+         "The Classification Note rows rest on clauses recorded from "
          "a legacy workbook and not checked against the standard; treat its value as the workbook's method. "
          "Simply supported edges and uniform longitudinal compression only.",
     check_inputs=check_inputs,

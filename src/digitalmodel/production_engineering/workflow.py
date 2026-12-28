@@ -14,9 +14,11 @@ summary sidecar is written for offline delivery.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.validate import finite
 from digitalmodel.production_engineering.ipr_models import (
     LinearIpr,
     ReservoirConditions,
@@ -94,7 +96,7 @@ class ProductionEngineeringWorkflow:
             ipr=ipr,
             tubing=tubing,
             fluid=fluid,
-            watercut=float(surface.get("watercut", 0.0)),
+            watercut=finite("watercut", surface.get("watercut", 0.0)),
             gor_scf_per_bbl=float(surface["gor_scf_per_bbl"]),
             whp_psi=float(surface["whp_psi"]),
             test_quality_score=surface.get("test_quality_score"),
@@ -143,7 +145,10 @@ class ProductionEngineeringWorkflow:
         fluid_cfg = params.get("fluid", {})
         surface = params["surface"]
 
-        rates = [float(rate) for rate in params["rates_bopd"]]
+        raw = params["rates_bopd"]
+        if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes, bytearray)) or not raw:
+            raise ValueError("rates_bopd must be a nonempty numeric sequence")
+        rates = [finite("rates_bopd", rate) for rate in raw]
         tubing = TubingConfig(
             depth_ft=float(tubing_cfg["depth_ft"]),
             tubing_id_in=float(tubing_cfg["tubing_id_in"]),
@@ -157,7 +162,7 @@ class ProductionEngineeringWorkflow:
         correlation = str(params.get("correlation", "simplified_homogeneous"))
         pressures = vlp_curve(
             rates_bopd=rates,
-            watercut=float(surface.get("watercut", 0.0)),
+            watercut=finite("watercut", surface.get("watercut", 0.0)),
             gor_scf_per_bbl=float(surface["gor_scf_per_bbl"]),
             tubing=tubing,
             fluid=fluid,

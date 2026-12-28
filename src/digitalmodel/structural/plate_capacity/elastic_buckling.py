@@ -11,6 +11,8 @@ Sources: MIT OpenCourseWare, 2.080J Structural Mechanics, Fall 2013:
 
 from math import isfinite, pi
 
+from digitalmodel.common.validate import in_range, positive
+
 
 def square_plate_elastic_buckling_stress(
     *, youngs_modulus: float, poisson_ratio: float, thickness: float, side_length: float
@@ -22,28 +24,24 @@ def square_plate_elastic_buckling_stress(
     simply supported on all four edges, under uniform uniaxial compression.
     Transverse in-plane expansion is free (Lecture 11, Section 11.1).
 
-    All inputs are required. Thin-plate applicability and elastic behavior shall
+    Modulus and lengths must be positive finite reals and the finite real
+    Poisson ratio must lie strictly between -1 and 0.5.
+    Thin-plate applicability and elastic behavior shall
     be established separately; no thickness cutoff, yield check, safety factor,
     imperfection allowance or design acceptance is supplied by this function.
     Invalid physical inputs, booleans or an unrepresentable result raise
     ValueError.
     """
-    for name, value in (
-        ("youngs_modulus", youngs_modulus),
-        ("thickness", thickness),
-        ("side_length", side_length),
-    ):
-        if isinstance(value, bool) or not isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive")
-
-    # Positive bulk and shear moduli: MIT 2.080J (2013), Lecture 4,
-    # Eqs. 4.14 and 4.16: K=E/[3(1-2*nu)], G=E/[2(1+nu)].
-    if (
-        isinstance(poisson_ratio, bool)
-        or not isfinite(poisson_ratio)
-        or not -1 < poisson_ratio < 0.5
-    ):
-        raise ValueError("poisson_ratio must be finite and between -1 and 0.5")
+    try:
+        youngs_modulus = positive("youngs_modulus", youngs_modulus)
+        thickness = positive("thickness", thickness)
+        side_length = positive("side_length", side_length)
+        # Positive bulk and shear moduli, MIT 2.080J Lecture 4, Eqs. 4.14 and 4.16.
+        poisson_ratio = in_range(
+            "poisson_ratio", poisson_ratio, -1, 0.5, low_inclusive=False, high_inclusive=False
+        )
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
     # MIT 2.080J (2013), Lecture 11, Eqs. 11.15-11.16: square a=b,
     # m=n=1 gives k=(1+1)^2=4. Lecture 4, Eq. 4.60 gives the factor 12

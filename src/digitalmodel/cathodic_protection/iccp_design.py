@@ -33,6 +33,7 @@ import math
 from dataclasses import dataclass, field
 from enum import Enum
 from fractions import Fraction
+from numbers import Integral
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -495,6 +496,11 @@ class AnodeBedResult(BaseModel):
     )
 
 
+def _require_count(number_of_anodes: int) -> None:
+    if isinstance(number_of_anodes, bool) or not isinstance(number_of_anodes, Integral) or number_of_anodes < 1:
+        raise ValueError("number_of_anodes must be a positive integer >= 1")
+
+
 def _require_positive(**values: Optional[float]) -> None:
     for name, v in values.items():
         if v is not None and not v > 0:
@@ -536,8 +542,7 @@ def multiple_vertical_anode_resistance(
     not been checked against the original. N = 1 returns the single-anode
     value. Provisional (#2247).
     """
-    if number_of_anodes < 1:
-        raise ValueError("number_of_anodes must be >= 1")
+    _require_count(number_of_anodes)
     if number_of_anodes == 1:
         return single_vertical_anode_resistance(resistivity_ohm_m, length_m, diameter_m)
     _require_positive(
@@ -642,8 +647,7 @@ def iccp_anode_life(
         standard="NACE SP0572 / ISO 15589-1",
     )
     _require_positive(total_current_A=total_current_A)
-    if number_of_anodes < 1:
-        raise ValueError("number_of_anodes must be >= 1")
+    _require_count(number_of_anodes)
     rec = ICCP_ANODE_RECORDS[AnodeMaterial(anode_material)]
     env = IccpEnvironment(environment)
     rate = (
@@ -762,6 +766,8 @@ def anode_bed_design(
     bed = AnodeBedType(bed_type)
     rec = ICCP_ANODE_RECORDS[material]
     sources: set[str] = set()
+    if not isinstance(experimental, bool):
+        raise ValueError("experimental must be boolean")
     if experimental and consumption_rate_kg_A_yr is None:
         sources.add(render_provisional(rec.consumption_rate[env], "consumption_rate"))
 
@@ -779,8 +785,8 @@ def anode_bed_design(
 
     anode_area = math.pi * anode_diameter_m * anode_length_m
     n_current = math.ceil(total_current_A / (anode_area * j_max))
-    if number_of_anodes is not None and number_of_anodes < 1:
-        raise ValueError("number_of_anodes must be >= 1")
+    if number_of_anodes is not None:
+        _require_count(number_of_anodes)
     n_anodes = max(n_current, number_of_anodes or 1, 1)
 
     spacing: Optional[float] = None
@@ -806,6 +812,12 @@ def anode_bed_design(
                 "deep-well resistance needs backfill_column_length_m and "
                 "backfill_column_diameter_m (active column)"
             )
+        # Necessary fit conditions. The common pi/4 volume factor cancels.
+        if (anode_diameter_m > backfill_column_diameter_m
+                or anode_length_m > backfill_column_length_m
+                or n_anodes * anode_length_m * anode_diameter_m**2
+                > backfill_column_length_m * backfill_column_diameter_m**2):
+            raise ValueError("deep-well anodes exceed the active column dimensions or volume")
         r_bed = deep_well_resistance(
             soil_resistivity_ohm_m, backfill_column_length_m, backfill_column_diameter_m
         )
@@ -965,7 +977,7 @@ def cable_sizing(
     return {
         "min_area_mm2": float(round(min_area_mm2, 2)),
         "selected_area_mm2": selected_size,
-        "cable_resistance_ohm": float(round(actual_resistance, 4)),
+        "cable_resistance_ohm": float(actual_resistance),
         "voltage_drop_V": float(round(actual_voltage_drop, 3)),
         "cable_length_m": cable_length_m,
     }
