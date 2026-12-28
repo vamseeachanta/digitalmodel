@@ -105,6 +105,8 @@ def equal_sling_tension(total_load: float, vertical_cosines: Sequence[float]) ->
     cosines = [_finite("vertical cosine", c) for c in vertical_cosines]
     if not cosines:
         raise ValueError("vertical_cosines must not be empty")
+    if any(abs(c) > 1 for c in cosines):
+        raise ValueError("vertical cosine must be in [-1, 1]")
     total = math.fsum(cosines)
     if total <= 0.0:
         raise ValueError("sum of vertical cosines must be positive")

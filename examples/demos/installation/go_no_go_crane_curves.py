@@ -39,6 +39,7 @@ from digitalmodel.marine_ops.installation.go_no_go import (
     DecisionState,
     _check_criterion,
 )
+from digitalmodel.marine_ops.installation.vessel_suitability import crane_rating
 from digitalmodel.marine_ops.vessel_db import installation_vessels
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
@@ -76,9 +77,8 @@ def screen_fleet(
     fleet = installation_vessels(base)
     verdicts: list[VesselVerdict] = []
     for name, info in fleet.items():
-        curve = info["crane_curve"]
-        swl = curve.capacity_at_radius(radius_m)
-        headline_only = len(curve.radii_m) <= 1 or float(curve.radii_m.max()) == 0.0
+        rating, headline_only = crane_rating(info, radius_m)
+        swl = rating if rating is not None else 0.0
         static_uc = lift_te / swl if swl > 0 else float("inf")
         dynamic_uc = lift_te * daf / swl if swl > 0 else float("inf")
 
@@ -103,9 +103,8 @@ def screen_fleet(
         note = ""
         if headline_only:
             note = "headline SWL only (no published radius curve) — radius not applied"
-        elif radius_m > float(curve.radii_m.max()):
-            note = (f"radius {radius_m:.0f} m beyond published curve "
-                    f"(max {curve.radii_m.max():.0f} m); extrapolated flat")
+        elif rating is None:
+            note = "capacity not established at the requested radius"
 
         verdicts.append(VesselVerdict(
             vessel=name,
@@ -172,7 +171,11 @@ def main() -> None:
         out = OUTPUT_DIR / "go_no_go_crane_curves.json"
         out.write_text(json.dumps({
             "lift_te": args.lift_te, "radius_m": args.radius_m, "daf": daf, "daf_basis": daf_basis,
-            "verdicts": [asdict(v) for v in verdicts],
+            "verdicts": [
+                asdict(v) if v.swl_at_radius_te else
+                dict(asdict(v), swl_at_radius_te=None, static_uc=None, dynamic_uc=None)
+                for v in verdicts
+            ],
         }, indent=2))
         print(f"\nWrote {out}")
 
