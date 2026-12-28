@@ -23,9 +23,10 @@ calibration, one leg of three punched through) and Site 5 on its
 statistical-average clay strength are not flagged either, as the source
 reports for its own Hu evaluation (section 4.1(c)); Site 5 on the
 weighted-average strength flags the observed punch-through. At its published
-preload the Site 3 screen agrees with the field record (no punch-through). The Hu two-layer
-screen does not cover a layered row: its case specs carry every layer, and
-``evaluate_case`` refuses them. No solver writer exists for spudcans yet; the
+preload the Site 3 screen agrees with the field record (no punch-through).
+For alternating sand/clay pairs, an explicitly assumed extension connects
+the local two-layer reactions on a common depth axis. The two-layer method
+itself still refuses layered rows. No solver writer exists for spudcans yet; the
 neutral spec is the interface for one.
 """
 
@@ -48,6 +49,7 @@ from digitalmodel.data_systems.engineering_databases import (
     _UniqueSafeLoader,
 )
 from digitalmodel.common.validate import non_negative_values, positive
+from digitalmodel.geotechnical._spudcan_pairs import PAIR_METHOD, PAIR_REFERENCE, evaluate_pairs
 from digitalmodel.geotechnical.spudcan import SandOverClay, punch_through_screen
 
 DATABASE = "spudcan_penetration"
@@ -247,7 +249,9 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
             raise ValueError(f"{row_id} has no published preload")
         preload = positive(f"{row_id} published preload_kn", preload)
         soil, spudcan = row["soil"], row["spudcan"]
+        method = METHOD
         if row["profile_type"] == "layered":
+            method = {**METHOD, "name": PAIR_METHOD, "reference": PAIR_REFERENCE}
             materials: dict[str, Any] = {"basis": "per layer, see soil.layers"}
             layers = [dict(layer) for layer in soil["layers"]]
         else:
@@ -276,8 +280,9 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                         "layers": json.loads(json.dumps(layers)),
                     },
                     "load_case": {"type": "vertical_preload",
-                                  "preload_kn": factor * preload, "preload_factor": factor},
-                    "method": json.loads(json.dumps(METHOD)),
+                                  "preload_kn": positive("preload_kn", factor * preload),
+                                  "preload_factor": factor},
+                    "method": json.loads(json.dumps(method)),
                     "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
                                 "url": row["citation"]["url"],
                                 "locator": row["citation"]["page"],
@@ -309,7 +314,13 @@ def evaluate_case(spec: dict[str, Any]) -> dict[str, Any]:
     ``punch_through_flag`` is True when the resistance falls after the peak and
     the preload reaches that peak. Depths are static force-equilibrium values,
     not dynamic predictions. A False flag is not an acceptance conclusion.
+    The assumed alternating-pair screen returns a curve and all loss events.
+    Its flag is True for a reached loss and None when risk is not established.
     """
+    if spec["method"]["name"] == PAIR_METHOD:
+        if spec["soil"]["profile_type"] != "layered":
+            raise ValueError("successive pairs require a layered profile")
+        return evaluate_pairs(spec)
     if spec["method"]["name"] != METHOD["name"]:
         raise ValueError("unsupported method")
     if spec["soil"]["profile_type"] != "sand_over_clay":

@@ -717,6 +717,13 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     a set without them, or no set, writes no waves. Current is zero (the
     near-bed current is not established). See ``MODULAR_BRIDGE_GAPS``.
 
+    ``metadata`` also carries ``status`` ``incomplete`` and ``gaps``: the
+    case gaps of :func:`evaluate_case`, a ``not established`` line naming the
+    missing Hs or Tp when no waves are written, and ``MODULAR_BRIDGE_GAPS``.
+    A model without waves is therefore not read as an established calm case.
+    The schema ignores these two keys, so keep the returned dict (not only
+    the validated ``ProjectInputSpec``) when the gaps must travel with it.
+
     Args:
         case: A case from :func:`expand_cases` with a water depth.
         bridge: Every key of ``BRIDGE_KEYS`` (steel Young's modulus Pa,
@@ -729,7 +736,8 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     depth = env["water_depth_m"]
     if depth is None:
         raise ValueError(f"{case['case_id']}: water_depth_m is required for the spec")
-    weight = evaluate_case(case)["submerged_weight_n_per_m"]
+    checked = evaluate_case(case)
+    weight = checked["submerged_weight_n_per_m"]
     od, wt, d_out = g["od_m"], g["wt_m"], g["coated_od_m"]
     d_in = od - 2 * wt
     e = b["steel_youngs_modulus_pa"]
@@ -750,6 +758,20 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     hs = tp = None
     if hset is not None:
         hs, tp = _numeric(hset.get("hs_m")), _numeric(hset.get("tp_s"))
+    if hset is None:
+        wave_gap = (f"{NOT_ESTABLISHED}: Hs and Tp; the case has no hydrodynamic set, "
+                    "so no waves are written (this is not a calm sea state)")
+    elif hs is None or tp is None:
+        reasons = "; ".join(hset[key]["reason"] for key, value in
+                            (("hs_m", hs), ("tp_s", tp))
+                            if value is None and "reason" in hset.get(key, {}))
+        missing = " and ".join(name for name, value in (("Hs", hs), ("Tp", tp))
+                               if value is None)
+        wave_gap = (f"{NOT_ESTABLISHED}: {missing} of set {hset.get('set_id')} "
+                    f"({reasons or 'no number given'}), so no waves are written "
+                    "(this is not a calm sea state); Hs and Tp are both needed")
+    else:
+        wave_gap = None
     if hs is not None and tp is not None:
         gamma = jonswap_gamma(hs, tp)
         environment["waves"] = {"type": "jonswap", "height": hs, "tp": tp, "direction": 90.0}
@@ -766,7 +788,10 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
         "metadata": {"name": case["case_id"],
                      "description": f"On-bottom stability, {STANDARD} screening case",
                      "structure": "riser", "operation": "in-place",
-                     "project": "On-bottom stability cases (#7297)", "version": "1.0"},
+                     "project": "On-bottom stability cases (#7297)", "version": "1.0",
+                     "status": "incomplete",
+                     "gaps": [*checked["gaps"], *([wave_gap] if wave_gap else []),
+                              *MODULAR_BRIDGE_GAPS]},
         "environment": environment,
         "riser": {
             "vessel": {"name": "Datum", "type_name": "Vessel Type1",
