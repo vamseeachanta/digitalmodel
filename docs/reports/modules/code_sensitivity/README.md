@@ -1,7 +1,7 @@
 # Code sensitivity module report
 
 The [module report](index.html) reviews the entry point and the comparison
-rules of `src/digitalmodel/code_sensitivity` and works eight comparisons by hand: the towline (three
+rules of `src/digitalmodel/code_sensitivity` and works nine comparisons by hand: the towline (three
 class rules at a 60 t bollard pull and a 150 t line, one verdict that changes),
 the splash-zone corrosion allowance (NORSOK M-001 and the DNV-OS-J101 rate
 bounds for a 25-year structure and an 8 mm allowance) and a tubular column
@@ -19,7 +19,7 @@ unstiffened plate in compression (DNV-RP-C201 and the Classification Note 30.1
 method for an 800 x 15.000 mm plate at 200 MPa, one verdict that changes; spread
 1.1460), and the free-span VIV onset (DNV-RP-F105 and DNV-RP-C205 for a 25 m
 323.9 mm span in 0.6 m/s current; in line both fail, cross flow both pass; spreads
-1.1 and 1.2, the onset safety factors; F8 open). The sweeps show how the results and their spread
+1.1 and 1.2, the onset safety factors. F8 is fixed). The sweeps show how the results and their spread
 change with pull, design life, effective length, gross mass, water depth, fluid temperature and plate thickness.
 Section 8 covers wind and pipe input checks, comparison fixes and limits.
 

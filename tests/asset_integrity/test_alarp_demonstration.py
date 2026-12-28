@@ -150,6 +150,18 @@ def test_gdf_must_be_at_least_one():
         gross_disproportion_check(cost=1.0, benefit=1.0, gdf=0.5)
 
 
+def test_irpa_is_a_probability():
+    # At most one death per individual. Scenario frequency is a separate quantity.
+    assert classify_risk(1).region is ALARPRegion.INTOLERABLE
+    with pytest.raises(ValueError, match="risk"):
+        classify_risk(1.2)
+
+
+def test_malformed_threshold_record():
+    with pytest.raises(ValueError, match="thresholds"):
+        classify_risk(1e-5, False)
+
+
 def test_rationale_only_rules_out_the_assessed_measure():
     expensive = gross_disproportion_check(cost=4e6, benefit=1e6, gdf=3)
     assert not expensive.measure_required
