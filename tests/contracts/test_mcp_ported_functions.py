@@ -800,6 +800,43 @@ def _mattress_restraint_spacing(fn):
     return result
 
 
+def _soft_string_torque_drag(fn):
+    # aceengineer-website soft_string_torque_drag tool example (digitalmodel#9329):
+    # build-and-hold well, 200 m of 730 N/m pipe at the bit below 2300 m of 284.7 N/m.
+    section = {"od_m": 0.127, "tool_joint_od_m": 0.1683}
+    result = fn(
+        [(0.0, 0.0, 0.0), (500.0, 0.0, 0.0), (950.0, 45.0, 90.0), (2500.0, 45.0, 90.0)],
+        [
+            {"length_m": 200.0, "weight_in_air_n_per_m": 730.0, **section},
+            {"length_m": 2300.0, "weight_in_air_n_per_m": 284.7, **section},
+        ],
+        mud_density_kg_m3=1200.0,
+        friction_cased=0.2,
+        friction_open=0.3,
+        casing_shoe_md_m=1200.0,
+        bit_weight_kn=100.0,
+        bit_torque_knm=5.0,
+    )
+    # By hand: rotating off bottom carries no axial friction, so the hook load is the
+    # buoyed weight times the TVD projection of each section.
+    bf = 1.0 - 1200.0 / 7850.0
+    radius = 450.0 / (math.pi / 4.0)
+    tvd_950 = 500.0 + radius * math.sin(math.pi / 4.0)
+    tvd_2300 = tvd_950 + 1350.0 * math.cos(math.pi / 4.0)
+    tvd_2500 = tvd_950 + 1550.0 * math.cos(math.pi / 4.0)
+    hand = bf * (284.7 * tvd_2300 + 730.0 * (tvd_2500 - tvd_2300)) / 1.0e3
+    assert math.isclose(result["hook_load_rotate_off_bottom_kn"], hand, rel_tol=REL_TOL)
+    assert math.isclose(result["hook_load_rotate_on_bottom_kn"], hand - 100.0, rel_tol=REL_TOL)
+    assert math.isclose(result["buoyancy_factor"], bf, rel_tol=REL_TOL)
+    # Engine values from the website parity case (digitalmodel d433f5e4).
+    assert math.isclose(result["hook_load_pull_out_kn"], 695.1976170306398, rel_tol=REL_TOL)
+    assert math.isclose(result["hook_load_run_in_kn"], 412.40034811057023, rel_tol=REL_TOL)
+    assert math.isclose(result["surface_torque_off_bottom_knm"], 11.789638952889327, rel_tol=REL_TOL)
+    assert math.isclose(result["surface_torque_on_bottom_knm"], 15.467813843892069, rel_tol=REL_TOL)
+    assert result["element_count"] == 250
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
