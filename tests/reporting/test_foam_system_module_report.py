@@ -102,6 +102,7 @@ def assert_hand_values(data):
     assert lib["duplicate_key_refused_F8"] is True
     assert lib["boolean_rate_refused_F9"] is True and lib["quoted_rate_refused_F9"] is True
     assert lib["null_notes_F10"] == ["[VERIFY AGAINST SOURCE before use in a deliverable]", ""]
+    assert lib["coinciding_area_names_refused_F11"] is True
 
 
 def test_public_functions_match_hand_values(tmp_path):

@@ -40,7 +40,24 @@ def test_report_names_revision_k_and_the_router():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "[H10]" in text and "Table 8.5" in text and "F5 closed" in text
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "K"
+    by_revision = {c["revision"]: c["change"] for c in changes}
+    assert "H10" in by_revision["K"]
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
     assert "src/digitalmodel/well_access/router.py" in manifest["sources"]
     assert "examples/workflows/well-access/calibration.yml" in manifest["sources"]
+
+
+def test_revision_l_states_what_zero_demand_still_means():
+    """Revision L must not claim more than the refusal does (#8898, second read s4 point 1).
+
+    Only an empty calibration (no base rates, no age bands) is refused; uncovered ages and
+    intervention types still count as zero demand, so the text must say so.
+    """
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    by_revision = {c["revision"]: c["change"] for c in changes}
+    revision_l = by_revision["L"]
+    assert "always rests on established demand" not in revision_l
+    assert "still count as zero demand" in revision_l
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "always rests on established demand" not in text
+    assert "revision J, K and L source bytes" in text

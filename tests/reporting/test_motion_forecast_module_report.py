@@ -268,3 +268,30 @@ def test_recalibrate_hand_cases_and_refusal():
 def test_committed_recalibrate_results_match_hand_case():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     assert data["recalibrate"]["affine_heave"]["gain"] == pytest.approx(2.0, abs=1e-12)
+
+
+def assert_reconcile_oracle(rr):
+    """Revision J: heave 2t + 0.5 against t, roll t**2 on even forecast nodes, t = 2..8 s."""
+    import math
+
+    assert rr["overlap_samples"] == 7
+    assert rr["seam_offset_heave"] == pytest.approx(8.5, abs=1e-12)
+    assert rr["heave"]["bias"] == pytest.approx(5.5, abs=1e-12)
+    assert rr["heave"]["rmse"] == pytest.approx(math.sqrt(239.75 / 7.0), abs=1e-12)
+    assert rr["heave"]["correlation"] == pytest.approx(1.0, abs=1e-12)
+    assert rr["roll"]["bias"] == pytest.approx(-3.0 / 7.0, abs=1e-12)
+    assert rr["roll"]["rmse"] == pytest.approx(math.sqrt(3.0 / 7.0), abs=1e-12)
+    assert rr["roll_forecast_at_3_s"] == pytest.approx(10.0, abs=1e-12)
+    assert rr["surge"]["correlation"] is None
+    for key in ("true", "zero", "nan", "text"):
+        assert rr["min_overlap_refusals"][key].startswith("min_overlap_samples"), key
+    assert "outside forecast range" in rr["seam_outside_refusal"]
+
+
+def test_reconcile_hand_cases_and_refusals():
+    assert_reconcile_oracle(builder().calculate_reconcile())
+
+
+def test_committed_reconcile_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_reconcile_oracle(data["reconcile"])
