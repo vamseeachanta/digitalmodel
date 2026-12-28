@@ -7599,6 +7599,7 @@
   "tests/scripts/test_push_coverage_base.py": "platform",
   "tests/scripts/test_pynite_frame_pilot.py": "platform",
   "tests/scripts/test_pytest_selection_calibration.py": "platform",
+  "tests/scripts/test_refresh_registers.py": "platform",
   "tests/scripts/test_register_ndbc_scatter_series.py": "platform",
   "tests/scripts/test_repaired_digitalmodel_imports.py": "platform",
   "tests/scripts/test_replay_regression_tests.py": "platform",
