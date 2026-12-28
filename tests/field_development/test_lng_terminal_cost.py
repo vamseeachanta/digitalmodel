@@ -317,3 +317,30 @@ def test_load_reference_class_refuses_non_finite_or_non_positive_numbers(tmp_pat
     domain error) instead of naming the row."""
     with pytest.raises(ValueError, match=column):
         lc.load_reference_class(_committed_with(tmp_path, column, value))
+
+
+def test_collinear_region_and_scope_refused():
+    # Integrated upstream is exactly the sum of two region indicators.
+    rows = [p for p in lc.load_reference_class(COMMITTED)
+            if (p.region, p.scope) != ("other", "unknown")]
+    with pytest.raises(ValueError, match="rank"):
+        lc.fit_unit_cost_model(rows)
+
+
+def test_uncertainty_bar_at_95_percent():
+    result = lc.worked_example(lc.load_reference_class(COMMITTED), confidence=0.95)
+    bar = next(b for b in result["sensitivity"] if b["factor"] == "Estimate uncertainty")
+    # Reference-class prediction: 11.776 * exp(+/- t(26, .975) * .239701).
+    assert (bar["low_usd_bn"], bar["high_usd_bn"]) == pytest.approx((7.195, 19.274), abs=0.001)
+
+
+def test_nonfinite_growth_is_missing():
+    from dataclasses import replace
+
+    rows = lc.load_reference_class(COMMITTED)
+    rows = [replace(p, cost_growth_pct=math.nan) if p.project_id == "sabine_pass_t1_4" else p
+            for p in rows]
+    ref = lc.overrun_reference(rows)
+    assert ref.n == 12
+    assert ref.share_over_budget == pytest.approx(10 / 12)
+    assert ref.quantiles["P50"] == pytest.approx(16.4)
