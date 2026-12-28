@@ -221,6 +221,7 @@ _ZONE_BY_NAME: Final[dict[str, ExposureZone]] = {
 
 _BARE_COATING: Final = "bare"
 _DEFAULT_COATING: Final = "III"
+DEFAULT_B401_SEAWATER_TEMPERATURE_C: Final = 10.0
 
 _MATERIAL_BY_NAME: Final[dict[str, AnodeMaterial]] = {
     "aluminium": AnodeMaterial.ALUMINIUM,
@@ -820,7 +821,8 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
         design_data.get("design_life", 25.0), "design_data.design_life"
     )
     temp_c = validate.finite(
-        "inputs.environment.seawater_temperature_C", environment.get("seawater_temperature_C", 10.0)
+        "inputs.environment.seawater_temperature_C",
+        environment.get("seawater_temperature_C", DEFAULT_B401_SEAWATER_TEMPERATURE_C),
     )
     rho = _positive(
         environment.get(

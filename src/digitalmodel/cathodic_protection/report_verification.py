@@ -9,8 +9,13 @@ import math
 from typing import Any, Mapping
 
 from digitalmodel.cathodic_protection import _kernels as kernel
-from digitalmodel.cathodic_protection._edition import DEFAULT_EDITION
-from digitalmodel.cathodic_protection.engine_adapter import _b401_anode_geometry
+from digitalmodel.cathodic_protection._edition import DEFAULT_EDITION, normalize_edition
+from digitalmodel.cathodic_protection.engine_adapter import (
+    DEFAULT_B401_SEAWATER_TEMPERATURE_C, _b401_anode_geometry, _lookup, _MATERIAL_BY_NAME,
+)
+from digitalmodel.cathodic_protection.marine_structure_cp import (
+    DEFAULT_SEAWATER_RESISTIVITY_OHM_M,
+)
 from digitalmodel.cathodic_protection.report_elevation import (
     _depth_data, latest_readings, monitoring_conclusion, percentage_text,
 )
@@ -20,42 +25,88 @@ from digitalmodel.common.limits import within_limit
 
 
 def published_outputs(inputs: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
-    """Return positive published outputs only when their locators are present."""
+    """Require finite positive checkpoints in amperes and a positive integral count."""
     evidence = inputs.get("structure", {}).get("verification_evidence", {})
     targets = {t["quantity"]: t for t in evidence.get("targets", [])}
     for quantity, target in targets.items():
         expected = "-" if quantity == "count" else "A"
         if target.get("unit") != expected:
             raise ValueError(f"{quantity} requires unit {expected}")
+        value = validate.positive(quantity, target.get("printed"))
+        if quantity == "count" and not value.is_integer():
+            raise ValueError("published count must be an integer")
     needed = ("initial_output", "final_output")
     if not all(k in targets and targets[k].get("locator") for k in needed):
-        return {}
-    if not all(math.isfinite(float(targets[k]["printed"])) and
-               float(targets[k]["printed"]) > 0 for k in needed):
         return {}
     return targets
 
 
 def published_basis_matches(inputs: Mapping[str, Any]) -> bool:
-    """Only transfer individual outputs to the same anode and electrolyte."""
+    """Compare resolved B401 inputs, independent of count and input spelling.
+
+    Both designs require a supported edition alias or integer year, a known
+    anode material and type, finite temperature and positive resistivity, mass,
+    density and dimensions. A null or omitted radius requests the equivalent
+    cylinder. An explicit utilisation factor must be strictly between 0 and 1.
+    """
     evidence = inputs.get("structure", {}).get("verification_evidence", {})
     basis = evidence.get("output_basis", {})
-    unit = {k: v for k, v in inputs.get("anode", {}).items() if k != "count"}
-    return (bool(published_outputs(inputs)) and basis.get("anode") == unit
-            and basis.get("environment") == inputs.get("environment")
-            and basis.get("edition") == inputs.get("design_data", {}).get("edition", DEFAULT_EDITION))
+    if not published_outputs(inputs) or not isinstance(basis, Mapping) or "edition" not in basis:
+        return False
+    # Defaults can resolve design inputs, but cannot supply missing evidence.
+    for group, required in (
+        ("anode", {"material", "type", "individual_anode_mass_kg", "length_m"}),
+        ("environment", {"seawater_temperature_C", "seawater_resistivity_ohm_m"}),
+    ):
+        record = basis.get(group)
+        if not isinstance(record, Mapping) or not required.issubset(record):
+            return False
+
+    resolved = []
+    requested = inputs.get("design_data", {}).get("edition", DEFAULT_EDITION)
+    for data, token in ((inputs, requested), (basis, basis["edition"])):
+        if not isinstance(token, str):
+            validate.positive("edition", token)
+        edition = normalize_edition(str(token))
+        env = data.get("environment", {})
+        temperature = validate.finite("seawater_temperature_C", env.get(
+            "seawater_temperature_C", DEFAULT_B401_SEAWATER_TEMPERATURE_C))
+        rho = validate.positive("seawater_resistivity_ohm_m", env.get(
+            "seawater_resistivity_ohm_m", DEFAULT_SEAWATER_RESISTIVITY_OHM_M))
+        anode = data["anode"]
+        material = _lookup(_MATERIAL_BY_NAME, anode.get("material", "aluminium"), "anode material")
+        utilization = None
+        if "utilization_factor" in anode:
+            utilization = validate.in_range("utilization_factor", anode["utilization_factor"],
+                                            0, 1, low_inclusive=False, high_inclusive=False)
+        geometry = _b401_anode_geometry(anode, utilization, edition)
+        # Compare dimensions and factors independently of how they were supplied.
+        resolved.append((
+            edition, temperature, rho, material, geometry.kind, geometry.net_mass_kg,
+            geometry.initial, geometry.final._replace(basis="", warning=None),
+            geometry.utilization.factor, geometry.stand_off_factor,
+        ))
+    return resolved[0] == resolved[1]
 
 
 def _model_outputs(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> tuple[float, float]:
-    """Reuse native geometry and resistance without rounding intermediate outputs."""
+    """Use a B401 edition token and utilisation strictly between 0 and 1.
+
+    Dimensions, resistivity and driving voltage must be finite and positive.
+    """
     req = results["anode_requirements"]
     ver = results["current_output_verification"]
-    geometry = _b401_anode_geometry(
-        inputs["anode"], float(req["utilization_factor"]), results.get("edition", DEFAULT_EDITION)
+    utilization = validate.in_range("utilization_factor", req["utilization_factor"],
+                                    0, 1, low_inclusive=False, high_inclusive=False)
+    edition = results.get("edition", DEFAULT_EDITION)
+    if not isinstance(edition, str):
+        raise TypeError("results.edition must be a B401 edition token")
+    geometry = _b401_anode_geometry(inputs["anode"], utilization, normalize_edition(edition))
+    rho = validate.positive(
+        "seawater_resistivity_ohm_m", inputs["environment"]["seawater_resistivity_ohm_m"]
     )
-    rho = float(inputs["environment"]["seawater_resistivity_ohm_m"])
     initial, final = geometry.resistances(rho)
-    voltage = float(ver["driving_voltage_V"])
+    voltage = validate.positive("driving_voltage_V", ver["driving_voltage_V"])
     return kernel.anode_current_output(voltage, initial), kernel.anode_current_output(voltage, final)
 
 
@@ -143,18 +194,28 @@ def _failing_readings(inputs: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 def _quantity_rows(demands: list[float], hours: float, results: Mapping[str, Any],
                    *, retrofit: bool) -> list[list[Any]]:
-    """Size and recheck every phase and usable mass for both output bases."""
+    """Recheck three nonnegative phase demands against positive hours, mass and ratings.
+
+    Utilisation is strictly between 0 and 1. The retrofit flag is Boolean.
+    """
+    phases = validate.non_negative_values("phase demands", demands)
+    if phases.shape != (3,):
+        raise ValueError("initial, mean and final phase demands are required")
+    demands = phases.tolist()
+    hours = validate.positive("hours", hours)
+    if not isinstance(retrofit, bool):
+        raise TypeError("retrofit must be a Boolean")
     req = results["anode_requirements"]
-    mass = float(req["individual_mass_kg"])
-    required = demands[1] * hours / (float(req["electrochemical_capacity_Ah_kg"]) *
-                                    float(req["utilization_factor"]))
+    mass = validate.positive("individual_mass_kg", req["individual_mass_kg"])
+    capacity = validate.positive("electrochemical_capacity_Ah_kg", req["electrochemical_capacity_Ah_kg"])
+    utilization = validate.in_range("utilization_factor", req["utilization_factor"],
+                                    0, 1, low_inclusive=False, high_inclusive=False)
+    required = demands[1] * hours / (capacity * utilization)
     rows: list[list[Any]] = [["Required net mass", f"{required:.0f}", "kg",
                               "calculated from declared inputs; mean current × hours / (capacity × utilisation)"]]
-    outputs = [("Published outputs", float(results["published_initial_output"]),
-                float(results["published_final_output"])),
-               ("Independent estimate", float(results["model_initial_output"]),
-                float(results["model_final_output"]))]
-    for label, initial, final in outputs:
+    for label, prefix in (("Published outputs", "published"), ("Independent estimate", "model")):
+        initial = validate.positive("initial output", results[f"{prefix}_initial_output"])
+        final = validate.positive("final output", results[f"{prefix}_final_output"])
         counts = [math.ceil(required / mass), math.ceil(demands[0] / initial), math.ceil(demands[2] / final)]
         count = max(counts)
         governing = ["mass", "initial current", "final current"][counts.index(count)]
@@ -185,8 +246,9 @@ def _quantity_rows(demands: list[float], hours: float, results: Mapping[str, Any
 def measured_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> list[Any]:
     """Size options from a cited survey with a finite negative criterion in V.
 
-    Require a named source, positive life and zone areas, and finite
-    nonnegative current allowances, densities and elapsed survey days.
+    Require a named source, finite potentials and elevations within the water
+    column, nonnegative days, current allowances and phase densities, positive
+    zone areas, life, mass, capacity and outputs, and utilisation in (0, 1).
     """
     from digitalmodel.reporting.spec import TextBlock
 
@@ -195,15 +257,14 @@ def measured_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> l
     structure = inputs["structure"]
     basis = structure["verification_evidence"]["higher_density_basis"]
     survey = structure["report_geometry"]
-    _, _, _, readings = _depth_data(survey)
+    _, _, zones, readings = _depth_data(survey)
     failing = _failing_readings(inputs)
     if not failing:
         return []
-    criterion = survey["criterion_V"]
-    zones = survey["zones"]
-    affected = [z for z in zones if z.get("calculation_zone") == basis["affected_zone"]]
-    if len(affected) != 1 or any(
-        not affected[0]["lower_m"] <= row["elevation_m"] < affected[0]["upper_m"]
+    criterion = validate.finite("criterion_V", survey["criterion_V"])
+    affected = next((z for z in zones if z.calculation_zone == basis["affected_zone"]), None)
+    if affected is None or any(
+        not affected.lower <= row["elevation_m"] < affected.upper
         for row in failing
     ):
         return []
@@ -238,9 +299,30 @@ def measured_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> l
     zone_rows += _quantity_rows(addition,remaining*8760,view,retrofit=True)
     return [TextBlock(markdown="### Increase at design\n\nThe higher seawater bare-steel densities identified by the paper are used to recheck initial design [1], p. 244, Table 3. Other density rows retain Table 2 values [1], p. 242. Count is the maximum of mass, initial-output and final-output requirements. The arithmetic establishes aggregate capacity, not potentials. Member geometry, distribution and electrical continuity are needed to establish local protection."),
             TableBlock(title="Increase at design: demand and recheck",columns=["Quantity","Value","Unit","Source or arithmetic"],rows=design_rows),
-            TextBlock(markdown=f"### Retrofit\n\nThe 30 m to mudline bare zone includes both failing levels. Additional phase current equals its published area multiplied by the density increment [1], pp. 242 and 244, Tables 1–3. End-of-life output first sizes the addition, then initial output and remaining-life mass are rechecked. The final-only count fails the initial and mass rechecks; the all-check count below passes these additional-load checks. The paper's authors propose clamped anodes at -70.5 m and -84.1 m [1], p. 244, Section 5; installation is not established. Added anodes belong in this zone. The split is not evaluated: per-level anode distribution and member geometry are required. A potential more positive than {criterion:.3f} V triggers intervention planning; this trigger is met at both lowest levels at day 518. A date is not evaluated: current readings, measured depletion of the lower anodes, corrosion allowance and wall-thickness evidence are needed. The addition does not establish total zone adequacy or measured protection without the existing allocation and post-intervention readings."),
+            TextBlock(markdown=(
+                f"### Retrofit\n\n{measured_statement(inputs)} "
+                "The intervention trigger is met at the listed locations in the lower bare zone. "
+                "The additional phase current equals the published zone area multiplied by the "
+                "density increment [1], pp. 242 and 244, Tables 1–3. The table checks the "
+                "final-output count against initial output and remaining-life mass. "
+                "The paper proposes clamped anodes [1], p. 244, Section 5. Installation is "
+                "not established. A split requires per-level anode distribution and member "
+                "geometry. An intervention date requires current readings, measured depletion "
+                "of the lower anodes, corrosion allowance and wall-thickness evidence. "
+                "Total zone adequacy and local protection require the existing allocation "
+                "and post-intervention readings."
+            )),
             TableBlock(title="Retrofit: lower-zone addition and recheck",columns=["Quantity","Value","Unit","Source or arithmetic"],rows=zone_rows),
-            TextBlock(markdown=f"### Monitoring\n\nAll levels and remote or shielded locations require potential surveys versus Ag/AgCl/seawater; protection requires more negative than {criterion:.3f} V (input: {survey['criterion_source']}). Readings more positive than {criterion:.3f} V trigger investigation and intervention planning. Surveys before and after intervention should use the same locations. Remaining mass and depletion should be measured against remaining life. The recurring interval is not evaluated: current surveys, depletion history, corrosion allowance and affected-member condition are needed. Monitoring alone is not a demonstrated correction of the measured failure; retrofit assessment is recommended because the trigger is already met.")]
+            TextBlock(markdown=(
+                "### Monitoring\n\nSurvey all levels and remote or shielded locations versus "
+                "Ag/AgCl/seawater. Protection requires a potential more negative than "
+                f"{criterion:.3f} V ({survey['criterion_source']}). Readings at or more positive "
+                "than this limit trigger investigation and intervention planning. Use the same "
+                "locations before and after intervention. Compare remaining mass and depletion "
+                "with remaining life. The recurring interval is not evaluated because it requires "
+                "current surveys, depletion history, corrosion allowance and member condition. "
+                "The measured failure warrants retrofit assessment."
+            ))]
 
 
 def published_recommendations(inputs: Mapping[str, Any], results: Mapping[str, Any],

@@ -94,6 +94,64 @@ def test_changed_resistivity():
     assert next(b for b in blocks(anode_design_report(routed)) if isinstance(b, StatusBlock)).status == "FAIL"
 
 
+@pytest.mark.parametrize("edition", ["2021-05", 2021, np.int32(2021)])
+def test_equivalent_b401_edition_keeps_installed_verdict(edition):
+    """Xu (2023), p. 242 gives 569 units at 3.63 A each at end of life."""
+    cfg = case()
+    cfg["inputs"]["design_data"]["edition"] = edition
+    spec = report(cfg)
+    items = blocks(spec)
+    assert next(b.status for b in items if isinstance(b, StatusBlock)) == "PASS"
+    table = next(b for b in items if isinstance(b, TableBlock)
+                 and b.title.startswith("Installed arrangement:"))
+    final = next(row for row in table.rows if row[0] == "Final current")
+    assert final[3] == "2065.470" and final[5] == "PASS"
+    assert "increase to 595" not in spec.sections[0].blocks[0].markdown
+    cfg["inputs"]["design_data"]["edition"] = "2017"
+    assert not verification.published_basis_matches(cfg["inputs"])
+
+
+@pytest.mark.parametrize("group,key,equivalent,changed", [
+    ("environment", "seawater_temperature_C", None, 12),
+    ("anode", "radius_m", None, 0.15),
+    ("anode", "radius_m", math.sqrt(323.4 / (math.pi * 2.02 * 2750)), 0.15),
+    ("anode", "density_kg_m3", np.int32(2750), 2800),
+    ("anode", "material", "aluminum", "zinc"),
+    ("anode", "utilization_factor", 0.9, 0.8),
+])
+def test_published_ratings_follow_resolved_inputs(group, key, equivalent, changed):
+    cfg = case()
+    values = cfg["inputs"][group]
+    if key == "seawater_temperature_C":
+        del values[key]
+    else:
+        values[key] = equivalent
+    items = blocks(report(cfg))
+    assert next(b.status for b in items if isinstance(b, StatusBlock)) == "PASS"
+    values[key] = changed
+    assert not verification.published_basis_matches(cfg["inputs"])
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, math.nan, None, np.timedelta64(10, "D"),
+    np.datetime64("2021"), complex(10), "bad",
+])
+def test_published_basis_rejects_invalid_quantities(bad):
+    inputs = case()["inputs"]
+    basis = inputs["structure"]["verification_evidence"]["output_basis"]
+    for group, key in (
+        (inputs["design_data"], "edition"), (basis, "edition"),
+        (inputs["environment"], "seawater_temperature_C"),
+        (basis["environment"], "seawater_resistivity_ohm_m"),
+        (inputs["anode"], "length_m"), (basis["anode"], "individual_anode_mass_kg"),
+    ):
+        original = group[key]
+        group[key] = bad
+        with pytest.raises((TypeError, ValueError)):
+            verification.published_basis_matches(inputs)
+        group[key] = original
+
+
 def test_empty_assessment():
     spec = build_assessment_spec(generate_assessment_report("P1", "pipeline", []))
     assert "NOT ASSESSED" in spec.model_dump_json()
@@ -248,6 +306,68 @@ def test_retrofit_zone():
     text = report(cfg).model_dump_json()
     assert "63 additional" not in text and "Retrofit sizing is not evaluated" in text
     assert "lower-zone addition" not in text
+
+
+def test_retrofit_only_names_the_level_failing_the_declared_criterion():
+    """Xu p. 244 gives about -0.700 and -0.650 V on day 518."""
+    cfg = case()
+    cfg["inputs"]["structure"]["report_geometry"]["criterion_V"] = -0.675
+    items = blocks(report(cfg))
+    retrofit = next(b.markdown for b in items if getattr(b, "markdown", "").startswith("### Retrofit"))
+    assert "-84.1 m (day 518)" in retrofit
+    assert "-0.675 V" in retrofit
+    assert "-70.5 m" not in retrofit and "both" not in retrofit
+
+
+def test_retrofit_uses_each_latest_day_and_includes_equality():
+    cfg = case()
+    survey = cfg["inputs"]["structure"]["report_geometry"]
+    survey["monitoring"].extend([
+        dict(survey["monitoring"][-2], elapsed_days=np.int32(550), potential_V=-0.8),
+        dict(survey["monitoring"][-1], elapsed_days=np.int32(560), potential_V=-0.7),
+    ])
+    items = blocks(report(cfg))
+    retrofit = next(b.markdown for b in items if getattr(b, "markdown", "").startswith("### Retrofit"))
+    assert "-70.5 m (day 550)" in retrofit and "-84.1 m (day 560)" in retrofit
+    assert "day 518" not in retrofit
+    assert "at or more positive than -0.800 V" in retrofit
+
+
+@pytest.mark.parametrize("field", [
+    "initial_output", "final_output", "driving_voltage_V", "individual_mass_kg",
+    "electrochemical_capacity_Ah_kg", "utilization_factor",
+])
+def test_retrofit_refuses_coerced_ratings_and_sizing_inputs(field):
+    cfg = run_cathodic_protection(case())
+    inputs, results = cfg["inputs"], cfg["results"]
+    if field in ("initial_output", "final_output"):
+        targets = inputs["structure"]["verification_evidence"]["targets"]
+        record = next(t for t in targets if t["quantity"] == field)
+        field = "printed"
+    elif field == "driving_voltage_V":
+        record = results["current_output_verification"]
+    else:
+        record = results["anode_requirements"]
+    for bad in (str(record[field]), True, np.bool_(True), np.ma.masked, math.nan, None,
+                np.timedelta64(1, "D"), np.datetime64("2021"), 1j, "bad"):
+        record[field] = bad
+        with pytest.raises((TypeError, ValueError)):
+            verification.measured_options(inputs, results)
+
+
+@pytest.mark.parametrize("demands,hours,rating", [
+    ([1, True, 1], 24, 2),
+    (np.ma.array([1, 1, 1], mask=[False, True, False]), 24, 2),
+    ([1, 1], 24, 2),
+    ([1, 1, 1], np.bool_(True), 2),
+    ([1, 1, 1], 24, "2"),
+])
+def test_option_sizing_requires_three_real_phases_hours_and_ratings(demands, hours, rating):
+    results = run_cathodic_protection(case())["results"]
+    results.update(published_initial_output=rating, published_final_output=2,
+                   model_initial_output=2, model_final_output=2)
+    with pytest.raises((TypeError, ValueError)):
+        verification._quantity_rows(demands, hours, results, retrofit=True)
 
 
 def test_installed_mass():

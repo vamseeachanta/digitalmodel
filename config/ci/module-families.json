@@ -5653,6 +5653,7 @@
   "tests/geotechnical/test_py_curves.py": "structural",
   "tests/geotechnical/test_py_curves_axial_inputs_7103.py": "structural",
   "tests/geotechnical/test_py_curves_inputs_7103.py": "structural",
+  "tests/geotechnical/test_py_curves_numpy_scalars_5987.py": "structural",
   "tests/geotechnical/test_py_family_inputs_7103.py": "structural",
   "tests/geotechnical/test_py_workflow.py": "structural",
   "tests/geotechnical/test_reese_stiff_clay_py_7317.py": "structural",
