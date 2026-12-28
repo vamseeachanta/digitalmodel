@@ -61,8 +61,10 @@ from digitalmodel.asset_integrity.applicability import (
 from digitalmodel.asset_integrity.corroded_pipe import (
     CorrodedPipeResult,
     _B31G_MAX_DT,
+    _is_finite_number,
     rstreng_effective_area,
 )
+from digitalmodel.common.validate import finite_values
 
 # Default safety factor — mirrors corroded_pipe / ASME B31G practice (1.39).
 DEFAULT_SAFETY_FACTOR = 1.39
@@ -189,7 +191,9 @@ def project_grid(
     Returns:
         1D numpy array ``d_eff`` of length = number of axial stations.
     """
-    grid = np.asarray(depth_grid, dtype=float)
+    if not _is_finite_number(t) or t <= 0:
+        raise ValueError("t must be finite and positive")
+    grid = finite_values("depth_grid", depth_grid)
     if grid.ndim != 2 or grid.shape[0] < 2 or grid.shape[1] < 1:
         raise ValueError(
             "depth_grid must be 2D with >=2 axial rows and >=1 circ column."
@@ -205,7 +209,7 @@ def project_grid(
         if circ_weights is None:
             weights = np.ones(n_circ, dtype=float)
         else:
-            weights = np.asarray(circ_weights, dtype=float)
+            weights = finite_values("circ_weights", circ_weights)
             if weights.shape != (n_circ,):
                 raise ValueError(
                     "circ_weights length must equal the number of circ columns."
@@ -284,14 +288,16 @@ def rstreng_2d_river_bottom(
         raise ValueError(
             f"projection must be one of {_PROJECTIONS}, got {projection!r}."
         )
-    x = np.asarray(axial_positions_in, dtype=float)
-    grid = np.asarray(depth_grid, dtype=float)
+    x = finite_values("axial_positions_in", axial_positions_in)
+    grid = finite_values("depth_grid", depth_grid)
     if grid.ndim != 2 or x.shape != (grid.shape[0],):
         raise ValueError(
             "axial_positions_in length must equal the number of grid rows."
         )
 
     d_eff = project_grid(grid, t, projection=projection, circ_weights=circ_weights)
+    if not _is_finite_number(D) or t >= D / 2:
+        raise ValueError("outside diameter D must be finite and exceed twice the nominal wall")
 
     result = rstreng_effective_area(
         D,

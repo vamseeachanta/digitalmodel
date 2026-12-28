@@ -29,7 +29,8 @@ the current plan will still produce, and the stranded range would be too high.
 ``-3``, as in the YAML 1.2 core schema) and a float only with a dot. YAML 1.1
 base-60 forms (``1:30`` = 90, ``12:30:00`` = 45000), leading-zero octal
 (``010`` = 8), ``0x``/``0b`` forms and base-60 floats stay text, so the
-validators refuse them with a TypeError instead of accepting a wrong number.
+validators refuse them with a TypeError. Explicit numeric tags on these
+forms raise ValueError during loading.
 
 ``reconcile_with_resource`` sets the stranded range beside a basin resource
 range (for example a technically recoverable resource, TRR) and gives the share:
@@ -83,6 +84,18 @@ _DecimalSafeLoader.add_implicit_resolver(
     ),
     list("-+0123456789."),
 )
+
+
+def _construct_decimal(loader, node):
+    # Explicit tags bypass implicit resolution. Require the same scalar spelling.
+    if (not isinstance(node, yaml.ScalarNode)
+            or loader.resolve(yaml.ScalarNode, node.value, (True, False)) != node.tag):
+        raise ValueError(f"expected a decimal number at line {node.start_mark.line + 1}")
+    return yaml.SafeLoader.yaml_constructors[node.tag](loader, node)
+
+
+_DecimalSafeLoader.add_constructor(_INT_TAG, _construct_decimal)
+_DecimalSafeLoader.add_constructor(_FLOAT_TAG, _construct_decimal)
 
 
 def _load_yaml_text(stream):
