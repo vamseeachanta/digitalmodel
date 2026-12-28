@@ -57,10 +57,11 @@ def assert_viv_oracle(vv):
     assert vv["cross_flow"]["spread_ratio"] == pytest.approx(1.2, rel=1e-12)
     # Onset current of the F105 IL row: (1 / 1.1) fn D.
     assert il[F105]["onset_current_ms"] == pytest.approx(FN * D / 1.1, rel=1e-12)
-    # F8 (open): at damping 0.1, Ks = 2.555 > 1.8, the C205 in-line row still fails.
+    # F8: damping 0.1 puts Ks above the C205 pure in-line onset limit.
     hi = vv["c205_il_damping_0_1"]
     assert hi["characteristic_ks"] == pytest.approx(10 * KS, rel=1e-12) and hi["characteristic_ks"] > 1.8
-    assert hi["verdict"] is False and hi["value"] == pytest.approx(VR, rel=1e-12)
+    assert hi["verdict"] is None and hi["value"] is None
+    assert "not established" in hi["reason"]
 
 
 def results():
@@ -95,4 +96,6 @@ def test_added_mass_dropped_fails_viv_oracle():
 def test_report_shows_revision_j():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "5.9 Free-span VIV onset (revision J)" in text and "Table 23." in text
-    assert "F8, open." in text
+    assert "viv.py</code> (revision J)" in text
+    assert "F8, fixed." in text
+    assert "C205 pure in-line onset not established" in text
