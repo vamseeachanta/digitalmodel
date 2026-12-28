@@ -28,5 +28,10 @@
     "change": "#8970: PipeGeometry refuses boolean, complex, text, masked, timedelta and datetime fields. The source digests are now the current bytes of the commit that carries this report; bedd9be7 stays the calculation baseline of revisions A to D, and its wall_thickness.py differs from the hashed file by that input validation only. No reported value changes.",
     "date": "2026-12-27",
     "revision": "F"
+  },
+  {
+    "change": "#8730: wall_thickness.py now refuses non-real measurements and holds loads as floats, so its bytes differ further from the reviewed revision bedd9be7. Section 10 gives, for each hashed package file that changed since that revision, its SHA-256 there; the manifest records the reviewed package digests and the files changed since review. No reported value changes; the infinite Young's modulus probe message now names the value.",
+    "date": "2026-12-27",
+    "revision": "G"
   }
 ]

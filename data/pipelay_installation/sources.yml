@@ -35,7 +35,7 @@ citations:
     catalogue_number: "E01"
     revision: "Model file written by OrcaFlex 11.5e; converted to modular YAML on 2026-01-18"
     date: "2026-01-18"
-    page: "docs/domains/orcaflex/examples/modular/E01/E01 Explicit geometry stinger/includes/01_general.yml (SupportTypes), 03_environment.yml, 04_vessel_types.yml (Vessel Type1 Length, Draught1 Mass, MomentOfInertiaTensor, CentreOfMass), 05_line_types.yml (250mm OD x 15mm WT Steel Pipe), 06_vessels.yml (Vessel1 InitialPosition, Orientation, explicit supports), 07_lines.yml (Pipe)"
+    page: "docs/domains/orcaflex/examples/modular/E01/E01 Explicit geometry stinger/includes/01_general.yml (SupportTypes), 03_environment.yml, 04_vessel_types.yml (Vessel Type1 Length, Draught1 Mass, MomentOfInertiaTensor, CentreOfMass), 05_line_types.yml (250mm OD x 15mm WT Steel Pipe), 06_vessels.yml (Vessel1 InitialPosition, Orientation, explicit supports, Stinger Supports Origin, Supports 5-11 SupportPosition and SupportOrientation, retrieved 2026-12-26), 07_lines.yml (Pipe)"
     table: null
     source_class: "manufacturer_catalogue"
     reuse_terms: "Orcina publishes no licence for the example files (docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md, Licence). Only numerical input values are recorded here, with the file and object they come from; no model file, script or description is reproduced."

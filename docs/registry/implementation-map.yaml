@@ -3852,7 +3852,7 @@ families:
     body_sha256: 1654565169ae3275ac50d253c5aba19c41bc6fe88e3a5482f14122c9847b6642
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
-    line: 67
+    line: 68
     kind: function
     what: Uses the J-lay sagbend calculation for top tension and strain utilisation.
     signals: *ac227a1b9d3
@@ -3860,7 +3860,7 @@ families:
     delegates_to:
     - {path: src/digitalmodel/orcaflex/pipelay_analysis.py, symbol: JLayConfig.calculate_sagbend}
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
+    file_sha256: db75e82645fd4f4157b0dbb90ca4ed495edcb0fa9f01cef1c17547c52ec82b22
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
   - path: *aa9e31d180b
     symbol: _lazy_row
@@ -3954,14 +3954,14 @@ families:
     body_sha256: fb37a14310013c7da1ba03f6666cf0d34e25a8d940e9144d918fb4e53fbc7cea
   - path: &ad8129dfbc0 src/digitalmodel/solvers/orcaflex/modular_generator/schema/campaign.py
     symbol: _apply_overrides
-    line: 414
+    line: 417
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 2ffb468f75bcc154cbc51df382fad83b73ec91e126e3d9808c4168afce043021
-    body_sha256: dddf17e375525d4339f87ec595062ca5e5d5fc857772c71e31f7584f74e5f530
+    file_sha256: 2ff1cf74dca105648ab9fbf90703299d835ba170982e672e0691289f1d40813f
+    body_sha256: 088908a951fc04441a57d3361a16dc740461439c27d8016e79eb0dbd68c9683e
   - path: &a65b657957b src/digitalmodel/solvers/orcaflex/mooring.py
     symbol: Mooring.mooring_pre_tension_analysis
     line: 143
@@ -4116,23 +4116,23 @@ families:
     body_sha256: 3cf2e5a646b0328f4a2369aa90683584787daa6e64b5419af1c05ae3c29649b3
   - path: &ab2ad61282d src/digitalmodel/structural/analysis/cli.py
     symbol: check
-    line: 62
+    line: 70
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 57beee674cb30d17da43459683a85562e1bebaf9d887225a4305f62962b273dd
+    file_sha256: e08f7f62ef4a4bfcd997a7f46fb21087b6956cffb634990572810e9f899ea235
     body_sha256: e0a944cd5773def980daaf04e142df91b86d8cda20ab8263ad7bfc143a024dcd
   - path: src/digitalmodel/structural/analysis/wall_thickness.py
     symbol: WallThicknessAnalyzer.check_combined_loading
-    line: 553
+    line: 555
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: da08fe882116fa60701aa3386abb168c6551387b387b82361977210b72362ca2
+    file_sha256: ed9dc948a075cd0e0891a3d321747d9ada6d14882aef305494d69574ee188ed0
     body_sha256: 515bb0201a8a1e22cc71ace857ef19e39164b9eed76d11938ed3418d2b41ff66
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py
     symbol: ApiStd2rdStrategy._check_combined
@@ -4156,54 +4156,54 @@ families:
     body_sha256: 0f249543911ceee267e07d5ad063923bc44401a05ac07f25a0795df50abc4797
   - path: src/digitalmodel/structural/analysis/wall_thickness_compare_workflow.py
     symbol: run_wall_thickness_compare
-    line: 43
+    line: 46
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 1c2dcbfcbe7f9279a7998f63fe27ec04feb1a4dd4ca19c8397fdb8edf9bd0e31
-    body_sha256: c971519c187689e54318f824d3cebcb4dc0cc1aa6f69786b904d7563082eaa97
+    file_sha256: 8772413525a70765f16228c44a5258722801f6cc4b522501f485dde534ad063b
+    body_sha256: 8542764c1e989fee01a52f66a290a14cdc20f549da088d8861c2ebcb464b580b
   - path: src/digitalmodel/structural/analysis/wall_thickness_lookup.py
     symbol: MTLookupGenerator.generate
-    line: 62
+    line: 87
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 54d5146fe03e7fb619511f6c0e4ea80e755897fc998b4c5ea48a261102113a35
-    body_sha256: 436d58318d02ee5babf6d7c47695ce879affd51b604f970a411a725d0a88e759
+    file_sha256: 7174e49f0797cf37956249fa1168c9cc0ea4b4d93f998c64e08da8cb47c04f4c
+    body_sha256: f837188a2ce6a33419400756887391bbd7cb3863a32c3c1e0c12bb2296cb778e
   - path: &a40d72a877a src/digitalmodel/structural/analysis/wall_thickness_parametric.py
     symbol: ParametricSweep.run
-    line: 67
+    line: 84
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: f27623a65ed0e51a04f46b05d6a1610344776ad77bc660a1276170138ea304ab
-    body_sha256: b34c1f29abcad61452ca8c63a9224a701865d563aeeddea5a3a5297a60c73615
+    file_sha256: c52e5a175ca3ddf923cde82b4c698260dcad327b690a872e6cdba17fc3616825
+    body_sha256: fa67571ea5980e9265c7022fddab7fbfa274961112dd20f0d52ec5c63b0d873d
   - path: &a0fb54ac2b4 src/digitalmodel/structural/analysis/wall_thickness_phases.py
     symbol: PipelinePhase.to_design_loads
-    line: 145
+    line: 153
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 05d024a8b33a7b2c2c51b58f68285286ef1c4d1c1845c1ccf8f017095cf27fc8
+    file_sha256: ef4392a714e75ba1a653e983a7c019e4090a78baea941b453da722e102bcfb8f
     body_sha256: f432c7badf817526cb34cb88a74d0f628127e41e7db37f6e5d53f2cba6929cfc
   - path: *a0fb54ac2b4
     symbol: create_standard_phases
-    line: 160
+    line: 168
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 05d024a8b33a7b2c2c51b58f68285286ef1c4d1c1845c1ccf8f017095cf27fc8
-    body_sha256: 890ffa5cd286d479b360afdde61908d06e93b7e249cee7a873ddc63c01298fb5
+    file_sha256: ef4392a714e75ba1a653e983a7c019e4090a78baea941b453da722e102bcfb8f
+    body_sha256: afe1d549ea20a5a83e7598c715083ae094806c93f3db6d1d8ed056e0f360d29f
   - path: src/digitalmodel/structural/fatigue_apps/examples/load_scaling_runner.py
     symbol: LoadScalingProcessor.process_all_conditions
     line: 186
@@ -5044,13 +5044,13 @@ families:
     body_sha256: 74c4dcf62b033364df1cb86831a58033fbb46d333c13f48496c8aad75a605117
   - path: tests/test_wall_thickness_compare_workflow.py
     symbol: _cfg
-    line: 22
+    line: 29
     kind: function
     what: *a7503bcdb06
     signals: *a323f369cf7
     relation: test_helper
     module: tests
-    file_sha256: c44b62a25b8bc5958937dc4d2421d2972be4c238cd0eb83050e629fd97852f31
+    file_sha256: ccae612164507c368313cd73c7a17f0eda816d7e4828353607ff63abfa81a84a
     body_sha256: cbcb63f42a08cf3d06af87d6f5d2a771e2e850c5bf738efc85daa805aa0f8d7c
   - path: &a659aa83b10 tests/workflows/test_durable_workflows.py
     symbol: test_workflow_registry
@@ -6122,33 +6122,33 @@ families:
     body_sha256: e84ff946296d28a844477881dc9b278b2c4271a221f396ad5b98d8f573b5506b
   - path: &a954ffcf875 src/digitalmodel/asset_integrity/common/data.py
     symbol: SaveData.saveDataYaml
-    line: 417
+    line: 429
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: asset_integrity/common
-    file_sha256: 0b817db29f2f053950b717aece7a838279e302f6c0cd97f24f519df121adf92e
+    file_sha256: 8fc4bcb3ac180493bc9651c9aca1b46b104682adfb9d365a3ff316f491d6ef38
     body_sha256: fa69f58c090c1ba959d78c2a05722325b631fdfc116be4b1786ee1ee58a53bd3
   - path: *a954ffcf875
     symbol: &a77fc45ac8a SaveData.WriteOrcaFlexYMLFile
-    line: 605
+    line: 598
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: asset_integrity/common
-    file_sha256: 0b817db29f2f053950b717aece7a838279e302f6c0cd97f24f519df121adf92e
+    file_sha256: 8fc4bcb3ac180493bc9651c9aca1b46b104682adfb9d365a3ff316f491d6ef38
     body_sha256: 567b580eb70cd8553d4bb765a4870b0459cba5a5ff7c0172ed1ee896b457db16
   - path: *a954ffcf875
     symbol:
-    line: 910
+    line: 971
     kind: script
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: asset_integrity/common
-    file_sha256: 0b817db29f2f053950b717aece7a838279e302f6c0cd97f24f519df121adf92e
+    file_sha256: 8fc4bcb3ac180493bc9651c9aca1b46b104682adfb9d365a3ff316f491d6ef38
   - path: &acca22d12e8 src/digitalmodel/data_systems/data_procurement/common/stream_handler.py
     symbol: StreamHandler._format_orcaflex_yml
     line: 367
@@ -6951,23 +6951,23 @@ families:
     body_sha256: 52e8528bf24228757aa50d36b6b982e34bb4d30fe4d0bb3ec6668344b60240ae
   - path: src/digitalmodel/parametric/query.py
     symbol: _write_result
-    line: 651
+    line: 663
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: parametric/query.py
-    file_sha256: 006f43a2e8a581cf8d6f8997c7cd70f74e69435b4455135a1344c4d03537d067
+    file_sha256: b3fde593d05ae72f76afee6a1970af70aec35413d63b64233009aa6447a180e7
     body_sha256: efc68fe20aadd207789413a655319678a630ab0c101e261b6e7c095624af3880
   - path: &ac40d73cf52 src/digitalmodel/parametrics/pilots.py
     symbol: orcawave_depth_sweep.runner
-    line: 101
+    line: 110
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: parametrics/pilots.py
-    file_sha256: 85e76d0fc5e058159c43e13eca6380d3ab173196421bd8c3a8889664d4ed3004
+    file_sha256: 6621a60e9ada7d2c3e14f33b85ef6e3d375e9759fd34e3a9d669b83d7f8ce86b
     body_sha256: 57f1558320b3df7a59d8b8d07a094907440438857a6378ae9d56710ae856e743
   - path: &ac11b72e9b0 src/digitalmodel/solvers/benchmark/solvers.py
     symbol: _write_diffraction_inputs
@@ -6977,7 +6977,7 @@ families:
     signals: *aeef24b049b
     relation: independent
     module: solvers/benchmark
-    file_sha256: 3eb42722195ecdb5792bdb2ed847f33b3594f6753d8e613999d0c1012a732801
+    file_sha256: c48de33e0a9a77375efeecc3c6e819f69db86aa5f28b5453c4f1df9cb6d8ee4f
     body_sha256: c76ca36ddd29263f8dd8d4a7c011383b76ee1712ea8229a95a5e3d1f9fce3e79
   - path: src/digitalmodel/solvers/fea_model/LineType_components.py
     symbol: LineType.get_general
@@ -7097,8 +7097,8 @@ families:
     signals: *aa3ea9723a0
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 796827e91f866fbb28fb3819cde74b5b0e2de9ac693c543ed6c8e7c3cc167b8d
-    body_sha256: bdb8d678f784634d22e56b7958c9bc1fed19956d9c97b271ff38bd924d414fa6
+    file_sha256: dfd52474e1cbff7124bc6c300f1de6781446721b795000aad8086723b48e0f0b
+    body_sha256: 78c3033f740433f5b04855473cea98805a5f52df62fef1773ba95d75e2edc82e
   - path: &a3b189ca01f src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py
     symbol: ModularToSingleConverter.convert
     line: 30
@@ -7403,23 +7403,23 @@ families:
     body_sha256: 10d3490f1cd31e4f737e7b5f22ae4b254456021db97c418cd0540c92b3f66637
   - path: &a36228ee0c7 src/digitalmodel/solvers/orcaflex/modular_generator/extractor.py
     symbol: MonolithicExtractor._extract_simulation
-    line: 444
+    line: 457
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 208c2fe7b2670f4d47fcbac7e6ecffde6e7a76592874392b2ec6cb14a2ae2dff
+    file_sha256: 1e5ec702f9ed84a95dcf990fbc25198fbe26cd5a6dc770b60c1c419e589e2ae5
     body_sha256: 160d3bd8bcc1b50d1929fd3ef006ae999b33361b5799cde1c25a422f34788984
   - path: *a36228ee0c7
     symbol: MonolithicExtractor._extract_general_properties
-    line: 647
+    line: 660
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 208c2fe7b2670f4d47fcbac7e6ecffde6e7a76592874392b2ec6cb14a2ae2dff
+    file_sha256: 1e5ec702f9ed84a95dcf990fbc25198fbe26cd5a6dc770b60c1c419e589e2ae5
     body_sha256: c92f14a81fb64b9de629e9b2eda70fdaf2d27f2301175b48189a49523cda5a84
   - path: &a5eff9ae8e2 src/digitalmodel/solvers/orcaflex/modular_generator/post_validator.py
     symbol: PostGenerationValidator._check_line_type_references
@@ -7503,13 +7503,13 @@ families:
     body_sha256: e7270a461491fc946d7456563c3b578fffb812a9d54c4845036acc664d7bad10
   - path: *ad8129dfbc0
     symbol: CampaignGenerator.generate
-    line: 542
+    line: 558
     kind: writer
     what: *ae08252f3a6
     signals: *a6cb00a24cb
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 2ffb468f75bcc154cbc51df382fad83b73ec91e126e3d9808c4168afce043021
+    file_sha256: 2ff1cf74dca105648ab9fbf90703299d835ba170982e672e0691289f1d40813f
     body_sha256: a1855a603556f7003b304a7b1a4827e8c2cd9ed22cea10268ceb0d7ee1ebb130
   - path: src/digitalmodel/solvers/orcaflex/modular_generator/writers/basefile.py
     symbol: write_variation_model
@@ -8091,8 +8091,8 @@ families:
     signals: *aeef24b049b
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 5bdefebcb07b01c91b10faa5c9856dff9fcec2606813289274c927b5554523a4
-    body_sha256: 6753e99c8848b2536d4b77654dc867651c80f62b6057f90e50cdc5ee3aee709a
+    file_sha256: b5d8e2dd4a78077cbf18642f70f397012f601a41fc4709d13f7797a4e2b61ff0
+    body_sha256: 60e2ff97a8d4e46ea47cb64fde35573bf73d5ed1ffb78a28dbf57e6a5a6431a2
   - path: &ac76d14a1e3 src/digitalmodel/solvers/orcaflex/template_generator.py
     symbol: &a3541dd1d77 TemplateGenerator.generate
     line: 243
@@ -12825,7 +12825,7 @@ families:
     signals: *a84f1a640dd
     relation: independent
     module: solvers/benchmark
-    file_sha256: 3eb42722195ecdb5792bdb2ed847f33b3594f6753d8e613999d0c1012a732801
+    file_sha256: c48de33e0a9a77375efeecc3c6e819f69db86aa5f28b5453c4f1df9cb6d8ee4f
     defects:
     - issue: 2107
       affected: not_checked
@@ -12839,7 +12839,7 @@ families:
     signals: *a84c9fb2c69
     relation: independent
     module: solvers/benchmark
-    file_sha256: 3eb42722195ecdb5792bdb2ed847f33b3594f6753d8e613999d0c1012a732801
+    file_sha256: c48de33e0a9a77375efeecc3c6e819f69db86aa5f28b5453c4f1df9cb6d8ee4f
     defects:
     - issue: 2107
       affected: not_checked
@@ -14881,7 +14881,7 @@ families:
     signals: *ad5eef87bc0
     relation: independent
     module: solvers/benchmark
-    file_sha256: 3eb42722195ecdb5792bdb2ed847f33b3594f6753d8e613999d0c1012a732801
+    file_sha256: c48de33e0a9a77375efeecc3c6e819f69db86aa5f28b5453c4f1df9cb6d8ee4f
     defects:
     - issue: 2543
       affected: not_checked
@@ -14927,47 +14927,47 @@ families:
     body_sha256: 69f22adb93901e23ed545eac9bf982f0d6fc498605d03edeed5bee90ad2c0742
   - path: &ad661d9ce6f src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py
     symbol: EnvironmentBuilder._build_wave_trains
-    line: 256
+    line: 273
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 390b70f1576f9e5dc451a217467162152bd5c7ffde507e197d5ad8a67041ee30
+    file_sha256: f819992fcac80fc8d2a20971f728a182f3eb30fd326a9c8e062d58fcff427688
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L243-L380'
+      evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L273-L410'
     delegates_to:
     - {path: *ad661d9ce6f, symbol: &add176f6eaf EnvironmentBuilder._order_wave_train}
     body_sha256: 65344a0996603e6f577592a02108a0d1f30118745829e3baf15a3b4b960f7d15
   - path: *ad661d9ce6f
     symbol: *add176f6eaf
-    line: 395
+    line: 412
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 390b70f1576f9e5dc451a217467162152bd5c7ffde507e197d5ad8a67041ee30
+    file_sha256: f819992fcac80fc8d2a20971f728a182f3eb30fd326a9c8e062d58fcff427688
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L382-L416'
+      evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L412-L446'
     body_sha256: 5005e37810144c5880e8539399599524cb0e22632b881f3ffa68b3d77dd18eba
   - path: *ad8129dfbc0
     symbol: CampaignSpec.from_legacy_config
-    line: 233
+    line: 236
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 2ffb468f75bcc154cbc51df382fad83b73ec91e126e3d9808c4168afce043021
+    file_sha256: 2ff1cf74dca105648ab9fbf90703299d835ba170982e672e0691289f1d40813f
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/schema/campaign.py:L233-L346'
+      evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/schema/campaign.py:L236-L349'
     body_sha256: 00dd18a7a9821ccec81995aef386dae5d757f7e64b2f351352f543edd8b078cf
   - path: *ad7d52647c3
     symbol: *ad2888e8999
@@ -16665,14 +16665,14 @@ families:
     body_sha256: c0ca0016d6848e94255ffba89351b6c1afac85b51d184ebdee61f670563fadb6
   - path: *ad661d9ce6f
     symbol: EnvironmentBuilder.build
-    line: 160
+    line: 162
     kind: function
     what: *a7ae0a82610
     signals: *a786da6059f
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 390b70f1576f9e5dc451a217467162152bd5c7ffde507e197d5ad8a67041ee30
-    body_sha256: 950eb1407d5618e80bbc4e6c1d2c05bf6beac70b68610e02723892b80bc02de9
+    file_sha256: f819992fcac80fc8d2a20971f728a182f3eb30fd326a9c8e062d58fcff427688
+    body_sha256: df01d1a028304074dd14f958ba516146cb1da55f11b7687778b8ed9a234b9c16
   - path: src/digitalmodel/solvers/orcaflex/reporting/extractors/loads_extractor.py
     symbol: extract_loads
     line: 15
@@ -18875,7 +18875,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: parametric/refresh.py
-    file_sha256: 64efc733d8df543750506a38e10e7f397b78e2a26ced74e6519f7403f6ecb9d9
+    file_sha256: 3d541d827fbd7140f4dc7fea03ef3eb1d6c8a64d9e34fa290bca955cbd143f02
   - path: *aa14d8977f7
     symbol: router
     line: 34
@@ -19402,48 +19402,48 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: e918b67c07fd26ce297185910d9b6799e055b1f8a9deb402529fe4df0659ab99
+    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
   - path: *ac5c1e137ca
     symbol: LinearDamageAccumulation.calculate_damage
-    line: 158
+    line: 163
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: e918b67c07fd26ce297185910d9b6799e055b1f8a9deb402529fe4df0659ab99
+    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
     delegates_to:
     - {path: *ac5c1e137ca, symbol: &ad0489251de LinearDamageAccumulation._apply_mean_stress_correction}
     body_sha256: 382c198c89dfba2f199598f59f5315d9f0a52f8ef2e71fe5ecba8182f02edf7d
   - path: *ac5c1e137ca
     symbol: *ad0489251de
-    line: 248
+    line: 253
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: e918b67c07fd26ce297185910d9b6799e055b1f8a9deb402529fe4df0659ab99
-    body_sha256: d77faca89647194bc2f5062d9ca798298b17e98e293029552cf6ff73e815e540
+    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
+    body_sha256: 703bcf2067374363cd9a23a4fb0a00463c1f2b7e847b18bdf8026036c534a666
   - path: *ac5c1e137ca
     symbol: ModifiedMinersRule.calculate_damage
-    line: 326
+    line: 342
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: e918b67c07fd26ce297185910d9b6799e055b1f8a9deb402529fe4df0659ab99
-    body_sha256: e01cb27e372f8123834a9661286cb15a86485e58bd2f3c0776abce0d00a69533
+    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
+    body_sha256: d4a5e451e918bdfaaa98732cf34415213238333ad79a67971500ae085652229a
   - path: *ac5c1e137ca
     symbol: NonlinearDamageAccumulation.calculate_damage
-    line: 416
+    line: 432
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: wrapper
     module: structural/fatigue
-    file_sha256: e918b67c07fd26ce297185910d9b6799e055b1f8a9deb402529fe4df0659ab99
+    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
     delegates_to:
     - {path: *ac5c1e137ca, symbol: &ad61d8311d6 NonlinearDamageAccumulation._corten_dolan_damage}
     - {path: *ac5c1e137ca, symbol: &a6c16d951e9 NonlinearDamageAccumulation._double_linear_damage}
@@ -19451,84 +19451,84 @@ families:
     body_sha256: dd3b292d475fd367bef1515d6d82e00b3c4bd21918f43724135a9ecceb75e441
   - path: *ac5c1e137ca
     symbol: *ae591bd22a7
-    line: 432
+    line: 448
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: e918b67c07fd26ce297185910d9b6799e055b1f8a9deb402529fe4df0659ab99
-    body_sha256: 336c6e7c4fd8e69f2b390b82f41b36e108c30c94b6b2eb9a1e2388c46d2556e0
+    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
+    body_sha256: fe41ea3403f8759e4a68042881e09b2103ebb853d2894369a53fd31ac1d7e205
   - path: *ac5c1e137ca
     symbol: *ad61d8311d6
-    line: 481
+    line: 497
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: e918b67c07fd26ce297185910d9b6799e055b1f8a9deb402529fe4df0659ab99
+    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
     body_sha256: 5004f7c9ca3952154e92f774d746266331e02853d848e23f0f5b42dcf57a7a00
   - path: *ac5c1e137ca
     symbol: *a6c16d951e9
-    line: 527
+    line: 543
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: e918b67c07fd26ce297185910d9b6799e055b1f8a9deb402529fe4df0659ab99
-    body_sha256: c4b4f64020c9a0413f6c1a45472ad87a2ab9376187f9e96ecc3bd5509725a667
+    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
+    body_sha256: a2cabeadfc399cd450059f54694901244c624d631da3f6f0cd910705dc0d17d9
   - path: *ac5c1e137ca
     symbol: compare_damage_methods
-    line: 682
+    line: 696
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: e918b67c07fd26ce297185910d9b6799e055b1f8a9deb402529fe4df0659ab99
+    file_sha256: 5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5
     body_sha256: fa621549add21183d8d9372d920778395705a890a773aae5d5e8880fd0311469
   - path: &ad3680212a4 src/digitalmodel/structural/fatigue/design_code_report.py
     symbol: _build_curve
-    line: 110
+    line: 112
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: ba3b4f9d2a5d490f17377fe447a06560e0cd6f2fcffcd05a9ebdb72249e52be6
-    body_sha256: 2962095d9f1490a53f584728ad983f2ce1285b150003c1e6f50cdacddd3d2fd5
+    file_sha256: 38e63b5e410fb7faabe16f71472a5dde9c7fa562dcacccba595589aad636d32c
+    body_sha256: 989c27af2134452ccc6aaa6b9363bbc00b6b3bf9ea14d74076b1c1e92034dc33
   - path: &a815483138c src/digitalmodel/structural/fatigue/fatigue_reliability.py
     symbol: failure_probability
-    line: 92
+    line: 103
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: ee03e9e53936e0b2a7f68cde6210a707f50cfef2907cd59dd79976d872d42b7e
-    body_sha256: 905e7a204a9d0cf6c1cb294d9de27db439b199f7ace5055912f39b0491bac849
+    file_sha256: 8175f38cbb1d1f5ea459050ccd8ce0698a66ce791980e06884b33669e53fbbfa
+    body_sha256: 5431bc488d2a65992fc65a470332dfb25b5aa1437daf481e530823d7e3166c4a
   - path: *a815483138c
     symbol: sensitivity_analysis
-    line: 180
+    line: 165
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: ee03e9e53936e0b2a7f68cde6210a707f50cfef2907cd59dd79976d872d42b7e
-    body_sha256: f26e5708f25a7834f4e9f7e1d21da2c38ba3a43166d6e3c30b89d27372aaefc7
+    file_sha256: 8175f38cbb1d1f5ea459050ccd8ce0698a66ce791980e06884b33669e53fbbfa
+    body_sha256: e626727afefa38ed89f18627068bec9a2623f9ceff3b7f0bf277cc048b8712c1
   - path: *a815483138c
     symbol: monte_carlo_fatigue
-    line: 286
+    line: 253
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: ee03e9e53936e0b2a7f68cde6210a707f50cfef2907cd59dd79976d872d42b7e
-    body_sha256: 1dbef345ed3fdf3edd07212b3ba74aa14a3cee0deb3d86eea1625ed302e9adc1
+    file_sha256: 8175f38cbb1d1f5ea459050ccd8ce0698a66ce791980e06884b33669e53fbbfa
+    body_sha256: 8062b2fa762c58862212c6217392a7f73a310f78a3333fbae594a1813c53f411
   - path: *a3b25fa582f
     symbol:
     line: 30
@@ -24683,74 +24683,74 @@ families:
     file_sha256: a95f5b2b56e782ad680b5a3bd51b4194e3f4619190aa51d426e69a0ad6dccb61
   - path: *ab2ad61282d
     symbol: check
-    line: 62
+    line: 70
     kind: function
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: 57beee674cb30d17da43459683a85562e1bebaf9d887225a4305f62962b273dd
+    file_sha256: e08f7f62ef4a4bfcd997a7f46fb21087b6956cffb634990572810e9f899ea235
     body_sha256: e0a944cd5773def980daaf04e142df91b86d8cda20ab8263ad7bfc143a024dcd
   - path: *ab2ad61282d
     symbol: sweep
-    line: 179
+    line: 187
     kind: function
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: 57beee674cb30d17da43459683a85562e1bebaf9d887225a4305f62962b273dd
-    body_sha256: ce3aabb81ea96d16da05b0aa3a361c3539e2575aa0b6eac47097a1d431354da4
+    file_sha256: e08f7f62ef4a4bfcd997a7f46fb21087b6956cffb634990572810e9f899ea235
+    body_sha256: 5f0a68e92ce409cb2aa4bc56776102ef27423a941e135a2c4e8b1ae17e08d452
   - path: *ab2ad61282d
     symbol: phases
-    line: 267
+    line: 281
     kind: function
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: 57beee674cb30d17da43459683a85562e1bebaf9d887225a4305f62962b273dd
+    file_sha256: e08f7f62ef4a4bfcd997a7f46fb21087b6956cffb634990572810e9f899ea235
     body_sha256: a27ee12c856733ca25e51330f9c4f6d00b11453e1191d16455b57b806e873cb9
   - path: *ab2ad61282d
     symbol: list_grades
-    line: 343
+    line: 357
     kind: function
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: 57beee674cb30d17da43459683a85562e1bebaf9d887225a4305f62962b273dd
+    file_sha256: e08f7f62ef4a4bfcd997a7f46fb21087b6956cffb634990572810e9f899ea235
     body_sha256: c54295afc21d619480644c25bd80a7159066c1db7d9d877fdcfb603c48cca5c8
   - path: *ab2ad61282d
     symbol: lookup
-    line: 360
+    line: 374
     kind: function
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: 57beee674cb30d17da43459683a85562e1bebaf9d887225a4305f62962b273dd
-    body_sha256: fa169ac3fb994a993116a756e8c11cc01315eef269ef706e6525e41b701e5493
+    file_sha256: e08f7f62ef4a4bfcd997a7f46fb21087b6956cffb634990572810e9f899ea235
+    body_sha256: f12553cb1fa8cd1d4c4171ba21ce3c49ee9323973db61f4ef27a6cfff08ee539
   - path: *a40d72a877a
     symbol:
-    line: 40
+    line: 41
     kind: table
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: f27623a65ed0e51a04f46b05d6a1610344776ad77bc660a1276170138ea304ab
+    file_sha256: c52e5a175ca3ddf923cde82b4c698260dcad327b690a872e6cdba17fc3616825
     table_name: API_5L_GRADES
   - path: *a40d72a877a
     symbol: ParametricSweep.run
-    line: 67
+    line: 84
     kind: function
     what: *a9d1f1e5dea
     signals: *a139dda85ba
     relation: independent
     module: structural/analysis
-    file_sha256: f27623a65ed0e51a04f46b05d6a1610344776ad77bc660a1276170138ea304ab
-    body_sha256: b34c1f29abcad61452ca8c63a9224a701865d563aeeddea5a3a5297a60c73615
+    file_sha256: c52e5a175ca3ddf923cde82b4c698260dcad327b690a872e6cdba17fc3616825
+    body_sha256: fa67571ea5980e9265c7022fddab7fbfa274961112dd20f0d52ec5c63b0d873d
   - path: &aa5bba57b53 src/digitalmodel/subsea/catenary_riser/models.py
     symbol:
     line: 57
@@ -25376,7 +25376,7 @@ families:
     signals: *a89bab1ad0e
     relation: independent
     module: solvers/benchmark
-    file_sha256: 3eb42722195ecdb5792bdb2ed847f33b3594f6753d8e613999d0c1012a732801
+    file_sha256: c48de33e0a9a77375efeecc3c6e819f69db86aa5f28b5453c4f1df9cb6d8ee4f
     body_sha256: 1f6208c27b688c98b96bdf92d23951f90ae9d6bc2b611de1e07a968b3c3c5f8c
   - path: &aabddd2f322 src/digitalmodel/solvers/openfoam/runner.py
     symbol: OpenFOAMRunner._stage_plan
@@ -27074,12 +27074,12 @@ families:
     signals: []
   - path: src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py
     symbol: EnvironmentBuilder._build_wave_trains
-    line: 256
+    line: 273
     kind: function
     what: Builds deterministic or spectral wave-train inputs using the respective height and period keys.
     relation: delegate
     module: solvers/orcaflex/modular_generator/builders/environment_builder.py
-    file_sha256: 390b70f1576f9e5dc451a217467162152bd5c7ffde507e197d5ad8a67041ee30
+    file_sha256: f819992fcac80fc8d2a20971f728a182f3eb30fd326a9c8e062d58fcff427688
     body_sha256: 65344a0996603e6f577592a02108a0d1f30118745829e3baf15a3b4b960f7d15
     signals: []
   - path: src/digitalmodel/hydrodynamics/planing_hull/solver.py
@@ -27606,13 +27606,13 @@ families:
   implementations:
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: router
-    line: 198
+    line: 199
     kind: function
     what: Routes J-lay and reel-lay requests and adds the minimum stinger radius to both summaries.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
-    body_sha256: 6e181e57f03ebb3ea963918cddd6c72c8ebebd877e56fb08fa3dd17ad59ae60f
+    file_sha256: db75e82645fd4f4157b0dbb90ca4ed495edcb0fa9f01cef1c17547c52ec82b22
+    body_sha256: 8593757ba638bb80fa13c8ace2bb0be7f119f924684ba0c7ac0007de46750e3c
     signals: []
     delegates_to:
     - path: src/digitalmodel/pipelay/workflow.py
@@ -27623,12 +27623,12 @@ families:
       symbol: calculate_stinger_radius
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
-    line: 67
+    line: 68
     kind: function
     what: Compares the calculated sagbend strain with the supplied limit and optionally checks laying and welding.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
+    file_sha256: db75e82645fd4f4157b0dbb90ca4ed495edcb0fa9f01cef1c17547c52ec82b22
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
     signals: []
     delegates_to:
@@ -27638,13 +27638,13 @@ families:
       symbol: _operability
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_reel_lay
-    line: 102
+    line: 103
     kind: function
     what: Requests the residual curvature screen, optional lay-only operability and, when an aligner radius is given, the reeling-cycle ECA inputs from reeling_stages (outside this family's source paths).
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
-    body_sha256: b795c1f5e3dd78f4d79bb17c6e79ebbc307e29b99beab2a11d78e302024b2b1c
+    file_sha256: db75e82645fd4f4157b0dbb90ca4ed495edcb0fa9f01cef1c17547c52ec82b22
+    body_sha256: fcf9624ceaeb33bc4fcd82cd483fd76166e892c25e38f3444fafc6e4d0570509
     signals: []
     delegates_to:
     - path: src/digitalmodel/pipelay/workflow.py
@@ -27653,23 +27653,23 @@ families:
       symbol: _operability
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: _reel_result
-    line: 148
+    line: 147
     kind: function
     what: Computes reeling strain, residual curvature and midspan offset after straightening.
     relation: independent
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
-    body_sha256: 3aea4757f8e5a3d15a558b2695c5891227b54f7c175206c8115d61ee008afeb1
+    file_sha256: db75e82645fd4f4157b0dbb90ca4ed495edcb0fa9f01cef1c17547c52ec82b22
+    body_sha256: 167d2cf16aaca1db6b87d9643030cb810c7cb35007d83539e833460cc0cb021a
     signals: []
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: _operability
-    line: 54
+    line: 52
     kind: function
     what: Selects the applicable wave height limit and requests a lay rate table.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
-    body_sha256: 867ffb5c5ba434eeceb6fd128d1e3efb6cee228864660141da701715d0d5c058
+    file_sha256: db75e82645fd4f4157b0dbb90ca4ed495edcb0fa9f01cef1c17547c52ec82b22
+    body_sha256: 5aacb81f25e86b0161cdeb1c51f29f2ecdb0c4b578a7095f50aa6cdd6d9aa368
     signals: []
     delegates_to:
     - path: src/digitalmodel/orcaflex/pipelay_analysis.py
@@ -28048,7 +28048,7 @@ identical_body_groups:
   members:
   - path: *a954ffcf875
     symbol: *a77fc45ac8a
-    line: 605
+    line: 598
   - path: *a676c80fc7d
     symbol: *a77fc45ac8a
     line: 629
@@ -28348,7 +28348,7 @@ identical_body_groups:
   members:
   - path: *a954ffcf875
     symbol: SaveData.saveDataYaml
-    line: 417
+    line: 429
   - path: *a676c80fc7d
     symbol: SaveData.saveDataYaml
     line: 469
@@ -31732,7 +31732,7 @@ rejected_candidates:
   reason: *aba6a311013
 - path: *ac40d73cf52
   symbol: orcaflex_fowt_watch_circle_sweep
-  line: 129
+  line: 142
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *aa14d8977f7
@@ -33020,12 +33020,12 @@ rejected_candidates:
   families: [*a71442a175b]
 - path: *ac5c1e137ca
   symbol: ModifiedMinersRule.__init__
-  line: 301
+  line: 316
   reason: *a0957e52299
   families: [*a71442a175b]
 - path: *ad3680212a4
   symbol: DesignCodeReport._sn_curve_table_html
-  line: 247
+  line: 275
   reason: *a0957e52299
   families: [*a71442a175b]
 - path: *a99c85b63ba
@@ -35772,7 +35772,7 @@ rejected_candidates:
   families: [*a71442a175b]
 - path: tests/parametrics/test_pilots.py
   symbol: test_orcaflex_fowt_sweep_returns_real_results
-  line: 42
+  line: 44
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: tests/reporting/test_cp_evidence.py
@@ -37785,14 +37785,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: displaced_weight_per_length
-  line: 337
+  line: 330
   families:
   - *a60c0aff48e
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: submerged_weight_per_length
-  line: 357
+  line: 350
   families:
   - *a60c0aff48e
   disposition: needs_review
@@ -37974,7 +37974,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/hybrid_riser_tower_cases.py
   symbol: _elastic_catenary_ends
-  line: 508
+  line: 636
   families:
   - *a60c0aff48e
   disposition: needs_review
@@ -38478,7 +38478,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: Riser.validate_tensioners
-  line: 1071
+  line: 1093
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -38506,7 +38506,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: DesignLoads.net_internal_pressure
-  line: 324
+  line: 323
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -38800,21 +38800,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a954ffcf875
   symbol: SaveData
-  line: 410
+  line: 422
   families:
   - orcaflex-text-model-writers
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a954ffcf875
   symbol: SaveData.saveDataJson
-  line: 412
+  line: 424
   families:
   - orcaflex-text-model-writers
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a954ffcf875
   symbol: SaveData.saveDataFrame
-  line: 437
+  line: 449
   families:
   - orcaflex-text-model-writers
   disposition: needs_review
@@ -40599,7 +40599,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_lumped_hydrodynamics
-  line: 809
+  line: 865
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -42930,7 +42930,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/dent_assessment.py
   symbol: _validate_geometry
-  line: 478
+  line: 474
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -45520,7 +45520,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: _validate_weld
-  line: 265
+  line: 258
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -46381,42 +46381,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametrics/case_spec.py
   symbol: validate_case_spec
-  line: 88
+  line: 97
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/evidence.py
   symbol: _validate_manifest
-  line: 67
+  line: 98
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/validation.py
   symbol: validate_outputs
-  line: 52
+  line: 57
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/validation.py
   symbol: validate_units
-  line: 70
+  line: 75
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/validation.py
   symbol: validate_cycle
-  line: 91
+  line: 96
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/validation.py
   symbol: validate_settings
-  line: 106
+  line: 111
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -47382,56 +47382,56 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad8129dfbc0
   symbol: CampaignMatrix.validate_water_depths
-  line: 161
+  line: 164
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad8129dfbc0
   symbol: CampaignMatrix._validate_axes
-  line: 171
+  line: 174
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad8129dfbc0
   symbol: CampaignSpec.validate_installation_type_constraints
-  line: 348
+  line: 351
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad8129dfbc0
   symbol: CampaignSpec.validate_output_naming_coverage
-  line: 358
+  line: 361
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad8129dfbc0
   symbol: CampaignGenerator.validate
-  line: 512
+  line: 528
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py
   symbol: Current.validate_speed
-  line: 365
+  line: 473
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py
   symbol: Current.validate_profile
-  line: 375
+  line: 483
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py
   symbol: Wind.validate_speed
-  line: 429
+  line: 537
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -47697,140 +47697,140 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: DragCoefficientTable.validate_table
-  line: 372
+  line: 379
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: BuoyancyZone.validate_range
-  line: 433
+  line: 455
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: ClumpAttachments.validate_range
-  line: 498
+  line: 520
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: RiserLink.validate_spring
-  line: 577
+  line: 599
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: RiserBuoyAppliedLoad.validate_vector3
-  line: 635
+  line: 657
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: RiserBuoy.validate_blank_vector3
-  line: 757
+  line: 779
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: RiserBuoy.validate_vector3
-  line: 770
+  line: 792
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: RiserBuoy.validate_non_negative
-  line: 783
+  line: 805
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: RiserVessel.validate_vector3
-  line: 827
+  line: 849
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: RiserVessel.validate_heading_only
-  line: 834
+  line: 856
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: RiserLine.validate_buoyancy_zone_within_line
-  line: 878
+  line: 900
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: RiserLine.validate_clump_attachments_within_line
-  line: 890
+  line: 912
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: Riser.validate_end_stiffness_tables
-  line: 969
+  line: 991
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: Riser.validate_drag_tables
-  line: 985
+  line: 1007
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: Riser.validate_line_type_references
-  line: 1005
+  line: 1027
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: Riser.validate_clump_type_references
-  line: 1024
+  line: 1046
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: Riser.validate_vessel_references
-  line: 1037
+  line: 1059
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: Riser.validate_link_references
-  line: 1056
+  line: 1078
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: Riser.validate_tensioners
-  line: 1071
+  line: 1093
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: Riser.validate_buoys
-  line: 1077
+  line: 1099
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -48565,14 +48565,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: PipeGeometry.validate_remaining_wall
-  line: 211
+  line: 216
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: DesignLoads.validate
-  line: 310
+  line: 313
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -50546,14 +50546,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_drag_force_n
-  line: 1278
+  line: 1441
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: drag_force_n
-  line: 1889
+  line: 2053
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -50637,35 +50637,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametrics/case_spec_moordyn.py
   symbol: to_moordyn_current_profile
-  line: 464
+  line: 471
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/reeling_stages.py
   symbol: straightener_curvature_for_zero_residual_cycle
-  line: 389
+  line: 388
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/reeling_stages.py
   symbol: reeling_cycle_report
-  line: 440
+  line: 439
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/reeling_stages.py
   symbol: reeling_cycle_eca_inputs
-  line: 516
+  line: 515
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/validation.py
   symbol: validate_cycle
-  line: 91
+  line: 96
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -50749,7 +50749,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad661d9ce6f
   symbol: EnvironmentBuilder._build_current_profile
-  line: 431
+  line: 448
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -50791,14 +50791,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac5c1e137ca
   symbol: LoadCycle
-  line: 41
+  line: 44
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac5c1e137ca
   symbol: _cycle_frame
-  line: 71
+  line: 74
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51484,7 +51484,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac5c1e137ca
   symbol: ModifiedMinersRule
-  line: 293
+  line: 308
   families:
   - *a71442a175b
   disposition: needs_review
@@ -52583,14 +52583,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametric/query.py
   symbol: _utilisation_result
-  line: 388
+  line: 396
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametric/query.py
   symbol: _handle_utilisation
-  line: 409
+  line: 417
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -52660,42 +52660,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness_interactive_report.py
   symbol: InteractiveReportBuilder.add_utilisation_vs_wt_chart
-  line: 78
+  line: 82
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a40d72a877a
   symbol: plot_utilisation_vs_wall_thickness
-  line: 155
+  line: 179
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a40d72a877a
   symbol: plot_utilisation_heatmap
-  line: 191
+  line: 215
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a40d72a877a
   symbol: _von_mises_utilisation_grid
-  line: 288
+  line: 312
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a0fb54ac2b4
   symbol: _dnv_combined_utilisation_grid
-  line: 365
+  line: 390
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a0fb54ac2b4
   symbol: plot_phase_utilisation_comparison
-  line: 427
+  line: 452
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -54116,28 +54116,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a954ffcf875
   symbol: *a77fc45ac8a
-  line: 605
+  line: 598
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/common/math_solvers.py
   symbol: Polynomial.solve_by_coefficients
-  line: 5
+  line: 8
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/common/math_solvers.py
   symbol: Polynomial.solve_using_sympy
-  line: 17
+  line: 27
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/asset_integrity/common/math_solvers.py
   symbol: Scipy_Interpolation.solve_y_for_X
-  line: 35
+  line: 45
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -54501,7 +54501,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
   symbol: _resolve
-  line: 110
+  line: 114
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -54522,7 +54522,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/regional_soil_profiles.py
   symbol: _resolve
-  line: 116
+  line: 140
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -56517,7 +56517,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac40d73cf52
   symbol: ansys_padeye_sweep
-  line: 34
+  line: 43
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -56685,14 +56685,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac11b72e9b0
   symbol: openfoam_version
-  line: 405
+  line: 408
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ac11b72e9b0
   symbol: run_openfoam
-  line: 423
+  line: 426
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -57175,7 +57175,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad8129dfbc0
   symbol: _resolve_combo_for_naming
-  line: 124
+  line: 127
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -57658,7 +57658,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: WallThicknessAnalyzer._solve_collapse_pressure
-  line: 504
+  line: 506
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -57693,14 +57693,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/beam_on_supports.py
   symbol: solve_beam_on_supports
-  line: 112
+  line: 132
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/beam_on_supports.py
   symbol: solve_beam_on_supports.base_solve
-  line: 181
+  line: 209
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -59100,28 +59100,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/crosscheck.py
   symbol: LateralCase
-  line: 117
+  line: 165
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/crosscheck.py
   symbol: LateralHeadResult
-  line: 144
+  line: 193
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/crosscheck.py
   symbol: ours_lateral_head
-  line: 155
+  line: 204
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/crosscheck.py
   symbol: openpile_lateral_head
-  line: 231
+  line: 280
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59807,7 +59807,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: submerged_weight_per_length
-  line: 357
+  line: 350
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59954,35 +59954,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_lumped_hydrodynamics
-  line: 809
+  line: 865
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_drag_force_n
-  line: 1278
+  line: 1441
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: submerged_weight_n
-  line: 1794
+  line: 1958
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: submerged_weight_at_immersion_n
-  line: 1860
+  line: 2024
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: drag_force_n
-  line: 1889
+  line: 2053
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -60507,7 +60507,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametric/query.py
   symbol: _handle_capacity_demand
-  line: 442
+  line: 450
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -60556,14 +60556,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/hybrid_riser_tower_cases.py
   symbol: can_net_buoyancy_n
-  line: 236
+  line: 258
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_database/hybrid_riser_tower_cases.py
   symbol: line_submerged_weight_n_m
-  line: 242
+  line: 264
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -60871,14 +60871,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: BuoyancyZone
-  line: 419
+  line: 441
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py
   symbol: RiserLine.validate_buoyancy_zone_within_line
-  line: 878
+  line: 900
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -61529,14 +61529,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_cases.py
   symbol: submerged_weight_n_per_m
-  line: 475
+  line: 500
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_cases.py
   symbol: evaluate_case
-  line: 537
+  line: 959
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -61767,7 +61767,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/umbilicals/cable_cases.py
   symbol: evaluate_case
-  line: 173
+  line: 286
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -62208,21 +62208,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
   symbol: Seabed
-  line: 88
+  line: 92
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
   symbol: seabed_spec_from_case
-  line: 427
+  line: 593
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/regional_soil_profiles.py
   symbol: _water_depths
-  line: 210
+  line: 236
   families:
   - linear-wave-kinematics
   disposition: needs_review
@@ -62236,14 +62236,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/soil_seabed_writer.py
   symbol: seabed_from_soil_case
-  line: 89
+  line: 93
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/soil_seabed_writer.py
   symbol: apply_seabed_to_spec
-  line: 209
+  line: 213
   families:
   - linear-wave-kinematics
   disposition: needs_review
@@ -62432,35 +62432,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _water_depth
-  line: 165
+  line: 207
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _airy
-  line: 1090
+  line: 1147
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _airy_phase
-  line: 1098
+  line: 1153
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: airy_surface_elevation
-  line: 1103
+  line: 1161
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_wave_kinematics
-  line: 1188
+  line: 1328
   families:
   - linear-wave-kinematics
   disposition: needs_review
@@ -62481,7 +62481,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametrics/case_spec_moordyn.py
   symbol: wave_kinematics
-  line: 640
+  line: 696
   families:
   - linear-wave-kinematics
   disposition: needs_review
@@ -62600,28 +62600,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/extractor.py
   symbol: MonolithicExtractor._extract_seabed
-  line: 306
+  line: 309
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/campaign.py
   symbol: CampaignMatrix.validate_water_depths
-  line: 161
+  line: 164
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py
   symbol: SeabedStiffness
-  line: 31
+  line: 41
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py
   symbol: Seabed
-  line: 50
+  line: 125
   families:
   - linear-wave-kinematics
   disposition: needs_review
