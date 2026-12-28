@@ -1,6 +1,6 @@
 """Reviewed scalar calls for static well screens, the F1 and F2 probes and the
-revision C casing-seat and kick-tolerance case and the revision D annular
-hydraulics case (#7856)."""
+revision C casing-seat and kick-tolerance case, the revision D annular
+hydraulics case and the revision E pump output and bottoms-up case (#7856)."""
 
 from dataclasses import asdict
 
@@ -13,6 +13,12 @@ from digitalmodel.well.drilling.casing_seats import (
 from digitalmodel.well.drilling.dual_gradient import DrillingWindow, DualGradientScreen
 from digitalmodel.well.drilling.hydraulics import WellboreHydraulics
 from digitalmodel.well.drilling.masp import bottom_hole_pressure, masp_screen, masp_shoe
+from digitalmodel.well.drilling.rig_calcs import (
+    annular_capacity,
+    circulation_times,
+    pipe_capacity,
+    pump_output,
+)
 
 MASP_UNITS = {
     "WD": "ft",
@@ -36,6 +42,10 @@ UNITS = {
     "Q": "gal/min",
     "PV": "cp",
     "YP": "lbf/100 ft^2",
+    "liner": "in",
+    "stroke": "in",
+    "pump_eff": "fraction",
+    "spm": "1/min",
 }
 
 
@@ -157,6 +167,33 @@ def hydraulics_case(D_h, D_p, D_pi, MW, TD, Q, PV, YP):
     }
 
 
+def rig_calcs_case(D_h, D_p, D_pi, TD, liner, stroke, pump_eff, spm):
+    """Triplex delivered volume and flow, then bottoms-up over the TD annulus.
+
+    One gauge pipe-in-hole section over the whole measured depth TD.
+    """
+    pump = pump_output(liner, stroke, pump_eff, spm)
+    annulus = annular_capacity(D_h, D_p) * TD
+    pipe = pipe_capacity(D_pi) * TD
+    times = circulation_times(pipe, annulus, pump.volume_per_stroke, spm)
+    return {
+        "rig_volume_per_stroke_bbl": pump.volume_per_stroke,
+        "rig_flow_gpm": pump.flow_rate,
+        "rig_annular_volume_bbl": annulus,
+        "rig_bottoms_up_strokes": times.bottoms_up.strokes,
+        "rig_bottoms_up_min": times.bottoms_up.minutes,
+    }
+
+
+RIG_UNITS = {
+    "rig_volume_per_stroke_bbl": "bbl",
+    "rig_flow_gpm": "gal/min",
+    "rig_annular_volume_bbl": "bbl",
+    "rig_bottoms_up_strokes": "strokes",
+    "rig_bottoms_up_min": "min",
+}
+
+
 HYDRAULICS_UNITS = {
     "hyd_annular_velocity_ft_min": "ft/min",
     "hyd_gradient_psi_ft": "psi/ft",
@@ -202,6 +239,7 @@ RESULT_UNITS = {
     "bottom_hole_pressure": "psi",
     **SEAT_UNITS,
     **HYDRAULICS_UNITS,
+    **RIG_UNITS,
 }
 
 FUNCTIONS = {
@@ -212,4 +250,5 @@ FUNCTIONS = {
     "overbalance_probe": overbalance_probe,
     "casing_seats_case": casing_seats_case,
     "hydraulics_case": hydraulics_case,
+    "rig_calcs_case": rig_calcs_case,
 }
