@@ -380,6 +380,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_field_development_facility_sizing_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_field_development_stranded_barrels_module_report.py": (
+        "renders the field_development stranded and deferred barrels range under "
+        "docs/reports/modules/field_development_stranded_barrels, not docs/api; "
+        "tests/reporting/test_field_development_stranded_barrels_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_field_development_lng_train_energy_module_report.py": (
         "renders the field_development LNG train energy and mass balance analysis under "
         "docs/reports/modules/field_development_lng_train_energy, not docs/api; "
