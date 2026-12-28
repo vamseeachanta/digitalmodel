@@ -16,6 +16,7 @@ import warnings
 from dataclasses import dataclass
 from typing import Callable
 
+from digitalmodel.common import validate
 from digitalmodel.current_loads.loads import MemberLoad, member_load, reynolds_number
 from digitalmodel.current_loads.profiles import (
     CurrentProfile,
@@ -160,25 +161,46 @@ def evaluate(basis: CodeBasis, diameter: float, surface_speed: float, water_dept
 def reference_spread(cd_2sk: float | None = None, **case: float) -> list[SpreadRow]:
     """Evaluate every basis for the case.
 
-    Warns with :class:`PostCriticalReynoldsWarning` when the Reynolds number at
-    the surface speed is not above the Sec. 6.7.1.5 limit, because the DNV-RP-C205
-    rows then use C_DS outside the range the clause states.
+    Finite real inputs require positive diameter and water depth [m],
+    nonnegative surface speed [m/s] and a positive dimensionless cd_2sk
+    when supplied. None leaves the API RP 2SK load unevaluated.
+
+    Warns when a loaded part of either DNV profile falls outside the
+    Sec. 6.7.1.5 Reynolds range, even if the surface is in range.
     """
     unknown = case.keys() - REFERENCE_CASE.keys()
     if unknown:
         raise ValueError(f"unknown reference case keys: {sorted(unknown)}")
     params = {**REFERENCE_CASE, **case}
-    check = dnv_cd_reynolds_check(params["diameter"], params["surface_speed"])
+    diameter = validate.positive("diameter", params["diameter"])
+    speed = validate.non_negative("surface_speed", params["surface_speed"])
+    depth = validate.positive("water_depth", params["water_depth"])
+    if cd_2sk is not None:
+        cd_2sk = validate.positive("cd_2sk", cd_2sk)
+    check = dnv_cd_reynolds_check(diameter, speed)
+    rows = [evaluate(b, diameter, speed, depth) for b in reference_bases(cd_2sk)]
+    re, limit = check["reynolds"], check["reynolds_min"]
     if check["below_range"]:
-        warnings.warn(
-            f"Reynolds number {check['reynolds']:.3g} at the surface speed is not above "
-            f"{check['reynolds_min']:.0e}, the range of DNV-RP-C205 Sec. 6.7.1.5; the "
-            "DNV-RP-C205 drag coefficients are applied outside that range",
-            PostCriticalReynoldsWarning,
-            stacklevel=2,
-        )
-    return [evaluate(b, params["diameter"], params["surface_speed"], params["water_depth"])
-            for b in reference_bases(cd_2sk)]
+        affected = "tidal and wind profiles from the surface"
+    else:
+        # Invert each monotone profile at V/V_surface = Re_min/Re_surface.
+        # Tidal speed always reaches zero. Wind shear can extend past the bed.
+        reg = load_register()
+        alpha = float(reg["dnv.profile.tidal_exponent"].require())
+        d0 = float(reg["dnv.profile.wind_current_reference_depth"].require())
+        ratio = limit / re
+        tidal = depth * (1 - ratio ** (1 / alpha))
+        wind = d0 * (1 - ratio)
+        affected = f"tidal from {tidal:.6g} m"
+        if 1 - depth / d0 <= ratio:
+            affected += f", wind from {wind:.6g} m"
+    warnings.warn(
+        f"Surface Reynolds number {re:.3g}. DNV-RP-C205 Sec. 6.7.1.5 drag "
+        f"coefficients applied at Re <= {limit:.0e} on {affected}",
+        PostCriticalReynoldsWarning,
+        stacklevel=2,
+    )
+    return rows
 
 
 def spread_summary(rows: list[SpreadRow]) -> dict[str, float]:
