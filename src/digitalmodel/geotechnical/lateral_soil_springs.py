@@ -97,7 +97,7 @@ def symmetric_spring_points(
     extended = positive_points + (
         SpringPoint(tail_displacement_m, positive_points[-1].force_n * tail_factor_one),
     )
-    return (tuple(SpringPoint(-p.displacement_m, -p.force_n) for p in reversed(extended))
+    return (tuple(SpringPoint(-float(p.displacement_m), -float(p.force_n)) for p in reversed(extended))
             + (SpringPoint(0.0, 0.0),) + extended)
 
 

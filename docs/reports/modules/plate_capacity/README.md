@@ -3,13 +3,15 @@
 [index.html](index.html) inventories the closed-form core of
 `src/digitalmodel/structural/plate_capacity` (square and rectangular elastic plate
 buckling and the Perry-Robertson first-yield strut), works a synthetic steel plate
-and strut against hand calculations, records finding F1 as fixed in revision B
+and strut against hand calculations, records the F1 fixes in revisions B and F
 and open finding F2. Revision C adds the small-deflection square-plate bending
 coefficients of `elastic_bending` (H4, H5) and checks the simply supported ones
 against a Navier double series. Revision D checks the clamped
-ones against a Ritz-Galerkin solution and records open finding F3. The
-legacy calculators of the package are outside this revision. Clause conformance
-is `NOT_EVALUATED`.
+ones against a Ritz-Galerkin solution and records open finding F3.
+Revision E covers the `PlateBuckling_212` stress curves and strip loads
+(H6, H7). The linear ordinate exceeds yield. The empirical constants
+are assumed. Design capacity and clause conformance
+are `NOT_EVALUATED`.
 
 ## Rebuild
 
