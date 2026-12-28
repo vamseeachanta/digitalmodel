@@ -31,7 +31,7 @@ import hashlib
 import json
 import tempfile
 import shutil
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import yaml
 
@@ -167,10 +167,23 @@ def _retain_failure(
 
 
 def _confine_outputs(value, root: Path) -> None:
-    """Keep configured output destinations inside the fresh embed directory."""
+    """Walk a copied configuration under the resolved embed root.
+
+    Summary and tension files require relative text paths without parent
+    traversal. Leave them relative so the engine puts them in its results
+    folder. Directory and generic output paths resolve under the run root.
+    """
     if isinstance(value, dict):
         for key, child in value.items():
-            if key in {"output_dir", "output_path", "output_file", "result_folder"} and child:
+            if key in {"summary_json", "line_tensions_csv"}:
+                if not isinstance(child, str) or not child.strip() or "\x00" in child:
+                    raise ValueError(f"{key} requires a relative file name")
+                path = PureWindowsPath(child)
+                if path.anchor or ".." in path.parts or not path.name.strip():
+                    raise ValueError(f"{key} must stay inside the workflow directory")
+            elif key in {"output_dir", "output_path", "output_file", "result_folder"}:
+                if not isinstance(child, (str, Path)) or not str(child).strip():
+                    raise ValueError(f"{key} requires a nonempty path")
                 destination = (root / child).resolve()
                 if not destination.is_relative_to(root):
                     raise ValueError(f"{key} must stay inside the workflow directory")
@@ -185,7 +198,11 @@ def _confine_outputs(value, root: Path) -> None:
 def _run_once(
     cfg: dict, locator: ResultLocator, *, snapshot: tuple[bytes, str] | None = None,
 ):
-    """Run once; clean successful outputs and retain failed evidence."""
+    """Run a configuration mapping with a file or in-memory result locator.
+
+    Require emitted files or a non-null declared value before hashing.
+    An optional snapshot holds the original input bytes and their digest.
+    """
     # Imported lazily -- the digitalmodel engine import is heavy.
     from digitalmodel.engine import engine
 
@@ -206,6 +223,8 @@ def _run_once(
         payload, warns = extract_result(cfg_base, locator, root)
         if locator.kind == "in_memory" and payload.get("value") is None:
             raise ValueError(f"Missing declared workflow result {locator.key!r}")
+        if locator.kind == "files" and not payload.get("outputs"):
+            raise ValueError("Missing workflow file results in the run directory")
         phase = "hashing"
         rhash = result_hash(payload)
     except BaseException as exc:

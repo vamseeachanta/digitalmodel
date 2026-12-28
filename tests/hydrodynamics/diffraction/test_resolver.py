@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import fields
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.diffraction.aqwa_runner import (
@@ -616,7 +617,11 @@ def test_matched_box_displacement(source, length, kg):
         catalog.get_hull.return_value = Mock(spec=HullCatalogEntry, profile=profile)
     else:
         catalog = Mock(spec=PanelCatalog, entries=[entry])
-    spec, _ = resolve("ship_raos", _box_inputs(length), hull_lookup=HullLookup(catalog))
+    inputs = _box_inputs(length)
+    if source == "catalog":
+        # Profile length is between perpendiculars even when LOA is also known.
+        inputs["dimensions"].update(loa=105, length_bp=length)
+    spec, _ = resolve("ship_raos", inputs, hull_lookup=HullLookup(catalog))
     assert spec.vessel.inertia.mass == pytest.approx(kg)
 
 
@@ -675,3 +680,43 @@ def test_numeric_mass_before_tensor_estimate():
         "vessel": {"inertia": {"mode": "explicit", "mass": "1.025e7"}},
     }))
     assert spec.vessel.inertia.inertia_tensor["Iyy"] == 6_406_250_000  # M (0.25 L)²
+
+
+def test_panel_loa_controls_selection_and_mass_but_not_pitch_radius():
+    from digitalmodel.hydrodynamics.hull_library.lookup import (
+        HullLookup, PanelCatalog, PanelCatalogEntry,
+    )
+
+    # Synthetic panel hulls. The 95 m hull would win if LBP were used for lookup.
+    panel = PanelCatalogEntry(
+        hull_id="overall", hull_type="ship", name="test", source="synthetic",
+        panel_format="gdf", file_path="box.gdf", length_m=100, beam_m=20,
+        draft_m=5, displacement_t=7000,
+    )
+    shorter = panel.model_copy(update={"hull_id": "short", "length_m": 95,
+                                       "displacement_t": 6000})
+    inputs = _box_inputs(np.int32(100))
+    inputs["dimensions"]["length_bp"] = np.int32(95)
+    inputs["inertia_mode"] = "explicit"
+    for entries in ([panel], [panel, shorter]):
+        spec, ledger = resolve("ship_raos", inputs,
+                               hull_lookup=HullLookup(PanelCatalog(entries=entries)))
+        assert next(r.value for r in ledger if r.field == "vessel.hull_lookup") == "overall"
+        assert spec.vessel.inertia.mass == 7_000_000  # 7000 t × 1000 kg/t, unit scale
+        assert spec.vessel.inertia.inertia_tensor["Iyy"] == 3_948_437_500  # M (95/4)²
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.nan, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1 + 0j, "bad", 0,
+])
+def test_invalid_catalogue_displacement_is_not_mass(bad):
+    from unittest.mock import Mock
+
+    lookup = Mock()
+    lookup.get_hull_form.return_value = HullMatch(
+        hull_id="invalid", similarity_score=1, scaling_factors={},
+        matched_entry={"displacement_t": bad}, source="panel_catalog",
+    )
+    with pytest.raises((TypeError, ValueError), match="displacement_t"):
+        resolve("ship_raos", _box_inputs(), hull_lookup=lookup)

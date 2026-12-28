@@ -1,1 +1,1 @@
-- Correct diffraction plots, resonance and inertia estimates. Reject missing report evidence, conflicting workflow inputs and output paths outside the run directory.
+- Correct diffraction plots, resonance and inertia estimates. Match panel hulls by overall length and profiles by length between perpendiculars when both are given. Reject missing report evidence, conflicting workflow inputs, external mooring output paths and file workflows that emit no results.

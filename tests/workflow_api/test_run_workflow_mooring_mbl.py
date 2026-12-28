@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import numpy as np
 import pytest
 
 from digitalmodel.engine import engine
@@ -82,3 +85,36 @@ def test_output_directory_cannot_escape(tmp_path):
     env = run_workflow("api579-dent-screen", cfg=cfg)
     assert path.read_bytes() == b"saved report"
     assert env.status == "error"
+
+
+@pytest.mark.parametrize(("workflow_id", "key"), [
+    ("fowt-mooring", "summary_json"),
+    ("fpso-spread-mooring", "summary_json"),
+    ("fpso-mooring-full", "line_tensions_csv"),
+])
+def test_mooring_output_cannot_overwrite_saved_file(tmp_path, monkeypatch, workflow_id, key):
+    if workflow_id.startswith("fpso"):
+        fixtures = Path(__file__).resolve().parents[1] / "citations" / "fixtures"
+        monkeypatch.setenv("LLM_WIKI_PATH", str(fixtures))
+    saved = tmp_path / "saved"
+    saved.write_bytes(b"original")
+    cfg = _example(workflow_id)
+    env = run_workflow(workflow_id, cfg=cfg, params={"output": {key: str(saved)}},
+                       verify_reproducible=True)
+    assert saved.read_bytes() == b"original"
+    assert env.status == "error" and key in env.warnings[0]
+    assert env.determinism == {"result_hash": None, "reproducible": None}
+
+
+@pytest.mark.parametrize("destination", [
+    None, "", "  ", "../saved.json", r"..\saved.json", r"C:\saved.json",
+    True, np.bool_(True), np.ma.masked, np.nan, np.int32(1),
+    np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1 + 0j,
+])
+def test_mooring_output_requires_relative_filename(destination):
+    cfg = _example("fowt-mooring")
+    env = run_workflow("fowt-mooring", cfg=cfg,
+                       params={"output": {"summary_json": destination}},
+                       verify_reproducible=True)
+    assert env.status == "error" and "summary_json" in env.warnings[0]
+    assert env.determinism == {"result_hash": None, "reproducible": None}

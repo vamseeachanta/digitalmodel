@@ -663,7 +663,9 @@ def _lookup_values(
     exceeds the target's own box. A built-in without a Cb (a semi-submersible,
     whose L x B x T box encloses open water) has no mass to give: the caller must
     supply displacement_t or block_coefficient, otherwise MissingInertiaError.
-    Catalogue displacement scales with the three target-to-source dimensions.
+    Catalogue displacement (positive finite tonnes) scales with positive
+    target/source ratios. Profiles use length between perpendiculars and
+    panels use overall length. A single supplied length serves for both.
     """
     rho = validate.positive("water_density", rho)
     if dims is None:
@@ -674,9 +676,12 @@ def _lookup_values(
     )
 
     lookup = hull_lookup or HullLookup()
+    length = dims.length
+    if dims.loa is not None and not getattr(lookup, "uses_length_bp", False):
+        length = dims.loa
     match = lookup.get_hull_form(
         HullLookupTarget(
-            loa_m=dims.length,
+            loa_m=length,
             beam_m=dims.beam,
             draft_m=dims.draft,
             displacement_t=dims.displacement_t,
@@ -725,9 +730,12 @@ def _lookup_values(
                 "x water density x target L x B x T"
             ),
         }
-    scale = math.prod(match.scaling_factors.get(axis, 1.0) for axis in ("loa", "beam", "draft"))
+    scale = math.prod(
+        validate.positive(f"{axis} scale", match.scaling_factors.get(axis, 1.0))
+        for axis in ("loa", "beam", "draft")
+    )
     return {
-        "mass": float(displacement_t) * 1000.0 * scale,
+        "mass": validate.positive("displacement_t", displacement_t) * 1000.0 * scale,
         "confidence": confidence,
         "reference": match.hull_id,
         "basis": "Catalogue displacement scaled by target/source box volume",
