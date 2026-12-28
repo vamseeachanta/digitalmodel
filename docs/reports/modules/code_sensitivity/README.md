@@ -19,7 +19,10 @@ unstiffened plate in compression (DNV-RP-C201 and the Classification Note 30.1
 method for an 800 x 15.000 mm plate at 200 MPa, one verdict that changes; spread
 1.1460), and the free-span VIV onset (DNV-RP-F105 and DNV-RP-C205 for a 25 m
 323.9 mm span in 0.6 m/s current; in line both fail, cross flow both pass; spreads
-1.1 and 1.2, the onset safety factors. F8 is fixed). The sweeps show how the results and their spread
+1.1 and 1.2, the onset safety factors. F8 is fixed), and the corroded pipe allowable
+pressure (original and modified B31G and DNV-RP-F101 Part B for a 508 x 12.700 mm
+pipe with a defect at d/t 0.4; spread 1.0315; at MAOP 11.4 MPa only the DNV row
+fails). The sweeps show how the results and their spread
 change with pull, design life, effective length, gross mass, water depth, fluid temperature and plate thickness.
 Section 8 covers wind and pipe input checks, comparison fixes and limits.
 
