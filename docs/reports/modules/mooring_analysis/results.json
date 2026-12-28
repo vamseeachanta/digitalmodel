@@ -3,6 +3,7 @@
   "catenary": {
     "arc_length": 458.257569495584,
     "catenary_parameter": 1000.0,
+    "caution": "Check line strength against wind loads on the exposed hull at the planned draft.\nhttps://www.ntsb.gov/investigations/Pages/DCA24FM016.aspx",
     "fairlead_angle": 24.619977328657104,
     "fairlead_tension": 1079.1000000000001,
     "grounded_length": 141.742430504416,
