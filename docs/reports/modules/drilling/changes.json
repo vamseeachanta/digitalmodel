@@ -18,5 +18,15 @@
     "change": "F3 adds casing_seats. Compare bottom-up and top-down seats and check kick tolerance against public issue #3842. Fix F4 (invalid or unmet fracture requirement) and F5 (numeric wraparound and unrepresentable inputs). Ten modules remain.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "F3 adds hydraulics. WellboreHydraulics annular velocity, laminar Bingham slot-flow loss, ECD and cuttings transport ratio are checked by hand [H8] from exact SI unit factors; no defect is found. F6 (open) records that the loss is laminar only, with no flow-regime check. Nine modules remain.",
+    "date": "2026-12-27",
+    "revision": "D"
+  },
+  {
+    "change": "F3 adds rig_calcs. Triplex pump_output delivered volume and flow, annular_capacity and circulation_times bottoms-up for the H8 annulus are checked by hand [H9] from 231 in³/US gal and 42 US gal/bbl; no defect is found. Eight modules remain.",
+    "date": "2026-12-28",
+    "revision": "E"
   }
 ]
