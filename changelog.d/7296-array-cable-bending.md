@@ -1,0 +1,1 @@
+- Add three public 66 kV dynamic array cable designs with bending stiffness, bend stiffener and buoyancy geometry, and a solver-neutral minimum bend radius screen (part of #7296).
