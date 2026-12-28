@@ -28,6 +28,7 @@
     "V_trip": 90.0,
     "WD": 5000.0,
     "YP": 15.0,
+    "a_w": 4400.0,
     "dFG": 0.0,
     "dMW_ob": 0.5,
     "f_hc": 0.33,
@@ -37,7 +38,8 @@
     "rho_i": 2.0,
     "rho_sw": 8.6,
     "spm": 100.0,
-    "stroke": 12.0
+    "stroke": 12.0,
+    "t_ramp": 20.0
   },
   "ki0_ppg": 0.3666666666667,
   "kick_design_height_ft": 0.0,
@@ -102,6 +104,9 @@
   "ss_surge_limit_ft_min": 3091.52498649,
   "ss_swab_emw_ppg": 13.54168503539,
   "ss_swab_limit_ft_min": 171.1570926777,
+  "ss_transient_ramp_psi": 66.39572674457,
+  "ss_transient_reversal_psi": 292.1411976761,
+  "ss_transient_stop_psi": 146.0705988381,
   "top_down_1_criterion": "pore_side",
   "top_down_1_ft": 7750.0,
   "top_down_1_mw_ppg": 11.25,
