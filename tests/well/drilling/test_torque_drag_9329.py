@@ -277,3 +277,57 @@ def test_mapping_inputs_accepted():
     out = soft_string_torque_drag(survey, sections, **_common())
     assert out["hook_load_pull_out_kn"] == pytest.approx(100.0 * 100.0 * BF / 1e3)
     assert out["limits"] and "SPE-11380-PA" in out["method"]
+
+
+@pytest.mark.parametrize(
+    "survey",
+    [
+        # Codex thread r5072856882: returned -3.951 kN rotating hook load.
+        [(0.0, 0.0, 0.0), (100.0, 180.0, 0.0)],
+        # horizontal reversal: inclination 90 deg, azimuth turned by 180 deg
+        [(0.0, 0.0, 0.0), (50.0, 90.0, 0.0), (150.0, 90.0, 180.0)],
+        [(0.0, 0.0, 0.0), (100.0, 179.5, 0.0)],
+    ],
+)
+def test_near_180_degree_interval_dogleg_is_rejected(survey):
+    with pytest.raises(ValueError, match="add intermediate survey stations"):
+        soft_string_torque_drag(
+            survey, [StringSection(100.0, 300.0, 0.127)], **_common()
+        )
+
+
+def test_intermediate_stations_resolve_a_u_turn():
+    # The same 180 deg turn split into two 90 deg intervals of one arc.
+    # A semicircle from straight down to straight up has zero net TVD, so
+    # the rotating hook load is zero (conservation); the arc length is 100 m.
+    survey = [(0.0, 0.0, 0.0), (50.0, 90.0, 0.0), (100.0, 180.0, 0.0)]
+    out = soft_string_torque_drag(
+        survey, [StringSection(100.0, 300.0, 0.127)], **_common()
+    )
+    assert out["hook_load_rotate_off_bottom_kn"] == pytest.approx(0.0, abs=1e-9)
+    assert out["hook_load_pull_out_kn"] > 0.0
+    # just under the limit the single-interval result still conserves TVD
+    beta = math.radians(178.9)
+    tvd = (100.0 / beta) * math.sin(beta)
+    one = soft_string_torque_drag(
+        [(0.0, 0.0, 0.0), (100.0, 178.9, 0.0)],
+        [StringSection(100.0, 300.0, 0.127)],
+        **_common(),
+    )
+    assert one["hook_load_rotate_off_bottom_kn"] == pytest.approx(
+        300.0 * BF * tvd / 1e3, rel=1e-9
+    )
+
+
+def test_section_lengths_that_do_not_sum_exactly_leave_no_sliver():
+    # 200 + 0.2157052 - 200 - 0.2157052 is about 5e-15 in binary64, so the top
+    # section's top fell just below the surface and no section covered the
+    # sliver above it (StopIteration). Found by the website parity sweep.
+    sections = [StringSection(200.0, 730.0, 0.127), StringSection(0.2157052, 284.7, 0.127)]
+    out = soft_string_torque_drag(
+        [(0.0, 0.0, 0.0), (500.0, 0.0, 0.0)], sections, **_common()
+    )
+    buoyed = (730.0 * 200.0 + 284.7 * 0.2157052) * BF / 1e3
+    assert out["buoyed_string_weight_kn"] == pytest.approx(buoyed, rel=1e-12)
+    for key in ("hook_load_pull_out_kn", "hook_load_run_in_kn", "hook_load_rotate_off_bottom_kn"):
+        assert out[key] == pytest.approx(buoyed, rel=1e-9)
