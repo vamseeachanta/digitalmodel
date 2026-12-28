@@ -110,6 +110,8 @@ class GoMFieldsCharts:
         viz = Visualization()
 
         df_summary = cfg.get('field_summary', pd.DataFrame())
+        if df_summary.empty:
+            return {}
         production = df_summary.production.iloc[0]
         if production != 'NULL':
             df = pd.DataFrame(production)
@@ -153,6 +155,8 @@ class GoMFieldsCharts:
         viz = Visualization()
 
         df_summary = cfg.get('field_summary', pd.DataFrame())
+        if df_summary.empty:
+            return {}
         production = df_summary.production.iloc[0]
         if production != 'NULL':
             df = pd.DataFrame(production)
@@ -355,15 +359,10 @@ class GoMFieldsCharts:
                 'title': 'Well Path Profiles',
                 'width': 900,
                 'height': 900,
-                'xaxis': {
-                    'title': 'Easting (ft)',
-                },
-                'yaxis': {
-                    'title': 'Northing (ft)'
-                },
-                'zaxis': {
-                    'title': 'TVD (ft)',
-                    'autorange': "reversed"
+                'scene': {
+                    'xaxis': {'title': 'Easting (ft)'},
+                    'yaxis': {'title': 'Northing (ft)'},
+                    'zaxis': {'title': 'TVD (ft)', 'autorange': 'reversed'}
                 }
             }
             cfg_plot_data.update({'layout': layout})
