@@ -205,3 +205,36 @@ def test_boolean_physical_input(tmp_path, field):
     config["context"][field] = True if field == "fluid_density" else {"value": True, "unit": "m"}
     with pytest.raises(ValueError, match=field.replace("_", " ")):
         module._process_case(dataset, config)
+
+
+@pytest.mark.parametrize("structure,blocks", [(1, [2]), (1, [1, 2]), (2, [2, 1])])
+def test_deck7_matches_lis_structure(tmp_path, structure, blocks):
+    module, dataset, config = case(tmp_path)
+    parse = module.lis_parser.parse_lis_file
+    module.lis_parser.parse_lis_file = lambda path: {**parse(path), "structure": np.int32(structure)}
+    module.lis_parser.extract_restoring_coefficients = lambda path: {}
+    values = {1: (2e8, 3000, 300), 2: (5e8, 9000, 900)}
+    with dataset["manifest"][0]["dat"].open("a") as stream:
+        stream.write("\nDECK 6\n")
+        for sid in range(1, structure + 1):
+            stream.write(f"FDR{sid}\n      FREQ    1    3       0.2       0.5       0.8\nEND\n")
+        stream.write("DECK 7\n")
+        for sid in blocks:
+            stream.write(f"          WFS{sid}\n")
+            for card, value in zip(("LSTF", "FIAM", "FIDP"), values[sid]):
+                for row in range(1, 7):
+                    fields = "".join(f"{value if i == row else 0:10.3E}" for i in range(1, 7))
+                    stream.write(f"      {card}{row:10d}{fields}\n")
+            stream.write("END\n")
+
+    if structure not in blocks:
+        with pytest.raises(ValueError, match="C33"):
+            module._process_case(dataset, config)
+        return
+    record = module._process_case(dataset, config)["records"][0]
+    stiffness, mass, damping = values[structure]
+    assert record["restoring"] == {f"C{k}": stiffness for k in (33, 44, 55)}
+    assert record["inspection"].added_mass_matrix.matrix[2, 2] == mass
+    assert record["inspection"].drag_matrix.matrix[2, 2] == damping
+    roll = record["critical"]["infinite_frequency"]["roll"]
+    assert roll["zeta_at_natural_frequency"] == pytest.approx(1e7 / (2 * np.sqrt(1.2e9 * stiffness)))

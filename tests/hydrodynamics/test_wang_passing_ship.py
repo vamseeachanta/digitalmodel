@@ -371,3 +371,25 @@ def test_wang_integer_inputs_and_missing_staggers():
     assert wang_sway(np.int32(160), *args, n_nodes=np.int32(96)) == pytest.approx(-20195.25039)
     with pytest.raises(ValueError):
         wang_sway(np.ma.masked_all(3), *args)
+
+
+_SHALLOW = (200, WangVessel(200, 300), WangVessel(180, 240), 4, 1025, 12)
+
+
+@pytest.mark.parametrize("x,args,other,expected", [
+    (513.5, _SHALLOW, 520, -1244.33602917),
+    (376.7, _SHALLOW, 400, -0.110564139),
+    (296.51, _LARGE, 300, -1.07781284),
+])
+def test_surge_tail_at_cancellation(x, args, other, expected):
+    # Direct 64 x 64 Gauss-Legendre integration over the two hulls, 5120 pairs.
+    single = wang_surge(x, *args)
+    assert single == pytest.approx(expected, rel=1e-7, abs=2e-5)
+    assert wang_passing_forces(x, *args).surge[0] == pytest.approx(single, abs=1e-7)
+    sweep = wang_passing_forces([0, x, other], *args)
+    assert sweep.surge[1] == pytest.approx(single, abs=1e-7)
+
+
+def test_unresolved_image_tail_is_refused():
+    with pytest.raises(ValueError, match="image pairs"):
+        wang_surge(40, *_SHALLOW[:-1], depth=0.01)

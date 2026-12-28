@@ -16,7 +16,7 @@ from assetutilities.common.utilities import is_file_valid_func
 from assetutilities.common.yml_utilities import WorkingWithYAML
 
 # Reader imports
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite_values, positive
 from digitalmodel.hydrodynamics.aqwa.aqwa_utilities import AqwaUtilities
 
 try:
@@ -528,20 +528,22 @@ class AqwaDATFiles:
     # New inspection helpers for viscous damping workflow
     # ---------------------------------------------------------------------
 
-    def inspect_dat_file(self, dat_path: str) -> DATInspectionResult:
-        """Inspect an AQWA .dat file and return parsed deck metadata."""
+    def inspect_dat_file(self, dat_path: str, *, deck7_structure: int = 1) -> DATInspectionResult:
+        """Inspect a DAT path, selecting Deck 7 matrices for one positive integer structure."""
+        if not isinstance(dat_path, (str, os.PathLike)):
+            raise TypeError("Expected a DAT file path")
 
         decks = self._read_decks_from_file(dat_path)
         options = self._parse_options(decks)
         frequency_grid = self._parse_deck6(decks.get(6, []))
-        drag_matrix = self._parse_deck7(decks.get(7, []))
+        drag_matrix = self._parse_deck7(decks.get(7, []), "FIDP", deck7_structure)
         deck_one = self._parse_deck1(decks.get(1, []))
         total_mass = self._parse_deck3(decks.get(3, []))
         inertia_map = self._parse_deck4(decks.get(4, []))
         if total_mass:
             inertia_map.setdefault("I33", total_mass)
         restoring_map = self._parse_deck5(decks.get(5, []))
-        stiffness = self._parse_deck7(decks.get(7, []), "LSTF")
+        stiffness = self._parse_deck7(decks.get(7, []), "LSTF", deck7_structure)
         if stiffness is not None:
             for index in (2, 3, 4):
                 if f"LSTF_{index + 1}" in stiffness.row_labels:
@@ -557,7 +559,7 @@ class AqwaDATFiles:
                 directions_deg=values[1])
                 for key, values in parse_frequency_grids(decks.get(6, [])).items()},
             drag_matrix=drag_matrix,
-            added_mass_matrix=self._parse_deck7(decks.get(7, []), "FIAM"),
+            added_mass_matrix=self._parse_deck7(decks.get(7, []), "FIAM", deck7_structure),
             deck_one=deck_one,
             mass=total_mass,
             inertia=inertia_map,
@@ -626,16 +628,44 @@ class AqwaDATFiles:
                                 periods=[2*math.pi / w for w in frequencies],
                                 directions_deg=directions)
 
-    def _parse_deck7(self, deck_lines: Iterable[str], keyword: str = "FIDP") -> Optional[DATDragMatrix]:
-        if np is None:
-            return None
+    def _parse_deck7(
+        self, deck_lines: Iterable[str], keyword: str = "FIDP", structure: int = 1,
+    ) -> Optional[DATDragMatrix]:
+        """Read six finite coefficients per matrix row for one positive structure ID.
+
+        Input is a sequence of text records. Headerless rows from the single-body
+        writer belong to structure 1. A missing matrix supplies no coefficients.
+        """
+        positive("Deck 7 structure", structure)
+        if not isinstance(structure, (int, np.integer)):
+            raise ValueError("Deck 7 structure must be an integer")
+        if not isinstance(keyword, str) or keyword not in ("FIDP", "FIAM", "LSTF"):
+            raise ValueError("Expected FIDP, FIAM or LSTF")
+        if isinstance(deck_lines, (str, bytes)):
+            raise TypeError("Expected Deck 7 text records")
 
         dof_labels = ["surge", "sway", "heave", "roll", "pitch", "yaw"]
         matrix = np.zeros((len(dof_labels), len(dof_labels)), dtype=float)
         row_labels: List[str] = []
 
+        current = 1
+        seen = set()
         for line in deck_lines:
-            if line.lstrip().startswith("*"):
+            if not isinstance(line, str):
+                raise TypeError("Expected a Deck 7 text record")
+            stripped = line.strip().upper()
+            if not stripped or stripped.startswith("*"):
+                continue
+            # AQWA Reference Manual 2025 R1, ch. 11, p. 117: WFS1 ... WFS9, WF10.
+            if re.match(r"(?:07\s*)?WF", stripped):
+                header = re.fullmatch(r"(?:07\s*)?WFS?([1-9][0-9]*)", stripped)
+                if not header or int(header[1]) in seen:
+                    raise ValueError(f"Invalid or duplicate Deck 7 structure: {stripped}")
+                current = int(header[1])
+                seen.add(current)
+                continue
+            if stripped == "END":
+                current = None
                 continue
             tokens = line.split()
             if line[6:10].upper() == keyword and len(line) >= 80:
@@ -649,14 +679,16 @@ class AqwaDATFiles:
                 tokens = [keyword, line[15:20]] + [line[i:i+10] for i in range(20, 80, 10)]
             if not tokens or tokens[0].upper() != keyword:
                 continue
-            if len(tokens) != 8:
-                raise ValueError(f"Expected six coefficients for {keyword}")
-            label = keyword
+            if current is None:
+                raise ValueError(f"Missing Deck 7 structure for {keyword}")
+            seen.add(current)
+            if current != structure:
+                continue
+            if len(tokens) != 8 or tokens[1].strip() not in ("1", "2", "3", "4", "5", "6"):
+                raise ValueError(f"Expected a row number and six coefficients for {keyword}")
             row_idx = int(tokens[1]) - 1
-            values = [self._to_float(value) for value in tokens[2:]]
-            if 0 <= row_idx < len(dof_labels):
-                matrix[row_idx, : len(values)] = values
-                row_labels.append(f"{label}_{row_idx + 1}")
+            matrix[row_idx] = finite_values(keyword, [self._to_float(v) for v in tokens[2:]])
+            row_labels.append(f"{keyword}_{row_idx + 1}")
 
         if not row_labels:
             return None

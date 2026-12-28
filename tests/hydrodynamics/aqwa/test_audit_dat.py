@@ -185,3 +185,35 @@ def test_invalid_deck6_layout_or_grid(lines):
     # AQWA Reference Manual 2025 R1, 10.3 and 10.4.
     with pytest.raises(ValueError):
         AqwaDATFiles()._parse_deck6(lines)
+
+
+@pytest.mark.parametrize("header", ["WFS2", "07 WFS2", "WF10"])
+def test_deck7_foreign_matrix_is_not_structure_one(header):
+    lines = [header, "FIDP 1 10 0 0 0 0 0"]
+    assert AqwaDATFiles()._parse_deck7(lines) is None
+
+
+@pytest.mark.parametrize("header,field", [
+    ("WFS0", "1"), ("WFS?", "1"), ("WFS1\nWFS1", "1"), ("WFS1", "NaN"),
+])
+def test_deck7_invalid_matrix(header, field):
+    lines = [*header.splitlines(), f"FIDP 1 {field} 0 0 0 0 0"]
+    with pytest.raises(ValueError):
+        AqwaDATFiles()._parse_deck7(lines)
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1 + 0j, "1", "invalid", 1.5, 0,
+])
+def test_deck7_invalid_structure(tmp_path, bad):
+    path = tmp_path / "structure.dat"
+    path.write_text("DECK 7\nWFS1\nFIDP 1 10 0 0 0 0 0\n")
+    with pytest.raises((ValueError, TypeError), match="Deck 7 structure"):
+        AqwaDATFiles().inspect_dat_file(path, deck7_structure=bad)
+
+
+def test_deck7_missing_coefficient_column():
+    rows = ["FIDP " + str(i) + " 1 2 NaN 4 5 6" for i in range(1, 7)]
+    with pytest.raises(ValueError, match="finite"):
+        AqwaDATFiles()._parse_deck7(rows)

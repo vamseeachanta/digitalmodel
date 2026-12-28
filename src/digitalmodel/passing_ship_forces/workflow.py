@@ -4,10 +4,10 @@ Wires the ported legacy Wang closed-form calculator
 (``digitalmodel.hydrodynamics.wang_passing_ship``) into a registry
 workflow: parabolic-sectional-area slender-body forces (surge, sway, yaw)
 on a moored ship over a passing-ship stagger sweep, deep water or finite
-depth via a converged image sum or a specified number of image pairs.
+depth via a bounded image tail or a specified number of image pairs.
 
 Set n_images to 10 for the legacy VBA and MathCAD truncation. The default
-checks convergence of each load component and reports n_images as "adaptive".
+selects a cutoff per station from hull geometry and depth ("adaptive").
 
 Config schema (YAML basename ``passing_ship_forces``)::
 

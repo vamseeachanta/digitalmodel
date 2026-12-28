@@ -53,10 +53,10 @@ images: with ``eta_n = sqrt(eta^2 + 4 n^2 h^2)`` and image count
     Y_h = eta * sum_n Y(xi, eta_n) / eta_n
     N_h = eta * sum_n N(xi, eta_n) / eta_n
 
-With no explicit count, both paths double N from 10 until successive
-loads differ by at most 0.01% of the previous load plus 1e-8 times the
-largest individual image magnitude (including the direct term), separately
-for each component and stagger. The last cutoff is 2,560 pairs.
+By default each station sums through a vertical image offset of at least
+128 times the largest horizontal distance between hull stations. The
+omitted tail bound falls as the inverse fourth power of that offset
+(see _sum_images). Counts above 32,768 pairs require an explicit choice.
 An explicit count reproduces a fixed truncation without a convergence test.
 
 Sign conventions (legacy): positive sway = moored ship attracted toward
@@ -101,7 +101,7 @@ from typing import Callable, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
-from digitalmodel.common.validate import finite, finite_values, positive
+from digitalmodel.common.validate import finite, finite_values, non_negative_values, positive
 
 __all__ = [
     "DEFAULT_N_IMAGES",
@@ -115,7 +115,7 @@ __all__ = [
     "wang_forces_scalar",
 ]
 
-# None checks convergence. Pass 10 to reproduce the legacy 21-term sum.
+# None selects a geometry-dependent cutoff. Pass 10 to reproduce the legacy 21-term sum.
 DEFAULT_N_IMAGES = None
 
 # Gauss-Legendre nodes for the outer (moored-ship) integral of the
@@ -300,37 +300,38 @@ def _yaw_deep(xi, eta, moored, passing, velocity, density, n_nodes):
     return integral * density * velocity**2 * eta / math.pi
 
 
-def _sum_images(term, separation, depth, n_images):
-    """Sum weighted terms at positive separations and positive finite depth.
+def _sum_images(term, separation, depth, n_images, span):
+    """Sum weighted loads for positive separation and depth.
 
-    The callback returns one weighted load per station or component.
-    An optional non-negative integer fixes the number of image pairs.
+    span is the finite nonnegative maximum longitudinal distance per
+    station. An explicit nonnegative integer fixes the pair count.
+
+    Integrating each hull slope by parts leaves the second derivative
+    of R/r³ (surge) or 1/r³ (sway and yaw), with r² = R² + eta_n².
+    The absolute derivatives are bounded by 9|R|/r⁵ and 3/r⁵ respectively.
+    Yaw has the extra bounded arm x1. Thus if a weighted image is bounded
+    by C/(2nh)⁵, both tails beyond N sum to at most C/(4h (2Nh)⁴)
+    by the integral test. At 2Nh >= 128 D this is at most 2⁻²⁸ times
+    C/(4h D⁴), an absolute scale independent of load cancellation.
     """
     separation = positive("separation", separation)
     depth = positive("depth", depth)
-    if n_images is not None:
+    span = non_negative_values("span", span)
+    if n_images is None:
+        distance = np.hypot(separation, span)
+        counts = np.ceil(64 * distance / depth)
+        limit = counts.max(initial=0)
+        if limit > 32768:
+            raise ValueError("Finite-depth tail requires more than 32768 image pairs")
+    else:
         _require_int(n_images, "n_images", minimum=0)
-    limit = 10 if n_images is None else int(n_images)
+        counts = limit = int(n_images)
+
     total = term(separation)
-    largest = np.abs(total)
-    start = 1
-    while True:
-        previous = total.copy()
-        for n in range(start, limit + 1):
-            image = term(math.hypot(separation, 2.0 * n * depth))
-            total += 2 * image
-            if n_images is None:
-                np.maximum(largest, np.abs(image), out=largest)
-        # Cancellation can make the resultant arbitrarily small. Scale its
-        # absolute allowance in the same force or moment units, per station.
-        if n_images is not None:
-            return total
-        tolerance = 1e-4 * np.abs(previous) + 1e-8 * largest
-        if start > 1 and np.all(np.abs(total - previous) <= tolerance):
-            return total
-        if limit >= 2560:
-            raise ValueError("Finite-depth image sum did not converge")
-        start, limit = limit + 1, limit * 2
+    for n in range(1, int(limit) + 1):
+        image = term(math.hypot(separation, 2.0 * n * depth))
+        np.add(total, 2 * image, out=total, where=n <= counts)
+    return total
 
 
 def _depth_sum(
@@ -353,7 +354,8 @@ def _depth_sum(
             value[xi == 0] = 0.0  # Odd kernels vanish abeam, including each image.
         return value * (separation / eta_n) if lateral_weighting else value
 
-    return _sum_images(term, separation, depth, n_images)
+    span = np.abs(xi) + (moored.length + passing.length) / 2
+    return _sum_images(term, separation, depth, n_images, span)
 
 
 def _component(
@@ -618,4 +620,5 @@ def wang_forces_scalar(
             s = n = 0.0
         return np.array([s, w * (separation / eta_n), n * (separation / eta_n)])
 
-    return tuple(map(float, _sum_images(term, separation, depth, n_images)))
+    span = abs(xi) + (moored.length + passing.length) / 2
+    return tuple(map(float, _sum_images(term, separation, depth, n_images, span)))
