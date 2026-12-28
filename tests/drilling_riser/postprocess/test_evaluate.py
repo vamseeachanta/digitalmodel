@@ -330,6 +330,43 @@ def test_shared_boundary():
         assert r.status == "FAIL" and r.u == pytest.approx(4/3)
 
 
+@pytest.mark.parametrize("valid_capacity", [np.int32(3000), 5000])
+def test_invalid_boundary_capacity_blocks_conductor_verdict(valid_capacity):
+    doc = static_doc()
+    graph = doc["channels"]["w5"]["range_graphs"]["Conductor"]
+    graph.update(arc1_m=[np.int32(10)], m=[4000 * FT_KIP_KNM])
+    first = dict(name="a", arc_from_m=0, arc_to_m=10, capacity_ft_kips=valid_capacity)
+    other = dict(name="b", arc_from_m=10, arc_to_m=20, capacity_ft_kips=np.int32(3000))
+    for order in ([first, other], [other, first]):
+        ctx = dict(CTX, conductor_sections=order)
+        result = evaluate_case({None: doc}, ROW_COND, ctx)
+        assert result.status == "FAIL" and result.u == pytest.approx(4000 / 3000)
+        for bad in (-3000, 0, None, float("nan"), float("inf"), True, np.bool_(True),
+                    np.timedelta64(1, "s"), np.datetime64("2000-01-01"), 1j, "bad", "3000", np.ma.masked):
+            other["capacity_ft_kips"] = bad
+            assert evaluate_case({None: doc}, ROW_COND, ctx).status == "NOT_EVALUATED"
+        other.pop("capacity_ft_kips")
+        assert evaluate_case({None: doc}, ROW_COND, ctx).status == "NOT_EVALUATED"
+        other["capacity_ft_kips"] = np.int32(3000)
+
+
+@pytest.mark.parametrize("field", ["arc_from_m", "arc_to_m", "wellhead_system_ft_kips", "m"])
+def test_conductor_refuses_invalid_inputs(field):
+    doc = static_doc()
+    row = dict(ROW_COND, limit=ROW_COND["limit"].copy())
+    section = CTX["conductor_sections"][0].copy()
+    ctx = dict(CTX, conductor_sections=[section])
+    target = section
+    if field == "m":
+        target = doc["channels"]["w5"]["points"]["stack:datum"]["static"]
+    elif field == "wellhead_system_ft_kips":
+        target = row["limit"]
+    for bad in (np.bool_(False), True, np.timedelta64(1, "s"), np.datetime64("2000-01-01"),
+                np.ma.masked, None, float("nan"), float("inf"), 1j, "bad"):
+        target[field] = bad
+        assert evaluate_case({None: doc}, row, ctx).status == "NOT_EVALUATED"
+
+
 def test_connector_endpoints():
     env = dict(tension_kips=1000, bore_pressure_ksi=[0, 5, 10], operational_ft_kips=[5000, 5000])
     row = dict(ROW_TMP, limit=dict(envelopes={"lmrp": env}))

@@ -309,7 +309,7 @@ def test_recoil_missing_elevation(spec):
 
 
 @pytest.mark.parametrize("analysis,key", [("statics", "vm"), ("dynamics", "vm_max")])
-@pytest.mark.parametrize("damage", ["absent", "empty", "nan", "no samples"])
+@pytest.mark.parametrize("damage", ["absent", "empty", "nan", "no samples", "unmapped"])
 def test_stress_grid_cannot_be_replaced_by_midpoints(spec, analysis, key, damage):
     from digitalmodel.drilling_riser.postprocess.evaluate import evaluate_case
 
@@ -330,6 +330,8 @@ def test_stress_grid_cannot_be_replaced_by_midpoints(spec, analysis, key, damage
         graph[key] = [] if damage == "no samples" else graph[key][:-1]
         if damage == "absent":
             graph.pop("arc_m")
+        elif damage == "unmapped":
+            graph["axis_of"].pop(key)
         else:
             graph["arc_m"] = []
     result = evaluate_case(cases, row, {})

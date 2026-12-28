@@ -267,26 +267,47 @@ def connector_tmp(w, row, ctx) -> CheckValue:
 
 
 def conductor_bending(w, row, ctx) -> CheckValue:
-    lim = row["limit"]
-    wh_point = ctx["wellhead_point"]
-    wh_cap = float(lim["wellhead_system_ft_kips"])
-    wh_m = max(abs(point_value(w, wh_point, "m", "max")), abs(point_value(w, wh_point, "m", "min")))
-    wr = extreme_row(w, wh_point, "m", "max")
-    wh = CheckValue(demand=wh_m / FT_KIP_KNM, allowable=wh_cap, unit="ft-kips", u=wh_m / FT_KIP_KNM / wh_cap,
-                    location=wh_point, time_s=(wr or {}).get("t"))
-    # conductor: every range-graph point against the capacity of the section at its arc length
+    """Check finite wellhead and conductor moments against positive finite capacities.
+
+    Sections span ordered, nonnegative arc lengths in metres. At a shared
+    boundary the lowest capacity in ft-kips governs. Times, when present,
+    are finite seconds.
+    """
+    try:
+        wh_point = ctx["wellhead_point"]
+        if not isinstance(wh_point, str) or not wh_point.strip():
+            raise NotEvaluated("missing wellhead point name")
+        wh_m = max(abs(point_value(w, wh_point, "m", stat)) for stat in ("max", "min"))
+        wr = extreme_row(w, wh_point, "m", "max")
+        wh_cap = _v.positive("wellhead_system_ft_kips", row["limit"]["wellhead_system_ft_kips"])
+        time_s = _v.finite("t", wr["t"]) if wr and "t" in wr else None
+        sections = []
+        for sec in ctx["conductor_sections"]:
+            start = _v.non_negative("arc_from_m", sec["arc_from_m"])
+            end = _v.non_negative("arc_to_m", sec["arc_to_m"])
+            if end < start:
+                raise NotEvaluated("reversed conductor section")
+            cap = _v.positive("capacity_ft_kips", sec["capacity_ft_kips"])
+            name = sec["name"]
+            if not isinstance(name, str) or not name.strip():
+                raise NotEvaluated("missing conductor section name")
+            sections.append((start, end, cap, name))
+    except MissingChannel:
+        raise
+    except (KeyError, TypeError, ValueError) as exc:
+        raise NotEvaluated(f"invalid conductor input: {exc}") from exc
+
+    wh = _ratio(wh_m / FT_KIP_KNM, wh_cap, "ft-kips", location=wh_point, time_s=time_s)
     cd = None
     for arc, m in range_series(w, "Conductor", "m", "max"):
-        sec = min((s for s in ctx["conductor_sections"]
-                    if arc is not None and s["arc_from_m"] - 1e-6 <= arc <= s["arc_to_m"] + 1e-6),
-                  key=lambda s: float(s["capacity_ft_kips"]), default=None)
-        if sec is None:
+        match = min(((cap, name) for start, end, cap, name in sections
+                     if start - 1e-6 <= arc <= end + 1e-6), default=None)
+        if match is None:
             raise NotEvaluated(f"conductor arc {arc} m is outside the section map")
-        cap = float(sec["capacity_ft_kips"])
-        u = abs(m) / FT_KIP_KNM / cap
-        if cd is None or u > cd.u:
-            cd = CheckValue(demand=abs(m) / FT_KIP_KNM, allowable=cap, unit="ft-kips", u=u,
-                            location=f"Conductor arc {arc:.1f} m ({sec['name']})")
+        cap, name = match
+        candidate = _ratio(abs(m) / FT_KIP_KNM, cap, "ft-kips", location=f"Conductor arc {arc:.1f} m ({name})")
+        if cd is None or candidate.u > cd.u:
+            cd = candidate
     best = cd if cd.u >= wh.u else wh
     best.detail["by_location"] = {wh_point: wh.u, "Conductor": cd.u}
     return best

@@ -49,13 +49,19 @@ def _point(w: dict[str, Any], point: str) -> dict[str, Any]:
 
 
 def point_value(w: dict[str, Any], point: str, var: str, stat: str) -> float:
-    """``stat`` = ``max``, ``min`` or ``mean`` over the main stage; statics return the static value."""
+    """Read a finite real static value or main-stage max, min or mean at a named point."""
     p = _point(w, point)
     try:
-        return float(p["stats"][var][stat]) if is_dynamic(w) else float(p["static"][var])
+        value = p["stats"][var][stat] if is_dynamic(w) else p["static"][var]
     except KeyError:
         where = f"stats.{var}.{stat}" if is_dynamic(w) else f"static.{var}"
         raise MissingChannel(f"points.{point}.{where}") from None
+    try:
+        return _v.finite(var, value)
+    except TypeError as exc:
+        raise TypeError(f"{point}.{var} requires a finite float, got {type(value).__name__}") from exc
+    except ValueError as exc:
+        raise MissingChannel(f"points.{point}.{var} ({exc})") from exc
 
 
 def point_rows(w: dict[str, Any], point: str) -> list[dict[str, Any]]:
@@ -98,8 +104,8 @@ def range_series(w: dict[str, Any], line: str, var: str, kind: str) -> list[tupl
 
     Stress, moment and wall tension require nonempty, equal-length vectors.
     Stress ranges are nonnegative. For these and minimum effective tension,
-    a named axis is binding. Unmapped channels default to arc1_m. Diagnostic
-    channels may have unlocated samples.
+    a named axis is binding. Stress may default to arc1_m only on a single
+    grid. Diagnostic channels may have unlocated samples.
     """
     try:
         rg = w["range_graphs"][line]
@@ -112,6 +118,10 @@ def range_series(w: dict[str, Any], line: str, var: str, kind: str) -> list[tupl
     try:
         values = validate(key, rg[key])
         axes = rg.get("axis_of", {})
+        if var in ("vm", "zz_range") and key not in axes:
+            # A short node envelope can have exactly as many samples as the midpoint grid.
+            if any(k != "arc1_m" and k.startswith("arc") and k.endswith("_m") for k in rg):
+                raise MissingChannel(channel)
         axis_name = axes.get(key, "arc1_m")
         if not isinstance(axis_name, str) or not axis_name:
             raise TypeError("expected a named axis")
