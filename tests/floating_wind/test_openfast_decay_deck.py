@@ -356,7 +356,46 @@ def test_repeated_potfile_is_copied_without_expanding_it(case, tmp_path):
     assert (tmp_path / read_value(out.read_text(), "HydroFile")).read_text() == hydro
 
 
-@pytest.mark.parametrize("values", ["", '0*"OC4"', '2*', '2*""', '2*"OC4'])
+@pytest.mark.parametrize("value", ['2*"OC4"', "2*'OC4 data'", "2*OC4"])
+def test_replacement_keeps_potfile_repeat_count(case, tmp_path, value):
+    fst = case(seastate=True)
+    hydro = tmp_path / "OC4_HydroDyn.dat"
+    original = f"1 PotMod\n2 NBody\n2 NBodyMod\n  {value}  PotFile - shared root\n"
+    hydro.write_text(original)
+    replacement = tmp_path / "new root"
+    out = write_decay_case(fst, "pitch", np.int32(8), tmax_s=np.int32(600),
+                           wamit_root=replacement)
+    copied = tmp_path / read_value(out.read_text(), "HydroFile")
+    assert copied.read_text() == original.replace(value, f'2*"{replacement.resolve().as_posix()}"')
+    assert hydro.read_text() == original
+
+
+@pytest.mark.parametrize("override", [None, "new"])
+def test_description_apostrophe_cannot_hide_potfile(case, tmp_path, override):
+    fst = case(seastate=True)
+    (tmp_path / "OC4_HydroDyn.dat").write_text(
+        "1 PotMod\n1 NBody\n2 NBodyMod\nO'Brien PotFile - Body's WAMIT files\n")
+    destination = tmp_path / "OC4_decay_pitch_HydroDyn.dat"
+    destination.write_text("3 3 1.0\n")
+    (tmp_path / "O'Brien.hst").symlink_to(destination.name)
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(ValueError, match="PotFile"):
+        write_decay_case(fst, "pitch", 8, tmax_s=600, wamit_root=override)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_single_override_cannot_collapse_distinct_potfile_roots(case, tmp_path):
+    fst = case(seastate=True)
+    (tmp_path / "OC4_HydroDyn.dat").write_text(
+        "1 PotMod\n2 NBody\n2 NBodyMod\nfirst,second PotFile\n")
+    with pytest.raises(ValueError, match="PotFile"):
+        write_decay_case(fst, "pitch", 8, tmax_s=600, wamit_root=tmp_path / "new")
+    assert not list(tmp_path.glob("*_decay_*"))
+
+
+@pytest.mark.parametrize("values", [
+    "", '0*"OC4"', '2*', '2*""', '2*"OC4', "first,,last", "sub/OC4", "first PotFile last",
+])
 def test_malformed_potfile_refused_before_writing(case, tmp_path, values):
     fst = case(seastate=True)
     (tmp_path / "OC4_HydroDyn.dat").write_text(f"{values} PotFile\n")

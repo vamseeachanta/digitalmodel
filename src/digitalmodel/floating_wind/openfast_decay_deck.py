@@ -81,7 +81,8 @@ _MAX_SCAN_DEPTH = 3
 # HydroDyn 4.0.5, sections 4.10.2.3.1–2. A Fortran repeat count (r*value)
 # changes the number of bodies sharing a root, never the paths to protect.
 _POTFILE_KEY = re.compile(r"(?<![^\s,])PotFile(?=[\s!-]|$)", re.IGNORECASE)
-_ROOT_TOKEN = re.compile(rf"""(?:0*[1-9][0-9]*\*)?({_QUOTED.pattern}|[^\s,'"*]+)[ \t,]+""")
+_ROOT_TOKEN = re.compile(
+    rf"""(?:0*[1-9][0-9]*\*)?({_QUOTED.pattern}|[^\s,/'"*]+)(?:[ \t]*,[ \t]*|[ \t]+)""")
 _WAMIT_SUFFIXES = (
     ".hst", ".1", ".3", ".ss", ".ssexctn", ".7", ".8", ".9",
     ".10d", ".11d", ".12d", ".10s", ".11s", ".12s",
@@ -153,9 +154,11 @@ def write_decay_case(
     refuses linked destinations and resolves WAMIT components of both the
     original and replacement PotFile roots before writing any output.
     PotFile roots may be separated by spaces or commas and repeated with
-    a positive integer prefix such as ``2*"OC4"``. Quoted paths use doubled
-    delimiters for literal quotes. Trailing blanks are ignored before
-    appending WAMIT component extensions.
+    a positive integer prefix such as ``2*"OC4"``. A replacement requires one
+    root token and preserves its repeat prefix. Quote roots containing
+    spaces, commas, slashes, asterisks, quotes or the key itself. Double a
+    literal enclosing delimiter. Trailing blanks are ignored before
+    appending extensions.
 
     Raises:
         FileNotFoundError: the ``.fst`` or a file it names does not exist.
@@ -163,8 +166,9 @@ def write_decay_case(
             ``wamit_root`` is not a str or path.
         ValueError: unknown ``dof``, zero or non-finite ``offset``, bad
             ``tmax_s``, a blank, malformed or directory ``wamit_root``,
-            an empty or malformed PotFile root, a missing or repeated key, or a
-            named file outside the ``.fst`` folder.
+            an empty or ambiguous PotFile entry, a replacement for a list
+            of roots, a missing or repeated key, or a named file outside
+            the ``.fst`` folder.
         FileExistsError: an output path names an input or is a symbolic or hard link.
     """
     if not isinstance(dof, str) or dof not in DECAY_DOFS:
@@ -215,23 +219,40 @@ def write_decay_case(
     # Protect the original deck even if the decay copy uses a different root.
     # Append extensions before resolving links, since the root itself need not exist.
     roots = set()
-    for line in texts["HydroFile"].splitlines():
-        # A quoted filename can itself contain the word PotFile.
-        if not _POTFILE_KEY.search(_QUOTED.sub('""', line)):
+    hydro = texts["HydroFile"].splitlines(keepends=True)
+    for index, line in enumerate(hydro):
+        # Walk from the first value. A quoted token can span a candidate
+        # key, but an apostrophe inside a bare name cannot start a quote.
+        pos = len(line) - len(line.lstrip(" \t"))
+        entries = []
+        for key in _POTFILE_KEY.finditer(line):
+            while pos < key.start():
+                token = _ROOT_TOKEN.match(line, pos)
+                if not token:
+                    raise ValueError("malformed PotFile root")
+                entries.append(token)
+                pos = token.end()
+            if pos == key.start():
+                break
+        else:
             continue
-        line = line.lstrip()
-        pos = 0
-        while True:
-            token = _ROOT_TOKEN.match(line, pos)
-            if not token or not (root_name := _decode_value(token.group(1))):
+        if roots or not entries or _POTFILE_KEY.search(line, key.end()):
+            raise ValueError("expected one unambiguous, nonempty PotFile line")
+        for entry in entries:
+            root_name = _decode_value(entry.group(1))
+            if not root_name:
                 raise ValueError("expected a nonempty PotFile root")
             roots.add(folder / root_name)
-            pos = token.end()
-            if _POTFILE_KEY.match(line, pos):
-                break
+        if potfile is not None:
+            if len(entries) != 1:
+                raise ValueError("wamit_root can replace only one PotFile root token")
+            start, end = entries[0].span(1)
+            hydro[index] = line[:start] + f'"{potfile}"' + line[end:]
     if potfile is not None:
+        if not roots:
+            raise ValueError("expected one 'PotFile' line, found 0")
         roots.add(Path(potfile))
-        texts["HydroFile"] = set_value(texts["HydroFile"], "PotFile", f'"{potfile}"')
+        texts["HydroFile"] = "".join(hydro)
     wamit_inputs = {Path(f"{root}{ext}").resolve() for root in roots for ext in _WAMIT_SUFFIXES}
 
     suffix = {"EDFile": "ElastoDyn", "HydroFile": "HydroDyn", "SeaStFile": "SeaState"}
