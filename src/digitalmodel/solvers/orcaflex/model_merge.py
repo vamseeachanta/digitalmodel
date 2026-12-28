@@ -2,8 +2,8 @@
 
 There are two, because they answer two questions:
 
-* ``merge_include``: what a model holds after an include file is read. Lists
-  are joined, because each include declares further objects.
+* ``merge_include``: named object declarations accumulate. A later table
+  or vector assignment replaces the whole property, including an empty list.
 * ``merge_variation``: what a base model becomes under a variation. Lists of
   objects with a ``Name`` are matched by name, and a matching object is
   replaced whole. Other lists are replaced. An empty list in the variation
@@ -16,6 +16,7 @@ Neither changes its arguments.
 from __future__ import annotations
 
 from copy import deepcopy
+from itertools import chain
 from typing import Any, Callable, Dict, List
 
 ListRule = Callable[[List[Any], List[Any]], List[Any]]
@@ -34,9 +35,16 @@ def _merge(base: Dict[str, Any], override: Dict[str, Any], lists: ListRule) -> D
     return result
 
 
+def _include_lists(held: List[Any], new: List[Any]) -> List[Any]:
+    """Only sequences of named object mappings introduce more objects."""
+    if new and all(isinstance(item, dict) and "Name" in item for item in chain(held, new)):
+        return held + new
+    return new
+
+
 def merge_include(base: Dict[str, Any], include: Dict[str, Any]) -> Dict[str, Any]:
-    """``base`` with the content of an include file added."""
-    return _merge(base, include, lambda held, new: held + new)
+    """Merge two native YAML mappings in input order without coercing cells."""
+    return _merge(base, include, _include_lists)
 
 
 def merge_variation(base: Dict[str, Any], variation: Dict[str, Any]) -> Dict[str, Any]:

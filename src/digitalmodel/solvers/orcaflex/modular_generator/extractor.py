@@ -790,8 +790,8 @@ class GeneratedModelExtractor(MonolithicExtractor):
             yield path
 
     def _load_yaml(self) -> dict[str, Any]:
-        # The best-effort format converter skips missing files and concatenates
-        # lists. Both can hide lost data in a generated model.
+        # Generated models require unique object sections, even where the
+        # format converter permits includes to declare additional objects.
         merged: dict[str, Any] = {}
         for path in self._include_paths():
             sections = self._read_document(path)

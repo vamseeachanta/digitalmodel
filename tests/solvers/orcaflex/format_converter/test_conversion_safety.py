@@ -132,3 +132,45 @@ def test_spec_with_native_include_is_detected_as_spec(paths):
     assert detect_format(master) == FormatType.SPEC
     main(["auto", str(master), "--to", "single", "-o", str(output)])
     assert yaml.safe_load(output.read_text()) == {"Environment": {"WaterDepth": 250}}
+
+
+def test_auto_replaces_included_profile(paths):
+    """An assignment after the include replaces the whole current table."""
+    master, output = paths
+    profile = "CurrentDepth, CurrentFactor, CurrentRotation"
+    (master.parent / "profile.yml").write_text(
+        f"WaterDepth: 100\nRefCurrentSpeed: 2\n{profile}: [[0, 1, 0], [100, 1, 0]]"
+    )
+    master.write_text(
+        f"Environment:\n  IncludeFile: profile.yml\n  {profile}: [[0, 1, 0], [100, 0.25, 90]]"
+    )
+    assert main(["auto", str(master), "--to", "single", "-o", str(output)]) == 0
+    env = yaml.safe_load(output.read_text())["Environment"]
+    assert env["WaterDepth"] == 100
+    assert env[profile] == [[0, 1, 0], [100, 0.25, 90]]
+    assert env["RefCurrentSpeed"] * env[profile][-1][1] == 0.5
+
+
+def test_auto_adds_objects_but_replaces_position(paths):
+    master, output = paths
+    (master.parent / "ship.yml").write_text("InitialPosition: [1, 2, 3]")
+    (master.parent / "first.yml").write_text("Vessels: [{Name: First}]")
+    master.write_text(
+        "- IncludeFile: first.yml\n"
+        "- Vessels: [{Name: Second, IncludeFile: ship.yml, InitialPosition: [10, 20, 30]}]"
+    )
+    assert main(["auto", str(master), "--to", "single", "-o", str(output)]) == 0
+    assert yaml.safe_load(output.read_text())["Vessels"] == [
+        {"Name": "First"}, {"Name": "Second", "InitialPosition": [10, 20, 30]},
+    ]
+
+
+@pytest.mark.parametrize("include_last", [False, True])
+def test_auto_last_stage_duration_wins(paths, include_last):
+    master, output = paths
+    (master.parent / "stages.yml").write_text("StageDuration: [8, 60]")
+    entries = ["  IncludeFile: stages.yml", "  StageDuration: [8, 16]"]
+    master.write_text("General:\n" + "\n".join(reversed(entries) if include_last else entries))
+    assert main(["auto", str(master), "--to", "single", "-o", str(output)]) == 0
+    stages = yaml.safe_load(output.read_text())["General"]["StageDuration"]
+    assert stages == ([8, 60] if include_last else [8, 16])

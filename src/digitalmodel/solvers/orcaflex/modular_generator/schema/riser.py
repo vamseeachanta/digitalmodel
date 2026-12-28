@@ -12,6 +12,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_valida
 # RiserTensioner is re-exported from here for existing imports.
 from digitalmodel.common import validate as _v
 
+from ._numbers import Measurement
 from .riser_tensioner import RiserTensioner, validate_tensioners  # noqa: F401
 
 
@@ -52,13 +53,13 @@ class RiserLineType(BaseModel):
         poisson_ratio: Poisson's ratio. Default 0.5.
         compression_is_limited: Apply the OrcaFlex compression limit.
         allowable_tension: Maximum allowable tension (kN). Optional.
-        min_bend_radius: Minimum bend radius (m). Optional.
+        min_bend_radius: Positive finite radius (m). Null clears the limit.
         drag_coefficient: Drag coefficient or table name. Default 1.2.
         added_mass_coefficient: Added mass coefficient Ca. Default 1.0.
         axial_added_mass_coefficient: Axial added mass coefficient Ca.
             Default 0, the former hard-coded output.
         contact_diameter: Contact diameter for clash detection (m). Optional.
-        drag_diameter: Normal and axial drag diameter (m). Optional; None
+        drag_diameter: Positive finite normal and axial drag diameter (m). Null
             writes the OrcaFlex default, the OD.
     """
 
@@ -82,14 +83,14 @@ class RiserLineType(BaseModel):
     # Limits
     compression_is_limited: bool = Field(default=False, description="Limit compression")
     allowable_tension: float | None = Field(default=None, gt=0, description="Max tension (kN)")
-    min_bend_radius: float | None = Field(default=None, gt=0, description="Min bend radius (m)")
+    min_bend_radius: Measurement | None = Field(default=None, gt=0, description="Min bend radius (m)")
 
     # Hydrodynamic
     drag_coefficient: float | str = Field(default=1.2, description="Cd or table name")
     added_mass_coefficient: float = Field(default=1.0, ge=0, description="Ca")
     axial_drag_coefficient: float = Field(default=0.008, ge=0, description="Axial Cd")
     axial_added_mass_coefficient: float = Field(default=0, ge=0, description="Axial Ca")
-    drag_diameter: float | None = Field(
+    drag_diameter: Measurement | None = Field(
         default=None, gt=0,
         description="Normal and axial drag diameter (m); None: OrcaFlex default, the OD",
     )
@@ -216,6 +217,18 @@ class EndConnection(BaseModel):
                 f"bending_stiffness_table={self.bending_stiffness_table!r})"
             )
         return self
+
+    @field_validator("bending_stiffness", mode="before")
+    @classmethod
+    def validate_bending_stiffness(cls, value):
+        """Nonnegative real kN.m/rad, or positive infinity for a fixed end."""
+        if isinstance(value, str) and value == "Infinity":
+            return math.inf
+        try:
+            number = _v.real("bending_stiffness", value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        return number if number == math.inf else _v.non_negative("bending_stiffness", number)
 
     @field_validator("twisting_stiffness", mode="before")
     @classmethod
@@ -846,23 +859,19 @@ class RiserVessel(BaseModel):
     )
     included_in_statics: str = Field(default="None", description="Statics inclusion")
 
-    @field_validator("position", "orientation")
+    @field_validator("orientation", mode="before")
     @classmethod
-    def validate_vector3(cls, v: list[float]) -> list[float]:
-        if len(v) != 3:
-            raise ValueError(f"Must have 3 components, got {len(v)}")
-        return v
-
-    @field_validator("orientation")
-    @classmethod
-    def validate_heading_only(cls, v: list[float]) -> list[float]:
-        """The builder emits only the heading; refuse roll and pitch (#3986)."""
+    def validate_heading_only(cls, v) -> list[float]:
+        """Three finite real angles in degrees with zero roll and pitch (#3986)."""
+        v = _v.finite_values("orientation", v)
+        if v.shape != (3,):
+            raise ValueError("orientation must have 3 components")
         if v[0] or v[1]:
             raise ValueError(
                 f"orientation {v}: roll and pitch are not emitted by the riser "
                 "vessel builder (only the heading, orientation[2]); set them to 0"
             )
-        return v
+        return v.tolist()
 
 
 class RiserLine(BaseModel):

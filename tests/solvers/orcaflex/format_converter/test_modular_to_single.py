@@ -76,12 +76,10 @@ class TestModularToSingleConverter:
         result = merge_include(base, override)
         assert result == {"A": {"x": 1, "y": 3, "z": 4}}
 
-    def test_deep_merge_lists_concatenate(self):
-        """Deep merge concatenates lists."""
-        base = {"items": [1, 2]}
-        override = {"items": [3, 4]}
-        result = merge_include(base, override)
-        assert result == {"items": [1, 2, 3, 4]}
+    def test_empty_assignment_clears_included_table(self):
+        base = {"Environment": {"CurrentDepth, CurrentFactor": [[0, 1]]}}
+        override = {"Environment": {"CurrentDepth, CurrentFactor": []}}
+        assert merge_include(base, override) == override
 
     def test_deep_merge_override_non_dict(self):
         """Non-dict values are replaced by override."""

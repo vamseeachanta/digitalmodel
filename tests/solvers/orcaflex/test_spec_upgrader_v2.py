@@ -8,6 +8,7 @@ independent hand sum of the two authored section lengths.
 """
 
 from copy import deepcopy
+from datetime import datetime, timedelta
 
 import numpy as np
 import pytest
@@ -716,3 +717,64 @@ def test_contents_edit_takes_numpy_number(single_riser, tmp_path, field, value, 
     spec["riser"]["lines"][0]["contents"] = {field: value}
     line = generated_mapping(spec, tmp_path / "model")["includes/20_generic_objects.yml"]["Lines"][0]
     assert line[native] == float(value)
+
+
+def test_authored_null_restores_drag_defaults_after_reload(single_riser, tmp_path):
+    """Explicit null selects the OD for both diameters, even after saving."""
+    from digitalmodel.solvers.orcaflex.inverse_resolver import resolve
+    from digitalmodel.solvers.orcaflex.spec_author import AuthoredSpec
+
+    single_riser["generic"]["line_types"][0]["properties"].update(
+        NormalDragLiftDiameter=0.45, AxialDragLiftDiameter=0.45, MinRadius=[5, None])
+    partial = upgrade_spec(single_riser, DetectedModelType.RISER)
+    partial["riser"]["line_types"][0]["drag_diameter"] = None
+    spec, ledger = resolve("riser_static", {"partial_spec": partial})
+    saved = AuthoredSpec(spec=spec, ledger=ledger, intent=None).to_spec_yaml(tmp_path / "spec.yml")
+    reloaded = yaml.safe_load(saved.read_text(encoding="utf-8"))
+    for name, data in (("direct", spec.model_dump(exclude_unset=True)), ("reload", reloaded)):
+        native = generated_mapping(data, tmp_path / name)["includes/20_generic_objects.yml"]
+        pipe = native["LineTypes"][0]
+        assert pipe["NormalDragLiftDiameter"] is pipe["AxialDragLiftDiameter"] is None
+        assert pipe["OD"] * 100 == 30  # normal projected area over 100 m, m²
+        assert pipe["MinRadius"] == [5, None]  # omitted edit retains native limit
+
+
+@pytest.mark.parametrize("field", ["min_bend_radius", "drag_diameter", "orientation", "bending_stiffness"])
+@pytest.mark.parametrize("value", [
+    True, False, np.bool_(True), np.ma.masked, np.nan, -np.inf, "5", "invalid", 1j,
+    np.timedelta64(1, "s"), np.datetime64("2026-01-01"), datetime(2026, 1, 1), timedelta(1),
+], ids=repr)
+def test_riser_measurements_refuse_coercion(single_riser, field, value):
+    """Apply one typed edit. Validation must fail before native values can change."""
+    generic = single_riser["generic"]
+    generic["line_types"][0]["properties"].update(
+        MinRadius=[5, None], NormalDragLiftDiameter=0.45, AxialDragLiftDiameter=0.45)
+    generic["lines"][0]["properties"]["ConnectionxBendingStiffness, ConnectionyBendingStiffness"] = [
+        [42, None], [0, None]]
+    spec = upgrade_spec(single_riser, DetectedModelType.RISER)
+    riser = spec["riser"]
+    if field == "orientation":
+        riser["vessel"][field] = [0, 0, value]
+    elif field == "bending_stiffness":
+        riser["lines"][0]["end_a"][field] = value
+    else:
+        riser["line_types"][0][field] = value
+    with pytest.raises(ValueError, match=field):
+        ProjectInputSpec(**spec)
+
+
+def test_riser_integer_edits_and_fixed_end(single_riser, tmp_path):
+    stiffness = "ConnectionxBendingStiffness, ConnectionyBendingStiffness"
+    single_riser["generic"]["lines"][0]["properties"][stiffness] = [[42, None], [0, None]]
+    spec = upgrade_spec(single_riser, DetectedModelType.RISER)
+    riser = spec["riser"]
+    riser["line_types"][0].update(min_bend_radius=np.int32(5), drag_diameter=np.float64(0.45))
+    riser["vessel"]["orientation"] = np.array([0, 0, -25], dtype=np.int32)
+    riser["lines"][0]["end_a"]["bending_stiffness"] = np.int32(0)
+    riser["lines"][0]["end_b"]["bending_stiffness"] = np.inf
+    native = generated_mapping(spec, tmp_path / "model")["includes/20_generic_objects.yml"]
+    pipe = native["LineTypes"][0]
+    assert pipe["MinRadius"] == [5, None]
+    assert pipe["NormalDragLiftDiameter"] == pipe["AxialDragLiftDiameter"] == 0.45
+    assert native["Vessels"][0]["InitialHeading"] == -25
+    assert native["Lines"][0][stiffness] == [[0, None], ["Infinity", None]]
