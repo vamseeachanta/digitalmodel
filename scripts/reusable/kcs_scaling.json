@@ -1,0 +1,9 @@
+{
+  "name": "kcs_scaling",
+  "need": "Check fixed bare KCS resistance at two lengths and the same Froude number.",
+  "replaces": "Manual geometric scaling, two OpenFOAM case setups and force readback.",
+  "input": "Public workshop grids and row A in this checkout, OpenFOAM v2606, TMPDIR.",
+  "output": "Two serial rerun archives and a coarse scaling screen.",
+  "example": "PYTHONPATH=src python scripts/reusable/kcs_scaling.py run",
+  "minutes_saved_per_use": 0
+}

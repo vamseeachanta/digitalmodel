@@ -52,6 +52,10 @@ citations:
 # ---------------------------------------------------------------------------
 reference_rows:
   - id: kcs_t2005_case_1_1_fixed_bare
+    reference_table:
+      page: "Tokyo 2005 Case 1.1, item 1.1-1, Gothenburg 2000 KCS integral variables"
+      licence_note: "Reuse terms not established. Use the existing transcription for comparison only."
+      verification: "Archive page not independently reopened for the scaling screen."
     description: >-
       KCS at Fr = 0.26, model scale 1/31.6, FIXED at even keel, WITHOUT rudder.
       The gate row for issue #1173.
