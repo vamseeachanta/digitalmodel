@@ -1,9 +1,9 @@
 {
   "artifacts": {
     "README.md": "13518bd7187db5b29609a11d3b3d6a8f3b3e37405dcbabbd8db2f3832cf6e6a5",
-    "changes.json": "563064dcd8ee4a7c6796cd3133deb0f2bb8abc76601c42372a0526968fd0b12c",
-    "index.html": "3c4ea7ead2f4f6c5fc8a89dc335ad269bee472d240986733b900ab681e17d478",
-    "results.json": "3229b3aed5fa2b4ec595f640f098df1453a0450fd7c6e28ff93bf058ff15bea5"
+    "changes.json": "fd3f423acd7d0c2a3f39a401bb9618821f640887ddb7425aa6bb75b202bb3ce4",
+    "index.html": "f3fee3a947f0e9c3c3c3121d5e0cc2454d2fbb104ccc7f7dd38f561835334c8b",
+    "results.json": "081cc0533f1915f8a1848b0e51e467c2fcbab46ee8cbf8fd5d6232877c4f2a57"
   },
   "baseline_sources": {
     "docs/domains/subsea/survey_qa/patch_test_example.md": "21e3b205a148fcc539894927c9f6d1c415bdf162a204d235e18128069270c31e",
@@ -12,7 +12,7 @@
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_survey_qa_module_report.py",
-  "generator_sha256": "b992edcd254874bd3d5527b680ba6829e1e376a4df6d5f5db6f21c8513d63002",
+  "generator_sha256": "22a69b5430cf468b8292735bd67aafbf44e37bf7a3339545a746ba8aad2ab66c",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "f20f55701c1194f46b8d461a9362f83caafd90c9",
@@ -22,8 +22,8 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/domains/subsea/survey_qa/patch_test_example.md": "6cf2f60c2d7b7d9d13f7195af0a8f4674fdfb0448836fb03b0b91cf2c4ea987f",
-    "src/digitalmodel/subsea/survey_qa/patch_test.py": "555aa9d990d747624eb714edfaa282415030e3617855bc7afbfb1a895ff91e79",
-    "tests/reporting/test_survey_qa_module_report.py": "79a53cef8e0efcdaa89384b71b064f626fe6277ce2432e7f2c68af56a3355651",
-    "tests/subsea/survey_qa/test_patch_test.py": "c3684ec8cc27397f8b5dc1d8916541a8bc57df082248a06c5f92e86b3cb9cecd"
+    "src/digitalmodel/subsea/survey_qa/patch_test.py": "a2a4eb3b380573a08bf77bbf2944059821c744f7acd30a737a21e4d51399a014",
+    "tests/reporting/test_survey_qa_module_report.py": "74c5841e2ba40208cec79120555f0720f7eef0f661a3c4ce76c39f97dc2771a1",
+    "tests/subsea/survey_qa/test_patch_test.py": "8bf7f73cbaeb25eb91d796588ead22120d7aa813f9f633c3d164dfae0e2d16a8"
   }
 }

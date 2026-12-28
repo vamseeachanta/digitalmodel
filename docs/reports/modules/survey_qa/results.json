@@ -61,6 +61,7 @@
   "refused": [
     "ReciprocalSwaths mapping keys",
     "ReciprocalSwaths text profiles",
+    "ReciprocalSwaths byte-string profile",
     "estimate_pitch text shift",
     "estimate_pitch Boolean depth",
     "estimate_pitch depth = nan",

@@ -17,7 +17,9 @@ from dataclasses import dataclass
 from math import atan, degrees, fsum, isfinite, radians, sqrt, tan
 from typing import Iterable
 
-from digitalmodel.common.validate import finite
+import numpy as np
+
+from digitalmodel.common.validate import finite, finite_values
 
 
 def _finite(value: float, name: str) -> float:
@@ -29,10 +31,19 @@ def _finite(value: float, name: str) -> float:
 
 
 def _values(values: Iterable[float], name: str) -> tuple[float, ...]:
-    """Copy a sequence so later caller mutations cannot invalidate geometry."""
-    if isinstance(values, Mapping):
+    """Copy a one-dimensional iterable of finite real observations in profile order."""
+    # Iterating a byte string would turn its bytes into integer measurements.
+    if isinstance(values, (Mapping, str, bytes, bytearray, memoryview)):
         raise ValueError(f"{name} requires observations in profile order")
-    return tuple(_finite(value, name) for value in values)
+    try:
+        # Keep array masks and dtypes intact, and consume generators just once.
+        observations = values if isinstance(values, np.ndarray) else tuple(values)
+    except TypeError as exc:
+        raise ValueError(f"{name} requires a profile of observations") from exc
+    numbers = finite_values(name, observations)
+    if numbers.ndim != 1:
+        raise ValueError(f"{name} requires a one-dimensional profile")
+    return tuple(numbers.tolist())
 
 
 def _positive(value: float, name: str) -> float:

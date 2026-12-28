@@ -42,7 +42,7 @@ SPEC = kit.ReportSpec(
               "overlap functions that this report does not review; patch_test, its tests and the "
               "worked-example page stay bound at the same main revision. No reported value changes."},
              {"revision": "D", "date": "2026-12-27", "change":
-              "Reject mapping keys, text and Boolean observations. Correct the NOAA manual date to "
+              "Reject byte-string profiles, mapping keys, text and Boolean observations. Correct the NOAA manual date to "
               "February 2021. The valid synthetic results are unchanged."}],
     readme_intro=("inventories the public functions of `src/digitalmodel/subsea/survey_qa`,\n"
                   "checks the reciprocal-line roll fit and correction and the pitch, yaw and latency\n"
@@ -83,6 +83,7 @@ def calculate(scratch):
     for label, call in (
             ("ReciprocalSwaths mapping keys", lambda: ReciprocalSwaths({1: -10, 2: 10}, (19.9, 20.1), (20.1, 19.9))),
             ("ReciprocalSwaths text profiles", lambda: ReciprocalSwaths("10", "21", "21")),
+            ("ReciprocalSwaths byte-string profile", lambda: ReciprocalSwaths((-10, 10), b"20", (20, 20))),
             ("estimate_pitch text shift", lambda: estimate_pitch("0.7", depth_m=20)),
             ("estimate_pitch Boolean depth", lambda: estimate_pitch(0.7, depth_m=True)),
             ("estimate_pitch depth = nan", lambda: estimate_pitch(0.7, depth_m=math.nan)),
@@ -179,8 +180,9 @@ def sections(data):
         + "</ul>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        "<p>F1 (fixed). The patch test requires numeric observations. Mapping keys cannot supply ordered "
-        "profiles. Text and Boolean values raise <code>ValueError</code> before the geometry calculation [P, T].</p>"
+        "<p>F1 (fixed). Each profile must be a one-dimensional sequence of finite real observations. "
+        "The patch test rejects mappings and byte strings before iteration. Text and Boolean observations "
+        "also raise <code>ValueError</code> before the geometry calculation [P, T].</p>"
         f"<p>F2 (open, message only). <code>synthetic_roll_swaths((-10, 10), depth_m=20, roll_deg=89.99)</code> raises <code>ValueError(\"{html_escape(data['f2_message'])}\")</code>: depth_m = 20 m is valid, and the non-positive value is the generated apparent depth d − y tan r. The refusal is correct; the message names the wrong quantity. The same message comes from <code>correct_roll</code> when a correction drives a depth to zero or below.</p>"
         f"<p>F3 (open). For a synthetic shift of {f3['along_track_shift_m']:g} m and depth of "
         f"{f3['depth_m']:g} m, <code>estimate_pitch</code> returns exactly {f3['pitch_deg']}° [P, Q]. "

@@ -229,6 +229,20 @@ def test_swath_mappings_are_not_observations():
     assert estimate_roll(pair).roll_deg == pytest.approx(math.degrees(math.atan(0.4 / 40)))
 
 
+@pytest.mark.parametrize("binary", [b"20", bytearray(b"20"), memoryview(b"20")])
+@pytest.mark.parametrize("field", ["across_track_m", "forward_depth_m", "reverse_depth_m"])
+def test_binary_profiles_are_not_observations(field, binary):
+    profiles = {
+        "across_track_m": np.array([-10, 10], dtype=np.int32),
+        "forward_depth_m": (20, 20),
+        "reverse_depth_m": (20, 20),
+    }
+    assert estimate_roll(ReciprocalSwaths(**profiles)).roll_deg == 0
+    profiles[field] = binary
+    with pytest.raises(ValueError, match=field):
+        ReciprocalSwaths(**profiles)
+
+
 @pytest.mark.parametrize("depth", [True, np.bool_(True), "20", b"20"])
 def test_pitch_requires_measured_depth(depth):
     with pytest.raises(ValueError, match="depth_m"):

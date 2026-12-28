@@ -58,6 +58,7 @@ def assert_hand_values(data):
     assert data["latency_s"] == pytest.approx(0.08, **EXACT)
     assert data["refused"] == [
         "ReciprocalSwaths mapping keys", "ReciprocalSwaths text profiles",
+        "ReciprocalSwaths byte-string profile",
         "estimate_pitch text shift", "estimate_pitch Boolean depth",
         "estimate_pitch depth = nan", "estimate_latency equal speeds", "estimate_yaw equal coordinates",
         "ReciprocalSwaths one coordinate", "synthetic_roll_swaths roll = 90"]

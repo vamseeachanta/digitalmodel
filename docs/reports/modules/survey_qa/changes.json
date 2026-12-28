@@ -15,7 +15,7 @@
     "revision": "C"
   },
   {
-    "change": "Reject mapping keys, text and Boolean observations. Correct the NOAA manual date to February 2021. The valid synthetic results are unchanged.",
+    "change": "Reject byte-string profiles, mapping keys, text and Boolean observations. Correct the NOAA manual date to February 2021. The valid synthetic results are unchanged.",
     "date": "2026-12-27",
     "revision": "D"
   }
