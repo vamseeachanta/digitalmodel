@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     title="Plate capacity module analysis",
     subtitle="Classical elastic plate buckling, Perry-Robertson first-yield strut strength, square-plate bending and legacy stress curves",
     package=PACKAGE,
-    reviewed_revision="3bf22882c8eca0153300680b09f1d3da557e6412",
+    reviewed_revision="6154b3f8a9e6c11762e4c471678d3afa28cbd1ec",
     builder="scripts/reports/build_plate_capacity_module_report.py",
     report_test="tests/reporting/test_plate_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -30,7 +30,7 @@ SPEC = kit.ReportSpec(
             + [f"tests/structural/plate_capacity/{name}.py" for name in
                ("test_elastic_buckling", "test_classical_elastic_buckling", "test_perry_robertson",
                 "test_plate_capacity_bool_inputs", "test_plate_buckling_212_rigidity")]
-            + ["tests/structural/mesh_machine/test_supported_square.py"],
+            + ["src/digitalmodel/common/validate.py", "tests/structural/mesh_machine/test_supported_square.py"],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7844: API inventory of the closed-form core "
               "(elastic_buckling, classical_elastic_buckling, perry_robertson), a synthetic steel "
@@ -38,7 +38,7 @@ SPEC = kit.ReportSpec(
               "F2 (legacy calculators outside the report)."},
              {"revision": "B", "date": "2026-12-25", "change":
               "F1 fixed: the scalar checks of elastic_buckling, classical_elastic_buckling and "
-              "perry_robertson refuse booleans, so plate_buckling_coefficient(True) raises ValueError "
+              "perry_robertson refuse Python booleans, so plate_buckling_coefficient(True) raises ValueError "
               "instead of returning 4.0. The tests in test_plate_capacity_bool_inputs.py fail on "
               "revision A. No reported value changes."},
              {"revision": "C", "date": "2026-12-25", "change":
@@ -60,12 +60,11 @@ SPEC = kit.ReportSpec(
               "stresses outside the assumed compression range. The linear ordinate "
               "exceeds yield. Design capacity remains NOT_EVALUATED."},
              {"revision": "F", "date": "2026-12-27", "change":
-              "Pin the reviewed plate package on main. Bind the shared validator used at build "
-              "time by its current digest. Worked values are unchanged."}],
+              "Use shared scalar validation for plate and strut inputs, including NumPy booleans, and retain series precision."}],
     readme_intro=("inventories the closed-form core of\n"
                   "`src/digitalmodel/structural/plate_capacity` (square and rectangular elastic plate\n"
                   "buckling and the Perry-Robertson first-yield strut), works a synthetic steel plate\n"
-                  "and strut against hand calculations, records finding F1 as fixed in revision B\n"
+                  "and strut against hand calculations, records the F1 fixes in revisions B and F\n"
                   "and open finding F2. Revision C adds the small-deflection square-plate bending\n"
                   "coefficients of `elastic_bending` (H4, H5) and checks the simply supported ones\n"
                   "against a Navier double series. Revision D checks the clamped\n"
@@ -254,12 +253,16 @@ def _refuses(function, case):
 
 
 def _refuses_bool(function):
-    """F1 check: True if a boolean aspect ratio raises ValueError."""
-    try:
-        function(True)
-    except ValueError:
-        return True
-    return False
+    """F1 checks Python and NumPy boolean aspect ratios."""
+    import numpy as np
+
+    for flag in (True, False, np.bool_(True), np.bool_(False)):
+        try:
+            function(flag)
+        except ValueError:
+            continue
+        return False
+    return True
 
 
 def sections(data):
@@ -288,12 +291,13 @@ def sections(data):
         ("Clamped centre surface stress", cl["sigma_x_mpa"], "MPa", "[W, H5]"),
         ("Clamped edge-midpoint moment Mx", cl["edge_mx_n_mm_per_mm"], "N·mm/mm", "[W, H5]"),
         ("Clamped edge-midpoint surface stress", cl["edge_sigma_x_mpa"], "MPa", "[W, H5]"),
+    ]) + kit.number_rows([
         ("Navier series α (simply supported, ν 0.3)", data["navier_alpha"], "dimensionless", "[N]"),
         ("Navier series β (simply supported, ν 0.3)", data["navier_beta"], "dimensionless", "[N]"),
         ("Galerkin α (clamped, ν 0.3)", data["galerkin_alpha"], "dimensionless", "[G]"),
         ("Galerkin β, centre (clamped, ν 0.3)", data["galerkin_beta"], "dimensionless", "[G]"),
         ("Galerkin edge-midpoint coefficient (clamped)", data["galerkin_edge"], "dimensionless", "[G]"),
-    ])
+    ], digits=10)
     numbers += kit.number_rows([
         ("First abscissa x1", curve["x1"], "dimensionless", "[L, H6]"),
         ("Slope magnitude n", curve["n"], "psi", "[L, H6]"),
@@ -374,7 +378,7 @@ def sections(data):
         "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H7 at relative tolerance 1e-12, recomputes the Navier series [N] and the Galerkin solution [G] with its own code, and checks the three refusals of <code>elastic_bending</code>. A negative control regenerates a consistent report with a wrong strut stress and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover input refusal, mode transitions and limits; the mesh-machine test [M] checks <code>elastic_bending</code> on its own 1000 mm plate.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        "<p>F1 (fixed in revision B). In revision A the input checks used <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> passed as 1 and 0: <code>plate_buckling_coefficient(True)</code> returned 4.0 and <code>perry_robertson_stress</code> accepted boolean modulus, yield strength and slenderness. Every scalar check of the three modules now refuses a boolean with ValueError, as <code>half_waves</code> already did; the tests [B] fail on revision A.</p>"
+        "<p>F1 (fixed in revision B). In revision A the input checks used <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> passed as 1 and 0: <code>plate_buckling_coefficient(True)</code> returned 4.0 and <code>perry_robertson_stress</code> accepted boolean modulus, yield strength and slenderness. Revision F uses the shared real scalar checks. Omit <code>half_waves</code> for automatic selection or supply a positive integer. Explicit <code>None</code> is refused. Every scalar check of the three modules now refuses a boolean with ValueError, as <code>half_waves</code> already did; the tests [B] fail on revision A.</p>"
         "<p>F2 (open). The legacy script previously allowed negative compression "
         "to reduce the combined strip force. Revision E rejects that input [L]. "
         "H6 and H7 check arithmetic only. A published worked value for these curves "
@@ -403,16 +407,15 @@ def sections(data):
         "Edition and applicable clause are not established. MIT 2.080J (Fall 2013), "
         "Lecture 11 §11.2, Eqs. 11.15–11.16 and Lecture 4 Eq. 4.60 [E] apply only "
         "to the elastic comparison.</li>"
-        "<li>[H1] to [H7] are hand calculations in section 5.</li></ul>",
+        "<li>[H1] to [H7] are hand calculations in section 5.</li></ul>"
+        "<h3>Continual improvement</h3><p>Compare the clamped centre coefficients with the original tables and seek independent benchmarks for the legacy curves.</p>",
     ]
 
 
 def build(scratch, output_dir):
     """Write the five deliverables."""
     data = calculate(scratch)
-    # The shared validator changes independently of the reviewed plate package.
-    build_spec = dataclasses.replace(SPEC, sources=[*SPEC.sources, "src/digitalmodel/common/validate.py"])
-    kit.build(build_spec, data, sections(data), output_dir)
+    kit.build(SPEC, data, sections(data), output_dir)
 
 
 if __name__ == "__main__":

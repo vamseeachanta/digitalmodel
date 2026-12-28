@@ -6,9 +6,10 @@
 A squash merge leaves the pull request branch commits out of main, so a report
 that names one fails in any checkout holding only main's history. Each report
 here must name an ancestor of ``refs/remotes/origin/main`` (skip if unavailable) that
-holds every bound package source (``src/``) byte for byte. The builder and the
-report test are bound too, but they change when the revision is repinned, so
-only the package bytes are compared. When a change binds package bytes main
+holds every reviewed package source (``src/``) byte for byte. Structural analysis
+records separate digests for the reviewed baseline and current sources (#8730).
+The builder and report test change when the revision is repinned, so only
+the package bytes are compared. When a change binds package bytes main
 does not hold yet, the test skips on that pull request and runs after merge.
 foam_system has its own test; technical_safety is repinned in its own change;
 tug joined in #8532.
@@ -74,7 +75,11 @@ def test_reviewed_revision_is_on_main_and_holds_the_package_bytes(report):
         pytest.skip(f"this change binds package bytes {ref} does not hold yet")
     assert git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"
-    assert holds(git, revision, sources), f"{revision} does not hold the bound package bytes"
+    reviewed = manifest.get("reviewed_sources", sources)
+    assert reviewed.keys() == sources.keys(), "review must cover every package source"
+    changed = {path for path in sources if sources[path] != reviewed[path]}
+    assert changed == set(manifest.get("changed_since_review", []))
+    assert holds(git, revision, reviewed), f"{revision} does not hold the reviewed package bytes"
 
 
 def test_missing_main_cannot_certify_a_branch_commit(monkeypatch):

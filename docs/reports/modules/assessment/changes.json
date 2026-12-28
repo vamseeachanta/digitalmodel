@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged.",
+    "change": "Audit 011 preserves threshold equality at supplied knots and after scaling. The eight hand checks retain their values.",
     "date": "2026-12-26",
     "revision": "C"
   }
