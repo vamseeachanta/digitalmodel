@@ -72,6 +72,21 @@ def test_api_replay_matches_workflow_hand_calculation():
     assert_workflow_oracle(builder().calculate_workflow())
 
 
+def test_resonance_amplitudes_use_reproducible_report_precision():
+    # The roll-off can differ by one binary digit across NumPy builds.
+    rao = builder().calculate_workflow()["generic_rao_at_resonance"]
+    assert {dof: row["amplitude"] for dof, row in rao.items()} == {
+        "heave": round(HEAVE, 12), "pitch": round(PITCH, 12), "roll": round(ROLL, 12),
+    }
+
+
+def test_boolean_is_not_a_resonance_period():
+    report = builder()
+    report.WORKFLOW["resonance_periods_s"]["heave"] = True
+    with pytest.raises((TypeError, ValueError), match="heave period"):
+        report.calculate_workflow()
+
+
 def test_roll_off_dropped_fails_workflow_oracle():
     case = builder().calculate_workflow()
     case["generic_rao_at_resonance"]["heave"]["amplitude"] = 1 / (2 * 0.2)

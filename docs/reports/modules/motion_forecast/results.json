@@ -530,15 +530,15 @@
     "f27_roll_head_over_beam": 1.0,
     "generic_rao_at_resonance": {
       "heave": {
-        "amplitude": 1.9796560204739932,
+        "amplitude": 1.979656020474,
         "phase_deg": -90.0
       },
       "pitch": {
-        "amplitude": 3.1264090708635166,
+        "amplitude": 3.126409070864,
         "phase_deg": -90.0
       },
       "roll": {
-        "amplitude": 11.910290678661696,
+        "amplitude": 11.910290678662,
         "phase_deg": -90.0
       }
     },
