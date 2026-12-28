@@ -140,8 +140,8 @@
     "revision": "AB"
   },
   {
-    "change": "Rebinds floater_screen.py after #7720 adds service_line_pressure_drop, fitting K and service velocity checks. The ballast_time suction result now also reports its minor-loss K and basis, a velocity check and warnings; the fire_water_demand ring paths report the same. No earlier reported value changes.",
-    "date": "2026-12-27",
+    "change": "Rebinds floater_screen.py after #7720 adds service_line_pressure_drop, fitting K and service velocity checks. The ballast suction line and both fire-water paths now report K, its basis, velocity checks and warnings. Each velocity check returns 'not established' because neither duty supplies a limit. No earlier reported value changes.",
+    "date": "2026-12-28",
     "revision": "AC"
   }
 ]
