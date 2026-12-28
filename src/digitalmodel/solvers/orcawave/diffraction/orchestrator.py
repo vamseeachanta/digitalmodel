@@ -321,25 +321,48 @@ class OrcaWaveOrchestrator:
         return True
     
     def _phase5_packaging(self) -> bool:
-        """Phase 5: Package results for delivery"""
+        """Package converter output for a nonblank, single-component vessel name.
+
+        The main VesselType and optional compact General mapping must both
+        identify the configured vessel. Verify before creating a package.
+        """
         
         logger.info("\n" + "=" * 60)
         logger.info("PHASE 5: Results Packaging")
         logger.info("=" * 60)
         
+        # Setup already scopes results_dir in a full run. Standalone
+        # conversion and packaging both use the original results_dir.
         root = self.results_dir
-        if root.name != self.vessel_name:
-            root = root / self.vessel_name
         name = self.config.get("analysis", {}).get("vessel", {}).get("name", self.vessel_name)
+        for identifier in (name, self.vessel_name):
+            if (not isinstance(identifier, str) or not identifier.strip()
+                    or Path(identifier).name != identifier or identifier == ".."):
+                logger.error("Invalid vessel name")
+                return False
         vessel = root / "orcaflex" / f"{name}_vessel_type.yml"
-        if not vessel.is_file() or not vessel.stat().st_size:
-            logger.error("Missing vessel type: %s", vessel)
-            return False
+        compact = vessel.with_name("compact_" + vessel.name)
+        verified = {}
+        for path, section in ((vessel, "VesselType"), (compact, "General")):
+            if path == compact and not path.exists():
+                continue
+            try:
+                payload = path.read_bytes()
+                document = yaml.safe_load(payload)
+            except (OSError, yaml.YAMLError, UnicodeError) as exc:
+                logger.error("Cannot read vessel file %s: %s", path, exc)
+                return False
+            identity = document.get(section) if isinstance(document, dict) else None
+            if not isinstance(identity, dict) or identity.get("Name") != name:
+                logger.error("Expected vessel %s in %s", name, path)
+                return False
+            verified[path.name] = payload
 
         package_dir = self.results_dir / f"{self.vessel_name}_package_{datetime.now():%Y%m%d_%H%M%S}"
         package_dir.mkdir(parents=True)
-        files = [vessel, vessel.with_name("compact_" + vessel.name),
-                 vessel.parent / "conversion_report.txt", root / f"{name}_hydrodynamics.xlsx",
+        for filename, payload in verified.items():
+            (package_dir / filename).write_bytes(payload)
+        files = [vessel.parent / "conversion_report.txt", root / f"{name}_hydrodynamics.xlsx",
                  root / f"{name}.h5", *(root / "validation").glob("validation_report*.txt")]
         for file in files:
             if file.is_file():
@@ -668,6 +691,8 @@ class OrcaWaveOrchestrator:
 ## Generated: {datetime.now():%Y-%m-%d %H:%M:%S}
 
 ## Contents
+
+The main vessel type is required. Other files are included when available.
 
 ### OrcaFlex Files
 - `{vessel_name}_vessel_type.yml` - Main vessel type for OrcaFlex import

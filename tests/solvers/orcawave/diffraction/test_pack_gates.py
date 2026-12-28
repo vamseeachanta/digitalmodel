@@ -1096,14 +1096,40 @@ def test_caller_config_survives_batch_cwd(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("standalone", [True, False])
 def test_package_only_requested_vessel(workflow, standalone):
-    vessel = workflow.results_dir / "orcaflex" / "synthetic_vessel_type.yml"
     if standalone:
         workflow.results_dir = workflow.results_dir.parent
+        (workflow.results_dir / "orcaflex").mkdir()
+    vessel = workflow.results_dir / "orcaflex" / "synthetic_vessel_type.yml"
     (workflow.results_dir / "barge.yml").touch()
     assert not workflow._phase5_packaging()
     vessel.write_text("VesselType: {Name: synthetic}", encoding="utf-8")
     assert workflow._phase5_packaging()
     assert [p.name for p in workflow.results_dir.glob("*_package_*/*.yml")] == [vessel.name]
+
+
+def test_standalone_processing_packages_converter_output(workflow, csv_case):
+    _, csv = csv_case
+    workflow.results_dir = csv.parent
+    workflow.vessel_name = "tug"
+    stale = workflow.results_dir / "tug" / "orcaflex"
+    stale.mkdir(parents=True)
+    (stale / "tug_vessel_type.yml").write_text("VesselType: {Name: barge, Mass: 1234}")
+    assert workflow._phase3_results_processing()
+    assert workflow._phase5_packaging()
+    package, = workflow.results_dir.glob("tug_package_*")
+    for name in ("tug_vessel_type.yml", "compact_tug_vessel_type.yml"):
+        assert (package / name).read_bytes() == (workflow.results_dir / "orcaflex" / name).read_bytes()
+
+
+@pytest.mark.parametrize("compact", [False, True])
+def test_reject_wrong_vessel_identity_before_copy(workflow, compact):
+    root = workflow.results_dir / "orcaflex"
+    (root / "synthetic_vessel_type.yml").write_text(
+        "VesselType: {Name: synthetic}" if compact else "VesselType: {Name: barge}")
+    if compact:
+        (root / "compact_synthetic_vessel_type.yml").write_text("General: {Name: barge}")
+    assert not workflow._phase5_packaging()
+    assert not list(workflow.results_dir.glob("*_package_*"))
 
 
 @pytest.fixture

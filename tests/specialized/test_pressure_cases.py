@@ -1,4 +1,5 @@
 """Synthetic API STD 2RD cases checked by direct pressure and section arithmetic."""
+import numpy as np
 import pytest
 import yaml
 
@@ -83,3 +84,43 @@ def test_export_and_failed_serialization(pipe, tmp_path):
     with pytest.raises(yaml.YAMLError):
         pipe.export_results(tmp_path)
     assert path.read_bytes() == prior
+
+
+def test_overpressure_replaces_passing_case(pipe, tmp_path):
+    load(pipe, tmp_path / "external.yml", external=3500)
+    pipe.run_nominal_wt_method1_analysis()
+    case = pipe.config["nominalWTAPISTD2RDMethod1"]["data"][0]
+    case["ExternalPressure"] = np.int32(4000)
+    curves, = pipe.run_nominal_wt_method1_analysis()
+    result = pipe.results["method1_cases"][0]["method1_results"]
+    # 0.8 * 6000 * (7500 / 0.91) / hypot(6000, 7500 / 0.91).
+    assert result["pressure_limit"] == pytest.approx(3880.590291)
+    assert result["pressure_check_pass"] is False
+    assert result["tension_check_pass"] is False
+    assert result["limiting_tension"] is None and curves.empty
+    assert pipe.get_analysis_summary()["method1_analysis_summary"]["pressure_check_pass"] is False
+    with pytest.raises(ValueError, match="pressure"):
+        pipe.calculate_load_utilization([{"Tension": 1}])
+
+
+def test_pressure_boundary_and_overloaded_condition(pipe):
+    pipe.run_nominal_wt_method1_analysis()
+    limit = pipe.results["method1_cases"][0]["collapse_data"]["combined_collapse"] * 0.8
+    with pytest.raises(ValueError, match="pressure"):
+        pipe.calculate_load_utilization([{"ExternalPressure": 4000}])
+    pipe.config["nominalWTAPISTD2RDMethod1"]["data"][0]["ExternalPressure"] = limit
+    curves, = pipe.run_nominal_wt_method1_analysis()
+    limits = pipe.results["method1_cases"][0]["method1_results"]
+    assert limits["pressure_check_pass"] is True
+    assert limits["limiting_tension"] == 0 and curves.empty
+
+
+def test_invalid_rerun_discards_previous_results(pipe):
+    pipe.run_nominal_wt_method1_analysis()
+    for bad in (True, np.bool_(False), np.ma.masked, float("nan"), None,
+                np.timedelta64(1, "D"), np.datetime64("2024"), 1j, "bad", -1):
+        pipe.config["nominalWTAPISTD2RDMethod1"]["data"][0]["ExternalPressure"] = bad
+        with pytest.raises((ValueError, TypeError)):
+            pipe.run_nominal_wt_method1_analysis()
+        assert "method1_cases" not in pipe.results
+        assert "method1_analysis_summary" not in pipe.get_analysis_summary()

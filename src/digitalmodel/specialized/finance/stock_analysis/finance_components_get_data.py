@@ -3,6 +3,7 @@ import json
 
 import pandas as pd
 
+from digitalmodel.common import validate
 from .finance_components_get_SEC_data import SECDataForm, SECDataTicker
 
 sec_ticker = SECDataTicker()
@@ -36,9 +37,19 @@ class FinanceGetData():
         self.option_data = {}
 
     def valid_ticker(self, ticker=None):
+        """Require a nonblank symbol and at least one finite positive real close."""
         if not isinstance(ticker, str) or not ticker.strip():
             return False
-        return not self.get_EOD_data_from_yfinance(ticker.strip()).empty
+        history = self.get_EOD_data_from_yfinance(ticker.strip())
+        if not isinstance(history, pd.DataFrame) or "Close" not in history:
+            return False
+        for close in history["Close"]:
+            try:
+                validate.positive("Close", close)
+            except (TypeError, ValueError):
+                continue
+            return True
+        return False
 
     def get_data(self, cfg=None):
         if cfg is not None:
@@ -270,23 +281,25 @@ class FinanceGetData():
         return insider_df
 
     def sec_data_get_economic_analysis_for_subset_df(self, df):
-        end_shares = df['#Shares Total'].iloc[0]
-        noShares = df['#Shares'].sum()
-        if df['Transaction'].iloc[-1] in ['Sell', 'Sale']:
-            start_shares = df['#Shares Total'].iloc[-1] + noShares
+        """Use finite signed Form 4 changes or nonnegative provider share counts."""
+        totals = validate.non_negative_values("#Shares Total", df["#Shares Total"])
+        counts = validate.non_negative_values("#Shares", df["#Shares"])
+        end_shares = totals[0]
+        if "ShareChange" in df:
+            change = validate.finite_values("ShareChange", df["ShareChange"]).sum()
         else:
-            start_shares = df['#Shares Total'].iloc[-1] - noShares
+            change = -counts.sum() if df["Transaction"].iloc[-1] in ("Sell", "Sale") else counts.sum()
+        start_shares = totals[-1] - change
 
         if start_shares > 0:
             share_holding_ratio = end_shares / start_shares
         else:
             share_holding_ratio = 1.01
 
-        try:
-            average_cost = (df['#Shares'] * df['Cost']).sum() / df['#Shares'].sum()
-            average_cost = round(average_cost, 3)
-        except:
-            average_cost = None
+        average_cost = None
+        if counts.sum() and not df["Cost"].isna().all():
+            costs = validate.non_negative_values("Cost", df["Cost"])
+            average_cost = round((counts * costs).sum() / counts.sum(), 3)
 
         return start_shares, share_holding_ratio, average_cost
 

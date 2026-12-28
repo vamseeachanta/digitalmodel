@@ -1,3 +1,4 @@
+from decimal import Decimal, InvalidOperation
 import logging
 import re
 import time
@@ -8,6 +9,7 @@ import lxml
 import pandas as pd
 import xmltodict
 
+from digitalmodel.common import validate
 from digitalmodel.infrastructure.utils.visualization.data_extraction import ReadDataFromString, ReadURLData, RegEx
 
 re_methods = RegEx()
@@ -183,10 +185,11 @@ class SECDataForm():
                             return cusip
 
     def get_columns_by_filing_type(self, filing_type):
+        """Return the filing schema for a Form 4 identifier, otherwise None."""
         if str(filing_type) == "4":
             columns = [
                 'trasactionType', 'Insider Trading', 'Relationship', 'Date', 'Transaction', 'Cost', '#Shares',
-                'Value ($)', '#Shares Total', 'SEC Form 4', 'Insider_id', 'ShareRatio'
+                'Value ($)', '#Shares Total', 'SEC Form 4', 'Insider_id', 'TransactionCode', 'ShareChange', 'ShareRatio'
             ]
         else:
             columns = None
@@ -305,17 +308,18 @@ class SECDataForm():
         return lines_with_keywords
 
     def parse_form_4(self, response_data):
+        """Read a Form 4 XML document with an owner and a transaction table."""
         data = xmltodict.parse(response_data)
         if data is not None:
 
             Owner, Relationship = self.get_owner_info(data['ownershipDocument']['reportingOwner'])
-            trasactionType, Cost, Transaction, share_ratio, total_shares, noShares = self.get_transaction_info(
+            trasactionType, Cost, Transaction, share_ratio, total_shares, change, code = self.get_transaction_info(
                 data['ownershipDocument'])
             Date = data['ownershipDocument']['periodOfReport']
 
             result_array = [
-                trasactionType, Owner, Relationship, Date, Transaction, Cost, noShares, None, total_shares, None, None,
-                share_ratio
+                trasactionType, Owner, Relationship, Date, Transaction, Cost, abs(change), None, total_shares,
+                None, None, code, change, share_ratio
             ]
             return result_array
 
@@ -357,75 +361,74 @@ class SECDataForm():
         return Relationship
 
     def get_transaction_info(self, transaction_data):
-        if 'derivativeTable' in transaction_data and transaction_data['derivativeTable'] is not None:
-            Cost, Transaction, share_ratio, total_shares, noShares = self.get_derivativeTrasactionTable(
-                transaction_data['derivativeTable'])
-            return 'derivativeTable', Cost, Transaction, share_ratio, total_shares, noShares
-
-        if 'nonDerivativeTable' in transaction_data and transaction_data['nonDerivativeTable'] is not None:
-            Cost, Transaction, share_ratio, total_shares, noShares = self.get_nonDerivativeTrasactionTable(
-                transaction_data['nonDerivativeTable'])
-            return 'nonDerivativeTable', Cost, Transaction, share_ratio, total_shares, noShares
+        """Read a parsed ownership document with derivative or ordinary transactions."""
+        if transaction_data.get("derivativeTable"):
+            return "derivativeTable", *self.get_derivativeTrasactionTable(transaction_data["derivativeTable"])
+        if transaction_data.get("nonDerivativeTable"):
+            return "nonDerivativeTable", *self.get_nonDerivativeTrasactionTable(transaction_data["nonDerivativeTable"])
+        raise ValueError("Missing Form 4 transactions")
 
     def get_nonDerivativeTrasactionTable(self, table_data):
-        import pandas as pd
-
-        if type(table_data['nonDerivativeTransaction']) is not list:
-            table_data['nonDerivativeTransaction'] = [table_data['nonDerivativeTransaction']]
-        table_df = pd.DataFrame(table_data['nonDerivativeTransaction'])
-
-        Cost, Transaction, share_ratio, total_shares, noShares = self.get_trasactionTable(table_df)
-        return Cost, Transaction, share_ratio, total_shares, noShares
-
-    def get_trasactionTable(self, table_df):
-        table_df['securityTitle'] = [item['value'] for item in table_df['securityTitle'].to_list()]
-        table_df['transactionDate'] = [item['value'] for item in table_df['transactionDate'].to_list()]
-        table_df['noShares'] = [
-            float(item['transactionShares']['value']) for item in table_df['transactionAmounts'].to_list()
-        ]
-        table_df['transactionPricePerShare'] = [
-            float(item['transactionPricePerShare']['value'])
-            if 'value' in item['transactionPricePerShare'].keys() else None
-            for item in table_df['transactionAmounts'].to_list()
-        ]
-
-        if table_df['transactionPricePerShare'].max() == 0:
-            table_df['transactionPricePerShare'] = [
-                float(item['value']) if 'value' in item.keys() else None
-                for item in table_df['conversionOrExercisePrice'].to_list()
-            ]
-
-        table_df['transactionAcquiredDisposedCode'] = [
-            item['transactionAcquiredDisposedCode']['value'] for item in table_df['transactionAmounts'].to_list()
-        ]
-        table_df['postTransactionAmounts'] = [
-            float(item['sharesOwnedFollowingTransaction']['value'])
-            if 'value' in item['sharesOwnedFollowingTransaction'].keys() else None
-            for item in table_df['postTransactionAmounts'].to_list()
-        ]
-        acquired = table_df["transactionAcquiredDisposedCode"] == "A"
-        change = table_df["noShares"].where(acquired, -table_df["noShares"])
-        noShares = change.sum()
-        starting = table_df["postTransactionAmounts"].iloc[0] - change.iloc[0]
-        if starting > 0:
-            share_ratio = table_df["postTransactionAmounts"].iloc[-1] / starting
-        else:
-            share_ratio = 5
-        Cost = table_df['transactionPricePerShare'].mean()
-        if noShares < 0:
-            Transaction = 'Sale'
-        else:
-            Transaction = 'Buy'
-        total_shares = table_df['postTransactionAmounts'].iloc[-1]
-        return Cost, Transaction, share_ratio, total_shares, abs(noShares)
+        """Accept one parsed nonderivative transaction or a list of them."""
+        rows = table_data["nonDerivativeTransaction"]
+        return self.get_trasactionTable(pd.DataFrame(rows if isinstance(rows, list) else [rows]))
 
     def get_derivativeTrasactionTable(self, table_data):
-        import pandas as pd
+        """Accept one parsed derivative transaction or a list of them."""
+        rows = table_data["derivativeTransaction"]
+        return self.get_trasactionTable(pd.DataFrame(rows if isinstance(rows, list) else [rows]))
 
-        if type(table_data['derivativeTransaction']) is not list:
-            table_data['derivativeTransaction'] = [table_data['derivativeTransaction']]
+    def get_trasactionTable(self, table_df):
+        """Summarize Form 4 rows with A/D direction and optional transaction coding.
 
-        table_df = pd.DataFrame(table_data['derivativeTransaction'])
+        Shares, ending holdings and reported prices must be finite nonnegative
+        numbers or decimal XML fields. The direction determines share changes.
+        Only the transaction code identifies a purchase or sale.
+        """
+        if table_df.empty:
+            raise ValueError("Missing Form 4 transactions")
+        changes, holdings, prices, codes, labels = [], [], [], [], []
+        # SEC Form 4 instructions, transaction codes (page 11).
+        trades = {("S", "D"): "Sale", ("P", "A"): "Buy", ("F", "D"): "Withholding"}
+        for row in table_df.to_dict("records"):
+            amounts = row["transactionAmounts"]
+            direction = amounts["transactionAcquiredDisposedCode"]["value"]
+            if direction not in ("A", "D"):
+                raise ValueError("Expected acquisition or disposition")
+            coding = row.get("transactionCoding")
+            code = coding.get("transactionCode") if isinstance(coding, dict) else None
+            if code is not None and (not isinstance(code, str) or not re.fullmatch("[A-Z]", code)):
+                raise ValueError("Invalid Form 4 transaction code")
+            codes.append(code)
+            labels.append(trades.get((code, direction), "Acquisition" if direction == "A" else "Disposition"))
 
-        Cost, Transaction, share_ratio, total_shares, noShares = self.get_trasactionTable(table_df)
-        return Cost, Transaction, share_ratio, total_shares, noShares
+            fields = {
+                "shares": amounts["transactionShares"]["value"],
+                "holdings": row["postTransactionAmounts"]["sharesOwnedFollowingTransaction"]["value"],
+            }
+            price = amounts.get("transactionPricePerShare")
+            if isinstance(price, dict) and "value" in price:
+                fields["price"] = price["value"]
+            exercise = row.get("conversionOrExercisePrice")
+            if isinstance(exercise, dict) and "value" in exercise:
+                fields["exercise"] = exercise["value"]
+            for key, value in fields.items():
+                if isinstance(value, str):
+                    if "_" in value:
+                        raise ValueError(f"Invalid {key}")
+                    try:
+                        value = Decimal(value)
+                    except InvalidOperation as exc:
+                        raise ValueError(f"Invalid {key}") from exc
+                fields[key] = validate.non_negative(key, value)
+            changes.append(fields["shares"] if direction == "A" else -fields["shares"])
+            holdings.append(fields["holdings"])
+            if "price" in fields or "exercise" in fields:
+                prices.append(fields.get("price") or fields.get("exercise", 0))
+
+        starting = holdings[0] - changes[0]
+        share_ratio = holdings[-1] / starting if starting > 0 else 5
+        cost = sum(prices) / len(prices) if prices else None
+        transaction = labels[0] if len(set(labels)) == 1 else "Mixed"
+        code = codes[0] if len(set(codes)) == 1 else tuple(codes)
+        return cost, transaction, share_ratio, holdings[-1], sum(changes), code

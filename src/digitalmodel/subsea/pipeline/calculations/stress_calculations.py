@@ -210,20 +210,24 @@ class APISTD2RDCalculations:
         """
         Calculate Method 1 limits for API STD 2RD analysis.
 
-        Args:
-            outer_diameter: Outer diameter
-            inner_diameter: Inner diameter
-            wall_thickness: Wall thickness
-            yield_strength: Minimum yield strength
-            burst_pressure: Burst pressure
-            design_factors: Design factors dictionary
-            limit_state: Limit state for design factor selection
-            internal_pressure: Internal pressure
-            external_pressure: External pressure
-
-        Returns:
-            Dictionary containing Method 1 calculation results
+        Dimensions, strength, pressure resistance and the selected design
+        factor must be positive finite reals. Use the burst resistance for
+        net internal pressure and collapse resistance for net external
+        pressure. Both applied pressures must be finite and nonnegative.
+        Above the pressure limit there is no admissible tension or moment.
         """
+        outer_diameter = _v.positive("outer_diameter", outer_diameter)
+        inner_diameter = _v.in_range("inner_diameter", inner_diameter, 0, outer_diameter,
+                                     low_inclusive=False, high_inclusive=False)
+        wall_thickness = _v.positive("wall_thickness", wall_thickness)
+        yield_strength = _v.positive("yield_strength", yield_strength)
+        resistance = _v.positive("pressure resistance", burst_pressure)
+        internal_pressure = _v.non_negative("internal_pressure", internal_pressure)
+        external_pressure = _v.non_negative("external_pressure", external_pressure)
+        if not isinstance(limit_state, str) or not limit_state.strip():
+            raise ValueError("limit_state must name a design factor")
+        design_factor = _v.positive("design factor", design_factors["internalPressure"][limit_state])
+
         # Cross-sectional area
         area = (math.pi / 4) * (outer_diameter**2 - inner_diameter**2)
 
@@ -237,35 +241,36 @@ class APISTD2RDCalculations:
         # Plastic moment
         mp_knm = (4 / math.pi) * my_knm
 
-        # Pressure corrected design factor
-        pressure_diff = internal_pressure - external_pressure
-        pressure_ratio = pressure_diff / burst_pressure
-
-        design_factor = design_factors['internalPressure'][limit_state]
-        fd_pressure_corrected = math.sqrt(design_factor**2 - pressure_ratio**2)
-
-        # Limiting values
-        t_limiting = fd_pressure_corrected * ty_kn
-        m_limiting_method1 = fd_pressure_corrected * my_knm
-        m_limiting_method2 = fd_pressure_corrected * mp_knm
-
-        # Tension limit check
-        tension_check = (math.sqrt(pressure_ratio**2 + (t_limiting / ty_kn)**2) / design_factor)
-        tension_check_pass = within_limit(tension_check, 1.0)
-
+        differential = abs(internal_pressure - external_pressure)
+        limit = design_factor * resistance
         results = {
             "yield_tension": ty_kn,
             "yield_moment": my_knm,
             "plastic_moment": mp_knm,
-            "pressure_corrected_factor": fd_pressure_corrected,
-            "limiting_tension": t_limiting,
-            "limiting_moment_method1": m_limiting_method1,
-            "limiting_moment_method2": m_limiting_method2,
-            "tension_check": tension_check,
-            "tension_check_pass": tension_check_pass
+            "pressure_limit": limit,
+            "pressure_check_pass": differential <= limit,
         }
+        if differential > limit:
+            return {
+                **results, "pressure_corrected_factor": None, "limiting_tension": None,
+                "limiting_moment_method1": None, "limiting_moment_method2": None,
+                "tension_check": None, "tension_check_pass": False,
+            }
 
-        return results
+        # Compute the remaining fraction from the pressure margin so that
+        # equality gives exactly zero, even if limit / resistance rounds up.
+        ratio = differential / resistance
+        factor = math.sqrt((limit - differential) / resistance * (design_factor + ratio))
+        tension_check = math.hypot(ratio, factor) / design_factor
+        return {
+            **results,
+            "pressure_corrected_factor": factor,
+            "limiting_tension": factor * ty_kn,
+            "limiting_moment_method1": factor * my_knm,
+            "limiting_moment_method2": factor * mp_knm,
+            "tension_check": tension_check,
+            "tension_check_pass": within_limit(tension_check, 1.0),
+        }
 
     @staticmethod
     def generate_interaction_curves(

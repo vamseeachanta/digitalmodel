@@ -2,6 +2,7 @@
 import sys
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -55,37 +56,47 @@ def test_moving_average_history(days, trend):
     assert result[1].startswith(str(trend))
 
 
-def filing(ending):
+def filing(ending, code="S", direction="D"):
+    coding = f"<transactionCoding><transactionCode>{code}</transactionCode></transactionCoding>" if code else ""
     return f"""<ownershipDocument><periodOfReport>2024-01-03</periodOfReport>
     <reportingOwner><reportingOwnerId><rptOwnerName>A</rptOwnerName></reportingOwnerId>
     <reportingOwnerRelationship><isDirector>1</isDirector></reportingOwnerRelationship>
     </reportingOwner><nonDerivativeTable><nonDerivativeTransaction>
     <securityTitle><value>Stock</value></securityTitle>
     <transactionDate><value>2024-01-03</value></transactionDate>
+    {coding}
     <transactionAmounts><transactionShares><value>10</value></transactionShares>
     <transactionPricePerShare><value>1</value></transactionPricePerShare>
-    <transactionAcquiredDisposedCode><value>D</value></transactionAcquiredDisposedCode>
+    <transactionAcquiredDisposedCode><value>{direction}</value></transactionAcquiredDisposedCode>
     </transactionAmounts><postTransactionAmounts><sharesOwnedFollowingTransaction>
     <value>{ending}</value></sharesOwnedFollowingTransaction></postTransactionAmounts>
     </nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>"""
 
 
-def test_form_four_retrieval(monkeypatch):
+@pytest.mark.parametrize("code,label", [("S", "Sale"), ("F", "Withholding"), (None, "Disposition")])
+def test_form_four_retrieval(monkeypatch, code, label):
     def urls(*args, **kwargs):
         return [SimpleNamespace(filing_details_url="synthetic")]
 
     monkeypatch.setitem(sys.modules, "sec_edgar_downloader._utils",
                         SimpleNamespace(get_filing_urls_to_download=urls))
     monkeypatch.setattr(sec, "SEC_EDGAR_RATE_LIMIT_SLEEP_INTERVAL", 0)
-    monkeypatch.setattr(sec.read_url, "get_response_data", lambda cfg: filing(90))
+    monkeypatch.setattr(sec.read_url, "get_response_data", lambda cfg: filing(90, code))
     result = sec.SECDataForm().get_sec_form_data("ABC", {"filing_type": "4"})
-    assert result.shape == (1, 12)
+    assert len(result) == 1
     assert result.iloc[0].Date == pd.Timestamp("2024-01-03")
-    assert result.iloc[0].Transaction == "Sale" and result.iloc[0].ShareRatio == 0.9
+    assert result.iloc[0].Transaction == label and result.iloc[0].ShareRatio == 0.9
+    assert result.iloc[0].TransactionCode == code
     data = FinanceGetData(None)
     monkeypatch.setattr(data, "get_insider_information_from_finviz", lambda ticker: [])
     cleaned = data.get_insider_information("ABC")
     assert cleaned.iloc[0].share_holding_ratio == 0.9
+    summary = FinanceAnalysis(None).get_insider_summary(cleaned)
+    assert len(summary["insider_df_sell"]) == int(code == "S")
+    assert not summary["insider_df_buy"]
+    trend = FinanceAnalysis(None).evaluate_insider_trend(cleaned)
+    for table in ("insider_by_relation", "insider_by_timeline"):
+        assert trend[table][0]["Share Holding Ratio"] == 0.9
 
 
 def test_small_sale():
@@ -128,3 +139,87 @@ def test_fresh_ticker_forwarded(monkeypatch):
     monkeypatch.setattr(data, "get_sec_data", lambda ticker: seen.append(ticker) or {"sec_form4": []})
     data.get_data()
     assert seen == ["ABC", "ABC"]
+
+
+def test_tiingo_index_with_date_column(monkeypatch):
+    stock = dict(ticker="ABC", initial_investment=1000, yearly_payment=0, purchase_date="2024-01-02")
+    cfg = SimpleNamespace(stocks=[stock])
+    dates = pd.to_datetime(["2024-01-03", "2024-01-02"], utc=True)
+    index = pd.MultiIndex.from_product([["ABC"], dates], names=["symbol", "date"])
+    frame = pd.DataFrame(dict(open=[20, 10], close=[20, 10], divCash=0), index=index)
+    monkeypatch.setitem(sys.modules, "pandas_datareader",
+                        SimpleNamespace(get_data_tiingo=lambda ticker, api_key: frame))
+    monkeypatch.setenv("TIINGO_API_KEY", "offline")
+    provider = FinanceGetData(cfg)
+    provider.get_data_from_tiingo()
+    analysis = FinanceAnalysis(cfg)
+    analysis.stock_data_array = provider.stock_data_array
+    analysis.get_return_on_investment()
+    assert analysis.df_returns_arrays[0].value.tolist() == [1000, 2000]
+    assert frame.index.equals(index)
+
+
+def test_first_observation_payment():
+    stock = dict(initial_investment=np.int32(1000), yearly_payment=np.int32(500),
+                 purchase_price=np.int32(10), purchase_date="2023-01-03")
+    analysis = FinanceAnalysis(SimpleNamespace(stocks=[stock]))
+    analysis.stock_data_array = [pd.DataFrame(dict(
+        date=pd.date_range("2024-01-03", periods=2), open=10, close=10, divCash=0))]
+    analysis.get_return_on_investment()
+    result = analysis.df_returns_arrays[0]
+    assert result.no_of_shares.tolist() == [150, 150]
+    assert result.value.tolist() == [1500, 1500]
+
+
+BAD_VALUES = (True, np.bool_(False), np.ma.masked, np.nan, None, np.inf,
+              np.timedelta64(1, "D"), np.datetime64("2024"), 1j, "bad")
+
+
+def test_invalid_investment_inputs():
+    for field in ("initial_investment", "yearly_payment", "purchase_price"):
+        for bad in BAD_VALUES:
+            with pytest.raises((TypeError, ValueError)):
+                returns([10] * 3, DATES, **{field: bad})
+    for field in ("open", "close", "divCash", "splitFactor"):
+        for bad in BAD_VALUES:
+            frame = pd.DataFrame(dict(date=pd.to_datetime(DATES), open=10, close=10, divCash=0, splitFactor=1))
+            frame[field] = pd.Series([bad] * len(frame), dtype=object)
+            analysis = FinanceAnalysis(SimpleNamespace(stocks=[{}]))
+            analysis.stock_data_array = [frame]
+            with pytest.raises((TypeError, ValueError)):
+                analysis.get_return_on_investment()
+
+
+def test_action_only_ticker(monkeypatch):
+    data = FinanceGetData(None)
+    frame = pd.DataFrame(dict(Open=[np.nan], High=[np.nan], Low=[np.nan], Dividends=[0.5]))
+    monkeypatch.setattr(data, "get_EOD_data_from_yfinance", lambda ticker: frame)
+    assert not data.valid_ticker("ABC")
+    for close in (*BAD_VALUES, 0, -1):
+        frame["Close"] = pd.Series([close], dtype=object)
+        assert not data.valid_ticker("ABC")
+    frame.loc[1, "Close"] = np.int32(10)
+    assert data.valid_ticker("ABC")
+
+
+def test_form_four_acquisitions_and_invalid_numbers():
+    parser = sec.SECDataForm()
+    assert parser.parse_form_4(filing(110, "P", "A"))[4] == "Buy"
+    assert parser.parse_form_4(filing(110, "A", "A"))[4] == "Acquisition"
+    for bad in ("NaN", "inf", "True", "-1", "bad"):
+        with pytest.raises(ValueError):
+            parser.parse_form_4(filing(bad))
+
+
+def test_insider_rollups_refuse_invalid_amounts():
+    parser = sec.SECDataForm()
+    row = parser.parse_form_4(filing(90, "F"))
+    frame = pd.DataFrame([row], columns=parser.get_columns_by_filing_type("4"))
+    analysis = FinanceAnalysis(None)
+    for field in ("#Shares", "#Shares Total", "ShareChange", "Cost"):
+        for bad in BAD_VALUES:
+            invalid = frame.copy()
+            invalid[field] = pd.Series([bad], dtype=object)
+            for analyze in (analysis.get_insider_analysis_by_relation, analysis.get_insider_analysis_by_timeline):
+                with pytest.raises((TypeError, ValueError)):
+                    analyze(invalid)
