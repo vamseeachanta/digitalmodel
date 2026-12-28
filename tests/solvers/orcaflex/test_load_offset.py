@@ -260,7 +260,7 @@ def test_tension_agrees_with_a_second_catenary(curves):
     H L / EA is the stretch of a straight line, so it is slightly short for the
     hanging part. Half a metre of span is about 2.5 % of the force at 40 m offset.
     """
-    weight = (0.0219e-3 * 76**2 - 1.025 * math.pi * 0.152**2 / 4) * 9.80665
+    weight = (0.0199e-3 * 76**2 - 1.025 * math.pi * 0.1368**2 / 4) * 9.80665
     stiffness = 0.854 * 76**2 * 100
     for row in curves.table(45):
         other = solve_catenary(water_depth=200, line_length=900, fairlead_depth=10,

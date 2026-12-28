@@ -156,6 +156,9 @@ class ProjectInputSpec(BaseModel):
 
         # Pipeline-specific validation
         if self.pipeline is not None:
+            if self.equipment.buoyancy_modules:
+                self._buoyancy_bounds()
+
             # Check if tug spacing and count fit within pipeline length
             if self.equipment.tugs:
                 total_pipeline_length = sum(s.length for s in self.pipeline.segments)
@@ -270,19 +273,22 @@ class ProjectInputSpec(BaseModel):
             positions.append([x, y, z])
         return positions
 
+    def _buoyancy_bounds(self) -> tuple[float, float]:
+        bm = self.equipment.buoyancy_modules
+        total = self.get_total_pipeline_length()
+        start = 0 if bm.start_arc_length is None else bm.start_arc_length
+        end = total if bm.end_arc_length is None else bm.end_arc_length
+        if not 0 <= start < end <= total:
+            raise ValueError(f"buoyancy zone requires 0 <= start < end <= {total} m")
+        return start, end
+
     def get_buoyancy_module_positions(self) -> list[float]:
         """Generate arc-length positions for buoyancy modules."""
         if not self.equipment.buoyancy_modules:
             return []
 
         bm = self.equipment.buoyancy_modules
-        total_length = self.get_total_pipeline_length()
-
-        start = bm.start_arc_length or 0
-        end = bm.end_arc_length or total_length
-
-        if end < start:
-            return []
+        start, end = self._buoyancy_bounds()
         # Count first: adding the spacing up drifts and can drop the last module.
         count = math.floor((end - start) / bm.spacing + 1e-9) + 1
         return [round(start + index * bm.spacing, 6) for index in range(count)]

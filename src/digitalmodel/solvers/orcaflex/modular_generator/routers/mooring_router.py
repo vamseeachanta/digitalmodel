@@ -27,9 +27,7 @@ from ..schema.simulation import Simulation
 #   (DNV-OS-E302 grade coefficients: R3=0.0223, R3S=0.0249, R4=0.0274,
 #    R4S=0.0304, R5=0.0320; e.g. 76mm R3 -> 4884 kN)
 # Mass (te/m) = mass_coeff * d^2   where d = diameter in mm
-#   (0.0219 kg/m is the stud link value of Orcina's "Chain" line type data;
-#    its studless value is 0.0199, chain_db_client.CHAIN_MASS_COEFFICIENTS.
-#    The default remains 0.0219 when construction is unspecified.)
+#   (Orcina, OrcaFlex help, Chain, studless construction.)
 # EA (kN) = ea_coeff * d^2 * 100   where d = diameter in mm
 #   (equivalent to 0.854e8 * d^2 kN with d in m; matches curated library
 #    component docs/domains/orcaflex/library/line_types/chain_76mm_r4.yml
@@ -37,39 +35,52 @@ from ..schema.simulation import Simulation
 CHAIN_DATABASE: dict[str, dict[str, float]] = {
     "R3": {
         "mbl_coeff": 0.0223,  # MBL = 0.0223 * d^2 * (44 - 0.08d) (kN, d in mm)
-        "mass_coeff": 0.0219e-3,  # mass/m = 0.0219 * d^2 (kg/m, d in mm) -> te/m
+        "mass_coeff": 0.0199e-3,  # mass/m = 0.0199 * d^2 (kg/m, d in mm) -> te/m
         "ea_coeff": 0.854,  # EA = 0.854 * d^2 * 100 (kN, d in mm)
         "cd": 2.4,  # Normal drag coefficient for chain
         "ca": 1.0,  # Added mass coefficient
     },
     "R3S": {
         "mbl_coeff": 0.0249,
-        "mass_coeff": 0.0219e-3,
+        "mass_coeff": 0.0199e-3,
         "ea_coeff": 0.854,
         "cd": 2.4,
         "ca": 1.0,
     },
     "R4": {
         "mbl_coeff": 0.0274,
-        "mass_coeff": 0.0219e-3,
+        "mass_coeff": 0.0199e-3,
         "ea_coeff": 0.854,
         "cd": 2.4,
         "ca": 1.0,
     },
     "R4S": {
         "mbl_coeff": 0.0304,
-        "mass_coeff": 0.0219e-3,
+        "mass_coeff": 0.0199e-3,
         "ea_coeff": 0.854,
         "cd": 2.4,
         "ca": 1.0,
     },
     "R5": {
         "mbl_coeff": 0.0320,
-        "mass_coeff": 0.0219e-3,
+        "mass_coeff": 0.0199e-3,
         "ea_coeff": 0.854,
         "cd": 2.4,
         "ca": 1.0,
     },
+}
+
+# Construction-dependent chain data, Orcina OrcaFlex help "Chain" (d in m):
+# mass 19.9 d^2 (studless) or 21.9 d^2 te/m (studlink); displacement OD 1.80 d
+# or 1.89 d; normal drag Cd 2.4 or 2.6 on d; axial drag Cd 1.15 or 1.4 on
+# d/pi; EA 0.854e8 d^2 or 1.01e8 d^2 kN. Added mass 1.0 normal, 0.5 axial.
+# https://www.orcina.com/webhelp/OrcaFlex/Content/html/Chain.htm
+# The grade table above holds the studless values; studlink replaces them.
+CHAIN_CONSTRUCTIONS: dict[str, dict[str, float]] = {
+    "studless": {"mass_coeff": 0.0199e-3, "od_factor": 1.80, "cd": 2.4,
+                 "cd_axial": 1.15, "ea_coeff": 0.854},
+    "studlink": {"mass_coeff": 0.0219e-3, "od_factor": 1.89, "cd": 2.6,
+                 "cd_axial": 1.4, "ea_coeff": 1.01},
 }
 
 # Default wire rope properties (6x36 IWRC, as in the curated library
@@ -207,30 +218,32 @@ class MooringRouter(BaseRouter):
         mbl = seg.breaking_load if seg.breaking_load else (
             db["mbl_coeff"] * d_mm ** 2 * (44 - 0.08 * d_mm)
         )
-        mass_coeff = 0.0199e-3 if seg.chain_construction == "studless" else db["mass_coeff"]
-        mass = mass_coeff * d_mm ** 2
-        ea = seg.axial_stiffness if seg.axial_stiffness else db["ea_coeff"] * d_mm ** 2 * 100
+        kind = CHAIN_CONSTRUCTIONS[seg.chain_construction or seg.construction or "studless"]
+        mass = kind["mass_coeff"] * d_mm ** 2
+        ea = seg.axial_stiffness if seg.axial_stiffness else kind["ea_coeff"] * d_mm ** 2 * 100
 
-        # Chain OD for hydrodynamics = 2 * bar diameter (studless convention)
-        hydro_od = seg.diameter * 2
-
+        # Orcina Chain, by construction. Normal drag uses d, axial drag uses
+        # circumference pi * (d/pi). Keep the original contact envelope.
         name = self._linetype_name(seg)
 
         return {
             "name": name,
             "properties": {
                 "Category": "General",
-                "OD": hydro_od,
+                "OD": kind["od_factor"] * seg.diameter,
+                "OuterContactDiameter": 2 * seg.diameter,
+                "NormalDragLiftDiameter": seg.diameter,
+                "AxialDragLiftDiameter": seg.diameter / math.pi,
                 "ID": 0,
                 "MassPerUnitLength": mass,
                 "EA": ea,
                 "EI": [0, None],
                 "GJ": 0,
                 "PoissonRatio": 0.5,
-                "Cd": [db["cd"], None, 0.008],
-                "Ca": [db["ca"], None, 0],
+                "Cd": [kind["cd"], None, kind["cd_axial"]],
+                "Ca": [db["ca"], None, 0.5],
                 "Cm": [None, None, None],
-                "CompressionIsLimited": "No",
+                "CompressionIsLimited": "Yes",
                 "AllowableTension": mbl,
                 "SeabedLateralFrictionCoefficient": self._friction(seg, 1.0),
                 "SeabedAxialFrictionCoefficient": None,
@@ -255,7 +268,12 @@ class MooringRouter(BaseRouter):
             "name": name,
             "properties": {
                 "Category": "General",
-                "OD": seg.diameter,
+                # Free-flooding steel wire displaces only its steel volume.
+                "OD": math.sqrt(4 * mass / (math.pi * 7.85)),
+                "OuterContactDiameter": seg.diameter,
+                "NormalDragLiftDiameter": seg.diameter,
+                "AxialDragLiftDiameter": seg.diameter,
+                "StressOD": seg.diameter,
                 "ID": 0,
                 "MassPerUnitLength": mass,
                 "EA": ea,
@@ -265,7 +283,7 @@ class MooringRouter(BaseRouter):
                 "Cd": [WIRE_ROPE_DEFAULTS["cd"], None, 0.008],
                 "Ca": [WIRE_ROPE_DEFAULTS["ca"], None, 0],
                 "Cm": [None, None, None],
-                "CompressionIsLimited": "No",
+                "CompressionIsLimited": "Yes",
                 "AllowableTension": mbl if mbl else None,
                 "SeabedLateralFrictionCoefficient": self._friction(seg, 0.5),
                 "SeabedAxialFrictionCoefficient": None,
@@ -312,7 +330,7 @@ class MooringRouter(BaseRouter):
                 "Cd": [POLYESTER_DEFAULTS["cd"], None, 0.008],
                 "Ca": [POLYESTER_DEFAULTS["ca"], None, 0],
                 "Cm": [None, None, None],
-                "CompressionIsLimited": "No",
+                "CompressionIsLimited": "Yes",
                 "AllowableTension": mbl if mbl else None,
                 "SeabedLateralFrictionCoefficient": self._friction(seg, 0.3),
                 "SeabedAxialFrictionCoefficient": None,
@@ -350,7 +368,7 @@ class MooringRouter(BaseRouter):
                 "Cd": [seg.drag_coefficient, None, 0.008],
                 "Ca": [seg.added_mass_coefficient, None, 0],
                 "Cm": [None, None, None],
-                "CompressionIsLimited": "No",
+                "CompressionIsLimited": "Yes",
                 "AllowableTension": seg.breaking_load,
                 "SeabedLateralFrictionCoefficient": seg.seabed_lateral_friction,
                 "SeabedAxialFrictionCoefficient": None,
@@ -480,7 +498,7 @@ class MooringRouter(BaseRouter):
     def _linetype_name(seg: MooringSegment) -> str:
         """Generate a consistent line type name for deduplication.
 
-        Format: {type}_{diameter_mm}mm[_{grade}][_mbl{kN}][_ea{kN}][_mu{friction}].
+        Format: {type}_{diameter_mm}mm[_{grade}][_studlink][_mbl{kN}][_ea{kN}][_mu{friction}].
         Each segment override that changes the exported line-type data is part
         of the name, so that de-duplication by name cannot merge it with the
         material default or with another override:
@@ -502,8 +520,8 @@ class MooringRouter(BaseRouter):
         if seg.type == MooringSegmentType.CHAIN:
             grade = seg.grade.value if seg.grade else "R3"
             name = f"chain_{d_mm}mm_{grade}"
-            if seg.chain_construction == "studless":
-                name += "_studless"
+            if (seg.chain_construction or seg.construction) == "studlink":
+                name += "_studlink"
         elif seg.type == MooringSegmentType.WIRE_ROPE:
             name = f"wire_{d_mm}mm"
         elif seg.type in (MooringSegmentType.HMPE, MooringSegmentType.NYLON):

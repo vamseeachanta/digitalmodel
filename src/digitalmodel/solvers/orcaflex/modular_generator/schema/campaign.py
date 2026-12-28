@@ -6,11 +6,12 @@ from dataclasses import dataclass, field as dc_field
 from itertools import product
 from pathlib import Path
 from string import Formatter
-from typing import Any, Iterator
+from typing import Annotated, Any, Iterator
 
 import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from ._numbers import Measurement
 from ._overrides import apply_dotted_override, dump_authored
 from .environment import Current, SeabedStiffness, Waves, Wind
 from .root import ProjectInputSpec
@@ -139,7 +140,7 @@ def _resolve_combo_for_naming(
 class CampaignMatrix(BaseModel):
     """Defines the parametric variation space for batch generation."""
 
-    water_depths: list[float] | None = Field(
+    water_depths: list[Measurement] | None = Field(
         default=None,
         description="Water depths (m). Optional when sweeps populate the axis space.",
     )
@@ -147,7 +148,7 @@ class CampaignMatrix(BaseModel):
         default=None,
         description="Route lengths (m). Adjusts last pipeline segment only.",
     )
-    tensions: list[float] | None = Field(
+    tensions: list[Annotated[Measurement, Field(gt=0)]] | None = Field(
         default=None,
         description="Tension values (kN). S-lay only.",
     )
@@ -430,6 +431,12 @@ def _apply_overrides(
         # Scale current profile depths proportionally
         if old_depth > 0 and spec.environment.current.profile:
             scale = new_depth / old_depth
+            key = "CurrentDepth, CurrentFactor, CurrentRotation"
+            raw = spec.environment.raw_properties.get(key)
+            if isinstance(raw, list):
+                for point, row in zip(spec.environment.current.profile, raw):
+                    if isinstance(row, list) and len(row) >= 3 and row[:2] == point:
+                        row[0] = point[0] * scale
             spec.environment.current.profile = [
                 [p[0] * scale, p[1]] for p in spec.environment.current.profile
             ]
@@ -451,7 +458,11 @@ def _apply_overrides(
     if "tension" in combo:
         if spec.equipment.tensioner is None:
             raise ValueError("Cannot apply tension override: no tensioner in spec")
-        spec.equipment.tensioner.tension_value = combo["tension"]
+        # Recheck edited axes and direct overrides before a run can report PASS.
+        tensioner = spec.equipment.tensioner
+        spec.equipment.tensioner = tensioner.model_validate({
+            **tensioner.model_dump(exclude_unset=True), "tension_value": combo["tension"]
+        })
 
     if "environment" in combo and matrix.environments:
         env_name = combo["environment"]
@@ -462,6 +473,10 @@ def _apply_overrides(
             raise ValueError(f"environment {env_name!r} not in matrix.environments")
         spec.environment.waves = env_var.waves
         spec.environment.current = env_var.current
+        # The base raw rows belong to the replaced profile; a kept row whose
+        # depth and factor match the new profile would rotate it.
+        spec.environment.raw_properties.pop(
+            "CurrentDepth, CurrentFactor, CurrentRotation", None)
         spec.environment.wind = env_var.wind
 
     if "soil" in combo and matrix.soils:

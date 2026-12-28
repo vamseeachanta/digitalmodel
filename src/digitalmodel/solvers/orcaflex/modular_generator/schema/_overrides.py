@@ -161,12 +161,24 @@ def _set_nested_safe(d: dict, path: str, value: Any) -> None:
             )
 
 
+# Raw current rows keyed by depth and factor. Their rotations belong to the
+# profile they were authored with.
+_CURRENT_ROWS = "CurrentDepth, CurrentFactor, CurrentRotation"
+_CURRENT_REPLACEMENTS = ("environment.current", "environment.current.profile")
+
+
 def apply_dotted_override(
     spec: ProjectInputSpec, dotted: str, value: Any
 ) -> ProjectInputSpec:
     d = dump_authored(spec)
     _materialize_path(d, spec, dotted)
     _set_nested_safe(d, dotted, value)
+    if dotted in _CURRENT_REPLACEMENTS:
+        # A replaced current or whole profile drops the base rotation rows;
+        # a kept row whose depth and factor match a new point would rotate it.
+        raw = d.get("environment", {}).get("raw_properties")
+        if isinstance(raw, dict):
+            raw.pop(_CURRENT_ROWS, None)
     try:
         return ProjectInputSpec.model_validate(d)
     except ValidationError as exc:

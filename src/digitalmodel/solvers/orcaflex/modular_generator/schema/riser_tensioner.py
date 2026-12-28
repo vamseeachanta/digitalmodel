@@ -47,7 +47,7 @@ class RiserTensioner(BaseModel):
     NaN connection coordinates and unstretched lengths.
     """
 
-    model_config = ConfigDict(allow_inf_nan=False)
+    model_config = ConfigDict(allow_inf_nan=False, strict=True)
 
     name: str = Field(..., min_length=1, description="Link name prefix")
     line: str = Field(..., min_length=1, description="Supported riser line")

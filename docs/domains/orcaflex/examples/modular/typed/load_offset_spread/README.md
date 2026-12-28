@@ -4,13 +4,13 @@ Holds a vessel on four chain legs at a grid of offsets and tabulates the mooring
 
 | Offset (m) | 0 deg: restoring force (kN) | Highest tension (kN) | 45 deg, along a leg: restoring force (kN) | Highest tension (kN) |
 |---|---|---|---|---|
-| 0 | 0 | 495 | 0 | 495 |
-| 10 | 215 | 579 | 219 | 623 |
-| 20 | 459 | 699 | 493 | 833 |
-| 30 | 771 | 875 | 910 | 1202 |
-| 40 | 1210 | 1143 | 1643 | 1898 |
+| 0 | 0 | 458 | 0 | 458 |
+| 10 | 200 | 537 | 203 | 578 |
+| 20 | 427 | 649 | 459 | 773 |
+| 30 | 718 | 812 | 849 | 1119 |
+| 40 | 1129 | 1064 | 1543 | 1779 |
 
-These come from elastic catenaries, not OrcaFlex. The full tables are in `curves/`, one file per direction. The stiffness at zero offset is about 21 kN/m in each direction.
+These come from elastic catenaries, not OrcaFlex. The full tables are in `curves/`, one file per direction. The stiffness at zero offset is about 20 kN/m in each direction.
 
 ## Run it
 

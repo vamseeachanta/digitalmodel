@@ -8,6 +8,49 @@ from .base import BaseBuilder
 from ._buoy_geometry import DEFAULT_WIREFRAME_EDGES, DEFAULT_WIREFRAME_VERTICES
 
 
+# Roller drum diameter (m) when neither the station nor a named geometry gives one.
+DEFAULT_STATION_DIAMETER = 0.5
+
+
+def roller_types(equipment):
+    """Resolve each station to a type with one diameter and friction pair.
+
+    A station that omits ``diameter`` (None) takes the diameter of the named
+    ``equipment.support_types`` geometry, else the 0.5 m station default.
+    None survives ``model_dump`` and reload, so the choice does not depend on
+    ``model_fields_set``. The returned station is a copy carrying the
+    diameter that is written.
+    """
+    arrangement = equipment.get_effective_rollers()
+    if not arrangement:
+        return []
+    geometry = {g.name: g.diameter for g in equipment.support_types}
+    reserved = {r.support_type for r in equipment.stinger.rollers} if equipment.stinger else set()
+    if equipment.tugs:
+        reserved.add("Support type1")
+    reserved.update(g.name for g in equipment.support_types)
+    taken = reserved | {s.support_type for s in arrangement.stations}
+    types = {}
+    result = []
+    for i, station in enumerate(arrangement.stations, 1):
+        base = station.support_type
+        if station.diameter is None:
+            station = station.model_copy(
+                update={"diameter": geometry.get(base, DEFAULT_STATION_DIAMETER)})
+        key = (base, station.diameter, station.friction_coefficient)
+        if key not in types:
+            name = base
+            if base in reserved:
+                name = f"{base} roller {i}"
+                while name in taken:
+                    name += "_"
+            types[key] = name
+            taken.add(name)
+            reserved.add(base)
+        result.append((types[key], station))
+    return result
+
+
 class RollerBuilder(BaseBuilder):
     """Builds roller buoys for pipeline support arrangements.
 
@@ -28,9 +71,11 @@ class RollerBuilder(BaseBuilder):
         buoys: list[dict[str, Any]] = []
         names: list[str] = []
 
-        for idx, station in enumerate(arrangement.stations):
+        for idx, (support_name, station) in enumerate(roller_types(self.spec.equipment)):
             name = f"Roller_{idx + 1}" if len(arrangement.stations) > 1 else "Rollers"
             supports = self.get_support_geometry(station, arrangement.type)
+            for support in supports:
+                support["SupportType"] = support_name
 
             buoy: dict[str, Any] = {
                 "Name": name,
@@ -40,7 +85,7 @@ class RollerBuilder(BaseBuilder):
                 "DisturbanceVessel": "(none)",
                 "WaveCalculationMethod": "Specified by environment",
                 "InitialPosition": station.position,
-                "InitialAttitude": [90, 180, 0],
+                "InitialAttitude": [0, 0, 0],
                 "Mass": 0,
                 "MomentsOfInertia": [0, 0, 0],
                 "CentreOfMass": [0, 0, 0],
@@ -71,7 +116,6 @@ class RollerBuilder(BaseBuilder):
                 }],
                 "SupportedLine": [pipeline_name],
                 "Supports": supports,
-                "SeabedFrictionCoefficient": station.friction_coefficient,
                 "TotalContactArea": 0,
                 "WireFrameOrigin": [0, 0, 0],
                 "WireFrameSymmetry": "None",
@@ -105,7 +149,10 @@ class RollerBuilder(BaseBuilder):
         from digitalmodel.solvers.orcaflex.modular_generator.schema._enums import RollerType
 
         supports: list[dict[str, Any]] = []
-        r = station.diameter / 2
+        # A bare station with no diameter takes the station default; named
+        # geometry diameters are resolved by roller_types().
+        diameter = DEFAULT_STATION_DIAMETER if station.diameter is None else station.diameter
+        r = diameter / 2
         h_off = station.height_offset
 
         if roller_type == RollerType.V_ROLLER and station.v_angle is not None:

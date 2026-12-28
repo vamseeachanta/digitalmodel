@@ -68,8 +68,8 @@ class ReferenceAxis(_Strict):
             raise ValueError("reference axis columns must have the same length")
         if (self.x[0], self.y[0], self.z[0]) != (0, 0, 0):
             raise ValueError("the reference axis must start at 0, 0, 0")
-        if any(b < a for a, b in zip(self.z, self.z[1:])):
-            raise ValueError("reference axis z must not decrease")
+        if any(b <= a for a, b in zip(self.z, self.z[1:])):
+            raise ValueError("reference axis z must increase strictly")
         return self
 
 

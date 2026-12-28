@@ -3,11 +3,22 @@
 from __future__ import annotations
 
 import math
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
 from ._enums import RollerType
+from ._numbers import Measurement
+
+
+def _named(v: str) -> str:
+    if not v.strip():
+        raise ValueError("support_type must name a support type, got a blank name")
+    return v
+
+
+# A support type name; blank or whitespace-only names are refused.
+SupportName = Annotated[str, AfterValidator(_named)]
 
 
 class TugProperties(BaseModel):
@@ -70,7 +81,7 @@ class Rollers(BaseModel):
         ..., min_length=3, max_length=3, description="Roller position [x, y, z] (m)"
     )
     supports: int = Field(default=4, ge=1, le=20, description="Number of supports")
-    support_type: str = Field(default="Support type2", description="Support type name")
+    support_type: SupportName = Field(default="Support type2", description="Support type name")
 
     @field_validator("position")
     @classmethod
@@ -90,20 +101,23 @@ class RollerStation(BaseModel):
     support_count: int = Field(
         default=4, ge=1, le=20, description="Supports per station"
     )
-    support_type: str = Field(
-        default="Support type2", description="Support type name"
+    support_type: SupportName = Field(
+        default="Support type2", description="Support type name; blank names are refused"
     )
-    v_angle: float | None = Field(
+    v_angle: Measurement | None = Field(
         default=None, ge=30, le=180,
         description="V-angle (deg), required for v_roller only"
     )
-    diameter: float = Field(
-        default=0.5, gt=0.05, le=5.0, description="Roller drum diameter (m)"
+    diameter: Measurement | None = Field(
+        default=None, gt=0.05, le=5.0,
+        description="Roller drum diameter (m). None (omitted): the diameter of the named "
+                    "equipment.support_types geometry, else 0.5 m. None survives a "
+                    "model_dump and reload, so an omitted diameter stays omitted",
     )
-    friction_coefficient: float = Field(
+    friction_coefficient: Measurement = Field(
         default=0.1, ge=0, le=1, description="Roller friction coefficient"
     )
-    height_offset: float = Field(
+    height_offset: Measurement = Field(
         default=0.0, description="Vertical offset from reference (m)"
     )
 
@@ -189,12 +203,12 @@ class BuoyancyModules(BaseModel):
         end_arc_length: Optional end position for BM zone (m from End A).
     """
 
-    spacing: float = Field(..., gt=0, description="Module spacing (m)")
+    spacing: Measurement = Field(..., gt=0, description="Module spacing (m)")
     properties: BuoyancyModuleProperties = Field(..., description="Module properties")
-    start_arc_length: float | None = Field(
+    start_arc_length: Measurement | None = Field(
         default=None, ge=0, description="Start of BM zone (m from End A)"
     )
-    end_arc_length: float | None = Field(
+    end_arc_length: Measurement | None = Field(
         default=None, ge=0, description="End of BM zone (m from End A)"
     )
 
@@ -221,26 +235,27 @@ class Ramp(BaseModel):
         name: Shape name for OrcaFlex.
         type: Shape type (block, curved_plate, cylinder).
         origin: [x, y, z] origin position (m). Optional for some types.
-        size: [length, width, height] dimensions (m). Optional.
+        size: [length, width, height] dimensions (m). For a curved plate
+            use [axial length, diameter, diameter] of the circular envelope.
         rotation: [rx, ry, rz] rotation angles (deg). Optional.
     """
 
     name: str = Field(..., min_length=1, description="Shape name")
     type: str = Field(..., description="Shape type (block, curved_plate, etc.)")
-    origin: list[float] | None = Field(
+    origin: list[Measurement] | None = Field(
         default=None,
         min_length=3,
         max_length=3,
         description="Origin position [x, y, z] (m)",
     )
-    size: list[float] | None = Field(
+    size: list[Measurement] | None = Field(
         default=None,
         alias="Size",
         min_length=3,
         max_length=3,
         description="Dimensions [L, W, H] (m)",
     )
-    rotation: list[float] | None = Field(
+    rotation: list[Measurement] | None = Field(
         default=None,
         alias="Rotation",
         min_length=3,
@@ -280,7 +295,7 @@ class VesselProperties(BaseModel):
     beam: float = Field(..., gt=0, description="Beam width (m)")
     depth: float | None = Field(default=None, gt=0, description="Vessel depth (m); refused when given")
     draft: float = Field(..., gt=0, description="Operational draft (m)")
-    displacement: float | None = Field(default=None, ge=0, description="Displacement (te)")
+    displacement: Measurement | None = Field(default=None, gt=0, description="Displacement (te)")
     gmt: float | None = Field(
         default=None, description="Transverse metacentric height (m); refused when given"
     )
@@ -381,7 +396,7 @@ class StingerRoller(BaseModel):
 
     arc_length: float = Field(..., ge=0, strict=True, allow_inf_nan=False,
                               description="Arc length from stinger origin (m)")
-    support_type: str = Field(default="Support type2", description="Support type name")
+    support_type: SupportName = Field(default="Support type2", description="Support type name")
     z_offset: float = Field(default=0, strict=True, allow_inf_nan=False,
                             description="Vertical offset from stinger path (m)")
     heading_deg: float = Field(default=0, strict=True, allow_inf_nan=False, ge=0, lt=360,
@@ -451,14 +466,17 @@ class Tensioner(BaseModel):
 
     name: str = Field(default="Tensioner", description="Tensioner name")
     capacity_kn: float | None = Field(
-        default=None, gt=0, description="Maximum capacity (kN); None: check not evaluated"
+        default=None, gt=0, strict=True, allow_inf_nan=False,
+        description="Maximum capacity (kN). None leaves the check unevaluated",
     )
     stiffness: float | None = Field(default=None, ge=0, description="Tensioner stiffness (kN/m)")
     damping: float | None = Field(default=None, ge=0, description="Tensioner damping (kN.s/m)")
     position_on_vessel: list[float] | None = Field(
         default=None, min_length=3, max_length=3, description="Position on vessel [x, y, z] (m)"
     )
-    tension_value: float = Field(..., gt=0, description="Applied tension (kN)")
+    tension_value: float = Field(
+        ..., gt=0, strict=True, allow_inf_nan=False, description="Applied tension (kN)"
+    )
 
     def capacity_check(self) -> dict[str, float | str | None]:
         """Applied tension against tensioner capacity.
@@ -525,16 +543,16 @@ class SupportTypeGeometry(BaseModel):
     name: str = Field(..., min_length=1, description="Support type name")
     geometry: Literal["Flat", "U shaped", "V shaped"] = Field(
         ..., description="OrcaFlex support geometry")
-    diameter: float = Field(..., gt=0, allow_inf_nan=False, description="Support diameter (m)")
-    flat_length: float | None = Field(
+    diameter: Measurement = Field(..., gt=0, allow_inf_nan=False, description="Support diameter (m)")
+    flat_length: Measurement | None = Field(
         default=None, gt=0, allow_inf_nan=False, description="Flat support length (m)")
-    horizontal_length: float | None = Field(
+    horizontal_length: Measurement | None = Field(
         default=None, gt=0, allow_inf_nan=False, description="U support horizontal length (m)")
-    vertical_length: float | None = Field(
+    vertical_length: Measurement | None = Field(
         default=None, gt=0, allow_inf_nan=False, description="U support vertical length (m)")
-    length: float | None = Field(
+    length: Measurement | None = Field(
         default=None, gt=0, allow_inf_nan=False, description="V support length (m)")
-    angle: float | None = Field(
+    angle: Measurement | None = Field(
         default=None, gt=0, lt=180, allow_inf_nan=False, description="V support angle (deg)")
 
     @model_validator(mode="after")

@@ -1,4 +1,4 @@
-"""Spectral waves take an explicit Tp or Tz; regular waves keep period (#4954).
+"""Period inputs depend on the wave spectrum or regular wave theory (#4954).
 
 Before #4954 the schema documented ``waves.period`` as Tp and the environment
 builder wrote it as ``WaveTz`` for spectral waves. For JONSWAP with gamma 3.3,
@@ -33,7 +33,7 @@ from digitalmodel.solvers.orcaflex.modular_generator.schema._overrides import (
 from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import WaveTrain
 
 ROOT = Path(__file__).resolve().parents[4]
-SPECTRAL = ["jonswap", "JONSWAP", "pierson_moskowitz", "Torsethaugen", "Ochi-Hubble"]
+SPECTRAL = ["jonswap", "JONSWAP", "pierson_moskowitz"]
 
 
 def _spec(waves, raw=None):
@@ -128,9 +128,15 @@ def test_tp_over_an_automatic_jonswap_train_is_refused():
     assert _train({"type": "jonswap", "height": 3, "tz": 8}, raw)["WaveTz"] == 8
 
 
-def test_raw_period_is_kept_when_the_typed_train_gives_none():
+@pytest.mark.parametrize("kind", ["Torsethaugen", "Ochi-Hubble"])
+def test_special_spectra_refuse_bare_period(kind):
+    with pytest.raises(ValidationError, match=kind):
+        WaveTrain(type=kind, height=3, period=10)
+
+
+def test_raw_period_is_removed_for_ochi_hubble():
     raw = [{"Name": "W", "WaveType": "Ochi-Hubble", "WaveHs": 3, "WaveTz": 9}]
-    assert _train({"type": "Ochi-Hubble", "height": 3}, raw)["WaveTz"] == 9
+    assert "WaveTz" not in _train({"type": "Ochi-Hubble", "height": 3}, raw)
 
 
 @pytest.mark.parametrize("waves, expected", [
@@ -155,6 +161,8 @@ def test_flat_spec_fields_wrap_tp_and_tz():
     ({"WaveType": "JONSWAP", "WaveHs": 3.5, "WaveTz": 8.0}, {"tz": 8.0}),
     ({"WaveType": "JONSWAP", "WaveHs": 3.5, "WaveTp": 10.0}, {"tp": 10.0}),
     ({"WaveType": "JONSWAP", "WaveHs": 3.5, "WaveTz": 8.0, "WaveTp": 10.3}, {"tz": 8.0}),
+    ({"WaveType": "Ochi-Hubble", "WaveHs": 3, "WaveTz": 9}, {}),
+    ({"WaveType": "Torsethaugen", "WaveHs": 3, "WaveTz": 8, "WaveTp": 10}, {"tp": 10}),
     ({"WaveType": "Airy", "WaveHeight": 2.0, "WavePeriod": 6.0}, {"period": 6.0}),
 ])
 def test_extractor_keeps_the_meaning_of_the_period(tmp_path, raw, expected):

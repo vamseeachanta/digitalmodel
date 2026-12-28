@@ -7,6 +7,7 @@ from typing import Any
 
 from .base import BaseBuilder
 from .registry import BuilderRegistry
+from .roller_builder import roller_types
 
 
 @BuilderRegistry.register("13_supports.yml", order=44)
@@ -84,6 +85,15 @@ class SupportsBuilder(BaseBuilder):
         # shape; stiffness stays at the default (#7300)
         support_types = [self._with_geometry(entry, geometries.get(entry["Name"]))
                          for entry in support_types]
+
+        by_name = {entry["Name"]: entry for entry in support_types}
+        for name, station in roller_types(self.spec.equipment):
+            if name not in by_name:
+                entry = {**by_name[station.support_type], "Name": name}
+                support_types.append(entry)
+                support_type_names.append(name)
+                by_name[name] = entry
+            by_name[name]["Diameter"] = station.diameter
 
         # Register support type names for cross-builder reference
         self._register_entity("support_type_names", support_type_names)

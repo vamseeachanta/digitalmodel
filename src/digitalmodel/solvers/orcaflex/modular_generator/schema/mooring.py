@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import math
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from ._numbers import Measurement
 from .riser import ClumpType
 
 
@@ -52,7 +52,8 @@ class MooringSegment(BaseModel):
         diameter: Nominal diameter (m).
         length: Segment length (m).
         grade: Chain grade (for chain segments only).
-        chain_construction: Selects the chain mass coefficient. Omission keeps the legacy mass.
+        construction: ``"studless"`` (default) or ``"studlink"``, chain only.
+        chain_construction: Equivalent spelling for existing chain specs.
         breaking_load: Minimum breaking load (kN). For wire/polyester.
         axial_stiffness: Override axial stiffness EA (kN).
         segment_length: FE mesh target segment length (m). Default 5.0.
@@ -62,32 +63,39 @@ class MooringSegment(BaseModel):
         other types, whose defaults are in the router.
     """
 
+    model_config = ConfigDict(extra="forbid")
+
     type: MooringSegmentType = Field(..., description="Segment material type")
-    diameter: float = Field(..., gt=0, description="Nominal diameter (m)")
-    length: float = Field(..., gt=0, description="Segment length (m)")
+    diameter: Measurement = Field(..., gt=0, description="Nominal diameter (m)")
+    length: Measurement = Field(..., gt=0, description="Segment length (m)")
     chain_construction: Literal["studless", "studlink"] | None = None
     grade: ChainGrade | None = Field(default=None, description="Chain grade (chain only)")
-    breaking_load: float | None = Field(default=None, gt=0, description="MBL (kN)")
-    axial_stiffness: float | None = Field(default=None, gt=0, description="EA override (kN)")
-    segment_length: float = Field(default=5.0, gt=0, le=50, description="FE segment length (m)")
-    seabed_lateral_friction: float | None = Field(
+    construction: Literal["studless", "studlink"] | None = Field(
+        default=None,
+        description="Chain construction (chain only); None is studless. Selects the "
+        "Orcina Chain mass, displacement diameter, drag and default EA",
+    )
+    breaking_load: Measurement | None = Field(default=None, gt=0, description="MBL (kN)")
+    axial_stiffness: Measurement | None = Field(default=None, gt=0, description="EA override (kN)")
+    segment_length: Measurement = Field(default=5.0, gt=0, le=50, description="FE segment length (m)")
+    seabed_lateral_friction: Measurement | None = Field(
         default=None, ge=0,
         description="Seabed lateral friction; None uses the material default "
         "(chain 1.0, wire 0.5, polyester 0.3: uncited, unqualified for design use; #3989)",
     )
 
-    mass_per_length: float | None = Field(
+    mass_per_length: Measurement | None = Field(
         default=None, gt=0, description="Dry mass per length (te/m); hmpe and nylon only"
     )
-    fibre_density: float | None = Field(
+    fibre_density: Measurement | None = Field(
         default=None, gt=0,
         description="Fibre material density (te/m3) for the free-flooding displacement "
         "diameter; hmpe and nylon only",
     )
-    drag_coefficient: float | None = Field(
+    drag_coefficient: Measurement | None = Field(
         default=None, ge=0, description="Normal drag Cd on the nominal diameter; hmpe and nylon only"
     )
-    added_mass_coefficient: float | None = Field(
+    added_mass_coefficient: Measurement | None = Field(
         default=None, ge=0, description="Normal added mass Ca; hmpe and nylon only"
     )
     property_basis: str | None = Field(
@@ -119,11 +127,15 @@ class MooringSegment(BaseModel):
 
     @model_validator(mode="after")
     def validate_chain_grade(self) -> "MooringSegment":
-        """Chain segments should have a grade."""
-        if self.type != MooringSegmentType.CHAIN and self.chain_construction is not None:
-            raise ValueError("chain_construction applies only to chain")
+        """Require a grade for chain and consistent chain-only construction labels."""
         if self.type == MooringSegmentType.CHAIN and self.grade is None:
             raise ValueError("Chain segments require 'grade' field")
+        if self.chain_construction and self.construction and self.construction != self.chain_construction:
+            raise ValueError("construction and chain_construction disagree")
+        if self.type != MooringSegmentType.CHAIN and (self.construction or self.chain_construction):
+            raise ValueError(
+                f"construction applies to chain segments only, not {self.type.value}"
+            )
         return self
 
 
@@ -141,7 +153,7 @@ class MooringEndpoint(BaseModel):
     """
 
     type: Literal["anchor", "fairlead", "fixed"] = Field(..., description="Endpoint type")
-    position: list[float] = Field(
+    position: list[Measurement] = Field(
         ..., min_length=3, max_length=3, description="Position [x, y, z] (m)"
     )
     vessel: str | None = Field(
@@ -162,18 +174,6 @@ class MooringEndpoint(BaseModel):
             raise ValueError("Fairlead endpoint requires 'vessel' field")
         return self
 
-    @model_validator(mode="after")
-    def validate_anchor_datum(self) -> "MooringEndpoint":
-        """A mooring ``anchor`` z is global (OrcaFlex ``Fixed``), so it must be finite.
-
-        Its level against the water surface and the seabed is checked by
-        ``ProjectInputSpec``, which knows ``WaterSurfaceZ`` and the seabed
-        (#3988). A height above the seabed is the riser convention instead.
-        """
-        if self.type == "anchor" and not all(math.isfinite(v) for v in self.position):
-            raise ValueError("Mooring anchor coordinates must be finite")
-        return self
-
 
 class MooringAttachment(BaseModel):
     """Clump weight or submerged buoy attached to a mooring line (#3975).
@@ -185,7 +185,7 @@ class MooringAttachment(BaseModel):
     """
 
     clump_type: str = Field(..., min_length=1, description="Clump type name")
-    arc_length: float = Field(..., ge=0, description="Arc length from anchor (m)")
+    arc_length: Measurement = Field(..., ge=0, description="Arc length from anchor (m)")
 
 
 class MooringLine(BaseModel):
@@ -204,12 +204,12 @@ class MooringLine(BaseModel):
     segments: list[MooringSegment] = Field(..., min_length=1, description="Segments (anchor to fairlead)")
     anchor: MooringEndpoint = Field(..., description="Anchor endpoint")
     fairlead: MooringEndpoint = Field(..., description="Fairlead endpoint")
-    line_end_position: list[float] | None = Field(
+    line_end_position: list[Measurement] | None = Field(
         default=None, min_length=3, max_length=3,
         description="Initial global XYZ (m) of free End B; required when pretension is set",
     )
-    pretension: float | None = Field(default=None, gt=0, description="Target pretension (kN)")
-    lay_azimuth: float | None = Field(default=None, ge=0, lt=360, description="Lay azimuth (deg)")
+    pretension: Measurement | None = Field(default=None, gt=0, description="Target pretension (kN)")
+    lay_azimuth: Measurement | None = Field(default=None, ge=0, lt=360, description="Lay azimuth (deg)")
     attachments: list[MooringAttachment] = Field(
         default_factory=list, description="Clump weights and buoys along the line"
     )

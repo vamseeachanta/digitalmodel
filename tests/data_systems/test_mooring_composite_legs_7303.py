@@ -8,8 +8,7 @@ Chain spot values are recomputed from the coefficients the catalogue
   (DNV-OS-E302, October 2008, Ch.2 Sec.2 Table C1, p. 22);
 - EA = 85.4 x 76^2 = 493,270.4 kN and mass = 0.0199 x 76^2 = 114.9424 kg/m
   (Orcina OrcaFlex help "Chain", studless, by construction).
-The router mass 0.0219 d^2 kg/m is the modular generator's own stud-link value
-(mooring_router.py CHAIN_DATABASE, #4363), not a catalogue value.
+The modular generator also assumes studless chain (#4363).
 Polyester 152 mm is not used: only seed sizes bridge; polyester 76 mm is
 MBL = 308e6 x 0.076^2 = 1,779.008 kN (MoorPy MoorProps_default.yaml).
 """
@@ -21,8 +20,11 @@ from pathlib import Path
 
 import pytest
 
+from digitalmodel.data_systems import mooring_chain_cases as chain
 from digitalmodel.data_systems import mooring_rope_cases as rope
 from digitalmodel.parametrics.case_spec import validate_case_spec
+from digitalmodel.solvers.orcaflex.modular_generator.routers.mooring_router import MooringRouter
+from digitalmodel.solvers.orcaflex.modular_generator.schema.mooring import MooringSegment
 
 CHAIN_DIRECTORY = Path(__file__).resolve().parents[2] / "data/mooring_chain"
 
@@ -46,9 +48,8 @@ def test_chain_segment_matches_the_cited_r4_studless_coefficients():
     assert props["breaking_load_kn"] == pytest.approx(6001.31, abs=0.01)
     assert props["axial_stiffness_kn"] == pytest.approx(493270.4)
     assert seg["mass_note"]["catalogue_kg_per_m"] == pytest.approx(114.9424)
-    assert seg["mass_note"]["router_kg_per_m"] == pytest.approx(0.0219 * 76**2)
-    assert seg["mass_note"]["router_minus_catalogue_pct"] == pytest.approx(
-        100 * (0.0219 / 0.0199 - 1))
+    assert seg["mass_note"]["router_kg_per_m"] == pytest.approx(0.0199 * 76**2)
+    assert seg["mass_note"]["router_minus_catalogue_pct"] == pytest.approx(0)
 
 
 def test_chain_without_a_cited_breaking_load_is_refused(tmp_path):
@@ -96,6 +97,50 @@ def test_composite_leg_bridges_to_the_modular_generator():
     assert segs[0].axial_stiffness == pytest.approx(493270.4)
     assert segs[1].breaking_load == pytest.approx(1779.008)
     assert len(spec.mooring.lines) == 3
+
+
+@pytest.mark.parametrize("diameter_mm", [74, 210])
+def test_catalogue_chain_boundaries_through_both_bridges(diameter_mm):
+    """Compare both bridges to Orcina's Chain and Mechanical properties tables."""
+    kinds = ["studless", "studlink"]
+    cases = chain.expand_cases(water_depths_m=[300], diameters_mm=[diameter_mm],
+                               grades=["R4"], constructions=kinds, line_length_m=[1500])
+    leg = [rope.chain_segment("R4", diameter_mm, "studless", length_m=150),
+           rope.rope_segment("polyester", 76, length_m=1200),
+           rope.chain_segment("R4", diameter_mm, "studlink", length_m=100)]
+    composite = rope.composite_spread_case(leg, water_depth_m=300, **LAYOUT)
+    validate_case_spec(composite)
+    spec = rope.to_orcaflex(composite)
+    for line in spec.mooring.lines:
+        assert [segment.construction for segment in line.segments] == ["studless", None, "studlink"]
+
+    router = MooringRouter()
+    routed = router.route(spec.mooring)["line_types"]
+    assert len(routed) == 3
+    d = diameter_mm / 1000
+    for case, kind, mass, od, ea in zip(cases, kinds, (19.9, 21.9), (1.80, 1.89),
+                                        (0.854e8, 1.01e8), strict=True):
+        assert case["materials"]["mass_in_air_kg_per_m"] == pytest.approx(1000 * mass * d**2)
+        single = chain.to_modular_segment(case)
+        assert single["construction"] == kind
+        exported = router._segment_to_linetype(MooringSegment(**single))
+        assert exported in routed
+        props = exported["properties"]
+        assert props["MassPerUnitLength"] == pytest.approx(mass * d**2)
+        assert props["OD"] == pytest.approx(od * d)
+        assert props["EA"] == pytest.approx(ea * d**2)
+        assert props["AllowableTension"] == pytest.approx(2.74e4 * d**2 * (44 - 80 * d))
+
+
+def test_chain_construction_spellings_agree():
+    data = dict(type="chain", diameter=0.1, length=150, grade="R4")
+    router = MooringRouter()
+    for kind in ("studless", "studlink"):
+        current = MooringSegment(**data, construction=kind)
+        legacy = MooringSegment(**data, chain_construction=kind)
+        assert router._segment_to_linetype(legacy) == router._segment_to_linetype(current)
+    with pytest.raises(ValueError, match="disagree"):
+        MooringSegment(**data, construction="studless", chain_construction="studlink")
 
 
 def test_leg_shorter_than_the_anchor_to_fairlead_distance_is_refused():

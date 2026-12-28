@@ -1,9 +1,12 @@
 LineTypes:
 - Name: chain_76mm_R4
   Category: General
-  OD: 0.152
+  OD: 0.1368
+  OuterContactDiameter: 0.152
+  NormalDragLiftDiameter: 0.076
+  AxialDragLiftDiameter: 0.02419155134996809
   ID: 0
-  MassPerUnitLength: 0.1264944
+  MassPerUnitLength: 0.1149424
   EA: 493270.39999999997
   EI:
   - 0
@@ -13,16 +16,16 @@ LineTypes:
   Cd:
   - 2.4
   - ~
-  - 0.008
+  - 1.15
   Ca:
   - 1.0
   - ~
-  - 0
+  - 0.5
   Cm:
   - ~
   - ~
   - ~
-  CompressionIsLimited: 'No'
+  CompressionIsLimited: 'Yes'
   AllowableTension: 6001.310208000001
   SeabedLateralFrictionCoefficient: 1.0
   SeabedAxialFrictionCoefficient: ~
@@ -33,11 +36,11 @@ VesselTypes:
 Vessels:
 - Name: FPSO
   Connection: Free
+  VesselType: FPSO Type
   InitialHeading: 0
   PrimaryMotion: None
   SuperimposedMotion: None
   IncludedInStatics: None
-  VesselType: FPSO Type
   InitialPosition:
   - 0.0
   - 0.0
@@ -46,8 +49,8 @@ Lines:
 - Name: Leg1
   EndAConnection: Fixed
   EndBConnection: Free
-  EndAX: 848.0
-  EndAY: 212.0
+  EndAX: 851.379
+  EndAY: 212.845
   EndAZ: -200.0
   EndBX: 40.0
   EndBY: 10.0
@@ -61,8 +64,8 @@ Lines:
 - Name: Leg2
   EndAConnection: Fixed
   EndBConnection: Free
-  EndAX: -848.0
-  EndAY: 212.0
+  EndAX: -851.379
+  EndAY: 212.845
   EndAZ: -200.0
   EndBX: -40.0
   EndBY: 10.0
@@ -76,8 +79,8 @@ Lines:
 - Name: Leg3
   EndAConnection: Fixed
   EndBConnection: Free
-  EndAX: -848.0
-  EndAY: -212.0
+  EndAX: -851.379
+  EndAY: -212.845
   EndAZ: -200.0
   EndBX: -40.0
   EndBY: -10.0
@@ -91,8 +94,8 @@ Lines:
 - Name: Leg4
   EndAConnection: Fixed
   EndBConnection: Free
-  EndAX: 848.0
-  EndAY: -212.0
+  EndAX: 851.379
+  EndAY: -212.845
   EndAZ: -200.0
   EndBX: 40.0
   EndBY: -10.0
@@ -108,9 +111,9 @@ Winches:
   WinchType: Simple
   Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo:
   - - FPSO
-    - 34.2
-    - 8.55
-    - -1.985
+    - 33.9094
+    - 8.47735
+    - -2.2163
   - - Leg1
     - 0
     - 0
@@ -128,9 +131,9 @@ Winches:
   WinchType: Simple
   Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo:
   - - FPSO
-    - -34.2
-    - 8.55
-    - -1.985
+    - -33.9094
+    - 8.47735
+    - -2.2163
   - - Leg2
     - 0
     - 0
@@ -148,9 +151,9 @@ Winches:
   WinchType: Simple
   Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo:
   - - FPSO
-    - -34.2
-    - -8.55
-    - -1.985
+    - -33.9094
+    - -8.47735
+    - -2.2163
   - - Leg3
     - 0
     - 0
@@ -168,9 +171,9 @@ Winches:
   WinchType: Simple
   Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo:
   - - FPSO
-    - 34.2
-    - -8.55
-    - -1.985
+    - 33.9094
+    - -8.47735
+    - -2.2163
   - - Leg4
     - 0
     - 0

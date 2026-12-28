@@ -35,7 +35,7 @@ class TestRollerStation:
         assert station.position == [5.0, 0.0, -2.0]
         assert station.support_count == 4
         assert station.v_angle is None
-        assert station.diameter == 0.5
+        assert station.diameter is None  # omitted; 0.5 m or the named geometry at build
         assert station.friction_coefficient == 0.1
 
     def test_position_must_have_3_components(self):

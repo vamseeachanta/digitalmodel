@@ -24,8 +24,10 @@ environment, soil, load case). ``to_modular_segment`` writes one case as a
 ``MooringSegment`` mapping of the OrcaFlex modular generator, with the
 breaking load and stiffness given explicitly; it refuses a case whose breaking
 load is not established, because the router would otherwise use its own
-uncited coefficient, and a grade the segment schema does not list (ORQ).
-Construction selects the studless or stud link mass in the router.
+uncited coefficient, and a grade the segment schema does not list (ORQ). Mass
+is not passed: the segment schema refuses ``mass_per_length`` for chain. The
+case's construction is passed, so the router applies the Orcina studless or
+studlink mass, 0.0199 or 0.0219 d^2 kg/m, with its displacement and drag.
 
 Not covered here (see #7303): wire rope, polyester and other fibre ropes,
 connectors, spread, turret and CALM layouts.
@@ -180,7 +182,9 @@ def to_modular_segment(case: dict[str, Any], segment_length_m: float = 5.0) -> d
     """Write one case as a modular-generator ``MooringSegment`` mapping.
 
     Args:
-        case: One case from ``expand_cases``.
+        case: One case from ``expand_cases`` with matching 74–210 mm diameters,
+            a supported segment grade, studless or studlink construction,
+            and positive finite line length, breaking load and stiffness.
         segment_length_m: Target FE segment length (m), finite and positive;
             ``MooringSegment`` caps it at 50 m.
     """
@@ -192,14 +196,17 @@ def to_modular_segment(case: dict[str, Any], segment_length_m: float = 5.0) -> d
         raise ValueError(f"grade {materials['grade']!r} is not one of the MooringSegment "
                          f"grades {SEGMENT_GRADES}")
     diameter = _diameter(case["geometry"]["nominal_diameter_mm"])
+    construction = materials["construction"]
+    if construction not in CONSTRUCTIONS:
+        raise ValueError(f"construction must be one of {CONSTRUCTIONS}, got {construction!r}")
     if diameter != _diameter(materials["nominal_diameter_mm"]):
         raise ValueError("chain diameter differs from the material property diameter")
     return {
         "type": "chain",
-        "chain_construction": materials["construction"],
         "diameter": diameter / 1000.0,
         "length": validate.positive("line_length_m", case["geometry"]["line_length_m"]),
         "grade": materials["grade"],
+        "construction": construction,
         "breaking_load": validate.positive("breaking_load_kn", materials["breaking_load_kn"]),
         "axial_stiffness": validate.positive("axial_stiffness_kn",
                                              materials["axial_stiffness_kn"]),

@@ -1,9 +1,12 @@
 LineTypes:
 - Name: chain_84mm_R3
   Category: General
-  OD: 0.168
+  OD: 0.1512
+  OuterContactDiameter: 0.168
+  NormalDragLiftDiameter: 0.084
+  AxialDragLiftDiameter: 0.02673803043943842
   ID: 0
-  MassPerUnitLength: 0.1545264
+  MassPerUnitLength: 0.1404144
   EA: 602582.3999999999
   EI:
   - 0
@@ -13,25 +16,29 @@ LineTypes:
   Cd:
   - 2.4
   - ~
-  - 0.008
+  - 1.15
   Ca:
   - 1.0
   - ~
-  - 0
+  - 0.5
   Cm:
   - ~
   - ~
   - ~
-  CompressionIsLimited: 'No'
+  CompressionIsLimited: 'Yes'
   AllowableTension: 5865.963264000001
   SeabedLateralFrictionCoefficient: 1.0
   SeabedAxialFrictionCoefficient: ~
   RayleighDampingCoefficients: (no damping)
 - Name: wire_76mm
   Category: General
-  OD: 0.076
+  OD: 0.06398446481177382
+  OuterContactDiameter: 0.076
+  NormalDragLiftDiameter: 0.076
+  AxialDragLiftDiameter: 0.076
+  StressOD: 0.076
   ID: 0
-  MassPerUnitLength: 0.196384
+  MassPerUnitLength: 0.02524112
   EA: 450528.0
   EI:
   - 0
@@ -50,16 +57,20 @@ LineTypes:
   - ~
   - ~
   - ~
-  CompressionIsLimited: 'No'
+  CompressionIsLimited: 'Yes'
   AllowableTension: 5000.0
   SeabedLateralFrictionCoefficient: 0.5
   SeabedAxialFrictionCoefficient: ~
   RayleighDampingCoefficients: (no damping)
 - Name: polyester_140mm
   Category: General
-  OD: 0.14
+  OD: 0.10018207976967541
   ID: 0
-  MassPerUnitLength: 0.1568
+  OuterContactDiameter: 0.14
+  NormalDragLiftDiameter: 0.14
+  AxialDragLiftDiameter: 0.14
+  StressOD: 0.14
+  MassPerUnitLength: 0.010877999999999999
   EA: 137200.00000000003
   EI:
   - 0
@@ -78,7 +89,7 @@ LineTypes:
   - ~
   - ~
   - ~
-  CompressionIsLimited: 'No'
+  CompressionIsLimited: 'Yes'
   AllowableTension: 7200.0
   SeabedLateralFrictionCoefficient: 0.3
   SeabedAxialFrictionCoefficient: ~
