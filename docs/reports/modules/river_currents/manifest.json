@@ -2,12 +2,12 @@
   "artifacts": {
     "README.md": "856ab0b549904619f942fc39e9b0b0e32999ad4e542f04d8db317995c7831ef2",
     "changes.json": "eaad98bbafea482d36ff6483622ba9e9363e8c681f6d058eab4e99295ba6be0c",
-    "index.html": "82030f3c7cf244b31e99fed54592f30f1cbb083490ab429290e7822a0647e367",
+    "index.html": "84567c6ec6356b78ed7adc935a84246c080fa7c33dcce04c812ed8b6de472e09",
     "results.json": "e1d05a219e04fee6044b304352d9e943bf5761c0aebd1f2e52c285fd4e19f379"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_river_currents_module_report.py",
-  "generator_sha256": "21cc5c48d31a1554ae1e30f78cec2a189d357abd4f0da1ffa5f7380b6f4800aa",
+  "generator_sha256": "74a6aabc07d46694babdb069d04948f481bf6822d08d856371249d93cef0df93",
   "reviewed_source_revision": "0c3b4e260b81da34943354fb26a68660d576d862",
   "schema_version": 1,
   "sources": {
@@ -21,7 +21,7 @@
     "src/digitalmodel/hydrodynamics/river_currents/examples.py": "2a841d859806fa7705a605d3f234327903da8bd82b02f23d2e84dd3558cf5786",
     "src/digitalmodel/hydrodynamics/river_currents/extremes.py": "852f8fbfca7dfa9bd79d01cc396411bee7c6e744602711c81a39fad2c079fd81",
     "src/digitalmodel/hydrodynamics/river_currents/profiles.py": "ce1a685db5098606acaeea3c320180d1482ecf53f0ba4dc3270ed075f8474b4b",
-    "src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py": "11544b27b5b3618a489c3053af0be69e116d9c7a95bec4fd010876808ab5de88",
+    "src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py": "80c1a7b7186e248ef2fe69aef69b59e681bcb69724a69ce2407c47bb603cb28a",
     "tests/hydrodynamics/river_currents/test_profiles.py": "825b7ad172bf914335531a8ccb652c2ce127f083538a6c90a39919bf31f2b3ca",
     "tests/hydrodynamics/river_currents/test_review_fixes_3328.py": "bccda994d26b12a8dcf93c1850e9f37ff8d36d9912a7848d5abaac1cf6a46312",
     "tests/reporting/test_river_currents_module_report.py": "904e62a9a346c1f0dacedcbdfca848738d0beb64aa32019f7bf35d572e80243f"

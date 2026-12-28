@@ -74,10 +74,11 @@ def current_load(vessel: VesselProperties, profile: Callable[[float], float],
     compared and a ``UserWarning`` says so: a profile built for a deeper section
     understates the load. A profile that does not vary with depth can pass
     ``profile_depth=water_depth``. Double the requested grid to at least
-    1000 slices before accepting a load. Each doubling preserves the original
-    slice boundaries. Successive mean signed velocity squares must agree
-    within 1e-7 relative or 1e-12 m²/s² absolute. Refuse the load if the
-    next refinement would exceed 131072 slices without convergence.
+    1000 slices. Compare the midpoint with the average just inside both
+    ends of each slice. The mean absolute discrepancy must be at most
+    1e-7 of the absolute signed mean or 1e-12 m²/s². Refuse unresolved
+    profiles if another doubling would exceed 131072 slices. A feature
+    entirely between sample points can still be missed.
     """
     if not isinstance(vessel, VesselProperties):
         raise TypeError("vessel must be a VesselProperties instance")
@@ -124,24 +125,32 @@ def current_load(vessel: VesselProperties, profile: Callable[[float], float],
         unit['Fy_sway_N'] = 0
         unit['Mz_yaw_Nm'] = 0
 
-    def signed_square(i: int, count: int) -> float:
-        height = water_depth - vessel.draft + vessel.draft * (i + 0.5) / count
+    def signed_square(height: float) -> float:
         speed = validate.finite("profile velocity", profile(height)) - vessel_speed
         return validate.finite("signed velocity square", speed * abs(speed))
 
-    def midpoint(count: int) -> float:
-        return math.fsum(signed_square(i, count) for i in range(count)) / count
-
-    # Split each slice in place so a measured layer boundary stays on the grid.
     count = int(n_slices)
     while count < _DEFAULT_SLICES:
         count *= 2
-    previous = midpoint(count // 2)
     while count <= _MAX_SLICES:
-        mean = midpoint(count)
-        if math.isclose(previous, mean, rel_tol=1e-7, abs_tol=1e-12):
+        # A jump can round to the same fraction on two grids. Check each
+        # slice separately so opposing errors cannot cancel. Sample inward
+        # so a jump exactly on a shared edge belongs to neither interior.
+        left = water_depth - vessel.draft
+        midpoints = []
+        discrepancy = 0.0
+        for i in range(count):
+            right = water_depth - vessel.draft + vessel.draft * (i + 1) / count
+            middle = signed_square((left + right) / 2)
+            midpoints.append(middle)
+            lower = signed_square(math.nextafter(left, right))
+            upper = signed_square(math.nextafter(right, left))
+            discrepancy += abs(middle - (lower + upper) / 2)
+            left = right
+        mean = math.fsum(midpoints) / count
+        if discrepancy / count <= max(1e-7 * abs(mean), 1e-12):
             break
-        previous, count = mean, 2 * count
+        count *= 2
     else:
         raise ValueError("current profile midpoint integration did not converge")
     pressure_ratio = mean * factor

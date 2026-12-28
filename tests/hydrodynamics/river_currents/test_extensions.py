@@ -328,6 +328,25 @@ def test_layer_boundary_survives_midpoint_refinement():
     assert not result["go"]
 
 
+@pytest.mark.parametrize("draft,depth,boundary,count,available", [
+    (5.9, 7.9, 4.9, np.int32(125), 15_000),
+    (6.1, 8.1, 5.0, 64, 15_750),
+])
+def test_unresolved_current_layer_cannot_clear_tow(draft, depth, boundary, count, available):
+    from digitalmodel.hydrodynamics.models import VesselProperties
+    from digitalmodel.hydrodynamics.river_currents.vessel_forces import current_load
+
+    vessel = VesselProperties("generic", 130, 24, draft, 14_000)
+    # Relative speeds are -1 and +1. The upper layer is 0.1 m thicker,
+    # so the signed square integrated over the draft is 0.1 m³/s².
+    pull = 0.5 * 1000 * 24 * 0.55 * 0.1 * (depth / 2) ** 2 * 1.2 / 0.8
+    assert pull > available
+    # Doubling these grids never puts the jump on a slice boundary.
+    with pytest.raises(ValueError, match="did not converge"):
+        current_load(vessel, lambda z: 1 if z < boundary else 3, depth,
+                     vessel_speed=2, profile_depth=depth, n_slices=count)
+
+
 def test_render_without_yaw_capacity():
     from digitalmodel.hydrodynamics.river_currents.examples import compute, render
 
