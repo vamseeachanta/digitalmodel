@@ -1,0 +1,1 @@
+- Power module report revision R: protocols/iec61850_goose SCL structure and binding cases by hand (H23); validate_binding lists each subscriber input the dataset does not carry (F24; such an input passed); F23 open, retransmission times are not checked (part of #7106). No published value changes. results.json gains the `goose` block.
