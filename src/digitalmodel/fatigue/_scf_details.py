@@ -46,6 +46,11 @@ _CRUCIFORM_ASSUMPTION = (
     "and deducts the 0.3 t misalignment in the S-N data; the 2021 Table D-3 cited "
     "is not held; scf_cruciform_joint_c203 implements Eq. (3.1.3)"
 )
+_CRUCIFORM_C203_TRANSVERSE_ASSUMPTION = (
+    "cruciform plates 3 and 4: SCF referred to the plate's own nominal stress "
+    "(local basis) is assumed; Xing Sec. 3.4.2 refers plates 3 and 4 to the nominal "
+    "stress of loaded plate 1 (numerator t_1 t_i); 1 + (SCF - 1) t_1/t_i converts"
+)
 _FILLET_TOE_ASSUMPTION = (
     "fillet weld toe SCF 1 + 0.27 theta^0.37 (t/r)^0.25: source not established; "
     "IIW-2259-15 (2016) Eq. (3.3-1) cited is not held"
@@ -157,9 +162,21 @@ def scf_cruciform_joint_c203(
 ) -> float:
     """SCF at plate ``plate`` of a cruciform joint, DNV-RP-C203 Eq. (3.1.3).
 
-    On the local nominal stress basis, the moment share is proportional
-    to t_i^3/l_i and the bending amplification adds 6 times that share
-    times effective eccentricity divided by t_i (Xing, §3.4.2, Eq. 3.40).
+    The moment share of plate i is proportional to t_i^3/l_i and the bending
+    amplification adds 6 times that share times effective eccentricity
+    divided by t_i::
+
+        SCF_i = 1 + 6 t_i^2 (delta - delta_0) / (l_i (t1^3/l1 + t2^3/l2 + t3^3/l3 + t4^3/l4))
+
+    Every result is referred to the nominal stress in plate i itself (local
+    basis). For plates 1 and 2 this is Xing, §3.4.2, Eq. 3.40 (as read by
+    the second reader; the thesis PDF could not be opened by this worker).
+    For plates 3 and 4 the local basis is **assumed**: Xing extends the
+    formula to plates 3 and 4 with numerator t_1 t_i on the nominal stress of
+    loaded plate 1, which for the docstring example gives 1.2118 against
+    1.1059 here. Results for plates 3 and 4 are therefore returned as
+    :class:`AssumedSCF` naming that basis; multiply by t_1/t_i to refer them
+    to plate 1 (1 + (SCF_i - 1) t_1/t_i).
 
     ``delta`` is the total eccentricity (maximum misalignment plus any
     eccentricity from a thickness change). ``delta_0`` is the misalignment
@@ -178,8 +195,12 @@ def scf_cruciform_joint_c203(
     """
     if len(thicknesses) != 4 or len(lengths) != 4:
         raise ValueError("thicknesses and lengths need four values each (plates 1 to 4)")
-    if isinstance(plate, bool) or not isinstance(plate, Integral) or not 1 <= plate <= 4:
-        raise ValueError(f"plate must be 1, 2, 3 or 4, got {plate}")
+    try:
+        _v.in_range("plate", plate, 1, 4)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"plate must be 1, 2, 3 or 4, got {plate!r}") from exc
+    if not isinstance(plate, Integral):
+        raise ValueError(f"plate must be 1, 2, 3 or 4, got {plate!r}")
     plate = int(plate)
     delta = _dimension("delta", delta, _v.non_negative)
     delta_0 = _dimension("delta_0", delta_0, _v.non_negative)
@@ -190,7 +211,9 @@ def scf_cruciform_joint_c203(
     stiffness = sum(t ** 3 / length for t, length in zip(thicknesses, lengths))
     t_i, l_i = thicknesses[plate - 1], lengths[plate - 1]
     scf = 1.0 + 6.0 * t_i**2 * max(delta - delta_0, 0.0) / (l_i * stiffness)
-    return round(scf, 4)
+    if plate in (1, 2):
+        return round(scf, 4)
+    return AssumedSCF(round(scf, 4), (_CRUCIFORM_C203_TRANSVERSE_ASSUMPTION,))
 
 
 def scf_fillet_weld_toe(
