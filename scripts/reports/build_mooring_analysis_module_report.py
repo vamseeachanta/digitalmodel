@@ -15,7 +15,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/mooring_analysis"
-REVIEWED_REVISION = "ae8ad2054fa38b4211fb9f009ca659abe693117a"
+REVIEWED_REVISION = "e8eca8ae70d94fd157fe63925f299274a496ef51"
 CHANGES = [{
     "revision": "A", "date": "2026-12-18",
     "change": (
@@ -54,6 +54,12 @@ CHANGES = [{
         "than as a YAML anchor and alias (assetutilities#250). The worked example "
         "does not use the writer; no tension, factor or pass result changed."
     ),
+}, {
+    "revision": "F", "date": "2026-12-27",
+    "change": (
+        "The catenary result adds a sourced caution about wind loading. "
+        "The calculated values and strength checks are unchanged."
+    ),
 }]
 REVIEWED_FILES = ("catenary.py", "designer.py", "models.py", "cli.py")
 INVENTORIED_ONLY = (
@@ -64,6 +70,7 @@ SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py",) + REVIEWED_FILES + INVENTORIED_ONLY
 ] + [
     f"{PACKAGE}/README.md",
+    "src/digitalmodel/common/safety_cautions.py",
     "scripts/reports/build_mooring_analysis_module_report.py",
     "tests/reporting/test_mooring_analysis_module_report.py",
     "tests/subsea/mooring_analysis/test_cli_catalog_isolation.py",

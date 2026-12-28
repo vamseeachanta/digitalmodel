@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/tug"
-REVIEWED_REVISION = "eee3303b5df22070a0ffaf14a3811e2c7f11628f"
+REVIEWED_REVISION = "e8eca8ae70d94fd157fe63925f299274a496ef51"
 MODULES = ("__init__", "_inputs", "constants", "bollard_pull", "towline", "fendering")
 SPEC = kit.ReportSpec(
     slug="tug",
@@ -25,7 +25,7 @@ SPEC = kit.ReportSpec(
     reviewed_revision=REVIEWED_REVISION,
     builder="scripts/reports/build_tug_module_report.py",
     report_test="tests/reporting/test_tug_module_report.py",
-    sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
+    sources=[f"{PACKAGE}/{name}.py" for name in MODULES] + ["src/digitalmodel/common/safety_cautions.py"],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7113: public API inventory of the bollard pull, "
               "towline and fendering core, a synthetic worked example checked against hand "
@@ -45,7 +45,10 @@ SPEC = kit.ReportSpec(
              {"revision": "E", "date": "2026-12-27", "change":
               "Rebinds the reviewed source revision to main commit eee3303b (the squash merge "
               "of #8831), which holds the bound source bytes. The earlier revision b36466aa is "
-              "not a commit of main (#8950). No reported value changes."}],
+              "not a commit of main (#8950). No reported value changes."},
+             {"revision": "F", "date": "2026-12-27", "change":
+              "The towline result adds a sourced caution about securing shackle pins. "
+              "The worked loads and strength checks are unchanged."}],
     readme_intro=("inventories the bollard pull, towline and fendering API of\n"
                   "`src/digitalmodel/tug`, works one synthetic example against independent\n"
                   "hand calculations and records fix F1 and open findings F2 and F3. All\n"

@@ -23,5 +23,10 @@
     "change": "Rebinds the reviewed source revision to main commit eee3303b (the squash merge of #8831), which holds the bound source bytes. The earlier revision b36466aa is not a commit of main (#8950). No reported value changes.",
     "date": "2026-12-27",
     "revision": "E"
+  },
+  {
+    "change": "The towline result adds a sourced caution about securing shackle pins. The worked loads and strength checks are unchanged.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]

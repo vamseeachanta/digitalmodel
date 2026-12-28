@@ -23,5 +23,10 @@
     "change": "The inventoried OrcaFlex writer (orcaflex_generator.py) dumps with the no-alias OrcaFlexDumper, so an object used twice is written in full rather than as a YAML anchor and alias (assetutilities#250). The worked example does not use the writer; no tension, factor or pass result changed.",
     "date": "2026-12-21",
     "revision": "E"
+  },
+  {
+    "change": "The catenary result adds a sourced caution about wind loading. The calculated values and strength checks are unchanged.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]
