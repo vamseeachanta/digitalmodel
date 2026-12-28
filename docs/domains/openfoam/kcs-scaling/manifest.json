@@ -18,7 +18,7 @@
   "grid_convergence_index": null,
   "rudder_increment": null,
   "bilge_keel_increment": null,
-  "untested": "No three settled grids, no appendage increments. Independent tank readback unconfirmed.",
+  "untested": "No three settled grids, no appendage increments. Raw tank time series not checked.",
   "runs": [
     {
       "case": "kcs_1x",

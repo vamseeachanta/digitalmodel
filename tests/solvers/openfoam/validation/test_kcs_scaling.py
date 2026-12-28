@@ -1,8 +1,21 @@
 """KCS fixed-bare reference, row A of kcs_resistance_efd.yaml."""
 
+from datetime import datetime, timedelta
+
+import numpy as np
 import pytest
 
 from digitalmodel.solvers.openfoam.validation import kcs_scaling as study
+
+
+def test_resistance_reference_is_the_integral_variables_table():
+    rows = study.ship.load_fixture()["reference_rows"]
+    row = next(r for r in rows if r["id"] == study.ship.REFERENT_ROW_ID)
+    table = row["reference_table"]
+    assert "unnumbered integral variables" in table["page"].lower()
+    assert "1.1-1" not in table["page"]
+    assert table["url"].endswith("/Detail/KCS/kcs_integral_variables_table.htm")
+    assert study.ship.load_referent().ct == 3.56e-3
 
 
 def test_scale():
@@ -44,11 +57,11 @@ def test_residual_window():
         study.residual_peaks(history.replace("0.02", "nan"))
 
 
-def test_unsettled_trace_is_not_a_pass():
-    # A quiet window cannot compensate for missing pressure cycles.
-    row = dict(
+@pytest.fixture
+def passing_row():
+    return dict(
         mesh_ok=True,
-        settling="not settled",
+        settling="settled",
         drift_pct=0.2,
         scatter_pct=1.0,
         p_rgh_peak=1e-4,
@@ -59,16 +72,95 @@ def test_unsettled_trace_is_not_a_pass():
         tank_ok=True,
         pressure_ok=True,
     )
+
+
+def test_unsettled_trace_is_not_a_pass(passing_row):
+    # A quiet window cannot compensate for missing pressure cycles.
+    row = dict(passing_row, settling="not settled")
     assert study.failures(row) == ["cycle settling"]
     row.update(settling="settled", k_peak=0.000100001)
     assert study.failures(row) == ["k"]
     row.update(k_peak=0.0001)
     assert study.failures(row) == []
+    with pytest.raises(ValueError, match="settling"):
+        study.failures(dict(row, settling="unknown"))
+
+
+@pytest.mark.parametrize(
+    ("key", "failure"),
+    [
+        ("mesh_ok", "checkMesh"),
+        ("cv_ok", "ITTC"),
+        ("tank_ok", "tank"),
+        ("pressure_ok", "pressure"),
+    ],
+)
+def test_checks_require_boolean_results(passing_row, key, failure):
+    assert study.failures({**passing_row, key: False}) == [failure]
+    for value in (float("nan"), None, 1, np.int32(1), np.bool_(True), "False"):
+        with pytest.raises(ValueError, match=key):
+            study.failures({**passing_row, key: value})
+
+
+def test_only_double_length_can_omit_tank_checks(passing_row):
+    row = dict(passing_row, tank_ok=False, pressure_ok=False)
+    assert study.failures(row) == ["tank", "pressure"]
+    for length in (None, float("nan"), 7.28, np.int32(1)):
+        with pytest.raises((TypeError, ValueError), match="lpp_m"):
+            study.failures(dict(row, lpp_m=length))
+    row = dict(passing_row, lpp_m=14.5572, tank_ok=None, pressure_ok=None)
+    assert study.failures(row) == []
+    assert study.failures({k: v for k, v in row.items() if v is not None}) == []
+    with pytest.raises(ValueError, match="cv_ok"):
+        study.failures(dict(row, cv_ok=float("nan")))
+
+
+def test_missing_screen_columns_are_rejected(passing_row):
+    for key in passing_row:
+        with pytest.raises((TypeError, ValueError), match=key):
+            study.failures({k: v for k, v in passing_row.items() if k != key})
+
+
+@pytest.mark.parametrize(
+    "key", ["drift_pct", "scatter_pct", "p_rgh_peak", "k_peak", "omega_peak"]
+)
+def test_metrics_require_non_negative_real_values(passing_row, key):
+    assert study.failures({**passing_row, key: np.int32(0)}) == []
+    with pytest.raises(ValueError, match=key):
+        study.failures({**passing_row, key: -1})
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        False,
+        np.bool_(False),
+        np.ma.masked,
+        np.ma.array(0, mask=True),
+        float("nan"),
+        float("inf"),
+        None,
+        timedelta(0),
+        np.timedelta64(0, "s"),
+        datetime(2000, 1, 1),
+        np.datetime64("NaT"),
+        0j,
+        "0",
+        "bad",
+    ],
+)
+def test_invalid_values_are_rejected_in_every_field(passing_row, value):
+    with pytest.raises((TypeError, ValueError), match="row"):
+        study.failures(value)
+    for key in passing_row:
+        if value is False and isinstance(passing_row[key], bool):
+            continue
+        with pytest.raises((TypeError, ValueError), match=key):
+            study.failures({**passing_row, key: value})
 
 
 def test_structured_cutout():
     # Recreate the graded block before deformation, without an OpenFOAM install.
-    import numpy as np
     from digitalmodel.solvers.openfoam.validation import kcs_block_mesh as block
 
     def axis(origin, *segments):
@@ -106,9 +198,11 @@ def test_structured_cutout():
     assert volume == pytest.approx(1.649, rel=0.05)
 
 
-def test_published_traces():
+def test_published_traces(tmp_path, monkeypatch):
     import csv
     import json
+
+    from scripts.reusable import kcs_scaling as runner
 
     folder = study.ROOT / "docs/domains/openfoam/kcs-scaling"
     manifest = json.loads((folder / "manifest.json").read_text())
@@ -131,6 +225,27 @@ def test_published_traces():
             assert row["ct"] == pytest.approx(row["cp"] + row["cv"])
             assert row["status"] == "FAIL" and row["time_to_gate_s"] is None
             assert row["failures"] == ", ".join(study.failures(row))
+
+    # Replay the reduction from the retained evidence without native archives.
+    archived = {
+        row["case"]: (row, run)
+        for row, run in zip(rows, manifest["runs"], strict=True)
+    }
+    monkeypatch.setattr(runner, "read_run", lambda root, config: archived[config.name])
+    assert not runner.reduce_cases(tmp_path, tmp_path)
+    rebuilt = json.loads((tmp_path / "manifest.json").read_text())
+    assert "tank readback unconfirmed" not in rebuilt["untested"]
+    assert rebuilt == manifest
+
+
+@pytest.mark.parametrize("key", ["root", "out"])
+def test_reduction_requires_directory_paths(tmp_path, key):
+    from scripts.reusable import kcs_scaling as runner
+
+    paths = {"root": tmp_path, "out": tmp_path}
+    for value in (None, False, "bad", np.timedelta64(0, "s"), float("nan")):
+        with pytest.raises(TypeError, match=key):
+            runner.reduce_cases(**{**paths, key: value})
 
 
 def test_generated_block_case(tmp_path):

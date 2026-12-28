@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.naval_architecture import kcs_geometry as geometry
 from digitalmodel.solvers.openfoam.validation import ship_resistance as ship
 
@@ -191,16 +192,40 @@ def residual_peaks(text: str) -> dict:
 
 
 def failures(row: dict) -> list[str]:
-    """Every limit applies independently, before rounding."""
+    """List failed criteria for a complete L or 2L result dictionary.
+
+    Length must equal the model length or twice it in metres. Drift, scatter
+    and peak residuals are finite non-negative real scalars. Settling is
+    "settled" or "not settled". Check results are Python booleans. Only at
+    2L may the inapplicable tank and pressure checks be absent or null.
+    """
+    if not isinstance(row, dict):
+        raise TypeError("row must be a result dictionary")
+    length = positive("lpp_m", row.get("lpp_m"))
+    if length not in (geometry.KCS_MODEL_LPP, 2 * geometry.KCS_MODEL_LPP):
+        raise ValueError("lpp_m must equal the KCS model length or twice that length")
+    matched = length == geometry.KCS_MODEL_LPP
+    for key in ("mesh_ok", "cv_ok", "tank_ok", "pressure_ok"):
+        value = row.get(key)
+        if not matched and key in ("tank_ok", "pressure_ok") and value is None:
+            continue
+        if not isinstance(value, bool):
+            raise ValueError(f"{key} must be a boolean")
+
+    settling = row.get("settling")
+    if not isinstance(settling, str) or settling not in ("settled", "not settled"):
+        raise ValueError("settling must be 'settled' or 'not settled'")
     checks = {
         "checkMesh": row["mesh_ok"],
-        "cycle settling": row["settling"] == "settled",
-        "drift": row["drift_pct"] <= 0.2,
-        "scatter": row["scatter_pct"] <= 1,
-        **{key: row[key + "_peak"] <= 1e-4 for key in ("p_rgh", "k", "omega")},
-        "ITTC": row["cv_ok"],
+        "cycle settling": settling == "settled",
+        "drift": non_negative("drift_pct", row.get("drift_pct")) <= 0.2,
+        "scatter": non_negative("scatter_pct", row.get("scatter_pct")) <= 1,
     }
-    if row["lpp_m"] == geometry.KCS_MODEL_LPP:
+    for field in ("p_rgh", "k", "omega"):
+        key = field + "_peak"
+        checks[field] = non_negative(key, row.get(key)) <= 1e-4
+    checks["ITTC"] = row["cv_ok"]
+    if matched:
         checks.update(tank=row["tank_ok"], pressure=row["pressure_ok"])
     return [name for name, passed in checks.items() if not passed]
 

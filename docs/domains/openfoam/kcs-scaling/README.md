@@ -39,15 +39,22 @@ isolate the effect of topology. Keep the free tools while resolving those differ
 The predeclared screen required checkMesh success, [force settling](../force_convergence.md),
 drift ≤0.2% of the preceding mean, final population SD ≤1% of the mean and peak
 initial p_rgh, k and ω residuals ≤1e−4 over the last 100 iterations.
+The screen accepts only L and 2L. It requires Boolean check results, a settling
+verdict and finite, non-negative drift, scatter and residuals. Only 2L may omit
+the tank and pressure checks because it has no matching experiment.
+
 All three pressure histories failed. Block k also reached 4.289e−4. At 2,000
 local time steps every record was shorter than four estimated pressure cycles.
 A fit covariance warning precludes relying on an extrapolated mean.
 
 The two L cases also missed the repository's total ±3% and pressure −15% to
 +6% limits. The fixed, bare [row A](../../../../tests/fixtures/test_vectors/marine/kcs_resistance_efd.yaml)
-gives Ct 0.00356. Independent workshop archive verification and reuse terms
-remain unconfirmed. Full resistance is −2 times half-domain x force.
-Divide by ½ρU²S with S = 9.4379 m² at L and four times that at 2L.
+uses Ct 0.00356 from the [Gothenburg 2000 table](https://www.nmri.go.jp/study/research_organization/fluid_performance/cfd/cfdws05/Detail/KCS/kcs_integral_variables_table.htm)
+linked in the unnumbered **Integral variables** row of [Tokyo 2005 Case 1.1](https://www.nmri.go.jp/study/research_organization/fluid_performance/cfd/cfdws05/Detail/a1-1/index.html).
+[NMRI §4.2.1](https://www.nmri.go.jp/service/repository_data/PNM21070202-00.pdf#page=7) confirms the measured value.
+Reuse terms remain unconfirmed. Full resistance is −2 times half-domain x force.
+Divide by ½ρU²S with [bare-hull area](https://t2015.nmri.go.jp/kcs_gc.html)
+S = 9.4379 m² at L and four times that at 2L.
 The [ITTC-1957 line](https://www.ittc.info/media/11780/75-02-02-01.pdf#page=10)
 uses Cf = 0.075 / (log₁₀ Re − 2)². Ct − Cf is the residuary coefficient,
 distinct from the integrated pressure coefficient.
@@ -56,7 +63,7 @@ The failed coarse gate in [#3153](https://github.com/vamseeachanta/digitalmodel/
 stops medium and fine solves. **GCI is not evaluated.** Changing length or mesher
 cannot supply a systematic grid triplet. Rudder and subsequent bilge-keel increments
 were not run. No matched published increment was found for either feature.
-Tokyo 2015 Case 2.1 also changes motion constraints and Re.
+[Tokyo 2015 Case 2.1](https://t2015.nmri.go.jp/Instructions_KCS/Case_2.1/Case_2-1.html) also changes motion constraints and Re.
 [SIMMAN Table 2](https://simman2020.kr/contents/Ship_data_summary.php) lists no KCS bilge keels.
 
 ## Reproduction

@@ -182,7 +182,11 @@ def read_run(root: Path, config) -> tuple[dict, dict]:
     return run, evidence
 
 
-def reduce_cases(root: Path, out: Path):
+def reduce_cases(root: Path, out: Path) -> bool:
+    """Read three runs under root and write to out. Both must be directory Paths."""
+    for name, path in (("root", root), ("out", out)):
+        if not isinstance(path, Path):
+            raise TypeError(f"{name} must be a pathlib.Path")
     configs = cases()
     results = [read_run(root, c) for c in configs]
     rows, runs = zip(*results)
@@ -213,7 +217,7 @@ def reduce_cases(root: Path, out: Path):
         grid_convergence_index=None,
         rudder_increment=None,
         bilge_keel_increment=None,
-        untested="No three settled grids, no appendage increments. Independent tank readback unconfirmed.",
+        untested="No three settled grids, no appendage increments. Raw tank time series not checked.",
         runs=runs,
     )
     out.mkdir(parents=True, exist_ok=True)

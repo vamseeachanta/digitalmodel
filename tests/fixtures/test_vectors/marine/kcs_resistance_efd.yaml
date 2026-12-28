@@ -53,9 +53,12 @@ citations:
 reference_rows:
   - id: kcs_t2005_case_1_1_fixed_bare
     reference_table:
-      page: "Tokyo 2005 Case 1.1, item 1.1-1, Gothenburg 2000 KCS integral variables"
+      page: "Tokyo 2005 Case 1.1, unnumbered Integral variables row, Gothenburg 2000 KCS table"
+      case_url: "https://www.nmri.go.jp/study/research_organization/fluid_performance/cfd/cfdws05/Detail/a1-1/index.html"
+      url: "https://www.nmri.go.jp/study/research_organization/fluid_performance/cfd/cfdws05/Detail/KCS/kcs_integral_variables_table.htm"
       licence_note: "Reuse terms not established. Use the existing transcription for comparison only."
-      verification: "Archive page not independently reopened for the scaling screen."
+      verification: "The linked table and NMRI report section 4.2.1 both give Ct = 0.00356."
+      report_url: "https://www.nmri.go.jp/service/repository_data/PNM21070202-00.pdf#page=7"
     description: >-
       KCS at Fr = 0.26, model scale 1/31.6, FIXED at even keel, WITHOUT rudder.
       The gate row for issue #1173.
