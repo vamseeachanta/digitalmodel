@@ -48,5 +48,10 @@
     "change": "Retain hose streams supplied by an iterator for concentrate storage. Refuse null standard, edition or clause fields in the criteria library.",
     "date": "2026-12-27",
     "revision": "J"
+  },
+  {
+    "change": "Check each mandatory citation before converting it to text. A standard, edition or clause must be nonblank text or a finite number. Collections, dates, booleans and non-finite placeholders cannot qualify a rate. The synthetic deck results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "K"
   }
 ]
