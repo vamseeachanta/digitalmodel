@@ -129,3 +129,65 @@ def test_curves_series_lengths_match_thicknesses():
         assert len(s["utilization"]) == n
         assert len(s["governing_mode"]) == n
         assert all(m in VALID_MODES for m in s["governing_mode"])
+
+
+def _grade_a(loads, **changes):
+    from dataclasses import replace
+
+    case = PanelSweepConfig([8.0], [600.0], DEFAULT_PANEL_SWEEP.profiles[:1], loads, ["Grade A"])
+    return replace(case, **changes)
+
+
+def test_lookup_keeps_loads_on_opposite_sides_of_column_limit(tmp_path):
+    import json
+
+    loads = [(107.364, 0), (107.361, 0)]
+    cfg = _grade_a(loads)
+    rows = run_sweep(cfg)
+    curves = utility_curves(cfg, 600, "T250x90", loads[0])
+    path = write_outputs(rows, curves, tmp_path)["results_json"]
+    index = json.loads(path.read_text())["index"]
+    # Pure axial loading, column capacity 107.36232052 MPa.
+    assert len(index) == 2
+    for row, (stress, _) in zip(rows, loads):
+        assert row["sigma_x"] == stress
+        assert index[_index_key(row)] == pytest.approx(stress / 107.36232052, abs=5e-6)
+
+
+def test_curve_and_component_do_not_round_a_failure_to_unity():
+    cfg = _grade_a([(107.364, 0)])
+    row = run_sweep(cfg)[0]
+    assert row["status"] == "FAIL"
+    assert row["column_util"] == row["utilization"] == 1.00002
+    series = utility_curves(cfg, 600, "T250x90", (107.364, 0))["grades"]["Grade A"]
+    assert series["column_util"] == series["utilization"] == [1.00002]
+
+
+@pytest.mark.parametrize("changes", [{"grades": []}, {"profiles": []}, {"load_cases": []},
+                                    {"grades": ["unknown"]}, {"plate_thicknesses": []}])
+def test_incomplete_sweep_has_no_validated_results(changes):
+    with pytest.raises(ValueError):
+        run_sweep(_grade_a([(40, 0)], **changes))
+
+
+def test_published_panel_matches_compression_and_shear_interaction():
+    import csv
+    import json
+    from math import pi, sqrt
+    from pathlib import Path
+
+    output = Path(__file__).resolve().parents[2] / "examples/demos/structural/output"
+    data = json.loads((output / "panel_results.json").read_text())
+    key = "Grade A|12.0|800.0|T600x200|120.0|40.0"
+    # Hand check of the plate screen. Elastic stresses are k times C, MPa.
+    c = pi**2 * 206000 / (12 * (1 - 0.3**2)) * (12 / 800)**2
+    fy, ty = 235, 235 / sqrt(3)
+    sx = fy * (1 - fy / (4 * 4 * c))
+    shear = ty * (1 - ty / (4 * (5.34 + 4 / 9) * c))
+    util = 120 * 1.15 / sx + (40 * 1.15 / shear)**2
+    assert data["index"][key] == pytest.approx(util, abs=5e-5)
+    with (output / "panel_cases.csv").open() as stream:
+        for source in (data["lookup"], csv.DictReader(stream)):
+            row = next(r for r in source if _index_key(r) == key)
+            assert float(row["utilization"]) == pytest.approx(util, abs=5e-5)
+            assert row["status"] == "FAIL"

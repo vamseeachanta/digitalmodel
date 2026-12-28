@@ -64,3 +64,39 @@ def test_report_rejects_unqualified_case():
     """The example never replaces a failed gate with a zero resistance."""
     with pytest.raises(ValueError, match="NOT_EVALUATED"):
         calculate(short_waves_confirmed=False)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, True, "1", -1])
+def test_report_refuses_invalid_reflection(bad):
+    result = calculate()
+    result["sea_states"][1]["reflection_n"] = bad
+    with pytest.raises((ValueError, TypeError), match="reflection_n"):
+        render_report(result)
+
+
+def test_report_refuses_inconsistent_method_status():
+    result = calculate()
+    state = result["sea_states"][1]
+    state["radiated_energy_n"] = 0
+    with pytest.raises(ValueError, match="NOT_EVALUATED"):
+        render_report(result)
+    state["radiated_energy_n"] = None
+    state["regular_table"][-1]["status"] = "NOT_EVALUATED"
+    with pytest.raises(ValueError, match="NOT_EVALUATED"):
+        render_report(result)
+
+
+def test_gap_applies_to_every_row(monkeypatch):
+    from dataclasses import replace
+    from digitalmodel.hydrodynamics.added_resistance import example
+
+    original = example.radiated_energy_table
+
+    def inconsistent(*args, **kwargs):
+        rows = original(*args, **kwargs)
+        rows[-1] = replace(rows[-1], resistance_n=0)
+        return rows
+
+    monkeypatch.setattr(example, "radiated_energy_table", inconsistent)
+    with pytest.raises(ValueError, match="NOT_EVALUATED"):
+        calculate()

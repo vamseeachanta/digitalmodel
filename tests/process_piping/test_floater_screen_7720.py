@@ -9,6 +9,7 @@ import math
 
 import pytest
 
+from digitalmodel.process_piping import floater_screen
 from digitalmodel.process_piping.floater_screen import ballast_time, line_pressure_drop
 
 G = 9.80665
@@ -39,6 +40,9 @@ def test_laminar_line_matches_hagen_poiseuille_and_elevation_adds():
     v = 0.18 / 3600 / (math.pi / 4 * 0.01)
     hagen = 32 * 1.19e-6 * 50.0 * v / (G * 0.1**2)
     assert r["regime"] == "laminar"
+    assert r["friction_factor"] == pytest.approx(64 / r["reynolds"])
+    assert r["swamee_jain_friction_factor"] is None
+    assert r["swamee_jain_spread_percent"] is None
     assert r["friction_head_m"] == pytest.approx(hagen, rel=1e-12)
     assert r["total_head_m"] == pytest.approx(hagen + 4.0, rel=1e-12)
 
@@ -64,6 +68,7 @@ def test_ballast_time_from_pump_duty_and_duty_from_target_time():
     assert r["time_h"] == pytest.approx(2.0)
     r = ballast_time(volume_m3=2000.0, number_of_pumps=2, target_time_h=4.0)
     assert r["pump_flow_m3_h"] == pytest.approx(250.0)
+    assert "duty per pump Q = V / (n t)" in floater_screen.__doc__
     with pytest.raises(ValueError, match="exactly one"):
         ballast_time(volume_m3=2000.0, pump_flow_m3_h=500.0, target_time_h=4.0)
 
