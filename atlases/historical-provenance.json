@@ -15337,12 +15337,12 @@
       }
     },
     {
-      "manifest": "atlases/rao_tabulation/51274deb738e/manifest.yaml",
+      "manifest": "atlases/rao_tabulation/c4778b6015b8/manifest.yaml",
       "workflow_id": "rao-tabulation",
-      "recorded_code_version": "3dd783dfe",
+      "recorded_code_version": "99c1c5ab0b",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "51274deb738e2a51fa762e24a171c9f272209b373f14b0f86de32d3d2ad1b4c2",
+      "content_fingerprint": "c4778b6015b8aedfc5958089e2b021ba5897a21afa29efad648492535bafc599",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -15367,7 +15367,11 @@
                 90.0
               ]
             }
-          ]
+          ],
+          "tolerance": {
+            "metric": "max_rel_error",
+            "threshold": 0.05
+          }
         },
         "response_kwargs": {
           "database_path": "examples/workflows/rao-tabulation/input.yml"
@@ -15382,17 +15386,17 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/rao-tabulation.yaml": "a6755f1fefccbbcd480309dc11e48bc5494b352d759674b215309f03b194b2a8",
-        "src/digitalmodel/parametric/refresh.py": "64efc733d8df543750506a38e10e7f397b78e2a26ced74e6519f7403f6ecb9d9",
+        "src/digitalmodel/parametric/refresh.py": "3d541d827fbd7140f4dc7fea03ef3eb1d6c8a64d9e34fa290bca955cbd143f02",
         "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
         "examples/workflows/rao-tabulation/input.yml": "a4ef606d3cd305e0c13edeb08c385500d0e4953bfd25505371478c46c3499184",
         "src/digitalmodel/hydrodynamics/interpolator.py": "5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531",
         "src/digitalmodel/hydrodynamics/models.py": "0d3320c34bfcc3abf2215bd362b0c9d2e89e7158c17682feb920d83ff7159f8a"
       },
       "artifacts": {
-        "atlases/rao_tabulation/51274deb738e/manifest.yaml": "70488355a58a9f20059480a6f4a85553c05da8fccd6caab2f11ee863c9ee7cea",
-        "atlases/rao_tabulation/51274deb738e/grid.parquet": "0e5e03bdf89ccd318effe8702a46fd4d4fd889f57ba7394e77fc0087c75f2173",
-        "atlases/rao_tabulation/51274deb738e/surrogate.json": "4d61ab76d2944e89f4ba8fd894c66a58b9f369b90a126a22d78bcf41dbc586f2",
-        "atlases/rao_tabulation/51274deb738e/validation.json": "ba42d361ee63ede71e2eb3613f54358a5dd0b256d709a17c696d506cc6a1be2b"
+        "atlases/rao_tabulation/c4778b6015b8/manifest.yaml": "961f43a6380826c7f918f2cd27d89be60c8ade7c024743132e5f2c1587abc8ce",
+        "atlases/rao_tabulation/c4778b6015b8/grid.parquet": "0b15c35b0ea2be73fa376d3575ecfc84fb9d687ffde14c8d65e4e659e7911b4b",
+        "atlases/rao_tabulation/c4778b6015b8/surrogate.json": "c60413061ffae3211858a1f8702f95b290860a34352e6032ab1ca9e3cfde8711",
+        "atlases/rao_tabulation/c4778b6015b8/validation.json": "ba42d361ee63ede71e2eb3613f54358a5dd0b256d709a17c696d506cc6a1be2b"
       }
     }
   ]

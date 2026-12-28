@@ -169,12 +169,19 @@ def _period_s(x: float, axis: str) -> float:
 def check_definitions(vessel_type: dict, draught: str | None = None) -> dict:
     """Read and check the displacement RAO table of one draught.
 
+    Supply one vessel mapping and optionally a unique draught name. Headings
+    are finite real degrees, distinct modulo 360 to an absolute 1e-12 deg.
+    Rows require a nonnegative axis value (infinity allowed for period),
+    finite nonnegative amplitudes and finite real phases.
+
     Returns ``{"draught", "conventions", "rows"}``. Each row holds ``direction_deg``,
     ``period_s`` (``inf`` for an infinite period), and per motion ``<dof>_amp`` (m/m for
     translations, rad/m for rotations) and ``<dof>_lag_deg`` (phase lag after the crest,
     degrees). Every problem found is listed in one ``ValueError``.
     """
     conventions = check_units(vessel_type)
+    if draught is not None and (not isinstance(draught, str) or not draught.strip()):
+        raise ValueError("draught must be a nonempty name")
     selected = _draught(vessel_type, draught)
     raos = (selected.get("DisplacementRAOs") or {}).get("RAOs") or []
     name = selected.get("Name")
@@ -208,7 +215,8 @@ def check_definitions(vessel_type: dict, draught: str | None = None) -> dict:
         except ValueError as error:
             problems.append(f"RAODirection {error}")
             continue
-        if direction in directions_seen:
+        if any(abs(math.remainder(direction - other, 360.0)) <= 1e-12
+               for other in directions_seen):
             problems.append(f"direction {direction:g} deg is given twice")
         directions_seen.add(direction)
         columns = tuple(part.strip() for part in header[0].split(","))

@@ -50427,7 +50427,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py
   symbol: current_load
-  line: 49
+  line: 57
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -59653,7 +59653,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/river_currents/bank_effects.py
   symbol: lateral_factor
-  line: 45
+  line: 47
   families:
   - *a07dc977c19
   disposition: needs_review

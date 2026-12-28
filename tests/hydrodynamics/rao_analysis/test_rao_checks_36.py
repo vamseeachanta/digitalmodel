@@ -401,3 +401,29 @@ def test_boolean_heave_is_not_a_measurement():
     _rows(vt, 45)[2][5] = np.bool_(True)
     with pytest.raises(ValueError, match="number"):
         rc.check_amplitudes(vt, body_length_m=50, tolerance=0.05)
+
+
+@pytest.mark.parametrize("first, second", [(-127.98, 232.02), (0, 360 - 5e-13)])
+def test_conflicting_decimal_headings_are_repeated(first, second):
+    vt = _vessel()
+    raos = vt["Draughts"][0]["DisplacementRAOs"]["RAOs"]
+    raos.clear()
+    for heading, heave in ((first, 0.96), (second, 1.04)):
+        row = _following_row(40, heading)
+        row[5] = heave
+        raos.append({"RAODirection": heading, HEADER: [row]})
+    with pytest.raises(ValueError, match="direction .* given twice"):
+        rc.check_amplitudes(vt, body_length_m=LENGTH, tolerance=0.05)
+
+
+def test_distinct_wrap_headings_and_missing_measurements():
+    vt = _vessel()
+    raos = vt["Draughts"][0]["DisplacementRAOs"]["RAOs"]
+    raos[0]["RAODirection"] = np.int32(0)
+    raos.append({"RAODirection": 359.999, HEADER: [_following_row(40, 359.999)]})
+    assert {r["direction_deg"] for r in rc.check_definitions(vt)["rows"]} == {*DIRECTIONS, 359.999}
+    for entry in raos:
+        for row in entry[HEADER]:
+            row[5] = None
+    with pytest.raises(ValueError, match="not a number"):
+        rc.check_definitions(vt)

@@ -316,7 +316,7 @@ def test_one_slice_refined_before_towing_decision():
 def test_render_without_yaw_capacity():
     from digitalmodel.hydrodynamics.river_currents.examples import compute, render
 
-    basis = json.loads(Path("examples/hydrodynamics/river_currents/basis.json").read_text())
+    basis = json.loads(Path("examples/hydrodynamics/river_currents/basis.json").read_text(encoding="utf-8"))
     basis["towing"]["yaw_capacity_Nm"] = None
     results = compute(basis)
     assessment = results["towing"]["assessment"]
@@ -338,3 +338,38 @@ def test_unresolved_profile_refuses_load():
     # A step one third of the way through the draft alternates rounding direction.
     with pytest.raises(ValueError, match="did not converge"):
         current_load(_vessel(), lambda z: float(z < 5 / 3), 3, n_slices=1, profile_depth=3)
+
+
+def test_coarse_midpoints_miss_velocity_ramp():
+    from digitalmodel.hydrodynamics.river_currents.vessel_forces import current_load, towing_assessment
+
+    def ramp(z):
+        return 1 + min(1, max(0, 4 * (z - 1.75)))
+
+    # Both 2 and 4 midpoints give 2.5. The ramp's average u² is (1 + 2 + 4)/3.
+    mean_square = (0.75 + 0.25 * 7 / 3 + 4) / 2
+    for count in (1, np.int32(8)):
+        loads = current_load(_vessel(), ramp, 3, profile_depth=3, n_slices=count)
+        result = towing_assessment(loads, 190_000, efficiency=0.8, reserve_factor=1.2)
+        assert result["required_bollard_pull_N"] == pytest.approx(49_500 * mean_square * 1.5)
+        assert not result["go"]
+
+
+def test_current_load_checks_real_inputs_before_conversion():
+    from functools import partial
+    from digitalmodel.hydrodynamics.river_currents.vessel_forces import current_load
+
+    for value in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(3, "s"),
+                  np.datetime64("2026-01-01"), 3 + 0j, "invalid"):
+        for field in ("direction_deg", "vessel_speed", "water_density", "water_depth",
+                      "n_slices", "profile_depth"):
+            args = {"water_depth": 3, "profile_depth": 3, field: value}
+            with pytest.raises((TypeError, ValueError)):
+                current_load(_vessel(), lambda z: 1, **args)
+        with pytest.raises((TypeError, ValueError)):
+            current_load(_vessel(), lambda z: value, 3, profile_depth=3)
+        with pytest.raises((TypeError, ValueError)):
+            current_load(value, lambda z: 1, 3, profile_depth=3)
+        declared = partial(lambda z, total_depth: 1, total_depth=value)
+        with pytest.raises((TypeError, ValueError)):
+            current_load(_vessel(), declared, 3)

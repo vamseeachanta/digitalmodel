@@ -30,12 +30,20 @@ thrust are not predicted. Yaw capacity must be supplied for a nonzero moment.
 import math
 import warnings
 from collections.abc import Callable
+from dataclasses import replace
+from numbers import Integral
 
+from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
 from digitalmodel.hydrodynamics.models import VesselProperties
 from digitalmodel.hydrodynamics.ocimf_loading import OCIMFLoading
-from digitalmodel.common.limits import within_limit
 
 from .bank_effects import _positive, declared_profile_depth
+
+
+_DEFAULT_SLICES = 1000
+_MAX_SLICES = 131072
+_UNDECLARED = object()
 
 
 def shallow_drag_factor(water_depth: float, draft: float) -> float:
@@ -49,25 +57,44 @@ def shallow_drag_factor(water_depth: float, draft: float) -> float:
 def current_load(vessel: VesselProperties, profile: Callable[[float], float],
                  water_depth: float, *, direction_deg: float = 0,
                  water_density: float = 1000, vessel_speed: float = 0,
-                 n_slices: int = 1000,
-                 profile_depth: float | None = None) -> dict[str, float]:
+                 n_slices: int = _DEFAULT_SLICES,
+                 profile_depth: float = _UNDECLARED) -> dict[str, float]:
     """Integrate a scalar bed-referenced signed profile over draft; return N and N·m.
 
+    Length, beam, draft, density and water depth must be positive and finite.
+    Depth must exceed draft. Direction, speed and each profile reading must be
+    finite real scalars. Supply a positive integer slice count up to 131072.
     Density defaults to the synthetic freshwater assumption of 1000 kg/m³.
     Direction is relative to the bow, positive towards the positive sway axis.
     Vessel speed (m/s) is subtracted from the signed profile before integration.
     The slot correction is always applied; it is not a channel blockage model.
-    ``profile_depth`` is the flow depth of ``profile``; when given, or when it
+    Omit ``profile_depth`` for an undeclared depth. When supplied, or when it
     can be read from a ``functools.partial`` ``total_depth`` keyword, it must
     equal ``water_depth`` (PS-16). When neither holds, the depths cannot be
     compared and a ``UserWarning`` says so: a profile built for a deeper section
     understates the load. A profile that does not vary with depth can pass
-    ``profile_depth=water_depth``. The initial midpoint grid is refined until
+    ``profile_depth=water_depth``. The first candidate uses at least
+    the default 1000 slices, even for a smaller request. Refine until
     successive mean signed velocity squares agree within 1e-7 relative or
     1e-12 m²/s² absolute. Refuse a load if refinement fails to converge.
     """
-    _positive(length=vessel.length_overall, beam=vessel.beam, draft=vessel.draft,
-              water_density=water_density)
+    if not isinstance(vessel, VesselProperties):
+        raise TypeError("vessel must be a VesselProperties instance")
+    vessel = replace(
+        vessel,
+        length_overall=validate.positive("length", vessel.length_overall),
+        beam=validate.positive("beam", vessel.beam),
+        draft=validate.positive("draft", vessel.draft),
+    )
+    water_depth = validate.positive("water_depth", water_depth)
+    water_density = validate.positive("water_density", water_density)
+    direction_deg = validate.finite("direction_deg", direction_deg)
+    vessel_speed = validate.finite("vessel_speed", vessel_speed)
+    profile_depth = (None if profile_depth is _UNDECLARED
+                     else validate.positive("profile_depth", profile_depth))
+    validate.in_range("n_slices", n_slices, 1, _MAX_SLICES)
+    if not isinstance(n_slices, Integral):
+        raise ValueError("n_slices must be a positive integer")
     factor = shallow_drag_factor(water_depth, vessel.draft)
     depths = (profile_depth, declared_profile_depth(profile))
     if depths == (None, None):
@@ -83,10 +110,6 @@ def current_load(vessel: VesselProperties, profile: Callable[[float], float],
             f"profile depth {declared} m differs from water_depth {water_depth} m; "
             "the draft heights and the slot factor would use different depths"
         )
-    if not isinstance(n_slices, int) or isinstance(n_slices, bool) or n_slices < 1:
-        raise ValueError("n_slices must be a positive integer")
-    if not math.isfinite(direction_deg) or not math.isfinite(vessel_speed):
-        raise ValueError("direction and vessel speed must be finite")
     direction = (direction_deg + 180) % 360 - 180
     unit = OCIMFLoading().current_load(vessel, 1, direction, water_density)
     theta = math.radians(direction)
@@ -98,23 +121,22 @@ def current_load(vessel: VesselProperties, profile: Callable[[float], float],
 
     def signed_square(i: int, count: int) -> float:
         height = water_depth - vessel.draft + vessel.draft * (i + 0.5) / count
-        speed = float(profile(height)) - vessel_speed
-        if not math.isfinite(speed):
-            raise ValueError("profile must return finite velocities")
-        return speed * abs(speed)
+        speed = validate.finite("profile velocity", profile(height)) - vessel_speed
+        return validate.finite("signed velocity square", speed * abs(speed))
 
     def midpoint(count: int) -> float:
         return math.fsum(signed_square(i, count) for i in range(count)) / count
 
-    previous = midpoint(max(1, n_slices // 2))
-    count = max(2, n_slices)
+    # Coarse grids can agree simply because both miss a velocity gradient.
+    count = max(_DEFAULT_SLICES, int(n_slices))
+    previous = midpoint(count // 2)
     while True:
         mean = midpoint(count)
         if math.isclose(previous, mean, rel_tol=1e-7, abs_tol=1e-12):
             break
-        if count >= 131072:
+        if count >= _MAX_SLICES:
             raise ValueError("current profile midpoint integration did not converge")
-        previous, count = mean, 2 * count
+        previous, count = mean, min(2 * count, _MAX_SLICES)
     pressure_ratio = mean * factor
     return {key: float(unit[key] * pressure_ratio)
             for key in ('Fx_surge_N', 'Fy_sway_N', 'Mz_yaw_Nm')}

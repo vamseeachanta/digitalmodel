@@ -2,12 +2,12 @@
   "artifacts": {
     "README.md": "856ab0b549904619f942fc39e9b0b0e32999ad4e542f04d8db317995c7831ef2",
     "changes.json": "eaad98bbafea482d36ff6483622ba9e9363e8c681f6d058eab4e99295ba6be0c",
-    "index.html": "e24a2f843221f5f4434bce09664687d556242594deb2d8e3d723a67f57756c90",
+    "index.html": "e07895f6d16f1f9f533756b2da6282ad8d0bee0cea6a7f2d543a26075a9c5517",
     "results.json": "e1d05a219e04fee6044b304352d9e943bf5761c0aebd1f2e52c285fd4e19f379"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_river_currents_module_report.py",
-  "generator_sha256": "28407723f8883a17b6c56711b76408425768beb2e03b315605c0fd573187ee95",
+  "generator_sha256": "3a53beff6fdbb5cf071b3d2ffa9e90bea15d97b22c020c5d3c27ba5d466a8bca",
   "reviewed_source_revision": "0c3b4e260b81da34943354fb26a68660d576d862",
   "schema_version": 1,
   "sources": {
@@ -16,12 +16,12 @@
     "examples/hydrodynamics/river_currents/basis.json": "7e1025b39db09f4976ec6841c2fd14f1811650f38d09bb9939a74b3d7809d7f1",
     "src/digitalmodel/hydrodynamics/ocimf_loading.py": "61f1b5beba615c0e00084cf1fd0bbb6b6730e435a4aec0cc628f4dd67ba1c5d7",
     "src/digitalmodel/hydrodynamics/river_currents/__init__.py": "6a0ec16833fe68c102eca4fed5c18fe54ab4d866de6d11ef5dd30d37174dfc2e",
-    "src/digitalmodel/hydrodynamics/river_currents/bank_effects.py": "70b8e9e907e1bcf93b9dc825021341571d388ced72bcfdde933b006bd8ad30b4",
+    "src/digitalmodel/hydrodynamics/river_currents/bank_effects.py": "e70ea4ee0e32a9e7b6d22a395ca109455951cc78ca34fbbd8912a6bb43d4551f",
     "src/digitalmodel/hydrodynamics/river_currents/docs/agent-pack.md": "f8d9789bd81b434546070b3203a61bb672b0a1c6f0846877724e87f0201a1abe",
     "src/digitalmodel/hydrodynamics/river_currents/examples.py": "2a841d859806fa7705a605d3f234327903da8bd82b02f23d2e84dd3558cf5786",
     "src/digitalmodel/hydrodynamics/river_currents/extremes.py": "852f8fbfca7dfa9bd79d01cc396411bee7c6e744602711c81a39fad2c079fd81",
     "src/digitalmodel/hydrodynamics/river_currents/profiles.py": "ce1a685db5098606acaeea3c320180d1482ecf53f0ba4dc3270ed075f8474b4b",
-    "src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py": "170e4b22da38bf372c4b0f86f1a24e5419c42632c538aff8841b37427d524f03",
+    "src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py": "56e3251cb6d5fb94f5c104d3d2145f12abe1c862506d048fb3dae169db92b8cf",
     "tests/hydrodynamics/river_currents/test_profiles.py": "825b7ad172bf914335531a8ccb652c2ce127f083538a6c90a39919bf31f2b3ca",
     "tests/hydrodynamics/river_currents/test_review_fixes_3328.py": "bccda994d26b12a8dcf93c1850e9f37ff8d36d9912a7848d5abaac1cf6a46312",
     "tests/reporting/test_river_currents_module_report.py": "904e62a9a346c1f0dacedcbdfca848738d0beb64aa32019f7bf35d572e80243f"
