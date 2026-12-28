@@ -387,6 +387,9 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
         if lt is None:
             add(Check(f"GRUP {gid} line type", gid, "missing", "exact", FAILED))
             continue
+        if g.named_section is not None and lt.get("Category") == "General":
+            _general_wf_checks(gid, g, lt, add)
+            continue
         # The pinned converter rounds isotropic Poisson ratios to four decimals.
         expected = (g.od_m, g.od_m - 2 * g.wt_m, g.density_t_m3, g.young_kpa)
         actual = tuple(_positive(lt.get(k)) for k in ("OD", "ID", "MaterialDensity", "E"))
@@ -452,6 +455,31 @@ def check_model(model: SacsModel, doc: dict) -> list[Check]:
     # applied loads ----------------------------------------------------------------
     _load_checks(model, buoys, plate_buoys, place, add)
     return checks
+
+
+def _general_wf_checks(gid: str, g, lt: dict, add) -> None:
+    """A SECT WF group converted to a General line type (#6154).
+
+    EA = E A, mass per metre = rho A and GJ = G J are compared one to one.
+    The two bending stiffnesses are compared as a sorted pair with E Iy and
+    E Iz: which OrcaFlex axis takes which SACS inertia is not established
+    against Bentley's convention, so a swap is not detected here.
+    """
+    s = g.section
+    nu = g.young_kpa / (2 * g.shear_kpa) - 1
+    expected = (g.young_kpa * s["A"], g.density_t_m3 * s["A"], g.shear_kpa * s["J"])
+    actual = tuple(_positive(lt.get(k)) for k in ("EA", "MassPerUnitLength", "GJ"))
+    actual_nu = _real(lt.get("PoissonRatio"))
+    ok = (all(_close(x, y) for x, y in zip(actual, expected))
+          and actual_nu is not None and _within(actual_nu, nu, 5e-5))
+    add(Check(f"GRUP {gid} General EA, mass per m, GJ, Poisson ratio",
+              str((*expected, nu)), str((*actual, actual_nu)), f"rel {TOL_REL}, nu abs 5e-5", _status(ok)))
+    pair = tuple(sorted(g.young_kpa * s[k] for k in ("Iy", "Iz")))
+    given = tuple(_positive(lt.get(k)) for k in ("EIx", "EIy"))
+    ok = all(math.isfinite(x) for x in given) and all(_close(x, y) for x, y in zip(sorted(given), pair))
+    add(Check(f"GRUP {gid} General bending stiffnesses EIx, EIy (as a pair)", str(pair), str(given),
+              f"rel {TOL_REL}", _status(ok),
+              "sorted pair vs E Iy, E Iz; the axis assignment is not established"))
 
 
 def _load_checks(model: SacsModel, buoys: dict, plate_buoys: dict, place: _Placement, add) -> None:

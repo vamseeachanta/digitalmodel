@@ -3,14 +3,17 @@
 """Welch and Reese (1972) stiff clay above the water table, static p-y (#7317).
 
 Comparator: the equations of FHWA-SA-91-048 (COM624P manual, August 1993,
-public domain) pp. 324-326 (Eqs. 3.8-3.10) and pp. 336-338 (Eq. 3.27, step 5),
+via ROSA P, reproduction subject to approval per p. 2)
+pp. 324-326 (Eqs. 3.8-3.10) and pp. 336-338 (Eq. 3.27, step 5),
 evaluated by hand here with ``math`` only. The soil and pile values are
 assumed examples, not site data.
 """
 
 import math
+from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.geotechnical.lateral_pile_cases import (
     DEFAULT_NUMERICS,
@@ -251,3 +254,24 @@ def test_cyclic_case_is_softer_and_in_equilibrium():
     assert many["head_displacement_m"] > static["head_displacement_m"]
     assert abs(many["force_balance_kn"]) < 1e-3
     assert abs(many["moment_balance_kn_m"]) < 1e-2
+
+
+@pytest.mark.parametrize("field,value", [
+    ("su_kpa", -999), ("eps50", 0), ("effective_unit_weight_kn_m3", -1),
+])
+def test_invalid_soil_between_nodes_is_refused(field, value):
+    layers = [_layer(bottom_m=1), _layer(top_m=1, bottom_m=1.1, **{field: value}),
+              _layer(top_m=1.1)]
+    spec = {"geometry": {"diameter_m": B, "embedded_length_m": 20.0, "ei_kn_m2": 1e6},
+            "soil": {"method": "welch_reese_1972_stiff_clay", "layers": layers},
+            "load_case": {"head_shear_kn": 200.0, "cyclic": False}}
+    with pytest.raises(ValueError, match=field):
+        run_lateral_pile_case(spec)
+
+
+def test_welch_reese_original_report():
+    path = Path(__file__).resolve().parents[2] / "data/lateral_pile/sources.yml"
+    source = yaml.safe_load(path.read_text(encoding="utf-8"))["sources"]["welch-reese-1972"]
+    assert "Research Report No. 89-10" in source["title"]
+    assert "3-5-65-89" in source["locator"]
+    assert source["url"].endswith("/89-10-chr.pdf")

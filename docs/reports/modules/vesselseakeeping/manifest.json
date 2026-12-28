@@ -2,11 +2,11 @@
   "schema_version": 1,
   "digest_convention": "SHA-256 over exact committed UTF-8 bytes with LF line endings.",
   "generator": "scripts/reports/build_vessel_seakeeping_module_report.py",
-  "generator_sha256": "161b13ea600508d44d64fd5ab156658e38288815e0d7e90a9d892bc056b9fd58",
+  "generator_sha256": "bd44b34ea0facd32d7543db2a2f50c62049ad6202b382f9acd2942606633ce11",
   "sources": {
     "examples/workflows/vessel-seakeeping/input.yml": "fc42a5a7c7d5601e4ca83d170ce34eeb43fe34fc84c773e018c417fc32e8debf",
     "examples/workflows/vessel-seakeeping/README.md": "5a2df6ab4e484fe8808b9c9f7ef936cb2d6815b5e3b5bd9b1314588e8b1f8e6d",
-    "src/digitalmodel/vessel_seakeeping/workflow.py": "56cb111cb605be05f0849b61f0f8b22004fba0681aee875a27a6e494222cd028",
+    "src/digitalmodel/vessel_seakeeping/workflow.py": "41e735bd10bc86844d085e16b97dcb017536f6d2bcddda32a23c04c07bde32b8",
     "src/digitalmodel/hydrodynamics/seakeeping.py": "90363d8fa1b3ec5351cf0111deaa2c102e8292d259c2c64640ac51b2e4693d2d",
     "src/digitalmodel/hydrodynamics/wave_spectra.py": "7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086",
     "tests/hydrodynamics/test_seakeeping.py": "fed19fb73145ecd7f6b2cf74756b85eda11f4da2d04150c70bb4311b37aa46d5",
@@ -15,7 +15,7 @@
     "tests/reporting/fixtures/vessel_seakeeping_hand_calculation.json": "ce982415fb536ec51003947c5bb72c858faa0aa757dc4003e65137a7d1e0d63e"
   },
   "artifacts": {
-    "index.html": "fa7c3b8a4b59da0c77c6e0dd66c0d068ca3329cc2607e8ec694b0f25b17ffabf",
-    "changes.json": "6e90ac6ec6205f2043181f02c6ccb03dc716cd9f9db0ef844973a7e70ab61c09"
+    "index.html": "2feff0a20931157a03c1f24ffc11f8f313b9f50204f95777d358afe48f668a06",
+    "changes.json": "f25f3132aced5e8ad78f5f4dc36f2e8d8d11600b27ac758651666057d6727715"
   }
 }

@@ -115,10 +115,56 @@ CHANGES = [{
         "a DOF whose overlaps hold no finite measured and forecast pair gave NaN gain, "
         "bias and RMSE with only a NumPy warning (F21). It is now refused by name."
     ),
+}, {
+    "revision": "J", "date": "2026-12-27",
+    "change": (
+        "Review reconcile and work seam_offset and overlap_error by hand: a forecast on "
+        "even nodes 0 to 10 s (heave t, roll t squared) against a measured record at 1 s "
+        "from 2 to 8 s (heave 2t + 0.5, roll t squared) gives the heave seam offset "
+        "8.5 m, heave bias 5.5 m and RMSE sqrt(239.75 / 7), and, from the linear "
+        "resampling, roll bias -3/7 and RMSE sqrt(3/7). One fix: min_overlap_samples "
+        "accepted True, 0, negative, fractional and NaN values and raised TypeError for "
+        "None or text (F22). It now shall be an integer >= 1. One open finding: a NaN "
+        "sample in the overlap gives NaN RMSE and bias without a warning (F23)."
+    ),
+}, {
+    "revision": "K", "date": "2026-12-27",
+    "change": (
+        "Fix F23 in reconcile.overlap_error: a sample whose measured or forecast value "
+        "is not finite is dropped from that DOF, as aggregate_skill drops MRU dropouts, "
+        "and counted in dropped_samples. A DOF left with fewer than min_overlap_samples "
+        "finite pairs gets None RMSE, bias and correlation instead of NaN. Worked by "
+        "hand: with the revision J records and the heave sample at 5 s lost, the heave "
+        "residual t + 0.5 at 2, 3, 4, 6, 7 and 8 s gives bias 33 / 6 = 5.5 m and RMSE "
+        "sqrt(209.5 / 6)."
+    ),
+}, {
+    "revision": "L", "date": "2026-12-27",
+    "change": (
+        "Work reconcile.measured_status by hand at 1 s from 0 to 4 s. Helideck "
+        "inclination hypot(roll, pitch) of 0, 1, 2, 5 and 5 deg against caution 3 and "
+        "limit 4 deg is NO_GO now; a latest 3 deg stays GO (strict boundary) and 3.5 deg "
+        "is MARGINAL. Heave 0, 0, 0, 0.6 and 1.4 m gives (3 x 1.4 - 4 x 0.6 + 0) / 2 = "
+        "0.9 m/s at 4 s, MARGINAL against 0.5 and 1.0 m/s. A latest dropout is NO_GO and "
+        "one sample is refused. No defect is found. One open finding: an earlier dropout "
+        "leaves the latest state GO, while rolling_decision gives NO_GO for any "
+        "non-finite value (F24)."
+    ),
+}, {
+    "revision": "M", "date": "2026-12-28",
+    "change": (
+        "Work top_tension by hand for a lumped line of m = 10 000 kg and k = EA/L = "
+        "40 000 N/m with zeta 0.05: wn = 2 rad/s and c = 2000 N s/m. The base-excited "
+        "transmissibility is sqrt(1.0025 / 0.565) = 1.332042 at r = 0.5 and sqrt(101) "
+        "at r = 1, and the force per metre of base heave is m omega^2 times it. A still "
+        "record keeps the static tension (DAF 1); 1 m heave at 1 rad/s gives a steady "
+        "tension amplitude within 1 % of 13 320 N; 2 m at resonance goes slack and the "
+        "DAF is flagged invalid. No defect is found."
+    ),
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
-    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "measured.py", "measured_source.py", "reference_compare.py", "recalibrate.py", "criteria_defaults.yml",
+    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "top_tension.py", "measured.py", "measured_source.py", "reference_compare.py", "recalibrate.py", "criteria_defaults.yml",
     "docs/agent-pack.md")] + [
     "tests/motion_forecast/test_skill.py",
     "tests/motion_forecast/test_feedback.py",
@@ -129,10 +175,12 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/motion_forecast/test_measured_inputs_7107.py",
     "tests/motion_forecast/test_reference_compare_inputs_7107.py",
     "tests/motion_forecast/test_recalibrate_inputs_7107.py",
+    "tests/motion_forecast/test_reconcile_inputs_7107.py",
     "src/digitalmodel/decision_spine.py",
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/common/validate.py",
     "tests/motion_forecast/test_criteria.py",
+    "tests/motion_forecast/test_top_tension.py",
     FIXTURE,
     "scripts/reports/build_motion_forecast_module_report.py",
     "tests/reporting/test_motion_forecast_module_report.py",
@@ -255,6 +303,52 @@ def calculate():
         "measured": calculate_measured(),
         "reference_compare": calculate_reference_compare(),
         "recalibrate": calculate_recalibrate(),
+        "reconcile": calculate_reconcile(),
+        "top_tension": calculate_top_tension(),
+    }
+
+
+def calculate_top_tension():
+    """top_tension: lumped SDOF line, transmissibility and time-domain screen [M]."""
+    import numpy as np
+
+    from digitalmodel.motion_forecast.measured import MeasuredMotion
+    from digitalmodel.motion_forecast.models import DOF_NAMES
+    from digitalmodel.motion_forecast.top_tension import (
+        LumpedLine, displacement_transmissibility, dynamic_tension, force_transmissibility)
+
+    line = LumpedLine(payload_mass=9000.0, added_mass=1000.0, ea=4.0e6, length=100.0,
+                      damping_ratio=0.05, static_tension=50000.0)
+
+    def heave(amplitude, omega, duration, dt):
+        t = np.arange(0.0, duration + dt / 2, dt)
+        dof = {d: np.zeros_like(t) for d in DOF_NAMES}
+        dof["heave"] = amplitude * np.sin(omega * t)
+        return MeasuredMotion(t=t, dof=dof)
+
+    def sig(value, digits):
+        # Last-place float noise differs between numpy builds; the committed
+        # record keeps digits well inside every tolerance of the oracle.
+        return float(f"{value:.{digits}g}")
+
+    def screen(result, settled_from=None):
+        out = {"daf": sig(result.daf, 10), "min_tension_N": sig(result.min_tension, 10),
+               "snatch": bool(result.snatch), "daf_valid": bool(result.daf_valid)}
+        if settled_from is not None:
+            tail = result.tension[result.t >= settled_from]
+            out["tension_amplitude_N"] = sig((tail.max() - tail.min()) / 2.0, 10)
+        return out
+
+    return {
+        "m_kg": line.m, "k_N_per_m": line.k, "c_Ns_per_m": sig(line.c, 13),
+        "wn_rad_s": sig(line.wn, 13),
+        "displacement_transmissibility_r_0_5": sig(displacement_transmissibility(1.0, line), 13),
+        "force_transmissibility_r_0_5_N_per_m": sig(force_transmissibility(1.0, line), 13),
+        "displacement_transmissibility_r_1": sig(displacement_transmissibility(2.0, line), 13),
+        "force_transmissibility_r_1_N_per_m": sig(force_transmissibility(2.0, line), 13),
+        "still_water": screen(dynamic_tension(heave(0.0, 1.0, 20.0, 0.1), line)),
+        "steady_r_0_5": screen(dynamic_tension(heave(1.0, 1.0, 300.0, 0.05), line), 150.0),
+        "resonant_2_m": screen(dynamic_tension(heave(2.0, 2.0, 60.0, 0.05), line)),
     }
 
 
@@ -293,6 +387,103 @@ def calculate_recalibrate():
         "affine_surge": {"gain": affine.gain["surge"], "bias": affine.bias["surge"]},
         "constant_forecast_heave": {"gain": constant.gain["heave"], "bias": constant.bias["heave"]},
         "no_finite_overlap_refusal": refusal,
+    }
+
+
+def calculate_reconcile():
+    """reconcile: seam offset and overlap error by hand, refusal F22 [J]."""
+    import numpy as np
+
+    from digitalmodel.motion_forecast import reconcile as rc
+    from digitalmodel.motion_forecast.measured import MeasuredMotion
+    from digitalmodel.motion_forecast.models import DOF_NAMES, MotionForecast
+
+    ft = np.arange(0.0, 11.0, 2.0)
+    fdof = {d: np.zeros_like(ft) for d in DOF_NAMES}
+    fdof["heave"], fdof["roll"] = ft.copy(), ft**2
+    forecast = MotionForecast(t=ft, dof=fdof, origin_time=0.0, horizon=10.0)
+    mt = np.arange(2.0, 9.0, 1.0)
+    mdof = {d: np.zeros_like(mt) for d in DOF_NAMES}
+    mdof["heave"], mdof["roll"] = 2.0 * mt + 0.5, mt**2
+    measured = MeasuredMotion(t=mt, dof=mdof)
+    tq, res = rc.overlap_residuals(measured, forecast)
+    err = rc.overlap_error(measured, forecast)
+
+    def refusal(call):
+        try:
+            call()
+        except ValueError as exc:
+            return str(exc)
+        return "accepted"
+
+    later = np.arange(2.0, 13.0, 1.0)
+    lost = dict(mdof, heave=np.where(mt == 5.0, np.nan, mdof["heave"]))
+    dropout = rc.overlap_error(MeasuredMotion(t=mt, dof=lost), forecast)
+    return {
+        "heave_dropout_at_5_s": vars(dropout["heave"]),
+        "overlap_samples": int(tq.size),
+        "seam_offset_heave": rc.seam_offset(measured, forecast)["heave"],
+        "roll_forecast_at_3_s": float(res["roll"][1][1]),
+        **{d: vars(err[d]) for d in ("surge", "heave", "roll")},
+        "min_overlap_refusals": {
+            key: refusal(lambda v=value: rc.overlap_error(measured, forecast, min_overlap_samples=v))
+            for key, value in (("true", True), ("zero", 0), ("nan", float("nan")), ("text", "3"))
+        },
+        "seam_outside_refusal": refusal(lambda: rc.seam_offset(
+            MeasuredMotion(t=later, dof={d: np.zeros_like(later) for d in DOF_NAMES}), forecast)),
+        "measured_status": calculate_measured_status(),
+    }
+
+
+def calculate_measured_status():
+    """reconcile.measured_status: the latest measured governing value by hand [L]."""
+    import numpy as np
+
+    from digitalmodel.motion_forecast import reconcile as rc
+    from digitalmodel.motion_forecast.criteria import Criterion
+    from digitalmodel.motion_forecast.measured import MeasuredMotion
+    from digitalmodel.motion_forecast.models import DOF_NAMES
+
+    t = np.arange(0.0, 5.0, 1.0)
+    nan = float("nan")
+
+    def record(roll=(0, 0, 0, 0, 0), pitch=(0, 0, 0, 0, 0), heave=(0, 0, 0, 0, 0), times=t):
+        dof = {d: np.zeros_like(times) for d in DOF_NAMES}
+        dof |= {"roll": np.array(roll, float), "pitch": np.array(pitch, float),
+                "heave": np.array(heave, float)}
+        return MeasuredMotion(t=times, dof=dof)
+
+    def criterion(governing, caution, limit, unit):
+        return Criterion(key="hand", label="Hand case", governing=governing, caution=caution,
+                         limit=limit, unit=unit, alpha=1.0, basis="assumed, synthetic",
+                         poi_offset=(0.0, 0.0, 0.0))
+
+    incl = criterion("helideck_inclination", 3.0, 4.0, "deg")
+    vel = criterion("helideck_heave_velocity", 0.5, 1.0, "m/s")
+
+    def status(motion, crit):
+        m = rc.measured_status(motion, crit)
+        finite = math.isfinite(m.current_value)
+        return {
+            "state": m.state.name, "unit": m.unit,
+            "current_value": m.current_value if finite else None,
+            "values": [float(v) if math.isfinite(v) else None for v in m.values],
+            "states": [x.name for x in m.states],
+        }
+
+    try:
+        rc.measured_status(record(*[(0,)] * 3, times=t[:1]), incl)
+        one_sample = "accepted"
+    except ValueError as exc:
+        one_sample = str(exc)
+    return {
+        "inclination_over_limit": status(record((0, 1, 2, 3, 3), (0, 0, 0, 4, 4)), incl),
+        "inclination_at_caution": status(record((0, 1, 2, 3, 3)), incl),
+        "inclination_in_band": status(record((0, 1, 2, 3, 3.5)), incl),
+        "heave_velocity": status(record(heave=(0, 0, 0, 0.6, 1.4)), vel),
+        "latest_dropout": status(record((0, 1, 2, 3, nan)), incl),
+        "earlier_dropout": status(record((0, nan, 2, 3, 2)), incl),
+        "one_sample_refusal": one_sample,
     }
 
 
@@ -558,6 +749,9 @@ def render(data):
     me = data["measured"]
     rc = data["reference_compare"]
     rk = data["recalibrate"]
+    rr = data["reconcile"]
+    ms = rr["measured_status"]
+    tt = data["top_tension"]
     loop_rows = "".join(
         f"<tr><td>{esc(label)}</td><td>{lp[key]['operable_fraction']:.3f}</td>"
         f"<td>{lp[key]['waiting_on_weather_fraction']:.3f}</td><td>{lp[key]['longest_operable_run']}</td>"
@@ -580,7 +774,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) and from revision I <code>recalibrate</code> (section 5.8): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The rest of the measured-motion loop (<code>reconcile</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>cummins</code>, <code>irf</code>, <code>top_tension</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -624,8 +818,15 @@ nav a {{ margin-right: 1em; }}
 <h3>5.8 Output-space recalibration: recalibrate</h3>
 <p>Revision I covers <code>fit_correction</code>, which fits x<sub>corr</sub> = gain x + bias per DOF by least squares over the pooled finite overlaps, gain = cov(x, m) / var(x) and bias = mean(m) - gain mean(x), with gain 1 when the forecast variance is at most 1e-12 [S]. A forecast x = sin(2&pi;t/10), sampled at 0.5 s from 0 to 19.5 s ({rk['samples']} samples, two whole periods), against a measured heave of 2x + 0.5 gives gain {rk['affine_heave']['gain']:.6f} and bias {rk['affine_heave']['bias']:.6f}, as by hand (2 and 0.5); surge, measured equal to the forecast, gives gain {rk['affine_surge']['gain']:.6f} and bias {rk['affine_surge']['bias']:.6f} [H]. A constant forecast of 0.25 m against 1.25 m falls back to gain {rk['constant_forecast_heave']['gain']:.1f} and bias {rk['constant_forecast_heave']['bias']:.6f} [H].</p>
 <p>A DOF whose overlaps hold no finite measured and forecast pair is now refused ("{esc(rk['no_finite_overlap_refusal'][:80])}") (F21) [T]. The module's own caveat stands: an affine correction leaves the correlation unchanged, so a lower RMSE after it is not evidence of a better forecast.</p>
+<h3>5.9 Measured against forecast: reconcile</h3>
+<p>Revision J covers <code>seam_offset</code>, <code>overlap_residuals</code> and <code>overlap_error</code>. The forecast is linearly resampled onto the measured time stamps inside the overlap of the two records, with no extrapolation, and the per-DOF RMSE, bias and correlation are taken on the residual measured minus forecast [S]. A forecast on the even nodes 0 to 10 s (heave t, roll t<sup>2</sup>, other DOFs zero) is compared with a measured record at 1 s from 2 to 8 s (heave 2t + 0.5, roll t<sup>2</sup>). The overlap holds 7 samples (API {rr['overlap_samples']}). The heave seam offset at now = 8 s is 16.5 &minus; 8 = 8.5 m (API {rr['seam_offset_heave']:.6f} m). The heave residual t + 0.5 runs from 2.5 to 8.5 m, so the bias is 5.5 m (API {rr['heave']['bias']:.6f} m) and the RMSE is &radic;(239.75 / 7) = 5.852350 m (API {rr['heave']['rmse']:.6f} m), with correlation 1 [H, T]. Linear resampling of t<sup>2</sup> at an odd t gives ((t &minus; 1)<sup>2</sup> + (t + 1)<sup>2</sup>) / 2 = t<sup>2</sup> + 1, for example 10 at 3 s (API {rr['roll_forecast_at_3_s']:.6f}). The roll residual is therefore &minus;1 at 3, 5 and 7 s and 0 elsewhere: bias &minus;3/7 = &minus;0.428571 (API {rr['roll']['bias']:.6f}) and RMSE &radic;(3/7) = 0.654654 (API {rr['roll']['rmse']:.6f}) [H, T]. Surge is zero in both records, so its correlation is not defined (None) and its RMSE is 0. A measured now at 12 s, outside the forecast, is refused ("{esc(rr['seam_outside_refusal'][:80])}") [T].</p>
+<p><code>min_overlap_samples</code> of True, 0, NaN or text is now refused, for example "{esc(rr['min_overlap_refusals']['zero'])}" (F22) [T]. F23 was left open in this revision and is fixed in revision K.</p>
+<p>Revision L covers <code>measured_status</code>, which classifies the latest measured governing value with the same strict boundaries as the forecast mode: above the limit NO-GO, above the caution MARGINAL, NaN NO-GO [S]. A record at 1 s from 0 to 4 s with roll 0, 1, 2, 3, 3 deg and pitch 0, 0, 0, 4, 4 deg gives a helideck inclination of 0, 1, 2, 5 and 5 deg; against caution 3 and limit 4 deg the state now is {esc(ms['inclination_over_limit']['state'])} at {ms['inclination_over_limit']['current_value']:.6f} deg [H, T]. With pitch zero the latest 3 deg equals the caution and stays {esc(ms['inclination_at_caution']['state'])}; a latest 3.5 deg is {esc(ms['inclination_in_band']['state'])}. Heave of 0, 0, 0, 0.6 and 1.4 m has the one-sided second-order derivative (3 &times; 1.4 &minus; 4 &times; 0.6 + 0) / 2 = 0.9 m/s at 4 s (API {ms['heave_velocity']['current_value']:.6f} m/s) and central values 0.3 and 0.7 m/s at 2 and 3 s; against caution 0.5 and limit 1.0 m/s it is {esc(ms['heave_velocity']['state'])} [H, T]. A NaN roll at 4 s gives {esc(ms['latest_dropout']['state'])}, and a record of one sample is refused ("{esc(ms['one_sample_refusal'][:80])}") [T]. A NaN roll at 1 s with a finite latest 2 deg leaves the state {esc(ms['earlier_dropout']['state'])}, although that sample is classified {esc(ms['earlier_dropout']['states'][1])} (F24).</p>
+<h3>5.10 Lumped dynamic top tension: top_tension</h3>
+<p>Revision M covers <code>LumpedLine</code>, the two transmissibilities and <code>dynamic_tension</code>: a payload mass on the line stiffness k = EA/L, base-excited by the vertical motion at the deployment point, integrated by Newmark-beta (beta 1/4, gamma 1/2) with T = T<sub>static</sub> + k(z &minus; x) + c(z&#x27; &minus; x&#x27;) [S]. All inputs are assumed. A 9000 kg payload with 1000 kg added mass on EA = 4 &times; 10<sup>6</sup> N over 100 m and zeta 0.05 gives k = {tt['k_N_per_m']:.0f} N/m, wn = sqrt(40 000 / 10 000) = {tt['wn_rad_s']:.6f} rad/s and c = 2 &times; 0.05 &times; sqrt(4 &times; 10<sup>8</sup>) = {tt['c_Ns_per_m']:.3f} N s/m [H, T]. The base-excited transmissibility |X/Z| = sqrt((1 + (2 zeta r)<sup>2</sup>) / ((1 &minus; r<sup>2</sup>)<sup>2</sup> + (2 zeta r)<sup>2</sup>)) is sqrt(1.0025 / 0.565) = {tt['displacement_transmissibility_r_0_5']:.6f} at omega 1 rad/s (r = 0.5) and sqrt(101) = {tt['displacement_transmissibility_r_1']:.6f} at resonance; the force per metre of base heave, m omega<sup>2</sup> |X/Z|, is {tt['force_transmissibility_r_0_5_N_per_m']:.3f} and {tt['force_transmissibility_r_1_N_per_m']:.3f} N/m [H, T].</p>
+<p>In the time domain a still record keeps T = {tt['still_water']['min_tension_N']:.3f} N with DAF {tt['still_water']['daf']:.6f}. A heave of 1 m at 1 rad/s over 300 s gives a steady tension amplitude of {tt['steady_r_0_5']['tension_amplitude_N']:.3f} N after 150 s, within 0.06 % of the hand value 13 320.421 N; its DAF of {tt['steady_r_0_5']['daf']:.6f} includes the start-up transient, against 1 + 13 320.421 / 50 000 = 1.266 in the steady state. A heave of 2 m at resonance gives a minimum tension of {tt['resonant_2_m']['min_tension_N']:.3f} N, so the line goes slack (snatch = {tt['resonant_2_m']['snatch']}) and the DAF is flagged not valid, as the module states: past first slack the linear model does not apply [S, T]. No defect is found. The snatch load itself, distributed line dynamics and the quadratic drag behind zeta are NOT_EVALUATED.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
+<p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. Revision J: <code>tests/motion_forecast/test_reconcile_inputs_7107.py</code> holds the reconcile hand cases and the F22 refusals; it failed on the unfixed code (8 failed, 6 passed). The report test repeats the seam offset, both biases and both RMSE values from the equations; it failed on the revision I builder (4 failed, 18 passed) [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Wave amplitude [m]</th><th>Sampled peak velocity [m/s]</th><th>State now</th><th>Lead time to caution [s]</th><th>Lead time to NO-GO [s]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 4. Wave-amplitude sweep at the 55 m crane tip, caution 0.35 m/s, limit 0.50 m/s, 60 s horizon. The hand amplitude of the velocity is 0.785118 x a m/s.</p>
@@ -654,6 +855,9 @@ nav a {{ margin-right: 1em; }}
 <li><b>F18, fixed (revision G).</b> <code>window(NaN)</code> passed the &gt; 0 check and failed later with "t must be a non-empty 1-D array"; <code>window(True)</code> was read as 1 s. The length must now be a finite number above 0, and a boolean is refused [S, T].</li>
 <li><b>F19, fixed (revision G).</b> <code>SyntheticMMS</code> with a negative or NaN <code>noise_std</code> returned the noiseless truth and recorded the bad value in its metadata; an infinite one gave infinite motions. The noise must now be finite and 0 or above [S, T].</li>
 <li><b>F20, fixed (revision H).</b> <code>error_vs_lead</code> checked the time, reference and lead arrays but not the forecast components. A NaN phase or heading, or an infinite amplitude, returned NaN nrmse in a bin holding 40 samples, which reads like an empty bin; a boolean amplitude was read as 1 m. Each component's amplitude, phase and heading must now be a finite number [S, T].</li>
+<li><b>F22, fixed (revision J).</b> <code>overlap_residuals</code> and <code>overlap_error</code> compared <code>min_overlap_samples</code> without a check: True, 0, &minus;1, 2.5 and NaN were accepted, and None or text raised TypeError. It shall now be an integer &ge; 1, and anything else raises ValueError naming the argument [S, T].</li>
+<li><b>F24, open (revision L).</b> <code>measured_status</code> sets the state from the latest sample alone, so a dropout earlier in the record leaves it GO, while <code>rolling_decision</code> gives NO-GO for a non-finite value anywhere in the forecast. Whether a measured dropout before now blocks an operation is a method decision; no source for either rule is cited in the module [S].</li>
+<li><b>F23, fixed (revision K).</b> A NaN measured or forecast sample in the overlap gave NaN RMSE and bias from <code>overlap_error</code> without a warning. Such a sample is now dropped from its DOF, as <code>aggregate_skill</code> drops dropouts (F9), and counted in <code>dropped_samples</code>; a DOF with fewer than <code>min_overlap_samples</code> finite pairs gets None RMSE, bias and correlation. With the heave sample at 5 s lost, the heave bias is 33 / 6 = 5.5 m (API {rr['heave_dropout_at_5_s']['bias']:.6f} m) and the RMSE &radic;(209.5 / 6) = 5.909033 m (API {rr['heave_dropout_at_5_s']['rmse']:.6f} m), with {rr['heave_dropout_at_5_s']['dropped_samples']} sample dropped [H, T].</li>
 <li><b>F21, fixed (revision I).</b> <code>fit_correction</code> and <code>holdout_report</code> pooled the finite overlap pairs of each DOF but did not check that any were left. With every sample a dropout, the gain, bias and RMSE were NaN with only a NumPy warning. The DOF is now refused by name [T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
@@ -712,6 +916,27 @@ Revision `I` reviews `recalibrate`: a measured heave of 2 x + 0.5 against the
 forecast x gives gain 2 and bias 0.5, worked by hand, and F21 is fixed (a DOF
 with no finite measured and forecast pair is refused instead of giving NaN
 gain, bias and RMSE).
+
+Revision J reviews `reconcile`: heave 2t + 0.5 against a forecast of t gives
+the seam offset 8.5 m, bias 5.5 m and RMSE sqrt(239.75 / 7), and linear
+resampling of t squared gives roll bias -3/7, worked by hand. F22 is fixed
+(`min_overlap_samples` shall be an integer >= 1); F23 (NaN residuals without
+a warning) stays open.
+
+Revision K fixes F23: `overlap_error` drops a non-finite measured or forecast
+sample from its DOF and counts it in `dropped_samples`. With the heave sample
+at 5 s lost, the heave bias is 33 / 6 = 5.5 m and the RMSE sqrt(209.5 / 6),
+worked by hand.
+
+Revision L works `measured_status` by hand: helideck inclination 5 deg against
+caution 3 and limit 4 deg is NO_GO, a latest 3 deg stays GO, and heave
+0, 0, 0, 0.6, 1.4 m gives 0.9 m/s at 4 s (MARGINAL). F24 is open: an earlier
+dropout leaves the measured state GO.
+
+Revision M works `top_tension` by hand: m 10 000 kg on k 40 000 N/m with zeta
+0.05 gives wn 2 rad/s, transmissibility sqrt(101) at resonance and a steady
+tension amplitude of 13 320 N per metre of heave at 1 rad/s. A 2 m heave at
+resonance goes slack and the DAF is flagged not valid. No defect is found.
 
 Rebuild from the repository root:
 

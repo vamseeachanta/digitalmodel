@@ -11,7 +11,7 @@ from flask import (Blueprint, abort, current_app, flash, jsonify, make_response,
 from flask_httpauth import HTTPBasicAuth
 from flask_restful import (Api, Resource, fields, marshal, marshal_with, reqparse)
 from flask_wtf import FlaskForm
-from wtforms import StringField, SubmitField, TextField, validators
+from wtforms import StringField, SubmitField, validators
 
 from common.data import AttributeDict
 from common.finance_components import FinanceComponents
@@ -26,7 +26,6 @@ AppName = os.path.basename(__file__).split('.')[0]
 AppBlueprint = Blueprint(AppName, __name__, template_folder='templates')
 api = Api(AppBlueprint)
 
-context = {}
 form_submit_variable = 'textboxInput'
 
 ticker_list_from_db = fc.get_stock_ticker_list_from_db()
@@ -41,6 +40,7 @@ def set_up_app(choices=ticker_list_from_db):
     Returns:
         dict: The initialized context dictionary.
     """
+    context = {}
     context['AppName'] = AppName
     context['AppNameAlias'] = 'Stock Analysis'
     context['title'] = 'Stock Analysis'
@@ -51,8 +51,6 @@ def set_up_app(choices=ticker_list_from_db):
     context['cfg'] = {}
     return context
 
-
-set_up_app()
 
 
 class textBoxSubmitForm(FlaskForm):
@@ -76,7 +74,7 @@ def index():
     current_app.logger.debug("function name: {}; http request :{}".format('index', request.method))
 
     if request.method in ['GET']:
-        set_up_app()
+        context = set_up_app()
         form = textBoxSubmitForm(request.form)
         template_path = AppName + '/' + 'index.html'
         return render_template(template_path, form=form, context=context)
@@ -124,9 +122,7 @@ def app_menuitem(ticker, selectedMenuID):
                            _external=True)
         return redirect(url_path, code=302)
 
-    context_cfg_ticker = context['cfg'].get('ticker', None)
-    if context_cfg_ticker != ticker:
-        assign_stock_data_and_update_menu_items(ticker)
+    context = assign_stock_data_and_update_menu_items(ticker)
 
     form = textBoxSubmitForm(request.form)
     template_path = AppName + '/' + selectedMenuID + '.html'
@@ -134,19 +130,11 @@ def app_menuitem(ticker, selectedMenuID):
 
 
 def get_form_submitted_value():
-    """Extract and store the submitted ticker value from the form.
-
-    Returns:
-        str: The submitted ticker symbol, or None if not present.
-    """
-    form_submitted_value = request.form.get(form_submit_variable)
-    current_app.logger.debug("Form Submitted ticker :{}".format(form_submitted_value))
-
-    if form_submitted_value is not None:
-        if form_submitted_value != context['form_submitted_value']:
-            context['form_submitted_value'] = form_submitted_value
-
-    return form_submitted_value
+    """Reject a missing or blank selection before building the redirect."""
+    value = request.form.get(form_submit_variable, '').strip()
+    if not value:
+        abort(400)
+    return value
 
 
 def assign_stock_data_and_update_menu_items(ticker=None, test_flag=False):
@@ -156,50 +144,26 @@ def assign_stock_data_and_update_menu_items(ticker=None, test_flag=False):
         ticker: Stock ticker symbol to analyze. Defaults to None.
         test_flag: If True, suppresses logging for test environments.
     """
-    if ticker in ticker_list_from_db:
-        context['data'] = {}
-        context['title'] = ticker
-        context['error'] = True
-        if ticker is None:
-            ticker = context['form_submitted_value']
-        try:
-            data_dict = fc.get_data_for_UI(ticker=ticker)
-            if not test_flag:
-                current_app.logger.debug(f"{AppName} UI, Data from database for :{ticker} ... SUCCESS".format(
-                    AppName, ticker))
-        except:
-            if not test_flag:
-                current_app.logger.debug(f"{AppName} UI, Data from database for :{ticker} ... FAIL".format(
-                    AppName, ticker))
-
-        try:
-            context['cfg'] = fc.get_stock_analysis_UI_cfg(data_dict)
-            if not test_flag:
-                current_app.logger.debug(f"{AppName} UI, Data assignment for :{ticker} ... SUCCESS".format(
-                    AppName, ticker))
-        except:
-            if not test_flag:
-                current_app.logger.debug(f"{AppName} UI, Data assignment for :{ticker} ... FAIL".format(
-                    AppName, ticker))
-
-        try:
-            plot_cfg = fc.get_stock_analysis_plot_cfg(data_dict)
-            context['plot_data'] = stock_charts.get_plot_data(plot_cfg)
-            context['error'] = False
-            if not test_flag:
-                current_app.logger.debug(f"{AppName} UI, Plot data assignment for :{ticker} ... SUCCESS".format(
-                    AppName, ticker))
-        except:
-            if not test_flag:
-                current_app.logger.debug(f"{AppName} UI, Plot data assignment for :{ticker} ... FAIL".format(
-                    AppName, ticker))
-
+    if not ticker or not ticker.strip() or ticker not in ticker_list_from_db:
+        abort(404)
+    context = set_up_app()
+    context['form_submitted_value'] = ticker
+    context['data'] = {}
+    context['title'] = ticker
+    context['error'] = True
+    try:
+        data_dict = fc.get_data_for_UI(ticker=ticker)
+        context['cfg'] = fc.get_stock_analysis_UI_cfg(data_dict)
+        plot_cfg = fc.get_stock_analysis_plot_cfg(data_dict)
+        context['plot_data'] = stock_charts.get_plot_data(plot_cfg)
+    except Exception:
         if not test_flag:
-            context['menu_items'] = get_menu_items(ticker)
-    else:
-        if not test_flag:
-            current_app.logger.error(f"{AppName} UI, No ticker ticker in database :{ticker} ... FAIL".format(
-                AppName, ticker))
+            current_app.logger.exception("Unable to load %s results", AppName)
+        return context
+    context['error'] = False
+    if not test_flag:
+        context['menu_items'] = get_menu_items(ticker)
+    return context
 
 
 def get_menu_items(ticker):
