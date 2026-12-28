@@ -61,22 +61,22 @@ Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only prove
 
 Rows: 2700; response: `utilisation`.
 Columns: outer_diameter, wall_thickness, effective_tension_kN, bending_moment_kNm, smys, utilisation.
-Standards declared by source: API-RP-2RD (2013).
+Standards declared by source: API-STD-2RD (2013).
 Interpolation validation: PASS; max_rel_error = 0.0302493257131887 (threshold 0.1) (a surrogate check, not independent physical validation).
 
 - Source SHA-256 `code_check/grid.parquet`: `307e6e96f4a5dfe9b9e230a0be6fad62fce7a1bdd65a7872b4fcc9851d090731`
-- Source SHA-256 `code_check/manifest.yaml`: `8abd13fc1b78b1762ff90cec1daa0b331b5be0e73ec41cd083e43dd01ab3c7b2`
+- Source SHA-256 `code_check/manifest.yaml`: `fa3fd05a9b1007aa66fee87f4d5dab9ec1d05f3884cf8306be808eb57530cb7e`
 
 Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only provenance; complete Citation sidecars and clause-level qualification remain required.
 
 ## Build
 
-Built from digitalmodel commit `ad75bd76f116bd7f0c8cbe0d007c0ddedb27fd45` on 2026-12-26 by `scripts/hf/republish_capability_datasets.py`.
+Built from digitalmodel commit `bb69e2c18c90b55648395512d236ebab8354d844` on 2026-12-28 by `scripts/hf/republish_capability_datasets.py`.
 
 | Table | Standard | Edition |
 |---|---|---|
 | mooring_fatigue | DNVGL-OS-E301 | 2018-07 |
 | synthetic_rope_mooring_fatigue | DNV-OS-E301 | 2018-07 |
-| code_check | API-RP-2RD | 2013 |
+| code_check | API-STD-2RD | 2013 |
 
 Table: standards and editions declared by the source of each table.
