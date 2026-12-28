@@ -104,7 +104,7 @@ def test_foam_rebind_preserves_criteria_library_revision():
 
 @pytest.mark.parametrize("report", [
     "assessment", "hipps", "jacket_topside", "on_bottom_stability", "pipelay",
-    "plate_capacity", "subsea_trees_connectors",
+    "plate_capacity", "process_diagrams", "subsea_trees_connectors",
 ])
 def test_reviewed_baseline_survives_squash(report):
     """Check ancestry even when a build includes corrections not yet on main."""
@@ -118,7 +118,7 @@ def test_reviewed_baseline_survives_squash(report):
     assert git("merge-base", "--is-ancestor", revision, MAIN).returncode == 0, revision
     sources = {**package_sources(manifest), **manifest.get("dependencies", {})}
     # Prove both the reviewed baseline and the exact bytes used for the build.
-    if report == "plate_capacity":
+    if report in {"plate_capacity", "process_diagrams"}:
         changed = "src/digitalmodel/common/validate.py"
     elif report == "on_bottom_stability":
         changed = "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py"

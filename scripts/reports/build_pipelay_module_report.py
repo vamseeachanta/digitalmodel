@@ -17,7 +17,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/installation/pipelay"
-REVIEWED_REVISION = "9a5884c4697f7dbf6a6c4bada23fc23e76f14670"
+REVIEWED_REVISION = "a6bc338f4ff61d15e9df569c12f0dd19148b6d93"
 REVIEWED_MODULES = ["stress", "integrity"]
 STRESS_TEST = "tests/installation/test_pipelay_stress_finite_inputs.py"
 INTEGRITY_TEST = "tests/installation/test_pipelay_integrity.py"
@@ -35,7 +35,9 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "force subtracted from the bending stress) corrected."},
            {"revision": "B", "date": "2026-12-27", "change":
             "Use touchdown tension for the route, isolate the compression regression "
-            "and state the concrete strain assumption."}]
+            "and state the concrete strain assumption."},
+             {"revision": "C", "date": "2026-12-28", "change":
+              "Pin the reviewed package on main and record the shared limit checks used to rebuild it. Worked values are unchanged."}]
 # Synthetic S-lay case in SI units (N, m, Pa reported as MPa); not a project pipe.
 INPUTS = {
     "outer_diameter_m": 0.3239,
