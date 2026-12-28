@@ -35,6 +35,7 @@ CHANGES = [{
     ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
+    f"{PACKAGE}/benchmarks.py",
     f"{PACKAGE}/capex_estimator.py",
     "tests/field_development/test_concept_selection.py",
     "scripts/reports/build_field_development_concept_selection_module_report.py",
@@ -50,7 +51,7 @@ INVENTORY = {
     "ConceptSelectionResult": ("-", "ranked_options (score descending), selected_host (None when every "
                                     "score is 0) and a summary sentence."),
     "concept_selection": ("water_depth [m, finite real > 0]; reservoir_size_mmbbl [MMbbl, finite real > 0]; "
-                          "distance_to_infra_km [km, real >= 0, infinity, or None]; booleans, text and "
+                          "distance_to_infra_km [km, finite nonnegative real, positive infinity, or None]; booleans, text and "
                           "NaN refused; fluid_type (oil, gas or condensate); empirical_weights (optional "
                           "dict of host name to probability 0 to 1; keys match a host ignoring case and "
                           "separator, keys naming no host are ignored).",
@@ -58,8 +59,12 @@ INVENTORY = {
                           "optional 0.90 score + 0.10 x 100 x weight blend."),
     "vessel_type_to_host_type": ("vessel_type, vessel_subtype (strings or None).",
                                  "HostType from a fixed lookup, subtype first; None when unmapped."),
-    "concept_selection_with_benchmarks": ("As concept_selection, plus benchmark_projects (SubseaProject list).",
-                                          "concept_selection with weights from benchmarks.predict_concept_type."),
+    "concept_selection_with_benchmarks": (
+        "water_depth, reservoir_size_mmbbl and fluid_type as in concept_selection. "
+        "distance_to_infra_km [km, finite nonnegative real or None]. "
+        "benchmark_projects (nonempty list of SubseaProject objects).",
+        "concept_selection with weights from benchmarks.predict_concept_type.",
+    ),
 }
 # [H] invented field inputs; no real field, operator or prospect is implied.
 CASE = {"water_depth": 896.0, "reservoir_size_mmbbl": 100.0, "distance_to_infra_km": 50.0,
@@ -224,7 +229,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F2, open.</b> The standalone distance part steps from 60 to 80 at 10 km, so 9.99 km and 10 km move every standalone score by 4.00 points ({esc(probe('distance_9p99_km'))} against {esc(probe('distance_10_km'))}) [S, T].</li>
 <li><b>F3, closed (revision B).</b> <code>water_depth=True</code> was accepted as 1 m and returned "no feasible host"; it is now {esc(probe('water_depth_true'))} [T].</li>
 <li><b>F4, open in part.</b> Weight keys now match a host ignoring case and separator, so "Subsea Tieback" with a space weights Subsea_Tieback ({esc(probe('weights_tieback_space'))}). A key naming no host, such as ETLP, is still ignored without a warning; every feasible host then scores 0.90 × its score ({esc(probe('weights_unknown_key'))}) [T].</li>
-<li><b>F5, open.</b> An infinite distance is accepted as "no infrastructure", but the rationale prints "inf km" and the standalone distance part is 80, not the 70 given for None [S].</li>
+<li><b>F5, open.</b> <code>concept_selection</code> accepts positive infinity as "no infrastructure". The rationale prints "inf km" and the standalone distance part is 80 for positive infinity and 70 for None. <code>concept_selection_with_benchmarks</code> rejects infinite distances before ranking. Pass None for no nearby infrastructure [S].</li>
 <li>NOT_EVALUATED: Dry_Tree_Unit (not ranked by this API); <code>concept_selection_with_benchmarks</code> on real SubseaIQ data (none bundled); CAPEX ranges (unsourced by their own docstring).</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -238,6 +243,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Keep the distance rules in Table 2 aligned with both entry points as the benchmark model evolves.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>"""
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
