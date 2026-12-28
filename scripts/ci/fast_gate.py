@@ -74,6 +74,7 @@ from __future__ import annotations
 import argparse
 import ast
 from functools import lru_cache
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -747,16 +748,18 @@ def command_select(args: argparse.Namespace) -> int:
     return 0
 
 
-def junit_counts(path: Path) -> dict:
+def junit_counts(path: Path) -> tuple[dict, str | None]:
+    """Count and fingerprint the same JUnit XML bytes at a pytest output path."""
     counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     try:
-        tree = ET.parse(path)
+        report = path.read_bytes()
+        tree = ET.fromstring(report)
     except (OSError, ET.ParseError):
-        return counts
+        return counts, None
     for suite in tree.iter("testsuite"):
         for key in counts:
             counts[key] += int(suite.get(key, 0))
-    return counts
+    return counts, hashlib.sha256(report).hexdigest()
 
 
 def verdict_of(exit_code: int | None, selected: int) -> str:
@@ -818,7 +821,9 @@ def page_check_command(pages: list[str], uv_with: str) -> list[str]:
 
 
 def command_run(args: argparse.Namespace) -> int:
-    selection = json.loads(args.selection.read_text(encoding="utf-8"))
+    """Execute the UTF-8 selection supplied by the run CLI and bind its reports."""
+    selection_bytes = args.selection.read_bytes()
+    selection = json.loads(selection_bytes.decode("utf-8"))
     files = selection["selected"]
     groups = selection.get("groups") or ([{"extras": ["test"], "serial": False, "tests": files}] if files else [])
     if sorted(path for group in groups for path in group["tests"]) != sorted(files):
@@ -846,9 +851,11 @@ def command_run(args: argparse.Namespace) -> int:
             if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
                 with open(summary, "a", encoding="utf-8") as stream:
                     stream.write(message + "\n")
+        totals, digest = junit_counts(junit)
         runs.append({"extras": group["extras"], "serial": group["serial"], "selected_count": len(group["tests"]),
+                     "junit_sha256": digest,
                      "exit_code": code, "duration_seconds": round(time.monotonic() - began, 1)})
-        for key, value in junit_counts(junit).items():
+        for key, value in totals.items():
             counts[key] += value
     pages = selection.get("generated_pages") or []
     if pages:
@@ -864,6 +871,7 @@ def command_run(args: argparse.Namespace) -> int:
     code = next((c for c in codes if verdict_of(c, 1) != "pass"), codes[0] if codes else None)
     seconds = round(time.monotonic() - started, 1)
     result = {
+        "selection_sha256": hashlib.sha256(selection_bytes).hexdigest(),
         "selected_count": len(files),
         "shards": selection["shards"],
         "exit_code": code,

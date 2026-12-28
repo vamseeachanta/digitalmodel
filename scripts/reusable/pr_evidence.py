@@ -6,17 +6,23 @@ Examples:
   python scripts/reusable/pr_evidence.py preserve_numeric_change_trailer \
     --base origin/main --review numeric-changes.json --message merge.txt
 
-The gate reports must be newer than selection.json (copy them with cp -p),
-so an interrupted run cannot pass on an earlier selection's results.
+Run fast_gate.py run with the current gate before rendering. Its result must
+contain the SHA-256 digests of the selection it read and each JUnit report.
+Keep timestamps when copying reports (cp -p). The selection must predate
+every JUnit file and the result must be at least as new as all of them.
 
 Use a trusted, independently reviewed JSON file, outside the PR's control.
 Example schema (synthetic):
   {"approved":true, "declaration":"Numbers-changed: Update fixture count",
-   "changes":{"data.json":{"/count":["1","2"]}}}
+   "changes":{"data.json":{"/count":["1","2"],"blobs":["<old oid>","<new oid>"]}}}
 
 Changes map repository paths and check_numeric_text locations to [old, new].
 Use strings for numbers, null for absence and sorted lists for numbers in
-text. A CSV file with a numeric change also lists each changed row as
+text. For each JSON or YAML file with a numeric change, include the full
+Git blob IDs from git diff --raw --no-abbrev --no-renames, using null for
+an absent file. These cover all record identifiers and surrounding context.
+Even reformatting a reviewed file requires a new review. A CSV file with
+a numeric change also lists each changed row as
 "row N": [old cells, new cells], so the review is bound to the rows' content.
 Include added and deleted data files. Renames count as delete plus add.
 Compare the committed head to its merge base with --base. For a proposed
@@ -29,6 +35,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import csv
+import hashlib
 import io
 import json
 import math
@@ -45,6 +52,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.ci.ci_baseline import junit_id
 from scripts.ci.fast_gate import verdict_of
 from scripts.legal import check_numeric_text as numeric
+from digitalmodel.common.validate import non_negative
 
 
 def require(condition, problem):
@@ -77,17 +85,17 @@ def names(values):
 
 
 def duration(record):
-    value = record["duration_seconds"]
+    """Read finite, non-negative real seconds from a run or result record."""
+    return non_negative("duration_seconds", record["duration_seconds"])
+
+
+def junit(path, selected, seen, digest):
+    """Check a JUnit path against its digest and the selected and seen node sets."""
+    report = path.read_bytes()
     require(
-        type(value) in (float, int) and math.isfinite(value) and value >= 0,
-        "invalid elapsed time",
+        hashlib.sha256(report).hexdigest() == digest, f"{path.name} digest mismatch"
     )
-    return value
-
-
-def junit(path, selected, seen):
-    """Count outcomes from cases, then reconcile each suite with its counters."""
-    root = ET.parse(path).getroot()
+    root = ET.fromstring(report)
     suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
     require(
         root.tag in ("testsuite", "testsuites") and suites, f"invalid JUnit {path.name}"
@@ -138,9 +146,15 @@ def junit(path, selected, seen):
 
 
 def render(args):
+    """Render a report directory with matching selection, result and JUnit files."""
     folder = args.reports
-    selection = read_record(folder / "selection.json")
     result = read_record(folder / "result.json")
+    source = (folder / "selection.json").read_bytes()
+    require(
+        hashlib.sha256(source).hexdigest() == result.get("selection_sha256"),
+        "selection digest missing or mismatched",
+    )
+    selection = json.loads(source.decode("utf-8"), object_pairs_hook=unique)
     selected = names(selection["selected"])
     require(
         selected and selection.get("skip_tests", False) is False,
@@ -199,7 +213,7 @@ def render(args):
                 and run["extras"] == group["extras"],
                 "group and run disagree",
             )
-            tally = junit(files[i], set(group["tests"]), seen)
+            tally = junit(files[i], set(group["tests"]), seen, run.get("junit_sha256"))
             require(
                 code in (0, 1)
                 and bool(code) == bool(tally["errors"] + tally["failures"]),
@@ -345,14 +359,15 @@ def values(ref, path):
 
 
 def numeric_delta(base, head):
-    """Compare all locations, including changes past the scan's display limit."""
-    fields = git("diff", "--no-renames", "--name-status", "-z", base, head, "--").split(
-        "\0"
-    )
+    """Compare all numeric locations between two locally available Git commits."""
+    fields = git(
+        "diff", "--no-renames", "--raw", "--no-abbrev", "-z", base, head, "--"
+    ).split("\0")
     changes = {}
-    for status, path in zip(fields[:-1:2], fields[1::2], strict=True):
+    for header, path in zip(fields[:-1:2], fields[1::2], strict=True):
         if not path.lower().endswith(numeric.DATA_EXT):
             continue
+        _, _, old_blob, new_blob, status = header.split()
         require(status in ("M", "A", "D"), "unsupported data file change")
         old = values(None if status == "A" else base, path)
         new = values(None if status == "D" else head, path)
@@ -370,6 +385,13 @@ def numeric_delta(base, head):
                 for k in sorted(before.keys() | after.keys())
                 if before.get(k) != after.get(k)
             )
+        elif delta:
+            # A positional numeric delta cannot identify a nested record, or
+            # even tell whether a sibling or parent field names the equipment.
+            delta["blobs"] = [
+                None if status == "A" else old_blob,
+                None if status == "D" else new_blob,
+            ]
         if delta:
             changes[path] = delta
     return changes
