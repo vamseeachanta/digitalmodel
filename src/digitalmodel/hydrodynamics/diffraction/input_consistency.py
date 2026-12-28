@@ -12,6 +12,8 @@ from typing import Any
 import numpy as np
 import yaml
 
+from digitalmodel.common import validate
+
 from .aqwa_backend import _fmt_coord
 from .aqwa_deck_basis import active_records, read_aqwa_basis
 from .diffraction_units import (
@@ -20,7 +22,7 @@ from .diffraction_units import (
     rad_per_s_to_period_s,
     tonnes_to_kg,
 )
-from .external_matrix_contract import ORCAWAVE_PER_CANONICAL
+from .external_matrix_contract import ORCAWAVE_ORIGINS, ORCAWAVE_PER_CANONICAL
 from .mesh_preflight import read_gdf_mesh, validate_symmetry
 
 
@@ -100,8 +102,10 @@ def _aqwa_structure(path: Path) -> dict[str, Any]:
 
 
 def _aqwa(path: Path) -> dict[str, Any]:
-    """Read a single paired DAT file in SI with matrices about the mass centre."""
+    """Read a single SI DAT file with unambiguous matrix rows about the mass centre."""
     basis = read_aqwa_basis(path)
+    if basis.fidp_error:
+        raise ValueError(basis.fidp_error)
     # NASF disables additional structural stiffness (AQWA §§11.7.1, 29.3.3).
     stiffness = None if "NASF" in basis.options else basis.additional_stiffness
     return {
@@ -126,6 +130,7 @@ def _aqwa(path: Path) -> dict[str, Any]:
 
 
 def _orcawave(path: Path) -> dict[str, Any]:
+    """Read a single SI body with three finite mass-centre coordinates in metres."""
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     (body,) = data["Bodies"]
     lid = data["HasResonanceDampingLid"]
@@ -152,20 +157,28 @@ def _orcawave(path: Path) -> dict[str, Any]:
     mass = body.get("BodyMass")
     if type(mass) not in (int, float) or not math.isfinite(mass) or mass <= 0:
         raise ValueError("BodyMass must be finite and positive")
+    centre = validate.finite_values("BodyCentreOfMass", body.get("BodyCentreOfMass"))
+    if centre.shape != (3,):
+        raise ValueError("BodyCentreOfMass must have three coordinates")
 
     axes = ("x", "y", "z", "Rx", "Ry", "Rz")
 
-    def external(kind):
+    def external(kind: str) -> list[list[float]]:
+        """Read a finite 6×6 stiffness or damping matrix at a proven common origin."""
         prefix = f"BodyExternal{kind}Matrix"
         key = ", ".join(prefix + axis for axis in axes)
-        matrix = np.asarray(body[key], dtype=float) / ORCAWAVE_PER_CANONICAL
-        if matrix.shape != (6, 6) or not np.isfinite(matrix).all():
-            raise ValueError(f"Invalid {kind} matrix")
-        if (matrix.any() and any(body["BodyCentreOfMass"])
-                and body[prefix + "OriginType"] != "Centre of mass"):
-            # A nonzero matrix at a different origin cannot prove agreement.
-            return None
-        return matrix.tolist()
+        matrix = validate.finite_values(prefix, body.get(key))
+        if matrix.shape != (6, 6):
+            raise ValueError(f"{prefix} must be 6×6")
+        origin = body.get(prefix + "OriginType")
+        # A zero matrix adds no load at any origin. Never infer a user origin.
+        common = origin == ORCAWAVE_ORIGINS["centre_of_mass"] or (
+            origin == ORCAWAVE_ORIGINS["body_origin"] and not centre.any()
+        )
+        if matrix.any() and not common:
+            raise ValueError(f"{prefix}OriginType must establish the mass centre")
+        with np.errstate(over="ignore"):
+            return validate.finite_values(prefix, matrix / ORCAWAVE_PER_CANONICAL).tolist()
 
     if not np.array_equal(tensor, np.transpose(tensor)):
         raise ValueError("Expected a symmetric OrcaWave inertia tensor")
@@ -182,7 +195,7 @@ def _orcawave(path: Path) -> dict[str, Any]:
         "external_damping": external("Damping"),
         "gravity_m_s2": ORCAWAVE_SI_GRAVITY_M_S2,
         "mass_kg": tonnes_to_kg(mass),
-        "centre_of_gravity_m": body["BodyCentreOfMass"],
+        "centre_of_gravity_m": centre.tolist(),
         "waterline_z_m": 0.0,
         "inertia_origin": body["BodyInertiaTensorOriginType"],
         "inertia_kg_m2": [

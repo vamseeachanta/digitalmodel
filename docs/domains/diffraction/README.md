@@ -156,9 +156,22 @@ from a triangle reader as a repeated third vertex.
 AQWA readback treats a blank or zero second structure on an `SSTF` card
 as the current structure. It reads the row separately and sums repeated
 entries. With the `NASF` option, the paired comparison uses zero external
-stiffness. It accepts `FIDP` damping and refuses active `FIDD`, `AIDD` and
-`AIDP` records. Unreadable stiffness and coupling to another structure stop the
+stiffness. Unreadable stiffness and coupling to another structure stop the
 comparison. See [AQWA §11.7.1](https://ansyshelp.ansys.com/public/Views/Secured/corp/v251/en/aqwa_ref/aqwaref_deck7_sstf.html).
+
+For damping, the paired reader accepts only `FIDP`. Each active row needs an
+integer from 1 to 6 in columns 16–20 and six explicit finite coefficients in
+columns 21–80. Write zeros in unused fields. A blank or unreadable field
+stops the comparison, as do active `FIDD`, `AIDD` and `AIDP` records. The
+standalone AQWA reader keeps readable rows and records a warning and
+`fidp_error` for an unreadable row. See [AQWA §11.6.1](https://ansyshelp.ansys.com/public/Views/Secured/corp/v251/en/aqwa_ref/aqwaref_deck7_fiam_fidp.html)
+and [§3.3.3 on omitted fields](https://ansyshelp.ansys.com/public/Views/Secured/corp/v261/en/aqwa_ref/aqwaref_data_prep_field_omiss.html).
+
+OrcaWave external stiffness and damping must each be a finite 6 × 6 matrix.
+For a nonzero matrix, declare `Centre of mass`, or `Body origin` when all
+three mass-centre coordinates are zero. The paired reader raises `ValueError`
+for a missing, unknown or user-specified origin in this case. It does not
+shift matrices between origins. See [OrcaWave constraints](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Constraints.htm).
 
 The response comparison matches columns by unique heading in degrees.
 It requires positive increasing frequencies in rad/s, finite nonnegative

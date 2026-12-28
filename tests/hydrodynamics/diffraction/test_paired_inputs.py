@@ -489,3 +489,104 @@ def test_unsupported_damping(tmp_path, unit_box, keyword):
     aq.write_text(deck.replace("WFS1", "WFS1\n" + card))
     with pytest.raises(ValueError, match=keyword):
         compare_models(aq, ow)
+
+
+@pytest.mark.parametrize("mode, fields", [
+    ("3", ("", "", 100_000, "", "", "")),
+    ("3", (0, 0, "NaN", 0, 0, 0)),
+    ("3", (0, 0, "1e999", 0, 0, 0)),
+    ("3", (0, 0, "bad", 0, 0, 0)),
+    ("3", (0, 0, "QPPL", 0, 0, 0)),
+    ("3", (0, 0, 100_000)),
+    ("3.5", (0,) * 6),
+    ("7", (0,) * 6),
+    ("", ()),
+])
+def test_unreadable_fidp(tmp_path, unit_box, mode, fields):
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    deck = aq.read_text()
+    card = f"      FIDP{mode:>10}" + "".join(f"{v:>10}" for v in fields)
+    aq.write_text(deck.replace("WFS1", "WFS1\n*" + card))
+    assert compare_models(aq, ow)["consistent"]
+    aq.write_text(deck.replace("WFS1", "WFS1\n" + card))
+    with pytest.raises(ValueError, match="FIDP"):
+        compare_models(aq, ow)
+
+
+def test_fidp_explicit_zero_fields(tmp_path, unit_box):
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    card = "      fidp         3" + "".join(
+        f"{v:>10}" for v in (0, 0, "1.d5", 0, 0, 0)
+    )
+    deck = aq.read_text().replace("WFS1", "WFS1\n" + card)
+    aq.write_text(deck)
+    report = compare_models(aq, ow)
+    assert report["aqwa"]["external_damping"][2][2] == 100_000
+    assert report["differences"] == ["external_damping"]
+    # A readable row cannot rescue another row with a missing coefficient.
+    aq.write_text(deck.replace("WFS1", "WFS1\n      FIDP         4" + f"{0:10}" * 5))
+    with pytest.raises(ValueError, match="FIDP"):
+        compare_models(aq, ow)
+
+
+@pytest.mark.parametrize("kind, card", [("Stiffness", "SSTF"), ("Damping", "FIDP")])
+@pytest.mark.parametrize("origin", ["User specified", "unknown", None])
+def test_external_matrix_origin(tmp_path, unit_box, kind, card, origin):
+    unit_box["centre_of_gravity_m"] = [0, 0, 0]
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    # 100 kN/m (or kN s/m) at x = 2 m also couples heave to pitch.
+    row = f"      {card}         3" + "".join(f"{v:10}" for v in (0, 0, 100_000, 0, 0, 0))
+    aq.write_text(aq.read_text().replace("WFS1", "WFS1\n" + row))
+    data = yaml.safe_load(ow.read_text())
+    body = data["Bodies"][0]
+    prefix = f"BodyExternal{kind}Matrix"
+    key = next(k for k in body if k.startswith(prefix + "x"))
+    body[key][2][2] = 100
+    for common in ("Centre of mass", "Body origin"):
+        body[prefix + "OriginType"] = common
+        ow.write_text(yaml.safe_dump(data))
+        assert compare_models(aq, ow)["consistent"]
+    body["BodyCentreOfMass"] = [2, 0, 0]
+    ow.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match=prefix + "OriginType"):
+        compare_models(aq, ow)
+    body["BodyCentreOfMass"] = [0, 0, 0]
+    body[prefix + "Origin"] = [2, 0, 0]
+    if origin is None:
+        del body[prefix + "OriginType"]
+    else:
+        body[prefix + "OriginType"] = origin
+    ow.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match=prefix + "OriginType"):
+        compare_models(aq, ow)
+
+
+@pytest.mark.parametrize("kind", ["Stiffness", "Damping"])
+def test_external_matrix_numeric_inputs(tmp_path, unit_box, monkeypatch, kind):
+    unit_box["centre_of_gravity_m"] = [0, 0, 0]
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    data = yaml.safe_load(ow.read_text())
+    body = data["Bodies"][0]
+    prefix = f"BodyExternal{kind}Matrix"
+    key = next(k for k in body if k.startswith(prefix + "x"))
+    # Exercise scalar types that the YAML serializer cannot represent.
+    monkeypatch.setattr(yaml, "safe_load", lambda text: data)
+    for field, shape in ((key, (6, 6)), ("BodyCentreOfMass", (3,))):
+        body[field] = np.zeros(shape, dtype=np.int32)
+        assert compare_models(aq, ow)["consistent"]
+        body[field] = body[field].tolist()
+        cells = body[field][0] if field == key else body[field]
+        for bad in (False, np.bool_(False), np.ma.masked, np.nan, None, 0j,
+                    np.timedelta64(0, "s"), np.datetime64("NaT"), "0", "bad"):
+            cells[0] = bad
+            with pytest.raises(ValueError, match=prefix if field == key else field):
+                compare_models(aq, ow)
+        cells[0] = 0
+    for missing in ([[0] * 5 for _ in range(6)], [[0] * 5 + [None] for _ in range(6)]):
+        body[key] = missing
+        with pytest.raises(ValueError, match=prefix):
+            compare_models(aq, ow)
