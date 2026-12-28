@@ -33,5 +33,10 @@
     "change": "Separate shoe capacity from MASP and mud balance from applied pressure. Check shoe and influx geometry and account for rig-floor air gap.",
     "date": "2026-12-28",
     "revision": "F"
+  },
+  {
+    "change": "F3 adds swab_surge, reviewed at main 739ec646. Closed- and open-pipe effective velocity, Bingham swab and surge pressure, the swab and surge equivalent mud weights and the safe trip speeds in the pore-to-fracture window are checked by hand [H10]. Fix F7: transient_pressure accepted a boolean trip speed (True gave 1.475 psi); it now refuses it with TypeError, as evaluate does. Seven modules remain.",
+    "date": "2026-12-28",
+    "revision": "G"
   }
 ]
