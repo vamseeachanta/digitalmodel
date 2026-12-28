@@ -156,6 +156,40 @@ def test_cli_verification_failure(tmp_path, monkeypatch):
     assert result.exit_code == 1
 
 
+def test_conversion_closes_workbooks_on_verification_failure(tmp_path, monkeypatch):
+    workbook(tmp_path, [100])
+    opened = set()
+
+    class TrackedWorkbook(pd.ExcelFile):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            opened.add(self)
+
+        def close(self):
+            super().close()
+            opened.discard(self)
+
+    monkeypatch.setattr(pd, "ExcelFile", TrackedWorkbook)
+    monkeypatch.setattr(pd, "read_parquet", lambda path: pd.DataFrame({"load": [200]}))
+    report = migration.convert_excel_to_parquet(tmp_path, verify=True)
+    assert report.failed_conversions == 1
+    assert not opened
+
+
+def test_conversion_checks_sheet_indices_and_switches(tmp_path):
+    source = workbook(tmp_path, [100])
+    converter = migration.ExcelToParquetConverter()
+    for bad in (False, np.bool_(True), np.ma.masked, np.nan, np.inf, None,
+                np.timedelta64(1, "s"), np.datetime64("2025-01-01"), 1j, " "):
+        with pytest.raises((TypeError, ValueError), match="sheet_name"):
+            converter.convert_file(source, tmp_path, sheet_name=[bad])
+    for option in ("verify", "update_catalog"):
+        with pytest.raises(TypeError, match=option):
+            migration.convert_excel_to_parquet(tmp_path, **{option: "false"})
+    output, = converter.convert_file(source, tmp_path, sheet_name=np.int32(0))
+    assert pd.read_parquet(output).load.item() == 100
+
+
 @pytest.mark.parametrize("bad", [-2, float("nan"), float("inf")])
 def test_every_measurement(tmp_path, bad):
     schema = {"type": "object", "properties": {"wall": {"type": "number", "exclusiveMinimum": 0}}}

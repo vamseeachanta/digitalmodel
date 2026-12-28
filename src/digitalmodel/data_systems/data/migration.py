@@ -18,6 +18,8 @@ import pyarrow.parquet as pq
 import yaml
 from loguru import logger
 
+from digitalmodel.common.validate import in_range
+
 
 def _digest(path: Path) -> str:
     with path.open("rb") as handle:
@@ -189,7 +191,8 @@ class ExcelToParquetConverter:
         Args:
             excel_file: Path to Excel file
             output_dir: Directory for output Parquet files
-            sheet_name: Specific sheet(s) to convert, None for all sheets
+            sheet_name: Existing sheet name, zero-based integral index, or a
+                list or tuple of these. None selects all sheets.
 
         Returns:
             List of created Parquet file paths
@@ -203,17 +206,27 @@ class ExcelToParquetConverter:
 
         # Read Excel file to get all sheets
         try:
-            excel_data = pd.ExcelFile(excel_file)
+            with pd.ExcelFile(excel_file) as excel_data:
+                sheet_names = excel_data.sheet_names
         except Exception as e:
             raise ValueError(f"Cannot read Excel file {excel_file}: {e}")
 
-        # Determine which sheets to convert
+        # Check all selectors before creating any outputs.
         if sheet_name is None:
-            sheets_to_convert = excel_data.sheet_names
-        elif isinstance(sheet_name, (list, tuple)):
-            sheets_to_convert = sheet_name
+            sheets_to_convert = sheet_names
         else:
-            sheets_to_convert = [sheet_name]
+            requested = sheet_name if isinstance(sheet_name, (list, tuple)) else [sheet_name]
+            sheets_to_convert = []
+            for sheet in requested:
+                if isinstance(sheet, str):
+                    if sheet not in sheet_names:
+                        raise ValueError(f"Unknown sheet_name {sheet!r}")
+                else:
+                    index = in_range("sheet_name", sheet, 0, len(sheet_names), high_inclusive=False)
+                    if not index.is_integer():
+                        raise ValueError("sheet_name index must be an integer")
+                    sheet = int(index)
+                sheets_to_convert.append(sheet)
 
         output_files = []
         base_name = excel_file.stem
@@ -357,12 +370,15 @@ def convert_excel_to_parquet(
     Args:
         source_dir: Directory containing Excel files
         output_dir: Directory for Parquet output (default: source_dir/parquet)
-        verify: Whether to perform data integrity validation
-        update_catalog: Whether to update catalog.yml
+        verify: Boolean selecting data integrity validation.
+        update_catalog: Boolean selecting a catalog.yml update.
 
     Returns:
         MigrationReport with conversion statistics
     """
+    for name, flag in (("verify", verify), ("update_catalog", update_catalog)):
+        if not isinstance(flag, bool):
+            raise TypeError(f"{name} must be a boolean")
     source_dir = Path(source_dir).resolve()
 
     if output_dir is None:
@@ -414,8 +430,9 @@ def convert_excel_to_parquet(
             validation_results = {}
             if verify:
                 # For multi-sheet files, validate each sheet
-                excel_data = pd.ExcelFile(excel_file)
-                for idx, sheet_name in enumerate(excel_data.sheet_names):
+                with pd.ExcelFile(excel_file) as excel_data:
+                    sheet_names = excel_data.sheet_names
+                for idx, sheet_name in enumerate(sheet_names):
                     if idx < len(parquet_files):
                         validation = validate_data_integrity(
                             excel_file,
@@ -431,7 +448,7 @@ def convert_excel_to_parquet(
 
             # Keep failed outputs in the manifest for rollback, out of the catalog.
             manifest.add_conversion(excel_file, parquet_files, validation_results)
-            if verify and (len(validation_results) != len(excel_data.sheet_names)
+            if verify and (len(validation_results) != len(sheet_names)
                            or any(not v["success"] for v in validation_results.values())):
                 raise ValueError("Parquet verification failed")
             report.successful_conversions += 1
