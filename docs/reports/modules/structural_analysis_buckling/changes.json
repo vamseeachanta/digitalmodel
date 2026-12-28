@@ -25,7 +25,7 @@
     "revision": "E"
   },
   {
-    "change": "The plate check refuses tension and solves for the proportional load factor. Panel, grillage, local loss and section checks now include governing limits and reject invalid loads and dimensions. The worked utilisations are unchanged.",
+    "change": "The plate check refuses tension and solves for the proportional load factor. Panel, grillage, local loss and section checks now include governing limits and reject invalid loads and dimensions. Beta = 1 for a stiffener spacing that exceeds the plate span is marked assumed. The worked utilisations are unchanged.",
     "date": "2026-12-27",
     "revision": "F"
   }

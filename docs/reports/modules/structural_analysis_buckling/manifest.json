@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "d57327211bd87fd0639fe0a4e920b36fb81c974fc20c0725b520a2d94548f681",
-    "changes.json": "e2e964f495728a7dc0c495712b2baa2b86e73b9593150a7b603267bfae86560d",
-    "index.html": "41a75eb1992f8385725545177b3b5ca043ab75c51c2595f219eef76b881f16b3",
+    "changes.json": "4b9b6105a808a4f90f961a261e8732608b0f2ddcd0303d5fcbab2674555cf5c4",
+    "index.html": "d35dfd030c9c6c192624689dacb61d70f166e412419adbda3f77007875efdb7b",
     "results.json": "b52156e6c67fa1f5588081dd54fd51367f672a82f2cf08ace7da75c51aee24ef"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_structural_analysis_buckling_module_report.py",
-  "generator_sha256": "5363f63e45342474a65cd1aa469b8a53dc40f270ec355beccc5a282b7914e204",
+  "generator_sha256": "729108e88a937c472365d6c51595766fc08b27b02e0bafe35c29d1c86e6168d9",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "1219cce651b9b0daf76886e823a80518e7b79265",
+  "reviewed_source_revision": "676e894e4413c50dd04b1c028f9e700ea02dcdba",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -25,7 +25,7 @@
     "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
     "src/digitalmodel/structural/structural_analysis/grillage_buckling.py": "9c04781a0e7e250cb1ba3dda312d2e7a38f87839d80b528c14278bbd43fb9149",
     "src/digitalmodel/structural/structural_analysis/models.py": "f8d57c5ca5b471ab8506e22d75cd34a1f4334d578e9c61b54164ccbe67618dc0",
-    "src/digitalmodel/structural/structural_analysis/panel_buckling.py": "ec69923446b1278c826eeb54e7fe8c2ffe2323264e914e188bcf7ede3af16c0a",
+    "src/digitalmodel/structural/structural_analysis/panel_buckling.py": "362fb6eedb48f010c7570303fa166eab1498307009d84d8745c6697496d4cf69",
     "src/digitalmodel/structural/structural_analysis/plate_metal_loss_ffs.py": "e74e65880b9676ebe9ed6ba4145d6e0846c2888d5c72ca120a99175cf1815d0a",
     "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "c389b0e75b0e4eec50239021aa441936a1c3a74af73747c86acc80e839bf04a3",
     "tests/reporting/test_structural_analysis_buckling_module_report.py": "5658721b35294ab39206743d37854f2b52a9e3d5836cfc8a4af6def03e981b28",

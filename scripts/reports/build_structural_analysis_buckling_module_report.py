@@ -30,7 +30,7 @@ SPEC = kit.ReportSpec(
     title="Structural analysis buckling and capacity module analysis",
     subtitle="Von Mises stress, plate and column buckling, tension and combined member checks",
     package=PACKAGE,
-    reviewed_revision="1219cce651b9b0daf76886e823a80518e7b79265",
+    reviewed_revision="676e894e4413c50dd04b1c028f9e700ea02dcdba",
     builder="scripts/reports/build_structural_analysis_buckling_module_report.py",
     report_test="tests/reporting/test_structural_analysis_buckling_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -71,7 +71,8 @@ SPEC = kit.ReportSpec(
              {"revision": "F", "date": "2026-12-27", "change":
               "The plate check refuses tension and solves for the proportional load factor. "
               "Panel, grillage, local loss and section checks now include governing limits "
-              "and reject invalid loads and dimensions. The worked utilisations are unchanged."}],
+              "and reject invalid loads and dimensions. Beta = 1 for a stiffener spacing that "
+              "exceeds the plate span is marked assumed. The worked utilisations are unchanged."}],
     readme_intro=("inventories the stress, buckling and capacity API of\n"
                   "`src/digitalmodel/structural/structural_analysis` (the `structural/analysis`\n"
                   "wall-thickness report is in `../structural_analysis/`), works a synthetic S355\n"
