@@ -29,6 +29,14 @@ def copy(path):
     return path
 
 
+def copy_coverage():
+    register = copy("docs/standards/analysis-criteria-operator-coverage.yml")
+    for row in yaml.safe_load(refresh.read(register))["rows"]:
+        if row["class"] == "gap":
+            copy(row["module"])
+    return register
+
+
 def review(data):
     Path("review.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
 
@@ -147,7 +155,7 @@ def test_marine_tables_and_missing_review(capsys):
 
 
 def test_generated_criteria(tmp_path):
-    register = copy("docs/standards/analysis-criteria-operator-coverage.yml")
+    register = copy_coverage()
     source = yaml.safe_load(refresh.read(register))
     tests = Path("tests/test_reviewed.py")
     expressions = {
@@ -426,7 +434,7 @@ def test_evidence_line_domain(monkeypatch, line):
 
 
 def test_row_update_keeps_comments_of_the_next_row():
-    register = copy("docs/standards/analysis-criteria-operator-coverage.yml")
+    register = copy_coverage()
     elbow = "src/digitalmodel/solvers/calculix/elbow_response.py"
     copy(elbow)
     text = refresh.read(register)
@@ -487,6 +495,93 @@ def test_gap_refresh_preserves_omitted_review_fields():
         review(dict(data, rows=[dict(item, **{field: invalid})]))
         assert refresh.main(["criteria", "review.yml"]) == 1
         assert (register.read_bytes(), tests.read_bytes()) == before
+
+
+@pytest.mark.parametrize("spelling", ["12:30", "12:30:00", "0123", "0x10", "1_000", "!!int 0123"])
+@pytest.mark.parametrize("location", ["review", "register"])
+def test_ambiguous_issue_spelling_stops_publication(spelling, location):
+    module = copy("src/digitalmodel/solvers/calculix/elbow_response.py").as_posix()
+    register = Path("coverage.yml")
+    tests = Path("test_reviewed.py")
+    item = {"module": module, "class": "gap", "expression": "drop > tol"}
+    stored = {"module": module, "class": "gap", "line": 118, "operator": "drop > tol"}
+    (item if location == "review" else stored)["follow_up"] = "ISSUE"
+    for path, data in (
+        (register, {"rows": [stored]}),
+        (Path("review.yml"), {"register": str(register), "tests": str(tests), "rows": [item]}),
+    ):
+        path.write_text(yaml.safe_dump(data).replace("ISSUE", spelling), encoding="utf-8")
+    before = register.read_bytes()
+    assert refresh.main(["criteria", "review.yml"]) == 1
+    assert register.read_bytes() == before
+    assert not tests.exists()
+
+
+def test_shared_criterion_cannot_be_reclassified_as_gap(capsys):
+    module = copy("src/digitalmodel/solvers/orcaflex/analysis/comparative.py").as_posix()
+    register = copy_coverage()
+    tests = Path("test_reviewed.py")
+    item = {
+        "module": module,
+        "class": "gap",
+        "follow_up": 1,
+        "expression": (
+            "CONVERGED_CRITERION.evaluate(Quantity(Decimal(repr(float(percent))), '%'), "
+            "_ZERO_PERCENT)"
+        ),
+    }
+    review({"register": str(register), "tests": str(tests), "rows": [item]})
+    before = register.read_bytes()
+    assert refresh.main(["criteria", "review.yml"]) == 1
+    assert f"{module}: gap delegates to" in capsys.readouterr().err
+    assert register.read_bytes() == before
+    assert not tests.exists()
+
+
+@pytest.mark.parametrize("delegate", ["import pkg.shared", "from pkg import shared"])
+@pytest.mark.parametrize("existing_gap", [True, False])
+def test_new_shared_module_invalidates_delegating_gap(delegate, existing_gap):
+    Path("src/pkg").mkdir(parents=True)
+    Path("src/pkg/shared.py").write_text(
+        "from digitalmodel.infrastructure.analysis_criteria import Criterion\n"
+        "ok = criterion.evaluate(value, limit)\n",
+        encoding="utf-8",
+    )
+    Path("local.py").write_text(f"{delegate}\nok = result < limit\n", encoding="utf-8")
+    gap = {"module": "local.py", "class": "gap", "follow_up": 1}
+    shared = {
+        "module": "src/pkg/shared.py",
+        "class": "shared-operator",
+        "expression": "criterion.evaluate(value, limit)",
+    }
+    stored = [dict(gap, line=2, operator="result < limit")] if existing_gap else []
+    rows = [shared] if existing_gap else [dict(gap, expression="result < limit"), shared]
+    register = Path("coverage.yml")
+    tests = Path("test_reviewed.py")
+    register.write_text(yaml.safe_dump({"rows": stored}), encoding="utf-8")
+    review({"register": str(register), "tests": str(tests), "rows": rows})
+    before = register.read_bytes()
+    assert refresh.main(["criteria", "review.yml"]) == 1
+    assert register.read_bytes() == before
+    assert not tests.exists()
+
+
+def test_unreviewed_gap_requires_follow_up_column():
+    Path("local.py").write_text("ok = result < limit\n", encoding="utf-8")
+    register = Path("coverage.yml")
+    gap = {"module": "local.py", "operator": "result < limit", "line": 1, "class": "gap"}
+    register.write_text(yaml.safe_dump({"rows": [gap]}), encoding="utf-8")
+    before = register.read_bytes()
+    item = {
+        "module": copy("src/digitalmodel/solvers/calculix/elbow_response.py").as_posix(),
+        "class": "signed-by-design",
+        "reason": "Only the drop is compared.",
+        "expression": "drop > tol",
+    }
+    review({"register": str(register), "tests": "test_reviewed.py", "rows": [item]})
+    assert refresh.main(["criteria", "review.yml"]) == 1
+    assert register.read_bytes() == before
+    assert not Path("test_reviewed.py").exists()
 
 
 def test_bad_or_missing_coverage_numbers_stop_publication():
@@ -556,7 +651,7 @@ def test_publication_refuses_windows_roots_and_drives(monkeypatch):
 
 @pytest.mark.parametrize("windows_module", [False, True])
 def test_generated_register_path_is_portable(monkeypatch, tmp_path, windows_module):
-    register = copy("docs/standards/analysis-criteria-operator-coverage.yml")
+    register = copy_coverage()
     module = copy("src/digitalmodel/ansys/cylinder_agreement.py")
     tests = Path("tests/generated/test_reviewed.py")
     review(
