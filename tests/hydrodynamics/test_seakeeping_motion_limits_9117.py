@@ -39,6 +39,20 @@ def test_naval_roll_limit_is_doubled_rms_and_names_source(tmp_path):
         "axis": "roll", "value": 4.0, "unit": "deg", "statistic": "rms"}
 
 
+def test_single_limit_sets_joint_verdict_at_and_above_threshold(tmp_path):
+    # With Hs = 2 m, a constant roll RAO gives its own value in degrees.
+    cfg = _cfg(tmp_path, {"limit": "roll", "rao_amplitude": [8.0] * 4}, NAVAL)
+    cfg["vessel_seakeeping"]["sea_states"] = [
+        {"hs": 2.0, "tp": 8.0}, {"hs": 3.0, "tp": 8.0},
+    ]
+    out = router(cfg)
+    result = out["vessel_seakeeping"]
+    # Responses of 8 and 12 degrees give one pass in two equal-weight states.
+    assert [s["failing_dofs"] for s in result["joint_sea_states"]] == [[], ["roll"]]
+    assert result["joint_operability_pct"] == result["dofs"][0]["operability_pct"] == 50.0
+    assert out["screening_status"] == result["dofs"][0]["status"] == "pass"
+
+
 @pytest.mark.parametrize("vessel_class, operation, axis, unit, rms", [
     ("merchant_ship", "general", "vertical_acceleration", "g", 0.15),   # first entry
     ("fast_small_craft", "general", "lateral_acceleration", "g", 0.1),

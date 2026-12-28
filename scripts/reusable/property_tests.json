@@ -1,0 +1,9 @@
+{
+  "name": "property_tests",
+  "need": "Use this when a pure numerical function has known relationships that can be tested without a reference answer.",
+  "replaces": "Writing pytest cases by hand for scaling, symmetry, monotonicity, limits, invalid inputs and scalar versus array results.",
+  "input": "One JSON record naming a function, fixed arguments, one varying argument, its domain, three synthetic samples and the properties to check.",
+  "output": "One self-contained pytest file, or its source on stdout with --dry.",
+  "example": "python scripts/reusable/property_tests.py examples/property_tests/column.json tests/test_column_properties.py",
+  "minutes_saved_per_use": 15
+}

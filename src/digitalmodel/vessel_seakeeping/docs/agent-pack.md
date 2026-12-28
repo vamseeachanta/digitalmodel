@@ -4,7 +4,8 @@ Engineering calculations (EC) · source revision `a4f93b328` · screening
 
 ## 1. Purpose and scope
 
-Determine whether every requested motion meets the required operability.
+Determine whether the vessel meets the required operability, counting a sea
+state as operable only when every requested motion meets its criterion in it.
 When the available response amplitude operators (RAOs) leave a sea state
 unresolved, report the range of possible operability before drawing a conclusion.
 
@@ -12,7 +13,7 @@ unresolved, report the range of possible operability before drawing a conclusion
 
 | Public symbol | Inputs and result | Source |
 | --- | --- | --- |
-| `router` | RAOs, weighted sea states and criteria to operability bounds, status and CSV paths | [src/digitalmodel/vessel_seakeeping/workflow.py:L38-L141] |
+| `router` | RAOs, weighted sea states and criteria to operability bounds, status and CSV paths | [src/digitalmodel/vessel_seakeeping/workflow.py:L41-L151] |
 
 Table 1. Public definitions and their implementation.
 
@@ -21,7 +22,10 @@ block. Provide increasing angular frequencies (rad/s), one amplitude per frequen
 for each motion, its response unit and criterion, and `required_operability_pct`.
 Each sea state supplies significant height (m), peak period (s) and a relative
 weight. The returned configuration replaces the block with per-motion summaries
-and repeats `screening_status` at the top level. The two CSVs hold sea-state
+and repeats `screening_status` at the top level. `joint_operability_pct` and
+`joint_operability_upper_pct` give the joint bounds and `joint_sea_states` the
+verdict and failing motions of each sea state; `screening_status` compares the
+joint bounds with the requirement. The two CSVs hold sea-state
 responses and summaries respectively.
 
 A motion may set `limit: <axis>` in place of `criterion` when the block has
@@ -37,7 +41,7 @@ as an unquoted `12:30` (YAML 1.1 base 60, read as 750), is refused.
 
 ## 3. Method and governing sources
 
-[src/digitalmodel/vessel_seakeeping/workflow.py:L1-L15] describes the linear
+[src/digitalmodel/vessel_seakeeping/workflow.py:L1-L18] describes the linear
 transfer. Multiply wave spectral density by squared RAO magnitude, then compare
 twice the square root of the response variance with the amplitude criterion.
 The lower percentage counts only confirmed operable weight. The upper adds
