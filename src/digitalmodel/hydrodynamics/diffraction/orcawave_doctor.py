@@ -71,8 +71,10 @@ def run_doctor(
     output_dir: Path | None = None,
     executable: Path | None = None,
 ) -> tuple[list[DoctorCheck], str]:
-    """Run all readiness checks.
+    """Check a writable output directory and an optional solver file path.
 
+    Windows requires a native 32- or 64-bit application. Other platforms
+    require execute permission on a regular file. No application is launched.
     Returns ``(checks, capability)`` where capability is one of
     ``"api-solve"``, ``"subprocess-solve"``, or ``"dry-run-only"``.
     """
@@ -111,8 +113,24 @@ def run_doctor(
         checks.append(DoctorCheck("ORCAWAVE_PATH", "WARN", "not set"))
 
     detected = _detect_executable(executable)
-    if detected and not (detected.is_file() and os.access(detected, os.X_OK)):
-        detected = None
+    if detected is not None:
+        if not detected.is_file():
+            detected = None
+        elif platform.system() == "Windows":
+            # X_OK also succeeds for ordinary documents on Windows.
+            import ctypes
+            from ctypes import wintypes
+
+            binary_type = wintypes.DWORD()
+            get_type = ctypes.windll.kernel32.GetBinaryTypeW
+            get_type.argtypes = (wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD))
+            get_type.restype = wintypes.BOOL
+            if not get_type(str(detected.resolve()), ctypes.byref(binary_type)) or (
+                binary_type.value not in (0, 6)  # SCS_32BIT_BINARY, SCS_64BIT_BINARY
+            ):
+                detected = None
+        elif not os.access(detected, os.X_OK):
+            detected = None
     if executable is not None:
         checks.append(
             DoctorCheck(

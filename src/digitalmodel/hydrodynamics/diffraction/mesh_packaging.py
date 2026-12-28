@@ -151,6 +151,28 @@ def _check_supported_formats(spec: DiffractionSpec, solver: str) -> None:
         )
 
 
+class ReservedInputs:
+    """Protect input paths, including missing files, symlinks and hard links."""
+
+    def __init__(self, paths: set[Path]) -> None:
+        self._paths = {path.resolve() for path in paths}
+        self._identities = set()
+        for path in self._paths:
+            if path.is_file():
+                stat = path.stat()
+                self._identities.add((stat.st_dev, stat.st_ino))
+
+    def __contains__(self, path: Path) -> bool:
+        """Compare a proposed output path by name and existing file identity."""
+        if path.resolve() in self._paths:
+            return True
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            return False
+        return (stat.st_dev, stat.st_ino) in self._identities
+
+
 class _DestinationNames:
     """Unique packaged filenames per distinct source (#606).
 
@@ -164,18 +186,19 @@ class _DestinationNames:
 
     def __init__(self, output_dir: Path, sources: set[Path]) -> None:
         self._output_dir = output_dir
-        self._sources = sources
+        self._sources = ReservedInputs(sources)
         self._claimed: dict[str, Path] = {}
 
     def claim(self, base_name: str, source_resolved: Path) -> str:
+        """Reserve a basename for a resolved, existing mesh source."""
         candidate = base_name
         counter = 2
         while True:
             key = candidate.casefold()
             previous = self._claimed.get(key)
             dest = (self._output_dir / candidate).resolve()
-            if (dest not in self._sources or dest == source_resolved) and (
-                previous is None or previous == source_resolved
+            if previous in (None, source_resolved) and (
+                dest == source_resolved or dest not in self._sources
             ):
                 self._claimed[key] = source_resolved
                 return candidate
@@ -183,6 +206,23 @@ class _DestinationNames:
             suffix = Path(base_name).suffix
             candidate = f"{stem}_{counter}{suffix}"
             counter += 1
+
+
+def mesh_destinations(
+    sources: list[Path], output_dir: Path, solver: str,
+) -> list[Path]:
+    """Plan mesh paths in slot order for OrcaWave or AQWA without writing."""
+    names = _DestinationNames(output_dir, set(sources))
+    ready = _SOLVER_READY_EXTENSIONS[solver]
+    destinations = []
+    for source in sources:
+        suffix = source.suffix.lower()
+        name = source.name
+        if suffix in _CONVERTIBLE_EXTENSIONS and suffix not in ready:
+            target_suffix, = ready
+            name = source.with_suffix(target_suffix).name
+        destinations.append(output_dir / names.claim(name, source.resolve()))
+    return destinations
 
 
 def _set_mesh_reference(owner: Any, packaged_name: str, target_format: str) -> None:
@@ -290,22 +330,17 @@ def package_spec_meshes(
     packaged: list[Path] = []
     provenance: list[dict[str, Any]] = []
     gate_results: list[Any] = []
-    sources = {
-        resolve_mesh_path(slot.mesh_file, spec_dir).resolve()
-        for slot in _iter_mesh_slots(spec)
-    }
-    dest_names = _DestinationNames(output_dir, sources)
+    slots = list(_iter_mesh_slots(packaged_spec))
+    sources = [resolve_mesh_path(slot.mesh_file, spec_dir) for slot in slots]
+    destinations = mesh_destinations(sources, output_dir, solver)
     convert_dir = None
 
     try:
-        for slot in _iter_mesh_slots(packaged_spec):
-            source = resolve_mesh_path(slot.mesh_file, spec_dir)
+        for slot, source, dest in zip(slots, sources, destinations, strict=True):
             extension = source.suffix.lower()
-            source_resolved = source.resolve()
             if extension in ready or extension in _slot_passthrough_extensions(
                 slot
             ):
-                dest = output_dir / dest_names.claim(source.name, source_resolved)
                 if not dest.exists() or not dest.samefile(source):
                     shutil.copy2(source, dest)
             else:
@@ -322,9 +357,6 @@ def package_spec_meshes(
                     convert_dir = Path(tempfile.mkdtemp(prefix="_mesh_convert_tmp_", dir=output_dir))
                 converted = pipeline.prepare_for_solver(
                     source, solver, convert_dir
-                )
-                dest = output_dir / dest_names.claim(
-                    converted.name, source_resolved
                 )
                 shutil.move(str(converted), str(dest))
                 record: dict[str, Any] = {

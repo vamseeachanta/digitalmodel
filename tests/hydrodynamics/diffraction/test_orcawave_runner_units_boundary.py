@@ -197,3 +197,20 @@ def test_invalid_fixture_frequency(bad):
     from digitalmodel.hydrodynamics.diffraction.orcawave_test_utilities import MockDataGenerator
     with pytest.raises(ValueError, match="frequency"):
         MockDataGenerator(frequencies=[bad], headings=[90]).create_mock_vessel()
+
+
+@pytest.mark.parametrize("field", ["frequencies", "headings"])
+@pytest.mark.parametrize("bad", [np.timedelta64(1, "s"), np.ma.masked, np.bool_(True), np.nan])
+def test_mock_grid_before_coercion(field, bad):
+    from digitalmodel.hydrodynamics.diffraction.orcawave_test_utilities import MockDataGenerator
+    with pytest.raises(ValueError):
+        MockDataGenerator(**{field: [bad]})
+
+
+@pytest.mark.parametrize("method", [
+    "generate_rao_magnitude", "generate_rao_phase", "generate_load_magnitude",
+])
+def test_mock_heading_before_coercion(method):
+    from digitalmodel.hydrodynamics.diffraction.orcawave_test_utilities import MockDataGenerator
+    with pytest.raises((TypeError, ValueError), match="heading"):
+        getattr(MockDataGenerator(), method)("Roll", np.int32(1), True)

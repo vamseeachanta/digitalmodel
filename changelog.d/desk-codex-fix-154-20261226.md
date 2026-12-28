@@ -1,1 +1,1 @@
-- Diffraction mesh packaging and deck generation preserve inputs. OrcaWave checks solver output, units and geometry, and the stability report accounts for coupling to heave.
+- OrcaWave batch generation protects input files and their hard links. Supplied radii retain the body origin and estimated radii use the centre of mass. Windows diagnostics check the solver binary. Diffraction reports account for heave coupling and check solver output, units and geometry.

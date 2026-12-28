@@ -149,3 +149,47 @@ def test_directory_is_not_a_solver(tmp_path, monkeypatch):
     checks, capability = run_doctor(executable=tmp_path)
     assert _by_name(checks, "Explicit executable").status == "FAIL"
     assert capability == "dry-run-only"
+
+
+@pytest.mark.parametrize("name", ["brief.txt", "brief.exe"])
+@pytest.mark.parametrize("explicit", [True, False])
+def test_windows_rejects_ordinary_files(tmp_path, monkeypatch, name, explicit):
+    import ctypes
+    from unittest.mock import MagicMock
+
+    file = tmp_path / name
+    file.write_text("ordinary text")
+    monkeypatch.setattr(orcawave_doctor, "_orcfxapi_info", lambda: (False, "missing"))
+    monkeypatch.setattr(orcawave_doctor.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(orcawave_doctor.os, "access", lambda *args: True)
+    monkeypatch.setenv("ORCAWAVE_PATH", str(file))
+    windows = MagicMock()
+    windows.kernel32.GetBinaryTypeW.return_value = 0
+    monkeypatch.setattr(ctypes, "windll", windows, raising=False)
+    checks, capability = run_doctor(tmp_path, file if explicit else None)
+    check = "Explicit executable" if explicit else "OrcaWave executable"
+    assert _by_name(checks, check).status == ("FAIL" if explicit else "WARN")
+    assert capability == "dry-run-only"
+
+
+@pytest.mark.parametrize("kind", [0, 6])
+def test_windows_native_binary(tmp_path, monkeypatch, kind):
+    import ctypes
+    from unittest.mock import MagicMock
+
+    file = tmp_path / "driver.exe"
+    file.touch()
+    monkeypatch.setattr(orcawave_doctor, "_orcfxapi_info", lambda: (False, "missing"))
+    monkeypatch.setattr(orcawave_doctor.platform, "system", lambda: "Windows")
+
+    def get_type(path, result):
+        assert path == str(file.resolve())
+        result._obj.value = kind
+        return 1
+
+    windows = MagicMock()
+    windows.kernel32.GetBinaryTypeW.side_effect = get_type
+    monkeypatch.setattr(ctypes, "windll", windows, raising=False)
+    checks, capability = run_doctor(tmp_path, file)
+    assert _by_name(checks, "Explicit executable").status == "PASS"
+    assert capability == "subprocess-solve"

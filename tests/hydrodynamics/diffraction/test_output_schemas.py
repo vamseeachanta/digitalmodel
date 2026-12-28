@@ -548,3 +548,27 @@ def test_invalid_depth_in_loader(mock_diffraction_results, field, depth):
     (data[field] if field else data)["water_depth"] = depth
     with pytest.raises(ValueError, match="water depth"):
         DiffractionResults.from_dict(data)
+
+
+def test_missing_column_refused_on_reload(mock_diffraction_results):
+    data = mock_diffraction_results.to_dict()
+    values = np.asarray(data["raos"]["raos"]["heave"]["magnitude"])
+    values[:, 0] = np.nan
+    data["raos"]["raos"]["heave"]["magnitude"] = values.tolist()
+    with pytest.raises(ValueError, match="numeric"):
+        DiffractionResults.from_dict(data)
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(1, "s"), np.complex128(1), np.ma.masked])
+@pytest.mark.parametrize("field", ["water_depth", "frequency", "matrix"])
+def test_invalid_sample_types(mock_diffraction_results, bad, field):
+    data = mock_diffraction_results.to_dict()
+    record = data["added_mass"]["matrices"][0]
+    if field == "water_depth":
+        data[field] = bad
+    elif field == "frequency":
+        record[field] = bad
+    else:
+        record[field][0][0] = bad
+    with pytest.raises(ValueError):
+        DiffractionResults.from_dict(data)

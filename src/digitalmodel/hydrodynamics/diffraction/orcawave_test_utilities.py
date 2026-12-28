@@ -15,6 +15,8 @@ import numpy as np
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass
 
+from digitalmodel.common.validate import finite, finite_values, positive
+
 
 @dataclass
 class MockRAOEntry:
@@ -119,16 +121,8 @@ class MockVessel:
     VesselType: MockVesselType
 
 
-def _positive_frequency(freq: float) -> float:
-    if (isinstance(freq, (bool, np.bool_))
-            or not isinstance(freq, (int, float, np.integer, np.floating))
-            or not np.isfinite(freq) or freq <= 0):
-        raise ValueError("Expected a finite positive frequency in rad/s")
-    return float(freq)
-
-
 class MockDataGenerator:
-    """Generate realistic mock diffraction data for testing"""
+    """Generate fixtures for positive finite rad/s and finite headings in degrees."""
 
     def __init__(
         self,
@@ -150,13 +144,17 @@ class MockDataGenerator:
         if frequencies is None:
             self.frequencies = np.linspace(0.2, 2.0, 17)
         else:
-            self.frequencies = np.array([_positive_frequency(w) for w in frequencies])
+            self.frequencies = finite_values("frequency grid", frequencies)
+            if self.frequencies.ndim != 1 or not (self.frequencies > 0).all():
+                raise ValueError("Expected a vector of positive frequency values in rad/s")
 
         # Default headings: 0 to 330 degrees in 30 deg increments
         if headings is None:
             self.headings = np.arange(0, 360, 30)
         else:
-            self.headings = headings
+            self.headings = finite_values("heading grid", headings)
+            if self.headings.ndim != 1:
+                raise ValueError("Expected a vector of headings in degrees")
 
     def generate_rao_magnitude(
         self,
@@ -176,7 +174,8 @@ class MockDataGenerator:
             RAO magnitude
         """
         # Realistic RAO magnitude models
-        period = 2.0 * np.pi / _positive_frequency(freq)
+        heading = finite("heading", heading)
+        period = 2.0 * np.pi / positive("frequency", freq)
 
         if dof == 'Surge':
             # Peak around 10-15 second period
@@ -221,7 +220,8 @@ class MockDataGenerator:
         Use a 100 kN/m harmonic excitation at a 5 m arm. The beam
         component excites roll and the longitudinal component excites pitch.
         """
-        period = 2 * np.pi / _positive_frequency(freq)
+        heading = finite("heading", heading)
+        period = 2 * np.pi / positive("frequency", freq)
         force = 100 * np.exp(-((period - 14) ** 2) / 30)
         beam = force * abs(np.sin(np.radians(heading)))
         axial = force * abs(np.cos(np.radians(heading)))
@@ -241,7 +241,8 @@ class MockDataGenerator:
             Phase in degrees
         """
         # Simple phase model - typically between -180 and 180
-        period = 2.0 * np.pi / _positive_frequency(freq)
+        heading = finite("heading", heading)
+        period = 2.0 * np.pi / positive("frequency", freq)
 
         # Phase varies with period and heading
         base_phase = -90.0 + 30.0 * np.sin(period / 5.0)
@@ -267,7 +268,7 @@ class MockDataGenerator:
         Returns:
             6x6 added mass matrix
         """
-        freq = _positive_frequency(freq)
+        freq = positive("frequency", freq)
         matrix = np.zeros((6, 6))
 
         # Frequency-dependent scaling
@@ -299,7 +300,7 @@ class MockDataGenerator:
         Returns:
             6x6 damping matrix
         """
-        freq = _positive_frequency(freq)
+        freq = positive("frequency", freq)
         matrix = np.zeros((6, 6))
 
         # Damping increases with frequency
@@ -332,7 +333,7 @@ class MockDataGenerator:
         rao_entries = []
 
         for freq in self.frequencies:
-            period = 2.0 * np.pi / _positive_frequency(freq)
+            period = 2.0 * np.pi / positive("frequency", freq)
 
             for heading in self.headings:
                 # Generate RAO values for all DOFs
@@ -365,7 +366,7 @@ class MockDataGenerator:
         am_damp_entries = []
 
         for freq in self.frequencies:
-            period = 2.0 * np.pi / _positive_frequency(freq)
+            period = 2.0 * np.pi / positive("frequency", freq)
 
             # Generate matrices
             am_matrix = self.generate_added_mass_matrix(freq)

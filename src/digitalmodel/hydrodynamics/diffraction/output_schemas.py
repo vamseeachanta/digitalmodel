@@ -14,6 +14,7 @@ import math
 import numpy as np
 from enum import Enum
 
+from digitalmodel.common.validate import finite, finite_values, real
 from digitalmodel.hydrodynamics.orcawave_source import OrcaWaveSource
 
 
@@ -89,10 +90,12 @@ def require_water_depth(value: object) -> float:
     """
     if isinstance(value, str) and value.strip().lower() in ("infinite", "inf", "deep"):
         return math.inf
-    if isinstance(value, (int, float, np.number)) and not isinstance(value, bool):
-        depth = float(value)
-        if depth > 0:  # False for NaN
-            return depth
+    try:
+        depth = real("water depth", value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if depth > 0:  # Positive infinity is the deep-water sentinel.
+        return depth
     raise ValueError(
         f"water depth must be positive (m) or 'infinite', got {value!r}"
     )
@@ -482,12 +485,8 @@ class DiffractionResults:
 # from_dict reconstruction helpers (reverse of the to_dict() serializers above) --
 
 def _numeric_samples(values) -> np.ndarray:
-    # Inspect before NumPy promotes mixed Boolean and numeric JSON lists.
-    samples = np.asarray(values, dtype=object)
-    if any(isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating))
-           for v in samples.flat):
-        raise ValueError("Expected numeric samples")
-    return samples.astype(float)
+    """Accept arrays of finite real samples before any dtype conversion."""
+    return finite_values("numeric samples", values)
 
 
 def _frequency_from_dict(d: Dict) -> "FrequencyData":
@@ -516,9 +515,14 @@ def _rao_component_from_dict(d: Dict) -> "RAOComponent":
 
 
 def _matrix_from_dict(d: Dict) -> "HydrodynamicMatrix":
+    """Load a finite real matrix and its finite frequency in rad/s."""
+    try:
+        frequency = finite("matrix frequency", d['frequency'])
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     return HydrodynamicMatrix(
         matrix=_numeric_samples(d['matrix']),
-        frequency=float(d['frequency']),
+        frequency=frequency,
         matrix_type=d['matrix_type'],
         units=d.get('units', {}),
         source=d.get('source', 'unknown'),

@@ -465,3 +465,17 @@ def test_package_preserves_sources(tmp_path, first, second):
     assert [p.read_text() for p in sources] == ["1", "2"]
     assert [p.read_text() for p in paths] == ["1", "2"]
     assert len({p.name.casefold() for p in paths}) == 2
+
+
+def test_package_reserves_hardlinked_sources(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    a, b = tmp_path / "a.gdf", tmp_path / "b.gdf"
+    a.write_text("1")
+    b.write_text("2")
+    (out / a.name).hardlink_to(b)
+    spec = DiffractionSpec.model_validate(_multibody_spec_data(a.name, b.name))
+    packaged, paths, _ = package_spec_meshes(spec, out, tmp_path, quality_gates=False)
+    assert [p.read_text() for p in (a, b)] == ["1", "2"]
+    assert [p.read_text() for p in paths] == ["1", "2"]
+    assert [ref.mesh_file for ref in mesh_packaging.iter_mesh_references(packaged)] == ["a_2.gdf", "b.gdf"]
