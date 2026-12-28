@@ -70,7 +70,7 @@
     "revision": "N"
   },
   {
-    "change": "Work cummins by hand. A constant retardation kernel kappa turns the memory integral into kappa x(t), an added stiffness: (1000 + 1000) x'' + (6000 + 2000) x = 8000 N gives wn = 2 rad/s and x = 1 - cos(2 t), peak 2 m at pi/2 s, and the run equals a stiffness-only run to 2e-15 m. A flat damping of 500 to 3 rad/s gives K(0) = 3000 / pi = 954.930 and K(t) = (1000 / pi) sin(3 t) / t; Ogilvie's relation returns A_inf = 2000 within 0.012 %. The coupled solver with diagonal matrices equals the one-DOF solver. No defect is found.",
+    "change": "Work cummins by hand. A constant retardation kernel kappa turns the memory integral into kappa x(t), an added stiffness: (1000 + 1000) x'' + (6000 + 2000) x = 8000 N gives wn = 2 rad/s and x = 1 - cos(2 t), peak 2 m at pi/2 s, and the run equals a stiffness-only run within 1e-12 m. A flat damping of 500 to 3 rad/s gives K(0) = 3000 / pi = 954.930 and K(t) = (1000 / pi) sin(3 t) / t; Ogilvie's relation returns A_inf = 2000 within 0.012 %. The coupled solver with diagonal matrices equals the one-DOF solver. No defect is found.",
     "date": "2026-12-28",
     "revision": "O"
   }

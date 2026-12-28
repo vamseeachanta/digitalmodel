@@ -61,8 +61,8 @@
   },
   "cummins": {
     "a_inf_ogilvie": 2000.230943,
-    "constant_kernel_vs_stiffness_max_diff_m": 2e-15,
-    "coupled_diagonal_vs_single_max_diff_m": 1.55e-15,
+    "constant_kernel_vs_stiffness_within_1e_12_m": true,
+    "coupled_diagonal_vs_single_within_1e_12_m": true,
     "forecast_force_0_N": 500.0,
     "forecast_force_2_5_s_N": 3.06162e-14,
     "forecast_starts_at_rest": true,

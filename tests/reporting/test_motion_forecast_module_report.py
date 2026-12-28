@@ -423,7 +423,7 @@ def assert_cummins_oracle(cu):
     assert cu["step_peak_m"] == pytest.approx(2.0, abs=1e-5)
     assert cu["step_peak_time_s"] == pytest.approx(math.pi / 2.0, abs=0.01)
     # Trapezoid memory over Newmark velocities equals the displacement increment.
-    assert cu["constant_kernel_vs_stiffness_max_diff_m"] <= 1e-12
+    assert cu["constant_kernel_vs_stiffness_within_1e_12_m"] is True
     # Newmark period elongation (wn dt)^2 / 12 over 4 periods: 8.4e-4 rad.
     assert cu["step_max_error_vs_closed_form_m"] <= 4 * 2 * math.pi * 0.02 ** 2 / 12
     # B = 500 on [0, 3] rad/s: K(t) = (2 b0 / pi) sin(3 t) / t, K(0) = 2 b0 W / pi.
@@ -432,7 +432,7 @@ def assert_cummins_oracle(cu):
     assert cu["kernel_2_s"] == pytest.approx(1000.0 / math.pi * math.sin(6.0) / 2.0, rel=1e-6)
     # Ogilvie with A(w) = A_inf - (b0 / (pi w)) ln((W + w) / (W - w)), A_inf = 2000.
     assert cu["a_inf_ogilvie"] == pytest.approx(2000.0, rel=5e-4)
-    assert cu["coupled_diagonal_vs_single_max_diff_m"] <= 1e-12
+    assert cu["coupled_diagonal_vs_single_within_1e_12_m"] is True
     # Flat 1000 N/m force RAO and a 0.5 m wave: F(0) = 500 N, a quarter period on 0.
     assert cu["forecast_force_0_N"] == pytest.approx(500.0, rel=1e-12)
     assert cu["forecast_force_2_5_s_N"] == pytest.approx(0.0, abs=1e-9)
