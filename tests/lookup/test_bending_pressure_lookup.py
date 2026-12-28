@@ -17,6 +17,7 @@ import pytest
 
 from digitalmodel.lookup import bending_pressure as bp
 from digitalmodel.lookup.invariants import Violation, check
+from digitalmodel.lookup.table import read_csv, save
 from digitalmodel.subsea.pipeline import pipeline_pressure as pp
 from digitalmodel.subsea.pipeline import pipeline_pressure_dnv as pd
 
@@ -251,8 +252,8 @@ def test_worst_case_cell_reference_values():
     assert row["p_c_mpa"] == pytest.approx(15.0241313, rel=1e-8, abs=0)
     assert q == pytest.approx(0.99839383, rel=1e-7, abs=0)
     assert not any(row[f"pass_{sc}"] for sc in bp.SAFETY_CLASSES)
-    assert row["util_normal"] == pytest.approx((1.311 * q) ** 2, rel=1e-6, abs=0)  # 1.713197
-    assert row["util_high"] == pytest.approx((1.449 * q) ** 2, rel=1e-6, abs=0)  # 2.092863
+    assert row["util_normal"] == pytest.approx((1.311 * q) ** 2, rel=1e-6, abs=0)
+    assert row["util_high"] == pytest.approx((1.449 * q) ** 2, rel=1e-6, abs=0)
     assert row["ref_util_high"] == pytest.approx(row["util_high"], rel=1e-14, abs=0)
 
 
@@ -311,9 +312,9 @@ def test_api_geometry_limits_and_pressure_sign():
 
 def test_axial_limit_excludes_equality_and_invalid_capacities():
     for ratio in (15, 45):
-        row = dict(D_t=ratio, s_p_kn=1000, s_kn=-383.99)
+        row = dict(D_t=ratio, s_p_kn=1000, s_kn=-390)
         assert bp.in_criterion_range(row)
-        for force in (-384, 384):
+        for force in (-400, 400):
             assert not bp.in_criterion_range(dict(row, s_kn=force))
         for capacity in (0, -1, math.inf, True, "1000"):
             with pytest.raises(ValueError, match="s_p_kn"):
@@ -321,7 +322,7 @@ def test_axial_limit_excludes_equality_and_invalid_capacities():
 
 
 def test_disagreements_count_each_class_in_a_single_pass():
-    # H6 passes the module and fails the normal-class reference.
+    # H6 passes the legacy screen and fails the normal-class reference.
     row = dict(D_t=20, p_e_mpa=20, m_knm=400, s_kn=0, smys_mpa=448)
     row.update(bp.f101_cell(**row))
     split = bp.split_disagreements(iter([row]))
@@ -350,10 +351,11 @@ def test_accuracy_requires_positive_sample_size(api_small):
             builder.accuracy(api_small, bp.api_cell, "util_seamless_installation", n, None)
 
 def test_axial_limit_excludes_equality_after_rounding():
-    # At D/t 15 and X60, 0.384 S_p and 0.4 (0.96 S_p) differ by one ulp.
+    # The saved capacity already includes alpha_U. Equality is excluded even one ulp below.
     row = bp.f101_cell(15, 0, 0, 0, 413)
     for sign in (-1, 1):
-        force = sign * 0.384 * row["s_p_kn"]
+        assert bp.in_criterion_range(dict(row, D_t=15, s_kn=sign * 0.39 * row["s_p_kn"]))
+        force = sign * math.nextafter(0.4 * row["s_p_kn"], 0.0)
         assert not bp.in_criterion_range(dict(row, D_t=15, s_kn=force))
 
 
@@ -363,3 +365,61 @@ def test_disagreement_check_cannot_report_zero_error_for_missing_data():
     for field in ("p_c_mpa", "s_p_kn", "util_normal", "ref_util_normal", "m_knm"):
         with pytest.raises(ValueError, match=field):
             bp.split_disagreements([{**row, field: math.nan}])
+
+
+def test_disagreements_refuse_pre_change_csv(tmp_path):
+    """Reproduce the old SMYS capacities and square-root columns through CSV."""
+    grid = dict(D_t=[15], p_e_mpa=[1.25], m_knm=[550], s_kn=[-1000], smys_mpa=[358])
+    table = bp.build_f101_table(grid, refine=False)
+    row = table[0]
+    assert row["util_normal"] == pytest.approx(1.2064887304)
+    current = read_csv(save(table, tmp_path / "current")["csv"])
+    assert bp.split_disagreements(current)["by_class"]["normal"]["cells"] == 0
+
+    # Before #6415, M_p = SMYS (D-t)^2 t and S_p = SMYS pi (D-t) t.
+    d, t = 0.3239, 0.3239 / 15
+    row["m_p_knm"] = 358e3 * (d - t) ** 2 * t
+    row["s_p_kn"] = 358e3 * math.pi * (d - t) * t
+    for sc, gamma in zip(bp.SAFETY_CLASSES, (1.046, 1.138, 1.308)):
+        g = 1.15 * gamma
+        u = math.hypot(g * 550 / row["m_p_knm"], g * 1000 / row["s_p_kn"], 1.25 / row["p_c_mpa"])
+        row[f"util_{sc}"] = u
+        row[f"pass_{sc}"] = u <= 1
+        row[f"ref_util_{sc}"] = math.sqrt(row[f"ref_util_{sc}"])
+    row["util_normal_capped"] = row["util_normal"]
+    old = read_csv(save(table, tmp_path / "legacy")["csv"])
+    assert old[0]["util_normal"] == pytest.approx(1.0347144810)
+    assert old[0]["ref_pass_normal"] is False
+    with pytest.raises(ValueError, match="rebuild"):
+        bp.split_disagreements(old)
+
+
+def test_disagreements_validate_each_row_before_counting():
+    point = dict(D_t=20, p_e_mpa=20, m_knm=400, s_kn=0, smys_mpa=448)
+    row = {**{k: np.int32(v) for k, v in point.items()}, **bp.f101_cell(**point)}
+    assert bp.split_disagreements([row])["by_class"]["normal"]["cells"] == 1
+    invalid = (True, np.bool_(True), np.ma.masked, math.nan, math.inf, None,
+               np.timedelta64(1, "D"), np.datetime64("2020-01-01"), 1j, "bad")
+    for key in (*point, "m_p_knm", "s_p_kn", "p_c_mpa", "util_normal", "ref_util_normal"):
+        for bad in invalid:
+            with pytest.raises(ValueError, match=key):
+                bp.split_disagreements([row, {**row, key: bad}])
+    for key in ("m_p_knm", "s_p_kn"):
+        with pytest.raises(ValueError, match="rebuild"):
+            bp.split_disagreements([{**row, key: row[key] / 0.96}])
+    for bad in (None, math.nan, np.ma.masked, 0, "False"):
+        with pytest.raises(ValueError, match="ref_pass_normal"):
+            bp.split_disagreements([{**row, "ref_pass_normal": bad}])
+    missing = {k: v for k, v in row.items() if k != "smys_mpa"}
+    with pytest.raises(KeyError, match="smys_mpa"):
+        bp.split_disagreements([missing, missing])
+
+
+def test_axial_range_validates_force_even_outside_wall_range():
+    row = dict(D_t=np.int32(50), s_p_kn=np.int32(1000), s_kn=np.int32(390))
+    assert not bp.in_criterion_range(row)
+    for key in row:
+        for bad in (None, math.nan, True, np.bool_(False), np.ma.masked, np.timedelta64(1, "D"),
+                    np.datetime64("2020-01-01"), 1j, "bad"):
+            with pytest.raises(ValueError, match=key):
+                bp.in_criterion_range({**row, key: bad})

@@ -64,7 +64,7 @@ Both sweeps refined where a pass flag flipped or the utilisation, capped at 2, m
 
   Only 9 of the 2,000 F101 points were trusted and had direct UF at most 2. This sample is too small to establish interpolation accuracy. The broad load ranges often put UF above the cap, especially for thin walls with low capacities. For factored moment, axial-force and pressure ratios `a`, `b` and `q`, respectively, `UF = (a + b²)² + q² = a² + 2ab² + b⁴ + q²`. Doubling moment alone at zero axial force and pressure quadruples UF. The fourth power applies to the axial-force ratio. Flag boundaries excluded 191 F101 points and 435 API points.
 - **Screening only.** The tables and the functions they call are screening aids. The F101 function leaves alpha_c (taken as 1), temperature de-rating, the fabrication factor and the t2 thickness basis unqualified; its `standard_compliance` is `NOT_EVALUATED`. A design decision needs an applicable, verified design check, not this table or these functions.
-- **Validity.** `in_lcc_d_t_range` marks D/t <= 45, the upper limit of the DNV load-controlled criterion. This flag alone does not establish applicability. The restricted counts below also require D/t >= 15 and |S|/S_p < 0.4. Equality within the repository rounding tolerance is excluded at that strict limit.
+- **Validity.** `in_lcc_d_t_range` marks D/t <= 45, the upper limit of the DNV load-controlled criterion. This flag alone does not establish applicability. The restricted counts in `summary.json` also require D/t >= 15 and |S|/S_p < 0.4. For current rows, `in_criterion_range` uses the stored S_p directly because it already includes alpha_U. Equality within the repository rounding tolerance is excluded at that strict limit.
 
 ## Invariants (`f101_invariants`, `api_invariants`)
 
@@ -81,6 +81,8 @@ Both sweeps refined where a pass flag flipped or the utilisation, capped at 2, m
 | no NaN | 0 | 0 |
 
 The F101 D/t, SMYS, axial-force, moment and pressure checks run on the reference columns too.
+
+**Rebuild saved F101 tables from before #6415** with `python scripts/lookup/build_bending_pressure_tables.py` before using these checks. Earlier files store capacities on SMYS and square-root utilisations. Current files store capacities on 0.96 SMYS and both utilisation columns hold UF. `split_disagreements` derives the legacy capacities from the fixed diameter, D/t and SMYS. It rejects incompatible capacities or walls below the grid minimum before returning any counts.
 
 **The legacy screen, kept as a record** (`split_disagreements`). Before #6415 the function returned U = sqrt(a^2 + b^2 + q^2), with M_p and S_p on SMYS, the pressure-containment gamma_SC row and an unfactored pressure term q = p_e/p_c. `split_disagreements` recomputes that screen from each cell's inputs. It counts the cells the screen passes and the D607 form fails, and the differences that alone turn each one to a fail:
 

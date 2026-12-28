@@ -243,11 +243,16 @@ def _as_flags(table: Table, flags: Sequence[str]) -> Table:
 
 
 def in_criterion_range(row: Mapping[str, Any]) -> bool:
-    """15 <= D/t <= 45 and |S|/S_p < 0.4, S_p on f_y = alpha_U SMYS (2013 limits)."""
+    """Check 15 <= D/t <= 45 and |S|/S_p < 0.4 for a current F101 row.
+
+    D_t and s_p_kn must be positive finite reals, s_kn a signed finite real.
+    The table already gives S_p on f_y = alpha_U SMYS.
+    """
     d_t = _number("D_t", row["D_t"])
-    s_p = pp.ALPHA_U * _number("s_p_kn", row["s_p_kn"])
+    s_p = _number("s_p_kn", row["s_p_kn"])
+    force = _number("s_kn", row["s_kn"])
     return (LCC_MIN_D_T <= d_t <= LCC_MAX_D_T
-            and not within_limit(LCC_MAX_AXIAL_RATIO * s_p, abs(_number("s_kn", row["s_kn"]))))
+            and not within_limit(LCC_MAX_AXIAL_RATIO * s_p, abs(force)))
 
 
 def _grid(base: Mapping[str, Sequence[float]], given: Optional[Mapping],
@@ -487,51 +492,63 @@ def known_cause(violation: Violation) -> Optional[str]:
 DIFFERENCES = ("P", "C", "G", "F")
 
 
-def _legacy_terms(row: Mapping[str, Any], sc: str, change: str = "") -> float:
-    """Legacy utilisation squared at ``row`` with the named differences applied.
-
-    ``m_p_knm`` and ``s_p_kn`` are the function's capacities on
-    f_y = alpha_U SMYS; the legacy screen used SMYS, so without "C" they are
-    divided by alpha_U. With all four, "PCGF", this is the reference UF.
-    """
-    g = pp.GAMMA_M * (pp.GAMMA_SC_BUCKLING[sc] if "G" in change else pp.GAMMA_SC[sc])
-    cap = 1.0 if "C" in change else 1.0 / pp.ALPHA_U
-    a = g * abs(_number("m_knm", row["m_knm"])) / (cap * _number("m_p_knm", row["m_p_knm"]))
-    b = g * abs(_number("s_kn", row["s_kn"])) / (cap * _number("s_p_kn", row["s_p_kn"]))
-    q = _number("p_e_mpa", row["p_e_mpa"]) / _number("p_c_mpa", row["p_c_mpa"])
-    if "P" in change:
-        q *= pp.GAMMA_M * pp.GAMMA_SC_BUCKLING[sc]
-    if "F" in change:
-        return (a + b * b) ** 2 + q * q
-    return a * a + b * b + q * q
-
-
 def split_disagreements(rows) -> dict:
-    """Cells the legacy screen passes and the reference fails, and which difference flips each.
+    """Count legacy passes that fail D607, by class and cause.
 
-    The legacy screen, U = sqrt(a^2 + b^2 + q^2) on SMYS capacities with the
-    pressure-containment gamma_SC and an unfactored pressure term, is
-    recomputed from each row's inputs and capacities; it is not a column of
-    the table. Each of :data:`DIFFERENCES` is applied alone; a cell is counted
-    under every difference that alone turns the legacy pass into a fail, and
-    under ``"none alone"`` when only a combination does. ``check`` is the
-    largest gap, relative to max(1, stored value), between the terms with all
-    four applied and the stored module and reference utilisations, over every
-    row: near zero shows that the function now evaluates the reference form.
+    Accept an iterable of current F101 rows with finite real fields. D/t must
+    be at least 15, SMYS and capacities positive, moment, pressure and UFs
+    non-negative, axial force signed and reference pass flags boolean.
+    Earlier CSVs store SMYS capacities and square-root utilisations. Rebuild
+    them before comparing the two stored UF columns with the D607 equation.
+
+    Each difference counts independently. "none alone" requires a combination.
+    "check" is the largest absolute UF error divided by max(1, stored UF).
     """
     counts = {sc: dict.fromkeys((*DIFFERENCES, "none alone", "cells"), 0)
               for sc in SAFETY_CLASSES}
     worst = 0.0
     for r in rows:
+        d_t = _number("D_t", r["D_t"])
+        if not within_limit(LCC_MIN_D_T, d_t):
+            raise ValueError("D_t below the F101 grid minimum, rebuild the table")
+        t = D_M / d_t
+        smys = _number("smys_mpa", r["smys_mpa"]) * 1e6
+        # Reconstruct the legacy capacities directly on SMYS, once per row.
+        old_mp = cc.plastic_moment_capacity(D_M, t, smys) / 1e3
+        old_sp = cc.plastic_axial_capacity(D_M, t, smys) / 1e3
+        mp = _number("m_p_knm", r["m_p_knm"])
+        sp = _number("s_p_kn", r["s_p_kn"])
+        if not (math.isclose(mp, pp.ALPHA_U * old_mp) and math.isclose(sp, pp.ALPHA_U * old_sp)):
+            raise ValueError("incompatible F101 m_p_knm or s_p_kn, rebuild the table on alpha_U SMYS")
+
+        moment = _number("m_knm", r["m_knm"])
+        force = abs(_number("s_kn", r["s_kn"]))
+        q = _number("p_e_mpa", r["p_e_mpa"]) / _number("p_c_mpa", r["p_c_mpa"])
         for sc, c in counts.items():
-            full = _legacy_terms(r, sc, "PCGF")
+            flag = f"ref_pass_{sc}"
+            if not isinstance(r[flag], bool):
+                raise ValueError(f"{flag} must be boolean")
+            g = pp.GAMMA_M * pp.GAMMA_SC_BUCKLING[sc]
+            full = (g * moment / mp + (g * force / sp) ** 2) ** 2 + (q * g) ** 2
             for col in (f"util_{sc}", f"ref_util_{sc}"):
                 stored = _number(col, r[col])
                 worst = max(worst, abs(full - stored) / max(1.0, stored))
-            if not (within_limit(math.sqrt(_legacy_terms(r, sc)), 1.0) and not r[f"ref_pass_{sc}"]):
+            if r[flag]:
+                continue
+
+            old_g = pp.GAMMA_M * pp.GAMMA_SC[sc]
+            a, b = old_g * moment / old_mp, old_g * force / old_sp
+            if not within_limit(math.sqrt(a * a + b * b + q * q), 1.0):
                 continue
             c["cells"] += 1
-            alone = [d for d in DIFFERENCES if _legacy_terms(r, sc, d) > 1.0]
+            # Apply only one of the four differences to the legacy screen.
+            single = {
+                "P": a * a + b * b + (g * q) ** 2,
+                "C": (old_g * moment / mp) ** 2 + (old_g * force / sp) ** 2 + q * q,
+                "G": (g * moment / old_mp) ** 2 + (g * force / old_sp) ** 2 + q * q,
+                "F": (a + b * b) ** 2 + q * q,
+            }
+            alone = [d for d, value in single.items() if value > 1.0]
             for d in alone:
                 c[d] += 1
             if not alone:
