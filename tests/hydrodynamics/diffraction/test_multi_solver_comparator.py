@@ -799,3 +799,98 @@ class TestReportGeneration:
         )
         pair = data["pairwise_results"]["SolverA-vs-SolverB"]
         assert pair["rao_comparisons"]["heave"]["magnitude_correlation"] is None
+
+
+@pytest.fixture
+def roll_pair(two_identical_results):
+    """Synthetic 5 x 2 roll grid, with double the response at 90 degrees."""
+    for result in two_identical_results.values():
+        roll = result.raos.roll
+        roll.frequencies.values = np.linspace(1.0, 1.2, 5)
+        roll.headings.values = np.array([0.0, 90.0])
+        roll.magnitude = np.outer(np.arange(1, 6), [0.01, 0.02])
+        roll.phase = np.outer(np.arange(1, 6), [10.0, 5.0])
+    return two_identical_results
+
+
+def test_heading_columns_follow_labels(roll_pair):
+    b = roll_pair["SolverB"].raos.roll
+    b.headings.values = b.headings.values[::-1]
+    comparator = MultiSolverComparator(roll_pair, policy=_comparison_policy())
+    roll = comparator.compare_raos()["SolverA-vs-SolverB"]["roll"]
+    # Both columns differ by 0.01 * [1,2,3,4,5]. Mean square = 0.0011.
+    assert roll.magnitude_stats.rms_error == pytest.approx(np.sqrt(0.0011))
+    assert roll.relative_rms_error == pytest.approx(np.sqrt(0.4))
+    assert roll.max_phase_diff == pytest.approx(25)
+    b.magnitude = b.magnitude[:, ::-1]
+    b.phase = b.phase[:, ::-1]
+    matched = comparator.compare_raos()["SolverA-vs-SolverB"]["roll"]
+    assert matched.max_magnitude_diff == matched.max_phase_diff == 0
+
+
+@pytest.mark.parametrize("labels", [[0, 45], [0, 0]])
+def test_incompatible_headings_refused(roll_pair, labels):
+    roll_pair["SolverB"].raos.roll.headings.values = np.array(labels)
+    report = MultiSolverComparator(roll_pair, policy=_comparison_policy()).generate_report()
+    assert report.comparison_status == "REFUSED"
+
+
+@pytest.mark.parametrize("field, unit", [("roll", "rad/m"), ("frequencies", "Hz")])
+def test_rao_units_refused(roll_pair, field, unit):
+    roll = roll_pair["SolverB"].raos.roll
+    axis = roll if field == "roll" else roll.frequencies
+    axis.unit = unit
+    report = MultiSolverComparator(roll_pair, policy=_comparison_policy()).generate_report()
+    assert report.comparison_status == "REFUSED"
+    assert unit in report.consensus_by_dof["ROLL"].refusal_reason
+
+
+@pytest.mark.parametrize("field", ["added_mass", "damping"])
+def test_late_matrix_unit_change(two_identical_results, field):
+    getattr(two_identical_results["SolverB"], field).matrices[-1].units["linear"] = "tonnes"
+    with pytest.raises(ValueError, match=field):
+        MultiSolverComparator(two_identical_results)
+
+
+def test_phase_lag_against_lead(roll_pair):
+    roll_pair["SolverA"].phase_convention = "orcina_lag"
+    roll_pair["SolverB"].phase_convention = "iso_lead"
+    comparator = MultiSolverComparator(roll_pair, policy=_comparison_policy())
+    # 50 degrees lead versus 50 degrees lag.
+    assert comparator.compare_raos()["SolverA-vs-SolverB"]["roll"].max_phase_diff == pytest.approx(100)
+    roll_pair["SolverB"].raos.roll.phase *= -1
+    assert comparator.compare_raos()["SolverA-vs-SolverB"]["roll"].max_phase_diff == pytest.approx(0)
+
+
+@pytest.mark.parametrize("scales, agreeing", [([1, 1, 2, 2], 2), ([1, 1, 1, 2], 3)])
+def test_pair_majority_is_strict(two_identical_results, scales, agreeing):
+    from copy import deepcopy
+
+    results = {}
+    for name, scale in zip("ABCD", scales):
+        result = deepcopy(two_identical_results["SolverA"])
+        for dof in DOF:
+            getattr(result.raos, dof.name.lower()).magnitude *= scale
+        results[name] = result
+    report = MultiSolverComparator(results, policy=_comparison_policy()).generate_report()
+    for metric in report.consensus_by_dof.values():
+        assert len(metric.agreement_pairs) == agreeing
+        assert metric.consensus_level == "SPLIT"
+    assert report.overall_consensus == "SPLIT"
+
+
+@pytest.mark.parametrize("field", ["solver_relative_uncertainty", "response_absolute_resolution"])
+@pytest.mark.parametrize("value", [True, np.bool_(True)])
+def test_boolean_budget_refused(field, value):
+    from dataclasses import replace
+
+    with pytest.raises(ValueError, match=field):
+        replace(_comparison_policy(), **{field: value})
+
+
+def test_negative_source_magnitude_refused(roll_pair):
+    roll_pair["SolverA"].raos.roll.magnitude[0, 0] = 0.001
+    roll_pair["SolverB"].raos.roll.magnitude[0, 0] = -0.001
+    report = MultiSolverComparator(roll_pair, policy=_comparison_policy()).generate_report()
+    assert report.comparison_status == "REFUSED"
+    assert "magnitude" in report.consensus_by_dof["ROLL"].refusal_reason

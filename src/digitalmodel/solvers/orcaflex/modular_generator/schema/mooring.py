@@ -53,6 +53,7 @@ class MooringSegment(BaseModel):
         length: Segment length (m).
         grade: Chain grade (for chain segments only).
         construction: ``"studless"`` (default) or ``"studlink"``, chain only.
+        chain_construction: Equivalent spelling for existing chain specs.
         breaking_load: Minimum breaking load (kN). For wire/polyester.
         axial_stiffness: Override axial stiffness EA (kN).
         segment_length: FE mesh target segment length (m). Default 5.0.
@@ -67,6 +68,7 @@ class MooringSegment(BaseModel):
     type: MooringSegmentType = Field(..., description="Segment material type")
     diameter: Measurement = Field(..., gt=0, description="Nominal diameter (m)")
     length: Measurement = Field(..., gt=0, description="Segment length (m)")
+    chain_construction: Literal["studless", "studlink"] | None = None
     grade: ChainGrade | None = Field(default=None, description="Chain grade (chain only)")
     construction: Literal["studless", "studlink"] | None = Field(
         default=None,
@@ -125,10 +127,12 @@ class MooringSegment(BaseModel):
 
     @model_validator(mode="after")
     def validate_chain_grade(self) -> "MooringSegment":
-        """Chain segments should have a grade; construction is chain only."""
+        """Require a grade for chain and consistent chain-only construction labels."""
         if self.type == MooringSegmentType.CHAIN and self.grade is None:
             raise ValueError("Chain segments require 'grade' field")
-        if self.type != MooringSegmentType.CHAIN and self.construction is not None:
+        if self.chain_construction and self.construction and self.construction != self.chain_construction:
+            raise ValueError("construction and chain_construction disagree")
+        if self.type != MooringSegmentType.CHAIN and (self.construction or self.chain_construction):
             raise ValueError(
                 f"construction applies to chain segments only, not {self.type.value}"
             )

@@ -27,7 +27,10 @@ from typing import Any
 from digitalmodel.common import fast_yaml
 
 from ..yaml_utils import OrcaFlexLoader, read_compound_table
-from .schema.environment import SPECTRAL_WAVE_TYPES, native_wave_type
+from .schema.environment import (
+    NONLINEAR_MODEL, SPECTRAL_WAVE_TYPES, NonlinearSoil, native_wave_type,
+    require_si_soil_units,
+)
 from .schema.generic import (
     FIELD_TO_SECTION,
     SECTION_REGISTRY,
@@ -255,6 +258,16 @@ class MonolithicExtractor:
 
     def _extract_seabed(self, env: dict[str, Any]) -> dict[str, Any]:
         """Extract seabed properties from the Environment section."""
+        if env.get("SeabedModel") == NONLINEAR_MODEL:
+            require_si_soil_units(self._raw.get("General") or {})
+            return {
+                "slope": env.get("SeabedSlope", 0.0),
+                "stiffness": {"shear": env.get("SeabedShearStiffness")},
+                "nonlinear_soil": {
+                    name: env.get(field.serialization_alias)
+                    for name, field in NonlinearSoil.model_fields.items()
+                },
+            }
         normal = env.get("SeabedNormalStiffness", 100.0)
         shear = env.get("SeabedShearStiffness", 100.0)
         slope = env.get("SeabedSlope", 0.0)

@@ -41,6 +41,8 @@ DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
 # The scheme new builds record (manifest provenance ``content_fingerprint_scheme``).
 # A manifest without that key was recorded under ``legacy-raw-v1``.
 FINGERPRINT_SCHEME = schemes.AST
+# Historical readers recover this literal to distinguish pre-policy records.
+DEFAULT_TOLERANCE: dict[str, Any] = {"metric": "max_rel_error", "threshold": 0.10}
 LEGACY_EQUIVALENCE = "atlases/fingerprint-equivalence.json"
 
 # Cited standard editions per basename — the documentary source of the curves
@@ -48,13 +50,13 @@ LEGACY_EQUIVALENCE = "atlases/fingerprint-equivalence.json"
 STANDARDS: dict[str, list[dict[str, str]]] = {
     "mooring_fatigue": [{"id": "DNVGL-OS-E301", "edition": "2018-07"}],
     "synthetic_rope_mooring_fatigue": [{"id": "DNV-OS-E301", "edition": "2018-07"}],
-    "code_check": [{"id": "API-RP-2RD", "edition": "2013"}],
+    "code_check": [{"id": "API-STD-2RD", "edition": "2013"}],
     "rao_tabulation": [],
     "free_span": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
     "span_rectification": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
     # Public wind-cable scope reference; no MBR factor or clause is established.
     "fowt_mooring": [{"id": "DNV-ST-0359", "edition": "2025-12"}],
-    "lifting_lug": [{"id": "AISC-360-ASD", "edition": "2016"}],
+    "lifting_lug": [{"id": "AISC-ASD", "edition": "1989"}],
     "pile_capacity": [{"id": "API-RP-2GEO", "edition": "2011"}],
     "anchor_capacity": [{"id": "DNV-RP-E303", "edition": "2005"}],
     "spectral_fatigue": [{"id": "DNV-RP-C203", "edition": "2011-10"},
@@ -268,9 +270,14 @@ def content_fingerprint(
     row = _row(workflow_id)
     block = row["parametric"]
     basename = row["basename"]
+    spec = {key: block[key] for key in ("physics", "response", "axes")}
+    # Preserve the historical encoding of the generator's default gate.
+    # Every other validation policy is part of the build identity.
+    tolerance = block.get("tolerance", DEFAULT_TOLERANCE)
+    if tolerance != DEFAULT_TOLERANCE:
+        spec["tolerance"] = tolerance
     return schemes.fingerprint(
-        scheme,
-        {"physics": block["physics"], "response": block["response"], "axes": block["axes"]},
+        scheme, spec,
         block.get("response_kwargs", {}),
         STANDARDS.get(basename, []),
         (repo_root / row["input"]).read_bytes(),

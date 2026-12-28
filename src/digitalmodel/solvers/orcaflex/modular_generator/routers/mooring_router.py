@@ -10,7 +10,6 @@ import math
 from typing import Any
 
 from ..schema.mooring import (
-    ChainGrade,
     MooringLine,
     MooringSegment,
     MooringSegmentType,
@@ -219,7 +218,7 @@ class MooringRouter(BaseRouter):
         mbl = seg.breaking_load if seg.breaking_load else (
             db["mbl_coeff"] * d_mm ** 2 * (44 - 0.08 * d_mm)
         )
-        kind = CHAIN_CONSTRUCTIONS[seg.construction or "studless"]
+        kind = CHAIN_CONSTRUCTIONS[seg.chain_construction or seg.construction or "studless"]
         mass = kind["mass_coeff"] * d_mm ** 2
         ea = seg.axial_stiffness if seg.axial_stiffness else kind["ea_coeff"] * d_mm ** 2 * 100
 
@@ -521,7 +520,7 @@ class MooringRouter(BaseRouter):
         if seg.type == MooringSegmentType.CHAIN:
             grade = seg.grade.value if seg.grade else "R3"
             name = f"chain_{d_mm}mm_{grade}"
-            if seg.construction == "studlink":
+            if (seg.chain_construction or seg.construction) == "studlink":
                 name += "_studlink"
         elif seg.type == MooringSegmentType.WIRE_ROPE:
             name = f"wire_{d_mm}mm"

@@ -182,7 +182,9 @@ def to_modular_segment(case: dict[str, Any], segment_length_m: float = 5.0) -> d
     """Write one case as a modular-generator ``MooringSegment`` mapping.
 
     Args:
-        case: One case from ``expand_cases``.
+        case: One case from ``expand_cases`` with matching 74–210 mm diameters,
+            a supported segment grade, studless or studlink construction,
+            and positive finite line length, breaking load and stiffness.
         segment_length_m: Target FE segment length (m), finite and positive;
             ``MooringSegment`` caps it at 50 m.
     """
@@ -197,6 +199,8 @@ def to_modular_segment(case: dict[str, Any], segment_length_m: float = 5.0) -> d
     construction = materials["construction"]
     if construction not in CONSTRUCTIONS:
         raise ValueError(f"construction must be one of {CONSTRUCTIONS}, got {construction!r}")
+    if diameter != _diameter(materials["nominal_diameter_mm"]):
+        raise ValueError("chain diameter differs from the material property diameter")
     return {
         "type": "chain",
         "diameter": diameter / 1000.0,
