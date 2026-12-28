@@ -160,15 +160,16 @@ class KramersKronigValidator:
         return best < tolerance, best
 
 
-def _read_matrix(file):
-    frame = pd.read_csv(file, index_col=0)
-    for labels in (frame.index, frame.columns):
-        if not labels.is_unique or set(labels) != set(DOF_NAMES):
-            raise ValueError("Expected each DOF once on both matrix axes")
-    matrix = frame.loc[DOF_NAMES, DOF_NAMES].to_numpy(dtype=float)
-    if not np.isfinite(matrix).all():
-        raise ValueError("Coefficient matrix must be finite")
-    return matrix
+def _matrix_files(directory: Path, kind: str) -> Dict[float, Path]:
+    """Index one matrix series by unique finite nonnegative frequencies in rad/s."""
+    prefix = f"{kind}_omega_"
+    files = {}
+    for path in sorted(directory.glob(f"{prefix}*.csv")):
+        frequency = validate.non_negative("frequency", float(path.stem[len(prefix):]))
+        if frequency in files:
+            raise ValueError(f"Duplicate {kind} frequency in {files[frequency]} and {path}")
+        files[frequency] = path
+    return files
 
 
 class CoefficientDatabase:
@@ -200,7 +201,8 @@ class CoefficientDatabase:
 
         Frequencies are finite and nonnegative in rad/s. Each matrix has
         six labelled rows and columns of finite real coefficients. Coverage
-        includes frequencies present in either series.
+        includes frequencies present in either series. Each numeric frequency
+        may appear only once per series.
 
         Args:
             data_dir: Directory containing CSV files
@@ -211,39 +213,15 @@ class CoefficientDatabase:
         db = cls()
         data_path = Path(data_dir)
 
-        # Load added mass matrices
-        added_mass_files = sorted(data_path.glob('added_mass_omega_*.csv'))
-        for file in added_mass_files:
-            # Extract frequency from filename
-            freq_str = file.stem.replace('added_mass_omega_', '')
-            frequency = float(freq_str)
-
-            # Load matrix
-            matrix = _read_matrix(file)
-
-            # Store matrix
-            db.added_mass_matrices[frequency] = FrequencyDependentMatrix(
-                frequency=frequency,
-                matrix=matrix,
-                matrix_type='added_mass'
-            )
-
-        # Load damping matrices
-        damping_files = sorted(data_path.glob('damping_omega_*.csv'))
-        for file in damping_files:
-            # Extract frequency from filename
-            freq_str = file.stem.replace('damping_omega_', '')
-            frequency = float(freq_str)
-
-            # Load matrix
-            matrix = _read_matrix(file)
-
-            # Store matrix
-            db.damping_matrices[frequency] = FrequencyDependentMatrix(
-                frequency=frequency,
-                matrix=matrix,
-                matrix_type='damping'
-            )
+        for kind, records in (("added_mass", db.added_mass_matrices),
+                              ("damping", db.damping_matrices)):
+            for frequency, path in _matrix_files(data_path, kind).items():
+                frame = pd.read_csv(path, index_col=0)
+                for labels in (frame.index, frame.columns):
+                    if not labels.is_unique or set(labels) != set(DOF_NAMES):
+                        raise ValueError("Expected each DOF once on both matrix axes")
+                matrix = frame.loc[DOF_NAMES, DOF_NAMES].to_numpy()
+                records[frequency] = FrequencyDependentMatrix(frequency, matrix, kind)
 
         mass = db.added_mass_matrices.keys()
         damping = db.damping_matrices.keys()
@@ -414,7 +392,10 @@ class CoefficientDatabase:
         return pd.DataFrame(stats)
 
     def export_to_csv(self, output_dir: Union[str, Path]):
-        """Export all matrices to CSV files.
+        """Export finite real 6×6 matrices at finite nonnegative frequencies.
+
+        Refuse existing frequencies per series, including alternate spellings,
+        before writing any files.
 
         Args:
             output_dir: Directory to save CSV files
@@ -425,11 +406,15 @@ class CoefficientDatabase:
         outputs = {}
         for kind, matrices in (("added_mass", self.added_mass_matrices),
                                ("damping", self.damping_matrices)):
+            existing = _matrix_files(output_path, kind)
             for freq, record in matrices.items():
-                path = output_path / f"{kind}_omega_{float(freq)!r}.csv"
-                if path in outputs or path.exists():
+                frequency = validate.non_negative("frequency", freq)
+                if frequency in existing:
+                    raise FileExistsError(existing[frequency])
+                path = output_path / f"{kind}_omega_{frequency!r}.csv"
+                if path in outputs:
                     raise FileExistsError(path)
-                outputs[path] = record.matrix
+                outputs[path] = FrequencyDependentMatrix(frequency, record.matrix, kind).matrix
         for path, matrix in outputs.items():
             pd.DataFrame(matrix, index=DOF_NAMES, columns=DOF_NAMES).to_csv(path, mode="x")
 

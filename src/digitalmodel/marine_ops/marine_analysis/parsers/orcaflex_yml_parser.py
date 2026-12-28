@@ -5,14 +5,15 @@ Structure: VesselTypes > Vessel Type1 > Draughts > Draught1 > DisplacementRAOs
 """
 
 import yaml
-from typing import Dict, List, Tuple, Optional, Set, Any
+from typing import Dict, List, Tuple, Optional, Any
 from pathlib import Path
 import numpy as np
+
+from digitalmodel.common import validate
 
 from ..models.rao_data import (
     UnifiedRAOData,
     DisplacementRAO,
-    DOFData,
     RAOMetadata,
     SourceFormat,
     rao_period_to_frequency,
@@ -202,109 +203,106 @@ class OrcaFlexYMLParser:
         return draught_data[self.displacement_raos_key]
 
     def _parse_orcaflex_rao_structure(self, rao_data_raw: Any, vessel: Dict) -> Tuple[np.ndarray, np.ndarray, Dict]:
-        """Parse OrcaFlex RAO data structure.
+        """Read a complete grid of unique, amplitude-normalized displacement RAOs.
 
-        Returns:
-            Tuple of (frequencies, headings, dof_arrays)
+        Each group needs a finite heading in degrees. Rows contain a period
+        or frequency and six finite nonnegative amplitude and finite phase
+        pairs. Angular amplitudes and phases may use radians or degrees.
         """
-        if not isinstance(rao_data_raw, dict):
-            raise OrcaFlexParseError(f"Expected dict for RAO data, got {type(rao_data_raw)}")
+        if not isinstance(rao_data_raw, dict) or not isinstance(vessel, dict):
+            raise OrcaFlexParseError("Expected RAO and vessel mappings")
 
-        # Extract frequencies and headings
-        headings = self._extract_headings(rao_data_raw)
-        units = vessel.get("WavesReferredToBy", "period (s)").lower()
-        frequencies = self._extract_frequencies(rao_data_raw, units)
+        wave_unit = vessel.get("RAOWaveUnit", "amplitude")
+        if not isinstance(wave_unit, str) or wave_unit.lower() != "amplitude":
+            raise OrcaFlexParseError(f"Unsupported RAOWaveUnit {wave_unit!r}, expected amplitude")
+        units = vessel.get("WavesReferredToBy", "period (s)")
+        if not isinstance(units, str):
+            raise OrcaFlexParseError("Expected a wave period or frequency convention")
+        units = units.lower()
+        response = vessel.get("RAOResponseUnits", "degrees")
+        phase_units = vessel.get("RAOPhaseUnitsConvention", "degrees")
+        for unit in (response, phase_units):
+            if not isinstance(unit, str) or unit.lower() not in ("degrees", "radians"):
+                raise OrcaFlexParseError(f"Unsupported angular units {unit!r}")
 
-        # Create empty arrays
-        n_freq = len(frequencies)
-        n_head = len(headings)
-        dof_arrays = create_empty_rao_arrays(n_freq, n_head)
-
-        # Fill arrays from OrcaFlex structure
-        amplitude_rad = vessel.get("RAOResponseUnits", "degrees").lower() == "radians"
-        phase_rad = vessel.get("RAOPhaseUnitsConvention", "degrees").lower() == "radians"
+        groups = rao_data_raw.get("RAOs")
+        if not isinstance(groups, list) or not groups:
+            raise OrcaFlexParseError("Expected RAO direction groups")
         lookup = {}
-        for group in rao_data_raw.get("RAOs", []):
-            for key, rows in group.items():
-                if "RAOPeriodOrFreq" not in key:
-                    continue
-                for row in rows:
-                    freq = self._row_frequency(row, units)
-                    lookup[freq, group.get("RAODirection")] = row
+        directions = set()
+        try:
+            for group in groups:
+                if not isinstance(group, dict):
+                    raise OrcaFlexParseError("Expected an RAO direction group")
+                heading = validate.finite("RAODirection", group.get("RAODirection"))
+                directions.add(heading)
+                for key, rows in group.items():
+                    if not isinstance(key, str) or "RAOPeriodOrFreq" not in key:
+                        continue
+                    if not isinstance(rows, list):
+                        raise OrcaFlexParseError("Expected a list of RAO rows")
+                    for row in rows:
+                        if not isinstance(row, list) or len(row) != 13:
+                            raise OrcaFlexParseError("Expected 13 fields per RAO row")
+                        freq = self._frequency(row[0], units)
+                        if (freq, heading) in lookup:
+                            raise OrcaFlexParseError(f"Duplicate RAO at {freq} rad/s, {heading} degrees")
+                        amplitudes = validate.non_negative_values("RAO amplitudes", row[1::2])
+                        phases = validate.finite_values("RAO phases", row[2::2])
+                        if amplitudes.shape != (6,) or phases.shape != (6,):
+                            raise OrcaFlexParseError("Expected scalar amplitudes and phases")
+                        if response.lower() == "radians":
+                            amplitudes[3:] = np.degrees(amplitudes[3:])
+                        if phase_units.lower() == "radians":
+                            phases = np.degrees(phases)
+                        lookup[freq, heading] = amplitudes, phases
 
+            headings = sorted(directions)
+            if "Headings" in rao_data_raw:
+                declared = validate.finite_values("Headings", rao_data_raw["Headings"])
+                if declared.ndim != 1 or sorted(declared) != headings:
+                    raise OrcaFlexParseError("Headings do not match RAO directions")
+            frequencies = sorted({freq for freq, _ in lookup})
+            if "Periods" in rao_data_raw or "Frequencies" in rao_data_raw:
+                if self._extract_frequencies(rao_data_raw) != frequencies:
+                    raise OrcaFlexParseError("Declared frequencies do not match RAO rows")
+        except (TypeError, ValueError) as exc:
+            raise OrcaFlexParseError(str(exc)) from exc
+
+        if not lookup or len(lookup) != len(frequencies) * len(headings):
+            raise OrcaFlexParseError("Missing RAO observations in frequency-heading grid")
+        dof_arrays = create_empty_rao_arrays(len(frequencies), len(headings))
         for i, freq in enumerate(frequencies):
             for j, heading in enumerate(headings):
-                row = lookup.get((freq, heading))
-                if row is None:
-                    raise OrcaFlexParseError(f"Missing RAO at {freq} rad/s, {heading} degrees")
+                amplitudes, phases = lookup[freq, heading]
                 for k, name in enumerate(self.dof_names):
-                    amp, phase = row[1 + 2*k:3 + 2*k]
                     dof = dof_arrays[name.lower()]
-                    dof.amplitude[i, j] = np.degrees(amp) if k >= 3 and amplitude_rad else amp
-                    dof.phase[i, j] = np.degrees(phase) if phase_rad else phase
+                    dof.amplitude[i, j] = amplitudes[k]
+                    dof.phase[i, j] = phases[k]
 
         return np.array(frequencies), np.array(headings), dof_arrays
 
-    def _extract_headings(self, rao_data: Dict) -> List[float]:
-        """Extract heading values from RAO data."""
-        headings = []
-
-        if 'Headings' in rao_data:
-            headings = rao_data['Headings']
-        elif 'RAOs' in rao_data:
-            headings_set = set()
-            for rao_direction in rao_data['RAOs']:
-                if 'RAODirection' in rao_direction:
-                    headings_set.add(rao_direction['RAODirection'])
-            headings = list(headings_set)
-        else:
-            # Try numeric keys
-            for key in rao_data.keys():
-                try:
-                    heading = float(key)
-                    headings.append(heading)
-                except (ValueError, TypeError):
-                    continue
-
-        if not headings:
-            # Default headings
-            headings = list(range(0, 360, 15))
-
-        return sorted(headings)
-
     @staticmethod
     def _frequency(value, units):
-        if type(value) not in (int, float):
-            raise OrcaFlexParseError("Expected numeric RAO period or frequency")
+        """Convert positive seconds (including +inf) or nonnegative finite Hz or rad/s."""
         if units == "period (s)":
-            return rao_period_to_frequency(value)
-        if not np.isfinite(value) or value < 0:
-            raise OrcaFlexParseError("Expected finite nonnegative frequency")
+            period = validate.real("RAO period", value)
+            return validate.finite("frequency", rao_period_to_frequency(period))
+        frequency = validate.non_negative("frequency", value)
         if units == "frequency (hz)":
-            return 2 * np.pi * value
+            return validate.finite("frequency", 2 * np.pi * frequency)
         if units == "frequency (rad/s)":
-            return value
+            return frequency
         raise OrcaFlexParseError(f"Unknown wave convention {units}")
 
-    def _row_frequency(self, row, units):
-        if not isinstance(row, list) or not row:
-            raise OrcaFlexParseError("Missing RAO row")
-        freq = self._frequency(row[0], units)
-        if len(row) != 13:
-            raise OrcaFlexParseError("Expected 13 fields per RAO row")
-        if any(type(x) not in (int, float) or not np.isfinite(x) for x in row[1:]):
-            raise OrcaFlexParseError("Expected finite numeric RAO fields")
-        if min(row[1::2]) < 0:
-            raise OrcaFlexParseError("Negative RAO amplitude")
-        return freq
-
     def _extract_frequencies(self, rao_data: Dict, units="period (s)") -> List[float]:
+        """Read positive periods or nonnegative frequencies from axes or row starts."""
         if "Frequencies" in rao_data:
             frequencies = [self._frequency(x, "frequency (rad/s)") for x in rao_data["Frequencies"]]
         elif "Periods" in rao_data:
             frequencies = [self._frequency(x, "period (s)") for x in rao_data["Periods"]]
         else:
-            frequencies = {self._row_frequency(row, units)
+            frequencies = {self._frequency(row[0], units)
                            for direction in rao_data.get("RAOs", [])
                            for key, rows in direction.items() if "RAOPeriodOrFreq" in key
                            for row in rows}

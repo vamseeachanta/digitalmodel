@@ -176,3 +176,61 @@ def test_radiation_input_domains():
                 db.calculate_critical_damping_ratio(*args, 1, "Roll")
     with pytest.raises(ValueError):
         check(w, np.ma.array(w, mask=[0, 1, 0, 0]), w)
+
+
+@pytest.mark.parametrize("kind", ["added_mass", "damping"])
+def test_csv_numeric_aliases(tmp_path, kind):
+    names = analysis.DOF_NAMES
+    scale = 100 if kind == "added_mass" else 10
+    old = pd.DataFrame(scale * np.eye(6), index=names, columns=names)
+    legacy = tmp_path / f"{kind}_omega_0.5000.csv"
+    old.to_csv(legacy)
+    db = analysis.CoefficientDatabase()
+    db.added_mass_matrices[0.5] = analysis.FrequencyDependentMatrix(0.5, 120*np.eye(6), "added_mass")
+    db.damping_matrices[0.5] = analysis.FrequencyDependentMatrix(0.5, 30*np.eye(6), "damping")
+    with pytest.raises(FileExistsError):
+        db.export_to_csv(tmp_path)
+    assert list(tmp_path.iterdir()) == [legacy]
+    pd.testing.assert_frame_equal(pd.read_csv(legacy, index_col=0), old)
+
+
+@pytest.mark.parametrize("kind", ["added_mass", "damping"])
+def test_csv_duplicate_frequency(tmp_path, kind):
+    names = analysis.DOF_NAMES
+    for suffix, value in [("0.5000", 10), ("5e-1", 30)]:
+        frame = pd.DataFrame(value*np.eye(6), index=names, columns=names)
+        frame.to_csv(tmp_path / f"{kind}_omega_{suffix}.csv")
+    with pytest.raises(ValueError, match="Duplicate"):
+        analysis.CoefficientDatabase.from_csv(tmp_path)
+
+
+def test_csv_export_domains(tmp_path):
+    db = analysis.CoefficientDatabase()
+    record = analysis.FrequencyDependentMatrix(np.int32(1), np.eye(6), "added_mass")
+    for bad in (True, np.bool_(False), np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2020-01-01"), 1+0j, "bad", -1, np.inf):
+        db.added_mass_matrices = {bad: record}
+        with pytest.raises((TypeError, ValueError)):
+            db.export_to_csv(tmp_path)
+    db.added_mass_matrices = {np.int32(1): record}
+    record.matrix = np.ma.masked_all((6, 6))
+    with pytest.raises((TypeError, ValueError)):
+        db.export_to_csv(tmp_path)
+    assert not list(tmp_path.iterdir())
+    record.matrix = np.eye(6)
+    db.export_to_csv(tmp_path)
+    assert (tmp_path / "added_mass_omega_1.0.csv").is_file()
+
+
+def test_csv_boolean_column(tmp_path):
+    names = analysis.DOF_NAMES
+    frame = pd.DataFrame(np.eye(6), index=names, columns=names)
+    frame["Yaw"] = True
+    path = tmp_path / "damping_omega_1.csv"
+    frame.to_csv(path)
+    with pytest.raises((TypeError, ValueError)):
+        analysis.CoefficientDatabase.from_csv(tmp_path)
+    frame["Yaw"] = np.nan
+    frame.to_csv(path)
+    with pytest.raises(ValueError):
+        analysis.CoefficientDatabase.from_csv(tmp_path)

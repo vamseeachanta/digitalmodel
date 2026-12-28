@@ -81,8 +81,64 @@ def test_invalid_lis(tmp_path, prefix):
 
 
 def test_truncated_full_lis_row(tmp_path):
-    # A new period may inherit a heading. Repeating it cannot supply a new cell.
-    data = read_lis(tmp_path, LINE + "5 1.257 2 0 1.2 0 .7 0 2 0 .2 0 .1 0\n")
-    assert sorted(data.displacement.surge.amplitude.ravel()) == [1, 2]
-    with pytest.raises(AQWAParseError, match="14-field"):
-        read_lis(tmp_path, LINE + "10 .628 90 1 0 1.2 0 .7 0 2 0 .2 0 .1\n")
+    for line in ("5 1.257 90 1 0 1.2 0 .7 0 2 0 .2 0 .1\n",
+                 "10 .628 90 1 0 1.2 0 .7 0 2 0 .2 0 .1\n",
+                 "5 1.257 2 0 1.2 0 .7 0 2 0 .2 0 .1 0\n"):
+        with pytest.raises(AQWAParseError, match="14-field"):
+            read_lis(tmp_path, LINE + line)
+    data = read_lis(tmp_path, LINE + "90 2 0 1.2 0 .7 0 2 0 .2 0 .1 0\n")
+    assert data.displacement.surge.amplitude.tolist() == [[1, 2]]
+
+
+@pytest.mark.parametrize("unit", ["max wave slope", "wave steepness", "bad", None])
+def test_wave_normalization(tmp_path, unit):
+    row = ROW.copy()
+    row[7] = 1
+    with pytest.raises(OrcaFlexParseError, match="RAOWaveUnit"):
+        read_yaml(tmp_path, {0: [row]}, RAOResponseUnits="radians", RAOWaveUnit=unit)
+    data = read_yaml(tmp_path, {0: [row]}, RAOResponseUnits="radians", RAOWaveUnit="amplitude")
+    assert data.roll.amplitude[0, 0] == pytest.approx(180 / np.pi)
+
+
+@pytest.mark.parametrize("same_group", [True, False])
+def test_duplicate_observation(tmp_path, same_group):
+    second = [10, 0.1, *ROW[2:]]
+    groups = [{"RAODirection": 0, "RAOPeriodOrFreq": [ROW]}]
+    if same_group:
+        groups[0]["RAOPeriodOrFreq"].append(second)
+    else:
+        groups.append({"RAODirection": 0.0, "RAOPeriodOrFreq": [second]})
+    vessel = {"Draughts": [{"DisplacementRAOs": {"RAOs": groups}}]}
+    path = tmp_path / "duplicate.yml"
+    path.write_text(yaml.safe_dump({"VesselTypes": [vessel]}), encoding="utf-8")
+    with pytest.raises(OrcaFlexParseError, match="Duplicate"):
+        OrcaFlexYMLParser().parse_yml_file(path)
+
+
+@pytest.mark.parametrize("heading", [False, None, np.nan, np.inf, "bad"])
+def test_invalid_direction(tmp_path, heading):
+    with pytest.raises(OrcaFlexParseError, match="RAODirection"):
+        read_yaml(tmp_path, {heading: [ROW]})
+
+
+def test_numeric_rao_domains():
+    parse = OrcaFlexYMLParser()._parse_orcaflex_rao_structure
+    row = [np.int32(10)] + [np.int32(1)] * 12
+    group = {"RAODirection": np.int32(0), "RAOPeriodOrFreq": [row]}
+    raw = {"RAOs": [group]}
+    freq, headings, dofs = parse(raw, {})
+    assert headings.tolist() == [0] and dofs["surge"].amplitude.tolist() == [[1]]
+    assert freq[0] == pytest.approx(2*np.pi / 10)
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2020-01-01"), 1+0j, "bad"):
+        with pytest.raises(OrcaFlexParseError):
+            parse({**raw, "Headings": [bad]}, {})
+        with pytest.raises(OrcaFlexParseError):
+            parse({"RAOs": [{**group, "RAODirection": bad}]}, {})
+        for index in (0, 1, 2):
+            invalid = row.copy()
+            invalid[index] = bad
+            with pytest.raises((OrcaFlexParseError, ValueError)):
+                parse({"RAOs": [{**group, "RAOPeriodOrFreq": [invalid]}]}, {})
+    with pytest.raises(OrcaFlexParseError, match="RAODirection"):
+        parse({"RAOs": [{"RAOPeriodOrFreq": [row]}]}, {})

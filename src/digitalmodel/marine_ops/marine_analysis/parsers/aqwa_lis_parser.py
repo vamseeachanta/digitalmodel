@@ -45,7 +45,7 @@ class AQWALISParser:
     - Velocity RAO extraction (NEW)
     - Acceleration RAO extraction (NEW)
     - Fixed-width Fortran format support
-    - Continuation line handling
+    - Heading rows that share a period and frequency
     - Multiple RAO section detection (uses last occurrence)
 
     Example:
@@ -269,7 +269,7 @@ class AQWALISParser:
         return min(candidates) if candidates else len(content)
 
     def _parse_rao_section(self, section: str) -> Optional[Dict]:
-        """Parse a RAO section and extract structured data.
+        """Parse a text RAO section with full rows and heading continuations.
 
         Returns:
             Dictionary: {frequency: {heading: {dof: {'amplitude': val, 'phase': val}}}}
@@ -289,22 +289,15 @@ class AQWALISParser:
         rao_data = {}
         current_freq = None
         current_period = None
-        current_heading = None  # Track current heading for inheritance
 
         for line in lines[header_idx + 1:]:
-            parsed = self._parse_rao_data_line(
-                line,
-                current_period,
-                current_freq,
-                current_heading
-            )
+            parsed = self._parse_rao_data_line(line, current_period, current_freq)
             if parsed is None:
                 continue
 
             period, freq, direction, dof_values = parsed
             current_period = period
             current_freq = freq
-            current_heading = direction
             rao_data.setdefault(freq, {})[direction] = dof_values
 
         return rao_data if rao_data else None
@@ -312,12 +305,11 @@ class AQWALISParser:
     def _parse_rao_data_line(self,
                              line: str,
                              current_period: Optional[float],
-                             current_freq: Optional[float],
-                             current_heading: Optional[float]) -> Optional[Tuple]:
-        """Read a finite 15-field row or inherit the heading or period/frequency.
+                             current_freq: Optional[float]) -> Optional[Tuple]:
+        """Read 15 finite fields, or 13 with the prior positive period and frequency.
 
-        Period and angular frequency must be positive. A 14-field continuation
-        inherits the heading and must advance to another frequency.
+        Heading must be in [-180, 360] degrees. A missing direction cannot
+        be distinguished from a missing response field in a 14-field row.
         """
         if self._should_skip_table_line(line):
             return None
@@ -331,13 +323,7 @@ class AQWALISParser:
             period, freq, direction = values[:3]
             dof_numbers = values[3:15]
         elif len(values) == 14:
-            period, freq = values[:2]
-            # Reusing the heading here would overwrite the previous cell
-            # with a truncated row's direction as its surge amplitude.
-            if current_heading is None or freq == current_freq or period == current_period:
-                raise AQWAParseError("Ambiguous or truncated 14-field RAO row")
-            direction = current_heading
-            dof_numbers = values[2:14]
+            raise AQWAParseError("Ambiguous or truncated 14-field RAO row")
         elif len(values) == 13 and current_freq is not None:
             period = current_period
             freq = current_freq
@@ -352,7 +338,7 @@ class AQWALISParser:
             direction = validate.in_range("heading", direction, -180, 360)
         except (TypeError, ValueError) as exc:
             raise AQWAParseError(str(exc)) from exc
-        if len(values) >= 14:
+        if len(values) == 15:
             # Each printed value may differ by half a unit in its last place.
             dt, dw = (0.5 * 10.0**Decimal(x).as_tuple().exponent for x in tokens[:2])
             if not (period-dt)*(freq-dw) <= 2*np.pi <= (period+dt)*(freq+dw):
