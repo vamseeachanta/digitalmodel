@@ -102,6 +102,7 @@ import numbers
 from typing import NamedTuple
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.safety_cautions import CAUTIONS
 
 _KPA_PER_MPA = 1000.0
 _SAMPLES_PER_ARC = 256
@@ -428,7 +429,8 @@ def jtube_pull_in(
         weight, straight sliding friction and bend friction, per-segment
         results with contact force per length, and product curvature,
         bending moment and bending stress on each occupied arc. Compare
-        the stress with an allowable through ``check_bending``.
+        the stress with an allowable through ``check_bending``. The ``caution``
+        gives a pipe handling precaution and its source.
 
     Raises:
         ValueError: An input is missing a basis, is non-finite or is
@@ -530,6 +532,7 @@ def jtube_pull_in(
             "radial_clearance_m": radial_clearance_m,
         },
         "excluded": EXCLUDED_EFFECTS,
+        "caution": CAUTIONS["jtube_pull_in"],
     }
 
 

@@ -27,10 +27,12 @@ or establish standards compliance. Asymmetric lifts, dynamics and modal
 analysis are outside this model. No workbook, solver or file access is used.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 import numbers
 import sys
+
+from digitalmodel.common.safety_cautions import CAUTIONS
 
 
 def _is_numpy_timedelta(value: object) -> bool:
@@ -55,6 +57,7 @@ class TwoLegSlingForces:
     vertical_force_per_leg: float
     left_horizontal_force: float
     right_horizontal_force: float
+    caution: str = field(default=CAUTIONS["sling_tension"], init=False, compare=False)
 
 
 def calculate_two_leg_sling_forces(

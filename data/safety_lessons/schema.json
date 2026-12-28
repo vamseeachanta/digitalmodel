@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Incident lessons for Deckhand",
+  "type": "array",
+  "uniqueItems": true,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "operation", "what_happened", "cause", "caution", "source", "date", "date_kind"],
+    "properties": {
+      "id": {"type": "string", "pattern": "^[a-zA-Z0-9-]+$"},
+      "operation": {
+        "enum": [
+          "lifting", "mooring", "towing", "pipelay", "pressure testing",
+          "hot work", "confined space", "wells", "diving", "helicopter", "marine transfer"
+        ]
+      },
+      "what_happened": {"$ref": "#/$defs/sentence"},
+      "cause": {"type": "string", "pattern": "\\S"},
+      "caution": {"$ref": "#/$defs/sentence", "maxLength": 120},
+      "source": {"type": "string", "format": "uri", "pattern": "^https://[^\\s]+$"},
+      "date": {"type": "string", "format": "date"},
+      "date_kind": {"enum": ["alert", "incident"]}
+    }
+  },
+  "$defs": {
+    "sentence": {"type": "string", "pattern": "^[^.!?\\r\\n]+\\.$"}
+  }
+}
