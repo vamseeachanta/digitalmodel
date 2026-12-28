@@ -1,5 +1,6 @@
 """Synthetic motion and sampling checks for operating decisions."""
 from dataclasses import replace
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -246,3 +247,82 @@ def test_orcaflex_rejects_unsupported_grid_input(tmp_path, key, value):
     path.write_text(yaml.safe_dump(data))
     with pytest.raises((TypeError, ValueError)):
         GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
+
+
+def test_orcaflex_missing_row_cannot_authorize_landing(tmp_path):
+    data = yaml.safe_load((Path(__file__).parent / "fixtures/orcaflex_rao_min.yml").read_text())
+    tables = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]["RAOs"]
+    for table in tables:
+        table["RAOPeriodOrFrequency"][0][6] = 90
+    path = tmp_path / "landing.yml"
+    path.write_text(yaml.safe_dump(data))
+    grid = GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
+    waves = WaveForecast([WaveComponent(np.pi / 5, 2, 0, 45)], horizon=10)
+    motion = reconstruct_motion(waves, grid, dt=0.5)
+    status = rolling_decision(motion, load_criteria()["helideck_landing"], offset=(35, 0, 0))
+    # A 2 m wave at the midpoint gives the sum of the two in-phase transfers.
+    amplitude = 0.80 + 0.85 - 35 * np.deg2rad(1.5)
+    endpoint_speed = amplitude * (4 * np.sin(np.pi / 10) - np.sin(np.pi / 5))
+    assert status.current_value == pytest.approx(endpoint_speed)
+    assert status.display == "NO-GO"
+
+    rows = tables[1]["RAOPeriodOrFrequency"]
+    rows[0][1:] = [0] * 12
+    path.write_text(yaml.safe_dump(data))
+    zero = GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
+    assert zero.H("heave", np.pi / 5, 90) == 0
+    rows.pop(0)  # Keep the 5 s row at 90 degrees.
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match="Missing RAO.*90 deg"):
+        GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
+
+
+@pytest.mark.parametrize("missing", ["table", "rows", "direction", "all tables"])
+def test_orcaflex_missing_heading_table(tmp_path, missing):
+    data = yaml.safe_load((Path(__file__).parent / "fixtures/orcaflex_rao_min.yml").read_text())
+    raw = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]
+    if missing == "table":
+        del raw["RAOs"][1]["RAOPeriodOrFrequency"]
+    elif missing == "rows":
+        raw["RAOs"][1]["RAOPeriodOrFrequency"] = []
+    elif missing == "direction":
+        raw["Headings"] = [0, 90]
+        raw["RAOs"].pop()
+    else:
+        raw.update(Headings=[0, 90], Periods=[5, 10])
+        del raw["RAOs"]
+    path = tmp_path / "incomplete.yml"
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match="Missing RAO"):
+        GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
+
+
+def test_orcaflex_repeated_row_cannot_fill_a_gap(tmp_path):
+    data = yaml.safe_load((Path(__file__).parent / "fixtures/orcaflex_rao_min.yml").read_text())
+    rows = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]["RAOs"][1]["RAOPeriodOrFrequency"]
+    rows[0] = rows[1].copy()
+    path = tmp_path / "duplicate.yml"
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match="Duplicate RAO"):
+        GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
+
+
+def test_orcaflex_grid_handles_typed_cells_before_indexing(monkeypatch):
+    path = Path(__file__).parent / "fixtures/orcaflex_rao_min.yml"
+    data = yaml.safe_load(path.read_text())
+    raw = data["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]
+    table = raw["RAOs"][0]
+    row = table["RAOPeriodOrFrequency"][0]
+    raw.update(Headings=[np.int32(0), 90], Periods=[np.int32(10), 5])
+    monkeypatch.setattr(yaml, "safe_load_all", lambda stream: [data])
+    for record, key in [(raw["Headings"], 0), (raw["Periods"], 0),
+                        (table, "RAODirection"), (row, 0), (row, 5), (row, 6)]:
+        original = record[key]
+        record[key] = np.int32(original)
+        assert GridRAO.from_file(str(path), RAOSource.ORCAFLEX).freqs.size == 2
+        for bad in (False, np.bool_(False), np.ma.masked, np.nan, None, 1j, "bad", "0",
+                    timedelta(seconds=1), datetime.min, np.timedelta64(0, "s"), np.datetime64("NaT")):
+            record[key] = bad
+            with pytest.raises((TypeError, ValueError)):
+                GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
+        record[key] = original

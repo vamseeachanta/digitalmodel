@@ -48,6 +48,8 @@ Internal phase is `omega*t + phase + arg(H)`, with a negative projected spatial 
 
 For OrcaFlex forecasts, the [vessel conventions](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes%2CConventions.htm) and [setting names](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Importinghydrodynamicdata%2CGenerictextfiles.htm) distinguish phase from positive motion direction. `GridRAO` requires leads or lags, degrees or radians and a crest or trough reference. It also requires `HeavePositive`, `PitchPositiveBow` and `RollPositiveStarboard` to be `up` or `down`. The forecast uses x forward, y to port and z up. Positive pitch lowers the bow and positive roll lowers starboard. Each opposite direction reverses that complex transfer before interpolation. Rotational responses are assumed to be degrees per metre of wave amplitude. A conflicting `RAOResponseUnits` or `RAOWaveUnit` is refused. [src/digitalmodel/motion_forecast/rao_adapter.py:L72-L135] [tests/motion_forecast/test_motion_screens.py:L178-L217]
 
+The OrcaFlex YAML reader requires one displacement row for every frequency and heading on the grid. It uses declared axes when supplied and otherwise takes the union of periods and headings in the direction tables. Each positive period in seconds (positive infinity for zero frequency) has six finite, nonnegative amplitudes and six finite phases. Headings are finite degrees. Missing rows, empty direction tables and duplicate cells stop the import before interpolation. An explicit zero response remains zero.
+
 ### Outputs
 
 | Output | Unit / interpretation | Source |

@@ -5,16 +5,14 @@ Structure: VesselTypes > Vessel Type1 > Draughts > Draught1 > DisplacementRAOs
 """
 
 import yaml
-from typing import Dict, List, Tuple, Optional, Set, Any
-from pathlib import Path
+from typing import Dict, List, Tuple, Optional, Any
 import numpy as np
 
-from digitalmodel.common.validate import finite, finite_values, real
+from digitalmodel.common.validate import finite, finite_values, non_negative_values, real
 
 from ..models.rao_data import (
     UnifiedRAOData,
     DisplacementRAO,
-    DOFData,
     RAOMetadata,
     SourceFormat,
     rao_period_to_frequency,
@@ -57,8 +55,9 @@ class OrcaFlexYMLParser:
 
         Args:
             file_path: Path to OrcaFlex YAML with finite headings, positive
-                periods (infinity for DC) and six finite amplitude/phase
-                pairs per row. Vessel conventions are retained as declared.
+                periods (infinity for DC) and a row at every period and
+                heading. Each row has six nonnegative finite amplitudes
+                and six finite phases. Vessel conventions are retained.
 
         Returns:
             UnifiedRAOData with displacement RAOs
@@ -210,105 +209,83 @@ class OrcaFlexYMLParser:
         return draught_data[self.displacement_raos_key]
 
     def _parse_orcaflex_rao_structure(self, rao_data_raw: Any) -> Tuple[np.ndarray, np.ndarray, Dict]:
-        """Parse OrcaFlex RAO data structure.
+        """Read a complete displacement grid from a mapping of direction tables.
 
-        Returns:
-            Tuple of (frequencies, headings, dof_arrays)
+        Each finite heading in degrees needs one row per positive period in
+        seconds (+inf for DC), with six nonnegative amplitudes and finite phases.
+        Declared axes define the required grid when present.
         """
         if not isinstance(rao_data_raw, dict):
             raise OrcaFlexParseError(f"Expected dict for RAO data, got {type(rao_data_raw)}")
+        tables = rao_data_raw.get("RAOs")
+        if not isinstance(tables, list) or not tables or not all(isinstance(t, dict) for t in tables):
+            raise ValueError("Missing RAO direction tables")
 
-        # Extract frequencies and headings
         headings = self._extract_headings(rao_data_raw)
         frequencies = self._extract_frequencies(rao_data_raw)
+        freq_index = {freq: i for i, freq in enumerate(frequencies)}
+        head_index = {head: j for j, head in enumerate(headings)}
+        dof_arrays = create_empty_rao_arrays(len(frequencies), len(headings))
+        # A zero transfer is valid only when the file supplied that cell.
+        supplied = np.zeros((len(frequencies), len(headings)), dtype=bool)
+        for table in tables:
+            heading = finite("RAODirection", table.get("RAODirection"))
+            if heading not in head_index:
+                raise ValueError(f"RAODirection {heading:g} deg outside declared headings")
+            j = head_index[heading]
+            columns = [rows for key, rows in table.items() if key.startswith("RAOPeriodOrFreq")]
+            if len(columns) != 1 or not isinstance(columns[0], list) or not columns[0]:
+                raise ValueError(f"Missing RAO data at {heading:g} deg, expected one nonempty table")
+            for row in columns[0]:
+                if not isinstance(row, list) or len(row) != 13:
+                    raise ValueError("expected a period and six RAO amplitude/phase pairs")
+                freq = rao_period_to_frequency(real("RAO period", row[0]))
+                if freq not in freq_index:
+                    raise ValueError(f"RAO frequency {freq:g} rad/s outside declared frequencies")
+                i = freq_index[freq]
+                if supplied[i, j]:
+                    raise ValueError(f"Duplicate RAO at {freq:g} rad/s, {heading:g} deg")
+                amplitudes = non_negative_values("RAO amplitudes", row[1::2])
+                phases = finite_values("RAO phases", row[2::2])
+                if amplitudes.ndim != 1 or phases.ndim != 1:
+                    raise ValueError("expected scalar RAO amplitudes and phases")
+                for k, name in enumerate(self.dof_names):
+                    dof = dof_arrays[name.lower()]
+                    dof.amplitude[i, j] = amplitudes[k]
+                    dof.phase[i, j] = phases[k]
+                supplied[i, j] = True
 
-        # Create empty arrays
-        n_freq = len(frequencies)
-        n_head = len(headings)
-        dof_arrays = create_empty_rao_arrays(n_freq, n_head)
-
-        # Fill arrays from OrcaFlex structure
-        self._fill_rao_values(rao_data_raw, frequencies, headings, dof_arrays)
-
+        if not supplied.all():
+            i, j = np.unravel_index(supplied.argmin(), supplied.shape)
+            raise ValueError(f"Missing RAO at {frequencies[i]:g} rad/s, {headings[j]:g} deg")
         return np.array(frequencies), np.array(headings), dof_arrays
 
     def _extract_headings(self, rao_data: Dict) -> List[float]:
-        """Extract heading values from RAO data."""
-        headings = []
-
-        if 'Headings' in rao_data:
-            headings = rao_data['Headings']
-        elif 'RAOs' in rao_data:
-            headings_set = set()
-            for rao_direction in rao_data['RAOs']:
-                if 'RAODirection' in rao_direction:
-                    headings_set.add(rao_direction['RAODirection'])
-            headings = list(headings_set)
-        else:
-            # Try numeric keys
-            for key in rao_data.keys():
-                try:
-                    heading = float(key)
-                    headings.append(heading)
-                except (ValueError, TypeError):
-                    continue
-
-        if not headings:
-            # Default headings
-            headings = list(range(0, 360, 15))
-
-        return sorted(headings)
+        """Read finite headings in degrees from a declared vector or direction tables."""
+        if "Headings" in rao_data:
+            headings = finite_values("RAO headings", rao_data["Headings"])
+            if headings.ndim != 1 or not headings.size:
+                raise ValueError("RAO headings must be a nonempty vector")
+            return sorted(headings)
+        return sorted({finite("RAODirection", table.get("RAODirection"))
+                       for table in rao_data["RAOs"]})
 
     def _extract_frequencies(self, rao_data: Dict) -> List[float]:
-        """Extract frequency values from RAO data."""
-        frequencies = []
-
-        if 'Frequencies' in rao_data:
-            frequencies = rao_data['Frequencies']
-        elif 'Periods' in rao_data:
-            periods = rao_data['Periods']
-            frequencies = [rao_period_to_frequency(p) for p in periods]
-        elif 'RAOs' in rao_data:
-            periods_set = set()
-            for rao_direction in rao_data['RAOs']:
-                for key, value in rao_direction.items():
-                    if 'RAOPeriodOrFreq' in key and isinstance(value, list):
-                        for row in value:
-                            if isinstance(row, list) and len(row) > 0:
-                                periods_set.add(row[0])
-
-            frequencies = [rao_period_to_frequency(p) for p in periods_set]
-
-        if not frequencies:
-            raise OrcaFlexParseError("No frequencies found in RAO data")
-
-        return sorted(frequencies)
-
-    def _fill_rao_values(self,
-                        rao_data: Dict,
-                        frequencies: List[float],
-                        headings: List[float],
-                        dof_arrays: Dict) -> None:
-        """Read six finite amplitude/phase pairs before the float arrays can coerce them."""
-        freq_index = {freq: i for i, freq in enumerate(frequencies)}
-        head_index = {head: j for j, head in enumerate(headings)}
-
-        if 'RAOs' not in rao_data:
-            return
-
-        for rao_direction in rao_data['RAOs']:
-            heading = finite("RAODirection", rao_direction.get("RAODirection"))
-            j = head_index[heading]
-            for key, rows in rao_direction.items():
-                if "RAOPeriodOrFreq" not in key:
-                    continue
-                for row in rows:
-                    if not isinstance(row, list) or len(row) != 13:
-                        raise ValueError("expected a period and six RAO amplitude/phase pairs")
-                    period = real("RAO period", row[0])
-                    i = freq_index[rao_period_to_frequency(period)]
-                    values = finite_values("RAO amplitude and phase", row[1:])
-                    for k, name in enumerate(self.dof_names):
-                        dof = dof_arrays[name.lower()]
-                        dof.amplitude[i, j] = values[2 * k]
-                        dof.phase[i, j] = values[2 * k + 1]
+        """Read nonnegative rad/s or positive periods in seconds (+inf for DC)."""
+        if "Frequencies" in rao_data:
+            frequencies = rao_data["Frequencies"]
+        elif "Periods" in rao_data:
+            frequencies = [rao_period_to_frequency(real("RAO period", p))
+                           for p in rao_data["Periods"]]
+        else:
+            frequencies = list({
+                rao_period_to_frequency(real("RAO period", row[0]))
+                for table in rao_data.get("RAOs", [])
+                for key, rows in table.items()
+                if key.startswith("RAOPeriodOrFreq") and isinstance(rows, list)
+                for row in rows if isinstance(row, list) and row
+            })
+        values = non_negative_values("RAO frequencies", frequencies)
+        if values.ndim != 1 or not values.size:
+            raise ValueError("Missing RAO frequency vector")
+        return sorted(values)
