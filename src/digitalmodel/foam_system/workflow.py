@@ -348,11 +348,19 @@ def _protected_area(
             f"foam_system_sizing {label}.criterion '{key}' not found in criteria table "
             f"(known: {sorted(criteria)})"
         )
-    return ProtectedArea(
-        name=str(item.get("name", f"area_{index + 1}")),
-        area_m2=_req_float(item, "area_m2", f"{label}.area_m2"),
-        criterion=criteria[key],
-    )
+    # Accepted domain: ``name`` omitted (then ``area_{index + 1}``) or
+    # non-blank text; ``area_m2`` a finite real > 0 checked by ProtectedArea
+    # with validate.positive. A null, blank or numeric name is refused, not
+    # turned into "None" or "12"; names that coincide (also with a generated
+    # one) are refused by foam_demand.
+    name = item["name"] if "name" in item else f"area_{index + 1}"
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError(
+            f"foam_system_sizing {label}.name must be non-blank text, got {name!r}"
+        )
+    if item.get("area_m2") is None:
+        raise ValueError(f"foam_system_sizing {label}.area_m2 is required")
+    return ProtectedArea(name=name, area_m2=item["area_m2"], criterion=criteria[key])
 
 
 def _hose_stream(item: dict[str, Any], index: int) -> HoseStream:

@@ -78,7 +78,7 @@ from digitalmodel.geotechnical.welch_reese_stiff_clay_py import (
     welch_reese_1972_stiff_clay_cyclic_py,
     welch_reese_1972_stiff_clay_static_py,
 )
-from digitalmodel.geotechnical.weak_rock_py import reese_1997_weak_rock_py
+from digitalmodel.geotechnical.weak_rock_py import K_RM_RANGE, reese_1997_weak_rock_py
 
 CASE_SCHEMA = "lateral-pile-case/1"
 _DATA = Path(__file__).resolve().parents[3] / "data" / "lateral_pile"
@@ -332,7 +332,7 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
         return _sand_curves(soil["layers"], depths, float(geometry["diameter_m"]),
                             numerics, bool(spec["load_case"].get("cyclic", False)))
     if method == "reese_1997_weak_rock":
-        return _weak_rock_curves(soil["layers"], depths, float(geometry["diameter_m"]))
+        return _weak_rock_curves(soil["layers"], depths, geometry["diameter_m"])
     if method == "bhattacharya_2006_stiff_clay_cyclic":
         if not bool(spec["load_case"].get("cyclic", False)):
             raise ValueError(f"{method} is a cyclic curve; for static loading use "
@@ -655,19 +655,38 @@ def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, 
 
     x_r is the depth below the mudline: every layer of this method is rock,
     so a soil overburden above the rock is not represented.
+
+    Accepted domain, checked with ``digitalmodel.common.validate`` before any
+    curve is built: ``diameter_m`` finite and positive; the layer bounds as
+    in ``_ordered_layers``; in every layer ``initial_modulus_kpa`` and
+    ``ucs_kpa`` finite and positive, ``rqd_percent`` in [0, 100] and ``k_rm``
+    in [0.00005, 0.0005]; ``depths`` finite and non-negative. Booleans,
+    masked values, NaN, None, time values, complex values and text (also
+    numeric text such as "5000") are refused.
     """
     method = "reese_1997_weak_rock"
+    diameter = validate.positive("geometry.diameter_m", diameter_m)
     ordered = _ordered_layers(layers, method)
-    for layer in ordered:
+    inputs = {}
+    for i, layer in enumerate(layers):
         missing = [name for name in _WEAK_ROCK_INPUTS if name not in layer]
         if missing:
             raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+        name = f"{method} layers[{i}]"
+        inputs[id(layer)] = {
+            "initial_modulus_kpa": validate.positive(f"{name}.initial_modulus_kpa",
+                                                     layer["initial_modulus_kpa"]),
+            "ucs_kpa": validate.positive(f"{name}.ucs_kpa", layer["ucs_kpa"]),
+            "rqd_percent": validate.in_range(f"{name}.rqd_percent", layer["rqd_percent"],
+                                             0.0, 100.0),
+            "k_rm": validate.in_range(f"{name}.k_rm", layer["k_rm"], *K_RM_RANGE),
+        }
+    validate.non_negative_values("depths", depths)
     curves = []
     for depth in depths:
         layer = _layer_at(ordered, depth, method)
-        curves.append(reese_1997_weak_rock_py(
-            depth_below_rock_m=depth, diameter_m=diameter_m,
-            **{name: float(layer[name]) for name in _WEAK_ROCK_INPUTS}))
+        curves.append(reese_1997_weak_rock_py(depth_below_rock_m=depth, diameter_m=diameter,
+                                              **inputs[id(layer)]))
     return tuple(curves)
 
 
@@ -756,6 +775,10 @@ def _welch_reese_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float
         missing = [name for name in _WELCH_REESE_INPUTS if name not in layer]
         if missing:
             raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+        # Even layers between nodes contribute to integrated strength and stress.
+        validate.positive("su_kpa", layer["su_kpa"])
+        validate.positive("eps50", layer["eps50"])
+        validate.non_negative("effective_unit_weight_kn_m3", layer["effective_unit_weight_kn_m3"])
     curves = []
     for depth in depths:
         layer = _layer_at(ordered, depth, method)

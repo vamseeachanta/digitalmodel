@@ -96,6 +96,7 @@ tonnage inputs are given. The enriched config carries the same results.
 from __future__ import annotations
 
 import csv
+import re
 from dataclasses import asdict, replace
 from pathlib import Path
 from shutil import copy2, rmtree
@@ -133,6 +134,9 @@ from digitalmodel.common.validate import finite
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 _LABEL = "alt_fuel_ship_sizing"
+_YAML_SCIENTIFIC = re.compile(
+    r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)[eE][+-]?[0-9]+"
+)
 
 
 def router(cfg: dict) -> dict:
@@ -166,7 +170,11 @@ def router(cfg: dict) -> dict:
 
     tank = _tank_parameters(_mapping(settings, "tank"))
 
-    wind_settings = settings.get("wind_assist") or {}
+    wind_settings = settings.get("wind_assist")
+    if wind_settings is None:
+        wind_settings = {}
+    if not isinstance(wind_settings, dict):
+        raise ValueError(f"{_LABEL} wind_assist must be a mapping")
     wind_enabled = (
         _flag(wind_settings["enabled"], "wind_assist.enabled")
         if "enabled" in wind_settings else bool(wind_settings)
@@ -369,12 +377,15 @@ def _mapping(settings: dict[str, Any], name: str) -> dict[str, Any]:
 
 
 def _number(name: str, value: object) -> float:
-    """Parse numeric YAML text (e.g. 5e-3) without coercing booleans to 0 or 1."""
+    """Parse numeric YAML text (e.g. 5e-3) without coercing booleans to 0 or 1.
+
+    PyYAML leaves scientific literals such as 4.75e3 as strings; only those
+    are converted. Other text, such as "4750" or "nan", is refused.
+    """
     if isinstance(value, str):
-        try:
-            value = float(value)
-        except ValueError as exc:
-            raise ValueError(f"{name} must be numeric, got {value!r}") from exc
+        if not _YAML_SCIENTIFIC.fullmatch(value):
+            raise ValueError(f"{name} must be numeric, got {value!r}")
+        value = float(value)
     return finite(name, value)
 
 
@@ -521,18 +532,25 @@ def _tank_parameters(tank_settings: dict[str, Any]) -> TankParameters:
 
 def _wind_inputs(wind_settings: dict[str, Any]) -> WindAssistInputs:
     matrix_settings = _mapping(wind_settings, "thrust_matrix")
+    rows = matrix_settings.get("thrust_kn")
+    if not isinstance(rows, (list, tuple)) or not all(
+        isinstance(row, (list, tuple)) for row in rows
+    ):
+        raise ValueError(f"{_LABEL} wind_assist.thrust_matrix.thrust_kn must contain rows")
     matrix = ThrustMatrix.from_lists(
         _float_list(matrix_settings, "tws_mps", "wind_assist.thrust_matrix.tws_mps"),
         _float_list(matrix_settings, "twa_deg", "wind_assist.thrust_matrix.twa_deg"),
-        matrix_settings.get("thrust_kn") or [],
+        [[_number("thrust_kn", v) for v in row] for row in rows],
     )
     rose_raw = wind_settings.get("wind_rose")
     if not isinstance(rose_raw, list) or not rose_raw:
         raise ValueError(f"{_LABEL} wind_assist.wind_rose must be a non-empty list")
+    if not all(isinstance(item, dict) for item in rose_raw):
+        raise ValueError(f"{_LABEL} wind_assist.wind_rose must contain mappings")
     rose = [
         WindRoseBin(
             tws_mps=_non_negative(item, "tws_mps", f"wind_rose[{i}].tws_mps"),
-            twa_deg=float(item.get("twa_deg", 0.0)),
+            twa_deg=_number(f"wind_rose[{i}].twa_deg", item.get("twa_deg")),
             probability=_non_negative(
                 item, "probability", f"wind_rose[{i}].probability"
             ),

@@ -16,10 +16,12 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from enum import Enum
+from math import prod
 from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
 from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 from digitalmodel.structural.analysis.wall_thickness import DesignCode
@@ -269,6 +271,14 @@ class ParametricCoordinator:
             code=p.code,
         )
         df = ParametricSweep(cfg).run()
+        # The engine skips invalid cases. Do not report a partial Cartesian study.
+        expected = prod(map(len, (
+            p.wall_thicknesses, p.outer_diameters, p.grades, p.internal_pressures,
+            p.external_pressures, p.bending_moments, p.effective_tensions,
+        )))
+        if not expected or len(df) != expected:
+            raise ValueError(f"Wall thickness sweep evaluated {len(df)} of {expected} cases. "
+                             "Check geometry, grades and loads.")
         return StudyResult(
             study_type=StudyType.WALL_THICKNESS,
             dataframe=df,
@@ -279,6 +289,16 @@ class ParametricCoordinator:
     def _run_fatigue(self, spec: StudySpec) -> StudyResult:
         p = spec.fatigue_params
         assert p is not None
+        if p.histogram.empty or not {"range", "count"}.issubset(p.histogram.columns):
+            raise ValueError("histogram must include stress ranges and cycle counts")
+        for value in p.histogram["range"]:
+            non_negative("histogram range", value)
+        for name in ("scf_values", "thickness_values", "dff_values"):
+            values = getattr(p, name)
+            if not len(values):
+                raise ValueError(f"{name} must not be empty")
+            for value in values:
+                positive(name, value)
         df = _run_fatigue_sweep(
             histogram=p.histogram,
             scf_values=p.scf_values,

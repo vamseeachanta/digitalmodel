@@ -50,7 +50,7 @@
   "rated_mw": 15.0,
   "rotor_m": 240.0,
   "single_turbine_gross_cf": 0.5381,
-  "single_turbine_gross_cf_weibull": 0.542,
+  "single_turbine_gross_cf_weibull": 0.5419,
   "peak_thrust_kn": 2427.5
  },
  "farm": {
