@@ -1,1 +1,1 @@
-- OrcaFlex (#2519) checks unit assignments in order across General sections and fragments. Blank selectors and invalid assignments fail even if a later value replaces them. Valid unit records remain available by file.
+- The OrcaFlex YAML validator (#2519) reads unit assignments in order across `General` sections and fragments, regardless of key capitalization. It reports blank or invalid assignments even if later values replace them and records valid units by file using canonical names.

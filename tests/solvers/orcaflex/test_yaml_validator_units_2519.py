@@ -196,3 +196,59 @@ def test_name_before_only_fixed_selector_is_still_invalid(tmp_path, fixed):
     assert not result.valid
     assert [(e.property, e.line) for e in errors] == [("LengthUnits", 1)]
     assert result.units == {}
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize(("text", "format_name", "expected"), [
+    ("General:\n  UnitsSystem: SI\n  unitsSystem: US\n", "flat", {"UnitsSystem": "US"}),
+    ("gEnErAl: {UnitsSystem: SI}\n", "flat", {"UnitsSystem": "SI"}),
+    ("GENERAL: {unitssystem: User, lengthunits: m, MASSUNITS: lb}\n"
+     "General: {LengthUnits: ft, forceUNITS: kpf, temperatureUnits: °C}\n", "flat",
+     {"UnitsSystem": "User", "LengthUnits": "ft", "MassUnits": "lb",
+      "ForceUnits": "kpf", "TemperatureUnits": "°C"}),
+    ("UnitsSystem: User\nLengthUnits: ft\nUNITSsystem: US\n", "fragment", {"UnitsSystem": "US"}),
+    ("lengthUnits: ft\n'lengthUNITS': m\n", "fragment", {"LengthUnits": "m"}),
+])
+def test_mixed_case_unit_assignments_keep_canonical_names(
+    tmp_path, strict_profile, text, format_name, expected,
+):
+    result, _ = _run(tmp_path, text, strict_profile)
+    assert result.valid and not result.issues
+    assert result.format_detected == format_name
+    assert result.units == {"model.yml": expected}
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize(("text", "key", "line"), [
+    ("General:\n  unitsSystem: Metric\n  UnitsSystem: SI\n", "UnitsSystem", 2),
+    ("general: {UnitsSystem: si}\nEnvironment: {}\n", "UnitsSystem", 1),
+    ("General: {UnitsSystem: US}\nGENERAL: {lengthunits: ft}\n", "LengthUnits", 2),
+    ("MASSunits: lb\nUnitsSystem: SI\n", "MassUnits", 1),
+    ("General:\n  <<: {FORCEUNITS: .nan}\n  ForceUnits: kpf\n", "ForceUnits", 2),
+    ("temperatureUNITS: [null, null]\n", "TemperatureUnits", 1),
+    ("unitssystem: # blank\nUnitsSystem: User\n", "UnitsSystem", 1),
+])
+def test_mixed_case_unit_errors_keep_canonical_name_and_source_line(
+    tmp_path, strict_profile, text, key, line,
+):
+    result, errors = _run(tmp_path, text, strict_profile)
+    assert not result.valid
+    assert [(e.property, e.line) for e in errors] == [(key, line)]
+    assert result.units == {}
+
+
+def test_strict_profile_checks_mixed_case_general_before_recording_units(tmp_path):
+    text = "General: {UnitsSystem: SI}\ngeneral: [{unitsSystem: US}]\n"
+    result, _ = _run(tmp_path, text, strict_profile=True)
+    assert not result.valid
+    assert [(e.property, e.line) for e in result.errors] == [("General", 2)]
+    assert result.units == {}
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+def test_mixed_case_section_prevents_bare_fragment_evidence(tmp_path, strict_profile):
+    text = "eNvironment: {}\nUnitsSystem: US\n"
+    result, _ = _run(tmp_path, text, strict_profile)
+    assert result.units == {}
+    assert result.format_detected == "flat"
+    assert [w.property for w in result.warnings] == ["UnitsSystem"]

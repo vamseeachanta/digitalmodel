@@ -101,6 +101,7 @@ UNCONFIRMED_SECTIONS: frozenset[str] = frozenset({
 })
 
 VALID_TOP_LEVEL_SECTIONS: frozenset[str] = CONFIRMED_SECTIONS | UNCONFIRMED_SECTIONS
+_SECTION_NAMES = {name.casefold(): name for name in VALID_TOP_LEVEL_SECTIONS}
 
 # Valid top-level keys in include-file fragments (no section wrapper)
 VALID_FRAGMENT_TOP_LEVEL = {
@@ -141,6 +142,7 @@ WAVE_TRAIN_ONLY_PROPERTIES = {
 
 UNITS_SYSTEMS = ("SI", "US", "User")
 USER_UNIT_KEYS = ("LengthUnits", "MassUnits", "ForceUnits", "TemperatureUnits")
+_UNIT_KEYS = {name.casefold(): name for name in ("UnitsSystem", *USER_UNIT_KEYS)}
 
 KNOWN_GENERAL_PROPS = {
     *USER_UNIT_KEYS,
@@ -193,27 +195,37 @@ def _check_units(
 ) -> dict[str, str]:
     """Check General mappings or a bare fragment in assignment order (#2519).
 
-    The file's SafeLoader expands merges after source preflight. Only exact
-    SI, US and User text selectors or explicit YAML null tokens are valid.
-    Names require nonblank text and a User or unspecified system. Return
-    the final explicit values, or no evidence on a unit error.
+    The file's SafeLoader expands merges in the preflighted YAML mapping.
+    Match General and unit keys without regard to case, keeping the values
+    intact. Only exact SI, US and User text selectors or explicit YAML null
+    tokens are valid. Names require nonblank text and a User or unspecified
+    system. Report canonical keys in both diagnostics and the final record.
     """
     loader.flatten_mapping(root)
-    if any(isinstance(k, yaml.ScalarNode) and k.value in VALID_TOP_LEVEL_SECTIONS
-           for k, _ in root.value):
-        mappings = [v for k, v in root.value
-                    if k.value == "General" and isinstance(v, yaml.MappingNode)]
-        for mapping in mappings:
-            loader.flatten_mapping(mapping)
-    else:
-        mappings = [root]
+    # Keep every occurrence. A dictionary would lose earlier assignments.
+    mappings = []
+    has_sections = False
+    for key, section in root.value:
+        if not isinstance(key, yaml.ScalarNode):
+            continue
+        section_name = _SECTION_NAMES.get(key.value.casefold())
+        if section_name is None:
+            continue
+        has_sections = True
+        if section_name == "General" and isinstance(section, yaml.MappingNode):
+            loader.flatten_mapping(section)
+            mappings.append(section)
+    if not has_sections:
+        mappings.append(root)
 
     system = None
     names: dict[str, tuple[str, int]] = {}
     for mapping in mappings:
         for key, node in mapping.value:
-            name = key.value
-            if name != "UnitsSystem" and name not in USER_UNIT_KEYS:
+            if not isinstance(key, yaml.ScalarNode):
+                continue
+            name = _UNIT_KEYS.get(key.value.casefold())
+            if name is None:
                 continue
             line = key.start_mark.line + 1
             value = node.value
@@ -428,7 +440,7 @@ class OrcaFlexYAMLValidator:
     # ------------------------------------------------------------------
 
     def _detect_format(self, data: Any) -> str:
-        """Detect whether file is flat, include-based, fragment, or hybrid.
+        """Classify the decoded YAML root. Only mappings and lists are supported.
 
         Returns:
             One of: "flat", "include-based", "hybrid", "fragment", "unknown".
@@ -446,7 +458,7 @@ class OrcaFlexYAMLValidator:
             return "hybrid"
         elif isinstance(data, dict):
             # Check if it has any recognized top-level sections -> flat
-            has_sections = any(k in VALID_TOP_LEVEL_SECTIONS for k in data)
+            has_sections = any(isinstance(k, str) and k.casefold() in _SECTION_NAMES for k in data)
             if has_sections:
                 return "flat"
             # Otherwise it's a fragment file (e.g. stages, wave params)
@@ -457,8 +469,20 @@ class OrcaFlexYAMLValidator:
     # Flat format validation
     # ------------------------------------------------------------------
 
-    def _validate_flat_format(self, data: dict, result: ValidationResult, filename: str) -> None:
-        """Validate flat YAML format (top-level dict with named sections)."""
+    def _validate_flat_format(self, sections: dict, result: ValidationResult, filename: str) -> None:
+        """Validate a decoded mapping of named sections after ordered unit checks."""
+        # Resolve section names for structural checks only. Keep the original
+        # keys in the YAML graph for strict duplicate checks and unit history.
+        data = {}
+        for key, section in sections.items():
+            if isinstance(key, str):
+                key = _SECTION_NAMES.get(key.casefold(), key)
+            if key == "General" and isinstance(section, dict):
+                self._validate_general(section, result, filename)
+            if key == "Environment" and isinstance(section, dict):
+                self._validate_environment(section, result, filename)
+            data[key] = section
+
         for key in data:
             if key in UNCONFIRMED_SECTIONS:
                 result.add(
@@ -479,12 +503,6 @@ class OrcaFlexYAMLValidator:
                 f"Valid sections include: General, Environment, VesselTypes, Lines, etc.",
                 file=filename, property=key,
             ))
-
-        if "Environment" in data and isinstance(data["Environment"], dict):
-            self._validate_environment(data["Environment"], result, filename)
-
-        if "General" in data and isinstance(data["General"], dict):
-            self._validate_general(data["General"], result, filename)
 
         if "VesselTypes" in data:
             self._validate_vessel_types(data["VesselTypes"], result, filename)
@@ -591,7 +609,9 @@ class OrcaFlexYAMLValidator:
         # invented properties that OrcaFlex will reject at load time.
         # WARNING (not ERROR) because the whitelists are not exhaustive.
         for key in data:
-            if key in self._FRAGMENT_KNOWN_KEYS:
+            if key in self._FRAGMENT_KNOWN_KEYS or (
+                isinstance(key, str) and key.casefold() in _UNIT_KEYS
+            ):
                 continue
             if key in WAVE_TRAIN_ONLY_PROPERTIES or key in INVALID_PROPERTIES:
                 continue  # already reported above with a specific message
