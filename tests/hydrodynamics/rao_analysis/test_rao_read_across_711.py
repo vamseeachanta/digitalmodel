@@ -7,6 +7,8 @@ the plots landed beside ``results/`` as ``resultsinput_*.html``.
 
 from pathlib import Path
 
+import numpy as np
+import plotly.graph_objects as go
 import pytest
 import yaml
 
@@ -68,3 +70,108 @@ def test_read_across_carries_the_bundled_heave_values():
     # (waves from astern in the OrcaFlex convention, not head seas), 8 s.
     assert heave == {"reference": 0.80, "candidate": 0.88}
 
+
+@pytest.mark.parametrize("stem", ["/case", r"\case"])
+def test_leading_separator_keeps_runs_separate(monkeypatch, tmp_path, stem):
+    written = []
+    monkeypatch.setattr(
+        go.Figure, "write_html", lambda fig, path: written.append(Path(path))
+    )
+    folders = [tmp_path / run / "results" for run in ("A", "B")]
+    for folder in folders:
+        cfg = _cfg(str(folder), _bundled_files())
+        cfg["Analysis"]["file_name_for_overwrite"] = stem
+        RAOAnalysis().router(cfg)
+
+    assert sorted(written) == sorted(
+        folder / f"case_{vessel}_barge_operating_rao_{kind}.html"
+        for folder in folders
+        for vessel in ("reference", "candidate")
+        for kind in ("amp", "phase")
+    )
+
+
+@pytest.fixture(params=["Amp", "Phase"])
+def plot_case(request, monkeypatch, tmp_path):
+    analysis = RAOAnalysis()
+    analysis.cfg = _cfg(str(tmp_path), _bundled_files())
+    vessel = analysis.read_vessel_data_from_file(analysis.cfg["Files"][0]["Name"])[0]
+    draughts = analysis.get_draught_indices(analysis.cfg["Files"][0], vessel)
+    frame = analysis.get_rao_data_for_vessel(vessel, draughts)["operating"]
+    plot = {
+        "Amp": analysis.plot_displacement_RAOs_amplitudes_for_draught,
+        "Phase": analysis.plot_displacement_RAOs_phases_for_draught,
+    }[request.param]
+    figures = []
+    monkeypatch.setattr(go.Figure, "write_html", lambda fig, path: figures.append(fig))
+    return analysis.cfg, plot, frame, request.param, figures
+
+
+@pytest.mark.parametrize("stem", ["../case", r"D:\case", r"folder\case", " ", "/"])
+def test_stem_cannot_redirect_output(plot_case, stem):
+    cfg, plot, frame, _, figures = plot_case
+    cfg["Analysis"]["file_name_for_overwrite"] = stem
+    with pytest.raises(ValueError, match="file_name_for_overwrite"):
+        plot(frame, "operating")
+    assert not figures
+
+
+def test_int32_directions_keep_the_inclusive_period_range(plot_case):
+    cfg, plot, frame, kind, figures = plot_case
+    cfg["rao_plot"]["displacement"].update(
+        RAODirections=[np.int32(0)], xaxis_range=np.array([6, 8], dtype=np.int32)
+    )
+    plot(frame, "operating")
+    (figure,) = figures
+    assert len(figure.data) == 6
+    heave = figure.data[0]
+    assert heave.name == heave.legendgroup == "0"
+    assert list(heave.x) == [6, 8]
+    assert list(heave.y) == ([0.50, 0.80] if kind == "Amp" else [5, 2])
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+     np.datetime64("2026-01-01"), 1j, "bad"],
+)
+def test_invalid_samples_are_refused_before_plotting(plot_case, bad):
+    _, plot, frame, kind, figures = plot_case
+    column = "RAOHeave" + kind
+    frame[column] = frame[column].astype(object)
+    frame.at[0, column] = bad
+    with pytest.raises(ValueError, match=column):
+        plot(frame, "operating")
+    assert not figures
+
+
+@pytest.mark.parametrize("column", ["RAODirection", "RAOPeriodOrFrequency", "RAOHeave"])
+def test_fully_missing_column_is_refused(plot_case, column):
+    _, plot, frame, kind, figures = plot_case
+    if column == "RAOHeave":
+        column += kind
+    frame[column] = np.nan
+    with pytest.raises(ValueError, match=column):
+        plot(frame, "operating")
+    assert not figures
+
+
+@pytest.mark.parametrize("key", ["RAODirections", "xaxis_range"])
+def test_invalid_plot_selection_is_refused(plot_case, key):
+    cfg, plot, frame, _, figures = plot_case
+    cfg["rao_plot"]["displacement"][key] = [False, 90]
+    with pytest.raises(ValueError, match=key):
+        plot(frame, "operating")
+    assert not figures
+
+
+@pytest.mark.parametrize("key", ["draught", "vessel", "file_name_for_overwrite", "result_folder"])
+def test_plot_labels_and_paths_require_text(plot_case, key):
+    cfg, plot, frame, _, figures = plot_case
+    if key == "vessel":
+        frame.attrs[key] = None
+    elif key != "draught":
+        cfg["Analysis"][key] = None
+    with pytest.raises((TypeError, ValueError), match=key):
+        plot(frame, None if key == "draught" else "operating")
+    assert not figures

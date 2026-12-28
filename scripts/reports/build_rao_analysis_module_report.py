@@ -27,9 +27,9 @@ CHANGES = [{
 }, {
     "revision": "B", "date": "2026-12-27",
     "change": (
-        "Displacement RAO plots are written inside the result folder; the folder "
-        "and file stem were concatenated without a separator (#711). No checked "
-        "value changes."
+        "Both displacement plots stay in the result folder even when the stem "
+        "starts with a separator (#711). Plots require finite samples. Corrected "
+        "the short-wave wavelength rounding without changing the screen."
     ),
 }]
 SOURCES = [
@@ -39,6 +39,7 @@ SOURCES = [
     "scripts/reports/build_rao_analysis_module_report.py",
     "tests/reporting/test_rao_analysis_module_report.py",
     "tests/hydrodynamics/rao_analysis/test_rao_review_7863.py",
+    "tests/hydrodynamics/rao_analysis/test_rao_read_across_711.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -201,9 +202,9 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
 <p>T = 40 s: ω = 2π / 40 = 0.157080 rad/s; k = ω² / g = 0.0246740 / 9.80665 = 2.516049e-3 rad/m; wavelength 2π / k = 2497.243 m, above 500 m, so the row is compared. Surge and sway: cos 45° = sin 45° = 0.707107 m/m. Heave: 1 m/m. Roll and pitch: k × 0.707107 = 1.779115e-3 rad/m, entered as 0.101936 deg/m. Lags: surge, sway and roll 90 deg; heave 0 deg; pitch 270 deg [H].</p>
-<p>T = 10 s: k = 4.025678e-2 rad/m; wavelength 156.077 m, below 500 m, so the row is not compared [H]. Heave × 1.2 at 40 s: observed 1.2 against 1.0 is a 20 % difference, above the 5 % tolerance [H].</p>
+<p>T = 10 s: k = 4.025678e-2 rad/m; wavelength 156.078 m, below 500 m, so the row is not compared [H]. Heave × 1.2 at 40 s: observed 1.2 against 1.0 is a 20 % difference, above the 5 % tolerance [H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_rao_analysis_module_report.py</code> checks the committed <a href="results.json">results.json</a> and a fresh API call against the numbers of section 5, shows that a 0.1 % error fails that check, rebuilds the report byte for byte and checks the manifest digests. <code>tests/hydrodynamics/rao_analysis/test_rao_review_7863.py</code> holds the F1 counterexample [T]. The comparator class is the closed-form long-wave limit; no diffraction-solver comparison is made here.</p>
+<p><code>tests/reporting/test_rao_analysis_module_report.py</code> checks the committed <a href="results.json">results.json</a> and a fresh API call against the numbers of section 5, shows that a 0.1 % error fails that check, rebuilds the report byte for byte and checks the manifest digests. <code>tests/hydrodynamics/rao_analysis/test_rao_review_7863.py</code> holds the F1 counterexample. <code>tests/hydrodynamics/rao_analysis/test_rao_read_across_711.py</code> checks plot destinations and heave amplitudes and phases on synthetic inputs [T]. The comparator class is the closed-form long-wave limit; no diffraction-solver comparison is made here.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Check</th><th>Verdict</th><th>Compared</th><th>Implausible</th><th>Long-wave periods</th></tr></thead><tbody>{summary_rows}</tbody></table>
 <p class="caption">Table 4. Check summaries from the public API.</p>
@@ -216,11 +217,11 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li><b>F1, fixed.</b> <code>check_phases</code> accepted <code>minimum_heading_factor=True</code> as 1; the other limits already refused booleans. A boolean is now refused [S, T].</li>
 <li><b>F2, open.</b> Yaw is not compared; <code>long_wave_limits</code> gives only an approximate slender-body comparator for it [S].</li>
-<li><b>F3, open.</b> The plotting and sea-state filtering methods print to the console and write files from a configuration; they have no value-asserting test in this report [S].</li>
+<li><b>F3, open.</b> The plot tests check heave values and output locations. This report does not check the sea-state filtering outputs [S, T].</li>
 <li><b>F4, open.</b> The check covers the long-wave tail only. Resonant roll and pitch, short-wave decay and any heading between table rows are NOT_EVALUATED.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>A comparison against a published diffraction result at intermediate periods would be the next evidence class; it should use a free published case with locators. F3 is recommended to be covered by a synthetic configuration test before the plotting code changes.</p>
+<p>A comparison against a published diffraction result at intermediate periods would be the next evidence class; it should use a free published case with locators.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -231,6 +232,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h2>Continual improvement</h2>
+<p>Extend the synthetic workflow checks to cover the values in filtered sea-state exports.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"

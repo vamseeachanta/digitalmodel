@@ -11,6 +11,8 @@ from assetutilities.common.yml_utilities import ymlInput
 from assetutilities.common.utilities import get_colors
 from assetutilities.common.saveData import saveDataYaml
 
+from digitalmodel.common.validate import finite_values
+
 from . import rao_checks
 
 
@@ -92,234 +94,91 @@ class RAOAnalysis:
             self.plot_displacement_RAOs_phases_for_draught(RAOs, draught)
 
     def plot_displacement_RAOs_amplitudes_for_draught(self, RAOs, draught):
-        """
-        key references:
-        https://stackoverflow.com/questions/60751008/sharing-same-legends-for-subplots-in-plotly
-        """
-        nrows = 6
-        ncols = 1
-
-        RAODirections = self.cfg["rao_plot"]["displacement"]["RAODirections"]
-        if len(RAODirections) == 0:
-            RAODirections = RAOs["RAODirection"].unique()
-
-        title_text = f"Amplitude RAOs, Draught: {draught}"
-
-        xaxes_title_text = [
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-        ]
-        yaxes_title_text = [
-            "Amp, m/m",
-            "Amp, m/m",
-            "Amp, m/m",
-            "Amp, deg/m",
-            "Amp, deg/m",
-            "Amp, deg/m",
-        ]
-
-        if "RAOPeriodOrFreq" in list(RAOs.keys()):
-            RAODirection_x_columns = 6 * ["RAOPeriodOrFreq"]
-        else:
-            RAODirection_x_columns = 6 * ["RAOPeriodOrFrequency"]
-
-        RAODirection_y_columns = [
-            "RAOHeaveAmp",
-            "RAOSurgeAmp",
-            "RAOSwayAmp",
-            "RAOYawAmp",
-            "RAORollAmp",
-            "RAOPitchAmp",
-        ]
-
-        fig = make_subplots(
-            rows=nrows,
-            cols=ncols,
-            shared_xaxes=True,
-            subplot_titles=("Heave", "Surge", "Sway", "Yaw", "Roll", "Pitch"),
-        )
-        fig.update_layout(title_text=title_text)
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
-
-        xaxis_range = self.cfg["rao_plot"]["displacement"]["xaxis_range"]
-        if len(xaxis_range) > 0:
-            RAOPeriodOrFreq_column = RAODirection_x_columns[0]
-            RAOs = RAOs[
-                (RAOs[RAOPeriodOrFreq_column] >= xaxis_range[0])
-                & (RAOs[RAOPeriodOrFreq_column] <= xaxis_range[1])
-            ].copy()
-
-        showlegend_array = [True, False, False, False, False, False]
-        # Join, not concatenate: the engine gives the folder without a
-        # trailing separator, and the plots then landed beside it (#711).
-        file_name = os.path.join(
-            self.cfg["Analysis"]["result_folder"],
-            self.cfg["Analysis"]["file_name_for_overwrite"],
-        )
-        vessel = quote(RAOs.attrs.get("vessel", "vessel"), safe="")
-        file_name = file_name + f"_{vessel}_{quote(str(draught), safe='')}_rao_amp"
-
-        col = 1
-        for row_index in range(0, nrows):
-            fig.update_yaxes(
-                title_text=yaxes_title_text[row_index], row=row_index + 1, col=col
-            )
-
-        fig.update_xaxes(title_text=xaxes_title_text[nrows - 1], row=nrows, col=ncols)
-
-        num_colors = len(RAODirections)
-        plot_colors = get_colors(set="single", n=num_colors)
-
-        for RAODirection_index in range(0, len(RAODirections)):
-            RAODirection = RAODirections[RAODirection_index]
-            RAOs_direction = RAOs[RAOs["RAODirection"] == RAODirection]
-
-            name = RAODirection
-            line_color = plot_colors[RAODirection_index]
-            legend_group = RAODirection
-            mode = "lines"
-
-            for row_index in range(0, nrows):
-                x = RAOs_direction[RAODirection_x_columns[row_index]]
-                y = RAOs_direction[RAODirection_y_columns[row_index]]
-                showlegend = showlegend_array[row_index]
-                row = row_index + 1
-                col = 1
-
-                add_trace_cfg = {
-                    "x": x,
-                    "y": y,
-                    "name": name,
-                    "line_color": line_color,
-                    "legendgroup": legend_group,
-                    "showlegend": showlegend,
-                    "mode": mode,
-                    "row": row,
-                    "col": col,
-                }
-                self.add_trace_to_fig(fig, add_trace_cfg)
-
-        # fig.write_image(file_name + '_rao_amp' + '.png')
-        fig.write_html(file_name + ".html")
+        """Plot a DataFrame of finite periods, headings and amplitudes for a named draught."""
+        self._plot_displacement_for_draught(RAOs, draught, "Amp")
 
     def plot_displacement_RAOs_phases_for_draught(self, RAOs, draught):
+        """Plot a DataFrame of finite periods, headings and phases for a named draught."""
+        self._plot_displacement_for_draught(RAOs, draught, "Phase")
+
+    def _plot_displacement_for_draught(self, RAOs, draught, kind):
+        """Write Amp or Phase traces for one vessel and draught.
+
+        Labels and the filename stem are nonempty text. The result folder is
+        a path. Directions and inclusive period bounds are finite real vectors.
+        An empty selection uses all headings or the full period range.
         """
-        key references:
-        https://stackoverflow.com/questions/60751008/sharing-same-legends-for-subplots-in-plotly
-        """
-        nrows = 6
-        ncols = 1
+        title, units = {
+            "Amp": ("Amplitude", ["Amp, m/m"] * 3 + ["Amp, deg/m"] * 3),
+            "Phase": ("Phase", ["Ph, deg"] * 6),
+        }[kind]
+        if not isinstance(RAOs, pd.DataFrame):
+            raise TypeError("RAOs must be a DataFrame")
+        vessel = RAOs.attrs.get("vessel", "vessel")
+        analysis = self.cfg["Analysis"]
+        folder = analysis["result_folder"]
+        stem = analysis["file_name_for_overwrite"]
+        for key, value in (
+            ("result_folder", str(folder) if isinstance(folder, Path) else folder),
+            ("file_name_for_overwrite", stem),
+            ("vessel", vessel),
+            ("draught", draught),
+        ):
+            if not isinstance(value, str) or not value.strip() or not value.isprintable():
+                raise ValueError(f"{key} must be nonempty printable text")
 
-        RAODirections = self.cfg["rao_plot"]["displacement"]["RAODirections"]
-        if len(RAODirections) == 0:
-            RAODirections = RAOs["RAODirection"].unique()
+        # Older configurations put the separator on the stem (#711). Never
+        # let a drive, root or directory in that field replace the run folder.
+        stem = stem.lstrip("/\\")
+        if not stem.strip() or stem in (".", "..") or any(c in stem for c in '/\\:*?"<>|'):
+            raise ValueError("file_name_for_overwrite must be a single filename stem")
+        filename = f"{stem}_{quote(vessel, safe='')}_{quote(draught, safe='')}_rao_{kind.lower()}.html"
 
-        title_text = f"Phase RAOs, Draught: {draught}"
+        motions = ("Heave", "Surge", "Sway", "Yaw", "Roll", "Pitch")
+        responses = [f"RAO{motion}{kind}" for motion in motions]
+        period = "RAOPeriodOrFreq" if "RAOPeriodOrFreq" in RAOs else "RAOPeriodOrFrequency"
+        for column in ("RAODirection", period, *responses):
+            finite_values(column, RAOs[column])
 
-        xaxes_title_text = [
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-            "Period (s)",
-        ]
-        yaxes_title_text = [
-            "Ph, deg",
-            "Ph, deg",
-            "Ph, deg",
-            "Ph, deg",
-            "Ph, deg",
-            "Ph, deg",
-        ]
-
-        if "RAOPeriodOrFreq" in list(RAOs.keys()):
-            RAODirection_x_columns = 6 * ["RAOPeriodOrFreq"]
-        else:
-            RAODirection_x_columns = 6 * ["RAOPeriodOrFrequency"]
-
-        RAODirection_y_columns = [
-            "RAOHeavePhase",
-            "RAOSurgePhase",
-            "RAOSwayPhase",
-            "RAOYawPhase",
-            "RAORollPhase",
-            "RAOPitchPhase",
-        ]
+        options = self.cfg["rao_plot"]["displacement"]
+        directions = options["RAODirections"]
+        if finite_values("RAODirections", directions).ndim != 1:
+            raise ValueError("RAODirections must be a vector")
+        if not len(directions):
+            directions = RAOs["RAODirection"].unique()
+        bounds = finite_values("xaxis_range", options["xaxis_range"])
+        if bounds.shape not in ((0,), (2,)):
+            raise ValueError("xaxis_range must be empty or contain two bounds")
+        if bounds.size:
+            RAOs = RAOs[RAOs[period].between(*bounds)]
 
         fig = make_subplots(
-            rows=nrows,
-            cols=ncols,
-            shared_xaxes=True,
-            subplot_titles=("Heave", "Surge", "Sway", "Yaw", "Roll", "Pitch"),
+            rows=len(motions), cols=1, shared_xaxes=True, subplot_titles=motions,
         )
-        fig.update_layout(title_text=title_text)
-        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
-
-        xaxis_range = self.cfg["rao_plot"]["displacement"]["xaxis_range"]
-        if len(xaxis_range) > 0:
-            RAOPeriodOrFreq_column = RAODirection_x_columns[0]
-            RAOs = RAOs[
-                (RAOs[RAOPeriodOrFreq_column] >= xaxis_range[0])
-                & (RAOs[RAOPeriodOrFreq_column] <= xaxis_range[1])
-            ].copy()
-
-        showlegend_array = [True, False, False, False, False, False]
-        # Join, not concatenate: the engine gives the folder without a
-        # trailing separator, and the plots then landed beside it (#711).
-        file_name = os.path.join(
-            self.cfg["Analysis"]["result_folder"],
-            self.cfg["Analysis"]["file_name_for_overwrite"],
+        fig.update_layout(
+            title_text=f"{title} RAOs, Draught: {draught}",
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         )
-        vessel = quote(RAOs.attrs.get("vessel", "vessel"), safe="")
-        file_name = file_name + f"_{vessel}_{quote(str(draught), safe='')}_rao_phase"
+        for row, unit in enumerate(units, start=1):
+            fig.update_yaxes(title_text=unit, row=row, col=1)
+        fig.update_xaxes(title_text="Period (s)", row=len(motions), col=1)
 
-        col = 1
-        for row_index in range(0, nrows):
-            fig.update_yaxes(
-                title_text=yaxes_title_text[row_index], row=row_index + 1, col=col
-            )
-
-        fig.update_xaxes(title_text=xaxes_title_text[nrows - 1], row=nrows, col=ncols)
-
-        num_colors = len(RAODirections)
-        plot_colors = get_colors(set="single", n=num_colors)
-
-        for RAODirection_index in range(0, len(RAODirections)):
-            RAODirection = RAODirections[RAODirection_index]
-            RAOs_direction = RAOs[RAOs["RAODirection"] == RAODirection]
-
-            name = RAODirection
-            line_color = plot_colors[RAODirection_index]
-            legend_group = RAODirection
-            mode = "lines"
-
-            for row_index in range(0, nrows):
-                x = RAOs_direction[RAODirection_x_columns[row_index]]
-                y = RAOs_direction[RAODirection_y_columns[row_index]]
-                showlegend = showlegend_array[row_index]
-                row = row_index + 1
-                col = 1
-
-                add_trace_cfg = {
-                    "x": x,
-                    "y": y,
-                    "name": name,
-                    "line_color": line_color,
-                    "legendgroup": legend_group,
-                    "showlegend": showlegend,
-                    "mode": mode,
+        colors = get_colors(set="single", n=len(directions))
+        for index, direction in enumerate(directions):
+            samples = RAOs[RAOs["RAODirection"] == direction]
+            for row, response in enumerate(responses, start=1):
+                self.add_trace_to_fig(fig, {
+                    "x": samples[period],
+                    "y": samples[response],
+                    "name": str(direction),
+                    "line_color": colors[index],
+                    "legendgroup": str(direction),
+                    "showlegend": row == 1,
+                    "mode": "lines",
                     "row": row,
-                    "col": col,
-                }
-                self.add_trace_to_fig(fig, add_trace_cfg)
-
-        # fig.write_image(file_name  + '.png')
-        fig.write_html(file_name + ".html")
+                    "col": 1,
+                })
+        fig.write_html(os.path.join(folder, filename))
 
     def add_trace_to_fig(self, fig, add_trace_cfg):
 
