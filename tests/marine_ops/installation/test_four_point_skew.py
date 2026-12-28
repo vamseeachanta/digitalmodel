@@ -504,3 +504,8 @@ def test_vertical_datum_translation_preserves_3d_solution():
     after = solve_case(settings)
     assert after["tensions_N"] == pytest.approx(before["tensions_N"])
     assert after["tilt_deg"] == pytest.approx(before["tilt_deg"])
+
+
+def test_boolean_weight():
+    with pytest.raises(ValueError, match="weight_N"):
+        solve_case(dict(symmetric(), weight_N=True))
