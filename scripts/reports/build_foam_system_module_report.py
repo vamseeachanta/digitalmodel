@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
     package=PACKAGE,
-    reviewed_revision="526fc27ab35a90b53ada13423e82a20e36202895",
+    reviewed_revision="b3c724a4350d422e563aed7ea283f172fd6bb3d5",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -79,7 +79,10 @@ SPEC = kit.ReportSpec(
               "outer spaces, ProtectedArea refuses a blank or non-text name, and concentrate_quantity "
               "compares the governing records. The reviewed revision is 526fc27a, the pull request's "
               "merge of main that holds this fix and the #8824 sources; it is to be rebound to the "
-              "merge commit on main. No reported value changes."}],
+              "merge commit on main. No reported value changes."},
+             {"revision": "J", "date": "2026-12-28", "change":
+              "Binds revision I to main commit b3c724a4, which holds the reviewed sources. "
+              "Reported values are unchanged."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"

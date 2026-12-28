@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     title="Plate capacity module analysis",
     subtitle="Classical elastic plate buckling, Perry-Robertson first-yield strut strength, square-plate bending and legacy stress curves",
     package=PACKAGE,
-    reviewed_revision="f0890d691245bfc3102183bd5bc039623bff0ccc",
+    reviewed_revision="ca0bc0f25c81aa163f2eb72bdf45d04209f4f21f",
     builder="scripts/reports/build_plate_capacity_module_report.py",
     report_test="tests/reporting/test_plate_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -60,7 +60,10 @@ SPEC = kit.ReportSpec(
               "stresses outside the assumed compression range. The linear ordinate "
               "exceeds yield. Design capacity remains NOT_EVALUATED."},
              {"revision": "F", "date": "2026-12-27", "change":
-              "Use shared scalar validation for plate and strut inputs, including NumPy booleans, and retain series precision."}],
+              "Use shared scalar validation for plate and strut inputs, including NumPy booleans, and retain series precision."},
+             {"revision": "G", "date": "2026-12-28", "change":
+              "Binds revision F to main commit ca0bc0f2, which holds the reviewed sources. "
+              "Reported values are unchanged."}],
     readme_intro=("inventories the closed-form core of\n"
                   "`src/digitalmodel/structural/plate_capacity` (square and rectangular elastic plate\n"
                   "buckling and the Perry-Robertson first-yield strut), works a synthetic steel plate\n"

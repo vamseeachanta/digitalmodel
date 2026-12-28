@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="f0890d691245bfc3102183bd5bc039623bff0ccc",
+    reviewed_revision="ca0bc0f25c81aa163f2eb72bdf45d04209f4f21f",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -48,7 +48,10 @@ SPEC = kit.ReportSpec(
               "the bound bytes. Revision E named commit 2c7eaf5c, which is not on main, so the "
               "reviewed-revision test failed on main (#8905). No reported value changes."},
              {"revision": "G", "date": "2026-12-27", "change":
-              "Distinguish HH/LL thresholds from trip logic and validate sheet dimensions and zone counts."}],
+              "Distinguish HH/LL thresholds from trip logic and validate sheet dimensions and zone counts."},
+             {"revision": "H", "date": "2026-12-28", "change":
+              "Binds revision G to main commit ca0bc0f2, which holds the reviewed sources. "
+              "Reported values are unchanged."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"

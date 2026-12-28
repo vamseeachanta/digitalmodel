@@ -483,7 +483,7 @@ def sections(data):
             ("first_production_year = True", data["router"]["f9_refusal_year_true"]),
         ], "Table 8.5. F8 and F9 probes on the shipped example.") +
         "<p>NOT_EVALUATED: the demand rates, durations, multipliers and deferred loss of any real field (calibration is a worldenergydata input); queue dynamics beyond the deterministic excess; production or recovery effects of uptime; economics.</p>",
-        "<p>Every module of the package is now reviewed. The reviewed-revision test checks the source files from revisions J, K and L against the revision L merge on main.</p>",
+        "<p>Every module of the package is now reviewed. The reviewed-revision test checks the revision J, K and L source bytes against the revision L merge on main.</p>",
         f"<ul><li>[R] {kit.source_link(PACKAGE + '/intervention_rates.py')}: age-banded demand, realized and deferred events.</li>"
         f"<li>[Q] {kit.source_link(PACKAGE + '/resource_queue.py')}: pool demand days, mobilisation and utilisation.</li>"
         f"<li>[U] {kit.source_link(PACKAGE + '/uptime_rollup.py')}: lifecycle uptime fraction.</li>"

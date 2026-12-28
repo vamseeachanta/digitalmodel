@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "13f9aa8d5c6b06dc1b8c41736049e20de84b8de000e0f6c3e725ef64b4af50a0",
-    "changes.json": "69c943db84e5d6a63bf171050186dc7d2763c89993f80c6da7e990337f8839fc",
-    "index.html": "5b1f9889117f9aeb66238775a6913ba29131a05a0642a156162208d51505163e",
+    "changes.json": "bb96567524ac53dd410250236fef7bfd28da30611b3816288487b9e1ee82e5fc",
+    "index.html": "6088b858c115fc0903cecedf3ca7228d6dd5b3274501b4d7c78f62464d91d588",
     "results.json": "d8b6ad314572eb06cc0345d43ed9e3890cfe5377fe2fd25cad609c7682b7f583"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_plate_capacity_module_report.py",
-  "generator_sha256": "64b9eb6d705c0b7a9de7f371f6eef0fa5378acc7d3032b9bbba0a75f440b1bf8",
+  "generator_sha256": "f1d0420d16d67b01162d313c636ec9d906e189c655c677232d95cc09d137f47c",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "19708500b149b7b94d0cbc9f8da4db025caffe616398f4d17af4125ba0bf452a",
-  "reviewed_source_revision": "f0890d691245bfc3102183bd5bc039623bff0ccc",
+  "reviewed_source_revision": "ca0bc0f25c81aa163f2eb72bdf45d04209f4f21f",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
