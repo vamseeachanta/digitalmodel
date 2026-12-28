@@ -2,10 +2,10 @@
   "schema_version": 1,
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings.",
   "generator": "scripts/reports/build_bemrosetta_module_report.py",
-  "generator_sha256": "ea8badf612bc6fde0502f11ce715ec6bdbe6f344822b1ba80434f6d239eb7660",
+  "generator_sha256": "ebccd2844b523c611f864439ecf18654b95f78f0224e491fb8e98c4f7c23aa4b",
   "sources_at_build": {
     "src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py": "2d1b91e4dcaa15f972f0ce86bbe0f52c16e5d446398f771b92356f6d1e5ad9ea",
-    "src/digitalmodel/hydrodynamics/bemrosetta/mesh/gdf_handler.py": "1b2d0cfcd1e1b62fd741a71cc8b1c5996075d7bdd6054c6f271b996b5dd27020",
+    "src/digitalmodel/hydrodynamics/bemrosetta/mesh/gdf_handler.py": "bbcbab25c6debce7684fae79e8279b162bd1f272745a7e8cbb8dea1b75d3b3e5",
     "src/digitalmodel/hydrodynamics/bemrosetta/models/mesh_models.py": "f18521094be916613ea3884244ab6b5c77cacc55494c7e64c8d038b3e0853a58",
     "src/digitalmodel/hydrodynamics/bemrosetta/mesh/mesh_handler.py": "592c571ac67a3ce739b886113e365988610a710b92db4dc8efc532213ac28652",
     "src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py": "108e1b70a7b71b296d496a0f453b1e2dc2f1d53c23da9fd70e6b74f25c845898",
@@ -13,9 +13,9 @@
     "tests/hydrodynamics/diffraction/test_mesh_preflight.py": "a7ac932a8e544cc7e03e557e1ccb810d9bd3e7ebee79a8980207df89de08bb94"
   },
   "artifacts": {
-    "index.html": "ce34e322fab33d72de3b11a6a7b9cfd33a5ab85b2bbca7632d1a489f69c01c04",
+    "index.html": "d2aa609523fa158b32c13988f7f1521d8a41a6a9fa143fb01e5402e9f1d0e3f5",
     "results.json": "97c341bc5a6bbc8b0784315a9d2e54c5f2d635c13b3de6eacad06b770705da13",
-    "changes.json": "d51ad4ba580a07c242b01b3497e3a160507120eaab6c81054dca4f1649ce901f",
+    "changes.json": "b1f32e0859454ecd772b5f75cb57db571658a433f3d377969a9328608f81dae1",
     "README.md": "779327f9ebcc1be5e820cccb278cc8892297e3162cbffb7094d7a8b3f3414f03"
   }
 }

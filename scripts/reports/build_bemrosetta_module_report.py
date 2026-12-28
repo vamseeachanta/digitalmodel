@@ -42,6 +42,8 @@ CHANGES = [
      "AQ-20). Section 5.3 and the findings give the corrected labels."},
     {"revision": "D", "date": "2026-12-27", "change":
      "Use half or quarter wetted surfaces for GDF symmetry examples, read packed coordinates and invalidate failed open-surface orientation checks."},
+    {"revision": "E", "date": "2026-12-28", "change":
+     "Read each panel separately and ignore comments after its last coordinate."},
 ]
 SOURCES = {
     "A": (f"{PACKAGE}/validators/causality_checker.py",
@@ -342,7 +344,7 @@ def render(data):
 <h2 id="s6">6. Key Findings</h2>
 <ol>
 <li>GDF symmetry label (AQ-20 in #4979, corrected). ISX = 1 is stored as <code>x</code>, ISY = 1 as <code>y</code> and both as <code>xy</code>. The earlier labels <code>xz</code> and <code>yz</code> made consumers mirror a half-body mesh about z as well. The GDF writer uses the same convention, so a GDF to GDF round trip keeps the flags.</li>
-<li>GDF reader (AQ-20 in #4979, corrected). A malformed vertex line, or a vertex count that does not match the declared panels, raises an error that names the file.</li>
+<li>GDF reader (AQ-20 in #4979, corrected). Each panel starts on a new line. Its twelve finite coordinates may span lines. The reader ignores the rest of the line after the last coordinate and rejects incomplete panels. See WAMIT 7.4 <a href="https://www.wamit.com/manualv7.4/wamit_v74manualch4.html">§4.10</a> and <a href="https://www.wamit.com/manualv7.4/wamit_v74manualch6.html">§6.1</a>.</li>
 <li>Code review, coefficient validator. The check named positive definiteness tests diagonal entries only (Table 4 and section 5.4).</li>
 <li>Code review, GDF writer. The writer records gravity as 9.81 m/s2 and unit length 1.0 regardless of the source file [B].</li>
 <li>The causality indicator behaves as documented. Its value depends on the assumed tails and grid extent (Table 1).</li>

@@ -506,7 +506,7 @@ nav a {{ margin-right: 1em; }}
 <li>NOT_EVALUATED: certified admeasurement of V and Vc, exempted spaces, wind gradient and twist over the rig height, rig interaction, hull windage, leeway and the induced resistance of the side force.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>Revision F moved the facade's draught-above-depth check into the shared tonnage equations, so both entry points refuse the same inputs. Revision G re-read the <code>constants</code> from NIST (Table 9). The remaining review covers the sign convention in F5 and the engine route in <code>workflow</code>.</p>
+<p>Revision F moved the facade's draught-above-depth check into the shared tonnage equations, so both entry points refuse the same inputs. Revision G re-read the <code>constants</code> from NIST (Table 9). Revision H clarifies signed lift in F5. The engine route in <code>workflow</code> remains to be reviewed.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>

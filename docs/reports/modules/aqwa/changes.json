@@ -13,5 +13,10 @@
     "revision": "C",
     "date": "2026-12-27",
     "change": "Refuse conflicting LIS columns and incomplete heading data. Read identified Deck 6 headers and padded explicit records."
+  },
+  {
+    "revision": "D",
+    "date": "2026-12-28",
+    "change": "Reject masked headings and invalid LIS samples. Preserve existing columns and skip disabled outputs."
   }
 ]

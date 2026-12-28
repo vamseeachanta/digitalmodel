@@ -13,5 +13,10 @@
     "change": "Solve UG-27 with the inside radius expressed as OD/2 minus wall thickness. Show six decimals for arrest depth in metres.",
     "date": "2026-12-27",
     "revision": "C"
+  },
+  {
+    "change": "Check the UG-27 pressure limit before calculating a vessel wall or issuing a verdict.",
+    "date": "2026-12-28",
+    "revision": "D"
   }
 ]

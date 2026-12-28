@@ -18,5 +18,10 @@
     "revision": "D",
     "date": "2026-12-27",
     "change": "Use half or quarter wetted surfaces for GDF symmetry examples, read packed coordinates and invalidate failed open-surface orientation checks."
+  },
+  {
+    "revision": "E",
+    "date": "2026-12-28",
+    "change": "Read each panel separately and ignore comments after its last coordinate."
   }
 ]

@@ -2,19 +2,19 @@
   "schema_version": 1,
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings.",
   "generator": "scripts/reports/build_aqwa_module_report.py",
-  "generator_sha256": "cc4e70754d11258786fcbdc2170a4e2e805ee20fca37e5086431c143afdcbec4",
+  "generator_sha256": "081901d25d30f466262d939a97a87eb94b27a862e63483fa631d280de2887d1e",
   "sources_at_build": {
     "src/digitalmodel/hydrodynamics/aqwa/dat_frequency.py": "1ff6636af0226214c4abdb438977fe92115a45be874ac481320aab44b7e235ea",
     "src/digitalmodel/hydrodynamics/aqwa/docs/damping-basis.md": "acc4d73256bf2ad656603e69894351f51b1892111ffa106c7f8db53236757074",
     "src/digitalmodel/hydrodynamics/aqwa/damping_physics.py": "01147173923e0a74ae2a52b5c58f458337f8b7faa23a44ceb8276faba700ad1f",
-    "src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py": "85eb806f934f891891b4a9b17d333c819a2a761cab26acb3f1461b5c340129bf",
-    "src/digitalmodel/hydrodynamics/aqwa/aqwa_lis_files.py": "f2e47c5ccf4ca4c8af993636a519955d736ed03d31014853382bcfda17fa2806",
-    "src/digitalmodel/hydrodynamics/aqwa/docs/agent-pack.md": "dc894963fd564beb7349ec06d1546f0d9df92a2962916f52850394d480434975"
+    "src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py": "e4d6dcce622d31a7a100d21ba4aaf9f3e681d4ea58bbf397691e9b04275bbdaf",
+    "src/digitalmodel/hydrodynamics/aqwa/aqwa_lis_files.py": "d193f6233ce95353bb2848aca6c25aec243607b0d185b638dbe26a1f1b0a1482",
+    "src/digitalmodel/hydrodynamics/aqwa/docs/agent-pack.md": "f4d5fc621fe5d1b808d666dccedd2180d2b41fc2c8c3e3fda7ef8e2fd2249552"
   },
   "artifacts": {
-    "index.html": "6ee66941717fbf6677dc84df4b607821317ea6051a66c8acf4daeec15fd638e5",
+    "index.html": "7a33dc81f87904d8276e0438562e9dbe92453b0ff9a082ffc1a901b42f89b27a",
     "results.json": "36c5bf6e81b7c92f4c16e789f135f69f82af618944e077495099adb3c6db1c00",
-    "changes.json": "8def5b0910f900c963fae8aacd8dfdd5733564e44bf7ac60f267b08df424adf1",
+    "changes.json": "0d8615db19b0b79f5bb7ba04ce05af2ae21c68c0ad2765f0a2a57d000d50c1d5",
     "README.md": "707cb8cff528266b6e90f9fb31aa49bb24d70590b7d56d6c30ad36dfc18e7af1"
   }
 }
