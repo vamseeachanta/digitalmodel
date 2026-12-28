@@ -10,8 +10,10 @@ holds every bound package source (``src/``) byte for byte. The builder and the
 report test are bound too, but they change when the revision is repinned, so
 only the package bytes are compared. When a change binds package bytes main
 does not hold yet, the test skips on that pull request and runs after merge.
-foam_system has its own test; technical_safety is repinned in its own change;
-tug joined in #8532.
+foam_system has its own test; tug joined in #8532. technical_safety and
+marine_engineering also keep their own tests; they are listed here too, so one
+test guards seven reports.
+A manifest's sources_differing_from_baseline (#8978) is left out of the byte check.
 Kept out of the report tests because those files are bound sources.
 """
 import hashlib
@@ -25,7 +27,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 MAIN = "refs/remotes/origin/main"
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
-REPORTS = ("capping_stack", "parachute", "structural_analysis", "subsea_trees_connectors", "tug")
+REPORTS = ("capping_stack", "marine_engineering", "parachute", "structural_analysis",
+           "subsea_trees_connectors", "technical_safety", "tug")
 
 
 def kit():
@@ -38,8 +41,9 @@ def kit():
 
 def builder_revision(report):
     text = (ROOT / f"scripts/reports/build_{report}_module_report.py").read_text(encoding="utf-8")
-    found = re.findall(r'^REVIEWED_REVISION = "([^"]*)"$', text, flags=re.M)
-    assert len(found) == 1, f"{report} builder must set REVIEWED_REVISION once"
+    # A module constant, or the ReportSpec argument in builders on the shared kit.
+    found = re.findall(r'^(?:REVIEWED_REVISION = |    reviewed_revision=)"([^"]*)",?$', text, flags=re.M)
+    assert len(found) == 1, f"{report} builder must set the reviewed revision once"
     return found[0]
 
 
@@ -74,7 +78,11 @@ def test_reviewed_revision_is_on_main_and_holds_the_package_bytes(report):
         pytest.skip(f"this change binds package bytes {ref} does not hold yet")
     assert git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"
-    assert holds(git, revision, sources), f"{revision} does not hold the bound package bytes"
+    # #8978 (c504e25f): a manifest may name files whose bytes differ from the
+    # reviewed revision on purpose; the revision must hold every other one.
+    differs = manifest.get("sources_differing_from_baseline", {})
+    baseline = {path: digest for path, digest in sources.items() if path not in differs}
+    assert holds(git, revision, baseline), f"{revision} does not hold the bound package bytes"
 
 
 def test_missing_main_cannot_certify_a_branch_commit(monkeypatch):
