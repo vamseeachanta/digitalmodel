@@ -6,10 +6,12 @@
 A squash merge leaves the pull request branch commits out of main, so a report
 that names one fails in any checkout holding only main's history. Each report
 here must name an ancestor of ``refs/remotes/origin/main`` (skip if unavailable) that
-holds every bound package source (``src/``) byte for byte. The builder and the
+holds every reviewed package source (``src/``) byte for byte. Structural analysis
+records both the original calculation baseline and today's package hashes
+(#8978, #8730). Verify each set at its own revision. The builder and the
 report test are bound too, but they change when the revision is repinned, so
-only the package bytes are compared. When a change binds package bytes main
-does not hold yet, the test skips on that pull request and runs after merge.
+only the package bytes are compared. For reports with one set of digests,
+a change that main does not hold yet is verified after merge.
 foam_system has its own test; technical_safety is repinned in its own change;
 tug joined in #8532.
 Kept out of the report tests because those files are bound sources.
@@ -70,7 +72,17 @@ def test_reviewed_revision_is_on_main_and_holds_the_package_bytes(report):
     if git("rev-parse", "--verify", "--quiet", MAIN).returncode:
         pytest.skip("origin/main is unavailable, cannot prove ancestry")
     ref = MAIN
-    if not holds(git, ref, sources):
+    if report == "structural_analysis":
+        # A historical calculation baseline must match all reviewed files.
+        # Check the current bytes independently, including any declared changes.
+        assert holds(git, "HEAD", sources), "current package hashes differ from HEAD"
+        reviewed = manifest["reviewed_sources"]
+        assert reviewed.keys() == sources.keys()
+        changed = {path for path in sources if sources[path] != reviewed[path]}
+        assert changed == set(manifest["changed_since_review"])
+        assert changed == sources.keys() & manifest["sources_differing_from_baseline"].keys()
+        sources = reviewed
+    elif not holds(git, ref, sources):
         pytest.skip(f"this change binds package bytes {ref} does not hold yet")
     assert git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
         f"{revision} is not an ancestor of {ref}"
