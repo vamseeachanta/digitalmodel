@@ -14999,17 +14999,17 @@ families:
     body_sha256: 69f22adb93901e23ed545eac9bf982f0d6fc498605d03edeed5bee90ad2c0742
   - path: &a781c430e02 src/digitalmodel/spectral_fatigue/workflow.py
     symbol: _evaluate_location
-    line: 88
+    line: 90
     kind: function
     what: *a28b9c3911c
     signals: *a653af6d17d
     relation: independent
     module: &a25325f7b89 spectral_fatigue/workflow.py
-    file_sha256: 135f82bf7533a930d10e4ba7babaf101065216cc3a2c0d0c5ee8efd7a1f9a707
+    file_sha256: dca54e8bfe97178f52066600ef4240433da69524c9a483004c9ef0421a3810f8
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/spectral_fatigue/workflow.py:L88-L142'
+      evidence: 'src/digitalmodel/spectral_fatigue/workflow.py:L90-L144'
     body_sha256: 818585360f3e97c60bc9805d4204cd7dd0955345fe079553d2c118e5ee406397
   - path: &aae5b5bb33f src/digitalmodel/structural/fatigue/analysis.py
     symbol: &a2a0c70d752 FatigueAnalysisEngine.analyze_psd
@@ -19238,25 +19238,25 @@ families:
     body_sha256: b238f55272d2444208a6f2728daf008ab1d7db1844b1e4dd05299971311e10a1
   - path: *a781c430e02
     symbol: router
-    line: 47
+    line: 49
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: caller
     module: *a25325f7b89
-    file_sha256: 135f82bf7533a930d10e4ba7babaf101065216cc3a2c0d0c5ee8efd7a1f9a707
+    file_sha256: dca54e8bfe97178f52066600ef4240433da69524c9a483004c9ef0421a3810f8
     delegates_to:
     - {path: *a781c430e02, symbol: _sn_curve}
     body_sha256: 0aada8a6c9a1635a6a70a24328fb2901c8d623a025a31289e068f97453fa177f
   - path: *a781c430e02
     symbol: _sn_curve
-    line: 154
+    line: 156
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: *a25325f7b89
-    file_sha256: 135f82bf7533a930d10e4ba7babaf101065216cc3a2c0d0c5ee8efd7a1f9a707
+    file_sha256: dca54e8bfe97178f52066600ef4240433da69524c9a483004c9ef0421a3810f8
     body_sha256: b60cc232e69e75bda30912351d352d2f90719c303de73e4e50c88993413a8de2
   - path: &acf157cdd64 src/digitalmodel/structural/fatigue/__init__.py
     symbol: quick_fatigue_analysis

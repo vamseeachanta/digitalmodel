@@ -2,7 +2,9 @@
 
 import csv
 import os
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
+from threading import Event
 
 import numpy as np
 import pytest
@@ -123,6 +125,57 @@ def test_cancelled_summary_preserves_pair(stress, tmp_path, monkeypatch, existin
     with pytest.raises(KeyboardInterrupt):
         fatigue.router(dict(spectral_fatigue=stress))
     assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_cancelled_writer_cannot_undo_another_run(stress, tmp_path, monkeypatch, existing):
+    def publish(intercept):
+        curve = dict(stress["sn_curve"], log_intercept=np.int32(intercept))
+        return fatigue.router(dict(spectral_fatigue=dict(stress, sn_curve=curve)))
+
+    if existing:
+        publish(12)
+    at_summary = Event()
+    cancel = Event()
+    second_staged = Event()
+    replace = os.replace
+    write_csv = fatigue._write_csv
+
+    def pause_first(src, dst):
+        if Path(dst).name.endswith("_summary.csv") and not at_summary.is_set():
+            at_summary.set()
+            assert cancel.wait(10)
+            raise KeyboardInterrupt
+        return replace(src, dst)
+
+    def observe_staging(path, rows):
+        write_csv(path, rows)
+        if at_summary.is_set() and path.name.endswith("_summary.csv"):
+            second_staged.set()
+
+    monkeypatch.setattr(os, "replace", pause_first)
+    monkeypatch.setattr(fatigue, "_write_csv", observe_staging)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(publish, 13)
+        try:
+            assert at_summary.wait(10)
+            second = pool.submit(publish, 14)
+            assert second_staged.wait(10)
+            # Give an unprotected writer time to finish before cancellation.
+            completed, _ = wait([second], timeout=0.5)
+        finally:
+            cancel.set()
+        with pytest.raises(KeyboardInterrupt):
+            first.result(timeout=10)
+        result = second.result(timeout=10)["spectral_fatigue"]
+
+    # Narrow-band damage for V = 60 and B = 2.6 scales as 10**(-intercept).
+    for key, column in (("results_csv", "damage_per_year_weighted"),
+                        ("summary_csv", "annual_damage")):
+        with open(result[key], newline="", encoding="utf-8") as stream:
+            assert float(next(csv.DictReader(stream))[column]) == pytest.approx(0.0009183602374780563)
+    assert not completed
+    assert not list(tmp_path.glob(".*.previous"))
 
 
 def test_interrupt_after_publish_keeps_new_pair(stress, tmp_path, monkeypatch):

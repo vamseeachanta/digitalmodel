@@ -16,6 +16,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from filelock import SoftFileLock
+
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import finite
 from digitalmodel.fatigue.design_fatigue_factor import required_calculated_life
@@ -263,46 +265,43 @@ def _input_stem(cfg: dict) -> str:
 
 
 def _write_pair(detail: Path, rows: list[dict], summary: Path, summaries: list[dict]) -> None:
-    """Stage both CSVs on the destination filesystem and undo a partial publish.
+    """Publish nonempty, validated router rows to two CSV paths in one directory.
 
-    The previous detail CSV is copied to a hidden backup beside it, outside
-    the staging directory's automatic cleanup. The backup is removed only
-    after a positive outcome: both files published, the previous detail
-    restored, or publication never started. Any other exit, including an
-    interrupt (KeyboardInterrupt, SystemExit) during publication or
-    restoration, keeps the backup. A failed restore raises an OSError that
-    names the backup path; an interrupt is re-raised unchanged.
+    Writers can stage independently. The detail path identifies the pair, so
+    only one writer can snapshot, replace or restore it at a time, including
+    across processes. Lock acquisition times out after 60 seconds without
+    changing either CSV. A failed restore leaves its backup beside the detail.
     """
     detail.parent.mkdir(parents=True, exist_ok=True)
-    backup: Path | None = None
-    keep_backup = False
-    try:
-        with tempfile.TemporaryDirectory(dir=detail.parent) as directory:
-            stage = Path(directory)
-            staged_detail, staged_summary = stage / detail.name, stage / summary.name
-            _write_csv(staged_detail, rows)
-            _write_csv(staged_summary, summaries)
-            if detail.exists():
-                handle, name = tempfile.mkstemp(
-                    prefix=f".{detail.name}.", suffix=".previous", dir=detail.parent)
-                os.close(handle)
-                backup = Path(name)
-                shutil.copy2(detail, backup)
-            keep_backup = True
+    with tempfile.TemporaryDirectory(dir=detail.parent) as directory:
+        stage = Path(directory)
+        staged_detail, staged_summary = stage / detail.name, stage / summary.name
+        _write_csv(staged_detail, rows)
+        _write_csv(staged_summary, summaries)
+
+        with SoftFileLock(detail.with_name(f".{detail.name}.lock"), timeout=60):
+            backup = None
             try:
+                if detail.exists():
+                    with tempfile.NamedTemporaryFile(
+                        prefix=f".{detail.name}.", suffix=".previous", dir=detail.parent, delete=False
+                    ) as previous:
+                        backup = Path(previous.name)
+                    shutil.copy2(detail, backup)
                 staged_detail.replace(detail)
                 staged_summary.replace(summary)
             except BaseException as failure:
-                if not staged_summary.exists():
-                    # The summary was published before the interrupt arrived.
-                    keep_backup = False
+                # Only roll back between the two renames. An interrupt can
+                # arrive just after either rename has already succeeded.
+                if staged_detail.exists() or not staged_summary.exists():
+                    if backup is not None:
+                        backup.unlink(missing_ok=True)
                     raise
                 try:
-                    if backup is not None:
-                        os.replace(backup, detail)
-                        backup = None
-                    elif not staged_detail.exists():
+                    if backup is None:
                         detail.unlink(missing_ok=True)
+                    else:
+                        os.replace(backup, detail)
                 except Exception as restore_failure:
                     if backup is not None:
                         raise OSError(
@@ -313,12 +312,9 @@ def _write_pair(detail: Path, rows: list[dict], summary: Path, summaries: list[d
                         f"summary {summary} was not replaced ({failure!r}) and the new "
                         f"detail {detail} could not be removed ({restore_failure})"
                     ) from failure
-                keep_backup = False
                 raise
-            keep_backup = False
-    finally:
-        if backup is not None and not keep_backup:
-            backup.unlink(missing_ok=True)
+            if backup is not None:
+                backup.unlink(missing_ok=True)
 
 
 def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
