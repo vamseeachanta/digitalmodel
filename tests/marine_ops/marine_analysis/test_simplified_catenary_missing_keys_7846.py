@@ -47,3 +47,11 @@ def test_complete_inputs_are_unchanged():
     # Docstring hand cases: S = 100 sqrt(3) m; Fv = w S = 5000 N.
     assert solve_catenary_dict(dict(FORCE))["S"] == pytest.approx(173.20508075688772, rel=1e-12)
     assert calculate_forces_dict(dict(FORCES))["Fv"] == pytest.approx(5000.0, rel=1e-12)
+
+
+def test_forces_refuse_a_geometry_record_without_q():
+    # A stored geometry record (d, X, BendRadius) takes the datum of 'q'
+    # from its span; without 'q' it is refused by name, not by KeyError.
+    data = {"weightPerUnitLength": 50.0, "S": 100.0, "d": 100.0, "X": 50.0, "BendRadius": 10.0}
+    with pytest.raises(ValueError, match="'q' is required"):
+        calculate_forces_dict(data)
