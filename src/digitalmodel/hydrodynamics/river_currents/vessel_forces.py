@@ -80,14 +80,18 @@ def current_load(vessel: VesselProperties, profile: Callable[[float], float],
     """
     if not isinstance(vessel, VesselProperties):
         raise TypeError("vessel must be a VesselProperties instance")
-    vessel = replace(
-        vessel,
-        length_overall=validate.positive("length", vessel.length_overall),
-        beam=validate.positive("beam", vessel.beam),
-        draft=validate.positive("draft", vessel.draft),
-    )
-    water_depth = validate.positive("water_depth", water_depth)
-    water_density = validate.positive("water_density", water_density)
+    try:
+        vessel = replace(
+            vessel,
+            length_overall=validate.positive("length", vessel.length_overall),
+            beam=validate.positive("beam", vessel.beam),
+            draft=validate.positive("draft", vessel.draft),
+        )
+        water_depth = validate.positive("water_depth", water_depth)
+        water_density = validate.positive("water_density", water_density)
+    except TypeError as exc:
+        # Preserve the loading API's ValueError for invalid dimensions and density.
+        raise ValueError(str(exc)) from exc
     direction_deg = validate.finite("direction_deg", direction_deg)
     vessel_speed = validate.finite("vessel_speed", vessel_speed)
     profile_depth = (None if profile_depth is _UNDECLARED
