@@ -23,7 +23,7 @@ from digitalmodel.common.validate import finite, positive
 
 from .turbine_version_gate import turbine_version_issue
 from .starting_shape_validation import StartingShapeFinding, validate_starting_shapes
-from .yaml_timestep_validation import inspect_source
+from .yaml_timestep_validation import inspect_source, source_pairs
 
 
 class Severity(Enum):
@@ -208,7 +208,8 @@ def _scalar_name(value: Any) -> str | None:
 
 
 _INDEXED_KEY = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)\s*\[(.*)\]\s*$")
-_DIRECTIVES = {"BaseFile", "IncludeFile", "includefile", "<<"}
+_DIRECTIVES = {"BaseFile", "IncludeFile", "includefile"}
+_SECTION_COLUMNS = {"LineType", "Length", "TargetSegmentLength", "NumberOfSegments"}
 
 
 def _indexed_key(key: Any) -> tuple[str, int | None] | None:
@@ -268,30 +269,8 @@ def _construct(node: yaml.Node) -> Any:
 
 
 def _source_pairs(node: yaml.Node) -> list[tuple[Any, yaml.Node]]:
-    """Effective defaults followed by every explicit assignment in source order.
-
-    The input is an already parsed, acyclic YAML graph. Keep value nodes intact
-    so nested mappings retain duplicate assignments too. Earlier merge sources
-    take precedence and local keys override defaults (yaml.org/type/merge).
-    """
-    if not isinstance(node, yaml.MappingNode):
-        return []
-    sources = []
-    local = []
-    for key, value in node.value:
-        if key.tag == "tag:yaml.org,2002:merge":
-            sources.extend(value.value if isinstance(value, yaml.SequenceNode) else [value])
-        else:
-            local.append((_construct(key), value))
-    if not sources:
-        return local
-    overridden = {name for name, _ in local}
-    inherited = []
-    for source in sources:
-        pairs = _source_pairs(source)
-        inherited.extend((k, v) for k, v in pairs if k not in overridden)
-        overridden.update(k for k, _ in pairs)
-    return inherited + local
+    """Decode keys of a validated YAML mapping without collapsing assignments."""
+    return [(_construct(key), value) for key, value in source_pairs(node)]
 
 
 def _stage_duration_issues(pairs: list[tuple[Any, yaml.Node]], state: dict) -> list[str]:
@@ -345,48 +324,60 @@ def _stage_duration_issues(pairs: list[tuple[Any, yaml.Node]], state: dict) -> l
     return issues
 
 
-def _line_type_issues(lines: yaml.Node, defined: set[str], defined_anywhere: set[str]):
-    """Check section assignments of a Lines sequence against active LineTypes.
+def _line_type_issues(lines: yaml.SequenceNode, defined: set[str], defined_anywhere: set[str],
+                      referenced: set[str]):
+    """Check a Lines sequence and collect its surviving local type references.
 
-    Assume a new line starts with one section. A positive NumberOfSections
-    or a replacement table sets the count for subsequent one-based indices.
-    Each LineType cell must be a nonblank name or a finite real number.
+    Assume one initial section per new line. Counts are positive integers,
+    indices are one-based and names are nonblank text or finite real numbers.
+    A section table sets the row count even when it omits LineType, as in
+    https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles.htm.
+    Keep sparse cells so a large declared count never allocates empty rows.
     """
-    if not isinstance(lines, yaml.SequenceNode):
-        return
     for idx, line in enumerate(lines.value):
         rows = 1
+        active = {}
         for key, node in _source_pairs(line):
-            if key == "NumberOfSections":
-                rows = _row_count(_construct(node))
-                if rows is None:
-                    yield Severity.ERROR, f"Lines[{idx}] NumberOfSections must be a positive integer"
-                continue
             if key in _DIRECTIVES:
                 rows = None
                 continue
             if not isinstance(key, str):
                 continue
+            indexed = _indexed_key(key)
             columns = [column.strip() for column in key.split(",")]
-            if _indexed_name(key) == "LineType":
+            if indexed and indexed[0] == "LineType":
                 issue = _index_issue(key, rows)
                 if issue:
                     yield Severity.ERROR, f"Lines[{idx}] {issue}"
-                cells = [_construct(node)]
-            elif "LineType" in columns:
+                cells = [(indexed[1], _construct(node))]
+            elif key == "NumberOfSections":
+                rows = _row_count(_construct(node))
+                if rows is None:
+                    yield Severity.ERROR, f"Lines[{idx}] NumberOfSections must be a positive integer"
+                    continue
+                active = {i: name for i, name in active.items() if i <= rows}
+                continue
+            elif _SECTION_COLUMNS.intersection(columns):
                 value = _construct(node)
-                cells = value if isinstance(value, list) else [value]
+                table = value if isinstance(value, list) else [value]
+                if len(columns) > 1 and table and not any(isinstance(row, list) for row in table):
+                    table = [table]
+                rows = len(table)
+                if "LineType" not in columns:
+                    active = {i: name for i, name in active.items() if i <= rows}
+                    continue
+                active.clear()
                 if len(columns) > 1:
                     pos = columns.index("LineType")
-                    if cells and not any(isinstance(row, list) for row in cells):
-                        cells = [cells]
-                    cells = [row[pos] if isinstance(row, list) and pos < len(row) else None
-                             for row in cells]
-                rows = len(cells)
+                    table = [row[pos] if isinstance(row, list) and pos < len(row) else None
+                             for row in table]
+                cells = enumerate(table, start=1)
             else:
                 continue
-            for cell in cells:
+            for index, cell in cells:
                 name = _scalar_name(cell)
+                if index is not None:
+                    active[index] = name
                 if name is None:
                     yield Severity.ERROR, f"Lines[{idx}] needs a valid LineType name"
                 elif name in defined:
@@ -395,6 +386,7 @@ def _line_type_issues(lines: yaml.Node, defined: set[str], defined_anywhere: set
                     yield Severity.ERROR, f"Lines[{idx}] references LineType {name!r} before its definition"
                 elif defined_anywhere:
                     yield Severity.WARNING, f"Lines[{idx}] references LineType {name!r} which is not defined in this file"
+        referenced.update(defined.intersection(active.values()))
 
 
 def _line_type_names(line_types: Any) -> set[str]:
@@ -408,12 +400,11 @@ def _line_type_names(line_types: Any) -> set[str]:
 def _source_order_issues(raw_text: str, fragment: bool):
     """(severity, property, message) from every source occurrence of a section.
 
-    Works on the composed node graph, so a repeated ``General``, ``Lines`` or
-    ``LineTypes`` section, or a repeated key, cannot hide an earlier
-    assignment. The model starts with
-    the default implicit time-domain method. A base file or include
-    leaves the method and row count unknown. A fragment is included into a
-    model whose method is unknown.
+    Accept preflighted YAML text and a boolean fragment flag. Read each
+    General, Lines and LineTypes assignment in order. A Lines sequence
+    replaces all prior lines, including their references to local types.
+    A model starts with the implicit method. A base file, include or bare
+    fragment leaves the inherited method and row count unknown.
     """
     root = yaml.compose(raw_text, Loader=yaml.SafeLoader)
     if not isinstance(root, yaml.MappingNode):
@@ -427,7 +418,7 @@ def _source_order_issues(raw_text: str, fragment: bool):
     for name, node in sections:
         if name == "LineTypes":
             defined_anywhere |= _line_type_names(_construct(node))
-    issues, defined = [], set()
+    issues, defined, referenced = [], set(), set()
     for name, node in sections:
         if name in _DIRECTIVES:
             general.update(method=None, rows=None)
@@ -437,11 +428,17 @@ def _source_order_issues(raw_text: str, fragment: bool):
             else:
                 issues.extend((Severity.ERROR, "StageDuration", message)
                               for message in _stage_duration_issues(_source_pairs(node), general))
-        elif name == "LineTypes":
+        elif name == "LineTypes" and isinstance(node, yaml.SequenceNode):
+            # Orcina, Examples of setting data, Creating new objects. A sequence
+            # removes the old objects before creating any of the new ones.
+            for used in sorted(referenced):
+                issues.append((Severity.ERROR, "LineType",
+                               f"Cannot replace LineTypes while Lines still reference {used!r}"))
             defined = _line_type_names(_construct(node))
-        elif name == "Lines":
+        elif name == "Lines" and isinstance(node, yaml.SequenceNode):
+            referenced.clear()
             issues.extend((severity, "LineType", message) for severity, message
-                          in _line_type_issues(node, defined, defined_anywhere))
+                          in _line_type_issues(node, defined, defined_anywhere, referenced))
     return issues
 
 

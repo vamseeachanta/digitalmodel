@@ -877,3 +877,101 @@ def test_line_section_assignments_use_current_table(tmp_yaml, strict, assignment
 def test_stage_and_fragment_assignments(tmp_yaml, strict, text, prop, detail):
     result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
     assert any(i.property == prop and detail in i.message for i in result.errors), result.issues
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("table, index, available", [
+    ("Length, TargetSegmentLength: [[60, 5]]", 2, False),
+    ("Length, TargetSegmentLength: [[60, 5], [40, 2], [120, 10]]", 3, True),
+    ("NumberOfSegments, Length: [[12, 60]]", 2, False),
+    ("Length: [60, 40, 120]", 3, True),
+    ("TargetSegmentLength: [5]", 2, False),
+])
+def test_section_table_without_type_sets_row_count(tmp_yaml, strict, table, index, available):
+    # Orcina's Text data files example creates three sections using two columns.
+    text = ("LineTypes: [{Name: Chain}]\nLines:\n  - Name: L\n    NumberOfSections: 2\n"
+            f"    {table}\n    LineType[{index}]: Chain")
+    result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
+    assert result.valid is available, result.issues
+    if not available:
+        assert any(i.property == "LineType" and "exceeds" in i.message for i in result.errors)
+
+
+@pytest.mark.parametrize("line", [
+    "LineType: [Chain]\n    Length: [100]",
+    "NumberOfSections: 2\n    LineType[2]: Chain",
+    "Length, LineType: [[100, Rope], [50, Chain]]",
+    "<<: {LineType: [Chain]}",
+])
+def test_replacing_referenced_type_requires_releasing_lines(tmp_yaml, line):
+    prefix = f"LineTypes: [{{Name: Chain}}, {{Name: Rope}}]\nLines:\n  - Name: L\n    {line}\n"
+    replace = "LineTypes: [{Name: Rope}]"
+    result = validate_orcaflex_yaml(tmp_yaml(prefix + replace))
+    assert any(i.property == "LineType" and "Chain" in i.message for i in result.errors)
+    assert validate_orcaflex_yaml(tmp_yaml(prefix + "Lines: []\n" + replace)).valid
+
+
+def test_only_surviving_section_references_block_replacement(tmp_yaml):
+    prefix = ("LineTypes: [{Name: Chain}, {Name: Rope}]\nLines:\n  - Name: L\n"
+              "    LineType: [Rope, Chain]\n")
+    replace = "LineTypes: [{Name: Fibre}]"
+    for edit in ("LineType[2]: Rope", "NumberOfSections: 1", "LineType: [Rope]"):
+        result = validate_orcaflex_yaml(tmp_yaml(prefix + f"    {edit}\n" + replace))
+        messages = [i.message for i in result.errors if i.property == "LineType"]
+        assert len(messages) == 1 and "Rope" in messages[0] and "Chain" not in messages[0]
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("text, prop", [
+    ("General:\n  DynamicsSolutionMethod: Explicit\n  <<: {StageCount: 2}\n"
+     "  ImplicitConstantTimeStep: 0.1", "ImplicitConstantTimeStep"),
+    ("General:\n  ImplicitUseVariableTimeStep: Yes\n  <<: {StageCount: 2}\n"
+     "  ImplicitConstantTimeStep: 0.1", "ImplicitConstantTimeStep"),
+    ("General:\n  <<: {DynamicsSolutionMethod: Explicit}\n  ImplicitConstantTimeStep: 0.1",
+     "ImplicitConstantTimeStep"),
+    ("<<: {General: {DynamicsSolutionMethod: Explicit, ImplicitConstantTimeStep: 0.1}}",
+     "ImplicitConstantTimeStep"),
+    ("General: {<<: [{DynamicsSolutionMethod: Implicit}, {DynamicsSolutionMethod: Explicit}], "
+     "InnerTimeStep: 0.1}", "InnerTimeStep"),
+    ("General: {<<: {StageCount: 2}, InnerTimeStep: 0.1}", "InnerTimeStep"),
+    ("<<: {DynamicsSolutionMethod: Explicit}\nImplicitConstantTimeStep: 0.1",
+     "ImplicitConstantTimeStep"),
+])
+def test_solver_conflicts_survive_merges(tmp_yaml, strict, text, prop):
+    result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
+    assert any(i.property == prop and "conflicts" in i.message and i.line == len(text.splitlines())
+               for i in result.errors), result.issues
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_merged_maximum_uses_effective_general_only(tmp_yaml, strict):
+    text = ("General:\n  <<: [{ImplicitUseVariableTimeStep: Yes}, "
+            "{ImplicitUseVariableTimeStep: No, ImplicitVariableMaxTimeStep: 0.1}]\n"
+            "  DynamicsSolutionMethod: Implicit")
+    result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
+    assert result.valid, result.issues
+    override = ("General:\n  <<: {DynamicsSolutionMethod: Explicit, ImplicitConstantTimeStep: -1}\n"
+                "  DynamicsSolutionMethod: Implicit\n  ImplicitConstantTimeStep: 0.1")
+    assert validate_orcaflex_yaml(tmp_yaml(override), strict_profile=strict).valid
+
+
+@pytest.mark.parametrize("root", [False, True])
+def test_repeated_merge_directives_are_not_a_merge_sequence(tmp_yaml, root):
+    first, second = "{StageDuration: [10, 20]}", "{StageDuration: [-20, 100]}"
+    if root:
+        first, second = f"{{General: {first}}}", f"{{General: {second}}}"
+    prefix = "" if root else "General:\n  "
+    repeated = prefix + f"<<: {first}\n" + ("" if root else "  ") + f"<<: {second}"
+    result = validate_orcaflex_yaml(tmp_yaml(repeated))
+    assert any(i.property == "<<" and i.line == len(repeated.splitlines()) for i in result.errors)
+    for strict in (False, True):
+        sequence = prefix + f"<<: [{first}, {second}]"
+        assert validate_orcaflex_yaml(tmp_yaml(sequence), strict_profile=strict).valid
+
+
+def test_overwriting_last_local_reference_leaves_only_external_warning(tmp_yaml):
+    text = ("LineTypes: [{Name: Chain}]\nLines:\n  - Name: L\n    LineType: [Chain]\n"
+            "    LineType[1]: External\nLineTypes: [{Name: Rope}]")
+    result = validate_orcaflex_yaml(tmp_yaml(text))
+    assert result.valid, result.issues
+    assert any("External" in issue.message for issue in result.warnings)
