@@ -5,9 +5,11 @@ data/cross_sections/power_cable_source_catalogue.yaml.
 """
 
 import math
+import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.marine_ops.marine_analysis.catenary.simplified import SimplifiedCatenarySolver
 from digitalmodel.subsea.umbilicals.cable_cases import (
@@ -110,3 +112,39 @@ def test_bad_inputs_are_refused(bad):
     kwargs.update(bad)
     with pytest.raises(ValueError):
         expand_cases(**kwargs)
+
+
+@pytest.mark.parametrize("section,key", [
+    ("load_case", "horizontal_tension_n"), ("material", "mass_in_seawater_kg_m"),
+    ("environment", "water_depth_m"),
+])
+def test_boolean_cannot_clear_an_overload(section, key):
+    case = _matrix()[-1]
+    case[section][key] = True
+    with pytest.raises((TypeError, ValueError), match=key):
+        evaluate_case(case)
+
+
+@pytest.mark.parametrize("field,bad,match", [
+    ("limit", math.inf, "working_load_limit"), ("limit", math.nan, "working_load_limit"),
+    ("conductor_mm2", math.inf, "conductor_mm2"), ("source_id", 16, "source_id.*16"),
+])
+def test_catalogue_rejects_nonfinite_values_or_unknown_source(tmp_path, field, bad, match):
+    path = tmp_path / DEFAULT_CATALOGUE.name
+    shutil.copy(DEFAULT_CATALOGUE.with_suffix(".schema.json"), tmp_path)
+    data = yaml.safe_load(DEFAULT_CATALOGUE.read_text(encoding="utf-8"))
+    row = data["dynamic_cable_66kv"]["property_sets"][1]
+    if field == "limit":
+        row["properties"]["terminated_axial_working_load_limit"]["value"] = bad
+    else:
+        row[field] = bad
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(ValueError, match=match):
+        dynamic_cable_sets(path)
+
+
+def test_case_ids_cannot_hide_an_overload():
+    # COREWIND 800 mm² at 300 m, just above and below the 155 kN limit.
+    with pytest.raises(ValueError, match="case_id"):
+        expand_cases(conductors_mm2=[800], water_depths_m=[300],
+                     horizontal_tensions_n=[21433.44, 21433.42])

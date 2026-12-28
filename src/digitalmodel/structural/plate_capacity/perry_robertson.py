@@ -41,18 +41,15 @@ empirical calibration or safety factor is implicit.
 
 from math import hypot, isfinite, pi, sqrt
 
-import numpy as np
-
-
-def _nonnegative(name: str, value: float) -> None:
-    if isinstance(value, (bool, np.bool_)) or not isfinite(value) or value < 0:
-        raise ValueError(f"{name} must be finite and nonnegative")
+from digitalmodel.common.validate import non_negative, positive
 
 
 def perry_robertson_strength_ratio(
     *, reduced_slenderness: float, imperfection_parameter: float
 ) -> float:
     """Return mean first-yield stress divided by compressive yield strength.
+
+    All inputs must be finite real scalars.
 
     Args:
         reduced_slenderness: Dimensionless sqrt(fy/sigma_E), nonnegative.
@@ -65,9 +62,11 @@ def perry_robertson_strength_ratio(
         ValueError: If inputs are invalid or an intermediate or result is
             outside the floating-point range. Zero slenderness is a limit.
     """
-    _nonnegative("reduced_slenderness", reduced_slenderness)
-    _nonnegative("imperfection_parameter", imperfection_parameter)
-    eta = imperfection_parameter
+    try:
+        reduced_slenderness = non_negative("reduced_slenderness", reduced_slenderness)
+        eta = non_negative("imperfection_parameter", imperfection_parameter)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     try:
         slenderness_squared = reduced_slenderness**2
         s = 1.0 + eta + slenderness_squared
@@ -94,11 +93,13 @@ def perry_robertson_stress(
 ) -> float:
     """Return mean first-yield stress in the units of the material inputs.
 
+    All inputs must be finite real scalars.
+
     Args:
         youngs_modulus: Positive finite elastic modulus E.
         yield_strength: Positive finite compressive yield stress fy, same unit as E.
         slenderness_ratio: Nonnegative L/r for the pinned strut, dimensionless.
-        imperfection_parameter: Explicit eta=e0*c/r^2, dimensionless.
+        imperfection_parameter: Nonnegative eta=e0*c/r^2, dimensionless.
 
     Returns:
         Positive mean axial stress, equal to fy times the strength ratio.
@@ -109,12 +110,12 @@ def perry_robertson_stress(
     For other end conditions, any equivalent length and bow model must be
     justified separately. The zero-slenderness input represents a limit.
     """
-    for name, value in (
-        ("youngs_modulus", youngs_modulus), ("yield_strength", yield_strength)
-    ):
-        if isinstance(value, (bool, np.bool_)) or not isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive")
-    _nonnegative("slenderness_ratio", slenderness_ratio)
+    try:
+        youngs_modulus = positive("youngs_modulus", youngs_modulus)
+        yield_strength = positive("yield_strength", yield_strength)
+        slenderness_ratio = non_negative("slenderness_ratio", slenderness_ratio)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     reduced_slenderness = slenderness_ratio / pi * (
         sqrt(yield_strength) / sqrt(youngs_modulus)
     )

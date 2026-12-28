@@ -1,0 +1,9 @@
+{
+  "name": "register_ndbc_scatter_series",
+  "need": "Use this when a new NDBC hourly wave series needs a cited scatter catalogue row.",
+  "replaces": "Writing and registering a station-period builder, copying its citation and writing independent histogram and coverage checks.",
+  "input": "buoy_series.yml with a series list of station metadata, inclusive UTC hours, repository-relative hourly_csv and optional direction_csv, approved edges, citation and not_established limitations.",
+  "output": "Standalone wave_scatter directory with builders.py (RECORD_BUILDERS), schema.json, data.json, sources.yml and test_scatter.py.",
+  "example": "python scripts/reusable/register_ndbc_scatter_series.py examples/data_systems/ndbc/buoy_series.yml --out build/ndbc",
+  "minutes_saved_per_use": 30
+}

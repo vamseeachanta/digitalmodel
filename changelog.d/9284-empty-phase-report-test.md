@@ -1,0 +1,1 @@
+- Fix the red `test_empty_phase_run_has_no_utilisation_to_compare` on main: the test now expects `PhaseAnalysisRunner` to refuse an empty phase list (#8728) and checks the chart refusal on an empty `PhaseComparisonResult` built directly (#8705) (#9284).
