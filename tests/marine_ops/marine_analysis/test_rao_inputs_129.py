@@ -48,6 +48,36 @@ def test_rounded_period_must_be_unambiguous(tmp_path):
     assert len(data.frequencies) == 2
 
 
+@pytest.mark.parametrize("periods", [
+    ("2.100", "2.140"),
+    ("3.100", "3.149"),
+    ("2100e-3", "2140e-3"),
+    ("125.700", "125.6637061"),
+    ("2.100", "2.1", "2.140"),
+])
+def test_disjoint_printed_periods_leave_a_partial_grid(tmp_path, periods):
+    # Write the literal decimals. A float round trip loses the trailing zeros.
+    path = tmp_path / "partial.yml"
+    groups = "".join(
+        f"      - RAODirection: {heading}\n"
+        f"        RAOPeriodOrFreq: [[{period}, 1, 0, 1, 0, 0.7, 0, 2, 0, 0.2, 0, 0.1, 0]]\n"
+        for heading, period in zip((0, 90, 180), periods)
+    )
+    path.write_text("VesselTypes:\n- Draughts:\n  - DisplacementRAOs:\n      RAOs:\n" + groups,
+                    encoding="utf-8")
+    with pytest.raises(OrcaFlexParseError, match="Missing RAO observations"):
+        OrcaFlexYMLParser().parse_yml_file(path)
+
+
+def test_overflowing_decimal_period_is_not_dc(tmp_path):
+    path = tmp_path / "test.yml"
+    read_yaml(tmp_path, {0: [[float("inf"), *ROW[1:]]]})
+    assert OrcaFlexYMLParser().parse_yml_file(path).displacement.frequencies.tolist() == [0]
+    path.write_text(path.read_text(encoding="utf-8").replace(".inf", "1.0e+999"), encoding="utf-8")
+    with pytest.raises(OrcaFlexParseError, match="finite"):
+        OrcaFlexYMLParser().parse_yml_file(path)
+
+
 def test_exported_exponent_row(tmp_path):
     # First displacement row at 0 degrees in installation/pipeline/route_a/monolithic/Step1.yml.
     row = yaml.safe_load(

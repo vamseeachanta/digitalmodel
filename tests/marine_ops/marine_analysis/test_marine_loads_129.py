@@ -56,6 +56,32 @@ def test_line_coverage(second):
         scatter([0.5, 0.5], second)
 
 
+@pytest.mark.parametrize("history", [
+    np.ma.array([0, 0, 0], mask=True),
+    np.ma.array([500, 620, 500], mask=True),
+    np.ma.array([500, 620, 500], mask=[False, True, False]),
+])
+def test_masked_history_cannot_determine_fatigue_life(history):
+    with pytest.raises(ValueError, match="tension"):
+        fatigue.compute_fatigue_life(
+            None, CURVE, design_life_years=20, nominal_diameter_mm=84,
+            inspection_interval_safety_factor=3,
+            scatter_diagram=pd.DataFrame({"Hs": [1], "Tp": [5], "probability": [1.0]}),
+            tension_per_seastate_kN={(1, 5): {"A": history}}, history_duration_s=10,
+        )
+
+
+def test_repeated_history_sample_domain():
+    count = fatigue.RainflowFatigue().repeated_cycles
+    ranges, counts = count(np.array([500, 620, 500], dtype=np.int32))
+    assert ranges.tolist() == [620 - 500]
+    assert counts.tolist() == [1]
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2020-01-01"), 1+0j, "bad", "620"):
+        with pytest.raises(ValueError, match="tension"):
+            count([500, bad, 500])
+
+
 def test_duplicate_line():
     csv = StringIO(f"Time (s),{COLUMN},{COLUMN}\n0,500,500\n5,620,600\n10,500,500\n")
     with pytest.raises(ValueError, match="uplicate"):

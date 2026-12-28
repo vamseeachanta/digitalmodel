@@ -300,9 +300,13 @@ class RainflowFatigue:
     """
 
     def repeated_cycles(self, tension):
-        """Close the repeated block at a maximum (NASA CR-189670, p. 17)."""
-        data = np.asarray(tension, dtype=float)
-        if data.ndim != 1 or len(data) < 2 or not np.isfinite(data).all():
+        """Close the repeated block at a maximum (NASA CR-189670, p. 17).
+
+        Tension is a 1-D history of at least two finite real samples in kN.
+        Every sample must be observed, including the closing sample.
+        """
+        data = finite_values("tension", tension)
+        if data.ndim != 1 or len(data) < 2:
             raise ValueError("A repeated history needs at least two finite samples")
         peak = int(np.argmax(data))
         return self.count_cycles(np.concatenate((data[peak:], data[:peak + 1])))

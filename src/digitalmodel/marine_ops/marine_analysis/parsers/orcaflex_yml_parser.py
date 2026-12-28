@@ -28,6 +28,17 @@ from ..models.rao_data import (
 _EXPONENT = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)[Ee][+-]?[0-9]+")
 
 
+class _OrcaFlexLoader(yaml.SafeLoader):
+    """Keep the decimal places printed in YAML, including trailing zeros."""
+
+
+_OrcaFlexLoader.add_constructor(
+    "tag:yaml.org,2002:float",
+    lambda loader, node: loader.construct_yaml_float(node)
+    if node.value.lower().endswith((".inf", ".nan")) else Decimal(node.value),
+)
+
+
 class OrcaFlexParseError(Exception):
     """Exception raised for OrcaFlex file parsing errors."""
     pass
@@ -74,7 +85,7 @@ class OrcaFlexYMLParser:
         try:
             with Path(file_path).open(encoding='utf-8') as f:
                 # Handle multi-document YAML
-                documents = list(yaml.safe_load_all(f))
+                documents = list(yaml.load_all(f, Loader=_OrcaFlexLoader))
                 data = self._find_vessel_types_document(documents)
         except Exception as e:
             raise OrcaFlexParseError(f"Failed to read YAML file {file_path}: {str(e)}")
@@ -233,8 +244,8 @@ class OrcaFlexYMLParser:
         periods (including +inf) or finite nonnegative frequencies, and six
         finite nonnegative amplitude and finite phase pairs per row. Row
         fields also accept finite decimal E notation. Angles use radians
-        or degrees. Wave amplitude uses m or ft. A rounded decimal period
-        may complete a single more precise period across disjoint headings.
+        or degrees. Wave amplitude uses m or ft. Only printed decimals can
+        reconcile a unique rounded period across disjoint headings.
         """
         if not isinstance(rao_data_raw, dict) or not isinstance(vessel, dict):
             raise OrcaFlexParseError("Expected RAO and vessel mappings")
@@ -279,7 +290,7 @@ class OrcaFlexYMLParser:
                         if not isinstance(row, list) or len(row) != 13:
                             raise OrcaFlexParseError("Expected 13 fields per RAO row")
                         row = [
-                            validate.finite("RAO exponent", float(field))
+                            Decimal(field)
                             if isinstance(field, str) and _EXPONENT.fullmatch(field) else field
                             for field in row
                         ]
@@ -287,8 +298,12 @@ class OrcaFlexYMLParser:
                         observations = lookup.setdefault(freq, {})
                         if heading in observations:
                             raise OrcaFlexParseError(f"Duplicate RAO at {freq} rad/s, {heading} degrees")
-                        if units == "period (s)" and freq > 0:
-                            periods[freq] = Decimal(str(float(row[0])))
+                        if units == "period (s)" and isinstance(row[0], Decimal):
+                            # The most precise spelling constrains every heading at this period.
+                            period = row[0]
+                            periods[freq] = min(
+                                periods.get(freq, period), period, key=lambda p: p.as_tuple().exponent
+                            )
                         amplitudes = validate.non_negative_values("RAO amplitudes", row[1::2])
                         phases = validate.finite_values("RAO phases", row[2::2])
                         if amplitudes.shape != (6,) or phases.shape != (6,):
@@ -338,7 +353,9 @@ class OrcaFlexYMLParser:
     def _frequency(value, units):
         """Convert positive seconds (including +inf) or nonnegative finite Hz or rad/s."""
         if units == "period (s)":
-            period = validate.real("RAO period", value)
+            # Only an explicit infinite period represents DC, never decimal overflow.
+            period = (validate.finite("RAO period", value) if isinstance(value, Decimal)
+                      else validate.real("RAO period", value))
             return validate.finite("frequency", rao_period_to_frequency(period))
         frequency = validate.non_negative("frequency", value)
         if units == "frequency (hz)":
