@@ -120,3 +120,28 @@ def test_wrong_morison_value_fails_oracle():
 def test_report_shows_revision_g():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "5.6 Morison base shear" in text and "Table 18." in text
+
+
+def test_morison_precision_follows_the_worked_examples():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    revisions = [row for row in changes if row["revision"] in {"I", "J", "K", "L"}]
+    assert [row["revision"] for row in revisions] == ["I", "J", "K", "L"]
+    for row, subject in zip(revisions, ("plate_buckling", "viv", "corroded_pipe", "Morison inertia")):
+        assert subject in row["change"]
+
+
+def test_morison_drag_peaks_and_ratios_use_report_precision():
+    dnv_peak = peak(CD_DNV, CM_DNV, 1.0, 1.0)
+    api_peak = peak(1.05, 1.2, 0.95, 0.80)
+    for case in (results()["morison"], builder().calculate_morison()):
+        for row in case["codes"]:
+            cd, fk, b, force = ((CD_DNV, 1.0, 1.0, dnv_peak) if row["code"] == DNV
+                                else (1.05, 0.95, 0.80, api_peak))
+            # At the crest, integrate the square of wave plus blocked current velocity.
+            drag = 0.5 * RHO * cd * D * (fk**2 * S2 + 2 * fk * b * U * S1 + (b * U)**2 * DEPTH)
+            assert row["drag_only_n"] == float(f"{drag:.13g}")
+            assert row["value"] == float(f"{force:.13g}")
+            assert row["ratio_to_chosen"] == float(f"{force / dnv_peak:.13g}")
+        assert case["highest"]["value"] == float(f"{dnv_peak:.13g}")
+        assert case["lowest"]["value"] == float(f"{api_peak:.13g}")
+        assert case["spread_ratio"] == float(f"{dnv_peak / api_peak:.13g}")
