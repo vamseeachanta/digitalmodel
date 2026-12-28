@@ -165,6 +165,41 @@ def test_imaginary_rao_is_negative_lag():
     assert results.raos.surge.phase[0, 0] == pytest.approx(-90)
 
 
+@pytest.mark.parametrize("field", [
+    "frequencies", "headings", "addedMass", "damping", "displacementRAOs",
+])
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1 + 2j, "invalid",
+])
+def test_reject_invalid_live_samples(field, bad):
+    fake = _fake_diffraction()
+    values = getattr(fake, field).real.astype(object)
+    values.flat[0] = bad
+    setattr(fake, field, values)
+    with pytest.raises(ValueError, match=field):
+        _runner()._build_results_from_object(fake, [])
+
+
+@pytest.mark.parametrize("bad", [np.int32(0), -1])
+def test_live_frequency_must_be_positive(bad):
+    fake = _fake_diffraction()
+    fake.frequencies[0] = bad
+    with pytest.raises(ValueError, match="frequencies must be positive"):
+        _runner()._build_results_from_object(fake, [])
+
+
+def test_missing_response_column_after_reload(tmp_path):
+    fake = _fake_diffraction()
+    fake.headings = fake.headings.astype(np.int32)
+    saved = fake.displacementRAOs
+    saved[:, :, 0] = complex(1, np.nan)
+    fake.displacementRAOs = None
+    fake.LoadResults = lambda path: setattr(fake, "displacementRAOs", saved)
+    with pytest.raises(ValueError, match="displacementRAOs"):
+        _runner()._diffraction_to_results(fake, tmp_path / "a.owr", tmp_path / "a.dat")
+
+
 def test_saved_displacement_raos_match_native_phase_leads():
     """Replay the Test01 API export against the native displacement RAO sheet.
 
@@ -230,7 +265,8 @@ def test_nonfinite_solver_data(field):
         hs[field][2, 2] = np.nan
     runner = _runner()
     del runner._extract_hydrostatics
-    with pytest.raises(ValueError, match="Nonfinite"):
+    expected = "headings must be finite" if field == "headings" else "Nonfinite"
+    with pytest.raises(ValueError, match=expected):
         runner._build_results_from_object(fake, [])
 
 

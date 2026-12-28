@@ -953,14 +953,57 @@ def test_refuse_coupled_api_before_calculation(fpso_turret_spec_path, tmp_path):
     assert result.status == RunStatus.FAILED and "single body" in result.error_message
 
 
-@pytest.mark.parametrize("field", ["damping", "headings", "displacementRAOs"])
-def test_reload_one_empty_array(field, ship_raos_spec_path, tmp_path):
+@pytest.mark.parametrize("loaded", [True, False])
+def test_mesh_suffix_preserves_specification(tmp_path, ship_raos_spec_path, loaded):
+    data = yaml.safe_load(ship_raos_spec_path.read_text())
+    geometry = data["vessel"]["geometry"]
+    source = ship_raos_spec_path.parent / geometry["mesh_file"]
+    mesh = tmp_path / source.name
+    mesh.write_bytes(source.read_bytes())
+    geometry["mesh_file"] = mesh.name
+    path = tmp_path / "spec.yml"
+    path.write_text(yaml.safe_dump(data))
+    original = path.read_bytes()
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / mesh.name).hardlink_to(mesh)
+    (out / f"{mesh.stem}_2.gdf").hardlink_to(path)
+
+    runner = OrcaWaveRunner(RunConfig(output_dir=out, dry_run=True))
+    if loaded:
+        result = runner.run(DiffractionSpec.from_yaml(path))
+    else:
+        result = runner.run(DiffractionSpec.model_validate(data), spec_path=path)
+
+    assert path.read_bytes() == original
+    assert mesh.read_bytes() == source.read_bytes()
+    assert result.status == RunStatus.DRY_RUN
+    assert result.mesh_files == [out / f"{mesh.stem}_3.gdf"]
+    assert result.mesh_files[0].read_bytes() == mesh.read_bytes()
+
+
+@pytest.mark.parametrize("empty", [None, []])
+@pytest.mark.parametrize("field", [
+    "frequencies", "headings", "addedMass", "damping", "displacementRAOs",
+])
+def test_reload_one_empty_array(field, empty, ship_raos_spec_path, tmp_path):
     runner = OrcaWaveRunner(RunConfig(output_dir=tmp_path))
     runner.prepare(_load_spec(ship_raos_spec_path))
     fake = _make_fake_diffraction()
+    fake.headings = fake.headings.astype(np.int32)
     saved = getattr(fake, field)
-    setattr(fake, field, [])
+    setattr(fake, field, empty)
     fake.LoadResults.side_effect = lambda path: setattr(fake, field, saved)
     result = runner._diffraction_to_results(fake, tmp_path / "file.owr", tmp_path / "file.dat")
-    fake.LoadResults.assert_called_once()
+    fake.LoadResults.assert_called_once_with(str((tmp_path / "file.owr").resolve()))
+    np.testing.assert_array_equal(result.raos.surge.headings.values, fake.headings)
     assert len(result.damping.matrices) == len(fake.frequencies)
+
+
+def test_reload_still_missing_results(tmp_path):
+    fake = _make_fake_diffraction()
+    fake.damping = None
+    runner = OrcaWaveRunner(RunConfig(output_dir=tmp_path))
+    with pytest.raises(ValueError, match="damping is empty"):
+        runner._diffraction_to_results(fake, tmp_path / "file.owr", tmp_path / "file.dat")
+    fake.LoadResults.assert_called_once()

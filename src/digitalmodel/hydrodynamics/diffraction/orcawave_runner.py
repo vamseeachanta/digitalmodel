@@ -55,6 +55,7 @@ import numpy as np
 from pydantic import BaseModel, Field, field_validator
 
 from digitalmodel.ansys.runner import license_failure_excerpt
+from digitalmodel.common.validate import finite_values
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
     hz_to_rad_per_s,
     radians_to_degrees,
@@ -477,7 +478,11 @@ class OrcaWaveRunner:
 
         self._body_count = len(spec.get_bodies())
         spec_name = self._derive_spec_name(spec)
-        spec_dir = Path(spec_path).parent if spec_path else None
+        spec_dir = Path(spec_path).parent if spec_path is not None else None
+        if spec_path is not None and spec._source_path is None:
+            # A caller may supply an in-memory model alongside its source file.
+            spec = spec.model_copy()
+            spec._source_path = Path(spec_path).resolve()
 
         # Retain water depth from the spec for the post-Calculate() adapter.
         self._water_depth = self._spec_water_depth(spec)
@@ -827,12 +832,9 @@ class OrcaWaveRunner:
     ) -> DiffractionResults:
         """Build a :class:`DiffractionResults` from a live OrcFxAPI object.
 
-        Load-bearing assumption (unverified on this license-free host; tracked
-        on ``licensed-win-1`` / #610): result attributes are populated after
-        ``Calculate()`` without ``LoadResults()``. If the live attributes are
-        empty or raise, this method falls back to ``d.LoadResults(.owr)`` and
-        re-reads — acceptable because OrcFxAPI is already present on the success
-        path.
+        Use the live result after Calculate when available. Missing, null or
+        empty arrays trigger one reload from the saved .owr path. The data
+        file path records the other source of the run.
 
         Attribute conventions mirror ``solver/report_extractors.py``:
         ``frequencies`` are Hz (descending), ``addedMass`` / ``damping`` are
@@ -844,6 +846,7 @@ class OrcaWaveRunner:
         except (AttributeError, IndexError, TypeError, ValueError):
             # Live attributes missing/empty: reload from the just-saved .owr.
             diffraction.LoadResults(str(Path(owr_path).resolve()))
+            self._read_live_attrs(diffraction)
 
         return self._build_results_from_object(
             diffraction, source_files=[str(owr_path), str(data_file)]
@@ -851,36 +854,33 @@ class OrcaWaveRunner:
 
     @staticmethod
     def _read_live_attrs(diffraction: Any) -> None:
-        """Probe the load-bearing result attributes, raising if unavailable.
-
-        Raises one of (AttributeError/IndexError/TypeError/ValueError) when an
-        attribute is missing or empty, which triggers the .owr fallback.
-        """
-        freqs = np.asarray(diffraction.frequencies, dtype=float)
-        headings = np.asarray(diffraction.headings, dtype=float)
-        am = np.asarray(diffraction.addedMass, dtype=float)
-        damping = np.asarray(diffraction.damping, dtype=float)
-        raos = np.asarray(diffraction.displacementRAOs)
-        if any(a.size == 0 for a in (freqs, headings, am, damping, raos)):
-            raise ValueError("Live OrcFxAPI result arrays are empty")
+        """Require a populated OrcFxAPI array for every single-body result field."""
+        for name in ("frequencies", "headings", "addedMass", "damping", "displacementRAOs"):
+            values = getattr(diffraction, name)
+            if values is None or np.size(values) == 0:
+                raise ValueError(f"Live OrcFxAPI {name} is empty")
 
     def _build_results_from_object(
         self, diffraction: Any, source_files: list[str]
     ) -> DiffractionResults:
-        """Translate populated OrcFxAPI result arrays into DiffractionResults."""
+        """Translate single-body OrcFxAPI arrays and a list of source filenames.
+
+        Frequencies are positive Hz. Headings, added mass and damping are
+        finite real values. Only displacement phasors can be complex, with
+        finite real and imaginary components.
+        """
         vessel_name = self._result.spec_name or "OrcaWave_Vessel"
         water_depth = require_water_depth(self._water_depth)
         created = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
         # Frequencies (Hz, descending) -> rad/s ascending.
-        freq_hz = np.asarray(diffraction.frequencies, dtype=float)
+        freq_hz = finite_values("frequencies", diffraction.frequencies)
+        if (freq_hz <= 0).any():
+            raise ValueError("frequencies must be positive in Hz")
         freq_rad_s = np.asarray(hz_to_rad_per_s(freq_hz), dtype=float)
         sort_idx = np.argsort(freq_rad_s)
         freq_rad_s = freq_rad_s[sort_idx]
-        headings = np.asarray(diffraction.headings, dtype=float)
-
-        if not np.isfinite(headings).all():
-            raise ValueError("Nonfinite OrcaWave headings")
+        headings = finite_values("headings", diffraction.headings)
         n_freq = freq_rad_s.size
         n_head = headings.size
 
@@ -899,7 +899,12 @@ class OrcaWaveRunner:
         )
 
         # Displacement RAOs: (nheading, nfreq, 6) complex -> (nfreq, nheading, 6)
-        raw_raos = np.asarray(diffraction.displacementRAOs)
+        raw_raos = diffraction.displacementRAOs
+        if isinstance(raw_raos, np.ndarray) and np.iscomplexobj(raw_raos):
+            finite_values("displacementRAOs.real", raw_raos.real)
+            finite_values("displacementRAOs.imag", raw_raos.imag)
+        else:
+            raw_raos = finite_values("displacementRAOs", raw_raos)
         raw_raos = np.transpose(raw_raos, (1, 0, 2))[sort_idx, :, :]
         rotation_dofs = {DOF.ROLL, DOF.PITCH, DOF.YAW}
 
@@ -941,10 +946,10 @@ class OrcaWaveRunner:
         # a mass conversion and the length exponent is identical on both sides.
         # kg/s and N.s/m are the same dimension, so damping takes it too.
         added_mass_raw = tonnes_to_kg(
-            np.asarray(diffraction.addedMass, dtype=float)[sort_idx]
+            finite_values("addedMass", diffraction.addedMass)[sort_idx]
         )
         damping_raw = tonnes_to_kg(
-            np.asarray(diffraction.damping, dtype=float)[sort_idx]
+            finite_values("damping", diffraction.damping)[sort_idx]
         )
         # A 6x6 matrix has THREE dimensionally distinct blocks, not two. The
         # linear-angular coupling block (rows 0-2 x cols 3-5 and its mirror) is

@@ -163,24 +163,24 @@ class OrcaWaveBatchRunner:
             job_results = self._run_sequential(specs)
         return self._build_report(job_results, start)
 
-    def _prepare_inputs(self, destinations: list[Path]) -> list[DiffractionSpec | Exception]:
+    def _prepare_inputs(self, destinations: list[Path]) -> list[DiffractionSpec]:
         """Reserve batch YAML and mesh files before any worker can write.
 
-        The destination list follows job order. Unreadable specs still own
-        their paths and keep their individual load errors.
+        Require one resolved output directory per job, in job order. If a
+        specification cannot be loaded, its mesh paths are unknown and the
+        entire batch must stop before creating any output.
         """
         inputs = {job.spec_path for job in self._config.jobs}
         if self._config._source_path is not None:
             inputs.add(self._config._source_path)
-        specs: list[DiffractionSpec | Exception] = []
+        specs: list[DiffractionSpec] = []
         outputs: set[Path] = set()
         config = self._config.run_config
         for job, directory in zip(self._config.jobs, destinations, strict=True):
             try:
                 spec = DiffractionSpec.from_yaml(job.spec_path)
-            except Exception as exc:
-                specs.append(exc)
-                continue
+            except (OSError, ValueError, yaml.YAMLError) as exc:
+                raise ValueError(f"Cannot load batch input {job.spec_path}: {exc}") from exc
             specs.append(spec)
             meshes = [
                 resolve_mesh_path(ref.mesh_file, job.spec_path.parent)
@@ -188,7 +188,7 @@ class OrcaWaveBatchRunner:
             ]
             inputs.update(meshes)
             if config.copy_mesh_files:
-                targets = mesh_destinations(meshes, directory, "orcawave")
+                targets, _ = mesh_destinations(meshes, directory, "orcawave", spec._source_path)
                 for source, target in zip(meshes, targets, strict=True):
                     # Packaging skips an in-place copy.
                     if source.resolve() != target.resolve():
@@ -218,15 +218,15 @@ class OrcaWaveBatchRunner:
 
     # ----- execution modes -----
 
-    def _run_sequential(self, specs: list[DiffractionSpec | Exception]) -> list[BatchJobResult]:
-        """Process the prepared specs and load errors in job order."""
+    def _run_sequential(self, specs: list[DiffractionSpec]) -> list[BatchJobResult]:
+        """Process one validated specification per job, in job order."""
         return [
             self._process_single_job(job, spec)
             for job, spec in zip(self._config.jobs, specs, strict=True)
         ]
 
-    def _run_parallel(self, specs: list[DiffractionSpec | Exception]) -> list[BatchJobResult]:
-        """Submit one prepared spec or load error per job."""
+    def _run_parallel(self, specs: list[DiffractionSpec]) -> list[BatchJobResult]:
+        """Submit one validated specification per job, in job order."""
         results: list[BatchJobResult] = []
         with ThreadPoolExecutor(max_workers=self._config.max_workers) as executor:
             futures = {
@@ -244,7 +244,7 @@ class OrcaWaveBatchRunner:
         return Path(job.output_dir or self._config.base_output_dir / name)
 
     def _process_single_job(
-        self, job: BatchJobConfig, spec: DiffractionSpec | Exception | None = None,
+        self, job: BatchJobConfig, spec: DiffractionSpec | None = None,
     ) -> BatchJobResult:
         """Process a job with its prepared spec, loading it for standalone calls."""
         job_start = time.monotonic()
@@ -252,8 +252,6 @@ class OrcaWaveBatchRunner:
 
         output_dir = self._output_dir(job)
         try:
-            if isinstance(spec, Exception):
-                raise spec
             if spec is None:
                 spec = DiffractionSpec.from_yaml(job.spec_path)
             output_dir.mkdir(parents=True, exist_ok=True)

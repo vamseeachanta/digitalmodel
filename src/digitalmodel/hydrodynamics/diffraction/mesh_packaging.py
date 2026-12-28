@@ -184,13 +184,14 @@ class _DestinationNames:
     references to the same source reuse their name.
     """
 
-    def __init__(self, output_dir: Path, sources: set[Path]) -> None:
+    def __init__(self, output_dir: Path, inputs: set[Path]) -> None:
+        """Reserve all input file paths before claiming names in output_dir."""
         self._output_dir = output_dir
-        self._sources = ReservedInputs(sources)
+        self.reserved = ReservedInputs(inputs)
         self._claimed: dict[str, Path] = {}
 
     def claim(self, base_name: str, source_resolved: Path) -> str:
-        """Reserve a basename for a resolved, existing mesh source."""
+        """Claim a file basename for a resolved mesh path, never a directory."""
         candidate = base_name
         counter = 2
         while True:
@@ -198,8 +199,10 @@ class _DestinationNames:
             previous = self._claimed.get(key)
             dest = (self._output_dir / candidate).resolve()
             if previous in (None, source_resolved) and (
-                dest == source_resolved or dest not in self._sources
+                dest == source_resolved or dest not in self.reserved
             ):
+                if dest.is_dir():
+                    raise ValueError(f"Mesh destination is a directory: {dest}")
                 self._claimed[key] = source_resolved
                 return candidate
             stem = Path(base_name).stem
@@ -209,10 +212,13 @@ class _DestinationNames:
 
 
 def mesh_destinations(
-    sources: list[Path], output_dir: Path, solver: str,
-) -> list[Path]:
-    """Plan mesh paths in slot order for OrcaWave or AQWA without writing."""
-    names = _DestinationNames(output_dir, set(sources))
+    sources: list[Path], output_dir: Path, solver: str, spec_path: Path | None,
+) -> tuple[list[Path], ReservedInputs]:
+    """Plan OrcaWave or AQWA files from mesh paths and an optional source YAML."""
+    inputs = set(sources)
+    if spec_path is not None:
+        inputs.add(spec_path)
+    names = _DestinationNames(output_dir, inputs)
     ready = _SOLVER_READY_EXTENSIONS[solver]
     destinations = []
     for source in sources:
@@ -222,7 +228,7 @@ def mesh_destinations(
             target_suffix, = ready
             name = source.with_suffix(target_suffix).name
         destinations.append(output_dir / names.claim(name, source.resolve()))
-    return destinations
+    return destinations, names.reserved
 
 
 def _set_mesh_reference(owner: Any, packaged_name: str, target_format: str) -> None:
@@ -274,8 +280,9 @@ def package_spec_meshes(
     anything is written, and a missing file raises ``FileNotFoundError`` that
     names every missing mesh (D2-24). Distinct sources that would package
     to the same filename get deterministic ``_2``/``_3`` suffixes (and their
-    spec references rewritten accordingly) instead of silently overwriting
-    each other.
+    spec references rewritten accordingly). The source YAML and mesh files
+    are reserved for both mesh and report writes. A directory at a planned
+    file path is rejected before copying or converting any mesh.
 
     With *quality_gates* enabled (#608), every packaged panel mesh runs the
     geometry quality checks and every ``.fdf`` zone a structural check: a FAIL verdict raises ``MeshQualityError`` and
@@ -332,8 +339,7 @@ def package_spec_meshes(
     gate_results: list[Any] = []
     slots = list(_iter_mesh_slots(packaged_spec))
     sources = [resolve_mesh_path(slot.mesh_file, spec_dir) for slot in slots]
-    destinations = mesh_destinations(sources, output_dir, solver)
-    reserved = ReservedInputs(set(sources))
+    destinations, reserved = mesh_destinations(sources, output_dir, solver, spec._source_path)
     if quality_gates:
         from digitalmodel.hydrodynamics.diffraction.quality_gates import QUALITY_REPORT_FILENAME
 
@@ -352,7 +358,9 @@ def package_spec_meshes(
                 slot
             ):
                 if not dest.exists() or not dest.samefile(source):
-                    shutil.copy2(source, dest)
+                    # Never let a directory redirect the write to dest/source.name.
+                    shutil.copyfile(source, dest)
+                    shutil.copystat(source, dest)
             else:
                 if pipeline is None:
                     from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import (
@@ -368,7 +376,7 @@ def package_spec_meshes(
                 converted = pipeline.prepare_for_solver(
                     source, solver, convert_dir
                 )
-                shutil.move(str(converted), str(dest))
+                converted.replace(dest)
                 record: dict[str, Any] = {
                     "reference": slot.label,
                     "source": str(source),

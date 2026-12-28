@@ -499,6 +499,38 @@ def test_batch_reserves_all_inputs(tmp_path, ship_raos_spec_path, mode, collisio
     assert not (tmp_path / "other").exists()
 
 
+@pytest.mark.parametrize("mode", list(ExecutionMode))
+@pytest.mark.parametrize("case", ["invalid_spec", "directory"])
+def test_batch_refuses_unsafe_mesh_copy(tmp_path, ship_raos_spec_path, mode, case):
+    data = yaml.safe_load(ship_raos_spec_path.read_text())
+    geometry = data["vessel"]["geometry"]
+    mesh = ship_raos_spec_path.parent / geometry["mesh_file"]
+    out = tmp_path / "out"
+    target = out / mesh.name
+    if case == "invalid_spec":
+        data["environment"]["water_depth"] = None
+    else:
+        target = target / mesh.name
+    target.parent.mkdir(parents=True)
+    # Double the draft of the second box, leaving the waterline unchanged.
+    original = mesh.read_bytes().replace(b"-1.000000", b"-2.000000")
+    assert original != mesh.read_bytes()
+    target.write_bytes(original)
+    geometry["mesh_file"] = str(target.relative_to(tmp_path))
+    second = tmp_path / "second.yml"
+    second.write_text(yaml.safe_dump(data))
+    jobs = [
+        BatchJobConfig(spec_path=ship_raos_spec_path, output_dir=out, dry_run=True),
+        BatchJobConfig(spec_path=second, output_dir=tmp_path / "other", dry_run=True),
+    ]
+    config = OrcaWaveBatchConfig(jobs=jobs, execution_mode=mode)
+    with pytest.raises(ValueError, match="batch input|directory"):
+        OrcaWaveBatchRunner(config).run()
+    assert target.read_bytes() == original
+    assert list(out.iterdir()) == [out / mesh.name]
+    assert not (tmp_path / "other").exists()
+
+
 def test_batch_allows_nonconflicting_inputs_beside_deck(tmp_path, ship_raos_spec_path):
     data = yaml.safe_load(ship_raos_spec_path.read_text())
     geometry = data["vessel"]["geometry"]

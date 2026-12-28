@@ -642,26 +642,26 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
   calls:
-  - 1166
+  - 1171
   C1: present
   C1_note: 'With an approved launch packet the runner verifies the executable, arguments and staged inputs before launch.'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 580
+    line: 585
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1171
+    line: 1176
   C3: absent
   C3_note: 'The runner classifies licence denials after launch. A pre-launch seat check is absent.'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 611
+    line: 616
   C4: absent
-  C4_note: 'The API adapter checks for empty arrays but does not verify all dimensions before conversion.'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 864}]
+  C4_note: 'The API adapter reloads missing, null or empty arrays once and checks finite samples. It does not verify all dimensions before conversion.'
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 860}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py
