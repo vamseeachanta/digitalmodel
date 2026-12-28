@@ -73,16 +73,20 @@ buckling = calculate_rod_buckling(ctx)
 Corner detection takes paired, nonempty vectors of finite real positions
 and loads. A constant load cannot establish transfer. The detector scores
 each downstroke sample by remaining travel minus remaining load, each
-scaled by the full card span. A turn of at least 45° in those coordinates
-marks a sharp knee. The detector treats a drop as the final transfer step
-when it exceeds twice the load range from its endpoint to the bottom of
-the stroke. This assumes one range of uncertainty on each side of the
-step. A sharp knee can advance only one sample. At a rounded knee the
-detector follows consecutive drops to the first step that meets this
-criterion. If none qualifies, an initial drop above 1% of the full load
-span can advance a rounded knee by one sample.
+scaled by the full card span. The knee is the highest scoring point
+after at least 35% of the available downstroke load drop. A turn of at
+least 45° in those coordinates marks a sharp knee.
 
-These are sampling assumptions. Noisy or sparsely sampled cards can
+The final transfer step must exceed twice the largest absolute change
+between adjacent samples remaining through the bottom of the stroke.
+At least one later interval is required. For example, a 140 lbf drop
+followed by four 20 lbf drops qualifies because 140 exceeds 2 × 20.
+A sharp knee can advance only one sample. At a rounded knee the detector
+follows consecutive drops to the first qualifying step. If none qualifies,
+an initial drop above 1% of the full load span can advance a rounded knee
+by one sample.
+
+These are sampling assumptions. Noise or unequal sample spacing can
 place the corner differently. In the synthetic regression cases, the
 50-inch and 20-inch effective strokes on a 100-inch card give 50% and
 20% fillage. With a 1.75-inch bore, 6 strokes per minute and 24 hours of
@@ -93,7 +97,10 @@ strokes and dividing by 9,702 cubic inches per barrel gives 107.10 and
 The motor model and prime mover type are text. Empty strings mean
 unspecified. For electric motors, an explicit NEMA design B or D takes
 precedence over descriptive text and frame numbers, including when the
-frame appears before the design. Descriptions such as `NEMA D oilfield
+frame appears before the design. A direct designation such as `NEMA-D`
+or `NEMA Type D` takes precedence over `NEMA Class B insulation` in
+either order. Standalone `NEMA Class B` and `NEMA Class D` remain
+legacy fallbacks. Descriptions such as `NEMA D oilfield
 design` retain the stated letter. A lone `NEMA Design`, an incomplete
 `Design Letter` or a code such as `Design D300` raises a validation error.
 An electric motor with no designation defaults to B. The cyclic factor
@@ -268,15 +275,19 @@ and loads. When both final measurements repeat the first pair, the solver
 omits that pair from the time grid and smoothing filter, then closes
 the output card. A distinct last measurement stays in the calculation.
 The solver selects upstroke damping where centered surface travel is
-positive and downstroke damping elsewhere. The Savitzky–Golay filter
-wraps around the cycle. It skips windows longer than a quarter cycle
-because a wide window can erase short load peaks. This cutoff is a
-sampling assumption. Smoothing can still change the minimum load.
+positive and downstroke damping elsewhere. Each solve checks the unfiltered
+load for excursions below −500 lbf. This is a screening assumption.
+The default card is unfiltered. Setting a positive integer `savgol_window`
+above the nonnegative integer `savgol_polyorder` smooths the returned load
+periodically. The filtered minimum can hide a warning or change downstream
+calculations. Noise in the raw measurements can also trigger the screen.
 
-For the synthetic 24-sample harmonic card, the default 21-sample window
-exceeds the six-sample limit. Every starting point gives a minimum of
-−580.47 lbf and triggers the compression warning, with or without closure.
-The independent undamped harmonic calculation gives −582.74 lbf.
+The 24-sample synthetic card reaches −580.47 lbf at every starting phase,
+with or without closure. The independent undamped solution gives −582.74 lbf.
+For the 96-sample card with an eighth harmonic, the solver reaches
+−620.72 lbf and the undamped solution gives −608.67 lbf. Even with a
+21-sample filter, which raises the displayed minimum to −356.04 lbf,
+the solver flags compression.
 
 ```python
 workflow = DynacardWorkflow(ctx, solver_method="finite_difference")

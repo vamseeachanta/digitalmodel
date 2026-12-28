@@ -1016,3 +1016,78 @@ def test_fd_rejects_invalid_settings(fd, field):
 def test_frame_and_descriptive_text_do_not_declare_motor_design(motor):
     motor.ctx.motor.model = "NEMA frame D300, high efficiency, designed for continuous duty"
     assert motor.calculate().nema_code == "NEMA B"
+
+
+@pytest.mark.parametrize("closed", [False, True])
+def test_fd_eighth_harmonic_compression(fd, closed):
+    from digitalmodel.marine_ops.artificial_lift.dynacard.solver import DynacardWorkflow
+
+    for samples in (96, 192):
+        theta = 2 * np.pi * np.arange(samples) / samples
+        position = 60 * (1 - np.cos(theta))
+        load = 9000 + 1800 * np.sin(theta) + 1300 * np.sin(8 * theta)
+        indices = np.arange(samples + closed) % samples
+        fd.ctx.surface_card = CardData(position=position[indices], load=load[indices])
+
+        # Bower §4.3.3, undamped uniform bar. Propagate each harmonic separately.
+        k = 2 * np.pi / 10 / np.sqrt(30e6 * 386.088 * 1728 / 490)
+        phase = k * 36000
+        reference = (
+            9000 - (490 - 60) * np.pi * 3000 / 576
+            + 1800 * np.sin(theta) * np.cos(phase)
+            + 1300 * np.sin(8 * theta) * np.cos(8 * phase)
+            - 60 * 30e6 * np.pi / 4 * k * np.sin(phase) * np.cos(theta)
+        )
+        assert min(reference) < -500
+        workflow = DynacardWorkflow(fd.ctx, solver_method="finite_difference")
+        result = workflow.run_full_analysis()
+        assert result.buckling_detected
+        assert min(result.downhole_card.load) == pytest.approx(min(reference), rel=0.02)
+
+        # Explicit smoothing must not clear the warning or latch it on reuse.
+        fd.savgol_window = np.int32(21)
+        filtered = fd.solve()
+        if samples == 96:
+            assert min(filtered.downhole_card.load) > -500
+        assert fd.detect_buckling()
+        fd.ctx.surface_card.load = (load[indices] + 2000).tolist()
+        fd.solve()
+        assert not fd.detect_buckling()
+
+
+def test_transfer_reaches_sloping_branch(ctx):
+    for drop in (20, 15, 69, 70):
+        # After the 140 lbf transfer step, four equal steps reach bottom.
+        card = CardData(
+            position=np.array(
+                [0, 0, 25, 50, 75, 100, 90, 80, 70, 60] + list(range(50, 0, -5)),
+                dtype=np.int32,
+            ),
+            load=np.array(
+                [3000 - 4 * drop] + [13000] * 10 + [11000, 9000, 7000, 5000, 3140]
+                + [3000 - i * drop for i in range(4)],
+                dtype=np.int32,
+            ),
+        )
+        result = calculations.calculate_pump_fillage(card)
+        # Equality at 2 * 70 does not establish a separate transfer step.
+        stroke = 25 if drop == 70 else 20
+        assert result.corners == [0, 1, 5, 15 if drop == 70 else 16]
+        assert result.fillage == stroke
+        production = calculations.calculate_theoretical_production(ctx, result)
+        expected = math.pi * (1.75 / 2) ** 2 * stroke * 6 * 60 * 24 / (42 * 231)
+        assert production.theoretical_production == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("designation", ["NEMA D", "NEMA-D high slip", "NEMA Type D"])
+def test_motor_design_precedes_insulation_class(motor, designation):
+    from digitalmodel.marine_ops.artificial_lift.dynacard.power_consumption import (
+        calculate_power_consumption,
+    )
+
+    insulation = "NEMA Class B insulation"
+    for parts in ((insulation, designation), (designation, insulation)):
+        motor.ctx.motor.model = ", ".join(parts)
+        result = calculate_power_consumption(motor.ctx)
+        assert result.nema_code == "NEMA D"
+        assert result.prime_mover_horsepower == round(1.375 * 10 / (0.85 * 0.90), 3)

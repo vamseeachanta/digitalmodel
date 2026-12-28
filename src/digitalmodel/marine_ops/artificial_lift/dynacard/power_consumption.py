@@ -303,7 +303,11 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
             return f"NEMA {design[1]}"
         if design or re.search(r"\b(?:NEMA ?DESIGN$|(?:NEMA)?DESIGN LETTER\b)", model):
             raise ValidationError("Expected NEMA design B or D", field="motor.model")
-        match = re.search(r"\bNEMA ?(?:(?:TYPE|CLASS) ?)?([BD])\b", model)
+        # Insulation class can appear before or after the motor designation.
+        # Retain standalone Class B/D only as a legacy fallback.
+        match = re.search(r"\bNEMA ?(?:TYPE ?)?([BD])\b", model)
+        if not match:
+            match = re.search(r"\bNEMA ?CLASS ?([BD])\b(?! INSULATION\b)", model)
         return f"NEMA {match[1]}" if match else "NEMA B"
 
     def _get_cyclic_load_factor(self, motor_design: str, nema_code: str) -> float:

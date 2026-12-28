@@ -40,7 +40,7 @@ class FiniteDifferenceSolver:
         self.fluid_damping: Optional[Tuple[float, float]] = None  # (upstroke, downstroke)
         self.remove_jumps: bool = True
         self.include_gravity: bool = True
-        self.savgol_window: int = 21
+        self.savgol_window: int = 0
         self.savgol_polyorder: int = 5
 
     def solve(self) -> AnalysisResults:
@@ -53,7 +53,8 @@ class FiniteDifferenceSolver:
         nodes, specified as an integer.
         Window and polynomial order are nonnegative integers. A zero window
         disables smoothing, otherwise the order must be below the window.
-        Skip windows longer than a quarter cycle to preserve short cards.
+        Smoothing is opt-in and affects only the returned card. Screen
+        the recovered load for compression before filtering.
         """
         self.results = AnalysisResults()
         card = self.ctx.surface_card
@@ -147,7 +148,9 @@ class FiniteDifferenceSolver:
         # Recover force with the same interface stiffness as the march.
         F_dh = (stiffness[-1] + stiffness[-2]) / (2 * dx) * (u[-1] - u[-2])
 
-        if 0 < window <= Nt // 4:
+        # A filter can erase a compressive excursion at any cycle length.
+        self.results.buckling_detected = bool(np.min(F_dh) < -500)
+        if window:
             F_dh = savgol_filter(F_dh, int(window), int(order), mode="wrap")
         if closed:
             U_dh = np.append(U_dh, U_dh[0])
@@ -203,11 +206,7 @@ class FiniteDifferenceSolver:
         return E, A, rho, c
 
     def detect_buckling(self) -> bool:
-        """Detect rod buckling from downhole card."""
-        if self.results.downhole_card is None:
-            return False
-        loads = np.array(self.results.downhole_card.load)
-        self.results.buckling_detected = bool(np.min(loads) < -500)
+        """Return the latest solve's unfiltered compression verdict."""
         return self.results.buckling_detected
 
 

@@ -173,22 +173,19 @@ class CornerDetector:
         )
         sharp = abs(incoming - outgoing) >= np.pi / 4
 
-        # Treat the remaining load range as uncertainty on either side
-        # of the step. Equal taper steps must not look like unloading
-        # because of roundoff, nor should a short pause in a longer fall.
-        loads = self.load[tail]
-        changes = np.diff(loads)
-        low = np.minimum.accumulate(loads[::-1])[::-1]
-        high = np.maximum.accumulate(loads[::-1])[::-1]
+        # Compare steps at the same sampling scale. A sustained slope
+        # accumulates drift over the stroke even when every step is small.
+        changes = np.diff(self.load[tail])
+        largest = np.maximum.accumulate(np.abs(changes[::-1]))[::-1]
         for end, change in enumerate(changes[:-1], start=1):
             if change >= 0:
                 break
-            if -change > 2 * (high[end] - low[end]):
+            if -change > 2 * largest[end]:
                 return int(tail[end])
             if sharp:
                 break
 
-        # Without a plateau retain the original single-sample correction
+        # Without a distinct final step retain the original single-sample correction
         # for a material drop on a rounded knee.
         if not sharp and -changes[0] > 0.01 * load_span:
             return int(tail[1])
