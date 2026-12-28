@@ -62,10 +62,17 @@ def test_reference_case(tmp_path, standard, load, design_load, governing, utiliz
 def test_readme_aisc_rows_match_reference_case(tmp_path, factor):
     result = _run(tmp_path, "AISC ASD", {**AISC_LOAD, "consequence_factor": float(factor)})
     readme = Path(__file__).resolve().parents[2] / "examples/workflows/lifting-lug-design/README.md"
+    text = readme.read_text(encoding="utf-8")
+    # D3.2 limits each ligament to 0.8 × 60 = 48 mm. Use the unrounded force.
+    stress = 490_500 * DAF * float(factor) / (2 * 48 * 40)
+    net = next(check for check in result["checks"] if check["name"] == "net_tension")
+    assert net["demand_mpa"] == pytest.approx(stress)
+    assert net["allowable_mpa"] == 155.25
     row = (f"| AISC ASD, consequence factor {factor} | {result['design_load_kN']:.0f} | "
            f"{result['governing_utilization']:.3f} ({result['governing_check'].replace('_', ' ')}) "
            f"{result['screening_status'].upper()} |")
-    assert row in readme.read_text(encoding="utf-8").splitlines()
+    assert row in text.splitlines()
+    assert f"{stress:.3f} MPa at {factor}" in text
 
 
 def test_other_hand_values():
