@@ -5,8 +5,8 @@ The [module report](index.html) reviews
 delta_p x Q and shaft power hydraulic / efficiency for a caller-supplied
 water-injection duty. It works a synthetic duty by hand and through the public
 API (3000 kW hydraulic, 4000 kW shaft at efficiency 0.75). It fixes F1 (an
-overflowing power returned inf kW) and F2 (a flow of -0.0 returned -0.0 kW)
-and records one open finding.
+overflowing power returned inf kW) and F2 (a flow of -0.0 returned -0.0 kW),
+and revision B fixes F3 (the docstring did not name the TypeError).
 
 Rebuild from the repository root:
 
