@@ -477,8 +477,44 @@ def test_f24_unchecked_input_fails_oracle():
 
 def test_report_records_revision_r():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "R" and "F24" in changes[-1]["change"]
+    r = next(c for c in changes if c["revision"] == "R")
+    assert "F24" in r["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<b>F24, fixed in revision R.</b>" in text and "<b>F23, open.</b>" in text
     assert "[H23]" in text and "Table 5g." in text
     assert "Revision R reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def assert_datacenter_oracle(dc):
+    """H24: path capacity by hand, SPOF cases and local levels; F25 (revision S)."""
+    # 0.5 x 0.75 x 0.8 = 0.3; minimum rating 100 kVA; 100 x 0.3 = 30 kVA.
+    assert dc["cascaded_efficiency"] == pytest.approx(0.3, rel=1e-12)
+    assert dc["bottleneck_kva"] == 100.0
+    assert dc["effective_capacity_kva"] == pytest.approx(30.0, rel=1e-12)
+    assert dc["spofs_independent"] == []
+    assert dc["spofs_shared"] == ["switchgear"]
+    # F25: a breaker listed twice in path A only is not shared with path B.
+    assert dc["f25_spofs_repeated_in_one_path"] == []
+    # Two paths, STS on both and no SPOF: local 3; shared switchgear leaves UPS only: 2.
+    assert (dc["tier_independent"], dc["tier_shared"], dc["tier_empty"]) == (3, 2, 1)
+
+
+def test_datacenter_oracle_on_committed_and_replayed_results():
+    assert_datacenter_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["datacenter"])
+    assert_datacenter_oracle(builder().calculate()["datacenter"])
+
+
+def test_f25_repeated_listing_fails_oracle():
+    case = builder().calculate()["datacenter"]
+    case["f25_spofs_repeated_in_one_path"] = ["breaker"]  # the unfixed count
+    with pytest.raises(AssertionError):
+        assert_datacenter_oracle(case)
+
+
+def test_report_records_revision_s():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "S" and "F25" in changes[-1]["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F25, fixed in revision S.</b>" in text
+    assert "[H24]" in text and "Table 5h." in text
+    assert "Revision S reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
