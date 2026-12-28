@@ -59,6 +59,21 @@
     ],
     "unit": "m/s"
   },
+  "cummins": {
+    "a_inf_ogilvie": 2000.230943,
+    "constant_kernel_vs_stiffness_within_1e_12_m": true,
+    "coupled_diagonal_vs_single_within_1e_12_m": true,
+    "forecast_force_0_N": 500.0,
+    "forecast_force_2_5_s_N": 3.06162e-14,
+    "forecast_starts_at_rest": true,
+    "kernel_0_s": 954.929658551,
+    "kernel_1_s": 44.91988996,
+    "kernel_2_s": -44.47034289,
+    "step_max_error_vs_closed_form_m": 0.000786062,
+    "step_peak_m": 1.99999856,
+    "step_peak_time_s": 1.57,
+    "wn_rad_s": 2.0
+  },
   "decision": {
     "current_value_ms": 0.05747019569153178,
     "lead_time_to_caution_s": 1.6,
@@ -95,6 +110,17 @@
       0.65,
       0.8
     ]
+  },
+  "irf": {
+    "f25_repeated_dof_refusal": "ValueError: dofs must be distinct, got ('heave', 'heave')",
+    "first_time_s": 60.0,
+    "h_0_per_s": 0.954929658551,
+    "h_1_s_per_s": -0.044470354009,
+    "heave_at_60_s_m": 0.2503642508,
+    "heave_peak_m": 0.2503642508,
+    "n_samples": 401,
+    "resonance_refusal": "IRF for heave at heading 0.0 deg misses the RAO: at omega = 0.8 rad/s the discrete transfer is 0.279816-18.9386j against H = 0-50j",
+    "transfer_error": 0.001457
   },
   "loop": {
     "go_only": {
@@ -426,6 +452,35 @@
     "nan_phase_refusal": "forecast.components[0].phase must be finite, got nan",
     "period_s": 10.0
   },
+  "top_tension": {
+    "c_Ns_per_m": 2000.0,
+    "displacement_transmissibility_r_0_5": 1.332042147676,
+    "displacement_transmissibility_r_1": 10.04987562112,
+    "force_transmissibility_r_0_5_N_per_m": 13320.42147676,
+    "force_transmissibility_r_1_N_per_m": 401995.0248448,
+    "k_N_per_m": 40000.0,
+    "m_kg": 10000.0,
+    "resonant_2_m": {
+      "daf": 17.05067157,
+      "daf_valid": false,
+      "min_tension_N": -751394.8129,
+      "snatch": true
+    },
+    "steady_r_0_5": {
+      "daf": 1.308977462,
+      "daf_valid": true,
+      "min_tension_N": 33771.20462,
+      "snatch": false,
+      "tension_amplitude_N": 13327.68765
+    },
+    "still_water": {
+      "daf": 1.0,
+      "daf_valid": true,
+      "min_tension_N": 50000.0,
+      "snatch": false
+    },
+    "wn_rad_s": 2.0
+  },
   "wave_forecast": {
     "dpz_two_components": {
       "amplitude_m": [
@@ -465,5 +520,63 @@
     "zero_components_refusal": "n_components must be an integer >= 1, got 0"
   },
   "wavenumber_deep_per_m": 0.040256782493876535,
-  "wavenumber_finite_depth_per_m": 0.0518372526334133
+  "wavenumber_finite_depth_per_m": 0.0518372526334133,
+  "workflow": {
+    "f26_empty_config": {
+      "horizon": 90.0,
+      "n_components": 48,
+      "n_samples": 451
+    },
+    "f27_roll_head_over_beam": 1.0,
+    "generic_rao_at_resonance": {
+      "heave": {
+        "amplitude": 1.9796560204739932,
+        "phase_deg": -90.0
+      },
+      "pitch": {
+        "amplitude": 3.1264090708635166,
+        "phase_deg": -90.0
+      },
+      "roll": {
+        "amplitude": 11.910290678661696,
+        "phase_deg": -90.0
+      }
+    },
+    "heave_at_0_01_rad_s": 1.0002330731340494,
+    "inputs": {
+      "asset": {
+        "dt": 0.5
+      },
+      "rao": {
+        "source": "analytic"
+      },
+      "resonance_periods_s": {
+        "heave": 10.0,
+        "pitch": 12.0,
+        "roll": 13.0
+      },
+      "sea": {
+        "horizon": 60.0,
+        "hs": 2.0,
+        "n_components": 16,
+        "seed": 1,
+        "tp": 10.0
+      }
+    },
+    "router_run": {
+      "horizon": 60.0,
+      "n_components": 16,
+      "n_samples": 121,
+      "significant": {
+        "heave": 1.5850506327705272,
+        "pitch": 1.7344546112450585,
+        "roll": 3.659884509969118,
+        "surge": 0.0,
+        "sway": 0.0,
+        "yaw": 0.0
+      },
+      "t_first": 0.0,
+      "t_last": 60.0
+    }
+  }
 }

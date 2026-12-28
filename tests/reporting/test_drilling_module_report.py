@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the well/drilling module report (#7856).
 
-Expected values are the hand calculations H1 to H7 of the report, section 5,
+Expected values are the hand calculations H1 to H11 of the report, section 5,
 never builder output.
 """
 import copy
@@ -58,6 +58,84 @@ def assert_hand_values(data):
     assert data["f2_overbalance_refusal"].startswith("ValueError: dMW_ob")
     assert_seat_values(data)
     assert_hydraulics_values(data)
+    assert_rig_values(data)
+    assert_swab_surge_values(data)
+
+
+def assert_swab_surge_values(case):
+    # H10: swab and surge for the H8 string tripped at 90 ft/min, Kc 0.45.
+    # Velocity from the geometry alone; the gradient from the SI slot-flow
+    # form of H8 with exact unit factors (NIST SP 811 (2008), App. B.8).
+    vp, kc, pv, yp, d_pi, gap = 90.0, 0.45, 20.0, 15.0, 4.0, DH - DP
+    closed = DP**2 / (DH**2 - DP**2)
+    opened = (DP**2 - d_pi**2) / (DH**2 - DP**2 + d_pi**2)
+    assert case["ss_displacement_factor"] == pytest.approx(25 / 47.25, **EXACT)
+    assert case["ss_open_displacement_factor"] == pytest.approx(9 / 63.25, **EXACT)
+    v_e = vp * (kc + closed)
+    assert case["ss_effective_velocity_ft_min"] == pytest.approx(v_e, **EXACT)
+    assert case["ss_open_effective_velocity_ft_min"] == pytest.approx(vp * (kc + opened), **EXACT)
+    ft, inch, psi, lbf = 0.3048, 0.0254, 6894.757293168, 4.4482216152605
+
+    def si_loss(velocity):
+        viscous = 48 * pv * 1e-3 * (velocity * ft / 60) / (gap * inch) ** 2
+        plastic = 6 * yp * lbf / (100 * ft**2) / (gap * inch)
+        return (viscous + plastic) * ft / psi * TD
+
+    assert case["ss_pressure_psi"] == pytest.approx(si_loss(v_e), rel=1e-5)
+    assert case["ss_open_pressure_psi"] == pytest.approx(si_loss(vp * (kc + opened)), rel=1e-5)
+    assert round(case["ss_pressure_psi"], 3) == 476.648
+    assert round(case["ss_open_pressure_psi"], 3) == 457.654
+    demw = case["ss_pressure_psi"] / (G * TD)
+    assert case["ss_surge_emw_ppg"] == pytest.approx(MW + demw, **EXACT)
+    assert case["ss_swab_emw_ppg"] == pytest.approx(MW - demw, **EXACT)
+    assert case["ss_swab_emw_ppg"] > MW - DMW  # swab stays above the pore weight at 90 ft/min
+    # Safe speeds: the pressure is linear in trip speed, so the limit is the
+    # speed where the SI loss uses up the margin (pore MW - dMW_ob, FG).
+    slope = si_loss(1.0) - si_loss(0.0)  # psi per ft/min of effective velocity
+    swab = (G * DMW * TD - si_loss(0.0)) / (slope * (kc + closed))
+    surge = (G * (FG - MW) * TD - si_loss(0.0)) / (slope * (kc + closed))
+    assert case["ss_swab_limit_ft_min"] == pytest.approx(swab, rel=1e-4)
+    assert case["ss_surge_limit_ft_min"] == pytest.approx(surge, rel=1e-5)
+    assert round(case["ss_swab_limit_ft_min"], 3) == 171.157
+    assert round(case["ss_surge_limit_ft_min"], 3) == 3091.525
+    assert case["ss_governing_limit_ft_min"] == case["ss_swab_limit_ft_min"]
+    # H11: Joukowsky rho a dv for stopping the closed string from 90 ft/min,
+    # a = 4400 ft/s (assumed), over the TD column. Exact SI factors: 1 lb =
+    # 0.45359237 kg, 1 US gal = 3.785411784 L, 1 ft = 0.3048 m, 1 in = 0.0254 m,
+    # g = 9.80665 m/s^2 (NIST SP 811 (2008), App. B.8).
+    psi = 0.45359237 * 9.80665 / 0.0254**2
+    rho = MW * 0.45359237 / 3.785411784e-3
+    dv = 90.0 * (0.45 + 25 / 47.25) * 0.3048 / 60
+    stop = rho * 4400 * 0.3048 * dv / psi
+    assert case["ss_transient_stop_psi"] == pytest.approx(stop, rel=1e-9)
+    assert round(case["ss_transient_stop_psi"], 3) == 146.071
+    # Field-unit cross-check with the rounded 0.052 psi/ft/ppg and g = 32.174 ft/s^2.
+    assert case["ss_transient_stop_psi"] == pytest.approx(
+        G * MW * 4400 * 88.1190476 / 60 / 32.174, rel=2e-3)  # 0.052 is 0.10 % high
+    # A 20 s ramp exceeds 2 L / a = 9.0909 s: attenuation (40000 / 4400) / 20.
+    assert case["ss_transient_ramp_psi"] == pytest.approx(stop * 40000 / 4400 / 20, rel=1e-9)
+    # A reversal from +90 to -90 ft/min doubles the velocity change.
+    assert case["ss_transient_reversal_psi"] == pytest.approx(2 * stop, rel=1e-9)
+    # F7 (fixed, revision G): a boolean trip speed is refused.
+    assert case["f7_transient_bool_refusal"].startswith("TypeError: initial_trip_speed_ft_min")
+
+
+def assert_rig_values(case):
+    # H9: triplex output and bottoms-up for the H8 annulus, independent of the
+    # module's scale factors: 231 in^3/US gal and 42 US gal/bbl (NIST SP 811
+    # (2008), App. B.8) and 12 in/ft.
+    liner, stroke, eff, spm = 6.5, 12.0, 0.95, 100.0
+    per_stroke = 3 * math.pi / 4 * liner**2 * stroke * eff / (231 * 42)
+    assert case["rig_volume_per_stroke_bbl"] == pytest.approx(per_stroke, **EXACT)
+    assert case["rig_flow_gpm"] == pytest.approx(per_stroke * spm * 42, **EXACT)
+    assert round(case["rig_volume_per_stroke_bbl"], 6) == 0.116972
+    assert round(case["rig_flow_gpm"], 3) == 491.282
+    annular = math.pi / 4 * (DH**2 - DP**2) * 12 / (231 * 42) * TD
+    assert case["rig_annular_volume_bbl"] == pytest.approx(annular, **EXACT)
+    assert round(case["rig_annular_volume_bbl"], 3) == 917.998
+    assert case["rig_bottoms_up_strokes"] == pytest.approx(annular / per_stroke, **EXACT)
+    assert case["rig_bottoms_up_min"] == pytest.approx(annular / per_stroke / spm, **EXACT)
+    assert round(case["rig_bottoms_up_min"], 3) == 78.480
 
 
 def assert_hydraulics_values(case):
@@ -140,7 +218,7 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics"])
+@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics", "rig", "swab", "transient"])
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error):
     module = builder()
     original = module.calculate
@@ -152,6 +230,15 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error)
         elif error == "hydraulics":
             # The former 239400 constant (#5434) gives a 16 % lower loss.
             data["hyd_annular_loss_psi"] *= 0.84
+        elif error == "swab":
+            # Clinging constant dropped: displacement only.
+            data["ss_effective_velocity_ft_min"] = 90.0 * 25 / 47.25
+        elif error == "transient":
+            # Displacement only: the clinging constant dropped from dv.
+            data["ss_transient_stop_psi"] *= (25 / 47.25) / (0.45 + 25 / 47.25)
+        elif error == "rig":
+            # A duplex-style double count of the swept volume.
+            data["rig_volume_per_stroke_bbl"] *= 2
         else:
             data.update(kick_tight_passes=True, kick_tight_status="meets minimum volume")
         return data
@@ -184,6 +271,11 @@ def test_rendered_hand_steps_match_independent_values():
         "= 8 800 ft", "= 3 000 ft", "= 228.800 psi",
         "= 14.960 bbl", "−0.040 bbl", "no tolerance",
         "= 207.492 ft/min", "= 541.775 psi", "= 14.521 ppg",
+        "= 0.116972 bbl", "= 491.282 gal/min", "= 917.998 bbl", "= 7 848 strokes",
+        "= 78.480 min",
+        "= 88.119 ft/min", "= 476.648 psi", "= 13.542 ppg", "is 457.654 psi",
+        "= 171.157 ft/min", "gives 3 091.525 ft/min",
+        "= 146.071 psi", "= 66.396 psi", "= 292.141 psi",
     ):
         assert text in section, text
 
