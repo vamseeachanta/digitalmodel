@@ -1,7 +1,7 @@
 """S-lay pipelay installation integrity calculations.
 
 Generic, method-based screening checks for conventional S-lay pipeline
-installation: concrete-coating crushing (Verley & Ness limiting strain),
+installation: concrete-coating crushing (assumed strain multiplier),
 minimum stable route/lay radius, allowable weld-repair length, and S-lay
 submerged weight / lay tension.
 
