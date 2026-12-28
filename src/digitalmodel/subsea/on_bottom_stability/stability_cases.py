@@ -16,7 +16,8 @@ B36.10M NPS and schedule catalogue of ``materials.line_pipe``, each with its
 source, which the case geometry carries as ``pipe_source``.
 ``expand_cases`` turns pipe sections and parameter
 ranges into solver-neutral case specs (geometry, material, environment,
-soil, load case, criteria). ``evaluate_case`` checks one spec with the
+soil, load case, criteria). ``to_modular_spec`` writes one case as a modular-generator spec (a pipe
+resting on a flat seabed, with the case soil friction). ``evaluate_case`` checks one spec with the
 existing engine: submerged weight by
 :func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.submerged_weight_per_meter`
 and the absolute-stability weight margin, Sec. 3.6.2 Eqs. (3.38)-(3.39), by
@@ -44,8 +45,8 @@ Not established in this slice (see #7297): peak loads from Tables 3-9 and
 3-10 inside each case spec, since U*, V* and T* at the pipe are not derived
 (so peak loads are caller inputs and every case is ``incomplete``); the
 friction coefficient of a pipe that is not concrete-coated; passive
-resistance; qualified coating properties; a solver writer;
-the near-bed current and the seabed wave velocity of each hydrodynamic set.
+resistance; qualified coating properties; a solver run of the written spec
+(no licence) and writers for other solvers; the near-bed current and the seabed wave velocity of each hydrodynamic set.
 """
 
 from __future__ import annotations
@@ -69,6 +70,8 @@ from digitalmodel.data_systems.engineering_databases import (
 from digitalmodel.data_systems.regional_metocean import expand_metocean_cases
 from digitalmodel.lookup.submerged_weight import equivalent_coating_density
 from digitalmodel.materials.line_pipe import od_for_nps, wt_for_schedule
+
+from digitalmodel.subsea.pipeline.free_span.wave_velocity import jonswap_gamma
 
 from .dnv_rp_f109 import absolute_stability_margin, submerged_weight_per_meter
 
@@ -639,4 +642,159 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "is_stable": None if assumed and stable else stable,
         "gaps": gaps,
         "method": case["method"],
+    }
+
+
+# Bridge inputs of ``to_modular_spec``: none is defaulted.
+BRIDGE_KEYS = ("steel_youngs_modulus_pa", "torsional_stiffness_kn_m2", "poisson_ratio",
+               "drag_coefficient", "added_mass_coefficient", "line_length_m",
+               "segment_length_m", "seabed_normal_stiffness_kn_m_m2",
+               "seabed_shear_stiffness_kn_m_m2", "seabed_axial_friction")
+# F109 Sec. 1.5 gravity, used by submerged_weight_per_meter.
+_F109_GRAVITY_M_S2 = 9.81
+
+MODULAR_BRIDGE_GAPS = (
+    "static equilibrium and the dynamic run are not performed (no OrcaFlex licence); "
+    "the spec is checked by the schema and written to include files only",
+    "the line mass is the physical mass of steel, coating and contents (no bore); the "
+    "solver applies its own gravity, so its submerged weight differs from the case "
+    "value (F109 Sec. 1.5, g = 9.81 m/s2) by the gravity ratio",
+    "bending and axial stiffness are the steel pipe's (concrete stiffening is "
+    f"{NOT_ESTABLISHED})",
+    f"{NOT_ESTABLISHED}: near-bed current; zero current is written, since the regional "
+    "tables give surface current only and no profile to the seabed",
+    "the seabed wave velocity in the model is the solver's wave kinematics, not checked "
+    "against F109 Sec. 3.4.3",
+    f"{NOT_ESTABLISHED}: passive soil resistance and pipe embedment; the seabed is flat "
+    "and linear with Coulomb friction",
+    "the pipe ends are pinned anchors on the seabed; end effects over the line length "
+    "are not removed",
+    "Datum is a placeholder vessel that the riser schema requires; no line connects to it",
+)
+
+
+def _bridge(bridge: Any) -> dict[str, float]:
+    if not isinstance(bridge, dict):
+        raise ValueError("bridge must be a mapping")
+    missing = [k for k in BRIDGE_KEYS if k not in bridge]
+    extra = sorted(set(bridge) - set(BRIDGE_KEYS))
+    if missing or extra:
+        raise ValueError(f"bridge: missing {missing}, unknown {extra}; no value is defaulted")
+    for key in BRIDGE_KEYS:
+        value = bridge[key]
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{key} must be a finite non-negative number")
+    for key in ("steel_youngs_modulus_pa", "line_length_m", "segment_length_m"):
+        if bridge[key] <= 0:
+            raise ValueError(f"{key} must be positive")
+    if bridge["poisson_ratio"] > 0.5:
+        raise ValueError("poisson_ratio must not exceed 0.5")
+    return {k: float(bridge[k]) for k in BRIDGE_KEYS}
+
+
+def _numeric(component: Any) -> float | None:
+    value = component.get("value") if isinstance(component, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str, Any]:
+    """Write one on-bottom stability case as a modular-generator spec dict.
+
+    The pipe is a line along global x, ``line_length_m`` long, between two
+    pinned anchors with the centreline at ``D/2`` above a flat seabed (``D``
+    the coated outer diameter), so the pipe rests on the seabed. The line
+    type carries the coated diameter, the steel ``EI`` and ``EA`` and the
+    mass of steel, coating and contents with no bore, so its submerged
+    weight at ``g = 9.81 m/s2`` equals the case's
+    (:func:`evaluate_case`). The seabed lateral friction is the case soil
+    friction coefficient. A case with a hydrodynamic set whose Hs and Tp are
+    numbers gets a JONSWAP train travelling cross-flow (towards +y, 90 deg),
+    with gamma from
+    :func:`~digitalmodel.subsea.pipeline.free_span.wave_velocity.jonswap_gamma`;
+    a set without them, or no set, writes no waves. Current is zero (the
+    near-bed current is not established). See ``MODULAR_BRIDGE_GAPS``.
+
+    Args:
+        case: A case from :func:`expand_cases` with a water depth.
+        bridge: Every key of ``BRIDGE_KEYS`` (steel Young's modulus Pa,
+            torsional stiffness kN.m2, Poisson ratio, drag and added-mass
+            coefficients, line and segment lengths m, seabed stiffness
+            kN/m/m2, axial friction). No value is defaulted.
+    """
+    b = _bridge(bridge)
+    g, env, soil = case["geometry"], case["environment"], case["soil"]
+    depth = env["water_depth_m"]
+    if depth is None:
+        raise ValueError(f"{case['case_id']}: water_depth_m is required for the spec")
+    weight = evaluate_case(case)["submerged_weight_n_per_m"]
+    od, wt, d_out = g["od_m"], g["wt_m"], g["coated_od_m"]
+    d_in = od - 2 * wt
+    e = b["steel_youngs_modulus_pa"]
+    ea = e * math.pi / 4 * (od**2 - d_in**2)
+    ei = e * math.pi / 64 * (od**4 - d_in**4)
+    rho_w = env["water_density_kgm3"]
+    mass = weight / _F109_GRAVITY_M_S2 + rho_w * math.pi / 4 * d_out**2
+    length = b["line_length_m"]
+    line_type = f"pipe_{g['pipe']}"
+    environment: dict[str, Any] = {
+        "water": {"depth": depth, "density": rho_w / 1000.0},
+        "seabed": {"stiffness": {"normal": b["seabed_normal_stiffness_kn_m_m2"],
+                                 "shear": b["seabed_shear_stiffness_kn_m_m2"]}},
+        "current": {"speed": 0, "direction": 90.0},
+        "wind": {"speed": 0, "direction": 0},
+    }
+    hset = env.get("hydrodynamic_set")
+    hs = tp = None
+    if hset is not None:
+        hs, tp = _numeric(hset.get("hs_m")), _numeric(hset.get("tp_s"))
+    if hs is not None and tp is not None:
+        gamma = jonswap_gamma(hs, tp)
+        environment["waves"] = {"type": "jonswap", "height": hs, "tp": tp, "direction": 90.0}
+        # Through the raw wave-train layer, so that gamma = 1.0 is kept.
+        environment["raw_properties"] = {"WaveTrains": [{
+            "Name": "Wave 1", "WaveJONSWAPParameters": "Partially specified",
+            "WaveTp": tp, "WaveGamma": gamma}]}
+
+    def end(x: float, azimuth: float) -> dict[str, Any]:
+        return {"type": "anchor", "position": [x, 0.0, d_out / 2], "declination": 90.0,
+                "azimuth": azimuth, "bending_stiffness": 0}
+
+    return {
+        "metadata": {"name": case["case_id"],
+                     "description": f"On-bottom stability, {STANDARD} screening case",
+                     "structure": "riser", "operation": "in-place",
+                     "project": "On-bottom stability cases (#7297)", "version": "1.0"},
+        "environment": environment,
+        "riser": {
+            "vessel": {"name": "Datum", "type_name": "Vessel Type1",
+                       "position": [0.0, 0.0, 0.0], "orientation": [0, 0, 0]},
+            "line_types": [{
+                "name": line_type,
+                "description": f"{g['pipe']}: steel EI and EA, coated outer diameter",
+                "outer_diameter": d_out, "inner_diameter": 0,
+                "mass_per_length": mass / 1000.0,
+                "bending_stiffness": ei / 1000.0,
+                "axial_stiffness": ea / 1000.0,
+                "torsional_stiffness": b["torsional_stiffness_kn_m2"],
+                "poisson_ratio": b["poisson_ratio"],
+                "drag_coefficient": b["drag_coefficient"],
+                "added_mass_coefficient": b["added_mass_coefficient"],
+                "seabed_lateral_friction": float(soil["friction_coefficient"]),
+                "seabed_axial_friction": b["seabed_axial_friction"],
+            }],
+            "lines": [{
+                "name": "Pipe",
+                "configuration": "catenary",
+                "end_a": end(0.0, 0.0),
+                "end_b": end(length, 180.0),
+                "sections": [{"line_type": line_type, "length": length,
+                              "segment_length": min(b["segment_length_m"], length)}],
+                "contents": {"density": 0.0},
+                "statics_method": "Catenary",
+                "statics_step2": "Full statics",
+            }],
+        },
     }
