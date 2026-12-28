@@ -351,6 +351,34 @@ def test_transient_withholds_pass_inside_remaining_grid_change():
         _closing_peak(2, rating=11.412145e6)
 
 
+@pytest.mark.parametrize("rating,contained", [(7e6, False), (7.03e6, True)])
+def test_reflected_inflow_slope_change_between_samples(rating, contained):
+    """The synthetic lossless well changes productivity between closure knots."""
+    from digitalmodel.subsea.capping_stack.containment_flow import transient_shut_in
+
+    area = math.pi * 0.1**2 / 4
+    result = transient_shut_in(
+        time_s=[0, 0.1, 0.4, 0.5], openings=[1, 0.6, 0.12, 0],
+        cells=np.int32(32), duration=0.5, acoustic_speed=1000,
+        reverse_productivity=9 * area / 1e6, rated_working_pressure=rating,
+        reservoir_pressure=5704330, outlet_pressure=1e6, vertical_depth=200,
+        bore_length=200, bore_diameter=0.1, column_density=1000, gravity=9.80665,
+        friction_factor=0,
+        inflow=lambda p: area * max(0, min(9 * (5704330 - p), 9264330 - p)) / 1e6,
+        choke_capacity=lambda p: 5 * area * max(0, min(1, (p - 1e6) / 1e6)),
+    )
+    # Ghidaoui et al. (2005), eqs. 63–72, with zero loss. In MPa, the
+    # branches meet at (9*5.70433 - 9.26433)/8 = 5.25933, Zq = 4.005.
+    # Opening 4.005/5 occurs at 0.04975 s. One round trip later the
+    # opening is 1.2*(0.5 - 0.44975) = 0.0603 and p = 7.303 - 5*0.0603.
+    # Just before the turn p rises at 6 MPa/s. At the preceding 512-cell
+    # sample (0.449609375 s) it already exceeds the lower rating.
+    assert result.peak_containment.is_contained is contained
+    assert result.peak_time_s == pytest.approx(0.449609375)
+    expected = 7_001_500 - 6e6 * (0.44975 - 0.449609375)
+    assert result.peak_pressure_pa == pytest.approx(expected, rel=1e-12)
+
+
 def test_transient_accepts_paired_numpy_histories():
     result = _linear_well(1000, 37.80665e6, 18e6, 1, time_s=np.array([0, 2.25]),
                           openings=np.array([1, 0], dtype=np.int32), cells=2, duration=3)

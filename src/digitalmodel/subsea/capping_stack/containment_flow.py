@@ -337,9 +337,12 @@ def transient_shut_in(
         reverse_productivity: Nonnegative injection PI [m3/(s*Pa)] above reservoir
             pressure; zero models a nonreturn formation boundary.
         rated_working_pressure: Positive stack working pressure [Pa].
-        **well_inputs: solve_operating_point inputs, excluding opening. Require
-            positive length and initial flow, and continuous monotone callbacks
-            returning finite nonnegative real rates.
+        **well_inputs: Finite real solve_operating_point inputs, excluding
+            opening. Reservoir pressure, density, gravity, length, diameter,
+            static pressure and initial flow must be positive. Depth, friction
+            and outlet pressure must be nonnegative. Require continuous
+            nonincreasing inflow (zero at reservoir) and nondecreasing choke
+            capacity, both returning finite nonnegative real rates.
 
     Returns:
         Native wellhead pressure/rate history on the finest grid used, and
@@ -354,8 +357,9 @@ def transient_shut_in(
 
     Notes:
         Pressure potential removes constant-density vertical head. The
-        characteristic invariants are p +/- Z*q with Z=rho*a/area; explicit
-        Darcy losses are applied along each interval. The formation boundary
+        characteristic equations use p +/- Z*q with Z=rho*a/area and explicit
+        Darcy losses (Ghidaoui et al., A Review of Water Hammer Theory and
+        Practice, 2005, section 11.1, equations 63–72). The formation boundary
         intersects the incoming characteristic with the supplied production IPR
         or explicit reverse PI. The choke boundary intersects the outgoing
         characteristic with the supplied pressure-dependent capacity. Opening
@@ -364,9 +368,10 @@ def transient_shut_in(
         then double cells to at least PEAK_MIN_CELLS (32, so 64 steps per 2L/a
         round trip). Two successive halvings must resolve both wellhead
         characteristics and the peak within 0.1 % of the finer peak. A pass
-        also requires the latest change to fit inside the rating margin.
-        Withhold unresolved results after four halvings. This numerical
-        screen provides no error bound. Cavitation is not modeled.
+        requires room for both the grid change and the wave variation that
+        can return between samples. The latter follows lossless characteristic
+        transport and is only a screening estimate with Darcy losses. Withhold
+        unresolved results after four halvings. Cavitation is not modeled.
     """
     _validate_stages(time_s, openings, [0.0]*len(time_s))
     acoustic_speed = validate.positive("acoustic_speed", acoustic_speed)
@@ -415,16 +420,32 @@ def transient_shut_in(
         # Equal maxima can hide a steep reflection between samples. Compare
         # both waves throughout the ramps and their returns, including new
         # midpoints: max(|dp + Z*dq|, |dp - Z*dq|) = |dp| + Z*|dq|.
-        dp = finer.wellhead_pressure_pa - np.interp(
-            finer.time_s, previous.time_s, previous.wellhead_pressure_pa)
-        dq = finer.flow_rate_m3_s - np.interp(
-            finer.time_s, previous.time_s, previous.flow_rate_m3_s)
+        pressure = np.asarray(finer.wellhead_pressure_pa)
+        flow = np.asarray(finer.flow_rate_m3_s)
+        dp = pressure - np.interp(finer.time_s, previous.time_s, previous.wellhead_pressure_pa)
+        dq = flow - np.interp(finer.time_s, previous.time_s, previous.flow_rate_m3_s)
         change = max(np.max(np.abs(dp) + impedance * np.abs(dq)),
                      abs(finer.peak_pressure_pa - previous.peak_pressure_pa))
         agreed = agreed + 1 if change <= PEAK_GRID_TOLERANCE * finer.peak_pressure_pa else 0
         previous = finer
-        margin = rated_working_pressure - finer.peak_pressure_pa
-        if agreed >= 2 and (not finer.peak_containment.is_contained or change <= margin):
+        if agreed < 2:
+            continue
+        if not finer.peak_containment.is_contained:
+            return finer
+
+        # A monotone formation can reverse the slope of the returning wave
+        # without amplifying its excursion. At fixed opening the choke is
+        # also nonexpansive. Closing raises both p and the reflected p-Zq.
+        # Thus within a step p can exceed its right endpoint by the incoming
+        # excursion, and p-Zq can differ from either endpoint by that much
+        # plus its endpoint swing. Carry this forward one round trip at a time.
+        reflected = pressure - impedance * flow
+        excursion = np.zeros_like(pressure)
+        round_trip_steps = 2 * cells
+        for i in range(round_trip_steps + 1, len(pressure)):
+            j = i - round_trip_steps
+            excursion[i] = excursion[j] + abs(reflected[j] - reflected[j - 1])
+        if change <= rated_working_pressure - np.max(pressure + excursion):
             return finer
     raise ValueError(
         "peak wellhead pressure is not grid-resolved after "
