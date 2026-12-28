@@ -24,7 +24,7 @@ composed gauges into ONE conservative, fail-closed verdict per timestep:
     boolean or non-finite Hs passed to ``_roll_verdict`` gives NO_GO. Through
     ``run_twin_loop`` no verdict is returned for a bad Hs. An absent ``wave_hs_m`` raises
     ``KeyError``, and a null, boolean or string raises ``TypeError``. A NaN or infinite
-    value raises ``ValueError`` in ``EnvironmentalConditions`` before the guard is reached;
+    value raises ``ValueError`` before the guard is reached;
   * drift-off is gated on the lead-time MAGNITUDE (a negative EDS window is NO_GO), not
     the categorical status alone;
   * ``lead_time_s`` is the drift-off physics projection only (``lead_time_margin_s``) —
@@ -356,21 +356,41 @@ def run_twin_loop(
     allow-listed track point plus ``go_no_go`` (the DISPLAY_LABEL string) + ``lead_time_s``
     (drift-off physics lead time, rounded). No physics is re-derived downstream — a page
     just plays these back.
+
+    Heights, speeds, offset, tension, thrust and the ceiling are nonnegative
+    finite reals, period is positive, and heading and angles are finite degrees.
+    Thruster counts are nonnegative. A missing offset skips its pair.
+    A null angle means no reading. An invalid reading makes only that
+    snapshot NO-GO.
     """
     ctx = _load_context(atlas_root)
-    pairs = [(snap, met) for rec, met in zip(telemetry_records, metocean_records, strict=True)
-             for snap in parse_snapshots([rec])]
-    if not pairs:
-        return []
-    t0 = pairs[0][0].timestamp
+    angle_keys = ("flexjoint_angle_upper_deg", "flexjoint_angle_lower_deg")
     out = []
-    for snap, met in pairs:
-        hs = _v.real("wave_hs_m", met["wave_hs_m"])
-        cur = float(met["current_speed_mps"])
+    for rec, met in zip(telemetry_records, metocean_records, strict=True):
+        if rec.get("vessel_offset_m") is None:
+            continue
+        # Check raw telemetry before the parser converts values to float or int.
+        for key in ("vessel_offset_m", "top_tension_kn", "total_available_thrust_kn",
+                    "total_commanded_thrust_kn", "thrusters_online"):
+            if rec.get(key) is not None:
+                _v.non_negative(key, rec[key])
+        if rec.get("vessel_heading_deg") is not None:
+            _v.finite("vessel_heading_deg", rec["vessel_heading_deg"])
+        try:
+            angles = [abs(_v.finite(key, rec[key])) for key in angle_keys if rec.get(key) is not None]
+        except (TypeError, ValueError):
+            # Never display a partial maximum or pass a damaged value to the parser.
+            rec = {**rec, **dict.fromkeys(angle_keys)}
+            angles = None
+        (snap,) = parse_snapshots([rec])
+        if not out:
+            t0 = snap.timestamp
+        hs = _v.non_negative("wave_hs_m", met["wave_hs_m"])
+        cur = _v.non_negative("current_speed_mps", met["current_speed_mps"])
         condition = EnvironmentalConditions(
-            wave_hs=hs, wave_tp=float(met["wave_tp_s"]), wave_direction=180.0,
+            wave_hs=hs, wave_tp=_v.positive("wave_tp_s", met["wave_tp_s"]), wave_direction=180.0,
             current_speed=cur, current_direction=180.0,
-            wind_speed=float(met.get("wind_speed_mps", 8.0)), wind_direction=180.0,
+            wind_speed=_v.non_negative("wind_speed_mps", met.get("wind_speed_mps", 8.0)), wind_direction=180.0,
         )
         point = evaluate_point(
             snap, token=ctx.token, section=ctx.section, conductor=ctx.conductor,
@@ -379,11 +399,10 @@ def run_twin_loop(
             drift_cfg=ctx.drift_cfg, atlas_root=ctx.root, t0=t0,
             bottom_tension_n=ctx.bottom_tension_n,
         )
-        if snap.measured is not None:
-            angles = (snap.measured.flexjoint_angle_upper_deg, snap.measured.flexjoint_angle_lower_deg)
-            point["measured_angle_uc"] = max(
-                (abs(_v.finite("measured angle", a)) for a in angles if a is not None),
-                default=0.0) / ctx.criteria.flexjoint_angle_max_deg
+        if angles is None:
+            point["measured_angle_uc"] = None
+        elif angles:
+            point["measured_angle_uc"] = max(angles) / ctx.criteria.flexjoint_angle_max_deg
         state, lead = _roll_verdict(point, wave_hs_m=hs, hs_ceiling_m=hs_ceiling_m)
         out.append({**point, "go_no_go": DISPLAY_LABEL[state], "lead_time_s": _num(lead)})
     return out

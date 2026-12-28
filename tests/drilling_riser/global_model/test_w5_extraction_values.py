@@ -306,3 +306,32 @@ def test_recoil_missing_elevation(spec):
                   FakeObject("TensionRing", history={"Z": [6, 9, 5, 6]}), times=T)
     with pytest.raises(ValueError):
         w5.recoil_summary(m, _recoil_spec(spec), OFX)
+
+
+@pytest.mark.parametrize("analysis,key", [("statics", "vm"), ("dynamics", "vm_max")])
+@pytest.mark.parametrize("damage", ["absent", "empty", "nan", "no samples"])
+def test_stress_grid_cannot_be_replaced_by_midpoints(spec, analysis, key, damage):
+    from digitalmodel.drilling_riser.postprocess.evaluate import evaluate_case
+
+    row = {"id": "CR-07", "check_key": "von_mises", "limit": {"value": 371.85}, "unit": "MPa"}
+    w = w5.extract(_drilling_model(), spec, analysis, OFX)
+    graph = w["range_graphs"]["Riser"]
+    graph[key] = [100000, 200000, 400000]
+    cases = {None: {"channels": {"w5": w}}}
+    full = evaluate_case(cases, row, {})
+    assert full.status == "FAIL" and full.u == pytest.approx(400 / 371.85)
+    assert not w5.missing_channels(w, foundation=False)
+
+    if damage == "no samples":
+        graph.pop("arc1_m")
+    if damage == "nan":
+        graph["arc_m"] = [0, float("nan"), 20]
+    else:
+        graph[key] = [] if damage == "no samples" else graph[key][:-1]
+        if damage == "absent":
+            graph.pop("arc_m")
+        else:
+            graph["arc_m"] = []
+    result = evaluate_case(cases, row, {})
+    assert f"range_graphs.Riser.{key}" in w5.missing_channels(w, foundation=False)
+    assert result.status == "NOT_EVALUATED"

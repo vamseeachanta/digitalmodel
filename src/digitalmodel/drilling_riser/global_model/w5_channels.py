@@ -206,23 +206,25 @@ def _missing_hang_off(doc: dict) -> list[str]:
 
 
 def missing_channels(doc: dict, *, foundation: bool) -> list[str]:
-    """Required W5 keys absent from an extraction document (empty list = complete)."""
+    """Check a W5 extraction, including the conductor when foundation is true.
+
+    Each stress profile needs one finite real sample per finite arc station.
+    Use the same grid and sample checks as the criteria evaluator.
+    """
+    from ..postprocess.channels import MissingChannel, range_series
+
     if doc.get("riser_kind") == "open_water":
         miss = _missing_open_water(doc, foundation=foundation)
     elif doc.get("riser_kind") == "hang_off":
         miss = _missing_hang_off(doc)
     else:
         miss = _missing_drilling(doc, foundation=foundation)
-    key = "vm_max" if doc.get("analysis") == "dynamics" else "vm"
-    for line, graph in doc.get("range_graphs", {}).items():
+    for line in doc.get("range_graphs", {}):
         if line in ("Riser", "InnerBarrel", "Upper"):
             try:
-                samples = _samples(key, graph.get(key, []))
-                axis = (graph.get((graph.get("axis_of") or {}).get(key, "arc1_m"))
-                        or graph.get("arc1_m") or [])
-                if len(axis) != len(samples):
-                    raise ValueError(f"{key} has {len(samples)} samples on {len(axis)} stations")
-            except (TypeError, ValueError):
+                range_series(doc, line, "vm", "max")
+            except MissingChannel:
+                key = "vm_max" if doc.get("analysis") == "dynamics" else "vm"
                 miss.append(f"range_graphs.{line}.{key}")
     return miss
 

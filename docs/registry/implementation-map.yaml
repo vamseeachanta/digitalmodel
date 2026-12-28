@@ -3161,7 +3161,7 @@ families:
     signals: *ac227a1b9d3
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 8a2816db2645ade812972a7803c3735fde58dcc51f42cb9d5379f639c5e160d4
+    file_sha256: 5a6dca9e7e4cc0abb1c76087a13cb75d97423166763de81935177775eac4901b
     body_sha256: 57f056a7689b76b4936353e588d3b13f916c2cdb90e9dd35a69470e8f9df695b
   - path: *afcc3e87d37
     symbol: missing_channels
@@ -3171,29 +3171,29 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 8a2816db2645ade812972a7803c3735fde58dcc51f42cb9d5379f639c5e160d4
+    file_sha256: 5a6dca9e7e4cc0abb1c76087a13cb75d97423166763de81935177775eac4901b
     delegates_to:
     - {path: *afcc3e87d37, symbol: _missing_open_water}
-    body_sha256: 4def33c74fa27f6342c3919ab84cbdee327c7425e427eae809649df4832d1339
+    body_sha256: 9fa71bb5b0c4658ab2338ecb17cdb13eefd771f7d0b8fc06dd3e13473eaba7d7
   - path: *afcc3e87d37
     symbol: extract
-    line: 365
+    line: 367
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 8a2816db2645ade812972a7803c3735fde58dcc51f42cb9d5379f639c5e160d4
+    file_sha256: 5a6dca9e7e4cc0abb1c76087a13cb75d97423166763de81935177775eac4901b
     body_sha256: 63b22179f04e01b06a690b23a078095f4f79d1d4dd59bde88d33553325689531
   - path: *afcc3e87d37
     symbol: extract_open_water
-    line: 460
+    line: 462
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: 8a2816db2645ade812972a7803c3735fde58dcc51f42cb9d5379f639c5e160d4
+    file_sha256: 5a6dca9e7e4cc0abb1c76087a13cb75d97423166763de81935177775eac4901b
     body_sha256: 340e8c86bf8b5a804374d6d7f0afac0b0b0c26461adfb8ac777b18d9bfaa82bc
   - path: &a24aaed6e8a src/digitalmodel/drilling_riser/postprocess/checks.py
     symbol: t_min
