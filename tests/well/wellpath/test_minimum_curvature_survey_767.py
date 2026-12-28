@@ -142,3 +142,13 @@ def test_antiparallel_stations_are_refused_despite_rounding(first, second):
     stations = [_station(0.0, *first), _station(100.0, *second)]
     with pytest.raises(ValueError, match="180 degrees"):
         minimum_curvature_survey(stations)
+
+
+def test_near_antiparallel_accepted_pair_follows_the_semicircle():
+    # 90 deg inclination, azimuth 0 to 179.9999999 deg over 100 m: a horizontal
+    # half circle of radius 100 / pi, so east -> 2 R and TVD stays 0 (cos 90 deg
+    # rounds to 6e-17, which the ratio factor of about 7e8 lifts to about 5e-6 m).
+    stations = [_station(0.0, 90.0, 0.0), _station(100.0, 90.0, 179.9999999)]
+    last = minimum_curvature_survey(stations)["stations"][-1]
+    assert last["east"] == pytest.approx(200.0 / math.pi, rel=1e-6)
+    assert last["tvd"] == pytest.approx(0.0, abs=1e-5)

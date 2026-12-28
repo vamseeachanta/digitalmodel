@@ -210,7 +210,17 @@ def _dogleg_angle(
         math.sin(inc_1) * math.sin(inc_2) * math.cos(azi_2 - azi_1)
         + math.cos(inc_1) * math.cos(inc_2)
     )
-    return math.acos(max(-1.0, min(1.0, cosine)))
+    if cosine > -0.5:
+        return math.acos(max(-1.0, min(1.0, cosine)))
+    # Beyond 120 degrees acos of the rounded cosine loses the gap to pi, which
+    # the ratio factor magnifies; D = 2 atan2(|t2 - t1|, |t2 + t1|) keeps it.
+    t1 = _unit_tangent(inc_1, azi_1)
+    t2 = _unit_tangent(inc_2, azi_2)
+    return 2.0 * math.atan2(math.dist(t1, t2), math.dist(t1, tuple(-c for c in t2)))
+
+
+def _unit_tangent(inc: float, azi: float) -> tuple[float, float, float]:
+    return (math.sin(inc) * math.cos(azi), math.sin(inc) * math.sin(azi), math.cos(inc))
 
 
 def _ratio_factor(dogleg: float) -> float:
