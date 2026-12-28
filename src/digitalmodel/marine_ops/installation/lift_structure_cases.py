@@ -129,6 +129,18 @@ class _SourceLoader(yaml.SafeLoader):
     (or ``float``) refuses it.
     """
 
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict:
+        """Resolve OrcaFlex's bare ~ horizontal factor before it looks like an explicit null."""
+        data = super().construct_mapping(node, deep=deep)
+        field = "HorizontalCurrentFactor"
+        if data.get(field, 1.0) is None:
+            for key, value in reversed(node.value):
+                if key.value == field:
+                    if value.value == "~":
+                        data[field] = 1.0
+                    break
+        return data
+
 
 def _int_or_time_text(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> Any:
     if ":" in node.value:
@@ -340,6 +352,10 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     The lumped buoys connected to the structure, other than the slam buoy,
     are returned in ``child_buoys`` (F07: trapped water, top-cap axial added
     mass), te converted to kg; the key is absent when there are none.
+
+    The source directory must hold an SI example with a flat seabed, one
+    supported wave train and a uniform interpolated current. See
+    ``_uniform_current`` for the accepted current fields and units.
     """
     source_dir = Path(source_dir)
     general = _include(source_dir, "01_general.yml")["General"]
@@ -372,10 +388,6 @@ def extract_row(source_dir: str | Path, buoy_name: str,
                         "LumpedBuoySlamForceDataExit"))
     if len(env["WaveTrains"]) != 1:
         raise ValueError("extract_row reads one wave train only")
-    if env.get("VerticalCurrentVariationMethod") != "Interpolated" or any(
-            float(factor) != 1.0 for _depth, factor, _rot in env["CurrentDepth, CurrentFactor, CurrentRotation"]):
-        raise ValueError("extract_row reads uniform current profiles only")
-    current = _uniform_current(env)
     row = {
         "water_depth_m": _water_depth(env),
         "mass_kg": float(buoy["Mass"]) * 1000.0,
@@ -394,7 +406,7 @@ def extract_row(source_dir: str | Path, buoy_name: str,
         "source_environment": {
             "water_density_kg_m3": float(env["Density"]) * 1000.0,
             "sea_state": _sea_state_or_components(env["WaveTrains"][0]),
-            "current": current,
+            "current": _uniform_current(env),
         },
     }
     if "cylinders" in shape:
@@ -407,28 +419,40 @@ def extract_row(source_dir: str | Path, buoy_name: str,
 
 
 def _uniform_current(env: dict[str, Any]) -> dict[str, Any]:
-    """The uniform current of an example: reference speed and direction times the horizontal factor.
+    """Extract a uniform current using Orcina's variation scheme for interpolated profiles.
 
-    Accepted domain, each checked with ``digitalmodel.common.validate``:
-    ``RefCurrentSpeed`` a finite real at least zero (``non_negative``),
-    ``RefCurrentDirection`` a finite real in degrees (``finite``) and
-    ``HorizontalCurrentFactor`` a finite real of either sign (``finite``), or
-    absent or null for a factor of 1. Exponent text such as ``'-5e-1'`` is read
-    as a number. Booleans, NaN, infinity, complex, masked, date, time and
-    timedelta values (``np.timedelta64`` included) and other text are refused
-    with ``TypeError`` or ``ValueError``. A negative factor reverses the
-    current: the speed is ``|factor| x RefCurrentSpeed`` and the direction
-    turns by 180 deg, reported in [0, 360). A zero factor of either sign gives
-    0 m/s at the reference direction.
+    The environment needs one or more finite (depth in m, factor, rotation
+    in degrees) rows with unit factors and a common rotation. Reference speed
+    in m/s must be nonnegative. Reference direction in degrees and horizontal
+    factor may have either sign. A missing factor or the OrcaFlex YAML default
+    ``~`` means 1. Explicit nulls are invalid. All numbers must be finite reals,
+    including NumPy integers and floats or YAML exponent text such as ``-5e-1``.
+
+    The speed is the finite magnitude of reference speed times horizontal
+    factor. Add the profile rotation to the reference direction. A negative
+    horizontal factor turns the result another 180 degrees. Changed headings
+    wrap into [0, 360). Either sign of zero gives zero speed without reversal.
     """
+    points = env["CurrentDepth, CurrentFactor, CurrentRotation"]
+    if isinstance(points, (list, tuple)):
+        points = [_yaml_numbers(point) for point in points]
+    profile = validate.finite_values("current profile", points)
+    if profile.ndim != 2 or not len(profile) or profile.shape[1] != 3:
+        raise ValueError("each current profile needs one or more depth, factor, rotation rows")
+    rotation = profile[0, 2].item()
+    if (env.get("VerticalCurrentVariationMethod") != "Interpolated"
+            or (profile[:, 1] != 1.0).any() or (profile[:, 2] != rotation).any()):
+        raise ValueError("extract_row reads uniform current profiles only")
+
     speed = validate.non_negative("RefCurrentSpeed", _yaml_number(env["RefCurrentSpeed"]))
     direction = validate.finite("RefCurrentDirection", _yaml_number(env["RefCurrentDirection"]))
-    horizontal = env.get("HorizontalCurrentFactor")
-    factor = 1.0 if horizontal is None else validate.finite(
-        "HorizontalCurrentFactor", _yaml_number(horizontal))
-    if factor < 0.0:
-        direction = (direction + 180.0) % 360.0
-    return {"profile": "uniform", "speed_m_s": abs(factor) * speed, "direction_deg": direction}
+    factor = validate.finite("HorizontalCurrentFactor",
+                             _yaml_number(env.get("HorizontalCurrentFactor", 1.0)))
+    magnitude = validate.finite("scaled current speed", abs(factor * speed))
+    if rotation or factor < 0.0:
+        reversal = 180.0 if factor < 0.0 else 0.0
+        direction = (direction % 360.0 + rotation % 360.0 + reversal) % 360.0
+    return {"profile": "uniform", "speed_m_s": magnitude, "direction_deg": direction}
 
 
 def _child_buoy(buoy: dict[str, Any]) -> dict[str, Any]:
