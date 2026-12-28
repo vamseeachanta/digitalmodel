@@ -25,7 +25,12 @@ import numpy as np
 import pandas as pd
 from pandas.io.common import get_handle
 
-from digitalmodel.common.validate import finite_values, non_negative_values, positive
+from digitalmodel.common.validate import (
+    finite_values,
+    non_negative,
+    non_negative_values,
+    positive,
+)
 
 # Conversion constant — 1 inch = 25.4 mm
 _MM_PER_INCH = 25.4
@@ -174,11 +179,9 @@ class GridParser:
         Accepted domain: a nonempty DataFrame whose columns are integer,
         unsigned, float (NumPy or pandas nullable) or object dtype.  A cell
         is unmeasured when it is None, a float NaN or ``pd.NA``.  Every other
-        cell must be a finite real number or text spelling one, as checked
-        by :func:`digitalmodel.common.validate.finite_values`.  Boolean,
-        complex, datetime, timedelta (including ``NaT``), period, masked and
-        malformed text cells are refused: a float cast would read a
-        timestamp or a duration as nanoseconds of wall.
+        cell must be a finite real number or a complete numeric string
+        without NUL characters. Boolean, complex, datetime, timedelta
+        (including ``NaT``), period and masked cells are refused.
         """
         if not isinstance(df, pd.DataFrame) or df.empty:
             raise ValueError("df must be a nonempty DataFrame")
@@ -197,6 +200,9 @@ class GridParser:
         readings = cells[~missing]
         for i, cell in enumerate(readings):
             if isinstance(cell, str):  # np.str_ subclasses str.
+                # pandas can parse only the prefix before a NUL as a number.
+                if "\x00" in cell:
+                    raise ValueError("Thickness grid readings must not contain NUL characters")
                 try:
                     readings[i] = pd.to_numeric(cell)
                 except (TypeError, ValueError) as exc:
@@ -228,6 +234,7 @@ class GridParser:
 
     @staticmethod
     def _measured(df: pd.DataFrame) -> np.ndarray:
+        """Return the finite, nonnegative readings of a grid accepted by ``_values``."""
         values = GridParser._values(df)
         return non_negative_values("Thickness grid readings", values[~np.isnan(values)])
 
@@ -251,6 +258,9 @@ class GridParser:
 
         Blank lines surrounding the CSV are padding. Interior blank lines
         represent unmeasured stations, as do explicit empty fields anywhere.
+        Retained CSV records must be free of NUL characters. Row counts and
+        positions must be nonnegative integers. Multiple header rows may be
+        given as a nonempty list or tuple of positions.
 
         Args:
             source: File path string or file-like object.
@@ -271,11 +281,20 @@ class GridParser:
                            ("index_col", index_col), ("header", header)):
             if value is None and key in ("index_col", "header"):
                 continue
-            if key == "header" and isinstance(value, (list, tuple)):
-                continue  # Multiple header rows are supported by pandas.
-            if isinstance(value, bool) or not isinstance(value, Integral) or value < 0:
-                raise ValueError(f"{key} must be a nonnegative integer")
+            positions = value if key == "header" and isinstance(value, (list, tuple)) else (value,)
+            if not positions:
+                raise ValueError("header must contain at least one row position")
+            for position in positions:
+                if not isinstance(position, Integral):
+                    raise ValueError(f"{key} must be a nonnegative integer")
+                try:
+                    non_negative(key, position)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
         csv = _grid_csv(source, skip_rows, skip_footer)
+        # The CSV reader can discard a suffix before _values sees the cell.
+        if "\x00" in csv.getvalue():
+            raise ValueError("Thickness grid readings must not contain NUL characters")
         try:
             df = pd.read_csv(csv, header=header, index_col=index_col, skip_blank_lines=False)
         except IndexError as exc:
@@ -302,7 +321,9 @@ class GridParser:
         """Convert a 2-D NumPy array to a wall-thickness DataFrame.
 
         Args:
-            array: 2-D array of thickness values.
+            array: Nonempty 2-D array without masked entries. Measured cells
+                must be finite, nonnegative reals or numeric text as in
+                ``_values``. None, float NaN and ``pd.NA`` are unmeasured.
             data_correction_factor: Passed to :meth:`from_dataframe`.
             input_units: Passed to :meth:`from_dataframe`.
 

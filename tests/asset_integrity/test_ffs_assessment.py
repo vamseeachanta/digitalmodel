@@ -1132,6 +1132,10 @@ class TestInspectionInputBoundaries:
         pd.Series([np.bool_(True), 0.3], dtype=object),
         pd.Series([b"0.3", 0.3], dtype=object),
         pd.Series(["0.3 in", 0.3], dtype=object),
+        # Truncating both readings to 0.5 would give (0.30 + 0.50) / 2 = 0.40, RSF 1.
+        pytest.param(pd.Series(["0.5\x00mm", "0.5\x00mm"]), id="nul-before-units"),
+        pytest.param(pd.Series([0.30, np.str_("0.5\x00invalid")], dtype=object),
+                     id="nul-in-mixed-column"),
         pd.Series(["nan", 0.3], dtype=object),
         pd.Series([np.inf, 0.3]),
     ])
@@ -1151,6 +1155,18 @@ class TestInspectionInputBoundaries:
         for name in ("min_thickness", "max_thickness", "mean_thickness", "unmeasured_count"):
             with pytest.raises(ValueError, match="readings"):
                 getattr(GridParser, name)(df)
+
+    def test_numpy_reading_cannot_end_in_nul(self):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        with pytest.raises(ValueError, match="readings"):
+            GridParser.from_numpy(np.array([[0.30, "0.5\x00"]], dtype=object))
+
+    def test_csv_reading_cannot_hide_units_after_nul(self):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        with pytest.raises(ValueError, match="readings"):
+            GridParser.from_csv(io.StringIO('0.30,"0.5\x00mm"\n' * 2))
 
     # Follow-up to #8704 (after-merge read, point 2): pandas missing cells.
     @pytest.mark.parametrize("grid, expected", [
@@ -1278,6 +1294,8 @@ class TestInspectionInputBoundaries:
     @pytest.mark.parametrize("option", [
         {"index_col": 2}, {"index_col": False}, {"skip_rows": True},
         {"skip_rows": -1}, {"skip_rows": "1"}, {"header": True},
+        {"skip_rows": np.timedelta64(1, "ns")}, {"skip_footer": np.timedelta64(1, "ns")},
+        {"index_col": np.timedelta64(1, "ns")}, {"header": []},
     ])
     def test_invalid_csv_selector(self, option):
         from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
