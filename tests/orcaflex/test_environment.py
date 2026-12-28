@@ -128,6 +128,17 @@ class TestWaveSpectrum:
         S32 = WaveSpectrumParams().spectral_density(np.arange(5, dtype=np.int32))
         assert float(np.sum((S32[1:] + S32[:-1]) / 2)) == pytest.approx(0.5625)
 
+    @pytest.mark.parametrize("shape", [(1, 3), (3, 1)])
+    def test_jonswap_frequency_vector_shape(self, shape):
+        wave = WaveSpectrumParams(hs=3, tp=9)
+        f = np.array([0.08, 0.10, 0.12]).reshape(shape)
+        density = wave.spectral_density(f)
+        assert density.shape == shape
+        a, b, c = density.ravel()
+        # Two trapezoids, each 0.02 Hz wide, must contain (Hs / 4)².
+        assert 0.01 * (a + 2 * b + c) == pytest.approx(0.5625)
+        np.testing.assert_allclose(density.ravel(), wave.spectral_density(f.ravel()))
+
     @pytest.mark.parametrize("n", [512, 511])
     def test_jonswap_fft_ordered_grid_keeps_hs(self, n):
         # fftfreq wraps from +f to -f; a panel across the wrap has negative

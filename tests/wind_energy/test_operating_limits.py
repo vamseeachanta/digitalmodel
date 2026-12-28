@@ -82,8 +82,32 @@ def test_narrow_weibull():
     assert (fit.k, fit.A) == pytest.approx((63.40858, 10.08940))
 
 
+def test_weibull_mle_with_gust():
+    speeds = [9.9, 10.0, 10.1] * 19 + [9.9, 10.0, 12.0]
+    fit = fit_weibull_mle(speeds)
+    # Positive likelihood root by bisection, A = mean(u**k)**(1/k).
+    assert (fit.k, fit.A) == pytest.approx((18.127958475, 10.204983659), rel=1e-9)
+    # Integrating survival against the linear segment slopes gives 18701.17855 MWh.
+    curve = PowerCurve.generic(3000, 100, 90)
+    assert curve.aep_mwh_from_weibull(fit) == pytest.approx(18701.17855, abs=0.001)
+
+
+def test_weibull_mle_wide_record():
+    # Zero is dropped. Log speeds of the four remaining values are symmetric.
+    fit = fit_weibull_mle([0, 0.01, 1, 10, 1000])
+    assert (fit.k, fit.A) == pytest.approx((0.2658888764, 25.0060186361))
+
+
+def test_weibull_mle_extreme_scale():
+    # Synthetic range stress test. With w = 10**(-600*k), solve the
+    # two-value likelihood and evaluate log(A) = log(peak) + log((1+100w)/101)/k.
+    fit = fit_weibull_mle([1e-300] * 100 + [1e300])
+    assert fit.k == pytest.approx(0.002657751852072)
+    assert fit.A == pytest.approx(3.666396487e-248, rel=1e-8, abs=0)
+
+
 def test_narrow_weibull_mle():
-    # Moments start Newton at k 156; unscaled u**k overflowed to NaN.
+    # Unscaled u**k overflowed to NaN on this narrow record.
     fit = fit_weibull_mle([9.9, 10.0, 10.1] * 8)
     assert (fit.k, fit.A) == pytest.approx((139.696795, 10.040284))
     fit = fit_weibull_mle(np.array([9.8, 10.2] * 50, dtype=np.float32).astype(float))

@@ -170,15 +170,14 @@ class WaveSpectrumParams(BaseModel):
         (energy outside the grid is moved into it); the DNV-RP-C205 normaliser
         1 - 0.287 ln(gamma) is not used (PRO-108 audit).
 
-        ``f`` (Hz) is a real array of finite values in any order; a value at
-        or below zero gets density 0. The JONSWAP m0 integrates the bins with
-        f >= 0 sorted ascending, so FFT-ordered grids (``np.fft.fftfreq``)
-        keep Hs. NaN, infinity, booleans, masked entries, time values,
-        complex input and text are refused (``validate.finite_values``): a NaN
-        bin would make m0 NaN and skip the Hs normalisation.
+        ``f`` (Hz) is a finite real array of any shape and order. It defines
+        one grid. The output retains its shape and order, with zero density
+        at and below zero. JONSWAP integrates all nonnegative bins in ascending
+        order, including DC, and rescales only when the sampled area is positive.
+        ``validate.finite_values`` refuses missing or nonfinite entries,
+        booleans, masked entries, time values, complex input and text.
         """
         f = _v.finite_values("f", f)
-        g = 9.80665
         fp = self.fp
         alpha_pm = (5.0 / 16.0) * self.hs**2 * fp**4
 
@@ -193,12 +192,12 @@ class WaveSpectrumParams(BaseModel):
         r = np.exp(-0.5 * ((f - fp) / (sigma * fp)) ** 2)
         jonswap = np.where(f > 0, pm_part * self.gamma**r, 0.0)
 
-        # m0 over the nonnegative bins in ascending order, DC included: an
-        # FFT-ordered grid wraps to negative f, and a panel across that wrap
-        # has negative width. The output keeps the caller's order.
-        keep = np.flatnonzero(f >= 0)
-        keep = keep[np.argsort(f[keep], kind="stable")]
-        m0 = _trapezoid(jonswap[keep], f[keep]) if keep.size > 1 else 0.0
+        # The same mask flattens both arrays. Sort only for integration
+        # to avoid a negative-width panel at the FFT wrap.
+        keep = f >= 0
+        grid = f[keep]
+        order = np.argsort(grid, kind="stable")
+        m0 = _trapezoid(jonswap[keep][order], grid[order])
         if m0 > 0:
             target_m0 = (self.hs / 4.0) ** 2
             jonswap *= target_m0 / m0
