@@ -11,6 +11,15 @@ derives the grounded catenary by hand, checks the solver, stiffness and scalar
 line-strength screen against a synthetic worked example, and lists open findings.
 DNV-OS-E301 conformance is not implemented and remains `NOT_EVALUATED` there.
 
+## DYNMOOR segmented lines
+
+In `build_line_table`, CATNRY limits buoy rise to the available lower line
+and the fairlead elevation. Once both lower segments hang clear of the bed,
+the anchor carries any remaining upward load. The slack row gives the
+minimum pretension. A neutral top segment follows a straight line under
+tension, so its horizontal projection can add span without bed contact.
+The legacy workflow still screens short subdivisions before table dispatch.
+
 ## Overview
 
 Comprehensive mooring system design and analysis for offshore floating structures including CALM/SALM buoys, spread mooring configurations, catenary analysis, and safety factor verification per international standards.

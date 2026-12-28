@@ -606,12 +606,14 @@ def _fulcat(lt: DynmoorLineType) -> LineTable:
 
 
 def _catnry(lt: DynmoorLineType) -> LineTable:
-    """Subroutine CATNRY: three-segment line with buoy and clump weight.
+    """Build the CATNRY table for a segmented line with optional buoy and clump.
 
-    Accepted domain: real finite scalars, with a positive depth and positive
-    weights on the anchor and middle segments; lengths, the top weight, EA,
-    buoyancy and clump weight are nonnegative. Booleans, NaN, None, complex,
-    text and time values are refused.
+    All calculation inputs are finite real scalars. Depth, lower segment
+    weights and active breaking strengths are positive. Lengths, top weight,
+    areas, moduli, friction, buoyancy, clump weight and spring data are
+    nonnegative. Total length exceeds depth. An active spring needs two
+    distinct positive stretches. A neutral top segment is straight under
+    tension. The buoy rise is limited by the lower length and the fairlead.
     """
     n = N_TABLE
     fac = float(n - 1)
@@ -619,28 +621,40 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
     s1 = _v.non_negative("segment1.length_ft", lt.segment1.length_ft)
     s2 = _v.non_negative("segment2.length_ft", lt.segment2.length_ft)
     s3 = _v.non_negative("segment3.length_ft", lt.segment3.length_ft)
+    if s1 + s2 + s3 <= d:
+        raise ValueError("CATNRY line length must exceed the water depth")
+    # Validate before material factors or products can disguise a boolean
+    # or overflow a NumPy integer. Zero stiffness denotes an inextensible leg.
+    stiffness = []
+    for name, segment in (("segment1", lt.segment1), ("segment2", lt.segment2),
+                          ("segment3", lt.segment3)):
+        _v.non_negative(f"{name}.weight_air_lb_ft", segment.weight_air_lb_ft)
+        _v.non_negative(f"{name}.breaking_strength_kips", segment.breaking_strength_kips)
+        area = _v.non_negative(f"{name}.area_in2", segment.area_in2)
+        modulus = _v.non_negative(f"{name}.modulus_ksi", segment.modulus_ksi)
+        stiffness.append(_v.non_negative(f"{name} EA", area * modulus * 1000) or 1.0e20)
+    ea1, ea2, ea3 = stiffness
     w1 = _v.positive("segment1 weight in water", lt.segment1.weight_water_lb_ft)
     w2 = _v.positive("segment2 weight in water", lt.segment2.weight_water_lb_ft)
     w3 = (_v.non_negative("segment3 weight in water", lt.segment3.weight_water_lb_ft)
           if s3 else 1.0)
-    ea1 = _v.non_negative("segment1 EA", lt.segment1.ea_lb)
-    ea2 = _v.non_negative("segment2 EA", lt.segment2.ea_lb)
-    ea3 = _v.non_negative("segment3 EA", lt.segment3.ea_lb)
-    drag1 = lt.friction * w1
-    drag2 = lt.friction * w2
-    if ea1 == 0.0:
-        ea1 = 1.0e20
-    if ea2 == 0.0:
-        ea2 = 1.0e20
-    if ea3 == 0.0:
-        ea3 = 1.0e20
+    friction = _v.non_negative("bottom_friction_percent", lt.bottom_friction_percent) / 100
+    drag1 = friction * w1
+    drag2 = friction * w2
     wb = _v.non_negative("buoy_buoyancy_kips", lt.buoy_buoyancy_kips) * 1000.0
     wc = _v.non_negative("clump_weight_kips", lt.clump_weight_kips) * 870.0
-    brkmp = 1000.0 * lt.brkm_kips
-
-    sk1, sk2, brspr = _spring_constants(lt.spring)
-    has_spring = lt.spring is not None and lt.spring.ep1 != 0.0
-    slsp = lt.spring.length_ft if has_spring else 0.0
+    spring = lt.spring
+    if spring is not None:
+        spring = NonlinearSpring(**{
+            field: _v.non_negative(f"spring.{field}", getattr(spring, field))
+            for field in ("length_ft", "breaking_strength_kips", "ep1", "p1", "ep2", "p2")
+        })
+        if spring.ep1 and spring.ep2 in (0, spring.ep1):
+            raise ValueError("active spring requires two distinct positive stretches")
+    brkmp = 1000.0 * _v.positive("breaking strength", lt.brkm_kips)
+    sk1, sk2, brspr = _spring_constants(spring)
+    has_spring = spring is not None and spring.ep1 != 0.0
+    slsp = spring.length_ft if has_spring else 0.0
 
     slope = 0.0
     xi = 6.0
@@ -659,11 +673,11 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
         b2 = w2 / hi
         b3 = w3 / hi
         # Without a buoy, touchdown may lie above the second joint.
-        suspended = math.sqrt(d * (d + 2 / b3))
+        suspended = math.sqrt(d * (d + 2 / b3)) if b3 else math.inf
         if wb == 0 and suspended <= s3:
             z = s1 + s2 + (s3 - suspended)
             ue, ha[i] = _sub(s1, s2, s3, drag1, drag2, ea1, ea2, ea3, hi, z,
-                             drag3=lt.friction * w3)
+                             drag3=friction * w3)
             zz[i] = z
             t[i] = hi + w3 * d
             u[i] = z + math.asinh(b3 * suspended) / b3 + ue
@@ -671,9 +685,9 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
                 u[i] += _spring_stretch(hi, sk1, sk2, brspr) * slsp / 100.0
             xi = 0.0
             continue
-        z = 0.0
         p1 = p2 = p3 = p4 = p5 = 0.0
         converged = False
+        low_slope, high_slope = 0.0, math.inf
         for _ in range(100):
             p1 = max(slope, xi - b2 * s2)
             p2 = max(slope, xi - b2 * s2 - wc / hi)
@@ -684,11 +698,18 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
             delt2 = 1.0 if p2 > 0.0 else 0.0
             delt3 = 1.0 if p3 > 0.0 else 0.0
             delt4 = 1.0 if p5 > -b3 * s3 / 2.0 else 0.0
-            z = s1 + 1.0 / b2 * (b2 * s2 - xi + p1) + 1.0 / b1 * (p3 - p2)
+            # With no distributed weight the end slopes coincide. Project
+            # the straight segment and differentiate its rise with respect to xi.
+            if b3:
+                top_rise = (_func1(p4) - _func1(p5)) / b3
+                top_derivative = (p4 / _func1(p4) - p5 / _func1(p5)) / b3
+            else:
+                top_rise = s3 * p4 / _func1(p4)
+                top_derivative = s3 / _func1(p4) ** 3
             d0 = (
                 1.0 / b2 * (_func1(xi) - _func1(p1))
                 + 1.0 / b1 * (_func1(p2) - _func1(p3))
-                + 1.0 / b3 * (_func1(p4) - _func1(p5))
+                + top_rise
             )
             # Accept the evaluated state, never an update with stale joint slopes.
             if abs(d - d0) <= 1e-10 * max(1.0, d):
@@ -697,26 +718,34 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
             dd0 = (
                 1.0 / b2 * (xi / _func1(xi) - delt1 * p1 / _func1(p1))
                 + 1.0 / b1 * (delt2 * p2 / _func1(p2) - delt3 * p3 / _func1(p3))
-                + delt4 / b3 * (p4 / _func1(p4) - p5 / _func1(p5))
+                + delt4 * top_derivative
             )
-            if dd0 <= 0.0:
-                xi = xi + 0.1
-                continue
-            dxi = (d - d0) / dd0
-            if xi + dxi < 0.0:
-                xi = 0.7 * xi
+            # Rise increases with the joint slope. At a change of contact
+            # a Newton step can jump back and forth across the solution.
+            if d0 < d:
+                low_slope = xi
             else:
-                xi = xi + dxi
+                high_slope = xi
+            trial = xi + (d - d0) / dd0 if dd0 > 0 else math.inf
+            if low_slope < trial < high_slope:
+                xi = trial
+            elif math.isfinite(high_slope):
+                xi = (low_slope + high_slope) / 2
+            else:
+                xi = max(1.0, 2 * low_slope)
         if not converged:
             raise ArithmeticError(
                 f"no convergence in CATNRY after 100 iterations at table row {i + 1}"
             )
+        # Subtract only the suspended part of each lower segment.
+        z = max(0.0, s1 - p2 / b1) + max(0.0, s2 - xi / b2)
         ue, han = _sub(s1, s2, s3, drag1, drag2, ea1, ea2, ea3, hi, z)
+        top_span = (_func2(p4) - _func2(p5)) / b3 if b3 else s3 / _func1(p4)
         ui = (
             z
             + 1.0 / b2 * (_func2(xi) - _func2(p1))
             + 1.0 / b1 * (_func2(p2) - _func2(p3))
-            + 1.0 / b3 * (_func2(p4) - _func2(p5))
+            + top_span
             + ue
         )
         u[i] = ui
@@ -742,29 +771,40 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
     # At zero H, only the hanging length below each joint loads it. A clump
     # exactly at touchdown is supported by the bed. The buoy can support the
     # lower leg and part of the top leg, with maximum tension at either end.
-    # Every hanging leg is vertical, so the span equals the grounded length.
+    # The weighted legs hang vertically. A neutral leg can still have span.
     def lower_weight(rise):
         return min(rise, s2) * w2 + (wc + (rise - s2) * w1 if rise > s2 else 0.0)
 
-    lower = lower_weight(max(0.0, d - s3))
+    rise = max(0.0, d - s3)
+    lower = lower_weight(rise)
     if wb > lower:
         # Limit of the CATNRY buoy branch: the top leg hangs on both sides
         # of its low point, with the buoy at most level with the fairlead.
-        lo, high = max(0.0, d - s3), d
+        lo, high = rise, min(d, s1 + s2)
         for _ in range(50):
             rise = (lo + high) / 2
             if lower_weight(rise) + (s3 - d + rise) * w3 / 2 < wb:
                 lo = rise
             else:
                 high = rise
-        lower = min(lower_weight(high), wb - (s3 - d + high) * w3 / 2)
-        t[0] = max(lower, (s3 + d - high) * w3 / 2)
-        hanging = high + s3  # Lower leg up to the buoy, then the whole top leg.
+        rise = high
+        joint_pull = wb - (s3 - d + rise) * w3 / 2
+        if rise == s1 + s2:
+            # The anchor takes the buoy's residual pull once all lower
+            # line and the clump are suspended.
+            lower = joint_pull
+            p[0] = max(0.0, lower - (s1 * w1 + s2 * w2 + wc))
+        else:
+            lower = min(lower_weight(rise), joint_pull)
+        t[0] = max(lower, (s3 + d - rise) * w3 / 2)
+        grounded_top = 0.0
     else:
         t[0] = max(lower, lower + min(d, s3) * w3 - wb)
-        hanging = d
-    u[0] = s1 + s2 + s3 - hanging
-    zz[0] = u[0]
+        grounded_top = max(0.0, s3 - d) if w3 else 0.0
+    zz[0] = s1 + s2 - rise + grounded_top
+    u[0] = zz[0]
+    if w3 == 0:
+        u[0] += math.sqrt(max(0.0, s3**2 - (d - rise)**2))
     return LineTable(h, t, u, ha, zz, p, model="catnry", total_length_ft=s1 + s2 + s3)
 
 
@@ -791,13 +831,15 @@ def _sub(s1, s2, s3, drag1, drag2, ea1, ea2, ea3, h, z, *, drag3=0.0):
 def build_line_table(line_type: DynmoorLineType) -> LineTable:
     """Build the 50-row load-excursion table for a line type.
 
-    Dispatch identical to the legacy main program (DO 30):
+    The middle length and pile height are finite nonnegative real scalars.
+    Dispatch follows the legacy main program (DO 30):
     3 segments (``S2 >= 5``) -> ``CATNRY``; single segment with
     ``pile_height_ft > 0`` -> ``FULCAT``; else ``CATINB``.
     """
-    if line_type.segment2.length_ft >= 5.0:
+    pile_height = _v.non_negative("pile_height_ft", line_type.pile_height_ft)
+    if _v.non_negative("segment2.length_ft", line_type.segment2.length_ft) >= 5.0:
         return _catnry(line_type)
-    if line_type.pile_height_ft > 0.0:
+    if pile_height > 0.0:
         return _fulcat(line_type)
     return _catinb(line_type)
 

@@ -1,11 +1,13 @@
 """Hand checks from the uniform catenary and vertical force balance."""
 
 from dataclasses import replace
+from datetime import datetime, timedelta
 import math
 
 import numpy as np
 import pytest
 
+from digitalmodel.dynmoor_mooring.workflow import _line_type
 from digitalmodel.subsea.mooring_analysis import dynmoor as dm
 
 
@@ -51,6 +53,108 @@ def test_buoy_slack_row_matches_its_equilibrium():
     result = dm.solve_pretension(dm.DynmoorLine(1, 0, 0, 0, 0.8), kind, table)
     assert result.horizontal_distance_ft == pytest.approx(grounded)
     assert result.fairlead_angle_deg == pytest.approx(90)
+
+
+@pytest.mark.parametrize("bottom, uplift", [(10, 300), (30, 0)])
+def test_buoy_at_lower_leg_limit(bottom, uplift):
+    kind = replace(line((bottom, 50, 100), (10,) * 3), buoy_buoyancy_kips=1.2)
+    table = dm.build_line_table(kind)
+    # The buoy rises the full lower length. The top leg descends half
+    # that distance and rises the rest of its 100 ft to the fairlead.
+    joint = 1200 - 10 * (bottom + 50) / 2
+    assert (table.u[0], table.z[0], table.t[0], table.p[0]) == (0, 0, joint, uplift)
+    assert min(table.z) == 0
+    assert dm.anchor_pull(table, 0) == (uplift, 0)
+    assert dm.qinter_table(table, 0) == (0, uplift / 1000)
+    result = dm.solve_pretension(dm.DynmoorLine(1, 0, 0, 0, joint / 1000), kind, table)
+    assert (result.horizontal_distance_ft, result.horizontal_tension_lb) == (0, 0)
+
+
+def test_buoy_rejects_pretension_below_suspended_minimum():
+    kind = replace(line((10, 50, 100), (10,) * 3), buoy_buoyancy_kips=1.2)
+    with pytest.raises(ValueError, match="too small"):
+        dm.solve_pretension(dm.DynmoorLine(1, 0, 0, 0, 0.81), kind, dm.build_line_table(kind))
+
+
+@pytest.mark.parametrize("parsed", [False, True])
+def test_neutral_top_segment_is_straight(parsed):
+    lengths = (400, 100, 2)
+    weights = (10, 10, np.int32(0))
+    # At index 7, H = 72324 / 49 = 1476 lb. V/H = 4/3 gives a straight
+    # 2 ft tip with rise 1.6 ft. The catenary rises (2460 - 1476)/10 = 98.4 ft.
+    if parsed:
+        kind = _line_type({
+            "vertical_distance_anchor_to_fairlead_ft": 100,
+            "segments": [
+                dict(length_ft=s, weight_air_lb_ft=w, breaking_strength_kips=72.324)
+                for s, w in zip(lengths, weights, strict=True)
+            ],
+        }, 0)
+    else:
+        kind = line(lengths, weights, strength=72.324)
+    table = dm.build_line_table(kind)
+    assert (table.u[0], table.t[0]) == (402, 980)
+    grounded = 500 - 1968 / 10
+    span = grounded + 147.6 * math.asinh(4 / 3) + 2 * 3 / 5
+    assert (table.h[7], table.z[7], table.u[7], table.t[7]) == pytest.approx(
+        (1476, grounded, span, 2460), abs=1e-7
+    )
+
+
+@pytest.mark.parametrize("buoy, weight, top_length, rise", [
+    (0, 0, 125, 0), (300, 0, 100, 30), (900, 10, 100, 60), (1000, 10, 100, 100 / 1.5),
+])
+def test_buoy_and_top_leg_vertical_balance(buoy, weight, top_length, rise):
+    # At slack, buoyancy balances the 10 lb/ft lower leg and the downward
+    # part of the top leg. A tensioned neutral leg stays straight.
+    kind = replace(line((350, 50, top_length), (10, 10, weight)), buoy_buoyancy_kips=buoy / 1000)
+    table = dm.build_line_table(kind)
+    grounded = 400 - rise
+    projection = 0 if weight else math.sqrt(top_length**2 - (100 - rise)**2)
+    assert (table.z[0], table.u[0]) == pytest.approx((grounded, grounded + projection))
+    # Check the first loaded row from its bed contact and the vertical
+    # forces on each side of the buoy, independently of the slope iteration.
+    h = table.h[1]
+    lower = (400 - table.z[1]) * 10
+    upper = lower - buoy
+    bottom_rise = (math.hypot(h, lower) - h) / 10
+    if weight:
+        top_rise = (math.hypot(h, upper + weight * top_length) - math.hypot(h, upper)) / weight
+    else:
+        top_rise = top_length * upper / math.hypot(h, upper)
+    assert bottom_rise + top_rise == pytest.approx(100, abs=1e-7)
+
+
+@pytest.mark.parametrize("value", [True, np.bool_(True), np.ma.masked, float("nan"), None,
+                                   timedelta(days=1), datetime(2026, 1, 1), np.timedelta64(1),
+                                   np.datetime64("2026"), 1j, "bad"])
+def test_catnry_checks_raw_inputs_before_arithmetic(value):
+    kind = line((400, 100, 2), (10, 10, 10))
+    for field in ("pile_height_ft", "bottom_friction_percent"):
+        with pytest.raises((TypeError, ValueError)):
+            dm.build_line_table(replace(kind, **{field: value}))
+    # Material factors and EA products can hide a non-numeric scalar.
+    for field in ("weight_air_lb_ft", "area_in2", "modulus_ksi", "breaking_strength_kips"):
+        top = replace(kind.segment3, material="chain", **{field: value})
+        with pytest.raises((TypeError, ValueError)):
+            dm.build_line_table(replace(kind, segment3=top))
+    with pytest.raises((TypeError, ValueError)):
+        dm.build_line_table(replace(kind, segment2=replace(kind.segment2, length_ft=value)))
+    spring = dm.NonlinearSpring(10, 100, 1, 10, 2, 30)
+    for field in ("length_ft", "breaking_strength_kips", "ep1", "p1", "ep2", "p2"):
+        with pytest.raises((TypeError, ValueError)):
+            dm.build_line_table(replace(kind, spring=replace(spring, **{field: value})))
+
+
+def test_catnry_rejects_insufficient_length():
+    with pytest.raises(ValueError, match="line length must exceed"):
+        dm.build_line_table(line((10, 50, 40), (10,) * 3))
+
+
+def test_catnry_rejects_indistinguishable_spring_points():
+    spring = dm.NonlinearSpring(10, 100, 1, 10, 1, 30)
+    with pytest.raises(ValueError, match="distinct positive stretches"):
+        dm.build_line_table(replace(line((350, 50, 100), (10,) * 3), spring=spring))
 
 
 def test_touchdown_in_top_segment():

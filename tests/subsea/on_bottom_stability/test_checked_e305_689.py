@@ -199,3 +199,37 @@ def test_repeated_alias_still_refuses_duplicate(tmp_path):
                       + EXAMPLE.read_text())
     with pytest.raises(ValueError, match="current_m_s"):
         checked_e305_from_yaml(target)
+
+
+def test_current_merge_sequence_and_duplicate_merge_keys(tmp_path):
+    cfg = yaml.safe_load(EXAMPLE.read_text())[BASENAME]
+    cfg["g"] = 9.81
+    cfg["segments"] = cfg["segments"][:1]
+    segment = cfg["segments"][0]
+    segment["pipe"].update(steel_od_m=0.5, wall_m=0.02, steel_density_kg_m3=7850,
+                           concrete_m=0.05, concrete_density_kg_m3=3000,
+                           absorption_mass_fraction=0.02, water_density_kg_m3=1025)
+    segment["cases"][1].update(R=1, Fw=1, cd=1, cm=1, cl=1, target_safety_factor=1, gamma_st=1)
+    aliases = STORM.replace("current_m_s: 1.0", "current_m_s: 0.0")
+    text = aliases + yaml.safe_dump({BASENAME: cfg}, sort_keys=False).replace(
+        "current_m_s: 2.0", "<<: [*storm, *base]"
+    )
+    target = tmp_path / "input.yml"
+    target.write_text(text)
+    checked = checked_e305_from_yaml(target)
+    case = _case(checked, case=1)
+    # At phase zero the combined velocity is 3 m/s. Unit drag and lift
+    # each give 0.5 rho D v^2, and demand is drag / mu + lift.
+    assert case["required_weight_n_m"] == pytest.approx(0.5 * 1025 * 0.6 * 3**2 * (1 / 0.5 + 1))
+    weight = 9.81 * math.pi / 4 * (7850 * (0.5**2 - 0.46**2)
+                                  + 3000 * 1.02 * (0.6**2 - 0.5**2) - 1025 * 0.6**2)
+    assert case["available_weight_n_m"] == pytest.approx(weight)
+    assert case["demand_pass"] is False
+    assert len(checked["sanity_checks"]) == 2 + 7 + 2 * 20
+    target.write_text(text.replace("<<: [*storm, *base]", "<<: *base"))
+    calm = _case(checked_e305_from_yaml(target), case=1)
+    assert calm["required_weight_n_m"] == pytest.approx(case["required_weight_n_m"] / 9)
+    assert calm["demand_pass"] is True
+    target.write_text(text.replace("<<: [*storm, *base]", "<<: *storm\n      <<: *base"))
+    with pytest.raises(ValueError, match="duplicate YAML key '<<'"):
+        checked_e305_from_yaml(target)

@@ -1,1 +1,1 @@
-- Correct mooring tension, motion, spud response and pipeline stability checks, reject ambiguous cases and protect model and evidence files during export.
+- Correct mooring tension and anchor uplift for buoyed and neutral segments, motion, spud response and pipeline stability checks. Reject duplicate YAML merge keys and protect model and evidence files during export.

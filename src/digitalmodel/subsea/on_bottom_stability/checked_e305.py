@@ -267,15 +267,23 @@ class _UniqueLoader(yaml.SafeLoader):
         self._checked = set()
 
     def flatten_mapping(self, node):
+        """Accept a YAML mapping with unique explicit keys and at most one merge.
+
+        A merge may contain one mapping or an ordered sequence of mappings.
+        A quoted '<<' is an ordinary string key.
+        """
         # Check each mapping's own keys once, before merging. PyYAML flattens
         # a merged mapping in place and revisits it at every later alias, when
         # its inherited and overriding keys both appear in node.value.
-        # Merge keys themselves are not counted, as in yaml.safe_load.
         if node not in self._checked:
             self._checked.add(node)
             seen = set()
+            seen_merge = False
             for key, _ in node.value:
                 if key.tag == "tag:yaml.org,2002:merge":
+                    if seen_merge:
+                        raise ValueError(f"duplicate YAML key '<<' at {key.start_mark}")
+                    seen_merge = True
                     continue
                 name = self.construct_object(key)
                 if name in seen:
