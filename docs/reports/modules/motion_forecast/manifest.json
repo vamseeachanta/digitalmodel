@@ -1,16 +1,16 @@
 {
   "artifacts": {
-    "README.md": "fcc4c7e7ba337938cf028282ac1a76eacd51ef10b83029b6729d01d7f26585bc",
-    "changes.json": "49d566c28b4b99866490fea1a7f93ec715370ca1bb228e65431fcdcb051fce48",
-    "index.html": "65947a937cff6d962f1ef77d79d08f0c2341d05cc151188a0439dda7c13520ac",
-    "results.json": "61722b8a302ddfc098280d5253fbdddfa270e1d73128d74dab722974ea34f1f1"
+    "README.md": "23646675fc72aa3632430f9baa8aad363db8d5b4d47dcaead5da6480613c5a5b",
+    "changes.json": "7ec7d614ab06a4dc823d9d90fb972791e9b64142fbd9e49d0217bb70443aa6b5",
+    "index.html": "ca0e749999441dab3555a96cf5f05c472eed125648209ebb567115c5ab4043e0",
+    "results.json": "03a58efa77dc953b9643e2246b91dff74d16f23627aa93b1953fdc38d792fcba"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_motion_forecast_module_report.py": "5d2a0d1a8c34defbc57406951cb56acbadb7c20561f9e659af9eab2278d74ba1",
+    "scripts/reports/build_motion_forecast_module_report.py": "1a928c2d6cf72ed7973319bf9fe60f1c6459ee7b5f22f05e3a353e6be1bc5c0d",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/common/validate.py": "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62",
     "src/digitalmodel/decision_spine.py": "956e9e38d9cf72c5cb718fc71f85ef47be28c3b4c2aaf181e17bc8b6236709b2",
@@ -48,6 +48,6 @@
     "tests/motion_forecast/test_skill_feedback_inputs_7107.py": "79809271897ecfef91ac51e4675e2a36f5e17d3fac77c054c7ce77db03b7c605",
     "tests/motion_forecast/test_wave_forecast_inputs_7107.py": "ce2a44478767042c1832856cb7543aa6251fa5ef6bf92b0d473f31d99a7daba2",
     "tests/motion_forecast/test_wave_source_inputs_7107.py": "33eb2c917637030dcf3a80d2ab008c75d3a437d7d8beef117dd70efc631944f6",
-    "tests/reporting/test_motion_forecast_module_report.py": "801ee4e858dcfbbb89bfc9132eb966db646619f2fdbfbfdb6740252809b27feb"
+    "tests/reporting/test_motion_forecast_module_report.py": "86ae4fc94ede15c5b45b06dd323a1e961c3c526f29c8edacb4a502bec20f0424"
   }
 }

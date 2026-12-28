@@ -286,6 +286,34 @@ def assert_reconcile_oracle(rr):
     for key in ("true", "zero", "nan", "text"):
         assert rr["min_overlap_refusals"][key].startswith("min_overlap_samples"), key
     assert "outside forecast range" in rr["seam_outside_refusal"]
+    assert_measured_status_oracle(rr["measured_status"])
+
+
+def assert_measured_status_oracle(ms):
+    """Revision L: measured_status classifies the latest sample, t = 0..4 s at 1 s.
+
+    Helideck inclination hypot(roll, pitch) against caution 3 and limit 4 deg:
+    roll 0 1 2 3 3 and pitch 0 0 0 4 4 give 0 1 2 5 5 deg, NO_GO now. A latest
+    value of exactly 3 deg stays GO (strict boundary); 3.5 deg is MARGINAL.
+    Heave 0 0 0 0.6 1.4 m: the one-sided second-order derivative at 4 s is
+    (3 x 1.4 - 4 x 0.6 + 0) / 2 = 0.9 m/s, MARGINAL against 0.5 and 1.0 m/s;
+    interior values (0.6 - 0) / 2 = 0.3 and (1.4 - 0) / 2 = 0.7 m/s.
+    """
+    incl = ms["inclination_over_limit"]
+    assert incl["values"] == pytest.approx([0.0, 1.0, 2.0, 5.0, 5.0], abs=1e-12)
+    assert (incl["state"], incl["current_value"], incl["unit"]) == ("NO_GO", 5.0, "deg")
+    assert incl["states"] == ["GO", "GO", "GO", "NO_GO", "NO_GO"]
+    assert ms["inclination_at_caution"]["state"] == "GO"
+    assert ms["inclination_in_band"]["state"] == "MARGINAL"
+    vel = ms["heave_velocity"]
+    assert vel["values"][2:] == pytest.approx([0.3, 0.7, 0.9], abs=1e-12)
+    assert (vel["state"], vel["unit"]) == ("MARGINAL", "m/s")
+    assert vel["current_value"] == pytest.approx(0.9, abs=1e-12)
+    assert ms["latest_dropout"]["state"] == "NO_GO"
+    assert ms["latest_dropout"]["current_value"] is None
+    early = ms["earlier_dropout"]
+    assert (early["state"], early["states"][1]) == ("GO", "NO_GO")
+    assert ms["one_sample_refusal"].startswith("measured_status requires >= 2 samples")
 
 
 def test_reconcile_hand_cases_and_refusals():
