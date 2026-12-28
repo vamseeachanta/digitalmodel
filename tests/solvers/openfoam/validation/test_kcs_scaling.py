@@ -5,7 +5,74 @@ from datetime import datetime, timedelta
 import numpy as np
 import pytest
 
+from digitalmodel.common.validate import non_negative_values
 from digitalmodel.solvers.openfoam.validation import kcs_scaling as study
+
+
+def test_recorded_kcs_diagnostics():
+    """Pin the original reduction (ef7d0a280e). Native readings remain assumed."""
+    import csv
+    import json
+
+    folder = study.ROOT / "docs/domains/openfoam/kcs-scaling"
+    rows = json.loads((folder / "trend.json").read_text())
+    with (folder / "trend.csv").open(newline="") as stream:
+        exported = list(csv.DictReader(stream))
+    cases = ["kcs_1x", "kcs_2x", "kcs_block"]
+    assert [row["case"] for row in rows] == cases
+    assert [row["case"] for row in exported] == cases
+    expected = {
+        "p_rgh_peak": [0.000387971, 0.000386619, 0.0040453],
+        "k_peak": [8.60562e-05, 8.3676e-05, 0.00042888],
+        "omega_peak": [6.21329e-06, 6.44043e-06, 3.88045e-05],
+        "scatter_pct": [2.554920790620472, 2.834719594718895, 0.16354722018362278],
+        "period_steps": [1360.0, 1316.0, 1660.0],
+        "y_plus_min": [8.646302, 15.27997, 18.18564],
+        "y_plus_mean": [263.3377, 703.4432, 808.6169],
+        "y_plus_max": [4310.28, 12010.28, 6152.916],
+        "solver_s": [715.0, 718.0, 676.0],
+        "allrun_s": [748, 751, 680],
+        "hull_faces": [3532, 3532, 1148],
+        "patch_area_m2": [9.513220915251313, 38.05938513476591, 9.424699009535388],
+        "displacement_m3": [1.6421628804618122, 13.137061775451906, 1.6389814614600593],
+    }
+    for field, values in expected.items():
+        recorded = non_negative_values(field, [row[field] for row in rows])
+        assert recorded.tolist() == values, field
+        assert [row[field] for row in exported] == [str(v) for v in values], field
+
+
+def test_retained_traces_alone_rule_out_refinement():
+    """Use only equal-size Ct bins and the fixed bare tank reference to reject."""
+    import json
+
+    folder = study.ROOT / "docs/domains/openfoam/kcs-scaling"
+    manifest = json.loads((folder / "manifest.json").read_text())
+    rows = json.loads((folder / "trend.json").read_text())
+    tank = study.ship.load_referent().ct
+    assert manifest["tank_ct"] == tank
+    cases = ["kcs_1x", "kcs_2x", "kcs_block"]
+    for case, run, row in zip(cases, manifest["runs"], rows, strict=True):
+        assert run["case"] == row["case"] == case
+        key = "ct_40_step_means_from_1201"
+        bins = non_negative_values(key, run[key])
+        assert bins.shape == (20,)
+        previous, final = bins.reshape(2, 10).mean(axis=1)
+        drift = 100 * abs(final / previous - 1)
+        assert final == pytest.approx(row["ct"], abs=1e-15)
+        assert drift == pytest.approx(row["drift_pct"], abs=1e-11)
+
+        # Within-bin variance is non-negative, so this bounds the raw scatter.
+        lower_bound = 100 * bins[10:].std() / final
+        assert lower_bound <= row["scatter_pct"]
+        if case != "kcs_block":
+            assert drift > 0.2
+            assert lower_bound > 1.0
+        if case != "kcs_2x":
+            error = 100 * (final / tank - 1)
+            assert error == pytest.approx(row["tank_error_pct"], abs=1e-11)
+            assert abs(error) > 3.0
+        assert row["status"] == "FAIL"
 
 
 def test_resistance_reference_is_the_integral_variables_table():

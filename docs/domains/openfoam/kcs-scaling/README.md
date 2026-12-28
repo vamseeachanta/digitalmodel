@@ -1,6 +1,6 @@
 # KCS resistance at two lengths
 
-**Stop before grid refinement.** All three coarse runs failed the convergence screen.
+**Stop before grid refinement.** Both snappy runs exceeded the 0.2% drift limit.
 The fitted block mesh cut mean force drift from 5.865% to 0.011%, but its total
 resistance was 38.02% below the tank reference. Neither mesh supports a resistance
 prediction or an appendage decision.
@@ -28,9 +28,11 @@ not establish scaling accuracy. Both viscous deficits exceed the 5% limit.
 | Snappy 2L | 51,335 | 10.20 / 70.67 | 3.567 | 15.3 / 703 / 12,010 | 6.085% | 2.835% | 3.866e−4 | 718 |
 | Block L | 51,910 | 1.66 / 44.65 | 3.259 | 18.2 / 809 / 6,153 | 0.011% | 0.164% | 4.045e−3 | 676 |
 
-Table 2. Final y+ includes dry faces. Wall resolution is unqualified. All meshes
+Table 2. Hull y+, exact SD / mean, residual peaks and solver times are **assumed**
+as recorded because the native files are unavailable. Drift can be checked
+from the retained means. Final y+ includes dry faces. Wall resolution is unqualified. All meshes
 passed checkMesh, with 7, 6 and 0 faces above 70° respectively. The block mesh
-used 1.12% more cells, all hexahedra. It had only 1,148 hull faces against 3,532,
+used 1.12% more cells, all hexahedra. It had 1,148 hull faces against 3,532 (assumed),
 no added prism layers and coarser free-surface spacing. This comparison cannot
 isolate the effect of topology. Keep the free tools while resolving those differences.
 
@@ -49,9 +51,10 @@ The screen accepts only L and 2L. It requires Boolean check results, a settling
 verdict and finite, non-negative drift, scatter and residuals. Only 2L may omit
 the tank and pressure checks because it has no matching experiment.
 
-All three pressure histories failed. Block k also reached 4.289e−4. At 2,000
-local time steps every record was shorter than four estimated pressure cycles.
-A fit covariance warning precludes relying on an extrapolated mean.
+**Assumed from the original reduction.** All three pressure residuals exceeded
+the limit. Block k also reached 4.289e−4. The recorded pressure periods put
+each 2,000-step history below four cycles. The reported fit covariance warning
+precludes relying on an extrapolated mean.
 
 The two L cases also missed the repository's total ±3% and pressure −15% to
 +6% limits. The fixed, bare [row A](../../../../tests/fixtures/test_vectors/marine/kcs_resistance_efd.yaml)
@@ -103,18 +106,33 @@ force trace for each case.
 The same public surface, solver and fluid settings apply at L. The block grid
 removes solid cells from a graded Cartesian block and relaxes exposed nodes toward
 the workshop triangles. Its fitted area and displacement were within 5% of the
-source geometry. Final hull patches give 9.425 versus 9.513 m² and 1.639 versus
+source geometry. Final hull patches (assumed) give 9.425 versus 9.513 m² and 1.639 versus
 1.642 m³ for block versus snappy. The measurement doubles the half-patch integral
 below still water. Symmetry and waterline caps contribute zero vertical flux.
 Local shape error remains unmeasured. The CSV and JSON give nominal pre-fit spacing
 ratios below still water, input rounding and force components. The manifest retains
-digests and reduced traces. The native archives are unavailable for replay.
-Individual residuals, scatter, pressure periods, y+, solver times and final
-patch measurements are recorded results that cannot be checked from the traces.
+digests and reduced traces.
+
+## What the retained evidence establishes
+
+The [tests](../../../../tests/solvers/openfoam/validation/test_kcs_scaling.py)
+pin both exports to the original reduction. Residuals, exact scatter, pressure
+periods, y+, run times and final patch measurements in both files are **assumed**.
+Agreement with the native output is **not established**. Replay requires
+`solverInfo.dat`, `force.dat`, the final `hull.vtp`, the y+ summary and the
+run timing manifest. The digests alone cannot recover those readings.
+
+The decision holds independently of these assumptions. Average the first ten
+and last ten 40-step Ct means in each run's manifest trace to get A and B.
+Drift is 100 × |B / A − 1|. Both snappy runs exceed 0.2%. Their final ten
+means also have population SD above 1% of B. This bounds the full-window SD
+from below because variation within each group can only add variance.
+For the block run, 100 × (B / 0.00356 − 1) gives −38.02%, outside ±3%.
 
 Screening result. Verify with a qualified engineer before use.
 
 ## Continual improvement
 
+Retain the native archives and summaries with a fetch location for each run.
 Match near-wall and waterline spacing across mesh families. Budget future coarse
 screens in measured pressure cycles and retain wet-face y+ distributions.
