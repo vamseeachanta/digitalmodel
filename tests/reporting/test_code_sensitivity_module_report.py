@@ -315,7 +315,8 @@ def assert_plate_oracle(data):
 def test_committed_plate_results_match_hand_calculation():
     assert_plate_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "I" and "plate_buckling" in changes[-1]["change"]
+    (rev_i,) = [c for c in changes if c["revision"] == "I"]
+    assert "plate_buckling" in rev_i["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "5.8 Unstiffened plate in longitudinal compression (revision I)" in text
     assert "Table 21." in text and "Table 7d." in text
