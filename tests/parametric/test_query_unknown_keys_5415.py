@@ -128,9 +128,9 @@ def test_period_before_frequency_conversion(period):
 
 
 def test_api_second_edition_provenance():
-    # API publication notice 2RD E2, 2013.
+    # API Standard 2RD, second edition, September 2013 (publication notice G2RD02).
     assert query._provenance(_atlas("code_check"))["standards"] == [
-        {"id": "API-STD-2RD", "edition": "2013"}
+        {"id": "API-STD-2RD", "edition": "2013-09"}
     ]
 
 
