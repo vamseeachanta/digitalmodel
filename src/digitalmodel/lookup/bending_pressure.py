@@ -134,10 +134,10 @@ THIN_WALL_D_T = 3.0
 #: Upper D/t of the load-controlled criterion: D/t <= 45 in DNV-OS-F101
 #: (January 2000, amended October 2005) and 15 <= D/t2 <= 45 in the October
 #: 2013 edition, Sec. 5 D605 and D607 (both public PDFs on rules.dnv.com).
-#: The lower bound 15 is in the 2013 edition only (assumed).
+#: The 2013 external-overpressure limits are on page 77.
 LCC_MAX_D_T = 45.0
 
-#: Lower D/t and |S|/S_p limit of the criterion (2013 edition only, assumed).
+#: Lower D/t and strict |S|/S_p limit from the October 2013 edition.
 LCC_MIN_D_T = 15.0
 LCC_MAX_AXIAL_RATIO = 0.4
 
@@ -243,14 +243,24 @@ def _as_flags(table: Table, flags: Sequence[str]) -> Table:
 
 
 def in_criterion_range(row: Mapping[str, Any]) -> bool:
-    """Check 15 <= D/t <= 45 and |S|/S_p < 0.4 for a current F101 row.
+    """Check 15 <= D/t <= 45 and |S|/S_p < 0.4 for an F101 row.
 
     D_t and s_p_kn must be positive finite reals, s_kn a signed finite real.
-    The table already gives S_p on f_y = alpha_U SMYS.
+    A table row requires positive finite smys_mpa to verify the capacity.
+    For a standalone check with just D_t, s_kn and s_p_kn, the caller supplies
+    S_p on f_y = alpha_U SMYS. Never project a saved table onto those fields.
     """
     d_t = _number("D_t", row["D_t"])
     s_p = _number("s_p_kn", row["s_p_kn"])
     force = _number("s_kn", row["s_kn"])
+    # Any additional lookup axis identifies a table row, even if the entire
+    # strength column is missing. Pre-#6415 tables used unreduced SMYS.
+    if "smys_mpa" in row or "p_e_mpa" in row or "m_knm" in row:
+        smys = _number("smys_mpa", row["smys_mpa"])
+        expected = cc.plastic_axial_capacity(D_M, D_M / d_t, pp.ALPHA_U * smys * 1e6) / 1e3
+        if not math.isclose(s_p, expected):
+            raise ValueError("incompatible F101 s_p_kn, rebuild the table on alpha_U SMYS")
+        s_p = expected
     return (LCC_MIN_D_T <= d_t <= LCC_MAX_D_T
             and not within_limit(LCC_MAX_AXIAL_RATIO * s_p, abs(force)))
 

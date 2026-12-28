@@ -76,7 +76,7 @@ def dnv_collapse_pressure(
 
     Public equation source: EPRG, Deeper, Longer and Thicker: Challenges
     for the Design of Subsea Pipelines (June 2022), section 3.1, Eq. (3):
-    https://www.eprg.net/fileadmin/EPRG_Dokumente/00222_Position_Paper_-_Final__EPRG__49__2_29_.pdf
+    https://www.eprg.net/docs/EPRG_Position_Paper_2022.pdf#page=7
     Component coefficients and powers: TU Delft, Local Buckling and
     Collapse of Thick Walled pipe (2016), Eqs. (3.9), (3.10):
     https://repository.tudelft.nl/file/File_09e16762-ff32-49eb-bff8-85cffa889063

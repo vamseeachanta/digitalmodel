@@ -359,6 +359,38 @@ def test_axial_limit_excludes_equality_after_rounding():
         assert not bp.in_criterion_range(dict(row, D_t=15, s_kn=force))
 
 
+def test_axial_range_refuses_pre_change_csv(tmp_path):
+    """The old SMYS capacity puts 3,000 kN on the wrong side of the D607 limit."""
+    grid = dict(D_t=[20], p_e_mpa=[10], m_knm=[400], s_kn=[3000], smys_mpa=[482])
+    table = bp.build_f101_table(grid, refine=False)
+    current = read_csv(save(table, tmp_path / "current")["csv"])[0]
+    # DNV-OS-F101 (October 2013), Sec. 5 D605 Eq. 5.20 and Table 5-4.
+    d, t = 0.3239, 0.3239 / 20
+    old_sp = 482e3 * math.pi * (d - t) * t
+    assert current["s_p_kn"] == pytest.approx(0.96 * old_sp, rel=1e-12)
+    assert 3000 / old_sp < 0.4 < 3000 / current["s_p_kn"]
+    assert not bp.in_criterion_range(current)
+
+    # Change only S_p so an unrelated column cannot account for the refusal.
+    table[0]["s_p_kn"] = old_sp
+    legacy = read_csv(save(table, tmp_path / "legacy")["csv"])[0]
+    with pytest.raises(ValueError, match="s_p_kn.*rebuild"):
+        bp.in_criterion_range(legacy)
+
+
+def test_axial_range_requires_valid_strength_on_table_rows():
+    point = dict(D_t=20, p_e_mpa=10, m_knm=400, s_kn=-1000, smys_mpa=482)
+    row = {**{k: np.int32(v) for k, v in point.items()}, **bp.f101_cell(**point)}
+    assert bp.in_criterion_range(row)
+    for bad in (None, math.nan, math.inf, 0, -1, True, np.bool_(False), np.ma.masked,
+                np.timedelta64(1, "D"), np.datetime64("2020-01-01"), 1j, "bad"):
+        with pytest.raises(ValueError, match="smys_mpa"):
+            bp.in_criterion_range({**row, "smys_mpa": bad})
+    missing = {k: v for k, v in row.items() if k != "smys_mpa"}
+    with pytest.raises(KeyError, match="smys_mpa"):
+        bp.in_criterion_range(missing)
+
+
 def test_disagreement_check_cannot_report_zero_error_for_missing_data():
     row = dict(D_t=20, p_e_mpa=20, m_knm=400, s_kn=0, smys_mpa=448)
     row.update(bp.f101_cell(**row))

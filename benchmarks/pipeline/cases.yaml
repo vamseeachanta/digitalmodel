@@ -240,9 +240,9 @@ cases:
     beta = (60 - 40)/90 = 0.222222; alpha_c = (1-beta) + beta f_u/f_y = 1.041975
     p_b = 25.581058 MPa; (p_i - p_e)/p_b = 0.469 < 2/3 so alpha_p = 1 - beta = 0.777778
     Capacities passed: alpha_c M_p = 0.718045, alpha_c S_p = 5.693025, alpha_c p_b / alpha_p = 34.270497
-    Eq. 5.20: {g M/(a_c M_p) + (g S/(a_c S_p))^2}^2 + (alpha_p (p_i - p_e)/(alpha_c p_b))^2, g = 1.15 x 1.14
+    Eq. 5.19: {g M/(a_c M_p) + (g S/(a_c S_p))^2}^2 + (alpha_p (p_i - p_e)/(alpha_c p_b))^2, g = 1.15 x 1.14
       = 0.314715 + 0.122609 = 0.437324
-    The pressure term of Eq. 5.20 carries no gamma_m gamma_SC; before #5793 the function multiplied it by 1.311.
+    The pressure term of Eq. 5.19 carries no gamma_m gamma_SC; before #5793 the function multiplied it by 1.311.
 
 - id: dnv-cc-lcc-external
   function: digitalmodel.code_checks.dnv_os_f101:local_buckling_lcc
@@ -256,7 +256,7 @@ cases:
     pressure_capacity: {value: 6.627005111, unit: MPa}
   output: utilisation
   expected: {value: 0.6669346571, unit: "-"}
-  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D605 Eq. 5.28 (external overpressure)"}
+  source: {type: hand_calculation, basis: "DNV-OS-F101 (Oct 2013) Sec. 5 D607 Eq. 5.28 (external overpressure)"}
   hand_calc: |
     Same pipe and moment group as dnv-cc-lcc-internal; p_c(t) = 6.627005 MPa (collapse cubic, f_0 0.005).
     UF = {g M/(a_c M_p) + (g S/(a_c S_p))^2}^2 + (g (p_e - p_min)/p_c)^2 = 0.667

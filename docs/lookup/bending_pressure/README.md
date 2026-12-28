@@ -64,7 +64,7 @@ Both sweeps refined where a pass flag flipped or the utilisation, capped at 2, m
 
   Only 9 of the 2,000 F101 points were trusted and had direct UF at most 2. This sample is too small to establish interpolation accuracy. The broad load ranges often put UF above the cap, especially for thin walls with low capacities. For factored moment, axial-force and pressure ratios `a`, `b` and `q`, respectively, `UF = (a + b²)² + q² = a² + 2ab² + b⁴ + q²`. Doubling moment alone at zero axial force and pressure quadruples UF. The fourth power applies to the axial-force ratio. Flag boundaries excluded 191 F101 points and 435 API points.
 - **Screening only.** The tables and the functions they call are screening aids. The F101 function leaves alpha_c (taken as 1), temperature de-rating, the fabrication factor and the t2 thickness basis unqualified; its `standard_compliance` is `NOT_EVALUATED`. A design decision needs an applicable, verified design check, not this table or these functions.
-- **Validity.** `in_lcc_d_t_range` marks D/t <= 45, the upper limit of the DNV load-controlled criterion. This flag alone does not establish applicability. The restricted counts in `summary.json` also require D/t >= 15 and |S|/S_p < 0.4. For current rows, `in_criterion_range` uses the stored S_p directly because it already includes alpha_U. Equality within the repository rounding tolerance is excluded at that strict limit.
+- **Validity.** `in_lcc_d_t_range` marks D/t <= 45. The restricted counts in `summary.json` use `in_criterion_range`, which checks 15 <= D/t <= 45 and |S|/S_p < 0.4. Equality within the repository rounding tolerance is excluded at that strict limit. For table rows the function computes S_p from the fixed diameter, D/t and 0.96 SMYS. It rejects a conflicting `s_p_kn` with a rebuild instruction.
 
 ## Invariants (`f101_invariants`, `api_invariants`)
 
@@ -82,7 +82,11 @@ Both sweeps refined where a pass flag flipped or the utilisation, capped at 2, m
 
 The F101 D/t, SMYS, axial-force, moment and pressure checks run on the reference columns too.
 
-**Rebuild saved F101 tables from before #6415** with `python scripts/lookup/build_bending_pressure_tables.py` before using these checks. Earlier files store capacities on SMYS and square-root utilisations. Current files store capacities on 0.96 SMYS and both utilisation columns hold UF. `split_disagreements` derives the legacy capacities from the fixed diameter, D/t and SMYS. It rejects incompatible capacities or walls below the grid minimum before returning any counts.
+**Rebuild saved F101 tables from before #6415** with `python scripts/lookup/build_bending_pressure_tables.py`. Earlier files store capacities on SMYS and square-root utilisations. Current files store capacities on 0.96 SMYS and both utilisation columns hold UF. `split_disagreements` checks both stored capacities and rejects walls below the grid minimum before returning any counts.
+
+Pass the complete saved row to `in_criterion_range`. A row with any of the other lookup axes (`p_e_mpa`, `m_knm` or `smys_mpa`) requires positive finite `smys_mpa`. The standalone form accepts just positive finite `D_t` and `s_p_kn` and signed finite `s_kn`. Use it only with a known capacity on 0.96 SMYS. Dropping the other axes from a saved row prevents verification of that basis.
+
+For example, at D/t 20 and SMYS 482 MPa, the old S_p of 7,545.924 kN gives a ratio of 0.397566 at 3,000 kN. The rebuilt S_p is 7,244.087 kN. The ratio is 0.414131, outside the strict 0.4 limit.
 
 **The legacy screen, kept as a record** (`split_disagreements`). Before #6415 the function returned U = sqrt(a^2 + b^2 + q^2), with M_p and S_p on SMYS, the pressure-containment gamma_SC row and an unfactored pressure term q = p_e/p_c. `split_disagreements` recomputes that screen from each cell's inputs. It counts the cells the screen passes and the D607 form fails, and the differences that alone turn each one to a fail:
 
@@ -131,13 +135,13 @@ For API, U = (f_i eps/eps_b + p_e/(f_o p_c))/g, with eps_b = t/(2D), p_c = p_y p
 | alpha_U = 0.96 | 2005 p. 33 and 2013 Table 5-4, p. 70 | confirmed in two editions |
 | M_p = f_y (D - t2)^2 t2, S_p = f_y pi (D - t2) t2 | 2005 p. 38 and 2013 Sec. 5 D605, p. 76 | confirmed in two editions |
 | f_0 not below 0.005 | 2005 p. 38 and 2013 p. 74 | confirmed in two editions |
-| load-controlled criterion for D/t <= 45 | 2005 (D/t <= 45) and 2013 (15 <= D/t2 <= 45) | upper limit confirmed; lower limit 15 and \|S_Sd\|/S_p < 0.4 are in 2013 only: **assumed** |
+| 15 <= D/t2 <= 45 and \|S_Sd\|/S_p < 0.4 for external overpressure | October 2013 Sec. 5 D607, p. 77 | confirmed for this edition |
 | E = 207,000 MPa, nu = 0.3 | the module's defaults | **assumed** |
 | API RP 1111 factors 3.33 and 2.0, 0.7 and 0.6, g = 1/(1 + 20 delta), eps_b = t/(2D), D/t <= 50 | the module and tool docstrings (2009 edition, May 2011 errata); the standard is not free, and no second public source was found | **assumed** |
 
-The confirmation column records the original source review. Independent verification against the publisher PDFs is **not established** because they were inaccessible during the second read. Since #6415 the module evaluates the October 2013 D607 form with alpha_c = 1. Compliance with DNV-ST-F101 (2021) is **not established**.
+The original source review covered two editions. The [October 2013 publisher PDF](https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2013-10/OS-F101.pdf#page=77) confirms the factors on pp. 68–70, capacities on p. 76 and external-overpressure criterion on p. 77. The screen takes alpha_c = 1. Compliance with DNV-ST-F101 (2021) is **not established**.
 
-The collapse calculation follows the equation attributed to EPRG (2022), Sec. 3.1, Eq. (3) in `pipeline_pressure_dnv`. The reference uses the external-pressure branch attributed to DNV-OS-F101 (2013), Sec. 5 D607, Eq. (5.28) in `local_buckling_lcc`. Its equation number is unverified. The API screen uses the module's 2009 Eq. (10) and Sec. 4.3.2.2 Eq. (13) implementation with the printed collapse factors. It omits the May 2011 erratum adjustment.
+The collapse calculation uses [EPRG (2022), Sec. 3.1, Eq. (3)](https://www.eprg.net/docs/EPRG_Position_Paper_2022.pdf#page=7). The reference uses the external-pressure branch of `local_buckling_lcc` from DNV-OS-F101 (2013), Sec. 5 D607, Eq. 5.28. The API screen uses the module's 2009 Eq. (10) and Sec. 4.3.2.2 Eq. (13) implementation with the printed collapse factors. It omits the May 2011 erratum adjustment.
 
 For the original build, an independent calculation solved the dimensionless collapse equation with Brent's method and evaluated both interaction calculations at every node. All 541,440 rows agreed within 1% and all verdicts matched. A separate multilinear interpolation reproduced both seeded error samples.
 

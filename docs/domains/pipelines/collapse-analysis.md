@@ -3,8 +3,9 @@
 The collapse routine solves the physical root of the existing interaction
 equation. Both external-collapse and combined-loading results now expose
 `standard_compliance: NOT_EVALUATED` and list the unqualified parts of the design
-basis. Combined loading also accepts explicit elastic properties. A passing
-`pass` flag denotes the legacy numerical screen only; it does not qualify a design.
+basis. Combined loading accepts explicit elastic properties. Its `pass` flag
+tests UF <= 1 for the external-overpressure screen. Check the wall and axial
+limits separately before relying on the result.
 
 ## Revision history
 
@@ -17,7 +18,7 @@ basis. Combined loading also accepts explicit elastic properties. A passing
 ## Method and sources
 
 The public [EPRG paper, Deeper, Longer and Thicker: Challenges for the Design of
-Subsea Pipelines (2022)](https://www.eprg.net/fileadmin/EPRG_Dokumente/00222_Position_Paper_-_Final__EPRG__49__2_29_.pdf),
+Subsea Pipelines (2022)](https://www.eprg.net/docs/EPRG_Position_Paper_2022.pdf#page=7),
 section 3.1, equation (3), gives the interaction model:
 
 ```text

@@ -5,7 +5,7 @@ DNV-OS-F101 (Submarine Pipeline Systems). Three methods are implemented:
 
 1. **Local-buckling — load-controlled condition (LCC)** combined-loading
    utilisation for bending moment + effective tension + net internal/external
-   pressure (the installation/operation feasibility check; UF < 1 passes).
+   pressure (the installation/operation feasibility check, UF <= 1 passes).
 2. **External-pressure collapse** characteristic resistance Pc — the real root
    of the DNV collapse cubic that blends elastic and plastic (yield) collapse
    with the initial ovality.
@@ -22,10 +22,10 @@ References
     * Load-controlled combined-loading criteria (Sec.5 D605, Eq. 5.19,
       internal overpressure; D607, Eq. 5.28, external overpressure;
       capacities S_p and M_p, Eqs. 5.20 and 5.21).
-    * External-pressure collapse Pc (Sec.5 D401, the collapse cubic).
+    * External-pressure collapse Pc (Sec.5 D401, cubic in D402).
     * Propagation buckling Pprop (Sec.5 D501).
-  Clause and equation numbers are assumed pending verification against the
-  licensed 2013 text; only the edition is confirmed.
+  The October 2013 publisher PDF confirms the combined-loading equations
+  on pages 76 and 77.
 """
 
 from __future__ import annotations
@@ -93,16 +93,15 @@ def pressure_containment_resistance(
 #   UF = { gamma_m*gamma_SC*(|Md|/Mp) + [(gamma_m*gamma_SC*Sd)/Sp]^2 }^2
 #        + [ (pi - pe)/Pb ]^2
 #
-# EXTERNAL net overpressure (pe > pi), Sec.5 D605 Eq. 5.28:
+# EXTERNAL net overpressure (pe > pi), Sec.5 D607 Eq. 5.28:
 #   UF = { gamma_m*gamma_SC*(|Md|/Mp) + [(gamma_m*gamma_SC*Sd)/Sp]^2 }^2
 #        + [ gamma_m*gamma_SC*(pe - pmin)/Pc ]^2
 #
 # gamma_m*gamma_SC multiplies the pressure term only in Eq. 5.28 (external
-# overpressure, pe - pmin), not in Eq. 5.20 (internal overpressure, pi - pe);
-# before #5793 it was applied in both regimes. Clause and equation numbers
-# are assumed pending verification against the licensed 2013 text. The strain-hardening
-# and pressure factors alpha_c and alpha_p (Eqs. 5.21 to 5.24) are not
-# computed: Mp, Sp and Pb above are the caller's capacities alpha_c*Mp,
+# overpressure, pe - pmin). The pressure term in Eq. 5.19 is unfactored.
+# Before #5793 the function applied the factors in both regimes.
+# The caller accounts for alpha_c and alpha_p (Eqs. 5.22 to 5.24)
+# by supplying Mp, Sp and Pb above as alpha_c*Mp,
 # alpha_c*Sp and alpha_c*Pb/alpha_p.
 #
 # UF <= 1 passes (the bracketed "moment + tension" group is squared, the
@@ -153,9 +152,6 @@ def local_buckling_lcc(
     The code's alpha_c (Eq. 5.22) and alpha_p (Eqs. 5.23, 5.24) are not
     computed here. Pass them through the capacities: alpha_c M_p, alpha_c S_p
     and, for the internal regime, alpha_c p_b / alpha_p.
-
-    Clause and equation numbers are assumed pending verification against the
-    licensed 2013 text.
 
     Parameters
     ----------
@@ -223,7 +219,7 @@ def local_buckling_lcc(
 
         net = pressure_internal - pressure_external
         if net > 0.0:
-            # Eq. 5.20: the pressure term carries no gamma_m gamma_sc.
+            # Eq. 5.19: the pressure term carries no gamma_m gamma_sc.
             pressure_term = (net / pressure_capacity) ** 2
         else:
             # Eq. 5.28: external overpressure, factored.
