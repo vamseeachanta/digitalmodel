@@ -18,5 +18,10 @@
     "change": "Check the UG-27 pressure limit before calculating a vessel wall or issuing a verdict.",
     "date": "2026-12-28",
     "revision": "D"
+  },
+  {
+    "change": "Use the same relative tolerance for pressure and wall thickness so rounding of the joint efficiency preserves equality at the UG-27 limit.",
+    "date": "2026-12-28",
+    "revision": "E"
   }
 ]
