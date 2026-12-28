@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Compare the riser allowance with the allowance limit and report the remaining wall separately.",
+    "change": "Identify the submarine pipeline limit as a screening assumption for the riser. Compare the allowance with that limit and report the remaining wall separately.",
     "date": "2026-12-27",
     "revision": "B"
   }

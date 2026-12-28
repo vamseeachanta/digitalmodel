@@ -115,7 +115,10 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision history" in text and "changes-panel" in text
 
 
-def test_maximum_applies_to_allowance():
+def test_worked_example_marks_pipeline_limit_as_assumed_for_riser_screening():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert "3.000 mm allowance is below the NORSOK 10.000 mm maximum" in page
-    assert "9.700 mm, below" not in page
+    example = page.split('<h2 id="s5">')[1].split('<h2 id="s6">')[0]
+    assert "10.000 mm maximum for carbon-steel submarine pipelines" in example
+    assert "This limit is assumed for riser screening" in example
+    assert "The 3.000 mm riser allowance is below this limit" in example
+    assert "Remaining wall is 12.700 − 3.000 = 9.700 mm" in example
