@@ -100,6 +100,16 @@ def test_api_replay_matches_morison_hand_calculation():
     assert_morison_oracle(builder().calculate()["morison"])
 
 
+def test_reported_inertia_matches_integrated_airy_acceleration():
+    # At peak acceleration the depth integral is g a tanh(k d). Table 18
+    # stores the corresponding inertia force to 13 significant digits.
+    for case in (results()["morison"], builder().calculate_morison()):
+        rows = {row["code"]: row["inertia_only_n"] for row in case["codes"]}
+        for code, cm, fk in ((DNV, CM_DNV, 1.0), (API, 1.2, 0.95), (ISO, 1.2, 0.95)):
+            force = RHO * cm * math.pi * D**2 / 4 * fk * SI
+            assert rows[code] == float(f"{force:.13g}")
+
+
 def test_wrong_morison_value_fails_oracle():
     case = builder().calculate()["morison"]
     case["codes"][0]["value"] *= 0.95**2  # F_k applied to the DNV row

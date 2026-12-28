@@ -100,6 +100,13 @@ CHANGES = [{
         "the spread of 1.25 is the mean current density alone (0.060 against 0.075 A/m2). "
         "A fluid-temperature sweep shows the editions agree at 25 degC and below; no code change."
     ),
+}, {
+    "revision": "I", "date": "2026-12-28",
+    "change": (
+        "The towline source now includes a shackle pin caution. To keep the report "
+        "reproducible across numerical libraries, the JSON records Morison inertia "
+        "forces to 13 significant digits. Displayed loads and verdicts are unchanged."
+    ),
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
@@ -131,6 +138,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MOD
     "tests/wind/test_wind_mooring.py",
     "scripts/reports/build_code_sensitivity_module_report.py",
     "tests/reporting/test_code_sensitivity_module_report.py",
+    "tests/reporting/test_code_sensitivity_morison_report_7108.py",
     "tests/code_sensitivity/test_code_sensitivity.py",
     "tests/code_sensitivity/test_towline_codes.py",
     "tests/code_sensitivity/test_wind_basis.py",
@@ -476,8 +484,9 @@ def calculate_berth():
 
 
 def calculate_morison():
-    """Call the public API on the synthetic cylinder."""
+    """Use the fixed cylinder fixture and record finite, nonnegative peak inertia forces in N."""
     from digitalmodel.code_sensitivity import code_sensitivity
+    from digitalmodel.common.validate import non_negative
 
     module, chosen, t = "morison_member", MORISON["chosen_code"], MORISON
     r = code_sensitivity(module, t["inputs"], chosen)
@@ -487,6 +496,11 @@ def calculate_morison():
              "inertia_only_n": "inertia-only base shear"}
     rows = [{k: c[k] for k in ("code", "value", "ratio_to_chosen", "main_cause", "basis")}
             | {k: c["steps"][step]["value"] for k, step in names.items()} for c in r["codes"]]
+    # Quadrature can differ by one ulp. Use the module report kit's precision
+    # only for this diagnostic, after the API has calculated the comparison.
+    for row in rows:
+        inertia = non_negative("inertia_only_n", row["inertia_only_n"])
+        row["inertia_only_n"] = float(f"{inertia:.13g}")
     refusals = {}
     for key, probe in (("kinematics_factor", {"kinematics_factor": 1.2}), ("surface", {"surface": "smooth"})):
         try:
@@ -876,7 +890,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 16. Fender rated energy needed for a 50,000 t (40,000 DWT) bulk carrier at an open berth, keel clearance 0.3 of the draught, quarter-point contact, PIANC WG33 (2002) chosen.</p>
 <table><thead><tr><th>Water depth [m]</th><th>Keel clearance over draught [-]</th>{"".join(f"<th>{esc(c)} [kNm]</th>" for c in berth_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{berth_sweep}</tbody></table>
 <p class="caption">Table 17. Fender rated energy needed over water depth, draught 11 m, {bi['fender_rated_energy_knm']:.0f} kNm fender. The keel-clearance Cm of PIANC 2002, WG211, EAU and ROM falls from 1.8 to 1.5 between 0.1 and 0.5; BS 6349-4 does not depend on depth; the UFC Cm falls with (T/d)^3.5.</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>The tables show rounded values. The <a href="results.json">results file</a> retains API precision except for the inertia-only forces in Table 18, which it records to 13 significant digits.</p>
 <table><thead><tr><th>Code</th><th>u<sub>m</sub> [m/s]</th><th>F<sub>k</sub> [-]</th><th>Blockage [-]</th><th>KC [-]</th><th>Re [-]</th><th>C<sub>d</sub> [-]</th><th>C<sub>m</sub> [-]</th><th>Drag only [N]</th><th>Inertia only [N]</th><th>Maximum base shear [N]</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{morison_rows}</tbody></table>
 <p class="caption">Table 18. Morison maximum base shear on a 1.5 m vertical cylinder in 40 m, Airy wave 5 m and 9 s with 0.6 m/s current, DNV-RP-C205 chosen (revision G).</p>
 <table><thead><tr><th>Edition</th><th>i<sub>cm</sub> [A/m²]</th><th>f<sub>cm</sub> linepipe [-]</th><th>f<sub>cm</sub> field joint [-]</th><th>ε [Ah/kg]</th><th>u [-]</th><th>I<sub>cm</sub> [A]</th><th>I<sub>cf</sub> [A]</th><th>Net mass [kg]</th><th>180 kg</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{bracelet_rows}</tbody></table>
@@ -911,8 +925,10 @@ nav a {{ margin-right: 1em; }}
 <li>[S] Module source, including the rule, edition and clause named in <code>src/digitalmodel/tug/towline.py</code>, in <code>data/corrosion_basis_register.yml</code>, in <code>src/digitalmodel/lifting_lug/code_checks.py</code>, in <code>src/digitalmodel/hydrodynamics/fender_design.py</code> and in <code>src/digitalmodel/cathodic_protection/f103_tables.py</code>; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>The delivery includes <a href="results.json">results</a>, <a href="changes.json">change history</a>, a <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare future numerical library releases against the closed-form loads and check that the report still rebuilds byte for byte.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
