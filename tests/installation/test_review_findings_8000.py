@@ -62,7 +62,7 @@ def sweep_settings():
     import yaml
 
     path = Path("src/digitalmodel/base_configs/modules/jumper_installation/jumper_installation.yml")
-    settings = yaml.safe_load(path.read_text())["jumper_installation"]
+    settings = yaml.safe_load(path.read_text(encoding="utf-8"))["jumper_installation"]
     settings["constants"]["daf_liftoff"] = 1.5
     settings["vessels"]["selected"] = ["V"]
     settings["jumpers"]["lengths_m"] = [40]
