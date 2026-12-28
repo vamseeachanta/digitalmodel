@@ -27,14 +27,18 @@ amplitude or phase columns. Periods are finite seconds except for the
 [OrcaFlex infinite-period endpoint](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes,CheckingRAOs.htm).
 The plots omit that endpoint (positive infinity or `Infinity`) even without
 period bounds. Frequency tables accept finite nonnegative Hz or rad/s.
-Zero frequency represents the same endpoint. Missing samples, including
+Zero frequency represents the same endpoint. The importer converts decimal
+exponent notation such as `700e-6` to a finite number before checking every
+heading, including unselected headings. Missing samples, including
 a fully missing column, stop the plot even outside the selected range.
 
 Use finite directions and two inclusive period bounds, or leave either
 list empty to use all available values. Colours repeat when the number
 of headings exceeds the palette. Each heading keeps its own legend entry.
 
-Use nonempty printable text for file labels, vessel names and draught names.
+Use nonempty printable text for file labels and vessel names. Draught names
+also accept finite numbers, dates and times of day. The plotter uses their
+text form in titles and escapes special characters in filenames.
 For direct calls, set
 `Analysis.result_folder` to the output directory and `file_name_for_overwrite`
 to a single filename stem. Leading slashes or backslashes on the stem are

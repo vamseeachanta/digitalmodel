@@ -1,6 +1,8 @@
 import math
 import os
+import re
 from copy import deepcopy
+from datetime import date, time
 from itertools import cycle
 from pathlib import Path
 from urllib.parse import quote
@@ -14,11 +16,12 @@ from assetutilities.common.yml_utilities import ymlInput
 from assetutilities.common.utilities import get_colors
 from assetutilities.common.saveData import saveDataYaml
 
-from digitalmodel.common.validate import finite_values, non_negative_values
+from digitalmodel.common.validate import finite, finite_values, non_negative_values
 
 from . import rao_checks
 
 _ENDPOINT_TYPES = (float, np.floating, str)
+_EXPONENT = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)[eE][+-]?[0-9]+")
 
 
 class RAOAnalysis:
@@ -132,8 +135,10 @@ class RAOAnalysis:
     def _plot_displacement_for_draught(self, RAOs, draught, kind):
         """Write Amp or Phase traces for one vessel and draught.
 
-        Labels and the filename stem are nonempty text. The result folder is
-        a path. Directions and inclusive period bounds are finite real vectors.
+        Vessel and filename stem are printable text. Draught names also accept
+        finite real numbers, dates and times of day. The result folder is a path.
+        Directions and inclusive period bounds are finite real vectors.
+        The frame contains finite real headings and six responses of the given kind.
         An empty selection uses all headings or the full period range.
         Periods are finite reals or the positive infinite long-wave endpoint.
         """
@@ -147,6 +152,12 @@ class RAOAnalysis:
         analysis = self.cfg["Analysis"]
         folder = analysis["result_folder"]
         stem = analysis["file_name_for_overwrite"]
+        if not isinstance(draught, str):
+            # Date-only and time-only labels are valid. A datetime is also
+            # an instance of date, so check the exact types here.
+            if type(draught) not in (date, time):
+                finite("draught", draught)
+            draught = str(draught)
         for key, value in (
             ("result_folder", str(folder) if isinstance(folder, Path) else folder),
             ("file_name_for_overwrite", stem),
@@ -280,21 +291,25 @@ class RAOAnalysis:
     def get_DisplacementRAOs_for_draught(self, RAOs):
         """Build one table from a heading and rows of axis and response values.
 
-        Validate headings and responses before unit conversion. The caller
-        interprets the first data column according to the vessel's wave axis.
+        Headings, axes and responses accept finite reals and decimal exponent
+        notation. Only the axis can contain the positive infinite endpoint.
+        The caller interprets the axis as periods or frequencies.
         """
         (header,) = (key for key in RAOs[0] if key != "RAODirection")
-        columns = [name.strip() for name in header.split(",")]
-        # Build by column type. Inserting mixed rows one at a time can turn
-        # a boolean frequency into numeric zero, the long-wave endpoint.
+        columns = ["RAODirection", *(name.strip() for name in header.split(","))]
+        # PyYAML leaves e.g. 700e-6 as text. Convert only that notation
+        # before pandas can coerce masked entries or booleans to numbers.
         rows = [
-            [table["RAODirection"], *row]
+            [
+                finite(name, float(x)) if isinstance(x, str) and _EXPONENT.fullmatch(x) else x
+                for name, x in zip(columns, (table["RAODirection"], *row), strict=True)
+            ]
             for table in RAOs
             for row in table[header]
         ]
-        frame = pd.DataFrame(rows, columns=["RAODirection", *columns])
+        frame = pd.DataFrame(rows, columns=columns)
         for column, values in frame.items():
-            if column == columns[0]:
+            if column == columns[1]:
                 endpoints = values.map(
                     lambda x: isinstance(x, _ENDPOINT_TYPES) and x in (math.inf, "Infinity")
                 )

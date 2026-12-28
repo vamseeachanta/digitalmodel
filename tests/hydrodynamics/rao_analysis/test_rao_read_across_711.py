@@ -5,6 +5,7 @@ concatenation. The engine gives the folder without a trailing separator, so
 the plots landed beside ``results/`` as ``resultsinput_*.html``.
 """
 
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -288,3 +289,69 @@ def test_file_identity_requires_text(tmp_path, monkeypatch, key):
     with pytest.raises(ValueError, match=key):
         RAOAnalysis().router(_cfg(tmp_path, [entry]))
     assert not written
+
+
+def test_b01_numeric_draught_names_both_plots(tmp_path):
+    entry = {
+        "Name": str(REPO_ROOT / "docs/domains/orcaflex/examples/raw/B01/B01 Drilling riser.yml"),
+        "Label": "B01", "vessel_name": "8 column semisub", "draughts": [],
+    }
+    cfg = _cfg(tmp_path, [entry])
+    cfg["rao_plot"]["displacement"]["RAODirections"] = []
+    RAOAnalysis().read_orcaflex_displacement_raos(cfg)
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "case_8%20column%20semisub_24.38_rao_amp.html",
+        "case_8%20column%20semisub_24.38_rao_phase.html",
+    ]
+
+
+@pytest.mark.parametrize("draught", [np.int32(12), date(2026, 1, 2), time(12, 30)])
+def test_draught_name_is_printed_as_supplied(plot_case, draught):
+    _, plot, frame, _, figures = plot_case
+    plot(frame, draught)
+    assert figures[0].layout.title.text.endswith(f"Draught: {draught}")
+
+
+@pytest.mark.parametrize("draught", [
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, " ", "a\nb",
+    datetime(2026, 1, 2), timedelta(1), np.datetime64("2026"), np.timedelta64(1), 1j,
+])
+def test_invalid_draught_does_not_create_a_filename(plot_case, draught):
+    _, plot, frame, _, figures = plot_case
+    with pytest.raises((TypeError, ValueError), match="draught"):
+        plot(frame, draught)
+    assert not figures
+
+
+@pytest.mark.parametrize("heading, surge", [(0, 0.0035), (90, 0.0007)])
+def test_exponent_in_selected_or_unselected_heading(tmp_path, monkeypatch, heading, surge):
+    # At 3 s the 90 degree surge entry is 700e-6, or 700 / 1_000_000.
+    entry = {
+        "Name": str(REPO_ROOT / "docs/domains/orcaflex/installation/manifold/region_a"
+                    / "monolithic/__01a_7Seas_08-10-2022.yml"),
+        "Label": "example", "vessel_name": "7Seas_RAO_29.8.2013",
+        "draughts": ["Loaded(LC27)-7.49m"],
+    }
+    cfg = _cfg(tmp_path, [entry])
+    cfg["rao_plot"]["displacement"]["RAODirections"] = [heading]
+    figures = []
+    monkeypatch.setattr(go.Figure, "write_html", lambda fig, path: figures.append(fig))
+    RAOAnalysis().read_orcaflex_displacement_raos(cfg)
+    amplitude, phase = figures
+    for figure in (amplitude, phase):
+        assert len(figure.data) == 6
+        for trace in figure.data:
+            assert trace.name == str(heading)
+            assert np.isfinite(trace.y).all()
+    assert amplitude.data[1].x[0] == 3
+    assert amplitude.data[1].y[0] == surge
+
+
+@pytest.mark.parametrize("bad", ["7e", "7e-6x", "7_0e-6", "1e999", "NaN", "Inf",
+                                 True, np.bool_(True), np.ma.masked, np.nan, None,
+                                 np.timedelta64(1), np.datetime64("2026"), 1j])
+def test_exponent_does_not_hide_invalid_samples(bad):
+    header = "RAOPeriodOrFrequency, RAOSurgeAmp"
+    table = {"RAODirection": np.int32(0), header: [[3, "700e-6"], [4, bad]]}
+    with pytest.raises(ValueError, match="RAOSurgeAmp"):
+        RAOAnalysis().get_DisplacementRAOs_for_draught([table])
