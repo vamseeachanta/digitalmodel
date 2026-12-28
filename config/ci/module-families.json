@@ -6100,6 +6100,7 @@
   "tests/hydrodynamics/test_buoy_base.py": "hydrodynamics",
   "tests/hydrodynamics/test_buoy_translational_export.py": "hydrodynamics",
   "tests/hydrodynamics/test_buoyancy_tangential.py": "hydrodynamics",
+  "tests/hydrodynamics/test_coefficient_database_round_trip_9112.py": "hydrodynamics",
   "tests/hydrodynamics/test_drive_off_balance_example.py": "hydrodynamics",
   "tests/hydrodynamics/test_dual_tank_cfd_evidence.py": "hydrodynamics",
   "tests/hydrodynamics/test_dual_tank_study_builder.py": "hydrodynamics",
