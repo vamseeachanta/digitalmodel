@@ -1,0 +1,1 @@
+- The operator-coverage register cites line 474 of the OrcaFlex tensioner capacity check, where #8656 moved the comparison; this returns `test_orcaflex_modular_generator_is_enumerated` to green (#9279).
