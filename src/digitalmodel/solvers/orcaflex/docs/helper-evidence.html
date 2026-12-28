@@ -216,7 +216,7 @@ library, third-party packages and other closed helpers. The package
 <code>__init__.py</code> resolves its optional exports through
 <code>import_module</code> on attribute access; such dynamic imports, and
 third-party packages, are not traced. Closed is a source-parsing result, not a
-test run. Reach counts: 9 sibling, 15 outside, 31 closed.</p>
+test run. Reach counts: 9 sibling, 16 outside, 30 closed.</p>
 <table>
   <caption>Import-chain reach of each helper without its own interface import, from source parsing.</caption>
   <tr><th>Helper file</th><th>Reach</th></tr>
@@ -272,7 +272,7 @@ test run. Reach counts: 9 sibling, 15 outside, 31 closed.</p>
   <tr data-reach-module="visualization.py" data-reach="closed"><td><code>visualization.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="windio_orcaflex.py" data-reach="outside"><td><code>windio_orcaflex.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="windio_reader.py" data-reach="closed"><td><code>windio_reader.py</code></td><td>no interface import in its helper chain</td></tr>
-  <tr data-reach-module="yaml_timestep_validation.py" data-reach="closed"><td><code>yaml_timestep_validation.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="yaml_timestep_validation.py" data-reach="outside"><td><code>yaml_timestep_validation.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="yaml_utils.py" data-reach="outside"><td><code>yaml_utils.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="yaml_validator.py" data-reach="outside"><td><code>yaml_validator.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
 </table>
@@ -288,7 +288,7 @@ time (the lazy attribute loaders in the <code>digitalmodel</code> and
 <code>digitalmodel.reporting</code> package files, the compatibility redirect
 finder, and the file loader in <code>model_catalogue.py</code>). Closed is a
 source-parsing result, not a test run.
-Package reach counts: 0 interface, 15 closed.</p>
+Package reach counts: 0 interface, 16 closed.</p>
 <table>
   <caption>Package-wide static import reach of each outside-reach helper, from source parsing.</caption>
   <tr><th>Helper file</th><th>Package-wide reach</th></tr>
@@ -305,6 +305,7 @@ Package reach counts: 0 interface, 15 closed.</p>
   <tr data-package-module="spec_author.py" data-package-reach="closed"><td><code>spec_author.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="spec_upgrader.py" data-package-reach="closed"><td><code>spec_upgrader.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="windio_orcaflex.py" data-package-reach="closed"><td><code>windio_orcaflex.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="yaml_timestep_validation.py" data-package-reach="closed"><td><code>yaml_timestep_validation.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="yaml_utils.py" data-package-reach="closed"><td><code>yaml_utils.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="yaml_validator.py" data-package-reach="closed"><td><code>yaml_validator.py</code></td><td>no interface or gate import in its static package chain</td></tr>
 </table>
