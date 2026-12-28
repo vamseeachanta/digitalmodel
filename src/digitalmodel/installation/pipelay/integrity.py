@@ -4,7 +4,7 @@ Generic, code/method-based screening calculations used when analysing the
 installation of a rigid subsea pipeline by conventional S-lay from a lay
 barge. The four methods ported here are:
 
-1. Concrete-coating crushing check (Verley & Ness limiting-strain criterion).
+1. Concrete-coating crushing check.
 2. Minimum stable route / lay radius: ``R = F / (S * W)``.
 3. Allowable weld-repair / cut-out length (DNV-ST-F101 percentage limits).
 4. S-lay submerged pipe weight and lay (top) tension from a catenary.
@@ -14,10 +14,9 @@ conversion is performed internally except where a function explicitly says so.
 
 References
 ----------
-- Verley, R. & Ness, T. (1995) — concrete-coating crushing / composite-section
-  limiting-strain behaviour of concrete-weight-coated (CWC) pipe in the
-  overbend. The practical design check is a limiting compressive bending strain
-  in the concrete relative to its crushing strain.
+- R. Verley and O. B. Ness, field-joint curvature concentration. See
+  EP2006-5161, sections 1–2 and Fig. 2.3. A local-to-average curvature
+  ratio does not establish the concrete strain multiplier used here.
 - DNV-ST-F101 — Submarine Pipeline Systems (weld-repair allowable length).
 - Standard buoyancy (Archimedes) for submerged weight and the steel/free-hanging
   catenary relation for lay-tension estimation.
@@ -36,7 +35,7 @@ G_STANDARD: float = 9.80665
 
 
 # ---------------------------------------------------------------------------
-# 1. Concrete-coating crushing check (Verley & Ness limiting-strain criterion)
+# 1. Concrete-coating crushing check
 # ---------------------------------------------------------------------------
 #
 # Bending of the steel pipe over the stinger (overbend) is transferred through
@@ -47,19 +46,13 @@ G_STANDARD: float = 9.80665
 #
 #       eps_bend = (OD_steel / 2) / R            (= curvature * neutral-axis dist)
 #
-# The Verley & Ness work shows the strain in the concrete is amplified relative
-# to the steel by a strain-concentration factor SCF (>= 1) arising from the
-# composite (steel + corrosion-coat + concrete) section response and sliding at
-# the interface. The crushing check compares the concentrated concrete strain
-# against the concrete crushing strain (with a factor of safety):
+# The caller assumes a concrete-strain multiplier for screening. A project
+# value requires a separate sectional analysis or strain measurements.
 #
 #       eps_concrete = SCF * eps_bend
 #       utilisation  = eps_concrete / (eps_crush / FoS)
 #
-# A utilisation < 1 passes. This is the practical, hand-verifiable form of the
-# limiting-strain criterion (the full Verley & Ness sectional model derives SCF
-# and eps_crush from the material non-linearities; here they are supplied as
-# inputs so the screening check is exact and transparent).
+# A utilisation < 1 passes.
 
 
 def _positive(**values: float) -> None:
@@ -99,10 +92,10 @@ def bending_strain_from_radius(outer_diameter: float, bend_radius: float) -> flo
 
 
 def concrete_crushing_strain(bending_strain: float, strain_concentration_factor: float) -> float:
-    """Compressive strain seen by the concrete coating.
+    """Estimated compressive strain for the concrete coating.
 
-    ``eps_concrete = SCF * eps_bend`` where ``SCF >= 1`` is the strain
-    concentration factor from the composite-section (Verley & Ness) response.
+    ``eps_concrete = SCF * eps_bend`` where ``SCF >= 1`` is an assumed
+    concrete-strain multiplier supplied by the caller.
     """
     _nonnegative(bending_strain=bending_strain)
     _v.real("strain_concentration_factor", strain_concentration_factor)
@@ -129,7 +122,7 @@ def concrete_crushing_check(
     strain_concentration_factor: float = 1.0,
     factor_of_safety: float = 1.0,
 ) -> CrushingCheck:
-    """Verley & Ness concrete-crushing limiting-strain check in the overbend.
+    """Concrete-crushing strain screen in the overbend.
 
     Parameters
     ----------
@@ -140,7 +133,7 @@ def concrete_crushing_check(
     crushing_strain_limit : float
         Concrete crushing strain (e.g. ~0.002 = 0.2%) [-].
     strain_concentration_factor : float, optional
-        Composite-section strain amplification SCF (>= 1). Default 1.0.
+        Assumed concrete-strain multiplier SCF (>= 1). Default 1.0.
     factor_of_safety : float, optional
         Factor of safety applied to the crushing strain. Default 1.0.
 
