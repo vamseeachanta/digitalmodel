@@ -7,6 +7,9 @@ Using 100-second samples (1000 timesteps) for efficient processing
 
 import os
 import pandas as pd
+
+from digitalmodel.common import validate
+from digitalmodel.structural.fatigue_apps.load_scaling import coincident_samples
 import numpy as np
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
@@ -461,8 +464,8 @@ class LoadScaler:
         """Process a single fatigue condition by combining scaled wind and wave references (legacy)"""
         
         # Calculate scaling factors
-        wind_scale = (condition.wind_speed / self.base_wind_speed) ** 2
-        wave_scale = condition.hs / self.base_hs
+        wind_scale = (validate.non_negative("wind speed", condition.wind_speed) / self.base_wind_speed) ** 2
+        wave_scale = validate.non_negative("Hs", condition.hs) / self.base_hs
         
         # Select closest references
         wind_ref = self.select_closest_reference(config_name, 'wind', condition.wind_dir)
@@ -479,10 +482,9 @@ class LoadScaler:
         if len(tension_wind) == 0 or len(tension_wave) == 0:
             return np.array([]), {}
         
-        # Ensure same length
-        min_len = min(len(tension_wind), len(tension_wave))
-        tension_wind = tension_wind[:min_len]
-        tension_wave = tension_wave[:min_len]
+        time, tension_wind, tension_wave = coincident_samples(
+            time_wind, tension_wind, time_wave, tension_wave
+        )
         
         # Scale and combine
         scaled_wind = tension_wind * wind_scale
@@ -491,6 +493,7 @@ class LoadScaler:
         
         # Metadata
         metadata = {
+            'time_s': time,
             'fatigue_condition': condition.id,
             'wind_reference': wind_ref,
             'wave_reference': wave_ref,
@@ -622,7 +625,7 @@ def main(data_path=None):
                     output_file = config_output / f"FC{condition.id:03d}_Strut{strut_num}_combined.csv"
                     
                     df_output = pd.DataFrame({
-                        'time_s': np.arange(len(effective_tension)) * 0.1,
+                        'time_s': metadata.pop('time_s'),
                         'effective_tension_kN': effective_tension
                     })
                     df_output.to_csv(output_file, index=False)

@@ -303,8 +303,8 @@ def write_apdl(patch: DeckPatch, mesh: Mesh) -> str:
     lines += ["FINISH", "/SOLU", "ANTYPE,STATIC"]
     for edge, dofs in patch.supports.items():
         lines += [f"D,{n + 1},{_APDL_DOF[d]},0" for n in mesh.edge_nodes[edge] for d in dofs]
-    lines += [f"F,{n + 1},FZ,{f!r}" for n, f in mesh.nodal_fz.items()]
-    lines += [f"F,{n + 1},{c},{v!r}" for n, fv in mesh.nodal_f.items()
+    lines += [f"F,{n + 1},FZ,{float(f)!r}" for n, f in mesh.nodal_fz.items()]
+    lines += [f"F,{n + 1},{c},{float(v)!r}" for n, fv in mesh.nodal_f.items()
               for c, v in zip(("FX", "FY", "FZ"), fv) if v]
     if patch.buckling_modes:
         lines += ["PSTRES,ON", "SOLVE", "FINISH", "/SOLU", "ANTYPE,BUCKLE",

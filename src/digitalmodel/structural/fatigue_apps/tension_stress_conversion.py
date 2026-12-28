@@ -21,6 +21,7 @@ Input Files Required:
 - stress_concentration_factors.csv: SCF values per location (optional)
 """
 
+import csv
 import os
 import re
 import pandas as pd
@@ -32,6 +33,7 @@ from datetime import datetime
 import json
 from scipy import interpolate
 
+from digitalmodel._output_paths import validate_output_paths
 from digitalmodel.common import validate
 
 # Set up logging
@@ -199,16 +201,18 @@ class TensionStressConverter:
         if not path.exists():
             raise FileNotFoundError(f"SCF file not found: {path}")
         logger.info(f"Loading SCF data from {path}")
-        self.scf_data = pd.read_csv(path, keep_default_na=False)
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            headers = next((row for row in csv.reader(stream) if row), [])
         names = {}
-        for c in self.scf_data.columns:
+        for c in headers:
             names.setdefault(str(c).strip().lower(), []).append(c)
         if 'location' not in names or 'scf' not in names:
             raise ValueError(
-                f"SCF file {path} needs location and scf columns; found {list(self.scf_data.columns)}")
+                f"SCF file {path} needs location and scf columns; found {headers}")
         for name in ('location', 'scf'):
             if len(names[name]) > 1:
                 raise ValueError(f"SCF file {path} needs one {name} column; found {names[name]}")
+        self.scf_data = pd.read_csv(path, keep_default_na=False, dtype=str)
         for loc, raw in zip(self.scf_data[names['location'][0]], self.scf_data[names['scf'][0]]):
             key = _scf_key(str(loc))
             if not key:
@@ -330,7 +334,9 @@ class TensionStressConverter:
         
         # Convert tension ranges to stress ranges
         tension_ranges = df['range'].values
-        cycle_counts = df['cycles'].values
+        cycle_counts = validate.non_negative_values("cycles", df['cycles'].values)
+        if not cycle_counts.any():
+            raise ValueError("cycles must have positive total weight")
         
         stress_ranges = self.convert_tension_to_stress(tension_ranges, location)
         extrapolated = self.extrapolated(tension_ranges)
@@ -414,6 +420,9 @@ class TensionStressConverter:
             FileNotFoundError: input_dir does not exist, or no file in it
                 matches pattern (nothing is written then).
             NotADirectoryError: input_dir is not a directory.
+            ValueError: two output files would be the same file: equal or
+                case-only different stems, or existing hard links
+                (nothing is written then).
         """
         if isinstance(input_dir, os.PathLike):
             input_dir = os.fspath(input_dir)
@@ -437,6 +446,17 @@ class TensionStressConverter:
             raise FileNotFoundError(
                 f"no file matching '{pattern}' in {input_dir}")
 
+        # One output per input stem, plus the summary and report. Case-only
+        # aliases (FC001 / fc001 name one file on Windows and default macOS
+        # volumes) and existing hard links are refused before any write.
+        destinations = [self.output_dir / f"{p.stem}_stress.csv" for p in files]
+        destinations += [self.output_dir / "stress_conversion_summary.csv",
+                         self.output_dir / "stress_conversion_report.txt"]
+        try:
+            validate_output_paths(*destinations)
+        except ValueError as exc:
+            raise ValueError(
+                "stress output collision: two outputs name the same file") from exc
         logger.info(f"Processing {len(files)} cycle files from {input_dir}")
         
         results = []

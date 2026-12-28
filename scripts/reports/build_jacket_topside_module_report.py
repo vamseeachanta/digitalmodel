@@ -33,7 +33,9 @@ SOURCES = [f"{PACKAGE}/{name}.py" for name in ["__init__", *REVIEWED_MODULES, *I
 CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "Initial module report for #3307: public API inventory, synthetic member and T/Y joint "
             "worked examples against hand calculations, two builder-drawn sweeps, review findings "
-            "F1 to F3 open."}]
+            "F1 to F3 open."},
+           {"revision": "B", "date": "2026-12-27", "change":
+            "Close F1 and F3. Distinguish missing kL from explicit zero and report the tension allowable."}]
 
 # All inputs are synthetic illustrations chosen for this report. They are not
 # a project member, a project load case or a qualified material basis.
@@ -95,10 +97,11 @@ def calculate(scratch):
                       "unity_check": checks["governing"].unity_check,
                       "status": checks["governing"].status,
                       "equation": comb.details["governing_equation"]},
-        # F1: the default effective length of zero gives the squash allowable 0.6 Fy.
-        "Fa_default_effective_length_ksi": axial_compression_uc(
+        # F1: only an explicit zero gives the zero-length reference.
+        "Fa_zero_length_ksi": axial_compression_uc(section(0.0), m["fa_ksi"]).allowable_stress,
+        "missing_length_status": axial_compression_uc(
             TubularSection(m["outer_diameter_in"], m["wall_thickness_in"], m["yield_strength_ksi"],
-                           m["elastic_modulus_ksi"]), m["fa_ksi"]).allowable_stress,
+                           m["elastic_modulus_ksi"]), m["fa_ksi"]).status,
     }
     sweep = []
     for kl in m["sweep_effective_length_in"]:
@@ -301,7 +304,7 @@ def render(data):
         ("Euler stress over safety factor F'e", m["Fe_prime_ksi"], "ksi", "[M, H4]", ".3f"),
         ("Eq. 3.3.1-1 interaction", m["uc_eq1"], "dimensionless", "[M, H4]", ".3f"),
         ("Eq. 3.3.1-2 interaction", m["uc_eq2"], "dimensionless", "[M, H4]", ".3f"),
-        ("Fa with effective length left at its default", m["Fa_default_effective_length_ksi"], "ksi", "[M, F1]", ".3f"),
+        ("Fa with explicit kL = 0", m["Fa_zero_length_ksi"], "ksi", "[M, F1]", ".3f"),
     ])
     check_rows = "".join(
         f'<tr><td>{html.escape(name)}</td><td>{html.escape(row["status"])}</td>'
@@ -330,7 +333,7 @@ def render(data):
                          f'<code>{hashlib.sha256((ROOT / path).read_bytes()).hexdigest()}</code></li>'
                          for path in SOURCES)
     payload = json_text(data).replace("<", "\\u003c").replace("&", "\\u0026")
-    fa_gain = 100 * (m["Fa_default_effective_length_ksi"] / m["Fa_ksi"] - 1)
+    fa_gain = 100 * (m["Fa_zero_length_ksi"] / m["Fa_ksi"] - 1)
     peak = max(j["sweep"], key=lambda r: r["Pa_kip"])
     low = min(j["sweep"], key=lambda r: r["Pa_kip"])
     first_fail = next((r for r in m["sweep"] if r["combined_uc"] > 1.0), None)
@@ -344,7 +347,7 @@ def render(data):
 <header><h1>Jacket and topside module analysis</h1><p>API RP 2A-WSD tubular member and simple joint checks</p></header>
 <nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For the synthetic {mi["outer_diameter_in"]:.0f} in × {mi["wall_thickness_in"]:.3f} in tubular member (Fy = {mi["yield_strength_ksi"]:.0f} ksi, kL = {mi["effective_length_in"]:.0f} in) carrying fa = {mi["fa_ksi"]:.3f} ksi compression and fb = {mi["fb_ksi"]:.3f} ksi bending, the governing check is the Eq. {html.escape(gov["equation"])} combined interaction with unity check {gov["unity_check"]:.3f} against the limit 1.0 ({html.escape(gov["status"])}). For the synthetic T/Y joint (36 in × 1.000 in chord, 20 in × 0.625 in brace at {ji["brace_angle_deg"]:.0f}°) with {ji["brace_axial_kip"]:.0f} kips brace compression and {abs(ji["chord_axial_kip"]):.0f} kips chord compression, the Eq. 4.3-5 interaction ratio is {j["interaction_ratio"]:.3f} against 1.0. The public functions reproduce independent hand values for every number in this report [H1 to H7]. Three review findings are open (F1 to F3); F1 is a default that overstates the compression allowable by {fa_gain:.1f} % for this member when the effective length is omitted. Qualification of the clause text against the licensed API RP 2A-WSD copy is NOT_EVALUATED.</p>
+<p>For the synthetic {mi["outer_diameter_in"]:.0f} in × {mi["wall_thickness_in"]:.3f} in tubular member (Fy = {mi["yield_strength_ksi"]:.0f} ksi, kL = {mi["effective_length_in"]:.0f} in) carrying fa = {mi["fa_ksi"]:.3f} ksi compression and fb = {mi["fb_ksi"]:.3f} ksi bending, the governing check is the Eq. {html.escape(gov["equation"])} combined interaction with unity check {gov["unity_check"]:.3f} against the limit 1.0 ({html.escape(gov["status"])}). For the synthetic T/Y joint (36 in × 1.000 in chord, 20 in × 0.625 in brace at {ji["brace_angle_deg"]:.0f}°) with {ji["brace_axial_kip"]:.0f} kips brace compression and {abs(ji["chord_axial_kip"]):.0f} kips chord compression, the Eq. 4.3-5 interaction ratio is {j["interaction_ratio"]:.3f} against 1.0. The public functions reproduce independent hand values for every number in this report [H1 to H7]. F2 remains open. F1 and F3 are corrected in revision B. Qualification of the clause text against the licensed API RP 2A-WSD copy is NOT_EVALUATED.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Report revisions; the same rows are in <a href="changes.json">changes.json</a>.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -384,7 +387,7 @@ def render(data):
 <p class="caption">Table 4. Section properties, allowables and interactions for the synthetic member.</p>
 <table><thead><tr><th>Check</th><th>Status</th><th>Unity check</th><th>Allowable (ksi)</th></tr></thead><tbody>{check_rows}</tbody></table>
 <p class="caption">Table 5. Member check statuses from <code>member_checks</code>; governing {html.escape(gov["check_type"])}, Eq. {html.escape(gov["equation"])}, unity check {gov["unity_check"]:.3f} against 1.0. n/a: the check returns no allowable stress at zero pressure.</p>
-<figure>{fig1}<figcaption>Figure 1. Fa/Fy and the combined unity check against effective length for the synthetic member and stresses; {fail_text}. At kL = 0 the allowable is 0.6 Fy, the value a caller receives when the effective length is omitted (F1).</figcaption></figure>
+<figure>{fig1}<figcaption>Figure 1. Fa/Fy and the combined unity check against effective length for the synthetic member and stresses; {fail_text}. An explicit kL = 0 gives 0.6 Fy (F1).</figcaption></figure>
 <table><thead><tr><th>Joint quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody>{joint_rows}</tbody></table>
 <p class="caption">Table 6. T/Y joint strength factors, capacities and interaction ratio ({"PASS" if j["passes"] else "FAIL"} against IR ≤ 1.0).</p>
 <p>Assumptions the function reports from inputs that were not given:</p><ul>{assumptions}</ul>
@@ -393,13 +396,13 @@ def render(data):
 <figure>{fig2}<figcaption>Figure 2. Allowable brace axial load against chord axial load. Chord compression lowers Qf through both the linear C1 term and the quadratic C3 A² term; chord tension raises it through C1 until the quadratic term governs. In this sweep Pa peaks at Pc = {peak["chord_axial_kip"]:.0f} kips ({peak["Pa_kip"]:.3f} kips) and is lowest at Pc = {low["chord_axial_kip"]:.0f} kips ({low["Pa_kip"]:.3f} kips).</figcaption></figure>
 <details><summary>Canonical calculation data</summary><pre>{html.escape(json_text(data))}</pre></details>
 <h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
-<p>Open, recorded without changing the method:</p>
-<ul><li>F1. <code>TubularSection.effective_length</code> defaults to 0.0, which gives kL/r = 0 and Fa = 0.6 Fy. For the worked member that is {m["Fa_default_effective_length_ksi"]:.3f} ksi instead of {m["Fa_ksi"]:.3f} ksi, {fa_gain:.1f} % higher, with no flag in the result. A compression member checked without a stated length is reported against its squash allowable. The knowledge pack records the default [A, section 2]; making the length required changes the public signature and is left to a separate change.</li>
+<p>Review findings at revision B</p>
+<ul><li>F1 corrected. Omitted <code>effective_length</code> gives {m["missing_length_status"]} for compression. Explicit kL = 0 gives {m["Fa_zero_length_ksi"]:.3f} ksi, {fa_gain:.1f} % above the worked value of {m["Fa_ksi"]:.3f} ksi.</li>
 <li>F2. <code>MemberLoads.Cm</code> defaults to 0.85 and <code>TubularSection.elastic_modulus</code> to 29,000 ksi. Cm depends on the end restraint and the moment distribution (Sec. 3.3.1), so a single default can understate amplification for a member with unrestrained ends. The worked example states both values.</li>
-<li>F3. <code>combined_axial_bending_uc</code> reports the compression allowable Fa as <code>allowable_stress</code> on the tension branch, where Eq. 3.3.1-2 uses 0.6 Fy; the unity check is correct, but the reported allowable does not belong to the governing equation.</li></ul>
+<li>F3 corrected. The combined tension check reports the axial allowable 0.6 Fy and the corresponding axial ratio. The combined unity check is unchanged.</li></ul>
 <p>Not evaluated: the clause text, the table coefficients and the edition statements against the licensed API RP 2A-WSD copy; hydrostatic collapse with a non-zero pressure (Sec. 3.2.5, 3.3.3, 3.3.4); K and X joints, the gap factor, thickened cans and load-path classification (Sec. 4.2.4); overlapping and grouted joints (Sec. 4.4, 4.5) and the minimum joint capacity rule (Sec. 4.2.3), which the module does not implement; the one-third increase; the dented and damaged member screens; the workflow files. No global analysis produced the stresses, so the results say nothing about a real structure.</p>
 <h2 id="s9">9. Way forward</h2>
-<p>A K joint and an X joint worked example with a stated gap and load split, and a member with non-zero hydrostatic pressure, are the next additions to this report. F1 is recommended to be closed by making <code>effective_length</code> a required input of the compression path, with a test that fails on the current default; F2 and F3 are smaller changes for a later revision. Project use needs member stresses from a frame analysis, a stated effective length factor and Cm per member, and verification of each equation against the licensed edition.</p>
+<p>A K joint and an X joint worked example with a stated gap and load split, and a member with non-zero hydrostatic pressure, are the next additions to this report. F2 remains open pending a basis for the moment factor. Project use needs member stresses from a frame analysis, a stated effective length factor and Cm per member, and verification of each equation against the licensed edition.</p>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[M] {source_link(f"{PACKAGE}/member_checks.py")}: member allowables and interactions, API RP 2A-WSD 21st edition, Sec. 3.2.1 to 3.2.3 and 3.3.1, as cited in the module.</li>
 <li>[J] {source_link(f"{PACKAGE}/joint_checks.py")}: joint strength, API RP 2A-WSD 21st edition with Errata and Supplement 3 (October 2007), Sec. 4.3, Eq. 4.3-1 to 4.3-5, Tables 4.3-1 and 4.3-2, as cited in the module.</li>
@@ -422,7 +425,7 @@ def readme():
 [index.html](index.html) inventories the public API of
 `src/digitalmodel/structural/jacket_topside`, works one synthetic tubular
 member (API RP 2A-WSD Sec. 3.2 and 3.3) and one synthetic T/Y joint (Sec. 4.3,
-Supplement 3) by hand against the public functions, and records open review
+Supplement 3) by hand against the public functions, and records review
 findings F1 to F3. All inputs are synthetic; clause verification against the
 licensed API RP 2A-WSD copy is `NOT_EVALUATED`.
 

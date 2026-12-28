@@ -19,6 +19,8 @@ from datetime import datetime
 from enum import Enum
 from typing import List, Optional
 
+from digitalmodel.common import validate
+
 
 # ---------------------------------------------------------------------------
 # Enumerations
@@ -129,6 +131,8 @@ class SensorConfig:
     critical_threshold: float
 
     def __post_init__(self) -> None:
+        validate.finite("critical_threshold", self.critical_threshold)
+        validate.finite("warning_threshold", self.warning_threshold)
         if self.critical_threshold <= self.warning_threshold:
             raise ValueError(
                 "critical_threshold must exceed warning_threshold; "
@@ -248,10 +252,11 @@ def build_alert_thresholds(
     AlertThresholdConfig
     """
     # Annual budget pace (fraction per year)
-    annual_pace = fatigue_utilisation_budget / design_life_years
-
-    # Warning at 120 % of design pace; critical at 160 %
-    warning_rate = annual_pace * 1.20
+    years = validate.positive("design_life_years", design_life_years)
+    budget = validate.in_range("fatigue_utilisation_budget", fatigue_utilisation_budget,
+                               0, 1, low_inclusive=False)
+    annual_pace = budget / years
+    warning_rate = annual_pace
     critical_rate = annual_pace * 1.60
 
     # Storm response — asset-specific deck-level threshold

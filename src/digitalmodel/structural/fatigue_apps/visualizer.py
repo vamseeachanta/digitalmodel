@@ -15,6 +15,8 @@ from typing import Dict, List, Optional, Tuple, Any
 import json
 import logging
 
+from digitalmodel.common import validate
+
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator,
     SNCurveParameters,
@@ -34,6 +36,8 @@ def _design_life_years(given: Optional[float], summary_data: Dict[str, Any]) -> 
     value = given if given is not None else summary_data.get('design_life_years')
     if value is None:
         return DEFAULT_DESIGN_LIFE_YEARS
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("design life must be numeric")
     try:
         years = float(value)
     except (TypeError, ValueError):
@@ -146,6 +150,10 @@ class FatigueVisualizer:
             logger.warning(f"No data found for config: {config_name}")
             return fig
         
+        for field in ("damage", "annual_damage"):
+            if field in data and not np.isfinite(data[field].to_numpy(dtype=float)).all():
+                raise ValueError(f"{field} must be finite")
+
         # Plot 1: Damage by stress range
         if 'max_stress_range' in data.columns and 'damage' in data.columns:
             stress_bins = np.linspace(0, data['max_stress_range'].max(), 20)
@@ -254,12 +262,12 @@ class FatigueVisualizer:
             life_matrix = []
             for config in configs:
                 strut_lives = config.get('strut_lives', {})
-                row = [strut_lives.get(strut, float('inf')) for strut in strut_names]
+                row = [strut_lives.get(strut, np.nan) for strut in strut_names]
                 # Cap infinite values for visualization
                 row = [min(v, 1000) for v in row]
                 life_matrix.append(row)
             
-            life_matrix = np.array(life_matrix)
+            life_matrix = np.ma.masked_invalid(life_matrix)
             
             im = ax3.imshow(life_matrix, cmap='RdYlGn', aspect='auto')
             ax3.set_xticks(range(len(strut_names)))
@@ -324,9 +332,26 @@ class FatigueVisualizer:
             
         Returns:
             Matplotlib figure object
+
+        Raises:
+            ValueError: from ``validate.non_negative_values`` when a range
+                or count is not a finite value >= 0 (NaN, None, boolean,
+                masked, text, complex or time entries), or when the arrays
+                are not one-dimensional, are empty or differ in length.
+                Checked before sorting, so no count is dropped.
         """
+        ranges = validate.non_negative_values("ranges", ranges)
+        counts = validate.non_negative_values("counts", counts)
+        if ranges.ndim != 1 or counts.ndim != 1:
+            raise ValueError("ranges and counts must be one-dimensional")
+        if ranges.size == 0 or ranges.size != counts.size:
+            raise ValueError(
+                f"ranges and counts must be nonempty and equal in length, "
+                f"got {ranges.size} and {counts.size}")
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6))
         
+        order = np.argsort(ranges, kind="stable")
+        ranges, counts = ranges[order], counts[order]
         # Plot 1: Range-Count histogram
         ax1.bar(ranges, counts, width=0.8*(ranges[1]-ranges[0]) if len(ranges) > 1 else 1,
                color='teal', alpha=0.7, edgecolor='black')

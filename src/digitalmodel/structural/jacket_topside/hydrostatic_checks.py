@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import math
 from typing import Dict, Optional
-from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common.inputs import require_scalars
 
 #: Seawater unit weight, API RP 2A-WSD Sec. 3.2.5.a: 64 lb/ft3.
 SEAWATER_UNIT_WEIGHT_LB_FT3 = 64.0
@@ -82,12 +82,15 @@ def design_head(
         return z
     if wave_length is None or water_depth is None:
         raise ValueError("wave_length and water_depth are required with a wave")
-    if wave_length <= 0.0 or water_depth <= 0.0 or z > water_depth:
+    require_scalars(wave_length=(wave_length, "positive"), water_depth=(water_depth, "positive"))
+    if z > water_depth:
         raise ValueError("need wave_length > 0 and 0 <= z <= water_depth")
     k = 2.0 * math.pi / wave_length
-    return z + 0.5 * wave_height * math.cosh(k * (water_depth - z)) / math.cosh(
-        k * water_depth
+    # Divide both coshes by exp(kd) before evaluation in deep water.
+    ratio = math.exp(-k * z) * (1 + math.exp(-2 * k * (water_depth - z))) / (
+        1 + math.exp(-2 * k * water_depth)
     )
+    return z + 0.5 * wave_height * ratio
 
 
 def hydrostatic_pressure_ksi(head_ft: float) -> float:
@@ -98,18 +101,20 @@ def hydrostatic_pressure_ksi(head_ft: float) -> float:
 
 
 def _condition(one_third_increase: bool) -> str:
+    if not isinstance(one_third_increase, bool):
+        raise ValueError("one_third_increase must be boolean")
     return "increased" if one_third_increase else "basic"
 
 
 def geometric_parameter_m(D: float, t: float, L: float) -> float:
     """M = (L/D)(2D/t)^0.5, Eq. 3.2.5-5."""
-    require_inputs(D=(D, 'positive'), t=(t, 'positive'), L=(L, 'positive'))  # #5364
+    require_scalars(D=(D, 'positive'), t=(t, 'positive'), L=(L, 'positive'))  # #5364
     return (L / D) * math.sqrt(2.0 * D / t)
 
 
 def hoop_buckling_coefficient(M: float, dt: float) -> float:
     """Ch, Sec. 3.2.5.b item 1 (five ranges of M)."""
-    require_inputs(M=(M, 'positive'), dt=(dt, 'positive'))  # #5364
+    require_scalars(M=(M, 'positive'), dt=(dt, 'positive'))  # #5364
     if M >= 1.6 * dt:
         return 0.44 / dt
     if M >= 0.825 * dt:
@@ -123,7 +128,7 @@ def hoop_buckling_coefficient(M: float, dt: float) -> float:
 
 def critical_hoop_stress(Fhe: float, Fy: float) -> float:
     """Fhc, Eq. 3.2.5-6."""
-    require_inputs(Fhe=(Fhe, 'positive'), Fy=(Fy, 'positive'))  # #5364
+    require_scalars(Fhe=(Fhe, 'positive'), Fy=(Fy, 'positive'))  # #5364
     if Fhe <= 0.55 * Fy:
         return Fhe
     if Fhe <= 1.6 * Fy:
@@ -137,9 +142,10 @@ def hoop_buckling_stresses(
     D: float, t: float, L: float, Fy: float, E: float
 ) -> Dict[str, float]:
     """Return M, Ch, Fhe (Eq. 3.2.5-4) and Fhc (Eq. 3.2.5-6), ksi."""
-    for name, value in (("D", D), ("t", t), ("L", L), ("Fy", Fy), ("E", E)):
-        if not math.isfinite(value) or value <= 0.0:
-            raise ValueError(f"{name} must be finite and > 0")
+    require_scalars(D=(D, "positive"), t=(t, "positive"), L=(L, "positive"),
+                    Fy=(Fy, "positive"), E=(E, "positive"))
+    if t >= D / 2:
+        raise ValueError("wall thickness must be less than the radius")
     dt = D / t
     M = geometric_parameter_m(D, t, L)
     Ch = hoop_buckling_coefficient(M, dt)
@@ -150,12 +156,14 @@ def hoop_buckling_stresses(
 
 def local_buckling_stresses(D: float, t: float, Fy: float, E: float) -> Dict[str, float]:
     """Fxe (Eq. 3.2.2-3, C = 0.3) and Fxc (Eq. 3.2.2-4), ksi."""
-    require_inputs(  # #5364
+    require_scalars(  # #5364
         D=(D, 'positive'),
         t=(t, 'positive'),
         Fy=(Fy, 'positive'),
         E=(E, 'positive'),
     )
+    if t >= D / 2:
+        raise ValueError("wall thickness must be less than the radius")
     dt = D / t
     if dt > 300.0:
         raise ValueError(
@@ -171,7 +179,7 @@ def local_buckling_stresses(D: float, t: float, Fy: float, E: float) -> Dict[str
 
 def hoop_stress(p: float, D: float, t: float) -> float:
     """fh = pD/2t, Eq. 3.2.5-2."""
-    require_inputs(p=(p, 'nonnegative'), D=(D, 'positive'), t=(t, 'positive'))  # #5364
+    require_scalars(p=(p, 'nonnegative'), D=(D, 'positive'), t=(t, 'positive'))  # #5364
     return p * D / (2.0 * t)
 
 
@@ -190,7 +198,7 @@ def hoop_buckling_uc(
     ``pressure`` is the net external pressure (ksi) and ``unstiffened_length``
     the length L between stiffening rings, diaphragms or end connections (in).
     """
-    require_inputs(pressure=(pressure, 'nonnegative'))  # #5364
+    require_scalars(pressure=(pressure, 'nonnegative'))  # #5364
     stresses = hoop_buckling_stresses(D, t, unstiffened_length, Fy, E)
     sf_h = SF_HOOP[_condition(one_third_increase)]
     fh = hoop_stress(pressure, D, t)
@@ -210,7 +218,7 @@ def lrfd_1993_hoop_buckling_coefficient(M: float, dt: float) -> float:
     The short-spacing range is 0.737/(M - 0.579) for 1.6 <= M < 0.825 D/t and
     0.80 below M = 1.6; the held scan gives the 1.6 break in both lines.
     """
-    require_inputs(M=(M, 'positive'), dt=(dt, 'positive'))  # #5364
+    require_scalars(M=(M, 'positive'), dt=(dt, 'positive'))  # #5364
     if M >= 1.6 * dt:
         return 0.44 / dt
     if M >= 0.825 * dt:
@@ -259,6 +267,8 @@ def api_rp_2a_lrfd_1993_hoop_buckling_uc(
     if isinstance(p, bool) or not isinstance(p, (int, float)) or not math.isfinite(p) or p < 0.0:
         raise ValueError("hydrostatic_pressure_mpa must be finite and >= 0")
     D, t, Fy = outer_diameter_mm, wall_thickness_mm, yield_strength_mpa
+    if t >= D / 2:
+        raise ValueError("wall thickness must be less than the radius")
     dt = D / t
     M = geometric_parameter_m(D, t, unstiffened_length_mm)
     Ch = lrfd_1993_hoop_buckling_coefficient(M, dt)
@@ -293,9 +303,9 @@ def tension_pressure_uc(
     The interaction value A^2 + B^2 + 2 nu |A| B is returned as the
     unity check (the clause compares it with 1.0).
     """
-    require_inputs(  # #5364
+    require_scalars(  # #5364
         fa=(fa, 'finite'),
-        fb=(fb, 'finite'),
+        fb=(fb, 'nonnegative'),
         fh=(fh, 'nonnegative'),
         Fy=(Fy, 'positive'),
         Fhc=(Fhc, 'positive'),
@@ -336,6 +346,12 @@ def compression_pressure_uc(
              fx = fa + fb + 0.5 fh, Faa = Fxe/SFx, Fha = Fhe/SFh
     """
     cond = _condition(one_third_increase)
+    require_scalars(
+        fa=(fa, "finite"), fb=(fb, "nonnegative"), fh=(fh, "nonnegative"),
+        Fy=(Fy, "positive"), Fb=(Fb, "positive"), Fxe=(Fxe, "positive"),
+        Fxc=(Fxc, "positive"), Fhe=(Fhe, "positive"), Fhc=(Fhc, "positive"),
+        sf_axial_compression=(sf_axial_compression, "positive"),
+    )
     low, high = SF_AXIAL_COMPRESSION_RANGE[cond]
     if not (low <= sf_axial_compression <= high):
         raise ValueError(

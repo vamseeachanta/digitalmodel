@@ -172,15 +172,15 @@ def pedestal_far_field(patch: DeckPatch, xyz, stress, z: float) -> dict:
             "axial_rel_diff": _rel(a - beam["axial_mpa"], beam["axial_mpa"]),
             "bending_rel_diff": _rel(math.hypot(b - beam["cos_mpa"], c - beam["sin_mpa"]), bend_beam),
             "fe_peak_mpa": peak_fe, "beam_peak_mpa": peak_beam,
-            "peak_rel_diff": abs(peak_fe - peak_beam) / peak_beam,
+            "peak_rel_diff": _rel(peak_fe - peak_beam, peak_beam),
             "max_fit_residual_mpa": residual, "n_node_pairs": int(ok.sum()),
             "fe_node_peak_mpa": float(np.max(np.abs(s_m))),
-            "node_peak_rel_diff": abs(float(np.max(np.abs(s_m))) - peak_beam) / peak_beam,
-            "max_node_dev_rel": float(np.max(np.abs(s_m - beam_m))) / peak_beam,
-            "node_dev_harmonics_rel": None if harmonics is None
+            "node_peak_rel_diff": _rel(float(np.max(np.abs(s_m))) - peak_beam, peak_beam),
+            "max_node_dev_rel": _rel(float(np.max(np.abs(s_m - beam_m))), peak_beam),
+            "node_dev_harmonics_rel": None if harmonics is None or peak_beam == 0
             else tuple(v / peak_beam for v in harmonics),
             "node_dev_residual_rel": None if harm_residual is None
-            else harm_residual / peak_beam}
+            else _rel(harm_residual, peak_beam)}
 
 
 _N_HARMONICS = 4

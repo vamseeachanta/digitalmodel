@@ -35,6 +35,8 @@ class ProductionDataHandlerWithProgress(ProductionDataHandler):
                                   output_dir: Path = None) -> Dict:
         """Process all configurations with progress tracking"""
         
+        if len({fc.id for fc in fatigue_conditions}) != len(fatigue_conditions):
+            raise ValueError("Duplicate fatigue condition ID")
         if struts is None:
             struts = list(range(1, 9))  # All 8 struts
         
@@ -101,7 +103,7 @@ class ProductionDataHandlerWithProgress(ProductionDataHandler):
         output_file = output_dir / f"FC{condition.id:03d}_Strut{strut_num}_combined.csv"
         
         df_output = pd.DataFrame({
-            'time_s': np.arange(len(effective_tension)) * 0.1,
+            'time_s': metadata.pop('time_s'),
             'effective_tension_kN': effective_tension
         })
         df_output.to_csv(output_file, index=False)

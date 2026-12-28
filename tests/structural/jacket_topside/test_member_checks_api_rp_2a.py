@@ -38,6 +38,7 @@ def _section(D_mm: float, t_mm: float, Fy_mpa: float, kl_over_r: float = 0.0,
         wall_thickness=t_mm / INCH,
         yield_strength=Fy_mpa / KSI,
         elastic_modulus=E_MPA / KSI,
+        effective_length=0.0,
     )
     if kl_over_r:
         sec.effective_length = kl_over_r * sec.radius_of_gyration

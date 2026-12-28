@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Optional
 
 from digitalmodel.common import validate
-from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common.inputs import require_scalars
 
 G = 9.80665  # m/s^2, standard gravity
 
@@ -62,7 +62,7 @@ class DesignFactors:
         """Require finite real scalars and store floats before load arithmetic.
 
         Load factors are positive, usage is in (0, 1], the sling angle is in
-        [0, 90) degrees and tare is between zero and the structure factor.
+        [0, 90) degrees and T/R is in [0, min(1, structure_load_factor)].
         """
         for name in ("structure_load_factor", "padeye_load_factor", "single_padeye_load_factor"):
             object.__setattr__(self, name, validate.positive(name, getattr(self, name)))
@@ -71,8 +71,9 @@ class DesignFactors:
             "default_sling_angle_to_vertical_deg", self.default_sling_angle_to_vertical_deg,
             0, 90, high_inclusive=False,
         )
-        # Fi = (structure_load_factor - T/R) R g cannot be negative.
-        tare = validate.in_range("tare_fraction", self.tare_fraction, 0, self.structure_load_factor)
+        # Both payload R - T and floor load (structure_load_factor * R - T) g
+        # must be nonnegative.
+        tare = validate.in_range("tare_fraction", self.tare_fraction, 0, min(1, self.structure_load_factor))
         object.__setattr__(self, "usage_factor", usage)
         object.__setattr__(self, "default_sling_angle_to_vertical_deg", angle)
         object.__setattr__(self, "tare_fraction", tare)
@@ -86,7 +87,7 @@ class SHS:
     t: float  # wall thickness [m]
 
     def __post_init__(self) -> None:
-        require_inputs(b=(self.b, "positive"), t=(self.t, "positive"))
+        require_scalars(b=(self.b, "positive"), t=(self.t, "positive"))
         if self.t >= self.b / 2:
             raise ValueError(f"SHS wall t must be below b/2, got t={self.t}, b={self.b}")
 
@@ -106,6 +107,7 @@ class SHS:
 
     @classmethod
     def from_mm(cls, b_mm: float, t_mm: float) -> "SHS":
+        require_scalars(b_mm=(b_mm, "positive"), t_mm=(t_mm, "positive"))
         return cls(b=b_mm / 1000.0, t=t_mm / 1000.0)
 
     def __str__(self) -> str:  # pragma: no cover - cosmetic
@@ -120,7 +122,7 @@ def sling_angle_to_vertical(length: float, width: float, lift_height: float) -> 
     45° unless a smaller angle is specified; a taller ``lift_height`` reduces the
     angle (and the inward horizontal pull).
     """
-    require_inputs(  # #5364
+    require_scalars(  # #5364
         length=(length, 'positive'),
         width=(width, 'positive'),
         lift_height=(lift_height, 'positive'),
@@ -131,7 +133,7 @@ def sling_angle_to_vertical(length: float, width: float, lift_height: float) -> 
 
 def allowable_stress(fy: float, factors: DesignFactors) -> float:
     """Allowable Von Mises stress [Pa] = usage_factor * fy  (§4.2.1: 0.85*Re)."""
-    require_inputs(fy=(fy, 'positive'))  # #5364
+    require_scalars(fy=(fy, 'positive'))  # #5364
     return factors.usage_factor * fy
 
 
@@ -164,7 +166,7 @@ def utilization(length: float, width: float, lift_height: float,
         pad eyes, with ``n`` capped at 4 (§4.2.3.1).
     padeye_area_m2 : representative pad-eye main-plate net area [m^2].
     """
-    require_inputs(  # #5364
+    require_scalars(  # #5364
         rating_kg=(rating_kg, 'positive'),
         fy=(fy, 'positive'),
         n_padeyes=(n_padeyes, 'count'),
