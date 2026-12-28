@@ -78,7 +78,8 @@ Outputs: a station table CSV (x, weight/m, buoyancy/m, SF, BM — plus the S11
 wave and total envelopes when ``wave_loads`` is set), a still-water frame
 utilisation CSV, a total (sw + wave) utilisation CSV when ``wave_loads`` is
 set, and a one-row summary CSV — all report_pack-ready — plus the same
-content in the returned config under ``hull_girder_screening``.
+content in the returned config under ``hull_girder_screening``. Only the CSV
+rounds the four utilisation peaks and their locations to 10 significant digits.
 
 Utilisation modes: the plain ``shear_force`` / ``bending_moment`` allowables
 are the still-water (harbour) limits and gate the still-water SF/BM alone;
@@ -139,6 +140,7 @@ from digitalmodel.naval_architecture.hull_girder_strength import (
     wave_length_applicable,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite_values, in_range, non_negative_values, positive
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -150,26 +152,47 @@ GOVERNANCE_NOTE = (
 
 
 def router(cfg: dict) -> dict:
-    settings = cfg.get("hull_girder_screening") or {}
+    """Screen the load case in the module's configuration mapping.
+
+    Length (m) and utilisation limit are positive finite reals. Station count
+    is integral and at least 11. Closure uses a Boolean switch and a finite
+    tolerance strictly between zero and one. Omitted allowables leave their
+    peaks unevaluated.
+    """
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("hull_girder_screening"), dict):
+        raise ValueError("hull_girder_screening mapping is required")
+    settings = cfg["hull_girder_screening"]
     length = _positive_float(settings, "length_m")
-    n_stations = int(settings.get("n_stations", 401))
-    if n_stations < 11:
-        raise ValueError("hull_girder_screening n_stations must be >= 11")
+    buoyancy_cfg = settings.get("buoyancy")
+    if not isinstance(buoyancy_cfg, dict):
+        raise ValueError("hull_girder_screening buoyancy mapping is required")
+    correction = buoyancy_cfg.get("closure_correction", True)
+    if type(correction) is not bool:
+        raise ValueError("closure_correction must be true or false")
+    try:
+        count = positive("n_stations", settings.get("n_stations", 401))
+        limit = positive("utilization_limit", settings.get("utilization_limit", 1.0))
+        tolerance = in_range(
+            "closure_tolerance", buoyancy_cfg.get("closure_tolerance", DEFAULT_CLOSURE_TOLERANCE),
+            0, 1, low_inclusive=False, high_inclusive=False,
+        )
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if not count.is_integer() or count < 11:
+        raise ValueError("hull_girder_screening n_stations must be an integer >= 11")
+    n_stations = int(count)
     x = np.linspace(0.0, length, n_stations)
 
     distributed, points, open_items = _weights(settings)
     w_per_m = build_weight_curve(x, distributed, points)
 
     b_per_m, equilibrium = _buoyancy(settings, x, w_per_m)
-    buoyancy_cfg = settings.get("buoyancy") or {}
     result = still_water_sf_bm(
         x,
         w_per_m,
         b_per_m,
-        closure_correction=bool(buoyancy_cfg.get("closure_correction", True)),
-        closure_tolerance=float(
-            buoyancy_cfg.get("closure_tolerance", DEFAULT_CLOSURE_TOLERANCE)
-        ),
+        closure_correction=correction,
+        closure_tolerance=tolerance,
         equilibrium=equilibrium,
     )
 
@@ -182,7 +205,6 @@ def router(cfg: dict) -> dict:
         settings, "total_bending_moment", "hogging_t_m", "sagging_t_m"
     )
     frames = _frames(settings, allowable_sf, allowable_bm, length)
-    limit = float(settings.get("utilization_limit", 1.0))
     utilization = utilization_at_frames(
         result, frames, allowable_sf, allowable_bm, utilization_limit=limit
     )
@@ -228,10 +250,14 @@ def router(cfg: dict) -> dict:
     open_items += [*_allowable_gaps(required, length), *sm_open]
 
     governing = {
-        "shear_utilization": _peak(envelope, "shear_utilization"),
-        "bending_utilization": _peak(envelope, "bending_utilization"),
-        "total_shear_utilization": _peak(total_envelope, "shear_utilization"),
-        "total_bending_utilization": _peak(total_envelope, "bending_utilization"),
+        "shear_utilization": _peak(envelope, "shear_utilization") if allowable_sf else None,
+        "bending_utilization": _peak(envelope, "bending_utilization") if allowable_bm else None,
+        "total_shear_utilization": (
+            _peak(total_envelope, "shear_utilization") if allowable_sf_total else None
+        ),
+        "total_bending_utilization": (
+            _peak(total_envelope, "bending_utilization") if allowable_bm_total else None
+        ),
     }
     status, reasons = _screening_status(
         result, governing, sm_screens, open_items, limit
@@ -273,7 +299,14 @@ def router(cfg: dict) -> dict:
     summary_csv = _output_path(cfg, settings, "hull_girder_summary.csv")
     _write_csv(stations_csv, stations_rows)
     _write_csv(utilization_csv, utilization_rows)
-    _write_csv(summary_csv, [summary])
+    # Polynomial roots vary in their last digits across numerical libraries.
+    # Keep the full values for the verdict and for callers of the router.
+    csv_summary = summary.copy()
+    for name, peak in governing.items():
+        if peak is not None:
+            csv_summary[f"max_{name}"] = f"{peak[0]:.10g}"
+            csv_summary[f"x_max_{name}_m"] = f"{peak[1]:.10g}"
+    _write_csv(summary_csv, [csv_summary])
     total_utilization_csv = None
     if total_utilization_rows:
         total_utilization_csv = _output_path(
@@ -326,7 +359,10 @@ _LOAD_GROUPS = ("lightship", "tanks", "point_weights")
 def _weights(
     settings: dict,
 ) -> tuple[list[DistributedWeight], list[PointWeight], list[str]]:
-    """Parsed loads, plus a reason for each load group that was not declared."""
+    """Read non-negative finite weights, finite positions and positive point extents.
+
+    Omitted load groups leave the corresponding check unevaluated.
+    """
     raw = settings.get("weights")
     if not isinstance(raw, dict):
         raise ValueError("hull_girder_screening weights mapping is required")
@@ -347,18 +383,18 @@ def _weights(
             distributed.append(
                 DistributedWeight(
                     name=str(item["name"]),
-                    weight_t=float(item["weight_t"]),
-                    x_start_m=float(item["x_start_m"]),
-                    x_end_m=float(item["x_end_m"]),
-                    lcg_m=None if item.get("lcg_m") is None else float(item["lcg_m"]),
+                    weight_t=_s11_scalar("weight_t", item["weight_t"]),
+                    x_start_m=_s11_scalar("x_start_m", item["x_start_m"]),
+                    x_end_m=_s11_scalar("x_end_m", item["x_end_m"]),
+                    lcg_m=_s11_scalar("lcg_m", item["lcg_m"]) if "lcg_m" in item else None,
                 )
             )
     points = [
         PointWeight(
             name=str(item["name"]),
-            weight_t=float(item["weight_t"]),
-            x_m=float(item["x_m"]),
-            extent_m=None if item.get("extent_m") is None else float(item["extent_m"]),
+            weight_t=_s11_scalar("weight_t", item["weight_t"]),
+            x_m=_s11_scalar("x_m", item["x_m"]),
+            extent_m=_positive_float(item, "extent_m") if "extent_m" in item else None,
         )
         for item in raw.get("point_weights") or []
     ]
@@ -370,6 +406,9 @@ def _weights(
 def _buoyancy(
     settings: dict, x: np.ndarray, w_per_m: np.ndarray
 ) -> tuple[np.ndarray, dict]:
+    """Use finite positions and drafts, non-negative loads and areas, and positive density."""
+    x = finite_values("x_m", x)
+    w_per_m = non_negative_values("weight_per_m_t", w_per_m)
     raw = settings.get("buoyancy")
     if not isinstance(raw, dict):
         raise ValueError("hull_girder_screening buoyancy mapping is required")
@@ -384,23 +423,23 @@ def _buoyancy(
             )
         stations = [
             HydroStation(
-                x_m=float(s["x_m"]),
-                drafts_m=tuple(float(v) for v in s["drafts_m"]),
-                areas_m2=tuple(float(v) for v in s["areas_m2"]),
+                x_m=_s11_scalar("x_m", s["x_m"]),
+                drafts_m=tuple(finite_values("drafts_m", s["drafts_m"])),
+                areas_m2=tuple(non_negative_values("areas_m2", s["areas_m2"])),
             )
             for s in stations_raw
         ]
         rho = (
             RHO_SEAWATER_T_M3
-            if settings.get("water_density_t_m3") is None
+            if "water_density_t_m3" not in settings
             else _positive_float(settings, "water_density_t_m3")
         )
         return buoyancy_hydrostatics_table(x, w_per_m, stations, rho)
     if method == "direct":
         return buoyancy_direct(
             x,
-            np.asarray([float(v) for v in raw.get("x_m") or []]),
-            np.asarray([float(v) for v in raw.get("buoyancy_per_m_t") or []]),
+            finite_values("x_m", raw.get("x_m", [])),
+            non_negative_values("buoyancy_per_m_t", raw.get("buoyancy_per_m_t", [])),
         )
     raise ValueError(
         "hull_girder_screening buoyancy.method must be box, "
@@ -411,6 +450,7 @@ def _buoyancy(
 def _allowable(
     settings: dict, key: str, positive_key: str, negative_key: str
 ) -> AllowableCurve | None:
+    """Read increasing finite positions and matching positive finite limit magnitudes."""
     raw = (settings.get("allowables") or {}).get(key)
     if raw is None:
         return None
@@ -422,9 +462,9 @@ def _allowable(
             f"hull_girder_screening allowables.{key}.symmetric must be true or false"
         )
     sides = {
-        name: tuple(float(v) for v in raw[name])
-        for name in (positive_key, negative_key)
-        if raw.get(name) is not None
+        name: tuple(finite_values(f"{side} ({name})", raw[name]))
+        for side, name in (("positive", positive_key), ("negative", negative_key))
+        if name in raw
     }
     if symmetric and len(sides) == 2:
         raise ValueError(
@@ -439,7 +479,7 @@ def _allowable(
         )
     given = next(iter(sides.values()))
     return AllowableCurve(
-        x_m=tuple(float(v) for v in raw.get("x_m") or []),
+        x_m=tuple(finite_values("x_m", raw.get("x_m", []))),
         positive=sides.get(positive_key, given),
         negative=sides.get(negative_key, given),
     )
@@ -467,9 +507,11 @@ def _frames(
     allowable_bm: AllowableCurve | None,
     length: float,
 ) -> list[tuple[str, float]]:
+    """Read finite frame positions on a hull of finite positive length in metres."""
+    length = positive("length_m", length)
     raw = settings.get("frames")
     if raw:
-        return [(str(item["name"]), float(item["x_m"])) for item in raw]
+        return [(str(item["name"]), _s11_scalar("x_m", item["x_m"])) for item in raw]
     # Default: the union of the allowable-curve knots, else 21 even stations.
     knots: set[float] = set()
     for curve in (allowable_sf, allowable_bm):
@@ -498,7 +540,7 @@ def _wave_loads(settings: dict, x, length: float) -> WaveLoads | None:
 def _section_modulus(
     settings: dict, result, wave: WaveLoads | None = None
 ) -> tuple[list, dict, list[str]]:
-    """Section screens and properties, plus reasons the check is incomplete."""
+    """Use positive finite yield, moduli or section depth with the computed loads."""
     raw = settings.get("section_modulus")
     if raw is None:
         return [], {}, []
@@ -517,20 +559,13 @@ def _section_modulus(
         sm_deck = _positive_float(approved, "deck_m3", "approved_sm.deck_m3")
         sm_keel = (
             None
-            if approved.get("keel_m3") is None
+            if "keel_m3" not in approved
             else _positive_float(approved, "keel_m3", "approved_sm.keel_m3")
         )
         source = f"approved: {approved.get('source', 'unspecified')}"
     else:
         elements = [_element(item) for item in scantlings.get("elements") or []]
-        properties = section_properties(
-            elements,
-            depth_m=(
-                None
-                if scantlings.get("depth_m") is None
-                else float(scantlings["depth_m"])
-            ),
-        )
+        properties = section_properties(elements, depth_m=_positive_float(scantlings, "depth_m"))
         sm_deck = properties["sm_deck_m3"]
         sm_keel = properties["sm_keel_m3"]
         source = "scantlings"
@@ -558,7 +593,7 @@ def _section_modulus(
             "was checked"
         )
     if raw.get("wave") is not None:  # a reused wave_loads is reported by the router
-        rule_length = float(wave_cfg.get("length_m", result.x_m[-1]))
+        rule_length = positive("length_m", wave_cfg.get("length_m", result.x_m[-1]))
         if not wave_length_applicable(rule_length):
             open_items.append(
                 f"section_modulus wave moment: L = {rule_length:g} m is outside "
@@ -568,8 +603,9 @@ def _section_modulus(
 
 
 def _element(item: dict) -> SectionElement:
+    """Read finite z, positive area or dimensions and non-negative own inertia."""
     name = str(item.get("name", "element"))
-    z_m = float(item["z_m"])
+    z_m = _s11_scalar("z_m", item["z_m"])
     supplied = [
         key for key in ("area_m2", "breadth_m", "height_m")
         if item.get(key) is not None
@@ -583,16 +619,16 @@ def _element(item: dict) -> SectionElement:
         )
     if item.get("area_m2") is not None:
         return SectionElement(
-            name=name, z_m=z_m, area_m2=float(item["area_m2"]),
-            i_self_m4=float(item.get("i_self_m4", 0.0)),
+            name=name, z_m=z_m, area_m2=_positive_float(item, "area_m2"),
+            i_self_m4=_s11_scalar("i_self_m4", item.get("i_self_m4", 0.0)),
         )
     if item.get("breadth_m") is not None:
         return SectionElement.horizontal(
-            name, float(item["breadth_m"]), float(item["thickness_m"]), z_m
+            name, _positive_float(item, "breadth_m"), _positive_float(item, "thickness_m"), z_m
         )
     if item.get("height_m") is not None:
         return SectionElement.vertical(
-            name, float(item["height_m"]), float(item["thickness_m"]), z_m
+            name, _positive_float(item, "height_m"), _positive_float(item, "thickness_m"), z_m
         )
     raise ValueError(
         f"section element {name!r} needs area_m2, breadth_m or height_m"
@@ -602,10 +638,19 @@ def _element(item: dict) -> SectionElement:
 # --------------------------------------------------------------------------- #
 # Status / summary
 # --------------------------------------------------------------------------- #
-def _peak(rows, field: str) -> tuple[float, float] | None:
-    """Largest utilisation over ``rows`` and its position, ``(value, x_m)``."""
-    values = [(getattr(row, field), row.x_m) for row in rows]
-    return max((v for v in values if v[0] is not None), default=None)
+def _peak(rows, field: str) -> tuple[float, float]:
+    """Return the full maximum and smallest x within a relative 1e-12 tie.
+
+    Evaluated frames need finite real positions in metres and finite,
+    non-negative shear or bending utilisation at every position.
+    """
+    if not rows or field not in ("shear_utilization", "bending_utilization"):
+        raise ValueError("a peak needs evaluated frames and a shear or bending utilisation field")
+    x = finite_values("x_m", [row.x_m for row in rows])
+    values = non_negative_values(field, [getattr(row, field) for row in rows])
+    maximum = values.max()
+    tied = np.isclose(values, maximum, rtol=1e-12, atol=0.0)
+    return float(maximum), float(x[tied].min())
 
 
 def _screening_status(

@@ -119,7 +119,7 @@ class FloodedCompartment:
     free_communication: bool
     waterplane_area_m2: float | None = None  # gross area at the flooded waterline
     surface_tcg_m: float | None = None  # defaults to TCG for vertical-sided spaces
-    surface_permeability: float = 1.0  # NAVSEA §4-4.3.1; not the volume permeability
+    surface_permeability: float = 1.0  # Assumed open fraction of the gross surface area
 
     def __post_init__(self) -> None:
         checks = [(name, finite) for name in
@@ -164,20 +164,24 @@ class FloodedCompartment:
             )
 
     def corrected_fsm(self, rho: float) -> float:
-        """NAVSEA Salvage Manual §4-4.4, centroidal FSM plus parallel-axis term.
+        """Return centroidal FSM plus the free-communication term in t·m.
 
-        The off-centre term is ``rho * mu_s * a * y**2``, where ``a`` is the
-        gross free-surface area at the flooded waterline, ``mu_s`` the surface
-        permeability and ``y`` the surface offset. Surface permeability is
-        not volume permeability (§4-4.3.1): equipment low in a space lowers
-        the volume taken on but not the open surface. It defaults to 1.0,
-        the whole gross surface; give a lower value only with its basis.
+        NAVSEA S0300-A6-MAN-010, Rev. 2, p. 4-16, §4-4.4 gives a·y²/V
+        for the virtual rise, with a the flooded surface area. Section
+        4-4.3.1 defines surface permeability as an inertia ratio. This
+        screen assumes an effective area of ``surface_permeability`` times
+        gross area for the parallel-axis term only. Use the full area
+        (default 1.0) unless a smaller open fraction has an independent
+        basis. Volume permeability determines the water taken on.
 
-        Accepted domain: ``rho`` finite and positive; the offset finite;
-        ``waterplane_area_m2`` finite and positive; ``surface_permeability``
-        in (0, 1]. Booleans, NaN, None and non-real values are refused.
+        Density ``rho`` (t/m³) must be finite and positive. An open surface
+        at a finite nonzero offset (m) needs a finite positive gross area
+        (m²). The assumed area fraction lies in (0, 1].
         """
-        rho = positive("rho", rho)
+        try:
+            rho = positive("rho", rho)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
         raw = self.tcg_m if self.surface_tcg_m is None else self.surface_tcg_m
         offset = finite("free surface offset", raw)
         mu_s = in_range("surface_permeability", self.surface_permeability, 0.0, 1.0,

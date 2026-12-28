@@ -599,3 +599,14 @@ def test_surface_term_ignores_volume_permeability():
 def test_surface_permeability_domain(bad):
     with pytest.raises(ValueError):
         _box_case(_half_full_wings(surface_permeability=bad))
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.nan, np.inf, None, 0, -1,
+    np.timedelta64(1, "s"), np.datetime64("2020-01-01"), 1j, "bad",
+])
+def test_corrected_fsm_requires_positive_density(bad):
+    wing = _half_full_wings()[0]
+    with pytest.raises(ValueError, match="rho"):
+        wing.corrected_fsm(bad)
+    assert wing.corrected_fsm(np.int32(1)) == pytest.approx(20 / 3 + 320)

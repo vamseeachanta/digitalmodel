@@ -54,6 +54,10 @@ mirrors the governance posture of the loading-computer screening lane.
    for total loads, wave distribution breakpoints. A reporting frame therefore
    cannot fail while the summary passes. The reporting frames (default: the
    allowable-curve knots) only select the rows of the utilisation tables.
+   For each shear and bending peak, the location is the smallest x within
+   a relative tolerance of 1e-12 of the maximum. The verdict and returned
+   values use the full maximum. Only the summary CSV rounds these peaks
+   and locations to 10 significant digits for reproducible reporting.
 5. **IACS UR S11 wave loads + total utilisation (optional, `wave_loads`).**
    IACS UR S11 Rev.10 (Dec 2020) gives the following wave envelopes.
    * wave bending moment (S11.2.2.1) `Mwv,hog = +0.19·C·L²·B·Cb`,

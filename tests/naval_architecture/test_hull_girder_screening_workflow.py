@@ -10,10 +10,12 @@ midship BM = -W L/16 = -62 500 t·m (sagging), closing to ~0 at the ends.
 """
 
 import csv
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
-from digitalmodel.hull_girder_screening.workflow import router
+from digitalmodel.hull_girder_screening.workflow import _peak, router
 
 L = 100.0
 W = 10_000.0
@@ -82,14 +84,57 @@ def test_router_utilization_table(tmp_path):
     assert rows["Midship"]["bending_utilization"] == pytest.approx(0.5, rel=1e-2)
     assert rows["Fr 25"]["shear_utilization"] == pytest.approx(0.5, rel=1e-2)
     assert all(row["status"] == "pass" for row in rows.values())
-    # The summary covers the whole hull, not only the three frames. With
-    # s = x - 25: M = 31250 + 2500 s - 50 s^2 and allowable = 72500 + 2100 s.
-    # dr/ds = 0 at s^2 + 69.0476 s - 1101.19 = 0, so s = 13.362 and r = 0.5542.
+    # For d = 50 - x, |M| = 62500 - 100(0.25)^2/3 - 50d² (linear
+    # load ramps at the cargo edges). The limit is 125000 - 2100d.
+    # The stationary ratio has mirror peaks. Report the smaller x.
     summary = cfg["hull_girder_screening"]
-    assert summary["max_bending_utilization"] == pytest.approx(0.5542, rel=1e-3)
-    assert abs(summary["x_max_bending_utilization_m"] - 50.0) == pytest.approx(
-        50.0 - 38.362, abs=0.25
-    )
+    assert summary["max_bending_utilization"] == pytest.approx(0.554153278306695, abs=1e-14)
+    assert summary["x_max_bending_utilization_m"] == pytest.approx(38.36278115556, abs=1e-8)
+
+
+def test_peak_keeps_full_maximum_and_breaks_only_relative_ties():
+    # The maximum at 70 m is just above the one at 30 m. The 10 m
+    # value is within 1e-12 absolute, but outside 1e-12 relative.
+    peak = 0.5 + 4e-13
+    rows = [SimpleNamespace(x_m=np.int32(x), shear_utilization=value)
+            for x, value in [(70, peak), (10, 0.5 - 4e-13), (30, 0.5)]]
+    assert _peak(rows, "shear_utilization") == (peak, 30)
+    assert _peak(rows[::-1], "shear_utilization") == (peak, 30)
+
+
+@pytest.mark.parametrize("column", ["x_m", "shear_utilization"])
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, None,
+    np.timedelta64(1, "s"), np.datetime64("2020-01-01"), 1j, "bad",
+])
+def test_peak_rejects_invalid_column(column, bad):
+    row = SimpleNamespace(x_m=0, shear_utilization=1)
+    setattr(row, column, bad)
+    with pytest.raises(ValueError, match=column):
+        _peak([row], "shear_utilization")
+
+
+@pytest.mark.parametrize("settings, field", [
+    ({"n_stations": 11.5}, "n_stations"),
+    ({"utilization_limit": np.bool_(True)}, "utilization_limit"),
+    ({"buoyancy": "box"}, "buoyancy"),
+    ({"buoyancy": {"method": "box", "closure_tolerance": "0.1"}}, "closure_tolerance"),
+    ({"buoyancy": {"method": "box", "closure_correction": "false"}}, "closure_correction"),
+    ({"buoyancy": {"method": "direct", "x_m": [0, 100],
+                   "buoyancy_per_m_t": np.ma.array([100, 100], mask=True)}}, "buoyancy_per_m_t"),
+    ({"frames": [{"name": "AP", "x_m": False}]}, "x_m"),
+    ({"weights": {"lightship": [{"name": "block", "weight_t": "10000",
+                                 "x_start_m": 25, "x_end_m": 75}]}}, "weight_t"),
+    ({"allowables": {"shear_force": {"x_m": [0, 100], "positive_t": [True, 5000],
+                                     "symmetric": True}}}, "positive"),
+    ({"section_modulus": {"yield_mpa": 235, "scantlings": {
+        "depth_m": "10", "elements": [{"z_m": 1, "area_m2": 1}, {"z_m": 9, "area_m2": 1}]}}}, "depth_m"),
+    ({"section_modulus": {"yield_mpa": 235, "scantlings": {
+        "depth_m": 10, "elements": [{"z_m": 1, "area_m2": True}, {"z_m": 9, "area_m2": 1}]}}}, "area_m2"),
+])
+def test_router_refuses_coerced_screen_settings(tmp_path, settings, field):
+    with pytest.raises(ValueError, match=field):
+        router(_cfg(tmp_path, **settings))
 
 
 def test_router_flags_allowable_exceedance(tmp_path):
@@ -129,7 +174,7 @@ def test_router_rejects_nonfinite_bending_allowables(
 
 
 def test_router_writes_report_pack_ready_csvs(tmp_path):
-    cfg = router(_cfg(tmp_path))
+    cfg = router(_cfg(tmp_path, n_stations=np.int32(401)))
     result = cfg["hull_girder_screening"]
     stations_csv = (
         tmp_path / "results" / "hull_girder_screening_hull_girder_stations.csv"
@@ -152,6 +197,14 @@ def test_router_writes_report_pack_ready_csvs(tmp_path):
     with summary_csv.open() as stream:
         summary = list(csv.DictReader(stream))[0]
     assert summary["screening_status"] == "pass"
+    # d = 25 - x. The smaller root of (2487.5 - 200d²)/(5000 - 160d)
+    # differentiated with respect to d is 0.1996376832733 m.
+    assert summary["max_shear_utilization"] == "0.4990942082"
+    assert summary["x_max_shear_utilization_m"] == "24.80036232"
+    assert summary["max_bending_utilization"] == "0.5541532783"
+    assert summary["x_max_bending_utilization_m"] == "38.36278116"
+    assert summary["max_total_shear_utilization"] == ""
+    assert summary["x_max_total_shear_utilization_m"] == ""
     assert float(summary["max_sagging_t_m"]) == pytest.approx(
         result["max_sagging_t_m"], rel=1e-9
     )
