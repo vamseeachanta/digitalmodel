@@ -74,10 +74,13 @@ Corner detection takes paired, nonempty vectors of finite real positions
 and loads. A constant load cannot establish transfer. The detector scores
 each downstroke sample by remaining travel minus remaining load, each
 scaled by the full card span. A turn of at least 45° in those coordinates
-marks a sharp knee. Only a final step directly onto two consecutive flat
-load intervals can move that knee. At a rounded knee, a continuous taper
-can extend to the first such plateau. Without a plateau, a drop above 1%
-of the load span can move a rounded knee by one sample.
+marks a sharp knee. The detector treats a drop as the final transfer step
+when it exceeds twice the load range from its endpoint to the bottom of
+the stroke. This assumes one range of uncertainty on each side of the
+step. A sharp knee can advance only one sample. At a rounded knee the
+detector follows consecutive drops to the first step that meets this
+criterion. If none qualifies, an initial drop above 1% of the full load
+span can advance a rounded knee by one sample.
 
 These are sampling assumptions. Noisy or sparsely sampled cards can
 place the corner differently. In the synthetic regression cases, the
@@ -89,9 +92,11 @@ strokes and dividing by 9,702 cubic inches per barrel gives 107.10 and
 
 The motor model and prime mover type are text. Empty strings mean
 unspecified. For electric motors, an explicit NEMA design B or D takes
-precedence over descriptive text and frame numbers. A design declaration
-without a supported letter raises a validation error. The cyclic factor
-sizes the motor. Average energy uses the unfactored power.
+precedence over descriptive text and frame numbers, including when the
+frame appears before the design. A design declaration without a supported
+letter raises a validation error. An electric motor with no designation
+defaults to B. The cyclic factor sizes the motor. Average energy uses
+the unfactored power.
 
 ## Reproduce the canonical generator comparison
 
@@ -256,11 +261,14 @@ workflow = DynacardWorkflow(ctx, solver_method="gibbs")
 
 ### Finite Difference (legacy, unqualified)
 
-Time-domain explicit scheme on a spatial grid. No parity record against the
-stored reference cards or analytic cases is retained for this solver, so its
-results are not established; use `everitt_jennings` for reported values. The
-older claim that it gives more detailed results for complex rod configurations
-and transient analysis has no supporting evidence in the repository.
+Use `everitt_jennings` for reported values. The legacy solver has no
+field parity record. It takes uniformly timed, paired finite positions
+and loads. When both final measurements repeat the first pair, the solver
+omits that pair from the time grid and smoothing filter, then closes
+the output card. A distinct last measurement stays in the calculation.
+The synthetic harmonic regression checks that the same cycle gives
+the same compression verdict with either representation. Smoothing can
+still change the minimum load.
 
 ```python
 workflow = DynacardWorkflow(ctx, solver_method="finite_difference")

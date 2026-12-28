@@ -293,14 +293,16 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
 
         # Keep the design letter separate from frame numbers such as D300.
         model = re.sub(r"[\W_]+", " ", motor.model.upper()).strip()
-        match = re.search(
-            r"\bNEMA ?(?:DESIGN(?: LETTER)? ?|TYPE ?|CLASS ?)?([BD])\b", model
+        # A frame or standard number can separate NEMA from the design.
+        design = re.search(
+            r"\b(?:NEMA)?DESIGN(?: LETTER)?(?: |$|(?=[BD]\b))(\w*)", model
         )
-        if match:
-            return f"NEMA {match[1]}"
-        if re.search(r"\bNEMA ?DESIGN\b", model):
-            raise ValidationError("Expected NEMA design B or D", field="motor.model")
-        return 'NEMA D' if 'HIGH' in model and 'D' in model else 'NEMA B'
+        if design:
+            if design[1] not in ("B", "D"):
+                raise ValidationError("Expected NEMA design B or D", field="motor.model")
+            return f"NEMA {design[1]}"
+        match = re.search(r"\bNEMA ?(?:(?:TYPE|CLASS) ?)?([BD])\b", model)
+        return f"NEMA {match[1]}" if match else "NEMA B"
 
     def _get_cyclic_load_factor(self, motor_design: str, nema_code: str) -> float:
         """

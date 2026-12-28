@@ -786,7 +786,8 @@ def test_transfer_ignores_lower_branch_drift(ctx, disturbance):
     assert production.theoretical_production == pytest.approx(expected)
 
 
-def test_transfer_reaches_flat_branch(ctx):
+@pytest.mark.parametrize("sample,step", [(17, 0), (17, -1), (17, 1), (18, -1), (18, 1)])
+def test_transfer_reaches_flat_branch(ctx, sample, step):
     card = CardData(
         position=np.array(
             [0, 0, 25, 50, 75, 100, 90, 80, 70, 60] + list(range(50, 0, -5)),
@@ -797,6 +798,7 @@ def test_transfer_reaches_flat_branch(ctx):
             dtype=np.int32,
         ),
     )
+    card.load[sample] += step
     result = calculations.calculate_pump_fillage(card)
     assert result.corners == [0, 1, 5, 16]
     assert result.fillage == 20
@@ -805,9 +807,10 @@ def test_transfer_reaches_flat_branch(ctx):
     assert production.theoretical_production == pytest.approx(expected)
 
 
-def test_transfer_endpoint_at_finer_sampling():
+@pytest.mark.parametrize("samples", [21, 60])
+def test_transfer_endpoint_at_finer_sampling(samples):
     vertices = [(0, 3000), (0, 13000), (100, 13000), (90, 8000), (20, 3000)]
-    card = polygon(vertices, samples=60)
+    card = polygon(vertices, samples=samples)
     assert calculations.calculate_pump_fillage(card).fillage == 20
 
 
@@ -870,3 +873,96 @@ def test_invalid_motor_design_is_not_a_default(motor):
         motor.ctx.motor.model = invalid
         with pytest.raises(ValidationError):
             motor.calculate()
+
+
+def test_fd_cycle_closure_preserves_compression(fd):
+    from digitalmodel.marine_ops.artificial_lift.dynacard.solver import DynacardWorkflow
+
+    theta = 2 * np.pi * np.arange(24) / 24
+    position = 60 * (1 - np.cos(theta))
+    load = 9000 + 1800 * np.sin(theta) + 1300 * np.sin(3 * theta)
+    # Uniform undamped rod. Each load harmonic propagates by cos(n*k*L).
+    k = 2 * np.pi / 10 / np.sqrt(30e6 * 386.088 * 1728 / 490)
+    phase = k * 36000
+    reference = (
+        9000 - (490 - 60) * np.pi * 3000 / 576
+        + 1800 * np.sin(theta) * np.cos(phase)
+        + 1300 * np.sin(3 * theta) * np.cos(3 * phase)
+        - 60 * 30e6 * np.pi / 4 * k * np.sin(phase) * np.cos(theta)
+    )
+    assert min(reference) < -500
+    fd.ctx.surface_card = CardData(position=position, load=load)
+    workflow = DynacardWorkflow(fd.ctx, solver_method="finite_difference")
+    original = workflow.run_full_analysis()
+    assert original.buckling_detected
+    fd.ctx.surface_card = CardData(
+        position=np.append(position, position[0]), load=np.append(load, load[0])
+    )
+    closed = workflow.run_full_analysis()
+    assert min(closed.downhole_card.load) == pytest.approx(min(original.downhole_card.load))
+    assert closed.buckling_detected
+    for field in ("position", "load"):
+        samples = getattr(original.downhole_card, field)
+        np.testing.assert_array_equal(getattr(closed.downhole_card, field), samples + samples[:1])
+    fd.savgol_window = np.int32(0)
+    assert min(fd.solve().downhole_card.load) == pytest.approx(min(reference), rel=0.01)
+
+
+INVALID_FD_VALUES = (
+    True, np.bool_(False), np.ma.masked, np.nan, None, 1j,
+    np.timedelta64(1), np.datetime64("2026-12-27"), "bad", "1",
+)
+
+
+@pytest.mark.parametrize("field", ["position", "load"])
+def test_fd_rejects_invalid_measurements(fd, field):
+    card = fd.ctx.surface_card
+    values = np.asarray(getattr(card, field), dtype=np.int32)
+    setattr(card, field, values)
+    fd.solve()
+    for bad in INVALID_FD_VALUES:
+        setattr(card, field, [bad, *values[1:]])
+        with pytest.raises((ValueError, TypeError)):
+            fd.solve()
+    for missing in ([], [None] * len(values), [np.nan] * len(values),
+                    np.ma.masked_all(values.shape), values[:-1]):
+        setattr(card, field, missing)
+        with pytest.raises((ValueError, TypeError)):
+            fd.solve()
+
+
+@pytest.mark.parametrize("prefix", ["NEMA frame 286T,", "NEMA MG 1"])
+def test_design_after_frame(motor, prefix):
+    motor.ctx.motor.model = f"{prefix} Design D"
+    result = motor.calculate()
+    assert result.nema_code == "NEMA D"
+    assert result.prime_mover_horsepower == round(1.375 * 10 / (0.85 * 0.90), 3)
+    motor.ctx.motor.model = f"{prefix} Design Letter: D300"
+    with pytest.raises(ValidationError):
+        motor.calculate()
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "spm", "fluid_density", "num_nodes", "savgol_window", "savgol_polyorder",
+        "fluid_damping", "length", "diameter", "density", "weight_per_foot",
+        "modulus_of_elasticity", "damping_factor",
+    ],
+)
+def test_fd_rejects_invalid_settings(fd, field):
+    if field in ("spm", "fluid_density"):
+        target = fd.ctx
+    elif hasattr(fd, field):
+        target = fd
+    else:
+        target = fd.ctx.rod_string[0]
+    for bad in INVALID_FD_VALUES:
+        setattr(target, field, (bad, 0) if field == "fluid_damping" else bad)
+        with pytest.raises((TypeError, ValueError), match=field):
+            fd.solve()
+
+
+def test_frame_and_descriptive_text_do_not_declare_motor_design(motor):
+    motor.ctx.motor.model = "NEMA frame D300, high efficiency, designed for continuous duty"
+    assert motor.calculate().nema_code == "NEMA B"

@@ -7,6 +7,7 @@
 import numpy as np
 from scipy.signal import savgol_filter
 from typing import Optional, Tuple
+from digitalmodel.common import validate
 from .solver_guards import annotate_results, validate_stroke
 from .models import (
     DynacardAnalysisContext, CardData, AnalysisResults,
@@ -43,29 +44,53 @@ class FiniteDifferenceSolver:
         self.savgol_polyorder: int = 5
 
     def solve(self) -> AnalysisResults:
-        """
-        Execute the finite difference solution.
-        Returns downhole card position and load.
+        """Solve one uniformly sampled cycle, preserving optional closure.
+
+        Require at least three paired finite real position and load samples,
+        positive SPM, rod lengths, diameters, moduli, densities and dry
+        line weights. Fluid density, section damping and the optional pair
+        of damping rates must be nonnegative. Use at least two nodes.
+        Window and polynomial order are nonnegative integers. A zero window
+        disables smoothing, otherwise the order must be below the window.
         """
         self.results = AnalysisResults()
-        # Extract surface card data
-        u_surf = np.array(self.ctx.surface_card.position)
-        f_surf = np.array(self.ctx.surface_card.load)
-        Nt = len(u_surf)
-        closed = u_surf[0] == u_surf[-1] and f_surf[0] == f_surf[-1]
-        samples = Nt - 1 if closed else Nt
+        card = self.ctx.surface_card
+        u_surf = validate.finite_values("position", card.position)
+        f_surf = validate.finite_values("load", card.load)
+        if u_surf.ndim != 1 or u_surf.size < 3 or u_surf.shape != f_surf.shape:
+            raise ValueError("Surface card requires at least three paired samples")
 
-        # Rod string properties
-        L_rod = self.ctx.rod_length * 12.0  # Convert feet to inches
-        Nx = self.num_nodes
+        # A repeated endpoint is a display convention, not another time step.
+        closed = u_surf[0] == u_surf[-1] and f_surf[0] == f_surf[-1]
+        if closed:
+            u_surf, f_surf = u_surf[:-1], f_surf[:-1]
+        Nt = len(u_surf)
+
+        spm = validate.positive("spm", self.ctx.spm)
+        validate.non_negative("fluid_density", self.ctx.fluid_density)
+        for section in self.ctx.rod_string:
+            for field in (
+                "length", "diameter", "modulus_of_elasticity", "density", "weight_per_foot"
+            ):
+                validate.positive(field, getattr(section, field))
+            validate.non_negative("damping_factor", section.damping_factor)
+        L_rod = validate.positive("rod_length", self.ctx.rod_length) * 12.0
+        nodes = validate.positive("num_nodes", self.num_nodes)
+        if not nodes.is_integer() or nodes < 2:
+            raise ValueError("num_nodes must be an integer of at least two")
+        Nx = int(nodes)
+        window = validate.non_negative("savgol_window", self.savgol_window)
+        order = validate.non_negative("savgol_polyorder", self.savgol_polyorder)
+        if not window.is_integer() or not order.is_integer() or (window and order >= window):
+            raise ValueError("Require integer savgol_polyorder below integer savgol_window")
 
         # Build rod property arrays at each spatial node
         x = np.linspace(0, L_rod, Nx)
         dx = x[1] - x[0]
 
         # Time discretization
-        T = 60.0 / self.ctx.spm  # Period in seconds
-        dt = T / samples
+        T = 60.0 / spm  # Period in seconds
+        dt = T / Nt
 
         # Build material property matrices (Nx,)
         E, A, rho, _ = self._build_rod_properties(x)
@@ -89,7 +114,10 @@ class FiniteDifferenceSolver:
 
         # Damping coefficients
         if self.fluid_damping is not None:
-            c_up, c_down = self.fluid_damping
+            rates = validate.non_negative_values("fluid_damping", self.fluid_damping)
+            if rates.shape != (2,):
+                raise ValueError("fluid_damping requires two rates")
+            c_up, c_down = rates
         else:
             c_up = c_down = 0.0
 
@@ -98,20 +126,18 @@ class FiniteDifferenceSolver:
 
         # March through space from x=1 to x=Nx-1
         # Periodic neighbours preserve acceleration at phase zero.
-        damping = np.where(np.arange(samples) < up_dn_idx, c_up, c_down)
+        damping = np.where(np.arange(Nt) < up_dn_idx, c_up, c_down)
         for i in range(1, Nx - 1):
             ea_plus = (stiffness[i + 1] + stiffness[i]) / 2
             ea_minus = (stiffness[i - 1] + stiffness[i]) / 2
-            row = u[i, :samples]
+            row = u[i]
             forward, backward = np.roll(row, -1), np.roll(row, 1)
             acceleration = (forward - 2 * row + backward) / dt**2
             velocity = (forward - backward) / (2 * dt)
-            u[i + 1, :samples] = (
-                row + (ea_minus / ea_plus) * (row - u[i - 1, :samples])
+            u[i + 1] = (
+                row + (ea_minus / ea_plus) * (row - u[i - 1])
                 + rho[i] * A[i] * dx**2 / ea_plus * (acceleration + damping * velocity)
             )
-            if closed:
-                u[i + 1, -1] = u[i + 1, 0]
 
         # Extract downhole position (at x=L)
         U_dh = -u[Nx - 1, :]
@@ -119,13 +145,11 @@ class FiniteDifferenceSolver:
         # Recover force with the same interface stiffness as the march.
         F_dh = (stiffness[-1] + stiffness[-2]) / (2 * dx) * (u[-1] - u[-2])
 
-        # Apply smoothing filter
-        if self.savgol_window > 0 and Nt > self.savgol_window:
-            F_dh = savgol_filter(F_dh, self.savgol_window, self.savgol_polyorder)
-
-        # Ensure continuity (periodic)
+        if 0 < window < Nt:
+            F_dh = savgol_filter(F_dh, int(window), int(order))
         if closed:
-            F_dh[-1] = F_dh[0]
+            U_dh = np.append(U_dh, U_dh[0])
+            F_dh = np.append(F_dh, F_dh[0])
 
         # Normalize position to start at 0
         U_dh = U_dh - np.min(U_dh)

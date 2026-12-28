@@ -131,7 +131,7 @@ class CornerDetector:
 
         Maximise retained travel minus remaining load, each scaled by the
         full card span. Reject a knee before the load has transferred.
-        A taper may continue beyond the knee onto a flat unloaded branch.
+        A taper may continue beyond the knee onto a quieter unloaded branch.
         """
         top_candidates = np.flatnonzero(self.position == np.max(self.position))
         bottom_candidates = np.flatnonzero(self.position == np.min(self.position))
@@ -166,22 +166,27 @@ class CornerDetector:
 
         # In the unit position-load square a 45-degree turn is halfway
         # from vertical transfer to horizontal travel. After a sharp bend
-        # only an immediately adjacent plateau can refine the endpoint.
+        # only the next step can refine the endpoint.
         local = slice(knee_offset - 1, knee_offset + 2)
         incoming, outgoing = np.arctan2(
             -np.diff(remaining_load[local]), -np.diff(retained_stroke[local])
         )
         sharp = abs(incoming - outgoing) >= np.pi / 4
 
-        # A continuous taper onto two flat intervals locates the endpoint
-        # independently of the size of each load step.
-        changes = np.diff(self.load[tail])
-        stops = np.flatnonzero(changes >= 0)
-        if stops.size:
-            end = stops[0]
-            plateau = end + 1 < changes.size and changes[end] == changes[end + 1] == 0
-            if plateau and (end == 1 or not sharp):
+        # Treat the remaining load range as uncertainty on either side
+        # of the step. Equal taper steps must not look like unloading
+        # because of roundoff, nor should a short pause in a longer fall.
+        loads = self.load[tail]
+        changes = np.diff(loads)
+        low = np.minimum.accumulate(loads[::-1])[::-1]
+        high = np.maximum.accumulate(loads[::-1])[::-1]
+        for end, change in enumerate(changes[:-1], start=1):
+            if change >= 0:
+                break
+            if -change > 2 * (high[end] - low[end]):
                 return int(tail[end])
+            if sharp:
+                break
 
         # Without a plateau retain the original single-sample correction
         # for a material drop on a rounded knee.
