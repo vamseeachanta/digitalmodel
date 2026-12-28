@@ -12276,34 +12276,34 @@ families:
     body_sha256: 0cef2b56bb41cce647a5f6b862b4a77cb75e4dfc4486131c6057baf5049a955b
   - path: &ad37d112f80 src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py
     symbol: &a2f4be8d665 AQWAReaderFixed.parse_lis_file
-    line: 53
+    line: 39
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: caller
     module: *adf89d469d1
-    file_sha256: d5c5f87489f8c96d70c6cff25dfaa0cfd4ab3fb88046e307d93b87818c888bba
+    file_sha256: d80c88c799cf9d0d846203cfb440534074d51121ff8a7de22249e6685988c43d
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py:L53-L112'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py:L39-L78'
     delegates_to:
     - {path: *ad37d112f80, symbol: &a99825c9707 AQWAReaderFixed._parse_rao_section_fixed}
-    body_sha256: 4d7a25de2fc42414766e9f31e71caec85061c0dbf5448b86a3409f8c6e96ddcd
+    body_sha256: 7c98788056e383d7d0460767d8c70a636a48fe2dca79fb943cd137ff3d1e27dc
   - path: *ad37d112f80
     symbol: *a99825c9707
-    line: 130
+    line: 115
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *adf89d469d1
-    file_sha256: d5c5f87489f8c96d70c6cff25dfaa0cfd4ab3fb88046e307d93b87818c888bba
+    file_sha256: d80c88c799cf9d0d846203cfb440534074d51121ff8a7de22249e6685988c43d
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py:L130-L181'
-    body_sha256: 192f00bcf4157050c04757d4a086daf91131f80206d01305cce986d837a96ec2
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py:L115-L149'
+    body_sha256: ce4451507e38db461dde2c46734992907e3aa8736679c860573091d5d9a00a71
   - path: &aaa70209bcf src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py
     symbol: &a2572b10da7 OrcaFlexReader.parse_yml_file
     line: 36
@@ -31076,12 +31076,12 @@ rejected_candidates:
   families: *abfd1fc8fc7
 - path: *ad37d112f80
   symbol: *a2f4be8d665
-  line: 53
+  line: 39
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *ad37d112f80
   symbol: *a99825c9707
-  line: 130
+  line: 115
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: src/digitalmodel/marine_ops/marine_analysis/catenary/__init__.py
@@ -40603,7 +40603,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_lumped_hydrodynamics
-  line: 994
+  line: 1012
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -40645,21 +40645,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
   symbol: AQWAFileError
-  line: 15
+  line: 16
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
   symbol: AQWAReaderFixed
-  line: 20
+  line: 21
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
-  symbol: AQWAReaderFixed._find_displacement_rao_sections
-  line: 114
+  symbol: AQWAReaderFixed._displacement_rows
+  line: 80
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -50550,14 +50550,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_drag_force_n
-  line: 1649
+  line: 1667
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: drag_force_n
-  line: 2263
+  line: 2281
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -56129,14 +56129,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
   symbol: AQWAFileError
-  line: 15
+  line: 16
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
   symbol: AQWAReaderFixed
-  line: 20
+  line: 21
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -59958,35 +59958,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_lumped_hydrodynamics
-  line: 994
+  line: 1012
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_drag_force_n
-  line: 1649
+  line: 1667
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: submerged_weight_n
-  line: 2167
+  line: 2185
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: submerged_weight_at_immersion_n
-  line: 2234
+  line: 2252
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: drag_force_n
-  line: 2263
+  line: 2281
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -62443,28 +62443,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _airy
-  line: 1325
+  line: 1343
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _airy_phase
-  line: 1331
+  line: 1349
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: airy_surface_elevation
-  line: 1339
+  line: 1357
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_wave_kinematics
-  line: 1528
+  line: 1546
   families:
   - linear-wave-kinematics
   disposition: needs_review

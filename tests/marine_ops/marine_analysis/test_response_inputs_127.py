@@ -1,6 +1,7 @@
-"""Synthetic six-pair AQWA and OrcaFlex RAO tables."""
+"""Bundled ship listing and synthetic six-pair AQWA and OrcaFlex RAO tables."""
 
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -71,6 +72,55 @@ def test_fixed_decorated_section_boundary(tmp_path):
     # The ship example ends the table with a page break and this heading.
     boundary = "1\n              * * * * H Y D R O D Y N A M I C   P A R A M E T E R S\n"
     assert listing(tmp_path, row(1) + boundary + row(2)).tolist() == [[1]]
+
+
+def test_fixed_ship_pages_preserve_operating_limit():
+    from digitalmodel.marine_ops.installation.models import CraneTipConfig, InstallationCriteria, Vessel
+    from digitalmodel.marine_ops.installation.operability import (
+        compute_operability, weather_window_operability,
+    )
+
+    path = Path(__file__).parents[3] / "docs/domains/aqwa/examples/03_dat/001_ship_raos/001_SHIP_RAOS.LIS"
+    data = fixed.AQWAReaderFixed().parse_lis_file(path)
+    assert data["frequencies"].tolist() == [0.100, 0.407, 0.715, 1.022, 1.330, 1.637, 1.945, 2.252]
+    assert data["headings"].tolist() == list(range(-180, 181, 45))
+    assert data["raos"]["heave"]["amplitude"][2, 6] == 1.2276
+    vessel = Vessel("ship", data["frequencies"], data["headings"], data["raos"], CraneTipConfig(0, 0, 0))
+    result = compute_operability(vessel, None, InstallationCriteria(), np.array([8], dtype=np.int32), 90)
+    # At Hs 3 m, trapezoidal integration gives 1.005989 m/s. On the 0.1 m grid
+    # the last step below 3 * 0.5 / 1.005989 = 1.491... m is 1.4 m.
+    assert result.hs_limit_m == pytest.approx(1.4)
+    assert weather_window_operability(result, [3], [8], [[1]]) == 0
+
+
+def test_fixed_pages_share_one_grid(tmp_path):
+    first = row(1) + row(2, period=5)
+    second = row(9, -90) + row(8, -90, period=5)
+    assert listing(tmp_path, first + "1\n" + HEADER + second).tolist() == [[9, 1], [8, 2]]
+    with pytest.raises(fixed.AQWAFileError, match="Incomplete RAO grid"):
+        listing(tmp_path, first + "1\n" + HEADER + row(9, -90))
+
+
+@pytest.mark.parametrize("first", [
+    row(2), row(1, heave="NaN"), row(1, heave="") + row(2, period=5, heave=""), "",
+])
+def test_fixed_invalid_first_page(tmp_path, first):
+    with pytest.raises(fixed.AQWAFileError):
+        listing(tmp_path, first + "1\n" + HEADER + row(1))
+
+
+@pytest.mark.parametrize("other", ["2", "1\n(WITH RESPECT TO ANOTHER POINT)"])
+def test_fixed_refuses_distinct_page_titles(tmp_path, other):
+    title = "* * H Y D R O D Y N A M I C   P A R A M E T E R S   F O R   S T R U C T U R E   "
+    path = tmp_path / "two.lis"
+    path.write_text(title + "1\n" + HEADER + row(1) + "1\n" + title + other + "\n" + HEADER + row(2, period=5))
+    with pytest.raises(fixed.AQWAFileError):
+        fixed.AQWAReaderFixed().parse_lis_file(path)
+
+
+def test_fixed_separate_result_after_velocity(tmp_path):
+    with pytest.raises(fixed.AQWAFileError, match="Multiple"):
+        listing(tmp_path, row(1) + "VEL " + HEADER + row(2) + HEADER + row(3, period=5))
 
 
 def test_broken_frequency(tmp_path):

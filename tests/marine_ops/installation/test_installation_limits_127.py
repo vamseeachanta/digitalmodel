@@ -1,6 +1,7 @@
 """Synthetic load, motion and capability counterexamples."""
 
 from dataclasses import replace
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import numpy as np
@@ -16,7 +17,7 @@ from digitalmodel.marine_ops.installation.sling_equal_strain import equal_sling_
 from digitalmodel.marine_ops.installation.splash_zone import (
     splash_zone_assessment, varying_buoyancy_force,
 )
-from digitalmodel.marine_ops.installation.vessel_suitability import LiftRequirement, assess_vessel
+from digitalmodel.marine_ops.installation.vessel_suitability import LiftRequirement, _dp_int, assess_vessel
 from digitalmodel.marine_ops.installation.weather_downtime import Activity, HourlyCampaign
 from digitalmodel.marine_ops.vessel_db import wed_adapter
 from digitalmodel.marine_ops.vessel_db.confidence import ConfidenceTier
@@ -118,6 +119,30 @@ def test_dp_designation():
     info = dict(source="curated", dp_class="3 thrusters, DP2",
                 crane_curve=CraneCurve(np.array([10, 30]), np.array([200, 100]), 200))
     assert not assess_vessel("test", info, LiftRequirement(80, 30, 1.2, 3)).defensible
+
+
+@pytest.mark.parametrize("level", [2, 3])
+def test_dp_decimal_from_fleet(monkeypatch, level):
+    fields = dict(main_crane_capacity_t=2000, main_crane_reach_m=48, dp_class=f"{level}.0")
+    record = SimpleNamespace(raw_fields=fields, name="test", owner_operator="", vessel_type="")
+    monkeypatch.setattr(wed_adapter, "construction_vessels", lambda: [record])
+    info = wed_adapter.construction_crane_vessels()["test"]
+    result = assess_vessel("test", info, LiftRequirement(1200, 48, 1.2, level))
+    # 2000 / (1200 * 1.2) > 1 and DP margin = 1. Both cited fields score 0.85.
+    assert result.defensible and result.score == 85
+
+
+def test_dp_integral_class_only():
+    for level in range(4):
+        for value in (np.int32(level), float(level), f" {level}.00 ", f"DP class {level}.0"):
+            assert _dp_int(value) == level
+    assert _dp_int("3 thrusters, DP2") == 2
+    assert _dp_int("Lloyd's Class 3") == 3
+    for bad in ("DP3 / Class 2", "DP2 DP3", "3 thrusters", "DP2.5", "2.00000000000000001",
+                "3.0x", "3.0.0", "4.0", -1, 2.5, True, np.bool_(True), np.ma.masked,
+                np.nan, np.inf, None, 2 + 0j, datetime.min, timedelta(days=2),
+                np.timedelta64(2, "D"), np.datetime64("2020-01-01")):
+        assert _dp_int(bad) is None
 
 
 @pytest.mark.parametrize("flag", ["False", np.nan])

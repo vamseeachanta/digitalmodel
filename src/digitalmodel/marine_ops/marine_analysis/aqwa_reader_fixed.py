@@ -5,9 +5,10 @@ fixed character positions and requiring six complete response pairs per row.
 """
 
 import re
-from typing import Dict, List, Tuple, Any, Optional
-import numpy as np
 from pathlib import Path
+from typing import Any, Dict, Iterator
+
+import numpy as np
 
 from digitalmodel.common.validate import finite, finite_values, non_negative_values, positive
 
@@ -19,140 +20,107 @@ class AQWAFileError(Exception):
 
 class AQWAReaderFixed:
     """Parser for ANSYS AQWA .lis output files using fixed-width format."""
-    
+
     def __init__(self):
         """Initialize AQWA reader with parsing patterns."""
         # Pattern to find displacement RAO sections (not VEL or ACC)
         self.rao_section_pattern = re.compile(
-            r'(?<!VEL\s)(?<!ACC\s)R\.A\.O\.S-VARIATION\s+WITH\s+WAVE\s+DIRECTION'
+            r'R\.A\.O\.S-VARIATION\s+WITH\s+WAVE\s+DIRECTION\b'
         )
-        
+
         # Pattern to match the data header
         self.header_pattern = re.compile(
             r'PERIOD\s+FREQ\s+DIRECTION\s+X\s+Y\s+Z\s+RX\s+RY\s+RZ'
         )
-        
-        # Fixed column positions based on Fortran format
-        # For full lines (with period, freq, direction)
-        self.full_line_format = {
-            'period': (0, 8),      # Columns 1-8
-            'freq': (8, 16),       # Columns 9-16
-            'direction': (16, 27), # Columns 17-27
-            'data_start': 27       # Data starts at column 28
-        }
-        
-        # For continuation lines (direction only)
-        self.cont_line_format = {
-            'direction': (19, 27), # Columns 20-27
-            'data_start': 27       # Data starts at column 28
-        }
-        
+
         # Each value is approximately 9 characters wide
         self.value_width = 9
-    
-    def parse_lis_file(self, file_path: str) -> Dict[str, Any]:
-        """Read a listing path with a complete fixed-width displacement grid."""
+
+    def parse_lis_file(self, file_path: str | Path) -> Dict[str, Any]:
+        """Read one complete displacement result from a text listing path.
+
+        Repeated pages must have the same structure and reference title.
+        Every frequency must have the same headings across the joined grid.
+        """
         try:
             # Keep invalid characters in their columns so a bad field fails.
             with Path(file_path).open(encoding="utf-8", errors="replace") as f:
                 content = f.read()
         except Exception as e:
             raise AQWAFileError(f"Failed to read file {file_path}: {str(e)}")
-        
-        # Find all displacement RAO sections
-        sections = self._find_displacement_rao_sections(content)
-        if not sections:
-            raise AQWAFileError("No displacement RAO sections found in the AQWA file")
-        
-        # Use the last section
-        last_section = sections[-1]
-        
-        # Parse the RAO data using fixed-width format
-        rao_data = self._parse_rao_section_fixed(last_section)
-        
-        # Convert to required format
-        frequencies = sorted(list(rao_data.keys()))
+
+        rao_data = self._parse_rao_section_fixed(content)
+
+        frequencies = sorted(rao_data)
         all_headings = set()
         for freq_data in rao_data.values():
             all_headings.update(freq_data.keys())
-        headings = sorted(list(all_headings))
-        # A heading missing at one frequency would otherwise be filled with a
-        # zero response below. AQWA prints every heading at every frequency.
+        headings = sorted(all_headings)
+        # Check completeness only after combining all displacement pages.
         for freq in frequencies:
             if set(rao_data[freq]) != all_headings:
                 raise AQWAFileError(
                     f"Incomplete RAO grid: frequency {freq} lacks headings "
                     f"{sorted(all_headings - set(rao_data[freq]))}")
-        
-        # Create arrays
-        n_freq = len(frequencies)
-        n_head = len(headings)
-        
+
         raos = {
             dof: {
-                'amplitude': np.zeros((n_freq, n_head)),
-                'phase': np.zeros((n_freq, n_head))
+                field: np.array([[rao_data[f][h][dof][field] for h in headings] for f in frequencies])
+                for field in ("amplitude", "phase")
             }
-            for dof in ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']
+            for dof in ("surge", "sway", "heave", "roll", "pitch", "yaw")
         }
-        
-        # Fill arrays
-        for i, freq in enumerate(frequencies):
-            for j, heading in enumerate(headings):
-                if heading in rao_data[freq]:
-                    for dof in raos:
-                        if dof in rao_data[freq][heading]:
-                            raos[dof]['amplitude'][i, j] = rao_data[freq][heading][dof]['amplitude']
-                            raos[dof]['phase'][i, j] = rao_data[freq][heading][dof]['phase']
-        
+
         return {
             'frequencies': np.array(frequencies),
             'headings': np.array(headings),
             'raos': raos
         }
-    
-    def _find_displacement_rao_sections(self, content: str) -> List[str]:
-        """Split listing text at response tables and printed section titles."""
-        sections = []
-        
-        for match in self.rao_section_pattern.finditer(content):
-            tail = content[match.end():]
-            boundary = re.search(
-                r"(?m)^.*R\.A\.O\.S-VARIATION|^ *(?:\*{10,} *$|"
-                r"(?:\* +)*H Y D R O D Y N A M I C|WAVE DRIFT|END OF)",
-                tail,
-            )
-            end = match.end() + boundary.start() if boundary else len(content)
-            sections.append(content[match.start():end])
 
-        return sections
-    
+    def _displacement_rows(self, content: str) -> Iterator[str]:
+        """Yield fixed-width rows from consecutive pages of one listing result."""
+        # Split before each title, so velocity and acceleration never enter
+        # the grid. A repeated hydrodynamic title includes the structure
+        # number and the point about which the responses are reported.
+        blocks = re.split(
+            r"(?m)(?=^[ \t]*(?:(?:\* +)*H Y D R O D Y N A M I C|"
+            r"(?:(?:VEL|ACC)\s+)?R\.A\.O\.S-VARIATION|WAVE DRIFT|END OF|\*{10,} *$))",
+            content,
+        )
+        title = ""
+        result = None
+        ended = False
+        for block in blocks:
+            block = block.lstrip()
+            if block.lstrip("* ").startswith("H Y D R O D Y N A M I C"):
+                title = " ".join(block.split())
+                continue
+            if not self.rao_section_pattern.match(block):
+                ended = result is not None
+                continue
+            if ended or (result is not None and title != result):
+                raise AQWAFileError("Multiple RAO structures or results in listing")
+            result = title
+            header = self.header_pattern.search(block)
+            if not header:
+                raise AQWAFileError("Could not find data header in RAO section")
+            rows = block[header.end():].split("\n")[4:]
+            data = [line for line in rows if line.strip(" -\t") and line.strip() != "1"]
+            if not data:
+                raise AQWAFileError("Displacement RAO page contains no data")
+            yield from data
+        if result is None:
+            raise AQWAFileError("No displacement RAO sections found in the AQWA file")
+
     def _parse_rao_section_fixed(self, section: str) -> Dict[float, Dict[float, Dict[str, Dict[str, float]]]]:
         """Read a fixed-width text table with positive periods and frequencies.
 
         Only two blank axis fields continue a frequency. Each row needs a
         finite heading and six nonnegative amplitudes with finite phases.
         """
-        lines = section.split('\n')
-        
-        # Find the header line
-        header_idx = -1
-        for i, line in enumerate(lines):
-            if self.header_pattern.search(line):
-                header_idx = i
-                break
-        
-        if header_idx == -1:
-            raise AQWAFileError("Could not find data header in RAO section")
-        
-        # Skip to the actual data (skip header, separator, units, separator)
-        data_start = header_idx + 4
-        
         rao_data = {}
         current_freq = None
-        for line in lines[data_start:]:
-            if not line.strip(" -\t") or line.strip() == "1":  # rules and page breaks
-                continue
+        for line in self._displacement_rows(section):
             # Adjacent Fortran fields need no whitespace between them.
             period, frequency = line[:8], line[8:16]
             try:

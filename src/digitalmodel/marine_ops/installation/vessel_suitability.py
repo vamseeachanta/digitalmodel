@@ -13,9 +13,11 @@ References:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Optional
 
+from digitalmodel.common.validate import in_range
 from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
 from digitalmodel.marine_ops._checks import positive
 from digitalmodel.marine_ops.vessel_db.confidence import (
@@ -70,18 +72,29 @@ class SuitabilityResult:
     source: str = ""
 
 
-def _dp_int(dp_class) -> Optional[int]:
-    """Parse a DP class like 'DP3' / 'Lloyd's ... Class 3' -> 3."""
-    if dp_class is None:
-        return None
-    import re
+def _dp_int(dp_class: object) -> Optional[int]:
+    """Return a single integral DP class in [0, 3], or None for a gap.
 
-    value = str(dp_class).strip()
-    for pattern in (r"\bDP[ -]*(?:class[ -]*)?([0-3])\b", r"\bclass[ -]*([0-3])\b", r"^([0-3])$"):
-        matches = set(re.findall(pattern, value, re.I))
-        if matches:
-            return int(matches.pop()) if len(matches) == 1 else None
-    return None
+    Accept real scalars, standalone digits with optional zero decimals,
+    or matching DP/Class designations in text. Ignore unrelated counts.
+    """
+    if isinstance(dp_class, str):
+        text = dp_class.strip()
+        tokens = re.findall(r"\b(?:DP(?:[ -]*class)?|class)[ -]*([0-9][\w./-]*)", text, re.I)
+        classes = set()
+        for token in tokens or [text]:
+            match = re.fullmatch(r"([0-3])(?:\.0+)?", token)
+            if not match:
+                return None
+            classes.add(int(match[1]))
+        if len(classes) != 1:
+            return None
+        dp_class = classes.pop()
+    try:
+        level = in_range("dp_class", dp_class, 0, 3)
+    except (TypeError, ValueError):
+        return None
+    return int(level) if level.is_integer() else None
 
 
 def crane_rating(info: dict, radius_m: float) -> tuple[float | None, bool]:
