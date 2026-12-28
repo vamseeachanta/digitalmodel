@@ -593,6 +593,13 @@ def test_invalid_strain_paths(path, threshold):
         fraction_above(path, threshold)
 
 
+def test_strain_path_rejects_a_fully_masked_column():
+    path = np.array([[0, 0], [2, 2]], dtype=np.int32)
+    with pytest.raises(ValueError, match="path"):
+        fraction_above(np.ma.array(path, mask=[[False, True], [False, True]]), np.int32(1))
+    assert fraction_above(path, np.int32(1)) == 0.5
+
+
 @pytest.mark.parametrize("change", [dict(yield_mpa=True), dict(base_depth_mm=math.nan),
                                     dict(poisson=.6), dict(poisson=-1), dict(travel_substeps=10.5),
                                     dict(tangent_mpa=False), dict(pin_travel_mm=math.inf)])

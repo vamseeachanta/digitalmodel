@@ -96,5 +96,6 @@ def test_added_mass_dropped_fails_viv_oracle():
 def test_report_shows_revision_j():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "5.9 Free-span VIV onset (revision J)" in text and "Table 23." in text
+    assert "viv.py</code> (revision J)" in text
     assert "F8, fixed." in text
     assert "C205 pure in-line onset not established" in text

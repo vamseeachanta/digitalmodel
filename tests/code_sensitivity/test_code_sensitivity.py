@@ -330,6 +330,38 @@ def test_extended_length_and_device_prefixes_are_refused_before_writes(tmp_path,
     assert list(tmp_path.iterdir()) == [source]
 
 
+@pytest.mark.parametrize("relative", ["summary_json", "report_html"])
+def test_config_directory_prefix_is_refused_before_writes(tmp_path, monkeypatch, relative):
+    from digitalmodel.code_sensitivity.workflow import router
+
+    # A backslash prefix is relative on POSIX. Keep even a failed run in the fixture.
+    monkeypatch.chdir(tmp_path)
+    source = tmp_path / "input.json"
+    source.write_text("original")
+    target = str(tmp_path.resolve() / "case.json")
+    names = {"summary_json": target, "report_html": target}
+    names[relative] = "case.json"
+    cfg = _output_case(tmp_path, **names)
+    cfg["_config_dir_path"] = "\\\\?\\" + str(tmp_path.resolve())
+    with pytest.raises(ValueError, match="prefix"):
+        router(cfg)
+    assert source.read_text() == "original"
+    assert list(tmp_path.iterdir()) == [source]
+
+
+@pytest.mark.parametrize("key, value", [("_config_dir_path", ""), ("_config_file_path", False),
+                                       ("_config_file_path", None), ("_config_file_path", "")])
+def test_invalid_configuration_paths_are_refused(tmp_path, monkeypatch, key, value):
+    from digitalmodel.code_sensitivity.workflow import router
+
+    monkeypatch.chdir(tmp_path)
+    cfg = _output_case(tmp_path, summary_json="case.json")
+    cfg[key] = value
+    with pytest.raises(ValueError, match=key):
+        router(cfg)
+    assert not list(tmp_path.iterdir())
+
+
 def test_dot_components_are_not_windows_aliases(tmp_path):
     from digitalmodel.code_sensitivity.workflow import router
 

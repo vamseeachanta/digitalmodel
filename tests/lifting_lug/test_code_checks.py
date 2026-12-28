@@ -58,6 +58,16 @@ def test_reference_case(tmp_path, standard, load, design_load, governing, utiliz
     assert summary["standard"] == result["standard"]
 
 
+@pytest.mark.parametrize("factor", ["1.0", "1.30"])
+def test_readme_aisc_rows_match_reference_case(tmp_path, factor):
+    result = _run(tmp_path, "AISC ASD", {**AISC_LOAD, "consequence_factor": float(factor)})
+    readme = Path(__file__).resolve().parents[2] / "examples/workflows/lifting-lug-design/README.md"
+    row = (f"| AISC ASD, consequence factor {factor} | {result['design_load_kN']:.0f} | "
+           f"{result['governing_utilization']:.3f} ({result['governing_check'].replace('_', ' ')}) "
+           f"{result['screening_status'].upper()} |")
+    assert row in readme.read_text(encoding="utf-8").splitlines()
+
+
 def test_other_hand_values():
     lug = Padeye(40.0, 58.0, 60.0, 100.0, 345.0)
     load = 490.5 * DAF * 1.69

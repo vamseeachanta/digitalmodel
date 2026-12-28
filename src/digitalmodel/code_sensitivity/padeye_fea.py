@@ -484,12 +484,13 @@ def limit_utilisation(limit_kn: float, design_kn: float, factor: float) -> float
 def fraction_above(path, threshold: float) -> float:
     """Share of a path's length where the value is above ``threshold``, crossings interpolated.
 
-    ``path`` rows are (s, ..., value): the first column is the position along the path and the last
-    the value. Linear between sampled points.
+    Accept a finite real threshold and at least two finite real rows of
+    (position, ..., value). Positions must increase strictly. Interpolate
+    linearly between samples.
     """
     threshold = _v.finite("threshold", threshold)
-    data = np.asarray(path, dtype=float)
-    if data.ndim != 2 or data.shape[1] < 2 or len(data) < 2 or not np.all(np.isfinite(data[:, [0, -1]])):
+    data = _v.finite_values("path", path)
+    if data.ndim != 2 or data.shape[1] < 2 or len(data) < 2:
         raise ValueError("path needs at least two finite rows of position and value")
     s, v = data[:, 0], data[:, -1] - threshold
     length = s[-1] - s[0]

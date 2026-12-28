@@ -18,10 +18,15 @@ def _windows_key(path):
 def output_paths(cfg, outputs, default_directory, default_summary, *, html=False):
     """Return distinct JSON and optional HTML paths, preserving the configuration.
 
-    Accepted names: nonempty strings whose components (after any drive or root) do not end in a
-    space or a period ("." and ".." stay valid) and hold no colon and no control character
-    (code 0-31); every destination must differ from the configuration and from each other also
-    under Windows name rules (case and trailing spaces or periods ignored).
+    cfg and outputs are mappings. Optional configuration paths must be nonempty
+    strings or pathlib paths. Output names and their defaults must be nonempty
+    strings. When html is True, report_html may name a second output.
+
+    Check supplied names and assembled paths before resolving them. A relative
+    name can inherit the configuration directory's Windows prefix. Components
+    after the drive or root cannot contain colons or control characters (0–31)
+    or end in a space or period, except for "." and "..". Destinations must be
+    distinct from each other and the input, including under Windows name rules.
 
     Microsoft, "File Streams (Local File Systems)": "filename::$DATA" fully specifies the default
     data stream and "is the equivalent of "filename"", and a colon names an alternate stream.
@@ -35,27 +40,34 @@ def output_paths(cfg, outputs, default_directory, default_summary, *, html=False
     "Naming Files, Paths, and Namespaces" (section "Win32 Device Namespaces").
     https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation
     """
-    def name(key, default):
-        value = outputs.get(key, default)
+    def destination(parent, key, value):
+        if key in ("_config_dir_path", "_config_file_path") and isinstance(value, PurePath):
+            value = str(value)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{key} must be a nonempty path string")
-        if value.replace("/", "\\").startswith(("\\\\?\\", "\\\\.\\", "\\??\\")):
+        path = parent / value
+        prefixes = ("\\\\?\\", "\\\\.\\", "\\??\\")
+        if any(text.replace("/", "\\").startswith(prefixes) for text in (value, str(path))):
             raise ValueError(f"{key} must not use a Windows device or extended-length prefix "
                              "(\\\\?\\, \\\\.\\ or \\??\\); it can alias another file")
-        pure = PurePath(value)
-        for part in pure.parts[1 if pure.anchor else 0:]:
+        for part in path.parts[1 if path.anchor else 0:]:
             if part not in (".", "..") and part != part.rstrip(" ."):
                 raise ValueError(f"{key} component {part!r} ends in a space or a period, "
                                  "which Windows drops; it can alias another file")
             if ":" in part or any(ord(ch) < 32 for ch in part):
                 raise ValueError(f"{key} component {part!r} holds a colon or a control character; "
                                  "Windows reserves them, and 'name::$DATA' opens 'name'")
-        return value
+        return path
 
-    directory = Path(cfg.get("_config_dir_path", Path.cwd())) / name("directory", default_directory)
-    summary = directory / name("summary_json", default_summary)
-    report = directory / name("report_html", None) if html and "report_html" in outputs else None
-    paths = [Path(cfg["_config_file_path"]).resolve()] if cfg.get("_config_file_path") else []
+    base = destination(Path(), "_config_dir_path", cfg.get("_config_dir_path", Path.cwd()))
+    directory = destination(base, "directory", outputs.get("directory", default_directory))
+    summary = destination(directory, "summary_json", outputs.get("summary_json", default_summary))
+    report = None
+    if html and "report_html" in outputs:
+        report = destination(directory, "report_html", outputs["report_html"])
+    paths = []
+    if "_config_file_path" in cfg:
+        paths.append(destination(Path(), "_config_file_path", cfg["_config_file_path"]).resolve())
     for path in (summary, report):
         if path is None:
             continue

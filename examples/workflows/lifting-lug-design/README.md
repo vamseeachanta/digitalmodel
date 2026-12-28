@@ -35,12 +35,18 @@ The cited POU clause assumes no spreader bars and a sling angle at least 30 degr
 
 Cheek plates need `cheek_plate_radius_mm` in the two DNV checks. The AISC check counts each cheek plate over that radius in the net-section and tear-out areas; without it, it counts them at `outer_radius_mm` and adds a warning. Neither DNV check covers out-of-plane load, cheek-plate welds or combined stress below the hole, which both codes require.
 
-For one padeye carrying 50 t offshore (40 mm plate, 100 mm radius, 60 mm hole, 58 mm pin, 345 MPa yield):
+**Both AISC cases fail in net tension** for one padeye carrying 50 t offshore.
+The 40 mm plate has a 100 mm radius, a 60 mm hole, a 58 mm pin and a yield
+strength of 345 MPa. With a static load of 490.5 kN, a dynamic factor of
+1 + √2/4 and a skew factor of 1.0, the two consequence factors give the loads below.
+The D3 effective ligament is min(70, 160, 48) = 48 mm on each side. The effective
+area is 3,840 mm² and the allowable stress is 155.25 MPa. The net stresses are
+172.895 and 224.764 MPa, respectively.
 
 | Check | Design load (kN) | Governing utilisation |
 |---|---|---|
-| AISC ASD, dynamic 1.35, no consequence factor | 664 | 0.92 (bearing) |
-| AISC ASD, with the consequence factor of 1.30 | 863 | 1.20 (bearing) |
+| AISC ASD, consequence factor 1.0 | 664 | 1.114 (net tension) FAIL |
+| AISC ASD, consequence factor 1.30 | 863 | 1.448 (net tension) FAIL |
 | DNVGL-ST-N001, single lift | 1,122 | 1.14 (tear-out) |
 | DNV 2.7-3, class R45 | 1,373 | 2.83 (bearing) |
 
