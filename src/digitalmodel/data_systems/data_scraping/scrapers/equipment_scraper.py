@@ -10,6 +10,7 @@ import re
 from typing import Optional, Dict, Any, List
 from pathlib import Path
 from bs4 import BeautifulSoup
+from digitalmodel.common.validate import positive
 from .base_scraper import BaseScraper
 from .measurements import NUMBER, number
 
@@ -98,51 +99,57 @@ class EquipmentScraper(BaseScraper):
         return manufacturer.strip()
 
     def parse_dimensions(self, dimension_str: str) -> Dict[str, float]:
-        """
-        Parse dimension string into structured format.
+        """Parse positive, finite dimensions in labelled or shared-unit text.
 
-        Args:
-            dimension_str: Dimension string (e.g., "2.5m x 3.0m x 4.5m")
-
-        Returns:
-            Dictionary with parsed dimensions
+        Labelled values keep their units. Products use metres by default and
+        return metres. Mixed or ambiguous decimal separators give no result.
         """
-        if pd.isna(dimension_str) or not dimension_str:
+        if not isinstance(dimension_str, str):
             return {}
-
-        dimensions = {}
-        dimension_str = str(dimension_str).lower()
-
-        # Common patterns: LxWxH, LxW, Diameter x Length
-        patterns = {
-            'length': r'\b(?:length|l|len)[:\s]*([0-9.]+)\s*([a-z]+)',
-            'width': r'\b(?:width|w|beam)[:\s]*([0-9.]+)\s*([a-z]+)',
-            'height': r'\b(?:height|h)[:\s]*([0-9.]+)\s*([a-z]+)',
-            'diameter': r'\b(?:diameter|dia|d)[:\s]*([0-9.]+)\s*([a-z]+)',
-        }
-
-        for key, pattern in patterns.items():
-            match = re.search(pattern, dimension_str, re.IGNORECASE)
-            if match:
-                value, unit = match.groups()
-                dimensions[f'{key}_{unit}'] = float(value)
-
-        # Simple LxWxH pattern
-        simple_match = re.fullmatch(
-            rf"\s*({NUMBER})\s*[x×]\s*({NUMBER})(?:\s*[x×]\s*({NUMBER}))?\s*(mm|cm|m|ft|in)?\s*",
-            dimension_str,
+        text = dimension_str.lower().strip()
+        product = re.fullmatch(
+            rf"({NUMBER})\s*[x×]\s*({NUMBER})(?:\s*[x×]\s*({NUMBER}))?\s*(mm|cm|m|ft|in)?",
+            text,
         )
-        if simple_match and not dimensions:
+        if product:
             factor = {"mm": 0.001, "cm": 0.01, "m": 1, "ft": 0.3048, "in": 0.0254}
-            scale = factor[simple_match[4] or "m"]
-            for key, token in zip(("length_m", "width_m", "height_m"), simple_match.groups()[:3]):
-                if token is not None:
-                    value = number(token)
-                    if value is None or value <= 0:
-                        return {}
-                    dimensions[key] = value * scale
+            scale = factor[product[4] or "m"]
+            tokens = {"length_m": product[1], "width_m": product[2]}
+            if product[3] is not None:
+                tokens["height_m"] = product[3]
+        else:
+            scale = 1
+            labels = {
+                "length": "length", "len": "length", "l": "length",
+                "width": "width", "w": "width", "beam": "width",
+                "height": "height", "h": "height",
+                "diameter": "diameter", "dia": "diameter", "d": "diameter",
+            }
+            labelled = re.compile(rf"\b({'|'.join(labels)})[:\s]*({NUMBER})\s*(mm|cm|m|ft|in)\b")
+            if labelled.sub("", text).strip(" ,;\n\t"):
+                return {}
+            tokens = {}
+            for label, token, unit in labelled.findall(text):
+                key = f"{labels[label]}_{unit}"
+                if key in tokens:
+                    return {}
+                tokens[key] = token
 
-        return dimensions
+        # A leading zero or a fraction other than three digits establishes
+        # decimal commas for the entire measurement, including e.g. 1,500.
+        if any(token.endswith((",", ".")) for token in tokens.values()):
+            return {}
+        commas = [token for token in tokens.values() if "," in token]
+        if commas:
+            if any("." in token for token in tokens.values()):
+                return {}
+            if all(re.fullmatch(r"[+]?[1-9]\d{0,2},\d{3}", token) for token in commas):
+                return {}
+        try:
+            return {key: positive(key, number(token.replace(",", "."))) * scale
+                    for key, token in tokens.items()}
+        except (TypeError, ValueError):
+            return {}
 
     def parse_weight(self, weight_str: str) -> Optional[float]:
         """

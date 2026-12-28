@@ -5,7 +5,6 @@ Provides unified API for data discovery, validation, and loading across the digi
 
 import hashlib
 import json
-import math
 import warnings
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
@@ -16,6 +15,8 @@ import pandas as pd
 import yaml
 from jsonschema import ValidationError
 from jsonschema.validators import validator_for
+
+from digitalmodel.common.validate import finite
 
 
 # ============================================================================
@@ -152,7 +153,8 @@ class SchemaValidator:
         Validate data against schema
 
         Args:
-            data: Data to validate (dict or DataFrame)
+            data: JSON object or DataFrame of objects. Numeric fields must be
+                finite reals. Missing cells require a nullable schema.
             schema_name: Name of schema file
 
         Returns:
@@ -167,6 +169,14 @@ class SchemaValidator:
         cls.check_schema(schema)
         validator = cls(schema)
         if isinstance(data, pd.DataFrame):
+            # A header-only file still has a column contract, but no values to check.
+            missing = set(schema.get("required", ())) - set(data.columns)
+            if missing:
+                message = f"Missing required columns: {sorted(missing)}"
+                if self.strict:
+                    raise SchemaValidationError(message)
+                warnings.warn(message, UserWarning)
+                return False
             # Represent missing cells as JSON null and let the schema decide.
             records = data.astype(object).where(data.notna(), None).to_dict(orient="records")
         else:
@@ -174,10 +184,13 @@ class SchemaValidator:
         valid = True
         for index, record in enumerate(records):
             try:
-                if isinstance(record, dict) and any(
-                    isinstance(v, float) and not math.isfinite(v) for v in record.values()
-                ):
-                    raise ValidationError("nonfinite measurement")
+                if isinstance(record, dict):
+                    for field_name, value in record.items():
+                        if validator.is_type(value, "number"):
+                            try:
+                                finite(field_name, value)
+                            except (TypeError, ValueError) as exc:
+                                raise ValidationError(str(exc)) from exc
                 validator.validate(record)
             except ValidationError as e:
                 message = f"Validation failed at row {index}: {e.message}"

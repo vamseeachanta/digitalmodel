@@ -11,6 +11,9 @@ from typing import List, Dict, Any, Optional
 from pathlib import Path
 import logging
 
+from digitalmodel.common.validate import finite_values
+from .measurements import number
+
 
 class PDFExtractor:
     """Extract structured data from equipment PDF catalogs."""
@@ -39,7 +42,7 @@ class PDFExtractor:
 
     def extract_tables_from_pdf(self, pdf_path: Path) -> List[pd.DataFrame]:
         """
-        Extract all tables from PDF file.
+        Extract tables from a PDF path, retaining named columns even when empty.
 
         Args:
             pdf_path: Path to PDF file
@@ -73,9 +76,11 @@ class PDFExtractor:
                             df.columns = [str(col).strip() if col else f"Column_{i}"
                                          for i, col in enumerate(df.columns)]
 
-                            # Remove completely empty rows/columns
+                            # A missing named measurement must reach validation.
                             df = df.dropna(how='all')
-                            df = df.dropna(axis=1, how='all')
+                            keep = [bool(header) or present
+                                    for header, present in zip(table[0], df.notna().any())]
+                            df = df.iloc[:, keep]
 
                             if not df.empty:
                                 # Add metadata
@@ -165,7 +170,8 @@ class PDFExtractor:
         Parse and standardize fender specifications from DataFrame.
 
         Args:
-            df: Raw DataFrame from PDF table
+            df: PDF table with finite real measurements or complete numeric
+                tokens, including grouped digits. Invalid cells fail the batch.
 
         Returns:
             Standardized DataFrame with fender specifications
@@ -197,7 +203,11 @@ class PDFExtractor:
                 suffix += 1
             names.append(name)
             if key in column_mappings and key != "product_name":
-                df_clean.isetitem(index, pd.to_numeric(df_clean.iloc[:, index], errors="coerce"))
+                values = [
+                    number(cell.strip()) if isinstance(cell, str) else cell
+                    for cell in df_clean.iloc[:, index]
+                ]
+                df_clean.isetitem(index, finite_values(name, values))
         df_clean.columns = names
 
         return df_clean

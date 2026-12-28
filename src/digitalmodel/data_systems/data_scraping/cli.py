@@ -14,15 +14,18 @@ if __package__:
     from .scrapers.fpso_scraper import scrape_fpso_database
     from .scrapers.drilling_rig_scraper import scrape_drilling_rigs
     from .scrapers.pipelay_scraper import PipelayVesselScraper
+    from .scrapers.vessel_scraper import parse_imo
     from .validators.data_validator import DataValidator
 else:
     from scrapers.fpso_scraper import scrape_fpso_database
     from scrapers.drilling_rig_scraper import scrape_drilling_rigs
     from scrapers.pipelay_scraper import PipelayVesselScraper
+    from scrapers.vessel_scraper import parse_imo
     from validators.data_validator import DataValidator
 
 
 def _usable(df, validate):
+    """Check a scraped frame and, if requested, its dimensions and vessel identities."""
     if df is None or df.empty:
         return False
     if not validate:
@@ -32,9 +35,9 @@ def _usable(df, validate):
     unique_field = "vessel_name"
     if "imo" in df and "vessel_name" in df:
         # Use the name only for vessels without an IMO number.
-        imo = df["imo"].astype("string").str.strip()
+        imo = df["imo"].map(parse_imo).astype("string")
         named = df["vessel_name"].astype("string")
-        identity = named.mask(named.notna() & imo.notna() & imo.ne(""), "IMO " + imo)
+        identity = named.mask(named.notna() & imo.notna(), "IMO " + imo)
         df = df.drop(columns="vessel_name").assign(vessel_identity=identity)
         unique_field = "vessel_identity"
     results = validator.validate_dataframe(df, required_fields=dimensions, unique_field=unique_field)

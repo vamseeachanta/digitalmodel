@@ -10,9 +10,29 @@ import re
 import pandas as pd
 from typing import Optional, Dict, Any
 from pathlib import Path
+from digitalmodel.common.validate import in_range
 from digitalmodel.units import Q_
 from .base_scraper import BaseScraper
 from .measurements import NUMBER, number
+
+
+def parse_imo(value: object) -> str | None:
+    """Return seven checksum-valid digits from an integral ID or optional IMO-prefixed text."""
+    if isinstance(value, str):
+        match = re.fullmatch(r"(?:IMO\s*)?([1-9][0-9]{6})", value.strip(), re.I)
+        if not match:
+            return None
+        digits = match[1]
+    else:
+        try:
+            identifier = in_range("IMO", value, 1_000_000, 9_999_999)
+        except (TypeError, ValueError):
+            return None
+        if not identifier.is_integer():
+            return None
+        digits = str(int(identifier))
+    check = sum(int(digit) * weight for digit, weight in zip(digits[:6], range(7, 1, -1)))
+    return digits if check % 10 == int(digits[-1]) else None
 
 
 class VesselScraper(BaseScraper):
@@ -172,7 +192,8 @@ class VesselScraper(BaseScraper):
         Validate and clean vessel data.
 
         Args:
-            df: Raw vessel DataFrame
+            df: Vessel rows with optional IMO identifiers. Only checksum-valid
+                identifiers establish identity. Other rows must match in full.
 
         Returns:
             Validated and cleaned DataFrame
@@ -200,8 +221,10 @@ class VesselScraper(BaseScraper):
         # Keep namesakes when their identities or measurements differ.
         if 'vessel_name' in df_clean.columns:
             if 'imo' in df_clean:
-                identified = df_clean['imo'].notna() & df_clean['imo'].astype(str).str.strip().ne('')
-                df_clean = df_clean[~identified | ~df_clean['imo'].duplicated()]
+                # Masked cells are arrays. Never hash them or expose their hidden digits.
+                df_clean['imo'] = df_clean['imo'].where(df_clean['imo'].map(pd.api.types.is_scalar))
+                identifiers = df_clean['imo'].map(parse_imo)
+                df_clean = df_clean[identifiers.isna() | ~identifiers.duplicated()]
             df_clean = df_clean.drop_duplicates()
 
         self.logger.info(f"Validation: {len(df)} → {len(df_clean)} rows after cleaning")

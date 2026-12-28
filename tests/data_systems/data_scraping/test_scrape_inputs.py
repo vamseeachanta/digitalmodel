@@ -1,8 +1,11 @@
 """Synthetic marine data, local HTML and file outputs. No network required."""
 
+import sys
+from datetime import datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -38,6 +41,25 @@ def test_shared_dimension_unit(scraper):
     assert scraper.parse_dimensions("1500 x 750 x 500 mm") == {
         "length_m": 1.5, "width_m": 0.75, "height_m": 0.5,
     }
+
+
+@pytest.mark.parametrize("source", [
+    "1,5 x 0,750 x 0,500 m",
+    "1,500 × 0,750 × 0,500 m",
+    "Length: 1,500 m Width: 0,750 m Height: 0,5 m",
+])
+def test_dimension_decimal_comma_applies_to_all_axes(scraper, source):
+    assert scraper.parse_dimensions(source) == {
+        "length_m": 1.5, "width_m": 0.75, "height_m": 0.5,
+    }
+
+
+@pytest.mark.parametrize("source", [
+    "1,5 x 0.750 m", "1,500 x 2,000 m", "Length: 1..5 m", "Length: -2 m Width: 3 m",
+    "3, x 1,5 m", "Length: -3 m Length: 2 m",
+])
+def test_reject_unclear_dimensions(scraper, source):
+    assert scraper.parse_dimensions(source) == {}
 
 
 def test_dimension_labels(scraper):
@@ -132,6 +154,38 @@ def test_preserve_distinct_imo(tmp_path):
     assert FPSOScraper(output_dir=tmp_path).validate_vessel_data(rows).length_m.tolist() == [100, 200]
 
 
+@pytest.mark.parametrize("placeholder", ["-", "0", "TBC", "9074720"])
+def test_placeholder_imo_keeps_both_vessels(tmp_path, monkeypatch, placeholder):
+    html = ("<table><tr><th>Name</th><th>IMO</th><th>Length</th></tr>"
+            f"<tr><td>Atlas</td><td>{placeholder}</td><td>100 m</td></tr>"
+            f"<tr><td>Orion</td><td>{placeholder}</td><td>200 m</td></tr></table>")
+    scraper = FPSOScraper(output_dir=tmp_path)
+    monkeypatch.setattr(scraper, "fetch_page", lambda url: SimpleNamespace(text=html))
+    result = scraper.scrape(URL)
+    for rows in (result, pd.read_csv(next(tmp_path.rglob("*.csv")))):
+        assert rows.vessel_name.tolist() == ["Atlas", "Orion"]
+        assert rows.length_m.tolist() == [100, 200]
+        assert cli._usable(rows, validate=True)
+
+
+def test_same_checked_imo_in_different_formats(tmp_path):
+    # 9*7 + 0*6 + 7*5 + 4*4 + 7*3 + 2*2 = 139, check digit 9.
+    rows = pd.DataFrame({"vessel_name": ["Atlas", "Renamed", "Other"],
+                         "imo": [np.int32(9074729), " IMO 9074729 ", np.nan]})
+    assert not cli._usable(rows, validate=True)
+    saved = FPSOScraper(output_dir=tmp_path).validate_vessel_data(rows)
+    assert saved.vessel_name.tolist() == ["Atlas", "Other"]
+
+
+def test_masked_imo_cannot_establish_identity(tmp_path):
+    rows = pd.DataFrame({"vessel_name": ["Atlas", "Orion"],
+                         "imo": [np.ma.masked, np.ma.array(9074729, mask=True)]}, dtype=object)
+    saved = FPSOScraper(output_dir=tmp_path).validate_vessel_data(rows)
+    assert saved.vessel_name.tolist() == ["Atlas", "Orion"]
+    assert saved.imo.isna().all()
+    assert cli._usable(saved, validate=True)
+
+
 def test_validate_namesakes(tmp_path, monkeypatch, capsys):
     rows = pd.DataFrame({"Name": ["A", "A"], "IMO": [9074729, 9321483], "Length": [100, 200]})
     monkeypatch.setattr(FPSOScraper, "scrape_custom_url", lambda *a, **kw: rows)
@@ -194,6 +248,47 @@ def test_duplicate_headers(tmp_path):
     parsed = PDFExtractor(tmp_path).parse_fender_specifications(frame)
     assert parsed.columns.is_unique
     assert parsed.iloc[0].tolist() == [100, 200]
+
+
+@pytest.fixture
+def pdf_batch(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / "data/equipment/raw/fenders"
+    folder.mkdir(parents=True)
+    (folder / "cone.pdf").touch()
+    target = tmp_path / "data/equipment/fenders_2025.csv"
+    target.write_text("reaction_force_kn_2\n1250\n")
+    page = Mock()
+    pdf = MagicMock()
+    pdf.open.return_value.__enter__.return_value.pages = [page]
+    monkeypatch.setitem(sys.modules, "pdfplumber", pdf)
+    return page, target
+
+
+@pytest.mark.parametrize("second", ["Force", "Reaction (kN)"])
+def test_grouped_reaction_survives_publication(pdf_batch, second):
+    page, target = pdf_batch
+    page.extract_tables.return_value = [
+        [["Model", "Reaction (kN)", second], ["Cone", np.int32(100), "1,250"]]
+    ]
+    batch.main()
+    saved = pd.read_csv(target)
+    assert saved.reaction_force_kn.item() == 100
+    assert saved.reaction_force_kn_2.item() == 1250
+
+
+@pytest.mark.parametrize("invalid", [
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, np.timedelta64(1, "s"),
+    timedelta(days=1), np.datetime64("2025-01-01"), datetime(2025, 1, 1), 1+2j, "1,2,50",
+])
+def test_invalid_pdf_measurement_stops_publication(pdf_batch, invalid):
+    page, target = pdf_batch
+    page.extract_tables.return_value = [
+        [["Model", "Reaction", "Force"], ["Cone", "100", invalid]]
+    ]
+    with pytest.raises(SystemExit, match="Extraction failed"):
+        batch.main()
+    assert target.read_text() == "reaction_force_kn_2\n1250\n"
 
 
 @pytest.mark.parametrize("count", [0, 2])

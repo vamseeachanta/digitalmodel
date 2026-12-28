@@ -457,7 +457,7 @@ def convert_excel_to_parquet(
 
 def _update_catalog(data_dir: Path, manifest: MigrationManifest) -> None:
     """
-    Update catalog.yml with Parquet file entries.
+    Add successful Parquet conversions under unused dataset names.
 
     Args:
         data_dir: Root data directory
@@ -476,6 +476,11 @@ def _update_catalog(data_dir: Path, manifest: MigrationManifest) -> None:
         catalog["datasets"] = {}
 
     data_dir = data_dir.resolve()
+    # YAML keys and the embedded names used by DataCatalog.load_catalog can differ.
+    datasets = catalog["datasets"]
+    reserved = set(datasets)
+    reserved.update(entry["name"] for entry in datasets.values()
+                    if isinstance(entry, dict) and "name" in entry)
     # Add Parquet entries
     for conversion in manifest.conversions:
         if any(not v["success"] for v in conversion["validation"].values()):
@@ -491,9 +496,15 @@ def _update_catalog(data_dir: Path, manifest: MigrationManifest) -> None:
                 rel_path = parquet_file
 
             folder = excel_file.parent.relative_to(data_dir)
-            dataset_name = (folder / parquet_file.stem).as_posix()
+            base_name = (folder / parquet_file.stem).as_posix()
+            dataset_name = base_name
+            suffix = 2
+            while dataset_name in reserved:
+                dataset_name = f"{base_name}_{suffix}"
+                suffix += 1
+            reserved.add(dataset_name)
 
-            catalog["datasets"][dataset_name] = {
+            datasets[dataset_name] = {
                 "name": dataset_name,
                 "file": str(rel_path),
                 "format": "parquet",

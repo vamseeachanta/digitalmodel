@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 from click.testing import CliRunner
@@ -75,6 +76,23 @@ def test_nested_workbooks(tmp_path):
     assert len(DataCatalog.load_catalog(tmp_path / "catalog.yml").datasets) == 2
 
 
+def test_nested_catalog_name_already_owned(tmp_path):
+    workbook(tmp_path / "north", [200])
+    (tmp_path / "existing.csv").write_text("load\n100\n")
+    catalog = DataCatalog(tmp_path / "catalog.yml")
+    name = "north/loads_Peak"
+    for key in (name, name + "_2"):
+        catalog.add_entry(CatalogEntry(key, "existing.csv", "csv", "1", "Original", tags=["held"]))
+    catalog.save()
+    report = migration.convert_excel_to_parquet(tmp_path, update_catalog=True)
+    assert report.successful_conversions == 1
+    updated = DataCatalog.load_catalog(tmp_path / "catalog.yml")
+    for key, entry in catalog.datasets.items():
+        assert updated.load(key).load.item() == 100
+        assert updated.get_entry(key) == entry
+    assert updated.load(name + "_3").load.item() == 200
+
+
 def test_destination_collision(tmp_path):
     source = workbook(tmp_path, [100])
     target = tmp_path / "loads_Peak.parquet"
@@ -127,6 +145,31 @@ def test_nullable_csv_cell(tmp_path):
     catalog.add_entry(CatalogEntry("wall", "wall.csv", "csv", "1", "Wall", schema="wall.json"))
     rows = catalog.load("wall", validate=True)
     assert rows.wall.iloc[0] == 10 and pd.isna(rows.wall.iloc[1])
+
+
+def test_header_only_csv_requires_columns_even_without_rows(tmp_path):
+    schema = {"type": "object", "properties": {"name": {"type": "string"},
+              "wall": {"type": "number"}}, "required": ["wall"]}
+    (tmp_path / "wall.json").write_text(json.dumps(schema))
+    (tmp_path / "wall.csv").write_text("name\n")
+    empty = pd.read_csv(tmp_path / "wall.csv")
+    strict = SchemaValidator(tmp_path, strict=True)
+    with pytest.raises(SchemaValidationError, match="wall"):
+        strict.validate(empty, "wall.json")
+    with pytest.warns(UserWarning, match="wall"):
+        assert not SchemaValidator(tmp_path).validate(empty, "wall.json")
+    assert strict.validate(pd.DataFrame(columns=["name", "wall"]), "wall.json")
+    with pytest.raises(SchemaValidationError):
+        strict.validate(pd.DataFrame({"wall": [np.nan, np.nan]}), "wall.json")
+    assert strict.validate(pd.DataFrame({"wall": [np.int32(10)]}), "wall.json")
+
+
+@pytest.mark.parametrize("value", [1+2j, np.timedelta64(1, "s")])
+def test_numeric_schema_requires_real_measurements(tmp_path, value):
+    schema = {"type": "object", "properties": {"wall": {"type": "number"}}}
+    (tmp_path / "wall.json").write_text(json.dumps(schema))
+    with pytest.raises(SchemaValidationError):
+        SchemaValidator(tmp_path, strict=True).validate({"wall": value}, "wall.json")
 
 
 def test_missing_schema(tmp_path):

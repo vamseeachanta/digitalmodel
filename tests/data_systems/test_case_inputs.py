@@ -1,5 +1,7 @@
 """Input guards for the public A05 case and touchdown calculation."""
 
+from pathlib import Path
+
 import pytest
 
 from digitalmodel.data_systems import scr_cases as scr
@@ -32,5 +34,6 @@ def test_invalid_bore(value):
 
 
 def test_boolean_trench_width():
-    with pytest.raises((ValueError, TypeError)):
-        scr.touchdown_bearing_factor(load_scr_touchdown_soil(), "smooth", 0.25, True)
+    rows = load_scr_touchdown_soil(Path(__file__).resolve().parents[2] / "data/scr_touchdown_soil")
+    with pytest.raises(TypeError, match="w_over_d"):
+        scr.touchdown_bearing_factor(rows, "smooth", 0.25, True)
