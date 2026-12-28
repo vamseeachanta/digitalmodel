@@ -62,3 +62,33 @@ def test_run_inputs_refuses_a_non_text_source(source):
     inputs["stream_days"]["source"] = source
     with pytest.raises(TypeError, match="source"):
         run_inputs(inputs)
+
+
+@pytest.mark.parametrize("missing", ["cargo_m3", "tanks", "capacity_mtpa_per_train"])
+def test_run_inputs_names_a_missing_input(missing):
+    # F3: a missing key raised a bare KeyError('cargo_m3') after part of the work.
+    inputs = json.loads(INPUTS.read_text(encoding="utf-8"))
+    del inputs[missing]
+    with pytest.raises(ValueError, match=f"input set is missing: {missing}$"):
+        run_inputs(inputs)
+
+
+def test_run_inputs_lists_every_missing_input_in_order():
+    inputs = json.loads(INPUTS.read_text(encoding="utf-8"))
+    for key in ("tanks", "stream_days"):
+        del inputs[key]
+    with pytest.raises(ValueError, match="input set is missing: stream_days, tanks$"):
+        run_inputs(inputs)
+
+
+@pytest.mark.parametrize("item", [5.0, {"value": 5.0}, {"source": "x"}, None])
+def test_run_inputs_refuses_an_item_without_value_and_source(item):
+    inputs = json.loads(INPUTS.read_text(encoding="utf-8"))
+    inputs["cargo_m3"] = item
+    with pytest.raises(ValueError, match="cargo_m3 must be an object with 'value' and 'source'"):
+        run_inputs(inputs)
+
+
+def test_run_inputs_refuses_a_non_mapping_input_set():
+    with pytest.raises(TypeError, match="inputs must be a mapping"):
+        run_inputs([])
