@@ -427,3 +427,18 @@ def test_structure_recognizes_full_degree_spelling(tmp_path):
     pd.DataFrame(cols).to_csv(path, index=False)
     curve = CSVParser().parse_file(path)["polar_data"]["Tension"]
     np.testing.assert_array_equal(curve.headings, np.arange(0, 360, 15))
+
+
+@pytest.mark.parametrize("unit", ["(kgf)", "[kgf]"])
+@pytest.mark.parametrize("mixed", [False, True])
+def test_unsupported_bracketed_unit_cannot_turn_channel_into_newtons(tmp_path, unit, mixed):
+    # N names the channel. The last observation is 200,000 kgf in both files.
+    path = tmp_path / "dm_summary.csv"
+    cols = {}
+    for heading in range(0, 360, 15):
+        known = mixed and heading != 345
+        label = f"Tension {heading} deg N {'(kN)' if known else unit}"
+        cols[label] = [np.int32(900 if known else 200_000)]
+    pd.DataFrame(cols).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="Incompatible polar units"):
+        CSVParser().parse_file(path)

@@ -501,3 +501,26 @@ def test_stated_unit_precedes_unread_unit_9060_r4():
 
     df = pd.DataFrame({"Wind speed kmhr": [36], "Wind velocity (m/s)": [10]})
     assert LoadingDecoder()._infer_environmental_from_data(df).wind_speed == pytest.approx(10.0)
+
+
+@pytest.mark.parametrize("stat", [
+    "Std Dev", "Standard Deviation", "Min", "Range", "Maximum", "Std_Dev", "RMS",
+])
+def test_derived_speed_does_not_supply_a_measurement(decoder, stat):
+    derived = f"Wind speed {stat} (m/s)"
+    velocity = "Wind velocity (m/s)"
+    frame = pd.DataFrame({velocity: [np.int32(10)], derived: [2]})
+    for columns in ([velocity, derived], [derived, velocity]):
+        assert decoder.decode_from_data(frame[columns]).environmental.wind_speed == 10
+    frame[velocity] = np.nan
+    assert decoder.decode_from_data(frame).environmental.wind_speed is None
+
+
+def test_scalar_speed_order_preserves_first_measurement(decoder):
+    frame = pd.DataFrame({
+        "Current velocity (m/s)": [np.int32(3)],
+        "Current speed (m/s)": [4],
+        "Current speed Range (m/s)": [2],
+    })
+    assert decoder.decode_from_data(frame).environmental.current_speed == 3
+    assert decoder.decode_from_data(frame.iloc[:, -1:]).environmental.current_speed is None

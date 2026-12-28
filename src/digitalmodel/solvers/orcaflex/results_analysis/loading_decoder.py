@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 from enum import Enum
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, non_negative_values
 
 logger = logging.getLogger(__name__)
 
@@ -171,7 +171,9 @@ class LoadingDecoder:
     }
     NOT_A_SPEED = re.compile(
         r'(?<![a-z])(dir(ection)?|heading|hdg|deg(rees?)?|angle|forces?|loads?|moments?|'
-        r'x|y|z|component|tension|drag|pressure|area|coeff(icient)?|factor|height|period|gust|k?n|k?nm)(?![a-z])|°')
+        r'x|y|z|component|tension|drag|pressure|area|coeff(icient)?|factor|height|period|gust|k?n|k?nm|'
+        r'std(?:dev(?:iation)?)?|stdev|sd|deviation|variance|range|min(?:imum)?|max(?:imum)?|'
+        r'peak|rms|median|percentile|quantile)(?![a-z])|°')
 
     def __init__(self):
         """Initialize loading decoder"""
@@ -426,17 +428,16 @@ class LoadingDecoder:
         whose name is a whole-word match and whose mean lies in the plausible
         range below. Columns that state a supported unit come first, then
         those with no unit read (taken as m, s or m/s); a stated unit
-        that is not supported is refused. Columns with a direction, force
-        or other quantity in the name are not speeds. Cells must be real and
-        finite (``digitalmodel.common.validate.finite``); NaN marks a missing
-        cell and is dropped.
+        that is not supported is refused. Ignore components and speed
+        statistics such as extrema and standard deviations. Within each unit
+        priority, keep input order. Use finite nonnegative real observations
+        (strictly positive for periods). Missing cells supply no measurement.
         """
         env_conditions = EnvironmentalConditions()
         from .component_classifier import extract_unit
 
-        plausible = {'wave_height': (0, 10), 'wave_period': (0, 20),
-                     'wind_speed': (0, 50), 'current_speed': (0, 5)}
-        for attr, (low, high) in plausible.items():
+        plausible = {'wave_height': 10, 'wave_period': 20, 'wind_speed': 50, 'current_speed': 5}
+        for attr, high in plausible.items():
             factors = self._ENV_FACTORS[attr]
             candidates = []
             for col in df.columns:
@@ -457,19 +458,13 @@ class LoadingDecoder:
                 if unit is not None and unit not in factors:
                     raise ValueError(f"Unsupported {attr} unit {unit}")
                 candidates.append((col, unit))
-            # A column that states a unit is converted, so it is used before
-            # one whose unit is not read (#9060 r4); among those, a named
-            # speed is used before a velocity.
-            candidates.sort(key=lambda c: (c[1] is None, 'speed' not in str(c[0]).lower()))
+            candidates.sort(key=lambda c: c[1] is None)
             for col, unit in candidates:
                 data = df[col].dropna()
                 if data.empty:
                     continue
-                try:
-                    values = [finite(attr, v) * factors.get(unit, 1) for v in data]
-                except TypeError as exc:
-                    raise ValueError(f"Invalid {attr} measurement") from exc
-                if min(values) < low or (attr == 'wave_period' and min(values) == 0):
+                values = non_negative_values(attr, data) * factors.get(unit, 1)
+                if attr == 'wave_period' and values.min() == 0:
                     raise ValueError(f"Invalid {attr} measurement")
                 mean = float(np.mean(values))
                 if mean <= high:

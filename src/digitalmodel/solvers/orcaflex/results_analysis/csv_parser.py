@@ -474,8 +474,9 @@ class CSVParser:
 def _polar_label(col: str, match: "re.Match") -> tuple:
     """Return the channel and quantity for a string with one matched heading.
 
-    Preserve identifiers before the quantity word. An explicit bracketed
-    unit takes priority over bare words on either side of the heading.
+    The match comes from _POLAR_HEADING on col. Preserve identifiers before
+    the quantity word. With bracketed fields, require one known bracketed
+    unit and leave bare words in the channel name.
     """
     from .component_classifier import (
         UNIT_QUANTITY_ONLY, UNIT_TABLE, _AMBIGUOUS_UNIT_WORDS, _NAME_QUANTITY_WORDS,
@@ -491,6 +492,7 @@ def _polar_label(col: str, match: "re.Match") -> tuple:
     label = (prefix + " " + suffix.lstrip(" _")).strip()
     tokens = _POLAR_TOKEN.finditer(label)
     next(tokens, None)  # The first word names the channel.
+    known_units = UNIT_TABLE.keys() | UNIT_QUANTITY_ONLY.keys()
     explicit, bare = [], []
     for token in tokens:
         word = token[0].strip("()[] ")
@@ -499,16 +501,20 @@ def _polar_label(col: str, match: "re.Match") -> tuple:
             # e.g. the (N) in "Line (N) Tension" names the line.
             explicit.clear()
             bare.clear()
-        elif lower in UNIT_TABLE or lower in UNIT_QUANTITY_ONLY:
-            if token[0] != word:
-                explicit.append(token)
-            elif (lower not in _AMBIGUOUS_UNIT_WORDS or token.end() == len(prefix)
-                  or token.start() == len(prefix) + 1 or token.end() == len(label)):
+        elif token[0] != word and word:
+            explicit.append(token)
+        elif lower in known_units:
+            if (lower not in _AMBIGUOUS_UNIT_WORDS or token.end() == len(prefix)
+                    or token.start() == len(prefix) + 1 or token.end() == len(label)):
                 bare.append(token)
 
-    candidates = explicit or bare
-    if not candidates:
+    if not explicit and not bare:
         return label, QuantityInfo(None, None, None, None)
+    # Resolve the unit only within the selected group. In "N (kgf)" the
+    # channel letter cannot stand in for an unsupported bracketed unit.
+    candidates = bare
+    if explicit:
+        candidates = [t for t in explicit if t[0].strip("()[] ").lower() in known_units]
     if len(candidates) != 1:
         raise ValueError(f"Incompatible polar units for {col}")
     token = candidates[0]
