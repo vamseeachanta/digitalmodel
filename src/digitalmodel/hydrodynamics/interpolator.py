@@ -8,7 +8,7 @@ import numpy as np
 from typing import Dict, List, Tuple, Optional
 from scipy.interpolate import interp1d, interp2d, RegularGridInterpolator
 
-from digitalmodel.common.validate import finite_values, non_negative_values
+from digitalmodel.common.validate import finite, finite_values, non_negative, non_negative_values
 
 from .models import RAOData, MatrixDOF
 
@@ -471,6 +471,8 @@ class CoefficientsInterpolator:
         if self.rao_data is None:
             raise ValueError("No RAO data loaded")
 
+        frequency = finite("frequency", frequency)
+        tolerance = non_negative("tolerance", tolerance)
         # Find closest frequency
         freq_idx = np.argmin(np.abs(self.rao_data.frequencies - frequency))
         actual_freq = self.rao_data.frequencies[freq_idx]
@@ -510,6 +512,7 @@ class CoefficientsInterpolator:
         if self.rao_data is None:
             raise ValueError("No RAO data loaded")
 
+        tolerance = non_negative("tolerance", tolerance)
         # Find closest direction
         distances = self.rao_data.direction_distances(direction)
         dir_idx = np.argmin(distances)
