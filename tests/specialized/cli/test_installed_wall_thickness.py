@@ -366,3 +366,32 @@ def test_help_child_clears_git_bindings(tmp_path, monkeypatch, platform):
 
     monkeypatch.setattr(subprocess, "run", capture_run)
     _run_help(tmp_path / COMMAND, tmp_path)
+
+
+@pytest.mark.parametrize("steps", ["0", "-1"])
+@pytest.mark.parametrize("command", ["sweep", "lookup"])
+def test_cli_requires_positive_grid_size(tmp_path, command, steps):
+    path = tmp_path / "grid.csv"
+    args = (["sweep", "--wt-steps", steps] if command == "sweep" else
+            ["lookup", "--od", ".4", "--wt", ".02", "--steps", steps, "-o", str(path)])
+    from click.testing import CliRunner
+    from digitalmodel.structural.analysis.cli import cli
+
+    result = CliRunner().invoke(cli, args)
+    assert result.exit_code == 2 and "steps" in result.output
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("args", [
+    "sweep --pi -1", "sweep --wt-max nan", "sweep --od .4 --od nan",
+    "sweep --wt-min 0 --wt-max .02 --wt-steps 2",
+    "check --od .4 --wt .02 --pi nan", "check --od .4 --wt 0",
+    "phases --od .4 --wt .02 --design-pressure -1000 --depth 100",
+])
+def test_invalid_cli_input_is_a_usage_error(args):
+    from click.testing import CliRunner
+    from digitalmodel.structural.analysis.cli import cli
+
+    result = CliRunner().invoke(cli, args.split())
+    assert result.exit_code == 2 and "Error:" in result.output
+    assert "Results (" not in result.output

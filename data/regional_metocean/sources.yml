@@ -134,7 +134,7 @@ sources:
     licence: publicly posted on marine.gov.scot; licence terms not recorded in the transcription; values only, with table locators, never text
   isd_992790_44008:
     publisher: NOAA National Centers for Environmental Information (NCEI)
-    title: Integrated Surface Database (ISD), station 992790-99999 "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (WMO number of NDBC buoy 44008), hourly wind
+    title: Integrated Surface Database (ISD), USAF/WBAN 992790-99999 "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (NDBC buoy 44008, WMO 44008), hourly wind
     edition_or_date: yearly files 1984 to 2008, read 19 Dec 2026
     url: https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz
     locators:
