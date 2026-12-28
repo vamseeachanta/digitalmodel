@@ -1,4 +1,4 @@
-atlas_id: c4778b6015b8
+atlas_id: f5ef9824ad8b
 basename: rao_tabulation
 physics: linear
 response: heave_m
@@ -22,11 +22,11 @@ validation:
   passes: true
 provenance:
   basename: rao_tabulation
-  code_version: 99c1c5ab0b
+  code_version: b43154f63
   standards: []
   response_kwargs:
     database_path: examples/workflows/rao-tabulation/input.yml
   workflow_id: rao-tabulation
-  content_fingerprint: c4778b6015b8aedfc5958089e2b021ba5897a21afa29efad648492535bafc599
+  content_fingerprint: f5ef9824ad8b1abc31def191fb2fe11aab8eedd4b7585d784ac57514fd5fb192
   input_template_sha256: a4ef606d3cd305e0c13edeb08c385500d0e4953bfd25505371478c46c3499184
   content_fingerprint_scheme: ast-v2

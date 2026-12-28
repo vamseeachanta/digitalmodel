@@ -11868,89 +11868,89 @@ families:
     body_sha256: 0800aff97ef5d48519b8201cfb3e1174d9031b37b5fc79a44f2989d1473ac6b5
   - path: &a8440c1e67e src/digitalmodel/hydrodynamics/interpolator.py
     symbol: CoefficientsInterpolator.load_raos
-    line: 207
+    line: 213
     kind: reader
     what: *aaa8e7d5515
     signals: *aa78a02b006
     relation: independent
     module: &a508c5ffa46 hydrodynamics/interpolator.py
-    file_sha256: 5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531
+    file_sha256: d4db3cabcc5d2a1c828777dbb1534714c652bc0ea47fdb77ef5dbfcecab95b7d
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L207-L229'
-    body_sha256: 2b1973187cd79b34c33729efedacafcebe38f8543dbd776f26c0a34a43ae442e
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L213-L239'
+    body_sha256: b315a3a44e5c69ec32367f03f65da2db99676aa0844a5181988ed91d94a56d6a
   - path: *a8440c1e67e
     symbol: CoefficientsInterpolator.interpolate_rao_1d
-    line: 231
+    line: 241
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a508c5ffa46
-    file_sha256: 5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531
+    file_sha256: d4db3cabcc5d2a1c828777dbb1534714c652bc0ea47fdb77ef5dbfcecab95b7d
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L231-L275'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L241-L285'
     body_sha256: 402fefc78dd3e9ba921555b4a2de0c1b3fae8680acb5817eb04a37af51184b37
   - path: *a8440c1e67e
     symbol: &a67e1a27384 CoefficientsInterpolator.interpolate_rao_2d
-    line: 277
+    line: 287
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a508c5ffa46
-    file_sha256: 5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531
+    file_sha256: d4db3cabcc5d2a1c828777dbb1534714c652bc0ea47fdb77ef5dbfcecab95b7d
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L277-L337'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L287-L347'
     body_sha256: c21e4f3cf8443e350e46d26d642efe9b5c9fb08d49d8e1e1c36728ddf542da13
   - path: *a8440c1e67e
     symbol: CoefficientsInterpolator.interpolate_all_dofs
-    line: 378
+    line: 389
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: caller
     module: *a508c5ffa46
-    file_sha256: 5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531
+    file_sha256: d4db3cabcc5d2a1c828777dbb1534714c652bc0ea47fdb77ef5dbfcecab95b7d
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L378-L422'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L389-L433'
     delegates_to:
     - {path: *a8440c1e67e, symbol: *a67e1a27384}
     body_sha256: 7702ca9c1f44bc138445af56d7964ed8050f5b6df9d0ffeb37923813ffe2fee0
   - path: *a8440c1e67e
     symbol: CoefficientsInterpolator.extract_rao_at_frequency
-    line: 445
+    line: 456
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a508c5ffa46
-    file_sha256: 5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531
+    file_sha256: d4db3cabcc5d2a1c828777dbb1534714c652bc0ea47fdb77ef5dbfcecab95b7d
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L445-L482'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L456-L493'
     body_sha256: e760af4ffad1648a3ec2eb0ef159a9842e3169b818fe9275272a77265ab665d9
   - path: *a8440c1e67e
     symbol: CoefficientsInterpolator.extract_rao_at_direction
-    line: 484
+    line: 495
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a508c5ffa46
-    file_sha256: 5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531
+    file_sha256: d4db3cabcc5d2a1c828777dbb1534714c652bc0ea47fdb77ef5dbfcecab95b7d
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L484-L522'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L495-L533'
     body_sha256: d7878e09616fbb7eae3418e0433eb9662ad15ffcfeac31e51e3577660fc845ed
   - path: &a4593fff753 src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py
     symbol: run_parametric_sweep
@@ -55383,7 +55383,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a8440c1e67e
   symbol: CoefficientsInterpolator._resolve_interp1d_kind
-  line: 35
+  line: 41
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
