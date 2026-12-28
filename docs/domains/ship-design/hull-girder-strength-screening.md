@@ -32,10 +32,13 @@ mirrors the governance posture of the loading-computer screening lane.
 2. **Buoyancy** in one of three modes:
    * `box` — rectangular barge: linear (trimmed-waterplane) distribution
      pinned so the discrete force and moment exactly balance the weight curve;
-   * `hydrostatics_table` — Bonjean-style immersed sectional area vs draft at
-     stations; the trimmed waterline `(T_aft, T_fwd)` is solved by damped
-     Newton iteration so buoyancy balances displacement and LCB aligns with
-     LCG;
+   * `hydrostatics_table` supplies immersed sectional area versus draft at
+     distinct longitudinal positions. Each station needs increasing finite
+     drafts and matching nonnegative areas. Water density must be positive
+     when supplied. The workflow includes every station on the hull in the
+     integration grid before solving for the end drafts by damped Newton
+     iteration. This preserves changes in section shape between reporting
+     frames while balancing displacement and aligning LCB with LCG.
    * `direct` — a buoyancy-per-metre curve exported from a hydrostatics
      program (GHS, ShipLoad, ...).
 3. **Still-water SF/BM.** Load curve `q(x) = w(x) − b(x)`; `SF = ∫ q dx`;

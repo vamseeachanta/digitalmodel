@@ -461,6 +461,56 @@ def test_direct_buoyancy_between_stations(tmp_path):
     assert result["screening_status"] == "fail"
 
 
+def test_hydrostatic_knots_do_not_depend_on_reporting_frames(tmp_path):
+    table = {
+        "method": "hydrostatics_table",
+        "stations": [
+            {"x_m": np.int32(x), "drafts_m": [0, 6], "areas_m2": [0, a]}
+            for x, a in [(0, 0), (5, 10), (15, 120), (85, 120), (95, 10), (100, 0)]
+        ],
+    }
+    # At 6 m draft the aft half consists of two ramps and a rectangle.
+    # Split the second ramp into a rectangle and a triangle for its moment.
+    volume = 2 * (25 + 100 + 550 + 4200)
+    first = 25 * (50 - 10 / 3) + 100 * 40 + 550 * (45 - 20 / 3) + 4200 * 17.5
+    hog = 20 * 50**2 / 2 - 2000 * first / volume
+    for positions in [(15, 85), (5, 15, 85, 95)]:
+        frames = [{"name": str(x), "x_m": x} for x in positions]
+        cfg = _box(tmp_path, n_stations=11, moment=4100, buoyancy=table, frames=frames)
+        result = router(cfg)["hull_girder_screening"]
+        assert result["max_hogging_t_m"] == pytest.approx(hog)
+        assert result["max_bending_utilization"] == pytest.approx(hog / 4100)
+        assert result["screening_status"] == "fail"
+        assert result["closure_ok"] is True
+        assert result["equilibrium"]["draft_mean_m"] == pytest.approx(6 * 2000 / (1.025 * volume))
+        assert result["equilibrium"]["trim_m"] == pytest.approx(0)
+        assert len(result["stations"]) == 11
+        assert [row["x_m"] for row in result["utilization"]] == list(positions)
+
+
+@pytest.mark.parametrize("column", ["x_m", "drafts_m", "areas_m2"])
+def test_missing_hydrostatic_column(tmp_path, column):
+    stations = [{"x_m": x, "drafts_m": [0, 6], "areas_m2": [0, 120]} for x in (0, 100)]
+    for station in stations:
+        del station[column]
+    with pytest.raises(ValueError, match=column):
+        router(_box(tmp_path, buoyancy={"method": "hydrostatics_table", "stations": stations}))
+
+
+def test_hydrostatic_density_requires_a_value_when_supplied(tmp_path):
+    stations = [{"x_m": x, "drafts_m": [0, 6], "areas_m2": [0, 120]} for x in (0, 100)]
+    table = {"method": "hydrostatics_table", "stations": stations}
+    with pytest.raises(ValueError, match="water_density_t_m3"):
+        router(_box(tmp_path, buoyancy=table, water_density_t_m3=None))
+
+
+def test_masked_integer_in_buoyancy_curve(tmp_path):
+    direct = {"method": "direct", "x_m": [0, 100],
+              "buoyancy_per_m_t": [20, np.ma.array(20, mask=True)]}
+    with pytest.raises(ValueError, match="buoyancy"):
+        router(_box(tmp_path, buoyancy=direct))
+
+
 def test_nearly_uniform_load_finds_midship_sagging_without_frame(tmp_path):
     cfg = _box(tmp_path, cargo=9000, n_stations=12, moment=55500, frames=[])
     result = router(cfg)["hull_girder_screening"]

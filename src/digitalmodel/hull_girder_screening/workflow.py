@@ -86,9 +86,9 @@ the ``total_*`` allowables are the seagoing permissible values from the
 approved loading manual and gate ``|still-water + S11 wave|`` per sign.
 
 ``screening_status`` is ``pass``, ``fail`` or ``not_evaluated``, with the
-grounds in ``status_reasons``. The assessment includes load edges, direct
-buoyancy knots, wave breakpoints, frames and allowable knots between output
-stations. Loads are linear between stations and are integrated exactly: the
+grounds in ``status_reasons``. The assessment includes load edges, hydrostatic
+stations, direct buoyancy knots, wave breakpoints, frames and allowable knots
+between output stations. Integration of linear loads accounts exactly for the
 bending moment of a linearly varying load, its first moment for LCG and trim,
 and each interior shear or moment extremum, with and without the S11 wave.
 The station table retains the requested spacing and averages the two weight
@@ -107,7 +107,9 @@ Units: t, t/m, t·m (kN·m in the summary via g = 9.81).
 from __future__ import annotations
 
 import csv
+from collections.abc import Callable, Iterable
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -141,6 +143,7 @@ from digitalmodel.naval_architecture.hull_girder_strength import (
     wave_length_applicable,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite_values, non_negative_values
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -156,7 +159,8 @@ def router(cfg: dict) -> dict:
 
     Hull length and any supplied rule length, beam and block coefficient
     must be positive finite reals. The station count must be integral and
-    at least 11. Omit the rule length to use the hull span.
+    at least 11. Omit the rule length to use the hull span. Buoyancy
+    inputs follow the domains in ``_buoyancy``.
     """
     if not isinstance(cfg, dict) or not isinstance(cfg.get("hull_girder_screening"), dict):
         raise ValueError("hull_girder_screening mapping is required")
@@ -190,8 +194,11 @@ def router(cfg: dict) -> dict:
     for curve in (allowable_sf, allowable_bm, allowable_sf_total, allowable_bm_total):
         if curve is not None:
             knots.extend(curve.x_m)
-    if str(buoyancy_cfg.get("method")).lower() == "direct":
-        knots += [_s11_scalar("x_m", v) for v in buoyancy_cfg.get("x_m") or []]
+    try:
+        buoyancy_knots, solve_buoyancy = _buoyancy(settings)
+    except np.ma.MaskError as exc:
+        raise ValueError("buoyancy curves cannot contain masked entries") from exc
+    knots.extend(buoyancy_knots)
     wave_cfg = settings.get("wave_loads")
     wave_inputs = None
     if wave_cfg is not None:
@@ -215,7 +222,7 @@ def router(cfg: dict) -> dict:
 
     def solve(extra):
         x, w_per_m = _integration_grid(report_x, distributed, points, knots + extra)
-        b_per_m, equilibrium = _buoyancy(settings, x, w_per_m)
+        b_per_m, equilibrium = solve_buoyancy(x, w_per_m)
         solved = still_water_sf_bm(
             x, w_per_m, b_per_m,
             closure_correction=correction,
@@ -458,42 +465,52 @@ def _integration_grid(report_x, distributed, points, knots):
 
 
 def _buoyancy(
-    settings: dict, x: np.ndarray, w_per_m: np.ndarray
-) -> tuple[np.ndarray, dict]:
-    raw = settings.get("buoyancy")
+    settings: dict,
+) -> tuple[Iterable[float], Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, dict]]]:
+    """Prepare the grid knots and solver from the same buoyancy mapping.
+
+    Box buoyancy needs no knots. Hydrostatics needs distinct finite positions,
+    ascending finite drafts, matching nonnegative areas and positive density.
+    Direct curves need ascending finite positions and nonnegative loads.
+    Both kinds of curves require at least two points and full hull coverage.
+    """
+    raw = settings["buoyancy"]
     method = str(raw.get("method", "")).lower()
     if method == "box":
-        return buoyancy_box(x, w_per_m, piecewise_linear=True)
+        return (), partial(buoyancy_box, piecewise_linear=True)
     if method == "hydrostatics_table":
         stations_raw = raw.get("stations")
         if not isinstance(stations_raw, list) or len(stations_raw) < 2:
             raise ValueError(
                 "hull_girder_screening buoyancy.stations needs >= 2 stations"
             )
-        stations = [
-            HydroStation(
-                x_m=_s11_scalar("x_m", s["x_m"]),
-                drafts_m=tuple(_s11_scalar("drafts_m", v) for v in s["drafts_m"]),
-                areas_m2=tuple(_s11_scalar("areas_m2", v) for v in s["areas_m2"]),
-            )
-            for s in stations_raw
-        ]
-        if len({s.x_m for s in stations}) != len(stations):
+        stations = []
+        for row in stations_raw:
+            if not isinstance(row, dict):
+                raise ValueError("each hydrostatic station must be a mapping")
+            x_m = _s11_scalar("x_m", row.get("x_m"))
+            drafts = finite_values("drafts_m", row.get("drafts_m"))
+            areas = non_negative_values("areas_m2", row.get("areas_m2"))
+            if drafts.ndim != 1 or areas.ndim != 1:
+                raise ValueError("drafts_m and areas_m2 must be one-dimensional")
+            stations.append(HydroStation(x_m, tuple(drafts), tuple(areas)))
+        positions = [s.x_m for s in stations]
+        if len(set(positions)) != len(stations):
             raise ValueError("duplicate hydrostatic station x_m")
         rho = (
-            RHO_SEAWATER_T_M3
-            if settings.get("water_density_t_m3") is None
-            else _positive_float(settings, "water_density_t_m3")
+            _positive_float(settings, "water_density_t_m3")
+            if "water_density_t_m3" in settings
+            else RHO_SEAWATER_T_M3
         )
-        return buoyancy_hydrostatics_table(
-            x, w_per_m, stations, rho, piecewise_linear=True
+        return positions, partial(
+            buoyancy_hydrostatics_table, stations=stations, rho_t_m3=rho, piecewise_linear=True
         )
     if method == "direct":
-        return buoyancy_direct(
-            x,
-            np.asarray([_s11_scalar("x_m", v) for v in raw.get("x_m") or []]),
-            np.asarray([_s11_scalar("buoyancy_per_m_t", v) for v in raw.get("buoyancy_per_m_t") or []]),
-        )
+        x_b = finite_values("x_m", raw.get("x_m"))
+        loads = non_negative_values("buoyancy_per_m_t", raw.get("buoyancy_per_m_t"))
+        if x_b.ndim != 1 or loads.ndim != 1:
+            raise ValueError("x_m and buoyancy_per_m_t must be one-dimensional")
+        return x_b, lambda x, _: buoyancy_direct(x, x_b, loads)
     raise ValueError(
         "hull_girder_screening buoyancy.method must be box, "
         "hydrostatics_table or direct"
