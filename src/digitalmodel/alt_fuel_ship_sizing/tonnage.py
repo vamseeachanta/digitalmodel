@@ -103,7 +103,11 @@ def tonnage(
     passengers_in_cabins_up_to_8_berths: int = 0,
     passengers_other: int = 0,
 ) -> TonnageResult:
-    """ITC 69 Annex I Regs 3 and 4 gross/net tonnage with all provisos."""
+    """ITC 69 Annex I Regs 3 and 4 gross/net tonnage with all provisos.
+
+    Raises ValueError when the moulded draught exceeds the moulded depth
+    (#7115 F3).
+    """
     for name, value in (
         ("total_enclosed_volume_m3", total_enclosed_volume_m3),
         ("cargo_volume_m3", cargo_volume_m3),
