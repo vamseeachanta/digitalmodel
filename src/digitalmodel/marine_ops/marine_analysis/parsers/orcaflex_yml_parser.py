@@ -4,6 +4,9 @@ This parser extracts displacement RAOs from OrcaFlex YAML files.
 Structure: VesselTypes > Vessel Type1 > Draughts > Draught1 > DisplacementRAOs
 """
 
+import re
+from decimal import Decimal
+
 import yaml
 from typing import Dict, List, Tuple, Optional, Any
 from pathlib import Path
@@ -19,6 +22,10 @@ from ..models.rao_data import (
     rao_period_to_frequency,
     create_empty_rao_arrays
 )
+
+
+# PyYAML leaves OrcaFlex numbers such as 652e-21 as strings.
+_EXPONENT = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)[Ee][+-]?[0-9]+")
 
 
 class OrcaFlexParseError(Exception):
@@ -224,8 +231,10 @@ class OrcaFlexYMLParser:
 
         The RAO and vessel mappings supply finite headings in degrees, positive
         periods (including +inf) or finite nonnegative frequencies, and six
-        finite nonnegative amplitude and finite phase pairs per row. Angles
-        use radians or degrees. Wave amplitude uses m or ft.
+        finite nonnegative amplitude and finite phase pairs per row. Row
+        fields also accept finite decimal E notation. Angles use radians
+        or degrees. Wave amplitude uses m or ft. A rounded decimal period
+        may complete a single more precise period across disjoint headings.
         """
         if not isinstance(rao_data_raw, dict) or not isinstance(vessel, dict):
             raise OrcaFlexParseError("Expected RAO and vessel mappings")
@@ -253,6 +262,7 @@ class OrcaFlexYMLParser:
         if not isinstance(groups, list) or not groups:
             raise OrcaFlexParseError("Expected RAO direction groups")
         lookup = {}
+        periods = {}
         directions = set()
         try:
             for group in groups:
@@ -268,9 +278,17 @@ class OrcaFlexYMLParser:
                     for row in rows:
                         if not isinstance(row, list) or len(row) != 13:
                             raise OrcaFlexParseError("Expected 13 fields per RAO row")
+                        row = [
+                            validate.finite("RAO exponent", float(field))
+                            if isinstance(field, str) and _EXPONENT.fullmatch(field) else field
+                            for field in row
+                        ]
                         freq = self._frequency(row[0], units)
-                        if (freq, heading) in lookup:
+                        observations = lookup.setdefault(freq, {})
+                        if heading in observations:
                             raise OrcaFlexParseError(f"Duplicate RAO at {freq} rad/s, {heading} degrees")
+                        if units == "period (s)" and freq > 0:
+                            periods[freq] = Decimal(str(float(row[0])))
                         amplitudes = validate.non_negative_values("RAO amplitudes", row[1::2])
                         phases = validate.finite_values("RAO phases", row[2::2])
                         if amplitudes.shape != (6,) or phases.shape != (6,):
@@ -278,26 +296,37 @@ class OrcaFlexYMLParser:
                         with np.errstate(over="raise"):
                             amplitudes[3:] *= rotation_scale
                             phases *= phase_scale
-                        lookup[freq, heading] = amplitudes, phases
+                        observations[heading] = amplitudes, phases
 
             headings = sorted(directions)
             if "Headings" in rao_data_raw:
                 declared = validate.finite_values("Headings", rao_data_raw["Headings"])
                 if declared.ndim != 1 or sorted(declared) != headings:
                     raise OrcaFlexParseError("Headings do not match RAO directions")
-            frequencies = sorted({freq for freq, _ in lookup})
+            # Step1.yml prints 125.6637061 s as 125.7 s for one heading.
+            # Only join complementary rows with an unambiguous decimal match.
+            partial = [f for f in periods if len(lookup[f]) < len(headings)]
+            if len(partial) == 2:
+                fine, coarse = sorted(partial, key=lambda f: periods[f].as_tuple().exponent)
+                rounded = periods[coarse]
+                matches = [f for f, p in periods.items()
+                           if f != coarse and p.quantize(rounded) == rounded]
+                if (rounded != rounded.to_integral_value() and matches == [fine]
+                        and lookup[fine].keys().isdisjoint(lookup[coarse])):
+                    lookup[fine].update(lookup.pop(coarse))
+            frequencies = sorted(lookup)
             if "Periods" in rao_data_raw or "Frequencies" in rao_data_raw:
                 if self._extract_frequencies(rao_data_raw) != frequencies:
                     raise OrcaFlexParseError("Declared frequencies do not match RAO rows")
-        except (TypeError, ValueError, FloatingPointError) as exc:
+        except (TypeError, ValueError, ArithmeticError) as exc:
             raise OrcaFlexParseError(str(exc)) from exc
 
-        if not lookup or len(lookup) != len(frequencies) * len(headings):
+        if not lookup or any(len(rows) != len(headings) for rows in lookup.values()):
             raise OrcaFlexParseError("Missing RAO observations in frequency-heading grid")
         dof_arrays = create_empty_rao_arrays(len(frequencies), len(headings))
         for i, freq in enumerate(frequencies):
             for j, heading in enumerate(headings):
-                amplitudes, phases = lookup[freq, heading]
+                amplitudes, phases = lookup[freq][heading]
                 for k, name in enumerate(self.dof_names):
                     dof = dof_arrays[name.lower()]
                     dof.amplitude[i, j] = amplitudes[k]

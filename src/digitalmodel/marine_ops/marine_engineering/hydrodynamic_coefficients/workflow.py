@@ -6,7 +6,7 @@ import csv
 from pathlib import Path
 from typing import Any
 
-import numpy as np
+from digitalmodel.common import validate
 
 from .coefficients import CoefficientDatabase
 
@@ -15,10 +15,19 @@ REPO_ROOT = Path(__file__).resolve().parents[5]
 
 
 def router(cfg: dict) -> dict:
+    """Query paired, labelled mass and damping CSVs at positive frequencies.
+
+    The configuration supplies a nonempty list of queries and an optional
+    causality check. Both use named DOFs. The database needs at least two
+    distinct, finite positive frequencies in rad/s on the same grid.
+    """
     settings = cfg.get("hydro_coefficients") or {}
     database = CoefficientDatabase.from_csv(_data_dir(cfg, settings))
-    _validate_database(database)
+    if len(database.frequencies) == 0:
+        raise ValueError("hydro_coefficients data_dir contains no coefficient CSVs")
 
+    # Causality checks the frequency keys before any independent interpolation.
+    causality = _causality(database, settings)
     rows = [_query_row(database, query) for query in _query_points(settings)]
     csv_path = _query_csv_path(cfg, settings)
     _write_query_csv(csv_path, rows)
@@ -30,7 +39,7 @@ def router(cfg: dict) -> dict:
         "frequency_max_rad_s": max_frequency,
         "query_csv": _display_path(csv_path),
         "queries": rows,
-        "causality": _causality(database, settings),
+        "causality": causality,
     }
     return cfg
 
@@ -40,15 +49,6 @@ def _data_dir(cfg: dict, settings: dict[str, Any]) -> Path:
     if not data_dir.is_absolute():
         data_dir = _config_dir(cfg) / data_dir
     return data_dir
-
-
-def _validate_database(database: CoefficientDatabase) -> None:
-    if len(database.frequencies) == 0:
-        raise ValueError("hydro_coefficients data_dir contains no coefficient CSVs")
-    if len(database.added_mass_matrices) != len(database.damping_matrices):
-        raise ValueError("hydro_coefficients added mass and damping counts differ")
-    if not np.all(np.isfinite(database.frequencies)):
-        raise ValueError("hydro_coefficients frequencies must be finite")
 
 
 def _query_points(settings: dict[str, Any]) -> list[dict[str, Any]]:
@@ -62,7 +62,8 @@ def _query_row(
     database: CoefficientDatabase,
     query: dict[str, Any],
 ) -> dict[str, float | str]:
-    frequency = _positive_float(query, "frequency_rad_s")
+    """Look up a named DOF pair at a finite positive real frequency in rad/s."""
+    frequency = validate.positive("frequency_rad_s", query["frequency_rad_s"])
     dof_i = str(query.get("dof_i", "Heave"))
     dof_j = str(query.get("dof_j", dof_i))
     return {
@@ -78,10 +79,11 @@ def _causality(
     database: CoefficientDatabase,
     settings: dict[str, Any],
 ) -> dict[str, float | str | bool]:
-    causality = settings.get("causality_check") or {}
+    """Screen a named DOF pair with a finite positive real relative tolerance."""
+    causality = settings.get("causality_check", {})
     dof_i = str(causality.get("dof_i", "Surge"))
     dof_j = str(causality.get("dof_j", dof_i))
-    tolerance = float(causality.get("tolerance", 0.1))
+    tolerance = validate.positive("tolerance", causality.get("tolerance", 0.1))
     is_valid, max_error = database.validate_causality(dof_i, dof_j, tolerance)
     return {
         "dof_i": dof_i,
@@ -106,13 +108,6 @@ def _write_query_csv(path: Path, rows: list[dict[str, float | str]]) -> None:
         writer = csv.DictWriter(stream, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(rows)
-
-
-def _positive_float(settings: dict[str, Any], name: str) -> float:
-    value = float(settings[name])
-    if value <= 0.0 or not np.isfinite(value):
-        raise ValueError(f"hydro_coefficients {name} must be positive")
-    return value
 
 
 def _config_dir(cfg: dict) -> Path:

@@ -25,6 +25,49 @@ def read_yaml(tmp_path, rows, **conventions):
 ROW = [10, 1, np.pi/2, 0, 0, 0, 0, 0.02, 0, 0, 0, 0, 0]
 
 
+def test_pipeline_displacement_grid():
+    path = (Path(__file__).resolve().parents[3] / "docs/domains/orcaflex/installation"
+            / "pipeline/route_a/monolithic/Step1.yml")
+    data = OrcaFlexYMLParser().parse_yml_file(path).displacement
+    # All headings have 30 rows. Only the first prints 125.6637061 s as 125.7 s.
+    assert data.surge.amplitude.shape == (30, 13)
+    assert data.frequencies[0] == pytest.approx(2 * np.pi / 125.6637061)
+    assert data.surge.amplitude[0, :2].tolist() == [0.968, 0.935]
+    assert data.sway.amplitude[-1, 0] == 6.52e-19
+
+
+def test_rounded_period_must_be_unambiguous(tmp_path):
+    coarse = [125.7, *ROW[1:]]
+    fine = [125.6637061, *ROW[1:]]
+    other = [125.68, *ROW[1:]]
+    with pytest.raises(OrcaFlexParseError, match="Missing"):
+        read_yaml(tmp_path, {0: [coarse, other], 15: [fine, other]})
+    with pytest.raises(OrcaFlexParseError, match="Missing"):
+        read_yaml(tmp_path, {0: [coarse], 15: [[125.64, *ROW[1:]]]})
+    data = read_yaml(tmp_path, {0: [coarse, fine], 15: [fine, coarse]})
+    assert len(data.frequencies) == 2
+
+
+def test_exported_exponent_row(tmp_path):
+    # First displacement row at 0 degrees in installation/pipeline/route_a/monolithic/Step1.yml.
+    row = yaml.safe_load(
+        "[3.9, 0.00731, -3, 652e-21, 90, 0.0013, -102, 541e-21, 158, 0.00514, -33, 1.29e-18, -27]"
+    )
+    data = read_yaml(tmp_path, {0: [row]})
+    assert data.sway.amplitude[0, 0] == 6.52e-19
+    assert data.roll.amplitude[0, 0] == 5.41e-19
+    assert data.roll.phase[0, 0] == 158
+
+    row[3:5] = ["800e-6", "-15E+1"]
+    data = read_yaml(tmp_path, {0: [row]})
+    assert data.sway.amplitude[0, 0] == 0.0008
+    assert data.sway.phase[0, 0] == -150
+    for invalid in ("1e", "1e-3s", "1_0e-3", "1e999", "-1e-3", True, None, np.nan):
+        row[3] = invalid
+        with pytest.raises(OrcaFlexParseError):
+            read_yaml(tmp_path, {0: [row]})
+
+
 @pytest.mark.parametrize("units,x,expected", [
     ("frequency (Hz)", 0.1, 0.62831853), ("frequency (rad/s)", 0.6, 0.6),
 ])

@@ -6,11 +6,56 @@ import pytest
 
 from digitalmodel.marine_ops.marine_analysis import hydrodynamic_coefficients as analysis
 from digitalmodel.marine_ops.marine_engineering import hydrodynamic_coefficients as engineering
+from digitalmodel.marine_ops.marine_engineering.hydrodynamic_coefficients import workflow
 
 
 @pytest.fixture(params=[analysis, engineering])
 def hydro(request):
     return request.param
+
+
+@pytest.mark.parametrize("damping_grid", [(1, 1.5), (0.5, 1)])
+def test_workflow_preserves_previous_result(tmp_path, damping_grid):
+    names = engineering.DOF_NAMES
+    for kind, grid, values in (("added_mass", (0.5, 1), (300, 310)),
+                               ("damping", damping_grid, (5, 30))):
+        for frequency, scale in zip(grid, values):
+            frame = pd.DataFrame(scale * np.eye(6), index=names, columns=names)
+            frame.to_csv(tmp_path / f"{kind}_omega_{frequency}.csv")
+    previous = tmp_path / "case_hydro_coefficients.csv"
+    previous.write_bytes(b"previous successful result\n")
+    query = {"frequency_rad_s": 0.5, "dof_i": "Heave", "dof_j": "Heave"}
+    check = {}
+    settings = {"data_dir": tmp_path, "output_dir": tmp_path,
+                "query_points": [query], "causality_check": check}
+    cfg = {"basename": "case", "hydro_coefficients": settings}
+    if damping_grid != (0.5, 1):
+        with pytest.warns(UserWarning, match="do not match"):
+            with pytest.raises(ValueError, match="Unpaired frequencies"):
+                workflow.router(cfg)
+        assert previous.read_bytes() == b"previous successful result\n"
+        return
+
+    for target, field in ((check, "tolerance"), (query, "frequency_rad_s")):
+        for bad in (0, True, np.bool_(True), np.ma.masked, np.nan, None, np.inf,
+                    np.timedelta64(1, "s"), np.datetime64("2020-01-01"), 1+0j, "1_0"):
+            target[field] = bad
+            with pytest.raises((TypeError, ValueError)):
+                workflow.router(cfg)
+            assert previous.read_bytes() == b"previous successful result\n"
+        target[field] = np.int32(1)
+
+    frame["Heave"] = np.nan
+    path = tmp_path / "damping_omega_1.csv"
+    frame.to_csv(path)
+    with pytest.raises(ValueError):
+        workflow.router(cfg)
+    assert previous.read_bytes() == b"previous successful result\n"
+    frame["Heave"] = [0, 0, 30, 0, 0, 0]
+    frame.to_csv(path)
+    workflow.router(cfg)
+    saved = pd.read_csv(previous)
+    assert saved[["frequency_rad_s", "added_mass", "damping"]].values.tolist() == [[1, 310, 30]]
 
 
 @pytest.mark.parametrize("w, mass, k", [
