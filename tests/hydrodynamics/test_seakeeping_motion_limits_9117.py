@@ -53,6 +53,41 @@ def test_single_limit_sets_joint_verdict_at_and_above_threshold(tmp_path):
     assert out["screening_status"] == result["dofs"][0]["status"] == "pass"
 
 
+@pytest.mark.parametrize("settings, field", [
+    ({"vessel": None}, "vessel"),
+    ({"required_operability_pct": True}, "required_operability_pct"),
+    ({"gamma": np.bool_(True)}, "gamma"),
+    ({"rao_frequency_rad_s": [0.4, True, 1.2, 2.0]}, "rao_frequency_rad_s"),
+    ({"sea_states": [{"hs": "2", "tp": 8}]}, "hs"),
+    ({"sea_states": [{"hs": 2, "tp": "8"}]}, "tp"),
+    ({"sea_states": [{"hs": 2, "tp": 8, "probability": np.timedelta64(1, "ns")}]}, "probability"),
+    ({"sea_states": [{"hs": 2, "tp": 8, "probability": 1e308}] * 2}, "probability"),
+    ({"motion_limits": {**NAVAL, "file": None}}, "file"),
+])
+def test_limit_screen_refuses_coerced_inputs(tmp_path, settings, field):
+    cfg = _cfg(tmp_path, {"limit": "roll"}, NAVAL)
+    cfg["vessel_seakeeping"].update(settings)
+    with pytest.raises((TypeError, ValueError), match=field):
+        router(cfg)
+
+
+@pytest.mark.parametrize("dof, spec", [
+    ({"criterion": 5, "limit": None}, NAVAL),
+    ({"limit": "roll", "criterion": None}, NAVAL),
+    ({"criterion": 5}, None),
+])
+def test_null_is_not_an_omitted_limit_setting(tmp_path, dof, spec):
+    cfg = _cfg(tmp_path, dof)
+    cfg["vessel_seakeeping"]["motion_limits"] = spec
+    with pytest.raises(ValueError, match="both|motion_limits"):
+        router(cfg)
+
+
+def test_router_requires_a_configuration_mapping():
+    with pytest.raises((ValueError, TypeError), match="mapping"):
+        router(None)
+
+
 @pytest.mark.parametrize("vessel_class, operation, axis, unit, rms", [
     ("merchant_ship", "general", "vertical_acceleration", "g", 0.15),   # first entry
     ("fast_small_craft", "general", "lateral_acceleration", "g", 0.1),

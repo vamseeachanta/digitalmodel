@@ -1,8 +1,9 @@
 # Motion limits for vessel_seakeeping `limit:` DOFs (#9117).
 # Values are RMS; the workflow doubles them to its significant amplitude
 # 2*sqrt(m0) (significant single amplitude = 2 * RMS, Stevens and Parsons 2002, Table 6).
-# Accelerations are at the bridge (Table 7) or the work location (Table 8):
-# the motion RAOs must be given at that location.
+# For the Table 7 limits below, supply acceleration RAOs at the bridge.
+# Table 8 names no location. This workflow assumes acceleration RAOs at
+# the work or passenger location for the selected operation.
 source: >-
   NORDFORSK (1987), Seakeeping performance of ships, MARINTEK; values as tabulated
   in Stevens and Parsons (2002), Effects of motion at sea on crew performance: a

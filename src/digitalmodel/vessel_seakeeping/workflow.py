@@ -20,14 +20,13 @@ it. Reference: PNA Vol III (Motions in Waves); DNV-RP-C205 (wave spectra).
 from __future__ import annotations
 
 import csv
-import math
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import non_negative_values, positive
+from digitalmodel.common.validate import finite_values, non_negative, non_negative_values, positive
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -39,14 +38,19 @@ _DEFAULT_LIMITS = Path(__file__).with_name("motion_limits_nordforsk_1987.yml")
 
 
 def router(cfg: dict) -> dict:
-    settings = cfg.get("vessel_seakeeping") or {}
-    vessel = str(settings.get("vessel", "vessel"))
+    """Screen a vessel_seakeeping mapping with positive gamma and required percentage.
+
+    Each motion supplies nonnegative RAO magnitudes on the common frequency
+    grid and either a positive criterion or a named limit in matching units.
+    """
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("vessel_seakeeping"), dict):
+        raise ValueError("configuration must contain a vessel_seakeeping mapping")
+    settings = cfg["vessel_seakeeping"]
+    vessel = _text(settings.get("vessel", "vessel"), "vessel_seakeeping.vessel")
     spectrum_type = _spectrum_type(settings)
-    gamma = float(settings.get("gamma", 3.3))
-    required_operability = _positive(
-        settings,
-        "required_operability_pct",
-        "vessel_seakeeping.required_operability_pct",
+    gamma = positive("vessel_seakeeping.gamma", settings.get("gamma", 3.3))
+    required_operability = positive(
+        "vessel_seakeeping.required_operability_pct", settings.get("required_operability_pct")
     )
     rao_freqs = _rao_frequencies(settings)
     scatter = _scatter(settings)
@@ -205,39 +209,36 @@ def _spectrum_type(settings: dict[str, Any]) -> str:
 
 
 def _rao_frequencies(settings: dict[str, Any]) -> Any:
-    import numpy as np
-
+    """Require a list of at least two strictly increasing positive frequencies."""
     freqs = settings.get("rao_frequency_rad_s")
     if not isinstance(freqs, list) or len(freqs) < 2:
         raise ValueError(
             "vessel_seakeeping rao_frequency_rad_s must be a list of >=2 values"
         )
-    values = [float(v) for v in freqs]
-    if any(b <= a for a, b in zip(values, values[1:])):
+    values = finite_values("vessel_seakeeping.rao_frequency_rad_s", freqs)
+    if values.ndim != 1 or (values[1:] <= values[:-1]).any():
         raise ValueError(
             "vessel_seakeeping rao_frequency_rad_s must be strictly increasing"
         )
     if values[0] <= 0.0:
         raise ValueError("vessel_seakeeping rao_frequency_rad_s must be positive")
-    return np.asarray(values, dtype=float)
+    return values
 
 
 def _scatter(settings: dict[str, Any]) -> list[dict[str, Any]]:
+    """Require positive Hs and Tp and nonnegative weights with positive total."""
     sea_states = settings.get("sea_states")
     if not isinstance(sea_states, list) or not sea_states:
         raise ValueError("vessel_seakeeping sea_states must be a non-empty list")
     scatter = []
     for entry in sea_states:
-        hs = _positive(entry, "hs", "sea_state.hs")
-        tp = _positive(entry, "tp", "sea_state.tp")
-        prob = float(entry.get("probability", 1.0))
-        if prob < 0.0:
-            raise ValueError("sea_state.probability must be non-negative")
+        if not isinstance(entry, dict):
+            raise ValueError("each sea_state must be a mapping")
+        hs = positive("sea_state.hs", entry.get("hs"))
+        tp = positive("sea_state.tp", entry.get("tp"))
+        prob = non_negative("sea_state.probability", entry.get("probability", 1.0))
         scatter.append({"hs": hs, "tp": tp, "probability": prob})
-    if sum(e["probability"] for e in scatter) <= 0.0:
-        raise ValueError(
-            "vessel_seakeeping sea_state probabilities must sum to a positive value"
-        )
+    positive("sea_state.probability sum", sum(e["probability"] for e in scatter))
     return scatter
 
 
@@ -283,16 +284,16 @@ _LimitsLoader.add_constructor("tag:yaml.org,2002:float", _LimitsLoader.construct
 
 
 def _motion_limits(cfg: dict, settings: dict[str, Any]) -> dict[str, Any] | None:
-    """Load the {vessel_class, operation} limits from the packaged or a project file."""
-    spec = settings.get("motion_limits")
-    if spec is None:
+    """Select a named class and operation, optionally from a nonempty file path."""
+    if "motion_limits" not in settings:
         return None
+    spec = settings["motion_limits"]
     if not isinstance(spec, dict):
         raise ValueError("vessel_seakeeping motion_limits must be a mapping")
     vessel_class = _text(spec.get("vessel_class"), "motion_limits.vessel_class")
     operation = _text(spec.get("operation"), "motion_limits.operation")
     path = _DEFAULT_LIMITS
-    if spec.get("file") is not None:
+    if "file" in spec:
         path = Path(_text(spec["file"], "motion_limits.file"))
         if not path.is_absolute():
             path = _config_dir(cfg) / path
@@ -322,13 +323,13 @@ def _motion_limits(cfg: dict, settings: dict[str, Any]) -> dict[str, Any] | None
 
 
 def _criterion(dof: dict[str, Any], name: str, unit: str, limits: dict | None) -> float:
-    """Return the explicit criterion, or the limits-file value scaled to significant."""
+    """Accept one positive criterion or a named, unit-matched positive limit."""
     label = f"dof {name!r}"
-    if dof.get("limit") is None:
-        if dof.get("criterion") is None:
+    if "limit" not in dof:
+        if "criterion" not in dof:
             raise ValueError(f"{label} criterion is required")
         return positive(f"{label} criterion", dof["criterion"])
-    if dof.get("criterion") is not None:
+    if "criterion" in dof:
         raise ValueError(f"{label} sets both criterion and limit")
     axis = _text(dof["limit"], f"{label} limit")
     if limits is None:
@@ -378,16 +379,6 @@ def _dofs(
             }
         )
     return parsed
-
-
-def _positive(source: dict[str, Any], name: str, label: str) -> float:
-    value = source.get(name)
-    if value is None:
-        raise ValueError(f"{label} is required")
-    value = float(value)
-    if value <= 0.0 or math.isnan(value):
-        raise ValueError(f"{label} must be positive")
-    return value
 
 
 def _results_csv_path(cfg: dict, settings: dict[str, Any]) -> Path:
