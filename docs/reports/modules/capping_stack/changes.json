@@ -23,5 +23,10 @@
     "change": "The transient checks both wellhead wave histories across refinements. It withholds a pass if the grid change exceeds the rating margin. Scalar report values are unchanged.",
     "date": "2026-12-27",
     "revision": "E"
+  },
+  {
+    "change": "The transient now reserves pressure margin for reflected changes between samples as well as the change across grids. Scalar report values are unchanged.",
+    "date": "2026-12-28",
+    "revision": "F"
   }
 ]

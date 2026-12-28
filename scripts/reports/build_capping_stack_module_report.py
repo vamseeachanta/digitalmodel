@@ -14,7 +14,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/capping_stack"
-REVIEWED_REVISION = "1795f759c7dfd38e36dced76c49761343040e3b5"
+REVIEWED_REVISION = "4fa5c1334d3537b12580b07b68ec5cb2748e0a57"
 CHANGES = [{
     "revision": "A", "date": "2026-10-28",
     "change": "Initial scalar module report added to expose the input, method and answer chain and its limits.",
@@ -30,6 +30,9 @@ CHANGES = [{
 }, {
     "revision": "E", "date": "2026-12-27",
     "change": "The transient checks both wellhead wave histories across refinements. It withholds a pass if the grid change exceeds the rating margin. Scalar report values are unchanged.",
+}, {
+    "revision": "F", "date": "2026-12-28",
+    "change": "The transient now reserves pressure margin for reflected changes between samples as well as the change across grids. Scalar report values are unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
