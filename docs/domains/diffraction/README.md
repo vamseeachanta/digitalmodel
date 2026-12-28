@@ -168,10 +168,13 @@ standalone AQWA reader keeps readable rows and records a warning and
 and [§3.3.3 on omitted fields](https://ansyshelp.ansys.com/public/Views/Secured/corp/v261/en/aqwa_ref/aqwaref_data_prep_field_omiss.html).
 
 OrcaWave external stiffness and damping must each be a finite 6 × 6 matrix.
-For a nonzero matrix, declare `Centre of mass`, or `Body origin` when all
-three mass-centre coordinates are zero. The paired reader raises `ValueError`
-for a missing, unknown or user-specified origin in this case. It does not
-shift matrices between origins. See [OrcaWave constraints](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Constraints.htm).
+For each nonzero matrix, the paired reader requires an explicit
+`Centre of mass` origin. Any other or missing origin raises `ValueError`.
+The three finite mass-centre coordinates refer to the mesh. Even at
+`[0, 0, 0]` they cannot establish where the body or user origin lies.
+The reader does not shift matrices between origins. A zero matrix adds no
+load at any origin. See [OrcaWave inertia](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Inertia.htm)
+and [constraints](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Constraints.htm).
 
 The response comparison matches columns by unique heading in degrees.
 It requires positive increasing frequencies in rad/s, finite nonnegative

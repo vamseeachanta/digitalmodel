@@ -171,12 +171,10 @@ def _orcawave(path: Path) -> dict[str, Any]:
         if matrix.shape != (6, 6):
             raise ValueError(f"{prefix} must be 6×6")
         origin = body.get(prefix + "OriginType")
-        # A zero matrix adds no load at any origin. Never infer a user origin.
-        common = origin == ORCAWAVE_ORIGINS["centre_of_mass"] or (
-            origin == ORCAWAVE_ORIGINS["body_origin"] and not centre.any()
-        )
-        if matrix.any() and not common:
-            raise ValueError(f"{prefix}OriginType must establish the mass centre")
+        # The mass centre uses mesh coordinates. A zero vector cannot prove
+        # that a body or user origin coincides with it (OrcaWave Data, Inertia).
+        if matrix.any() and origin != ORCAWAVE_ORIGINS["centre_of_mass"]:
+            raise ValueError(f"{prefix}OriginType must be Centre of mass")
         with np.errstate(over="ignore"):
             return validate.finite_values(prefix, matrix / ORCAWAVE_PER_CANONICAL).tolist()
 

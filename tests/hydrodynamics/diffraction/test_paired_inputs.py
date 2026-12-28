@@ -532,7 +532,7 @@ def test_fidp_explicit_zero_fields(tmp_path, unit_box):
 
 
 @pytest.mark.parametrize("kind, card", [("Stiffness", "SSTF"), ("Damping", "FIDP")])
-@pytest.mark.parametrize("origin", ["User specified", "unknown", None])
+@pytest.mark.parametrize("origin", ["User specified", "Body origin", "unknown", None])
 def test_external_matrix_origin(tmp_path, unit_box, kind, card, origin):
     unit_box["centre_of_gravity_m"] = [0, 0, 0]
     paths = generate(tmp_path, unit_box)
@@ -545,16 +545,12 @@ def test_external_matrix_origin(tmp_path, unit_box, kind, card, origin):
     prefix = f"BodyExternal{kind}Matrix"
     key = next(k for k in body if k.startswith(prefix + "x"))
     body[key][2][2] = 100
-    for common in ("Centre of mass", "Body origin"):
-        body[prefix + "OriginType"] = common
-        ow.write_text(yaml.safe_dump(data))
-        assert compare_models(aq, ow)["consistent"]
-    body["BodyCentreOfMass"] = [2, 0, 0]
+    body[prefix + "OriginType"] = "Centre of mass"
     ow.write_text(yaml.safe_dump(data))
-    with pytest.raises(ValueError, match=prefix + "OriginType"):
-        compare_models(aq, ow)
-    body["BodyCentreOfMass"] = [0, 0, 0]
-    body[prefix + "Origin"] = [2, 0, 0]
+    assert compare_models(aq, ow)["consistent"]
+    # A zero centre of mass in mesh coordinates cannot prove the body origin.
+    if origin in ("User specified", None):
+        body[prefix + "Origin"] = [2, 0, 0]
     if origin is None:
         del body[prefix + "OriginType"]
     else:
