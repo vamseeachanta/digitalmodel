@@ -1,1 +1,1 @@
-- Work `motion_forecast.irf` by hand in module report revision N, and refuse a DOF listed twice in `reconstruct_motion` and `reconstruct_motion_irf`, which summed it twice (#7107).
+- Work `motion_forecast.irf` by hand in module report revision N: a flat 0.5 m/m heave RAO to 6 rad/s gives h(0) = 3/pi per second, and a 0.5 m, 10 s wave gives 0.25 m. Refuse a DOF listed twice in `reconstruct_motion` and `reconstruct_motion_irf`, which summed it twice (#7107).
