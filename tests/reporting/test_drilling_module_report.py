@@ -57,6 +57,46 @@ def assert_hand_values(data):
     # F2 (fixed, revision B): an overbalance of MW or more is refused.
     assert data["f2_overbalance_refusal"].startswith("ValueError: dMW_ob")
     assert_seat_values(data)
+    assert_hydraulics_values(data)
+    assert_rig_values(data)
+
+
+def assert_rig_values(case):
+    # H9: triplex output and bottoms-up for the H8 annulus, independent of the
+    # module's scale factors: 231 in^3/US gal and 42 US gal/bbl (NIST SP 811
+    # (2008), App. B.8) and 12 in/ft.
+    liner, stroke, eff, spm = 6.5, 12.0, 0.95, 100.0
+    per_stroke = 3 * math.pi / 4 * liner**2 * stroke * eff / (231 * 42)
+    assert case["rig_volume_per_stroke_bbl"] == pytest.approx(per_stroke, **EXACT)
+    assert case["rig_flow_gpm"] == pytest.approx(per_stroke * spm * 42, **EXACT)
+    assert round(case["rig_volume_per_stroke_bbl"], 6) == 0.116972
+    assert round(case["rig_flow_gpm"], 3) == 491.282
+    annular = math.pi / 4 * (DH**2 - DP**2) * 12 / (231 * 42) * TD
+    assert case["rig_annular_volume_bbl"] == pytest.approx(annular, **EXACT)
+    assert round(case["rig_annular_volume_bbl"], 3) == 917.998
+    assert case["rig_bottoms_up_strokes"] == pytest.approx(annular / per_stroke, **EXACT)
+    assert case["rig_bottoms_up_min"] == pytest.approx(annular / per_stroke / spm, **EXACT)
+    assert round(case["rig_bottoms_up_min"], 3) == 78.480
+
+
+def assert_hydraulics_values(case):
+    # H8: independent of the module's constants. Annular velocity from
+    # 231 in^3/US gal and 12 in/ft; slot-flow Bingham gradient from SI with
+    # the exact ft, in, psi and lbf factors (NIST SP 811 (2008), App. B.8).
+    q, pv, yp, gap = 400.0, 20.0, 15.0, DH - DP
+    exact_av = q * 231 * 4 / (12 * math.pi * (DH**2 - DP**2))
+    assert case["hyd_annular_velocity_ft_min"] == pytest.approx(24.51 * q / 47.25, **EXACT)
+    assert case["hyd_annular_velocity_ft_min"] == pytest.approx(exact_av, rel=1e-4)
+    ft, inch, psi, lbf = 0.3048, 0.0254, 6894.757293168, 4.4482216152605
+    viscous = 48 * pv * 1e-3 * (case["hyd_annular_velocity_ft_min"] * ft / 60) / (gap * inch) ** 2
+    plastic = 6 * yp * lbf / (100 * ft**2) / (gap * inch)
+    gradient = (viscous + plastic) * ft / psi
+    assert case["hyd_gradient_psi_ft"] == pytest.approx(gradient, rel=1e-5)
+    assert case["hyd_annular_loss_psi"] == pytest.approx(gradient * TD, rel=1e-5)
+    assert case["hyd_ecd_ppg"] == pytest.approx(MW + case["hyd_annular_loss_psi"] / (G * TD), **EXACT)
+    assert round(case["hyd_annular_loss_psi"], 1) == 541.8
+    assert round(case["hyd_ecd_ppg"], 3) == 14.521
+    assert case["hyd_cuttings_transport_ratio"] == 1.0
 
 
 def assert_seat_values(case):
@@ -119,7 +159,7 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-@pytest.mark.parametrize("error", ["pressure", "false_pass"])
+@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics", "rig"])
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error):
     module = builder()
     original = module.calculate
@@ -128,6 +168,12 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error)
         data = copy.deepcopy(original(scratch))
         if error == "pressure":
             data["masp_full_psi"] = 12000.0
+        elif error == "hydraulics":
+            # The former 239400 constant (#5434) gives a 16 % lower loss.
+            data["hyd_annular_loss_psi"] *= 0.84
+        elif error == "rig":
+            # A duplex-style double count of the swept volume.
+            data["rig_volume_per_stroke_bbl"] *= 2
         else:
             data.update(kick_tight_passes=True, kick_tight_status="meets minimum volume")
         return data
@@ -159,6 +205,9 @@ def test_rendered_hand_steps_match_independent_values():
         f"= {annulus(HI):.3f} bbl",
         "= 8 800 ft", "= 3 000 ft", "= 228.800 psi",
         "= 14.960 bbl", "−0.040 bbl", "no tolerance",
+        "= 207.492 ft/min", "= 541.775 psi", "= 14.521 ppg",
+        "= 0.116972 bbl", "= 491.282 gal/min", "= 917.998 bbl", "= 7 848 strokes",
+        "= 78.480 min",
     ):
         assert text in section, text
 
