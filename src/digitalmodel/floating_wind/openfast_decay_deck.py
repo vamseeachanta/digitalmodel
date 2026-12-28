@@ -78,10 +78,10 @@ _FILE_KEY_LINE = re.compile(
     re.MULTILINE | re.IGNORECASE)
 _MAX_SCAN_BYTES = 5_000_000
 _MAX_SCAN_DEPTH = 3
-# HydroDyn 4.0.5, sections 4.10.2.3.1–2. PotFile can list multiple roots.
-_ROOT_TOKEN = re.compile(rf"""(?:{_QUOTED.pattern}|[^\s,'"]+)""")
-_POTFILE_LINE = re.compile(
-    rf"^[ \t]*((?:{_ROOT_TOKEN.pattern}[ \t,]+)+)PotFile\b", re.MULTILINE | re.IGNORECASE)
+# HydroDyn 4.0.5, sections 4.10.2.3.1–2. A Fortran repeat count (r*value)
+# changes the number of bodies sharing a root, never the paths to protect.
+_POTFILE_KEY = re.compile(r"(?<![^\s,])PotFile(?=[\s!-]|$)", re.IGNORECASE)
+_ROOT_TOKEN = re.compile(rf"""(?:0*[1-9][0-9]*\*)?({_QUOTED.pattern}|[^\s,'"*]+)[ \t,]+""")
 _WAMIT_SUFFIXES = (
     ".hst", ".1", ".3", ".ss", ".ssexctn", ".7", ".8", ".9",
     ".10d", ".11d", ".12d", ".10s", ".11s", ".12s",
@@ -152,8 +152,10 @@ def write_decay_case(
     ServoFile, and the files those name, three levels deep). The writer
     refuses linked destinations and resolves WAMIT components of both the
     original and replacement PotFile roots before writing any output.
-    Quoted paths use doubled delimiters for literal quotes. Trailing
-    blanks are ignored before appending WAMIT component extensions.
+    PotFile roots may be separated by spaces or commas and repeated with
+    a positive integer prefix such as ``2*"OC4"``. Quoted paths use doubled
+    delimiters for literal quotes. Trailing blanks are ignored before
+    appending WAMIT component extensions.
 
     Raises:
         FileNotFoundError: the ``.fst`` or a file it names does not exist.
@@ -161,7 +163,7 @@ def write_decay_case(
             ``wamit_root`` is not a str or path.
         ValueError: unknown ``dof``, zero or non-finite ``offset``, bad
             ``tmax_s``, a blank, malformed or directory ``wamit_root``,
-            a key missing or repeated in an input file, or a
+            an empty or malformed PotFile root, a missing or repeated key, or a
             named file outside the ``.fst`` folder.
         FileExistsError: an output path names an input or is a symbolic or hard link.
     """
@@ -212,11 +214,21 @@ def write_decay_case(
     texts[sea] = set_value(texts[sea], "WaveMod", "0")
     # Protect the original deck even if the decay copy uses a different root.
     # Append extensions before resolving links, since the root itself need not exist.
-    roots = {
-        folder / _decode_value(token)
-        for values in _POTFILE_LINE.findall(texts["HydroFile"])
-        for token in _ROOT_TOKEN.findall(values)
-    }
+    roots = set()
+    for line in texts["HydroFile"].splitlines():
+        # A quoted filename can itself contain the word PotFile.
+        if not _POTFILE_KEY.search(_QUOTED.sub('""', line)):
+            continue
+        line = line.lstrip()
+        pos = 0
+        while True:
+            token = _ROOT_TOKEN.match(line, pos)
+            if not token or not (root_name := _decode_value(token.group(1))):
+                raise ValueError("expected a nonempty PotFile root")
+            roots.add(folder / root_name)
+            pos = token.end()
+            if _POTFILE_KEY.match(line, pos):
+                break
     if potfile is not None:
         roots.add(Path(potfile))
         texts["HydroFile"] = set_value(texts["HydroFile"], "PotFile", f'"{potfile}"')

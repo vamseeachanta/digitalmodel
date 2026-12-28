@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime
 import math
+import sys
 
 import numpy as np
 import pytest
@@ -303,7 +304,10 @@ def test_linked_output_preserves_wamit_input_named_by_root(case, tmp_path, link)
     ('"OC4"', "new  ", "new.hst", "OC4_decay_pitch_SeaState.dat"),
     ("'O''Brien'", None, "O'Brien.hst", "OC4_decay_pitch_HydroDyn.dat"),
     ("' O''Brien data  '", "new", " O'Brien data.hst", "OC4_decay_pitch.fst"),
-    ('"first", "OC""4 data  ", "last"', None, 'OC"4 data.3', "OC4_decay_pitch.fst"),
+    pytest.param(
+        '"first", "OC""4 data  ", "last"', None, 'OC"4 data.3', "OC4_decay_pitch.fst",
+        marks=pytest.mark.skipif(sys.platform == "win32", reason='Windows filenames exclude "'),
+    ),
     ("'OC4 data.v1'", None, "OC4 data.v1.1", "OC4_decay_pitch.fst"),
     ('"OC4"', "new", "OC4.3", "OC4_decay_pitch_ElastoDyn.dat"),
     ('"OC4"', "new", "new.hst", "OC4_decay_pitch_SeaState.dat"),
@@ -323,6 +327,42 @@ def test_wamit_symlink_to_ordinary_output_is_protected(
         write_decay_case(fst, "pitch", np.int32(8), tmax_s=np.int32(600),
                          wamit_root=tmp_path / override if override else None)
     assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("bodies, line, component", [
+    (2, '2*"OC4" PotFile', "OC4.hst"),
+    (2, "2*'O''Brien data  ' PotFile", "O'Brien data.hst"),
+    (2, "2*OC4 PotFile", "OC4.hst"),
+    (4, '2*"OC4", PotFile.v1, "last" PotFile! roots', "last.3"),
+])
+def test_repeated_potfile_preserves_wamit_input(case, tmp_path, bodies, line, component):
+    fst = case(seastate=True)
+    (tmp_path / "OC4_HydroDyn.dat").write_text(
+        f"1 PotMod\n{bodies} NBody\n2 NBodyMod\n{line}\n")
+    destination = tmp_path / "OC4_decay_pitch_HydroDyn.dat"
+    destination.write_text("3 3 1.0\n")
+    (tmp_path / component).symlink_to(destination.name)
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(FileExistsError, match="replace an input"):
+        write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_repeated_potfile_is_copied_without_expanding_it(case, tmp_path):
+    fst = case(seastate=True)
+    hydro = '"other PotFile data" OtherFile\n2*"OC4" PotFile\n'
+    (tmp_path / "OC4_HydroDyn.dat").write_text(hydro)
+    out = write_decay_case(fst, "pitch", np.int32(8), tmax_s=np.int32(600))
+    assert (tmp_path / read_value(out.read_text(), "HydroFile")).read_text() == hydro
+
+
+@pytest.mark.parametrize("values", ["", '0*"OC4"', '2*', '2*""', '2*"OC4'])
+def test_malformed_potfile_refused_before_writing(case, tmp_path, values):
+    fst = case(seastate=True)
+    (tmp_path / "OC4_HydroDyn.dat").write_text(f"{values} PotFile\n")
+    with pytest.raises(ValueError, match="PotFile"):
+        write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert not list(tmp_path.glob("*_decay_*"))
 
 
 @pytest.mark.parametrize("root", ['bad"name', "bad\nname", "bad\rname", "   "])
