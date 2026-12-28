@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "5f8d181ab9e0abc8d8719990553acb1e86cc1f78c42e628e896f61c7c00d6441",
     "changes.json": "d1efc132f94ae77aead9dde80a00631257c90477d6c4a336af80e60e43dbca6a",
-    "index.html": "5db2883cb5afca4ed91583d06647f0b8cd60bb64939b4effdd3950ac5ea05c76",
+    "index.html": "1eab04a8d0fe84425788706e5471ab2e830337d5b56671a3686d7e1747467a67",
     "results.json": "4a1b509db906d7003448490fea4ef9f9d565643d319ddd725fa475be6ca0ab1a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -67,6 +67,6 @@
     "tests/geotechnical/test_spudcan_inputs_7103.py": "c26c78d04df7d5b8d8db47579150ccf3e9e4c0ba9b5b05c35048e159f275638d",
     "tests/geotechnical/test_tabulated_py_curves_inputs_7103.py": "05105472868949b572e97b23c5d5b829bc001ef7b7fce43d548f75646ffcc046",
     "tests/geotechnical/test_tabulated_py_inputs_7103.py": "2847ee51dd4e5d326ec80889c58218517c4dbe7e436224b1379bf1b1b4e1b0cb",
-    "tests/reporting/test_geotechnical_module_report.py": "a3334dd9d84acc926b43039bed7df94a68b02392b2cc38a8666a32babc4ecd03"
+    "tests/reporting/test_geotechnical_module_report.py": "5d03c43e2b63fc87e779522f0ab72fd8ddf309776d1c48b9a39e6cf635931187"
   }
 }

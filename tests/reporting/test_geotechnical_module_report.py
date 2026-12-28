@@ -1689,3 +1689,11 @@ def test_report_page_has_revision_ad_gravity_base_section():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("Gravity base (revision AD)", "Table 4bb.", "<td>AD</td>", "F53, open"):
         assert marker in page
+
+
+def test_gross_circle_area_fails_gravity_base_oracle():
+    # Using the gross circle, pi x 3^2 = 28.274 m2, instead of the lens must fail.
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    data["gravity_base"]["circle"]["effective_area_m2"] = math.pi * 9.0
+    with pytest.raises(AssertionError):
+        assert_gravity_base_oracle(data)
