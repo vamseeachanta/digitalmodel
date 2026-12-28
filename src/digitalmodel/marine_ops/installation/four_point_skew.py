@@ -56,6 +56,8 @@ def _array(value, shape, name):
 
 
 def _scalar(value, name, minimum=0.0, inclusive=False):
+    if np.asarray(value).dtype.kind == "b":
+        raise ValueError(f"{name} must be numeric, not Boolean")
     number = float(_array(value, (), name))
     if number < minimum or (number == minimum and not inclusive):
         raise ValueError(f"{name} must be {'>=' if inclusive else '>'} {minimum}")
