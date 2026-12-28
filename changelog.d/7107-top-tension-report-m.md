@@ -1,0 +1,1 @@
+- Work `motion_forecast.top_tension` by hand in module report revision M: transmissibility, steady tension amplitude and the slack flag of the lumped SDOF screen; no defect is found (#7107).
