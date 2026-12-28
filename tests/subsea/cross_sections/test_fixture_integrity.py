@@ -115,6 +115,26 @@ def test_valid_layers_in_deque_round_trip(tmp_path):
     assert load_cross_section_fixture(path).radial_layers[0].density.value == 7850
 
 
+@pytest.mark.parametrize("collect", [
+    deque, lambda layers: {layer.name: layer for layer in layers}.values(),
+], ids=["deque", "dict_values"])
+def test_model_held_layers_revalidate_density(collect, tmp_path):
+    section = pipe()
+    density = section.radial_layers[0].density
+    density.value = float("nan")
+    section.radial_layers = collect(section.radial_layers)
+
+    report = validate_cross_section(section)
+    assert not report.is_valid
+    assert report.errors[0].path == "radial_layers.0.density.value"
+
+    density.value = np.int32(7850)
+    assert validate_cross_section(section).is_valid
+    path = tmp_path / "pipe.json"
+    dump_cross_section_fixture(section, path)
+    assert load_cross_section_fixture(path) == pipe()
+
+
 @pytest.mark.parametrize("definition", [None, ["pipe"], "pipe: x"])
 def test_non_mapping_definition_is_refused(tmp_path, definition):
     path = tmp_path / "pipe.json"
@@ -147,6 +167,17 @@ def test_boolean_density():
 def test_boolean_count(count):
     with pytest.raises(ValueError):
         tube(dict(value=2, unit="mm"), count)
+
+
+@pytest.mark.parametrize("bad", [
+    np.timedelta64(1, "ns"), np.datetime64(1, "ns"), np.complex128(1 + 2j),
+])
+def test_numpy_non_real_cannot_become_density_or_count(bad):
+    with pytest.raises(ValueError, match="count"):
+        tube(dict(value=2, unit="mm"), count=bad)
+    section = pipe()
+    section.radial_layers[0].density.value = bad
+    assert not validate_cross_section(section).is_valid
 
 
 @pytest.mark.parametrize("wall", [dict(value=7, unit="mm"), dict(value=0.006, unit="m"),

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from typing import Any
 
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from digitalmodel.subsea.cross_sections.schema import (
     CrossSectionDefinition,
@@ -22,39 +22,23 @@ def _error_to_issue(error: dict[str, Any]) -> ValidationIssue:
     return ValidationIssue(code=code, path=path, message=message, severity="error")
 
 
-def _materialize(value: Any) -> Any:
-    """Copy nested models, mappings and other iterables into plain Python data.
-
-    Text and bytes stay scalars; every other iterable becomes a list.
-    """
-
-    if isinstance(value, BaseModel):
-        return value.model_dump()
-    if isinstance(value, Mapping):
-        return {key: _materialize(item) for key, item in value.items()}
-    if isinstance(value, Iterable) and not isinstance(value, (str, bytes, bytearray)):
-        # Pydantic also accepts deques, sets, dict views and iterators as lists.
-        return [_materialize(item) for item in value]
-    return value
-
-
 def revalidated_definition(
     definition: CrossSectionDefinition | Mapping[str, Any],
 ) -> CrossSectionDefinition:
-    """Validate a fully materialized snapshot of a model or mapping.
+    """Validate a CrossSectionDefinition or a mapping against the fixture schema.
 
-    Pydantic does not revalidate model instances nested in a mapping, so an
-    edited nested model would otherwise bypass every field check.
+    Each input model revalidates its fields, including instances in list
+    inputs such as deques, dict views and iterators. Iterators are consumed.
     """
 
     if not isinstance(definition, (CrossSectionDefinition, Mapping)):
         raise TypeError(
             f"definition must be a CrossSectionDefinition or mapping, got {type(definition).__name__}"
         )
-    return CrossSectionDefinition.model_validate(_materialize(definition))
+    return CrossSectionDefinition.model_validate(definition)
 
 
-def validate_cross_section(definition: CrossSectionDefinition | dict[str, Any]) -> ValidationReport:
+def validate_cross_section(definition: CrossSectionDefinition | Mapping[str, Any]) -> ValidationReport:
     """Validate a cross-section object or mapping and return a stable report."""
 
     try:

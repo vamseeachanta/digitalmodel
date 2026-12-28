@@ -12,6 +12,7 @@ scales exercise binary64 overflow and underflow, not engineering limits.
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.cross_sections.calculations import (
@@ -223,3 +224,8 @@ def test_mutated_modulus_and_provenance_are_revalidated():
 def test_boolean_modulus():
     with pytest.raises(ValueError, match="youngs_modulus_pa"):
         layer(0.18, 0.20, True)
+
+
+def test_duration_cannot_become_modulus():
+    with pytest.raises(ValueError, match="youngs_modulus_pa"):
+        layer(modulus=np.timedelta64(1, "ns"))

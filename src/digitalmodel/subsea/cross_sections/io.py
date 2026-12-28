@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
@@ -34,21 +35,19 @@ def load_cross_section_fixture(path: str | Path) -> CrossSectionDefinition:
 
 
 def dump_cross_section_fixture(
-    definition: CrossSectionDefinition | dict[str, Any], path: str | Path
+    definition: CrossSectionDefinition | Mapping[str, Any], path: str | Path
 ) -> None:
     """Dump a validated definition to stable YAML or JSON.
 
     ``definition`` is a ``CrossSectionDefinition`` or a mapping, possibly
     holding nested models in lists, tuples, deques, dict views or iterators.
-    Its fully materialized snapshot is validated, and the written text is
-    loaded back and validated, before the file is replaced; a failure raises
-    ``ValueError`` and leaves any existing file unchanged. Anything other than
-    a model or mapping raises ``TypeError``.
+    The schema revalidates nested instances before serialization and checks
+    the written text before replacement. A schema error raises ``ValueError``
+    and leaves any existing file unchanged. Other definition types raise
+    ``TypeError``. The output path is a string or Path. Its suffix selects
+    JSON for .json and YAML otherwise.
     """
 
-    # Revalidate a plain snapshot so nested models edited after construction,
-    # including those inside a mapping or any collection the schema accepts,
-    # cannot replace a valid fixture.
     data = revalidated_definition(definition).to_serializable_dict()
     output_path = Path(path)
     as_json = output_path.suffix.lower() == ".json"

@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "cfeba11d66b76c2d957700eaa6dc83bb4c649726fbfd7810733d67626841a8c9",
     "changes.json": "402de129c9ec9e9c87c63d6aac9388b704a7a4b1d04c0aba09f8a7410ec45ec0",
-    "index.html": "47951243dda752577cdbf5bb653a1175e3e80f76870745a0d8eb56704f9aeb66",
+    "index.html": "39a6c27dc8f1c83006982ed3c3408dd76b8bfc388b0c1e5872e4f14585ca7c03",
     "results.json": "4de254c1a9a07f93febf2b7ca2399eda87f3cbf43d71685c4ecf77ded0f241ab"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -12,11 +12,11 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "scripts/reports/build_cross_sections_module_report.py": "0d107d128b2b1b8b89e5b2d6346e725a617a54b3b3e7e15d55bab2e702b061ce",
     "src/digitalmodel/subsea/cross_sections/__init__.py": "672637bc64c707cd040f80b5663cacb36cf2fa315ebe8a0c5d2f766438965408",
-    "src/digitalmodel/subsea/cross_sections/calculations.py": "0ca619da31832ad4cf92b43881795ddaaeb938df2841fc4ca92472c3f3a264a2",
-    "src/digitalmodel/subsea/cross_sections/io.py": "fd9efb89569fc46ecc69404df16e8bc38b464a2a9c9befc5c27915f560ca78a5",
+    "src/digitalmodel/subsea/cross_sections/calculations.py": "b2338ec53f73861b50a8307b5386cacd58cb3a2c9eecd207c4c4713dcff89960",
+    "src/digitalmodel/subsea/cross_sections/io.py": "f2046b0f47b6655b83afe9b0b77553b3a4ce1c68e6de651acddf6fc846291f9d",
     "src/digitalmodel/subsea/cross_sections/reporting.py": "a2644995057ad0634ebb8503afb8071b1a67c9118124b277a6292547af25ce0e",
-    "src/digitalmodel/subsea/cross_sections/schema.py": "87758e858eb931d9b2459374f791eaf3c72758e64bd6a612cf3c6603a7cd53ab",
-    "src/digitalmodel/subsea/cross_sections/validation.py": "394c112bbaf3db189f9b00711f24e6f8d9bfe13430f0543a472d9665c1433e69",
+    "src/digitalmodel/subsea/cross_sections/schema.py": "b80b6ee3ee0d9b189dd61125199e4a8e76f920201b1357574d8c635717982812",
+    "src/digitalmodel/subsea/cross_sections/validation.py": "166b1dc10b664aa9f0ef40d702d3d892f21edb8d47ae53ecbbfc1c8a0b4e380c",
     "tests/reporting/test_cross_sections_module_report.py": "e71fd8d27ee10542bdfbd2e19b7a559e27aef3248c1a881bbd17c5e9d7339685",
     "tests/subsea/cross_sections/test_schema_review_7866.py": "e7518a283dc988e3253155b85b5d9106c153c383439eb118165538275f62dbbd"
   }

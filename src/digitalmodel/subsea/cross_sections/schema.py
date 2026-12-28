@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import math
 from typing import Annotated, Any, Literal
 
-import numpy as np
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
+
+from digitalmodel.common.validate import finite
 
 LengthUnit = Literal["mm", "m", "inch"]
 AllowedUnit = Literal[
@@ -49,26 +49,28 @@ VOLTAGE_UNITS = {"kV", "V"}
 TOLERANCE = 1e-6
 
 
-def _reject_boolean(value: Any) -> Any:
-    if isinstance(value, (bool, np.bool_)):
-        raise ValueError("value must be a number, not a boolean")
+def value_must_be_finite(value: Any) -> Any:
+    """Check a real scalar or numeric fixture string before Pydantic coerces it."""
+    try:
+        finite("value", float(value) if isinstance(value, str) else value)
+    except TypeError as exc:
+        # Pydantic reports ValueError at the field path and propagates TypeError.
+        raise ValueError("expected a real scalar excluding booleans, dates and durations") from exc
+    # Preserve integer counts exactly for the field's own parser.
     return value
 
 
-class UnitValue(BaseModel):
-    """Scalar engineering value with an explicit controlled unit string."""
+class _SectionInput(BaseModel):
+    """Recheck edited instances at every level when validating a section."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", revalidate_instances="always")
 
-    value: Annotated[float, BeforeValidator(_reject_boolean)]
+
+class UnitValue(_SectionInput):
+    """Finite real scalar or numeric text with an explicit controlled unit."""
+
+    value: Annotated[float, BeforeValidator(value_must_be_finite)]
     unit: AllowedUnit
-
-    @field_validator("value")
-    @classmethod
-    def value_must_be_finite(cls, value: float) -> float:
-        if not math.isfinite(value):
-            raise ValueError("value must be finite")
-        return value
 
     def require_positive(self, field_name: str) -> None:
         if self.value <= 0:
@@ -79,10 +81,8 @@ class UnitValue(BaseModel):
             raise ValueError(f"{field_name} must be non-negative")
 
 
-class Provenance(BaseModel):
+class Provenance(_SectionInput):
     """Traceability record for fixture data and derived values."""
-
-    model_config = ConfigDict(extra="forbid")
 
     source_id: str
     source_type: SourceType
@@ -105,10 +105,8 @@ class Provenance(BaseModel):
         return self
 
 
-class RadialLayer(BaseModel):
+class RadialLayer(_SectionInput):
     """Ordered radial layer in a cable or pipeline stack."""
-
-    model_config = ConfigDict(extra="forbid")
 
     name: str
     role: str
@@ -193,16 +191,14 @@ class RadialLayer(BaseModel):
         return None
 
 
-class PackedComponent(BaseModel):
+class PackedComponent(_SectionInput):
     """Non-radial packed component used in umbilical bundle schemas."""
-
-    model_config = ConfigDict(extra="forbid")
 
     name: str
     component_type: str
     service_role: str
     material: str
-    count: Annotated[int, BeforeValidator(_reject_boolean)] = Field(ge=1)
+    count: Annotated[int, BeforeValidator(value_must_be_finite)] = Field(ge=1)
     diameter: UnitValue | None = None
     wall_thickness: UnitValue | None = None
     pressure_rating: UnitValue | None = None
@@ -242,10 +238,8 @@ class PackedComponent(BaseModel):
         return self
 
 
-class DesignMetadata(BaseModel):
+class DesignMetadata(_SectionInput):
     """Optional design metadata attached to a cross-section definition."""
-
-    model_config = ConfigDict(extra="forbid")
 
     water_depth: UnitValue | None = None
     design_temperature: UnitValue | None = None
@@ -299,10 +293,8 @@ class ValidationReport(BaseModel):
     summary: str
 
 
-class CrossSectionDefinition(BaseModel):
+class CrossSectionDefinition(_SectionInput):
     """Complete source-backed cross-section definition."""
-
-    model_config = ConfigDict(extra="forbid")
 
     id: str
     name: str

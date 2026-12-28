@@ -13,7 +13,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-from digitalmodel.subsea.cross_sections.schema import Provenance, RadialLayer, _reject_boolean
+from digitalmodel.subsea.cross_sections.schema import Provenance, RadialLayer, value_must_be_finite
 
 
 @dataclass(frozen=True)
@@ -73,7 +73,7 @@ class BondedAxialLayer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     layer: RadialLayer
-    youngs_modulus_pa: Annotated[float, BeforeValidator(_reject_boolean)] = Field(
+    youngs_modulus_pa: Annotated[float, BeforeValidator(value_must_be_finite)] = Field(
         gt=0, allow_inf_nan=False
     )
     modulus_unit: Literal["Pa"]
