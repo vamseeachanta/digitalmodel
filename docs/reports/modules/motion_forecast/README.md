@@ -62,6 +62,12 @@ h(0) = 3 / pi per second, and a 0.5 m, 10 s wave gives 0.25 m at 60 s. A
 lightly damped resonance is refused at tau_max 60 s. F25 is fixed: a DOF
 listed twice was summed twice and is now refused.
 
+Revision O works `cummins` by hand: a constant kernel of 2000 N/m acts as an
+added stiffness, so a step of 8000 N on 2000 kg and 6000 N/m gives
+x = 1 - cos(2 t) m, peak 2 m. A flat damping of 500 to 3 rad/s gives
+K(0) = 3000 / pi, and Ogilvie's relation returns A_inf = 2000 within 0.012 %.
+No defect is found.
+
 Rebuild from the repository root:
 
 ```sh
