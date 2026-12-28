@@ -192,6 +192,12 @@ def assert_hand_balance(data):
         assert any(side(f) and dp < 0 for f, dp in env)
 
 
+def test_report_limits_low_sicp_relaxation_to_leak():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "Only the leak check uses the reduced burst minimum" in page
+    assert "Frac retains 1.25" in page
+
+
 def test_public_api_matches_hand_arithmetic():
     """Exercise normal public imports independently of report generation."""
     h = hand()
