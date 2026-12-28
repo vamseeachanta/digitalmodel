@@ -67,6 +67,15 @@ def test_rebuild_is_byte_identical(tmp_path):
         assert (tmp_path / name).read_bytes() == (REPORT / name).read_bytes(), name
 
 
+def test_report_limits_fiscal_capital_to_revenue_years():
+    # test_full_capital_on_every_path records [8] and [5, 3] million USD.
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "cash flows and USD schedule include all capital through shutdown" in page
+    assert "fiscal calculator skips years without revenue" in page
+    assert "excludes the initial 3 million USD" in page
+    assert "8 million USD in the one-year case and 5 then 3 million USD" in page
+
+
 def test_manifest_binds_artifacts_and_sources():
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
     for name, digest in manifest["artifacts"].items():

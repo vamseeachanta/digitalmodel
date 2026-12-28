@@ -95,7 +95,7 @@
     "revision": "S"
   },
   {
-    "change": "Adds anchors worked by hand: the NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power law for a 10 kip stevpris_mk3 in soft and stiff clay, and the two uplift mechanisms of a synthetic 5 m by 10 m suction caisson at su 10 kPa (wall pull-out governs). Fix F38: drag_anchor_capacity read a boolean (Python or NumPy) as a 1 kN anchor, suction_anchor_capacity accepted a NumPy bool and check_anchor_fos any boolean; each raised OverflowError for an integer too large for a float, suction_anchor_capacity raised OverflowError for a 1e200 m diameter, check_anchor_fos returned an infinite ratio for finite inputs, and a soil or anchor type that is not text raised TypeError; each is now ValueError.",
+    "change": "Works the assumed NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power law for a 10 kip stevpris_mk3 in the soft and hard groups, and the two uplift mechanisms of a synthetic 5 m by 10 m suction caisson at su 10 kPa (wall pull-out governs). Fix F38: drag_anchor_capacity read a boolean (Python or NumPy) as a 1 kN anchor, suction_anchor_capacity accepted a NumPy bool and check_anchor_fos any boolean; each raised OverflowError for an integer too large for a float, suction_anchor_capacity raised OverflowError for a 1e200 m diameter, check_anchor_fos returned an infinite ratio for finite inputs, and a soil or anchor type that is not text raised TypeError; each is now ValueError.",
     "date": "2026-12-25",
     "revision": "T"
   },
@@ -150,8 +150,13 @@
     "revision": "AD"
   },
   {
+    "change": "Marks the Table 4ah hard group (sand or very stiff to hard clay) and its source as assumed. Anchor checks reject complex inputs. Spring reflection preserves the sign for unsigned force inputs and layer interpolation preserves zero at endpoints and at the worked zero crossing.",
+    "date": "2026-12-27",
+    "revision": "AE"
+  },
+  {
     "change": "The scour comparison samples both sides of the rounding tolerance at current ratios 0.4 and 0.7. The liquefaction comparison excludes clean sand with corrected blow count at least 30 from triggering.",
     "date": "2026-12-28",
-    "revision": "AE"
+    "revision": "AF"
   }
 ]

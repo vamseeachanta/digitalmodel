@@ -231,8 +231,8 @@ CHANGES = [{
 }, {
     "revision": "T", "date": "2026-12-25",
     "change": (
-        "Adds anchors worked by hand: the NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power "
-        "law for a 10 kip stevpris_mk3 in soft and stiff clay, and the two uplift "
+        "Works the assumed NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power "
+        "law for a 10 kip stevpris_mk3 in the soft and hard groups, and the two uplift "
         "mechanisms of a synthetic 5 m by 10 m suction caisson at su 10 kPa (wall "
         "pull-out governs). Fix F38: drag_anchor_capacity read a boolean (Python or NumPy) "
         "as a 1 kN anchor, suction_anchor_capacity accepted a NumPy bool and "
@@ -347,7 +347,15 @@ CHANGES = [{
         "infinite (F53). No computed value changes."
     ),
 }, {
-    "revision": "AE", "date": "2026-12-28",
+    "revision": "AE", "date": "2026-12-27",
+    "change": (
+        "Marks the Table 4ah hard group (sand or very stiff to hard clay) and its "
+        "source as assumed. Anchor checks reject complex inputs. "
+        "Spring reflection preserves the sign for unsigned force inputs and layer "
+        "interpolation preserves zero at endpoints and at the worked zero crossing."
+    ),
+}, {
+    "revision": "AF", "date": "2026-12-28",
     "change": (
         "The scour comparison samples both sides of the rounding tolerance at "
         "current ratios 0.4 and 0.7. The liquefaction comparison excludes "
@@ -2113,8 +2121,8 @@ def render(data):
         f"<tr><td>{label}</td><td>{value:.3f}</td></tr>" for label, value in (
             ("Drag H, stevpris_mk3 10 kips, soft clay [kN]", and_["drag"]["soft_clay"]["holding_capacity_kn"]),
             ("Drag H / W, soft clay [-]", and_["drag"]["soft_clay"]["efficiency"]),
-            ("Drag H, stevpris_mk3 10 kips, stiff clay [kN]", and_["drag"]["stiff_clay"]["holding_capacity_kn"]),
-            ("Drag H / W, stiff clay [-]", and_["drag"]["stiff_clay"]["efficiency"]),
+            ("Drag H, stevpris_mk3 10 kips, hard group (API key stiff_clay) [kN]", and_["drag"]["stiff_clay"]["holding_capacity_kn"]),
+            ("Drag H / W, hard group (API key stiff_clay) [-]", and_["drag"]["stiff_clay"]["efficiency"]),
             ("Caisson plug uplift [kN]", and_sc["plug_uplift_capacity_kn"]),
             ("Caisson wall pull-out [kN]", and_sc["wall_pullout_capacity_kn"]),
             ("Caisson governing capacity [kN]", and_sc["total_capacity_kn"]),
@@ -2423,7 +2431,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{ga_refusal_rows}</tbody></table>
 <p class="caption">Table 4ag. Gravity anchor refusals (F37).</p>
 <h3>Drag anchors and suction caissons (revision T)</h3>
-<p><code>anchors</code> holds three public functions. <code>drag_anchor_capacity</code> is the US Navy power law H = m W<sup>b</sup>, H and W in kips, with (m, b) by anchor model and soil group from NAVFAC SP-2209-OCN (February 2012) Eq. 7-2 and Table 7.5-1, as held in the module [S]. By hand for a 10 kip ({and_['drag']['soft_clay']['anchor_weight_kn']:.3f} kN) stevpris_mk3: soft clay (22.7, 0.92) gives 22.7 &times; 10<sup>0.92</sup> = 188.810 kips = {and_['drag']['soft_clay']['holding_capacity_kn']:.3f} kN; stiff clay (24.1, 0.94) gives 24.1 &times; 10<sup>0.94</sup> = 209.902 kips = {and_['drag']['stiff_clay']['holding_capacity_kn']:.3f} kN [H]. The table pairs were not re-read from the handbook for this report; <code>tests/geotechnical/test_anchor_published_checks.py</code> holds the module's own comparison with the handbook figures [T]. <code>suction_anchor_capacity</code> takes the lower of plug uplift &alpha; s<sub>u</sub> &pi; D L + N<sub>c</sub> s<sub>u</sub> &pi;/4 D<sup>2</sup> and wall pull-out &alpha; s<sub>u</sub> &pi; (D + D<sub>i</sub>) L + N<sub>c</sub> s<sub>u</sub> &pi;/4 (D<sup>2</sup> &minus; D<sub>i</sub><sup>2</sup>), D<sub>i</sub> = D &minus; 2t; DNV-RP-E303 is named as its basis and was not re-opened [S]. By hand for a synthetic caisson, D 5 m, L 10 m, t 0.040 m, s<sub>u</sub> 10 kPa, &alpha; 0.65 and N<sub>c</sub> 9 (module defaults): plug uplift {and_sc['plug_uplift_capacity_kn']:.3f} kN and wall pull-out {and_sc['wall_pullout_capacity_kn']:.3f} kN, so wall pull-out governs at {and_sc['total_capacity_kn']:.3f} kN [H]. <code>check_anchor_fos</code> gives {and_sc['total_capacity_kn']:.3f} / 1,000 = {and_['fos']['actual_fos']:.3f} against a synthetic caller ratio of 1.5; that ratio is not a code factor, and the DNV-RP-E301 and DNV-RP-E303 factors are not established here [S].</p>
+<p><code>anchors</code> holds three public functions. <code>drag_anchor_capacity</code> uses H = m W<sup>b</sup> with H and W in kips [S]. The attribution to NAVFAC SP-2209-OCN (February 2012) Eq. 7-2 and Table 7.5-1 and both coefficient pairs are assumed pending publisher verification. The hard group (assumed: sand or very stiff to hard clay) has the API key <code>stiff_clay</code> for the clay case. By hand for a 10 kip ({and_['drag']['soft_clay']['anchor_weight_kn']:.3f} kN) stevpris_mk3: soft clay (22.7, 0.92) gives 22.7 &times; 10<sup>0.92</sup> = 188.810 kips = {and_['drag']['soft_clay']['holding_capacity_kn']:.3f} kN. The hard group (24.1, 0.94) gives 24.1 &times; 10<sup>0.94</sup> = 209.902 kips = {and_['drag']['stiff_clay']['holding_capacity_kn']:.3f} kN [H]. The table pairs were not re-read from the handbook for this report; <code>tests/geotechnical/test_anchor_published_checks.py</code> holds the module's own comparison with the handbook figures [T]. <code>suction_anchor_capacity</code> takes the lower of plug uplift &alpha; s<sub>u</sub> &pi; D L + N<sub>c</sub> s<sub>u</sub> &pi;/4 D<sup>2</sup> and wall pull-out &alpha; s<sub>u</sub> &pi; (D + D<sub>i</sub>) L + N<sub>c</sub> s<sub>u</sub> &pi;/4 (D<sup>2</sup> &minus; D<sub>i</sub><sup>2</sup>), D<sub>i</sub> = D &minus; 2t; DNV-RP-E303 is named as its basis and was not re-opened [S]. By hand for a synthetic caisson, D 5 m, L 10 m, t 0.040 m, s<sub>u</sub> 10 kPa, &alpha; 0.65 and N<sub>c</sub> 9 (module defaults): plug uplift {and_sc['plug_uplift_capacity_kn']:.3f} kN and wall pull-out {and_sc['wall_pullout_capacity_kn']:.3f} kN, so wall pull-out governs at {and_sc['total_capacity_kn']:.3f} kN [H]. <code>check_anchor_fos</code> gives {and_sc['total_capacity_kn']:.3f} / 1,000 = {and_['fos']['actual_fos']:.3f} against a synthetic caller ratio of 1.5; that ratio is not a code factor, and the DNV-RP-E301 and DNV-RP-E303 factors are not established here [S].</p>
 <table><thead><tr><th>Quantity</th><th>Value</th></tr></thead><tbody>{an_rows}</tbody></table>
 <p class="caption">Table 4ah. Drag anchor and suction caisson terms.</p>
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{an_refusal_rows}</tbody></table>
@@ -2605,7 +2613,7 @@ fixes F34. Revision R works `liquefaction` on a synthetic three-layer profile
 by hand, fixes F35 and records F36 (the MSF constant). Revision S works
 `gravity_anchor_sliding` on a synthetic deadweight anchor by hand and fixes F37
 (booleans, huge integers and unchecked inputs). Revision T works `anchors` (the
-NAVFAC drag power law and a synthetic suction caisson) by hand and fixes F38.
+assumed NAVFAC drag power law and a synthetic suction caisson) by hand and fixes F38.
 Revision U works the `tabulated_py` adapter by hand and fixes F39 and F40.
 Revision V works `tabulated_py_curves` (force and depth interpolation, unit
 conversions and the odd spring table) by hand and fixes F41 and F42.
@@ -2622,7 +2630,9 @@ fixes F52 (huge integers raised OverflowError). Revision AC works
 `mudmat_bearing_capacity` (undrained with inclination and eccentricity, drained
 at 1 m embedment) and the `size_mudmat` grid by hand; no defect is found.
 Revision AD works `gravity_base` by hand (rectangle, circle, outside load and the
-width grid) and records F53 as open. Revision AE checks both sides
+width grid) and records F53 as open. Revision AE qualifies the hard
+group in Table 4ah and corrects complex anchor inputs, unsigned spring
+reflection and zero layer values. Revision AF checks both sides
 of the scour boundaries and distinguishes classified dense sand from layers
 subject to the triggering check.
 
