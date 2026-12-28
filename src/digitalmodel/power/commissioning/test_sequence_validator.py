@@ -17,7 +17,12 @@ from digitalmodel.common import validate
 # ISO 8601 extended forms accepted for result timestamps: YYYY-MM-DD, optionally
 # followed by T or a space and HH[:MM[:SS[.fff]]] with an optional zone, or a time alone.
 _DATE = re.compile(r"(\d{4}-\d{2}-\d{2})(?:[T ](.+))?", re.ASCII | re.DOTALL)
-_CLOCK = re.compile(r"\d{2}(?::(\d{2})(?::(\d{2})(?:[.,](\d{1,6}))?)?)?(?:Z|[+-]\d{2}:\d{2})?", re.ASCII)
+# Check the offset fields before fromisoformat can normalize e.g. +00:60.
+_CLOCK = re.compile(
+    r"\d{2}(?::(\d{2})(?::(\d{2})(?:[.,](\d{1,6}))?)?)?"
+    r"(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?",
+    re.ASCII,
+)
 
 
 class CommissioningPhase(str, Enum):
@@ -300,6 +305,9 @@ class TestResultsValidator:
     def _span(text: str):
         """Return (earliest instant, resolution, dated) of a date, datetime or time.
 
+        Accept calendar dates (YYYY-MM-DD or MM/DD/YYYY), bare clocks,
+        and ISO dates with a clock and optional Z or ±HH:MM (00–23 hours,
+        00–59 minutes). Only dated clocks may have an offset.
         The resolution is the unit of the last field given: a date alone covers
         its whole day, ``09:00`` covers a minute and ``09:00:00.5`` a tenth of a
         second. Return None for text that is not one of these forms.

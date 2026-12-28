@@ -13,10 +13,12 @@ Equations for Overcurrent Relays.
 from __future__ import annotations
 
 import math
+import operator
 from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -299,15 +301,16 @@ def time_current_intersection(
     Parameters
     ----------
     relay1 : OvercurrentRelay
-        First relay.
+        First timed curve with finite positive pickup and dial.
     relay2 : OvercurrentRelay
-        Second relay.
+        Second timed curve with finite positive pickup and dial.
     current_range : tuple[float, float]
-        (min_current_A, max_current_A) search range.
+        Two finite nonnegative real bounds in A. The lower bound is
+        clipped above pickup. An empty effective interval returns None.
     tolerance : float
-        Convergence tolerance on current [A].
+        Finite positive real convergence tolerance on current [A].
     max_iterations : int
-        Maximum bisection iterations.
+        Nonnegative integer bisection limit. Zero disables bisection.
 
     Returns
     -------
@@ -315,29 +318,36 @@ def time_current_intersection(
         (intersection_current_A, operating_time_s) or None if no
         intersection is bracketed in the given range.
     """
-    i_lo, i_hi = current_range
-    # Ensure both relays can operate at range boundaries
-    min_pickup = max(relay1.pickup_current_A, relay2.pickup_current_A)
-    i_lo = max(i_lo, min_pickup * 1.01)
+    bounds = validate.non_negative_values("current_range", current_range)
+    if bounds.shape != (2,):
+        raise ValueError("current_range must contain exactly two scalar bounds")
+    i_lo, i_hi = bounds.tolist()
+    tolerance = validate.positive("tolerance", tolerance)
+    validate.non_negative("max_iterations", max_iterations)
+    try:
+        max_iterations = operator.index(max_iterations)
+    except TypeError as exc:
+        raise TypeError("max_iterations must be an integer") from exc
 
+    curves = []
+    for relay in (relay1, relay2):
+        if not isinstance(relay, OvercurrentRelay) or not isinstance(relay.curve_type, CurveType):
+            raise TypeError("Each relay must be an OvercurrentRelay with a CurveType")
+        pickup = validate.positive("pickup_current_A", relay.pickup_current_A)
+        dial = validate.positive("time_dial_setting", relay.time_dial_setting)
+        curves.append((pickup, dial, relay.curve_type))
+
+    first, second = curves
+    # Both relays must operate throughout the effective search interval.
+    i_lo = max(i_lo, max(first[0], second[0]) * 1.01)
     if i_lo >= i_hi:
         return None
 
     def _delta(current: float) -> float:
-        t1 = inverse_time_curve(
-            current, relay1.pickup_current_A,
-            relay1.time_dial_setting, relay1.curve_type,
-        )
-        t2 = inverse_time_curve(
-            current, relay2.pickup_current_A,
-            relay2.time_dial_setting, relay2.curve_type,
-        )
-        return t1 - t2
+        return inverse_time_curve(current, *first) - inverse_time_curve(current, *second)
 
     def crossing(current: float) -> tuple[float, float]:
-        return current, inverse_time_curve(
-            current, relay1.pickup_current_A, relay1.time_dial_setting, relay1.curve_type,
-        )
+        return current, inverse_time_curve(current, *first)
 
     d_lo = _delta(i_lo)
     if d_lo == 0:

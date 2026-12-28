@@ -304,3 +304,22 @@ def test_slash_dates_use_calendar_order_across_years():
     assert summary["passed"] == 1
     assert summary["warnings"] == []
     assert summary["errors"] == ["Step FAT-002 requires an earlier pass for FAT-001"]
+
+
+@pytest.mark.parametrize("first_time, second_time", [
+    ("10:00:00+00:60", "09:01:00Z"),
+    ("09:00:00Z", "08:01:00-00:60"),
+    ("10:00:00+01:99", "09:01:00Z"),
+])
+def test_invalid_offset_cannot_establish_order(first_time, second_time):
+    first = _result("FAT-001", "250 MOhm")
+    second = _result("FAT-002", "OK")
+    first.timestamp = "2026-12-24T" + first_time
+    second.timestamp = "2026-12-24T" + second_time
+    summary = _FAT.validate([first, second])
+    assert summary["passed"] == 1
+    assert summary["errors"] == ["Step FAT-002 requires an earlier pass for FAT-001"]
+
+    first.timestamp = "2026-12-24T10:00:00+00:59"  # 09:01:00 UTC
+    second.timestamp = "2026-12-24T09:01:01Z"
+    assert _FAT.validate([first, second])["passed"] == 2

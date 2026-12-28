@@ -12,8 +12,8 @@ Distributed Resource Island Systems with Electric Power Systems.
 from __future__ import annotations
 
 import math
-from numbers import Real
 
+from digitalmodel.common import validate
 from digitalmodel.power.microgrid.bess_controller import BESSController
 from digitalmodel.power.microgrid.island_detector import IslandDetector
 from digitalmodel.power.microgrid.models import (
@@ -28,14 +28,13 @@ BLACK_START_MIN_SOC: float = 0.30
 
 
 def _load_kw(load_kw: object) -> float:
-    """Return the load as a float; refuse booleans, non-numbers, non-finite and negative values."""
-    if (isinstance(load_kw, bool) or type(load_kw).__name__ == "bool_"
-            or not isinstance(load_kw, Real)):
-        raise ValueError(f"load_kw must be a real number, got {load_kw!r}")
-    value = float(load_kw)
-    if not (math.isfinite(value) and value >= 0.0):
-        raise ValueError(f"load_kw must be finite and >= 0, got {load_kw!r}")
-    return value
+    """Accept finite, nonnegative real loads in kW and preserve the EMS ValueError API."""
+    try:
+        return validate.non_negative("load_kw", load_kw)
+    except TypeError as exc:
+        raise ValueError(f"load_kw must be a real number, got {load_kw!r}") from exc
+    except ValueError as exc:
+        raise ValueError(f"load_kw must be finite and >= 0, got {load_kw!r}") from exc
 
 
 class MicrogridEMS:
@@ -70,12 +69,13 @@ class MicrogridEMS:
         """Dispatch DERs in merit order until load is met.
 
         Sort available DERs by (dispatch_priority, marginal_cost).
-        BESS dispatch is constrained by SOC via BESSController.
+        Each battery respects its rating and shares one finite nonnegative
+        discharge budget. SOC must be within the controller's configured limits.
 
         Parameters
         ----------
         load_kw : float
-            Total load to serve [kW].
+            Finite nonnegative real load to serve [kW].
         island_mode : bool
             If True, BESS applies island-mode SOC reserve.
 
@@ -87,15 +87,23 @@ class MicrogridEMS:
         Raises
         ------
         ValueError
-            If ``load_kw`` is a boolean, not a real number, not finite or negative.
+            If the load, SOC or available discharge lies outside its domain.
+        TypeError
+            If island_mode is not a bool or the controller returns nonnumeric data.
         """
         load_kw = _load_kw(load_kw)
+        if not isinstance(island_mode, bool):
+            raise TypeError("island_mode must be a bool")
         sorted_assets = sorted(
             self.assets,
             key=lambda a: (a.dispatch_priority, a.marginal_cost),
         )
         remaining = load_kw
-        battery_budget = self.bess.max_discharge_kw(island_mode=island_mode)
+        # SOC is mutable. Check it before the controller can turn infinity into full power.
+        validate.in_range("SOC", self.bess.soc, self.bess.soc_min, self.bess.soc_max)
+        battery_budget = validate.non_negative(
+            "available discharge", self.bess.max_discharge_kw(island_mode=island_mode),
+        )
         dispatch: dict[str, float] = {}
         for asset in sorted_assets:
             if remaining <= 0:
@@ -125,15 +133,15 @@ class MicrogridEMS:
         Parameters
         ----------
         load_kw : float
-            Total electrical load [kW].
+            Finite nonnegative real electrical load [kW].
         timestamps : list[float]
-            Recent frequency measurement timestamps [s].
+            At least two finite real sample times [s], not all equal.
         frequencies : list[float]
-            Recent frequency measurements [Hz].
+            One finite real frequency per sample time [Hz].
         voltage_angle_prev : float
-            Previous voltage angle [degrees].
+            Finite real previous voltage angle [degrees].
         voltage_angle_curr : float
-            Current voltage angle [degrees].
+            Finite real current voltage angle [degrees].
 
         Returns
         -------

@@ -8,6 +8,7 @@ margin checks, and time-current intersection finding.
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -431,3 +432,42 @@ def test_intersection_at_low_endpoint():
 def test_negative_grading_requirement_rejected():
     with pytest.raises(ValueError, match="min_margin_s"):
         coordination_check(_relay(.1), _relay(.2), 1000, -.2)
+
+
+@pytest.mark.parametrize("bad", [
+    np.nan, np.inf, -1, True, np.bool_(True), None, "bad", 1j, np.ma.masked,
+    np.timedelta64(150, "s"), np.datetime64("2026-12-24"),
+])
+def test_validate_search_before_endpoint_return(bad):
+    a, b = _relay(.5), _relay(.5)
+    for bounds in [(150, bad), (bad, 500)]:
+        with pytest.raises(ValueError, match="current_range"):
+            time_current_intersection(a, b, bounds)
+    for parameter in ("tolerance", "max_iterations"):
+        with pytest.raises((TypeError, ValueError), match=parameter):
+            time_current_intersection(a, b, (150, 500), **{parameter: bad})
+
+
+def test_intersection_requires_a_pair_and_discrete_iterations():
+    a, b = _relay(.5), _relay(.5)
+    bounds = np.array([150, 500], dtype=np.int32)
+    assert time_current_intersection(a, b, bounds, max_iterations=np.int32(1)) == (150, .5)
+    with pytest.raises(ValueError, match="current_range"):
+        time_current_intersection(a, b, np.ma.array(bounds, mask=[False, True]))
+    with pytest.raises(ValueError, match="current_range"):
+        time_current_intersection(a, b, bounds[:, None])
+    with pytest.raises(ValueError, match="tolerance"):
+        time_current_intersection(a, b, bounds, tolerance=0)
+    with pytest.raises((TypeError, ValueError), match="max_iterations"):
+        time_current_intersection(a, b, bounds, max_iterations=1.5)
+
+
+def test_intersection_uses_validated_relay_settings():
+    first, second = _relay(Decimal("0.5")), _relay(.5)
+    first.pickup_current_A = Decimal("100")
+    assert time_current_intersection(first, second, (150, 500)) == (150, .5)
+    for relay in (first, second):
+        relay.time_dial_setting = np.bool_(True)
+        with pytest.raises(TypeError, match="time_dial_setting"):
+            time_current_intersection(first, second, (150, 500))
+        relay.time_dial_setting = .5
