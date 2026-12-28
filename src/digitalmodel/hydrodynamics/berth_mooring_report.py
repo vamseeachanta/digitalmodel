@@ -11,7 +11,6 @@ from pathlib import Path
 
 from digitalmodel.hydrodynamics.berth_mooring import (
     SOURCE_URLS,
-    _number,
     build_campaign,
     drag_load,
     input_digest,
@@ -30,6 +29,7 @@ from digitalmodel.reporting import (
     render_html,
 )
 from digitalmodel.common.limits import display_round, within_limit
+from digitalmodel.common import validate
 
 NOT_EVALUATED_TEXT = "not evaluated"
 
@@ -72,31 +72,32 @@ def _check_manifest(spec: dict, manifest: dict) -> None:
     """Refuse a manifest that does not belong to the input or contradicts itself.
 
     The stored criterion, utilisation and status of each row are recomputed from
-    the input and the stored peak (HY-22); the report prints none of them on trust.
+    the input and the stored peak (HY-22). Applied magnitudes and supplied
+    responses are finite nonnegative reals. Passage dimensions and supplied
+    allowables are positive. Environmental switches are booleans.
     """
     if manifest["input_sha256"] != input_digest(spec):
         raise ValueError("manifest input digest does not match the report input")
 
-    def magnitude(name, value):
-        try:
-            number = _number(value)
-        except ValueError as exc:
-            raise ValueError(f"{name} must be finite and nonnegative") from exc
-        if number < 0:
-            raise ValueError(f"{name} must be nonnegative")
-
     for case in manifest.get("cases", ()):
+        for field in ("speed_m_s", "separation_m"):
+            validate.positive(field, case[field])
+        for field in ("wind", "current"):
+            if not isinstance(case[field], bool):
+                raise ValueError(f"{field} must be a boolean")
         peaks = case["peak_force_n"]
         for peak in (peaks["surge_n"], peaks["sway_n"], case["peak_yaw_nm"]):
-            magnitude("applied peak", peak)
+            validate.non_negative("applied peak", peak)
     for row in manifest["response"]:
         label = f"response row {row['case']} / {row['object']}"
         peak = row["peak_kn"]
         if peak is not None:
-            magnitude(f"{label}: peak_kn", peak)
+            peak = validate.non_negative(f"{label}: peak_kn", peak)
         criterion = spec["criteria"].get(row["object"])
         allowable = None if criterion is None else criterion["allowable_kn"]
         source = None if criterion is None else criterion["source"]
+        if row["allowable_kn"] is not None:
+            validate.positive(f"{label}: allowable_kn", row["allowable_kn"])
         if row["allowable_kn"] != allowable or row["criterion_source"] != source:
             raise ValueError(f"{label}: criterion does not match the report input")
         if peak is None or allowable is None:
@@ -108,7 +109,7 @@ def _check_manifest(spec: dict, manifest: dict) -> None:
             raise ValueError(f"{label}: stored status {row['status']}, recomputed {status}")
         stored = row["utilisation"]
         if stored is not None:
-            magnitude(f"{label}: utilisation", stored)
+            stored = validate.non_negative(f"{label}: utilisation", stored)
         if (stored is None) != (utilisation is None) or (
             stored is not None and not math.isclose(stored, utilisation, rel_tol=1e-9)
         ):
@@ -123,8 +124,13 @@ def build_report(spec: dict, manifest: dict) -> ReportSpec:
 
     Native preparation is separate from coupled response. Force peaks are
     sampled applied-load peaks, not line/fender loads and not continuous peaks.
+    A pass requires a validated berth specification and matching applied and
+    response records for every planned case, with finite nonnegative peaks.
     """
-    _check_manifest(spec, manifest)
+    try:
+        _check_manifest(spec, manifest)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     wind, current = drag_load(spec["wind"]), drag_load(spec["current"])
     total = [a + b for a, b in zip(wind, current)]
 
@@ -170,12 +176,20 @@ def build_report(spec: dict, manifest: dict) -> ReportSpec:
         for r in manifest["response"]
     ]
     version = manifest["solver_version"] or "not supplied"
+    campaign = build_campaign(spec)
     expected = {
         (case["name"], item["name"])
-        for case in build_campaign(spec)
+        for case in campaign
         for item in spec["lines"] + spec["fenders"]
     }
     response_status, governing_response = _response_summary(manifest["response"], expected)
+    # A known failure still governs incomplete evidence. A pass needs both
+    # the applied cases and the independent case/object response inventory.
+    fields = ("name", "speed_m_s", "separation_m", "wind", "current")
+    planned = {tuple(c[k] for k in fields) for c in campaign}
+    applied = {tuple(c[k] for k in fields) for c in manifest["cases"]}
+    if response_status == "PASS" and (len(rows) != len(campaign) or applied != planned):
+        response_status = "NOT_EVALUATED"
     revision_rows = [
         [
             "00", "2026-10-20",

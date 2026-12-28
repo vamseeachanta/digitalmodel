@@ -67,7 +67,6 @@ class CoefficientDatabase:
         Store hydrodynamic coefficient matrix
 
         Args:
-            vessel_name: Vessel identifier
             vessel_name: Non-empty text
             frequency: Frequency in rad/s, a finite real scalar >= 0 (not bool)
             matrix: 6×6 finite real matrix (no bool, complex, masked or text)
@@ -83,19 +82,9 @@ class CoefficientDatabase:
         """
         if not isinstance(vessel_name, str) or not vessel_name.strip():
             raise TypeError(f"vessel_name must be non-empty text, got {vessel_name!r}")
-        frequency = validate.non_negative("frequency", frequency)
-        matrix = validate.finite_values("matrix", matrix)
-        if matrix_type not in ['added_mass', 'damping']:
-            raise ValueError(
-                f"matrix_type must be 'added_mass' or 'damping', got '{matrix_type}'"
-            )
-
-        # Create HydrodynamicMatrix for validation
-        hydro_matrix = HydrodynamicMatrix(
-            frequency=frequency,
-            matrix=matrix,
-            matrix_type=matrix_type
-        )
+        hydro_matrix = HydrodynamicMatrix(frequency, matrix, matrix_type)
+        frequency = hydro_matrix.frequency
+        matrix = hydro_matrix.matrix
 
         stored = self.data.get(vessel_name, {}).get('frequencies', [])
         match = _match_frequency(stored, frequency)
@@ -151,10 +140,10 @@ class CoefficientDatabase:
         Retrieve hydrodynamic coefficient matrix
 
         Args:
-            vessel_name: Vessel identifier
-            frequency: Frequency in rad/s
+            vessel_name: Nonempty vessel name
+            frequency: Finite nonnegative real frequency in rad/s
             matrix_type: "added_mass" or "damping"
-            interpolate: If True, interpolate between frequencies
+            interpolate: Boolean enabling interpolation between frequencies
 
         Returns:
             6×6 coefficient matrix
@@ -164,6 +153,15 @@ class CoefficientDatabase:
             ValueError: If no data for interpolation, or the frequency is
                 negative, not finite or outside the stored range (HY-15)
         """
+        if not isinstance(vessel_name, str) or not vessel_name.strip():
+            raise TypeError("vessel_name must be non-empty text")
+        if not isinstance(matrix_type, str) or matrix_type not in ("added_mass", "damping"):
+            raise ValueError("matrix_type must be added_mass or damping")
+        if not isinstance(interpolate, bool):
+            raise TypeError("interpolate must be boolean")
+        frequency = validate.finite("frequency", frequency)
+        if frequency < 0:
+            raise ValueError(f"frequency must be finite and not negative, got {frequency}")
         if vessel_name not in self.data:
             raise KeyError(f"Vessel '{vessel_name}' not in database")
 
@@ -173,11 +171,8 @@ class CoefficientDatabase:
         if not available_freqs:
             raise ValueError(f"No frequency data for vessel '{vessel_name}'")
 
-        if not np.isfinite(frequency) or frequency < 0:
-            raise ValueError(f"frequency must be finite and not negative, got {frequency}")
-
         # Exact match
-        freq_key = f"{frequency:.6f}"
+        freq_key = _freq_key(frequency)
         if freq_key in vessel_data[matrix_type]:
             return np.array(vessel_data[matrix_type][freq_key])
 
@@ -190,8 +185,9 @@ class CoefficientDatabase:
         )
 
     def _matrix_frequencies(self, vessel_name: str, matrix_type: str) -> List[float]:
+        """Return the stored grid for one known vessel and coefficient kind."""
         data = self.data[vessel_name]
-        return sorted(f for f in data['frequencies'] if f"{f:.6f}" in data[matrix_type])
+        return sorted(f for f in data['frequencies'] if _freq_key(f) in data[matrix_type])
 
     def _interpolate_matrix(
         self,
@@ -331,7 +327,7 @@ class CoefficientDatabase:
             }
 
         target = Path(filepath)
-        stream = NamedTemporaryFile(dir=target.parent, mode="w", delete=False)
+        stream = NamedTemporaryFile(dir=target.parent, mode="w", encoding="utf-8", delete=False)
         temporary = Path(stream.name)
         try:
             with stream:
@@ -342,7 +338,10 @@ class CoefficientDatabase:
 
     def load_from_file(self, filepath: str) -> None:
         """
-        Load database from JSON file
+        Load a UTF-8 database of named vessels with finite real 6×6 matrices.
+
+        Each kind may cover a subset of the finite nonnegative frequency list.
+        Its keys must be the six-decimal strings emitted by the writer.
 
         Args:
             filepath: Input JSON file path
@@ -352,23 +351,36 @@ class CoefficientDatabase:
                 (#9112) or a frequency is negative or not finite; the
                 database is then left unchanged
         """
-        with open(filepath, 'r') as f:
+        with Path(filepath).open(encoding="utf-8") as f:
             input_data = json.load(f)
 
+        if not isinstance(input_data, dict):
+            raise ValueError("database must map vessel names to records")
         data = {}
 
         for vessel_name, vessel_data in input_data.items():
+            if not vessel_name.strip() or not isinstance(vessel_data, dict):
+                raise ValueError("expected a nonempty vessel name and a record")
+            if not isinstance(vessel_data.get("frequencies_rad_s"), list):
+                raise ValueError("frequencies_rad_s must be a list")
             frequencies: List[float] = []
             for value in vessel_data['frequencies_rad_s']:
                 value = validate.non_negative("frequency", value)
                 if _match_frequency(frequencies, value) is not None:
                     raise ValueError(f"frequency {value!r} rad/s is listed twice")
                 frequencies.append(value)
+            by_key = {_freq_key(f): f for f in frequencies}
             for kind in ("added_mass", "damping"):
+                if not isinstance(vessel_data.get(kind), dict):
+                    raise ValueError(f"{kind} must map frequency keys to matrices")
                 for key, values in vessel_data[kind].items():
-                    HydrodynamicMatrix(float(key), validate.finite_values(kind, values), kind)
+                    if key not in by_key:
+                        raise ValueError(f"{kind} key {key!r} must match a listed six-decimal frequency")
+                    HydrodynamicMatrix(by_key[key], values, kind)
+            if by_key.keys() != vessel_data["added_mass"].keys() | vessel_data["damping"].keys():
+                raise ValueError("each listed frequency needs at least one matrix key")
             data[vessel_name] = {
-                'frequencies': frequencies,
+                'frequencies': sorted(frequencies),
                 'added_mass': vessel_data['added_mass'],
                 'damping': vessel_data['damping'],
             }

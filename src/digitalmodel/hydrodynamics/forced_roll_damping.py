@@ -29,10 +29,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from numbers import Real
 from typing import Sequence
 
 import numpy as np
+
+from digitalmodel.common import validate
 
 __all__ = [
     "DecayFit",
@@ -71,18 +72,19 @@ class ForcedRollCoefficients:
 
 
 def _arrays(t: Sequence[float], *series: Sequence[float]) -> tuple[np.ndarray, ...]:
-    t = np.asarray(t, dtype=float)
+    """Require matching finite real vectors and at least 16 increasing times."""
+    try:
+        t = validate.finite_values("time", t)
+        values = [validate.finite_values("series", s) for s in series]
+    except ValueError as exc:
+        raise ForcedRollDataError(str(exc)) from exc
     if t.ndim != 1 or len(t) < 16:
         raise ForcedRollDataError("time history needs at least 16 samples")
-    if not np.all(np.isfinite(t)) or np.any(np.diff(t) <= 0.0):
+    if np.any(np.diff(t) <= 0.0):
         raise ForcedRollDataError("time must be finite and strictly increasing")
-    out = [t]
-    for s in series:
-        a = np.asarray(s, dtype=float)
-        if a.shape != t.shape or not np.all(np.isfinite(a)):
-            raise ForcedRollDataError("each series must be finite and match the time vector")
-        out.append(a)
-    return tuple(out)
+    if any(a.shape != t.shape for a in values):
+        raise ForcedRollDataError("each series must be finite and match the time vector")
+    return (t, *values)
 
 
 def forced_roll_coefficients(
@@ -98,19 +100,16 @@ def forced_roll_coefficients(
     largest whole number of remaining periods is used. The roll and moment are
     projected on ``sin`` and ``cos`` of ``omega t`` over that window (first
     harmonic), which is the equal-energy linearisation for a harmonic roll.
+    Time (s), roll (rad) and moment must be equal-length finite real vectors
+    with at least 16 strictly increasing times. Omega is positive and
+    skip_cycles nonnegative, both finite real scalars.
     """
     t, roll, moment = _arrays(t, roll, moment)
-    if not (math.isfinite(omega) and omega > 0.0):
-        raise ForcedRollDataError("omega must be finite and positive")
-    # HY-09: a negative skip starts the window before the record, where
-    # np.interp would pad with the first sample and distort the projection.
-    if isinstance(skip_cycles, bool) or not (
-        isinstance(skip_cycles, Real) and math.isfinite(skip_cycles)
-        and skip_cycles >= 0.0
-    ):
-        raise ForcedRollDataError(
-            f"skip_cycles must be finite and non-negative, got {skip_cycles!r}"
-        )
+    try:
+        omega = validate.positive("omega", omega)
+        skip_cycles = validate.non_negative("skip_cycles", skip_cycles)
+    except (TypeError, ValueError) as exc:
+        raise ForcedRollDataError(str(exc)) from exc
     period = 2.0 * math.pi / omega
     start = t[0] + skip_cycles * period
     if start < t[0]:
@@ -122,13 +121,19 @@ def forced_roll_coefficients(
     end = min(end, t[-1])
     # Fit the mean with the harmonic. Gaps make the constant, sine and
     # cosine columns non-orthogonal even over a whole number of periods.
-    window = (t >= start) & (t < end)
-    phase = omega * t[window]
+    window = (t >= start) & (t <= end)
+    times = t[window]
+    phase = omega * times
     if len(phase) < 15:
         raise ForcedRollDataError("too few samples in the analysis window")
     basis = np.column_stack((np.ones_like(phase), np.sin(phase), np.cos(phase)))
     signals = np.column_stack((roll[window], moment[window]))
-    coef, _, rank, _ = np.linalg.lstsq(basis, signals, rcond=None)
+    # Each sample represents the time between adjacent midpoints, clipped
+    # to the whole-cycle window. With sampled endpoints these are trapezoid
+    # weights. Scale both sides by sqrt(dt) to weight squared residuals by dt.
+    midpoints = times[:-1] + np.diff(times) / 2
+    scale = np.sqrt(np.diff(np.r_[start, midpoints, end]))[:, None]
+    coef, _, rank, _ = np.linalg.lstsq(basis * scale, signals * scale, rcond=None)
     if rank < 3:
         raise ForcedRollDataError("insufficient phase coverage")
     phi, mom = coef[1] + 1j * coef[2]

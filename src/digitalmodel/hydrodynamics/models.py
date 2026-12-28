@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Tuple
 from enum import Enum
 
+from digitalmodel.common import validate
+
 
 def _check_number(label: str, value: float, *, positive: bool = False) -> None:
     """Refuse NaN, infinite and out-of-domain values (HY-14).
@@ -60,13 +62,13 @@ class HydrodynamicMatrix:
     matrix_type: str  # "added_mass" or "damping"
 
     def __post_init__(self):
-        """Validate matrix dimensions and properties"""
+        """Require nonnegative finite rad/s and finite real 6×6 mass or damping."""
+        self.frequency = validate.non_negative("Frequency", self.frequency)
+        self.matrix = validate.finite_values("Matrix entries", self.matrix)
         if self.matrix.shape != (6, 6):
             raise ValueError(f"Matrix must be 6×6, got {self.matrix.shape}")
-
-        _check_number("Frequency", self.frequency)
-        if not np.all(np.isfinite(self.matrix)):
-            raise ValueError("Matrix entries must be finite")
+        if not isinstance(self.matrix_type, str) or self.matrix_type not in ("added_mass", "damping"):
+            raise ValueError("matrix_type must be added_mass or damping")
 
     @property
     def is_symmetric(self) -> bool:
@@ -75,11 +77,13 @@ class HydrodynamicMatrix:
 
     @property
     def is_positive_definite(self) -> bool:
-        """Check if matrix is positive definite"""
+        """Test the quadratic form of a numerically symmetric real matrix."""
         if not self.is_symmetric:
             return False
         try:
-            np.linalg.cholesky(self.matrix)
+            # Cholesky reads one triangle. Only the symmetric part contributes
+            # to x.T @ A @ x, even for coupling errors within the tolerance.
+            np.linalg.cholesky(0.5 * self.matrix + 0.5 * self.matrix.T)
             return True
         except np.linalg.LinAlgError:
             return False

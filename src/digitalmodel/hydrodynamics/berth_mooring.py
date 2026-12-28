@@ -90,7 +90,7 @@ class _SpecLoader(yaml.SafeLoader):
 
 def load_spec(path: Path) -> dict:
     """Load the generic preparation input and validate before any calculation."""
-    spec = yaml.load(Path(path).read_text(), Loader=_SpecLoader)
+    spec = yaml.load(Path(path).read_text(encoding="utf-8"), Loader=_SpecLoader)
     validate_spec(spec)
     return spec
 

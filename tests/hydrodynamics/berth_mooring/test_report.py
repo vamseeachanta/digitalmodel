@@ -371,3 +371,37 @@ def test_example_source_collision(tmp_path):
         write_example(path, tmp_path)
     assert path.read_text() == original
     assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("change", ["empty", "missing", "duplicate", "extra", "switch", "speed"])
+def test_complete_responses_need_the_actual_campaign(report_data, change):
+    spec, manifest = report_data
+    _complete_manifest(spec, manifest)
+    cases = manifest["cases"]
+    assert "Line/fender response: **PASS**" in _summary(build_report(spec, manifest))
+    if change == "empty":
+        cases.clear()
+    elif change == "missing":
+        cases.pop()
+    elif change == "duplicate":
+        cases[-1] = cases[0]
+    elif change == "extra":
+        cases.append(cases[0])
+    elif change == "switch":
+        cases[-1]["wind"] = False
+    else:
+        cases[-1]["speed_m_s"] *= 2
+    assert "Line/fender response: **NOT_EVALUATED**" in _summary(build_report(spec, manifest))
+
+
+def test_manifest_refuses_disguised_case_numbers(report_data):
+    spec, manifest = report_data
+    _complete_manifest(spec, manifest)
+    case = manifest["cases"][0]
+    for field in ("speed_m_s", "separation_m"):
+        original = case[field]
+        for bad in (True, float("nan"), "1", None):
+            case[field] = bad
+            with pytest.raises(ValueError, match=field):
+                build_report(spec, manifest)
+        case[field] = original
