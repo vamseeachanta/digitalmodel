@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the well/drilling module report (#7856).
 
-Expected values are the hand calculations H1 to H7 of the report, section 5,
+Expected values are the hand calculations H1 to H10 of the report, section 5,
 never builder output.
 """
 import copy
@@ -59,6 +59,48 @@ def assert_hand_values(data):
     assert_seat_values(data)
     assert_hydraulics_values(data)
     assert_rig_values(data)
+    assert_swab_surge_values(data)
+
+
+def assert_swab_surge_values(case):
+    # H10: swab and surge for the H8 string tripped at 90 ft/min, Kc 0.45.
+    # Velocity from the geometry alone; the gradient from the SI slot-flow
+    # form of H8 with exact unit factors (NIST SP 811 (2008), App. B.8).
+    vp, kc, pv, yp, d_pi, gap = 90.0, 0.45, 20.0, 15.0, 4.0, DH - DP
+    closed = DP**2 / (DH**2 - DP**2)
+    opened = (DP**2 - d_pi**2) / (DH**2 - DP**2 + d_pi**2)
+    assert case["ss_displacement_factor"] == pytest.approx(25 / 47.25, **EXACT)
+    assert case["ss_open_displacement_factor"] == pytest.approx(9 / 63.25, **EXACT)
+    v_e = vp * (kc + closed)
+    assert case["ss_effective_velocity_ft_min"] == pytest.approx(v_e, **EXACT)
+    assert case["ss_open_effective_velocity_ft_min"] == pytest.approx(vp * (kc + opened), **EXACT)
+    ft, inch, psi, lbf = 0.3048, 0.0254, 6894.757293168, 4.4482216152605
+
+    def si_loss(velocity):
+        viscous = 48 * pv * 1e-3 * (velocity * ft / 60) / (gap * inch) ** 2
+        plastic = 6 * yp * lbf / (100 * ft**2) / (gap * inch)
+        return (viscous + plastic) * ft / psi * TD
+
+    assert case["ss_pressure_psi"] == pytest.approx(si_loss(v_e), rel=1e-5)
+    assert case["ss_open_pressure_psi"] == pytest.approx(si_loss(vp * (kc + opened)), rel=1e-5)
+    assert round(case["ss_pressure_psi"], 3) == 476.648
+    assert round(case["ss_open_pressure_psi"], 3) == 457.654
+    demw = case["ss_pressure_psi"] / (G * TD)
+    assert case["ss_surge_emw_ppg"] == pytest.approx(MW + demw, **EXACT)
+    assert case["ss_swab_emw_ppg"] == pytest.approx(MW - demw, **EXACT)
+    assert case["ss_swab_emw_ppg"] > MW - DMW  # swab stays above the pore weight at 90 ft/min
+    # Safe speeds: the pressure is linear in trip speed, so the limit is the
+    # speed where the SI loss uses up the margin (pore MW - dMW_ob, FG).
+    slope = si_loss(1.0) - si_loss(0.0)  # psi per ft/min of effective velocity
+    swab = (G * DMW * TD - si_loss(0.0)) / (slope * (kc + closed))
+    surge = (G * (FG - MW) * TD - si_loss(0.0)) / (slope * (kc + closed))
+    assert case["ss_swab_limit_ft_min"] == pytest.approx(swab, rel=1e-4)
+    assert case["ss_surge_limit_ft_min"] == pytest.approx(surge, rel=1e-5)
+    assert round(case["ss_swab_limit_ft_min"], 3) == 171.157
+    assert round(case["ss_surge_limit_ft_min"], 3) == 3091.525
+    assert case["ss_governing_limit_ft_min"] == case["ss_swab_limit_ft_min"]
+    # F7 (fixed, revision G): a boolean trip speed is refused.
+    assert case["f7_transient_bool_refusal"].startswith("TypeError: initial_trip_speed_ft_min")
 
 
 def assert_rig_values(case):
@@ -159,7 +201,7 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics", "rig"])
+@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics", "rig", "swab"])
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error):
     module = builder()
     original = module.calculate
@@ -171,6 +213,9 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error)
         elif error == "hydraulics":
             # The former 239400 constant (#5434) gives a 16 % lower loss.
             data["hyd_annular_loss_psi"] *= 0.84
+        elif error == "swab":
+            # Clinging constant dropped: displacement only.
+            data["ss_effective_velocity_ft_min"] = 90.0 * 25 / 47.25
         elif error == "rig":
             # A duplex-style double count of the swept volume.
             data["rig_volume_per_stroke_bbl"] *= 2
@@ -208,6 +253,8 @@ def test_rendered_hand_steps_match_independent_values():
         "= 207.492 ft/min", "= 541.775 psi", "= 14.521 ppg",
         "= 0.116972 bbl", "= 491.282 gal/min", "= 917.998 bbl", "= 7 848 strokes",
         "= 78.480 min",
+        "= 88.119 ft/min", "= 476.648 psi", "= 13.542 ppg", "is 457.654 psi",
+        "= 171.157 ft/min", "gives 3 091.525 ft/min",
     ):
         assert text in section, text
 
