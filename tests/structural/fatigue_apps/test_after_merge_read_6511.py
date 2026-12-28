@@ -132,6 +132,31 @@ def test_specific_decimal_location_beats_shorter_match(tmp_path, monkeypatch, si
     assert _stress(out / "FC001_Strut1_3.0_cycles_stress.csv") == pytest.approx(200.0)
 
 
+@pytest.mark.parametrize("single", [True, False], ids=["single", "batch"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_token_count_beats_character_length(tmp_path, monkeypatch, single, reverse):
+    name = "FC001_Strut1_3.0_top_cycles.csv"
+    rows = [{"location": "Strut1", "scf": 1.1}, {"location": "3.0_top", "scf": 2.0}]
+    lookup, scf, cycles, out = _cli_inputs(tmp_path, rows[::-1] if reverse else rows, [name])
+    lookup.write_text("tension_kn,stress_mpa\n0,0\n250,100\n", encoding="utf-8")
+    _run_cli(monkeypatch, lookup, scf, cycles, out, single=name if single else None)
+    # The two tokens in 3_top win even though Strut1 has more characters.
+    assert _stress(out / "FC001_Strut1_3.0_top_cycles_stress.csv") == pytest.approx(200.0)
+
+
+@pytest.mark.parametrize("single", [True, False], ids=["single", "batch"])
+def test_decimal_sea_state_in_rainflow_filename(tmp_path, monkeypatch, single):
+    lookup, scf, cycles, out = _cli_inputs(tmp_path, {"location": ["Strut1"], "scf": [1.1]}, [])
+    lookup.write_text("tension_kn,stress_mpa\n0,0\n250,100\n", encoding="utf-8")
+    loads = tmp_path / "loads"
+    loads.mkdir()
+    (loads / "FC001_Strut1_Hs_2.5.csv").write_text("load\n0\n250\n0\n", encoding="utf-8")
+    RainflowCounter(output_dir=cycles).process_batch(loads, "*.csv")
+    name = "FC001_Strut1_Hs_2.5_cycles.csv"
+    _run_cli(monkeypatch, lookup, scf, cycles, out, single=name if single else None)
+    assert _stress(out / "FC001_Strut1_Hs_2.5_cycles_stress.csv") == pytest.approx(110.0)
+
+
 @pytest.mark.parametrize("reverse", [False, True])
 @pytest.mark.parametrize("prefix", ["", "Strut1_"])
 def test_conflicting_patterns_refused_before_batch_output(tmp_path, reverse, prefix):

@@ -111,15 +111,25 @@ def _scf_key(location) -> str:
 
 
 def match_location(file_name: Union[str, Path], locations: Dict) -> object:
-    """Return the longest whole-token match in a nonblank file name or path.
+    """Match a nonblank file name or path against a dictionary of SCF locations.
 
+    Prefer more consecutive whole tokens, then more normalized characters.
+    Integer aliases in the stem match IDs. Other tokens can be arbitrary
+    filename metadata, including decimal sea-state values.
     Patterns and targets must be nonblank SCF labels or finite integer IDs.
     Aliases of one pattern must name the same SCF location, even when that
     pattern does not match this file. Reject a missing match.
     """
     if not isinstance(file_name, (str, Path)) or not isinstance(locations, dict):
         raise TypeError("expected a file name or path and an SCF location dictionary")
-    stem = f"_{_scf_key(Path(file_name).stem)}_"
+    name = Path(file_name).stem
+    if not name.strip() or "\x00" in name:
+        raise ValueError("expected a nonblank file stem without null characters")
+    parts = (part.strip() for part in name.split("_"))
+    normalized = "_".join(
+        _location_token(part) if _INTEGER_TEXT.fullmatch(part) else part for part in parts
+    )
+    stem = f"_{normalized}_"
     seen = {}
     best = None
     for pattern, location in locations.items():
@@ -129,8 +139,9 @@ def match_location(file_name: Union[str, Path], locations: Dict) -> object:
             raise ValueError("SCF patterns and locations must not be blank")
         if seen.setdefault(token, target) != target:
             raise ValueError(f"conflicting SCF locations for pattern {token!r}")
-        if f"_{token}_" in stem and (best is None or len(token) > len(best[0])):
-            best = (token, location)
+        rank = (token.count("_") + 1, len(token))
+        if f"_{token}_" in stem and (best is None or rank > best[0]):
+            best = (rank, location)
     if best is None:
         raise ValueError(f"{file_name} matches no SCF location")
     return best[1]
