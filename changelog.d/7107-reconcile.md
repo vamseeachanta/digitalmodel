@@ -1,0 +1,1 @@
+- Motion forecast: `reconcile.overlap_residuals` and `overlap_error` refuse a `min_overlap_samples` that is not an integer >= 1 with ValueError (True, 0, negative, fractional and NaN were accepted; None and text raised TypeError); module report revision J works `seam_offset` and `overlap_error` by hand (#7107 F22).

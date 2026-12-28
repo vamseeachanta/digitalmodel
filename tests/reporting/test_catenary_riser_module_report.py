@@ -76,6 +76,42 @@ def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
+def test_report_warns_against_short_riser_pass():
+    arc = catenary(500_000, 1000, weights()[-1])["arc_length"]
+    assert arc - 1100 == pytest.approx(101.275, abs=0.0005)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "converged=False" in page and "all_pass=True" in page
+    assert f"{arc:.3f} m exceeds 1100 m" in page
+
+
+def test_report_warns_about_integer_tension():
+    top_kn = (500_000 + 1000 * weights()[-1]) / 1000
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "int32" in page and "29.865 kN" in page
+    assert f"500.000 kN at touchdown and {top_kn:.3f} kN at the top" in page
+
+
+def test_report_identifies_lazy_wave_touchdown_constraint():
+    from digitalmodel.marine_ops.marine_analysis.catenary.lazy_wave import (
+        LazyWaveConfiguration, LazyWaveSolver,
+    )
+
+    config = LazyWaveConfiguration(
+        hangoff_angle=20, hangoff_below_msl=0, vertical_distance=1000,
+        hog_bend_above_seabed=300, sag_bend_elevation=100,
+        weight_without_buoyancy=1000, weight_with_buoyancy=-1000,
+    )
+    end = LazyWaveSolver().solve(config).buoyancy_to_touchdown
+    # The segment starts at the catenary vertex, where dz/dx = sinh(0).
+    a = end.bend_radius
+    close(end.vertical_distance, 150)
+    close(a * (math.cosh(end.horizontal_distance / a) - 1), 150)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "LazyWaveAnalyzer.analyze()</code> is quarantined" in page
+    assert "LazyWaveSolver</code> also has a 0° touchdown angle" in page
+    assert "where a non-zero angle exists" not in page
+
+
 def test_api_replay_matches_hand_calculation():
     assert_oracle(builder().calculate())
 

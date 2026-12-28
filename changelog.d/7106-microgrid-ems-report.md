@@ -1,0 +1,1 @@
+- Power module report revision Q: microgrid_ems merit-order dispatch by hand (H22); MicrogridEMS refuses a NaN, infinite, negative, boolean or non-numeric load (F21; a NaN load had dispatched NaN to every asset); F22 open, the BESS asset rating is not used in dispatch (part of #7106). No published value changes. results.json gains the `ems` block.
