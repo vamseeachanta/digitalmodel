@@ -130,17 +130,27 @@ def test_report_has_ten_sections_revision_table_and_index_pointer():
 
 
 def assert_plug_oracle(data):
-    # Revision B, synthetic rules (not a standard value): the required interval is
-    # base = reference + min_below, top = min(reference - min_above, base - min_length).
+    # Revisions B and G, synthetic rules (not a standard value): the rule is feasible
+    # only when reference >= min_above; base0 = reference + min_below,
+    # top = max(0, min(reference - min_above, base0 - min_length)),
+    # base = max(base0, top + min_length).
     pp = data["plug_placement"]
     rules = pp["inputs"]["rules"]
+
+    def interval(ref, r):
+        assert ref >= r["min_above_reference_md_m"]
+        base0 = ref + r["min_below_reference_md_m"]
+        top = max(0.0, min(ref - r["min_above_reference_md_m"], base0 - r["min_plug_length_md_m"]))
+        return [top, max(base0, top + r["min_plug_length_md_m"])]
+
     for zone in pp["inputs"]["zones"]:
-        r = rules[zone["kind"]]
-        base = zone["reference_md_m"] + r["min_below_reference_md_m"]
-        top = min(zone["reference_md_m"] - r["min_above_reference_md_m"],
-                  base - r["min_plug_length_md_m"])
-        assert pp["required"][zone["zone_id"]] == [top, base]
+        assert pp["required"][zone["zone_id"]] == interval(zone["reference_md_m"], rules[zone["kind"]])
     assert pp["required"] == {"res-1": [2970.0, 3000.0], "lt-1": [1985.0, 2015.0]}
+    # Revision G: a shallow but feasible reservoir reference, 20 m >= 15 m, is clamped
+    # at MD 0 and the base extends to 0 + 30 = 30 m.
+    assert pp["shallow_feasible"] == interval(pp["inputs"]["shallow_feasible_reference_md_m"],
+                                              rules["reservoir"])
+    assert pp["shallow_feasible"] == [0.0, 30.0]
     for check in pp["checks"]:
         zone = next(z for z in pp["inputs"]["zones"] if z["zone_id"] == check["zone_id"])
         r, ref = rules[zone["kind"]], zone["reference_md_m"]
@@ -186,6 +196,18 @@ def test_report_plug_refusals_match_api():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "A Boolean depth or length raises TypeError" in page
     assert "A Boolean barrier count, an out-of-range depth or length" in page
+
+
+def test_report_states_feasibility_clamp_and_base_extension():
+    # Revision G: the page must describe the final rule, not the bare revision B equation.
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    text = page.split("<b>Plug placement (revision B).</b>")[1].split("</p>")[0]
+    assert "reference ≥ min_above" in text
+    assert "max(0, min(reference − min_above, reference + min_below − min_length))" in text
+    assert "base = max(reference + min_below, top + min_length)" in text
+    assert "at a reference of 20.0 m" in text and "0.0 to 30.0 m" in text
+    assert "min(−5.0, −20.0)" not in text
+    assert "10.0 m is shallower than the 15.0 m above-minimum" in text
 
 
 def test_report_cement_bond_scope():
