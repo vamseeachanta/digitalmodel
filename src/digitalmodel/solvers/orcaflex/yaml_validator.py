@@ -10,7 +10,6 @@ docs/domains/orcaflex/CRITICAL_YAML_FORMAT_FINDINGS.md
 from __future__ import annotations
 
 import re
-from copy import deepcopy
 from dataclasses import dataclass, field
 from enum import Enum
 from numbers import Integral
@@ -330,7 +329,7 @@ def _line_type_issues(lines: yaml.SequenceNode, defined: set[str], defined_anywh
 
     Assume one initial section per new line. Counts are positive integers,
     indices are one-based and names are nonblank text or finite real numbers.
-    A section table sets the row count even when it omits LineType, as in
+    A nonempty section table sets the row count even when it omits LineType, as in
     https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles.htm.
     Keep sparse cells so a large declared count never allocates empty rows.
     """
@@ -362,7 +361,11 @@ def _line_type_issues(lines: yaml.SequenceNode, defined: set[str], defined_anywh
                 table = value if isinstance(value, list) else [value]
                 if len(columns) > 1 and table and not any(isinstance(row, list) for row in table):
                     table = [table]
-                rows = len(table)
+                count = _row_count(len(table))
+                if count is None:
+                    yield Severity.ERROR, f"Lines[{idx}] section table must have a positive row count"
+                    continue
+                rows = count
                 if "LineType" not in columns:
                     active = {i: name for i, name in active.items() if i <= rows}
                     continue
@@ -389,24 +392,17 @@ def _line_type_issues(lines: yaml.SequenceNode, defined: set[str], defined_anywh
         referenced.update(defined.intersection(active.values()))
 
 
-def _line_type_names(line_types: Any) -> set[str]:
-    """Nonblank text and finite numeric names in a LineTypes list."""
-    if not isinstance(line_types, list):
-        return set()
-    return {name for lt in line_types if isinstance(lt, dict)
-            and (name := _scalar_name(lt.get("Name"))) is not None}
-
-
-def _source_order_issues(raw_text: str, fragment: bool):
+def _source_order_issues(root: yaml.Node, fragment: bool):
     """(severity, property, message) from every source occurrence of a section.
 
-    Accept preflighted YAML text and a boolean fragment flag. Read each
-    General, Lines and LineTypes assignment in order. A Lines sequence
+    Accept a preflighted YAML graph and a boolean fragment flag. Check
+    each effective object name (nonblank text or a finite real number)
+    and Turbines sequence (mapping records only) before reference lookup.
+    Read General, Lines and LineTypes in order. A Lines sequence
     replaces all prior lines, including their references to local types.
     A model starts with the implicit method. A base file, include or bare
     fragment leaves the inherited method and row count unknown.
     """
-    root = yaml.compose(raw_text, Loader=yaml.SafeLoader)
     if not isinstance(root, yaml.MappingNode):
         return []
     general = {"method": None if fragment else "Implicit time domain", "rows": None}
@@ -414,11 +410,32 @@ def _source_order_issues(raw_text: str, fragment: bool):
         return [(Severity.ERROR, "StageDuration", message)
                 for message in _stage_duration_issues(_source_pairs(root), general)]
     sections = _source_pairs(root)
-    defined_anywhere: set[str] = set()
-    for name, node in sections:
-        if name == "LineTypes":
-            defined_anywhere |= _line_type_names(_construct(node))
-    issues, defined, referenced = [], set(), set()
+    issues = []
+    named = {"LineTypes", "Lines", "VesselTypes", "Vessels", "6DBuoys", "3DBuoys"}
+    type_names: dict[yaml.Node, set[str]] = {}
+    for section, node in sections:
+        if section == "Turbines":
+            if node.tag != "tag:yaml.org,2002:seq" or any(
+                item.tag != "tag:yaml.org,2002:map" for item in node.value
+            ):
+                issues.append((Severity.ERROR, section, "Turbines must be a list of records"))
+        if section not in named or not isinstance(node, yaml.SequenceNode):
+            continue
+        names = set()
+        for idx, record in enumerate(node.value):
+            name = None
+            for key, value in source_pairs(record):
+                if key.value == "Name":
+                    name = _scalar_name(_construct(value))
+                    if name is None:
+                        issues.append((Severity.ERROR, "Name", f"{section}[{idx}] needs a scalar Name"))
+            if name is not None:
+                names.add(name)
+        if section == "LineTypes":
+            type_names[node] = names
+
+    defined_anywhere = set().union(*type_names.values())
+    defined, referenced = set(), set()
     for name, node in sections:
         if name in _DIRECTIVES:
             general.update(method=None, rows=None)
@@ -434,7 +451,7 @@ def _source_order_issues(raw_text: str, fragment: bool):
             for used in sorted(referenced):
                 issues.append((Severity.ERROR, "LineType",
                                f"Cannot replace LineTypes while Lines still reference {used!r}"))
-            defined = _line_type_names(_construct(node))
+            defined = type_names[node]
         elif name == "Lines" and isinstance(node, yaml.SequenceNode):
             referenced.clear()
             issues.extend((severity, "LineType", message) for severity, message
@@ -521,23 +538,25 @@ class OrcaFlexYAMLValidator:
                 file=filename, prop="PyModels",
             )
 
-        self._check_include_paths(raw_text, result, path)
-        if isinstance(data, dict) and "Turbines" in data and not (
-            isinstance(data["Turbines"], list)
-            and all(isinstance(t, dict) for t in data["Turbines"])
+        root = yaml.compose(raw_text, Loader=yaml.SafeLoader)
+        self._check_include_paths(root, result, path)
+        fmt = self._detect_format(data)
+        result.format_detected = fmt
+        if fmt in ("flat", "fragment"):
+            for severity, prop, message in _source_order_issues(root, fmt == "fragment"):
+                result.add(severity, message, file=filename, prop=prop)
+
+        if self.target_orcaflex_version is not None and not any(
+            issue.property == "Turbines" for issue in result.errors
         ):
-            result.add(Severity.ERROR, "Turbines must be a list of records",
-                       file=filename, prop="Turbines")
-        elif self.target_orcaflex_version is not None:
             issue = turbine_version_issue(raw_text, self.target_orcaflex_version, data)
             if issue is not None:
                 result.add(Severity(issue[0]), issue[1], file=filename, prop="Turbines")
 
-        fmt = self._detect_format(data)
-        result.format_detected = fmt
-
         if fmt == "flat":
-            self._validate_flat_format(data, result, filename)
+            # Invalid names cannot safely enter reference sets.
+            if not any(issue.property == "Name" for issue in result.errors):
+                self._validate_flat_format(data, result, filename)
         elif fmt == "include-based":
             self._validate_include_format(data, result, filename)
         elif fmt == "hybrid":
@@ -553,10 +572,6 @@ class OrcaFlexYAMLValidator:
             self._validate_fragment(data, result, filename)
         else:
             result.add(Severity.ERROR, f"Unrecognized YAML structure (type: {type(data).__name__})", file=filename)
-
-        if fmt in ("flat", "fragment"):
-            for severity, prop, message in _source_order_issues(raw_text, fmt == "fragment"):
-                result.add(severity, message, file=filename, prop=prop)
 
         _add_source_issues(result, source_issues, filename)
         return result
@@ -629,7 +644,7 @@ class OrcaFlexYAMLValidator:
     # ------------------------------------------------------------------
 
     def _validate_flat_format(self, data: dict, result: ValidationResult, filename: str) -> None:
-        """Validate flat YAML format (top-level dict with named sections)."""
+        """Validate a flat model dictionary after checking all source object names."""
         for key in data:
             if key in UNCONFIRMED_SECTIONS:
                 result.add(
@@ -650,17 +665,6 @@ class OrcaFlexYAMLValidator:
                 f"Valid sections include: General, Environment, VesselTypes, Lines, etc.",
                 file=filename, property=key,
             ))
-
-        # Keep native numeric names, but never insert a collection into a reference set.
-        for section in ("LineTypes", "Lines", "VesselTypes", "Vessels", "6DBuoys", "3DBuoys"):
-            items = data.get(section)
-            if isinstance(items, list):
-                for idx, item in enumerate(items):
-                    if (isinstance(item, dict) and "Name" in item
-                            and _scalar_name(item["Name"]) is None):
-                        result.add(Severity.ERROR, f"{section}[{idx}] needs a scalar Name",
-                                   file=filename, prop="Name")
-                        return
 
         if "Environment" in data and isinstance(data["Environment"], dict):
             self._validate_environment(data["Environment"], result, filename)
@@ -697,75 +701,37 @@ class OrcaFlexYAMLValidator:
     # Include-based format validation
     # ------------------------------------------------------------------
 
-    def _check_include_paths(self, raw_text: str, result: ValidationResult, path: Path) -> None:
-        """Check every source occurrence of a native or repository include directive.
+    def _check_include_paths(self, root: yaml.Node, result: ValidationResult, path: Path) -> None:
+        """Check effective includes in a preflighted YAML graph for the given file.
 
-        Works on the composed YAML node graph, before dictionary construction,
-        so a repeated ``includefile``/``IncludeFile`` in one mapping cannot hide
-        an earlier missing file (second-reader round 3, point 4). Domain of a
-        directive value: a nonblank string naming an existing file relative to
-        the validated file; numbers, booleans, null, collections and blank text
-        are refused. Each node is visited once, so aliases cannot loop.
+        Each path must be nonblank text naming an existing file, resolved
+        relative to the model. Report each assignment from the winning
+        merge source unless the containing mapping overrides it.
         """
-        directives = ("IncludeFile", "includefile")
-
-        def check(key, key_node, value_node):
-            line = key_node.start_mark.line + 1
-            if not (isinstance(value_node, yaml.ScalarNode)
-                    and value_node.tag == "tag:yaml.org,2002:str"
-                    and value_node.value.strip()):
-                result.add(Severity.ERROR, f"{key} needs a nonblank file path",
-                           file=path.name, prop=key, line=line)
-            elif not (path.parent / value_node.value).is_file():
-                result.add(Severity.ERROR, f"Include file not found: {value_node.value!r}",
-                           file=path.name, prop=key, line=line)
-
-        def merge_sources(value_node):
-            if isinstance(value_node, yaml.SequenceNode):
-                return [item for item in value_node.value if isinstance(item, yaml.MappingNode)]
-            return [value_node] if isinstance(value_node, yaml.MappingNode) else []
-
-        # A merge source supplies defaults (yaml.org/type/merge): its directive
-        # is checked at the mapping that inherits it, only when not overridden.
-        stack = [(yaml.compose(raw_text, Loader=yaml.SafeLoader), False)]
-        visited: set[tuple[int, bool]] = set()
+        stack = [root]
+        visited: set[int] = set()
         while stack:
-            node, is_merge_source = stack.pop()
-            if node is None or (id(node), is_merge_source) in visited:
+            node = stack.pop()
+            if id(node) in visited:
                 continue
-            visited.add((id(node), is_merge_source))
+            visited.add(id(node))
             if isinstance(node, yaml.SequenceNode):
-                stack.extend((item, False) for item in reversed(node.value))
+                stack.extend(reversed(node.value))
                 continue
-            if not isinstance(node, yaml.MappingNode):
-                continue
-            pending, explicit, merged = [], set(), False
-            for key_node, value_node in node.value:
-                key = key_node.value if isinstance(key_node, yaml.ScalarNode) else None
-                if key_node.tag == "tag:yaml.org,2002:merge":
-                    merged = True
-                    pending.extend((src, True) for src in merge_sources(value_node))
-                elif key in directives:
-                    explicit.add(key)
-                    if not is_merge_source:
-                        check(key, key_node, value_node)
-                else:
-                    pending.append((value_node, False))
-            missing = [key for key in directives if key not in explicit]
-            if merged and missing and not is_merge_source:
-                effective_root = deepcopy(node)
-                loader = yaml.SafeLoader("")
-                try:
-                    loader.flatten_mapping(effective_root)
-                except yaml.YAMLError:
-                    effective_root.value = []  # Construction reports the bad merge.
-                finally:
-                    loader.dispose()
-                effective = {k.value: (k, v) for k, v in effective_root.value
-                             if isinstance(k, yaml.ScalarNode)}
-                for key in missing:
-                    if key in effective:
-                        check(key, *effective[key])
+            pending = []
+            for key_node, value in source_pairs(node):
+                key = key_node.value
+                if key not in ("IncludeFile", "includefile"):
+                    pending.append(value)
+                    continue
+                line = key_node.start_mark.line + 1
+                if not (isinstance(value, yaml.ScalarNode)
+                        and value.tag == "tag:yaml.org,2002:str" and value.value.strip()):
+                    result.add(Severity.ERROR, f"{key} needs a nonblank file path",
+                               file=path.name, prop=key, line=line)
+                elif not (path.parent / value.value).is_file():
+                    result.add(Severity.ERROR, f"Include file not found: {value.value!r}",
+                               file=path.name, prop=key, line=line)
             stack.extend(reversed(pending))
 
     def _validate_include_format(

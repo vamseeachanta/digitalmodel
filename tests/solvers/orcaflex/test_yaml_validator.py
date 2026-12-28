@@ -975,3 +975,52 @@ def test_overwriting_last_local_reference_leaves_only_external_warning(tmp_yaml)
     result = validate_orcaflex_yaml(tmp_yaml(text))
     assert result.valid, result.issues
     assert any("External" in issue.message for issue in result.warnings)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("columns", ["LineType, Length", "Length", "LineType"])
+def test_empty_section_table_is_invalid(tmp_yaml, strict, columns):
+    text = f"Lines:\n  - Name: L\n    {columns}: []"
+    result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
+    assert any(i.property == "LineType" and "positive" in i.message for i in result.errors)
+
+
+def test_empty_section_table_preserves_live_references(tmp_yaml):
+    text = ("LineTypes: [{Name: Chain}]\nLines:\n  - Name: L\n"
+            "    LineType: [Chain]\n    Length: []\nLineTypes: []")
+    result = validate_orcaflex_yaml(tmp_yaml(text))
+    assert any("still reference 'Chain'" in i.message for i in result.errors)
+
+
+@pytest.mark.parametrize("key", ["IncludeFile", "includefile"])
+def test_winning_include_source_keeps_all_paths(tmp_yaml, tmp_path, key):
+    (tmp_path / "good.yml").write_text("Draughts: []\n", encoding="utf-8")
+    prefix = "VesselTypes:\n  - Name: Hull\n    <<: "
+    repeated = f"{{{key}: missing.yml, {key}: good.yml}}"
+    good = f"{{{key}: good.yml}}"
+    for source in (repeated, f"[{{<<: {repeated}}}, {good}]"):
+        result = validate_orcaflex_yaml(tmp_yaml(prefix + source))
+        assert any(i.line == 3 and "missing.yml" in i.message for i in result.errors)
+    for source in (f"{repeated}\n    {key}: good.yml", f"[{good}, {repeated}]"):
+        result = validate_orcaflex_yaml(tmp_yaml(prefix + source))
+        assert result.valid, result.issues
+
+
+@pytest.mark.parametrize("section, invalid", [
+    ("Lines", "[{Name: null}]"),
+    ("LineTypes", "[{Name: []}]"),
+    ("VesselTypes", "[{Name: .nan}]"),
+    ("Vessels", "[{Name: false}]"),
+    ("3DBuoys", "[{Name: 2026-01-01}]"),
+    ("6DBuoys", "[{Name: ' '}]"),
+    ("Turbines", "true"),
+    ("Turbines", "[null]"),
+])
+def test_repeated_section_records_are_checked_in_order(tmp_yaml, section, invalid):
+    assignments = f"{section}: {invalid}, {section}: []"
+    prop = "Turbines" if section == "Turbines" else "Name"
+    for text in (f"{{{assignments}}}", f"<<: {{{assignments}}}"):
+        result = validate_orcaflex_yaml(tmp_yaml(text))
+        assert any(i.property == prop for i in result.errors), result.issues
+    override = f"<<: {{{assignments}}}\n{section}: []"
+    assert validate_orcaflex_yaml(tmp_yaml(override)).valid
