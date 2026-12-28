@@ -238,6 +238,7 @@ class OrcaFlexPostProcess:
         pass
 
     def post_process_router(self, cfg):
+        """Route a workflow configuration, retaining exports under its text basename."""
 
         # #1631 D5a: this used to print and return cfg unchanged, which the
         # engine and the licensed lane both read as a successful run that
@@ -271,7 +272,7 @@ class OrcaFlexPostProcess:
 
         app_basename = cfg["meta"]["basename"]
         if post_process_data_flag:
-            cfg.update({app_basename: {}})
+            cfg.setdefault(app_basename, {})
             self.post_process(cfg)
 
         if post_process_visualization_flag:
@@ -364,12 +365,6 @@ class OrcaFlexPostProcess:
         opp_summary.save_summary(aggregated['summary'], cfg)
         opp_ls.save_linked_statistics(aggregated['linked_statistics'], cfg)
 
-        if aggregated['time_series']:
-            # #4951: set, not appended, so parallel and sequential runs leave
-            # the same record.
-            basename = cfg["meta"]["basename"]
-            cfg.setdefault(basename, {})["time_series"] = aggregated['time_series']
-
         # Store for later use
         self.RangeAllFiles = aggregated['RangeAllFiles']
         self.HistogramAllFiles = aggregated['histogram_all_files']
@@ -404,10 +399,12 @@ class OrcaFlexPostProcess:
                 logging.error(f"Failed to write error report: {str(e)}")
 
     def post_process(self, cfg):
-        """Process multiple simulation files with smart parallel processing."""
-        
-        # Every CSV of every export type, checked before the first is written.
-        check_export_paths(planned_exports(cfg))
+        """Process the configured simulation paths and labelled export groups.
+
+        Check the entire batch against the recorded CSV paths before any worker
+        can write, even if the collision is with the last simulation.
+        """
+        check_export_paths(cfg, planned_exports(cfg))
         # Initialize output controller
         output_controller = OutputController.from_config(cfg)
         start_time = time.time()
@@ -524,7 +521,12 @@ class OrcaFlexPostProcess:
                 
         # Aggregate results
         aggregated = aggregate_results(results, cfg)
-        
+        # Sequential saves already append to cfg. Workers append to private
+        # copies, so only the parallel path needs to collect their records.
+        if aggregated["time_series"]:
+            block = cfg.setdefault(cfg["meta"]["basename"], {})
+            block.setdefault("time_series", []).extend(aggregated["time_series"])
+
         self._save_aggregated(aggregated, load_matrix, cfg)
         
         # Finish output control

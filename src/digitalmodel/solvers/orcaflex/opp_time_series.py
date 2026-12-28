@@ -1,21 +1,19 @@
 # Standard library imports
 import copy
 import logging
-import os
-from pathlib import Path
 
 # Third party imports
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common.validate import finite_values, in_range, positive
+from digitalmodel.common.validate import finite, finite_values, in_range, positive
 
 # Reader imports
 from digitalmodel.infrastructure.utils.ETL_components import ETL_components
 from digitalmodel.solvers.orcaflex.opp_config_expansion import (
     check_export_paths,
     check_labels,
-    recorded_exports,
+    time_series_paths,
 )
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.rainflow_bins import (
@@ -41,18 +39,12 @@ class OPPTimeSeries:
     def __init__(self) -> None:
         pass
 
-    @staticmethod
-    def check_destinations(files, groups):
-        paths = set()
-        for file in files:
-            for group in groups:
-                path = f"{Path(file).stem}_{group['Label']}.csv".casefold()
-                if path in paths:
-                    raise ValueError(f"time series output collision: {path}")
-                paths.add(path)
-
     def get_time_series_data(self, cfg, model_dict, file_name):
         """Write one CSV per group for this file and return the record of them.
+
+        The workflow supplies a simulation path, nonblank text labels and an
+        integral CSV precision. Model histories and timestamps must be aligned,
+        nonempty one-dimensional arrays of finite real values.
 
         The record is also appended to ``cfg[basename]["time_series"]``. A
         destination already recorded by a summary, linked-statistics or
@@ -66,24 +58,13 @@ class OPPTimeSeries:
 
         ts_groups = cfg["time_series_settings"]["groups"]
         basename = cfg["meta"]["basename"]
-        previous = cfg.get(basename, {}).get("time_series", [])
-        self.check_destinations([record["file_name"] for record in previous] + [file_name], ts_groups)
-        # Review round 3, point 2: refuse a path already recorded by any export
-        # type (summary, linked statistics, earlier time series) before writing.
-        check_export_paths(
-            recorded_exports(cfg)
-            + [
-                (
-                    "time_series",
-                    os.path.join(
-                        cfg["Analysis"]["result_folder"],
-                        f"{Path(file_name).stem}_{group['Label']}.csv",
-                    ),
-                )
-                for group in ts_groups
-            ]
-        )
-        for ts_group in ts_groups:
+        paths = time_series_paths(cfg, file_name)
+        check_export_paths(cfg, [("time_series", path) for path in paths])
+        settings = cfg["orcaflex"]["postprocess"]["time_series"]
+        csv_decimal = finite("csv_decimal", settings.get("csv_decimal", 6))
+        if not csv_decimal.is_integer():
+            raise ValueError("csv_decimal must be an integer")
+        for ts_group, output_file_name in zip(ts_groups, paths, strict=True):
             check_labels(ts_group["Columns"], {"time"})
             group_label = ts_group["Label"]
             df = pd.DataFrame()
@@ -124,18 +105,7 @@ class OPPTimeSeries:
                 continue  # No valid history to export. Failures stay in the record.
             for ts_label in failed_labels:
                 df[ts_label] = np.nan
-            # Save by filename
-            file_name_stem = Path(file_name).stem
-            output_file_name = os.path.join(
-                cfg["Analysis"]["result_folder"],
-                file_name_stem + "_" + group_label + ".csv",
-            )
-
-            csv_decimal = 6
-            if "csv_decimal" in cfg.orcaflex["postprocess"]["time_series"]:
-                csv_decimal = cfg.orcaflex["postprocess"]["time_series"]["csv_decimal"]
-
-            df.round(csv_decimal).to_csv(output_file_name, index=False)
+            df.round(int(csv_decimal)).to_csv(output_file_name, index=False)
             time_series_cfg_output["groups"].append(
                 {"label": group_label, "data": output_file_name}
             )
@@ -143,9 +113,7 @@ class OPPTimeSeries:
         cfg_output = {"time_series": time_series_cfg_output, "file_name": file_name}
         if not_evaluated:
             cfg_output["not_evaluated"] = not_evaluated
-        if "time_series" not in cfg[basename]:
-            cfg[basename]["time_series"] = []
-        cfg[basename]["time_series"].append(cfg_output)
+        cfg.setdefault(basename, {}).setdefault("time_series", []).append(cfg_output)
         return cfg_output
 
     def get_time_series_from_orcaflex_run(self, model_dict, cfg_time_series):

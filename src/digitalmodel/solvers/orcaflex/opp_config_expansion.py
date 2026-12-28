@@ -44,10 +44,12 @@ DEFAULT_STATISTIC_TYPE = "Max"
 
 
 def check_labels(items, reserved=()):
-    """Reject ambiguous group or column labels before constructing output."""
+    """Require unique, nonblank text labels outside the reserved names."""
     seen = set(reserved)
     for item in items:
         label = item["Label"]
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError(f"expected a nonblank text label, got {label!r}")
         if label in seen:
             raise ValueError(f"duplicate or reserved label {label!r}")
         seen.add(label)
@@ -57,19 +59,14 @@ def _destination_key(path):
     return os.path.normcase(os.path.abspath(path)).casefold()
 
 
-def recorded_exports(cfg, skip=None):
-    """Return the CSV paths already recorded in ``cfg[basename]``, by type.
-
-    ``skip`` leaves out one export type, the one about to be rewritten.
-    """
+def recorded_exports(cfg):
+    """Return the text CSV paths recorded under the workflow basename, by type."""
     block = cfg.get(cfg["meta"]["basename"]) or {}
     found = []
     for kind in ("summary", "linked_statistics"):
-        if kind != skip:
-            found += [(kind, group) for group in (block.get(kind) or {}).get("groups", [])]
-    if skip != "time_series":
-        for record in block.get("time_series") or []:
-            found += [("time_series", group) for group in record["time_series"]["groups"]]
+        found += [(kind, group) for group in (block.get(kind) or {}).get("groups", [])]
+    for record in block.get("time_series") or []:
+        found += [("time_series", group) for group in record["time_series"]["groups"]]
     # Only file records carry a path under "data".
     return [(kind, group["data"]) for kind, group in found
             if isinstance(group, dict) and isinstance(group.get("data"), str)]
@@ -92,11 +89,11 @@ def record_exports(cfg, kind, groups):
     block[kind] = {"groups": kept + list(groups)}
 
 
-def check_export_paths(exports):
-    """Refuse two exports, of any type, that would write the same file.
+def check_export_paths(cfg, exports):
+    """Check proposed (kind, CSV path) pairs against each other and the workflow.
 
-    ``exports`` is a sequence of ``(kind, path)``. Paths are compared after
-    case folding, as on a case-insensitive file system.
+    Paths are case-folded. Only an earlier summary or linked-statistics file
+    can be refreshed by the same kind of export. Histories always need a new path.
     """
     seen = {}
     for kind, path in exports:
@@ -106,10 +103,23 @@ def check_export_paths(exports):
                 f"output collision: {kind} and {seen[key]} exports both write {path}"
             )
         seen[key] = kind
+    for kind, path in recorded_exports(cfg):
+        proposed = seen.get(_destination_key(path))
+        if proposed and (proposed != kind or kind == "time_series"):
+            raise ValueError(f"output collision: {proposed} would overwrite recorded {kind} at {path}")
+
+
+def time_series_paths(cfg, file_name):
+    """Return CSV paths in group order for one simulation path and text labels."""
+    groups = cfg["time_series_settings"]["groups"]
+    check_labels(groups)
+    stem = Path(file_name).stem
+    folder = cfg["Analysis"]["result_folder"]
+    return [os.path.join(folder, f"{stem}_{group['Label']}.csv") for group in groups]
 
 
 def planned_exports(cfg):
-    """Return ``(kind, path)`` for every CSV post-processing will write."""
+    """List the CSVs for the enabled groups and simulation paths in the workflow."""
     post = cfg["orcaflex"]["postprocess"]
     folder = cfg["Analysis"]["result_folder"]
     exports = []
@@ -123,9 +133,7 @@ def planned_exports(cfg):
             exports.append(("linked_statistics", os.path.join(folder, name)))
     if post.get("time_series", {}).get("flag") and cfg.get("time_series_settings", {}).get("data"):
         for sim in cfg["file_management"]["input_files"]["sim"]:
-            for group in cfg["time_series_settings"]["groups"]:
-                name = f"{Path(sim).stem}_{group['Label']}.csv"
-                exports.append(("time_series", os.path.join(folder, name)))
+            exports.extend(("time_series", path) for path in time_series_paths(cfg, sim))
     return exports
 
 

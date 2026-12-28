@@ -16,7 +16,6 @@ from digitalmodel.solvers.orcaflex.opp_config_expansion import (
     check_export_paths,
     check_labels,
     record_exports,
-    recorded_exports,
 )
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.orcaflex_utilities import OrcaflexUtilities
@@ -163,10 +162,7 @@ class OPPSummary:
             )
             for key in summary
         }
-        check_export_paths(
-            recorded_exports(cfg, skip="summary")
-            + [("summary", path) for path in paths.values()]
-        )
+        check_export_paths(cfg, [("summary", path) for path in paths.values()])
         summary_array = []
         for key in summary.keys():
             df = summary[key]

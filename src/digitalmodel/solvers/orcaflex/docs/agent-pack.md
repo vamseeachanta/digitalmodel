@@ -135,11 +135,16 @@ qualified here (open item U1).
    permits indeterminate/unrecognized states. A returned value alone is not a
    complete run-evidence record.
    [src/digitalmodel/solvers/orcaflex/run_state.py:L101-L158]
-8. **Post-processing — licence required for native results.** OPP loads model
-   metadata and dispatches range graphs, summary, linked statistics and time
-   series; high-level expansion is a separate pure configuration operation.
-   [src/digitalmodel/solvers/orcaflex/opp.py:L59-L112]
-   [src/digitalmodel/solvers/orcaflex/opp_config_expansion.py:L61-L106]
+8. **Post-processing — licence required for native results.** OPP expands
+   high-level settings before checking all proposed CSV paths against each
+   other and the files recorded in the same configuration. A summary or
+   linked group can refresh its own file. Each time series needs a distinct
+   path, so separate groups can use the same simulation. A failed history
+   with no CSV leaves its path available for a retry. The check covers
+   recorded exports only. It does not scan the result folder.
+   [src/digitalmodel/solvers/orcaflex/opp.py:L401-L408]
+   [src/digitalmodel/solvers/orcaflex/opp_config_expansion.py:L92-L139]
+   [src/digitalmodel/solvers/orcaflex/opp_time_series.py:L42-L117]
 9. **Retention — offline file policy; production sweep is not executed.**
    Eligibility requires recorded input digest and DLL version, verifies result-file
    and simulation digests, and requires channel keys; marking adds a window, and sweep rechecks

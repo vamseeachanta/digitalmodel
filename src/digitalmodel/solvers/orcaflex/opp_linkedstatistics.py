@@ -9,7 +9,6 @@ from digitalmodel.solvers.orcaflex.opp_config_expansion import (
     check_export_paths,
     check_labels,
     record_exports,
-    recorded_exports,
 )
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.orcaflex_utilities import OrcaflexUtilities
@@ -121,6 +120,7 @@ class OPPLinkedStatistics:
         return linked_statistics
 
     def save_linked_statistics(self, linked_statistics, cfg):
+        """Save a mapping of text group labels to result frames in the configured folder."""
         if not linked_statistics:
             return
 
@@ -137,10 +137,7 @@ class OPPLinkedStatistics:
             )
             for key in linked_statistics
         }
-        check_export_paths(
-            recorded_exports(cfg, skip="linked_statistics")
-            + [("linked_statistics", path) for path in paths.values()]
-        )
+        check_export_paths(cfg, [("linked_statistics", path) for path in paths.values()])
         linked_statistics_array = []
         for key in linked_statistics.keys():
             file_name_with_path = paths[key]
