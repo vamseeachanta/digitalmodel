@@ -15859,12 +15859,12 @@
       }
     },
     {
-      "manifest": "atlases/riser_fatigue/7c204ecf0181/manifest.yaml",
+      "manifest": "atlases/riser_fatigue/02496b7cda42/manifest.yaml",
       "workflow_id": "riser-fatigue",
-      "recorded_code_version": "cd009678d",
+      "recorded_code_version": "9b2adef7c8",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "7c204ecf01818a87a43dae1945a258046a2e9084a62225c55aa222f5ec9c633a",
+      "content_fingerprint": "02496b7cda4220c15fe9c26f35360c018c04409a966b745132e4d019502cd819",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -15921,7 +15921,7 @@
         "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
         "examples/workflows/riser-fatigue/input.yml": "e91b3ae6c0f1aa92cf73f854a5de7c6e88569b147a8da4cf9f4f9778a37a525a",
         "src/digitalmodel/riser_fatigue/workflow.py": "4782d7b9c825b970ae37f8afcb4577428c7f1fb3c19cf5bd03911942a948d660",
-        "src/digitalmodel/riser_fatigue/touchdown.py": "c62ba24d32528fffb6df1624735503b877bc40aa12f864b92f926290bcbb335b",
+        "src/digitalmodel/riser_fatigue/touchdown.py": "4dea74cb84a88e9574927ee1faf9f3363392304576f95a8c64ffebcc62e41661",
         "src/digitalmodel/riser_fatigue/validation.py": "fe887a35be2542052d48f65d43379b7d78aadabc48261e2b5da57c715ec389b0",
         "src/digitalmodel/fatigue/sn_curves.py": "9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b",
         "src/digitalmodel/fatigue/c203_sn_tables.py": "c2986dc8b56ec8a0e018f0dbdb522c05a5d81ab9028a5cf1ad7c17798589df6e",
@@ -15930,10 +15930,10 @@
         "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
       },
       "artifacts": {
-        "atlases/riser_fatigue/7c204ecf0181/manifest.yaml": "a88ee604a00f7280bcd341171aa5d9da1b1c8fb9907cabd84a8bb43f8efdb75b",
-        "atlases/riser_fatigue/7c204ecf0181/grid.parquet": "45b68ee6e779ce262cfe535fe0b9885cf25fc1d8ce479915b13acd35b68e1ffd",
-        "atlases/riser_fatigue/7c204ecf0181/surrogate.json": "e14a86c68b94eb3ae30ac773e635e007c0cd1b4ba820b791d6f627c6c0f0bae6",
-        "atlases/riser_fatigue/7c204ecf0181/validation.json": "06494b9c48f41df4b53e3f17fac13f0f2698d604d56d556aaf89ea84d8ee2bd8"
+        "atlases/riser_fatigue/02496b7cda42/manifest.yaml": "3c05c2711c50f58203f605053b881e62ca0e587061aee9f78696fef6c6d05972",
+        "atlases/riser_fatigue/02496b7cda42/grid.parquet": "c96e6cc7c319e772f3625636a484f9eb092231d269affb6b26ac9319b1d28438",
+        "atlases/riser_fatigue/02496b7cda42/surrogate.json": "d2fd088ffa224a237d82d6d5e74f1f27f566b9e4d6900386ca0e90d278caeac1",
+        "atlases/riser_fatigue/02496b7cda42/validation.json": "06494b9c48f41df4b53e3f17fac13f0f2698d604d56d556aaf89ea84d8ee2bd8"
       }
     },
     {
