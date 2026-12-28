@@ -1,4 +1,4 @@
-"""Cruciform local stress basis (Xing, Eq. 3.40) and butt weld eccentricity.
+"""Cruciform stress basis (DNV-RP-C203, Sec. 3.1.3) and butt weld eccentricity.
 
 Hand checks:
 - Cruciform, t = (20, 20, 10, 10) mm, l = (500, 500, 1000, 1000) mm, plate 1,
@@ -32,14 +32,17 @@ def test_cruciform_deducts_delta_0():
     assert scf_cruciform_joint_c203(T, L, plate=1, delta=6.0, delta_0=0.3 * 20.0) == 1.0
 
 
-def test_cruciform_thin_plate():
+@pytest.mark.parametrize("plate", [3, np.int32(4)])
+def test_cruciform_thin_plate(plate):
     # plate 3, own basis: 1 + 6 x 10² x 6 / (1000 x 34) = 1.105882 (assumed).
     # Plate-1 basis: 1 + 6 x 20 x 10 x 6 / (1000 x 34) = 1.211765.
-    scf = scf_cruciform_joint_c203(T, L, plate=3, delta=6.0)
+    scf = scf_cruciform_joint_c203(T, L, plate=plate, delta=6.0)
     assert scf == pytest.approx(1.1059, abs=1e-4)
     assert isinstance(scf, AssumedSCF)
     assert "assumed" in scf.assumptions[0] and "t_1 t_i" in scf.assumptions[0]
-    assert 1 + (scf - 1) * T[0] / T[2] == pytest.approx(1.2118, abs=1e-4)
+    assert "Xing" not in scf.assumptions[0]
+    assert "plate 1" in scf.assumptions[0]
+    assert 1 + (scf - 1) * T[0] / T[plate - 1] == pytest.approx(1.2118, abs=1e-4)
 
 
 @pytest.mark.parametrize("plate", [1, 2, np.int32(1)])

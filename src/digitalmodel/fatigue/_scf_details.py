@@ -47,9 +47,8 @@ _CRUCIFORM_ASSUMPTION = (
     "is not held; scf_cruciform_joint_c203 implements Eq. (3.1.3)"
 )
 _CRUCIFORM_C203_TRANSVERSE_ASSUMPTION = (
-    "cruciform plates 3 and 4: SCF referred to the plate's own nominal stress "
-    "(local basis) is assumed; Xing Sec. 3.4.2 refers plates 3 and 4 to the nominal "
-    "stress of loaded plate 1 (numerator t_1 t_i); 1 + (SCF - 1) t_1/t_i converts"
+    "For cruciform plates 3 and 4 the local nominal stress basis is assumed. "
+    "An assumed plate 1 basis gives 1 + (SCF - 1) t_1/t_i (numerator t_1 t_i)."
 )
 _FILLET_TOE_ASSUMPTION = (
     "fillet weld toe SCF 1 + 0.27 theta^0.37 (t/r)^0.25: source not established; "
@@ -160,7 +159,11 @@ def scf_cruciform_joint_c203(
     delta: float,
     delta_0: float = 0.0,
 ) -> float:
-    """SCF at plate ``plate`` of a cruciform joint, DNV-RP-C203 Eq. (3.1.3).
+    """SCF on the local nominal stress basis of a cruciform joint.
+
+    DNV-RP-C203 (October 2011), Sec. 3.1.3, p. 28, Eq. (3.1.3) covers
+    plates 1 and 2 only. For plates 3 and 4, :class:`AssumedSCF` flags the
+    extension of the same formula to a transverse plate.
 
     The moment share of plate i is proportional to t_i^3/l_i and the bending
     amplification adds 6 times that share times effective eccentricity
@@ -168,15 +171,8 @@ def scf_cruciform_joint_c203(
 
         SCF_i = 1 + 6 t_i^2 (delta - delta_0) / (l_i (t1^3/l1 + t2^3/l2 + t3^3/l3 + t4^3/l4))
 
-    Every result is referred to the nominal stress in plate i itself (local
-    basis). For plates 1 and 2 this is Xing, §3.4.2, Eq. 3.40 (as read by
-    the second reader; the thesis PDF could not be opened by this worker).
-    For plates 3 and 4 the local basis is **assumed**: Xing extends the
-    formula to plates 3 and 4 with numerator t_1 t_i on the nominal stress of
-    loaded plate 1, which for the docstring example gives 1.2118 against
-    1.1059 here. Results for plates 3 and 4 are therefore returned as
-    :class:`AssumedSCF` naming that basis; multiply by t_1/t_i to refer them
-    to plate 1 (1 + (SCF_i - 1) t_1/t_i).
+    To express the bending increment on an assumed plate 1 nominal stress
+    basis, use ``1 + (SCF_i - 1) * t_1 / t_i``.
 
     ``delta`` is the total eccentricity (maximum misalignment plus any
     eccentricity from a thickness change). ``delta_0`` is the misalignment
@@ -184,6 +180,9 @@ def scf_cruciform_joint_c203(
     not deducted (``delta_0 = 0``), which gives the higher SCF; pass
     ``delta_0 = 0.3 * t_i`` to apply the standard's deduction. The SCF is not
     taken below 1.0.
+
+    All dimensions must be finite real values. Thicknesses and lengths must
+    be positive and both eccentricities must be non-negative.
 
     Parameters
     ----------

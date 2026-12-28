@@ -18,7 +18,7 @@ from digitalmodel.fatigue.assessment_export import _write_excel
 
 @pytest.mark.parametrize("t", [20, np.int16(40)])
 def test_equal_stiffness(t):
-    # Xing, Eq. 3.40. Each plate carries one quarter of the eccentric moment.
+    # DNV-RP-C203 (October 2011), Eq. (3.1.3). Each plate carries one quarter of the eccentric moment.
     assert scf_cruciform_joint_c203((t,) * 4, (1000,) * 4, 1, t / 5) == 1.3
 
 

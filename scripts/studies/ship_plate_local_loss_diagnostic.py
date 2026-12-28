@@ -8,12 +8,12 @@ import argparse
 import hashlib
 import itertools
 import json
-import math
 import platform
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
+from digitalmodel.common import validate
 from digitalmodel.structural.structural_analysis.models import PlateGeometry, STEEL_AH36
 from digitalmodel.structural.structural_analysis.plate_metal_loss_ffs import (
     assess_plate_local_loss, assess_plate_uniform_loss,
@@ -25,10 +25,13 @@ LOSSES = (0., 4., 8.)
 
 
 def compute(patch_length, patch_breadth, stress):
-    values = (patch_length, patch_breadth, stress)
-    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or
-           not math.isfinite(v) or v <= 0 for v in values):
-        raise ValueError('Finite positive dimensions and longitudinal stress required')
+    """Use finite positive patch dimensions (mm) within the parent and compression (MPa)."""
+    try:
+        patch_length = validate.positive("patch_length", patch_length)
+        patch_breadth = validate.positive("patch_breadth", patch_breadth)
+        stress = validate.positive("stress", stress)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if patch_length > PARENT.length or patch_breadth > PARENT.width:
         raise ValueError('Patch exceeds parent field')
     nominal = assess_plate_uniform_loss(PARENT, STEEL_AH36, 0., sigma_x=stress)
@@ -39,14 +42,14 @@ def compute(patch_length, patch_breadth, stress):
         uniform = assess_plate_uniform_loss(PARENT, STEEL_AH36, loss, sigma_x=stress)
         # Project only diagnostic quantities. Never publish wrapper verdicts,
         # Level2/RSF framing, automatic thresholds or unsupported conservatism.
-        curve.append(dict(metal_loss_mm=loss, remaining_thickness_mm=12.-loss,
-            isolated_patch_utilization=float(patch.utilization),
+        curve.append(dict(metal_loss_mm=loss, remaining_thickness_mm=patch.remaining_thickness_mm,
+            isolated_patch_utilization=float(patch.details['patch_utilization']),
             isolated_patch_critical_MPa=float(patch.details['critical_stress_reduced_MPa']),
             whole_field_uniform_comparison_utilization=float(uniform.utilization),
             whole_field_uniform_comparison_critical_MPa=float(uniform.details['critical_stress_reduced_MPa']),
             parent_nominal_utilization=float(nominal.utilization)))
-    return dict(case=dict(parent_length_mm=1200., parent_breadth_mm=600.,
-        initial_thickness_mm=12., patch_length_mm=patch_length,
+    return dict(case=dict(parent_length_mm=PARENT.length, parent_breadth_mm=PARENT.width,
+        initial_thickness_mm=PARENT.thickness, patch_length_mm=patch_length,
         patch_breadth_mm=patch_breadth, patch_aspect_ratio=patch_length/patch_breadth,
         sigma_x_MPa=stress, sigma_y_MPa=0., tau_MPa=0., fca_mm=0., gamma_m=1.15,
         parent_support='simply_supported', patch_support='artificial_simply_supported_edges',
