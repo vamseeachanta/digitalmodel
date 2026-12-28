@@ -1,5 +1,5 @@
 {
-  "revision": "C",
+  "revision": "D",
   "runtime": "CPython 3.12",
   "readiness": "synthetic arithmetic only",
   "freshness": "Exact source SHA-256 equality on rebuild; no volatile metadata",
@@ -50,7 +50,7 @@
       "id": "T",
       "path": "tests/reporting/test_flexible_pipes_module_report.py",
       "use": "Independent oracle, rebuild and stale-calculation tests",
-      "sha256": "e656620aa86cce1293eed24a4963d9c74c4178d5279ccf81f73d8188a67d08b2"
+      "sha256": "b1d6c1d7866dfc891fec03e05893dd86afa4648cc2d201684276ce0a44b86356"
     },
     {
       "id": "L",
@@ -68,7 +68,7 @@
       "id": "R",
       "path": "docs/reports/modules/flexible_pipes/build_report.py",
       "use": "Report generation and comparison criterion",
-      "sha256": "6968e705ccb739455380655486d45cd89a50e32b080859ecf1650680c1d178e1"
+      "sha256": "e1718f89b1765bc7dd5a4e160caf4ae8372de2b6403695ae6c804edf63877821"
     }
   ]
 }
