@@ -69,6 +69,8 @@ def stac_naip_items(bbox: list[float]) -> list[dict]:
 
 def choose_representative_by_year(items: list[dict], max_years: int = 8) -> list[dict]:
     """Pick one item per year, evenly spread to at most ``max_years`` frames."""
+    if type(max_years) is not int or max_years <= 0:
+        raise ValueError("max_years must be a positive integer")
     by_year: "OrderedDict[str, dict]" = OrderedDict()
     for item in sorted(items, key=lambda f: f.get("properties", {}).get("datetime", "")):
         dt = item.get("properties", {}).get("datetime", "")
@@ -76,6 +78,8 @@ def choose_representative_by_year(items: list[dict], max_years: int = 8) -> list
         if year and year not in by_year:
             by_year[year] = item
     selected = list(by_year.values())
+    if max_years == 1:
+        return selected[:1]
     if len(selected) > max_years:
         idxs = sorted(set(round(i * (len(selected) - 1) / (max_years - 1)) for i in range(max_years)))
         selected = [selected[i] for i in idxs]
