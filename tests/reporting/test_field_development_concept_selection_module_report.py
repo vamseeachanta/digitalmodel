@@ -49,9 +49,15 @@ def assert_oracle(data):
     assert p["distance_10_km"]["scores"]["TLP"] - p["distance_9p99_km"]["scores"]["TLP"] == pytest.approx(4.0)
     assert p["distance_none"]["scores"]["TLP"] == pytest.approx(weighted(100, STANDALONE_RES, 70, 90))
     assert p["distance_none"]["scores"]["Subsea_Tieback"] == 0.0
-    assert p["water_depth_true"]["selected"] is None
+    # F3 closed by PR #8964: a boolean depth is refused, not read as 1 m.
+    assert p["water_depth_true"]["refused"].startswith("ValueError: water_depth")
     assert p["weights_tlp_0p5"]["scores"]["TLP"] == pytest.approx(0.9 * 87 + 0.1 * 50)
     assert p["weights_unknown_key"]["scores"]["FPSO"] == pytest.approx(0.9 * 86)
+    # "Subsea Tieback" weights the tieback: 0.9 x 75.167 + 0.1 x 100 = 77.65.
+    tieback = p["weights_tieback_space"]
+    assert tieback["scores"]["Subsea_Tieback"] == pytest.approx(0.9 * HAND["Subsea_Tieback"] + 10, abs=0.005)
+    assert tieback["scores"]["TLP"] == pytest.approx(0.9 * 87)
+    assert tieback["order"][:3] == ["TLP", "Subsea_Tieback", "FPSO"]
 
 
 def test_committed_results_match_hand_calculation():
