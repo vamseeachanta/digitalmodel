@@ -171,6 +171,7 @@ def test_housner_resonance_missed_by_quarter_points():
     assert si == pytest.approx(0.059781668, rel=0.001)
 
 
+@pytest.mark.timeout(240)  # Full 40 s records take over a minute per damping ratio.
 @pytest.mark.parametrize("damping, expected_m", [(0.0, 0.669098), (0.002, 0.619291)])
 def test_housner_lightly_damped_noise(damping, expected_m):
     # Independent Newmark displacement recurrence, trapezoids every 0.000125 s.

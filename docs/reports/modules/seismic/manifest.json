@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "9a564e30eb15bdfd9f98154a945490357c5905a922462ca009fc2797e2547253",
     "changes.json": "c93ed56e9ac4bdadda45544f84acf1e9126030728f4e3bc2bc2a9518418dacd6",
-    "index.html": "0ed69876ae53316750efda433cd11dd18fc5a4477bb805441184c7dbd3771f27",
+    "index.html": "ca088e6cd0f922953a05e9b58eab447ffcd715012d2d608c466bc256d24a00a6",
     "results.json": "29d3bf03185a805162c80fdad4fcd063c0db852fa63657b28339c0a0ed51abf9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -21,6 +21,6 @@
     "tests/seismic/test_ec8_spectrum.py": "3c722dceab2b7dd4ad2d80fc27ac27651872151ea9a67e852c2e64525bddb0f9",
     "tests/seismic/test_review_findings_7124.py": "59ae8e4c0becd6ed213a9137cb49cbb2c59d7d12862f5359a04cca6c485ce36c",
     "tests/seismic/test_sdof.py": "8dfa44b4cbc7cfdcbb6251c2904fa64890ec29fef8f2a7114362e151b6004d4a",
-    "tests/seismic/test_spectrum.py": "9f7780b4c7b4db81ac9575860fecb459e5acab579c67d684062ede0021faff3e"
+    "tests/seismic/test_spectrum.py": "9ae3f718850af5cd23a1e8122b395cc7a8be1751ffabe5993cf43ab9708f8d02"
   }
 }
