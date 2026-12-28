@@ -1,0 +1,46 @@
+{
+  "cited": {
+    "cargoes_per_year": 128.45215157353886,
+    "input_file": "tests/field_development/data/lng_typical_train_inputs.json",
+    "per_train": {
+      "capacity_mtpa": 5.0,
+      "fuel_heat_mw": 426.82926829268297,
+      "fuel_share_of_feed": 0.05109110636296646,
+      "fuel_t_per_h": 30.731707317073173,
+      "lng_t_per_h": 570.7762557077625,
+      "shaft_power_mw": 175.0
+    },
+    "plant_shaft_power_mw": 350.0,
+    "storage_hours": 126.144,
+    "trains": 2
+  },
+  "refusals": {
+    "blank_source": "ValueError: a citation is required",
+    "boolean_capacity": "TypeError: synthetic: value must be a real scalar, got True",
+    "cargoes_zero_density": "ValueError: synthetic: value must be finite and positive, got 0.0",
+    "efficiency_one": "ValueError: driver_efficiency is a fraction below 1",
+    "overflow_fuel_rate": "ValueError: fuel mass rate must be finite, got inf",
+    "overflow_lng_rate": "ValueError: LNG rate must be finite, got inf",
+    "overflow_storage": "ValueError: storage hours must be finite, got inf",
+    "run_inputs_bare_value": "ValueError: cargo_m3 must be an object with 'value' and 'source', got 173000.0",
+    "run_inputs_missing_keys": "ValueError: input set is missing: tanks, cargo_m3",
+    "run_inputs_source_none": "TypeError: source must be text, got NoneType",
+    "source_none": "TypeError: source must be text, got NoneType",
+    "stream_days_367": "ValueError: stream_days cannot exceed a year"
+  },
+  "synthetic": {
+    "capacity_mtpa": 8.76,
+    "fuel_heat_mw": 625.0,
+    "fuel_share_of_feed": 0.0430622009569378,
+    "fuel_t_per_h": 45.0,
+    "lng_t_per_h": 1000.0,
+    "shaft_power_mw": 250.0
+  },
+  "synthetic_inputs": {
+    "capacity_mtpa": 8.76,
+    "driver_efficiency": 0.4,
+    "lng_lhv_mj_per_kg": 50,
+    "specific_power_kwh_per_t": 250,
+    "stream_days": 365
+  }
+}

@@ -17,8 +17,8 @@ import math
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 from digitalmodel.materials import legacy_pipe_db_grades_pa
 from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_result_table
 from digitalmodel.structural.analysis.wall_thickness import (
@@ -58,6 +58,23 @@ class SweepConfig:
     code: DesignCode = DesignCode.DNV_ST_F101
 
 
+def _sweep_axis(name, values, validate):
+    try:
+        items = iter(values)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a nonempty sequence") from exc
+    axis = [validate(name, value) for value in items]
+    if not axis:
+        raise ValueError(f"{name} must be a nonempty sequence")
+    return axis
+
+
+def _grade(name, value):
+    if not isinstance(value, str) or value not in API_5L_GRADES:
+        raise ValueError(f"{name} contains an unknown grade: {value!r}")
+    return value
+
+
 class ParametricSweep:
     """Run wall thickness checks across parameter combinations."""
 
@@ -72,39 +89,46 @@ class ParametricSweep:
             columns for each input parameter and each utilisation check.
         """
         rows: List[Dict] = []
+        cfg = self.config
+        if not isinstance(cfg.code, DesignCode):
+            raise ValueError("code must be a DesignCode")
+        if not isinstance(cfg.safety_class, SafetyClass):
+            raise ValueError("safety_class must be a SafetyClass")
+        if not isinstance(cfg.fabrication_type, FabricationType):
+            raise ValueError("fabrication_type must be a FabricationType")
+        allowance = non_negative("corrosion_allowance", cfg.corrosion_allowance)
+        # Validate before forming combinations so a bad load cannot disappear
+        # among valid cases. Convert NumPy scalars before pressure subtraction.
         combos = list(itertools.product(
-            self.config.wall_thicknesses,
-            self.config.outer_diameters,
-            self.config.grades,
-            self.config.internal_pressures,
-            self.config.external_pressures,
-            self.config.bending_moments,
-            self.config.effective_tensions,
+            _sweep_axis("wall_thicknesses", cfg.wall_thicknesses, positive),
+            _sweep_axis("outer_diameters", cfg.outer_diameters, positive),
+            _sweep_axis("grades", cfg.grades, _grade),
+            _sweep_axis("internal_pressures", cfg.internal_pressures, non_negative),
+            _sweep_axis("external_pressures", cfg.external_pressures, non_negative),
+            _sweep_axis("bending_moments", cfg.bending_moments, finite),
+            _sweep_axis("effective_tensions", cfg.effective_tensions, finite),
         ))
 
         logger.info(f"Running parametric sweep: {len(combos)} combinations")
 
         for wt, od, grade, pi, pe, m, t in combos:
             # Skip invalid geometries
-            if wt >= od / 2 or wt <= 0:
+            if wt >= od / 2:
                 continue
 
-            grade_props = API_5L_GRADES.get(grade)
-            if grade_props is None:
-                logger.warning(f"Unknown grade {grade}, skipping")
-                continue
+            grade_props = API_5L_GRADES[grade]
 
             try:
                 geom = PipeGeometry(
                     outer_diameter=od,
                     wall_thickness=wt,
-                    corrosion_allowance=self.config.corrosion_allowance,
+                    corrosion_allowance=allowance,
                 )
                 mat = PipeMaterial(
                     grade=grade,
                     smys=grade_props["smys"],
                     smts=grade_props["smts"],
-                    fabrication_type=self.config.fabrication_type,
+                    fabrication_type=cfg.fabrication_type,
                 )
                 loads = DesignLoads(
                     internal_pressure=pi,
@@ -112,10 +136,10 @@ class ParametricSweep:
                     bending_moment=m,
                     effective_tension=t,
                 )
-                factors = DesignFactors(safety_class=self.config.safety_class)
+                factors = DesignFactors(safety_class=cfg.safety_class)
 
                 analyzer = WallThicknessAnalyzer(
-                    geom, mat, loads, factors, self.config.code
+                    geom, mat, loads, factors, cfg.code
                 )
                 result = analyzer.perform_analysis()
 
@@ -320,6 +344,24 @@ def _von_mises_utilisation_grid(
     return util
 
 
+def _section_inputs(outer_diameter, wall_thickness, smys, smts):
+    D = positive("outer_diameter", outer_diameter)
+    t = positive("wall_thickness", wall_thickness)
+    if t >= D / 2:
+        raise ValueError("wall_thickness must be less than half the outer_diameter")
+    smys = positive("smys", smys)
+    smts = positive("smts", smts)
+    if smts < smys:
+        raise ValueError("smts must be at least smys")
+    return D, t, smys, smts
+
+
+def _check_grid_size(n_points):
+    if (isinstance(n_points, bool) or not isinstance(n_points, (int, np.integer))
+            or n_points < 2):
+        raise ValueError("n_points must be an integer of at least 2 for a contour")
+
+
 def plot_tension_moment_interaction(
     outer_diameter: float,
     wall_thickness: float,
@@ -361,8 +403,11 @@ def plot_tension_moment_interaction(
     Returns:
         Plotly Figure with the interaction boundary.
     """
-    D = outer_diameter
-    t = wall_thickness
+    D, t, smys, _ = _section_inputs(outer_diameter, wall_thickness, smys, smts)
+    internal_pressure = non_negative("internal_pressure", internal_pressure)
+    external_pressure = non_negative("external_pressure", external_pressure)
+    design_factor = in_range("design_factor", design_factor, 0, 1, low_inclusive=False)
+    _check_grid_size(n_points)
     d_i = D - 2 * t
 
     # Section properties
@@ -372,7 +417,7 @@ def plot_tension_moment_interaction(
 
     # Hoop stress
     p_net = internal_pressure - external_pressure
-    sigma_h = p_net * d_i / (2 * t) if t > 0 else 0.0
+    sigma_h = p_net * d_i / (2 * t)
 
     # Allowable stress
     sigma_allow = design_factor * smys
