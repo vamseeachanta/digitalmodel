@@ -1,5 +1,6 @@
 """Replay reviewed examples against isolated copies of the real MCP contracts."""
 
+import errno
 import importlib.util
 import os
 import runpy
@@ -199,12 +200,16 @@ def test_refuse_unsafe_candidate(tmp_path, monkeypatch, changes):
 
 def test_restore_table_if_second_replacement_fails(tmp_path, monkeypatch):
     table, test, _ = isolate(tmp_path, monkeypatch, "ported", "monthly_rate")
-    raw = {p: p.read_bytes() for p in (table, test)}  # bytes: CRLF must survive
+    for path in (table, test):
+        path.write_bytes(
+            path.read_text(encoding="utf-8").replace("\n", "\r\n").encode()
+        )
+    raw = {p: p.read_bytes() for p in (table, test)}
     before = {p: data.decode("utf-8") for p, data in raw.items()}
     link = os.link
 
     def fail_second(source, target):
-        if Path(target) == test and not Path(source).name.endswith(".original"):
+        if Path(target) == test and Path(source).name == test.name:
             raise OSError("cannot replace test")
         return link(source, target)
 
@@ -229,6 +234,134 @@ def save_during_install(monkeypatch, after, edit):
     monkeypatch.setattr(os, "link", link_then_edit)
 
 
+def test_no_hard_links_leaves_originals_in_place(tmp_path, monkeypatch):
+    table, test, _ = isolate(
+        tmp_path, monkeypatch, "ported", "absolute_stability_margin"
+    )
+    table.write_bytes(table.read_bytes() + b"# unpublished work\n")
+    before = {p: p.read_bytes() for p in (table, test)}
+    replace = os.replace
+    moved = []
+
+    def record_move(source, target):
+        if Path(source) in before:
+            moved.append(source)
+        replace(source, target)
+
+    def unsupported(source, target):
+        raise OSError(errno.EOPNOTSUPP, "no hard links")
+
+    monkeypatch.setattr(os, "replace", record_move)
+    monkeypatch.setattr(os, "link", unsupported)
+    with pytest.raises(OSError, match="no hard links"):
+        bindings.generate(EXAMPLE, dry=False)
+    assert not moved
+    assert {p: p.read_bytes() for p in before} == before
+
+
+def test_failed_recovery_keeps_unpublished_original(tmp_path, monkeypatch):
+    table, test, _ = isolate(
+        tmp_path, monkeypatch, "ported", "absolute_stability_margin"
+    )
+    unpublished = table.read_bytes() + b"# unpublished work\n"
+    table.write_bytes(unpublished)
+    before = test.read_bytes()
+    link = os.link
+
+    def fail_at_target(source, target):
+        if Path(target) == table:
+            raise OSError("cannot link here")
+        link(source, target)
+
+    monkeypatch.setattr(os, "link", fail_at_target)
+    with pytest.raises(ValueError, match="conflict") as error:
+        bindings.generate(EXAMPLE, dry=False)
+    (saved,) = tmp_path.glob(table.name + ".*.conflict")
+    assert str(saved) in str(error.value)
+    assert saved.read_bytes() == unpublished
+    assert test.read_bytes() == before
+
+
+@pytest.mark.parametrize("window", ["withdraw", "restore"])
+def test_atomic_save_during_rollback_survives(tmp_path, monkeypatch, window):
+    table, test, _ = isolate(
+        tmp_path, monkeypatch, "ported", "absolute_stability_margin"
+    )
+    before = table.read_bytes(), test.read_bytes()
+    edit = tmp_path / "editor-save"
+    saved = before[0] + b"# saved during rollback\n"
+    edit.write_bytes(saved)
+    link, replace = os.link, os.replace
+    rolling_back = False
+
+    def save_at_boundary(source, target):
+        if (
+            rolling_back
+            and edit.exists()
+            and (
+                Path(target) == table
+                or (window == "withdraw" and Path(source) == table)
+            )
+        ):
+            replace(edit, table)
+
+    def fail_second(source, target):
+        nonlocal rolling_back
+        if Path(target) == test and Path(source).name == test.name:
+            rolling_back = True
+            raise OSError("second install failed")
+        save_at_boundary(source, target)
+        link(source, target)
+
+    def intercept_move(source, target):
+        save_at_boundary(source, target)
+        replace(source, target)
+
+    monkeypatch.setattr(os, "link", fail_second)
+    monkeypatch.setattr(os, "replace", intercept_move)
+    with pytest.raises((OSError, ValueError), match="second install failed"):
+        bindings.generate(EXAMPLE, dry=False)
+    assert not edit.exists()
+    versions = [
+        table.read_bytes(),
+        *(p.read_bytes() for p in tmp_path.glob("*.conflict")),
+    ]
+    assert saved in versions
+    assert test.read_bytes() == before[1]
+
+
+@pytest.mark.parametrize("atomic", [True, False])
+@pytest.mark.parametrize("kind", ["yaml", "python"])
+def test_save_to_installed_contract_stops_generation(
+    tmp_path, monkeypatch, capsys, atomic, kind
+):
+    table, test, _ = isolate(
+        tmp_path, monkeypatch, "ported", "absolute_stability_margin"
+    )
+    target, other = (table, test) if kind == "yaml" else (test, table)
+    before = other.read_bytes()
+    saved = target.read_bytes() + b"\n# saved after installation\n"
+
+    def save():
+        if atomic:
+            edit = tmp_path / "editor-save"
+            edit.write_bytes(saved)
+            os.replace(edit, target)
+        else:
+            target.write_bytes(saved)
+
+    save_during_install(monkeypatch, target, save)
+    with pytest.raises(ValueError, match="changed during generation"):
+        bindings.generate(EXAMPLE, dry=False)
+    assert "Added" not in capsys.readouterr().out
+    assert saved in [
+        target.read_bytes(),
+        *(p.read_bytes() for p in tmp_path.glob(target.name + ".*.conflict")),
+    ]
+    assert other.read_bytes() == before
+    runpy.run_path(str(test))["test_table_and_calls_cover_the_same_functions"]()
+
+
 def test_manual_save_between_replacements_is_kept(tmp_path, monkeypatch):
     """Second reader, round 3: an assertion saved after the YAML swap was erased."""
     table, test, _ = isolate(
@@ -249,19 +382,19 @@ def test_manual_save_between_replacements_is_kept(tmp_path, monkeypatch):
     assert not list(tmp_path.glob("*.conflict"))
 
 
-def test_save_through_open_handle_is_kept(tmp_path, monkeypatch):
-    """An editor holding the old file open writes into it after the first check."""
+def test_save_to_renamed_original_is_kept(tmp_path, monkeypatch):
+    """A second link reaches the old inode without blocking rename on Windows."""
     table, test, _ = isolate(
         tmp_path, monkeypatch, "ported", "absolute_stability_margin"
     )
     before = table.read_bytes()
-    handle = open(test, "ab")  # opened before generation renames the file aside
+    editor = tmp_path / "editor-view"
+    os.link(test, editor)
     authored = b"\n# saved through an open handle\n"
     saved = test.read_bytes() + authored
 
     def save():
-        handle.write(authored)
-        handle.close()
+        editor.write_bytes(saved)
 
     save_during_install(monkeypatch, test, save)
     with pytest.raises(ValueError, match="changed during generation"):
@@ -275,7 +408,8 @@ def test_new_file_saved_at_path_is_kept(tmp_path, monkeypatch):
         tmp_path, monkeypatch, "ported", "absolute_stability_margin"
     )
     before = table.read_bytes()
-    theirs = test.read_bytes() + b"\n# saved by an editor that rewrites the file\n"
+    original = test.read_bytes()
+    theirs = original + b"\n# saved by an editor that rewrites the file\n"
     replace = os.replace
 
     def replace_then_save(source, target):
@@ -287,7 +421,8 @@ def test_new_file_saved_at_path_is_kept(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="changed during generation|exists"):
         bindings.generate(EXAMPLE, dry=False)
     assert (table.read_bytes(), test.read_bytes()) == (before, theirs)
-    assert not list(tmp_path.glob("*.conflict"))  # the original was unedited
+    (conflict,) = tmp_path.glob(test.name + ".*.conflict")
+    assert conflict.read_bytes() == original
 
 
 def test_edited_original_is_kept_when_path_is_taken(tmp_path, monkeypatch):
@@ -295,15 +430,15 @@ def test_edited_original_is_kept_when_path_is_taken(tmp_path, monkeypatch):
     table, test, _ = isolate(
         tmp_path, monkeypatch, "ported", "absolute_stability_margin"
     )
-    handle = open(test, "ab")
+    editor = tmp_path / "editor-view"
+    os.link(test, editor)
     replace = os.replace
     theirs = b"# new file\n"
 
     def replace_then_save(source, target):
         replace(source, target)
         if Path(source) == test:
-            handle.write(b"# edited original\n")
-            handle.close()
+            editor.write_bytes(editor.read_bytes() + b"# edited original\n")
             test.write_bytes(theirs)
 
     monkeypatch.setattr(os, "replace", replace_then_save)

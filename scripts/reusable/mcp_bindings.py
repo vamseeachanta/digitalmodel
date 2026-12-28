@@ -7,6 +7,8 @@ For a port, include tool_file and args (list) and/or kwargs (mapping).
 Omit tool_file for a candidate. Each file adds one new binding. Existing
 rows and helpers must match on replay. No case can update a pinned value.
 An optional call disambiguates functions with the same final name.
+Writing requires hard links. If recovery leaves a .conflict file, compare it
+with the named contract before retrying. Avoid editing during generation.
 For a candidate, include inputs, issue, standard, units, limits and output.
 Supply selectors as a single path like result.damage_rate or a list like
 ['result["steps"][0]["list_deg"]', 'result["gm"]']. Use reduce instead
@@ -451,75 +453,97 @@ def generate_locked(kind, name, row, dry):
         print(f"Added {name} to {table.name} and {test.name}")
 
 
-def write_pair(original, proposed):
-    """Install both files, or leave every version another editor saved in place.
+def move_aside(target: Path) -> Path:
+    """Move one contract path to a unique sibling outside draft cleanup."""
+    fd, name = tempfile.mkstemp(
+        dir=target.parent, prefix=target.name + ".", suffix=".conflict"
+    )
+    os.close(fd)
+    saved = Path(name)
+    try:
+        os.replace(target, saved)
+    except OSError:
+        saved.unlink()
+        raise
+    return saved
 
-    Call only while holding contract_lock(), so no cooperating writer can interleave.
-    Editors do not take that lock, so each target is first renamed aside and its
-    bytes compared with what generation read; the draft is then linked into place,
-    which fails rather than overwrite a file saved meanwhile. A save through a handle
-    opened earlier lands in the renamed file, so both are compared again at the end.
-    On any difference or error every target gets back the version it held (with the
-    edit). A version that cannot be put back is kept as <name>.<random>.conflict.
-    The only window left is a write through an old handle after that last comparison.
+
+def write_pair(original: dict[Path, str], proposed: dict[Path, str]) -> None:
+    """Install UTF-8 text for the same two regular contract files under contract_lock.
+
+    Only drafts are temporary. Originals stay at recovery paths until both
+    originals and both installations have been checked. Independent editors
+    can still write after a file's last check.
     """
+    if len(original) != 2 or original.keys() != proposed.keys():
+        raise ValueError("expected the same two contract paths")
+    before = {p: text.encode("utf-8") for p, text in original.items()}
+    after = {p: text.encode("utf-8") for p, text in proposed.items()}
     with tempfile.TemporaryDirectory(dir=CONTRACTS) as directory:
         stage = Path(directory)
         drafts = {}
-        for target, content in proposed.items():
+        for target, content in after.items():
+            if (
+                target.parent != CONTRACTS
+                or target.is_symlink()
+                or not target.is_file()
+            ):
+                raise ValueError(f"expected a regular contract file: {target}")
             drafts[target] = stage / target.name
-            drafts[target].write_bytes(content.encode("utf-8"))
+            drafts[target].write_bytes(content)
             shutil.copymode(target, drafts[target])
-        moved = []
+        # Probe the same filesystem before moving either original.
+        os.link(next(iter(drafts.values())), stage / ".probe")
+        moved = {}
         try:
-            for target in proposed:
-                backup = stage / f"{target.name}.original"
-                os.replace(target, backup)
-                moved.append((target, backup))
-                if backup.read_bytes() != original[target].encode("utf-8"):
+            for target, draft in drafts.items():
+                moved[target] = move_aside(target)
+                if moved[target].read_bytes() != before[target]:
                     raise ValueError(f"{target.name} changed during generation")
                 try:
-                    os.link(drafts[target], target)
+                    os.link(draft, target)
                 except FileExistsError as exc:
                     raise ValueError(
                         f"{target.name} changed during generation"
                     ) from exc
-            for target, backup in moved:
-                if backup.read_bytes() != original[target].encode("utf-8"):
+            for target, backup in moved.items():
+                if backup.read_bytes() != before[target]:
+                    raise ValueError(f"{target.name} changed during generation")
+            for target, content in after.items():
+                # A write in place also changes the hard-linked draft.
+                if target.read_bytes() != content:
                     raise ValueError(f"{target.name} changed during generation")
         except BaseException as exc:
-            kept = restore(moved, drafts, original, proposed)
+            kept = restore(moved, drafts, after)
             if kept:
                 raise ValueError(f"{exc}; kept other versions as {kept}") from exc
             raise
+        for backup in moved.values():
+            backup.unlink()
 
 
-def restore(moved, drafts, original, proposed):
-    """Give each renamed path its earlier version back; keep any version that differs."""
+def restore(
+    moved: dict[Path, Path], drafts: dict[Path, Path], proposed: dict[Path, bytes]
+) -> list[str]:
+    """Restore moved contracts using their draft paths and intended UTF-8 bytes."""
     kept = []
-
-    def keep(path, base):
-        if Path(path).read_bytes() != base.encode("utf-8"):
-            handle, name = tempfile.mkstemp(
-                dir=target.parent, prefix=target.name + ".", suffix=".conflict"
-            )
-            os.close(handle)
-            os.replace(path, name)
-            kept.append(name)
-
-    for target, backup in reversed(moved):
+    for target, backup in reversed(moved.items()):
         try:
-            if os.path.lexists(target) and os.path.samefile(target, drafts[target]):
-                # Our draft is in place; keep it first if someone has edited it since.
-                keep(target, proposed[target])
-                os.replace(backup, target)
-                continue
+            if target.exists() and target.samefile(drafts[target]):
+                # Capture before comparing. A save racing this move is now
+                # either in the captured file or protected by the link below.
+                captured = move_aside(target)
+                if (
+                    captured.samefile(drafts[target])
+                    and captured.read_bytes() == proposed[target]
+                ):
+                    captured.unlink()
+                else:
+                    kept.append(str(captured))
             os.link(backup, target)
-            continue
-        except OSError:
-            pass
-        # Another file now holds the path: leave it, and keep an edited original too.
-        keep(backup, original[target])
+            backup.unlink()
+        except OSError as error:
+            kept.append(f"{backup} ({error})")
     return kept
 
 
