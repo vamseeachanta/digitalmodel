@@ -804,6 +804,21 @@ def test_committed_revision_s_matches_hand_values():
     assert_revision_s(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
+@pytest.mark.parametrize("calculate", ["calculate_thrust", "calculate_free_thrust"])
+def test_boolean_hub_refused_before_array_conversion(calculate):
+    report = builder()
+    report.INPUTS["thrust"]["hub_m"] = [0, 0, True]
+    with pytest.raises(ValueError, match="hub"):
+        getattr(report, calculate)()
+
+
+def test_f42_historical_mass_outcomes_at_the_origin():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "an infinite mass returned infinite total mass" in text
+    assert "1 kg and −1 kg returned zero total mass" in text
+    assert "Both cases gave NaN centre and inertia" in text
+
+
 def test_api_replay_revision_s():
     assert_revision_s(builder().calculate())
 
@@ -1145,15 +1160,16 @@ def test_report_records_revision_af_oc3_member_drag():
     for key in ("f46_nan_density", "f46_negative_cd", "f46_zero_diameter", "f47_negative_damping"):
         assert oc3[key].startswith("ValueError: "), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AG"
-    assert changes[-2]["revision"] == "AF"
-    assert changes[-2]["change"].startswith("Adds the OC3 spar builder")
+    assert changes[-1]["revision"] == "AH"
+    assert changes[-2]["revision"] == "AG"
+    assert changes[-3]["revision"] == "AF"
+    assert changes[-3]["change"].startswith("Adds the OC3 spar builder")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AF</td>" in text
     assert "F46, fixed (revision AF)" in text and "F47, fixed (revision AF)" in text
     assert "[H31]" in text
     assert f"{k * inertia:,.4f} kN&middot;m/(rad/s)" in text
-    assert "negative water density, drag coefficient, diameter or joint elevation" not in changes[-2]["change"]
+    assert "negative water density, drag coefficient, diameter or joint elevation" not in changes[-3]["change"]
     assert "Morison.f90" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AF adds the OC3 spar builder" in readme
@@ -1183,6 +1199,23 @@ def test_wrong_revision_ae_load_case_fails_oracle():
     data["tradespace"]["load_case"] = dict(OPERATIONAL, tp_s=14.0)
     with pytest.raises(AssertionError):
         assert_revision_ae(data)
+
+
+def test_f11_limits_motion_claim_to_worked_spar():
+    from digitalmodel.floating_wind.floaters import IEA_15MW_RNA
+    from digitalmodel.floating_wind.screening import LoadCase, screen_concept
+
+    # The same topside with a larger diameter clears the band but fails motion.
+    spar = {"diameter": 25.0, "draft": 110.0, "steel_mass_t": 3000.0}
+    case = LoadCase(name="severe", hs_m=5.0, tp_s=14.0)
+    result = screen_concept("spar", spar, [], IEA_15MW_RNA, [case])
+    checks = {c.name: c for c in result.variants[0].checks}
+    assert checks["modal"].passed and not checks["motion"].passed
+    # H10 proxy at Tn = 16.2998 s and 5% damping.
+    assert checks["motion"].value == pytest.approx(daf(16.2998, 14), rel=3e-5)
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    f11 = text.split("F11, open.", 1)[1].split("</li>", 1)[0]
+    assert "H10" in f11 and "0.2711" in f11
 
 
 def test_report_states_tradespace_sea_state():

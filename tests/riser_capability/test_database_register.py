@@ -72,6 +72,9 @@ def test_counts_and_provenance_match_independent_sources(builder):
     assert by_path["src/digitalmodel/fatigue/fatg.py"]["provenance"] == "none"
     assert all(r["provenance"] != "none" for r in rows
                if r["path"] in original_paths and r["path"] != "src/digitalmodel/fatigue/fatg.py")
+    path = "data/pipeline_weight_coats/data.json"
+    assert by_path[path]["count"] == len(json.loads((ROOT / path).read_text())["records"]) == 2
+    assert by_path[path]["status"] == "seeded"
     # 22 since #5446 (PRO-118): AWS C1 (category C') has no catalogue record and was removed.
     assert by_path["data/fatigue/sn_curves.yaml"]["count"] == 22
     assert by_path["data/geotechnical/geotech_database.yaml"]["count"] == 60
@@ -1116,6 +1119,10 @@ def test_rigid_jumper_families_are_registered_and_recounted(builder):
 
 # #7302: the flexible jumper catalogue is a register row with recounted, cited records.
 def test_flexible_jumper_catalogue_is_registered_and_recounted(builder):
+    # Orcina A03, pp. 1-2. Revision 37 covers a selection of the eight lines.
+    history = builder.render(builder.build_register())[OUTPUTS[0]].decode()
+    revision = next(line for line in history.splitlines() if line.startswith("| 37 |"))
+    assert "three selected jumper records from OrcaFlex A03" in revision
     path = "data/flexible_jumpers/data.json"
     records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
     citations = yaml.safe_load((ROOT / "data/flexible_jumpers/sources.yml").read_text(encoding="utf-8"))["citations"]
