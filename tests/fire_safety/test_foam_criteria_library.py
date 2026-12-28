@@ -237,7 +237,7 @@ def test_workflow_selects_library_entries_by_key(tmp_path):
     ))
     assert rows[0]["criterion"] == "fss_deck_foam_cargo_deck_area"
     assert "SOLAS FSS Code (Res. MSC.98(73)" in rows[0]["citation"]
-    assert "para. 2.2.2.1" in rows[0]["citation"]
+    assert "para. 2.2.1.1, item 1" in rows[0]["citation"]
 
 
 def test_workflow_mixes_library_and_inline_criteria(tmp_path):
@@ -298,3 +298,152 @@ def test_verify_marker_flows_into_demand_csv(tmp_path):
         (tmp_path / "results" / "foam_system_sizing_foam_demand.csv").open()
     ))
     assert VERIFY_MARKER in rows[0]["citation"]
+
+
+def test_monitor_minimum_governs_flow_and_volume():
+    from digitalmodel.foam_system.sizing import ProtectedArea, concentrate_quantity, foam_demand
+
+    # IMO MSC.339(91), chapter 14, 2.2.1.1. Area products give 720, 900 and 900.
+    sizes = {"cargo_deck_area": 1200, "largest_tank_section": 150, "largest_monitor_area": 300}
+    demand = foam_demand([ProtectedArea(k, a, get_criterion("fss_deck_foam_" + k))
+                          for k, a in sizes.items()])
+    assert demand.design_solution_flow_lpm == 1250
+    assert concentrate_quantity(demand, 3).total_concentrate_l == 750
+
+
+def test_deck_rate_sources():
+    for i, basis in enumerate(("cargo_deck_area", "largest_tank_section", "largest_monitor_area"), 1):
+        source = get_criterion("fss_deck_foam_" + basis).citation
+        assert f"para. 2.2.1.1, item {i}" in source.clause
+
+
+# FIX 081 round 2, point 1: 300 m2 x 3 = 900 L/min < 1250 L/min monitor minimum.
+# Library and inline selection must both give 1250 L/min and 1250 x 20 x 0.03 = 750 L.
+def _monitor_config(tmp_path, criteria=None, library=None):
+    settings = {
+        "protected_areas": [{"name": "monitor", "area_m2": 300.0, "criterion": "mon"}],
+        "demand_policy": "max",
+        "concentrate": {"concentration_percent": 3.0, "reserve_percent": 0.0},
+        "proportioner": {"min_solution_flow_lpm": 100.0, "max_solution_flow_lpm": 1000.0,
+                         "max_concentrate_flow_lpm": 30.0, "rated_concentration_percent": 3.0},
+        "output_dir": "results",
+    }
+    if criteria is not None:
+        settings["criteria"] = criteria
+    if library is not None:
+        settings["criteria_library"] = library
+        settings["protected_areas"][0]["criterion"] = library[0]
+    return {"basename": "foam_system_sizing", "_config_dir_path": str(tmp_path),
+            "foam_system_sizing": settings}
+
+
+def test_inline_criterion_keeps_monitor_minimum(tmp_path):
+    from dataclasses import asdict
+
+    key = "fss_deck_foam_largest_monitor_area"
+    library = router(_monitor_config(tmp_path / "a", library=[key]))["foam_system_sizing"]
+    inline_item = asdict(get_criterion(key)) | {"key": "mon"}
+    inline = router(_monitor_config(tmp_path / "b", criteria={"mon": inline_item}))[
+        "foam_system_sizing"]
+    for out in (library, inline):
+        assert out["demand"]["design_solution_flow_lpm"] == 1250
+        assert out["concentrate_result"]["total_concentrate_l"] == pytest.approx(750)
+        # 1250 L/min > 1000 L/min rating; 1250 x 0.03 = 37.5 L/min > 30 L/min limit.
+        # Without the minimum, 900 L/min and 27 L/min passed both.
+        prop = out["proportioner_result"]
+        assert prop["solution_flow_ok"] is False and prop["concentrate_flow_ok"] is False
+        assert prop["ok"] is False
+
+
+@pytest.mark.parametrize("minimum", [-1.0, float("nan"), float("inf"), True, None, "1250", 1j])
+def test_inline_minimum_flow_is_validated(tmp_path, minimum):
+    item = {"application_rate_lpm_per_m2": 3.0, "discharge_time_min": 20.0,
+            "minimum_flow_lpm": minimum,
+            "citation": {"standard": "X", "edition": "Y", "clause": "Z"}}
+    with pytest.raises(ValueError, match="minimum_flow_lpm"):
+        router(_monitor_config(tmp_path, criteria={"mon": item}))
+
+
+def test_inline_minimum_accepts_numpy_integer(tmp_path):
+    import numpy as np
+
+    item = {"application_rate_lpm_per_m2": np.int32(3), "discharge_time_min": np.int32(20),
+            "minimum_flow_lpm": np.int32(1250),
+            "citation": {"standard": "X", "edition": "Y", "clause": "Z"}}
+    out = router(_monitor_config(tmp_path, criteria={"mon": item}))["foam_system_sizing"]
+    assert out["demand"]["design_solution_flow_lpm"] == 1250
+
+
+@pytest.mark.parametrize("extra", [{"minimum_flow": 1250.0}, {"key": "other"}])
+def test_inline_criterion_refuses_fields_it_would_drop(tmp_path, extra):
+    item = {"application_rate_lpm_per_m2": 3.0, "discharge_time_min": 20.0,
+            "citation": {"standard": "X", "edition": "Y", "clause": "Z"}} | extra
+    with pytest.raises(ValueError, match="mon"):
+        router(_monitor_config(tmp_path, criteria={"mon": item}))
+
+
+# FIX 081 round 2, point 5: MSC.339(91), ch. 14, para. 2.2.1.3 (page 7) requires
+# 30 min where the tanker is not fitted with inert gas or not required to use it.
+def test_fss_duration_note_states_both_thirty_minute_conditions():
+    for basis in ("cargo_deck_area", "largest_tank_section", "largest_monitor_area"):
+        criterion = get_criterion("fss_deck_foam_" + basis)
+        note = " ".join(criterion.citation.note.split())
+        assert criterion.discharge_time_min == 20
+        assert "2.2.1.3" in note and "30 min" in note
+        assert "not fitted with an inert gas installation" in note
+        assert "not required to use an inert gas system" in note
+        assert "20 min here assumes both" in note
+
+
+# FIX 081 round 3, point 1: YAML reads 1 and "1" as two keys. Both used to
+# become criterion "1", so a protected area naming the tank criterion (1) got
+# the monitor criterion ("1"): 1250 L/min, 37.5 L/min and 750 L passed a
+# 1000-1500 L/min, 45 L/min proportioner, where the tank criterion needs
+# 300 x 6 = 1800 L/min and 1800 x 0.03 = 54 L/min, and fails.
+def _mixed_key_config(tmp_path, area_key):
+    from dataclasses import asdict
+
+    tank = asdict(get_criterion("fss_deck_foam_largest_tank_section"))
+    monitor = asdict(get_criterion("fss_deck_foam_largest_monitor_area"))
+    del tank["key"], monitor["key"]
+    text = yaml.safe_dump({"criteria": {1: tank, "1": monitor}})
+    criteria = yaml.safe_load(text)["criteria"]
+    assert set(criteria) == {1, "1"}
+    cfg = _monitor_config(tmp_path, criteria=criteria)
+    settings = cfg["foam_system_sizing"]
+    settings["protected_areas"][0]["criterion"] = area_key
+    settings["proportioner"].update(max_solution_flow_lpm=1500.0, max_concentrate_flow_lpm=45.0)
+    return cfg
+
+
+@pytest.mark.parametrize("area_key", [1, "1"])
+def test_inline_criteria_refuse_non_text_keys(tmp_path, area_key):
+    with pytest.raises(ValueError, match="criteria key must be text, got 1"):
+        router(_mixed_key_config(tmp_path, area_key))
+
+
+@pytest.mark.parametrize("area_key", [1, None, 1.0, True])
+def test_area_criterion_reference_must_be_text(tmp_path, area_key):
+    from dataclasses import asdict
+
+    item = asdict(get_criterion("fss_deck_foam_largest_monitor_area"))
+    del item["key"]
+    cfg = _monitor_config(tmp_path, criteria={"1": item})
+    cfg["foam_system_sizing"]["protected_areas"][0]["criterion"] = area_key
+    with pytest.raises(ValueError, match="criterion must be a text key"):
+        router(cfg)
+
+
+def test_text_key_one_selects_its_own_criterion(tmp_path):
+    from dataclasses import asdict
+
+    tank = asdict(get_criterion("fss_deck_foam_largest_tank_section"))
+    del tank["key"]
+    cfg = _mixed_key_config(tmp_path, "1")
+    cfg["foam_system_sizing"]["criteria"] = {"1": tank}
+    out = router(cfg)["foam_system_sizing"]
+    assert out["demand"]["design_solution_flow_lpm"] == pytest.approx(1800)
+    assert out["concentrate_result"]["total_concentrate_l"] == pytest.approx(1080)
+    prop = out["proportioner_result"]
+    assert prop["solution_flow_ok"] is False and prop["concentrate_flow_ok"] is False
+    assert prop["ok"] is False

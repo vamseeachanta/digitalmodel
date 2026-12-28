@@ -28,6 +28,9 @@ CHANGES = [{
     ),
 }, {
     "revision": "B", "date": "2026-12-26",
+    "change": "Check forecast coverage in UTC, preserve measurement types through routing, and reject impossible window totals and boolean observations.",
+}, {
+    "revision": "C", "date": "2026-12-28",
     "change": "Correct the background reference and preserve fractional window durations.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", *MODULES, "docs/agent-pack.md")] + [
@@ -36,6 +39,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", *MODULES, "docs/agent
     "scripts/reports/build_weather_window_module_report.py",
     "tests/reporting/test_weather_window_module_report.py",
     "tests/weather_window/test_forecast_window.py",
+    "tests/weather_window/test_boolean_inputs.py",
     "tests/weather_window/test_workability.py",
     "tests/weather_window/test_om_workability.py",
     "docs/api/_assets/brand.css",
@@ -207,7 +211,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic 3-hourly series of 12 samples (36 h) and an Hs limit of 1.5 m, the public API finds {len(s['windows'])} windows; {s['calm_hours_pct']:.3f} % of record hours are at or below the limit, and {s['workability_pct']:.3f} % lie in windows at least 9 h long [H, S]. One window of {s['longest_window_hours']:.1f} h fits the 9 h operation, so the screen gives {esc(s['screening_status'])}; with a required workability of 50 % it gives {esc(data['screen_with_target_status'])}. The O&amp;M trade-off ranks the CTV first on total cost for a 12 h task. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found one defect, now fixed: the forecast path converted each sample with <code>float()</code> before the reading check, so a boolean or the text "1.0" became a calm hour and an empty sample raised TypeError. Five further findings are recorded in section 8. The module screens a record or forecast; it does not set an operational limit, an alpha factor or a design criterion.</p>
+<p>The forecast path now checks each sample before conversion, and the router and screen reject boolean workability targets. Section 8 records the findings and remaining limits. The module screens a record or forecast. It does not set an operational limit, an alpha factor or a design criterion.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -245,7 +249,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>assess_forecast_window</code> converted each sample with <code>float()</code> before the <code>window_spans</code> reading check (#6414): True and "1.0" became calm hours, and None raised TypeError although the docstring promises ValueError. Samples now pass the reading check [S, T].</li>
-<li><b>F2, open.</b> <code>assess_weather_window</code> accepts a boolean <code>required_workability_pct</code> (True is read as 1 %) [S].</li>
+<li><b>F2, fixed.</b> Both the router and <code>assess_weather_window</code> reject a boolean <code>required_workability_pct</code> [S, T].</li>
 <li><b>F3, corrected.</b> The result identifies a persistence count. Noble Denton 0001/ND is background guidance. Edition and clause applicability are not established [S].</li>
 <li><b>F4, open.</b> <code>om_tradeoff</code> calendar time task / p ignores persistence; for a task that cannot be split the window columns, not the cost, show whether it fits [S].</li>
 <li><b>F5, corrected.</b> Window statistics retain fractional hours. Three quarter-hour samples give a 0.75 h window [S].</li>
@@ -253,7 +257,7 @@ nav a {{ margin-right: 1em; }}
 <li>NOT_EVALUATED: operational limit setting, alpha factors, forecast uncertainty, planned operation period and contingency time, wave period and direction limits in the persistence screen, and any code acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 is recommended to use the shared validator, as the other inputs do. A planned operation period with contingency, and the alpha factor applied inside the persistence screen, would bring the screen closer to the marine operations method; both need a cited source first.</p>
+<p>A planned operation period with contingency and an alpha factor would bring the screen closer to the marine operations method. Both need a cited source first.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>

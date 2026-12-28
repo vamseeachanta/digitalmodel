@@ -5,8 +5,13 @@
     "revision": "A"
   },
   {
-    "change": "Correct the background reference and preserve fractional window durations.",
+    "change": "Check forecast coverage in UTC, preserve measurement types through routing, and reject impossible window totals and boolean observations.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Correct the background reference and preserve fractional window durations.",
+    "date": "2026-12-28",
+    "revision": "C"
   }
 ]

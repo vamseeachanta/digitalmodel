@@ -1,0 +1,1 @@
+- `well.wellpath.workflow.minimum_curvature_survey` is public for the Deckhand tool `well_path` (aceengineer-website#767): tie-in point, vertical section, dogleg severity per chosen course length, refusals for non-increasing depth, inclination outside 0 to 180 degrees and a 180-degree dogleg; pinned to USGS WRI 83-4275 Example 2 and to closed forms.

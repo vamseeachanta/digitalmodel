@@ -13,6 +13,8 @@ Weather-window dependency source citations are refreshed to `ff5124706aed26ec8b6
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+**Current workflow.** The screen uses unrounded durations. Only windows long enough for the operation contribute to workability. The examples and defect probes in sections 4–6 describe the historical code pin. [src/digitalmodel/weather_window/workflow.py:L123-L200]
+
 ## 1. Purpose and scope
 
 `assess_weather_window` screens a nonempty Hs record for workability, persistence statistics and continuous-window fit, then requires both window fit and any supplied workability threshold for a passing status. It also returns `windows`, the start (hours from the record start) and duration of every run at or below the limit, in time order (#5389). [src/digitalmodel/weather_window/workflow.py:L48-L117]
@@ -29,17 +31,17 @@ Input contract (ranges below describe implemented checks, rather than recommende
 
 | Input | Unit | Implemented range / default | Route and evidence |
 | --- | --- | --- | --- |
-| `metocean.hs_timeseries_m` | m | Nonempty list; no per-sample range or finite-value guard | Required; each element is passed through `float`. [src/digitalmodel/weather_window/workflow.py:L69-L70] [src/digitalmodel/weather_window/workflow.py:L120-L128] |
-| `operation.hs_limit_m` | m | Positive; required | `float` conversion then positive check. [src/digitalmodel/weather_window/workflow.py:L71-L73] [src/digitalmodel/weather_window/workflow.py:L126-L128] |
-| `operation.required_duration_hours` | h | Positive; required | `float` conversion then positive check. [src/digitalmodel/weather_window/workflow.py:L74-L76] [src/digitalmodel/weather_window/workflow.py:L127-L128] |
+| `metocean.hs_timeseries_m` | m | Nonempty series | Negative and NaN readings break a run. Infinite, boolean and nonnumeric readings are refused. [src/digitalmodel/weather_window/workflow.py:L60-L99] |
+| `operation.hs_limit_m` | m | Required | Positive finite real limit. [src/digitalmodel/weather_window/workflow.py:L156-L165] |
+| `operation.required_duration_hours` | h | Required | Positive finite real duration. [src/digitalmodel/weather_window/workflow.py:L156-L165] |
 | `metocean.time_step_hours` | h/sample | Positive; default 3.0 in both routes | Fixed interval multiplied by sample counts. [src/digitalmodel/weather_window/workflow.py:L30-L45] [src/digitalmodel/weather_window/workflow.py:L52-L78] [src/digitalmodel/weather_window/workflow.py:L129-L129] |
-| `operation.required_workability_pct` | % | Default `None`; no range guard | Missing or null disables the workability threshold; supplied values pass through `float`. [src/digitalmodel/weather_window/workflow.py:L52-L61] [src/digitalmodel/weather_window/workflow.py:L96-L98] [src/digitalmodel/weather_window/workflow.py:L130-L134] |
+| `operation.required_workability_pct` | % | Optional finite real from 0 to 100 inclusive | Omitting the target or supplying null disables it. Booleans are refused. [src/digitalmodel/weather_window/workflow.py:L158-L161] |
 | `outputs.directory`, `outputs.summary_json` | path / filename | Defaults `results/weather_window`, `weather_window_summary.json` | Relative directory resolves against `_config_dir_path`, otherwise the current directory. [src/digitalmodel/weather_window/workflow.py:L143-L145] [src/digitalmodel/weather_window/workflow.py:L151-L160] |
 
 | Output | Unit / representation | Contract and evidence |
 | --- | --- | --- |
-| `record_hours`, `workability_pct` | h, % | Record length is sample count times interval; workability uses the helper's total below-limit hours divided by record hours. [src/digitalmodel/weather_window/workflow.py:L87-L107] |
-| Window duration statistics | h | Maximum, mean and percentiles retain full sample-duration precision. [src/digitalmodel/weather_window/workflow.py:L187-L192] |
+| `record_hours`, `workability_pct`, `calm_hours_pct` | h, %, % | Both percentages use the whole record as denominator. Workability counts hours in viable windows. Calm hours include short windows too. [src/digitalmodel/weather_window/workflow.py:L117-L135] |
+| Window duration statistics | h | Maximum, mean and percentiles retain full sample-duration precision. [src/digitalmodel/weather_window/workflow.py:L193-L197] |
 | `num_windows`, `num_viable_windows` | count | Total from persistence; viable windows counted from unrounded local durations. [src/digitalmodel/weather_window/workflow.py:L90-L91] [src/digitalmodel/weather_window/workflow.py:L113-L114] |
 | Window fit and status | boolean, pass / fail | Fit requires at least one viable window. Status also applies the workability threshold. [src/digitalmodel/weather_window/workflow.py:L167-L176] |
 | `standard`, input echoes | text, m, h, % | Result includes a descriptive reference string and threshold echoes, without a `Citation` sidecar. [src/digitalmodel/weather_window/workflow.py:L101-L117] |
@@ -49,9 +51,9 @@ Input contract (ranges below describe implemented checks, rather than recommende
 
 `window_lengths_hours` counts consecutive samples satisfying `Hs <= hs_limit`, multiplies each count by the fixed interval, flushes a final run, and returns an empty list when no sample qualifies. [src/digitalmodel/weather_window/workflow.py:L30-L45]
 
-`assess_weather_window` delegates statistics to `analyse_persistence`, separately extracts durations for viable-window counting, computes workability as `100 * total_hours_below / record_hours`, and uses a logical conjunction for the verdict. [src/digitalmodel/weather_window/workflow.py:L87-L99]
+`assess_weather_window` uses `analyse_persistence` for statistics. It requires a viable window and tests any supplied target against the percentage of record hours in viable windows. [src/digitalmodel/weather_window/workflow.py:L163-L181]
 
-The persistence helper counts equality at the limit and returns zero statistics when there are no windows. The workflow converts negative sentinels to gaps. [src/digitalmodel/weather_window/workflow.py:L161-L165]
+The persistence helper counts equality at the limit and returns zero statistics when there are no windows. The workflow converts negative sentinels to gaps. [src/digitalmodel/weather_window/workflow.py:L164-L171]
 
 | Reference as named in the source | Edition / clause evidence | Implementation relationship |
 | --- | --- | --- |

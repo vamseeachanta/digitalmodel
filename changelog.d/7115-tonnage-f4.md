@@ -1,0 +1,1 @@
+- `alt_fuel_ship_sizing.tonnage` and `gross_tonnage` refuse a bool volume or dimension and inputs whose result overflows (F4); module report revision E (#7115).
