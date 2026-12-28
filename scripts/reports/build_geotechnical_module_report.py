@@ -354,6 +354,10 @@ CHANGES = [{
         "Spring reflection preserves the sign for unsigned force inputs and layer "
         "interpolation preserves zero at endpoints and at the worked zero crossing."
     ),
+}, {
+    "revision": "AF", "date": "2026-12-28",
+    "change": "Fix F36 with the unrounded magnitude scaling coefficient. "
+              "Cite both scour coefficients for each branch in Table 4n.",
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
     f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py", f"{PACKAGE}/cpt.py",
@@ -1973,9 +1977,9 @@ def render(data):
                         ("Waves alone, Um 0.75 m/s, T 10 s", scw)))
     scour_edge_rows = "".join(
         f"<tr><td>{esc(k)}</td><td>{v:.6f}</td></tr>" for k, v in (
-            ("m = 0.4, lower branch (equation 15)", scb["m_0.4_lower"]),
-            ("m just above 0.4, upper branch (equation 16)", scb["m_0.4_upper"]),
-            ("m = 0.7, upper branch", scb["m_0.7"]),
+            ("m = 0.4, lower branch (equations 15 and 16)", scb["m_0.4_lower"]),
+            ("m just above 0.4, upper branch (equations 15 and 16)", scb["m_0.4_upper"]),
+            ("m = 0.7, upper branch (equations 15 and 16)", scb["m_0.7"]),
             ("m just above 0.7 (F = 1)", scb["m_0.7_above"])))
     scour_refusal_rows = "".join(
         f"<tr><td>{esc(k)}</td><td><code>{esc(m)}</code></td></tr>" for k, m in sc["refusals"].items())
@@ -2412,7 +2416,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{pyf_refusal_rows}</tbody></table>
 <p class="caption">Table 4ac. Family assembly refusals (F34).</p>
 <h3>Liquefaction triggering (revision R)</h3>
-<p><code>liquefaction</code> holds the Seed-Idriss simplified procedure with Youd et al. (2001) named as its basis in the module docstring; that paper was not re-opened for this report. Its four public functions are <code>stress_reduction_factor</code> (r<sub>d</sub> = 1 &minus; 0.00765 z to 9.15 m, 1.174 &minus; 0.0267 z to 23 m, 0.744 &minus; 0.008 z to 30 m, 0.5 beyond), <code>cyclic_stress_ratio</code> (CSR = 0.65 a<sub>max</sub>/g &times; &sigma;<sub>v</sub>/&sigma;'<sub>v</sub> &times; r<sub>d</sub>), <code>cyclic_resistance_ratio_75</code> (CRR<sub>7.5</sub> = 1/(34 &minus; N) + N/135 + 50/(10 N + 45)<sup>2</sup> &minus; 1/200 for N = (N<sub>1</sub>)<sub>60cs</sub> below 30, else the cap 2.0) and <code>magnitude_scaling_factor</code> (MSF = 174 / M<sub>w</sub><sup>2.56</sup>); <code>assess_liquefaction</code> gives FS = CRR<sub>7.5</sub> / CSR &times; MSF &times; K<sub>&sigma;</sub> per layer and fails a layer with FS below the required factor [S]. By hand at a<sub>max</sub> 0.25 g, M<sub>w</sub> 7.0 and a required factor of 1.2: MSF = 174 / 7<sup>2.56</sup> = {lqd['msf']:.6f}. At 6 m r<sub>d</sub> = 0.9541, CSR = 0.1625 &times; 110/70 &times; 0.9541 = 0.243636 and CRR<sub>7.5</sub> = 1/19 + 1/9 + 50/38025 &minus; 0.005 = 0.160058, so FS = 0.784572 and the layer fails. At 12 m r<sub>d</sub> = 0.8536, CSR = 0.234740, CRR<sub>7.5</sub> = 0.291871 and FS = 1.484916. At 25 m (N 32) the cap applies and FS = 14.684467. The r<sub>d</sub> branches do not meet exactly: at 9.15 m the two forms give 0.9300025 and 0.929695, at 23 m 0.5599 and 0.5600, at 30 m 0.504 and 0.5; the module takes the lower-depth form at each edge ({', '.join(f"{lqd['rd_edges'][z]:.7f}" for z in ('9.15', '23.0', '30.0'))}) [S, H].</p>
+<p><code>liquefaction</code> holds the Seed-Idriss simplified procedure with Youd et al. (2001) named as its basis in the module docstring; that paper was not re-opened for this report. Its four public functions are <code>stress_reduction_factor</code> (r<sub>d</sub> = 1 &minus; 0.00765 z to 9.15 m, 1.174 &minus; 0.0267 z to 23 m, 0.744 &minus; 0.008 z to 30 m, 0.5 beyond), <code>cyclic_stress_ratio</code> (CSR = 0.65 a<sub>max</sub>/g &times; &sigma;<sub>v</sub>/&sigma;'<sub>v</sub> &times; r<sub>d</sub>), <code>cyclic_resistance_ratio_75</code> (CRR<sub>7.5</sub> = 1/(34 &minus; N) + N/135 + 50/(10 N + 45)<sup>2</sup> &minus; 1/200 for N = (N<sub>1</sub>)<sub>60cs</sub> below 30, else the cap 2.0) and <code>magnitude_scaling_factor</code> (MSF = 10<sup>2.24</sup> / M<sub>w</sub><sup>2.56</sup>); <code>assess_liquefaction</code> gives FS = CRR<sub>7.5</sub> / CSR &times; MSF &times; K<sub>&sigma;</sub> per layer and fails a layer with FS below the required factor [S]. By hand at a<sub>max</sub> 0.25 g, M<sub>w</sub> 7.0 and a required factor of 1.2: MSF = 10<sup>2.24</sup> / 7<sup>2.56</sup> = {lqd['msf']:.6f}. At 6 m r<sub>d</sub> = 0.9541, CSR = 0.1625 &times; 110/70 &times; 0.9541 = 0.243636 and CRR<sub>7.5</sub> = 1/19 + 1/9 + 50/38025 &minus; 0.005 = 0.160058, so FS = {lqd['layers'][0]['factor_of_safety']:.6f} and the layer fails. At 12 m r<sub>d</sub> = 0.8536, CSR = 0.234740, CRR<sub>7.5</sub> = 0.291871 and FS = {lqd['layers'][1]['factor_of_safety']:.6f}. At 25 m (N 32) the cap applies and FS = {lqd['layers'][2]['factor_of_safety']:.6f}. The r<sub>d</sub> branches do not meet exactly: at 9.15 m the two forms give 0.9300025 and 0.929695, at 23 m 0.5599 and 0.5600, at 30 m 0.504 and 0.5; the module takes the lower-depth form at each edge ({', '.join(f"{lqd['rd_edges'][z]:.7f}" for z in ('9.15', '23.0', '30.0'))}) [S, H].</p>
 <table><thead><tr><th>z [m]</th><th>r<sub>d</sub> [-]</th><th>CSR [-]</th><th>CRR<sub>7.5</sub> [-]</th><th>FS [-]</th><th>Fails the required factor 1.2</th></tr></thead><tbody>{lq_rows}</tbody></table>
 <p class="caption">Table 4ad. Liquefaction triggering on the synthetic three-layer profile; screening status {esc(lqd['screening_status'])}, governing layer at {lqd['governing_depth_m']:.1f} m.</p>
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{lq_refusal_rows}</tbody></table>
@@ -2542,7 +2546,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F51, fixed (revision Y).</b> Revision Y accepted NumPy integers such as <code>numpy.int64(-10)</code> for the model bottom ({spd['numpy_int_bottom_m']:.3f} m). The follow-up rejects NumPy durations as well as booleans. The profile now retains the checked floats for circle geometry, saturated unit weight, permeability, seepage element size and prescribed heads so that the workbook can use them [S, T].</li>
 <li><b>F53, open (revision AD).</b> When the load reaches or passes the edge of the base, <code>check_gravity_base</code> returns a sliding ratio of 0 and a failed sliding check even with no horizontal load, while its docstring calls a ratio without a load infinite. <code>tests/geotechnical/test_gravity_base.py</code> asserts that every check fails in that case, so the result is kept; overturning fails either way. Whether sliding is reported as not loaded there is a method decision [S].</li>
 <li><b>F52, fixed (revision AB).</b> The <code>spudcan</code> number check passed an integer too large for a float to <code>math.isfinite</code>, which raised <code>OverflowError</code>, for example <code>clay_resistance_kpa(10**400, 0, 10)</code>. It now raises ValueError [S, T].</li>
-<li><b>F36, open (revision R).</b> <code>magnitude_scaling_factor</code> uses the constant 174. The assumed comparison formula is 10<sup>2.24</sup> / M<sub>w</sub><sup>2.56</sup>, and 10<sup>2.24</sup> = 173.780, so the module MSF is 0.13 % higher (1.000904 against 0.999639 at M<sub>w</sub> 7.5). Attribution to Idriss and the constant printed by Youd et al. (2001) are not established here because the paper was not checked. The module retains 174 [S, H].</li>
+<li><b>F36, fixed (revision AF).</b> <code>magnitude_scaling_factor</code> uses 10<sup>2.24</sup> in place of 174, following Youd et al. (2001), equation 24, as cited in <a href="https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/geotechnical-services/202601-gm-liquefactionevaluation-a11y.pdf#page=18">Caltrans, Liquefaction Evaluation, Appendix B, step 7</a>. At 0.1634 g and M<sub>w</sub> 7, the 6 m layer gives FS 1.198868 below the required 1.2. The rounded coefficient gave 1.200385 [S, T].</li>
 <li><b>F34, fixed (revision Q).</b> <code>assemble_py_family</code> raised TypeError when <code>layers</code>, <code>depths_m</code> or <code>displacements_m</code> was a number or None, and AttributeError for a layer that is not a <code>ClayLayer</code>. Each is now refused with ValueError (Table 4ac) [S, T].</li>
 <li><b>F30, fixed (revision O).</b> <code>soft_clay_py</code> read <code>degradation.strength_factor</code> without a type check, so a degradation argument that is not a <code>CyclicDegradation</code> (text, a number, a boolean or a mapping) raised AttributeError. It is now refused with ValueError (Table 4y) [S, T].</li>
 <li><b>F29, fixed (revision N).</b> When motion inputs were missing, the reason of <code>monopile_scour_depth</code> and <code>pipeline_scour_depth</code> ran the list of missing inputs into the next sentence without a full stop (&quot;Missing motion inputs: sediment_d50_mm, critical_shields_parameter No qualified monopile depth model.&quot;; the revision L pipeline result held the same text). The list now ends with a full stop [S, T].</li>
@@ -2625,8 +2629,9 @@ at 1 m embedment) and the `size_mudmat` grid by hand; no defect is found.
 Revision AD works `gravity_base` by hand (rectangle, circle, outside load and the
 width grid) and records F53 as open. Revision AE qualifies the hard
 group in Table 4ah and corrects complex anchor inputs, unsigned spring
-reflection and zero layer values. The other geotechnical modules are not
-worked yet.
+reflection and zero layer values. Revision AF corrects the magnitude
+scaling factor (F36) and cites both scour coefficients in Table 4n.
+The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
 

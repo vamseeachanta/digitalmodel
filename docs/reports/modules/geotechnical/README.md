@@ -54,8 +54,9 @@ at 1 m embedment) and the `size_mudmat` grid by hand; no defect is found.
 Revision AD works `gravity_base` by hand (rectangle, circle, outside load and the
 width grid) and records F53 as open. Revision AE qualifies the hard
 group in Table 4ah and corrects complex anchor inputs, unsigned spring
-reflection and zero layer values. The other geotechnical modules are not
-worked yet.
+reflection and zero layer values. Revision AF corrects the magnitude
+scaling factor (F36) and cites both scour coefficients in Table 4n.
+The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
 

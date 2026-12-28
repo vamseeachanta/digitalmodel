@@ -2,7 +2,7 @@
   "schema_version": 1,
   "digest_convention": "SHA-256 over exact committed UTF-8 bytes with LF line endings.",
   "generator": "scripts/reports/build_vessel_seakeeping_module_report.py",
-  "generator_sha256": "e96e27a766024cce4cd1b1f3ee026e902db48f620fd2d8f50766dcfd7e7657c8",
+  "generator_sha256": "726edc39b004045ac7ec0a48fda889f8e57352b414be7db7ea62b23ce7c91669",
   "sources": {
     "examples/workflows/vessel-seakeeping/input.yml": "fc42a5a7c7d5601e4ca83d170ce34eeb43fe34fc84c773e018c417fc32e8debf",
     "examples/workflows/vessel-seakeeping/README.md": "5a2df6ab4e484fe8808b9c9f7ef936cb2d6815b5e3b5bd9b1314588e8b1f8e6d",
@@ -10,12 +10,12 @@
     "src/digitalmodel/hydrodynamics/seakeeping.py": "90363d8fa1b3ec5351cf0111deaa2c102e8292d259c2c64640ac51b2e4693d2d",
     "src/digitalmodel/hydrodynamics/wave_spectra.py": "7a3cff9639c275627e6fef3b93e3fe5c565a92397e8a877f574d7fba2c3f1086",
     "tests/hydrodynamics/test_seakeeping.py": "fed19fb73145ecd7f6b2cf74756b85eda11f4da2d04150c70bb4311b37aa46d5",
-    "tests/reporting/test_vessel_seakeeping_module_report.py": "a49d7d8bfa08fcd262239e151863f2eb0a6bb9d52e1be7366a08f16ba124583d",
-    "tests/reporting/test_seakeeping_report_contract.py": "de0925f7bb9ebc8074fe17c5c4b580b7c2720b8272b2e01c57b651b823799561",
+    "tests/reporting/test_vessel_seakeeping_module_report.py": "2ece7ce80cf012f696fc3afa5a66e1330550f21b1679bc5333d7c1cb864531d4",
+    "tests/reporting/test_seakeeping_report_contract.py": "f110978a9e5bec2626086052b32f6bd9f234882cfe701d855616557d07405c77",
     "tests/reporting/fixtures/vessel_seakeeping_hand_calculation.json": "ce982415fb536ec51003947c5bb72c858faa0aa757dc4003e65137a7d1e0d63e"
   },
   "artifacts": {
-    "index.html": "bc7638fe1167aabab2aea20f936abf99f2d9d02864a4d3478836b6be2b0ea885",
-    "changes.json": "aee79c8a6a07013618696a29a6f8c3d963e827b635e4366e51560cfd1bf337cd"
+    "index.html": "442a4f0bc27a7d921ec8042b5234ba097650432bbf7897ffe62dde620ca4014d",
+    "changes.json": "44ec7651282a63b9369229f8fdfbe01ff4832c605ac3bac42114828a19266724"
   }
 }

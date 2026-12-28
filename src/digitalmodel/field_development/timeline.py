@@ -161,9 +161,9 @@ def duration_stats_by_concept_type(
     """
     groups: dict[str, list[SubseaProject]] = {}
     for p in projects:
-        if p.concept_type is None:
+        if not isinstance(p.concept_type, str) or not p.concept_type.strip():
             continue
-        groups.setdefault(p.concept_type, []).append(p)
+        groups.setdefault(p.concept_type.strip(), []).append(p)
 
     return {
         ctype: {

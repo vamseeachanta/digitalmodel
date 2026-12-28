@@ -16,7 +16,8 @@ The circular annulus area is pi/4 * (OD^2 - ID^2), where ID = OD - 2*wall.
 The equivalent pi*wall*(OD-wall) avoids subtracting nearly equal squares.
 Coating covers pi*OD*length, excluding ends, field-joint coating and allowances.
 Section count is ceil(length/joint_length); the final section may be cut short.
-Boundaries use the exact ratios of the supplied floating-point lengths.
+Section boundaries preserve exact rational lengths and use the decimal
+representation of other validated lengths.
 Connecting weld count is section count minus one; end connections are excluded.
 Consequently weld costs change in steps, while steel and coating scale with length.
 Positive geometry and density, a positive bore, and nonnegative rates are required.
@@ -25,7 +26,7 @@ remaining categories are NOT_EVALUATED, never zero-cost estimates. Total cost an
 cost per metre cover only steel, coating and weld/NDT, not complete pipeline CAPEX.
 No waste, procurement allowance, tax, escalation or contingency is included.
 
-Runnable synthetic example (standard library only; no downloads)::
+Runnable synthetic example in the project environment::
 
     PYTHONPATH=src python -m doctest src/digitalmodel/economics/pipeline_cost_model.py
 
@@ -67,8 +68,11 @@ from __future__ import annotations
 
 import inspect
 from dataclasses import dataclass
+from decimal import Decimal
 from math import isfinite, pi
 from numbers import Rational, Real
+
+from digitalmodel.common import validate
 
 
 @dataclass(frozen=True)
@@ -128,30 +132,20 @@ class PipelineCostEstimate:
         }
 
 
-def _real_scalar(value: object) -> bool:
-    # NumPy timedelta64 registers as a Real and can convert to nanoseconds.
-    kind = getattr(getattr(value, "dtype", None), "kind", None)
-    return isinstance(value, Real) and not isinstance(value, bool) and kind not in ("m", "M")
-
-
 def _number(name: str, value: float, *, allow_zero: bool = False) -> float:
-    """Validate a finite real scalar, rejecting boolean and implicit coercion."""
-    if not _real_scalar(value):
-        raise ValueError(f"{name} must be a finite real number, not a boolean")
+    """Require finite positive measurements and finite nonnegative rates."""
     try:
-        number = float(value)
-    except (OverflowError, ValueError) as exc:
-        raise ValueError(f"{name} must be representable as a finite float") from exc
-    if not isfinite(number) or number < 0 or (number == 0 and not allow_zero):
-        bound = "nonnegative" if allow_zero else "positive"
-        raise ValueError(f"{name} must be finite and {bound}")
-    return number
+        return validate.non_negative(name, value) if allow_zero else validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
-def _ratio(original: Real, converted: float) -> tuple[int, int]:
+def _ratio(original: Real) -> tuple[int, int]:
+    """Return the section-count ratio for a finite positive real length."""
+    converted = validate.positive("length", original)
     if isinstance(original, Rational):
         return int(original.numerator), int(original.denominator)
-    return converted.as_integer_ratio()
+    return Decimal(str(converted)).as_integer_ratio()
 
 
 def estimate_pipeline_cost(
@@ -217,8 +211,8 @@ def estimate_pipeline_cost(
         )
         mass = area * inputs.length_m * inputs.steel_density_kg_m3
         coating_area = pi * inputs.outer_diameter_m * inputs.length_m
-        length_num, length_den = _ratio(length_m, inputs.length_m)
-        joint_num, joint_den = _ratio(joint_length_m, inputs.joint_length_m)
+        length_num, length_den = _ratio(length_m)
+        joint_num, joint_den = _ratio(joint_length_m)
         # For positive integer ratios, ceil(n/d) - 1 equals (n - 1) // d.
         welds = (length_num * joint_den - 1) // (length_den * joint_num)
         steel = mass * inputs.steel_rate_per_kg
@@ -318,7 +312,9 @@ def estimate_pipeline_capex(
     concrete group is refused, since it would be dropped. Lay days are
     length/lay_rate; installation is days*vessel_day_rate + mobilisation_cost.
     Survey is fixed + per-km*length/1000. Tie-in is per_end*tie_in_ends.
-    Category inputs must be supplied as complete groups, otherwise ValueError.
+    Supply complete groups with finite nonnegative costs, rates and coating
+    allowances, positive concrete thickness and lay rate, and a nonnegative
+    integer tie-in count. Omit optional groups with None.
     A nonzero mobilisation_cost without the vessel inputs, or a tie_in_ends
     other than the default 2 without tie_in_cost_per_end, is refused, since
     its category would not be evaluated and the input would be dropped.
@@ -365,7 +361,7 @@ def estimate_pipeline_capex(
         mob = _number("mobilisation_cost", mobilisation_cost, allow_zero=True)
         lay_days = length / lay
         bd["installation"] = lay_days * day + mob
-    elif not _real_scalar(mobilisation_cost) or mobilisation_cost != 0.0:
+    elif _number("mobilisation_cost without vessel inputs", mobilisation_cost, allow_zero=True) != 0.0:
         raise ValueError("mobilisation_cost given without vessel_day_rate and "
                          "lay_rate_m_per_day; installation would drop it")
     if survey_fixed_cost is not None or survey_rate_per_km is not None:

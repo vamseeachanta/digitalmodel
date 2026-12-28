@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
     package=PACKAGE,
-    reviewed_revision="500e789be6c7e7b3e87af312947fa8967c471b71",
+    reviewed_revision="d37ba47916297c210c65f51cf3bb85948c35555d",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -95,7 +95,14 @@ SPEC = kit.ReportSpec(
               "proportioner minimum and requires nonblank hydraulic node identifiers. "
               "Numbered nodes are valid. An omitted pump node defaults to PUMP. "
               "The worked example values are unchanged. The reviewed revision is the merge commit "
-              "of the pull request and will need rebinding after merge."}],
+              "of the pull request and will need rebinding after merge."},
+             {"revision": "L", "date": "2026-12-27", "change":
+              "Retain hose streams supplied by an iterator for concentrate storage. "
+              "Refuse null standard, edition or clause fields in the criteria library."},
+             {"revision": "M", "date": "2026-12-28", "change":
+              "Check each mandatory citation before converting it to text. A standard, edition "
+              "or clause must be nonblank text or a finite number. Collections, dates, booleans "
+              "and non-finite placeholders cannot qualify a rate. The synthetic deck results are unchanged."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
@@ -370,7 +377,7 @@ def sections(data):
         f"<li>[T] {kit.source_link('tests/fire_safety/test_foam_concentrate_scenario_7993.py')}: tests of fixes F4 and F5.</li>"
         f"<li>[T6] {kit.source_link('tests/fire_safety/test_foam_transition_flag_7993.py')}: tests of fix F6.</li>"
         f"<li>[T7] {kit.source_link('tests/fire_safety/test_pump_common_mode_spelling_7993.py')}: tests of fix F7.</li>"
-        f"<li>[T8] {kit.source_link('tests/fire_safety/test_foam_criteria_library_loader_7993.py')}: tests of fixes F8 to F10.</li>"
+        f"<li>[T8] {kit.source_link('tests/fire_safety/test_foam_criteria_library_loader_7993.py')}: tests of fixes F8 to F10 and mandatory citation fields.</li>"
         f"<li>[T11] {kit.source_link('tests/fire_safety/test_foam_area_names_8269.py')}: tests of fix F11.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         "<li>[H1] to [H7]: hand calculations in section 5.</li></ul>",

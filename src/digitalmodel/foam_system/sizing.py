@@ -31,6 +31,7 @@ solution (density from config, default 1000 kg/m3).
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from digitalmodel.common import validate
@@ -180,7 +181,7 @@ class FoamDemandResult:
 
 def foam_demand(
     areas: list[ProtectedArea],
-    hose_streams: list[HoseStream] | None = None,
+    hose_streams: Iterable[HoseStream] | None = None,
     demand_policy: str = "max",
 ) -> FoamDemandResult:
     """Foam solution demand from protected areas + hose-stream allowance.
@@ -202,7 +203,7 @@ def foam_demand(
     _refuse_coinciding_names(areas)
     if demand_policy not in ("max", "sum"):
         raise ValueError("demand_policy must be 'max' or 'sum'")
-    hose_streams = hose_streams or []
+    hose_streams = tuple(hose_streams) if hose_streams is not None else ()
     if demand_policy == "max":
         governing = max(areas, key=lambda a: a.solution_flow_lpm)
         area_flow = governing.solution_flow_lpm
@@ -218,7 +219,7 @@ def foam_demand(
         governing_area_flow_lpm=area_flow,
         hose_flow_lpm=hose_flow,
         design_solution_flow_lpm=area_flow + hose_flow,
-        hose_streams=tuple(hose_streams),
+        hose_streams=hose_streams,
     )
 
 

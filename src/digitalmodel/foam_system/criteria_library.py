@@ -8,9 +8,9 @@ cited values per job.
 
 Contract:
 
-- every entry carries the mandatory Citation fields (``standard``,
-  ``edition``, ``clause``) — enforced by the ``Citation`` dataclass, so a
-  library entry without a full citation cannot load;
+- each citation requires a standard, edition and clause. Each identifier
+  must be nonblank text or a finite number, such as an unquoted edition year.
+  Collections, booleans and non-finite placeholders are invalid;
 - every entry states its edition explicitly; there are no uncited defaults;
 - entries flagged ``verify_against_source: true`` must be confirmed against
   the purchased / governing edition before use in a deliverable. The loader
@@ -38,6 +38,7 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.foam_system.sizing import Citation, FoamCriterion
 
 #: YAML criteria library shipped with the module.
@@ -138,6 +139,7 @@ def list_criteria(path: Path | None = None) -> tuple[LibraryEntry, ...]:
 
 
 def _entry(key: str, item: Any, library_path: Path) -> LibraryEntry:
+    """Require a cited YAML mapping, positive rate and time, and nonnegative minimum flow."""
     label = f"foam criteria library {library_path}: criteria['{key}']"
     if not isinstance(item, dict):
         raise ValueError(f"{label} must be a mapping")
@@ -155,18 +157,21 @@ def _entry(key: str, item: Any, library_path: Path) -> LibraryEntry:
     if verify:
         note = f"{note} [{VERIFY_MARKER}]" if note else f"[{VERIFY_MARKER}]"
     try:
-        citation = Citation(
-            standard=_clean(citation_cfg.get("standard", "")),
-            edition=_clean(citation_cfg.get("edition", "")),
-            clause=_clean(citation_cfg.get("clause", "")),
-            note=note,
-        )
+        identifiers = {}
+        for field in ("standard", "edition", "clause"):
+            value = _req(citation_cfg, field, "citation")
+            if not isinstance(value, str):
+                validate.finite(f"citation.{field}", value)
+            text = _clean(value)
+            if text.casefold().lstrip("+-") in {"nan", ".nan", "inf", ".inf", "infinity"}:
+                raise ValueError(f"citation.{field} must identify a reference")
+            identifiers[field] = text
+        citation = Citation(**identifiers, note=note)
         criterion = FoamCriterion(
             key=key,
             application_rate_lpm_per_m2=_number(item, "application_rate_lpm_per_m2", label),
             discharge_time_min=_number(item, "discharge_time_min", label),
-            minimum_flow_lpm=(_number(item, "minimum_flow_lpm", label)
-                              if "minimum_flow_lpm" in item else 0.0),
+            minimum_flow_lpm=validate.non_negative("minimum_flow_lpm", item.get("minimum_flow_lpm", 0.0)),
             citation=citation,
         )
     except (TypeError, ValueError) as exc:
@@ -190,11 +195,12 @@ def _req(item: dict, name: str, label: str) -> Any:
 
 
 def _number(item: dict, name: str, label: str) -> float:
-    """A YAML int or float; a boolean or a quoted string is refused (F9, #7993)."""
+    """Require a finite positive real rate or duration, without text coercion."""
     value = _req(item, name, label)
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{label}.{name} must be a number, got {value!r}")
-    return float(value)
+    try:
+        return validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a number, got {value!r}") from exc
 
 
 def _clean(value: Any) -> str:

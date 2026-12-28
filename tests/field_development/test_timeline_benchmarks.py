@@ -462,3 +462,14 @@ def test_package_surface_exports_timeline_helpers():
     assert exported_timeline_duration_stats is timeline_duration_stats
     assert exported_duration_stats_by_concept_type is duration_stats_by_concept_type
     assert exported_schedule_distributions is schedule_distributions
+
+
+@pytest.mark.parametrize("missing", ["", "  ", float("nan")])
+def test_only_named_concepts_contribute_to_groups(missing):
+    projects = load_projects([
+        dict(name="A", concept_type=missing, year_fid=2018, year_first_oil=2024),
+        dict(name="B", concept_type=" FPSO ", year_fid=2020, year_first_oil=2024),
+    ])
+    groups = duration_stats_by_concept_type(projects)
+    assert list(groups) == ["FPSO"]
+    assert groups["FPSO"]["fid_to_first_oil"] == dict(count=1, mean=4, p10=4, p50=4, p90=4)

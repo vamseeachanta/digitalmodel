@@ -217,9 +217,9 @@ def test_valid_failed_screening_follows_current_evidence(control, tmp_path, monk
     actual = build.calculate(tmp_path / "calculation")
     assert actual["status"] == "fail"
     assert actual["summary"][0]["operability_pct"] == 75.0
-    assert "The criterion is exceeded." in build.result_row(actual["rows"][0])
+    assert "The criterion is exceeded." in build.result_row(actual["rows"][0], 1.0)
     assert "The requirement is not met." in build.summary_row(actual["summary"][0])
-    assert "The criterion is met." in build.result_row(actual["rows"][1])
+    assert "The criterion is met." in build.result_row(actual["rows"][1], 1.0)
     assert "The requirement is met." in build.summary_row(actual["summary"][1])
 
 
@@ -279,8 +279,8 @@ def test_spectral_engine_occurrence_threshold_equality(control):
 
 
 @pytest.mark.parametrize("source", ["literal", "spectral"])
-def test_ordered_occurrence_accumulation_retains_failed_threshold(control, source):
-    """Preserve the four-state failed boundary across Python sum algorithms."""
+def test_ordered_occurrence_accumulation_respects_limit_tolerance(control, source):
+    """A one-step rounding difference passes but a real shortfall fails."""
     build, _, inputs = control
     inputs["dofs"] = [{"name": "heave", "unit": "m", "criterion": 0.75}]
     inputs["sea_states"] = [
@@ -318,12 +318,50 @@ def test_ordered_occurrence_accumulation_retains_failed_threshold(control, sourc
     summaries = [{
         "dof": "heave", "unit": "m", "criterion": 0.75,
         "operability_pct": operability, "required_operability_pct": 95.0,
-        "passes": operability >= 95.0, **bounds(operability, "fail"),
+        "passes": True, **bounds(operability, "pass"),
     }]
-    assert summaries[0]["passes"] is False
+    build.validate_output(inputs, rows, summaries, "pass")
+    inputs["required_operability_pct"] = summaries[0]["required_operability_pct"] = 95.001
+    summaries[0].update(passes=False, status="fail")
     build.validate_output(inputs, rows, summaries, "fail")
     assert "The requirement is not met." in build.summary_row(summaries[0])
     summaries[0]["passes"] = True
     summaries[0]["status"] = "pass"
     with pytest.raises(ValueError, match="stale summary"):
         build.validate_output(inputs, rows, summaries, "pass")
+
+
+def test_unity_heave_at_limit_is_operable(control, tmp_path, monkeypatch):
+    build, source, inputs = control
+    inputs["sea_states"][0].update(hs=3.0, tp=12.0)
+    inputs["dofs"][0]["criterion"] = 1.5
+    source.write_text(yaml.safe_dump({"vessel_seakeeping": inputs}))
+
+    def equality(rows, summaries, settings):
+        # For unity RAOs, 2 sqrt(Hs²/16) = Hs/2, up to a rounding step.
+        rows[0]["significant_amplitude"] = math.nextafter(1.5, math.inf)
+
+    install_output(monkeypatch, tmp_path, equality)
+    assert build.calculate(tmp_path / "calculation")["summary"][0]["operability_pct"] == 100
+
+
+def test_occurrence_column_is_required_and_numeric(control, tmp_path, monkeypatch):
+    import numpy as np
+
+    build, _, _ = control
+    install_output(monkeypatch, tmp_path)
+    data = build.calculate(tmp_path / "calculation")
+    inputs, rows = data["inputs"], data["rows"]
+    for state in inputs["sea_states"]:
+        state.pop("probability")
+    with pytest.raises(ValueError, match="probability"):
+        build.validate_output(inputs, rows, data["summary"], "pass")
+
+    for record in inputs["sea_states"] + rows:
+        record["probability"] = np.int32(1)
+    build.validate_output(inputs, rows, data["summary"], "pass")
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1),
+                np.datetime64("2026-01-01"), 1 + 0j, "1"):
+        inputs["sea_states"][0]["probability"] = bad
+        with pytest.raises(ValueError, match="probability"):
+            build.validate_output(inputs, rows, data["summary"], "pass")

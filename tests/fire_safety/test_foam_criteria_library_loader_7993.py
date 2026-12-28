@@ -61,7 +61,68 @@ def test_null_note_is_empty_not_none(tmp_path):
     assert lib["b"].criterion.citation.note == f"[{VERIFY_MARKER}]"
 
 
+@pytest.mark.parametrize("field", ["standard", "edition", "clause"])
+def test_null_mandatory_citation_is_refused(tmp_path, field):
+    import yaml
+
+    path = _write(tmp_path, {"key": "deck"})
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["criteria"]["deck"]["citation"][field] = None
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(ValueError, match=field):
+        load_criteria_library(path)
+
+
+@pytest.mark.parametrize("field", ["standard", "edition", "clause"])
+@pytest.mark.parametrize("bad", [
+    ".nan", ".inf", "-.inf", '"NaN"', "[]", "{}", "[1]", "{ref: 1}", "true", "2026-01-01",
+])
+def test_invalid_citation_cannot_select_a_rate(tmp_path, field, bad):
+    from digitalmodel.foam_system.criteria_library import get_criterion
+
+    path = _write(tmp_path, {"key": "deck"})
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    path.write_text("".join(
+        f"      {field}: {bad}\n" if line.lstrip().startswith(f"{field}:") else line
+        for line in lines
+    ), encoding="utf-8")
+    with pytest.raises(ValueError, match=field):
+        get_criterion("deck", path)
+
+
+def test_integer_identifiers_and_duration_remain_usable(tmp_path):
+    import numpy as np
+    import yaml
+
+    from digitalmodel.foam_system.criteria_library import _entry
+
+    path = _write(tmp_path, {"key": "deck"})
+    row = yaml.safe_load(path.read_text(encoding="utf-8"))["criteria"]["deck"]
+    row["citation"].update(edition=np.int32(2021), clause=4)
+    row["discharge_time_min"] = np.int32(10)
+    criterion = _entry("deck", row, path).criterion
+    assert criterion.citation.edition == "2021"
+    assert criterion.citation.clause == "4"
+    assert criterion.discharge_time_min == 10
+    for bad in (np.bool_(True), np.timedelta64(10), np.datetime64("2021-01-01"),
+                np.ma.masked, 1 + 0j):
+        row["citation"]["clause"] = bad
+        with pytest.raises(ValueError, match="clause"):
+            _entry("deck", row, path)
+
+
 def test_integer_key_cannot_overwrite_text_rate(tmp_path):
     path = _write(tmp_path, {"key": '"1"', "rate": 6}, {"key": 1, "rate": 3})
     with pytest.raises(ValueError, match="key"):
         load_criteria_library(path)
+
+
+def test_explicit_zero_minimum_matches_omitted_minimum(tmp_path):
+    import yaml
+
+    path = _write(tmp_path, {"key": "deck"})
+    default = load_criteria_library(path)["deck"].criterion
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["criteria"]["deck"]["minimum_flow_lpm"] = 0
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    assert load_criteria_library(path)["deck"].criterion == default

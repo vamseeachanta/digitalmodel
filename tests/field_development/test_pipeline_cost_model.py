@@ -91,7 +91,7 @@ def test_weld_count_excludes_end_connections(inputs, length, welds):
     [
         (12.2, 0.0, 16),
         (12.2, None, 16),
-        (12.2, float("inf"), 17),
+        (12.2, float("inf"), 16),
         (0.1, 0.0, 16),
         (0.1, None, 17),
         (0.1, float("inf"), 17),
@@ -104,7 +104,7 @@ def test_weld_count_at_noninteger_joint_boundaries(
     length = 17 * joint_length
     if direction is not None:
         length = nextafter(length, direction)
-    exact_ratio = Fraction(length) / Fraction(joint_length)
+    exact_ratio = Fraction(str(length)) / Fraction(str(joint_length))
     # At most 17 exact joint lengths need 16 welds (1600 at 100 per weld);
     # above that boundary, 18 sections need 17 welds (1700).
     assert ceil(exact_ratio) - 1 == welds
@@ -177,7 +177,7 @@ NUMERIC_INPUTS = (
 @pytest.mark.parametrize(
     "value",
     [float("nan"), float("inf"), -float("inf"), True, False, -1.0,
-     "1", None, complex(1, 1)],
+     "1", None, complex(1, 1), np.timedelta64(1, "s"), np.timedelta64(1)],
 )
 def test_invalid_numeric_inputs(inputs, field, value):
     with pytest.raises(ValueError, match=field):
@@ -355,6 +355,17 @@ def test_capex_sensitivity_names_the_failing_case(inputs):
     cases = [{"vessel_day_rate": 1000.0}, {"lay_rate_m_per_dya": 6.0}]
     with pytest.raises(ValueError, match=r"unknown input 'lay_rate_m_per_dya' in case 1"):
         capex_sensitivity(cases, lay_rate_m_per_day=12.0, **inputs)
+
+
+def test_decimal_joint_boundary(inputs):
+    # Five 12.2 m sections give four inter-section welds at exactly 61 m.
+    inputs.update(length_m=61, joint_length_m=12.2, weld_ndt_rate_per_weld=1000)
+    result = estimate_pipeline_cost(**inputs)
+    assert result.weld_count == 4
+    assert result.weld_ndt_cost == 4000
+    assert result.total_cost == pytest.approx(61 * 183 * pi + 4000)
+    inputs["length_m"] = nextafter(61, float("inf"))
+    assert estimate_pipeline_cost(**inputs).weld_count == 5
 
 
 def test_lay_rate_is_not_a_duration(inputs):

@@ -18,6 +18,9 @@ from pathlib import Path
 
 import yaml
 
+from digitalmodel.common import validate
+from digitalmodel.common.limits import within_limit
+
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = "examples/workflows/vessel-seakeeping/input.yml"
 DESTINATION = ROOT / "docs/reports/modules/vesselseakeeping"
@@ -40,13 +43,15 @@ CHANGES = [{"revision": "A", "date": "2026-10-21", "change":
            {"revision": "I", "date": "2026-12-05", "change":
             "The seakeeping module source digest is refreshed after the response is integrated on the union of the spectrum and RAO frequency grids with both factors interpolated by frequency; the example RAO grid is uniform and equals the spectrum grid, so calculation inputs and results are unchanged."},
            {"revision": "J", "date": "2026-12-18", "change":
-            "The spectral engine now builds the wave spectrum with a step of at most 1% of the peak frequency instead of one point per response sample, so the result no longer depends on the number of response samples; the example results are recalculated."},
+            "The spectral engine now builds the wave spectrum with a step of at most 1% of the peak frequency instead of one point per response sample, and the example results are recalculated. The response sample count can still affect numerical integration near a criterion."},
            {"revision": "K", "date": "2026-12-19", "change":
             "The workflow summary now carries the upper operability bound, the not-evaluated share, its reason and a status, and each sea-state row carries the reason. The report checks the full key set and refuses bounded results; the example is fully evaluated, so its operability values are unchanged."},
            {"revision": "L", "date": "2026-12-19", "change":
             "The wave-spectrum module source digest is refreshed after the spectra refuse a non-finite height or period and a JONSWAP peakedness outside 1 to 7; the example inputs are within these ranges, so calculation inputs and results are unchanged."},
            {"revision": "M", "date": "2026-12-27", "change":
-            "The overall disposition now uses joint operability: a sea state counts only when every component meets its criterion in it. In the example only roll fails, in the two higher sea states, so the joint operability equals the roll operability and the disposition is unchanged. The limitations now distinguish this sea-state joint screening from instantaneous joint exceedance probability, which is not calculated."}]
+            "The overall disposition now uses joint operability: a sea state counts only when every component meets its criterion in it. In the example only roll fails, in the two higher sea states, so the joint operability equals the roll operability and the disposition is unchanged. The limitations now distinguish this sea-state joint screening from instantaneous joint exceedance probability, which is not calculated."},
+           {"revision": "N", "date": "2026-12-28", "change":
+            "The chart and table normalize occurrence weights for each component. The chart uses the component order and shows its criterion so repeated names stay distinct. Component and joint checks use the same rounding tolerance as the workflow."}]
 SOURCES = [EXAMPLE, "examples/workflows/vessel-seakeeping/README.md",
            "src/digitalmodel/vessel_seakeeping/workflow.py",
            "src/digitalmodel/hydrodynamics/seakeeping.py",
@@ -60,75 +65,92 @@ SOURCES = [EXAMPLE, "examples/workflows/vessel-seakeeping/README.md",
 def validate_output(inputs, rows, summaries, status):
     """Require the complete ordered input basis and consistent screening evidence.
 
-    This local contract checks scalar records and screening arithmetic only;
-    it does not establish spectral accuracy or physical qualification.
+    Each named component needs one row per sea state, in input order. Heights,
+    periods and criteria are positive. Amplitudes and weights are nonnegative,
+    with positive total weight. Percentages lie in [0, 100]. All are finite.
     """
-    dofs, states = inputs["dofs"], inputs["sea_states"]
+    if not isinstance(inputs, dict):
+        raise ValueError("Report output needs the original input mapping")
+    dofs, states = inputs.get("dofs"), inputs.get("sea_states")
     row_keys = {"dof", "unit", "hs", "tp", "probability", "criterion",
                 "significant_amplitude", "operable", "not_evaluated_reason"}
     summary_keys = {"dof", "unit", "criterion", "operability_pct",
                     "operability_upper_pct", "not_evaluated_pct",
                     "not_evaluated_reason", "required_operability_pct",
                     "passes", "status"}
-    if (len(rows) != len(dofs) * len(states) or not isinstance(summaries, list)
-            or len(summaries) != len(dofs)):
+    if (any(not isinstance(records, list) or not records
+            or any(not isinstance(record, dict) for record in records)
+            for records in (dofs, states, rows, summaries))
+            or len(rows) != len(dofs) * len(states) or len(summaries) != len(dofs)):
         raise ValueError("Report output has incomplete or surplus records")
-
-    def finite(value):
-        return (not isinstance(value, bool) and isinstance(value, (int, float))
-                and math.isfinite(value))
 
     # The report presents fully evaluated screening only. A sea state outside
     # the RAO band leaves operability between two bounds, not determined.
-    if any(isinstance(row, dict) and row.get("not_evaluated_reason") != ""
-           for row in rows) or any(
-               isinstance(summary, dict) and (
-                   summary.get("not_evaluated_pct") != 0
-                   or summary.get("not_evaluated_reason") != ""
-                   or summary.get("status") == "not_evaluated")
-               for summary in summaries):
+    if any(row.get("not_evaluated_reason") != "" for row in rows) or any(
+            summary.get("not_evaluated_pct") != 0 or summary.get("not_evaluated_reason") != ""
+            or summary.get("status") == "not_evaluated" for summary in summaries):
         raise ValueError("Report output has sea states that were not evaluated")
+
+    try:
+        required = validate.in_range("required_operability_pct", inputs.get("required_operability_pct"),
+                                     0, 100, low_inclusive=False)
+        for dof in dofs:
+            if any(not isinstance(dof.get(k), str) or not dof[k].strip() for k in ("name", "unit")):
+                raise ValueError("Each component needs a name and unit")
+            validate.positive("criterion", dof.get("criterion"))
+        weights = []
+        total_weight = 0.0
+        for state in states:
+            validate.positive("hs", state.get("hs"))
+            validate.positive("tp", state.get("tp"))
+            weight = validate.non_negative("probability", state.get("probability"))
+            weights.append(weight)
+            # Match the engine's ordered additions; sum() differs on Python 3.12.
+            total_weight += weight
+        validate.positive("total probability", total_weight)
+        for row in rows:
+            for key in ("hs", "tp", "probability", "criterion"):
+                validate.finite(key, row.get(key))
+            validate.non_negative("significant_amplitude", row.get("significant_amplitude"))
+        for summary in summaries:
+            validate.positive("criterion", summary.get("criterion"))
+            for key in ("operability_pct", "operability_upper_pct", "not_evaluated_pct",
+                        "required_operability_pct"):
+                validate.in_range(key, summary.get(key), 0, 100)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Report output has invalid values: {exc}") from exc
+
     for index, (dof, summary) in enumerate(zip(dofs, summaries, strict=True)):
-        if (not isinstance(summary, dict) or set(summary) != summary_keys
-                or any(not finite(summary[key]) for key in (
-                    "criterion", "operability_pct", "operability_upper_pct",
-                    "required_operability_pct"))):
+        if set(summary) != summary_keys:
             raise ValueError("Report output has invalid summary scalars or shape")
         subset = rows[index * len(states):(index + 1) * len(states)]
         operable_weight = 0.0
-        total_weight = 0.0
-        for state, row in zip(states, subset, strict=True):
+        for state, row, weight in zip(states, subset, weights, strict=True):
             expected = {"dof": dof["name"], "unit": dof["unit"],
                         "criterion": dof["criterion"], **state}
-            if (set(row) != row_keys or any(row[key] != value for key, value in expected.items())
-                    or any(not finite(row[key]) for key in (
-                        "hs", "tp", "probability", "criterion", "significant_amplitude"))
-                    or row["significant_amplitude"] < 0):
+            if set(row) != row_keys or any(row[key] != value for key, value in expected.items()):
                 raise ValueError("Report output has invalid values, shape or coordinate order")
-            if row["operable"] is not (row["significant_amplitude"] <= dof["criterion"]):
+            if row["operable"] is not within_limit(row["significant_amplitude"], dof["criterion"]):
                 raise ValueError("Report output has a stale sea-state verdict")
-            # Match the engine's ordered additions; sum() differs on Python 3.12.
-            total_weight += state["probability"]
             if row["operable"]:
-                operable_weight += row["probability"]
+                operable_weight += weight
         operability = (operable_weight / total_weight) * 100.0
-        required = inputs["required_operability_pct"]
+        passes = within_limit(required, operability)
         if (summary["dof"] != dof["name"] or summary["unit"] != dof["unit"]
                 or summary["criterion"] != dof["criterion"]
                 or summary["required_operability_pct"] != required
                 or not math.isclose(summary["operability_pct"], operability, rel_tol=0, abs_tol=1e-10)
-                or summary["passes"] is not (operability >= required)
+                or summary["passes"] is not passes
                 or summary["operability_upper_pct"] != summary["operability_pct"]
-                or summary["status"] != ("pass" if operability >= required else "fail")):
+                or summary["status"] != ("pass" if passes else "fail")):
             raise ValueError("Report output has a stale summary or changed labels")
     # Joint operability: a sea state counts only when every component passes in it.
-    joint_weight = total_weight = 0.0
-    for index, state in enumerate(states):
-        total_weight += state["probability"]
+    joint_weight = 0.0
+    for index, weight in enumerate(weights):
         if all(rows[k * len(states) + index]["operable"] for k in range(len(dofs))):
-            joint_weight += state["probability"]
+            joint_weight += weight
     joint = (joint_weight / total_weight) * 100.0
-    expected_status = "pass" if joint >= inputs["required_operability_pct"] else "fail"
+    expected_status = "pass" if within_limit(required, joint) else "fail"
     if status != expected_status:
         raise ValueError("Report output has a stale overall verdict")
 
@@ -179,10 +201,10 @@ def calculate(scratch):
             "status": result["screening_status"]}
 
 
-def result_row(row):
+def result_row(row, total_weight):
     """Format every worked result directly from its returned value."""
     return (f'<tr><td>{html.escape(row["dof"])}</td><td>{row["hs"]:.1f}</td>'
-            f'<td>{row["tp"]:.1f}</td><td>{row["probability"]:.1%}</td>'
+            f'<td>{row["tp"]:.1f}</td><td>{row["probability"] / total_weight:.1%}</td>'
             f'<td>{row["significant_amplitude"]:.3f}</td>'
             f'<td>{row["criterion"]:.3f}</td><td>{html.escape(row["unit"])}</td>'
             f'<td>{"The criterion is met." if row["operable"] else "The criterion is exceeded."}</td>'
@@ -202,7 +224,8 @@ def render(scratch):
     """Write the report narrative once, around computed tables and figures."""
     data = calculate(scratch)
     summaries = "".join(summary_row(row) for row in data["summary"])
-    results = "".join(result_row(row) for row in data["rows"])
+    total_weight = sum(state["probability"] for state in data["inputs"]["sea_states"])
+    results = "".join(result_row(row, total_weight) for row in data["rows"])
     governing = min(data["summary"], key=lambda row: row["operability_pct"])
     g = html.escape(governing["dof"])
     pct = f'{governing["operability_pct"]:.1f}'
@@ -274,7 +297,7 @@ def render(scratch):
 <p>Finite-band normalization and coarse sampling leave resonance and spectral-tail uncertainty unquantified [E]. The result is not a convergence study. Directional spreading, encounter-frequency transformation, coupled response phase, nonlinear roll, slamming, green water, acceleration limits and motion time histories are not calculated by this workflow [C, D].</p>
 <p>Not covered: other naval-architecture utilities, response amplitude generation and the lower-level Rayleigh exceedance function. The wrapper screens joint operability by sea state: a sea state counts only when the significant amplitude of every component meets its criterion in that state. It does not calculate the instantaneous joint exceedance probability, that is, the chance that two or more components exceed their limits at the same moment within a sea state, which would need the coupled response phase.</p>
 <h2 id="s8">8. Recommendations</h2>
-<p>The next engineering assessment is defined by the failed illustrative screening and the missing physical basis. The following actions follow the input requirements and calculation limitations [B–E].</p>
+<p>The next engineering assessment is defined by the illustrative screening and the missing physical basis. The following actions follow the input requirements and calculation limitations [B–E].</p>
 <p>For any component below its required operability, retain the failing sea states and establish an operating exclusion until qualified response data and approved criteria are supplied. For the illustrative roll resonance, assess heading, damping or operational changes using new response amplitudes, then repeat the criterion comparison [B, C]; a mitigation benefit is not established by the present calculation.</p>
 <p>Before physical use, supply response amplitudes for the intended loading, speed and heading; confirm rotational units; and reject non-finite inputs. Refine the response frequency grid and extend its band until the selected motion statistic stabilizes against a maintainer-approved tolerance. Obtain a measured or independently published response case and compare motion amplitudes before adopting operating limits. No numerical release tolerance is inferred here.</p>
 <h2 id="s9">9. References and Appendices</h2>
@@ -283,7 +306,7 @@ def render(scratch):
 <p>The public illustrative example is the authoritative input for this calculation [A, B]. Readiness is partial for software demonstration and unavailable for physical acceptance. All numeric inputs below are ASSUMED - to be confirmed for physical use. Missing geometry, environmental survey, response qualification and operating-limit approval are required inputs, not numerical zeroes.</p>
 <details><summary>Input data and units</summary><pre>{input_json}</pre></details>
 <table><thead><tr><th>Component</th><th>Wave height (m)</th><th>Peak period (s)</th><th>Occurrence (%)</th><th>Amplitude</th><th>Criterion</th><th>Unit</th><th>Disposition</th><th>Source</th></tr></thead><tbody>{results}</tbody></table>
-<p>Amplitudes and criteria use the unit in each row. Rounded displays are generated from the full returned values; comparisons use unrounded values. The criterion is met when the amplitude is at or below the criterion. The criterion is exceeded when the amplitude is above it.</p>
+<p>Amplitudes and criteria use the unit in each row. Rounded displays are generated from the full returned values; comparisons use unrounded values. The engine treats values within a relative tolerance of 10⁻⁹ as equal for both amplitude and operability.</p>
 <h3>9.2. Source locators and quality evidence</h3>
 <p>The reference edition is the repository content identified by the following file digests. No licensed publication is reproduced.</p>
 <ol type="A"><li>Public illustrative input; all input arrays, coefficients, weights and criteria.</li>
@@ -311,13 +334,19 @@ def render(scratch):
 JAVASCRIPT = r'''
 const calculation = JSON.parse(document.getElementById('calculation').textContent);
 const select = document.getElementById('component');
-calculation.summary.forEach(row => {
+calculation.summary.forEach((row, index) => {
   const option = document.createElement('option');
-  option.textContent = row.dof; option.value = row.dof; select.append(option);
+  option.textContent = `${index + 1}. ${row.dof} (${row.criterion} ${row.unit})`;
+  option.value = String(index);
+  select.append(option);
 });
 function drawChart() {
   const svg = document.getElementById('response-chart'); svg.replaceChildren();
-  const rows = calculation.rows.filter(row => row.dof === select.value);
+  // validate_output checks one ordered block of sea states per component.
+  const count = calculation.inputs.sea_states.length;
+  const start = select.selectedIndex * count;
+  const rows = calculation.rows.slice(start, start + count);
+  const totalWeight = rows.reduce((sum, row) => sum + row.probability, 0);
   const limit = rows[0].criterion, unit = rows[0].unit;
   const xmax = Math.max(...rows.map(row => row.hs)) * 1.1;
   const ymax = Math.max(limit, ...rows.map(row => row.significant_amplitude)) * 1.2;
@@ -339,7 +368,7 @@ function drawChart() {
       fill:'var(--brand)',tabindex:0});
     const title = document.createElementNS('http://www.w3.org/2000/svg','title');
     title.textContent = `Case: wave height ${row.hs.toFixed(1)} m; period ${row.tp.toFixed(1)} s; ` +
-      `occurrence ${(row.probability*100).toFixed(1)} %; component ${row.dof}; ` +
+      `occurrence ${(row.probability / totalWeight * 100).toFixed(1)} %; component ${row.dof}; ` +
       `demand ${row.significant_amplitude.toFixed(3)} ${unit}; limit ${limit.toFixed(3)} ${unit}`;
     point.append(title); point.setAttribute('aria-label',title.textContent);
     element('text',{x:x(row.hs)+10,y:y(row.significant_amplitude)},row.significant_amplitude.toFixed(3));

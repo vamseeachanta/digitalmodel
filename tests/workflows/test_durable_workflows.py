@@ -2788,8 +2788,8 @@ def test_liquefaction_seed_idriss_closed_form():
     # rd piecewise (Liao & Whitman 1986)
     assert stress_reduction_factor(3.0) == pytest.approx(1.0 - 0.00765 * 3.0)
     assert stress_reduction_factor(15.0) == pytest.approx(1.174 - 0.0267 * 15.0)
-    # MSF = 174 / Mw^2.56
-    assert magnitude_scaling_factor(7.0) == pytest.approx(174.0 / 7.0**2.56)
+    # MSF = 10**2.24 / Mw^2.56
+    assert magnitude_scaling_factor(7.0) == pytest.approx(10**2.24 / 7.0**2.56)
     # CSR closed form
     rd = stress_reduction_factor(3.0)
     assert cyclic_stress_ratio(0.25, 54.0, 34.0, rd) == pytest.approx(

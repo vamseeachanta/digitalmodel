@@ -153,5 +153,10 @@
     "change": "Marks the Table 4ah hard group (sand or very stiff to hard clay) and its source as assumed. Anchor checks reject complex inputs. Spring reflection preserves the sign for unsigned force inputs and layer interpolation preserves zero at endpoints and at the worked zero crossing.",
     "date": "2026-12-27",
     "revision": "AE"
+  },
+  {
+    "change": "Fix F36 with the unrounded magnitude scaling coefficient. Cite both scour coefficients for each branch in Table 4n.",
+    "date": "2026-12-28",
+    "revision": "AF"
   }
 ]

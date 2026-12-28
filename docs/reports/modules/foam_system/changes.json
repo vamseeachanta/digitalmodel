@@ -53,5 +53,15 @@
     "change": "Corrects both Darcy regime boundaries and the warning at zero effective length. The router checks the lowest alternative flow including hoses against the proportioner minimum and requires nonblank hydraulic node identifiers. Numbered nodes are valid. An omitted pump node defaults to PUMP. The worked example values are unchanged. The reviewed revision is the merge commit of the pull request and will need rebinding after merge.",
     "date": "2026-12-27",
     "revision": "K"
+  },
+  {
+    "change": "Retain hose streams supplied by an iterator for concentrate storage. Refuse null standard, edition or clause fields in the criteria library.",
+    "date": "2026-12-27",
+    "revision": "L"
+  },
+  {
+    "change": "Check each mandatory citation before converting it to text. A standard, edition or clause must be nonblank text or a finite number. Collections, dates, booleans and non-finite placeholders cannot qualify a rate. The synthetic deck results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "M"
   }
 ]

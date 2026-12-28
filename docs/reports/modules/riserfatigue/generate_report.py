@@ -151,7 +151,7 @@ def format_number(value: float, spec: str) -> str:
     """Use engineering precision without printing small nonzero values as zero."""
     rendered = format(value, spec)
     if value != 0 and float(rendered.replace(",", "")) == 0:
-        rendered = format(value, ".1e")
+        rendered = format(value, ".2e")
     return rendered.replace("-", "−")
 
 
@@ -222,7 +222,7 @@ def render(record: dict) -> str:
     for index, summary in enumerate(record["result"]["segments"]):
         result_rows.append([
             labels[summary["segment_id"]],
-            *[metric(f"result.segments.{index}.{key}", ".1e" if "damage" in key else ".1f")
+            *[metric(f"result.segments.{index}.{key}", ".2e" if "damage" in key else ".1f")
               for key in summary_fields],
             "The screening criterion is met." if summary["passes_dff"]
             else "The screening criterion is exceeded.", cite(2),
@@ -236,7 +236,7 @@ def render(record: dict) -> str:
                 f"bins.{index}.{field}", ".0f" if field == "bin_index"
                 else ".2f" if field == "frequency_hz"
                 else ",.0f" if field in {"cycles", "allowable_cycles"}
-                else ".1e" if field == "damage" else ".1f")
+                else ".2e" if field == "damage" else ".1f")
               for field in fields], cite(2),
         ])
     section_table = table(
@@ -272,7 +272,7 @@ def render(record: dict) -> str:
     for index, row in enumerate(record["chart"]):
         label = labels[row["component"]]
         text = (f'Case: public synthetic example; component: {label}; demand: '
-                f'{format_number(row["demand"], ".1e")}; limit: {format_number(row["limit"], ".1e")}; '
+                f'{format_number(row["demand"], ".2e")}; limit: {format_number(row["limit"], ".2e")}; '
                 'units: dimensionless design-life damage.')
         bars.append(
             f'<g class="damage-point" tabindex="0" role="img" aria-label="{text}" '
@@ -320,8 +320,8 @@ Analysis is performed to determine combined wave and vortex-induced vibration fa
 and the key results are summarized below. {cite(1)}{cite(2)}</p>
 <ul><li>The public synthetic example is assessed against its explicit design fatigue factor.
 <ul><li>The governing location is the {governing.lower()}, with design-life damage
-{metric("result.governing_damage", ".1e")} against allowable damage
-{metric("allowable_damage", ".1e")}; the screening criterion is met. {cite(1)}{cite(2)}</li>
+{metric("result.governing_damage", ".2e")} against allowable damage
+{metric("allowable_damage", ".2e")}; the screening criterion is met. {cite(1)}{cite(2)}</li>
 <li>The governing unfactored fatigue life is {metric("result.governing_fatigue_life_years")} years
 against a required life of {metric(required_life_key)} years;
 this is a screening estimate from supplied stresses. {cite(2)}</li></ul></li>
@@ -383,7 +383,7 @@ or wave-dominated operating envelope. Tables A, C and D in the appendix hold all
 {cite(1)}{cite(2)}</p>
 <h3>3.3 Criteria and rationale</h3>
 <p>The design life is {metric("inputs.design_life_years")} years and the explicit example design fatigue factor
-is {metric("inputs.dff")}, giving allowable design-life damage {metric("allowable_damage", ".1e")}.
+is {metric("inputs.dff")}, giving allowable design-life damage {metric("allowable_damage", ".2e")}.
 These are example choices, marked ASSUMED - to be confirmed for any design application.
 The factor reduces permissible accumulated damage to reserve fatigue life; it is not a calculated
 material property or a demonstrated site-specific requirement. {cite(1)}{cite(2)}</p>
@@ -437,7 +437,7 @@ D = D<sub>w</sub> + D<sub>v</sub></div>
 D<sub>w</sub> and D<sub>v</sub> are wave and vibration damage over the same design life,
 f is vibration frequency in hertz, e is the annual exposure fraction, Y is seconds per year,
 and n<sub>v</sub> is vibration cycles. The implementation uses
-{metric("seconds_per_year", ".1e")} seconds per year as a calendar conversion, not an environmental exposure.
+{metric("seconds_per_year", ",.0f")} seconds per year as a calendar conversion, not an environmental exposure.
 Exposure given in hours is converted to a year fraction by the same convention. {cite(2)}</p>
 <div class="eq">L = T / D;
 D<sub>allow</sub> = 1 / F;
@@ -474,10 +474,10 @@ by the module. No operating instruction or connected operating limit follows fro
 {cite(1)}{cite(2)}</p>
 <h3>5.3 Vortex-induced vibration and fatigue</h3>
 <p>The {governing.lower()} governs with wave damage
-{metric("result.governing_wave_damage", ".1e")} and vibration damage
-{metric("result.governing_viv_damage", ".1e")}, giving total design-life damage
-{metric("result.governing_damage", ".1e")} against allowable damage
-{metric("allowable_damage", ".1e")}. The screening criterion is met. {cite(2)}</p>
+{metric("result.governing_wave_damage", ".2e")} and vibration damage
+{metric("result.governing_viv_damage", ".2e")}, giving total design-life damage
+{metric("result.governing_damage", ".2e")} against allowable damage
+{metric("allowable_damage", ".2e")}. The screening criterion is met. {cite(2)}</p>
 <p>The governing unfactored life is {metric("result.governing_fatigue_life_years")} years
 and its fatigue-factor margin is {metric("result.governing_dff_margin")} against the unity minimum.
 These are screening estimates from supplied stresses, not predictions of actual service life.
@@ -498,8 +498,8 @@ in the appendix. {cite(3)}{cite(4)}</p>
 <p>The governing supplied response is identified and its combined damage is below the explicit example
 limit. The conclusion is confined to the provided stress and exposure basis. {cite(1)}{cite(2)}</p>
 <p>The governing location is the {governing.lower()}, with design-life damage
-{metric("result.governing_damage", ".1e")} against allowable damage
-{metric("allowable_damage", ".1e")}; the screening criterion is met. The governing unfactored fatigue life is
+{metric("result.governing_damage", ".2e")} against allowable damage
+{metric("allowable_damage", ".2e")}; the screening criterion is met. The governing unfactored fatigue life is
 {metric("result.governing_fatigue_life_years")} years against a required life of
 {metric(required_life_key)} years; this is a screening estimate from supplied stresses.
 Whether a production riser stands and how far a host remains connected are NOT_EVALUATED. {cite(2)}</p>
@@ -522,7 +522,7 @@ The material designation is informational. {cite(2)}</p>
 host motion, soil interaction, installation fatigue, corrosion progression and crack growth are not covered.
 The text-report helper and fatigue-factor citation resolution are described as interfaces, not used as
 substitutes for independent engineering evidence. An omitted fatigue factor in the combined workflow
-requires a resolvable citation context; the direct touchdown interface has a default instead. {cite(2)}</p>
+requires a resolvable citation context. The direct touchdown interface requires an explicit design fatigue factor. {cite(2)}</p>
 </section>
 
 <section id="s8"><h2>8. Recommendations</h2>
