@@ -186,6 +186,33 @@ def test_refinement_must_converge_before_a_pass(tmp_path):
     assert not out["passes"]
 
 
+def test_sea_state_errors_cannot_cancel_in_convergence(tmp_path):
+    # Two exposed states on the band [0.3, 5.2]. From 16 to 32 subdivisions
+    # their damages move from 0.00763027 and 0.04125600 to 0.01334161 and
+    # 0.03556656 a year: the total changes by only 0.0448%, but the summed
+    # per-state change is 23.3% of the annual damage, so refinement goes on.
+    cfg = _diagonal(tmp_path, 12, [0.3, 5.2], 780)
+    cfg["fatg_spectral_fatigue"]["sea_states"] = [
+        {"hs": 3, "tz": 12, "occurrence_fraction": 0.4},
+        {"hs": 3, "tz": 8, "occurrence_fraction": 0.6},
+    ]
+    out = router(cfg)["fatg_spectral_fatigue"]
+    damage = math.fsum(
+        occ * 31536000 / tz
+        * (3 * 780 * math.sqrt(math.exp(-700 / (tz * 5.2)**4) - math.exp(-700 / (tz * 0.3)**4)))**3
+        * (1.271**3 + 0.59**3 + 0.28**3) / 10**18.2845
+        for tz, occ in ((12, 0.4), (8, 0.6))
+    )
+    assert 1 / damage == pytest.approx(19.429516, abs=1e-6)
+    assert out["fatigue_life_years"] == pytest.approx(20.467660, abs=1e-6)
+    assert out["refined_subdivisions"] == 512
+    assert out["refined_life_years"] == pytest.approx(1 / damage, rel=2e-4)
+    assert cfg["screening_status"] == out["screening_status"] == "not established"
+    assert not out["passes"]
+    with open(out["summary_csv"], encoding="utf-8") as stream:
+        assert next(csv.DictReader(stream))["passes"] == "False"
+
+
 @pytest.mark.parametrize("cast", [float, np.int32])
 def test_supplied_zero_endpoint_is_kept(tmp_path, cast):
     # PCHIP gives -4.5e-14 at a supplied final zero; that must not be refused.

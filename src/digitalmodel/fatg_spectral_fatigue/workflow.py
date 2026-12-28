@@ -15,11 +15,14 @@ validated legacy tool.
 The screen requires the spectral peak inside the supplied band for each
 exposed state. A refined integration with shape-preserving cubic (PCHIP)
 RAO interpolation checks grid sensitivity: it starts at 16 subdivisions per
-interval and doubles up to 1024 until two successive annual damages agree
-within 0.1%. The supplied ordinates are kept exactly. A legacy pass is
-withheld ("not established") if the refinement does not converge, if the
-legacy annual damage differs from the converged one by more than 1%, or if
-the converged life falls below the requirement. Neither grid establishes
+interval and doubles up to 1024 until the summed absolute change of the
+sea-state damage contributions between two successive grids is within 0.1%
+of the annual damage. Summing absolute per-state changes stops errors of
+opposite sign in different sea states from cancelling in the total. The
+supplied ordinates are kept exactly. A legacy pass is withheld ("not
+established") if the refinement does not converge, if the legacy annual
+damage differs from the converged one by more than 1%, or if the converged
+life falls below the requirement. Neither grid establishes
 response outside the supplied band.
 
 Accepted inputs: every number must be real and finite (booleans, NumPy
@@ -185,19 +188,37 @@ def _refined_response(
             np.concatenate((values.ravel(), y[-1:])).tolist())
 
 
+def _contribution_change(trial, reference) -> float:
+    """Summed absolute change of sea-state damages, relative to ``reference``.
+
+    ``sum_i |d_i(trial) - d_i(reference)| / D(reference)``. A total-only
+    comparison lets errors of opposite sign in two sea states cancel; this
+    measure bounds every state's change and is never below the relative
+    change of the total. Both results come from the same sea-state list, so
+    the contributions pair by index; ``D(reference)`` is positive because
+    ``fatg_annual_damage`` refuses a zero total.
+    """
+    change = math.fsum(
+        abs(a.damage_per_year - b.damage_per_year)
+        for a, b in zip(trial.sea_states, reference.sea_states, strict=True)
+    )
+    return change / reference.annual_damage
+
+
 def _converged_refinement(integrate, omega, stress_rao):
-    """Refined integration halved until annual damage settles.
+    """Refined integration halved until every sea-state damage settles.
 
     Starts at 16 subdivisions per RAO interval and doubles up to 1024. Returns
     the finest result and the subdivision count at which two successive
-    results agreed within 0.1%, or 0 when they never did.
+    results agreed within 0.1% by :func:`_contribution_change`, or 0 when
+    they never did.
     """
     subdivisions = MIN_SUBDIVISIONS
     previous = integrate(*_refined_response(omega, stress_rao, subdivisions))
     while subdivisions < MAX_SUBDIVISIONS:
         subdivisions *= 2
         current = integrate(*_refined_response(omega, stress_rao, subdivisions))
-        if abs(previous.annual_damage / current.annual_damage - 1) <= CONVERGENCE_TOLERANCE:
+        if _contribution_change(previous, current) <= CONVERGENCE_TOLERANCE:
             return current, subdivisions
         previous = current
     return previous, 0
