@@ -262,8 +262,8 @@
   "display": "Results rounded to one decimal place; assertions use unrounded values.",
   "qualification": "Diagnostic reproductions only; no independent numerical qualification.",
   "script_path": "scripts/validation/protection_relay_probe.py",
-  "script_sha256": "ae2c6a96ebf2f6b6185907afa31ac3809d8d65365f0d8bb729849cb2c17f4b61",
+  "script_sha256": "4749d6e43a8bf725fdbfe995d2d38ad4f27681160978a390fea3de2f742b9abd",
   "source_path": "src/digitalmodel/power/protection/relay_coordination.py",
-  "source_revision": "90d5992ca3fd6c7a607f17d1edbc52b6a3dbefe7",
-  "source_sha256": "8cf7493038526115821ec32022548ce25b0b4795ef123716875937aa55453c48"
+  "source_revision": "d5dae43a8545ddab1ab5b8892fc705eae588ffed",
+  "source_sha256": "40e6dc5bba0b8897019d56045c5d7a7b2dbad19c1f654c42f31d99737d91bd8d"
 }

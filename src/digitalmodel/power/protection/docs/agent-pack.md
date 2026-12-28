@@ -15,7 +15,7 @@
 
 The tables below describe the historical code revision in the header. The
 [regenerated diagnostics](evidence/protection-relay-probes.json) supersede
-its D1–D3 observations for the calculation source at `90d5992ca`.
+its D1–D3 observations for the calculation source at `d5dae43a8`.
 
 - D1 now verifies rejection of nonfinite pickup, negative time dial,
   negative grading margin, NaN differential minimum and negative restraint
@@ -26,7 +26,9 @@ its D1–D3 observations for the calculation source at `90d5992ca`.
 - D3 returns the exact 150 A lower endpoint for both the coincident and
   endpoint cases. The timed curves are sampled over 256 log-current
   intervals before bisection. Closely spaced crossings and tangencies
-  can escape the scan. The pickup clipping and iteration limit still apply.
+  can escape the scan. Both current bounds must be finite and nonnegative
+  before pickup clipping or any endpoint return. The tolerance must be
+  finite and positive. A nonnegative integer limits bisection iterations.
 
 ## 1. Purpose and scope
 

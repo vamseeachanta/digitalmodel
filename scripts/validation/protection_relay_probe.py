@@ -20,8 +20,8 @@ from pathlib import Path
 from digitalmodel.power.protection import relay_coordination as relay
 
 
-SOURCE_REVISION = "90d5992ca3fd6c7a607f17d1edbc52b6a3dbefe7"
-SOURCE_SHA256 = "8cf7493038526115821ec32022548ce25b0b4795ef123716875937aa55453c48"
+SOURCE_REVISION = "d5dae43a8545ddab1ab5b8892fc705eae588ffed"
+SOURCE_SHA256 = "40e6dc5bba0b8897019d56045c5d7a7b2dbad19c1f654c42f31d99737d91bd8d"
 
 
 def require(condition: object, message: str) -> None:
