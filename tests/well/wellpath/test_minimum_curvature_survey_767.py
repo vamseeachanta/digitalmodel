@@ -127,3 +127,18 @@ def test_zero_and_near_zero_dogleg_is_a_straight_line(delta_deg):
 def test_refusals(stations, message):
     with pytest.raises(ValueError, match=message):
         minimum_curvature_survey(stations)
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ((10.0, 0.0), (170.0, 180.0)),
+        ((37.0, 23.0), (143.0, 203.0)),
+        ((90.0, 0.0), (90.0, 180.0)),
+    ],
+)
+def test_antiparallel_stations_are_refused_despite_rounding(first, second):
+    # Opposite tangents: acos of the rounded cosine can sit ~1.5e-8 rad below pi.
+    stations = [_station(0.0, *first), _station(100.0, *second)]
+    with pytest.raises(ValueError, match="180 degrees"):
+        minimum_curvature_survey(stations)

@@ -100,18 +100,22 @@ def _checked_stations(stations: Any) -> list[dict[str, float]]:
         raise ValueError("wellpath needs at least two survey stations")
     checked = _stations({"stations": stations})
     for index, (previous, current) in enumerate(zip(checked, checked[1:]), start=1):
-        dogleg = _dogleg_angle(
-            math.radians(previous["inclination_deg"]),
-            math.radians(current["inclination_deg"]),
-            math.radians(previous["azimuth_deg"]),
-            math.radians(current["azimuth_deg"]),
-        )
-        if math.pi - dogleg <= DOGLEG_180_TOLERANCE_RAD:
+        # pi - D = 2 asin(|t1 + t2| / 2) for unit tangents t1, t2: exact near
+        # 180 degrees, where acos of the rounded cosine is not.
+        t1, t2 = _tangent(previous), _tangent(current)
+        gap = 2.0 * math.asin(min(1.0, 0.5 * math.dist(t1, tuple(-c for c in t2))))
+        if gap <= DOGLEG_180_TOLERANCE_RAD:
             raise ValueError(
                 f"wellpath dogleg of 180 degrees between stations {index - 1} and {index}: "
                 "the minimum-curvature ratio factor is unbounded"
             )
     return checked
+
+
+def _tangent(station: dict[str, float]) -> tuple[float, float, float]:
+    inc = math.radians(station["inclination_deg"])
+    azi = math.radians(station["azimuth_deg"])
+    return (math.sin(inc) * math.cos(azi), math.sin(inc) * math.sin(azi), math.cos(inc))
 
 
 def _checked_tie_in(tie_in: dict[str, float] | None) -> dict[str, float]:
