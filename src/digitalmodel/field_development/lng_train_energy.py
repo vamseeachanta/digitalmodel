@@ -41,7 +41,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite, positive
 
 __all__ = ["Cited", "TrainBalance", "cargoes_per_year", "run_inputs", "storage_hours", "train_balance"]
 
@@ -54,6 +54,8 @@ class Cited:
     source: str
 
     def __post_init__(self) -> None:
+        if not isinstance(self.source, str):
+            raise TypeError(f"source must be text, got {type(self.source).__name__}")
         object.__setattr__(self, "value", positive(f"{self.source}: value", self.value))
         if not self.source.strip():
             raise ValueError("a citation is required")
@@ -87,6 +89,10 @@ def train_balance(
     shaft_kw = lng_kg_h / 1e3 * specific_power_kwh_per_t.value
     heat_kw = shaft_kw / driver_efficiency.value
     fuel_kg_h = heat_kw * 3.6 / lng_lhv_mj_per_kg.value
+    # Finite inputs can still overflow a float; refuse rather than return inf or nan.
+    for name, value in (("LNG rate", lng_kg_h), ("shaft power", shaft_kw), ("fuel heat rate", heat_kw),
+                        ("fuel mass rate", fuel_kg_h)):
+        finite(name, value)
     return TrainBalance(
         capacity_mtpa=capacity_mtpa.value,
         lng_t_per_h=lng_kg_h / 1e3,
@@ -109,14 +115,14 @@ def storage_hours(
 ) -> float:
     """Hours of full-rate production that the tanks can hold."""
     lng_t_per_h = positive("lng_t_per_h", lng_t_per_h)
-    return working_volume_m3.value * lng_density_kg_m3.value / 1e3 / lng_t_per_h
+    return finite("storage hours", working_volume_m3.value * lng_density_kg_m3.value / 1e3 / lng_t_per_h)
 
 
 def cargoes_per_year(
     *, capacity_mtpa: Cited, cargo_m3: Cited, lng_density_kg_m3: Cited
 ) -> float:
     """Full cargoes a year at nameplate output."""
-    return capacity_mtpa.value * 1e9 / (cargo_m3.value * lng_density_kg_m3.value)
+    return finite("cargoes per year", capacity_mtpa.value * 1e9 / (cargo_m3.value * lng_density_kg_m3.value))
 
 
 def run_inputs(inputs: dict) -> dict:
@@ -129,7 +135,7 @@ def run_inputs(inputs: dict) -> dict:
 
     def c(key: str) -> Cited:
         item = inputs[key]
-        return Cited(item["value"], str(item["source"]))
+        return Cited(item["value"], item["source"])
 
     def count(key: str) -> int:
         value = c(key).value
