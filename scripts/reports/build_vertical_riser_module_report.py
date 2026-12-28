@@ -27,6 +27,9 @@ CHANGES = [{
 }, {
     "revision": "B", "date": "2026-12-27",
     "change": "Include auxiliary steel once in calculated stack masses and distinguish component and assembly results.",
+}, {
+    "revision": "C", "date": "2026-12-28",
+    "change": "Reject missing joint measurements and invalid component masses before they enter a carrier load.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -49,7 +52,7 @@ INVENTORY = {
     "prepare_riser_model": ("Runs the data preparation chain in order: read, key properties, flexible joints, tensioners, geotechnical rows, joint filter, auxiliary lines, joint properties, stack-up.", "order read from source"),
     "read_riser_input_data": ("Reads each configured spreadsheet table into an attribute named by its label.", "not exercised"),
     "assign_key_properties_to_self": ("Sets host, well, riser shape and type, support spring, stroke settings, water depth (ft to m) and the geotechnical application type.", "not exercised"),
-    "calculate_joint_properties": ("Calls get_fea_properties for every joint row.", "worked example"),
+    "calculate_joint_properties": ("Checks measured rows before calling get_fea_properties for each joint.", "worked example"),
     "delete_unwanted_joint_rows": ("Promotes the first spreadsheet row to the header, drops two rows and keeps rows of this host or well.", "not exercised"),
     "get_fea_properties": ("Section, mass, wet mass, buoyancy and drag diameters, hydrodynamic coefficients and internal fluid diameter of one joint, in SI.", "worked example"),
     "calculated_wet_mass_per_length": ("Flooded submerged mass per length: dry mass less the water displaced by the wall [kg/m].", "worked example; #5434 test"),
@@ -230,7 +233,8 @@ nav a {{ margin-right: 1em; }} table {{ display: block; overflow-x: auto; }}
 <p class="caption">Table 3. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public method inventory</h2>
 <p>Calculated weight: the steel area A = π/4 (OD² − ID²), ID = OD − 2 WT, times the steel density in lb/in³ gives lb/in, converted to kg/m by 0.4536 / 0.0254. The flooded submerged mass subtracts the water displaced by the wall, ρ<sub>w</sub> π/4 (OD² − ID²), and the buoyancy diameter is the steel OD [S].</p>
-<p>Measured weight: the dry and wet joint weights in kip are converted to kg by 0.4536 × 1000 and divided by the joint length in m. The buoyancy diameter is recovered from (dry − wet) = ρ<sub>w</sub> π/4 (D² − ID²) [S]. A blank drag diameter takes the buoyancy diameter.</p>
+<p>Before the stack is built, each measured joint needs a positive length in ft, a positive dry weight in kip and a signed wet weight in kip. All three must be finite. Calculated rows can leave the weight cells blank. The stack adds auxiliary masses once to calculated carriers flagged with a numeric 1. A numeric 0 excludes them. Measured carrier weights are assumed to include attached lines [S, T].</p>
+<p>The measured dry and wet joint weights in kip are converted to kg by 0.4536 × 1000 and divided by the joint length in m. The buoyancy diameter is recovered from (dry − wet) = ρ<sub>w</sub> π/4 (D² − ID²) [S]. A blank drag diameter takes the buoyancy diameter.</p>
 <p>Internal fluid diameter: with auxiliary lines present, d<sub>eff</sub> = √(4/π (A<sub>i,main</sub> + ΣA<sub>i,aux</sub>)), with each auxiliary bore area π/4 (OD − 2 WT)² from its own row [S]. Stiffnesses EA, EI and GJ are taken from <code>PipeSizing</code> in lbf and inch and converted to kN and m [S].</p>
 <table><thead><tr><th>Public method of VerticalRiser</th><th>What it does</th><th>Evidence here</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 4. Public methods of <code>VerticalRiser</code>. The module function <code>vertical_riser(cfg)</code> runs the whole chain and, for VIV loading, a second Shear7 model.</p>
@@ -241,7 +245,7 @@ nav a {{ margin-right: 1em; }} table {{ display: block; overflow-x: auto; }}
 <p>Buoyancy joint: length 75 ft = 22.86 m. Dry = 30 × 453.6 / 22.86 = {buoy['MassPerUnitLength']:.2f} kg/m; wet = 5 × 453.6 / 22.86 = {buoy['wet_weight_per_unit_length']:.2f} kg/m. D = √((595.28 − 99.21) × 4 / π / 1,025 + 0.48895²) = {buoy['buoyancy_diameter']:.4f} m. The drag diameter is the supplied 54 in = {buoy['drag_diameter']:.4f} m [H].</p>
 <p>Stiffness, bare joint: EA = 30e6 psi × 55.321 in² = 1.6596e9 lbf = {bare['EA']:.4g} kN; EI = 30e6 × π/64 (21⁴ − 19.25⁴) in⁴ = {bare['EI']:.4g} kN·m² [H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/subsea/vertical_riser/test_joint_properties_3320.py</code> asserts the auxiliary bore area, the effective internal diameter and the refusal of an unknown Weight Method from expressions written out with numbers. <code>tests/reporting/test_vertical_riser_module_report.py</code> repeats the hand calculation on the committed <a href="results.json">results.json</a> and on a fresh API run, shows that a 1 % error fails it, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is closed-form hand calculation; the material values are checked only against the module's own configuration.</p>
+<p><code>tests/subsea/vertical_riser/test_joint_properties_3320.py</code> checks bore area, effective internal diameter and submerged carrier load against hand calculations. It also checks that an unknown Weight Method, missing measured weights or invalid component masses stop the calculation. <code>tests/reporting/test_vertical_riser_module_report.py</code> repeats the hand calculation on the committed <a href="results.json">results.json</a> and on a fresh API run, shows that a 1 % error fails it, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is closed-form hand calculation; the material values are checked only against the module's own configuration.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Joint</th><th>Dry [kg/m]</th><th>Submerged [kg/m]</th><th>ID [m]</th><th>Buoyancy D [m]</th><th>Drag D [m]</th><th>Internal fluid D [m]</th><th>EA [kN]</th><th>EI [kN·m²]</th></tr></thead><tbody>{joint_rows}</tbody></table>
 <p class="caption">Table 5. Component masses before stack assembly. Measured weights are used directly. Because the stack-up table flags auxiliary lines, every joint row takes √(4/π (its own bore area + all auxiliary bore areas)) as its internal fluid diameter; the auxiliary lines therefore count their own bore twice (finding F3).</p>
@@ -255,7 +259,7 @@ nav a {{ margin-right: 1em; }} table {{ display: block; overflow-x: auto; }}
 <li><b>F5, open.</b> Every joint is given material grade API 5L X80 and zero corrosion allowance; the base configuration marks the X80 strengths "Assumed" [S, C].</li>
 <li><b>F6, open.</b> The pound-to-kilogram factor is coded as 0.4536 instead of 0.45359237, which overstates masses by 0.0017 %; the measured branch also assumes the spreadsheet weights are in kip without a unit tag [S, N].</li>
 <li><b>F7, open.</b> <code>save_data</code> and <code>prepare_plots</code> join the result folder and file name without a separator, as the knowledge pack records [S, W].</li>
-<li><b>F8, open.</b> No input is range-checked: a zero or negative OD, WT or length passes to the arithmetic [S].</li>
+<li><b>F8, open.</b> The joint measurement checks do not establish that OD and wall thickness give a physically possible bore [S].</li>
 <li>NOT_EVALUATED: the stack-up tensions and stroke, tensioner and flexible-joint data, p-y selection, the spreadsheet reader, the OrcaFlex and Shear7 model builders and any comparison with a riser analysis or a code check. These need a public stack-up case and, for the builders, a licensed solver run.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>

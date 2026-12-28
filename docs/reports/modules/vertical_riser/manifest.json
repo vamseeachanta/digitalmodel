@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "93aa938b36cd800402b055ea841c7eb2b7b445080742e8c5c94c971ce11b7368",
-    "changes.json": "e0b72a9892a0b53370a85714f445a6941a90035f0c45b0ceeb3a0058a0602672",
-    "index.html": "fe3ab9d6d78eac7b47d8e2092b7162ca210e43f557cfdf76c294f70c90af7c66",
+    "changes.json": "f755273d81ecdc4356b67165ff7af8dab5af4052addd01623f5b914c7f865465",
+    "index.html": "2b704e17a660f58d732286a14fe5880d9bb9a46849904bd7eeeff877ea19a83b",
     "results.json": "8bd9d6e49bd7d59aa1dc3269a6f35427587d42e5fd501d3c14efcf370f2ee886"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,14 +10,14 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_vertical_riser_module_report.py": "c173c000a1c9bc8ca1024b0f5e0128a228aa57b59a2eeccf204b06a209e67a22",
+    "scripts/reports/build_vertical_riser_module_report.py": "8348b41b339f7205261e2e69f933dac49939770794a8db434a88919ddbe0755c",
     "src/digitalmodel/base_configs/modules/vertical_riser/vertical_riser.yml": "d4fd9a84518b2870a49e7578e1443a82bca03f533bcaf403cd32568c206f2ff9",
-    "src/digitalmodel/infrastructure/base_solvers/marine/typical_riser_stack_up_calculations.py": "2241026f66424d89d94b9c12693ef9cddf7216be4db3760ede8a964ae4c4cca9",
+    "src/digitalmodel/infrastructure/base_solvers/marine/typical_riser_stack_up_calculations.py": "83d33fb89335fbac8db3790d8f22db519d6a315e3e20e5bea10ee35755e0165a",
     "src/digitalmodel/specialized/custom/PipeSizing.py": "7eb1b5547b6d59725105a928c0966a8ca5e93eef5910869de301dfd489c3d63c",
     "src/digitalmodel/subsea/vertical_riser/docs/agent-pack.md": "95acb1223e338d8892bf17499c517880cea051bf44315055cc571ea928a3ebfe",
     "src/digitalmodel/subsea/vertical_riser/vertical_riser.py": "04fe3e6abb85ca5abbc486095371db2ef6a0f92fbc938019a8444c4ba970c487",
-    "src/digitalmodel/subsea/vertical_riser/vertical_riser_components.py": "c6427afbda353da68a07b8a1948fa8e027357b2f16de20dd66d768fccfd46030",
+    "src/digitalmodel/subsea/vertical_riser/vertical_riser_components.py": "efeba81adf3ec0867cfe0862ba1436ea32ab50b6e66b36c5a56111a6cf32235f",
     "tests/reporting/test_vertical_riser_module_report.py": "63f0ced873851382833c50bd434a9e03b3dda1189d781608aa5468f0dce7c7a4",
-    "tests/subsea/vertical_riser/test_joint_properties_3320.py": "959778754e2ba9f962444dec9398821692ca24052960a693c48c06d4b9622292"
+    "tests/subsea/vertical_riser/test_joint_properties_3320.py": "7972351a86fef52cd67bc7fcb2deb1630e3abbf4a2333c29d226994335354656"
   }
 }
