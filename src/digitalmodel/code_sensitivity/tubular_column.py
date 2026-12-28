@@ -23,24 +23,35 @@ API = "API RP 2A-WSD (21st edition)"
 EC3 = "EN 1993-1-1 (2005)"
 _API_FN = "digitalmodel.structural.jacket_topside.member_checks.axial_compression_uc"
 _EC3_FN = "digitalmodel.structural.structural_analysis.buckling.ColumnBucklingAnalyzer.check_column_buckling"
-CURVES = ("a0", "a", "b", "c", "d")
+
+
+def _curve(inputs: Mapping[str, Any]) -> str:
+    if inputs["manufacturing_route"] == "cold_formed":
+        return "c"
+    if inputs["manufacturing_route"] != "hot_finished":
+        raise ValueError("manufacturing_route must be hot_finished or cold_formed")
+    # EN 1993-1-1 (2005) Table 3.1: the thicker S460 wall has a reduced yield.
+    fy = inputs["yield_strength_mpa"]
+    thick_s460 = fy == 430 and 40 < inputs["wall_thickness_mm"] <= 80
+    return "a0" if fy == 460 or thick_s460 else "a"
+
 
 INPUTS: dict[str, Any] = {
     "outside_diameter_mm": REQUIRED, "wall_thickness_mm": REQUIRED, "effective_length_m": REQUIRED,
     "yield_strength_mpa": REQUIRED, "youngs_modulus_mpa": 210_000.0, "axial_force_kn": REQUIRED,
-    "ec3_load_factor": 1.35, "ec3_buckling_curve": "a", "ec3_gamma_m1": 1.0,
+    "ec3_load_factor": 1.35, "manufacturing_route": "hot_finished", "ec3_buckling_curve": "auto", "ec3_gamma_m1": 1.0,
 }
 UNITS = {"outside_diameter_mm": "mm", "wall_thickness_mm": "mm", "effective_length_m": "m",
          "yield_strength_mpa": "MPa", "youngs_modulus_mpa": "MPa", "axial_force_kn": "kN (unfactored)",
-         "ec3_load_factor": "-", "ec3_buckling_curve": "EN 1993-1-1 Table 6.2", "ec3_gamma_m1": "-"}
+         "manufacturing_route": "-", "ec3_load_factor": "-", "ec3_buckling_curve": "EN 1993-1-1 Table 6.2", "ec3_gamma_m1": "-"}
 
 
 def check_inputs(inputs: Mapping[str, Any]) -> None:
     for name in INPUTS:
-        if name != "ec3_buckling_curve" and not _number(name, inputs[name]) > 0:
+        if name not in ("ec3_buckling_curve", "manufacturing_route") and not _number(name, inputs[name]) > 0:
             raise ValueError(f"{name} must be positive")
-    if inputs["ec3_buckling_curve"] not in CURVES:
-        raise ValueError(f"ec3_buckling_curve must be one of {CURVES}")
+    if inputs["ec3_buckling_curve"] not in ("auto", _curve(inputs)):
+        raise ValueError(f"ec3_buckling_curve must be {_curve(inputs)} for this route and yield strength")
     if not inputs["wall_thickness_mm"] < inputs["outside_diameter_mm"] / 2:
         raise ValueError("wall_thickness_mm must be less than half outside_diameter_mm")
 
@@ -67,11 +78,15 @@ def _steps(strength: float, factor: float, load: float, fy: float, slenderness: 
 
 
 def api_2a_wsd(inputs: Mapping[str, Any]) -> CodeRun:
-    from digitalmodel.structural.jacket_topside.member_checks import TubularSection, axial_compression_uc
+    from digitalmodel.structural.jacket_topside.member_checks import MAX_DT_RATIO, TubularSection, axial_compression_uc
 
     area, _, _ = _section(inputs)
-    section = TubularSection(outer_diameter=inputs["outside_diameter_mm"] / 25.4,
-                             wall_thickness=inputs["wall_thickness_mm"] / 25.4,
+    d, t = inputs["outside_diameter_mm"], inputs["wall_thickness_mm"]
+    diameter, wall = d / 25.4, t / 25.4
+    # Preserve the inclusive API boundary when rounding the two lengths to inches.
+    if d / t <= MAX_DT_RATIO < diameter / wall:
+        wall = math.nextafter(wall, math.inf)
+    section = TubularSection(outer_diameter=diameter, wall_thickness=wall,
                              yield_strength=inputs["yield_strength_mpa"] / MPA_PER_KSI,
                              elastic_modulus=inputs["youngs_modulus_mpa"] / MPA_PER_KSI,
                              effective_length=inputs["effective_length_m"] * 1000 / 25.4)
@@ -113,9 +128,10 @@ def en_1993_1_1(inputs: Mapping[str, Any]) -> CodeRun:
     gamma_f, gamma_m = inputs["ec3_load_factor"], inputs["ec3_gamma_m1"]
     design_force = gamma_f * inputs["axial_force_kn"] * 1000
     res = ColumnBucklingAnalyzer(material).check_column_buckling(
-        design_force, area, inertia, inputs["effective_length_m"] * 1000, inputs["ec3_buckling_curve"], gamma_m)
+        design_force, area, inertia, inputs["effective_length_m"] * 1000, _curve(inputs), gamma_m)
     chi = res.critical_stress * gamma_m / fy
-    notes = (f"buckling curve {inputs['ec3_buckling_curve']} (Table 6.2: hot-finished tube a, cold-formed c); "
+    notes = (f"buckling curve {_curve(inputs)} (Table 6.2: hot-finished a, cold-formed c, hot-finished S460 a0 "
+             "assumed at 460 MPa or 430 MPa for 40 < t <= 80 mm); "
              f"chi = {chi:.4g}; d/t = {d / t:.4g} against the class 3 limit {limit:.4g}",
              f"load factor {gamma_f:g} on the unfactored force (an input: EN 1990 Table A1.2(B) recommends 1.35 "
              "for permanent and 1.5 for variable actions; the national annex sets it)",
