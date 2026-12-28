@@ -248,9 +248,9 @@ class APISTD2RDCalculations:
             "yield_moment": my_knm,
             "plastic_moment": mp_knm,
             "pressure_limit": limit,
-            "pressure_check_pass": differential <= limit,
+            "pressure_check_pass": within_limit(differential, limit),
         }
-        if differential > limit:
+        if not results["pressure_check_pass"]:
             return {
                 **results, "pressure_corrected_factor": None, "limiting_tension": None,
                 "limiting_moment_method1": None, "limiting_moment_method2": None,
@@ -260,7 +260,7 @@ class APISTD2RDCalculations:
         # Compute the remaining fraction from the pressure margin so that
         # equality gives exactly zero, even if limit / resistance rounds up.
         ratio = differential / resistance
-        factor = math.sqrt((limit - differential) / resistance * (design_factor + ratio))
+        factor = math.sqrt(max(0.0, limit - differential) / resistance * (design_factor + ratio))
         tension_check = math.hypot(ratio, factor) / design_factor
         return {
             **results,

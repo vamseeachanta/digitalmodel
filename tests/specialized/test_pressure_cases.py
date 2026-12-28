@@ -103,11 +103,14 @@ def test_overpressure_replaces_passing_case(pipe, tmp_path):
         pipe.calculate_load_utilization([{"Tension": 1}])
 
 
-def test_pressure_boundary_and_overloaded_condition(pipe):
+@pytest.mark.parametrize("rounded", [False, True])
+def test_pressure_boundary_and_overloaded_condition(pipe, rounded):
     pipe.run_nominal_wt_method1_analysis()
     limit = pipe.results["method1_cases"][0]["collapse_data"]["combined_collapse"] * 0.8
     with pytest.raises(ValueError, match="pressure"):
         pipe.calculate_load_utilization([{"ExternalPressure": 4000}])
+    if rounded:
+        limit = np.nextafter(limit, np.inf)
     pipe.config["nominalWTAPISTD2RDMethod1"]["data"][0]["ExternalPressure"] = limit
     curves, = pipe.run_nominal_wt_method1_analysis()
     limits = pipe.results["method1_cases"][0]["method1_results"]
