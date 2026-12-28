@@ -1,0 +1,63 @@
+{
+  "inputs": {
+    "fields": [
+      {
+        "analog_recovery_high": 0.4,
+        "analog_recovery_low": 0.3,
+        "deferred_mmbbl": 0.0,
+        "name": "A",
+        "observed_recovery": 0.25,
+        "ooip_mmbbl": 500.0
+      },
+      {
+        "analog_recovery_high": 0.5,
+        "analog_recovery_low": 0.4,
+        "deferred_mmbbl": 3.0,
+        "name": "B",
+        "observed_recovery": 0.45,
+        "ooip_mmbbl": 200.0
+      }
+    ],
+    "prices_usd_per_bbl": [
+      50.0,
+      80.0
+    ],
+    "resource_mmboe": [
+      400.0,
+      900.0
+    ]
+  },
+  "refusals": {
+    "analog_low_above_high": "ValueError: A: analog_recovery_low 0.5 exceeds analog_recovery_high 0.4",
+    "duplicate_name": "ValueError: duplicate field name 'A'",
+    "f1_share_overflow": "ValueError: share_high is not finite (inf); the inputs overflow a float",
+    "f1_value_overflow": "ValueError: value_high_busd is not finite (inf); the inputs overflow a float",
+    "f1_volume_sum_overflow": "ValueError: stranded_low_mmbbl is not finite (inf); the inputs overflow a float",
+    "no_fields": "ValueError: fields must hold at least one FieldRecovery",
+    "price_low_above_high": "ValueError: price_low_usd_per_bbl 80.0 exceeds price_high_usd_per_bbl 50.0",
+    "recovery_above_one": "ValueError: observed_recovery must be in [0.0, 1.0], got 1.2",
+    "resource_low_above_high": "ValueError: resource_low_mmboe 900.0 exceeds resource_high_mmboe 400.0"
+  },
+  "resource_check": {
+    "exceeds_resource": false,
+    "share_high": 0.21250000000000002,
+    "share_low": 0.02777777777777777
+  },
+  "stranded": {
+    "deferred_mmbbl": 3.0,
+    "per_field": {
+      "A": [
+        24.999999999999993,
+        75.00000000000001
+      ],
+      "B": [
+        0.0,
+        9.999999999999998
+      ]
+    },
+    "stranded_high_mmbbl": 85.00000000000001,
+    "stranded_low_mmbbl": 24.999999999999993,
+    "value_high_busd": 6.800000000000001,
+    "value_low_busd": 1.2499999999999996
+  }
+}
