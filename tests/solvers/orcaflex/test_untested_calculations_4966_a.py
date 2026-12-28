@@ -93,6 +93,23 @@ def test_convergence_quality_bands(converged, total, quality):
 def test_convergence_refuses_an_unknown_current_tension():
     analyzer = PretensionAnalyzer(tolerance=0.05)
     with pytest.raises(ValueError, match="current_tension"):
+        data = pretension_table([1.0, 0.0])
+        data.raw_dataframe.loc[1, "current_tension"] = np.nan
+        analyzer.calculate_metrics(data)
+
+
+def test_convergence_uses_measurement_over_reported_difference():
+    data = pretension_table([0.0])
+    data.raw_dataframe.loc[0, "current_tension"] = 120.0
+    metrics = PretensionAnalyzer().calculate_metrics(data)
+    assert metrics.max_deviation == pytest.approx(0.2)
+    assert metrics.problem_lines == ["L1"]
+
+
+def test_convergence_unknown_difference_is_refused():
+    # A NaN difference is refused, not read as unconverged without a message (#8226).
+    analyzer = PretensionAnalyzer(tolerance=0.05)
+    with pytest.raises(ValueError, match="tension_diff_percent must be finite"):
         analyzer.calculate_metrics(pretension_table([1.0, float("nan")]))
 
 

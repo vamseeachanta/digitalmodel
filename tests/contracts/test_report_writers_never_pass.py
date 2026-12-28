@@ -1285,9 +1285,6 @@ EXCLUDED: dict[str, str] = {
     "solvers/openfoam/pressure_taps.py": _DECK,
     "solvers/openfoam/residual_report.py": _NEEDS_RUN + "; reads an OpenFOAM solver log (#9061)",
     "solvers/openfoam/solver_contracts.py": _DECK,
-    "solvers/openfoam/residual_report.py": "residual-history report from #9061; its "
-    "diverging verdicts are covered by tests/solvers/openfoam/test_residual_report.py, "
-    "not probed here yet",
     "structural/fatigue/sn_comparison_report.py": "S-N curve comparison plots; no verdict",
     "structural/fatigue_apps/cli_load_scaling.py": _NOT_YET,
     "structural/fatigue_apps/validate_load_scaling_interactive.py": "interactive input() "

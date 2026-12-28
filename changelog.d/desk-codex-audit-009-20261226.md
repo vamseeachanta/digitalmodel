@@ -1,0 +1,1 @@
+- Asset integrity screens use the shortest numeric riser scan life, preserve signed wall loss for unsigned readings, leave R² undefined on flat surveys and reject invalid measurements, inspection dates and pipe geometries.

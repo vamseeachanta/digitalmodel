@@ -1,0 +1,1 @@
+- Well screens separate shoe allowance from anticipated pressure, account for rig-floor air gap, check influx and shoe depths, and evaluate mud balance before applied pressure. Intervention rates use petroleum barrels across unit registries. The frac limit validates its inputs. Reports clarify payback and burst criteria and show the pump-down stall boundary.
