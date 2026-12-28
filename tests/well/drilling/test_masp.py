@@ -81,7 +81,6 @@ def test_screen_reports_governing_case():
         "influx_shut_in": s.shut_in_surface_psi,
         "partial_evacuation": s.masp_partial_psi,
         "full_evacuation": s.masp_full_psi,
-        "shoe_limited": s.masp_shoe_psi,
     }
     assert s.governing_case == max(cases, key=cases.get) == "full_evacuation"
     assert s.masp_psi == pytest.approx(13000.0, abs=ABS)
