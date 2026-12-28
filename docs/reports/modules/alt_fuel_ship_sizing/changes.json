@@ -18,5 +18,10 @@
     "change": "Adds wind_assist. The worked example folds the wind angle, interpolates thrust and caps each bin before weighting. F11 rejects invalid wind inputs and undefined saving fractions. F12 prevents excess probability from giving a saving above shaft demand.",
     "date": "2026-12-26",
     "revision": "D"
+  },
+  {
+    "change": "Fixes F4 in the shared tonnage equations: gross_tonnage and tonnage took a bool volume or dimension (True as 1 m3 or 1 m) and returned inf or NaN for inputs whose products overflow (1e308 m3; a draught and depth whose 4d and 3D overflow). Both now raise ValueError, as the naval_architecture facade does. The worked tonnage cases are unchanged.",
+    "date": "2026-12-28",
+    "revision": "E"
   }
 ]

@@ -31,13 +31,18 @@ Annex I:
 
 At concept stage ``V`` and ``Vc`` are estimates from the arrangement; this
 is a screening estimate, not an admeasurement.
+
+Volumes and dimensions must be real numbers: booleans and text raise
+ValueError. Inputs whose products or results cannot be represented as finite
+floats (for example 1e308 m3, or a draught and depth whose 4d and 3D
+overflow) raise ValueError instead of returning inf or NaN (#7115 F4).
 """
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from numbers import Integral
+from numbers import Integral, Real
 
 
 @dataclass(frozen=True)
@@ -54,15 +59,38 @@ class TonnageResult:
     cargo_term_floor_applied: bool
 
 
+def _real(name: str, value) -> None:
+    """Refuse booleans and non-numbers; True would count as 1 m3 or 1 m (#7115 F4)."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number, got {value!r}")
+
+
+def _finite(value) -> bool:
+    try:
+        return math.isfinite(value)
+    except OverflowError:  # an int too large for a float
+        return False
+
+
+def _representable(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} exceeds the supported numeric range, got {value!r}")
+
+
 def gross_tonnage(total_enclosed_volume_m3: float) -> float:
     """ITC 69 Annex I Reg 3: ``GT = (0.2 + 0.02 log10 V) * V``."""
-    if not (math.isfinite(total_enclosed_volume_m3) and total_enclosed_volume_m3 > 0.0):
+    _real("total_enclosed_volume_m3", total_enclosed_volume_m3)
+    if not (_finite(total_enclosed_volume_m3)
+            and total_enclosed_volume_m3 > 0.0):
         raise ValueError(
             "total_enclosed_volume_m3 must be finite and positive, "
             f"got {total_enclosed_volume_m3}"
         )
     k1 = 0.2 + 0.02 * math.log10(total_enclosed_volume_m3)
-    return k1 * total_enclosed_volume_m3
+    gt = k1 * total_enclosed_volume_m3
+    _representable(gross_tonnage=gt)
+    return gt
 
 
 def tonnage(
@@ -80,7 +108,8 @@ def tonnage(
         ("moulded_draught_m", moulded_draught_m),
         ("moulded_depth_m", moulded_depth_m),
     ):
-        if not math.isfinite(value):
+        _real(name, value)
+        if not _finite(value):
             raise ValueError(f"{name} must be finite and positive, got {value}")
     if total_enclosed_volume_m3 <= 0.0:
         raise ValueError(
@@ -108,6 +137,8 @@ def tonnage(
     k2 = 0.2 + 0.02 * math.log10(cargo_volume_m3)
     k3 = 1.25 * (gt + 10000.0) / 10000.0
 
+    _representable(gross_tonnage=gt, four_d=4.0 * moulded_draught_m,
+                   three_D=3.0 * moulded_depth_m)
     factor = (4.0 * moulded_draught_m / (3.0 * moulded_depth_m)) ** 2
     factor = min(factor, 1.0)  # Reg 4: shall not be taken as greater than unity
 
@@ -126,6 +157,8 @@ def tonnage(
     nt_floor = 0.30 * gt
     nt_floor_applied = nt < nt_floor
     nt = max(nt, nt_floor)
+    _representable(net_tonnage=nt, k3=k3, cargo_term=cargo_term,
+                   passenger_term=passenger_term)
 
     return TonnageResult(
         gross_tonnage=gt,

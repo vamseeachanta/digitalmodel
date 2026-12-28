@@ -6679,6 +6679,7 @@
   "tests/naval_architecture/test_alt_fuel_ship_sizing_nonfinite.py": "naval-architecture",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_sail_forces.py": "naval-architecture",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py": "naval-architecture",
+  "tests/naval_architecture/test_alt_fuel_tonnage_inputs_7115.py": "naval-architecture",
   "tests/naval_architecture/test_alt_fuel_trade_study_review_7115.py": "naval-architecture",
   "tests/naval_architecture/test_alt_fuel_wind_assist_review_7115.py": "naval-architecture",
   "tests/naval_architecture/test_array_integrity.py": "naval-architecture",
