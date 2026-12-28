@@ -1,6 +1,7 @@
 """CLI regression cases from the hand calculations in tests/code_sensitivity."""
 
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -45,19 +46,36 @@ def test_corroded_pipe_lower_capacity_governs(capsys):
         [11.47434, 11.70240, 11.42955], abs=1e-5
     )
     assert result["governing_codes"] == ["DNV-RP-F101 (2010), Part B"]
+    # DNV-RP-F101 (Oct 2010), Part B, pp. 24-25. Sec. 7.2 defines F1 and F2,
+    # Sec. 8.2 applies their product to the single-defect failure pressure.
+    # https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-F101.pdf#page=24
+    dnv = result["codes"][2]
+    q = math.sqrt(1 + 0.31 * 254**2 / (508 * 12.7))
+    capacity = 2 * 12.7 * 460 / (508 - 12.7) * (1 - 0.4) / (1 - 0.4 / q)
+    assert dnv["steps"]["modelling factor"]["value"] == 0.9
+    assert dnv["steps"]["design factor"]["value"] == 0.72
+    assert dnv["value"] == pytest.approx(0.9 * 0.72 * capacity, rel=1e-12)
+    assert dnv["verdict"] is False  # 11.429554 MPa < 11.45 MPa
     assert "lowest" in result["reason"] and "metal-loss area ratio" in result["reason"]
     assert result["spread_percent"] == pytest.approx(2.387, abs=0.001)
     assert result["verdict_changes"] is True
 
 
 def test_reference_can_govern():
-    # test_towline_codes.py at 100 t: DNV 2010 factor 2.2 (220 t, above 90 t) governs.
-    # DNV 2020 factor is 2.625 - 100 * 9.80665 / 1600 = 2.012084375 (201.2084375 t),
-    # not 2; ABS factor is 2 (200 t). The two are close but not tied.
+    # DNV (Jan 2010) Pt.5 Ch.7 Sec.2 D104 Table D1, p. 9, continuous bollard pull.
+    # https://rules.dnv.com/docs/pdf/dnvpm/rulesship/2010-01/ts507.pdf#page=9
+    # DNVGL (2020) Pt.5 Ch.10 Sec.11 [3.6.3] assumed for both pulls (force in kN).
     case = code_spread.read_case(TOWLINE)
+    dnv_2020, dnv_2010, _ = code_spread.compare(case)["codes"]
+    assert dnv_2020["value"] == pytest.approx(60 * (2.625 - 60 * 9.80665 / 1600), rel=1e-12)
+    assert dnv_2010["value"] == pytest.approx(60 * (3.64 - 0.8 * 60 / 50), rel=1e-12)
+    # At 100 t the assumed factor is 2.012084375. Table D1 gives 2.2 above 90 t.
     case["inputs"]["bollard_pull_t"] = 100.0
     case["code"] = "DNV Rules for Ships Pt.5 Ch.7 (2010)"
     result = code_spread.compare(case)
+    assert [r["steps"]["class factor on the design load"]["value"] for r in result["codes"]] == pytest.approx(
+        [2.012084375, 2.2, 2.0], rel=1e-12
+    )
     assert [r["value"] for r in result["codes"]] == pytest.approx(
         [201.2084375, 220.0, 200.0], abs=1e-9
     )
@@ -72,11 +90,29 @@ def test_unavailable_edition_is_explained_and_cannot_create_a_spread():
                             cycles_per_year=1e6, service_life_years=20.0, inspected_ashore=False,
                             adjacent_damage_ratio=0.9))
     result = code_spread.compare(case)
+    api, dnv, _ = result["codes"]
+    # API RP 2SK (2005) 6.2.1 and 7.5 assumed, including the ORQ basis and life factor.
+    # Studless m = 3 and K = 316 also appear in https://www.mdpi.com/1996-1073/18/2/264 (4.3.5).
+    strength_kn = 0.0211 * 84**2 * (44 - 0.08 * 84)
+    api_usage = 3 * 20e6 * (100 / strength_kn) ** 3 / 316
+    # DNV-OS-E301 (2008, amended 2009) Ch.2 Sec.2 F102, F201 Table F1 and F401-402,
+    # printed pp. 36 and 38. https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2009-10/Os-E301.pdf#page=35
+    stress_mpa = 100_000 / (2 * math.pi * 84**2 / 4)
+    gamma = 5 + 3 * (0.9 - 0.8) / 0.2
+    dnv_usage = gamma * 20e6 * stress_mpa**3 / 6e10
+    assert api["steps"]["curve slope"]["value"] == 3
+    assert api["steps"]["curve intercept"]["value"] == 316
+    assert api["steps"]["fatigue safety factor"]["value"] == 3
+    assert api["value"] == pytest.approx(api_usage, rel=1e-12)
+    assert dnv["steps"]["fatigue safety factor"]["value"] == pytest.approx(6.5)
+    assert dnv["value"] == pytest.approx(dnv_usage, rel=1e-12)
+    assert result["spread_percent"] == pytest.approx(43.29907269, abs=1e-8)
     assert result["codes"][-1]["value"] is None
     text = code_spread.markdown(result)
     assert "not evaluated | excluded" in text and "gamma_f_dnvgl_2018" in text
     assert len(text.split("```text\n")[1].split("```")[0].splitlines()) == 2
-    case["inputs"]["gamma_f_dnvgl_2018"] = result["codes"][1]["steps"]["fatigue safety factor"]["value"]
+    # DNVGL-OS-E301 (2018) Table 4 curve assumed. The caller supplies the factor.
+    case["inputs"]["gamma_f_dnvgl_2018"] = dnv["steps"]["fatigue safety factor"]["value"]
     tied = code_spread.compare(case)
     assert tied["governing_codes"] == [r["code"] for r in tied["codes"][1:]]
     del case["inputs"]["gamma_f_dnvgl_2018"]
@@ -95,9 +131,35 @@ def test_riser_result_cannot_govern_pipeline():
                             poissons_ratio=0.3, fabrication_type="uoe", safety_class="medium",
                             internal_pressure_mpa=10.0, external_pressure_mpa=0.0, zone="pipeline"))
     result = code_spread.compare(case)
+    # DNV-OS-F101 Sec. 5, burst term at incidental pressure, t1 = 22.200 - 1.000 mm.
+    # 2005 amendment, Tables 5-1, 5-4, 5-5 and Eqs. 5.14 to 5.17
+    # https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2005-10/OS-F101.pdf#page=37
+    # 2013, Tables 5-2 to 5-4 and Eqs. 5.6, 5.8 and 5.9
+    # https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2013-10/OS-F101.pdf#page=68
+    strength = 0.96 * min(450, 531 / 1.15)
+    burst = 4 * 21.2 * strength / (math.sqrt(3) * (508 - 21.2))
+    dnv = 10 * 1.138 * 1.15 / burst
+    # API, ASME, PD and ISO design-factor clauses assumed. Joint and temperature
+    # factors are unity here. ISO uses a divisor of 1.39, distinct from 1/0.72.
+    hoop_ratio = 10 * 508 / (2 * 22.2 * 450)
+    api_burst = 0.90 * (450 + 531) * 22.2 / (508 - 22.2)
+    expected = {
+        "DNV-ST-F101 (factors of DNV-OS-F101, 2013)": dnv,
+        "DNV-OS-F101 (January 2000, amended October 2005)": dnv,
+        "API RP 1111": 10 / (0.90 * 0.80 * api_burst),
+        "ASME B31.8": hoop_ratio / 0.72,
+        "ASME B31.4": hoop_ratio / 0.72,
+        "ISO 13623": hoop_ratio * 1.39,
+        "PD 8010-2": hoop_ratio / 0.72,
+    }
+    comparable = {r["code"]: r["value"] for r in result["codes"] if r["comparable"]}
+    assert comparable == pytest.approx(expected, rel=1e-12)
+    assert result["spread_percent"] == pytest.approx(17.33060995, abs=1e-8)
     assert result["governing_codes"] == ["ISO 13623"]
     assert len(result["codes"]) == 10
     riser = next(r for r in result["codes"] if r["code"] == "API RP 2RD")
+    # Assumed operating factor 2/3 on 0.45 * (450 + 531) * ln(508 / 463.6).
+    assert riser["value"] == pytest.approx(0.37151957, abs=1e-8)
     assert riser["value"] > result["highest"]["value"]
     table, chart = code_spread.markdown(result).split("```text")
     assert "riser code" in table and "API RP 2RD" not in chart.split("```")[0]
