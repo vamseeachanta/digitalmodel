@@ -10,18 +10,23 @@
     "revision": "B"
   },
   {
+    "change": "Audit 011 preserves threshold equality at supplied knots and after scaling. The eight hand checks retain their values.",
+    "date": "2026-12-26",
+    "revision": "C"
+  },
+  {
     "change": "Solve UG-27 with the inside radius expressed as OD/2 minus wall thickness. Show six decimals for arrest depth in metres.",
     "date": "2026-12-27",
-    "revision": "C"
+    "revision": "D"
   },
   {
     "change": "Check the UG-27 pressure limit before calculating a vessel wall or issuing a verdict.",
     "date": "2026-12-28",
-    "revision": "D"
+    "revision": "E"
   },
   {
     "change": "Use the same relative tolerance for pressure and wall thickness so rounding of the joint efficiency preserves equality at the UG-27 limit.",
     "date": "2026-12-28",
-    "revision": "E"
+    "revision": "F"
   }
 ]

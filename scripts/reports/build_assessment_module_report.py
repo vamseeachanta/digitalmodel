@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Asset integrity assessment module analysis",
     subtitle="Paris-law crack growth integration and the Level 1 wall-thickness screen",
     package=PACKAGE,
-    reviewed_revision="abc891be0996403a08134624250847b2862b4e11",
+    reviewed_revision="2cb3de0ac7e04196ac0fc3cb81c9a9fd258bc8d7",
     builder="scripts/reports/build_assessment_module_report.py",
     report_test="tests/reporting/test_assessment_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "fe_crack_growth", "level1_screener")]
@@ -35,11 +35,14 @@ SPEC = kit.ReportSpec(
               "thickness worked by hand (H5 to H7), the ACCEPT boundary at equality, input "
               "refusals (H8) and finding F2 (UG-27 with R = OD/2 instead of the inside radius). "
               "F1 narrows to fifteen modules."},
-             {"revision": "C", "date": "2026-12-27", "change":
+             {"revision": "C", "date": "2026-12-26", "change":
+              "Audit 011 preserves threshold equality at supplied knots and after scaling. "
+              "The eight hand checks retain their values."},
+             {"revision": "D", "date": "2026-12-27", "change":
               "Solve UG-27 with the inside radius expressed as OD/2 minus wall thickness. Show six decimals for arrest depth in metres."},
-             {"revision": "D", "date": "2026-12-28", "change":
-              "Check the UG-27 pressure limit before calculating a vessel wall or issuing a verdict."},
              {"revision": "E", "date": "2026-12-28", "change":
+              "Check the UG-27 pressure limit before calculating a vessel wall or issuing a verdict."},
+             {"revision": "F", "date": "2026-12-28", "change":
               "Use the same relative tolerance for pressure and wall thickness so rounding "
               "of the joint efficiency preserves equality at the UG-27 limit."}],
     readme_intro=("inventories `fe_crack_growth` (exact Paris-law integration of a\n"
