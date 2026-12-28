@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the code_sensitivity module report: core, towline, splash allowance, tubular column, lift point, berthing energy, Morison and bracelet anode worked examples (#7108)."""
+"""Build the code_sensitivity module report: core, towline, splash allowance, tubular column, lift point, berthing energy, Morison, bracelet anode and plate buckling worked examples (#7108)."""
 
 import argparse
 import ast
@@ -100,6 +100,16 @@ CHANGES = [{
         "the spread of 1.25 is the mean current density alone (0.060 against 0.075 A/m2). "
         "A fluid-temperature sweep shows the editions agree at 25 degC and below; no code change."
     ),
+}, {
+    "revision": "I", "date": "2026-12-28",
+    "change": (
+        "Review the plate_buckling adapter and work it by hand: an 800 x 15.000 mm simply supported "
+        "plate, f_y 355 MPa, 200 MPa longitudinal compression, gamma_M 1.15, DNV-RP-C201 chosen. "
+        "C201 Sec. 6.2 gives utilisation 0.922 (pass) and the Classification Note 30.1 method as "
+        "recorded from a legacy workbook 1.057 (fail); the spread of 1.146 is the reduction "
+        "formula alone, as the two slenderness values differ only by 0.525 against 0.525935. "
+        "A b/t sweep shows the verdicts agree at 40 and 80; no code change."
+    ),
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
@@ -107,7 +117,9 @@ LIFT_MODULE = "lift_point.py"
 BERTH_MODULE = "berthing.py"
 MORISON_MODULE = "morison.py"
 BRACELET_MODULE = "bracelet_anode.py"
-SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MODULE, LIFT_MODULE, BERTH_MODULE, MORISON_MODULE, BRACELET_MODULE, "registry.py", "runners.py")] + [
+PLATE_MODULE = "plate_buckling.py"
+SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MODULE, LIFT_MODULE, BERTH_MODULE, MORISON_MODULE, BRACELET_MODULE, PLATE_MODULE, "registry.py", "runners.py")] + [
+    "src/digitalmodel/infrastructure/calculations/plate_buckling.py",
     "src/digitalmodel/cathodic_protection/dnv_rp_f103.py",
     "src/digitalmodel/cathodic_protection/f103_tables.py",
     "tests/code_sensitivity/test_bracelet_anode_codes.py",
@@ -245,6 +257,23 @@ BRACELET_INVENTORY = {
                            "required net anode mass [kg], and a verdict when a provided mass is given."),
     "BRACELET_ANODE_MASS": ("-", "The bracelet_anode_mass ModuleEntry."),
 }
+PLATE_INVENTORY = {
+    "CN301": ("-", "Label DNV Classification Note 30.1."),
+    "C201": ("-", "Label DNV-RP-C201."),
+    "INPUTS": ("-", "Plate inputs: breadth_mm, thickness_mm, yield_strength_mpa and applied_stress_mpa (required); "
+                    "youngs_modulus_mpa 210000, poissons_ratio 0.3, material_factor 1.15."),
+    "UNITS": ("-", "Plate input units; compression positive."),
+    "check_inputs": ("Plate inputs.", "Refuses non-positive sizes, yield, modulus or stress, a Poisson's ratio "
+                                      "outside 0 to 0.5, a material factor below 1.0 and a thickness not below "
+                                      "the breadth."),
+    "run": ("Code label.", "Runner: utilisation = applied stress / design resistance, with the step values "
+                           "and a verdict at utilisation <= 1."),
+    "PLATE_LONGITUDINAL_BUCKLING": ("-", "The plate_longitudinal_buckling ModuleEntry."),
+}
+# [H] synthetic plate; not a structure on file.
+PLATE = {"inputs": {"breadth_mm": 800.0, "thickness_mm": 15.0, "yield_strength_mpa": 355.0,
+                    "applied_stress_mpa": 200.0},
+         "chosen_code": "DNV-RP-C201", "sweep_thickness_mm": [20.0, 15.0, 10.0]}
 # [H] synthetic pipeline of tests/code_sensitivity/test_bracelet_anode_codes.py; not a pipeline on file.
 BRACELET = {"inputs": {"outer_diameter_m": 0.3239, "wall_thickness_m": 0.0159, "length_m": 10000.0,
                        "field_joint_area_fraction": 0.04, "fluid_temperature_c": 60.0, "design_life_years": 25.0,
@@ -337,6 +366,7 @@ def calculate():
     return {"inputs": i, "codes": rows, "splash": calculate_splash(), "tubular": calculate_tubular(),
             "lift_point": calculate_lift(), "berthing": calculate_berth(), "morison": calculate_morison(),
             "bracelet_anode": calculate_bracelet(),
+            "plate_buckling": calculate_plate(),
             "lowest": r["lowest"], "highest": r["highest"], "spread_ratio": r["spread_ratio"],
             "most_onerous_code": r["most_onerous_code"], "verdict_changes": r["verdict_changes"],
             "codes_with_another_verdict": r["codes_with_another_verdict"], "not_comparable": r["not_comparable"],
@@ -533,6 +563,49 @@ def calculate_bracelet():
             "not_comparable": r["not_comparable"], "sweep": sweep, "refusals": refusals}
 
 
+def calculate_plate():
+    """Revision I: call the public API on the synthetic plate."""
+    from digitalmodel.code_sensitivity import code_sensitivity
+
+    module, chosen, t = "plate_longitudinal_buckling", PLATE["chosen_code"], PLATE
+    r = code_sensitivity(module, t["inputs"], chosen)
+    names = {"elastic_buckling_stress_mpa": "elastic buckling stress", "reduced_slenderness": "reduced slenderness",
+             "characteristic_resistance_mpa": "characteristic resistance",
+             "design_resistance_mpa": "design resistance"}
+    rows = [{k: c[k] for k in ("code", "value", "verdict", "ratio_to_chosen", "main_cause", "basis")}
+            | {k: c["steps"][step]["value"] if step in c["steps"] else None for k, step in names.items()}
+            for c in r["codes"]]
+    sweep = []
+    for thickness in t["sweep_thickness_mm"]:
+        s = code_sensitivity(module, {**t["inputs"], "thickness_mm": thickness}, chosen)
+        sweep.append({"thickness_mm": thickness,
+                      "breadth_over_thickness": round(t["inputs"]["breadth_mm"] / thickness, 6),
+                      "spread_ratio": s["spread_ratio"], "most_onerous_code": s["most_onerous_code"],
+                      "verdict_changes": s["verdict_changes"],
+                      "utilisation": {c["code"]: c["value"] for c in s["codes"]}})
+    refusals = {}
+    for key, probe in (("thickness_mm", {"thickness_mm": 800.0}), ("material_factor", {"material_factor": 0.9})):
+        try:
+            code_sensitivity(module, {**t["inputs"], **probe}, chosen)
+            refusals[key] = "accepted"
+        except ValueError as exc:
+            refusals[key] = str(exc)
+    return {"inputs": t["inputs"], "chosen_code": chosen, "codes": rows,
+            "lowest": r["lowest"], "highest": r["highest"], "spread_ratio": r["spread_ratio"],
+            "most_onerous_code": r["most_onerous_code"], "verdict_changes": r["verdict_changes"],
+            "not_comparable": r["not_comparable"], "sweep": sweep, "refusals": refusals}
+
+
+def plate_inventory_rows():
+    """Bind the plate inventory to the public top-level names of plate_buckling.py."""
+    names = _public_names(PLATE_MODULE)
+    if {n for _, n in names} != set(PLATE_INVENTORY):
+        raise ValueError(f"Plate API inventory has drifted from the module: {sorted({n for _, n in names} ^ set(PLATE_INVENTORY))}")
+    return "".join(
+        f"<tr><td><code>{html.escape(m[:-3])}.{html.escape(n)}</code></td><td>{html.escape(PLATE_INVENTORY[n][0])}</td>"
+        f"<td>{html.escape(PLATE_INVENTORY[n][1])} [S]</td></tr>" for m, n in names)
+
+
 def bracelet_inventory_rows():
     """Bind the bracelet inventory to the public top-level names of bracelet_anode.py."""
     names = _public_names(BRACELET_MODULE)
@@ -726,6 +799,18 @@ def render(data):
         + "".join(f"<td>{p['required_kg'][c]:.3f}</td>" for c in bracelet_labels)
         + f"<td>{p['spread_ratio']:.4f}</td><td>{esc(p['most_onerous_code'])}</td>"
         f"<td>{'yes' if p['verdict_changes'] else 'no'}</td></tr>" for p in ba["sweep"])
+    pl = data["plate_buckling"]
+    plr = {r["code"]: r for r in pl["codes"]}
+    pcn, pc2 = plr["DNV Classification Note 30.1"], plr["DNV-RP-C201"]
+    plate_rows = "".join(
+        f"<tr><td>{esc(r['code'])}</td><td>{'-' if r['elastic_buckling_stress_mpa'] is None else format(r['elastic_buckling_stress_mpa'], '.3f')}</td>"
+        f"<td>{r['reduced_slenderness']:.6f}</td><td>{r['characteristic_resistance_mpa']:.3f}</td>"
+        f"<td>{r['design_resistance_mpa']:.3f}</td><td>{r['value']:.6f}</td>"
+        f"<td>{'pass' if r['verdict'] else 'fail'}</td><td>{r['ratio_to_chosen']:.4f}</td></tr>" for r in pl["codes"])
+    plate_sweep = "".join(
+        f"<tr><td>{p['thickness_mm']:.3f}</td><td>{p['breadth_over_thickness']:.3f}</td>"
+        + "".join(f"<td>{p['utilisation'][c]:.6f}</td>" for c in ("DNV Classification Note 30.1", "DNV-RP-C201"))
+        + f"<td>{p['spread_ratio']:.4f}</td><td>{'yes' if p['verdict_changes'] else 'no'}</td></tr>" for p in pl["sweep"])
     bf = data["berthing"]
     br = {r["code"]: r for r in bf["codes"]}
     bp, bw, bb, be, bo, bu = (br[k] for k in ("PIANC WG33 (2002)", "PIANC WG211 (2024)", "BS 6349-4:2014", "EAU 2012",
@@ -774,7 +859,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> registers 27 comparisons in <code>registry.py</code>. Two have no runnable codes [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and seven complete adapters as worked examples: <code>towline.py</code> (revision A), <code>splash_allowance.py</code> (revision C), <code>tubular_column.py</code> (revision D), <code>lift_point.py</code> (revision E), <code>berthing.py</code> (revision F), <code>morison.py</code> (revision G) and <code>bracelet_anode.py</code> (revision H). The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>corroded_pipe</code>, <code>fea_capacity</code>, <code>mooring_line_fatigue</code>, <code>padeye_fea</code>, <code>plate_buckling</code>, <code>tank_acceleration</code>, <code>viv</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
+<p>The package <code>{PACKAGE}</code> registers 27 comparisons in <code>registry.py</code>. Two have no runnable codes [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and eight complete adapters as worked examples: <code>towline.py</code> (revision A), <code>splash_allowance.py</code> (revision C), <code>tubular_column.py</code> (revision D), <code>lift_point.py</code> (revision E), <code>berthing.py</code> (revision F), <code>morison.py</code> (revision G), <code>bracelet_anode.py</code> (revision H) and <code>plate_buckling.py</code> (revision I). The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>corroded_pipe</code>, <code>fea_capacity</code>, <code>mooring_line_fatigue</code>, <code>padeye_fea</code>, <code>plate_buckling</code>, <code>tank_acceleration</code>, <code>viv</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The inputs are synthetic and chosen for clean hand arithmetic [H]; they are not a tug or a towline on file. The rule factors are those that <code>tug.towline</code> holds, with the rule, edition and clause it names [S]; no text of the rules is reproduced.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -825,6 +910,8 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 7b. Public top-level names of <code>morison</code> (revision G).</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{bracelet_inventory_rows()}</tbody></table>
 <p class="caption">Table 7c. Public top-level names of <code>bracelet_anode</code> (revision H).</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{plate_inventory_rows()}</tbody></table>
+<p class="caption">Table 7d. Public top-level names of <code>plate_buckling</code> (revision I).</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Design load: 60 t x dynamic factor 1.0 = 60 t for every rule. DNV 2020: Tb = 60 x 9.80665 = 588.399 kN, between 200 and 1000 kN, so K = 2.625 - 588.399 / 1600 = 2.257251. The required minimum breaking load is 60 x 2.257251 = 135.435 t, and 150 t is enough. DNV 2010: 60 t is between 40 and 90 t, so the factor is 3.64 - 0.8 x 60 / 50 = 2.680. It requires 160.800 t, and 150 t fails. ABS 2014: factor 2.0, 120.000 t required, pass [H].</p>
 <p>Comparison with DNV 2020 chosen: ratio 160.8 / 135.435 = 1.18729 for DNV 2010 and 120 / 135.435 = 0.88603 for ABS. Spread 160.8 / 120 = 1.34000, most onerous DNV 2010 (higher is more onerous). The only step that differs is the class factor; the design load is equal and is an intermediate result, so it cannot be the main cause. One code gives another verdict, so <code>verdict_changes</code> is {str(data['verdict_changes']).lower()} [H]. Lloyd's Register is listed as not comparable: "{esc(data['not_comparable'][0]['reason'])}" [S].</p>
@@ -853,6 +940,11 @@ nav a {{ margin-right: 1em; }}
 <p>Case: OD 0.3239 m, 10,000 m, three-layer FBE/PP linepipe, 4 % of the surface in field joints (2010 system 3C, 2019 system 2C(2), both FBE with a PP heat-shrink sleeve), non-buried, fluid 60 degC, design life 25 years, 100 kg aluminium bracelets at ambient anode temperature, 180 kg provided, DNV-RP-F103 (2010) chosen [H]. Surface A = π × 0.3239 × 10,000 = 10,175.619 m², of which 407.025 m² is field joint and 9,768.594 m² linepipe. Mean coating breakdown f<sub>cm</sub> = a + b t<sub>f</sub>/2: linepipe 0.001 + 0.00003 × 12.5 = 0.001375 and field joint 0.01 + 0.0003 × 12.5 = 0.01375, the same constants in both editions (2010 Tables A.1 and A.2, 2019 Tables A-1 and A-2), so Σ A f<sub>cm</sub> = 13.43182 + 5.59659 = 19.02841 m² [H, S].</p>
 <p>Mean current density for a non-buried line at 60 degC: 2010 Table 5-1 (&gt;50-80 degC) {b10['mean_current_density']:.3f} A/m², 2019 Table 6-2 (&gt;50-80 degC) {b19['mean_current_density']:.3f} A/m² [S]. Mean current demand I<sub>cm</sub> = 19.02841 × i<sub>cm</sub> = {b10['mean_current_demand']:.6f} A (2010) and {b19['mean_current_demand']:.6f} A (2019). Net anode mass M = I<sub>cm</sub> × t<sub>f</sub> × 8760 / (ε u) with ε = {b10['anode_capacity']:.0f} Ah/kg and u = {b10['utilisation_factor']:.2f} in both editions: {b10['value']:.3f} kg (2010) and {b19['value']:.3f} kg (2019). A 180 kg provision passes 2010 and fails 2019, so <code>verdict_changes</code> is {str(ba['verdict_changes']).lower()}; the ratio is {b19['ratio_to_chosen']:.4f} = 0.075 / 0.060 [H, S, T].</p>
 <p>Table 20 sweeps the fluid temperature. At 25 degC and below both editions take 0.050 A/m², so the spread is 1. Between 25 and 50 degC the 2019 table takes 0.060 against 0.050; above 50 to 80 degC 0.075 against 0.060; above 80 to 120 degC 0.100 against 0.070. A field-joint fraction of 1 is refused ("{esc(ba['refusals']['field_joint_area_fraction'][:90])}"), and so is an exposure outside the tables ("{esc(ba['refusals']['exposure'][:90])}") [S, T].</p>
+<h3>5.8 Unstiffened plate in longitudinal compression (revision I)</h3>
+<p>Case: simply supported plate, b = 800 mm, t = 15.000 mm (b/t = 53.333), f<sub>y</sub> = 355 MPa, E = 210,000 MPa, &nu; = 0.3, 200 MPa uniform longitudinal compression, &gamma;<sub>M</sub> = 1.15, DNV-RP-C201 chosen [H].</p>
+<p>Classification Note 30.1 method as recorded: &sigma;<sub>E</sub> = 4 &pi;² &times; 210,000 / (12 &times; 0.91) &times; (15 / 800)² = 759,200.0 &times; 3.515625 &times; 10<sup>&minus;4</sup> = {pcn['elastic_buckling_stress_mpa']:.3f} MPa; &lambda; = (355 / {pcn['elastic_buckling_stress_mpa']:.3f})<sup>0.5</sup> = {pcn['reduced_slenderness']:.6f} &ge; 1, so f<sub>k</sub> = 355 / (&radic;2 &times; {pcn['reduced_slenderness']:.6f}) = {pcn['characteristic_resistance_mpa']:.3f} MPa; f<sub>d</sub> = f<sub>k</sub> / 1.15 = {pcn['design_resistance_mpa']:.3f} MPa and the utilisation 200 / {pcn['design_resistance_mpa']:.3f} = {pcn['value']:.6f} (fail) [H, S].</p>
+<p>DNV-RP-C201 Sec. 6.2: &lambda;<sub>p</sub> = 0.525 &times; 53.333 &times; (355 / 210,000)<sup>0.5</sup> = {pc2['reduced_slenderness']:.6f} &gt; 0.673, so C<sub>x</sub> = ({pc2['reduced_slenderness']:.6f} &minus; 0.22) / {pc2['reduced_slenderness']:.6f}² = {pc2['characteristic_resistance_mpa'] / 355:.6f}; f<sub>k</sub> = {pc2['characteristic_resistance_mpa']:.3f} MPa, f<sub>d</sub> = {pc2['design_resistance_mpa']:.3f} MPa and the utilisation {pc2['value']:.6f} (pass) [H, S]. The spread is {pl['spread_ratio']:.4f} and the verdict changes. The two slenderness values are one quantity: &lambda; / &lambda;<sub>p</sub> = (3 &times; 0.91)<sup>0.5</sup> / &pi; / 0.525 = 1.001781, so the spread is the reduction formula [H].</p>
+<p>Table 22 sweeps the thickness. At b/t = 40 both pass and at 80 both fail; the verdicts differ only near b/t = 53. A thickness equal to the breadth is refused ("{esc(pl['refusals']['thickness_mm'][:80])}"), and so is a material factor below 1.0. The Classification Note rows rest on clauses recorded from a legacy workbook, not checked against the Classification Note; the C201 edition is not stated in the module [S].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/code_sensitivity/</code> asserts every registered comparison against its source functions; <code>test_towline_codes.py</code> asserts the three factors, and <code>test_wind_basis.py</code> now refuses boolean, text and missing wind inputs. <code>test_berthing_energy_codes.py</code> asserts the berthing methods by hand and the F7 listing of a method outside its table; <code>tests/reporting/test_code_sensitivity_berthing_report_7108.py</code> repeats the section 5.5 arithmetic on the delivered results and on a fresh run. <code>test_morison_codes.py</code> works the Morison rows from the closed forms, and <code>tests/reporting/test_code_sensitivity_morison_report_7108.py</code> repeats section 5.6 to a relative 1e-7 on the delivered results and on a fresh run. <code>test_bracelet_anode_codes.py</code> works the bracelet masses by hand, and <code>tests/reporting/test_code_sensitivity_bracelet_report_7108.py</code> repeats section 5.7 and the Table 20 sweep on the delivered results and on a fresh run. <code>tests/reporting/test_code_sensitivity_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The independent arithmetic uses the factors in <code>tug.towline</code>. Agreement with the original DNV and ABS clauses is not established because the editions were unavailable for review.</p>
 <h2 id="s7">7. Results</h2>
@@ -883,6 +975,10 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 19. Net bracelet anode mass for a 10 km, 323.9 mm coated pipeline, non-buried, 60 degC, 25 years, DNV-RP-F103 (2010) chosen (revision H).</p>
 <table><thead><tr><th>Fluid temperature [degC]</th>{"".join(f"<th>{esc(c)} [kg]</th>" for c in bracelet_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{bracelet_sweep}</tbody></table>
 <p class="caption">Table 20. Net bracelet anode mass over fluid temperature, same pipeline, 180 kg provided.</p>
+<table><thead><tr><th>Method</th><th>&sigma;<sub>E</sub> [MPa]</th><th>Slenderness [-]</th><th>f<sub>k</sub> [MPa]</th><th>f<sub>d</sub> [MPa]</th><th>Utilisation [-]</th><th>Verdict</th><th>Ratio to chosen</th></tr></thead><tbody>{plate_rows}</tbody></table>
+<p class="caption">Table 21. Unstiffened 800 x 15.000 mm plate, f<sub>y</sub> 355 MPa, 200 MPa compression, &gamma;<sub>M</sub> 1.15, DNV-RP-C201 chosen (revision I).</p>
+<table><thead><tr><th>t [mm]</th><th>b/t [-]</th><th>DNV Classification Note 30.1 [-]</th><th>DNV-RP-C201 [-]</th><th>Spread</th><th>Verdict changes</th></tr></thead><tbody>{plate_sweep}</tbody></table>
+<p class="caption">Table 22. Plate utilisation over thickness, same plate and load.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> The five <code>wind_basis</code> inputs must be positive finite numbers. The wind comparison rejects an unresolved averaging conversion or a non-positive or non-finite force [S, T].</li>
@@ -921,7 +1017,7 @@ nav a {{ margin-right: 1em; }}
 README = f"""# Code sensitivity module report
 
 The [module report](index.html) reviews the entry point and the comparison
-rules of `{PACKAGE}` and works seven comparisons by hand: the towline (three
+rules of `{PACKAGE}` and works eight comparisons by hand: the towline (three
 class rules at a 60 t bollard pull and a 150 t line, one verdict that changes),
 the splash-zone corrosion allowance (NORSOK M-001 and the DNV-OS-J101 rate
 bounds for a 25-year structure and an 8 mm allowance) and a tubular column
@@ -934,8 +1030,11 @@ one verdict that changes), and the Morison base shear on a vertical cylinder
 (DNV-RP-C205, API RP 2A-WSD and ISO 19902 for a 1.5 m cylinder in 40 m with a
 5 m, 9 s wave and 0.6 m/s current; spread 1.6185), and the net bracelet anode
 mass on a coated pipeline (DNV-RP-F103 2010 and 2019 for a 10 km, 323.9 mm line
-at 60 degC and 180 kg provided, one verdict that changes; spread 1.25). The sweeps show how the results and their spread
-change with pull, design life, effective length, gross mass, water depth and fluid temperature.
+at 60 degC and 180 kg provided, one verdict that changes; spread 1.25), and an
+unstiffened plate in compression (DNV-RP-C201 and the Classification Note 30.1
+method for an 800 x 15.000 mm plate at 200 MPa, one verdict that changes; spread
+1.1460). The sweeps show how the results and their spread
+change with pull, design life, effective length, gross mass, water depth, fluid temperature and plate thickness.
 Section 8 covers wind and pipe input checks, comparison fixes and limits.
 
 Rebuild from the repository root:
