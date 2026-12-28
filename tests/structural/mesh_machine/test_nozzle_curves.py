@@ -23,6 +23,7 @@ Hand values, written out:
 import json
 import shutil
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -185,6 +186,36 @@ def test_json_round_trip():
     assert UtilizationCurve(again, S100).at(1.5) == UtilizationCurve(size, S100).at(1.5)
     assert data["validity"]["pressure_mpa"] == [1.0, 2.0]
     assert "external nozzle loads" in " ".join(data["validity"]["not_assessed"])
+
+
+def test_native_curve_receipt_matches_signed_pressure_screen():
+    """Replay the six stored Gmsh/CalculiX cases even without either executable."""
+    root = Path(__file__).resolve().parents[3]
+    path = root / "docs/domains/fea/nozzle-curves/native-results.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))["sizes"]
+    # Governing SI / 100 MPa at 2 MPa, to the precision of nozzle-curves.md.
+    ratios = {(4, 40): 2.911, (4, 80): 2.436, (6, 40): 3.441, (6, 80): 2.702}
+    deviations = {}
+    for row in rows:
+        size = SizeResult.from_dict(row)
+        key = (size.row.nps, size.row.schedule)
+        assert size.balanced
+        assert [pt.pressure_mpa for pt in size.points] == [0.5, 1.0, 1.5, 2.0]
+        deviations[key] = linearity_pct(size.points)
+        assert row["linearity_pct"] == pytest.approx(deviations[key]), key
+        if key in ratios:
+            assert size.status == row["status"] == "REFERENCE_MATCH"
+            assert UtilizationCurve(size, S100).governing(2.0) == (
+                "junction", "membrane+bending", pytest.approx(ratios[key], abs=0.0005)
+            )
+        else:
+            assert size.status == row["status"] == "NOT_ESTABLISHED"
+            with pytest.raises(ValueError, match="Mesh study"):
+                UtilizationCurve(size, S100)
+    assert deviations.keys() == ratios.keys() | {(2, 40), (2, 80)}
+    # NPS 4 Sch 40, far inner face, hoop MPa at 0.5 and 2 MPa pressure.
+    worst = 100 * abs(4 * 25.3731375 - 101.49203203125) / 101.49203203125
+    assert max(deviations.values()) == deviations[4, 40] == pytest.approx(worst)
 
 
 @pytest.mark.slow
