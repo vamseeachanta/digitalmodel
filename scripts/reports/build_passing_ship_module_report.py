@@ -46,8 +46,11 @@ CHANGES = [{
     "change": "Corrected deep-water force coefficients and the yaw integral. The finite-depth placeholder remains unqualified.",
 }, {
     "revision": "F", "date": "2026-12-27",
-    "change": "The Wang reference now doubles the image count until the load change "
-              "is within 0.01%. The 12 m abeam sway changes from 95198.67 to 95447.29 N.",
+    "change": "The Wang reference doubles the image count up to 2,560 pairs. Each load "
+              "must change by at most 0.01% of its previous magnitude plus 1e-8 times "
+              "its largest individual image magnitude, including the direct term. "
+              "Images beyond twice the longer hull length use Gauss-Legendre quadrature. "
+              "The 12 m abeam sway changes from 95198.67 to 95447.29 N.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (

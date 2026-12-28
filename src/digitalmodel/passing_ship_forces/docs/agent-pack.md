@@ -27,8 +27,11 @@ with loads (N and N·m), peak locations and CSV paths. Preserve the original inp
 The method in [src/digitalmodel/hydrodynamics/wang_passing_ship.py:L1-L68]
 cites Wang (1975), p. 247 and Varyani et al. (2003), equations (2.4)–(2.9).
 It integrates parabolic area curves and sums bottom images for finite depth.
-The default doubles the image count until successive loads agree within 0.01%
-or 1e-7 in the working units. Set `n_images` to 10 to reproduce the legacy comparison.
+The default doubles the image count up to 2,560 pairs. Each component at each
+station must change by at most 0.01% of its previous magnitude plus 1e-8 times
+its largest individual image magnitude, including the direct load. This keeps
+the tolerance in force or moment units even at a reversal. Set `n_images` to
+10 to reproduce the legacy comparison.
 Positive stagger puts the passing vessel ahead. Positive sway means attraction.
 The peak calculation retains the sign at the largest absolute sample.
 

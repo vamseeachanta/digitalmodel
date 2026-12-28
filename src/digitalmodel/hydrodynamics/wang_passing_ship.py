@@ -54,7 +54,9 @@ images: with ``eta_n = sqrt(eta^2 + 4 n^2 h^2)`` and image count
     N_h = eta * sum_n N(xi, eta_n) / eta_n
 
 With no explicit count, both paths double N from 10 until successive
-loads agree within 0.01% (absolute tolerance 1e-7 in the working units).
+loads differ by at most 0.01% of the previous load plus 1e-8 times the
+largest individual image magnitude (including the direct term), separately
+for each component and stagger. The last cutoff is 2,560 pairs.
 An explicit count reproduces a fixed truncation without a convergence test.
 
 Sign conventions (legacy): positive sway = moored ship attracted toward
@@ -73,7 +75,9 @@ Numerical scheme
 * Reference path (:func:`wang_forces_scalar`): a faithful transliteration
   of the legacy VBA adaptive quadrature — 5-point Gauss-Lobatto with a
   6-point error estimate and interval bisection to a relative tolerance of
-  1e-6 — in pure Python floats.  (The loose legacy source skips the first
+  1e-6 for the direct and near terms. Beyond two hull lengths, smooth
+  image terms use the production quadrature to avoid bisecting roundoff.
+  (The loose legacy source skips the first
   of its five initial panels due to an off-by-one; the validated
   spreadsheet/MathCAD outputs correspond to the full-domain integral,
   which both paths here compute.)
@@ -96,6 +100,8 @@ from functools import lru_cache
 from typing import Callable, Optional, Sequence, Tuple, Union
 
 import numpy as np
+
+from digitalmodel.common.validate import finite, finite_values, positive
 
 __all__ = [
     "DEFAULT_N_IMAGES",
@@ -132,10 +138,9 @@ class WangVessel:
     midship_area: float
 
     def __post_init__(self) -> None:
-        if not (self.length > 0.0 and math.isfinite(self.length)):
-            raise ValueError("WangVessel.length must be positive and finite")
-        if not (self.midship_area > 0.0 and math.isfinite(self.midship_area)):
-            raise ValueError("WangVessel.midship_area must be positive and finite")
+        """Require finite, positive real dimensions and calculate in floats."""
+        object.__setattr__(self, "length", positive("WangVessel.length", self.length))
+        object.__setattr__(self, "midship_area", positive("WangVessel.midship_area", self.midship_area))
 
 
 @dataclass(frozen=True)
@@ -234,29 +239,30 @@ def _outer_integral(
     return w @ values
 
 
-def _validate_scalars(separation: float, velocity: float, density: float) -> None:
-    if not (separation > 0.0 and math.isfinite(separation)):
-        raise ValueError("separation must be positive and finite (centreline to centreline)")
-    if not (density > 0.0 and math.isfinite(density)):
-        raise ValueError("density must be positive and finite")
-    if not np.isfinite(velocity):
-        raise ValueError("velocity must be finite")
+def _validate_scalars(separation, moored, passing, velocity, density, n_images):
+    """Two Wang hulls, positive separation and density, finite signed speed.
+
+    An optional count is a non-negative integer, even when depth is omitted.
+    """
+    if not isinstance(moored, WangVessel) or not isinstance(passing, WangVessel):
+        raise TypeError("moored and passing must be WangVessel instances")
+    if n_images is not None:
+        _require_int(n_images, "n_images", minimum=0)
+    return positive("separation", separation), finite("velocity", velocity), positive("density", density)
 
 
 def _require_int(value, name: str, minimum: int) -> None:
-    """Raise ValueError unless ``value`` is an integer >= ``minimum`` (HY-07)."""
-    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
-        raise ValueError(f"{name} must be an integer >= {minimum}, got {value!r}")
-    if value < minimum:
+    """Require a real integer count at or above the specified minimum."""
+    finite(name, value)
+    if not isinstance(value, (int, np.integer)) or value < minimum:
         raise ValueError(f"{name} must be an integer >= {minimum}, got {value!r}")
 
 
 def _as_array(stagger: ArrayLike):
-    xi = np.atleast_1d(np.asarray(stagger, dtype=float))
+    """Accept a finite real stagger or a one-dimensional sequence of them."""
+    xi = np.atleast_1d(finite_values("stagger", stagger))
     if xi.ndim != 1:
         raise ValueError("stagger must be a scalar or 1-D array")
-    if not np.isfinite(xi).all():
-        raise ValueError("stagger must be finite")
     return xi
 
 
@@ -295,21 +301,32 @@ def _yaw_deep(xi, eta, moored, passing, velocity, density, n_nodes):
 
 
 def _sum_images(term, separation, depth, n_images):
-    """Sum equal +/- image pairs. Double the cutoff unless explicitly fixed."""
-    if not depth > 0.0:
-        raise ValueError("depth must be positive (or None for deep water)")
+    """Sum weighted terms at positive separations and positive finite depth.
+
+    The callback returns one weighted load per station or component.
+    An optional non-negative integer fixes the number of image pairs.
+    """
+    separation = positive("separation", separation)
+    depth = positive("depth", depth)
     if n_images is not None:
         _require_int(n_images, "n_images", minimum=0)
     limit = 10 if n_images is None else int(n_images)
     total = term(separation)
+    largest = np.abs(total)
     start = 1
     while True:
         previous = total.copy()
         for n in range(start, limit + 1):
-            total += 2 * term(math.hypot(separation, 2.0 * n * depth))
-        if n_images is not None or (
-            start > 1 and np.allclose(total, previous, rtol=1e-4, atol=1e-7)
-        ):
+            image = term(math.hypot(separation, 2.0 * n * depth))
+            total += 2 * image
+            if n_images is None:
+                np.maximum(largest, np.abs(image), out=largest)
+        # Cancellation can make the resultant arbitrarily small. Scale its
+        # absolute allowance in the same force or moment units, per station.
+        if n_images is not None:
+            return total
+        tolerance = 1e-4 * np.abs(previous) + 1e-8 * largest
+        if start > 1 and np.all(np.abs(total - previous) <= tolerance):
             return total
         if limit >= 2560:
             raise ValueError("Finite-depth image sum did not converge")
@@ -329,9 +346,11 @@ def _depth_sum(
     n_nodes,
     lateral_weighting: bool,
 ):
-    """Image sum. ``lateral_weighting`` applies eta/eta_n (sway, yaw)."""
+    """Sum a validated component over positive depth, weighting sway and yaw."""
     def term(eta_n):
         value = deep_func(xi, eta_n, moored, passing, velocity, density, n_nodes)
+        if deep_func is not _sway_deep:
+            value[xi == 0] = 0.0  # Odd kernels vanish abeam, including each image.
         return value * (separation / eta_n) if lateral_weighting else value
 
     return _sum_images(term, separation, depth, n_images)
@@ -350,8 +369,12 @@ def _component(
     n_images: Optional[int],
     n_nodes: int,
 ):
-    _validate_scalars(separation, velocity, density)
+    """Evaluate a kernel on the input domain of wang_passing_forces."""
+    separation, velocity, density = _validate_scalars(
+        separation, moored, passing, velocity, density, n_images,
+    )
     _require_int(n_nodes, "n_nodes", minimum=2)
+    n_nodes = int(n_nodes)
     xi = _as_array(stagger)
     if depth is None:
         out = deep_func(xi, separation, moored, passing, velocity, density, n_nodes)
@@ -437,11 +460,15 @@ def wang_passing_forces(
     two hulls overlap. Give ``beams`` (moored, passing) in the length unit of
     ``separation`` to refuse a separation at or below their mean (HY-17).
     Without ``beams`` the overlap is not checked.
+
+    Staggers are finite real scalars or 1-D sequences. Both vessels must be
+    WangVessel instances. Separation, density, optional depth and both beams
+    are positive finite reals. Velocity is finite and signed. Node counts
+    are integers >= 2 and explicit image counts are integers >= 0.
     """
     if beams is not None:
-        moored_beam, passing_beam = beams
-        if not all(b > 0.0 and math.isfinite(b) for b in (moored_beam, passing_beam)):
-            raise ValueError("beams must be positive and finite")
+        separation = positive("separation", separation)
+        moored_beam, passing_beam = (positive("beams", b) for b in beams)
         if separation <= (moored_beam + passing_beam) / 2.0:
             raise ValueError(
                 f"separation {separation:g} does not clear the hulls: the mean of the "
@@ -563,19 +590,32 @@ def wang_forces_scalar(
 ):
     """Scalar reference path: legacy adaptive Gauss-Lobatto quadrature.
 
-    Returns ``(surge, sway, yaw)`` floats.  Slower than
-    :func:`wang_passing_forces`; retained as the validation oracle for
-    the vectorised path (see tests).
+    Returns ``(surge, sway, yaw)`` floats. Inputs follow
+    :func:`wang_passing_forces` with one finite real stagger. The direct
+    and near terms provide an independent check of the outer quadrature.
+    Distant images share the production Gauss-Legendre rule.
     """
-    _validate_scalars(separation, velocity, density)
-    xi = float(stagger)
-    if not math.isfinite(xi):
-        raise ValueError(f"stagger must be finite, got {stagger!r}")
+    separation, velocity, density = _validate_scalars(
+        separation, moored, passing, velocity, density, n_images,
+    )
+    xi = finite("stagger", stagger)
     if depth is None:
         return _scalar_deep(xi, separation, moored, passing, velocity, density)
 
+    # Once the image is farther than twice the longer hull, its kernel
+    # varies slowly across both hulls. Subtracting the endpoint values
+    # loses precision there, so a panel-relative error can be unattainable.
+    near_limit = 2 * max(moored.length, passing.length)
+    stations = np.array([xi])
+
     def term(eta_n):
-        s, w, n = _scalar_deep(xi, eta_n, moored, passing, velocity, density)
+        if eta_n == separation or eta_n <= near_limit:
+            s, w, n = _scalar_deep(xi, eta_n, moored, passing, velocity, density)
+        else:
+            args = (stations, eta_n, moored, passing, velocity, density, DEFAULT_QUAD_NODES)
+            s, w, n = (kernel(*args)[0] for kernel in (_surge_deep, _sway_deep, _yaw_deep))
+        if xi == 0:
+            s = n = 0.0
         return np.array([s, w * (separation / eta_n), n * (separation / eta_n)])
 
     return tuple(map(float, _sum_images(term, separation, depth, n_images)))
