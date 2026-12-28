@@ -6,6 +6,7 @@ out-of-range never extrapolates, and an unknown categorical value escalates.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -524,3 +525,67 @@ def test_weather_centres_detect_and_refine():
     fine = generate_atlas_adaptive(*args)
     assert fine.validation["passes"]
     assert fine.predict(point).value == pytest.approx(direct, rel=.01)
+
+
+@pytest.mark.parametrize("durations", [[12, 24, 36, 48, 60, 72], [72]])
+def test_weather_validation_detects_errors_at_duration_bounds(durations):
+    axes = [Axis("hs_limit_m", grid=[2, 2.25, 2.5, 3, 3.5, 4]),
+            Axis("required_window_hours", grid=durations)]
+    old = generate_atlas("weather_window", "linear", "operability_pct", axes)
+    assert not old.validation["passes"]
+    for hs in (2.15, 2.73):
+        point = dict(hs_limit_m=hs, required_window_hours=72)
+        direct = RESPONSE_FUNCS["weather_window"](point)
+        error = old.predict(point).value / direct - 1
+        assert old.local_error(point) >= error > .10
+    samples = old.validation["worst_samples"]
+    assert any(sample["point"]["required_window_hours"] == 72 for sample in samples)
+    assert len({tuple(sample["point"].values()) for sample in samples}) == len(samples)
+    if len(durations) > 1:
+        assert any(60 < s["point"]["required_window_hours"] < 72
+                   and s["rel_error"] > .10 for s in samples)
+
+
+def test_weather_published_band_includes_persistence_at_long_windows():
+    from math import exp
+    from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT, _handle_value
+
+    atlas = Atlas.load(DEFAULT_ATLAS_ROOT, "weather_window")
+    assert atlas.validation["passes"] and atlas.max_rel_error <= .10
+    # Count 3 h samples and runs independently of analyse_persistence.
+    # The mean window is rounded to 0.1 h before the exponential model.
+    for hs, hours, runs in [(2.15, 2940, 91), (2.73, 4884, 106)]:
+        for duration in (72, 12, 60, 68):
+            point = dict(hs_limit_m=hs, required_window_hours=np.int32(duration))
+            expected = 100 * hours / 8760 * exp(-duration / round(hours / runs, 1))
+            result = _handle_value(atlas, point)
+            assert result["value"] == pytest.approx(expected, rel=.10)
+            low, high = result["confidence"]["band"]
+            assert low <= expected <= high
+
+
+def test_weather_inputs_are_positive_real_scalars():
+    response = RESPONSE_FUNCS["weather_window"]
+    point = dict(hs_limit_m=np.int32(2), required_window_hours=np.int32(72))
+    assert response(point) > 0
+    for name in point:
+        for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                    np.datetime64("2000-01-01"), 1+0j, "wrong", 0, -1):
+            with pytest.raises((TypeError, ValueError)):
+                response({**point, name: bad})
+
+
+def test_weather_validation_controls():
+    from digitalmodel.parametric.generate import generate_atlas_adaptive
+
+    args = ("weather_window", "linear", "operability_pct",
+            [Axis("hs_limit_m", grid=[2]), Axis("required_window_hours", grid=[12, 24])])
+    assert generate_atlas_adaptive(*args, max_rounds=np.int32(0)).validation["passes"]
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2000-01-01"), 1+0j, "wrong", -1):
+        with pytest.raises((TypeError, ValueError)):
+            generate_atlas_adaptive(*args, max_rounds=bad)
+        with pytest.raises((TypeError, ValueError)):
+            generate_atlas(*args, tolerance=bad)
+    with pytest.raises(ValueError):
+        generate_atlas_adaptive(*args, max_rounds=1.5)

@@ -475,31 +475,105 @@ def _weather_window_reference_hs():
     return np.clip(hs, 0.2, None)
 
 
-def _weather_window_operability_pct(point: dict[str, Any]) -> float:
-    """Planned-operability percentage for a marine operation needing a
-    continuous below-limit window of ``required_window_hours`` at an operational
-    ``hs_limit_m``, against a FIXED reference hindcast baked into the atlas.
-
-    operability = workability * P(window >= required), where workability is the
-    fraction of time Hs <= the limit and window durations are taken exponential
-    with the persistence mean window, so P(W >= D) = exp(-D / mean_window)
-    (DNV-RP-H103 / Noble Denton 0027 persistence). Both factors rise with the Hs
-    limit and the required-window factor falls with duration, so the surface is
-    smooth and monotone in both axes — atlas-able from two scalar axes with the
-    hindcast held fixed (an Hs time series is never an atlas axis)."""
+@lru_cache(maxsize=8192, typed=True)
+def _weather_persistence(hs_limit_m: float):
+    """Reuse the fixed record's persistence at a positive finite limit (m)."""
     from digitalmodel.orcaflex.weather_window import analyse_persistence
 
-    hs = _weather_window_reference_hs()
-    ts = _WEATHER_WINDOW_TIME_STEP_HOURS
-    persistence = analyse_persistence(hs, float(point["hs_limit_m"]), ts)
-    total_hours = len(hs) * ts
+    return analyse_persistence(
+        _weather_window_reference_hs(), validate.positive("hs_limit_m", hs_limit_m),
+        _WEATHER_WINDOW_TIME_STEP_HOURS,
+    )
+
+
+def _weather_window_operability_pct(point: dict[str, Any]) -> float:
+    """Screen a positive finite wave limit (m) and continuous duration (h).
+
+    Assume exponential window lengths with the measured persistence mean.
+    The fraction of workable hours rises in steps with the limit. The mean
+    can fall when a new short window appears in the fixed reference record.
+    """
+    limit = validate.positive("hs_limit_m", point["hs_limit_m"])
+    duration = validate.positive("required_window_hours", point["required_window_hours"])
+    persistence = _weather_persistence(limit)
+    total_hours = len(_weather_window_reference_hs()) * _WEATHER_WINDOW_TIME_STEP_HOURS
     workability = persistence.total_hours_below / total_hours
     mean_window = persistence.mean_window_hours
     if mean_window <= 0.0:
         return 0.0
-    return 100.0 * workability * math.exp(
-        -float(point["required_window_hours"]) / mean_window
-    )
+    return 100.0 * workability * math.exp(-duration / mean_window)
+
+
+def _weather_extrema(atlas: Atlas):
+    """Find boundary and interior error extrema for the linear weather grid.
+
+    Between changes of persistence the reference is constant in Hs, so a
+    linear interpolant's worst relative error is at an end of that segment.
+    For each duration interval recheck its ends and the interior extremum
+    through the ordinary prediction and direct-response paths.
+    """
+    import numpy as np
+
+    from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
+
+    grids = {ax.name: validate.finite_values(ax.name, ax.grid) for ax in atlas.axes}
+    heights, durations = grids["hs_limit_m"], grids["required_window_hours"]
+    if atlas.physics != "linear" or any(ax.scale != "linear" for ax in atlas.axes):
+        raise ValueError("Weather persistence requires linear interpolation")
+    # Include both floating-point neighbours of every change in within_limit.
+    limits = set(heights)
+    for hs in _weather_window_reference_hs():
+        edge = float(hs) * (1 - LIMIT_REL_TOL)
+        if not heights[0] <= edge <= heights[-1]:
+            continue
+        while not within_limit(hs, edge):
+            edge = math.nextafter(edge, math.inf)
+        while within_limit(hs, math.nextafter(edge, -math.inf)):
+            edge = math.nextafter(edge, -math.inf)
+        limits.update((edge, math.nextafter(edge, -math.inf)))
+    x = np.array(sorted(limits))
+    x = x[(x >= heights[0]) & (x <= heights[-1])]
+    stats = [_weather_persistence(float(h)) for h in x]
+    mean = np.array([p.mean_window_hours for p in stats])
+    hours = np.array([p.total_hours_below for p in stats])
+    total = len(_weather_window_reference_hs()) * _WEATHER_WINDOW_TIME_STEP_HOURS
+    # Batch the same bilinear interpolator used by Atlas.predict.
+    points = {"hs_limit_m": x[:, None], "required_window_hours": durations[None, :]}
+    values = atlas._interpolator(None)(tuple(points[name] for name in grids))
+    candidates = []
+    for j, duration in enumerate(durations):
+        # A knot bounds both neighbouring intervals. Score it only once.
+        adjacent = [("required_window_hours", k) for k in (j - 1, j)
+                    if 0 <= k < len(durations) - 1]
+        if len(heights) > 1:
+            candidates.append((np.full_like(x, duration), values[:, j], adjacent))
+        if j == len(durations) - 1:
+            break
+        start = values[:, j]
+        end = durations[j + 1]
+        slope = (values[:, j + 1] - start) / (end - duration)
+        # d/dt [(start + slope*(t-duration)) * exp(t/mean)] = 0 here.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            peak = duration - mean - start / slope
+        peak = np.where((peak > duration) & (peak < end), peak, np.nan)
+        candidates.append((peak, start + slope * (peak - duration),
+                           [("required_window_hours", j)]))
+
+    for t, estimate, intervals in candidates:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            truth = 100 * hours / total * np.exp(-t / mean)
+            error = np.where(estimate == truth, 0, np.abs(estimate / truth - 1))
+        for i in range(max(1, len(heights) - 1)):
+            tags = intervals.copy()
+            valid = np.isfinite(t)
+            if len(heights) > 1:
+                valid &= (x >= heights[i]) & (x <= heights[i + 1])
+                tags.append(("hs_limit_m", i))
+            indices = np.flatnonzero(valid)
+            if indices.size:
+                k = indices[np.argmax(error[indices])]
+                yield {"point": {"hs_limit_m": float(x[k]), "required_window_hours": float(t[k])},
+                       "cat_key": "", "intervals": tags}
 
 
 def _mudmat_bearing_utilisation(point: dict[str, Any]) -> float:
@@ -711,6 +785,8 @@ def generate_atlas(
     workflow_id: str | None = None,
     content_fingerprint: str | None = None,
 ) -> Atlas:
+    """Build from validated axes and a finite, nonnegative relative tolerance."""
+    tolerance = validate.non_negative("tolerance", tolerance)
     response_kwargs = response_kwargs or {}
     fn = RESPONSE_FUNCS[basename]
 
@@ -765,7 +841,11 @@ def generate_atlas(
     # marks an interval whose error is undefined (see below).
     local_error_map: dict[str, dict[str, list[float | None]]] = {}
     # Weather persistence changes with both the wave limit and duration.
-    for entry in _holdout_points(axes, cell_centres=basename == "weather_window"):
+    entries = _holdout_points(axes, cell_centres=basename == "weather_window")
+    regular_count = len(entries)
+    if basename == "weather_window":
+        entries.extend(_weather_extrema(atlas))
+    for entry in entries:
         point = entry["point"]
         predicted = atlas.predict(point)
         actual = fn(point, **response_kwargs)
@@ -810,6 +890,12 @@ def generate_atlas(
         "worst_samples": worst_samples,
         "local_error_map": local_error_map,
     }
+    if basename == "weather_window" and not undefined and worst > tolerance:
+        # Split a failing centre first to keep both halves of a coarse cell
+        # covered before targeting a narrow persistence jump.
+        regular = max(samples[:regular_count], key=lambda s: s["rel_error"])
+        if regular["rel_error"] > tolerance:
+            atlas.validation["refinement_point"] = regular["point"]
     return atlas
 
 
@@ -844,8 +930,13 @@ def generate_atlas_adaptive(
 ) -> Atlas:
     """Generate an atlas, then while it misses the tolerance gate, insert a knot
     at the worst held-out interval and re-validate (#829). Deterministic given
-    the seed grid + source, so a refresh reproduces the same densified atlas.
+    the seed grid + source and a nonnegative integer round limit. Weather
+    grids first refine failing midpoints before targeting persistence jumps.
     The densification log is recorded so coverage is never silently changed."""
+    limit = validate.non_negative("max_rounds", max_rounds)
+    if not limit.is_integer():
+        raise ValueError("max_rounds must be a nonnegative integer")
+    max_rounds = int(limit)
     log: list[dict[str, Any]] = []
     atlas = generate_atlas(basename, physics, response, axes, **kwargs)
     rounds = 0
@@ -853,7 +944,7 @@ def generate_atlas_adaptive(
         if not atlas.validation["worst_samples"]:
             break  # no hold-out to refine toward (single-knot grid)
         # Insert every off-grid coordinate of a failed cell centre together.
-        worst = atlas.validation["worst_samples"][0]["point"]
+        worst = atlas.validation.get("refinement_point", atlas.validation["worst_samples"][0]["point"])
         previous = axes
         for _ in axes:
             name, knot, axes = _refine_axis(axes, worst)

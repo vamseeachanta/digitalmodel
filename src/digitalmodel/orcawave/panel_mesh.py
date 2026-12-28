@@ -9,7 +9,9 @@ from math import hypot
 from typing import Literal, List, Tuple
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from digitalmodel.common import validate
 
 
 # ---------------------------------------------------------------------------
@@ -20,12 +22,24 @@ from pydantic import BaseModel, Field
 class PanelQuad(BaseModel):
     """A single quadrilateral panel defined by 4 vertices."""
 
+    model_config = ConfigDict(revalidate_instances="always")
+
     vertices: List[List[float]] = Field(
         ...,
         description="4 vertices, each [x, y, z]",
         min_length=4,
         max_length=4,
     )
+
+
+    @field_validator("vertices", mode="before")
+    @classmethod
+    def finite_coordinates(cls, vertices):
+        """Require four finite real XYZ triples before any float conversion."""
+        coords = validate.finite_values("vertices", vertices)
+        if coords.shape != (4, 3):
+            raise ValueError("vertices must be four XYZ triples")
+        return coords.tolist()
 
 
 class MeshQualityMetrics(BaseModel):
@@ -63,12 +77,27 @@ class MeshSummary(BaseModel):
 class GDFMesh(BaseModel):
     """A complete WAMIT GDF mesh."""
 
+    model_config = ConfigDict(revalidate_instances="always")
+
     header: str = Field(default="OrcaWave GDF mesh")
     ulen: float = Field(default=1.0, description="Characteristic length scale")
     gravity: float = Field(default=9.81)
     isx: Literal[0, 1] = Field(default=0, description="X-symmetry flag (0 or 1)")
     isy: Literal[0, 1] = Field(default=0, description="Y-symmetry flag (0 or 1)")
     panels: List[PanelQuad] = Field(default_factory=list)
+
+
+    @field_validator("isx", "isy", mode="before")
+    @classmethod
+    def symmetry_flag(cls, value):
+        """Symmetry flags are numeric zero or one."""
+        return validate.in_range("symmetry flag", value, 0, 1)
+
+    @field_validator("ulen", "gravity", mode="before")
+    @classmethod
+    def positive_scale(cls, value, info):
+        """Reference length and gravitational acceleration must be positive."""
+        return validate.positive(info.field_name, value)
 
 
 # ---------------------------------------------------------------------------
@@ -266,7 +295,9 @@ def _quarter_circle_seam(edges):
 
 
 def _shells(mesh: GDFMesh, *, allow_boundary: bool):
-    """Group faces by opposite shared edges, without snapping across gaps."""
+    """Group finite GDF faces by shared edges, optionally allowing waterline and symmetry edges."""
+    if not isinstance(allow_boundary, bool):
+        raise ValueError("allow_boundary must be a boolean")
     edges = {}
     neighbours = [set() for _ in mesh.panels]
     for i, panel in enumerate(mesh.panels):
@@ -287,10 +318,15 @@ def _shells(mesh: GDFMesh, *, allow_boundary: bool):
             or (mesh.isy and max(abs(a[1]), abs(b[1])) <= _SYMMETRY_TOL_M)
         )):
             unmatched.append((a, b))
-    if unmatched and not (
-        allow_boundary and mesh.isx and mesh.isy and _quarter_circle_seam(unmatched)
-    ):
-        raise ValueError("Unclosed surface or inconsistent shared-edge normals")
+    if unmatched:
+        if not (allow_boundary and mesh.isx and mesh.isy and _quarter_circle_seam(unmatched)):
+            raise ValueError("Unclosed surface or inconsistent shared-edge normals")
+        # The validated rim joins two chord chains of the same shell.
+        first = edges[unmatched[0]]
+        for edge in unmatched[1:]:
+            other = edges[edge]
+            neighbours[first].add(other)
+            neighbours[other].add(first)
 
     unseen = set(range(len(mesh.panels)))
     while unseen:
@@ -322,11 +358,15 @@ def compute_mesh_summary(mesh: GDFMesh) -> MeshSummary:
     """Compute summary quality metrics for an entire mesh.
 
     Args:
-        mesh: The GDF mesh.
+        mesh: Metric GDF panels with finite XYZ triples, optionally open at
+            z=0 or a declared symmetry plane. Each disconnected exterior
+            must face outwards. A lone inward mesh retains its signed diagnostic.
 
     Returns:
         MeshSummary with overall statistics and refinement suggestions.
     """
+    # The public models contain mutable lists. Recheck edited coordinates too.
+    mesh = GDFMesh.model_validate(mesh)
     metrics = [compute_panel_quality(p, i) for i, p in enumerate(mesh.panels)]
 
     if not metrics:
@@ -347,9 +387,14 @@ def compute_mesh_summary(mesh: GDFMesh) -> MeshSummary:
         if flag and any(v[axis] < -_SYMMETRY_TOL_M for p in mesh.panels for v in p.vertices):
             raise ValueError("Coordinates outside declared GDF symmetry half-plane")
 
-    # A submerged mesh without a waterline retains the diagnostic below.
-    if any(v[2] == 0 for p in mesh.panels for v in p.vertices):
-        list(_shells(mesh, allow_boundary=True))
+    try:
+        shells = list(_shells(mesh, allow_boundary=True))
+    except ValueError:
+        if any(v[2] == 0 for p in mesh.panels for v in p.vertices):
+            raise
+        # Preserve the missing-waterline diagnostic on incomplete submerged
+        # meshes. Scalar producers still require closure.
+        shells = [mesh.panels]
 
     areas = np.array([m.area for m in metrics])
     aspect_ratios = np.array([m.aspect_ratio for m in metrics])
@@ -359,20 +404,24 @@ def compute_mesh_summary(mesh: GDFMesh) -> MeshSummary:
     # Integrate triangles exactly; retain the sign to expose reversed normals.
     vol = 0.0
     waterline_integral = 0.0
-    for panel in mesh.panels:
-        verts = np.asarray(panel.vertices, dtype=float)
-        for ids in ((0, 1, 2), (0, 2, 3)):
-            tri = verts[list(ids)]
-            area_vector = 0.5 * np.cross(tri[1] - tri[0], tri[2] - tri[0])
-            vol += tri[:, 2].mean() * area_vector[2]
-        # Green's area theorem: the hull top boundary runs opposite the lid.
-        # Exclude lids to avoid double counting. Axis closure edges contribute 0.
-        if not np.all(np.isclose(verts[:, 2], 0.0, atol=1e-9, rtol=0)):
-            for v0, v1 in zip(verts, np.roll(verts, -1, axis=0)):
-                if np.all(np.isclose([v0[2], v1[2]], 0.0, atol=1e-9, rtol=0)):
-                    waterline_integral -= 0.5 * (v0[0] * v1[1] - v1[0] * v0[1])
+    for shell in shells:
+        shell_volume = 0.0
+        for panel in shell:
+            verts = np.asarray(panel.vertices, dtype=float)
+            for ids in ((0, 1, 2), (0, 2, 3)):
+                tri = verts[list(ids)]
+                area_vector = 0.5 * np.cross(tri[1] - tri[0], tri[2] - tri[0])
+                shell_volume += tri[:, 2].mean() * area_vector[2]
+            # Green's area theorem: the hull top boundary runs opposite the lid.
+            # Exclude lids to avoid double counting. Axis closure edges contribute 0.
+            if not np.all(np.isclose(verts[:, 2], 0.0, atol=1e-9, rtol=0)):
+                for v0, v1 in zip(verts, np.roll(verts, -1, axis=0)):
+                    if np.all(np.isclose([v0[2], v1[2]], 0.0, atol=1e-9, rtol=0)):
+                        waterline_integral -= 0.5 * (v0[0] * v1[1] - v1[0] * v0[1])
+        if len(shells) > 1 and shell_volume <= 0:
+            raise ValueError("Each exterior shell requires positive signed volume")
+        vol += shell_volume
     wp_area = abs(waterline_integral)
-    displaced_volume = float(vol)
 
     # Account for symmetry
     sym_factor = 1
@@ -380,8 +429,8 @@ def compute_mesh_summary(mesh: GDFMesh) -> MeshSummary:
         sym_factor *= 2
     if mesh.isy:
         sym_factor *= 2
-    wp_area *= sym_factor
-    displaced_volume *= sym_factor
+    wp_area = validate.finite("waterplane area", wp_area * sym_factor)
+    displaced_volume = validate.finite("signed volume", vol * sym_factor)
 
     n_inconsistent = sum(1 for m in metrics if not m.normal_consistent)
 
@@ -436,7 +485,7 @@ def compute_waterplane_area(mesh: GDFMesh) -> float:
     """Calculate waterplane area from oriented waterline edges.
 
     Args:
-        mesh: Panel mesh.
+        mesh: Outward metric GDF shells with finite XYZ triples, optionally lidless at z=0.
 
     Returns:
         Waterplane area in m^2 (accounting for symmetry). A closed surface
@@ -446,6 +495,8 @@ def compute_waterplane_area(mesh: GDFMesh) -> float:
     summary = compute_mesh_summary(mesh)
     if summary.waterplane_area <= 0 and not _is_closed_submerged(mesh):
         raise ValueError("Positive waterplane area requires a waterline boundary at z=0")
+    if summary.displaced_volume <= 0:
+        raise ValueError("Positive signed volume requires outward normals and hull closure")
     return summary.waterplane_area
 
 
@@ -453,7 +504,7 @@ def compute_displaced_volume(mesh: GDFMesh) -> float:
     """Calculate displaced volume via the divergence theorem.
 
     Args:
-        mesh: Panel mesh.
+        mesh: Outward metric GDF shells with finite XYZ triples, optionally lidless at z=0.
 
     Returns:
         Displaced volume in m^3 (accounting for symmetry).

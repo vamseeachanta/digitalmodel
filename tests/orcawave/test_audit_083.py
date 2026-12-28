@@ -10,7 +10,7 @@ from digitalmodel.orcawave import motion_statistics as stats
 from digitalmodel.orcawave import panel_mesh as mesh
 from digitalmodel.orcawave import rao_processing as rao
 from digitalmodel.orcawave.drift_forces import MeanDriftCoefficients, compute_mean_drift_force
-from digitalmodel.orcawave.qa_gates import check_normals
+from digitalmodel.orcawave.qa_gates import check_balance, check_normals, compute_buoyancy_centroid
 from digitalmodel.orcawave.vessel_database import get_representative_raos
 from digitalmodel.orcawave.wave_spectrum import compute_spectral_moments
 from tests.orcawave.test_audit_p1 import box
@@ -191,3 +191,91 @@ def test_no_masked_spectral_bins():
 def test_boolean_is_not_heave_evidence():
     with pytest.raises(ValueError):
         table(values=[[True]])
+
+
+@pytest.mark.parametrize("lid, depth", [(True, 0), (False, 0), (True, 1)])
+@pytest.mark.parametrize("producer", [
+    mesh.compute_mesh_summary, mesh.compute_displaced_volume, mesh.compute_waterplane_area,
+    compute_buoyancy_centroid, check_balance,
+])
+def test_mixed_shells_cannot_supply_hydrostatics(lid, depth, producer):
+    hull, small = box(lid=lid), box(lid=lid)
+    for panel in small.panels:
+        panel.vertices = [[3 + x/2, y/2, z/2] for x, y, z in panel.vertices]
+    hull.panels.extend(small.panels)
+    for panel in hull.panels:
+        for v in panel.vertices:
+            v[2] -= depth
+    # Cube sides 2 and 1 m. A submerged pair has no waterplane.
+    assert mesh.compute_displaced_volume(hull) == pytest.approx(2**3 + 1)
+    assert mesh.compute_waterplane_area(hull) == pytest.approx(0 if depth else 2**2 + 1)
+    assert check_balance(hull, np.int32(9 * 1025), np.int32(1025)) == pytest.approx(0)
+    for panel in small.panels:
+        panel.vertices.reverse()
+    with pytest.raises(ValueError, match="signed volume"):
+        if producer is check_balance:
+            check_balance(hull, (8 - 1) * 1025)
+        else:
+            producer(hull)
+
+
+_BAD_NUMBERS = (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2000-01-01"), 1+0j, "wrong")
+
+
+def test_hydrostatic_input_domains():
+    for bad in _BAD_NUMBERS:
+        with pytest.raises((TypeError, ValueError)):
+            check_balance(box(), bad, 0.125)
+        with pytest.raises((TypeError, ValueError)):
+            check_balance(box(), 8, bad)
+        with pytest.raises(ValueError):
+            mesh.PanelQuad(vertices=[[bad, 0, -1]] * 4)
+        hull = box()
+        hull.panels[0].vertices[0][0] = bad
+        with pytest.raises(ValueError):
+            mesh.compute_displaced_volume(hull)
+    with pytest.raises(ValueError):
+        mesh.PanelQuad(vertices=[[0, 0]] * 4)
+    with pytest.raises(ValueError, match="signed volume"):
+        mesh.compute_waterplane_area(box(inward=True))
+
+
+@pytest.mark.parametrize("first, last", [("0", "360"), ("-90", "270"), ("360", "720"), ("0.1", "360.1")])
+def test_conflicting_periodic_ordinates(first, last):
+    mid = 225 if last == "270" else 270
+    header = f"DOF,Heave\nUnit,m/m\nPeriod\\Heading,{first},90,180,{mid},{last}\n"
+    for end5, end10 in [(".1/0", ".1/0"), ("1/0", "1/180"), ("1/180", "1/0")]:
+        text = header + f"5,1/0,.6/0,.2/0,.6/0,{end5}\n10,1/0,.6/0,.2/0,.6/0,{end10}\n"
+        data = rao.read_rao_csv(text)
+        with pytest.raises(ValueError, match="equivalent headings"):
+            rao.interpolate_rao(data, 5, 0)
+
+
+def test_consistent_periodic_ordinates_and_csv_shape():
+    header = "DOF,Heave\nUnit,m/m\nPeriod\\Heading,0,90,180,270,360\n"
+    data = rao.read_rao_csv(header + "5,1/0,.6/0,.2/0,.6/0,1/360\n10,0/90,.6/0,.2/0,.6/0,0/0\n")
+    assert rao.interpolate_rao(data, np.int32(5), np.int32(360)) == pytest.approx((1, 0))
+    for heading in (1, 359):
+        assert rao.interpolate_rao(data, 5, heading)[0] == pytest.approx(1 - .4/90)
+    for row in ("5,1,.6,.2,.6", "5,1,.6,.2,.6,1/0/3", "5,1,.6,.2,.6,nan"):
+        with pytest.raises(ValueError):
+            rao.read_rao_csv(header + row + "\n")
+
+
+def test_interpolation_input_domains():
+    for bad in _BAD_NUMBERS:
+        with pytest.raises((ValueError, TypeError)):
+            rao.interpolate_rao(table(), bad, 0)
+        with pytest.raises((ValueError, TypeError)):
+            rao.interpolate_rao(table(), 5, bad)
+        for name in ("periods", "headings_deg", "amplitudes", "phases_deg"):
+            values = [[bad]] if name in ("amplitudes", "phases_deg") else [bad]
+            with pytest.raises(ValueError):
+                rao.RAOTable(**{**table().model_dump(), name: values})
+            with pytest.raises(ValueError):
+                rao.interpolate_rao(table().model_copy(update={name: values}), 5, 0)
+    with pytest.raises(ValueError):
+        rao.interpolate_rao(table(periods=[5, 10]), 5, 0)
+    with pytest.raises(ValueError):
+        rao.interpolate_rao(table(), 0, 0)

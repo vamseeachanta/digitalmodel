@@ -13,6 +13,8 @@ from typing import Dict, List, Optional, Tuple, Union
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from digitalmodel.common import validate
+
 
 # ---------------------------------------------------------------------------
 # Pydantic models
@@ -31,6 +33,8 @@ class RAOEntry(BaseModel):
 class RAOTable(BaseModel):
     """Complete RAO table for one degree of freedom."""
 
+    model_config = ConfigDict(revalidate_instances="always")
+
     dof: str = Field(..., description="Degree of freedom label, e.g. 'Heave'")
     unit: str = Field(default="m/m", description="RAO unit string")
     periods: List[float] = Field(..., description="Wave periods in seconds")
@@ -46,10 +50,12 @@ class RAOTable(BaseModel):
 
     @field_validator("periods", "headings_deg", "amplitudes", "phases_deg", mode="before")
     @classmethod
-    def reject_boolean_samples(cls, values):
-        if any(isinstance(v, (bool, np.bool_)) for v in np.asarray(values, dtype=object).flat):
-            raise ValueError("RAO samples cannot be boolean")
-        return values
+    def numeric_samples(cls, values, info):
+        """Require finite real samples before the model coerces numbers."""
+        name = info.field_name
+        if name == "amplitudes":
+            return validate.non_negative_values(name, values).tolist()
+        return validate.finite_values(name, values).tolist()
 
 
 class RAOComparisonResult(BaseModel):
@@ -129,13 +135,17 @@ def read_rao_csv(text: str) -> RAOTable:
     Each cell is ``amplitude/phase_deg``.
 
     Args:
-        text: CSV string content.
+        text: CSV with finite headings, positive periods and one nonnegative
+            amplitude per heading, optionally followed by a finite phase.
 
     Returns:
         Populated RAOTable.
     """
-    reader = csv.reader(io.StringIO(text))
-    rows = list(reader)
+    if not isinstance(text, str):
+        raise ValueError("Expected RAO CSV text")
+    rows = list(csv.reader(io.StringIO(text)))
+    if len(rows) < 4 or len(rows[2]) < 2:
+        raise ValueError("RAO CSV requires headings and at least one period")
 
     dof = rows[0][1].strip() if len(rows[0]) > 1 else "Unknown"
     unit = rows[1][1].strip() if len(rows[1]) > 1 else "m/m"
@@ -152,14 +162,20 @@ def read_rao_csv(text: str) -> RAOTable:
     pha_by_heading: Dict[int, List[float]] = {i: [] for i in range(len(headings_deg))}
 
     for row in rows[3:]:
-        if not row or not row[0].strip():
+        if not row:
             continue
-        periods.append(float(row[0]))
+        if len(row) != len(header_row):
+            raise ValueError("RAO row must contain one value per heading")
+        periods.append(validate.positive("period", float(row[0])))
         for hi, cell in enumerate(row[1:]):
             parts = cell.strip().split("/")
+            if len(parts) > 2:
+                raise ValueError("Expected amplitude/phase per heading")
             amp_by_heading[hi].append(float(parts[0]))
             pha_by_heading[hi].append(float(parts[1]) if len(parts) > 1 else 0.0)
 
+    if not periods:
+        raise ValueError("RAO CSV requires at least one period")
     amplitudes = [amp_by_heading[i] for i in range(len(headings_deg))]
     phases_deg = [pha_by_heading[i] for i in range(len(headings_deg))]
 
@@ -184,20 +200,39 @@ def interpolate_rao(
     about a centreline origin. Supply full-circle data for asymmetric bodies.
 
     Args:
-        table: Source RAO table.
-        target_period: Desired wave period (s).
-        target_heading_deg: Desired wave heading (deg).
+        table: Complete finite grid of nonnegative amplitudes and real phases.
+            Periods are positive and distinct. Headings equivalent modulo 360
+            must agree as complex responses at every period.
+        target_period: Positive finite wave period (s), clamped to the grid.
+        target_heading_deg: Any finite real heading (deg).
 
     Returns:
         (amplitude, phase_deg) at the interpolated point.
     """
+    target_period = validate.positive("target_period", target_period)
+    target_heading_deg = validate.finite("target_heading_deg", target_heading_deg)
+    table = RAOTable.model_validate(table)  # Recheck mutable samples.
     periods = np.array(table.periods)
     headings = np.array(table.headings_deg)
     amp = np.array(table.amplitudes)  # [n_headings, n_periods]
     pha = np.array(table.phases_deg)
 
-    # Convert to complex for smooth interpolation across phase wrapping
-    z = amplitude_phase_to_complex(amp, pha)
+    shape = (len(headings), len(periods))
+    if not amp.size or amp.shape != shape or pha.shape != shape:
+        raise ValueError("RAO amplitudes and phases must cover every heading and period")
+    if np.any(periods <= 0) or np.unique(periods).size != periods.size:
+        raise ValueError("RAO periods must be positive and distinct")
+
+    # Compare before interpolating periods, so a crossing cannot hide a
+    # conflicting knot. Whole phase turns and phases at zero amplitude agree.
+    z = amplitude_phase_to_complex(amp, pha % 360)
+    # Remove wrap roundoff (e.g. 360.1 % 360 differs slightly from 0.1).
+    directions, first, inverse = np.unique(
+        np.round(headings % 360, 12) % 360, return_index=True, return_inverse=True
+    )
+    if not np.allclose(z, z[first[inverse]], rtol=1e-12, atol=0):
+        raise ValueError("Conflicting RAO responses at equivalent headings")
+    z = z[first]
 
     # Interpolate complex ordinates, clamping periods and wrapping headings.
     order = np.argsort(periods)
@@ -207,7 +242,7 @@ def interpolate_rao(
     if mirror:
         warnings.warn("Assuming port-starboard symmetry for a 0–180° RAO table", stacklevel=2)
         heading = 360 - heading
-    z_interp = np.interp(heading, headings, by_heading, period=360)
+    z_interp = np.interp(heading, directions, by_heading, period=360)
     # Under y -> -y, transverse translation and rotations about x and z reverse.
     if mirror and table.dof.lower() in {"sway", "roll", "yaw"}:
         z_interp = -z_interp
