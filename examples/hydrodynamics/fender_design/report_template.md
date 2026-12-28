@@ -160,9 +160,10 @@ stay secondary.
   the published Weibull fits and are not printed values. The WG211 velocity table by vessel
   size was not available.
 - **ROM 2.0-11:** Table 4.6.4.36 (with tugs) and 4.6.4.37 (without), by displacement and
-  climate class; digitized. With tugs, above 40,000 t the favourable and moderate values stay
-  at 0.08 and 0.15 m/s; the unfavourable value falls from 0.21 m/s at 40,000 t to 0.20 m/s at
-  100,000 t.
+  climate class. With tugs, the module holds the favourable and moderate speeds at
+  0.08 and 0.15 m/s from 40,000 to 100,000 t. The unfavourable speed falls from 0.21
+  to 0.20 m/s over that range. The 0.21 m/s reading at 40,000 t is assumed pending
+  independent confirmation from the graph.
 - **UFC 4-152-01:** Figs. 5-3 and 5-4 by displacement in long tons, sheltered, moderate and
   exposed; digitized from the gridlines and converted to SI. Two independent readings of
   each figure differ by up to 0.015 ft/s, which is the stated limit (±0.015 ft/s). Fig. 5-3

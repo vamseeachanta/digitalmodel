@@ -88,6 +88,35 @@ validator = validate_phase2.Phase2Validator()
 validator.run_complete_validation()
 ```
 
+### Catenary and chain inputs
+
+`CatenarySolver.solve` takes a `CatenaryInput`. Length, horizontal span and
+submerged weight per unit length must be positive. The solver accepts **zero
+seabed friction only**, even with no bed. All line values must be finite real
+scalars except for these two cases.
+
+- Positive axial stiffness (EA) may be infinite. An inextensible line must
+  be longer than the straight distance between its endpoints. A line with
+  finite EA can stretch.
+- `water_depth=None` selects free hanging and allows a signed vertical span,
+  including zero. With a bed, depth and rise must be positive. Rise may
+  exceed depth only within the relative tolerance of `1e-12`.
+
+For chain selection, load a populated component library. The public seed
+has no chain rows. The second argument of `find_chain_by_mbl` is the grade.
+Pass the safety factor by name. It must be finite and at least one.
+
+```python
+from digitalmodel.marine_ops.marine_engineering.mooring_analysis.component_database import ComponentDatabase
+
+db = ComponentDatabase(data_dir=chain_dir)
+available = db.list_available_chains(grade="R4", link_type="Stud Link")
+chain = db.find_chain_by_mbl(100, safety_factor=1.5)
+```
+
+The last call uses the same grade and link type by default. It selects the
+smallest diameter with a minimum breaking load of at least 100 × 1.5 = 150 kN.
+
 ## Submodules
 
 ### Profiling
