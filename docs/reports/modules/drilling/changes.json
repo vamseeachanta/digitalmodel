@@ -28,5 +28,10 @@
     "change": "F3 adds rig_calcs. Triplex pump_output delivered volume and flow, annular_capacity and circulation_times bottoms-up for the H8 annulus are checked by hand [H9] from 231 in³/US gal and 42 US gal/bbl; no defect is found. Eight modules remain.",
     "date": "2026-12-28",
     "revision": "E"
+  },
+  {
+    "change": "Separate shoe capacity from MASP and mud balance from applied pressure. Check shoe and influx geometry and account for rig-floor air gap.",
+    "date": "2026-12-28",
+    "revision": "F"
   }
 ]
