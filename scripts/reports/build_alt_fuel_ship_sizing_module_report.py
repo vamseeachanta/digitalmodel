@@ -67,7 +67,57 @@ CHANGES = [{
         "overflow). Both now raise ValueError, as the naval_architecture facade does. "
         "The worked tonnage cases are unchanged."
     ),
+}, {
+    "revision": "F", "date": "2026-12-28",
+    "change": (
+        "Fixes F3 in the shared tonnage equations: tonnage accepted a moulded draught "
+        "above the moulded depth and capped (4d/3D)^2 at 1, where the naval_architecture "
+        "facade refuses it. tonnage now raises ValueError for d > D; d = D and the Reg 4 "
+        "unity cap for 0.75 D < d <= D are unchanged. The worked tonnage cases are unchanged."
+    ),
+}, {
+    "revision": "G", "date": "2026-12-28",
+    "change": (
+        "Reviews constants: each of the twelve fuel constants is re-read from the NIST "
+        "Chemistry WebBook (fluid tables at 0.101325 MPa; CODATA formation enthalpies) and "
+        "agrees within 0.1 % (largest: methanol vaporization enthalpy, -0.097 %). Fixes F13 in the constants docstrings: the stated ammonia "
+        "density span 681.9-682.8 kg/m3 excluded the NIST value 681.635 kg/m3, the methanol "
+        "combustion enthalpy -726.1 kJ/mol is not a value NIST lists, and the methanol "
+        "vaporization enthalpy was said to round from 1099 kJ/kg where NIST gives 1101.07 "
+        "kJ/kg. No constant value changes; the worked cases are unchanged."
+    ),
 }]
+NIST_FLUID = ("NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems, "
+              "isobaric data at 0.101325 MPa, default reference state, ID {id}; read 2026-12-28")
+NIST_THERMO = ("NIST Chemistry WebBook, SRD 69, {what}; read 2026-12-28")
+H2O_VAP = 285.830 - 241.826  # CODATA (Cox et al. 1984) liquid and gas formation enthalpies of water
+# (constant name, NIST value, how it is obtained, locator)
+CONSTANTS_REVIEW = [
+    ("LH2_DENSITY_KG_PER_M3", 70.8281, "saturated liquid at 20.2713 K",
+     NIST_FLUID.format(id="B5000001 (parahydrogen)")),
+    ("LH2_HEAT_OF_VAPORIZATION_KJ_PER_KG", 446.065, "vapour minus liquid enthalpy at saturation",
+     NIST_FLUID.format(id="B5000001 (parahydrogen)")),
+    ("LH2_NBP_K", 20.2713, "saturation temperature", NIST_FLUID.format(id="B5000001 (parahydrogen)")),
+    ("H2_LOWER_HEATING_VALUE_MJ_PER_KG", 241.826 / 2.01588, "-dfH H2O(g) 241.826 kJ/mol / M 2.01588 g/mol",
+     NIST_THERMO.format(what="water C7732185 gas thermochemistry (CODATA) and hydrogen C1333740 molar mass")),
+    ("NH3_LIQUID_DENSITY_KG_PER_M3", 681.635, "saturated liquid at 239.834 K",
+     NIST_FLUID.format(id="C7664417 (ammonia)")),
+    ("NH3_HEAT_OF_VAPORIZATION_KJ_PER_KG", 1564.07 - 194.405, "vapour minus liquid enthalpy at saturation",
+     NIST_FLUID.format(id="C7664417 (ammonia)")),
+    ("NH3_NBP_K", 239.834, "saturation temperature", NIST_FLUID.format(id="C7664417 (ammonia)")),
+    ("NH3_LOWER_HEATING_VALUE_MJ_PER_KG", (1.5 * 241.826 - 45.94) / 17.0305,
+     "(1.5 x 241.826 - 45.94) kJ/mol / M 17.0305 g/mol",
+     NIST_THERMO.format(what="ammonia C7664417 and water C7732185 gas thermochemistry (CODATA)")),
+    ("METHANOL_DENSITY_KG_PER_M3", 791.012, "liquid at 293.15 K", NIST_FLUID.format(id="C67561 (methanol)")),
+    ("METHANOL_HEAT_OF_VAPORIZATION_KJ_PER_KG", 1101.07, "vapour minus liquid enthalpy at saturation",
+     NIST_FLUID.format(id="C67561 (methanol)")),
+    ("METHANOL_NBP_K", 337.632, "saturation temperature (phase-change page: 337.8 +/- 0.3 K)",
+     NIST_FLUID.format(id="C67561 (methanol)")),
+    ("METHANOL_LOWER_HEATING_VALUE_MJ_PER_KG", (725.7 - 2 * H2O_VAP) / 32.0419,
+     "(725.7 - 2 x 44.004) kJ/mol / M 32.0419 g/mol",
+     NIST_THERMO.format(what="methanol C67561 liquid combustion enthalpy (Chao and Rossini 1965) "
+                        "and water C7732185 formation enthalpies (CODATA)")),
+]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "tonnage.py", "sail_forces.py", "wind_assist.py", "lh2_fuel_chain.py",
     "trade_study.py", "workflow.py", "constants.py", "docs/agent-pack.md")] + [
@@ -81,6 +131,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
     "tests/naval_architecture/test_tonnage.py",
     "tests/naval_architecture/test_alt_fuel_tonnage_inputs_7115.py",
+    "tests/naval_architecture/test_alt_fuel_tonnage_draught_7115.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -219,7 +270,18 @@ def calculate():
         },
         "trade_study": trade_study(af),
         "wind_assist": wind_assist(af),
+        "constants_review": constants_review(),
     })
+
+
+def constants_review():
+    """Revision G: each module constant against its NIST re-read."""
+    from digitalmodel.alt_fuel_ship_sizing import constants
+
+    return [{"name": name, "module_value": getattr(constants, name), "nist_value": nist,
+             "relative_difference_percent": 100.0 * (getattr(constants, name) - nist) / nist,
+             "basis": basis, "locator": locator}
+            for name, nist, basis, locator in CONSTANTS_REVIEW]
 
 
 def wind_assist(af):
@@ -320,6 +382,11 @@ def render(data):
         for v, kw in zip(ts["inputs"]["speeds_kn"], ts["cube_law_kw"], strict=True))
     fco, fcl = fc["consumed"], fc["lost"]
     lh2 = fc["inputs"]["fuel"]
+    worst = max(data["constants_review"], key=lambda r: abs(r["relative_difference_percent"]))
+    const_rows = "".join(
+        f"<tr><td><code>{esc(r['name'])}</code></td><td>{r['module_value']:g}</td><td>{r['nist_value']:.6g}</td>"
+        f"<td>{r['relative_difference_percent']:+.3f}</td><td>{esc(r['basis'])}</td></tr>"
+        for r in data["constants_review"])
     leg_rows = "".join(
         f"<tr><td>{esc(mode)}</td><td>{r['index']}</td><td>{esc(r['leg_type'])}</td><td>{r['duration_h']:.1f}</td>"
         f"<td>{r['fuel_burned_kg']:.2f}</td><td>{r['bog_generated_kg']:.3f}</td><td>{r['bog_consumed_kg']:.3f}</td>"
@@ -359,7 +426,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s1">1. Summary</h2>
 <p><b>Wind assist at 12 kn.</b> Retain the full 500 kW calm-water demand for sizing. The assumed wind rose reduces mean shaft demand by {wind['expected_power_saving_kw']:.3f} kW ({100 * wind['saving_fraction']:.3f} %) to {wind['effective_shaft_power_kw']:.3f} kW [H, S]. Calm conditions and stowed operation still need the full power. Actual route savings are not established because measured winds and a validated device matrix are missing.</p>
 <p>A synthetic ship with 50 000 m<sup>3</sup> of enclosed volume and 30 000 m<sup>3</sup> of cargo space, 10 m draught and 15 m depth, has GT {c['gross_tonnage']:.2f} and NT {c['net_tonnage']:.2f} by ITC 1969 Annex I Regs 3 and 4; with 100 cabin and 200 other passengers NT is {p['net_tonnage']:.2f}; with 5 000 m<sup>3</sup> of cargo space and 4 m draught both Reg 4 floors govern and NT is 0.30 GT = {f['net_tonnage']:.2f} [H, S]. A synthetic 1 000 m<sup>2</sup> rig on a ship at 6 m/s in a 10 m/s beam true wind sees {aw['aws_mps']:.4f} m/s at {aw['awa_deg']:.4f} deg and gives {sf['thrust_n'] / 1e3:.3f} kN of thrust and {sf['side_force_n'] / 1e3:.3f} kN of side force [H, S]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-9 [T]. A synthetic LH2 fuel-cell ship with 950 kW shaft power and 100 kW hotel load burns {fc['fuel_mass_flow_kg_per_h']:.4f} kg/h at sea; over 200 nm at 10 kn, 24 h in port and 100 nm at 10 kn it needs {fco['required_fuel_mass_kg']:.3f} kg of LH2 and a {fco['gross_tank_volume_m3']:.3f} m<sup>3</sup> gross tank when sea BOG feeds the fuel cell (port BOG of {fco['bog_lost_kg']:.3f} kg is carried), and {fcl['required_fuel_mass_kg']:.3f} kg in {fcl['gross_tank_volume_m3']:.3f} m<sup>3</sup> when all BOG is vented [H, S]. The converged tank satisfies its own fixed point to 1e-9 [T]. These are concept estimates, not an admeasurement, a performance prediction or a tank design.</p>
-<p>The code review found two defects, now fixed: <code>tonnage</code> took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN, infinity gave NT infinity), and <code>apparent_wind</code> and <code>sail_forces_apparent</code> returned NaN or infinite forces for non-finite speeds, angles and heights. Revision B adds two more fixed defects in the fuel chain (F6, F7). Revision C adds <code>trade_study</code>: 950 kW at 10 kn scales by the cube law to {ts['cube_law_kw'][3]:.3f} kW at 12 kn, and a curve through (8 kn, 500 kW) and (12 kn, 1600 kW) gives {ts['curve_kw']:.3f} kW at 10 kn [H, S]. It fixes three more defects (F8 to F10); the one that misled was a 0 % fuel saving reported for a wind-assist case that had no no-wind case to compare with. Three findings stay open, F3 to F5 (section 8). Revision D adds the wind calculation and addresses F11 and F12.</p>
+<p>The code review found two defects, now fixed: <code>tonnage</code> took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN, infinity gave NT infinity), and <code>apparent_wind</code> and <code>sail_forces_apparent</code> returned NaN or infinite forces for non-finite speeds, angles and heights. Revision B adds two more fixed defects in the fuel chain (F6, F7). Revision C adds <code>trade_study</code>: 950 kW at 10 kn scales by the cube law to {ts['cube_law_kw'][3]:.3f} kW at 12 kn, and a curve through (8 kn, 500 kW) and (12 kn, 1600 kW) gives {ts['curve_kw']:.3f} kW at 10 kn [H, S]. It fixes three more defects (F8 to F10); the one that misled was a 0 % fuel saving reported for a wind-assist case that had no no-wind case to compare with. Three findings stayed open, F3 to F5 (section 8). Revision D adds the wind calculation and addresses F11 and F12. Revision E fixes F4 and revision F fixes F3; F5 stays open. Revision G re-reads the twelve fuel constants from NIST: all agree within 0.1 % (Table 9), and F13 corrects three docstring statements.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -405,7 +472,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s6">6. Checks</h2>
 <p>The published grid example [G] uses 2x³ + 3y² − z. Interpolation in z is exact, so each fixed-z slice provides a bilinear check. At (2.1, 6.2, 8.3) and (3.3, 5.2, 7.1) the test compares the lookup with 125.80469388 and 146.30069388 respectively, within 5 × 10<sup>−9</sup> [T]. These values have no ship units.</p>
 <p><code>test_alt_fuel_wind_assist_review_7115.py</code> checks F11 and F12 and the conversion at 1 kn against 0.5144444 m/s [N] within rounding (0.00000005 m/s). The report test checks signed thrust, credit, saving and residual demand to 1e-9 relative or absolute [T].</p>
-<p><code>tests/reporting/test_alt_fuel_ship_sizing_module_report.py</code> repeats the section 5 arithmetic on the committed <a href="results.json">results.json</a> and on an API replay, rebuilds the report byte for byte and checks the manifest digests. <code>tests/naval_architecture/test_alt_fuel_review_7115.py</code> pins F1 and F2, and <code>test_alt_fuel_fuel_chain_review_7115.py</code> pins F6 and F7, and <code>test_alt_fuel_trade_study_review_7115.py</code> pins F8 to F10 and the 12 kn cube-law value; <code>tests/naval_architecture/test_tonnage.py</code> and <code>test_alt_fuel_ship_sizing_sail_forces.py</code> hold the earlier hand checks [T]. The comparator class is hand arithmetic on the regulation formulae and the velocity triangle; no admeasured ship, wind-tunnel polar or sea-trial thrust is compared.</p>
+<p><code>tests/reporting/test_alt_fuel_ship_sizing_module_report.py</code> repeats the section 5 arithmetic on the committed <a href="results.json">results.json</a> and on an API replay, rebuilds the report byte for byte and checks the manifest digests. <code>tests/naval_architecture/test_alt_fuel_review_7115.py</code> pins F1 and F2, and <code>test_alt_fuel_fuel_chain_review_7115.py</code> pins F6 and F7, and <code>test_alt_fuel_trade_study_review_7115.py</code> pins F8 to F10 and the 12 kn cube-law value; <code>test_alt_fuel_tonnage_inputs_7115.py</code> pins F4 and <code>test_alt_fuel_tonnage_draught_7115.py</code> pins F3; <code>tests/naval_architecture/test_tonnage.py</code> and <code>test_alt_fuel_ship_sizing_sail_forces.py</code> hold the earlier hand checks [T]. The comparator class is hand arithmetic on the regulation formulae and the velocity triangle; no admeasured ship, wind-tunnel polar or sea-trial thrust is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>TWA [deg]</th><th>AWS [m/s]</th><th>AWA [deg]</th><th>C<sub>L</sub></th><th>C<sub>D</sub></th><th>Thrust [kN]</th><th>Side force [kN]</th><th>Heeling moment [kN m]</th></tr></thead><tbody>{sweep}</tbody></table>
 <p class="caption">Table 6. Sail forces of the synthetic rig against true wind angle, ship 6 m/s, true wind 10 m/s. A negative thrust is drag added by the rig.</p>
@@ -415,11 +482,14 @@ nav a {{ margin-right: 1em; }}
 <p>Venting all BOG raises the required LH2 by {fcl['required_fuel_mass_kg'] - fco['required_fuel_mass_kg']:.3f} kg and the gross tank by {fcl['gross_tank_volume_m3'] - fco['gross_tank_volume_m3']:.3f} m<sup>3</sup>. The BOR of {fco['boil_off']['bog_rate_percent_per_day']:.3f} %/day follows from the synthetic 5 W/m<sup>2</sup> heat flux on a 35 m<sup>3</sup> tank; it is not a measured tank figure. On both sea legs the BOG rate stays below the burn rate, so the consumed assumption holds and no warning is raised [S].</p>
 <table><thead><tr><th>TWS [m/s]</th><th>TWA [deg]</th><th>Probability</th><th>Signed thrust [kN]</th><th>Credit [kN]</th><th>Saving [kW]</th><th>Weighted saving [kW]</th></tr></thead><tbody>{wind_rows}</tbody></table>
 <p class="caption">Table 8. Assumed wind rose at 12 kn. The last column sums to {wind['expected_power_saving_kw']:.3f} kW before rounding [H, S].</p>
+<table><thead><tr><th>Constant</th><th>Module</th><th>NIST</th><th>Difference [%]</th><th>NIST basis</th></tr></thead><tbody>{const_rows}</tbody></table>
+<p class="caption">Table 9. Revision G constants review: each fuel constant of <code>constants</code> against its NIST Chemistry WebBook re-read; locators in <a href="results.json">results.json</a> [W].</p>
+<p>All twelve constants agree with NIST within 0.1 %. The largest difference is <code>{esc(worst['name'])}</code>, {worst['module_value']:g} against {worst['nist_value']:.6g} ({worst['relative_difference_percent']:+.3f} %); the next are the ammonia density (682.0 against 681.635 kg/m<sup>3</sup>, +0.054 %) and the methanol boiling point (337.8 K, the NIST phase-change average, against 337.632 K from the fluid equation of state). The constants are kept; the worked cases do not change [W, S].</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>tonnage(50000, 30000, 10, 15, 0, nan)</code> returned NT NaN and <code>inf</code> returned NT infinity; fractional and bool counts were accepted. Counts must now be nonnegative integers, as in the <code>naval_architecture.tonnage</code> facade [S, T].</li>
 <li><b>F2, fixed.</b> <code>apparent_wind</code> and <code>sail_forces_apparent</code> passed NaN or infinite speeds, angles and centre-of-effort heights through to NaN or infinite forces; they now raise ValueError [S, T].</li>
-<li><b>F3, open.</b> <code>alt_fuel_ship_sizing.tonnage</code> accepts a draught above the moulded depth (the factor is then capped at 1), which the facade refuses as outside concept screening [S].</li>
+<li><b>F3, fixed (revision F).</b> <code>alt_fuel_ship_sizing.tonnage</code> accepted a draught above the moulded depth (the factor was then capped at 1), which the facade refuses as outside concept screening. The shared equations now raise ValueError for d &gt; D; the Reg 4 unity cap still applies for 0.75 D &lt; d &le; D (d = D = 12 m gives factor 1) [S, T].</li>
 <li><b>F4, fixed (revision E).</b> The volume and dimension inputs of <code>alt_fuel_ship_sizing.tonnage</code> accepted bools (True as 1 m<sup>3</sup>), and very large values returned inf or NaN where the facade refuses them as unrepresentable. The shared equations now raise ValueError for both [S, T].</li>
 <li><b>F5, open.</b> <code>SailCoefficients</code> allows a negative lift coefficient. Angles are folded to [0, 180] deg and the side force is reported as a magnitude, so the sign of the lift is not visible in the result [S].</li>
 <li><b>F6, fixed.</b> <code>cylindrical_tank_geometry</code> checked only for values at or below zero: a NaN volume or L/D gave a NaN tank, an infinite volume an infinite tank, and an infinite L/D a 0 m diameter with a NaN surface. Both inputs must now be finite and positive [S, T].</li>
@@ -429,12 +499,13 @@ nav a {{ margin-right: 1em; }}
 <li><b>F10, fixed.</b> <code>run_trade_study</code> wrote a 0 % fuel saving for a wind-assist row when no no-wind case was run at that speed, so a saving that was never computed read as no saving. Such a row now carries None (here: {ts['f10_wind_only_saving_percent']}) [S, T].</li>
 <li><b>F11, fixed.</b> Infinite speed could select the top row and text or booleans could become numbers. The wind inputs now require finite numbers in range, positive demand for a defined fraction and no positive thrust in calm. Overflow raises ValueError before the cap [S, T].</li>
 <li><b>F12, fixed.</b> Rounding excess in the rose could give negative shaft demand. For totals just above one within tolerance, each weight is divided by the total. Larger excess raises ValueError. The default tolerance of 1e-6 can only be tightened [S, T].</li>
+<li><b>F13, fixed (revision G).</b> The <code>constants</code> docstrings carried three statements the NIST re-read does not support: an ammonia density span of 681.9-682.8 kg/m<sup>3</sup> that excludes the NIST value 681.635 kg/m<sup>3</sup>, a methanol combustion enthalpy of -726.1 kJ/mol that is not among the values NIST lists (-725.7, -726.34, -726.5 kJ/mol), and a methanol vaporization enthalpy said to round from 1099 kJ/kg where NIST gives 1101.07 kJ/kg. The docstrings now state the NIST values; no constant value changes [W, S].</li>
 <li>NOT_EVALUATED (wind assist). Device losses, real wind statistics, regulatory credit and resulting fuel savings for this assumed rose are not established.</li>
 <li>NOT_EVALUATED (fuel chain): tank structure and supports, pressure build-up in a closed tank, ortho-para conversion heat, heat flux of a real insulation system, partial-fill and sloshing BOG, and the speed-power curve (shaft power is an input).</li>
 <li>NOT_EVALUATED: certified admeasurement of V and Vc, exempted spaces, wind gradient and twist over the rig height, rig interaction, hull windage, leeway and the induced resistance of the side force.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 should move the facade's draught-above-depth check into the shared tonnage equations, as revision E did for F4, so both entry points refuse the same inputs. The remaining review covers the sign convention in F5, the engine route in <code>workflow</code> and the sources of <code>constants</code>.</p>
+<p>Revision F moved the facade's draught-above-depth check into the shared tonnage equations, so both entry points refuse the same inputs. Revision G re-read the <code>constants</code> from NIST (Table 9). The remaining review covers the sign convention in F5 and the engine route in <code>workflow</code>.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -443,6 +514,7 @@ nav a {{ margin-right: 1em; }}
 <li>[G] <a href="https://docs.scipy.org/doc/scipy-1.15.3/reference/generated/scipy.interpolate.RegularGridInterpolator.html">{GRID_SOURCE}</a>. Numerical interpolation check only.</li>
 <li>[N] <a href="https://physics.nist.gov/cuu/pdf/sp811.pdf">{KNOT_SOURCE}</a>. This checks the speed conversion only.</li>
 <li>[T] The test files named in section 6.</li>
+<li>[W] <a href="https://webbook.nist.gov/chemistry/">NIST Chemistry WebBook, SRD 69</a>: fluid tables at 0.101325 MPa and gas and liquid thermochemistry pages, read 28 Dec 2026. Values only; per-constant locators are in results.json.</li>
 </ul>
 <p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
@@ -457,11 +529,12 @@ The [module report](index.html) reviews the `tonnage`, `sail_forces`
 and `lh2_fuel_chain` modules of `{PACKAGE}`, works ITC 1969 gross and net
 tonnage (with passengers and with the Reg 4 floors), the sail forces of a
 synthetic rig and a three-leg LH2 voyage with port dwell by hand, and sweeps the
-true wind angle. Findings F3 and F5 remain open; revision E fixes F4.
+true wind angle. Finding F5 remains open; revision E fixes F4 and revision F fixes F3.
 Revision C adds the shaft power at speed of `trade_study`, worked by hand,
 and three more fixed defects (F8 to F10). Revision D adds `wind_assist`, a hand check
-of interpolation and wind-rose savings, and fixes F11 and F12. The full
-`workflow` and `constants` reviews remain open.
+of interpolation and wind-rose savings, and fixes F11 and F12. Revision G
+re-reads the twelve fuel constants from the NIST Chemistry WebBook (all within
+0.1 %) and fixes F13 in their docstrings. The full `workflow` review remains open.
 
 To rebuild from the repository root, run
 

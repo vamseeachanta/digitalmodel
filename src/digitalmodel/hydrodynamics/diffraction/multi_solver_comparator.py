@@ -59,7 +59,7 @@ class ComparisonPolicy:
     def __post_init__(self) -> None:
         for name in ("solver_relative_uncertainty", "response_absolute_resolution"):
             value = getattr(self, name)
-            if not np.isfinite(value) or value <= 0.0:
+            if isinstance(value, (bool, np.bool_)) or not np.isfinite(value) or value <= 0.0:
                 raise ValueError(f"{name} must be finite and positive")
         if not 0.0 < self.minimum_explained_variance < 1.0:
             raise ValueError("minimum_explained_variance must be between zero and one")
@@ -132,7 +132,30 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults,
     DOF,
     RAOComponent,
+    Unit,
 )
+
+
+def _validated_heading_columns(first: RAOComponent, second: RAOComponent) -> list[int]:
+    """Match equal-unit rad/s responses on unique finite headings in degrees."""
+    if first.unit != second.unit:
+        raise ValueError(f"RAO unit mismatch: {first.unit} vs {second.unit}")
+    axes = []
+    for component in (first, second):
+        if component.frequencies.unit != Unit.FREQUENCY.value:
+            raise ValueError(f"Expected rad/s, got {component.frequencies.unit}")
+        headings = validate.finite_values("headings", component.headings.values)
+        if (component.headings.unit != Unit.HEADING.value or headings.ndim != 1
+                or not headings.size
+                or np.unique(headings).size != headings.size
+                or np.shape(component.magnitude) != (np.size(component.frequencies.values), headings.size)
+                or np.shape(component.phase) != np.shape(component.magnitude)):
+            raise ValueError("Expected one RAO column per unique heading in degrees")
+        axes.append(headings)
+    columns = {angle: i for i, angle in enumerate(axes[1])}
+    if columns.keys() != set(axes[0]):
+        raise ValueError("Incompatible RAO headings")
+    return [columns[angle] for angle in axes[0]]
 
 
 # ---------------------------------------------------------------------------
@@ -325,6 +348,8 @@ class MultiSolverComparator:
                 if not matrices:
                     continue
                 units_by_solver[solver_name] = dict(matrices[0].units)
+                if any(matrix.units != matrices[0].units for matrix in matrices[1:]):
+                    raise ValueError(f"Unit mismatch within {solver_name} for {matrix_attr}")
 
             distinct = {
                 tuple(sorted(units.items())) for units in units_by_solver.values()
@@ -592,7 +617,8 @@ class MultiSolverComparator:
     ) -> Dict[str, Dict[str, PairwiseRAOComparison]]:
         """Compare RAOs for every solver pair and every DOF.
 
-        Require positive increasing frequencies, non-negative magnitudes
+        Require matching response units and degree headings, positive
+        increasing frequencies in rad/s, non-negative magnitudes
         and finite phases in degrees. Validate the real arrays before any
         sign change or interpolation so missing samples cannot disappear.
 
@@ -616,8 +642,9 @@ class MultiSolverComparator:
                 rao_b: RAOComponent = getattr(res_b.raos, dof_name)
 
                 try:
+                    columns = _validated_heading_columns(rao_a, rao_b)
                     phase_a = validate.finite_values("first phase", rao_a.phase)
-                    phase_b = validate.finite_values("second phase", rao_b.phase)
+                    phase_b = validate.finite_values("second phase", rao_b.phase)[:, columns]
                     conventions = (res_a.phase_convention, res_b.phase_convention)
                     if conventions[0] != conventions[1]:
                         if set(conventions) != {"orcina_lag", "iso_lead"}:
@@ -633,7 +660,7 @@ class MultiSolverComparator:
                         validate.non_negative_values("first magnitude", rao_a.magnitude),
                         phase_a,
                         validate.finite_values("second frequencies", rao_b.frequencies.values),
-                        validate.non_negative_values("second magnitude", rao_b.magnitude),
+                        validate.non_negative_values("second magnitude", rao_b.magnitude)[:, columns],
                         phase_b,
                         config=(
                             self.policy.abscissa_config
@@ -952,7 +979,7 @@ class MultiSolverComparator:
 
         Consensus levels:
             FULL:         all pairs agree (high corr AND low rms)
-            MAJORITY:     >= 2 of 3 pairs agree (for 3 solvers)
+            MAJORITY:     more than half of all pairs agree
             SPLIT:        >= 1 pair agrees
             NO_CONSENSUS: no pairs agree
         """
@@ -1021,7 +1048,7 @@ class MultiSolverComparator:
                     level = "FULL" if high_pairs else "NO_CONSENSUS"
                 elif all(pair_agrees.values()):
                     level = "FULL"
-                elif len(high_pairs) >= 2:
+                elif 2 * len(high_pairs) > len(pairs):
                     level = "MAJORITY"
                 elif len(high_pairs) >= 1:
                     level = "SPLIT"
@@ -1210,7 +1237,7 @@ class MultiSolverComparator:
         elif levels.count("FULL") + levels.count("MAJORITY") >= 4:
             overall = "MAJORITY"
             comparison_status = "DECIDED"
-        elif any(lv in ("FULL", "MAJORITY") for lv in levels):
+        elif any(lv in ("FULL", "MAJORITY", "SPLIT") for lv in levels):
             overall = "SPLIT"
             comparison_status = "DECIDED"
         else:
