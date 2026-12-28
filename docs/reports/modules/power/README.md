@@ -80,6 +80,11 @@ unserved. It fixes F21 (a NaN, infinite, negative or boolean load was taken;
 NaN was dispatched to every asset). F22 is open: the BESS asset's
 `capacity_kw` is not used in dispatch.
 
+Revision R reviews `protocols/iec61850_goose`: the SCL structure of one publisher is
+worked by hand (appID 0x1, two FCDA entries) with three binding cases. It
+fixes F24 (a subscriber input the dataset does not carry passed
+`validate_binding`). F23 is open: retransmission times are not checked.
+
 Rebuild from the repository root:
 
 ```sh
