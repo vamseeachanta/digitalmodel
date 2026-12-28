@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "5f8d181ab9e0abc8d8719990553acb1e86cc1f78c42e628e896f61c7c00d6441",
     "changes.json": "d1efc132f94ae77aead9dde80a00631257c90477d6c4a336af80e60e43dbca6a",
-    "index.html": "1eab04a8d0fe84425788706e5471ab2e830337d5b56671a3686d7e1747467a67",
+    "index.html": "51161293b2c28dbcb7f5ee0cfdd9dc77072af6ca6d6c52feff5914b61cca2628",
     "results.json": "4a1b509db906d7003448490fea4ef9f9d565643d319ddd725fa475be6ca0ab1a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -29,7 +29,7 @@
     "src/digitalmodel/geotechnical/pile_resistance.py": "46e9e421d6b860976e4deee3b566f60f900fdb240dd11454bc51856465eeb21f",
     "src/digitalmodel/geotechnical/piles.py": "80d9295a8803b9a5b6f7d16203b6625a1f63fe0f1ea40183778d9762a9cc39ce",
     "src/digitalmodel/geotechnical/pipeline_scour.py": "f0ffbeaef664874a0b564310954c981455da94a1de9567706d2101a2c982c5ae",
-    "src/digitalmodel/geotechnical/py_curves.py": "f3248071c4e966ad97b00067b8b104f1181763c9527c49e300d3c3a4ee842ada",
+    "src/digitalmodel/geotechnical/py_curves.py": "3862ad529d0f81dd478921018414642aa7353c940074bd97e2a75c66e3c241fd",
     "src/digitalmodel/geotechnical/scour.py": "215c2c2552c74800daa9a9928e97b7dcc0208bb7e709c8b6ae65b13ce6344601",
     "src/digitalmodel/geotechnical/slope_profile.py": "b4ca203efe82f21f96001515ca2e00eed03504b37147ce01da6ecdfd83961a29",
     "src/digitalmodel/geotechnical/spudcan.py": "50286793e9adf07b5454c35ff888f6b72fca591498932f07580677fd5fe814e0",
