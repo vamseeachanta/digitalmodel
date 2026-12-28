@@ -11,7 +11,7 @@ An OrcaFlex text model is split into two parts:
 
 * the **spec**: a small, named set of engineering parameters for the object
   types in scope (environment and its wave trains and currents, line types,
-  vessels, 6D buoys, lines). Objects are keyed by their OrcaFlex ``Name``;
+  vessels, 6D and 3D buoys, lines). Objects are keyed by their OrcaFlex ``Name``;
 * the **base model**: the parsed source model. It carries everything the
   spec does not represent. The keys it carries are reported as the
   **residual**, by object type and key, so schema coverage is measured
@@ -423,6 +423,41 @@ BUOY_6D_SCOPE = ObjectScope(
     }
 )
 
+# 3D buoys: placement, mass, volume, contact and drag / added-mass properties.
+# Templates written by hand use the older drag spelling (DragAreaX/Y/Z,
+# DragCoefficient, AddedMassCoefficient); the two coefficient spellings share a
+# spec name, and an object that carries both is refused. Pen, visibility and
+# label keys stay residual.
+BUOY_3D_SCOPE = ObjectScope(
+    scalars={
+        "BuoyType": "buoy_type",
+        "Connection": "connection",
+        "ConnectionzRelativeTo": "z_relative_to",
+        "InitialPosition": "initial_position",
+        "InitialX": "initial_x",
+        "InitialY": "initial_y",
+        "InitialZ": "initial_z",
+        "IncludedInStatics": "included_in_statics",
+        "DisturbanceVessel": "disturbance_vessel",
+        "WaveCalculationMethod": "wave_calculation_method",
+        "Mass": "mass",
+        "Volume": "volume",
+        "Height": "height",
+        "Diameter": "diameter",
+        "BulkModulus": "bulk_modulus",
+        "SeabedFrictionCoefficient": "seabed_friction_coefficient",
+        "ContactArea": "contact_area",
+        "DragArea": "drag_area",
+        "DragAreaX": "drag_area_x",
+        "DragAreaY": "drag_area_y",
+        "DragAreaZ": "drag_area_z",
+        "Cd": "drag_coefficient",
+        "DragCoefficient": "drag_coefficient",
+        "Ca": "added_mass_coefficient",
+        "AddedMassCoefficient": "added_mass_coefficient",
+    }
+)
+
 LINE_SCOPE = ObjectScope(
     scalars={
         "IncludeTorsion": "include_torsion",
@@ -489,6 +524,7 @@ SECTION_SCOPES: dict[str, tuple[str, ObjectScope, bool]] = {
     "LineTypes": ("line_types", LINE_TYPE_SCOPE, False),
     "Vessels": ("vessels", VESSEL_SCOPE, False),
     "6DBuoys": ("buoys_6d", BUOY_6D_SCOPE, False),
+    "3DBuoys": ("buoys_3d", BUOY_3D_SCOPE, False),
     "Lines": ("lines", LINE_SCOPE, False),
 }
 
