@@ -3,6 +3,8 @@ from dataclasses import asdict, fields
 
 import yaml
 
+from digitalmodel.common.validate import finite
+
 from .cpt import CPTData
 from .soil_profile import SoilLayer, SoilProfile
 
@@ -11,12 +13,20 @@ class _UniqueLoader(yaml.SafeLoader):
     """Keep duplicate fields from silently replacing supplied measurements."""
 
 
-def _integer(loader, node):
-    # PyYAML uses YAML 1.1 octal resolution even with a YAML 1.2 directive.
-    literal = node.value.lstrip("+-").replace("_", "")
-    if literal.startswith("0") and len(literal) > 1 and literal.isdecimal():
-        raise ValueError("ambiguous integer with leading zero")
-    return loader.construct_yaml_int(node)
+def _construct_number(loader, node):
+    """Read finite YAML integers and floats, excluding ambiguous time and octal forms."""
+    # PyYAML resolves YAML 1.1 numbers even with a YAML 1.2 directive.
+    literal = loader.construct_scalar(node).lstrip("+-").replace("_", "")
+    if ":" in literal:
+        raise ValueError("a time literal cannot supply a soil measurement")
+    if node.tag == "tag:yaml.org,2002:int":
+        if literal.startswith("0") and len(literal) > 1 and literal.isdecimal():
+            raise ValueError("ambiguous integer with leading zero")
+        value = loader.construct_yaml_int(node)
+    else:
+        value = loader.construct_yaml_float(node)
+    finite("soil profile number", value)
+    return value  # Preserve the integer type required by schema_version.
 
 
 def _mapping(loader, node):
@@ -29,7 +39,8 @@ def _mapping(loader, node):
     return result
 
 
-_UniqueLoader.add_constructor("tag:yaml.org,2002:int", _integer)
+_UniqueLoader.add_constructor("tag:yaml.org,2002:int", _construct_number)
+_UniqueLoader.add_constructor("tag:yaml.org,2002:float", _construct_number)
 _UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _mapping)
 
 
@@ -39,7 +50,9 @@ def _keys(data, allowed, required):
 
 
 def load_soil_profile(text: str) -> SoilProfile:
-    """Read SI primitives; reconstruct measurements through the CPTData validator."""
+    """Read version-one SI YAML text with finite measurements and contiguous layers."""
+    if not isinstance(text, str):
+        raise ValueError("soil profile must be YAML text")
     data = yaml.load(text, Loader=_UniqueLoader)
     _keys(data, ("schema_version", "units", "layers", "cpt"), ("schema_version", "units", "layers"))
     if type(data["schema_version"]) is not int or data["schema_version"] != 1 or data["units"] != "SI":

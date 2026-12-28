@@ -43949,7 +43949,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/slope_profile.py
   symbol: validate_profile
-  line: 183
+  line: 194
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -50361,7 +50361,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: CyclicDegradation
-  line: 72
+  line: 73
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -59160,7 +59160,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: LateralPileResult
-  line: 474
+  line: 475
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59202,7 +59202,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/spudcan_cases.py
   symbol: evaluate_case
-  line: 318
+  line: 340
   families:
   - *a07dc977c19
   disposition: needs_review
