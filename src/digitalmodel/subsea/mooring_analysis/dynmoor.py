@@ -969,8 +969,11 @@ def _anchor_reaction(table: LineTable, x: float, *, by_span: bool) -> tuple[floa
     A LineTable has six finite 50-row columns, a finite slope, and optionally
     the CATINB lift-off and suspended-line data. The selector is internal.
     """
-    for name in ("h", "t", "u", "ha", "z", "p"):
-        if _v.finite_values(f"table.{name}", getattr(table, name)).shape != (N_TABLE,):
+    # Report nonfinite reactions before checking the common table length.
+    columns = {name: _v.finite_values(f"table.{name}", getattr(table, name, None))
+               for name in ("h", "ha", "p", "t", "u", "z")}
+    for name, values in columns.items():
+        if values.shape != (N_TABLE,):
             raise ValueError(f"table.{name} must have {N_TABLE} rows")
     _v.finite("table.bottom_slope_deg", table.bottom_slope_deg)
     if table.lift_off is not None:
