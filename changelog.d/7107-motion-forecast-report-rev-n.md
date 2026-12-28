@@ -1,0 +1,1 @@
+- Work `motion_forecast.irf` by hand in module report revision N, and refuse a DOF listed twice in `reconstruct_motion` and `reconstruct_motion_irf`, which summed it twice (#7107).
