@@ -27,6 +27,15 @@ CHANGES = [{
         "overflows returned inf or nan (F1) and now raise ValueError; a source that is not text "
         "was accepted as a citation, None as the text 'None' (F2), and now raises TypeError."
     ),
+}, {
+    "revision": "B", "date": "2026-12-28",
+    "change": (
+        "F3 fixed: run_inputs raised a bare KeyError such as KeyError('cargo_m3') for a "
+        "missing input, after the train balance had been worked. It now checks the ten inputs "
+        "first and raises ValueError naming every missing one, ValueError for an input without "
+        "'value' and 'source', and TypeError for an input set that is not a mapping. The worked "
+        "values are unchanged."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     "src/digitalmodel/common/validate.py",
@@ -120,6 +129,9 @@ def calculate():
                 working_volume_m3=synthetic(1e300), lng_density_kg_m3=synthetic(1e300), lng_t_per_h=1.0)),
             "source_none": refusal(lambda: Cited(5.0, None)),
             "run_inputs_source_none": refusal(lambda: run_inputs(no_source)),
+            "run_inputs_missing_keys": refusal(lambda: run_inputs(
+                {k: v for k, v in inputs.items() if k not in ("tanks", "cargo_m3")})),
+            "run_inputs_bare_value": refusal(lambda: run_inputs(dict(inputs, cargo_m3=173000.0))),
             "blank_source": refusal(lambda: Cited(5.0, "  ")),
             "stream_days_367": refusal(lambda: balance(stream_days=367)),
             "efficiency_one": refusal(lambda: balance(driver_efficiency=1.0)),
@@ -183,6 +195,8 @@ def render(data):
         ("Storage 1e300 m3 at 1e300 kg/m3 (F1)", "overflow_storage"),
         ("Cited source None (F2)", "source_none"),
         ("run_inputs with source null (F2)", "run_inputs_source_none"),
+        ("run_inputs without tanks and cargo_m3 (F3)", "run_inputs_missing_keys"),
+        ("run_inputs with cargo_m3 a bare number (F3)", "run_inputs_bare_value"),
         ("Blank source", "blank_source"),
         ("Stream days 367", "stream_days_367"),
         ("Driver efficiency 1.0", "efficiency_one"),
@@ -201,7 +215,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the repository's cited input set (two 5 Mt/a trains, 306.6 kWh/t, driver efficiency 0.41, LHV 50 MJ/kg), <code>run_inputs</code> returns {t['shaft_power_mw']:.3f} MW of refrigeration shaft power per train and {c['plant_shaft_power_mw']:.3f} MW for the plant, {t['fuel_t_per_h']:.3f} t/h of driver fuel per train ({t['fuel_share_of_feed']:.4f} of the liquefaction feed), {c['storage_hours']:.3f} h of storage cover and {c['cargoes_per_year']:.3f} cargoes a year. Each equals the hand value in Table 4 [H, S, T]. The synthetic docstring case gives {s['lng_t_per_h']:.3f} t/h, {s['shaft_power_mw']:.3f} MW and {s['fuel_t_per_h']:.3f} t/h, equal to 1000 t/h, 250 MW and 45 t/h by hand.</p>
-<p>Two defects are fixed. Finite inputs whose rate, power, storage time or cargo count overflows a float returned inf or nan without an error (F1); they now raise ValueError. A source that is not text was accepted as a citation: <code>run_inputs</code> turned a null source into the text "None" (F2). <code>Cited</code> now raises TypeError for a non-text source. The fuel figure is a lower bound on plant fuel: only the refrigeration drivers are counted [S].</p>
+<p>Three defects are fixed. Finite inputs whose rate, power, storage time or cargo count overflows a float returned inf or nan without an error (F1); they now raise ValueError. A source that is not text was accepted as a citation: <code>run_inputs</code> turned a null source into the text "None" (F2). <code>Cited</code> now raises TypeError for a non-text source. A missing input raised a bare KeyError (F3); revision B names every missing input in a ValueError. The fuel figure is a lower bound on plant fuel: only the refrigeration drivers are counted [S].</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -218,7 +232,7 @@ nav a {{ margin-right: 1em; }}
 <p>Per train: 5 &times; 10<sup>9</sup> kg / 8760 h = 570,776.256 kg/h = 570.776 t/h. The specific power 306.6 kWh/t is the recorded 35 MW per Mt/a over 8760 h, so the shaft power is 570.776 &times; 306.6 / 1000 = 175.000 MW. The fuel heat rate is 175 / 0.41 = 426.829 MW and the fuel rate 426,829.268 &times; 3.6 / 50 = 30,731.707 kg/h = 30.732 t/h, a share of 30.732 / 601.508 = 0.051091 of the gas entering liquefaction [H, S].</p>
 <p>Plant: two trains give 350.000 MW and 1141.553 t/h. Two 160,000 m<sup>3</sup> tanks at 450 kg/m<sup>3</sup> hold 144,000 t, which is 144,000 / 1141.553 = 126.144 h of full-rate output. 10 Mt/a over 173,000 m<sup>3</sup> &times; 450 kg/m<sup>3</sup> = 77,850 t a cargo gives 128.452 cargoes a year [H]. The API values are in Table 4.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_field_development_lng_train_energy_module_report.py</code> writes the hand values out independently and checks them against the API replay and the committed <a href="results.json">results.json</a>. A shaft power with the efficiency applied to it must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. <code>tests/field_development/test_lng_train_energy_7104.py</code> holds the F1 and F2 tests; they failed on the unfixed code (10 failed, 1 passed). The comparator is a hand calculation of the same relations; no plant data or process simulation is compared.</p>
+<p><code>tests/reporting/test_field_development_lng_train_energy_module_report.py</code> writes the hand values out independently and checks them against the API replay and the committed <a href="results.json">results.json</a>. A shaft power with the efficiency applied to it must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. <code>tests/field_development/test_lng_train_energy_7104.py</code> holds the F1 and F2 tests; they failed on the unfixed code (10 failed, 1 passed). Its F3 tests failed on the revision A code (9 failed, 11 passed). The comparator is a hand calculation of the same relations; no plant data or process simulation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Quantity</th><th>API</th><th>Hand calculation</th></tr></thead><tbody>{result_rows}</tbody></table>
 <p class="caption">Table 4. Cited two-train case through run_inputs against the hand calculation.</p>
@@ -229,7 +243,7 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li><b>F1, fixed.</b> The inputs were checked for finiteness but the products were not: a capacity of 1e300 Mt/a returned inf t/h and a nan fuel share, and a 1e-320 MJ/kg LHV returned inf t/h of fuel. <code>train_balance</code>, <code>storage_hours</code> and <code>cargoes_per_year</code> now raise ValueError for a non-finite result [S, T].</li>
 <li><b>F2, fixed.</b> <code>Cited</code> called <code>.strip()</code> on the source, so a None source raised AttributeError, and <code>run_inputs</code> converted any source with <code>str()</code>, so a null source passed as the citation "None". <code>Cited</code> now raises TypeError for a source that is not text, and <code>run_inputs</code> passes the source unchanged [S, T].</li>
-<li>Open, F3: <code>run_inputs</code> raises KeyError for a missing input key, not a message naming the input set. No result changes; left for a later revision.</li>
+<li><b>F3, fixed (revision B).</b> <code>run_inputs</code> raised a bare KeyError, for example <code>KeyError('cargo_m3')</code>, for a missing input, after the train balance had been worked. It now checks the ten inputs first: a missing one raises "{esc(r['run_inputs_missing_keys'])}", an input without <code>value</code> and <code>source</code> raises ValueError, and an input set that is not a mapping raises TypeError. The worked values are unchanged [S, T].</li>
 <li>NOT_EVALUATED: whether the recorded locators in the input file match their documents (not reopened in this run); power generation, flare, end-flash and pre-treatment fuel; boil-off; train availability and ship turnaround.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -258,6 +272,9 @@ two-train input set by hand and through the public API (175 MW per train,
 350 MW plant, 126.144 h of storage, 128.452 cargoes a year). It fixes F1 (an
 overflowing result returned inf or nan) and F2 (a non-text source was accepted
 as a citation).
+
+Revision B fixes F3: `run_inputs` raised a bare KeyError for a missing input;
+it now names every missing input in a ValueError before any work is done.
 
 Rebuild from the repository root:
 

@@ -379,3 +379,78 @@ def test_displacement_in_place_of_force_fails_top_tension_oracle():
     tt["force_transmissibility_r_1_N_per_m"] = tt["displacement_transmissibility_r_1"]
     with pytest.raises(AssertionError):
         assert_top_tension_oracle(tt)
+
+
+def assert_irf_oracle(ir):
+    # Revision N: flat RAO H = 0.5 to omega_max = 6 rad/s gives
+    # h(tau) = 0.5 sin(6 tau) / (pi tau); the trapezoid sum is exact at tau = 0.
+    close(ir["h_0_per_s"], 3.0 / math.pi, rel=1e-11)
+    assert ir["h_1_s_per_s"] == pytest.approx(0.5 * math.sin(6.0) / math.pi, rel=1e-6)
+    # A 0.5 m, 10 s wave: a |H| cos(omega t) = 0.25 m at 60 s (six periods).
+    assert ir["first_time_s"] == pytest.approx(60.0, abs=1e-9)
+    assert ir["heave_at_60_s_m"] == pytest.approx(0.25 * math.cos(2 * math.pi / 10 * 60), rel=2e-3)
+    assert ir["heave_peak_m"] == pytest.approx(0.25, rel=2e-3)
+    assert 0.0 < ir["transfer_error"] <= 0.01
+    assert ir["n_samples"] == round((200.0 - 2 * 60.0) / 0.2) + 1
+    # Lightly damped resonance: exp(-zeta wn tau_max) = exp(-0.48), not decayed.
+    assert math.exp(-0.01 * 0.8 * 60.0) > 0.6
+    assert ir["resonance_refusal"].startswith("IRF for heave at heading 0.0 deg misses the RAO")
+    assert ir["f25_repeated_dof_refusal"] == (
+        "ValueError: dofs must be distinct, got ('heave', 'heave')")
+
+
+def test_irf_hand_case():
+    assert_irf_oracle(builder().calculate_irf())
+
+
+def test_committed_irf_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_irf_oracle(data["irf"])
+
+
+def test_doubled_dof_fails_irf_oracle():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    ir = dict(data["irf"], heave_peak_m=2 * data["irf"]["heave_peak_m"])
+    with pytest.raises(AssertionError):
+        assert_irf_oracle(ir)
+
+
+def assert_cummins_oracle(cu):
+    # Revision O, step load: a constant kernel kappa makes the memory integral
+    # int_0^t kappa x'(s) ds = kappa x(t), an added stiffness. (1000 + 1000) x''
+    # + (6000 + 2000) x = 8000 gives wn = 2 rad/s and x = 1 - cos(2 t) m.
+    assert cu["wn_rad_s"] == pytest.approx(math.sqrt((6000.0 + 2000.0) / (1000.0 + 1000.0)))
+    assert cu["step_peak_m"] == pytest.approx(2.0, abs=1e-5)
+    assert cu["step_peak_time_s"] == pytest.approx(math.pi / 2.0, abs=0.01)
+    # Trapezoid memory over Newmark velocities equals the displacement increment.
+    assert cu["constant_kernel_vs_stiffness_within_1e_12_m"] is True
+    # Newmark period elongation (wn dt)^2 / 12 over 4 periods: 8.4e-4 rad.
+    assert cu["step_max_error_vs_closed_form_m"] <= 4 * 2 * math.pi * 0.02 ** 2 / 12
+    # B = 500 on [0, 3] rad/s: K(t) = (2 b0 / pi) sin(3 t) / t, K(0) = 2 b0 W / pi.
+    close(cu["kernel_0_s"], 2 * 500.0 * 3.0 / math.pi, rel=1e-12)
+    assert cu["kernel_1_s"] == pytest.approx(1000.0 / math.pi * math.sin(3.0), rel=1e-6)
+    assert cu["kernel_2_s"] == pytest.approx(1000.0 / math.pi * math.sin(6.0) / 2.0, rel=1e-6)
+    # Ogilvie with A(w) = A_inf - (b0 / (pi w)) ln((W + w) / (W - w)), A_inf = 2000.
+    assert cu["a_inf_ogilvie"] == pytest.approx(2000.0, rel=5e-4)
+    assert cu["coupled_diagonal_vs_single_within_1e_12_m"] is True
+    # Flat 1000 N/m force RAO and a 0.5 m wave: F(0) = 500 N, a quarter period on 0.
+    assert cu["forecast_force_0_N"] == pytest.approx(500.0, rel=1e-12)
+    assert cu["forecast_force_2_5_s_N"] == pytest.approx(0.0, abs=1e-9)
+    assert cu["forecast_starts_at_rest"] is True
+
+
+def test_cummins_hand_case():
+    assert_cummins_oracle(builder().calculate_cummins())
+
+
+def test_committed_cummins_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_cummins_oracle(data["cummins"])
+
+
+def test_kernel_dropped_fails_cummins_oracle():
+    # Without the memory term the step peak is 2 x 8000 / 6000 = 2.667 m.
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    cu = dict(data["cummins"], step_peak_m=2 * 8000.0 / 6000.0)
+    with pytest.raises(AssertionError):
+        assert_cummins_oracle(cu)
