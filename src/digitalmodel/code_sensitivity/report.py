@@ -90,10 +90,13 @@ _REFERENCES = {
                                             "design_factor": (0.5, 0.72), "maop_mpa": (1.0, 11.45)}.items()},
     "tubular_column_compression": {k: InputReference(v, "tests/code_sensitivity/test_tubular_column_codes.py",
                                                      interval=len(v) == 2 and not isinstance(v[0], str))
-                                   for k, v in {"outside_diameter_mm": (508.0,), "wall_thickness_mm": (8.0, 12.7),
-                                                "effective_length_m": (15.0, 30.0), "yield_strength_mpa": (345.0,),
-                                                "youngs_modulus_mpa": (210_000.0,), "axial_force_kn": (2500.0,),
-                                                "ec3_load_factor": (1.35, 1.5), "ec3_buckling_curve": ("auto", "a", "c"),
+                                   for k, v in {"outside_diameter_mm": (508.0,), "wall_thickness_mm": (8.0, 81.0),
+                                                "effective_length_m": (12.0, 30.0),
+                                                "yield_strength_mpa": (345, 355, 430, 440, 460),
+                                                "youngs_modulus_mpa": (210_000.0,), "axial_force_kn": (2500.0, 15_000.0),
+                                                "ec3_load_factor": (1.35, 1.5),
+                                                "ec3_buckling_curve": ("auto", "a", "a0", "c"),
+                                                "steel_grade": ("auto", "S460NH", "S460NLH"),
                                                 "manufacturing_route": ("hot_finished", "cold_formed"),
                                                 "ec3_gamma_m1": (1.0, 1.1)}.items()},
     "berthing_energy": {k: InputReference(v, "tests/code_sensitivity/test_berthing_energy_codes.py")
