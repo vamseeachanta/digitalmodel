@@ -217,7 +217,8 @@ def test_restore_table_if_second_replacement_fails(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="cannot replace test"):
         bindings.write_pair(before, {p: "replacement" for p in before})
     assert {p: p.read_bytes() for p in raw} == raw
-    assert not list(tmp_path.glob("*.conflict"))
+    (recovery,) = tmp_path.glob(".mcp_bindings-*")
+    assert (recovery / (table.name + ".withdrawn")).is_file()
 
 
 def save_during_install(monkeypatch, after, edit):
@@ -274,9 +275,9 @@ def test_failed_recovery_keeps_unpublished_original(tmp_path, monkeypatch):
         link(source, target)
 
     monkeypatch.setattr(os, "link", fail_at_target)
-    with pytest.raises(ValueError, match="conflict") as error:
+    with pytest.raises(ValueError, match="kept other versions") as error:
         bindings.generate(EXAMPLE, dry=False)
-    (saved,) = tmp_path.glob(table.name + ".*.conflict")
+    (saved,) = tmp_path.glob(f".mcp_bindings-*/{table.name}.original")
     assert str(saved) in str(error.value)
     assert saved.read_bytes() == unpublished
     assert test.read_bytes() == before
@@ -324,9 +325,11 @@ def test_atomic_save_during_rollback_survives(tmp_path, monkeypatch, window):
     assert not edit.exists()
     versions = [
         table.read_bytes(),
-        *(p.read_bytes() for p in tmp_path.glob("*.conflict")),
+        *(p.read_bytes() for p in tmp_path.glob(f".mcp_bindings-*/{table.name}.*")),
     ]
     assert saved in versions
+    (original,) = tmp_path.glob(f".mcp_bindings-*/{table.name}.original")
+    assert original.read_bytes() == before[0]
     assert test.read_bytes() == before[1]
 
 
@@ -340,7 +343,8 @@ def test_save_to_installed_contract_stops_generation(
     )
     target, other = (table, test) if kind == "yaml" else (test, table)
     before = other.read_bytes()
-    saved = target.read_bytes() + b"\n# saved after installation\n"
+    original = target.read_bytes()
+    saved = original + b"\n# saved after installation\n"
 
     def save():
         if atomic:
@@ -356,8 +360,10 @@ def test_save_to_installed_contract_stops_generation(
     assert "Added" not in capsys.readouterr().out
     assert saved in [
         target.read_bytes(),
-        *(p.read_bytes() for p in tmp_path.glob(target.name + ".*.conflict")),
+        *(p.read_bytes() for p in tmp_path.glob(f".mcp_bindings-*/{target.name}.*")),
     ]
+    (backup,) = tmp_path.glob(f".mcp_bindings-*/{target.name}.original")
+    assert backup.read_bytes() == original
     assert other.read_bytes() == before
     runpy.run_path(str(test))["test_table_and_calls_cover_the_same_functions"]()
 
@@ -379,7 +385,8 @@ def test_manual_save_between_replacements_is_kept(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="changed during generation"):
         bindings.generate(EXAMPLE, dry=False)
     assert (table.read_bytes(), test.read_bytes()) == (before, saved)
-    assert not list(tmp_path.glob("*.conflict"))
+    (recovery,) = tmp_path.glob(".mcp_bindings-*")
+    assert (recovery / (table.name + ".withdrawn")).is_file()
 
 
 def test_save_to_renamed_original_is_kept(tmp_path, monkeypatch):
@@ -402,6 +409,74 @@ def test_save_to_renamed_original_is_kept(tmp_path, monkeypatch):
     assert (table.read_bytes(), test.read_bytes()) == (before, saved)
 
 
+@pytest.mark.parametrize("when", ["last_read", "after_return"])
+def test_late_save_to_original_is_recoverable(tmp_path, monkeypatch, capsys, when):
+    """An editor can still write to the renamed original after the last comparison."""
+    table, test, _ = isolate(tmp_path, monkeypatch, "ported", "monthly_rate")
+    case = save_case(
+        tmp_path,
+        yaml.safe_load(EXAMPLE.read_text(encoding="utf-8")),
+        call="late_example",
+    )
+    before = {path: path.read_bytes() for path in (table, test)}
+    authored = b"\n\ndef test_authored():\n    assert True\n"
+    read = Path.read_bytes
+    # A second link stands in for a delete-sharing handle on Windows.
+    editor = tmp_path / "editor"
+    if os.name == "nt":
+        os.link(test, editor)
+    handle = None if os.name == "nt" else test.open("ab")
+
+    def save():
+        if handle is None:
+            editor.write_bytes(before[test] + authored)
+        else:
+            handle.write(authored)
+            handle.flush()
+            handle.close()
+
+    def read_installed(path):
+        if path == table and table.stat().st_size != len(before[table]):
+            monkeypatch.setattr(Path, "read_bytes", read)
+            save()
+        return read(path)
+
+    if when == "last_read":
+        monkeypatch.setattr(Path, "read_bytes", read_installed)
+    try:
+        bindings.generate(case, dry=False)
+        if when == "after_return":
+            save()
+    finally:
+        if handle is not None:
+            handle.close()
+    assert b"late_example" in read(test)
+    (recovery,) = tmp_path.glob(".mcp_bindings-*")
+    assert str(recovery) in capsys.readouterr().err
+    assert read(recovery / (test.name + ".original")) == before[test] + authored
+    assert read(recovery / (table.name + ".original")) == before[table]
+
+
+def test_late_save_to_withdrawn_install_survives_rollback(tmp_path, monkeypatch):
+    table, test, _ = isolate(
+        tmp_path, monkeypatch, "ported", "absolute_stability_margin"
+    )
+    before = {p: p.read_bytes() for p in (table, test)}
+    editor = tmp_path / "editor"
+
+    def edit():
+        os.link(table, editor)
+        test.write_bytes(before[test] + b"# force rollback\n")
+
+    save_during_install(monkeypatch, table, edit)
+    with pytest.raises(ValueError, match="changed during generation"):
+        bindings.generate(EXAMPLE, dry=False)
+    assert table.read_bytes() == before[table]
+    editor.write_bytes(b"# late edit to withdrawn table\n")
+    (saved,) = tmp_path.glob(f".mcp_bindings-*/{table.name}.withdrawn")
+    assert saved.read_bytes() == editor.read_bytes()
+
+
 def test_new_file_saved_at_path_is_kept(tmp_path, monkeypatch):
     """A save that recreates the path after the rename is never overwritten."""
     table, test, _ = isolate(
@@ -421,12 +496,12 @@ def test_new_file_saved_at_path_is_kept(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="changed during generation|exists"):
         bindings.generate(EXAMPLE, dry=False)
     assert (table.read_bytes(), test.read_bytes()) == (before, theirs)
-    (conflict,) = tmp_path.glob(test.name + ".*.conflict")
+    (conflict,) = tmp_path.glob(f".mcp_bindings-*/{test.name}.original")
     assert conflict.read_bytes() == original
 
 
 def test_edited_original_is_kept_when_path_is_taken(tmp_path, monkeypatch):
-    """Both an edited original and a new file at the path survive, one as .conflict."""
+    """Both an edited original and a new file at the path survive, one as .original."""
     table, test, _ = isolate(
         tmp_path, monkeypatch, "ported", "absolute_stability_margin"
     )
@@ -445,7 +520,7 @@ def test_edited_original_is_kept_when_path_is_taken(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="kept other versions"):
         bindings.generate(EXAMPLE, dry=False)
     assert test.read_bytes() == theirs
-    (conflict,) = tmp_path.glob(test.name + ".*.conflict")
+    (conflict,) = tmp_path.glob(f".mcp_bindings-*/{test.name}.original")
     assert conflict.read_bytes().endswith(b"# edited original\n")
 
 

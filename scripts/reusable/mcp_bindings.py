@@ -7,8 +7,12 @@ For a port, include tool_file and args (list) and/or kwargs (mapping).
 Omit tool_file for a candidate. Each file adds one new binding. Existing
 rows and helpers must match on replay. No case can update a pinned value.
 An optional call disambiguates functions with the same final name.
-Writing requires hard links. If recovery leaves a .conflict file, compare it
-with the named contract before retrying. Avoid editing during generation.
+Writing requires hard links. Each installation reports a recovery directory
+under tests/contracts. It keeps renamed originals (.original) and any files
+withdrawn during rollback (.withdrawn). Close editors before comparing these
+files with the contracts and removing the directory. A late save through an
+open handle can land there even after success. A restored contract shares
+its original's hard link, so avoid editing recovery files in place.
 For a candidate, include inputs, issue, standard, units, limits and output.
 Supply selectors as a single path like result.damage_rate or a list like
 ['result["steps"][0]["list_deg"]', 'result["gm"]']. Use reduce instead
@@ -453,27 +457,12 @@ def generate_locked(kind, name, row, dry):
         print(f"Added {name} to {table.name} and {test.name}")
 
 
-def move_aside(target: Path) -> Path:
-    """Move one contract path to a unique sibling outside draft cleanup."""
-    fd, name = tempfile.mkstemp(
-        dir=target.parent, prefix=target.name + ".", suffix=".conflict"
-    )
-    os.close(fd)
-    saved = Path(name)
-    try:
-        os.replace(target, saved)
-    except OSError:
-        saved.unlink()
-        raise
-    return saved
-
-
 def write_pair(original: dict[Path, str], proposed: dict[Path, str]) -> None:
     """Install UTF-8 text for the same two regular contract files under contract_lock.
 
-    Only drafts are temporary. Originals stay at recovery paths until both
-    originals and both installations have been checked. Independent editors
-    can still write after a file's last check.
+    Both mappings must use the same Path keys in CONTRACTS. Values are the
+    original and proposed UTF-8 strings. An open editor can write after any
+    comparison, so never discard a renamed file, even on successful install.
     """
     if len(original) != 2 or original.keys() != proposed.keys():
         raise ValueError("expected the same two contract paths")
@@ -494,10 +483,16 @@ def write_pair(original: dict[Path, str], proposed: dict[Path, str]) -> None:
             shutil.copymode(target, drafts[target])
         # Probe the same filesystem before moving either original.
         os.link(next(iter(drafts.values())), stage / ".probe")
+        recovery = Path(tempfile.mkdtemp(dir=CONTRACTS, prefix=".mcp_bindings-"))
+        print(
+            f"Recovery files for late saves and rollback in {recovery}", file=sys.stderr
+        )
         moved = {}
         try:
             for target, draft in drafts.items():
-                moved[target] = move_aside(target)
+                backup = recovery / (target.name + ".original")
+                os.replace(target, backup)
+                moved[target] = backup
                 if moved[target].read_bytes() != before[target]:
                     raise ValueError(f"{target.name} changed during generation")
                 try:
@@ -514,37 +509,19 @@ def write_pair(original: dict[Path, str], proposed: dict[Path, str]) -> None:
                 if target.read_bytes() != content:
                     raise ValueError(f"{target.name} changed during generation")
         except BaseException as exc:
-            kept = restore(moved, drafts, after)
+            kept = []
+            for target, backup in reversed(moved.items()):
+                try:
+                    if target.exists() and target.samefile(drafts[target]):
+                        # Even an unchanged draft may have an outstanding writer.
+                        os.replace(target, recovery / (target.name + ".withdrawn"))
+                    os.link(backup, target)
+                except OSError as error:
+                    kept.append(f"{backup} ({error})")
             if kept:
-                raise ValueError(f"{exc}; kept other versions as {kept}") from exc
+                paths = "\n".join(kept)
+                raise ValueError(f"{exc}; kept other versions as\n{paths}") from exc
             raise
-        for backup in moved.values():
-            backup.unlink()
-
-
-def restore(
-    moved: dict[Path, Path], drafts: dict[Path, Path], proposed: dict[Path, bytes]
-) -> list[str]:
-    """Restore moved contracts using their draft paths and intended UTF-8 bytes."""
-    kept = []
-    for target, backup in reversed(moved.items()):
-        try:
-            if target.exists() and target.samefile(drafts[target]):
-                # Capture before comparing. A save racing this move is now
-                # either in the captured file or protected by the link below.
-                captured = move_aside(target)
-                if (
-                    captured.samefile(drafts[target])
-                    and captured.read_bytes() == proposed[target]
-                ):
-                    captured.unlink()
-                else:
-                    kept.append(str(captured))
-            os.link(backup, target)
-            backup.unlink()
-        except OSError as error:
-            kept.append(f"{backup} ({error})")
-    return kept
 
 
 def main():

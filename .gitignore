@@ -671,5 +671,6 @@ docs/reports/abstracted-hulls/*
 .testmondata*
 .venv-testmon/
 
-# Lock held by scripts/reusable/mcp_bindings.py while it edits the MCP contracts
+# Local lock and retained recovery files from scripts/reusable/mcp_bindings.py
 tests/contracts/.mcp_bindings.lock
+tests/contracts/.mcp_bindings-*/
