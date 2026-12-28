@@ -15,8 +15,9 @@ method_inputs are supported. A {value, unit} input is passed in the unit the
 function takes: the record's units mapping (input name; new_input.field for a
 class field; method.name for a method input), else the bracketed unit on the
 parameter's docstring line (p_d: Design pressure [MPa]). Both units must be
-registered even when their names match. Replay uses rational Pint factors
-with digitalmodel's engineering definitions, including 42 US gallons per bbl.
+registered even when their names match. Replay uses rational Pint factors.
+The units bbl, bbls, barrel and barrels all mean petroleum barrels (42 US
+gallons each), including in rates such as barrels/day.
 Write products as N m, N*m or N·m and powers as m3 or m**3. ASCII periods
 and double slashes are refused.
 The run is refused for missing or conflicting units, incompatible units,
@@ -299,12 +300,12 @@ def registry():
     if _UNITS is None:
         import pint
 
-        # Mirror digitalmodel.units in the rational registry. Pint's default
-        # bbl is a different barrel, and the shared float registry rounds factors.
+        # Use rational factors for the engineering units in digitalmodel.units.
         _UNITS = pint.UnitRegistry(non_int_type=Fraction)
         _UNITS.define("pcf = pound / foot**3")
         _UNITS.define("ppg = pound / gallon")
-        _UNITS.define("bbl = 42 * gallon")
+        # Pint resolves plurals and compound units from these same aliases.
+        _UNITS.define("@alias oil_barrel = barrel = bbl")
     return _UNITS
 
 
