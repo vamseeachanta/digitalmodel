@@ -28,6 +28,13 @@ change selects every family.
 
 ## Check or clean up a branch
 
+The generator and selector validate the rules before building the inventory.
+Write `families`, `engine_exact` and `engine_prefixes` as JSON arrays of names,
+even for a single entry such as `["digitalmodel.engine"]`. Use JSON objects
+for `module_prefixes` and `test_prefixes`. Each prefix and the default must
+route to a declared application family. Missing or null collections stop
+selection and cleanup.
+
 The version-two file reserves `module_to_family` and `test_file_to_family`
 for exceptions. Both are empty. Every assignment in the original file follows
 the rule. The regression test reads that file and its source paths from Git

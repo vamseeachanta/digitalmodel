@@ -100,14 +100,41 @@ def module_for_path(path: str) -> str | None:
 
 
 def load_rules(path: Path) -> dict:
-    """Read the rules and refuse unknown families or a missing ENGINE."""
+    """Read a UTF-8 version-one rules object from a filesystem Path.
+
+    Families and ENGINE names are arrays of strings. Prefix objects and
+    the default route must name declared application families.
+    """
+    if not isinstance(path, Path):
+        raise TypeError("rules path must be a Path")
     rules = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
-    families = rules.get("families")
-    if rules.get("schema_version") != 1 or not isinstance(families, list) or "ENGINE" not in families:
-        raise ValueError("expected rules schema_version 1 with families including ENGINE")
-    named = [rules.get("default_family"), *rules["module_prefixes"].values(), *rules["test_prefixes"].values()]
-    if any(name not in families or name == "ENGINE" for name in named):
-        raise ValueError("rules name an unknown family or route a prefix to ENGINE")
+    if not isinstance(rules, dict):
+        raise ValueError("expected a rules object")
+    if type(rules.get("schema_version")) is not int or rules["schema_version"] != 1:
+        raise ValueError("expected rules schema_version 1")
+
+    for field in ("families", "engine_exact", "engine_prefixes"):
+        names = rules.get(field)
+        if not isinstance(names, list) or any(
+            not isinstance(name, str) or not name or name != name.strip()
+            for name in names
+        ):
+            raise ValueError(f"{field} must be an array of nonempty names")
+    families = rules["families"]
+    if "ENGINE" not in families or len(set(families)) != len(families):
+        raise ValueError("expected unique families including ENGINE")
+    applications = [name for name in families if name != "ENGINE"]
+    if rules.get("default_family") not in applications:
+        raise ValueError("default_family names an unknown family or ENGINE")
+    for field in ("module_prefixes", "test_prefixes"):
+        prefixes = rules.get(field)
+        if not isinstance(prefixes, dict):
+            raise ValueError(f"{field} must be an object mapping prefixes to families")
+        for prefix, family in prefixes.items():
+            if not prefix or prefix != prefix.strip():
+                raise ValueError(f"{field} requires nonempty prefixes")
+            if family not in applications:
+                raise ValueError(f"{field} names an unknown family or ENGINE")
     return rules
 
 

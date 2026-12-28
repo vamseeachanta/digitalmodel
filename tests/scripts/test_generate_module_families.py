@@ -97,6 +97,65 @@ def test_duplicate_module_and_bad_rules_are_refused(rules, tmp_path):
         gen.load_rules(path)
 
 
+@pytest.mark.parametrize("field", [
+    "families", "engine_exact", "engine_prefixes", "module_prefixes", "test_prefixes",
+])
+@pytest.mark.parametrize("value", [pytest.param(..., id="missing"), None, "digitalmodel.engine"])
+def test_invalid_rule_collections_stop_both_commands(
+    rules, new_files, monkeypatch, capsys, field, value,
+):
+    bad = rules.copy()
+    if value is ...:
+        del bad[field]
+    else:
+        bad[field] = value
+    path = new_files.with_name("rules.json")
+    path.write_text(json.dumps(bad), encoding="utf-8")
+    monkeypatch.setattr(gen, "RULES", path)
+    before = new_files.read_bytes()
+    for mode in ("--check", "--prune"):
+        assert gen.main([mode, "--out", str(new_files)]) == 1
+        expected = "object" if field in ("module_prefixes", "test_prefixes") else "array"
+        assert f"{field} must be an {expected}" in capsys.readouterr().err
+        assert new_files.read_bytes() == before
+    assert selector.main([
+        "--families-file", str(new_files), "--changed-path", "src/digitalmodel/engine.py",
+    ]) == 2
+    assert not capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("schema_version", True),
+    ("schema_version", 1.0),
+    ("families", ["ENGINE", "ENGINE"]),
+    ("engine_exact", {"digitalmodel": True}),
+    ("engine_exact", [None]),
+    ("engine_prefixes", [float("nan")]),
+    ("engine_prefixes", [""]),
+    ("module_prefixes", []),
+    ("module_prefixes", {"": "platform"}),
+    ("test_prefixes", {"tests/x/": False}),
+])
+def test_invalid_rule_entries_are_refused(rules, tmp_path, field, value):
+    path = tmp_path / "rules.json"
+    path.write_text(json.dumps({**rules, field: value}), encoding="utf-8")
+    with pytest.raises(ValueError, match=field):
+        gen.load_rules(path)
+
+
+@pytest.mark.parametrize("value", [None, [], "digitalmodel.engine"])
+def test_rules_require_a_json_object(tmp_path, value):
+    path = tmp_path / "rules.json"
+    path.write_text(json.dumps(value), encoding="utf-8")
+    with pytest.raises(ValueError, match="rules object"):
+        gen.load_rules(path)
+
+
+def test_load_rules_requires_a_path():
+    with pytest.raises(TypeError, match="Path"):
+        gen.load_rules(None)
+
+
 def test_check_reports_drift(tmp_path):
     out = tmp_path / "map.json"
     out.write_text("{}\n", encoding="utf-8")
