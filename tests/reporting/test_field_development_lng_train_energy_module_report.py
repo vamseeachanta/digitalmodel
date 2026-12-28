@@ -57,6 +57,10 @@ def assert_oracle(data):
     assert r["efficiency_one"].startswith("ValueError")
     assert r["boolean_capacity"].startswith("TypeError")
     assert r["cargoes_zero_density"].startswith("ValueError")
+    # Revision B, F3: missing inputs are named in input order, not a bare KeyError.
+    assert r["run_inputs_missing_keys"] == "ValueError: input set is missing: tanks, cargo_m3"
+    assert r["run_inputs_bare_value"].startswith(
+        "ValueError: cargo_m3 must be an object with 'value' and 'source'")
 
 
 def test_committed_results_match_hand_calculation():
