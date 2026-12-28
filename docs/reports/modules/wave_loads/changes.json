@@ -5,8 +5,18 @@
     "revision": "A"
   },
   {
-    "change": "Separate chart selections from solver methods, apply design wave ratios to sea state inputs and resolve short waves in deep water.",
-    "date": "2026-12-27",
+    "change": "Compare coefficient rules on the same 1/7 profile. Reject breaking waves and invalid integration counts. Split quadrature at current profile knots.",
+    "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Resolve the surface wave load in deep water. Check peak shear and moment with eight points per panel.",
+    "date": "2026-12-27",
+    "revision": "C"
+  },
+  {
+    "change": "Separate chart selections from solver methods, apply design wave ratios to sea state inputs and check a deep current peak with surface refinement.",
+    "date": "2026-12-28",
+    "revision": "D"
   }
 ]

@@ -205,3 +205,145 @@ def test_unreadable_file_is_refused(tmp_path, monkeypatch, artefact):
     assert evidence.verify_evidence_manifest(path) == {
         "ok": False, "failures": [{"artefact": artefact, "reason": "unreadable_file"}],
     }
+
+
+def test_missing_summary_preserves_prior_input(tmp_path):
+    summary = tmp_path / "bend.json"
+    summary.write_bytes(b"{}")
+    manifest = evidence.write_evidence_manifest(summary, b'{"radius":10}')
+    prior = manifest.read_bytes()
+    summary.unlink()
+    with pytest.raises(FileNotFoundError):
+        evidence.write_evidence_manifest(summary, b'{"radius":9}')
+    assert (tmp_path / "bend.json.input.json").read_bytes() == b'{"radius":10}'
+    assert manifest.read_bytes() == prior
+
+
+def test_manifest_publish_error_keeps_previous_input(tmp_path, monkeypatch):
+    summary = tmp_path / "bend.json"
+    summary.write_bytes(b"{}")
+    manifest = evidence.write_evidence_manifest(summary, b'{"radius":10}')
+    prior = manifest.read_bytes()
+    replace = Path.replace
+
+    def fail_manifest(path, dest):
+        if dest == manifest:
+            raise OSError("manifest publication failed")
+        return replace(path, dest)
+
+    monkeypatch.setattr(Path, "replace", fail_manifest)
+    with pytest.raises(OSError, match="publication failed"):
+        evidence.write_evidence_manifest(summary, b'{"radius":9}')
+    assert (tmp_path / "bend.json.input.json").read_bytes() == b'{"radius":10}'
+    assert manifest.read_bytes() == prior
+
+
+@pytest.mark.parametrize("suffix", [".input.json", ".manifest.json"])
+def test_directory_at_destination_is_refused_and_kept(tmp_path, suffix):
+    # #8944 review round 2, point 1: the directory must survive untouched.
+    summary = tmp_path / "bend.json"
+    summary.write_bytes(b"{}")
+    blocker = tmp_path / ("bend.json" + suffix)
+    blocker.mkdir()
+    (blocker / "original.txt").write_text("keep", encoding="utf-8")
+    with pytest.raises(IsADirectoryError):
+        evidence.write_evidence_manifest(summary, b"{}")
+    assert (blocker / "original.txt").read_text(encoding="utf-8") == "keep"
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(["bend.json", blocker.name])
+
+
+def _published(tmp_path):
+    return sorted(p.name for p in tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("failing", ["manifest", "input"])
+def test_failed_publication_keeps_previous_input(tmp_path, monkeypatch, failing):
+    # #8944 review rounds 3 and 4: a held-open destination (Windows) makes a
+    # rename fail. Nothing is rolled back, so the previous input stays at its
+    # own path, no staging folder is left, and verification fails closed
+    # whenever the manifest already moved on.
+    summary = tmp_path / "bend.json"
+    summary.write_bytes(b"{}")
+    manifest = evidence.write_evidence_manifest(summary, b'{"radius":10}')
+    prior = manifest.read_bytes()
+    input_path = tmp_path / "bend.json.input.json"
+    target = {"manifest": manifest, "input": input_path}[failing]
+    replace = Path.replace
+
+    def locked(path, dest):
+        if Path(dest) == target:
+            raise PermissionError(f"{failing} held open")
+        return replace(path, dest)
+
+    monkeypatch.setattr(Path, "replace", locked)
+    with pytest.raises(PermissionError):
+        evidence.write_evidence_manifest(summary, b'{"radius":9}')
+    monkeypatch.setattr(Path, "replace", replace)
+    assert input_path.read_bytes() == b'{"radius":10}'
+    assert _published(tmp_path) == sorted(["bend.json", input_path.name, manifest.name])
+    result = evidence.verify_evidence_manifest(manifest)
+    if failing == "manifest":
+        assert manifest.read_bytes() == prior and result["ok"]
+    else:
+        assert result == {"ok": False, "failures": [
+            {"artefact": "input", "reason": "digest_mismatch"}]}
+
+
+def test_interrupted_publication_keeps_previous_input(tmp_path, monkeypatch):
+    # #8944 review round 3, point 1: an interruption before the new input is
+    # published leaves the previous input at its own path.
+    summary = tmp_path / "bend.json"
+    summary.write_bytes(b"{}")
+    manifest = evidence.write_evidence_manifest(summary, b'{"radius":10}')
+    input_path = tmp_path / "bend.json.input.json"
+    replace = Path.replace
+
+    def interrupt(path, dest):
+        if Path(dest) == input_path:
+            raise KeyboardInterrupt
+        return replace(path, dest)
+
+    monkeypatch.setattr(Path, "replace", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        evidence.write_evidence_manifest(summary, b'{"radius":9}')
+    monkeypatch.setattr(Path, "replace", replace)
+    assert input_path.read_bytes() == b'{"radius":10}'
+    assert not evidence.verify_evidence_manifest(manifest)["ok"]
+    assert _published(tmp_path) == sorted(["bend.json", input_path.name, manifest.name])
+
+
+@pytest.mark.parametrize("prior_input", [False, True])
+def test_failed_writer_keeps_concurrent_writers_input(tmp_path, monkeypatch, prior_input):
+    # #8944 review round 4, point 1: writer A publishes its first file and
+    # pauses; writer B publishes completely; A's second rename then fails
+    # because a reader holds the file open. A must not delete or restore
+    # anything, so B's evidence stays published and verifies.
+    summary = tmp_path / "bend.json"
+    summary.write_bytes(b"{}")
+    input_path = tmp_path / "bend.json.input.json"
+    manifest = tmp_path / "bend.json.manifest.json"
+    if prior_input:
+        evidence.write_evidence_manifest(summary, b'{"radius":8}')
+    replace = Path.replace
+    calls = []
+
+    def a_only(path, dest):
+        data = Path(path).read_bytes()
+        mine = data == b'{"radius":9}' or (
+            Path(dest) == manifest and hashlib.sha256(b'{"radius":9}').hexdigest().encode() in data)
+        if not mine:
+            return replace(path, dest)
+        calls.append(dest)
+        if len(calls) == 1:
+            result = replace(path, dest)
+            evidence.write_evidence_manifest(summary, b'{"radius":10}')  # writer B
+            return result
+        raise PermissionError("B's file held open by a reader")
+
+    monkeypatch.setattr(Path, "replace", a_only)
+    with pytest.raises(PermissionError):
+        evidence.write_evidence_manifest(summary, b'{"radius":9}')  # writer A
+    monkeypatch.setattr(Path, "replace", replace)
+    assert len(calls) == 2
+    assert input_path.read_bytes() == b'{"radius":10}'
+    assert evidence.verify_evidence_manifest(manifest) == {"ok": True, "failures": []}

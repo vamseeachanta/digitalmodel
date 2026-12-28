@@ -27,8 +27,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from digitalmodel.current_loads.profiles import CurrentProfile
-from digitalmodel.wave_loads.theory import AiryWave, StreamFunctionWave, _positive, _real
+from digitalmodel.common import validate
+from digitalmodel.current_loads.profiles import CurrentProfile, _breakpoints
+from digitalmodel.wave_loads.theory import AiryWave, StreamFunctionWave
 
 RHO_SEAWATER = 1025.0
 
@@ -63,7 +64,7 @@ def _current_lookup(profile: CurrentProfile | None, depth: float):
         return None
     if abs(profile.water_depth - depth) > 1e-9 * depth:
         raise ValueError("current profile water depth differs from the wave depth")
-    s = np.linspace(0.0, depth, 4001)
+    s = np.union1d(np.linspace(0.0, depth, 4001), list(_breakpoints(profile)))
     v = profile.speeds(s)
     return lambda q: np.interp(q, s, v)
 
@@ -98,33 +99,47 @@ def morison_member_load(wave: AiryWave | StreamFunctionWave, diameter: float, cd
     maxima. They do not alter the wave/current kinematics. Defaults preserve
     hydrodynamic-only results. Shear and moment maxima may occur separately.
 
-    Numeric inputs are ``int``, ``float`` or NumPy integer/floating scalars;
-    ``diameter``, ``rho`` and ``kinematics_factor`` are > 0, ``cd``, ``cm``
-    and ``blockage`` are >= 0, ``accel_scale`` and the steady actions are any
-    finite value. Booleans, ``None``, text, NaN and infinity raise
-    ``ValueError``.
+    Accept an Airy or stream-function wave and an optional current profile
+    at the same water depth. Numeric inputs must be finite real scalars.
+    Diameter, density and kinematics factor must be positive. Drag and inertia
+    coefficients and blockage must be nonnegative. Acceleration scale and
+    steady actions may have either sign. The number of Gauss points per depth
+    panel and phases per cycle must be Python or NumPy integers of at least
+    eight. Invalid inputs raise ``ValueError``.
     """
-    # Signed external actions, e.g. steady wind, enter before peak extraction.
-    steady_force = _real(steady_force, "steady_force")
-    steady_moment = _real(steady_moment, "steady_moment")
-    accel_scale = _real(accel_scale, "accel_scale")
-    diameter = _positive(diameter, "diameter")
-    rho = _positive(rho, "rho")
-    kinematics_factor = _positive(kinematics_factor, "kinematics_factor")
-    cd, cm, blockage = (_real(cd, "cd"), _real(cm, "cm"), _real(blockage, "blockage"))
-    for v, n in ((cd, "cd"), (cm, "cm"), (blockage, "blockage")):
-        if v < 0:
-            raise ValueError(f"{n} must be finite and >= 0")
+    if not isinstance(wave, (AiryWave, StreamFunctionWave)):
+        raise ValueError("wave must be an AiryWave or StreamFunctionWave")
+    if current is not None and not isinstance(current, CurrentProfile):
+        raise ValueError("current must be a CurrentProfile or None")
+    try:
+        steady_force = validate.finite("steady_force", steady_force)
+        steady_moment = validate.finite("steady_moment", steady_moment)
+        accel_scale = validate.finite("accel_scale", accel_scale)
+        diameter = validate.positive("diameter", diameter)
+        rho = validate.positive("rho", rho)
+        kinematics_factor = validate.positive("kinematics_factor", kinematics_factor)
+        cd = validate.non_negative("cd", cd)
+        cm = validate.non_negative("cm", cm)
+        blockage = validate.non_negative("blockage", blockage)
+        for name, count in (("n_z", n_z), ("n_phase", n_phase)):
+            if validate.finite(name, count) < 8 or not isinstance(count, (int, np.integer)):
+                raise ValueError(f"{name} must be an integer >= 8")
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
     d = wave.depth
     cur = _current_lookup(current, d)
-    x, w = np.polynomial.legendre.leggauss(n_z)
-    # In deep water orbital motion decays as exp(kz). Resolve the first
-    # 32 decay lengths separately, retaining the lower panel for current.
-    if wave.k * d > 32:
-        surface_fraction = 32 / (wave.k * d)
-        lower_fraction = 1 - surface_fraction
-        x = np.concatenate((lower_fraction * (x + 1) - 1, surface_fraction * (x - 1) + 1))
-        w = np.concatenate((lower_fraction * w, surface_fraction * w))
+    x, w = np.polynomial.legendre.leggauss(int(n_z))
+    # Wave velocity decays as exp(-k s). Resolve the surface even when the
+    # first current knot is deep. At 32 decay lengths the factor is < 2e-14.
+    knots = _breakpoints(current)
+    knots.update(m / wave.k for m in (4, 8, 16, 32))
+    # Map every panel to the moving water column, from bed to surface.
+    depths = sorted((s for s in knots if 0 < s < d), reverse=True)
+    edges = 1 - 2 * np.array([d, *depths, 0]) / d
+    half_width = np.diff(edges)[:, None] / 2
+    x = (edges[:-1, None] + half_width * (1 + x)).ravel()
+    w = (half_width * w).ravel()
 
     def integrals(theta: float) -> tuple[float, float]:
         top = wave.top(theta)
@@ -134,7 +149,7 @@ def morison_member_load(wave: AiryWave | StreamFunctionWave, diameter: float, cd
         return (float(half * np.sum(w * f)) + steady_force,
                 float(half * np.sum(w * f * (z + d))) + steady_moment)
 
-    phases = np.linspace(0.0, 2.0 * math.pi, n_phase, endpoint=False)
+    phases = np.linspace(0.0, 2.0 * math.pi, int(n_phase), endpoint=False)
     vals = np.array([integrals(p) for p in phases])
 
     from scipy.optimize import minimize_scalar

@@ -1,8 +1,8 @@
 {
   "by_step": {
     "coefficient_rule": {
-      "moment": 0.97928241,
-      "shear": 0.9538391
+      "moment": 1.0,
+      "shear": 1.0
     },
     "current": {
       "moment": 1.594288,
@@ -61,7 +61,7 @@
       },
       "combined_chart_region": "stokes_5th",
       "current_profile": "power_1_7",
-      "inline_current_m_s": 0.96071212,
+      "inline_current_m_s": 0.96071196,
       "kc": 57.134816,
       "kinematics_factor": 1.0,
       "period_used_s": 13.198348,
@@ -91,7 +91,7 @@
       },
       "combined_chart_region": "stokes_5th",
       "current_profile": "power_1_7",
-      "inline_current_m_s": 0.96071212,
+      "inline_current_m_s": 0.96071196,
       "kc": 57.134816,
       "kinematics_factor": 1.0,
       "period_used_s": 13.198348,
@@ -301,7 +301,7 @@
       },
       "combined_chart_region": "stokes_5th",
       "current_profile": "power_1_7",
-      "inline_current_m_s": 0.96071212,
+      "inline_current_m_s": 0.96071196,
       "kc": 57.134816,
       "kinematics_factor": 1.0,
       "period_used_s": 13.198348,
