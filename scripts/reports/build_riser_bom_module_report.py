@@ -25,6 +25,9 @@ CHANGES = [{
         "arithmetic on an exponent such as 1E+1000000 had taken 13 s in the "
         "whole-joint ceiling."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "The adapter resolves joint boundaries from higher precision catenary lengths. Boolean geometry, malformed decimal rates and non-text citation notes are refused.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "adapters.py", "costing.py", "loader.py")
