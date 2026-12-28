@@ -15,4 +15,7 @@
   inputs. Refresh the fixed-bore diameter for standalone collapse. Match vessel
   filenames before conversion and packaging. Sum Form 4 balances by ownership
   form and nature. Require a calendar day for purchases and restart moving
-  averages after missing closes.
+  averages after missing closes. Preserve pressure failures when YAML includes
+  dates and reject unsupported metadata before analysis. Use the same provisional
+  temperature adjustment for burst, collapse and Method 1. Flag the assumption
+  in the exported summary.

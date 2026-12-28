@@ -10,6 +10,7 @@ Date: 2025-01-15
 """
 
 from copy import deepcopy
+from datetime import date
 import sys
 from tempfile import TemporaryDirectory
 import logging
@@ -44,15 +45,15 @@ _SummaryDumper.add_multi_representer(
 
 
 def _configuration_snapshot(value):
-    """Copy YAML mappings and sequences by value, comparing finite numbers in calculation units."""
+    """Compare finite real inputs by value and preserve the types of YAML metadata."""
     if isinstance(value, dict):
         return {key: _configuration_snapshot(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_configuration_snapshot(item) for item in value]
     if isinstance(value, np.ndarray):
         return validate.finite_values("configuration", value).tolist()
-    if value is None or isinstance(value, (bool, str)):
-        # A YAML flag must never compare equal to a numeric input.
+    if value is None or isinstance(value, (bool, str, date)):
+        # YAML dates and flags retain their types. True must differ from 1.
         return (type(value), value)
     return validate.finite("configuration", value)
 
@@ -82,18 +83,22 @@ class APISTD2RDAnalyzer:
         self._fixed_id = False
         self.calculator = APISTD2RDCalculations()
 
-    @property
-    def results(self) -> Dict[str, Any]:
-        """Expose only results for the current configuration, including in-place edits."""
-        try:
-            inputs = _configuration_snapshot(self.config)
-        except (TypeError, ValueError):
-            # Invalid in-place edits invalidate previous results even before a rerun.
-            inputs = None
-        if inputs is None or inputs != self._result_inputs:
+    def _current_results(self) -> Dict[str, Any]:
+        """Require comparable YAML inputs and finite numbers before starting an analysis."""
+        inputs = _configuration_snapshot(self.config)
+        if inputs != self._result_inputs:
             self._results.clear()
             self._result_inputs = inputs
         return self._results
+
+    @property
+    def results(self) -> Dict[str, Any]:
+        """Hide stale results after an invalid in-place edit, even before a rerun."""
+        try:
+            return self._current_results()
+        except (TypeError, ValueError):
+            self._results.clear()
+            return self._results
 
     def load_configuration(
         self,
@@ -108,7 +113,7 @@ class APISTD2RDAnalyzer:
             update_config: Optional path to update configuration file
         """
         self.config = self.config_manager.load_configuration(default_config, update_config)
-        self.results.clear()
+        self._results.clear()
         self._fixed_id = self.config.get("geometry", {}).get("NominalOD") is None
         self.config_manager.update_plot_settings()
         self.config_manager.update_geometry_properties()
@@ -130,13 +135,31 @@ class APISTD2RDAnalyzer:
             od = validate.positive("NominalOD", geometry.get("NominalOD"))
             geometry["NominalID"] = validate.positive("NominalID", od - 2 * wall)
 
+    def _design_strengths(self) -> Tuple[float, float]:
+        """Return positive yield and ultimate strengths in psi for the design temperature.
+
+        SMYS and SMUS must be finite and positive. An optional finite temperature
+        in degrees Fahrenheit selects the provisional repository derating curve.
+        """
+        material = self.config["material"]
+        smys = validate.positive("SMYS", material.get("SMYS"))
+        smus = validate.positive("SMUS", material.get("SMUS"))
+        design = self.config.get("design", {})
+        if not isinstance(design, dict):
+            raise ValueError("design must be a mapping with optional temperature in degrees Fahrenheit")
+        if "temperature" not in design:
+            return smys, smus
+        fahrenheit = validate.finite("temperature", design["temperature"])
+        strengths = apply_temperature_derating(smys, smus, (fahrenheit - 32) * 5 / 9)
+        return strengths["yield_strength"], strengths["ultimate_strength"]
+
     def run_variable_wt_burst_analysis(self) -> Tuple[pd.DataFrame, Dict[str, Any]]:
         """
         Analyze a nonempty vector of positive wall thicknesses, with a
         positive fixed diameter and an open bore. Strengths and pressure
         factors including k (default 0.45) are positive. Corrosion is
-        nonnegative and smaller than each wall. Temperature is
-        optional. All supplied numeric inputs must be finite reals.
+        nonnegative and smaller than each wall. Optional design temperature
+        is in degrees Fahrenheit. All numeric inputs must be finite reals.
         A supplied DesignWT must also leave a positive bore.
 
         Returns:
@@ -153,8 +176,6 @@ class APISTD2RDAnalyzer:
         geometry = self.config["geometry"]
         if "DesignWT" in geometry:
             self._refresh_geometry()
-        material = self.config["material"]
-        design_factors = self.config["designFactors"]
         walls = validate.non_negative_values("NominalWT", geometry.get("NominalWT", []))
         if walls.ndim != 1 or not walls.size or (walls == 0).any():
             raise ValueError("NominalWT must be a nonempty vector of positive walls")
@@ -163,91 +184,44 @@ class APISTD2RDAnalyzer:
         diameter = validate.positive(fixed, geometry.get(fixed))
         if not self._fixed_id and (walls >= diameter / 2).any():
             raise ValueError("NominalWT must leave a positive bore")
-        self.results.pop("variable_wt_burst", None)
+        results = self._current_results()
+        results.pop("variable_wt_burst", None)
+        smys, smus = self._design_strengths()
+        k = validate.positive("k", self.config["material"].get("k", 0.45))
+        allowance = validate.non_negative("CorrosionAllowance", geometry.get("CorrosionAllowance", 0))
+        internal = self.config["designFactors"]["internalPressure"]
+        factors = {key: validate.positive(key, internal[key])
+                   for key in ("design", "hydroStaticTest", "incidentalPressure")}
+
         rows = []
         for wt in walls.tolist():
             od = diameter + 2 * wt if self._fixed_id else diameter
             bore = diameter if self._fixed_id else diameter - 2 * wt
-            pressures = self._calculate_burst_pressures_for_geometry(
-                od, bore, wt, material, design_factors
-            )
-            rows.append({"OD": od, "ID": bore, "t": wt, **pressures})
-        results_df = pd.DataFrame(rows, columns=["OD", "ID", "t", "Pd", "Pa", "Pt", "Pb"])
+            burst = self.calculator.calculate_burst_pressure(od, bore, smys, smus, allowance, k=k)
+            # Hydrostatic testing uses the uncorroded wall.
+            new_pipe = self.calculator.calculate_burst_pressure(od, bore, smys, smus, k=k)
+            rows.append({
+                "OD": od, "ID": bore, "t": wt,
+                "Pd": factors["design"] * burst,
+                "Pa": factors["incidentalPressure"] * burst,
+                "Pt": factors["hydroStaticTest"] * new_pipe,
+                "Pb": burst,
+            })
+        results_df = pd.DataFrame(rows)
         validate.finite_values("burst results", results_df)
 
         logger.info(f"Variable WT burst analysis completed with {len(results_df)} cases")
-        self.results['variable_wt_burst'] = results_df
+        results['variable_wt_burst'] = results_df
 
         return results_df, self.config
-
-    def _calculate_burst_pressures_for_geometry(
-        self,
-        od: float,
-        id_val: float,
-        wt: float,
-        material: Dict[str, Any],
-        design_factors: Dict[str, Any]
-    ) -> Dict[str, float]:
-        """
-        Calculate pressures for positive finite dimensions, strengths and
-        factors, finite temperature and nonnegative finite corrosion allowance.
-
-        Args:
-            od: Outer diameter
-            id_val: Inner diameter
-            wt: Wall thickness
-            material: Material properties
-            design_factors: Design factors
-
-        Returns:
-            Dictionary with calculated pressures
-        """
-        od = validate.positive("OD", od)
-        id_val = validate.positive("ID", id_val)
-        validate.positive("wall thickness", wt)
-
-        # Apply temperature derating if needed
-        yield_strength = validate.positive("SMYS", material["SMYS"])
-        ultimate_strength = validate.positive("SMUS", material["SMUS"])
-        k = validate.positive("k", material.get("k", 0.45))
-        factors = {key: validate.positive(key, design_factors["internalPressure"][key])
-                   for key in ("design", "hydroStaticTest", "incidentalPressure")}
-
-        if 'temperature' in self.config.get('design', {}):
-            temp_celsius = (validate.finite("temperature", self.config["design"]["temperature"]) - 32) * 5/9
-            derated_props = apply_temperature_derating(yield_strength, ultimate_strength, temp_celsius)
-            yield_strength = derated_props['yield_strength']
-            ultimate_strength = derated_props['ultimate_strength']
-
-        corrosion_allowance = validate.non_negative(
-            "CorrosionAllowance", self.config["geometry"].get("CorrosionAllowance", 0)
-        )
-
-        # Calculate burst pressure without corrosion (for test pressure)
-        burst_no_corrosion = self.calculator.calculate_burst_pressure(
-            od, id_val, yield_strength, ultimate_strength, 0, include_corrosion=False, k=k
-        )
-
-        # Calculate burst pressure with corrosion (for design pressures)
-        burst_with_corrosion = self.calculator.calculate_burst_pressure(
-            od, id_val, yield_strength, ultimate_strength, corrosion_allowance, include_corrosion=True, k=k
-        )
-
-        # Calculate design pressures
-        pressures = {
-            'Pb': burst_with_corrosion,
-            'Pt': factors['hydroStaticTest'] * burst_no_corrosion,
-            'Pd': factors['design'] * burst_with_corrosion,
-            'Pa': factors['incidentalPressure'] * burst_with_corrosion
-        }
-
-        return pressures
 
     def run_nominal_wt_method1_analysis(self) -> List[pd.DataFrame]:
         """
         Analyze nonempty Method 1 cases with positive dimensions, material
         properties and design factors, 0 < Poisson ratio < 0.5 and nonnegative
         pressures and corrosion allowance. All numeric inputs must be finite.
+        Optional design temperature in degrees Fahrenheit adjusts both strengths
+        with the same provisional curve used for variable-wall burst and collapse.
         The wall variability factor k must be positive and defaults to 0.45.
         The initially supplied diameter stays fixed (OD takes precedence).
         A case with no remaining pressure margin has an empty interaction
@@ -265,8 +239,10 @@ class APISTD2RDAnalyzer:
             raise ValueError("No data cases found for Method 1 analysis")
 
         self._refresh_geometry()
-        self.results.pop("method1_cases", None)
+        results = self._current_results()
+        results.pop("method1_cases", None)
         geometry = self.config["geometry"]
+        smys, smus = self._design_strengths()
 
         utilization_dfs = []
         cases = []
@@ -277,10 +253,11 @@ class APISTD2RDAnalyzer:
             # Prepare input data for this case
             input_data = self.config_manager.get_analysis_input_data(case_index)
 
+            input_data["S"], input_data["U"] = smys, smus
             input_data["k"] = validate.positive("k", self.config["material"].get("k", 0.45))
             input_data["CorrosionAllowance"] = case_data.get(
                 "CorrosionAllowance", geometry.get("CorrosionAllowance", 0))
-            for key in ("OD", "ID", "t", "S", "U", "E", "alphafab"):
+            for key in ("OD", "ID", "t", "E", "alphafab"):
                 input_data[key] = validate.positive(key, input_data[key])
             input_data["Poissionsratio"] = validate.in_range(
                 "Poissionsratio", input_data["Poissionsratio"], 0, 0.5,
@@ -363,7 +340,7 @@ class APISTD2RDAnalyzer:
             # Store in main results
             cases.append(case_results)
 
-        self.results['method1_cases'] = cases
+        results['method1_cases'] = cases
 
         logger.info(f"Method 1 analysis completed for {len(data_cases)} cases")
         return utilization_dfs
@@ -463,7 +440,8 @@ class APISTD2RDAnalyzer:
         """
         Analyze the first case using positive finite dimensions, strength,
         modulus and fabrication factor, 0 < Poisson ratio < 0.5 and finite
-        nonnegative corrosion smaller than the wall.
+        nonnegative corrosion smaller than the wall. Optional finite design
+        temperature in degrees Fahrenheit adjusts yield strength provisionally.
 
         Returns:
             Dictionary containing collapse analysis results
@@ -475,10 +453,12 @@ class APISTD2RDAnalyzer:
             raise ValueError("Configuration must be loaded before running analysis")
 
         self._refresh_geometry()
-        self.results.pop("collapse_analysis", None)
+        results = self._current_results()
+        results.pop("collapse_analysis", None)
         logger.info("Starting collapse pressure analysis")
 
         # Get input data
+        smys, _ = self._design_strengths()
         input_data = self.config_manager.get_analysis_input_data()
         cases = self.config.get("nominalWTAPISTD2RDMethod1", {}).get("data", [{}])
         allowance = cases[0].get("CorrosionAllowance", self.config["geometry"].get("CorrosionAllowance", 0))
@@ -488,52 +468,59 @@ class APISTD2RDAnalyzer:
             input_data['OD'],
             input_data['ID'],
             input_data['t'],
-            input_data['S'],
+            smys,
             input_data['E'],
             input_data['Poissionsratio'],
             input_data['alphafab'], corrosion_allowance=allowance,
         )
 
-        self.results['collapse_analysis'] = collapse_results
+        results['collapse_analysis'] = collapse_results
         logger.info("Collapse analysis completed")
 
         return collapse_results
 
     def get_analysis_summary(self) -> Dict[str, Any]:
         """
-        Get a comprehensive summary of all analysis results.
+        Summarize completed analyses for the current YAML configuration.
+        A supplied finite design temperature is in degrees Fahrenheit.
 
         Returns:
             Dictionary containing analysis summary
         """
+        results = self.results
         summary = {
             'configuration': deepcopy(self.config),
-            'results_available': list(self.results.keys()),
+            'results_available': list(results),
             'analysis_timestamp': pd.Timestamp.now().isoformat()
         }
+        if results and "temperature" in self.config.get("design", {}):
+            summary["temperature_derating"] = (
+                "Provisional strength curve. Material-specific derating is not established. "
+                "Screening result. Verify with a qualified engineer before use."
+            )
 
         # Add summaries for each analysis type
-        if 'variable_wt_burst' in self.results:
-            df = self.results['variable_wt_burst']
+        if 'variable_wt_burst' in results:
+            df = results['variable_wt_burst']
             summary['variable_wt_burst_summary'] = {
                 'num_cases': len(df),
                 'wall_thickness_range': [float(df['t'].min()), float(df['t'].max())],
                 'burst_pressure_range': [float(df['Pb'].min()), float(df['Pb'].max())]
             }
 
-        if 'method1_cases' in self.results:
-            num_cases = len(self.results['method1_cases'])
+        if 'method1_cases' in results:
+            num_cases = len(results['method1_cases'])
             summary['method1_analysis_summary'] = {
                 'num_cases': num_cases,
                 'cases_analyzed': True,
                 'pressure_check_pass': all(
                     case["method1_results"]["pressure_check_pass"]
-                    for case in self.results["method1_cases"]
+                    for case in results["method1_cases"]
                 ),
             }
 
-        if 'collapse_analysis' in self.results:
-            collapse = self.results['collapse_analysis']
+        if 'collapse_analysis' in results:
+            collapse = results['collapse_analysis']
             summary['collapse_analysis_summary'] = {
                 'yield_collapse': collapse['yield_collapse'],
                 'elastic_collapse': collapse['elastic_collapse'],

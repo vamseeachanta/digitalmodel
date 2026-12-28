@@ -1,5 +1,7 @@
 """Synthetic API STD 2RD cases checked by direct pressure and section arithmetic."""
 import csv
+from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -103,6 +105,96 @@ def test_overpressure_replaces_passing_case(pipe, tmp_path):
     assert pipe.get_analysis_summary()["method1_analysis_summary"]["pressure_check_pass"] is False
     with pytest.raises(ValueError, match="pressure"):
         pipe.calculate_load_utilization([{"Tension": 1}])
+
+
+def test_dated_yaml_replaces_passing_curve(pipe, tmp_path):
+    curve = tmp_path / "method1_case_1_interaction_curves.csv"
+    pipe.run_nominal_wt_method1_analysis()
+    pipe.export_results(tmp_path)
+    assert curve.read_text().strip()
+
+    update = tmp_path / "dated.yml"
+    update.write_text(
+        "created_date: 2026-12-27\n"
+        "nominalWTAPISTD2RDMethod1:\n  data:\n    - ExternalPressure: 4000\n",
+        encoding="utf-8",
+    )
+    pipe.load_configuration(tmp_path / "pipe.yml", update)
+    assert pipe.config["created_date"] == date(2026, 12, 27)
+    curve_data, = pipe.run_nominal_wt_method1_analysis()
+    assert curve_data.empty
+    pipe.export_results(tmp_path)
+    summary = yaml.safe_load((tmp_path / "analysis_summary.yaml").read_text())
+    assert summary["results_available"] == ["method1_cases"]
+    assert summary["configuration"]["created_date"] == date(2026, 12, 27)
+    assert summary["method1_analysis_summary"]["pressure_check_pass"] is False
+    assert not curve.read_text().strip()
+
+
+@pytest.mark.parametrize("metadata", [np.nan, object()])
+def test_invalid_metadata_stops_analysis(pipe, metadata):
+    pipe.run_nominal_wt_method1_analysis()
+    pipe.config["metadata"] = metadata
+    with pytest.raises((TypeError, ValueError), match="configuration"):
+        pipe.run_nominal_wt_method1_analysis()
+    assert not pipe.results
+
+
+def test_design_temperature_limits_and_export(pipe, tmp_path):
+    config = Path(__file__).resolve().parents[2] / (
+        "src/digitalmodel/structural/pipe_capacity/custom/API_STD_2RD/"
+        "BurstPressure/dataManager/APISTD2RD.yml"
+    )
+    pipe.load_configuration(config)
+    pipe.config["geometry"]["NominalWT"] = [1.56]
+    pipe.config["nominalWTAPISTD2RDMethod1"] = {"data": [{
+        "InternalPressure": np.int32(5300), "ExternalPressure": 0, "CorrosionAllowance": 0.236,
+    }]}
+    row = pipe.run_variable_wt_burst_analysis()[0].iloc[0]
+    curve, = pipe.run_nominal_wt_method1_analysis()
+    case, = pipe.results["method1_cases"]
+    # Provisional factor at 250 F = 0.9 - 0.002 * (1090 / 9 - 100) = 193 / 225.
+    # Orcina API STD 2RD burst equation, 0.6 * 0.45 * (65300 + 77600)
+    # * (193 / 225) * ln(19.12 / (16 + 2 * 0.236)) psi.
+    assert row.Pd == pytest.approx(4933.664286)
+    assert case["method1_results"]["pressure_limit"] == pytest.approx(row.Pd)
+    assert case["method1_results"]["pressure_check_pass"] is False and curve.empty
+    assert case["burst_pressure"] == pytest.approx(row.Pb)
+    # Py = 2 * 65300 * (193 / 225) * (1.56 - 0.236) / 19.12 psi.
+    assert case["collapse_data"]["yield_collapse"] == pytest.approx(7757.433566)
+    assert pipe.run_collapse_analysis() == case["collapse_data"]
+    pipe.export_results(tmp_path)
+    summary = yaml.safe_load((tmp_path / "analysis_summary.yaml").read_text())
+    assert summary["method1_analysis_summary"]["pressure_check_pass"] is False
+    assert "provisional" in summary["temperature_derating"].lower()
+    assert summary["configuration"]["material"]["SMYS"] == 65300
+
+    pipe.config["design"]["temperature"] = np.int32(68)
+    assert not pipe.results
+    pipe.run_nominal_wt_method1_analysis()
+    limits = pipe.results["method1_cases"][0]["method1_results"]
+    assert limits["pressure_limit"] == pytest.approx(5751.681163)
+    assert limits["pressure_check_pass"] is True
+
+
+@pytest.mark.parametrize("analysis", [
+    "run_nominal_wt_method1_analysis", "run_collapse_analysis", "run_variable_wt_burst_analysis",
+])
+def test_invalid_design_temperature(pipe, analysis):
+    run = getattr(pipe, analysis)
+    pipe.config["design"] = {"temperature": np.int32(250)}
+    run()
+    assert pipe.results
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None, 1j, "bad",
+                np.timedelta64(1, "D"), np.datetime64("2026"), timedelta(days=1),
+                date(2026, 12, 27), datetime(2026, 12, 27)):
+        pipe.config["design"]["temperature"] = bad
+        with pytest.raises((TypeError, ValueError)):
+            run()
+        assert not pipe.results
+    pipe.config["design"] = "250 F"
+    with pytest.raises((TypeError, ValueError), match="design"):
+        run()
 
 
 @pytest.mark.parametrize("rounded", [False, True])
