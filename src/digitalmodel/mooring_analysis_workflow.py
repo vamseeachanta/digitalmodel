@@ -17,6 +17,7 @@ from pathlib import Path
 
 import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import display_round, within_limit
 
 # Proposed enumeration for issue 2426, not standard-required directional coverage.
@@ -273,7 +274,7 @@ def linear_offset(force_xy_kn, stiffness_kn_m) -> tuple[float, float]:
 
 
 def _validated_screen(screen, active_lines):
-    """Snapshot a sourced single-line comparison and its physical input basis."""
+    """Snapshot an active line's finite nonnegative metrics and sourced input basis."""
     if not isinstance(screen, dict):
         raise ValueError("screen must be a record")
     line_id = screen.get("line_id")
@@ -281,10 +282,12 @@ def _validated_screen(screen, active_lines):
         raise ValueError("comparison requires an active screened line")
     basis = {"line_id": line_id}
     for key in ("offset_m", "top_tension_kn"):
-        value = _finite(screen.get(key), f"screen {key}")
-        if value < 0:
-            raise ValueError("screen values cannot be negative")
-        basis[key] = value
+        value = screen.get(key)
+        try:
+            number = validate.non_negative(f"screen {key}", value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        basis[key] = value if isinstance(value, int) else number
     source = screen.get("source")
     if not isinstance(source, str) or not source.strip():
         raise ValueError("screen source is required")
@@ -312,22 +315,48 @@ def _validated_screen(screen, active_lines):
 def assess_case(case, result=None, *, capacities_kn=None, limit=None, screen=None):
     """Review supplied peak metrics; PASS refers only to the supplied ratio limit.
 
-    Capacities are line-specific required inputs. Limit schema: ratio, source.
+    An intact or damaged case names each active line. Ignore outer whitespace
+    only when checking that the removed line is inactive. Supplied tensions
+    are finite and nonnegative, offsets are two finite components, capacities
+    are positive per line and a sourced ratio lies in (0, 1].
     No standard default, dynamic amplification or damaged multiplier is assumed.
     A screen requires line_id, offset_m, top_tension_kn, source, and physical
     inputs or an input_manifest reference. Its tension is matched to line_id.
     Supplied extracted metrics do not establish native-output qualification.
     """
-    if limit is not None:
-        if not isinstance(limit, dict):
-            raise ValueError("limit must be a record with ratio and source")
-        ratio = _finite(limit.get("ratio"), "limit ratio", positive=True)
-        if (
-            ratio > 1
-            or not isinstance(limit.get("source"), str)
-            or not limit["source"].strip()
-        ):
-            raise ValueError("ratio limit requires a source and cannot exceed unity")
+    if (
+        not isinstance(case, dict)
+        or not isinstance(case.get("condition"), str)
+        or case["condition"] not in ("intact", "damaged")
+    ):
+        raise ValueError("case requires an intact or damaged condition")
+    for field in ("case_id", "basis_sha256"):
+        if not isinstance(case.get(field), str) or not case[field].strip():
+            raise ValueError(f"case requires {field}")
+    active = case.get("active_lines")
+    if not isinstance(active, (list, tuple)) or not all(
+        isinstance(name, str) and name.strip() for name in active
+    ):
+        raise ValueError("active lines require nonblank line IDs")
+    try:
+        if capacities_kn is not None:
+            if not isinstance(capacities_kn, Mapping) or set(capacities_kn) != set(active):
+                raise ValueError("capacities must cover exactly the active lines")
+            capacities_kn = {
+                name: validate.positive("capacity", value)
+                for name, value in capacities_kn.items()
+            }
+        if limit is not None:
+            if not isinstance(limit, dict):
+                raise ValueError("limit must be a record with ratio and source")
+            ratio = validate.in_range(
+                "limit ratio", limit.get("ratio"), 0, 1, low_inclusive=False
+            )
+            if not isinstance(limit.get("source"), str) or not limit["source"].strip():
+                raise ValueError("ratio limit requires a source")
+            limit = dict(limit, ratio=ratio)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if result is not None:
         if not isinstance(result, dict):
             raise ValueError("result must be a record")
@@ -343,11 +372,6 @@ def assess_case(case, result=None, *, capacities_kn=None, limit=None, screen=Non
             raise ValueError(f"result requires {', '.join(missing)}")
         if not isinstance(result["tensions_kn"], dict):
             raise ValueError("tensions_kn must be a line-to-tension record")
-        if (
-            not isinstance(result["offset_xy_m"], (list, tuple))
-            or len(result["offset_xy_m"]) != 2
-        ):
-            raise ValueError("offset_xy_m requires two horizontal components")
     out = {
         "case_id": case["case_id"],
         "status": "NOT_EVALUATED",
@@ -361,22 +385,30 @@ def assess_case(case, result=None, *, capacities_kn=None, limit=None, screen=Non
         "criterion": copy.deepcopy(limit),
     }
     if screen is not None:
-        out["screen"] = _validated_screen(screen, case["active_lines"])
+        out["screen"] = _validated_screen(screen, active)
     if result is None:
         return out
-    if result["basis_sha256"] != case["basis_sha256"]:
+    if (
+        not isinstance(result["basis_sha256"], str)
+        or result["basis_sha256"] != case["basis_sha256"]
+    ):
         raise ValueError("case basis digest mismatch")
     for field in ("solver_version", "source"):
         if not isinstance(result.get(field), str) or not result[field].strip():
             raise ValueError(f"{field} is required")
     tensions = result["tensions_kn"]
-    if not tensions or set(tensions) != set(case["active_lines"]):
+    if not tensions or set(tensions) != set(active):
         raise ValueError("tensions must cover exactly the active lines")
-    for value in tensions.values():
-        if _finite(value, "tension") < 0:
-            raise ValueError("tension cannot be negative")
-    xy = result["offset_xy_m"]
-    out["offset_m"] = math.hypot(*[_finite(v, "offset") for v in xy])
+    try:
+        tensions = {
+            name: validate.non_negative("tension", value) for name, value in tensions.items()
+        }
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    xy = validate.finite_values("offset_xy_m", result["offset_xy_m"])
+    if xy.shape != (2,):
+        raise ValueError("offset_xy_m requires two horizontal components")
+    out["offset_m"] = math.hypot(*xy)
     out["max_tension_kn"] = max(tensions.values())
     out["solver_version"] = result["solver_version"]
     out["source"] = result["source"]
@@ -386,16 +418,12 @@ def assess_case(case, result=None, *, capacities_kn=None, limit=None, screen=Non
         if not isinstance(removed, str) or not removed.strip():
             out["reason"] = "damaged line unspecified"
             return out
-        if removed.strip() in tensions:
+        if removed.strip() in {name.strip() for name in active}:
             out["reason"] = "removed line still active"
             return out
     if capacities_kn is not None and limit is not None:
-        if set(capacities_kn) != set(tensions):
-            raise ValueError("capacities must cover exactly the active lines")
         utils = {
-            name: tension
-            / _finite(capacities_kn[name], "capacity", positive=True)
-            / ratio
+            name: tension / capacities_kn[name] / ratio
             for name, tension in tensions.items()
         }
         out.update(
@@ -403,8 +431,8 @@ def assess_case(case, result=None, *, capacities_kn=None, limit=None, screen=Non
             governing_line=max(utils, key=utils.get),
             peak_mbl_ratio=max(utils.values()) * ratio,
             limit_ratio=ratio,
-            capacities_kn=dict(capacities_kn),
-            tensions_kn=dict(tensions),
+            capacities_kn=capacities_kn,
+            tensions_kn=tensions,
             status="PASS" if within_limit(max(utils.values()), 1) else "FAIL",
             reason="supplied peak/MBL ratio compared with supplied limit",
         )

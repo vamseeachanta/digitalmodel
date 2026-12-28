@@ -10,6 +10,7 @@ import json
 import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.mooring_analysis_workflow import (
@@ -619,6 +620,48 @@ def test_damaged_line_must_be_identified_and_inactive(removed):
     result = assess_case(case, metric(case), capacities_kn=dict.fromkeys("ABC", 1000),
                          limit={"ratio": 0.6, "source": "synthetic"})
     assert result["status"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("removed", ["B ", "B", "\tB"])
+def test_removed_line_matches_padded_active_id(removed):
+    case = dict(condition="damaged", case_id="m", basis_sha256="a",
+                active_lines=["A", "B "], removed_line=removed)
+    result = dict(metric(case), tensions_kn={"A": 500, "B ": 300})
+    out = assess_case(case, result, capacities_kn={"A": 1000, "B ": 1000},
+                      limit={"ratio": 0.6, "source": "synthetic"})
+    assert out["status"] == "NOT_EVALUATED"
+    assert out["reason"] == "removed line still active"
+    assert out["utilisation"] is None
+
+
+def test_assessment_real_inputs_and_original_line_ids():
+    case = dict(condition="damaged", case_id="m", basis_sha256="a",
+                active_lines=["A "], removed_line=" B ")
+    result = dict(metric(case), tensions_kn={"A ": np.int32(500)},
+                  offset_xy_m=[np.int32(3), np.int32(4)])
+    limit = {"ratio": np.int32(1), "source": "synthetic"}
+    capacities = {"A ": np.int32(1000)}
+    screen = dict(line_id="A ", offset_m=np.int32(5), top_tension_kn=np.int32(500),
+                  input_manifest="synthetic.json", source="synthetic")
+    out = assess_case(case, result, capacities_kn=capacities, limit=limit, screen=screen)
+    assert out["governing_line"] == "A "
+    assert out["utilisation"] == 0.5
+    assert out["offset_m"] == 5
+    assert out["tension_difference_pct"] == out["offset_difference_pct"] == 0
+    json.dumps(out, allow_nan=False)
+
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "ns"),
+                np.datetime64("2026-01-01"), 1j, "bad"):
+        for field, value in (("tensions_kn", {"A ": bad}), ("offset_xy_m", [0, bad])):
+            with pytest.raises(ValueError):
+                assess_case(case, {**result, field: value}, capacities_kn=capacities, limit=limit)
+        with pytest.raises(ValueError):
+            assess_case(case, result, capacities_kn={"A ": bad}, limit=limit)
+        with pytest.raises(ValueError):
+            assess_case(case, result, capacities_kn=capacities, limit=dict(limit, ratio=bad))
+        for field in ("offset_m", "top_tension_kn"):
+            with pytest.raises(ValueError):
+                assess_case(case, result, screen={**screen, field: bad})
 
 
 def test_offset_rejects_mapping_keys():

@@ -44,6 +44,7 @@ electrical demand = shaft power / eta_drivetrain + hotel load
 fuel LHV power    = electrical demand / eta_fuel_cell
 fuel mass flow    = fuel LHV power / LHV
 voyage fuel       = mass flow x endurance x (1 + margin)
+required fuel mass = voyage fuel + vented boil-off
 net tank volume   = required fuel mass / liquid density
 gross tank volume = net / (1 - ullage fraction)
 ```
@@ -60,13 +61,19 @@ slenderness `L/D` (`V = πD²L/4`, `A = πDL + πD²/2`). Heat leak
 `Q = q·A` from a specified insulation heat flux (W/m², the usual
 characterisation of a vacuum-insulated LH2 tank) or `U·(T_amb − T_tank)`.
 BOG mass rate `= Q / h_vap`; the conventional boil-off rate (%/day) is
-referenced to the full-load liquid mass. `bog_handling: consumed` routes
-BOG to the fuel-cell plant (normal LH2 arrangement; flags if generation
-ever exceeds the average draw); `bog_handling: lost` adds the vented mass
-to the required fuel and converges the tank volume by fixed-point
-iteration.
+referenced to the full-load liquid mass. With `bog_handling: consumed`,
+the fuel cell uses at most the fuel burned on each sea leg. The model
+counts excess gas and all port boil-off as vented. With `bog_handling: lost`,
+it counts all boil-off as vented. Both modes include the vented mass in
+the tank sizing iteration and assume no reliquefaction.
 
 ### Wind assist
+
+Generate a sail thrust matrix for each ship speed. The apparent wind
+changes with speed. The matrix speed must match the conversion from
+knots to m/s within one floating-point step or equal the conversion
+rounded to three decimal places in m/s. Generic tables without a ship
+speed retain their existing lookup behavior.
 
 Per wind-rose bin, the equivalent shaft-power saving of a thrust `T` along
 track is `ΔP = T·V_ship / η_D` (towrope power divided by the
@@ -93,8 +100,8 @@ screening stage. Optional fuel price adds a voyage fuel-cost column.
   the synthetic ~40k DWT bulker-like fixture (4000 nm at 12 kn, 4750 kW
   shaft + 500 kW hotel, 50 % fuel cell × 95 % drivetrain, LHV 120 MJ/kg
   round-number override) gives exactly 330 kg/h, 121 000 kg voyage fuel
-  and 1 856.3 m³ gross tank; the resulting BOR of ~0.25 %/day sits in the
-  published range for vacuum-insulated LH2 tanks of that size.
+  and 1 856.3 m³ gross tank. The resulting BOR of ~0.25 %/day uses the
+  assumed heat flux in the test.
 - ITC 69 tonnage: exact-arithmetic cases exercise every Regulation 4
   proviso (both floors, the unity cap on `(4d/3D)²`, and the <13-passenger
   rule).
@@ -146,3 +153,8 @@ alt_fuel_ship_sizing:
 Outputs (CSV under `output_dir`): `<stem>_fuel_chain_summary.csv`,
 `<stem>_wind_assist_bins.csv`, `<stem>_trade_study.csv` (feeds
 `report_pack`), `<stem>_tonnage.csv`.
+
+## Continual improvement
+
+Check thrust at multiple ship speeds and compare predicted vented mass
+with measured losses on voyages that include low-power legs.

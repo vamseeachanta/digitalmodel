@@ -33,35 +33,37 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from math import fsum, isfinite
-from numbers import Real
+from math import fsum
 
 from digitalmodel.alt_fuel_ship_sizing.constants import KNOT_MPS
+from digitalmodel.common import validate
 
 
 def _finite(name: str, value: float) -> float:
-    """Check before conversion so that numeric strings and booleans cannot pass."""
-    message = f"{name} must be a finite real number"
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(message)
+    """Accept finite real scalars and preserve this API's ValueError contract."""
     try:
-        number = float(value)
-    except OverflowError as exc:
-        raise ValueError(message) from exc
-    if not isfinite(number):
-        raise ValueError(message)
-    return number
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _vector(name: str, values) -> tuple[float, ...]:
+    """Copy a one-dimensional list or tuple of finite reals."""
     if not isinstance(values, (list, tuple)):
         raise ValueError(f"{name} must be a list or tuple")
-    return tuple(_finite(name, v) for v in values)
+    numbers = validate.finite_values(name, values)
+    if numbers.ndim != 1:
+        raise ValueError(f"{name} must be one-dimensional")
+    return tuple(numbers.tolist())
 
 
 @dataclass(frozen=True)
 class ThrustMatrix:
-    """Thrust [kN] vs true wind speed [m/s] x true wind angle [deg 0..180]."""
+    """Finite thrust [kN] on increasing speed [m/s >= 0] and angle [0..180°] axes.
+
+    A sail matrix records its finite nonnegative ship speed in m/s. Generic
+    thrust tables have no speed tag.
+    """
 
     tws_mps: tuple[float, ...]
     twa_deg: tuple[float, ...]
@@ -69,6 +71,11 @@ class ThrustMatrix:
     ship_speed_mps: float | None = None  # set for matrices derived from a sail polar
 
     def __post_init__(self) -> None:
+        if self.ship_speed_mps is not None:
+            speed = _finite("ship_speed_mps", self.ship_speed_mps)
+            if speed < 0:
+                raise ValueError("ship_speed_mps must be non-negative")
+            object.__setattr__(self, "ship_speed_mps", speed)
         # Copy even direct list inputs so later edits cannot invalidate the grid.
         object.__setattr__(self, "tws_mps", _vector("tws_mps", self.tws_mps))
         object.__setattr__(self, "twa_deg", _vector("twa_deg", self.twa_deg))
@@ -199,10 +206,16 @@ def wind_assist_saving(
 ) -> WindAssistResult:
     """Expected saving against positive shaft demand at fixed speed.
 
+    Supply a ThrustMatrix, a nonempty sequence of WindRoseBin records, finite
+    positive speed and power, efficiency in (0, 1] and tolerance in [0, 1e-6].
+    A sail matrix must match the converted speed to floating-point roundoff
+    or give that conversion rounded to three decimal places in m/s.
     Probability tolerance can tighten the default rounding allowance (1e-6).
     Normalise only a tolerated excess above one. Missing mass remains calm.
     Speed conversion follows NIST SP 811 (2008), Appendix B.8, knot.
     """
+    if not isinstance(matrix, ThrustMatrix):
+        raise ValueError("matrix must be a ThrustMatrix")
     ship_speed_kn = _finite("ship_speed_kn", ship_speed_kn)
     required_shaft_power_kw = _finite("required_shaft_power_kw", required_shaft_power_kw)
     propulsive_efficiency = _finite("propulsive_efficiency", propulsive_efficiency)
@@ -226,11 +239,12 @@ def wind_assist_saving(
         )
 
     speed_mps = ship_speed_kn * KNOT_MPS
-    # Allow 0.1% for rounding between knots and m/s.
-    if matrix.ship_speed_mps is not None and not math.isclose(
-        speed_mps, matrix.ship_speed_mps, rel_tol=1e-3
-    ):
-        raise ValueError("sail thrust matrix was generated for a different ship speed")
+    if matrix.ship_speed_mps is not None:
+        # One ulp covers multiplying by 1852 before dividing by 3600.
+        exact = abs(matrix.ship_speed_mps - speed_mps) <= math.ulp(speed_mps)
+        rounded = matrix.ship_speed_mps == round(speed_mps, 3)
+        if matrix.ship_speed_mps == 0 or not (exact or rounded):
+            raise ValueError("sail thrust matrix was generated for a different ship speed")
     bins: list[WindAssistBinResult] = []
     divisor = max(1.0, total_probability)
     for item in wind_rose:

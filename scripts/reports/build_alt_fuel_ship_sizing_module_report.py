@@ -86,6 +86,13 @@ CHANGES = [{
         "vaporization enthalpy was said to round from 1099 kJ/kg where NIST gives 1101.07 "
         "kJ/kg. No constant value changes; the worked cases are unchanged."
     ),
+}, {
+    "revision": "H", "date": "2026-12-28",
+    "change": (
+        "Sail thrust tables now require the ship speed used to calculate apparent wind. "
+        "Sea legs credit boil-off up to fuel burn and count excess gas as vented. "
+        "The worked examples are unchanged."
+    ),
 }]
 NIST_FLUID = ("NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems, "
               "isobaric data at 0.101325 MPa, default reference state, ID {id}; read 2026-12-28")
@@ -127,6 +134,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/naval_architecture/test_alt_fuel_review_7115.py",
     "tests/naval_architecture/test_alt_fuel_fuel_chain_review_7115.py",
     "tests/naval_architecture/test_alt_fuel_trade_study_review_7115.py",
+    "tests/naval_architecture/test_alt_fuel_ship_sizing_sail_forces.py",
     "tests/naval_architecture/test_alt_fuel_wind_assist_review_7115.py",
     "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
     "tests/naval_architecture/test_tonnage.py",
@@ -452,8 +460,8 @@ nav a {{ margin-right: 1em; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Reg 3: GT = K1 V, K1 = 0.2 + 0.02 log10 V. Reg 4: NT = K2 Vc (4d/3D)<sup>2</sup> + K3 (N1 + N2/10), K2 = 0.2 + 0.02 log10 Vc, K3 = 1.25 (GT + 10 000)/10 000; (4d/3D)<sup>2</sup> at most 1; the cargo term at least 0.25 GT; N1 and N2 taken as zero when N1 + N2 &lt; 13; NT at least 0.30 GT. Apparent wind: u = V + TWS cos TWA, v = TWS sin TWA, AWS = (u<sup>2</sup> + v<sup>2</sup>)<sup>1/2</sup>, AWA = atan2(v, u). Lift and drag 0.5 &rho; AWS<sup>2</sup> A C<sub>L</sub>, C<sub>D</sub>; thrust X = L sin AWA - D cos AWA; side force Y = |L cos AWA + D sin AWA|; heeling moment Y z<sub>ce</sub> [S]. Fuel chain: P<sub>elec</sub> = P<sub>shaft</sub>/&eta;<sub>e</sub> + P<sub>hotel</sub>; mdot = (P<sub>elec</sub>/&eta;<sub>fc</sub>) 3.6/LHV [kg/h]; tank D = (4 V/(&pi; L/D))<sup>1/3</sup>, A = &pi; D L + &pi; D<sup>2</sup>/2; Q = q A, BOG = Q/h<sub>vap</sub>; BOR referenced to &rho; V (1 - ullage). Required fuel m = burn (1 + margin) + lost BOG(m), solved by fixed-point iteration; port BOG is always lost, sea BOG is lost only with <code>bog_handling = "lost"</code> [S].</p>
-<p>The wind calculation assumes port and starboard symmetry. <code>fold_twa_deg</code> maps angles to 0 through 180 deg. The lookup clamps angles and high speeds to the grid, scales thrust below the first positive speed by the squared speed ratio when the grid starts above zero, and interpolates bilinearly inside. Each <code>WindAssistBinResult</code> credits the lesser of shaft demand and max(thrust, 0) × ship speed / efficiency. Probability weights apply after this cap. A device that would add drag is assumed stowed without penalty [H, S].</p>
+<p>Reg 3: GT = K1 V, K1 = 0.2 + 0.02 log10 V. Reg 4: NT = K2 Vc (4d/3D)<sup>2</sup> + K3 (N1 + N2/10), K2 = 0.2 + 0.02 log10 Vc, K3 = 1.25 (GT + 10 000)/10 000; (4d/3D)<sup>2</sup> at most 1; the cargo term at least 0.25 GT; N1 and N2 taken as zero when N1 + N2 &lt; 13; NT at least 0.30 GT. Apparent wind: u = V + TWS cos TWA, v = TWS sin TWA, AWS = (u<sup>2</sup> + v<sup>2</sup>)<sup>1/2</sup>, AWA = atan2(v, u). Lift and drag 0.5 &rho; AWS<sup>2</sup> A C<sub>L</sub>, C<sub>D</sub>; thrust X = L sin AWA - D cos AWA; side force Y = |L cos AWA + D sin AWA|; heeling moment Y z<sub>ce</sub> [S]. Fuel chain: P<sub>elec</sub> = P<sub>shaft</sub>/&eta;<sub>e</sub> + P<sub>hotel</sub>; mdot = (P<sub>elec</sub>/&eta;<sub>fc</sub>) 3.6/LHV [kg/h]; tank D = (4 V/(&pi; L/D))<sup>1/3</sup>, A = &pi; D L + &pi; D<sup>2</sup>/2; Q = q A, BOG = Q/h<sub>vap</sub>; BOR referenced to &rho; V (1 - ullage). Required fuel m = burn (1 + margin) + lost BOG(m), solved by fixed-point iteration. Port BOG is always lost. At sea, <code>consumed</code> credits at most the fuel burned on each leg and counts excess gas as vented. The <code>lost</code> mode counts all gas as vented [S].</p>
+<p>A sail thrust matrix applies at its original ship speed. The check accepts the converted speed within one floating-point step or the same conversion rounded to three decimal places in m/s. Regenerate the matrix for other speeds [S, T]. The wind calculation assumes port and starboard symmetry. <code>fold_twa_deg</code> maps angles to 0 through 180 deg. The lookup clamps angles and high speeds to the grid, scales thrust below the first positive speed by the squared speed ratio when the grid starts above zero, and interpolates bilinearly inside. Each <code>WindAssistBinResult</code> credits the lesser of shaft demand and max(thrust, 0) × ship speed / efficiency. Probability weights apply after this cap. A device that would add drag is assumed stowed without penalty [H, S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the package (<code>__all__</code>) from the five modules in scope.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -512,12 +520,14 @@ nav a {{ margin-right: 1em; }}
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[S] Module source, the regulation formulae and the fuel constants with the sources it states; digests below. ITC 1969 Annex I Regs 3 and 4, formulae only; no text is reproduced.</li>
 <li>[G] <a href="https://docs.scipy.org/doc/scipy-1.15.3/reference/generated/scipy.interpolate.RegularGridInterpolator.html">{GRID_SOURCE}</a>. Numerical interpolation check only.</li>
-<li>[N] <a href="https://physics.nist.gov/cuu/pdf/sp811.pdf">{KNOT_SOURCE}</a>. This checks the speed conversion only.</li>
+<li>[N] <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication811e2008.pdf">{KNOT_SOURCE}</a>. This checks the speed conversion only.</li>
 <li>[T] The test files named in section 6.</li>
 <li>[W] <a href="https://webbook.nist.gov/chemistry/">NIST Chemistry WebBook, SRD 69</a>: fluid tables at 0.101325 MPa and gas and liquid thermochemistry pages, read 28 Dec 2026. Values only; per-constant locators are in results.json.</li>
 </ul>
 <p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare the sail model against measured thrust across ship speeds and the boil-off balance against measured tank losses.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -534,7 +544,9 @@ Revision C adds the shaft power at speed of `trade_study`, worked by hand,
 and three more fixed defects (F8 to F10). Revision D adds `wind_assist`, a hand check
 of interpolation and wind-rose savings, and fixes F11 and F12. Revision G
 re-reads the twelve fuel constants from the NIST Chemistry WebBook (all within
-0.1 %) and fixes F13 in their docstrings. The full `workflow` review remains open.
+0.1 %) and fixes F13 in their docstrings. Revision H limits sail matrices to their
+original ship speed and accounts for vented excess gas on each sea leg.
+The full `workflow` review remains open.
 
 To rebuild from the repository root, run
 
@@ -546,6 +558,10 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_alt_fuel_ship_sizing_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare predicted thrust and tank losses with measured voyage data.
 """
 
 
