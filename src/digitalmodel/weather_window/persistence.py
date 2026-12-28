@@ -151,13 +151,13 @@ def weibull_from_binned_histogram(
     probs = [_finite("probabilities", p) for p in probabilities]
     if len(edges) != len(probs) + 1 or not probs:
         raise ValueError("bin_edges_m must have one more entry than probabilities")
-    presence = _finite("presence", presence)
-    if not 0 <= presence <= 1:
-        raise ValueError("presence must be a fraction in [0, 1]")
-    if edges[0] < 0:
-        raise ValueError("bin_edges_m must be nonnegative")
     if any(b <= a for a, b in zip(edges, edges[1:])):
         raise ValueError("bin_edges_m must be contiguous and strictly increasing")
+    if edges[0] < 0.0:
+        raise ValueError("bin_edges_m must be nonnegative")
+    presence = _finite("presence", presence)
+    if not 0.0 <= presence <= 1.0:
+        raise ValueError("presence must be between 0 and 1")
     if any(p < 0.0 for p in probs):
         raise ValueError("probabilities must be >= 0")
     total = sum(probs)

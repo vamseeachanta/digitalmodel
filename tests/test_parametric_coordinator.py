@@ -413,3 +413,62 @@ class TestCoordinatorInvalidInput:
         object.__setattr__(spec, "ofx_params", None)
         with pytest.raises((ValueError, AttributeError, KeyError)):
             coord.run(spec)
+
+
+@pytest.mark.parametrize("field,values", [
+    ("internal_pressures", [10e6, float("nan")]),
+    ("bending_moments", []),
+    ("wall_thicknesses", [0, 0.010]),
+])
+def test_wall_sweep_cannot_silently_lose_cases(field, values):
+    # With every other axis fixed, two pressures require two rows.
+    args = dict(wall_thicknesses=[0.010], outer_diameters=[0.27305], grades=["X65"],
+                internal_pressures=[10e6], external_pressures=[0])
+    with pytest.raises(ValueError):
+        params = WallThicknessParams(**(args | {field: values}))
+        ParametricCoordinator().run(StudySpec(StudyType.WALL_THICKNESS, wt_params=params))
+
+
+def _single_fatigue_case(**overrides):
+    args = dict(histogram=pd.DataFrame({"range": [100.0], "count": [1e7]}),
+                scf_values=[1.0], curves=[("DNV", "D")], thickness_values=[25.0],
+                dff_values=[1.0])
+    params = FatigueParams(**(args | overrides))
+    spec = StudySpec(StudyType.FATIGUE, fatigue_params=params)
+    return ParametricCoordinator().run(spec)
+
+
+def test_fatigue_single_bin_fails_at_unit_factors():
+    # D in air, 100 MPa above the knee. N = 10^12.164 / 100^3.
+    result = _single_fatigue_case()
+    assert result.dataframe.damage.iloc[0] == pytest.approx(1e7 * 100**3 / 10**12.164)
+    assert result.summary["n_fail"] == 1
+
+
+@pytest.mark.parametrize("field,values", [
+    ("dff_values", [0]), ("dff_values", [-1]), ("scf_values", [False]),
+    ("scf_values", [0]), ("thickness_values", [True]), ("scf_values", []),
+])
+def test_invalid_fatigue_sweep_axis(field, values):
+    with pytest.raises((TypeError, ValueError), match=field):
+        _single_fatigue_case(**{field: values})
+
+
+@pytest.mark.parametrize("ranges,counts", [([], []), ([True], [1e7])])
+def test_invalid_fatigue_histogram(ranges, counts):
+    with pytest.raises((ValueError, TypeError), match="histogram"):
+        _single_fatigue_case(histogram=pd.DataFrame({"range": ranges, "count": counts}))
+
+
+@pytest.mark.parametrize("ratio,flag,expected", [
+    (1.2, "False", "FAIL"), (1.2, True, "FAIL"), (0.9, "FAIL", "not evaluated"),
+    (pd.NA, True, "not evaluated"), (0.9, pd.NA, "not evaluated"),
+    ("n/a", True, "not evaluated"), (False, True, "not evaluated"), (-1, True, "not evaluated"),
+    (1.0, True, "PASS"), (0.8, False, "FAIL"),
+])
+def test_wall_report_requires_valid_utilisation_and_verdict(ratio, flag, expected):
+    from digitalmodel.structural.parametric_report import build_wt_html
+
+    data = pd.DataFrame({"max_utilisation": [ratio], "is_safe": [flag]})
+    assert f"<td>{expected}</td>" in build_wt_html(data, "Wall")
+    assert "PASS" not in build_wt_html(data.drop(columns="max_utilisation"), "Wall")
