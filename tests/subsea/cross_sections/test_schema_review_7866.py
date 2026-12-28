@@ -1,7 +1,9 @@
 """Schema defects found by the module-report code review (#7866)."""
 
 import math
+from datetime import datetime, timedelta
 
+import numpy as np
 import pytest
 from pydantic import ValidationError
 
@@ -48,6 +50,28 @@ def test_two_dimensions_in_different_units_are_refused():
 def test_boolean_value_is_refused():
     with pytest.raises(ValidationError, match="boolean"):
         UnitValue(value=True, unit="m")
+
+
+def test_layer_rechecks_supplied_unit_values():
+    thickness = UnitValue(value=1, unit="mm")
+    thickness.value = np.bool_(True)
+    with pytest.raises(ValidationError, match="thickness"):
+        layer(outer_diameter=UnitValue(value=10, unit="mm"), thickness=thickness)
+
+
+def test_layer_values_require_finite_real_scalars():
+    # Preserve the numeric text accepted in the schema (report F5).
+    assert UnitValue(value="1e2", unit="mm").value == 100
+    for invalid in (
+        True, np.bool_(True), np.ma.masked, np.ma.masked_all((2, 1)), math.nan,
+        math.inf, None, timedelta(days=1), datetime(2026, 1, 1), np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"), 1j, np.complex128(1), "", "bad",
+    ):
+        with pytest.raises(ValidationError, match="value"):
+            UnitValue(value=invalid, unit="mm")
+    solid = layer(outer_diameter={"value": np.int32(10), "unit": "mm"},
+                  thickness={"value": np.int32(5), "unit": "mm"})
+    assert solid.derived_inner_diameter.value == 0
 
 
 @pytest.mark.parametrize("unit,scale", [("m", 1), ("mm", 1000), ("inch", 1 / 0.0254)])

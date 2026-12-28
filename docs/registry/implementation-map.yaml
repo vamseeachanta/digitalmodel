@@ -48929,49 +48929,49 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/cross_sections/schema.py
   symbol: RadialLayer.validate_geometry
-  line: 130
+  line: 138
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/cross_sections/schema.py
   symbol: PackedComponent.validate_geometry
-  line: 220
+  line: 233
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/cross_sections/schema.py
   symbol: DesignMetadata.validate_metadata_units
-  line: 251
+  line: 264
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/cross_sections/schema.py
   symbol: ValidationIssue
-  line: 271
+  line: 284
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/cross_sections/schema.py
   symbol: ValidationReport
-  line: 282
+  line: 295
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/cross_sections/schema.py
   symbol: CrossSectionDefinition.validate_definition
-  line: 315
+  line: 328
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/cross_sections/schema.py
   symbol: CrossSectionDefinition._validate_radial_contiguity
-  line: 344
+  line: 357
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -52702,14 +52702,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/offshore_container/dnv_2_7_1.py
   symbol: Utilization
-  line: 134
+  line: 138
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/offshore_container/dnv_2_7_1.py
   symbol: utilization
-  line: 145
+  line: 149
   families:
   - *a794c4a707f
   disposition: needs_review

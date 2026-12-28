@@ -1,7 +1,9 @@
 """Invariant + citation tests for the DNV 2.7-1 offshore-container model."""
 
 import math
+from datetime import datetime, timedelta
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.offshore_container.dnv_2_7_1 import (
@@ -70,6 +72,19 @@ def test_floor_is_angle_independent():
     a = utilization(6.0, 2.5, half_diag / math.tan(math.radians(50)), 25_000, sec)
     b = utilization(6.0, 2.5, half_diag / math.tan(math.radians(30)), 25_000, sec)
     assert a.floor == pytest.approx(b.floor)
+
+
+@pytest.mark.parametrize("field", DesignFactors.__dataclass_fields__)
+def test_factors_require_finite_real_scalars(field):
+    for invalid in (
+        True, np.bool_(True), np.ma.masked, np.ma.masked_all((2, 1)), math.nan,
+        math.inf, None, timedelta(days=1), datetime(2026, 1, 1), np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"), 1j, np.complex128(1), "", "bad",
+    ):
+        with pytest.raises((TypeError, ValueError), match=field):
+            DesignFactors(**{field: invalid})
+    factors = DesignFactors(**{field: np.int32(1)})
+    assert type(getattr(factors, field)) is float
 
 
 @pytest.mark.parametrize("load_factor,tare", [(2.5, 25), (0.5, 0.75)])
