@@ -614,6 +614,14 @@ functions:
     expected: 3084.955592153876
     source: 'website parity, mudmat_vhm_capacity "uniform clay, central load" (tests/parity/mcp-parity/mudmat_vhm_capacity.json second case, digitalmodel 01770013); by hand, 5 m x 5 m mudmat at 0 m on uniform clay with su 20 kPa, V 1000 kN: q = su Nc sc = 20 x (pi + 2) x (1 + 0.2 x 5 / 5) = 123.398 kPa, x 25 m2 = 3084.956 kN; the call also checks the sliding capacity su A = 500 kN (synthetic case, no site data; digitalmodel#7319)'
 
+  - path: digitalmodel.well.wellpath.workflow.minimum_curvature_survey
+    tool: well_path
+    tool_file: mcp-server/tools/well-path.js
+    parameters: [stations, tie_in, vertical_section_azimuth_deg, dls_course_length]
+    output: total_tvd
+    expected: 1827.1777612981637
+    source: 'website parity, well_path "build, turn and hold well (the tool example, made up)" (tests/parity/mcp-parity/well_path.json first case, digitalmodel 07f575f8); vertical to 500 m, build to 30 deg at azimuth 90 deg by 800 m, turn to azimuth 120 deg at 30 deg by 1100 m, hold to 2000 m, vertical section on 100 deg; by hand with the minimum-curvature equations of USGS WRI 83-4275 (Eqs. 1 to 5): build R = 300 / (pi / 6) = 572.958 m, TVD 800 m = 500 + R sin 30 = 786.479 m and east R (1 - cos 30) = 76.762 m, dogleg 3.000 deg/30 m; turn dogleg acos(cos^2 30 + sin^2 30 cos 30) = 14.871 deg (1.487 deg/30 m), RF = (2 / D) tan(D / 2) = 1.005652, dTVD = 150 x 2 cos 30 x RF = 261.276 m; hold dTVD = 900 cos 30 = 779.423 m; total TVD = 1827.178 m; the call also checks the largest dogleg severity, 3 deg/30 m at 800 m (synthetic case, no field data; aceengineer-website#767)'
+
   - path: digitalmodel.subsea.pipeline.mattress_restraint.mattress_restraint_spacing
     tool: mattress_restraint_spacing
     tool_file: mcp-server/tools/mattress-restraint-spacing.js
@@ -621,3 +629,11 @@ functions:
     output: max_spacing_m
     expected: 15.625
     source: 'website parity, mattress_restraint_spacing "follow-up of #684: line lift 2500 N/m above its weight, 40 m spacing (lift-off)" (tests/parity/mcp-parity/mattress_restraint_spacing.json fourth case, digitalmodel 3e7b18e3); by hand, line 400 N/m horizontal, 2500 N/m lift, 500 N/m submerged, friction 0.5; mattress 50 kN, friction 0.5; SF 1.5: line friction 0, q = 400 N/m, R = 0.5 x 50 = 25 kN, net uplift p = 2500 - 500 = 2000 N/m, s_max = 25000 / (1.5 x 400 + 0.5 x 2000) = 15.625 m; at 40 m the utilisation is 2.56 and the normal force 50 - 2 x 40 = -30 kN, lift-off at 25 m; the call also checks both check cases of aceengineer-website#684 (250 N/m left on the line; 25 kN and 66.667 m, 15 kN and 40.000 m) (synthetic case, no site data)'
+
+  - path: digitalmodel.well.drilling.torque_drag.soft_string_torque_drag
+    tool: soft_string_torque_drag
+    tool_file: mcp-server/tools/soft-string-torque-drag.js
+    parameters: [survey, sections, mud_density_kg_m3, friction_cased, friction_open, casing_shoe_md_m, bit_weight_kn, bit_torque_knm, max_element_length_m, steel_density_kg_m3]
+    output: hook_load_rotate_off_bottom_kn
+    expected: 535.9854006675715
+    source: 'website parity, soft_string_torque_drag "build-and-hold well, two sections, weight and torque on bit (the tool example, made up)" (tests/parity/mcp-parity/soft_string_torque_drag.json first case, digitalmodel d433f5e4); vertical to 500 m, 45 deg at azimuth 90 deg by 950 m, held to 2500 m; 200 m of 730 N/m pipe at the bit below 2300 m of 284.7 N/m, mud 1200 kg/m3, steel 7850 kg/m3, friction 0.2 cased to 1200 m and 0.3 open hole; by hand, rotating off bottom has no axial friction, so the hook load is the buoyed weight times the TVD projection: BF = 1 - 1200 / 7850 = 0.847134, R = 450 / (pi / 4) = 572.958 m, TVD 950 m = 500 + R sin 45 = 905.142 m, TVD 2300 m = 905.142 + 1350 cos 45 = 1859.736 m, TVD 2500 m = 2001.158 m, hook load = 0.847134 x (284.7 x 1859.736 + 730 x 141.421) / 1000 = 535.985 kN; the call also checks rotating on bottom = 535.985 - 100 = 435.985 kN and pins the engine''s pull-out 695.198 kN, run-in 412.400 kN and surface torques 11.790 and 15.468 kN m from the same parity case (synthetic case, no field data; digitalmodel#9329)'
