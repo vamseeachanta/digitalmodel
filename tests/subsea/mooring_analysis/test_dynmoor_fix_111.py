@@ -167,9 +167,9 @@ def test_anchor_lift_off():
     table = dm.build_line_table(line())
     uplift = 5 * (100 * math.sqrt(1 + 2500**2 / 240000) - 500)
     span = 2500 * math.asinh(math.sqrt(240000) / 2500)
-    assert dm.anchor_pull(table, 12500) == pytest.approx((uplift, 0), rel=0.002)
+    assert dm.anchor_pull(table, 12500) == pytest.approx((uplift, 0), abs=1e-8)
     grounded, pull = dm.qinter_table(table, span)
-    assert grounded == 0 and uplift <= pull * 1000 <= 1.01 * uplift  # 100.71 vs 100.08 lb
+    assert grounded == 0 and pull * 1000 == pytest.approx(uplift, abs=1e-8)
     assert dm.anchor_pull(table, 11999)[0] == 0
 
 
@@ -182,6 +182,67 @@ def suspended_uplift(length, horizontal, depth=100, weight=10):
     return span, horizontal * math.sinh(middle - span / (2 * c))
 
 
+@pytest.mark.parametrize("by_span", [False, True], ids=["load", "span"])
+@pytest.mark.parametrize("elastic", [False, True], ids=["rigid", "spring"])
+def test_lift_off_on_table_row(by_span, elastic):
+    # Row 6: 120050 * (5/49)**2 = 1250 lb, also 20 * (150**2 - 100**2) / 200.
+    kind = line((150,), (20,), strength=120.05, modulus=1000 if elastic else 0)
+    if elastic:
+        kind = replace(kind, spring=dm.NonlinearSpring(10, 150, 1, 10, 2, 20))
+    table = dm.build_line_table(kind)
+    span, uplift = suspended_uplift(150, 1500, weight=20)
+    if elastic:
+        # EA = 1,000,000 lb and 1% of spring strength gives 0.1% strain.
+        span += 150 * 1500 / 1_000_000 + 10 * 0.001
+    if by_span:
+        grounded, pull = dm.qinter_table(table, span)
+        actual = pull * 1000
+    else:
+        actual, grounded = dm.anchor_pull(table, np.int32(1500))
+    assert actual == pytest.approx(uplift, abs=1e-8)
+    assert grounded == 0
+    assert dm.anchor_pull(table, 1250) == (0, 0)
+    assert dm.qinter_table(table, table.lift_off[1]) == (0, 0)
+
+
+@pytest.mark.parametrize("value", [True, np.bool_(False), np.ma.masked, None, math.nan, 1j,
+                                   datetime(2026, 1, 1), timedelta(1), np.datetime64("2026"),
+                                   np.timedelta64(1), "bad"])
+def test_catinb_rejects_invalid_model_inputs(value):
+    kind = line()
+    for field in ("length_ft", "weight_air_lb_ft", "area_in2", "modulus_ksi", "breaking_strength_kips"):
+        with pytest.raises((TypeError, ValueError)):
+            dm.build_line_table(replace(kind, segment1=replace(kind.segment1, **{field: value})))
+    for field in ("water_depth_ft", "bottom_slope_deg", "bottom_friction_percent"):
+        with pytest.raises((TypeError, ValueError)):
+            dm.build_line_table(replace(kind, **{field: value}))
+    spring = dm.NonlinearSpring(10, 100, 1, 10, 2, 30)
+    for field in ("length_ft", "breaking_strength_kips", "ep1", "p1", "ep2", "p2"):
+        with pytest.raises((TypeError, ValueError)):
+            dm.build_line_table(replace(kind, spring=replace(spring, **{field: value})))
+
+
+@pytest.mark.parametrize("column", ["h", "t", "u", "ha", "z", "p"])
+def test_anchor_lookups_refuse_missing_columns(column):
+    table = replace(dm.build_line_table(line()), **{column: []})
+    for lookup in (dm.anchor_pull, dm.qinter_table):
+        with pytest.raises(ValueError, match=column):
+            lookup(table, 0)
+
+
+@pytest.mark.parametrize("value", [True, np.bool_(False), np.ma.masked, None, math.nan, 1j,
+                                   datetime(2026, 1, 1), timedelta(1), np.datetime64("2026"),
+                                   np.timedelta64(1), "bad"])
+def test_anchor_lookups_check_contact_and_transition(value):
+    table = dm.build_line_table(line())
+    for bad in (replace(table, z=[value, *table.z[1:]]),
+                replace(table, u=[value, *table.u[1:]]),
+                replace(table, lift_off=(*table.lift_off[:2], value))):
+        for lookup in (dm.anchor_pull, dm.qinter_table):
+            with pytest.raises((TypeError, ValueError)):
+                lookup(bad, 0)
+
+
 def test_short_line_uplift_by_span():
     # 200 ft line, 100 ft deep: lift-off at H = 10 * (200**2 - 100**2) / 200 = 1,500 lb.
     table = dm.build_line_table(line((200,)))
@@ -190,7 +251,7 @@ def test_short_line_uplift_by_span():
     assert (span, uplift) == pytest.approx(suspended_uplift(200, 2240))
     assert span == pytest.approx(169.1569236) and uplift == pytest.approx(386.5545, abs=1e-4)
     grounded, pull = dm.qinter_table(table, span)
-    assert grounded == 0 and uplift <= pull * 1000 <= 1.015 * uplift  # 391.13 lb
+    assert grounded == 0 and pull * 1000 == pytest.approx(uplift, abs=1e-8)
 
 
 @pytest.mark.parametrize("length", [120, 150, 200, 300, 500, 1000])

@@ -185,12 +185,16 @@ def _axes():
                 table="3-8", **DENSITIES)
 
 
-def test_hurricane_table():
+@pytest.mark.parametrize("region", ["gom_west", "gom_west_central"])
+def test_hurricane_table(region):
     args = _axes()
+    args["hydrodynamic_sets"] = hydrodynamic_input_sets(
+        [region], return_periods_years=[100], water_depths_m=[np.int32(1500)])
     args["peak_load_sets"] = [dict(LOADS[0], peak_horizontal_n_per_m=290)]
-    with pytest.raises(ValueError, match="3-8"):
+    with pytest.raises(ValueError, match="3-8.*assumed"):
         expand_cases(**dict(args, table="3-6"))
     result = evaluate_case(expand_cases(**args)[0])
+    assert "Table 3-8 (assumed" in result["method"]
     assert result["required_weight_n_per_m"] == pytest.approx(1.64 * (290 / .6 + 200))
     assert not result["is_stable"]
 

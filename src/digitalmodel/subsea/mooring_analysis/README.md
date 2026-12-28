@@ -11,6 +11,15 @@ derives the grounded catenary by hand, checks the solver, stiffness and scalar
 line-strength screen against a synthetic worked example, and lists open findings.
 DNV-OS-E301 conformance is not implemented and remains `NOT_EVALUATED` there.
 
+## DYNMOOR anchor reactions
+
+For a uniform CATINB line, lift-off and a coincident load row count as
+one point. Below lift-off, the table interpolates bed contact and pull.
+Above lift-off, `anchor_pull` evaluates the suspended catenary at the
+specified horizontal load. `qinter_table` first solves for that load from
+the span, including axial and spring stretch. Stored rows retain their
+indices. Both lookups require finite nonnegative inputs within the table.
+
 ## DYNMOOR segmented lines
 
 In `build_line_table`, CATNRY limits buoy rise to the available lower line

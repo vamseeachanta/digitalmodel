@@ -461,6 +461,9 @@ def expand_cases(
     axis: each case takes the set's water depth and carries the set under
     ``environment.hydrodynamic_set``; it excludes ``water_depth_m``.
 
+    Gulf hurricane sets use Table 3-8 as an assumed screening basis pending
+    publisher confirmation of the October 2010 edition, page 17.
+
     Accepted input domain (numbers checked by ``digitalmodel.common.validate``):
     ``od_m``, ``wt_m``, steel and water densities, ``water_depth_m``, each
     hydrodynamic set's water depth and the friction coefficients are finite
@@ -533,10 +536,6 @@ def expand_cases(
                 reason = gap.get("reason") if isinstance(gap, dict) else None
                 if not isinstance(reason, str) or not reason.strip():
                     raise ValueError(f"hydrodynamic set {key} needs a non-blank reason")
-        # The two 2INT-MET regions in data/regional_metocean hold hurricane extremes.
-        if table != "3-8" and any(h.get("region") in ("gom_west", "gom_west_central")
-                                  for h in hydrodynamic_sets):
-            raise ValueError("Gulf hurricane sets require F109 Table 3-8")
     factors = {soil: safety_factor_from_catalogue(table, soil, safety_class, catalogue)
                for soil in soils}
     roughness: str | dict[str, Any] = f"{NOT_ESTABLISHED}: Table 3-1"
@@ -568,7 +567,12 @@ def expand_cases(
             "water_density_kgm3": float(water_density_kgm3),
             "seabed_roughness": roughness,
         }
+        method = f"{STANDARD} Sec. 3.6.2 Eqs. (3.38)-(3.39), Sec. 3.6.3 Table {table}"
         if hset is not None:
+            if hset.get("region") in ("gom_west", "gom_west_central"):
+                if table != "3-8":
+                    raise ValueError("Gulf hurricane sets require F109 Table 3-8 (assumed basis)")
+                method += " (assumed for Gulf hurricanes pending publisher confirmation)"
             case_id = f"{case_id}-{hset['set_id']}"
             environment["hydrodynamic_set"] = hset
         cases.append({
@@ -590,7 +594,7 @@ def expand_cases(
                           "load_basis": _LOAD_GAP},
             "criteria": {"safety_class": safety_class, "table": table,
                          "gamma_SC": {"value": gamma["value"], "source": gamma["source"]}},
-            "method": f"{STANDARD} Sec. 3.6.2 Eqs. (3.38)-(3.39), Sec. 3.6.3 Table {table}",
+            "method": method,
         })
     # Distinct inputs can still print alike: coatings equal to 6 significant
     # figures share a {coat:g} label, and a hyphen in a name can rebuild
