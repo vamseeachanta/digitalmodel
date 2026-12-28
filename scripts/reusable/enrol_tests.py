@@ -244,7 +244,7 @@ def group_key(group):
 
 
 def render_groups(text, ledger, changes):
-    """Replace only changed path arrays, dropping exhausted groups."""
+    """Edit TOML text using its parsed ledger and approved path lists by group."""
     parts = re.split(r"(?m)(?=^\[\[)", text)
     groups = iter(ledger.get("unselected", []))
     keep = []
@@ -254,9 +254,12 @@ def render_groups(text, ledger, changes):
         group = next(groups)
         paths = changes[group_key(group)]
         if not paths:
-            # Comment lines directly above the next table belong to that table.
-            tail = re.search(r"(?m)(?:^[ \t]*#.*(?:\n|\Z))+\Z", part)
-            parts[i] = tail.group(0) if tail else ""
+            # Drop through the last field, keeping trailing notes and blank lines.
+            lines = part.splitlines(keepends=True)
+            for j in reversed(range(len(lines))):
+                if lines[j].strip() and not lines[j].lstrip().startswith("#"):
+                    parts[i] = "".join(lines[j + 1 :])
+                    break
             continue
         keep.append(group)
         if paths != group["paths"]:

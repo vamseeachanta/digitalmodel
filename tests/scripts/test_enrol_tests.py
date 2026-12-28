@@ -324,16 +324,19 @@ def test_divergence_exception_still_allows_directory(repo, capsys):
     assert yaml.safe_load(result)["gates"]["tests-two"]["test_roots"][-1] == "tests/more/"
 
 
-def test_retiring_group_keeps_next_table_comment(repo, capsys):
-    """Review round 3, point 2: comments before a later table survive."""
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+@pytest.mark.parametrize(
+    "gap",
+    ["", "\n", "\n \t\n  # Separate approval\n\n"],
+    ids=["adjacent", "blank", "spaced-comments"],
+)
+def test_retiring_group_keeps_next_table_comment(repo, capsys, newline, gap):
+    """Retiring a group preserves the review notes and spacing of the next table."""
     ledger = repo[1]
-    note = "# This divergence was reviewed separately\n"
-    ledger.write_text(
-        ledger.read_text(encoding="utf-8").replace(
-            "[[divergence]]", note + "[[divergence]]"
-        ),
-        encoding="utf-8",
-    )
+    notes = "# This divergence was reviewed separately\n" + gap
+    before, header, rest = ledger.read_text(encoding="utf-8").partition("[[divergence]]")
+    suffix = notes + header + rest
+    ledger.write_text(before + suffix, encoding="utf-8", newline=newline)
     subprocess.run(["git", "add", str(ledger)], check=True)
     result = apply_twice(
         "orphans",
@@ -341,6 +344,6 @@ def test_retiring_group_keeps_next_table_comment(repo, capsys):
         {"unselected": [{"issue": 1, "reason": "first", "paths": ["tests/test_new.py"]}]},
         capsys,
     )
-    assert note + "[[divergence]]" in result
+    assert result.endswith(suffix.replace("\n", newline))
     assert "# keep the review" in result
     assert 'reason = "second"' not in result
