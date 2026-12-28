@@ -118,7 +118,7 @@ def test_workflow_paths(tmp_path, monkeypatch):
         assert cmd[2].startswith("digitalmodel.marine_ops.marine_analysis.profiling.")
     for cmd in calls[2:]:
         path = Path(cmd[cmd.index("--input") + 1])
-        assert json.loads(path.read_text())["metrics"][0]["execution_time_ms"] == 20
+        assert json.loads(path.read_text(encoding="utf-8"))["metrics"][0]["execution_time_ms"] == 20
 
 
 def test_missing_run_metrics(tmp_path, monkeypatch):
