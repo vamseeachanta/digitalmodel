@@ -23,6 +23,8 @@ The cited POU clause assumes no spreader bars and a sling angle at least 30 degr
 
 `consequence_factor` is required. DNVGL-ST-N001 (June 2016) Table 16-5 gives 1.30 for lift points and their attachments. Without it the example lug would show 1.16 in place of 1.51.
 
+Run the supplied S355 case with `uv run python -m digitalmodel examples/workflows/lifting-lug-design/input.yml`.
+
 ## Other codes
 
 `design.standard` selects the check. The result names the code run, lists every load factor with its source, and lists what was not checked.
@@ -35,13 +37,19 @@ The cited POU clause assumes no spreader bars and a sling angle at least 30 degr
 
 Cheek plates need `cheek_plate_radius_mm` in the two DNV checks. The AISC check counts each cheek plate over that radius in the net-section and tear-out areas; without it, it counts them at `outer_radius_mm` and adds a warning. Neither DNV check covers out-of-plane load, cheek-plate welds or combined stress below the hole, which both codes require.
 
-**Both AISC cases fail in net tension** for one padeye carrying 50 t offshore.
-The 40 mm plate has a 100 mm radius, a 60 mm hole, a 58 mm pin and a yield
-strength of 345 MPa. With a static load of 490.5 kN, a dynamic factor of
-1 + √2/4 and a skew factor of 1.0, the two consequence factors give the loads below.
-The D3 effective ligament is min(70, 160, 48) = 48 mm on each side. The effective
-area is 3,840 mm² and the allowable stress is 155.25 MPa. The net stresses are
-172.895 and 224.764 MPa, respectively.
+### 50 t offshore comparison
+
+**Both AISC cases fail in net tension.** One padeye carries the full 50 t.
+The 40.000 mm plate has a 100 mm radius, a 60 mm hole, a 58 mm pin and a yield
+strength of 345 MPa. The static load is 50 × 9.81 = 490.5 kN. Applying the
+dynamic, skew and consequence factors gives the AISC design load in kN
+`P = 490.5 × (1 + √2/4) × 1.0 × consequence_factor`.
+
+[AISC ASD (1989) D3.2](https://www.aisc.org/globalassets/aisc/manual/15th-ed-ref-list/specification-for-structural-steel-buildings-allowable-stress-design-and-plastic-design.pdf#page=31)
+limits each ligament to min(100 − 30, 4 × 40, 0.8 × 60) = 48 mm. The effective
+area is 2 × 48 × 40 = 3,840 mm². Using the unrounded loads, `1,000 P / 3,840`
+gives 172.895 MPa at 1.0 and 224.764 MPa at 1.30. Both exceed the D3.1
+allowable stress of 0.45 × 345 = 155.25 MPa.
 
 | Check | Design load (kN) | Governing utilisation |
 |---|---|---|
@@ -50,7 +58,7 @@ area is 3,840 mm² and the allowable stress is 155.25 MPa. The net stresses are
 | DNVGL-ST-N001, single lift | 1,122 | 1.14 (tear-out) |
 | DNV 2.7-3, class R45 | 1,373 | 2.83 (bearing) |
 
-Run with `uv run python -m digitalmodel examples/workflows/lifting-lug-design/input.yml`.
+Reproduce the four 50 t checks with `python -m pytest tests/lifting_lug/test_code_checks.py::test_reference_case`.
 
 References: AISC ASD (1989) D3 for net tension (0.45·Fy); DNVGL-ST-N001 (June 2016) 16.2, 16.8 and Appendix P.2; DNV 2.7-3 (May 2011) 3.4.3, 3.5 and Appendix A.
 
@@ -60,3 +68,7 @@ Without either, `load_share_assumed` is true and `pass` is false. The explicit
 `allow_equal_load_share: true` input accepts the equal-share assumption and is
 preserved on serialization; it cannot bypass the SKL minimum. This follows the
 §3.5.5 distinction between extreme-CoG PL and tolerance-only SKL.
+
+## Continual improvement
+
+Generate the comparison table from the reference cases so changes to any of the three standards carry through to the worked example.
