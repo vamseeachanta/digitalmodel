@@ -323,3 +323,13 @@ def test_reconcile_hand_cases_and_refusals():
 def test_committed_reconcile_results_match_hand_case():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     assert_reconcile_oracle(data["reconcile"])
+
+
+def test_backward_difference_fails_measured_status_oracle():
+    # A first-order backward difference at 4 s gives (1.4 - 0.6) / 1 = 0.8 m/s, not 0.9.
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    ms = data["reconcile"]["measured_status"]
+    ms["heave_velocity"]["current_value"] = 0.8
+    ms["heave_velocity"]["values"][-1] = 0.8
+    with pytest.raises(AssertionError):
+        assert_measured_status_oracle(ms)
