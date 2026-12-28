@@ -7,6 +7,8 @@ import sys
 
 import pytest
 
+from scripts.reusable import numbers_diff
+
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts/reusable/numbers_diff.py"
 FUNCTION = "digitalmodel.sample:calculate"
 
@@ -207,6 +209,45 @@ def old_values(stdout):
 WINDOW = dict(required_duration_hours=2, record_hours=100)
 
 
+def test_petroleum_barrels_in_stored_energy():
+    record = {
+        "id": "oil",
+        "function": "digitalmodel.code_checks.stored_energy:stored_energy",
+        "units": {"volume_m3": "m3"},
+        "inputs": {
+            "volume_m3": {"value": 100, "unit": "bbl"},
+            "pressure_gauge": 10_000_000,
+            "fluid_type": "liquid",
+            "threshold_j": 300_000,
+        },
+        "outputs": {"volume": "inputs.volume_m3", "energy": "energy_j"},
+    }
+    result = numbers_diff.evaluate(numbers_diff.normalize(record))
+    # NIST SP 811 B.9 and Handbook 44 Appendix C: 100 * 42 * 231 * 0.0254**3.
+    assert result["volume"] == 15.8987294928
+    # p**2 * V / (2 * K), using the liquid model's default K of 2.2 GPa.
+    assert result["energy"] == pytest.approx(361_334.7612, abs=1e-9)
+    assert result["energy"] > record["inputs"]["threshold_j"]
+
+
+@pytest.mark.parametrize(("unit", "target"), [("pcf", "pound/ft3"), ("ppg", "pound/gallon")])
+def test_engineering_density_units(unit, target):
+    assert numbers_diff.factor(unit, target) == 1
+
+
+@pytest.mark.parametrize("unit", ["unknown", "unknown/unknown"])
+def test_matching_unknown_window_units_refused(repo, unit):
+    record = unit_case(
+        "workability",
+        dict(windows=[{"value": 90, "unit": unit}], **WINDOW),
+        units={"windows": unit},
+        outputs={"usable": "0", "pct": "1"},
+    )
+    result = run(repo, [record], base="HEAD")
+    assert result.returncode == 2 and not result.stdout
+    assert "unknown" in result.stderr and "registered" in result.stderr
+
+
 @pytest.mark.parametrize(
     "record, expected",
     [
@@ -244,6 +285,8 @@ def test_explicit_units_converted(repo, record, expected):
         ({"height": {"value": 1, "unit": "Hz"}}, {"height": "rad/s"}, "cannot be converted"),
         ({"height": {"value": 20, "unit": "degC"}}, {"height": "K"}, "offset"),
         ({"height": {"value": 1, "unit": "m,s"}}, {"height": "m"}, "invalid unit"),
+        ({"height": {"value": 1, "unit": "m.."}}, {"height": "m"}, "invalid unit"),
+        ({"height": {"value": 1, "unit": "m//s"}}, {"height": "m/s"}, "invalid unit"),
         ({"height": {"value": 1, "unit": "bananas"}}, {"height": "m"}, "registered"),
         ({"height": {"value": 1, "unit": "ft"}}, {"height": "s"}, "cannot be converted"),
         ({"height": {"value": True, "unit": "m"}}, {"height": "m"}, "real scalar"),

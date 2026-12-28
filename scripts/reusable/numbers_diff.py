@@ -14,11 +14,14 @@ The pipeline benchmark's {value, unit}, {new, fields}, enum and method with
 method_inputs are supported. A {value, unit} input is passed in the unit the
 function takes: the record's units mapping (input name; new_input.field for a
 class field; method.name for a method input), else the bracketed unit on the
-parameter's docstring line (p_d: Design pressure [MPa]). A different unit is
-converted exactly with Pint (90 min to 1.5 h, 120 bar to 12 MPa, 1000 ft to
-304.8 m). The run is refused when no unit is declared, the record and the
-docstring disagree, or the units are not convertible, offset (degC) or
-angular against cyclic (Hz and rad/s). Use kwargs instead of inputs for raw mappings, and args for positional values.
+parameter's docstring line (p_d: Design pressure [MPa]). Both units must be
+registered even when their names match. Replay uses rational Pint factors
+with digitalmodel's engineering definitions, including 42 US gallons per bbl.
+Write products as N m, N*m or N·m and powers as m3 or m**3. ASCII periods
+and double slashes are refused.
+The run is refused for missing or conflicting units, incompatible units,
+offset units (degC) or angular against cyclic units (Hz and rad/s).
+Use kwargs for raw mappings and args for positional values.
 Use output for a dotted field/index or outputs for a label-to-path mapping
 (empty path for a scalar). Give safe_direction as higher or lower for a
 single result, or a mapping by output label. Omit it for unknown direction.
@@ -209,11 +212,12 @@ def normalize(record):
 
 
 def unit_text(unit):
-    """Printable unit text with no comma, comment or quote (Pint reads m,s as ms)."""
+    """Accept 1–100 characters of unit text without punctuation Pint can discard."""
     return (
         isinstance(unit, str)
         and 0 < len(unit) <= 100
-        and re.fullmatch(r"[A-Za-z0-9_ */^().\u00b7%-]+", unit) is not None
+        and re.fullmatch(r"[A-Za-z0-9_ */^()\u00b7%-]+", unit) is not None
+        and "//" not in unit
         and unit.strip() == unit
     )
 
@@ -290,32 +294,43 @@ _UNITS = None
 
 
 def registry():
+    """Return the same engineering definitions for both archived revisions."""
     global _UNITS
     if _UNITS is None:
         import pint
 
+        # Mirror digitalmodel.units in the rational registry. Pint's default
+        # bbl is a different barrel, and the shared float registry rounds factors.
         _UNITS = pint.UnitRegistry(non_int_type=Fraction)
+        _UNITS.define("pcf = pound / foot**3")
+        _UNITS.define("ppg = pound / gallon")
+        _UNITS.define("bbl = 42 * gallon")
     return _UNITS
 
 
 def parse_unit(unit):
+    """Parse one registered unit expression satisfying unit_text."""
+    if not unit_text(unit):
+        raise ValueError(f"invalid unit {unit!r}")
     text = {"-": "dimensionless", "%": "percent"}.get(unit, unit)
     # Benchmarks write kg/m3 and m/s2 for kg/m**3 and m/s**2.
     text = re.sub(r"(?<=[A-Za-z])([0-9]+)", r"**\1", text)
     if re.search(r"(?i)sq|square|cubic|squared|cubed", text):
         raise ValueError(f"unit {unit!r} needs ** for a power")
     try:
-        return registry().Unit(text)
+        ureg = registry()
+        # Pint simplifies unknown/unknown to dimensionless before looking up names.
+        for name in re.findall(r"[A-Za-z_][A-Za-z_0-9]*", text):
+            ureg.get_name(name)
+        return ureg.Unit(text)
     except Exception as exc:
         raise ValueError(f"unit {unit!r} is not a registered Pint unit") from exc
 
 
 def factor(given, expected):
-    """Exact multiplier from given to expected, or ValueError if unsafe."""
-    if given == expected:
-        return Fraction(1)
-    ureg = registry()
+    """Return the factor between two compatible, multiplicative unit strings."""
     a, b = parse_unit(given), parse_unit(expected)
+    ureg = registry()
     # Pint treats radians as dimensionless: Hz to rad/s would lose 2*pi.
     if ureg.get_root_units(a)[1] != ureg.get_root_units(b)[1]:
         raise ValueError(f"{given!r} cannot be converted to {expected!r}")
