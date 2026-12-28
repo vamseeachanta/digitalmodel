@@ -299,3 +299,19 @@ class TestTransientDeploymentModel:
 
         assert max(high_lift.aero_lift_lbs) > max(low_lift.aero_lift_lbs)
         assert "vehicle-only CFD next" in high_lift.cfd_recommendation
+
+
+def test_published_load_case_table():
+    """Compare the WRK-1362 example with the three full-precision load cases."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    example = root / "examples/reporting/parachute-drag-chute-assessment-wrk-1362.yaml"
+    report = yaml.safe_load(example.read_text(encoding="utf-8"))
+    cases = assess_all_load_cases(3600, 12, CD, CX, RHO, cl=.35, frontal_area_ft2=25,
+                                  mu=.8, dual_chute_diameter_ft=10)
+    rows = report["data_tables"][0]["rows"]
+    for case, row in zip(cases, rows, strict=True):
+        assert row[4:6] == [round(case.drag_force_lbs), round(case.drag_force_n)]
+        assert row[6] == round(case.drag_force_lbs / 3600, 1)
+    assert report["outputs"][3]["value"] == round(max(c.drag_force_lbs for c in cases))
