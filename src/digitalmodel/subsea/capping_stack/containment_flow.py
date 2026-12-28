@@ -180,15 +180,20 @@ def solve_operating_point(
         A blocked or fully closed path returns the physical static state.
 
     Raises:
-        ValueError: For invalid inputs, a dry-column limit or invalid callbacks.
+        TypeError: For a Boolean, None, complex, time or text scalar input.
+        ValueError: For nonfinite or out-of-domain inputs, a dry-column limit
+            or invalid callbacks.
     """
-    _positive(reservoir_pressure=reservoir_pressure, column_density=column_density,
-              gravity=gravity, bore_diameter=bore_diameter)
-    _nonnegative(vertical_depth=vertical_depth, bore_length=bore_length,
-                 friction_factor=friction_factor, outlet_pressure=outlet_pressure,
-                 opening=opening)
-    if opening > 1:
-        raise ValueError("opening must be <= 1")
+    # validate refuses bool, np.bool_, None, complex, time and text scalars.
+    reservoir_pressure = validate.positive("reservoir_pressure", reservoir_pressure)
+    column_density = validate.positive("column_density", column_density)
+    gravity = validate.positive("gravity", gravity)
+    bore_diameter = validate.positive("bore_diameter", bore_diameter)
+    vertical_depth = validate.non_negative("vertical_depth", vertical_depth)
+    bore_length = validate.non_negative("bore_length", bore_length)
+    friction_factor = validate.non_negative("friction_factor", friction_factor)
+    outlet_pressure = validate.non_negative("outlet_pressure", outlet_pressure)
+    opening = validate.in_range("opening", opening, 0, 1)
     head = column_density * gravity * vertical_depth
     static = reservoir_pressure - head
     if static <= 0 or _rate(inflow, reservoir_pressure) != 0:
@@ -251,7 +256,8 @@ def staged_shut_in(
         ValueError: For incomplete closure, invalid history or mismatched units.
     """
     _validate_stages(time_s, openings, transient_pressure_allowance_pa)
-    _positive(rated_working_pressure=rated_working_pressure)
+    rated_working_pressure = validate.positive("rated_working_pressure",
+                                               rated_working_pressure)
     stages = tuple(solve_operating_point(opening=o, **well_inputs) for o in openings)
     bounded = [s.wellhead_pressure_pa + a for s, a in zip(
         stages, transient_pressure_allowance_pa
@@ -291,6 +297,10 @@ def _validate_stages(
 # Relative peak change allowed between successive halvings, and the most halvings.
 PEAK_GRID_TOLERANCE = 1e-3
 PEAK_GRID_HALVINGS = 4
+# Fewest cells before the halving test starts: dt = L/(cells*a), so the
+# 2L/a acoustic round trip spans 2*cells = 64 steps. Coarser grids can agree
+# while all of them miss a reflected peak between samples (review round 3).
+PEAK_MIN_CELLS = 32
 
 
 @dataclass(frozen=True)
@@ -343,8 +353,9 @@ def transient_shut_in(
         or explicit reverse PI. The choke boundary intersects the outgoing
         characteristic with the supplied pressure-dependent capacity. Opening
         is interpolated linearly between closure knots. The grid has dt=dx/a;
-        refine up to eightfold to sample every closure knot or reject the grid.
-        dt is then halved until two successive halvings each move the sampled
+        refine up to eightfold to sample every closure knot or reject the grid,
+        then double cells to at least PEAK_MIN_CELLS (32, so 64 steps per 2L/a
+        round trip). dt is then halved until two successive halvings each move the sampled
         peak by at most PEAK_GRID_TOLERANCE (0.1 %) of the finer peak, within
         PEAK_GRID_HALVINGS (4) halvings; otherwise the result is withheld.
         Cavitation is not modeled.
@@ -379,6 +390,9 @@ def transient_shut_in(
             break
     else:
         raise ValueError("choose cells that resolve every closure knot")
+    # Doubling keeps every closure knot on the grid.
+    while cells < PEAK_MIN_CELLS:
+        cells, dt = 2 * cells, dt / 2
     # A peak between grid samples is missed by any single grid. Halve dt (which
     # keeps every closure knot on the grid) until two successive halvings each
     # move the sampled peak by no more than PEAK_GRID_TOLERANCE of the finer

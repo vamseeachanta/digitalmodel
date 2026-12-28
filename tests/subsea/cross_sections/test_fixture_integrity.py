@@ -1,5 +1,6 @@
 """Synthetic annulus and packed tube input checks."""
 
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -84,6 +85,33 @@ def test_edited_nested_model_in_mapping_cannot_replace_fixture(tmp_path, suffix,
     with pytest.raises(ValueError):
         dump_cross_section_fixture(edited, path)
     assert path.read_bytes() == before
+    assert load_cross_section_fixture(path).radial_layers[0].density.value == 7850
+
+
+@pytest.mark.parametrize("suffix", [".json", ".yaml"])
+@pytest.mark.parametrize("collect", [
+    lambda layers: {layer.name: layer for layer in layers}.values(),
+    deque, iter,
+], ids=["dict_values", "deque", "iterator"])
+def test_edited_model_in_other_collection_cannot_replace_fixture(tmp_path, suffix, collect):
+    path = tmp_path / ("pipe" + suffix)
+    section = pipe()
+    dump_cross_section_fixture(section, path)
+    before = path.read_bytes()
+    section.radial_layers[0].density.value = float("nan")
+    edited = dict(section, radial_layers=collect(section.radial_layers))
+    assert not validate_cross_section(edited).is_valid
+    with pytest.raises(ValueError):
+        dump_cross_section_fixture(dict(section, radial_layers=collect(section.radial_layers)),
+                                   path)
+    assert path.read_bytes() == before
+    assert load_cross_section_fixture(path).radial_layers[0].density.value == 7850
+
+
+def test_valid_layers_in_deque_round_trip(tmp_path):
+    path = tmp_path / "pipe.yaml"
+    section = pipe()
+    dump_cross_section_fixture(dict(section, radial_layers=deque(section.radial_layers)), path)
     assert load_cross_section_fixture(path).radial_layers[0].density.value == 7850
 
 

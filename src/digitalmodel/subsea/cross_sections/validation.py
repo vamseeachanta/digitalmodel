@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -23,13 +23,17 @@ def _error_to_issue(error: dict[str, Any]) -> ValidationIssue:
 
 
 def _materialize(value: Any) -> Any:
-    """Copy nested models, mappings and sequences into plain Python data."""
+    """Copy nested models, mappings and other iterables into plain Python data.
+
+    Text and bytes stay scalars; every other iterable becomes a list.
+    """
 
     if isinstance(value, BaseModel):
         return value.model_dump()
     if isinstance(value, Mapping):
         return {key: _materialize(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, Iterable) and not isinstance(value, (str, bytes, bytearray)):
+        # Pydantic also accepts deques, sets, dict views and iterators as lists.
         return [_materialize(item) for item in value]
     return value
 

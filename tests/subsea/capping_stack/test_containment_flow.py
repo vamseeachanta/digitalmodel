@@ -299,10 +299,47 @@ def test_peak_between_knots_is_grid_resolved(cells):
     assert not result.peak_containment.is_contained
 
 
+def _closing_peak(cells):
+    """Review round 3: grids of 2, 4 and 8 cells all sample 11.126786 MPa."""
+    from digitalmodel.subsea.capping_stack.containment_flow import transient_shut_in
+
+    area = math.pi * 0.1**2 / 4
+    pi = 3 * area / 1e6
+    return transient_shut_in(
+        time_s=[0, 0.1, 0.5], openings=[1, 0.12, 0], acoustic_speed=1000, cells=cells,
+        duration=0.5, reverse_productivity=pi, rated_working_pressure=11.25e6,
+        reservoir_pressure=8661330, outlet_pressure=3e6, vertical_depth=200,
+        bore_length=200, bore_diameter=0.1, column_density=1000, gravity=9.80665,
+        friction_factor=0, inflow=lambda p: pi * max(8661330 - p, 0),
+        choke_capacity=lambda p: 25 * area * (p - 3e6) / 1e6,
+    )
+
+
+@pytest.mark.parametrize("cells", [2, 4, 8, np.int32(2), 20])
+def test_coarse_grids_that_agree_cannot_pass_a_missed_peak(cells):
+    result = _closing_peak(cells)
+    # Characteristic value at 0.491 s: 3 + 8.979969 / 1.0675 = 11.412149 MPa.
+    assert result.peak_pressure_pa == pytest.approx(11.412149e6, rel=1e-4)
+    assert 0.489 < result.peak_time_s < 0.493
+    assert not result.peak_containment.is_contained
+
+
+def test_staged_shut_in_refuses_boolean_well_input():
+    from digitalmodel.subsea.capping_stack.containment_flow import staged_shut_in
+
+    inputs = transient_case()
+    inputs["bore_diameter"] = True
+    with pytest.raises(TypeError):
+        staged_shut_in(time_s=[0, 1], openings=[1, 0],
+                       transient_pressure_allowance_pa=[0, 0],
+                       rated_working_pressure=20e6, **inputs)
+
+
 def test_unconverged_peak_is_withheld(monkeypatch):
     from digitalmodel.subsea.capping_stack import containment_flow
 
     monkeypatch.setattr(containment_flow, "PEAK_GRID_HALVINGS", 2)
+    monkeypatch.setattr(containment_flow, "PEAK_MIN_CELLS", 2)
     with pytest.raises(ValueError, match="not grid-resolved"):
         _peak_between_knots(2)
 
@@ -315,6 +352,9 @@ def test_unconverged_peak_is_withheld(monkeypatch):
     ("reverse_productivity", True), ("rated_working_pressure", np.datetime64("2026")),
     ("time_s", [0, True]), ("time_s", [0, float("nan")]), ("openings", [1, np.bool_(False)]),
     ("openings", [1.5, 0]), ("openings", [None, 0]),
+    ("bore_diameter", True), ("gravity", True), ("column_density", np.bool_(True)),
+    ("vertical_depth", True), ("bore_length", np.timedelta64(1000)),
+    ("reservoir_pressure", None), ("outlet_pressure", "1e6"), ("friction_factor", 0j),
 ])
 def test_transient_input_domain(key, value):
     from digitalmodel.subsea.capping_stack.containment_flow import transient_shut_in

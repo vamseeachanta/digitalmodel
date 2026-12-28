@@ -13,14 +13,17 @@ from digitalmodel.subsea.cross_sections.schema import CrossSectionDefinition
 from digitalmodel.subsea.cross_sections.validation import revalidated_definition
 
 
-def _read_data(path: Path) -> dict[str, Any]:
-    if path.suffix.lower() == ".json":
-        return json.loads(path.read_text(encoding="utf-8"))
-    yaml = YAML(typ="safe")
-    data = yaml.load(path.read_text(encoding="utf-8"))
+def _parse_text(text: str, as_json: bool, path: Path) -> dict[str, Any]:
+    if as_json:
+        return json.loads(text)
+    data = YAML(typ="safe").load(text)
     if not isinstance(data, dict):
         raise ValueError(f"fixture {path} must contain a mapping")
     return data
+
+
+def _read_data(path: Path) -> dict[str, Any]:
+    return _parse_text(path.read_text(encoding="utf-8"), path.suffix.lower() == ".json", path)
 
 
 def load_cross_section_fixture(path: str | Path) -> CrossSectionDefinition:
@@ -36,21 +39,26 @@ def dump_cross_section_fixture(
     """Dump a validated definition to stable YAML or JSON.
 
     ``definition`` is a ``CrossSectionDefinition`` or a mapping, possibly
-    holding nested models. Its fully materialized snapshot is validated before
-    any file is written; anything else raises ``TypeError``.
+    holding nested models in lists, tuples, deques, dict views or iterators.
+    Its fully materialized snapshot is validated, and the written text is
+    loaded back and validated, before the file is replaced; a failure raises
+    ``ValueError`` and leaves any existing file unchanged. Anything other than
+    a model or mapping raises ``TypeError``.
     """
 
     # Revalidate a plain snapshot so nested models edited after construction,
-    # including those inside a mapping, cannot replace a valid fixture.
+    # including those inside a mapping or any collection the schema accepts,
+    # cannot replace a valid fixture.
     data = revalidated_definition(definition).to_serializable_dict()
     output_path = Path(path)
+    as_json = output_path.suffix.lower() == ".json"
     # A sibling temporary file keeps replacement on one filesystem. Close it
     # before replacement so Windows can rename it.
     stream = NamedTemporaryFile("w", encoding="utf-8", dir=output_path.parent, delete=False)
     temporary = Path(stream.name)
     try:
         with stream:
-            if output_path.suffix.lower() == ".json":
+            if as_json:
                 json.dump(data, stream, indent=2, sort_keys=True, ensure_ascii=False)
                 stream.write("\n")
             else:
@@ -58,6 +66,10 @@ def dump_cross_section_fixture(
                 yaml.default_flow_style = False
                 yaml.indent(mapping=2, sequence=4, offset=2)
                 yaml.dump(data, stream)
+        # Load the written text back exactly as load_cross_section_fixture
+        # would; a failure raises ValueError and leaves the original file.
+        CrossSectionDefinition.model_validate(_parse_text(
+            temporary.read_text(encoding="utf-8"), as_json, output_path))
         temporary.replace(output_path)
     finally:
         temporary.unlink(missing_ok=True)
