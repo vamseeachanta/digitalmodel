@@ -87,18 +87,18 @@ def test_vlp_and_nodal_match_hand_traverse(results):
     assert v["gas_pwf_psi"] < traverse_hand(1000.0, 0.0, 0.0)  # gas lightens the column
     assert v["aliases_equal"] is True
     for row in v["curve"]:
-        close(row["pwf_psi"], traverse_hand(row["q_bopd"], 1.0, 0.0))
-    # Nodal point: Vogel Pr = Pb = 3000 psi, qmax 2000 bopd, water traverse.
+        close(row["pwf_psi"], traverse_hand(row["q_bwpd"], 1.0, 0.0))
+    # Numerical crossing of a prescribed Vogel curve and assumed gas-free outflow.
     lo, hi = 0.1, 2000.0
     for _ in range(200):
         mid = 0.5 * (lo + hi)
-        if vogel_pwf_hand(mid) > traverse_hand(mid, 1.0, 0.0):
+        if vogel_pwf_hand(mid) > traverse_hand(mid, 0.0, 0.0):
             lo = mid
         else:
             hi = mid
     n = v["nodal"]
     assert n["q_bopd"] == pytest.approx(lo, abs=1e-8)
-    close(n["pwf_psi"], traverse_hand(n["q_bopd"], 1.0, 0.0))
+    close(n["pwf_psi"], traverse_hand(n["q_bopd"], 0.0, 0.0))
     assert (n["confidence"], n["q_uncertainty_fraction"]) == ("Amber", 0.15)
     close(n["q_low_bopd"], n["q_bopd"] * 0.85)
     assert v["nodal_green"]["confidence"] == "Green"
@@ -721,3 +721,31 @@ def test_annuity_factor_refuses_non_real_values(bad):
         factor(bad, 12)
     with pytest.raises(TypeError):
         factor(0.10, bad)
+
+
+def test_review_282_gassy_oil_shut_in(results):
+    v = results["vlp"]
+    close(v["gas_static_psi"], traverse_hand(0.0, 0.0, 500.0))
+    close(v["gas_low_rate_psi"], traverse_hand(1e-6, 0.0, 500.0))
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "2041.341 psia" in page and "1218.489 psia" in page
+    assert "10⁻⁶ bbl/d is continuous with it" not in page
+
+
+def test_review_282_crossing_is_a_numerical_regression(results):
+    from digitalmodel.production_engineering.method_selector import assess_ipr_selection
+
+    vlp = results["vlp"]
+    pr = results["inputs"]["vlp"]["nodal_pr_psi"]
+    selection = assess_ipr_selection(
+        {"reservoir_pressure_psi": pr, "bubble_point_psi": pr,
+         "minimum_pwf_psi": vlp["nodal"]["pwf_psi"]},
+        {"phase": "oil", "solution_gas_drive": False},
+    )
+    assert selection.method is None
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for start in ("Revision C adds <code>vlp_correlations", "<b>Nodal point.</b>", "<b>Workflow (revision J).</b>"):
+        paragraph = page.split(start, 1)[1].split("</p>", 1)[0]
+        assert "numerical regression" in paragraph
+        assert "assumed gas-free outflow" in paragraph
+    assert "dead-oil Vogel" not in page
