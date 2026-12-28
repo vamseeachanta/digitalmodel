@@ -52,10 +52,17 @@ class FinanceGetData():
         return False
 
     def get_data(self, cfg=None):
+        """Use the current or supplied config. Fresh analysis takes one ticker without whitespace."""
         if cfg is not None:
             self.cfg = cfg
 
         if not self.cfg['database']['data_exists']:
+            stocks = self.cfg.stocks
+            if len(stocks) != 1:
+                raise ValueError("Fresh analysis requires exactly one stock")
+            ticker = stocks[0].get("ticker")
+            if not isinstance(ticker, str) or not ticker or any(c.isspace() for c in ticker):
+                raise ValueError("Expected a nonempty ticker without whitespace")
             self.get_stock_price_data()
             self.get_stats()
             self.insider_df = self.get_insider_information(self.company_info["stock_ticker"])

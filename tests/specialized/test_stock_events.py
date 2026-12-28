@@ -313,3 +313,80 @@ def test_fresh_yfinance_trend(monkeypatch):
         frame["200_day_rolling"] = pd.Series([bad] * len(frame), index=dates, dtype=object)
         with pytest.raises((ValueError, TypeError)):
             analysis.get_200_moving_up_for_n_mo(frame)
+
+
+def test_trading_date_with_offset():
+    purchase = "2024-01-02T00:00:00-05:00"
+    last = returns([10, 10, 20], DATES, purchase_date=purchase)
+    assert (last.no_of_shares, last.value) == (100, 2000)
+    dates = ["2024-01-02", "2025-01-02", "2025-01-03"]
+    last = returns([10, 10, 20], dates, purchase_date=purchase, yearly_payment=500)
+    assert (last.no_of_shares, last.value) == (150, 3000)
+
+
+def test_breakout_during_warmup():
+    frame = pd.DataFrame({"Date": pd.bdate_range("2024-01-01", periods=199),
+                          "Close": np.arange(1, 200, dtype=np.int32)})
+    data = FinanceGetData(None)
+    data.get_EOD_with_rolling_averages(frame)
+    analysis = FinanceAnalysis(None)
+    assert analysis.get_breakout_trend(frame).Value.iloc[2] == "False [0.0 mo.]"
+    for bad in BAD_VALUES:
+        frame["Close"] = pd.Series([bad] * len(frame), dtype=object)
+        with pytest.raises((ValueError, TypeError)):
+            analysis.get_200_moving_up_for_n_mo(frame)
+    long = pd.DataFrame({"Date": pd.bdate_range("2024-01-01", periods=200),
+                         "Close": 10, "200_day_rolling": np.nan})
+    with pytest.raises(ValueError):
+        analysis.get_200_moving_up_for_n_mo(long)
+
+
+def test_fresh_rejects_multiple_tickers(monkeypatch):
+    class Config(dict):
+        stocks = [{"ticker": "AAA"}, {"ticker": "BBB"}]
+
+    data = FinanceGetData(Config(database={"data_exists": False}, source="yfinance"))
+    monkeypatch.setattr(data, "get_stock_price_data", lambda: pytest.fail("provider called"))
+    with pytest.raises(ValueError, match="one"):
+        data.get_data()
+    for bad in (*BAD_VALUES[:-1], "  ", "A B"):
+        data.cfg.stocks = [{"ticker": bad}]
+        with pytest.raises(ValueError):
+            data.get_data()
+
+
+def derivative_document(code):
+    trade = filing(40, code).split("<nonDerivativeTable>")[1].split("</nonDerivativeTable>")[0]
+    trade = trade.replace("nonDerivativeTransaction", "derivativeTransaction").replace("Stock", "Option")
+    trade = trade.replace("<transactionPricePerShare><value>1</value></transactionPricePerShare>", "")
+    trade = trade.replace("<transactionDate>", "<conversionOrExercisePrice><value>25</value>"
+                          "</conversionOrExercisePrice><transactionDate>")
+    return filing(110, "M", "A").replace(
+        "</ownershipDocument>", f"<derivativeTable>{trade}</derivativeTable></ownershipDocument>")
+
+
+def test_exercise_separate_balances(monkeypatch):
+    rows = retrieved_trades(monkeypatch, derivative_document("M"))
+    trend = FinanceAnalysis(None).evaluate_insider_trend(rows)
+    for table in ("insider_by_relation", "insider_by_timeline"):
+        assert len(trend[table]) == 2
+        assert {row["SecurityTitle"]: (row["#Shares Total"], row["Share Holding Ratio"])
+                for row in trend[table]} == {"Stock": (110, 1.1), "Option": (40, 0.8)}
+    other = filing(40, "M").replace("Stock", "Preferred")
+    rows = retrieved_trades(monkeypatch, filing(110, "M", "A"), other)
+    assert len(FinanceAnalysis(None).get_insider_analysis_by_relation(rows)) == 2
+
+
+def test_unpriced_derivative(monkeypatch):
+    doc = derivative_document("G")
+    rows = retrieved_trades(monkeypatch, doc)
+    option = rows.iloc[[1]]
+    assert option.Cost.isna().all() and option.average_cost.isna().all()
+    assert option.ExercisePrice.iloc[0] == 25
+    trend = FinanceAnalysis(None).evaluate_insider_trend(option)
+    for table in ("insider_by_relation", "insider_by_timeline"):
+        row, = trend[table]
+        assert row["Average Cost"] is None and row["Share Holding Ratio"] == 0.8
+    for bad in ("NaN", "inf", "True", "-1", "bad"):
+        with pytest.raises(ValueError):
+            sec.SECDataForm().parse_form_4(doc.replace(">25<", f">{bad}<"))

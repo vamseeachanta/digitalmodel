@@ -190,7 +190,8 @@ class SECDataForm():
         if str(filing_type) == "4":
             columns = [
                 'trasactionType', 'Insider Trading', 'Relationship', 'Date', 'Transaction', 'Cost', '#Shares',
-                'Value ($)', '#Shares Total', 'SEC Form 4', 'Insider_id', 'TransactionCode', 'ShareChange', 'ShareRatio'
+                'Value ($)', '#Shares Total', 'SEC Form 4', 'Insider_id', 'TransactionCode', 'ShareChange',
+                'SecurityTitle', 'ExercisePrice', 'ExpirationDate', 'ShareRatio'
             ]
         else:
             columns = None
@@ -316,10 +317,14 @@ class SECDataForm():
     def parse_form_4_rows(self, response_data):
         """Read ordinary and derivative transactions in Form 4 XML text or bytes.
 
-        Each trade needs its own ISO date, direction, share count and ending
+        Each trade needs a security title, ISO date, direction, share count and ending
         holdings. A missing price is represented by pd.NA, distinct from a
-        reported zero or a malformed numeric field.
+        reported zero or a malformed numeric field. Exercise prices, if
+        supplied, must be finite nonnegative decimals. They identify the
+        derivative separately from its transaction price.
         """
+        if not isinstance(response_data, (str, bytes)):
+            raise TypeError("Expected Form 4 XML text or bytes")
         document = xmltodict.parse(response_data)["ownershipDocument"]
         owner, relationship = self.get_owner_info(document["reportingOwner"])
         rows = []
@@ -332,11 +337,25 @@ class SECDataForm():
                 date = trade["transactionDate"]["value"]
                 if not isinstance(date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
                     raise ValueError("Expected a Form 4 transaction date")
+                title = (trade.get("securityTitle") or {}).get("value")
+                if not isinstance(title, str) or not title.strip():
+                    raise ValueError("Expected a Form 4 security title")
+                exercise = (trade.get("conversionOrExercisePrice") or {}).get("value", pd.NA)
+                if exercise is not pd.NA:
+                    if not isinstance(exercise, str) or "_" in exercise:
+                        raise ValueError("Invalid exercise price")
+                    try:
+                        exercise = validate.non_negative("ExercisePrice", Decimal(exercise))
+                    except InvalidOperation as exc:
+                        raise ValueError("Invalid exercise price") from exc
+                expiration = (trade.get("expirationDate") or {}).get("value")
+                if expiration is not None:
+                    expiration = pd.to_datetime(expiration, format="%Y-%m-%d", errors="raise").date().isoformat()
                 cost, label, ratio, total, change, code = self.get_trasactionTable(pd.DataFrame([trade]))
                 rows.append([
                     kind + "Table", owner, relationship, pd.Timestamp(date), label,
                     cost if cost is not None else pd.NA, abs(change), None, total,
-                    None, None, code, change, ratio,
+                    None, None, code, change, title.strip(), exercise, expiration, ratio,
                 ])
         if not rows:
             raise ValueError("Missing Form 4 transactions")
@@ -430,9 +449,6 @@ class SECDataForm():
             price = amounts.get("transactionPricePerShare")
             if isinstance(price, dict) and "value" in price:
                 fields["price"] = price["value"]
-            exercise = row.get("conversionOrExercisePrice")
-            if isinstance(exercise, dict) and "value" in exercise:
-                fields["exercise"] = exercise["value"]
             for key, value in fields.items():
                 if isinstance(value, str):
                     if "_" in value:
@@ -444,7 +460,7 @@ class SECDataForm():
                 fields[key] = validate.non_negative(key, value)
             changes.append(fields["shares"] if direction == "A" else -fields["shares"])
             holdings.append(fields["holdings"])
-            unit_price = fields.get("price", fields.get("exercise"))
+            unit_price = fields.get("price")
             if unit_price is None:
                 priced = False
             else:

@@ -156,3 +156,70 @@ def test_variable_wall_rejects_incomplete_ranges(pipe):
         with pytest.raises((ValueError, TypeError)):
             pipe.run_variable_wt_burst_analysis()
         assert "variable_wt_burst_summary" not in pipe.get_analysis_summary()
+
+
+def test_corroded_collapse(pipe):
+    pipe.config["nominalWTAPISTD2RDMethod1"]["data"][0].update(
+        CorrosionAllowance=0.1, ExternalPressure=np.int32(3000))
+    curve, = pipe.run_nominal_wt_method1_analysis()
+    case, = pipe.results["method1_cases"]
+    # Orcina API STD 2RD, API RP 1111 option. t_min / OD = 0.4 / 10.
+    collapse = case["collapse_data"]
+    assert collapse["yield_collapse"] == pytest.approx(4800)
+    assert collapse["elastic_collapse"] == pytest.approx(4219.780220)
+    assert collapse["combined_collapse"] == pytest.approx(3169.227422)
+    assert pipe.run_collapse_analysis() == collapse
+    result = case["method1_results"]
+    assert result["pressure_limit"] == pytest.approx(2535.381938)
+    assert result["pressure_check_pass"] is False and curve.empty
+    assert result["limiting_tension"] is None
+
+
+def test_material_variability(pipe):
+    pipe.config["material"]["k"] = 0.4
+    pipe.config["nominalWTAPISTD2RDMethod1"]["data"][0]["InternalPressure"] = 5000
+    curve, = pipe.run_nominal_wt_method1_analysis()
+    result = pipe.results["method1_cases"][0]["method1_results"]
+    # 0.4 * 135000 * ln(10/9), multiplied by the respective design factors.
+    assert result["pressure_limit"] == pytest.approx(4551.574276)
+    assert result["pressure_check_pass"] is False and curve.empty
+    row = pipe.run_variable_wt_burst_analysis()[0].iloc[0]
+    assert (row.Pb, row.Pd, row.Pa, row.Pt) == pytest.approx(
+        (5689.467846, 4551.574276, 5120.521061, 5404.994453))
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.inf,
+                np.timedelta64(1, "D"), np.datetime64("2024"), 1j, "bad", 0, -1):
+        pipe.config["material"]["k"] = bad
+        for run in (pipe.run_nominal_wt_method1_analysis, pipe.run_variable_wt_burst_analysis):
+            with pytest.raises((TypeError, ValueError)):
+                run()
+
+
+def test_material_edit_invalidates_pressure_summary(pipe, tmp_path):
+    pipe.config["nominalWTAPISTD2RDMethod1"]["data"][0]["InternalPressure"] = 4500
+    pipe.run_nominal_wt_method1_analysis()
+    pipe.run_variable_wt_burst_analysis()
+    old = pipe.get_analysis_summary()
+    assert old["method1_analysis_summary"]["pressure_check_pass"]
+    pipe.config["material"].update(SMYS=42000, SMUS=52000)
+    pipe.run_variable_wt_burst_analysis()
+    pipe.export_results(tmp_path)
+    summary = yaml.safe_load((tmp_path / "analysis_summary.yaml").read_text())
+    assert summary["results_available"] == ["variable_wt_burst"]
+    assert "method1_analysis_summary" not in summary
+    assert old["configuration"]["material"]["SMYS"] == 60000
+    pipe.run_nominal_wt_method1_analysis()
+    result = pipe.results["method1_cases"][0]["method1_results"]
+    assert result["pressure_limit"] == pytest.approx(3565.399850)
+    assert result["pressure_check_pass"] is False
+    pipe.config["material"]["SMYS"] = 60000
+    assert not pipe.get_analysis_summary()["results_available"]
+
+
+def test_numpy_pressure_export(pipe, tmp_path):
+    pipe.config["material"]["SMYS"] = np.int32(60000)
+    pipe.config["nominalWTAPISTD2RDMethod1"]["data"][0]["InternalPressure"] = np.int32(4500)
+    pipe.run_nominal_wt_method1_analysis()
+    pipe.export_results(tmp_path)
+    summary = yaml.safe_load((tmp_path / "analysis_summary.yaml").read_text())
+    assert summary["configuration"]["material"]["SMYS"] == 60000
+    assert summary["method1_analysis_summary"]["pressure_check_pass"] is True

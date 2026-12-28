@@ -140,7 +140,7 @@ uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --co
 
 ### Reports
 - `validation_report_*.txt` - Geometry validation
-- `conversion_report.txt` - OrcaFlex conversion
+- `conversion_report.txt` - The package includes this summary when `[vessel]_conversion_report.txt` exists for the selected vessel.
 - `final_report_*.txt` - Complete workflow summary
 
 ## Configuration Variables

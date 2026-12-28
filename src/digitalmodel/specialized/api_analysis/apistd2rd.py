@@ -9,6 +9,8 @@ Author: Digitally Modernized from Legacy Code
 Date: 2025-01-15
 """
 
+from copy import deepcopy
+import pickle
 import sys
 from tempfile import TemporaryDirectory
 import logging
@@ -16,6 +18,7 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional, Union, Tuple
 import pandas as pd
 import numpy as np
+import yaml
 
 from digitalmodel.common import validate
 from digitalmodel.subsea.pipeline.calculations.pipe_properties import calculate_geometric_properties
@@ -27,6 +30,15 @@ from digitalmodel.subsea.pipeline.calculations.stress_calculations import (
 from digitalmodel.data_manager.configuration import ConfigurationManager
 
 logger = logging.getLogger(__name__)
+
+
+class _SummaryDumper(yaml.SafeDumper):
+    """Emit finite NumPy numbers as standard YAML numbers only in this export."""
+
+
+_SummaryDumper.add_multi_representer(
+    np.number, lambda dumper, value: dumper.represent_float(validate.finite("configuration", value))
+)
 
 
 class APISTD2RDAnalyzer:
@@ -49,9 +61,21 @@ class APISTD2RDAnalyzer:
         """
         self.config_manager = config_manager or ConfigurationManager()
         self.config: Dict[str, Any] = {}
-        self.results: Dict[str, Any] = {}
+        self._results: Dict[str, Any] = {}
+        self._result_inputs = None
         self._fixed_id = False
         self.calculator = APISTD2RDCalculations()
+
+    @property
+    def results(self) -> Dict[str, Any]:
+        """Expose only results for the current configuration, including in-place edits."""
+        # A byte snapshot distinguishes True from 1 and compares NumPy vectors
+        # without ambiguous array equality. It is never loaded or persisted.
+        inputs = pickle.dumps(self.config)
+        if inputs != self._result_inputs:
+            self._results.clear()
+            self._result_inputs = inputs
+        return self._results
 
     def load_configuration(
         self,
@@ -81,7 +105,8 @@ class APISTD2RDAnalyzer:
         """
         Analyze a nonempty vector of positive wall thicknesses, with a
         positive fixed diameter and an open bore. Strengths and pressure
-        factors are positive, corrosion is nonnegative and temperature is
+        factors including k (default 0.45) are positive. Corrosion is
+        nonnegative and smaller than each wall. Temperature is
         optional. All supplied numeric inputs must be finite reals.
 
         Returns:
@@ -153,6 +178,7 @@ class APISTD2RDAnalyzer:
         # Apply temperature derating if needed
         yield_strength = validate.positive("SMYS", material["SMYS"])
         ultimate_strength = validate.positive("SMUS", material["SMUS"])
+        k = validate.positive("k", material.get("k", 0.45))
         factors = {key: validate.positive(key, design_factors["internalPressure"][key])
                    for key in ("design", "hydroStaticTest", "incidentalPressure")}
 
@@ -168,12 +194,12 @@ class APISTD2RDAnalyzer:
 
         # Calculate burst pressure without corrosion (for test pressure)
         burst_no_corrosion = self.calculator.calculate_burst_pressure(
-            od, id_val, yield_strength, ultimate_strength, 0, include_corrosion=False
+            od, id_val, yield_strength, ultimate_strength, 0, include_corrosion=False, k=k
         )
 
         # Calculate burst pressure with corrosion (for design pressures)
         burst_with_corrosion = self.calculator.calculate_burst_pressure(
-            od, id_val, yield_strength, ultimate_strength, corrosion_allowance, include_corrosion=True
+            od, id_val, yield_strength, ultimate_strength, corrosion_allowance, include_corrosion=True, k=k
         )
 
         # Calculate design pressures
@@ -191,6 +217,7 @@ class APISTD2RDAnalyzer:
         Analyze nonempty Method 1 cases with positive dimensions, material
         properties and design factors, 0 < Poisson ratio < 0.5 and nonnegative
         pressures and corrosion allowance. All numeric inputs must be finite.
+        The wall variability factor k must be positive and defaults to 0.45.
         The initially supplied diameter stays fixed (OD takes precedence).
         A case with no remaining pressure margin has an empty interaction
         curve. Check pressure_check_pass to distinguish equality from failure.
@@ -227,6 +254,9 @@ class APISTD2RDAnalyzer:
             # Prepare input data for this case
             input_data = self.config_manager.get_analysis_input_data(case_index)
 
+            input_data["k"] = validate.positive("k", self.config["material"].get("k", 0.45))
+            input_data["CorrosionAllowance"] = case_data.get(
+                "CorrosionAllowance", geometry.get("CorrosionAllowance", 0))
             for key in ("OD", "ID", "t", "S", "U", "E", "alphafab"):
                 input_data[key] = validate.positive(key, input_data[key])
             input_data["Poissionsratio"] = validate.in_range(
@@ -255,7 +285,7 @@ class APISTD2RDAnalyzer:
                 input_data['ID'],
                 input_data['S'],
                 input_data['U'],
-                input_data['CorrosionAllowance']
+                input_data['CorrosionAllowance'], k=input_data['k']
             )
 
             # Calculate collapse pressures
@@ -266,7 +296,8 @@ class APISTD2RDAnalyzer:
                 input_data['S'],
                 input_data['E'],
                 input_data['Poissionsratio'],
-                input_data.get('alphafab', 1.0)
+                input_data['alphafab'],
+                corrosion_allowance=input_data['CorrosionAllowance'],
             )
 
             # Calculate Method 1 limits and interaction curves
@@ -407,7 +438,9 @@ class APISTD2RDAnalyzer:
 
     def run_collapse_analysis(self) -> Dict[str, Any]:
         """
-        Run collapse pressure analysis.
+        Analyze the first case using positive finite dimensions, strength,
+        modulus and fabrication factor, 0 < Poisson ratio < 0.5 and finite
+        nonnegative corrosion smaller than the wall.
 
         Returns:
             Dictionary containing collapse analysis results
@@ -418,10 +451,13 @@ class APISTD2RDAnalyzer:
         if not self.config:
             raise ValueError("Configuration must be loaded before running analysis")
 
+        self.results.pop("collapse_analysis", None)
         logger.info("Starting collapse pressure analysis")
 
         # Get input data
         input_data = self.config_manager.get_analysis_input_data()
+        cases = self.config.get("nominalWTAPISTD2RDMethod1", {}).get("data", [{}])
+        allowance = cases[0].get("CorrosionAllowance", self.config["geometry"].get("CorrosionAllowance", 0))
 
         # Calculate collapse pressures
         collapse_results = self.calculator.calculate_collapse_pressure(
@@ -431,7 +467,7 @@ class APISTD2RDAnalyzer:
             input_data['S'],
             input_data['E'],
             input_data['Poissionsratio'],
-            input_data.get('alphafab', 1.0)
+            input_data['alphafab'], corrosion_allowance=allowance,
         )
 
         self.results['collapse_analysis'] = collapse_results
@@ -447,7 +483,7 @@ class APISTD2RDAnalyzer:
             Dictionary containing analysis summary
         """
         summary = {
-            'configuration': self.config,
+            'configuration': deepcopy(self.config),
             'results_available': list(self.results.keys()),
             'analysis_timestamp': pd.Timestamp.now().isoformat()
         }
@@ -484,7 +520,7 @@ class APISTD2RDAnalyzer:
 
     def export_results(self, output_dir: Union[str, Path]) -> None:
         """
-        Export analysis results to files.
+        Export current results to a directory path with finite numeric inputs.
 
         Args:
             output_dir: Directory where to save results
@@ -506,8 +542,7 @@ class APISTD2RDAnalyzer:
 
         # Export summary
         summary = self.get_analysis_summary()
-        import yaml
-        payload = yaml.safe_dump(summary, default_flow_style=False)
+        payload = yaml.dump(summary, Dumper=_SummaryDumper, default_flow_style=False)
         with TemporaryDirectory(dir=output_path) as staging:
             staged = Path(staging) / "analysis_summary.yaml"
             staged.write_text(payload, encoding="utf-8")

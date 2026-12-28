@@ -546,7 +546,7 @@ def main():
         with TemporaryDirectory(dir=converter.output_dir) as staging:
             staged = OrcaFlexConverter(args.input, staging)
             staged.save_orcaflex_file(vessel_type)
-            (Path(staging) / "conversion_report.txt").write_text(report, encoding="utf-8")
+            (Path(staging) / f"{name}_conversion_report.txt").write_text(report, encoding="utf-8")
             for file in Path(staging).iterdir():
                 file.replace(converter.output_dir / file.name)
 

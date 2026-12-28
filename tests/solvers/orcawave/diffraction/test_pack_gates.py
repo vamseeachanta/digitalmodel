@@ -1376,3 +1376,22 @@ def test_standalone_conflicting_hdf5(workflow, monkeypatch):
     (output / "synthetic_vessel_type.yml").write_text("VesselType: {Name: synthetic}")
     assert not workflow._phase5_packaging()
     assert not list(root.glob("*_package_*"))
+
+
+def test_shared_conversion_directory(workflow, csv_case, monkeypatch):
+    converter, csv = csv_case
+    workflow.results_dir = csv.parent
+    output = csv.parent / "orcaflex"
+    data = converter.load_orcawave_results()
+    monkeypatch.setattr(OrcaFlexConverter, "load_orcawave_results", lambda self: data)
+    for name, tonnes in (("tug", 200), ("barge", 1234)):
+        data.name, data.displacement = name, tonnes
+        monkeypatch.setattr(sys, "argv", ["convert", "--input", str(csv.parent),
+                                         "--output", str(output), "--vessel-name", name])
+        assert sys.modules["pack_converter"].main() == 0
+    workflow.vessel_name = "tug"
+    assert workflow._phase5_packaging()
+    package, = csv.parent.glob("tug_package_*")
+    report = (package / "conversion_report.txt").read_text()
+    assert "Vessel Name: tug" in report and "Displacement: 200.0 tonnes" in report
+    assert "barge" not in report

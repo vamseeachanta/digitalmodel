@@ -343,7 +343,7 @@ class OrcaWaveOrchestrator:
 
         The main VesselType and optional compact General mapping must both
         identify the configured vessel. Check the vessel attribute of any
-        named HDF5 attachment before creating the package.
+        named HDF5 attachment. Only include a vessel-specific conversion report.
         """
         
         logger.info("\n" + "=" * 60)
@@ -396,7 +396,10 @@ class OrcaWaveOrchestrator:
         package_dir.mkdir(parents=True)
         for filename, payload in verified.items():
             (package_dir / filename).write_bytes(payload)
-        files = [vessel.parent / "conversion_report.txt", root / f"{name}_hydrodynamics.xlsx",
+        report = vessel.parent / f"{name}_conversion_report.txt"
+        if report.is_file():
+            shutil.copy2(report, package_dir / "conversion_report.txt")
+        files = [root / f"{name}_hydrodynamics.xlsx",
                  database, *(root / "validation").glob("validation_report*.txt")]
         for file in files:
             if file.is_file():
@@ -738,7 +741,7 @@ The main vessel type is required. Other files are included when available.
 
 ### Reports
 - `validation_report_*.txt` - Geometry validation results
-- `conversion_report.txt` - OrcaFlex conversion summary
+- `conversion_report.txt` - OrcaFlex conversion summary when available for this vessel
 
 ## Usage
 

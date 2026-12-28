@@ -38,11 +38,14 @@ class APISTD2RDCalculations:
         yield_strength: float,
         ultimate_strength: float,
         corrosion_allowance: float = 0.0,
-        include_corrosion: bool = True
+        include_corrosion: bool = True,
+        *, k: float = 0.45
     ) -> float:
         """
+        Use finite positive diameters, strengths and k, with ID below OD.
+        Nonnegative finite corrosion must leave positive wall thickness when applied.
         Calculate burst pressure according to API STD 2RD (2013):
-        p_b = 0.45 (S + U) ln(D / D_i), the form of
+        p_b = k (S + U) ln(D / D_i), the form of
         ``drilling_riser.postprocess.pressure.burst_pressure_mpa``.
 
         Args:
@@ -51,7 +54,8 @@ class APISTD2RDCalculations:
             yield_strength: Minimum yield strength (SMYS)
             ultimate_strength: Minimum ultimate strength (SMUS)
             corrosion_allowance: Corrosion allowance
-            include_corrosion: Whether to include corrosion allowance in calculation
+            include_corrosion: Boolean selecting the corroded or new wall
+            k: Positive finite wall variability factor (default 0.45)
 
         Returns:
             Burst pressure
@@ -59,14 +63,15 @@ class APISTD2RDCalculations:
         Raises:
             ValueError: If input parameters are invalid
         """
-        if outer_diameter <= 0 or inner_diameter <= 0:
-            raise ValueError("Diameters must be positive")
-
-        if inner_diameter >= outer_diameter:
-            raise ValueError("Inner diameter must be less than outer diameter")
-
-        if yield_strength <= 0 or ultimate_strength <= 0:
-            raise ValueError("Strength values must be positive")
+        outer_diameter = _v.positive("outer_diameter", outer_diameter)
+        inner_diameter = _v.in_range("inner_diameter", inner_diameter, 0, outer_diameter,
+                                     low_inclusive=False, high_inclusive=False)
+        yield_strength = _v.positive("yield_strength", yield_strength)
+        ultimate_strength = _v.positive("ultimate_strength", ultimate_strength)
+        corrosion_allowance = _v.non_negative("corrosion_allowance", corrosion_allowance)
+        k = _v.positive("k", k)
+        if type(include_corrosion) is not bool:
+            raise TypeError("include_corrosion must be a boolean")
 
         # Adjust inner diameter for corrosion allowance if required
         id_effective = inner_diameter + (2 * corrosion_allowance if include_corrosion else 0)
@@ -75,7 +80,7 @@ class APISTD2RDCalculations:
             raise ValueError("Corrosion allowance too large")
 
         # API STD 2RD burst pressure formula
-        burst_pressure = 0.45 * (yield_strength + ultimate_strength) * math.log(outer_diameter / id_effective)
+        burst_pressure = k * (yield_strength + ultimate_strength) * math.log(outer_diameter / id_effective)
 
         logger.debug(f"Calculated burst pressure: {burst_pressure} for OD={outer_diameter}, "
                     f"ID_eff={id_effective}, SMYS={yield_strength}, SMUS={ultimate_strength}")
@@ -135,11 +140,15 @@ class APISTD2RDCalculations:
         yield_strength: float,
         elastic_modulus: float,
         poisson_ratio: float,
-        fabrication_factor: float = 1.0
+        fabrication_factor: float = 1.0,
+        *, corrosion_allowance: float = 0.0
     ) -> Dict[str, float]:
         """
         Calculate collapse pressure components according to API STD 2RD (2013).
 
+        Require finite positive dimensions, strength, modulus and fabrication
+        factor, ID below OD and Poisson ratio strictly between zero and 0.5.
+        Here t is the nominal wall less the corrosion allowance.
         The yield and elastic collapse pressures use the outside diameter,
         p_y = 2 S t / D and p_el = 2 E (t/D)^3 / (1 - nu^2), combined as
         p_c = p_y p_el / sqrt(p_y^2 + p_el^2). This is the form of
@@ -157,16 +166,22 @@ class APISTD2RDCalculations:
             elastic_modulus: Elastic modulus
             poisson_ratio: Poisson's ratio
             fabrication_factor: Fabrication factor (alphafab)
+            corrosion_allowance: Nonnegative loss strictly below nominal wall
 
         Returns:
             Dictionary containing collapse pressure components
         """
-        if any(val <= 0 for val in [outer_diameter, inner_diameter, wall_thickness,
-                                   yield_strength, elastic_modulus]):
-            raise ValueError("All input parameters must be positive")
-
-        if not 0 < poisson_ratio < 0.5:
-            raise ValueError("Poisson ratio must be between 0 and 0.5")
+        outer_diameter = _v.positive("outer_diameter", outer_diameter)
+        _v.in_range("inner_diameter", inner_diameter, 0, outer_diameter,
+                    low_inclusive=False, high_inclusive=False)
+        wall_thickness = _v.positive("wall_thickness", wall_thickness)
+        wall_thickness -= _v.in_range("corrosion_allowance", corrosion_allowance, 0,
+                                      wall_thickness, high_inclusive=False)
+        yield_strength = _v.positive("yield_strength", yield_strength)
+        elastic_modulus = _v.positive("elastic_modulus", elastic_modulus)
+        poisson_ratio = _v.in_range("poisson_ratio", poisson_ratio, 0, 0.5,
+                                    low_inclusive=False, high_inclusive=False)
+        fabrication_factor = _v.positive("fabrication_factor", fabrication_factor)
 
         # Yield collapse pressure, on the outside diameter
         py = 2 * yield_strength * (wall_thickness / outer_diameter)
