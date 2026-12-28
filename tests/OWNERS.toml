@@ -1107,6 +1107,7 @@ tests = [
   "tests/naval_architecture/test_damage_stability.py",
   "tests/naval_architecture/test_damage_stability_screening.py",
   "tests/naval_architecture/test_docking_critical_instant.py",
+  "tests/naval_architecture/test_dtmb5415_tank_comparison_7715.py",
   "tests/naval_architecture/test_en400_material_vectors.py",
   "tests/naval_architecture/test_en400_worked_examples.py",
   "tests/naval_architecture/test_engineering_strain.py",
@@ -2278,6 +2279,7 @@ tests = [
   "tests/subsea/trees/test_flow_capacity.py",
   "tests/subsea/trees/test_pressure_control.py",
   "tests/subsea/trees/test_tree_catalog.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
   "tests/subsea/umbilicals/test_chemical_flow.py",
   "tests/subsea/umbilicals/test_lay_analysis.py",
   "tests/subsea/umbilicals/test_umbilical_sizing.py",
@@ -3715,6 +3717,7 @@ tests = [
   "tests/marine_ops/test_operation_envelope.py",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
   "tests/naval_architecture/test_ballast_transfer_screen.py",
+  "tests/naval_architecture/test_dtmb5415_tank_comparison_7715.py",
   "tests/naval_architecture/test_en400_worked_examples.py",
   "tests/naval_architecture/test_engineering_strain.py",
   "tests/naval_architecture/test_friction_scaling.py",
@@ -3868,6 +3871,7 @@ tests = [
   "tests/subsea/pipeline/test_thermal_expansion.py",
   "tests/subsea/structural_checks/",
   "tests/subsea/test_generic_mooring_workflow.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
   "tests/subsea/viv_analysis/test_audit_regressions.py",
   "tests/subsea/viv_analysis/test_frequency_analytic_limits.py",
   "tests/subsea/viv_analysis/test_import_boundaries.py",
@@ -4195,6 +4199,7 @@ tests = [
   "tests/marine_ops/test_operation_envelope.py",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
   "tests/naval_architecture/test_docking_critical_instant.py",
+  "tests/naval_architecture/test_dtmb5415_tank_comparison_7715.py",
   "tests/naval_architecture/test_hull_girder_s11_citation.py",
   "tests/naval_architecture/test_vessel_fleet_adapter.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
@@ -4379,6 +4384,7 @@ tests = [
   "tests/data_systems/test_solver_reference_export.py",
   "tests/data_systems/test_vessel_specs.py",
   "tests/data_systems/test_vessel_specs_review.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
 ]
 
 [sources."src/digitalmodel/data_systems/data_procurement/"]
@@ -6951,6 +6957,7 @@ tests = [
   "tests/subsea/pipeline/test_pipeline_pressure.py",
   "tests/subsea/riser/",
   "tests/subsea/test_generic_mooring_workflow.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
   "tests/test_field_development_schematic.py",
   "tests/test_parametric_coordinator.py",
   "tests/test_restructure_compat.py",
@@ -7033,6 +7040,7 @@ tests = [
   "tests/naval_architecture/test_damage_stability.py",
   "tests/naval_architecture/test_damage_stability_screening.py",
   "tests/naval_architecture/test_docking_critical_instant.py",
+  "tests/naval_architecture/test_dtmb5415_tank_comparison_7715.py",
   "tests/naval_architecture/test_en400_worked_examples.py",
   "tests/naval_architecture/test_engineering_strain.py",
   "tests/naval_architecture/test_floating_platform_stability.py",
@@ -7129,6 +7137,7 @@ tests = [
 tests = [
   "tests/benchmarks/test_bench_ship_power.py",
   "tests/naval_architecture/test_docking_critical_instant.py",
+  "tests/naval_architecture/test_dtmb5415_tank_comparison_7715.py",
   "tests/naval_architecture/test_hull_girder_s11_citation.py",
   "tests/naval_architecture/test_tank_calibration.py",
   "tests/naval_architecture/test_tank_contents.py",
@@ -7221,6 +7230,7 @@ tests = [
   "tests/solvers/orcaflex/test_slay_execution.py",
   "tests/subsea/catenary_riser/test_static_reconciliation.py",
   "tests/subsea/test_generic_mooring_workflow.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
   "tests/test_restructure_compat.py",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
@@ -7305,6 +7315,7 @@ tests = [
   "tests/solvers/orcaflex/test_slay_execution.py",
   "tests/subsea/catenary_riser/test_static_reconciliation.py",
   "tests/subsea/test_generic_mooring_workflow.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
   "tests/test_restructure_compat.py",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
@@ -7391,6 +7402,11 @@ tests = [
   "tests/scripts/test_run_shard.py",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
+]
+
+[sources."src/digitalmodel/parametrics/"]
+tests = [
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
 ]
 
 [sources."src/digitalmodel/pipelines/"]
@@ -10654,6 +10670,7 @@ tests = [
 [sources."src/digitalmodel/viv_lock_in_bands.py"]
 tests = [
   "tests/benchmarks/test_bench_wind.py",
+  "tests/subsea/umbilicals/test_array_cable_cases_7296.py",
 ]
 
 [sources."src/digitalmodel/weather_window/"]
