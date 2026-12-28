@@ -218,7 +218,7 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics", "rig", "swab"])
+@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics", "rig", "swab", "transient"])
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error):
     module = builder()
     original = module.calculate
@@ -233,6 +233,9 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error)
         elif error == "swab":
             # Clinging constant dropped: displacement only.
             data["ss_effective_velocity_ft_min"] = 90.0 * 25 / 47.25
+        elif error == "transient":
+            # Displacement only: the clinging constant dropped from dv.
+            data["ss_transient_stop_psi"] *= (25 / 47.25) / (0.45 + 25 / 47.25)
         elif error == "rig":
             # A duplex-style double count of the swept volume.
             data["rig_volume_per_stroke_bbl"] *= 2
