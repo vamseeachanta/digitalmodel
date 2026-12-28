@@ -79,7 +79,10 @@ class APISTD2RDAnalyzer:
 
     def run_variable_wt_burst_analysis(self) -> Tuple[pd.DataFrame, Dict[str, Any]]:
         """
-        Run variable wall thickness burst analysis.
+        Analyze a nonempty vector of positive wall thicknesses, with a
+        positive fixed diameter and an open bore. Strengths and pressure
+        factors are positive, corrosion is nonnegative and temperature is
+        optional. All supplied numeric inputs must be finite reals.
 
         Returns:
             Tuple containing results DataFrame and updated configuration
@@ -87,50 +90,34 @@ class APISTD2RDAnalyzer:
         Raises:
             ValueError: If required configuration is missing
         """
+        self.results.pop("variable_wt_burst", None)
         if not self.config:
             raise ValueError("Configuration must be loaded before running analysis")
 
         logger.info("Starting variable wall thickness burst analysis")
 
-        # Prepare DataFrame
-        header_columns = ['OD', 'ID', 't', 'Pd', 'Pa', 'Pt', 'Pb']
-        results_df = pd.DataFrame(columns=header_columns)
+        geometry = self.config["geometry"]
+        material = self.config["material"]
+        design_factors = self.config["designFactors"]
+        walls = validate.non_negative_values("NominalWT", geometry.get("NominalWT", []))
+        if walls.ndim != 1 or not walls.size or (walls == 0).any():
+            raise ValueError("NominalWT must be a nonempty vector of positive walls")
 
-        geometry = self.config.get('geometry', {})
-        material = self.config.get('material', {})
-        design_factors = self.config.get('designFactors', {})
-
-        nominal_wt_list = geometry.get('NominalWT', [])
-        if not nominal_wt_list:
-            raise ValueError("NominalWT list is required for variable WT analysis")
-
-        # Generate data for each wall thickness
-        if not self._fixed_id and geometry.get('NominalOD') is not None:
-            # OD-based analysis
-            nominal_od = geometry['NominalOD']
-            for wt in nominal_wt_list:
-                nominal_id = nominal_od - 2 * wt
-                row_data = self._calculate_burst_pressures_for_geometry(
-                    nominal_od, nominal_id, wt, material, design_factors
-                )
-                results_df.loc[len(results_df)] = {
-                    "OD": nominal_od, "ID": nominal_id, "t": wt, **row_data
-                }
-
-        elif geometry.get('NominalID') is not None:
-            # ID-based analysis
-            nominal_id = geometry['NominalID']
-            for wt in nominal_wt_list:
-                nominal_od = nominal_id + 2 * wt
-                row_data = self._calculate_burst_pressures_for_geometry(
-                    nominal_od, nominal_id, wt, material, design_factors
-                )
-                results_df.loc[len(results_df)] = {
-                    "OD": nominal_od, "ID": nominal_id, "t": wt, **row_data
-                }
-
-        else:
-            raise ValueError("Either NominalOD or NominalID must be specified")
+        fixed = "NominalID" if self._fixed_id else "NominalOD"
+        diameter = validate.positive(fixed, geometry.get(fixed))
+        if not self._fixed_id and (walls >= diameter / 2).any():
+            raise ValueError("NominalWT must leave a positive bore")
+        rows = []
+        for wt in walls.tolist():
+            od = diameter + 2 * wt if self._fixed_id else diameter
+            bore = diameter if self._fixed_id else diameter - 2 * wt
+            pressures = self._calculate_burst_pressures_for_geometry(
+                od, bore, wt, material, design_factors
+            )
+            rows.append({"OD": od, "ID": bore, "t": wt, **pressures})
+        results_df = pd.DataFrame(rows, columns=["OD", "ID", "t", "Pd", "Pa", "Pt", "Pb"])
+        validate.finite_values("burst results", results_df)
+        geometry["NominalWT"] = walls.tolist()
 
         logger.info(f"Variable WT burst analysis completed with {len(results_df)} cases")
         self.results['variable_wt_burst'] = results_df
@@ -146,7 +133,8 @@ class APISTD2RDAnalyzer:
         design_factors: Dict[str, Any]
     ) -> Dict[str, float]:
         """
-        Calculate burst pressures for specific geometry.
+        Calculate pressures for positive finite dimensions, strengths and
+        factors, finite temperature and nonnegative finite corrosion allowance.
 
         Args:
             od: Outer diameter
@@ -158,17 +146,25 @@ class APISTD2RDAnalyzer:
         Returns:
             Dictionary with calculated pressures
         """
+        od = validate.positive("OD", od)
+        id_val = validate.positive("ID", id_val)
+        validate.positive("wall thickness", wt)
+
         # Apply temperature derating if needed
-        yield_strength = material['SMYS']
-        ultimate_strength = material['SMUS']
+        yield_strength = validate.positive("SMYS", material["SMYS"])
+        ultimate_strength = validate.positive("SMUS", material["SMUS"])
+        factors = {key: validate.positive(key, design_factors["internalPressure"][key])
+                   for key in ("design", "hydroStaticTest", "incidentalPressure")}
 
         if 'temperature' in self.config.get('design', {}):
-            temp_celsius = (self.config['design']['temperature'] - 32) * 5/9
+            temp_celsius = (validate.finite("temperature", self.config["design"]["temperature"]) - 32) * 5/9
             derated_props = apply_temperature_derating(yield_strength, ultimate_strength, temp_celsius)
             yield_strength = derated_props['yield_strength']
             ultimate_strength = derated_props['ultimate_strength']
 
-        corrosion_allowance = self.config.get('geometry', {}).get('CorrosionAllowance', 0)
+        corrosion_allowance = validate.non_negative(
+            "CorrosionAllowance", self.config["geometry"].get("CorrosionAllowance", 0)
+        )
 
         # Calculate burst pressure without corrosion (for test pressure)
         burst_no_corrosion = self.calculator.calculate_burst_pressure(
@@ -183,9 +179,9 @@ class APISTD2RDAnalyzer:
         # Calculate design pressures
         pressures = {
             'Pb': burst_with_corrosion,
-            'Pt': design_factors['internalPressure']['hydroStaticTest'] * burst_no_corrosion,
-            'Pd': design_factors['internalPressure']['design'] * burst_with_corrosion,
-            'Pa': design_factors['internalPressure']['incidentalPressure'] * burst_with_corrosion
+            'Pt': factors['hydroStaticTest'] * burst_no_corrosion,
+            'Pd': factors['design'] * burst_with_corrosion,
+            'Pa': factors['incidentalPressure'] * burst_with_corrosion
         }
 
         return pressures
@@ -195,6 +191,7 @@ class APISTD2RDAnalyzer:
         Analyze nonempty Method 1 cases with positive dimensions, material
         properties and design factors, 0 < Poisson ratio < 0.5 and nonnegative
         pressures and corrosion allowance. All numeric inputs must be finite.
+        The initially supplied diameter stays fixed (OD takes precedence).
         A case with no remaining pressure margin has an empty interaction
         curve. Check pressure_check_pass to distinguish equality from failure.
         """
@@ -209,6 +206,17 @@ class APISTD2RDAnalyzer:
 
         if not data_cases:
             raise ValueError("No data cases found for Method 1 analysis")
+
+        # update_geometry_properties fills only missing fields at load time.
+        # Recompute from the original fixed dimension on every subsequent run.
+        geometry = self.config["geometry"]
+        wall = validate.positive("DesignWT", geometry["DesignWT"])
+        if self._fixed_id:
+            bore = validate.positive("NominalID", geometry["NominalID"])
+            geometry["NominalOD"] = validate.positive("NominalOD", bore + 2 * wall)
+        else:
+            od = validate.positive("NominalOD", geometry["NominalOD"])
+            geometry["NominalID"] = validate.positive("NominalID", od - 2 * wall)
 
         utilization_dfs = []
         cases = []

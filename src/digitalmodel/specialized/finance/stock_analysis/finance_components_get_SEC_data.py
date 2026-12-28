@@ -58,7 +58,9 @@ class SECDataForm():
         self.sec_analysis_filing_types = ['10-K', '10-Q', '3', '4', '8-K', 'SC 13D', 'SC 13G', '13F-HR', '13F-NT']
 
     def get_sec_form_data(self, ticker, cfg_sec):
+        """Retrieve filings for a ticker and filing settings, retaining each Form 4 trade."""
         filing_type = str(cfg_sec.get("filing_type"))
+        transactions = []
         include_amends = cfg_sec.get('include_amends')
         after_date = cfg_sec.get('after_date')
         before_date = cfg_sec.get('before_date')
@@ -84,9 +86,7 @@ class SECDataForm():
                 response_data = read_url.get_response_data(cfg_temp)
                 try:
                     if filing_type == "4":
-                        result_array = self.parse_form_4(response_data)
-                        if result_array[-1] is not None:
-                            sec_form_data.loc[len(sec_form_data)] = result_array
+                        transactions.extend(self.parse_form_4_rows(response_data))
                     if filing_type == '13F-HR':
                         result = self.parse_form_13F_HR(response_data)
                         sec_form_data = result
@@ -106,8 +106,9 @@ class SECDataForm():
                     print("Failed parsing URL {0} for ticker {1}".format(url, ticker))
 
             if filing_type == "4":
+                sec_form_data = pd.DataFrame(transactions, columns=sec_form_columns)
                 sec_form_data["Date"] = pd.to_datetime(sec_form_data["Date"])
-                sec_form_data.sort_values("Date", inplace=True, ignore_index=True)
+                sec_form_data.sort_values("Date", kind="stable", inplace=True, ignore_index=True)
             logging.info("{0}".format({'sec_data_' + filing_type: True}))
         except:
             logging.debug(f"Unable to obtain SEC form data for filing type: {filing_type}".format(filing_type))
@@ -308,20 +309,38 @@ class SECDataForm():
         return lines_with_keywords
 
     def parse_form_4(self, response_data):
-        """Read a Form 4 XML document with an owner and a transaction table."""
-        data = xmltodict.parse(response_data)
-        if data is not None:
+        """Read Form 4 XML, returning a single row for one trade or a list for several."""
+        rows = self.parse_form_4_rows(response_data)
+        return rows[0] if len(rows) == 1 else rows
 
-            Owner, Relationship = self.get_owner_info(data['ownershipDocument']['reportingOwner'])
-            trasactionType, Cost, Transaction, share_ratio, total_shares, change, code = self.get_transaction_info(
-                data['ownershipDocument'])
-            Date = data['ownershipDocument']['periodOfReport']
+    def parse_form_4_rows(self, response_data):
+        """Read ordinary and derivative transactions in Form 4 XML text or bytes.
 
-            result_array = [
-                trasactionType, Owner, Relationship, Date, Transaction, Cost, abs(change), None, total_shares,
-                None, None, code, change, share_ratio
-            ]
-            return result_array
+        Each trade needs its own ISO date, direction, share count and ending
+        holdings. A missing price is represented by pd.NA, distinct from a
+        reported zero or a malformed numeric field.
+        """
+        document = xmltodict.parse(response_data)["ownershipDocument"]
+        owner, relationship = self.get_owner_info(document["reportingOwner"])
+        rows = []
+        for kind in ("nonDerivative", "derivative"):
+            table = document.get(kind + "Table") or {}
+            transactions = table.get(kind + "Transaction", [])
+            if not isinstance(transactions, list):
+                transactions = [transactions]
+            for trade in transactions:
+                date = trade["transactionDate"]["value"]
+                if not isinstance(date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+                    raise ValueError("Expected a Form 4 transaction date")
+                cost, label, ratio, total, change, code = self.get_trasactionTable(pd.DataFrame([trade]))
+                rows.append([
+                    kind + "Table", owner, relationship, pd.Timestamp(date), label,
+                    cost if cost is not None else pd.NA, abs(change), None, total,
+                    None, None, code, change, ratio,
+                ])
+        if not rows:
+            raise ValueError("Missing Form 4 transactions")
+        return rows
 
     def get_owner_info(self, owner_data):
         if type(owner_data) is list:
@@ -387,7 +406,9 @@ class SECDataForm():
         """
         if table_df.empty:
             raise ValueError("Missing Form 4 transactions")
-        changes, holdings, prices, codes, labels = [], [], [], [], []
+        changes, holdings, codes, labels = [], [], [], []
+        total_value = 0.0
+        priced = True
         # SEC Form 4 instructions, transaction codes (page 11).
         trades = {("S", "D"): "Sale", ("P", "A"): "Buy", ("F", "D"): "Withholding"}
         for row in table_df.to_dict("records"):
@@ -423,12 +444,18 @@ class SECDataForm():
                 fields[key] = validate.non_negative(key, value)
             changes.append(fields["shares"] if direction == "A" else -fields["shares"])
             holdings.append(fields["holdings"])
-            if "price" in fields or "exercise" in fields:
-                prices.append(fields.get("price") or fields.get("exercise", 0))
+            unit_price = fields.get("price", fields.get("exercise"))
+            if unit_price is None:
+                priced = False
+            else:
+                total_value += unit_price * fields["shares"]
 
         starting = holdings[0] - changes[0]
         share_ratio = holdings[-1] / starting if starting > 0 else 5
-        cost = sum(prices) / len(prices) if prices else None
+        quantity = sum(abs(change) for change in changes)
+        cost = total_value / quantity if priced and quantity else None
+        if len(changes) == 1:
+            cost = unit_price
         transaction = labels[0] if len(set(labels)) == 1 else "Mixed"
         code = codes[0] if len(set(codes)) == 1 else tuple(codes)
         return cost, transaction, share_ratio, holdings[-1], sum(changes), code

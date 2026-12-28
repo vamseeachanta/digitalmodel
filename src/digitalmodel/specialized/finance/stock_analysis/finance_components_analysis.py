@@ -77,18 +77,25 @@ class FinanceAnalysis():
         return Tooltip
 
     def get_insider_analysis_by_relation(self, insider_df):
-        """Group insider rows with nonnegative shares and costs, signed changes by owner."""
+        """Group by owner. Shares and reported costs are finite and nonnegative.
+        Changes are finite and signed. pd.NA denotes an unpriced SEC transaction.
+        """
         self.status['insider'].update({'relation': False})
 
         if not insider_df.empty:
-            for field in ("#Shares", "#Shares Total", "Cost"):
-                validate.non_negative_values(field, insider_df[field])
+            insider_df = insider_df.copy()
+            for field in ("#Shares", "#Shares Total"):
+                insider_df[field] = validate.non_negative_values(field, insider_df[field])
             if "ShareChange" in insider_df:
-                validate.finite_values("ShareChange", insider_df["ShareChange"])
+                insider_df["ShareChange"] = validate.finite_values("ShareChange", insider_df["ShareChange"])
+                reported = insider_df["Cost"].map(lambda cost: cost is not pd.NA)
+                validate.non_negative_values("Cost", insider_df.loc[reported, "Cost"])
+            else:
+                validate.non_negative_values("Cost", insider_df["Cost"])
 
         try:
             columns = ['Relationship', 'Share Holding Ratio', 'Actions', 'Average Cost', 'Tooltip']
-            self.insider_analysis_by_relation_df = pd.DataFrame(columns=columns)
+            records = []
             inside_traders = insider_df['Insider Trading'].unique()
             for trader_index in range(0, len(inside_traders)):
                 inside_trader = inside_traders[trader_index]
@@ -109,11 +116,11 @@ class FinanceAnalysis():
                 else:
                     share_holding_ratio = 1.01
 
-                try:
-                    average_cost = (df_insider['#Shares'] * df_insider['Cost']).sum() / df_insider['#Shares'].sum()
-                    average_cost = round(average_cost, 3)
-                except:
-                    average_cost = None
+                average_cost = None
+                quantity = df_insider["#Shares"].sum()
+                if quantity and df_insider["Cost"].notna().all():
+                    value = (df_insider["#Shares"] * df_insider["Cost"]).sum()
+                    average_cost = round(value / quantity, 3)
 
                 transaction_list = list(df_insider['Transaction'].unique())
                 trader_intials = get_initials_from_name(inside_trader)
@@ -123,28 +130,35 @@ class FinanceAnalysis():
                 data_tooltip = "{0}, Share End/Start # of {1}; End Shares of {2}; Average Cost: {4}, Actions: {3}".format(
                     df_insider['Relationship'].iloc[0], share_holding_ratio, end_shares, actions, average_cost)
                 row_array = [relationship, share_holding_ratio, actions, average_cost, data_tooltip]
-                self.insider_analysis_by_relation_df.loc[len(self.insider_analysis_by_relation_df)] = row_array
-            insider_analysis_by_relation_dict = self.insider_analysis_by_relation_df.to_dict(orient='records')
+                records.append(dict(zip(columns, row_array)))
+            self.insider_analysis_by_relation_df = pd.DataFrame(records, columns=columns)
             self.status['insider'].update({'relation': True})
         except:
             self.status['insider'].update({'relation': "Error"})
             return {}
 
-        return insider_analysis_by_relation_dict
+        return records
 
     def get_insider_analysis_by_timeline(self, insider_df):
-        """Group nonnegative shares and costs, signed changes by date and action."""
+        """Group by date and action. Shares and reported costs are finite and
+        nonnegative, changes finite and signed. pd.NA denotes an unpriced SEC trade.
+        """
         self.status['insider'].update({'timeline': False})
 
         if not insider_df.empty:
-            for field in ("#Shares", "#Shares Total", "Cost"):
-                validate.non_negative_values(field, insider_df[field])
+            insider_df = insider_df.copy()
+            for field in ("#Shares", "#Shares Total"):
+                insider_df[field] = validate.non_negative_values(field, insider_df[field])
             if "ShareChange" in insider_df:
-                validate.finite_values("ShareChange", insider_df["ShareChange"])
+                insider_df["ShareChange"] = validate.finite_values("ShareChange", insider_df["ShareChange"])
+                reported = insider_df["Cost"].map(lambda cost: cost is not pd.NA)
+                validate.non_negative_values("Cost", insider_df.loc[reported, "Cost"])
+            else:
+                validate.non_negative_values("Cost", insider_df["Cost"])
 
         try:
             columns = ['tradeDate', 'Actions', 'Share Holding Ratio', 'Average Cost', 'Tooltip']
-            self.insider_analysis_by_timeline_df = pd.DataFrame(columns=columns)
+            records = []
 
             trade_dates = insider_df['Date'].unique()
             for trade_date_index in range(0, len(trade_dates)):
@@ -158,6 +172,9 @@ class FinanceAnalysis():
                     end_shares = df_transaction['#Shares Total'].sum()
                     shares = df_transaction['#Shares'].sum()
                     if "ShareChange" in df_transaction:
+                        # Each trade reports the balance after that trade.
+                        # Count only the final balance of each owner.
+                        end_shares = df_transaction.groupby("Insider Trading")["#Shares Total"].last().sum()
                         start_shares = end_shares - df_transaction["ShareChange"].sum()
                     elif transaction_type in ['Sell', 'Sale']:
                         start_shares = end_shares + shares
@@ -169,12 +186,10 @@ class FinanceAnalysis():
                     else:
                         share_holding_ratio = 1.01
 
-                    try:
-                        average_cost = (df_transaction['#Shares'] *
-                                        df_transaction['Cost']).sum() / df_transaction['#Shares'].sum()
-                        average_cost = round(average_cost, 3)
-                    except:
-                        average_cost = None
+                    average_cost = None
+                    if shares and df_transaction["Cost"].notna().all():
+                        value = (df_transaction["#Shares"] * df_transaction["Cost"]).sum()
+                        average_cost = round(value / shares, 3)
 
                     data_tooltip = ''
                     data_tooltip = data_tooltip + 'Average Cost: {}; '.format(average_cost)
@@ -186,10 +201,10 @@ class FinanceAnalysis():
                         transaction_tooltip = transaction_tooltip + relationship + "; "
                     data_tooltip = data_tooltip + transaction_tooltip
                     row_array = [trade_date, transaction_type, share_holding_ratio, average_cost, data_tooltip]
-                    self.insider_analysis_by_timeline_df.loc[len(self.insider_analysis_by_timeline_df)] = row_array
+                    records.append(dict(zip(columns, row_array)))
 
-            insider_analysis_by_timeline_df_dict = self.insider_analysis_by_timeline_df.to_dict(orient='records')
-            return insider_analysis_by_timeline_df_dict
+            self.insider_analysis_by_timeline_df = pd.DataFrame(records, columns=columns)
+            return records
         except:
             self.status['insider'].update({'timeline': "Error"})
             return {}
@@ -263,12 +278,31 @@ class FinanceAnalysis():
         return [description, str(value) + " [{} mo.]".format(no_of_months_trend_above)]
 
     def get_200_moving_up_for_n_mo(self, df):
-        differences = df["200_day_rolling"].diff()
+        """Count rising half-month windows on ordered, unique trading dates.
+
+        Dates come from a Date column or a DatetimeIndex. Rolling averages
+        must be finite positive reals after the initial 199-day warm-up.
+        """
+        dates = pd.Index(df["Date"]) if "Date" in df else df.index
+        if (not isinstance(dates, pd.DatetimeIndex) or dates.empty or dates.hasnans
+                or not dates.is_monotonic_increasing or not dates.is_unique):
+            raise ValueError("Expected increasing trading dates")
+        if "200_day_rolling" not in df:
+            raise ValueError("Missing 200_day_rolling")
+        rolling = df["200_day_rolling"]
+        if (len(rolling) >= 200 and pd.api.types.is_float_dtype(rolling)
+                and rolling.iloc[:199].isna().all()):
+            rolling = rolling.iloc[199:]
+            dates = dates[199:]
+        values = validate.non_negative_values("200_day_rolling", rolling)
+        if not values.size or (values == 0).any():
+            raise ValueError("Expected positive rolling averages")
+        differences = pd.Series(values).diff()
         months = 0.0
         for half_months in range(1, 11):
-            start = df.Date.iloc[-1] - datetime.timedelta(days=15 * half_months)
-            window = differences[df.Date > start]
-            if start < df.Date.iloc[0] or window.empty or window.isna().any() or not (window > 0).all():
+            start = dates[-1] - pd.DateOffset(days=15 * half_months)
+            window = differences[dates > start]
+            if start < dates[0] or window.empty or window.isna().any() or not (window > 0).all():
                 break
             months = half_months / 2
         return months
@@ -354,6 +388,8 @@ class FinanceAnalysis():
         Initial investment and yearly payment are nonnegative. An optional
         purchase price is positive and the purchase date is a date or date
         string. All monetary inputs and split factors must be finite reals.
+        An explicit purchase price and earlier date establish shares held
+        before the first recorded trading day.
         """
         self.df_returns_arrays = []
         for index, history in enumerate(self.stock_data_array):
@@ -396,6 +432,7 @@ class FinanceAnalysis():
             first_price = (first.open + first.close) / 2
             price = validate.positive("purchase_price", stock.get("purchase_price", first_price))
             shares = initial / price
+            held_before_history = "purchase_price" in stock and purchase.date() < first.date.date()
             # Invest each payment on the first available trading day on or
             # after the anniversary, after events on shares already held.
             payments = {}
@@ -403,17 +440,16 @@ class FinanceAnalysis():
                 position = prices.date.searchsorted(purchase + pd.DateOffset(years=year))
                 if position < len(prices) and annual:
                     payments[position] = payments.get(position, 0) + annual
-            # A truncated history can start on or after an anniversary.
-            # Buy that payment at the observed price, not the entry price.
-            shares += payments.get(0, 0) / first_price
             events = {0: shares}
             for i, row in enumerate(prices.itertuples(index=False)):
-                if i == 0:
-                    continue
-                factor = getattr(row, "splitFactor", 1)
-                if factor != 1 or row.divCash or i in payments:
+                # An explicit earlier purchase establishes pre-existing shares.
+                # Shares bought at the first observed price miss that day's events.
+                eligible = i > 0 or held_before_history
+                factor = getattr(row, "splitFactor", 1) if eligible else 1
+                dividend = row.divCash if eligible else 0
+                if factor != 1 or dividend or i in payments:
                     shares *= factor
-                    shares += (shares * row.divCash + payments.get(i, 0)) / ((row.open + row.close) / 2)
+                    shares += (shares * dividend + payments.get(i, 0)) / ((row.open + row.close) / 2)
                     events[i] = shares
             events[len(prices) - 1] = shares
             result = prices.loc[list(events)].reset_index(drop=True)

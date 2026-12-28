@@ -127,3 +127,32 @@ def test_invalid_rerun_discards_previous_results(pipe):
             pipe.run_nominal_wt_method1_analysis()
         assert "method1_cases" not in pipe.results
         assert "method1_analysis_summary" not in pipe.get_analysis_summary()
+
+
+@pytest.mark.parametrize("fixed_id,od,bore,limit", [
+    (False, 10, 9.5, 2492.854107), (True, 9.5, 9, 2627.666954),
+])
+def test_method1_wall_rerun(pipe, tmp_path, fixed_id, od, bore, limit):
+    load(pipe, tmp_path / "rerun.yml", fixed_id=fixed_id)
+    pipe.run_nominal_wt_method1_analysis()
+    geometry = pipe.config["geometry"]
+    geometry["DesignWT"] = 0.25
+    pipe.config["nominalWTAPISTD2RDMethod1"]["data"][0]["InternalPressure"] = np.int32(3500)
+    curve, = pipe.run_nominal_wt_method1_analysis()
+    case = pipe.results["method1_cases"][0]
+    # Synthetic design limit = 0.8 * 60750 * ln(OD / bore).
+    assert (geometry["NominalOD"], geometry["NominalID"]) == (od, bore)
+    assert (case["input_data"]["OD"], case["input_data"]["ID"]) == (od, bore)
+    assert case["method1_results"]["pressure_limit"] == pytest.approx(limit)
+    assert case["method1_results"]["pressure_check_pass"] is False and curve.empty
+
+
+def test_variable_wall_rejects_incomplete_ranges(pipe):
+    pipe.config["geometry"]["NominalWT"] = [0.5, np.int32(1)]
+    assert pipe.run_variable_wt_burst_analysis()[0].t.tolist() == [0.5, 1]
+    for bad in (np.nan, True, np.bool_(False), None, np.ma.masked, np.inf,
+                np.timedelta64(1, "D"), np.datetime64("2024"), 1j, "bad", 0, -1, 5):
+        pipe.config["geometry"]["NominalWT"] = [0.5, bad]
+        with pytest.raises((ValueError, TypeError)):
+            pipe.run_variable_wt_burst_analysis()
+        assert "variable_wt_burst_summary" not in pipe.get_analysis_summary()

@@ -71,14 +71,17 @@ class OrcaFlexConverter:
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.vessel_data = None
+        self.default_name = "tug_30m_1"  # Used only for sources without an identity.
         
     def load_orcawave_results(self) -> VesselData:
-        """Load OrcaWave results from various formats"""
+        """Load a single result set, with optional HDF5 vessel identity."""
         
         logger.info(f"Loading OrcaWave results from: {self.input_dir}")
         
         # Try loading from HDF5 first (most complete)
         h5_files = list(self.input_dir.glob("*.h5"))
+        if len(h5_files) > 1:
+            raise ValueError("Ambiguous HDF5 vessel results")
         if h5_files:
             return self._load_from_hdf5(h5_files[0])
         
@@ -89,6 +92,8 @@ class OrcaFlexConverter:
         
         # Try loading from Excel
         xlsx_files = list(self.input_dir.glob("*.xlsx"))
+        if len(xlsx_files) > 1:
+            raise ValueError("Ambiguous workbook results")
         if xlsx_files:
             return self._load_from_excel(xlsx_files[0])
         
@@ -122,7 +127,9 @@ class OrcaFlexConverter:
             cob = list(attrs.get('centre_of_buoyancy', [0, 0, -1]))
             waterplane = attrs.get('waterplane_area', 100.0)
             gm = attrs.get('metacentric_height', 1.0)
-            name = attrs.get('vessel_name', 'tug_30m_1')
+            name = attrs.get("vessel_name", self.default_name)
+            if isinstance(name, bytes):
+                name = name.decode("utf-8")
         
         return VesselData(
             name=name,
@@ -211,7 +218,7 @@ class OrcaFlexConverter:
             gm = props.loc['metacentric_height', 'value']
         
         return VesselData(
-            name="tug_30m_1",
+            name=self.default_name,
             frequencies=frequencies,
             directions=directions,
             added_mass=added_mass,
@@ -253,7 +260,7 @@ class OrcaFlexConverter:
 
         # This workbook layout contains radiation matrices only.
         return VesselData(
-            name="tug_30m_1", frequencies=frequencies, directions=directions,
+            name=self.default_name, frequencies=frequencies, directions=directions,
             added_mass=matrices[0], damping=matrices[1],
             excitation_force=None, excitation_moment=None,
             displacement=props["Displacement"],
@@ -493,7 +500,7 @@ class OrcaFlexConverter:
         return "\n".join(report)
 
 def main():
-    """Main execution function"""
+    """Convert a named vessel. A supplied identifier must match the source."""
     
     parser = argparse.ArgumentParser(
         description="Convert OrcaWave results to OrcaFlex format"
@@ -510,7 +517,7 @@ def main():
     )
     parser.add_argument(
         '--vessel-name',
-        default='tug_30m_1',
+        default=None,
         help='Vessel name for OrcaFlex type'
     )
     
@@ -520,10 +527,16 @@ def main():
         # Initialize converter
         converter = OrcaFlexConverter(args.input, args.output)
         
-        # Load OrcaWave results
+        if args.vessel_name is not None:
+            converter.default_name = args.vessel_name
         vessel_data = converter.load_orcawave_results()
-        vessel_data.name = args.vessel_name
-        
+        name = vessel_data.name
+        if (not isinstance(name, str) or not name.strip() or "$" in name
+                or Path(name).name != name or name == ".." or "\\" in name):
+            raise ValueError("Invalid vessel name")
+        if args.vessel_name is not None and name != args.vessel_name:
+            raise ValueError("Requested and source vessel names differ")
+
         # Convert to OrcaFlex format
         vessel_type = converter.convert_to_orcaflex(vessel_data)
         

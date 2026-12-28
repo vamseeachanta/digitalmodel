@@ -1337,3 +1337,42 @@ def test_final_report_heading_count_refuses_unusable_grid(workflow, capsys, wave
     text = final_report(workflow, capsys)
     assert "Directions: not established" in text
     assert "13 points" not in text
+
+
+def test_standalone_vessel_template(tmp_path, csv_case):
+    _, csv = csv_case
+    run = orchestrator.OrcaWaveOrchestrator(vessel_name="tug")
+    run.results_dir = csv.parent
+    output = run.results_dir / "orcaflex"
+    output.mkdir(exist_ok=True)
+    (output / "${VESSEL_NAME}_vessel_type.yml").write_text("VesselType: {Name: '${VESSEL_NAME}'}")
+    assert not run._phase5_packaging()
+    assert run._phase3_results_processing()
+    assert run._phase5_packaging()
+    package, = run.results_dir.glob("tug_package_*")
+    assert (package / "tug_vessel_type.yml").is_file()
+    assert "${VESSEL_NAME}" not in (package / "README.md").read_text()
+
+
+def test_standalone_conflicting_hdf5(workflow, monkeypatch):
+    import h5py
+
+    root = workflow.results_dir
+    with h5py.File(root / "synthetic.h5", "w") as source:
+        source.attrs["vessel_name"] = "barge"
+        source.attrs["displacement"] = 1234
+        source["frequencies"] = [0.5]
+        source["directions"] = [30]
+        for key in ("added_mass", "damping"):
+            source[key] = np.zeros((1, 6, 6))
+        for kind in ("force", "moment"):
+            for part in ("real", "imag"):
+                source[f"excitation_{kind}_{part}"] = np.ones((1, 1, 3))
+    output = root / "orcaflex"
+    monkeypatch.setattr(sys, "argv", ["convert", "-i", str(root), "-o", str(output),
+                                      "--vessel-name", "synthetic"])
+    assert sys.modules["pack_converter"].main() == 1
+    assert not list(output.glob("*.yml"))
+    (output / "synthetic_vessel_type.yml").write_text("VesselType: {Name: synthetic}")
+    assert not workflow._phase5_packaging()
+    assert not list(root.glob("*_package_*"))

@@ -223,3 +223,93 @@ def test_insider_rollups_refuse_invalid_amounts():
             for analyze in (analysis.get_insider_analysis_by_relation, analysis.get_insider_analysis_by_timeline):
                 with pytest.raises((TypeError, ValueError)):
                     analyze(invalid)
+
+
+@pytest.mark.parametrize("price,split,cash,shares,value", [
+    (5, 2, 0, 300, 1500), (10, 1, 0.5, 155, 1550),
+])
+def test_first_observation_actions(price, split, cash, shares, value):
+    stock = dict(initial_investment=1000, yearly_payment=500,
+                 purchase_price=10, purchase_date="2023-01-03")
+    analysis = FinanceAnalysis(SimpleNamespace(stocks=[stock]))
+    analysis.stock_data_array = [pd.DataFrame(dict(
+        date=pd.date_range("2024-01-03", periods=1), open=price, close=price,
+        splitFactor=split, divCash=cash))]
+    analysis.get_return_on_investment()
+    row = analysis.df_returns_arrays[0].iloc[0]
+    # Only the original 100 shares split or earn the dividend.
+    assert (row.no_of_shares, row.value) == (shares, value)
+    stock["purchase_date"] = "2024-01-03"
+    stock["purchase_price"] = price
+    analysis.get_return_on_investment()
+    assert analysis.df_returns_arrays[0].iloc[0].value == 1000
+
+
+def retrieved_trades(monkeypatch, *documents):
+    tag = "nonDerivativeTransaction"
+    rows = [doc.split(f"<{tag}>")[1].split(f"</{tag}>")[0] for doc in documents]
+    xml = documents[0].replace(rows[0], f"</{tag}><{tag}>".join(rows))
+    monkeypatch.setitem(sys.modules, "sec_edgar_downloader._utils", SimpleNamespace(
+        get_filing_urls_to_download=lambda *a, **kw: [SimpleNamespace(filing_details_url="offline")]))
+    monkeypatch.setattr(sec, "SEC_EDGAR_RATE_LIMIT_SLEEP_INTERVAL", 0)
+    monkeypatch.setattr(sec.read_url, "get_response_data", lambda cfg: xml)
+    data = FinanceGetData(None)
+    monkeypatch.setattr(data, "get_insider_information_from_finviz", lambda ticker: [])
+    return data.get_insider_information("ABC")
+
+
+def test_separate_form_four_transactions(monkeypatch):
+    withholding = filing(80, "F").replace("2024-01-03", "2024-01-04")
+    rows = retrieved_trades(monkeypatch, filing(90), withholding)
+    assert rows.Date.dt.day.tolist() == [3, 4]
+    assert rows.TransactionCode.tolist() == ["S", "F"]
+    assert rows.ShareChange.tolist() == [-10, -10]
+    trend = FinanceAnalysis(None).evaluate_insider_trend(rows)
+    sale, = trend["insider_summary"]["insider_df_sell"]
+    assert sale["#Shares"] == 10
+    assert trend["insider_by_relation"][0]["Share Holding Ratio"] == 0.8
+
+
+def test_form_four_share_weights(monkeypatch):
+    first = filing(190).replace("Share><value>1<", "Share><value>10<")
+    last = filing(100).replace("Share><value>1<", "Share><value>20<").replace(
+        "Shares><value>10<", "Shares><value>90<")
+    rows = retrieved_trades(monkeypatch, first, last)
+    trend = FinanceAnalysis(None).evaluate_insider_trend(rows)
+    for table in ("insider_by_relation", "insider_by_timeline"):
+        row, = trend[table]
+        # (10 * 10 + 90 * 20) / 100. One owner ends with 100 of 200.
+        assert row["Average Cost"] == 19
+        assert row["Share Holding Ratio"] == 0.5
+    assert rows.Cost.tolist() == [10, 20]
+
+
+def test_unpriced_gift(monkeypatch):
+    price = "<transactionPricePerShare><value>1</value></transactionPricePerShare>"
+    rows = retrieved_trades(monkeypatch, filing(90, "G").replace(price, ""))
+    assert rows.Cost.isna().all() and rows.ShareChange.tolist() == [-10]
+    trend = FinanceAnalysis(None).evaluate_insider_trend(rows)
+    for table in ("insider_by_relation", "insider_by_timeline"):
+        row, = trend[table]
+        assert row["Average Cost"] is None
+        assert row["Share Holding Ratio"] == 0.9
+
+
+def test_fresh_yfinance_trend(monkeypatch):
+    class Config(dict):
+        stocks = [{"ticker": "ABC"}]
+
+    dates = pd.bdate_range("2024-01-01", periods=240, name="Date", tz="America/New_York")
+    prices = pd.DataFrame({"Close": np.arange(1, 241, dtype=np.int32)}, index=dates)
+    provider = SimpleNamespace(info={}, history=lambda period: prices)
+    monkeypatch.setitem(sys.modules, "yfinance", SimpleNamespace(Ticker=lambda ticker: provider))
+    data = FinanceGetData(Config())
+    data.get_data_from_yfinance()
+    analysis = FinanceAnalysis(None)
+    frame, = data.stock_data_array
+    assert analysis.check_if_200_moving_up_for_1mo(frame)[1] == "True [1.5 mo.]"
+    assert frame.index.equals(dates) and "Date" not in frame
+    for bad in BAD_VALUES:
+        frame["200_day_rolling"] = pd.Series([bad] * len(frame), index=dates, dtype=object)
+        with pytest.raises((ValueError, TypeError)):
+            analysis.get_200_moving_up_for_n_mo(frame)
