@@ -629,4 +629,3 @@ functions:
     output: max_spacing_m
     expected: 15.625
     source: 'website parity, mattress_restraint_spacing "follow-up of #684: line lift 2500 N/m above its weight, 40 m spacing (lift-off)" (tests/parity/mcp-parity/mattress_restraint_spacing.json fourth case, digitalmodel 3e7b18e3); by hand, line 400 N/m horizontal, 2500 N/m lift, 500 N/m submerged, friction 0.5; mattress 50 kN, friction 0.5; SF 1.5: line friction 0, q = 400 N/m, R = 0.5 x 50 = 25 kN, net uplift p = 2500 - 500 = 2000 N/m, s_max = 25000 / (1.5 x 400 + 0.5 x 2000) = 15.625 m; at 40 m the utilisation is 2.56 and the normal force 50 - 2 x 40 = -30 kN, lift-off at 25 m; the call also checks both check cases of aceengineer-website#684 (250 N/m left on the line; 25 kN and 66.667 m, 15 kN and 40.000 m) (synthetic case, no site data)'
-
