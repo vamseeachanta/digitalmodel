@@ -143,7 +143,31 @@ def _pct(ours, published):
 
 
 def sections(data):
-    """The ten section bodies."""
+    """Render the canonical PVEng case with finite, positive numerical results."""
+    from digitalmodel.common import validate
+
+    # These fields are required even if a whole column is absent from the results.
+    for group, fields in (
+        ("bolt_loads", ("H", "Hp", "Wm1", "Wm2", "Am", "Ab", "W_seating")),
+        ("component_loads", ("HD", "HT", "HG")),
+        ("moments", ("operating", "seating")),
+        ("moment_arms", ("hG", "hT")),
+        ("gasket", ("b", "G")),
+        ("factors", ("T", "U", "Y", "Z", "Bsc")),
+        ("governing", ("utilization", "n_checks")),
+        ("bolt_spacing", ("seating_S_H", "governing_utilization")),
+    ):
+        for field in fields:
+            validate.positive(f"{group}.{field}", data[group].get(field))
+    for condition in ("operating", "seating"):
+        for field in ("S_H", "S_R", "S_T", "J"):
+            validate.positive(f"{condition}.{field}", data["conditions"][condition].get(field))
+    for pressure, row in data["sweep"].items():
+        validate.positive(f"sweep[{pressure}].utilization", row.get("utilization"))
+    for ratio, row in data["taper_limit"].items():
+        for field in ("F", "V", "f"):
+            validate.positive(f"taper_limit[{ratio}].{field}", row.get(field))
+
     bl, m, fa, gk = data["bolt_loads"], data["moments"], data["factors"], data["gasket"]
     arms, comp, cond, gov = data["moment_arms"], data["component_loads"], data["conditions"], data["governing"]
     pub = PUBLISHED
@@ -195,7 +219,10 @@ def sections(data):
         ("workflow", "cfg mapping → summary JSON, checks CSV and HTML report on disk"),
     ])
     return [
-        f"<p>The <code>structural/flange_analysis</code> rating reproduces the PVEng (2008) integral flange [P]: required bolt area {bl['Am']:.4f} in² against {bl['Ab']:.3f} in² supplied, seating moment {m['seating']:.0f} lbf·in against 269196 published, and every published stress within 0.1 %. The governing check is seating hub stress at utilisation {gov['utilization']:.6f} against min(1.5 S<sub>f</sub>, 1.5 S<sub>n</sub>) = 30000 psi (App 2-8(a)(1)). The reported pass on all {gov['n_checks']} checks applies only with the assumed neck allowables and multiplier in Table 3.1. W<sub>m1</sub> alone is 0.05 % above the published value. Both calculations give H<sub>D</sub> = 20,106.193 lbf. H<sub>T</sub> increases from 2,949.122 to 2,960.816 lbf (0.397 %). Fix F1 refuses a boolean temperature, oversized integers and a non-mapping input with ValueError. Findings F2 and F4 are open. Material qualification, leakage, external loads and physical validation are NOT_EVALUATED.</p>",
+        f"<p>The <code>structural/flange_analysis</code> rating reproduces the PVEng (2008) integral flange [P]: required bolt area {bl['Am']:.4f} in² against {bl['Ab']:.3f} in² supplied, seating moment {m['seating']:.0f} lbf·in against 269196 published, and every published stress within 0.1 %. The governing check is seating hub stress at utilisation {gov['utilization']:.6f} against min(1.5 S<sub>f</sub>, 1.5 S<sub>n</sub>) = 30000 psi (App 2-8(a)(1)). The reported pass on all {gov['n_checks']} checks applies only with the assumed neck allowables and multiplier in Table 3.1. "
+        "Using π/4 and π in place of the worksheet’s 0.785 and 3.14 [P, p. 13] increases "
+        "H, H<sub>p</sub> and their sum W<sub>m1</sub> by about 0.05 %. "
+        "Both calculations give H<sub>D</sub> = 20,106.193 lbf. H<sub>T</sub> increases from 2,949.122 to 2,960.816 lbf (0.397 %). Fix F1 refuses a boolean temperature, oversized integers and a non-mapping input with ValueError. Findings F2 and F4 are open. Material qualification, leakage, external loads and physical validation are NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction of this report. The package rates integral non-cast flanges, including straight hubs, by ASME VIII-1 (2019) Appendix 2 in US customary units, from geometry net of corrosion and caller-supplied allowables. Loose and lap-joint flanges, external pressure, weld and neck qualification and material selection are outside it.</p>"
         + inventory,
         "<p>Table 3.1 separates the PVEng (2008) inputs pinned in [T1] from the assumptions in the <a href='../../../../examples/workflows/flange-analysis/input.yml'>workflow example</a>.</p>"
