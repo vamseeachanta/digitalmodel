@@ -157,3 +157,15 @@ def test_table_and_plot_retain_synthetic_scope(tmp_path):
         for row in rows
     )
     assert ElementTree.parse(tmp_path / "pilot.svg").getroot().tag.endswith("}svg")
+
+
+def test_wall_consumed_by_decimal_deductions():
+    with pytest.raises(ValueError, match="design wall"):
+        DesignSection(nominal=NominalSection(od_mm=60, nominal_wall_mm=3.2),
+                      mill_deduction_mm=0.4, corrosion_allowance_mm=2.8)
+
+
+def test_boolean_is_missing_solver_evidence():
+    levels = [MeshLevel(h, {"w": w}) for h, w in ((4, 0.97), (2, 0.99), (1, True))]
+    result = assess_convergence(levels, {"w": Tolerance("mm", 1, 5, 0.05)})
+    assert result.status == "NOT_ESTABLISHED"

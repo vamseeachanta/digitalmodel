@@ -68,7 +68,10 @@ sources:
       dbe590e3...c5243a4)
     url: https://rosap.ntl.bts.gov/view/dot/40955/dot_40955_DS1.pdf
     retrieved: 2026-12-25
-    licence: U.S. government work (public domain)
+    licence: >-
+      Public access via ROSA P. The manual carries a copyright notice and
+      requires departmental approval for reproduction, translation or
+      distribution (printed p. 2).
     evidence: >-
       tests/geotechnical/test_reese_stiff_clay_py_7317.py,
       tests/geotechnical/test_welch_reese_stiff_clay_py_7317.py,
