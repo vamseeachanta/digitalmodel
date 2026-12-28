@@ -178,7 +178,8 @@ def test_reference_spread_and_steps():
 
 
 def test_missing_2sk_coefficient_is_not_borrowed():
-    rows = reference_spread(surface_speed=2.0)
+    with pytest.warns(PostCriticalReynoldsWarning, match="tidal.*wind"):
+        rows = reference_spread(surface_speed=2.0)
     missing = next(r for r in rows if r.basis.code == "API RP 2SK")
     assert missing.basis.cd is None and missing.load is None and missing.f_surface is None
     assert "not established" in spread_table_markdown([missing])
@@ -186,7 +187,8 @@ def test_missing_2sk_coefficient_is_not_borrowed():
     with pytest.raises(ValueError, match="no total-current loads"):
         spread_summary([missing])
     # Explicit input remains a what-if calculation: 0.5 * 1025 * 2² * 0.8 * 100.
-    supplied = reference_spread(cd_2sk=0.8, surface_speed=2.0)
+    with pytest.warns(PostCriticalReynoldsWarning, match="tidal.*wind"):
+        supplied = reference_spread(cd_2sk=0.8, surface_speed=2.0)
     example = next(r for r in supplied if r.basis.code == "API RP 2SK")
     assert example.basis.cd_basis == "input"
     assert example.load.force == pytest.approx(164000)
@@ -332,13 +334,37 @@ def test_6_7_1_5_reynolds_limit_and_reference_case_warning():
     assert check["below_range"] is True
     with pytest.warns(PostCriticalReynoldsWarning, match="8.4e\\+05"):
         reference_spread()
-    # 2 m/s on a 1 m member: Re = 1.68e6, inside the range, no warning
+    # At 2 m/s the surface is in range, but both profiles decay to zero.
     assert dnv_cd_reynolds_check(1.0, 2.0)["below_range"] is False
-    import warnings
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", PostCriticalReynoldsWarning)
+    with pytest.warns(PostCriticalReynoldsWarning, match="tidal.*wind"):
         reference_spread(surface_speed=2.0)
+
+
+def test_reynolds_range_below_surface():
+    # At 1.25 m/s the 50 m linear wind profile reaches 1.19 m/s at 2.4 m.
+    with pytest.warns(PostCriticalReynoldsWarning, match="tidal.*wind") as caught:
+        rows = reference_spread(surface_speed=1.25)
+    wind = next(r for r in rows if r.basis.component_only and r.basis.surface == "smooth")
+    assert wind.load.force == pytest.approx(333.125 * 1.25**2 * 50 / 3)
+    # Tidal threshold = 100 (1 - (1.19 / 1.25)^7) = 29.1306 m.
+    assert "tidal from 29.1306 m, wind from 2.4 m" in str(caught[0].message)
+    # In 2 m of water the wind profile stays in range, tidal still reaches zero.
+    with pytest.warns(PostCriticalReynoldsWarning, match="tidal") as shallow:
+        reference_spread(surface_speed=1.25, water_depth=2.0)
+    assert all("wind" not in str(w.message) for w in shallow)
+
+
+@pytest.mark.parametrize("name", ["diameter", "water_depth", "surface_speed", "cd_2sk"])
+def test_reference_spread_requires_real_scalars(name):
+    import numpy as np
+
+    for value in (True, np.bool_(True), np.ma.masked, np.nan, "1 m",
+                  np.timedelta64(1, "D"), np.datetime64("2026-01-01"), np.complex128(1j)):
+        with pytest.raises((TypeError, ValueError), match=name):
+            reference_spread(**{name: value})
+    if name != "cd_2sk":
+        with pytest.raises(TypeError, match=name):
+            reference_spread(**{name: None})
 
 
 def test_roughness_table_reference_and_status():
