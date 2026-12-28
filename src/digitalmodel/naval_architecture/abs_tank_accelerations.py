@@ -43,18 +43,26 @@ Why the pitch term is not multiplied by cos(roll)
   (-sin phi_e, sin theta_e cos phi_e, cos theta_e cos phi_e). Its longitudinal
   component carries no cos(theta_e). ``gravity_components`` returns this signed
   vector, so bow up (phi_e > 0) gives a negative, aft component.
-- The pressure heads of Delta h_i in 5C-1-3/5.7.2(a) are not that signed vector.
-  Each is measured down from the tank's highest corner, which is the aft
-  boundary when bow down and the forward boundary when bow up, so each is
-  non-negative. The clause
-  gives two cases. Bow down and starboard down (phi_e < 0, theta_e > 0):
-  xi sin(-phi_e) + C_ru zeta_e sin(theta_e) cos(phi_e)
-  + eta_e cos(theta_e) cos(phi_e) - eta. Bow up and starboard up (phi_e > 0,
-  theta_e < 0): (l - xi) sin(phi_e) + C_ru zeta_e sin(-theta_e) cos(phi_e)
-  + eta_e cos(theta_e) cos(phi_e) - eta. Here l is the tank length and xi is
-  measured forward from the tank's aft boundary (origin O, 5C-1-3/5.7.2 Figure 7). For l = 10 m, xi = 2 m and
-  phi_e = +5 deg the longitudinal head is (10 - 2) sin 5 deg = +0.69725 m, not
-  2 sin(-5 deg) = -0.17431 m. ``longitudinal_head_m`` gives this term.
+- For the added pressure head Delta h_i, the tank shape factor C_ru scales
+  the combined transverse and vertical correction. ABS Marine Vessel Rules,
+  January 2024, 5C-1-3/5.7.2(a), pp. 35-36, gives two cases.
+
+  Bow down and starboard down (phi_e < 0, theta_e > 0)
+
+    Delta h_i = xi sin(-phi_e) + C_ru (zeta_e sin(theta_e) cos(phi_e)
+                + eta_e cos(theta_e) cos(phi_e) - eta)
+
+  Bow up and starboard up (phi_e > 0, theta_e < 0)
+
+    Delta h_i = (l - xi) sin(phi_e) + C_ru (zeta_e sin(-theta_e) cos(phi_e)
+                + eta_e cos(theta_e) cos(phi_e) - eta)
+
+  Here l is the tank length and xi is measured forward from the aft boundary
+  (origin O in Figure 7). ``longitudinal_head_m`` returns only the first term.
+  For a U-shaped tank, C_ru = 0.7 under 5C-1-3/5.7.2(d)(iii), p. 37.
+  With l = 10 m, xi = zeta_e = 2 m, eta_e = eta = 10 m, phi_e = +5 deg
+  and theta_e = -10 deg, the longitudinal head is 0.697246 m and the added
+  head is 0.806850 m.
 - So cos(theta_e) multiplies only the gravity component normal to the deck, and
   pitch carries no cos(roll) term. ``gravity_components`` returns all three
   components so that a reader can check this.
