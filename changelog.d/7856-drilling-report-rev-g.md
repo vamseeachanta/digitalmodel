@@ -1,0 +1,1 @@
+- Check swab and surge by hand in drilling report revision G (H10), and refuse a boolean trip speed in `SwabSurge.transient_pressure`, which took `True` as 1 ft/min (#7856).
