@@ -4,11 +4,41 @@ ABOUTME: Hydrodynamic coefficient database for storing and retrieving frequency-
 6×6 added mass and damping matrices from diffraction analysis.
 """
 
+import math
+
 import numpy as np
 import json
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
+from digitalmodel.common import validate
+
 from .models import HydrodynamicMatrix
+
+
+def _freq_key(frequency: float) -> str:
+    """Storage key of a frequency: six decimals, so 1e-6 rad/s is one key step."""
+    return f"{frequency:.6f}"
+
+
+def _match_frequency(stored: List[float], frequency: float) -> Optional[float]:
+    """Return the stored frequency that ``frequency`` stands for, or None if new.
+
+    A value within rel_tol=1e-9 of a stored one (for example 0.1 * 3 against
+    0.3) is that frequency. A different value with the same six-decimal key
+    would overwrite its matrices while both stayed in the frequency list, so
+    it is refused (#9112).
+    """
+    key = _freq_key(frequency)
+    for value in stored:
+        if math.isclose(value, frequency, rel_tol=1e-9):
+            return value
+    for value in stored:
+        if _freq_key(value) == key:
+            raise ValueError(
+                f"frequency {frequency!r} rad/s collides with stored {value!r} rad/s: "
+                f"both round to the key {key}; frequencies must differ by about 1e-6 rad/s"
+            )
+    return None
 
 
 class CoefficientDatabase:
@@ -37,13 +67,23 @@ class CoefficientDatabase:
 
         Args:
             vessel_name: Vessel identifier
-            frequency: Frequency in rad/s
-            matrix: 6×6 coefficient matrix
+            vessel_name: Non-empty text
+            frequency: Frequency in rad/s, a finite real scalar >= 0 (not bool)
+            matrix: 6×6 finite real matrix (no bool, complex, masked or text)
             matrix_type: "added_mass" or "damping"
 
+        A frequency within rel_tol=1e-9 of a stored one replaces that entry;
+        one that differs but shares its six-decimal key is refused (#9112).
+
         Raises:
-            ValueError: If matrix dimensions incorrect or type invalid
+            TypeError: If the name, frequency or matrix has the wrong type
+            ValueError: If matrix dimensions incorrect, type invalid, a value
+                is out of domain or the frequency key collides
         """
+        if not isinstance(vessel_name, str) or not vessel_name.strip():
+            raise TypeError(f"vessel_name must be non-empty text, got {vessel_name!r}")
+        frequency = validate.non_negative("frequency", frequency)
+        matrix = validate.finite_values("matrix", matrix)
         if matrix_type not in ['added_mass', 'damping']:
             raise ValueError(
                 f"matrix_type must be 'added_mass' or 'damping', got '{matrix_type}'"
@@ -56,6 +96,9 @@ class CoefficientDatabase:
             matrix_type=matrix_type
         )
 
+        stored = self.data.get(vessel_name, {}).get('frequencies', [])
+        match = _match_frequency(stored, frequency)
+
         # Initialize vessel if not exists
         if vessel_name not in self.data:
             self.data[vessel_name] = {
@@ -65,11 +108,12 @@ class CoefficientDatabase:
             }
 
         # Store matrix
-        freq_key = f"{frequency:.6f}"
-        self.data[vessel_name][matrix_type][freq_key] = matrix.tolist()
+        if match is not None:
+            frequency = match
+        self.data[vessel_name][matrix_type][_freq_key(frequency)] = matrix.tolist()
 
         # Update frequency list
-        if frequency not in self.data[vessel_name]['frequencies']:
+        if match is None:
             self.data[vessel_name]['frequencies'].append(frequency)
             self.data[vessel_name]['frequencies'].sort()
 
@@ -290,18 +334,31 @@ class CoefficientDatabase:
 
         Args:
             filepath: Input JSON file path
+
+        Raises:
+            ValueError: If a vessel lists two frequencies that share a key
+                (#9112) or a frequency is negative or not finite; the
+                database is then left unchanged
         """
         with open(filepath, 'r') as f:
             input_data = json.load(f)
 
-        self.data = {}
+        data = {}
 
         for vessel_name, vessel_data in input_data.items():
-            self.data[vessel_name] = {
-                'frequencies': vessel_data['frequencies_rad_s'],
+            frequencies: List[float] = []
+            for value in vessel_data['frequencies_rad_s']:
+                value = validate.non_negative("frequency", value)
+                if _match_frequency(frequencies, value) is not None:
+                    raise ValueError(f"frequency {value!r} rad/s is listed twice")
+                frequencies.append(value)
+            data[vessel_name] = {
+                'frequencies': frequencies,
                 'added_mass': vessel_data['added_mass'],
                 'damping': vessel_data['damping'],
             }
+
+        self.data = data
 
     def list_vessels(self) -> List[str]:
         """Get list of all vessels in database"""

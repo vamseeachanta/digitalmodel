@@ -174,13 +174,4 @@ def write_suction_caisson_cases(cases: Sequence[Mapping[str, Any]],
     """
     if not isinstance(directory, (str, Path)) or isinstance(directory, bool):
         raise AnchorCaseError(f"directory must be a str or Path, got {directory!r}")
-    folder = Path(directory)
-    if isinstance(cases, (list, tuple)) and folder.is_dir():
-        existing = {entry.name.casefold() for entry in folder.iterdir()}
-        for case in cases:
-            case_id = case.get("case_id") if isinstance(case, Mapping) else None
-            if isinstance(case_id, str) and f"{case_id}.yml".casefold() in existing:
-                raise AnchorCaseError(
-                    f"{folder / (case_id + '.yml')} already exists; "
-                    "write to an empty directory so no earlier case is replaced")
-    return write_case_specs(cases, folder)
+    return write_case_specs(cases, directory)

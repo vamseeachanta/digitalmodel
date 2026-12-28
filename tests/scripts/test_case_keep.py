@@ -1,0 +1,279 @@
+"""Synthetic cases and hand calculations. No OpenFOAM installation required."""
+
+import gzip
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from scripts.cfd.case_keep import compare, keep
+
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+HISTORY = "postProcessing/body/0/force.dat"
+
+
+def put(root, name, data):
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data if isinstance(data, bytes) else data.encode())
+    return path
+
+
+def snapshot(root):
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file()
+    }
+
+
+@pytest.fixture
+def case(tmp_path):
+    root = tmp_path / "toy case"
+    put(root, "system/controlDict", "// application oldFoam;\napplication simpleFoam;")
+    put(root, "system/include/schemes", "small input")
+    put(root, "constant/fluid", "nu 1;")
+    put(root, "constant/polyMesh/owner", "note nCells:12")
+    put(root, "constant/triSurface/box.stl", "geometry")
+    put(root, "0/U", "initial")
+    put(root, "0.orig/U", "template")
+    put(root, "1e-3/U", "abc")
+    put(root, "processor0/1/p", "p" * 4096)
+    put(
+        root,
+        "log.checkMesh",
+        """points: 36
+faces: 52
+cells: 12
+Max aspect ratio = 2.5 OK.
+Mesh non-orthogonality Max: 8 average: 3.2
+Max skewness = 0.4 OK.
+Mesh OK.
+""",
+    )
+    put(
+        root,
+        "log.simpleFoam",
+        """| Version: 12 |
+Exec   : simpleFoam -parallel
+Time = 0
+Solving for Ux, Initial residual = 1, Final residual = 0.5, No Iterations 2
+Time = 1e-3
+Solving for p, Initial residual = 0.4, Final residual = 0.3, No Iterations 1
+Solving for p, Initial residual = 0.2, Final residual = 1e-6, No Iterations 2
+""",
+    )
+    put(root, "driver.log.gz", gzip.compress(b"already compressed"))
+    put(
+        root,
+        HISTORY,
+        "# Time total_x total_y total_z\n0 999 0 0\n1 98 0 0\n2 102 0 0\n3 100 0 0\n4 102 0 0\n",
+    )
+    put(root, "postProcessing/body/0/moment.dat", "0 (1 2 3)")
+    put(root, "postProcessing/probes/0/U", "other data")
+    return root
+
+
+def cli(script, *args):
+    result = subprocess.run(
+        [sys.executable, "-B", str(SCRIPTS / script), *map(str, args)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout
+
+
+def test_preview_matches_copy_and_leaves_source_intact(case, tmp_path):
+    original = snapshot(case)
+    dest = tmp_path / "new keep"
+    args = ("cfd/case_keep.py", "keep", case, "--window", 2)
+    preview = json.loads(cli(*args, "--dry-run"))
+    assert list(tmp_path.iterdir()) == [case]
+    copied = json.loads(cli(*args, "--output", dest))
+    output = snapshot(dest)
+    assert preview == copied == json.loads(output["summary.json"])
+    assert copied["before_bytes"] == sum(map(len, original.values()))
+    assert copied["after_bytes"] < copied["before_bytes"]
+    assert copied["after_bytes"] == sum(map(len, output.values()))
+    assert copied["could_go_bytes"] == {
+        "1e-3": 3,
+        "processor0": 4096,
+        "constant/polyMesh": len(original["constant/polyMesh/owner"]),
+    }
+    unchanged = {
+        "system/controlDict",
+        "system/include/schemes",
+        "constant/fluid",
+        HISTORY,
+        "postProcessing/body/0/moment.dat",
+        "driver.log.gz",
+    }
+    assert set(output) == unchanged | {
+        "summary.json",
+        "log.simpleFoam.gz",
+        "log.checkMesh.gz",
+    }
+    for name in unchanged:
+        assert output[name] == original[name]
+    for name in ("log.simpleFoam", "log.checkMesh"):
+        assert gzip.decompress(output[name + ".gz"]) == original[name]
+    assert snapshot(case) == original
+
+
+def test_log_facts_are_from_the_last_time_only(case):
+    row = keep(case)
+    assert row["cells"] == 12
+    assert row["checkMesh"] == dict(
+        source="log.checkMesh",
+        points=36,
+        faces=52,
+        cells=12,
+        max_aspect_ratio=2.5,
+        max_non_orthogonality=8,
+        mean_non_orthogonality=3.2,
+        max_skewness=0.4,
+        failed_checks=0,
+    )
+    assert (row["solver"], row["version"], row["time_steps"], row["last_time"]) == (
+        "simpleFoam",
+        "12",
+        2,
+        0.001,
+    )
+    assert row["residuals"] == {"p": {"initial": 0.2, "final": 1e-6}}
+
+
+def test_drift_uses_two_adjacent_final_windows_and_inclusive_limit(case):
+    # By hand, (98+102)/2 = 100 N and (100+102)/2 = 101 N. Drift = 1%.
+    result = keep(case, window=2)
+    assert result["converged"] is True
+    (history,) = result["histories"]
+    assert history["previous_mean_N"] == [100, 0, 0]
+    assert history["last_mean_N"] == [101, 0, 0]
+    assert history["drift_pct"] == 1
+    assert keep(case, window=2, limit_pct=0.99)["converged"] is False
+
+
+def test_latest_restart_and_all_objects_govern(case):
+    # Foundation v12 forcesBase.C, writeForces. Add the first two vectors,
+    # ignoring moments. Means (3,4,0) and (3,5,0) differ by 1/5 = 20%.
+    path = "postProcessing/foil/10/forces.dat.gz"
+    put(case, "postProcessing/foil/2/force.dat", "invalid old restart")
+    rows = "".join(
+        f"{i} ((3 0 0) (0 {y} 0)) ((9 0 0) (0 0 0))\n"
+        for i, y in enumerate([4, 4, 5, 5])
+    )
+    put(case, path, gzip.compress(rows.encode()))
+    result = keep(case, window=2)
+    assert result["converged"] is False
+    assert [h["source"] for h in result["histories"]] == [HISTORY, path]
+    assert result["histories"][1]["drift_pct"] == 20
+
+
+def test_unusable_histories_never_pass(case):
+    for text, reason in [
+        ("0 1 0 0", "insufficient"),
+        ("0 0 0 0\n1 0 0 0", "zero previous"),
+        ("0 1 0 0\n1 nan 0 0", "non-finite"),
+        ("0 1 0 0\n0 1 0 0", "non-increasing"),
+        ("0 1 0 0\n1 1 0 0\nbad", "invalid history"),
+        ("0 1 0 0 1 0 0 0 0 0\n1 1 0 0", "inconsistent"),
+    ]:
+        put(case, HISTORY, text)
+        result = keep(case, window=1)
+        assert result["converged"] is None
+        assert reason in result["histories"][0]["reason"]
+
+
+def test_missing_outputs_owner_fallback_and_last_empty_step(tmp_path):
+    put(tmp_path, "system/controlDict", "application toyFoam;")
+    put(tmp_path, "constant/polyMesh/owner.gz", gzip.compress(b"note nCells: 23"))
+    put(
+        tmp_path,
+        "log.toyFoam.gz",
+        gzip.compress(
+            b"Build : OPENFOAM=42\nTime = 1\nSolving for p, Initial residual = 1, Final residual = 0.1\nTime = 2\n"
+        ),
+    )
+    row = keep(tmp_path)
+    assert row["cells"] == 23
+    assert (row["solver"], row["version"]) == ("toyFoam", "42")
+    assert row["residuals"] == {}
+    assert row["converged"] is None
+    assert row["histories"] == []
+
+
+def test_guards_refuse_unsafe_or_invalid_requests(case, tmp_path):
+    alias = tmp_path / "alias"
+    alias.symlink_to(case, target_is_directory=True)
+    with pytest.raises(ValueError, match="outside"):
+        keep(case, alias / "nested")
+    with pytest.raises(FileExistsError):
+        keep(case, tmp_path)
+    with pytest.raises(ValueError, match="window"):
+        keep(case, window=0)
+    with pytest.raises(ValueError, match="limit"):
+        keep(case, limit_pct=float("nan"))
+    assert not (case / "nested").exists()
+
+
+def test_links_are_skipped_for_keep_and_compared_by_text(case, tmp_path):
+    put(tmp_path, "outside/data", "never copy")
+    (case / "system/linked").symlink_to(tmp_path / "outside")
+    dest = tmp_path / "keep"
+    assert keep(case, dest)["skipped_links"] == ["system/linked"]
+    assert not (dest / "system/linked").exists()
+    left, right = tmp_path / "a", tmp_path / "b"
+    left.mkdir()
+    right.mkdir()
+    (left / "link").symlink_to("missingA")
+    (right / "link").symlink_to("missingB")
+    assert compare(left, right)["files"]["link"]["status"] == "different"
+
+
+def test_comparison_by_relative_path_size_and_sha256(tmp_path):
+    left, right = tmp_path / "a", tmp_path / "b"
+    for root in (left, right):
+        put(root, "nested/a", "same")
+    assert compare(left, right)["status"] == "same"
+    put(left, "x", "abc")
+    put(right, "x", "xyz")
+    put(left, "size", "a")
+    put(right, "size", "aa")
+    put(left, "left/a", "same")
+    put(right, "right/a", "same")
+    result = json.loads(cli("cfd/case_keep.py", "compare", left, right))
+    assert result["counts"] == dict(same=1, different=2, only_left=1, only_right=1)
+    assert result["status"] == "different"
+    files = result["files"]
+    assert files["nested/a"]["status"] == "same"
+    assert files["x"]["status"] == files["size"]["status"] == "different"
+    assert files["x"]["left_sha256"] == hashlib.sha256(b"abc").hexdigest()
+    assert files["left/a"]["side"] == "left"
+    assert files["right/a"]["status"] == "only-in-one"
+
+
+def test_inventory_prints_all_cases_without_writing(case, tmp_path):
+    other = tmp_path / "deep/toy"
+    put(other, "system/controlDict", "application toyFoam;")
+    put(other, "constant/material", "fluid")
+    before = snapshot(tmp_path)
+    text = cli("reusable/case_keep.py", tmp_path, case, other)
+    assert "The 2 cases" in text
+    assert "Copies are different" in text
+    assert "`toy case`" in text and "`deep/toy`" in text
+    assert "## Continual improvement" in text
+    assert snapshot(tmp_path) == before
+
+
+def test_ambiguous_restart_and_failed_mesh_are_explicit(case):
+    put(case, HISTORY + ".gz", gzip.compress((case / HISTORY).read_bytes()))
+    put(case, "log.checkMesh", "cells: 15\nFailed 2 mesh checks.\n")
+    row = keep(case, window=2)
+    assert row["checkMesh"]["failed_checks"] == 2
+    assert row["converged"] is None
+    assert row["histories"][0]["reason"] == "ambiguous latest history"

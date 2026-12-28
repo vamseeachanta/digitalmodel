@@ -89,3 +89,14 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_pendulum_wob_scope_in_report_and_revision_history():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    summary = text.split("Revision history", 1)[0]
+    assert "bit and collar" in summary
+    assert "collar-only" not in text
+    history = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert "bit and collar" in history[0]["change"]
+    close(builder().calculate()["assemblies"]["SYNTHETIC-PENDULUM"]["available_wob_N"],
+          hand(91, 1 + 30)["available_wob_N"])
