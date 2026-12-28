@@ -3,7 +3,7 @@
 """Shared SVG/CSV rendering from the same unrounded, auditable data rows.
 
 All pixel dimensions, colours, tick counts and font sizes below are presentation
-choices, not engineering parameters. Display labels use one decimal place;
+choices, not engineering parameters. Ratios display at least three decimals.
 CSV, SVG metadata, mark attributes and manifests retain the exported precision.
 """
 
@@ -20,6 +20,13 @@ import xml.etree.ElementTree as ET
 SVG = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG)
 COLORS = ("#176b9b", "#d05a21", "#328253", "#8155a3", "#a13758", "#756122")
+
+
+def _display(value: float, ratio: bool) -> str:
+    if not ratio:
+        return f"{value:.1f}"
+    shown = f"{value:.3f}"
+    return str(value) if value > 1 and shown == "1.000" else shown
 
 
 def element(parent: ET.Element, tag: str, **attrs: Any) -> ET.Element:
@@ -190,8 +197,9 @@ def _draw_panel(root: ET.Element, indexed_rows: list[tuple[int, dict[str, Any]]]
                 stroke=color, stroke_width=1.5, stroke_dasharray=dash,
                 data_row=index, data_x=datum["x"], data_y=datum["y"],
                 data_case=datum["case_id"], data_series=datum["series"], data_axis=datum.get("axis", "left"))
+        shown = _display(datum["y"], datum["y_unit"] == "-")
         element(mark, "title").text = (f'{datum["case_id"]} {datum["series"]}: '
-                                        f'{datum["y"]:.1f} {datum["y_unit"]}; x={datum["x"]:.1f} {datum["x_unit"]}')
+                                        f'{shown} {datum["y_unit"]}; x={datum["x"]:.1f} {datum["x_unit"]}')
     oy, sy = scales["left"]
     for index, case in enumerate(cases):
         color, dash = style(case)
@@ -225,14 +233,14 @@ def render_table(output: Path, token: str, rows: list[dict[str, Any]], *,
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    def display(value: Any) -> str:
-        return (f"{value:.1f}" if isinstance(value, (int, float)) and not isinstance(value, bool)
+    def display(field: str, value: Any) -> str:
+        return (_display(value, field == "utilisation") if isinstance(value, (int, float)) and not isinstance(value, bool)
                 else str(value).replace("|", "\\|"))
     fields = list(rows[0])
     # Digests and portable source labels remain in CSV/manifest provenance.
     fields = [f for f in fields if f not in {"input_sha256", "result_sha256", "source_file"}]
     lines = [title, "", "| " + " | ".join(fields) + " |",
              "| " + " | ".join("---" for _ in fields) + " |"]
-    lines += ["| " + " | ".join(display(r[f]) for f in fields) + " |" for r in rows]
+    lines += ["| " + " | ".join(display(f, r[f]) for f in fields) + " |" for r in rows]
     (output / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
     return {"id": token, "file": name, "csv_file": csv_name, "rows": rows}
