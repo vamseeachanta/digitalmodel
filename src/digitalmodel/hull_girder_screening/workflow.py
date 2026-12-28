@@ -152,11 +152,20 @@ GOVERNANCE_NOTE = (
 
 
 def router(cfg: dict) -> dict:
-    settings = cfg.get("hull_girder_screening") or {}
+    """Screen a loading configuration using the mappings in the module schema.
+
+    Hull length and any supplied rule length, beam and block coefficient
+    must be positive finite reals. The station count must be integral and
+    at least 11. Omit the rule length to use the hull span.
+    """
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("hull_girder_screening"), dict):
+        raise ValueError("hull_girder_screening mapping is required")
+    settings = cfg["hull_girder_screening"]
     length = _positive_float(settings, "length_m")
-    n_stations = int(settings.get("n_stations", 401))
-    if n_stations < 11:
-        raise ValueError("hull_girder_screening n_stations must be >= 11")
+    count = _s11_scalar("n_stations", settings.get("n_stations", 401))
+    if not count.is_integer() or count < 11:
+        raise ValueError("hull_girder_screening n_stations must be an integer >= 11")
+    n_stations = int(count)
     report_x = np.linspace(0.0, length, n_stations)
     distributed, points, open_items = _weights(settings)
     buoyancy_cfg = settings.get("buoyancy")
@@ -183,10 +192,22 @@ def router(cfg: dict) -> dict:
             knots.extend(curve.x_m)
     if str(buoyancy_cfg.get("method")).lower() == "direct":
         knots += [_s11_scalar("x_m", v) for v in buoyancy_cfg.get("x_m") or []]
-    if settings.get("wave_loads") is not None:
-        # S11.2.2.1-2 bending and both shear distribution breakpoints.
-        rule_length = _rule_length(settings, length)
-        knots.extend(rule_length * f for f in (0.2, 0.3, 0.4, 0.6, 0.65, 0.7, 0.85))
+    wave_cfg = settings.get("wave_loads")
+    wave_inputs = None
+    if wave_cfg is not None:
+        if not isinstance(wave_cfg, dict):
+            raise ValueError("hull_girder_screening wave_loads must be a mapping")
+        wave_inputs = {
+            "beam_m": _positive_float(wave_cfg, "beam_m", "wave_loads.beam_m"),
+            "block_coefficient": _positive_float(
+                wave_cfg, "block_coefficient", "wave_loads.block_coefficient"
+            ),
+        }
+        if "length_m" in wave_cfg:
+            wave_inputs["length_m"] = _positive_float(wave_cfg, "length_m", "wave_loads.length_m")
+        # rule_wave_loads normalises position by the hull span, even when
+        # the rule length used for the load amplitudes differs.
+        knots.extend(length * f for f in (0.2, 0.3, 0.4, 0.6, 0.65, 0.7, 0.85))
     closure_tolerance = _s11_scalar(
         "closure_tolerance",
         buoyancy_cfg.get("closure_tolerance", DEFAULT_CLOSURE_TOLERANCE),
@@ -202,7 +223,9 @@ def router(cfg: dict) -> dict:
             equilibrium=equilibrium,
             piecewise_linear=True,
         )
-        return solved, _wave_loads(settings, np.asarray(solved.x_m), length)
+        if wave_inputs is None:
+            return solved, None
+        return solved, rule_wave_loads(np.asarray(solved.x_m), **wave_inputs)
 
     result, wave = solve([])
     if wave is not None:
@@ -547,25 +570,6 @@ def _frames(
             knots.update(curve.x_m)
     positions = sorted(knots) if knots else list(np.linspace(0.0, length, 21))
     return [(f"x={xi:g} m", float(xi)) for xi in positions]
-
-
-def _rule_length(settings: dict, length: float) -> float:
-    raw = settings.get("wave_loads")
-    if not isinstance(raw, dict):
-        raise ValueError("hull_girder_screening wave_loads must be a mapping")
-    if raw.get("length_m") is None:
-        return length
-    return _positive_float(raw, "length_m", "wave_loads.length_m")
-
-
-def _wave_loads(settings: dict, x, length: float) -> WaveLoads | None:
-    raw = settings.get("wave_loads")
-    if raw is None:
-        return None
-    rule_length = _rule_length(settings, length)
-    beam = _positive_float(raw, "beam_m", "wave_loads.beam_m")
-    cb = _positive_float(raw, "block_coefficient", "wave_loads.block_coefficient")
-    return rule_wave_loads(x, beam, cb, length_m=rule_length)
 
 
 def _total_stationary_points(result, wave: WaveLoads) -> list[float]:

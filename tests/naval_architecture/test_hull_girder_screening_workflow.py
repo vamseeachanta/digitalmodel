@@ -461,6 +461,49 @@ def test_direct_buoyancy_between_stations(tmp_path):
     assert result["screening_status"] == "fail"
 
 
+def test_nearly_uniform_load_finds_midship_sagging_without_frame(tmp_path):
+    cfg = _box(tmp_path, cargo=9000, n_stations=12, moment=55500, frames=[])
+    result = router(cfg)["hull_girder_screening"]
+    # The two shear triangles up to midship each have base L/4 and height W/4.
+    sag = -9000 * 100 / 16
+    assert result["max_sagging_t_m"] == pytest.approx(sag)
+    assert result["x_max_sagging_m"] == pytest.approx(50)
+    assert result["max_bending_utilization"] == pytest.approx(-sag / 55500)
+    assert result["screening_status"] == "fail"
+
+
+def test_wave_shear_knot_uses_hull_span_without_frame(tmp_path):
+    wave = {"length_m": np.int32(94), "beam_m": 20, "block_coefficient": 0.9}
+    cfg = _box(tmp_path, n_stations=np.int32(11), frames=[], wave_loads=wave)
+    settings = cfg["hull_girder_screening"]
+    settings["weights"]["lightship"].append(
+        {"name": "cargo", "weight_t": 2000, "x_start_m": 10, "x_end_m": 90}
+    )
+    settings["allowables"].update(
+        total_shear_force={"x_m": [0, 100], "positive_t": [880] * 2, "symmetric": True},
+        total_bending_moment={"x_m": [0, 100], "hogging_t_m": [100000] * 2, "symmetric": True},
+    )
+    result = router(cfg)["hull_girder_screening"]
+    # At 85% of the hull span F1 is still unity. Rule length sets the amplitude.
+    sw = 20 * 85 + 25 * (85 - 10) - 40 * 85
+    c = 10.75 - ((300 - 94) / 100) ** 1.5
+    wave_shear = 0.30 * c * 94 * 20 * (0.9 + 0.7) / 9.81
+    assert result["max_total_shear_utilization"] == pytest.approx((sw + wave_shear) / 880)
+    assert result["x_max_total_shear_utilization_m"] == pytest.approx(85)
+    assert result["screening_status"] == "fail"
+
+
+def test_station_count_does_not_truncate(tmp_path):
+    with pytest.raises(ValueError, match="n_stations"):
+        router(_box(tmp_path, n_stations=11.5))
+
+
+def test_null_rule_length_is_not_an_omitted_length(tmp_path):
+    wave = {"length_m": None, "beam_m": 20, "block_coefficient": 0.9}
+    with pytest.raises(ValueError, match="length_m"):
+        router(_box(tmp_path, wave_loads=wave))
+
+
 def test_wave_breakpoint_between_stations(tmp_path):
     cfg = _box(tmp_path, n_stations=11, wave_loads={"beam_m": 20, "block_coefficient": 0.9},
                frames=[{"name": "forward", "x_m": 65}])

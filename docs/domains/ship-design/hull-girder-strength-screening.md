@@ -44,8 +44,10 @@ mirrors the governance posture of the loading-computer screening lane.
    the integral of a quadratic shear, LCG and the hydrostatic trim from the
    exact first moment, and each interior point where shear or moment is
    stationary (still water, and still water plus the S11 wave curve) becomes a
-   station. Library callers that omit the flag keep cumulative trapezoidal
-   integration of both curves.
+   station. For nearly uniform loads, the solver finds the smaller root
+   of the quadratic shear from the product of the two roots. This avoids
+   cancellation near a moment peak. Library callers that omit the flag
+   keep cumulative trapezoidal integration of both curves.
    In equilibrium both integrals vanish at the free ends: the *raw* end
    residuals are reported as fractions of displacement (and
    displacement x length) and gated against a closure tolerance (default
@@ -69,6 +71,11 @@ mirrors the governance posture of the loading-computer screening lane.
      for 90–300 m; 10.75 for 300–350 m; 10.75 − ((L−350)/150)^1.5 for
      350–500 m) and `Cb` floored at 0.60 per S11.2.2.1.
 
+   The workflow places the distribution breakpoints at fractions of the
+   hull span used by `rule_wave_loads`. The optional `wave_loads.length_m`
+   sets the rule coefficient and load amplitudes. On a 100 m hull with a
+   94 m rule length, the forward end of the F1 plateau is at 85 m.
+
    With `total_*` allowable curves configured, a second utilisation mode is
    reported: **total = |still-water + wave|** per sign combination
    (`sw + wave(+)` and `sw + wave(−)` for SF; `sw + hog` and `sw + sag` for
@@ -80,7 +87,10 @@ mirrors the governance posture of the loading-computer screening lane.
 6. **Section modulus (optional).** Either a class-approved SM (deck/keel) or
    simple midship scantlings (horizontal/vertical strakes or lumped areas →
    neutral axis, inertia, SM; `depth_m`, the deck height above the keel, is
-   required). Permissible stress uses the highest tabulated grade the yield
+   required). A horizontal plate centred exactly on the keel or deck
+   uses that moulded line as the extreme fibre. This convention has no
+   plate thickness cap. All offset plates and vertical webs must fit
+   within the section. Permissible stress uses the highest tabulated grade the yield
    reaches; a yield below 235 MPa is refused. Bending stress at the still-water hogging and
    sagging extremes is checked against the IACS UR S11.3.1.1 limit `175/k` MPa via the
    validated `hull_girder_strength` module; the IACS UR S11 wave

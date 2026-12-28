@@ -513,3 +513,13 @@ def test_stationary_points_of_quadratic_shear():
     q = np.array([-1, 1], dtype=np.int32)
     sf = np.array([0.5, 0.5])  # moment 0.5 - t + t**2 / 2 = 0 has a double root at 1
     assert list(hgs.stationary_points(x, q, sf)) == [1.0]
+
+
+def test_stationary_points_reject_null_slopes_and_invalid_station_axis():
+    x = np.array([0, 1], dtype=np.int32)
+    for name in ("shear_slope", "moment_slope"):
+        with pytest.raises(ValueError, match=name):
+            hgs.stationary_points(x, x, x, **{name: None})
+    for axis in (x[::-1], x[:, None]):
+        with pytest.raises(ValueError, match="stations"):
+            hgs.stationary_points(axis, axis, axis)

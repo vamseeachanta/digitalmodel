@@ -62,7 +62,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from math import isfinite
+from math import copysign, isfinite
+from types import EllipsisType
 
 import numpy as np
 
@@ -475,8 +476,8 @@ def stationary_points(
     x: np.ndarray,
     q: np.ndarray,
     sf: np.ndarray,
-    shear_slope: np.ndarray | None = None,
-    moment_slope: np.ndarray | None = None,
+    shear_slope: np.ndarray | EllipsisType = ...,
+    moment_slope: np.ndarray | EllipsisType = ...,
 ) -> np.ndarray:
     """Positions strictly between stations where a demand curve is stationary.
 
@@ -485,18 +486,21 @@ def stationary_points(
     ``bm + m_i x`` where ``sf = -m_i``. ``shear_slope`` and ``moment_slope``
     give one added slope per interval, for a wave curve that is linear
     between stations; omitted slopes are zero (still water alone).
-    Accepted domain: finite real arrays of one value per station (slopes one
-    per interval); anything else raises ``ValueError``.
+    Supply finite real vectors with at least two nondecreasing stations,
+    one load and shear per station and one value per interval for each
+    supplied slope. Repeated stations represent the two faces of a step.
     """
     xs = finite_values("stations x", x)
     q = finite_values("load q", q)
     sf = finite_values("shear force", sf)
     n = xs.size - 1
-    if q.shape != xs.shape or sf.shape != xs.shape or n < 1:
+    if xs.ndim != 1 or n < 1 or np.any(xs[1:] < xs[:-1]):
+        raise ValueError("stations x must have at least two nondecreasing positions")
+    if q.shape != xs.shape or sf.shape != xs.shape:
         raise ValueError("x, q and sf need one value per station")
     slopes = []
     for name, slope in (("shear_slope", shear_slope), ("moment_slope", moment_slope)):
-        arr = np.zeros(n) if slope is None else finite_values(name, slope)
+        arr = np.zeros(n) if slope is ... else finite_values(name, slope)
         if arr.shape != (n,):
             raise ValueError(f"{name} needs one value per interval")
         slopes.append(arr)
@@ -514,9 +518,14 @@ def stationary_points(
         a, b, c = dq / (2.0 * h), q[i], sf[i] + slopes[1][i]
         if a == 0.0 and b != 0.0:
             roots.append(-c / b)
-        elif a != 0.0 and b * b - 4.0 * a * c >= 0.0:
-            r = np.sqrt(b * b - 4.0 * a * c)
-            roots += [(-b - r) / (2.0 * a), (-b + r) / (2.0 * a)]
+        elif a != 0.0:
+            discriminant = b * b - 4.0 * a * c
+            if discriminant >= 0.0:
+                # For nearly constant q, subtracting similar magnitudes loses
+                # the small root. Recover it from the product of the roots.
+                s = -0.5 * (b + copysign(np.sqrt(discriminant), b))
+                if s != 0.0:  # A double root at the left station adds nothing.
+                    roots.extend((s / a, c / s))
         # Keep positions that remain strictly inside the interval once rounded.
         found.extend(p for p in (xs[i] + t for t in roots) if xs[i] < p < xs[i + 1])
     return np.asarray(sorted(set(float(v) for v in found)))

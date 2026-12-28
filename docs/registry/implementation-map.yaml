@@ -52478,35 +52478,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/hull_girder_screening.py
   symbol: _require_utilization_limit
-  line: 101
+  line: 102
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/hull_girder_screening.py
   symbol: FrameUtilization
-  line: 327
+  line: 328
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/hull_girder_screening.py
   symbol: TotalFrameUtilization
-  line: 367
+  line: 368
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/hull_girder_screening.py
   symbol: utilization_at_frames
-  line: 935
+  line: 944
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/hull_girder_screening.py
   symbol: total_utilization_at_frames
-  line: 1050
+  line: 1059
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -56391,7 +56391,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/hull_girder_screening.py
   symbol: solve_waterline
-  line: 650
+  line: 659
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -59275,7 +59275,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hull_girder_screening/workflow.py
   symbol: _buoyancy
-  line: 437
+  line: 460
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -60311,28 +60311,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/hull_girder_screening.py
   symbol: buoyancy_box
-  line: 629
+  line: 638
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/hull_girder_screening.py
   symbol: solve_waterline.buoyancy
-  line: 674
+  line: 683
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/hull_girder_screening.py
   symbol: buoyancy_hydrostatics_table
-  line: 736
+  line: 745
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/hull_girder_screening.py
   symbol: buoyancy_direct
-  line: 764
+  line: 773
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
