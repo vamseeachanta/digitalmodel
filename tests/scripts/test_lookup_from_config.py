@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import yaml
+from PIL import Image, ImageColor
 
 from digitalmodel.lookup import lookup, read_csv
 from scripts.reusable import lookup_from_config as builder
@@ -19,6 +20,30 @@ STRESS = EXAMPLES / "plane_stress.yaml"
 
 def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(
+    ("example", "highlight"),
+    [
+        pytest.param(SEISMIC, "#732877", id="seismic-case-change"),
+        pytest.param(STRESS, "#c35d00", id="stress-nonlinearity"),
+    ],
+)
+def test_native_chart_png(tmp_path, example, highlight):
+    out = tmp_path / "lookup"
+    assert builder.main([str(example), "--out", str(out)]) == 0
+    with Image.open(out / "chart.png") as image:
+        assert image.format == "PNG"
+        assert image.size == (1200, 576)  # 10 by 4.8 inches at 120 dpi
+        rgb = image.convert("RGB")
+
+    # Exclude the colour bar and legend so only plotted points can satisfy these.
+    nodes = rgb.crop((0, 0, 560, 500)).getdata()
+    probes = rgb.crop((660, 0, 1200, 500)).getdata()
+    assert ImageColor.getrgb("#440154") in nodes  # viridis minimum
+    assert ImageColor.getrgb("#fde725") in nodes  # viridis maximum
+    assert ImageColor.getrgb("#bccbd5") in probes  # checked midpoints
+    assert ImageColor.getrgb(highlight) in probes
 
 
 def test_seismic_case_boundary_dry_and_repeat(tmp_path):
