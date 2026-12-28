@@ -390,3 +390,84 @@ def test_unpriced_derivative(monkeypatch):
     for bad in ("NaN", "inf", "True", "-1", "bad"):
         with pytest.raises(ValueError):
             sec.SECDataForm().parse_form_4(doc.replace(">25<", f">{bad}<"))
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_form_four_ownership_balances(monkeypatch, reverse):
+    def sale(ending, form, nature=""):
+        indirect = f"<natureOfOwnership><value>{nature}</value></natureOfOwnership>" if nature else ""
+        ownership = (f"<ownershipNature><directOrIndirectOwnership><value>{form}</value>"
+                     f"</directOrIndirectOwnership>{indirect}</ownershipNature>")
+        return filing(ending).replace("</nonDerivativeTransaction>", ownership + "</nonDerivativeTransaction>")
+
+    docs = [sale(90, "D"), sale(990, "I", "By Spouse")]
+    for extra, ending, starting in (([], 1080, 1100), ([sale(190, "I", "By Trust")], 1270, 1300)):
+        trades = docs + extra
+        rows = retrieved_trades(monkeypatch, *(trades[::-1] if reverse else trades))
+        trend = FinanceAnalysis(None).evaluate_insider_trend(rows)
+        for table in ("insider_by_relation", "insider_by_timeline"):
+            row, = trend[table]
+            # SEC Form 4 p. 8. Each balance starts ten shares above its last sale.
+            assert row["#Shares Total"] == ending
+            assert row["Share Holding Ratio"] == pytest.approx(ending / starting)
+        assert set(rows.OwnershipForm) == {"D", "I"}
+        assert "By Spouse" in rows.NatureOfOwnership.values
+    for doc in (sale(90, "X"), sale(90, "I")):
+        with pytest.raises(ValueError, match="ownership"):
+            sec.SECDataForm().parse_form_4(doc)
+
+
+def test_purchase_date_requires_calendar_day():
+    dates = pd.bdate_range(end=pd.Timestamp.today().normalize(), periods=3)
+    for bad in ("12:30", "09:30:00", "today", "now", "2024-01", "2024-02-30", *BAD_VALUES):
+        with pytest.raises(ValueError, match="purchase date"):
+            returns([10, 10, 20], dates, purchase_date=bad)
+
+
+@pytest.mark.parametrize("indexed", [False, True])
+def test_breakout_with_dividend_gap(indexed):
+    dates = pd.bdate_range(end=pd.Timestamp.now(tz="America/New_York"), periods=260)
+    frame = pd.DataFrame({"Date": dates, "Close": np.arange(1., 261.), "Dividends": 0.})
+    frame.loc[230, ["Close", "Dividends"]] = [np.nan, 0.5]
+    if indexed:
+        frame = frame.set_index("Date")
+    FinanceGetData(None).get_EOD_with_rolling_averages(frame)
+    analysis = FinanceAnalysis(None)
+    result = analysis.get_breakout_trend(frame)
+    assert len(result) == 7 and result.Value.iloc[2] == "False [0.0 mo.]"
+    assert result.Value.iloc[-1] == "True [0.0 %]"
+    assert frame.Close.isna().sum() == 1 and ("Date" not in frame) is indexed
+    for bad in BAD_VALUES:
+        frame["Close"] = pd.Series([bad] * len(frame), index=frame.index, dtype=object)
+        with pytest.raises((TypeError, ValueError)):
+            analysis.get_breakout_trend(frame)
+    frame["Close"] = np.nan
+    with pytest.raises(ValueError, match="Close"):
+        analysis.get_breakout_trend(frame)
+
+
+def test_breakout_requires_quotes_and_restarts_after_gap():
+    dates = pd.bdate_range("2024-01-01", periods=260)
+    frame = pd.DataFrame({"Close": np.arange(1., 261.)}, index=dates)
+    frame.iloc[19, 0] = np.nan
+    FinanceGetData(None).get_EOD_with_rolling_averages(frame)
+    analysis = FinanceAnalysis(None)
+    # The final 240 closes leave 41 mature means spanning 56 calendar days.
+    assert analysis.get_200_moving_up_for_n_mo(frame) == 1.5
+    with pytest.raises(ValueError, match="Close"):
+        analysis.get_breakout_trend(frame.drop(columns="Close"))
+    frame.iloc[230, 0] = np.nan
+    # An older cached average cannot make 29 observations a full window.
+    assert analysis.get_200_moving_up_for_n_mo(frame) == 0.0
+
+
+def test_form_four_ownership_input_domain():
+    parser = sec.SECDataForm()
+    assert parser.get_columns_by_filing_type(np.int32(4)) == parser.get_columns_by_filing_type("4")
+    for bad in BAD_VALUES:
+        with pytest.raises((ValueError, TypeError)):
+            parser.get_columns_by_filing_type(bad)
+    for bad in ("D", "<directOrIndirectOwnership>D</directOrIndirectOwnership>"):
+        with pytest.raises(ValueError, match="ownership"):
+            parser.parse_form_4(filing(90).replace(
+                "</nonDerivativeTransaction>", f"<ownershipNature>{bad}</ownershipNature></nonDerivativeTransaction>"))

@@ -7,6 +7,7 @@ Converts OrcaWave diffraction analysis results to OrcaFlex vessel type format
 from tempfile import TemporaryDirectory
 import sys
 import yaml
+from digitalmodel.common import validate
 from digitalmodel.common.yaml_dump import NoAliasDumper
 import json
 import h5py
@@ -43,10 +44,11 @@ class VesselData:
     metacentric_height: float
 
 def _numeric(values, name):
-    array = np.asarray(values)
-    if not array.size or array.dtype.kind not in "iuf" or not np.isfinite(array).all():
+    """Require a nonempty array of finite real coefficients or coordinates."""
+    array = validate.finite_values(name, values)
+    if not array.size:
         raise ValueError(f"{name} requires finite numeric data")
-    return array.astype(float)
+    return array
 
 
 def _component(file, grid, columns):
@@ -71,66 +73,76 @@ class OrcaFlexConverter:
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.vessel_data = None
-        self.default_name = "tug_30m_1"  # Used only for sources without an identity.
+        self.requested_name = None
         
     def load_orcawave_results(self) -> VesselData:
-        """Load a single result set, with optional HDF5 vessel identity."""
-        
+        """Select a named database or workbook, or a lone anonymous CSV source.
+
+        A request must identify a file by its vessel stem. Without a request
+        each selected format must have one unambiguous source.
+        """
         logger.info(f"Loading OrcaWave results from: {self.input_dir}")
-        
-        # Try loading from HDF5 first (most complete)
-        h5_files = list(self.input_dir.glob("*.h5"))
-        if len(h5_files) > 1:
+        databases = list(self.input_dir.glob("*.h5"))
+        workbooks = list(self.input_dir.glob("*.xlsx"))
+        name = self.requested_name
+        if name is not None and (databases or workbooks):
+            databases = [p for p in databases if p.stem == name]
+            workbooks = [p for p in workbooks if p.stem.removesuffix("_hydrodynamics") == name]
+            if not databases and not workbooks:
+                raise ValueError("No results for the requested vessel")
+        if len(databases) > 1:
             raise ValueError("Ambiguous HDF5 vessel results")
-        if h5_files:
-            return self._load_from_hdf5(h5_files[0])
-        
-        # Try loading from CSV files
+        if databases:
+            return self._load_from_hdf5(databases[0])
+
         csv_dir = self.input_dir / "csv_outputs"
-        if csv_dir.exists():
+        if csv_dir.exists() and not (name is not None and workbooks):
             return self._load_from_csv(csv_dir)
-        
-        # Try loading from Excel
-        xlsx_files = list(self.input_dir.glob("*.xlsx"))
-        if len(xlsx_files) > 1:
+        if len(workbooks) > 1:
             raise ValueError("Ambiguous workbook results")
-        if xlsx_files:
-            return self._load_from_excel(xlsx_files[0])
-        
+        if workbooks:
+            return self._load_from_excel(workbooks[0])
+
         raise FileNotFoundError("No valid OrcaWave results found")
     
     def _load_from_hdf5(self, h5_file: Path) -> VesselData:
-        """Load results from HDF5 database"""
+        """Read a vessel-named HDF5 file with finite real arrays and scalar properties.
+
+        The optional vessel_name attribute must agree with the filename.
+        Mass and waterplane area are nonnegative. Centres and GM are signed.
+        """
         
         logger.info(f"Loading from HDF5: {h5_file}")
         
         with h5py.File(h5_file, 'r') as f:
             # Extract data
-            frequencies = f['frequencies'][:]
-            directions = f['directions'][:]
-            added_mass = f['added_mass'][:]
-            damping = f['damping'][:]
+            frequencies = _numeric(f["frequencies"][:], "frequencies")
+            directions = _numeric(f["directions"][:], "directions")
+            added_mass = _numeric(f["added_mass"][:], "added_mass")
+            damping = _numeric(f["damping"][:], "damping")
             
             # Complex excitation forces
-            force_real = f['excitation_force_real'][:]
-            force_imag = f['excitation_force_imag'][:]
+            force_real = _numeric(f["excitation_force_real"][:], "excitation_force_real")
+            force_imag = _numeric(f["excitation_force_imag"][:], "excitation_force_imag")
             excitation_force = force_real + 1j * force_imag
             
-            moment_real = f['excitation_moment_real'][:]
-            moment_imag = f['excitation_moment_imag'][:]
+            moment_real = _numeric(f["excitation_moment_real"][:], "excitation_moment_real")
+            moment_imag = _numeric(f["excitation_moment_imag"][:], "excitation_moment_imag")
             excitation_moment = moment_real + 1j * moment_imag
             
             # Vessel properties
             attrs = f.attrs
-            displacement = attrs.get('displacement', 1000.0)
-            cog = list(attrs.get('centre_of_gravity', [0, 0, 0]))
-            cob = list(attrs.get('centre_of_buoyancy', [0, 0, -1]))
-            waterplane = attrs.get('waterplane_area', 100.0)
-            gm = attrs.get('metacentric_height', 1.0)
-            name = attrs.get("vessel_name", self.default_name)
+            name = attrs.get("vessel_name", h5_file.stem)
             if isinstance(name, bytes):
                 name = name.decode("utf-8")
-        
+            if not isinstance(name, str) or name != h5_file.stem:
+                raise ValueError("HDF5 vessel name differs from filename")
+            displacement = validate.non_negative("displacement", attrs.get("displacement", 1000.0))
+            cog = _numeric(attrs.get("centre_of_gravity", [0, 0, 0]), "centre_of_gravity").tolist()
+            cob = _numeric(attrs.get("centre_of_buoyancy", [0, 0, -1]), "centre_of_buoyancy").tolist()
+            waterplane = validate.non_negative("waterplane_area", attrs.get("waterplane_area", 100.0))
+            gm = validate.finite("metacentric_height", attrs.get("metacentric_height", 1.0))
+
         return VesselData(
             name=name,
             frequencies=frequencies,
@@ -147,7 +159,7 @@ class OrcaFlexConverter:
         )
     
     def _load_from_csv(self, csv_dir: Path) -> VesselData:
-        """Load results from CSV files"""
+        """Read finite real grid, coefficient and property columns from an anonymous CSV directory."""
         
         logger.info(f"Loading from CSV directory: {csv_dir}")
 
@@ -218,7 +230,7 @@ class OrcaFlexConverter:
             gm = props.loc['metacentric_height', 'value']
         
         return VesselData(
-            name=self.default_name,
+            name=self.requested_name or "tug_30m_1",
             frequencies=frequencies,
             directions=directions,
             added_mass=added_mass,
@@ -233,7 +245,7 @@ class OrcaFlexConverter:
         )
     
     def _load_from_excel(self, excel_file: Path) -> VesselData:
-        """Load results from Excel file"""
+        """Read finite real grid, matrix and vessel properties from a vessel-named radiation workbook."""
         
         logger.info(f"Loading from Excel: {excel_file}")
         
@@ -260,7 +272,7 @@ class OrcaFlexConverter:
 
         # This workbook layout contains radiation matrices only.
         return VesselData(
-            name=self.default_name, frequencies=frequencies, directions=directions,
+            name=excel_file.stem.removesuffix("_hydrodynamics"), frequencies=frequencies, directions=directions,
             added_mass=matrices[0], damping=matrices[1],
             excitation_force=None, excitation_moment=None,
             displacement=props["Displacement"],
@@ -527,8 +539,7 @@ def main():
         # Initialize converter
         converter = OrcaFlexConverter(args.input, args.output)
         
-        if args.vessel_name is not None:
-            converter.default_name = args.vessel_name
+        converter.requested_name = args.vessel_name
         vessel_data = converter.load_orcawave_results()
         name = vessel_data.name
         if (not isinstance(name, str) or not name.strip() or "$" in name

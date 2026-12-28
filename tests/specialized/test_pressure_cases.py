@@ -1,4 +1,6 @@
 """Synthetic API STD 2RD cases checked by direct pressure and section arithmetic."""
+import csv
+
 import numpy as np
 import pytest
 import yaml
@@ -223,3 +225,70 @@ def test_numpy_pressure_export(pipe, tmp_path):
     summary = yaml.safe_load((tmp_path / "analysis_summary.yaml").read_text())
     assert summary["configuration"]["material"]["SMYS"] == 60000
     assert summary["method1_analysis_summary"]["pressure_check_pass"] is True
+
+
+@pytest.mark.parametrize("burst_first", [False, True])
+def test_export_keeps_both_analyses(pipe, tmp_path, burst_first):
+    curve = tmp_path / "method1_case_1_interaction_curves.csv"
+    pipe.run_nominal_wt_method1_analysis()
+    pipe.run_variable_wt_burst_analysis()
+    pipe.export_results(tmp_path)
+    assert curve.read_text().strip()
+
+    load(pipe, tmp_path / "rerun.yml", wall=1 if burst_first else 0.5, external=4000)
+    geometry = pipe.config["geometry"]
+    geometry["NominalWT"] = [1, 0.75]
+    method = pipe.run_nominal_wt_method1_analysis
+    burst = pipe.run_variable_wt_burst_analysis
+    first, second = (burst, method) if burst_first else (method, burst)
+    first()
+    second()
+    pipe.export_results(tmp_path)
+    summary = yaml.safe_load((tmp_path / "analysis_summary.yaml").read_text())
+    assert set(summary["results_available"]) == {"method1_cases", "variable_wt_burst"}
+    assert summary["method1_analysis_summary"]["pressure_check_pass"] is burst_first
+    assert bool(curve.read_text().strip()) is burst_first
+    # 0.45 * (60000 + 75000) * ln(10 / (10 - 2 * 1)).
+    with (tmp_path / "variable_wt_burst_results.csv").open() as stream:
+        assert float(next(csv.DictReader(stream))["Pb"]) == pytest.approx(13555.970742)
+    geometry["NominalWT"] = [np.int32(1), 0.75]
+    geometry["DesignWT"] = float(geometry["DesignWT"])
+    pipe.config["material"]["SMYS"] = np.int32(60000)
+    assert set(pipe.results) == {"method1_cases", "variable_wt_burst"}
+    geometry["NominalWT"][0] = True
+    assert not pipe.results
+
+
+def test_standalone_collapse_after_bore_edit(pipe, tmp_path):
+    load(pipe, tmp_path / "fixed.yml", fixed_id=True)
+    geometry = pipe.config["geometry"]
+    geometry.update(DesignWT=0.75, CorrosionAllowance=0.1)
+    collapse = pipe.run_collapse_analysis()
+    # Orcina API STD 2RD, API RP 1111 option. r = (0.75 - 0.1) / (9 + 2 * 0.75).
+    # Py = 120000 r, Pel = 60000000 r**3 / 0.91, Pc = Py Pel / hypot(Py, Pel).
+    assert collapse["combined_collapse"] == pytest.approx(6710.261495)
+    assert collapse["yield_collapse"] == pytest.approx(7428.571429)
+    assert collapse["elastic_collapse"] == pytest.approx(15641.630802)
+    assert geometry["NominalOD"] == 10.5
+    pipe.run_nominal_wt_method1_analysis()
+    assert pipe.results["method1_cases"][0]["collapse_data"] == collapse
+    assert pipe.results["collapse_analysis"] == collapse
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.inf,
+                np.timedelta64(1, "D"), np.datetime64("2024"), 1j, "bad", -1):
+        geometry["DesignWT"] = bad
+        with pytest.raises((ValueError, TypeError)):
+            pipe.run_collapse_analysis()
+        assert not pipe.results
+
+
+def test_export_equivalent_numpy_wall_vector(pipe, tmp_path):
+    pipe.config["geometry"]["NominalWT"] = [1, 2]
+    pipe.run_variable_wt_burst_analysis()
+    pipe.run_nominal_wt_method1_analysis()
+    pipe.config["geometry"]["NominalWT"] = np.array([1, 2], dtype=np.int32)
+    pipe.export_results(tmp_path)
+    summary = yaml.safe_load((tmp_path / "analysis_summary.yaml").read_text())
+    assert summary["configuration"]["geometry"]["NominalWT"] == [1, 2]
+    assert len(summary["results_available"]) == 2
+    pipe.config["geometry"]["NominalWT"][1] = 3
+    assert not pipe.results

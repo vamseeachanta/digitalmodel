@@ -10,7 +10,6 @@ Date: 2025-01-15
 """
 
 from copy import deepcopy
-import pickle
 import sys
 from tempfile import TemporaryDirectory
 import logging
@@ -39,6 +38,23 @@ class _SummaryDumper(yaml.SafeDumper):
 _SummaryDumper.add_multi_representer(
     np.number, lambda dumper, value: dumper.represent_float(validate.finite("configuration", value))
 )
+_SummaryDumper.add_multi_representer(
+    np.ndarray, lambda dumper, value: dumper.represent_data(validate.finite_values("configuration", value).tolist())
+)
+
+
+def _configuration_snapshot(value):
+    """Copy YAML mappings and sequences by value, comparing finite numbers in calculation units."""
+    if isinstance(value, dict):
+        return {key: _configuration_snapshot(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_configuration_snapshot(item) for item in value]
+    if isinstance(value, np.ndarray):
+        return validate.finite_values("configuration", value).tolist()
+    if value is None or isinstance(value, (bool, str)):
+        # A YAML flag must never compare equal to a numeric input.
+        return (type(value), value)
+    return validate.finite("configuration", value)
 
 
 class APISTD2RDAnalyzer:
@@ -69,10 +85,12 @@ class APISTD2RDAnalyzer:
     @property
     def results(self) -> Dict[str, Any]:
         """Expose only results for the current configuration, including in-place edits."""
-        # A byte snapshot distinguishes True from 1 and compares NumPy vectors
-        # without ambiguous array equality. It is never loaded or persisted.
-        inputs = pickle.dumps(self.config)
-        if inputs != self._result_inputs:
+        try:
+            inputs = _configuration_snapshot(self.config)
+        except (TypeError, ValueError):
+            # Invalid in-place edits invalidate previous results even before a rerun.
+            inputs = None
+        if inputs is None or inputs != self._result_inputs:
             self._results.clear()
             self._result_inputs = inputs
         return self._results
@@ -101,6 +119,17 @@ class APISTD2RDAnalyzer:
             for warning in warnings:
                 logger.warning(warning)
 
+    def _refresh_geometry(self):
+        """Derive the free diameter from the positive fixed diameter and design wall in inches."""
+        geometry = self.config["geometry"]
+        wall = validate.positive("DesignWT", geometry.get("DesignWT"))
+        if self._fixed_id:
+            bore = validate.positive("NominalID", geometry.get("NominalID"))
+            geometry["NominalOD"] = validate.positive("NominalOD", bore + 2 * wall)
+        else:
+            od = validate.positive("NominalOD", geometry.get("NominalOD"))
+            geometry["NominalID"] = validate.positive("NominalID", od - 2 * wall)
+
     def run_variable_wt_burst_analysis(self) -> Tuple[pd.DataFrame, Dict[str, Any]]:
         """
         Analyze a nonempty vector of positive wall thicknesses, with a
@@ -108,6 +137,7 @@ class APISTD2RDAnalyzer:
         factors including k (default 0.45) are positive. Corrosion is
         nonnegative and smaller than each wall. Temperature is
         optional. All supplied numeric inputs must be finite reals.
+        A supplied DesignWT must also leave a positive bore.
 
         Returns:
             Tuple containing results DataFrame and updated configuration
@@ -115,13 +145,14 @@ class APISTD2RDAnalyzer:
         Raises:
             ValueError: If required configuration is missing
         """
-        self.results.pop("variable_wt_burst", None)
         if not self.config:
             raise ValueError("Configuration must be loaded before running analysis")
 
         logger.info("Starting variable wall thickness burst analysis")
 
         geometry = self.config["geometry"]
+        if "DesignWT" in geometry:
+            self._refresh_geometry()
         material = self.config["material"]
         design_factors = self.config["designFactors"]
         walls = validate.non_negative_values("NominalWT", geometry.get("NominalWT", []))
@@ -132,6 +163,7 @@ class APISTD2RDAnalyzer:
         diameter = validate.positive(fixed, geometry.get(fixed))
         if not self._fixed_id and (walls >= diameter / 2).any():
             raise ValueError("NominalWT must leave a positive bore")
+        self.results.pop("variable_wt_burst", None)
         rows = []
         for wt in walls.tolist():
             od = diameter + 2 * wt if self._fixed_id else diameter
@@ -142,7 +174,6 @@ class APISTD2RDAnalyzer:
             rows.append({"OD": od, "ID": bore, "t": wt, **pressures})
         results_df = pd.DataFrame(rows, columns=["OD", "ID", "t", "Pd", "Pa", "Pt", "Pb"])
         validate.finite_values("burst results", results_df)
-        geometry["NominalWT"] = walls.tolist()
 
         logger.info(f"Variable WT burst analysis completed with {len(results_df)} cases")
         self.results['variable_wt_burst'] = results_df
@@ -222,7 +253,6 @@ class APISTD2RDAnalyzer:
         A case with no remaining pressure margin has an empty interaction
         curve. Check pressure_check_pass to distinguish equality from failure.
         """
-        self.results.pop("method1_cases", None)
         if not self.config:
             raise ValueError("Configuration must be loaded before running analysis")
 
@@ -234,16 +264,9 @@ class APISTD2RDAnalyzer:
         if not data_cases:
             raise ValueError("No data cases found for Method 1 analysis")
 
-        # update_geometry_properties fills only missing fields at load time.
-        # Recompute from the original fixed dimension on every subsequent run.
+        self._refresh_geometry()
+        self.results.pop("method1_cases", None)
         geometry = self.config["geometry"]
-        wall = validate.positive("DesignWT", geometry["DesignWT"])
-        if self._fixed_id:
-            bore = validate.positive("NominalID", geometry["NominalID"])
-            geometry["NominalOD"] = validate.positive("NominalOD", bore + 2 * wall)
-        else:
-            od = validate.positive("NominalOD", geometry["NominalOD"])
-            geometry["NominalID"] = validate.positive("NominalID", od - 2 * wall)
 
         utilization_dfs = []
         cases = []
@@ -451,6 +474,7 @@ class APISTD2RDAnalyzer:
         if not self.config:
             raise ValueError("Configuration must be loaded before running analysis")
 
+        self._refresh_geometry()
         self.results.pop("collapse_analysis", None)
         logger.info("Starting collapse pressure analysis")
 

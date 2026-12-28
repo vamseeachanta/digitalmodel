@@ -1230,7 +1230,8 @@ def test_hdf5_load_export(tmp_path, monkeypatch):
     import h5py
     import yaml
 
-    with h5py.File(tmp_path / "loads.h5", "w") as source:
+    with h5py.File(tmp_path / "synthetic.h5", "w") as source:
+        source.attrs["displacement"] = np.int32(1234)
         source["frequencies"] = [0.5]
         source["directions"] = [30]
         for family in ("added_mass", "damping"):
@@ -1239,18 +1240,29 @@ def test_hdf5_load_export(tmp_path, monkeypatch):
             source[f"excitation_{family}_real"] = np.zeros((1, 1, 3))
             source[f"excitation_{family}_imag"] = np.ones((1, 1, 3))
     monkeypatch.setattr(sys, "argv", ["convert", "-i", str(tmp_path), "-o", str(tmp_path),
-                                      "--vessel-name", "synthetic"])
+                                      "--vessel-name", "tug"])
+    assert sys.modules["pack_converter"].main() == 1
+    assert not list(tmp_path.glob("*.yml"))
+    (tmp_path / "barge.h5").touch()
+    sys.argv[-1] = "synthetic"
     assert sys.modules["pack_converter"].main() == 0
     vessel = yaml.safe_load((tmp_path / "synthetic_vessel_type.yml").read_bytes())["VesselType"]
+    assert vessel["Name"] == "synthetic" and vessel["Mass"] == 1234
     data = vessel["FrequencyDependentData"]
     assert data["Directions"] == [210]
     assert data["LoadRAOs"][0]["LoadRAO"]["Surge"]["Phase"] == -90
+    converter = OrcaFlexConverter(tmp_path, tmp_path / "out")
+    for bad in (np.nan, np.bool_(True), 1j, "bad"):
+        with h5py.File(tmp_path / "synthetic.h5", "a") as source:
+            source.attrs["displacement"] = bad
+        with pytest.raises((ValueError, TypeError), match="displacement"):
+            converter._load_from_hdf5(tmp_path / "synthetic.h5")
 
 
-def test_radiation_workbook_carries_no_wave_excitation(tmp_path):
+def test_radiation_workbook_carries_no_wave_excitation(tmp_path, monkeypatch):
     import pandas as pd
 
-    with pd.ExcelWriter(tmp_path / "radiation.xlsx", engine="openpyxl") as writer:
+    with pd.ExcelWriter(tmp_path / "barge_hydrodynamics.xlsx", engine="openpyxl") as writer:
         pd.DataFrame({"Frequency": [0.5]}).to_excel(writer, sheet_name="Frequencies", index=False)
         pd.DataFrame({"Direction": [30]}).to_excel(writer, sheet_name="Directions", index=False)
         props = {"Displacement": 1640, "Waterplane Area": 400, "GM": 1.75,
@@ -1263,6 +1275,11 @@ def test_radiation_workbook_carries_no_wave_excitation(tmp_path):
 
     converter = OrcaFlexConverter(tmp_path, tmp_path / "out")
     vessel = converter.convert_to_orcaflex(converter.load_orcawave_results())["VesselType"]
+    monkeypatch.setattr(sys, "argv", ["convert", "-i", str(tmp_path), "-o", str(converter.output_dir),
+                                      "--vessel-name", "tug"])
+    assert sys.modules["pack_converter"].main() == 1
+    assert not list(converter.output_dir.glob("*.yml"))
+    assert vessel["Name"] == "barge"
     assert vessel["Mass"] == 1640
     assert vessel["IncludeWaveLoad"] == "No"
     assert vessel["FrequencyDependentData"]["LoadRAOs"] == []
@@ -1395,3 +1412,12 @@ def test_shared_conversion_directory(workflow, csv_case, monkeypatch):
     report = (package / "conversion_report.txt").read_text()
     assert "Vessel Name: tug" in report and "Displacement: 200.0 tonnes" in report
     assert "barge" not in report
+
+
+@pytest.mark.parametrize("source", ["barge.h5", "barge_hydrodynamics.xlsx"])
+def test_packaging_rejects_stale_yaml_for_another_source(workflow, source):
+    root = workflow.results_dir
+    (root / source).touch()
+    (root / "orcaflex" / "synthetic_vessel_type.yml").write_text("VesselType: {Name: synthetic}")
+    assert not workflow._phase5_packaging()
+    assert not list(root.glob("*_package_*"))

@@ -342,8 +342,8 @@ class OrcaWaveOrchestrator:
         """Package converter output for a nonblank, single-component vessel name.
 
         The main VesselType and optional compact General mapping must both
-        identify the configured vessel. Check the vessel attribute of any
-        named HDF5 attachment. Only include a vessel-specific conversion report.
+        identify the configured vessel. Named sources must include this vessel.
+        Verify any HDF5 identity and include only its conversion report.
         """
         
         logger.info("\n" + "=" * 60)
@@ -377,6 +377,13 @@ class OrcaWaveOrchestrator:
             verified[path.name] = payload
 
         database = root / f"{name}.h5"
+        workbook = root / f"{name}_hydrodynamics.xlsx"
+        if not workbook.is_file():
+            workbook = root / f"{name}.xlsx"
+        if not (database.is_file() or workbook.is_file()) and (
+                any(root.glob("*.h5")) or any(root.glob("*.xlsx"))):
+            logger.error("No source file for vessel %s", name)
+            return False
         if database.is_file():
             import h5py
 
@@ -399,8 +406,7 @@ class OrcaWaveOrchestrator:
         report = vessel.parent / f"{name}_conversion_report.txt"
         if report.is_file():
             shutil.copy2(report, package_dir / "conversion_report.txt")
-        files = [root / f"{name}_hydrodynamics.xlsx",
-                 database, *(root / "validation").glob("validation_report*.txt")]
+        files = [workbook, database, *(root / "validation").glob("validation_report*.txt")]
         for file in files:
             if file.is_file():
                 shutil.copy2(file, package_dir)

@@ -95,8 +95,12 @@ class FinanceAnalysis():
     def _insider_rollup(self, insider_df, *, by_date):
         """Aggregate dated trades with finite signed changes, nonnegative finite
         shares, balances and prices. Only pd.NA denotes an unreported SEC price.
-        Form 4 rows require a table and title. Keep option series separate.
+        Form 4 rows require a table and title. Count the last balance for
+        each owner, ownership form and nature within a security. by_date
+        is a boolean selecting the date and transaction grouping.
         """
+        if not isinstance(by_date, bool):
+            raise TypeError("by_date must be boolean")
         if insider_df.empty:
             return []
         trades = insider_df.copy()
@@ -109,6 +113,10 @@ class FinanceAnalysis():
             for field in ("trasactionType", "SecurityTitle"):
                 if field not in trades or not all(isinstance(v, str) and v.strip() for v in trades[field]):
                     raise ValueError(f"Missing Form 4 {field}")
+            for form, nature in zip(trades["OwnershipForm"], trades["NatureOfOwnership"]):
+                if (not isinstance(form, str) or form not in ("", "D", "I")
+                        or not isinstance(nature, str) or (form == "I" and not nature.strip())):
+                    raise ValueError("Invalid ownership form or nature")
             for field in ("Cost", "ExercisePrice"):
                 reported = trades[field].map(lambda value: value is not pd.NA)
                 validate.non_negative_values(field, trades.loc[reported, field])
@@ -121,16 +129,20 @@ class FinanceAnalysis():
             first = group.iloc[0]
             shares = group["#Shares"].sum()
             if security:
-                # A balance is a snapshot. Count the last one per owner once.
-                end = group.groupby("Insider Trading")["#Shares Total"].last().sum()
-                start = end - group["ShareChange"].sum()
+                balances = group.groupby(
+                    ["Insider Trading", "OwnershipForm", "NatureOfOwnership"], sort=False, dropna=False,
+                ).agg(ending=("#Shares Total", "last"), change=("ShareChange", "sum"))
+                end = balances.ending.sum()
+                start = (balances.ending - balances.change).sum()
             else:
                 end = group["#Shares Total"].sum() if by_date else first["#Shares Total"]
                 base = end if by_date else group["#Shares Total"].iloc[-1]
                 sale = group["Transaction"].iloc[-1] in ("Sell", "Sale")
                 start = base + (shares if sale else -shares)
 
-            ratio = round(end / start, 2) if start > 0 else 1.01
+            ratio = end / start if start > 0 else 1.01
+            if not security:
+                ratio = round(ratio, 2)
             cost = None
             if shares and group["Cost"].notna().all():
                 cost = round((group["#Shares"] * group["Cost"]).sum() / shares, 3)
@@ -177,14 +189,19 @@ class FinanceAnalysis():
                 self.ta = pd.DataFrame()
 
     def get_breakout_trend(self, df_data):
+        """Use dated positive closes and their rolling means, retaining provider gaps."""
+        if "Close" not in df_data:
+            raise ValueError("Missing Close")
+        trend = self.check_if_200_moving_up_for_1mo(df_data)
+        dates = pd.DatetimeIndex(df_data["Date"] if "Date" in df_data else df_data.index)
+        df_data = df_data.assign(Date=dates.tz_localize(None))
         self.status.update({'breakout_trend': True})
-        import pandas as pd
         self.breakout_summary_array = []
         columns = ['Description', 'Value']
         df = pd.DataFrame(columns=columns)
         df.loc[len(df)] = self.check_if_price_above_150_and_200_moving(df_data)
         df.loc[len(df)] = self.check_if_150_moving_above_200_moving(df_data)
-        df.loc[len(df)] = self.check_if_200_moving_up_for_1mo(df_data)
+        df.loc[len(df)] = trend
         df.loc[len(df)] = self.check_if_50_day_above_150_and_200_moving(df_data)
         df.loc[len(df)] = self.check_if_price_above_50_moving(df_data)
         df.loc[len(df)] = self.check_if_price_above_1p3_52wk_low(df_data)
@@ -221,9 +238,10 @@ class FinanceAnalysis():
     def get_200_moving_up_for_n_mo(self, df):
         """Count rising half-month windows on ordered, unique trading dates.
 
-        Dates come from a Date column or a DatetimeIndex. Rolling averages
-        must be finite positive reals after the initial 199-day warm-up.
-        A shorter all-NaN warm-up requires finite positive source closes.
+        Dates come from a Date column or a DatetimeIndex. Closes and mature
+        rolling means must be finite positive reals. A missing provider close
+        in a floating series restarts the 200-observation window. A history
+        with no usable close is invalid.
         """
         dates = pd.Index(df["Date"]) if "Date" in df else df.index
         if (not isinstance(dates, pd.DatetimeIndex) or dates.empty or dates.hasnans
@@ -233,12 +251,20 @@ class FinanceAnalysis():
             raise ValueError("Missing 200_day_rolling")
         rolling = df["200_day_rolling"]
         if "Close" in df:
-            closes = validate.non_negative_values("Close", df["Close"])
-            if (closes == 0).any():
-                raise ValueError("Expected positive closes")
-        if pd.api.types.is_float_dtype(rolling) and rolling.iloc[:199].isna().all():
-            if len(rolling) < 200 and "Close" in df:
+            close = df["Close"]
+            if pd.api.types.is_float_dtype(close) and close.hasnans:
+                # Corporate actions can have no quote. Only the uninterrupted
+                # tail can establish a current trend. Never bridge the gap.
+                after_gap = len(close) - close.iloc[::-1].isna().argmax()
+                close = close.dropna()
+                rolling = rolling.iloc[after_gap:]
+                dates = dates[after_gap:]
+            closes = validate.non_negative_values("Close", close)
+            if not closes.size or (closes == 0).any():
+                raise ValueError("Expected positive Close values")
+            if len(rolling) < 200:
                 return 0.0
+        if pd.api.types.is_float_dtype(rolling) and rolling.iloc[:199].isna().all():
             rolling = rolling.iloc[199:]
             dates = dates[199:]
         values = validate.non_negative_values("200_day_rolling", rolling)
@@ -333,8 +359,9 @@ class FinanceAnalysis():
         Histories require datetime dates, positive open/close prices and
         nonnegative dividends. Split factors, if supplied, must be positive.
         Initial investment and yearly payment are nonnegative. An optional
-        purchase price is positive and the purchase date is a date or date
-        string. Use the calendar date in each label’s own time zone.
+        purchase price is positive. The purchase date is a calendar date,
+        datetime or complete ISO date with optional time and offset.
+        Use the calendar date in each label’s own time zone.
         All monetary inputs and split factors must be finite reals.
         An explicit purchase price and earlier date establish shares held
         before the first recorded trading day.
@@ -363,12 +390,14 @@ class FinanceAnalysis():
                 purchase = pd.Timestamp(year=dates.min().year + 1, month=1, day=2)
             else:
                 purchase = stock["purchase_date"]
-                if not isinstance(purchase, (str, datetime.date)) or pd.isna(purchase):
+                if isinstance(purchase, str):
+                    try:
+                        purchase = datetime.datetime.fromisoformat(purchase)
+                    except ValueError as exc:
+                        raise ValueError("Expected a purchase date in ISO format") from exc
+                if not isinstance(purchase, datetime.date) or pd.isna(purchase):
                     raise ValueError("Expected a purchase date")
-                purchase = pd.Timestamp(purchase)
-                if pd.isna(purchase):
-                    raise ValueError("Expected a purchase date")
-                purchase = purchase.tz_localize(None).normalize()
+                purchase = pd.Timestamp(purchase).tz_localize(None).normalize()
             prices = history[dates >= purchase].sort_values("date", ignore_index=True)
             if prices.empty:
                 raise ValueError("No prices on or after purchase_date")

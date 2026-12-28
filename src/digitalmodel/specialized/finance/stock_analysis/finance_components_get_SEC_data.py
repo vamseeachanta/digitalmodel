@@ -186,12 +186,20 @@ class SECDataForm():
                             return cusip
 
     def get_columns_by_filing_type(self, filing_type):
-        """Return the filing schema for a Form 4 identifier, otherwise None."""
-        if str(filing_type) == "4":
+        """Accept a supported filing code as text or a finite positive whole number."""
+        if not isinstance(filing_type, str):
+            number = validate.positive("filing_type", filing_type)
+            if not number.is_integer():
+                raise ValueError("Expected an integer filing code")
+            filing_type = str(int(number))
+        if filing_type not in self.sec_analysis_filing_types:
+            raise ValueError("Expected a supported filing code")
+        if filing_type == "4":
             columns = [
                 'trasactionType', 'Insider Trading', 'Relationship', 'Date', 'Transaction', 'Cost', '#Shares',
                 'Value ($)', '#Shares Total', 'SEC Form 4', 'Insider_id', 'TransactionCode', 'ShareChange',
-                'SecurityTitle', 'ExercisePrice', 'ExpirationDate', 'ShareRatio'
+                'SecurityTitle', 'ExercisePrice', 'ExpirationDate', 'OwnershipForm',
+                'NatureOfOwnership', 'ShareRatio'
             ]
         else:
             columns = None
@@ -321,7 +329,8 @@ class SECDataForm():
         holdings. A missing price is represented by pd.NA, distinct from a
         reported zero or a malformed numeric field. Exercise prices, if
         supplied, must be finite nonnegative decimals. They identify the
-        derivative separately from its transaction price.
+        derivative separately from its transaction price. Ownership, if reported,
+        is D or I, with the nature of each indirect holding given as text.
         """
         if not isinstance(response_data, (str, bytes)):
             raise TypeError("Expected Form 4 XML text or bytes")
@@ -340,6 +349,22 @@ class SECDataForm():
                 title = (trade.get("securityTitle") or {}).get("value")
                 if not isinstance(title, str) or not title.strip():
                     raise ValueError("Expected a Form 4 security title")
+                # SEC Form 4 instructions, p. 8. A missing legacy ownership
+                # block is unreported, not evidence of direct ownership.
+                form = nature = ""
+                if "ownershipNature" in trade:
+                    ownership = trade["ownershipNature"]
+                    if not isinstance(ownership, dict):
+                        raise ValueError("Invalid ownership block")
+                    direct = ownership.get("directOrIndirectOwnership")
+                    indirect = ownership.get("natureOfOwnership", {})
+                    if not isinstance(direct, dict) or not isinstance(indirect, dict):
+                        raise ValueError("Invalid ownership fields")
+                    form = direct.get("value")
+                    nature = indirect.get("value", "")
+                    if (form not in ("D", "I") or not isinstance(nature, str)
+                            or (form == "I" and not nature.strip())):
+                        raise ValueError("Invalid ownership form or nature")
                 exercise = (trade.get("conversionOrExercisePrice") or {}).get("value", pd.NA)
                 if exercise is not pd.NA:
                     if not isinstance(exercise, str) or "_" in exercise:
@@ -355,7 +380,7 @@ class SECDataForm():
                 rows.append([
                     kind + "Table", owner, relationship, pd.Timestamp(date), label,
                     cost if cost is not None else pd.NA, abs(change), None, total,
-                    None, None, code, change, title.strip(), exercise, expiration, ratio,
+                    None, None, code, change, title.strip(), exercise, expiration, form, nature.strip(), ratio,
                 ])
         if not rows:
             raise ValueError("Missing Form 4 transactions")
