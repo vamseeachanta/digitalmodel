@@ -21,11 +21,10 @@ workshops), J. Geotech. Geoenviron. Eng.; Seed & Idriss (1971).
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from numbers import Real
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 # (N1)60cs at/above which clean sand is treated as non-liquefiable.
@@ -37,16 +36,16 @@ _LAYER_KEYS = ("depth_m", "sigma_v_kpa", "sigma_v_eff_kpa", "N1_60cs")
 
 def _number(name: str, value: object, *, minimum: float | None = None,
             strict: bool = False) -> float:
-    """Return a finite float, refusing booleans, text and huge integers (#7103 F35)."""
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a real number, got {value!r}")
+    """Require a finite real scalar above the specified inclusive or strict minimum."""
     try:
-        number = float(value)
-    except OverflowError as exc:
-        raise ValueError(f"{name} must fit in a float, got an integer of "
-                         f"{value.bit_length()} bits") from exc
-    if not math.isfinite(number):
-        raise ValueError(f"{name} must be finite, got {value!r}")
+        number = validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a real number, got {value!r}") from exc
+    except ValueError as exc:
+        if isinstance(value, int):
+            raise ValueError(f"{name} must fit in a float, got an integer of "
+                             f"{value.bit_length()} bits") from exc
+        raise
     if minimum is not None and (number <= minimum if strict else number < minimum):
         sign = ">" if strict else ">="
         raise ValueError(f"{name} must be finite and {sign} {minimum:g}, got {value!r}")

@@ -25,7 +25,7 @@ remaining categories are NOT_EVALUATED, never zero-cost estimates. Total cost an
 cost per metre cover only steel, coating and weld/NDT, not complete pipeline CAPEX.
 No waste, procurement allowance, tax, escalation or contingency is included.
 
-Runnable synthetic example (standard library only; no downloads)::
+Runnable synthetic example in the project environment::
 
     PYTHONPATH=src python -m doctest src/digitalmodel/economics/pipeline_cost_model.py
 
@@ -69,7 +69,8 @@ import inspect
 from dataclasses import dataclass
 from decimal import Decimal
 from math import isfinite, pi
-from numbers import Real
+
+from digitalmodel.common import validate
 
 
 @dataclass(frozen=True)
@@ -130,17 +131,11 @@ class PipelineCostEstimate:
 
 
 def _number(name: str, value: float, *, allow_zero: bool = False) -> float:
-    """Validate a finite real scalar, rejecting boolean and implicit coercion."""
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a finite real number, not a boolean")
+    """Require finite positive measurements and finite nonnegative rates."""
     try:
-        number = float(value)
-    except (OverflowError, ValueError) as exc:
-        raise ValueError(f"{name} must be representable as a finite float") from exc
-    if not isfinite(number) or number < 0 or (number == 0 and not allow_zero):
-        bound = "nonnegative" if allow_zero else "positive"
-        raise ValueError(f"{name} must be finite and {bound}")
-    return number
+        return validate.non_negative(name, value) if allow_zero else validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def estimate_pipeline_cost(

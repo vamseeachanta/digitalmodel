@@ -95,7 +95,7 @@ def test_numpy_integer_gives_the_python_number_answer():
     assert stress_reduction_factor(np.float64(6.0)) == stress_reduction_factor(6.0)
 
 
-@pytest.mark.parametrize("bad", [True, NAN, INF, BIG, "7"])
+@pytest.mark.parametrize("bad", [True, NAN, INF, BIG, "7", np.timedelta64(7), np.timedelta64(7, "s")])
 def test_f35_magnitude_is_refused(bad):
     with pytest.raises(ValueError, match="magnitude"):
         magnitude_scaling_factor(bad)

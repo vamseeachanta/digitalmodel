@@ -45,10 +45,10 @@ rows show getter signatures; access those members as attributes.
 
 | Public symbol | Fields or call signature | Output contract | Evidence |
 | --- | --- | --- | --- |
-| `LibraryEntry` | `key: str; criterion: FoamCriterion; application: str; verify_against_source: bool` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/criteria_library.py:L76-L82] |
-| `load_criteria_library` | `load_criteria_library(path: Path \| None=None)` | dict[str, LibraryEntry] | [src/digitalmodel/foam_system/criteria_library.py:L85-L113] |
-| `get_criterion` | `get_criterion(key: str, path: Path \| None=None)` | FoamCriterion | [src/digitalmodel/foam_system/criteria_library.py:L116-L129] |
-| `list_criteria` | `list_criteria(path: Path \| None=None)` | tuple[LibraryEntry, ...] | [src/digitalmodel/foam_system/criteria_library.py:L132-L135] |
+| `LibraryEntry` | `key: str; criterion: FoamCriterion; application: str; verify_against_source: bool` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/criteria_library.py:L76-L83] |
+| `load_criteria_library` | `load_criteria_library(path: Path \| None=None)` | dict[str, LibraryEntry] | [src/digitalmodel/foam_system/criteria_library.py:L86-L114] |
+| `get_criterion` | `get_criterion(key: str, path: Path \| None=None)` | FoamCriterion | [src/digitalmodel/foam_system/criteria_library.py:L117-L130] |
+| `list_criteria` | `list_criteria(path: Path \| None=None)` | tuple[LibraryEntry, ...] | [src/digitalmodel/foam_system/criteria_library.py:L133-L136] |
 | `Citation` | `standard: str; edition: str; clause: str; note: str = ''` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L57-L77] |
 | `Citation.label` | `Citation.label(self)` | str | [src/digitalmodel/foam_system/sizing.py:L75-L77] |
 | `FoamCriterion` | `key: str; application_rate_lpm_per_m2: float; discharge_time_min: float; citation: Citation` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L83-L103] |
@@ -101,19 +101,21 @@ Percentages are entered as percentages, not fractions. Network head is metres
 of the supplied solution; velocities are m/s. Citation requires nonempty
 standard, edition and clause text; note is optional. This checks text presence,
 not the cited document. Criterion rate/time and protected area must be positive.
-Hose flow must be positive and count at least one; duration has no equivalent
-constructor guard. Proportioner requires an ordered nonnegative flow envelope.
-[src/digitalmodel/foam_system/sizing.py:L55-L145]
-[src/digitalmodel/foam_system/sizing.py:L289-L308]
+Hose flow must be positive, count at least one and duration nonnegative.
+Zero minutes adds flow without adding stored volume. The proportioner requires
+an ordered nonnegative flow envelope.
+[src/digitalmodel/foam_system/sizing.py:L57-L166]
+[src/digitalmodel/foam_system/sizing.py:L344-L363]
 
 Pipe lengths are nonnegative, diameters positive, terminal flows positive,
 terminal pressure nonnegative, and pump flow/head positive. Other validation is
 local to each call, rather than a common finite-value/unit system. The library
 requires schema_version=1, nonempty criteria, explicit boolean verification flags,
-application text and complete citation fields. Unknown selection keys raise
-ValueError; listing returns entries in key order. File errors propagate.
-[src/digitalmodel/foam_system/sizing.py:L468-L525]
-[src/digitalmodel/foam_system/criteria_library.py:L85-L178]
+application text and a standard, edition and clause. Each identifier must be
+nonblank text or a finite number. The loader rejects booleans, dates, collections
+and non-finite placeholders before selecting a rate. Unknown keys raise ValueError.
+[src/digitalmodel/foam_system/sizing.py:L555-L612]
+[src/digitalmodel/foam_system/criteria_library.py:L86-L185]
 
 The router takes a mutable cfg dictionary under foam_system_sizing. It requires
 criteria or criteria_library, protected_areas and concentrate concentration;
@@ -145,7 +147,7 @@ policy. Thus the flow-governing and volume-governing areas can differ. Hose
 volume is added separately; reserve multiplies the entire base concentrate.
 Injection rate uses design solution flow and concentration. Concentration must
 lie strictly between zero and one hundred; reserve must be nonnegative.
-[src/digitalmodel/foam_system/sizing.py:L159-L282]
+[src/digitalmodel/foam_system/sizing.py:L180-L338]
 
 Proportioner checks compare the duty against supplied flow, concentrate-flow
 and concentration ratings. Missing optional ratings leave those checks true;
@@ -154,8 +156,8 @@ terminal flows, adds path friction, elevation difference and terminal pressure
 head, then selects the maximum required head. Pump head and flow margins are
 separate checks. The topology rejects duplicate feeds, disconnected nodes,
 cycles and duplicate terminals. No network balancing iteration is performed.
-[src/digitalmodel/foam_system/sizing.py:L322-L384]
-[src/digitalmodel/foam_system/sizing.py:L563-L692]
+[src/digitalmodel/foam_system/sizing.py:L378-L442]
+[src/digitalmodel/foam_system/sizing.py:L653-L791]
 
 Pipe friction uses the implemented Hazen-Williams or Darcy-Weisbach expression;
 the latter selects laminar or explicit turbulent friction by Reynolds number.
@@ -163,7 +165,7 @@ Gravity, fluid properties, roughness and friction parameters are software inputs
 or defaults, not values independently qualified here. The source restricts use
 to water-like solution screening and excludes loops and eductor losses.
 [src/digitalmodel/foam_system/sizing.py:L19-L29]
-[src/digitalmodel/foam_system/sizing.py:L392-L461]
+[src/digitalmodel/foam_system/sizing.py:L448-L517]
 
 | Topic | Status | Evidence needed before engineering use |
 | --- | --- | --- |
@@ -222,23 +224,23 @@ checks documentation identity; it does not authenticate engineering criteria.
 ## 6. Known failure modes and pitfalls
 
 - Maximum-flow demand does not select maximum-volume concentrate duty. Treat
-  the two governing quantities independently; the same hose list must be supplied
-  to demand and concentrate calls to retain its volume contribution.
-  [src/digitalmodel/foam_system/sizing.py:L159-L282]
-- Comparison guards do not constitute general NaN/infinity rejection. Citation
-  presence does not verify editions or applicability. Hose duration is not
-  validated by HoseStream; zero is its software default.
-  [src/digitalmodel/foam_system/sizing.py:L55-L145]
+  the two governing quantities independently. Demand retains every supplied hose
+  stream, including those from an iterator. Concentrate sizing uses those streams
+  by default and rejects an explicit list that differs.
+  [src/digitalmodel/foam_system/sizing.py:L180-L338]
+- Verify the citation against the governing edition and application. A valid
+  identifier alone cannot establish whether the rate applies.
+  [src/digitalmodel/foam_system/sizing.py:L57-L166]
 - Hydraulic terminals are supplied separately from protected-area demand. The
   caller must establish scenario consistency. Rated head is a single value,
   not a pump curve; no loop solver, transient calculation or eductor model is
   present. Optional checks can be absent from router results.
   [src/digitalmodel/foam_system/workflow.py:L110-L149]
-  [src/digitalmodel/foam_system/sizing.py:L563-L692]
+  [src/digitalmodel/foam_system/sizing.py:L653-L791]
 - Library verification flags append a warning to citation notes rather than
   preventing calculation. CSV writes create output directories and can replace
   existing files; choose an appropriate output directory.
-  [src/digitalmodel/foam_system/criteria_library.py:L138-L178]
+  [src/digitalmodel/foam_system/criteria_library.py:L139-L185]
   [src/digitalmodel/foam_system/workflow.py:L437-L469]
 
 ## 7. Lessons log
@@ -262,7 +264,7 @@ adds PyYAML; the router uses CSV and pathlib and calls the same calculation
 functions. Initializer re-exports do not add definitions. No independent solver
 comparison is supplied by this pack.
 [src/digitalmodel/foam_system/sizing.py:L31-L34]
-[src/digitalmodel/foam_system/criteria_library.py:L34-L42]
+[src/digitalmodel/foam_system/criteria_library.py:L34-L43]
 [src/digitalmodel/foam_system/workflow.py:L74-L96]
 [src/digitalmodel/foam_system/__init__.py:L1-L17]
 

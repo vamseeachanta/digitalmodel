@@ -343,3 +343,25 @@ def test_unity_heave_at_limit_is_operable(control, tmp_path, monkeypatch):
 
     install_output(monkeypatch, tmp_path, equality)
     assert build.calculate(tmp_path / "calculation")["summary"][0]["operability_pct"] == 100
+
+
+def test_occurrence_column_is_required_and_numeric(control, tmp_path, monkeypatch):
+    import numpy as np
+
+    build, _, _ = control
+    install_output(monkeypatch, tmp_path)
+    data = build.calculate(tmp_path / "calculation")
+    inputs, rows = data["inputs"], data["rows"]
+    for state in inputs["sea_states"]:
+        state.pop("probability")
+    with pytest.raises(ValueError, match="probability"):
+        build.validate_output(inputs, rows, data["summary"], "pass")
+
+    for record in inputs["sea_states"] + rows:
+        record["probability"] = np.int32(1)
+    build.validate_output(inputs, rows, data["summary"], "pass")
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1),
+                np.datetime64("2026-01-01"), 1 + 0j, "1"):
+        inputs["sea_states"][0]["probability"] = bad
+        with pytest.raises(ValueError, match="probability"):
+            build.validate_output(inputs, rows, data["summary"], "pass")

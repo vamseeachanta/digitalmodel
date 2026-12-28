@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -210,3 +211,59 @@ def test_occurrence_display_uses_normalized_weights(tmp_path, monkeypatch):
     assert page.count("<td>40.0%</td>") == 6
     assert page.count("<td>20.0%</td>") == 3
     assert "row.probability / totalWeight" in page
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is required to run the chart")
+def test_chart_keeps_same_named_components_separate(tmp_path, monkeypatch):
+    """Run the delivered chart with a minimal DOM and inspect both sets of points."""
+    build = builder()
+    cfg = yaml.safe_load((ROOT / build.EXAMPLE).read_text())
+    settings = cfg["vessel_seakeeping"]
+    roll = next(dof for dof in settings["dofs"] if dof["name"] == "roll")
+    settings["dofs"] = [roll, dict(roll, criterion=6.0)]
+    source = tmp_path / "input.yml"
+    source.write_text(yaml.safe_dump(cfg))
+    monkeypatch.setattr(build, "EXAMPLE", source)
+    page = build.render(tmp_path / "work")
+    payload = re.search(r'<script id="calculation" type="application/json">(.*?)</script>', page, re.S)[1]
+    assert [row["operability_pct"] for row in json.loads(payload)["summary"]] == [40, 80]
+    assert page.count("<td>40.0%</td>") == 4
+    assert page.count("<td>20.0%</td>") == 2
+
+    # Simulate changing the selection, including the browser's option value.
+    script = """
+const options = [], labels = [];
+const component = {
+  selectedIndex: 0, get value() { return options[this.selectedIndex].value; },
+  append(option) { options.push(option); },
+  addEventListener(event, handler) { this.change = handler; }
+};
+const chart = {replaceChildren() { labels.length = 0; }, append() {}};
+const document = {
+  getElementById(id) {
+    if (id === 'calculation') return {textContent: process.argv[1]};
+    if (id === 'component') return component;
+    if (id === 'response-chart') return chart;
+    return {addEventListener() {}};
+  },
+  createElement() { return {}; },
+  createElementNS() { return {append() {}, setAttribute(key, value) {
+    if (key === 'aria-label') labels.push(value);
+  }}; }
+};
+""" + build.JAVASCRIPT + """
+console.log(JSON.stringify(options.map((option, index) => {
+  component.selectedIndex = index;
+  component.change();
+  return [option.textContent, [...labels]];
+})));
+"""
+    output = subprocess.run(["node", "-e", script, payload], check=True, text=True,
+                            capture_output=True, timeout=30)
+    first, second = json.loads(output.stdout)
+    for (name, labels), limit in zip((first, second), (4, 6), strict=True):
+        assert len(labels) == 3
+        for label, percentage in zip(labels, (40, 40, 20), strict=True):
+            assert f"occurrence {percentage}.0 %" in label
+            assert f"limit {limit}.000 deg" in label
+    assert first[0] != second[0]

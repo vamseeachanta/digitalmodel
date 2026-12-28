@@ -20,6 +20,7 @@ from dataclasses import FrozenInstanceError, asdict
 from fractions import Fraction
 from math import ceil, nextafter, pi
 
+import numpy as np
 import pytest
 
 from digitalmodel.economics.pipeline_cost_model import estimate_pipeline_cost
@@ -176,7 +177,7 @@ NUMERIC_INPUTS = (
 @pytest.mark.parametrize(
     "value",
     [float("nan"), float("inf"), -float("inf"), True, False, -1.0,
-     "1", None, complex(1, 1)],
+     "1", None, complex(1, 1), np.timedelta64(1, "s"), np.timedelta64(1)],
 )
 def test_invalid_numeric_inputs(inputs, field, value):
     with pytest.raises(ValueError, match=field):
