@@ -30,6 +30,7 @@ def documented_example(tmp_path, monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("The example must not use network or solver discovery")
 
+    loaded_before = set(sys.modules)
     monkeypatch.setattr(socket, "create_connection", forbidden)
     monkeypatch.setattr(socket.socket, "connect", forbidden)
     monkeypatch.setattr(subprocess, "Popen", forbidden)
@@ -47,7 +48,13 @@ def documented_example(tmp_path, monkeypatch):
     arguments = [arg.replace("$OUTPUT_DIR", str(output_dir)) for arg in arguments]
     result = CliRunner().invoke(cli, arguments)
     assert result.exit_code == 0, result.output
-    return output_dir, result, arguments
+    yield output_dir, result, arguments
+    # A module first imported here can bind the guard (trimesh.util copies
+    # shutil.which); unload it so later tests import it unpatched.
+    for name in set(sys.modules) - loaded_before:
+        module = sys.modules.get(name)
+        if any(value is forbidden for value in vars(module or object).values()):
+            del sys.modules[name]
 
 
 def test_documented_mesh_to_spec_example_runs_offline(documented_example):

@@ -73,5 +73,10 @@
     "change": "Reviewed source revision 6a3b62e635 retains revision N and adds the spectral checks from audit 035. Static spectra give zero cyclic range. Each mode needs a damping ratio and any supplied participation factors must be finite and real. The worked results are unchanged.",
     "date": "2026-12-28",
     "revision": "O"
+  },
+  {
+    "change": "Reviewed source revision f155c58490 retains revision O and adds the shared in-plane Findley search for stress histories (#5433 D7). CriticalPlaneAnalysis checks the history and uses the shear range and maximum normal stress on each plane. The worked results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "P"
   }
 ]

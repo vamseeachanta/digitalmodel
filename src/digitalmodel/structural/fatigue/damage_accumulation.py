@@ -23,6 +23,7 @@ import pandas as pd
 from typing import Dict, Optional, Union, Tuple, List, Literal, Callable
 from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 import logging
 import math
 from pathlib import Path
@@ -33,6 +34,7 @@ from .sn_curves import SNCurveBase, MeanStressCorrection
 from digitalmodel.common.validate import (
     finite, finite_values, in_range, non_negative, non_negative_values, positive,
 )
+from digitalmodel.fatigue.multiaxial_fatigue import findley_history_range
 
 logger = logging.getLogger(__name__)
 
@@ -638,15 +640,23 @@ class CriticalPlaneAnalysis:
         Parameters
         ----------
         stress_tensor_history : np.ndarray
-            Time history of stress tensor components [σxx, σyy, σzz, τxy, τyz, τzx]
+            One or more finite real rows [σxx, σyy, σzz, τxy, τyz, τzx].
+            Findley requires zero σzz, τyz and τzx.
         material_constants : dict
-            Material constants for the chosen criterion
+            Material constants for the chosen criterion. Findley takes a
+            mapping with optional finite, non-negative k (default 0.5).
 
         Returns
         -------
         float
             Equivalent uniaxial stress range
         """
+        stress_tensor_history = finite_values(
+            "stress_tensor_history", stress_tensor_history)
+        if (stress_tensor_history.ndim != 2 or stress_tensor_history.shape[1] != 6
+                or len(stress_tensor_history) == 0):
+            raise ValueError("stress_tensor_history must have shape (n_steps >= 1, 6), "
+                             f"got {stress_tensor_history.shape}")
         if self.criterion == 'findley':
             return self._findley_criterion(stress_tensor_history, material_constants)
         elif self.criterion == 'brown_miller':
@@ -659,20 +669,25 @@ class CriticalPlaneAnalysis:
     def _findley_criterion(self,
                           stress_history: np.ndarray,
                           constants: Dict[str, float]) -> float:
-        """Findley critical plane criterion"""
-        # Simplified implementation - would need full 3D analysis for production use
-        k = constants.get('k', 0.5)  # Material constant
+        """Findley critical plane criterion (Findley 1959), as a range.
 
-        # Extract principal stresses (simplified)
-        sigma_max = np.max(stress_history[:, 0])
-        sigma_min = np.min(stress_history[:, 0])
-        tau_max = np.max(np.abs(stress_history[:, 3]))  # Maximum shear
-
-        # Findley parameter
-        sigma_n_max = (sigma_max + sigma_min) / 2
-        findley_param = tau_max + k * sigma_n_max
-
-        return 2 * findley_param  # Convert to equivalent stress range
+        Searches the planes normal to the xy-plane at 1 degree steps for the
+        largest ``tau_a + k sigma_n,max`` over the history, with the shared
+        ``fatigue.multiaxial_fatigue.findley_history_range``; returns twice it.
+        For fully reversed proportional loading this equals
+        ``findley_critical_plane`` on the stress ranges. ``k`` (default 0.5)
+        must be finite and non-negative. The caller checks the nonempty,
+        finite six-column history. sigma_zz, tau_yz and tau_zx must be zero.
+        For same-sign in-plane principal stresses this restricted search
+        can underestimate the maximum over all plane orientations.
+        """
+        if not isinstance(constants, Mapping):
+            raise TypeError("Findley material constants must be a mapping")
+        k = non_negative("k", constants.get('k', 0.5))
+        if np.any(stress_history[:, [2, 4, 5]] != 0.0):
+            raise ValueError("Findley searches in-plane angles only; sigma_zz, "
+                             "tau_yz and tau_zx must be zero")
+        return findley_history_range(stress_history[:, [0, 1, 3]], k)[0]
 
     def _brown_miller_criterion(self,
                                stress_history: np.ndarray,

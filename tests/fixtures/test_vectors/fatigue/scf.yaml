@@ -119,8 +119,9 @@ worked_examples:
       tau_xy: 20.0
       k: 0.5
     outputs:
-      findley_param: 45.0
-      equivalent_stress: 90.0
+      findley_param: 28.508
+      equivalent_stress: 57.016
+    tolerance: 0.01
     use_as_test: true
   - description: "Brown-Miller: symmetric sine sigma_xx amplitude=100 => eq_stress=200"
     inputs:

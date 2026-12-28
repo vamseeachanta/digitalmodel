@@ -1,0 +1,1 @@
+- Correct the Findley stress range for reversed loads and stress histories using a shared in-plane search with bounded working memory (#5433).
