@@ -430,6 +430,24 @@ def test_summed_subsurface_peak_is_integrated(nested):
     assert period == pytest.approx(12.9409129291, abs=1e-10)
 
 
+def test_sum_uses_breakpoints_from_both_tables():
+    # The peaks at 5 m and 15 m each fall between the initial quadrature samples.
+    base = slab_profile(0.5, 100)
+    shallow = TabulatedProfile((0, 4, 5, 6, 100), (0, 0, 1, 0, 0), 100)
+    deep = TabulatedProfile((0, 14, 15, 16, 100), (0, 0, 1, 0, 0), 100)
+    summed = SumProfile((base, shallow, deep))
+    nested = SumProfile((shallow, SumProfile((base, deep))))
+    depths = (0, 4, 5, 6, 14, 15, 16, 100)
+    speeds = (0.5, 0.5, 1.5, 0.5, 0.5, 1.5, 0.5, 0.5)
+    table = TabulatedProfile(depths, speeds, 100)
+
+    exact = _piecewise_inline_current(depths, speeds, 0.02, 100)
+    expected = apparent_period(T, 100, table.speed)
+    for profile in (summed, nested):
+        assert effective_inline_current(profile.speed, 0.02, 100) == pytest.approx(exact, abs=1e-10)
+        assert apparent_period(T, 100, profile.speed) == pytest.approx(expected, abs=1e-10)
+
+
 @pytest.mark.parametrize("bad", [
     True, np.bool_(True), np.ma.masked, math.nan, math.inf, None,
     np.timedelta64(2, "s"), np.datetime64("2026-01-01"), 2 + 0j, "2 m",
