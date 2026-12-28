@@ -860,6 +860,34 @@ class TestAQWAMeshCopyCollisions5004:
         assert result.mesh_files == [out / "hull_3.gdf"]
         assert result.mesh_files[0].read_bytes() == original_mesh
 
+    def test_suffix_preserves_damping_lid(self, tmp_path, ship_raos_spec_path):
+        out = tmp_path / "out"
+        out.mkdir()
+        hull = tmp_path / "hull.gdf"
+        original_hull = _sample_gdf(ship_raos_spec_path)
+        hull.write_bytes(original_hull)
+        (out / hull.name).hardlink_to(hull)
+        lid = out / "hull_2.gdf"
+        original_lid = b"AQWA lid GDF\n1.0 9.81\n0 0\n1\n2 0 0\n3 0 0\n3 1 0\n2 1 0\n"
+        lid.write_bytes(original_lid)
+        data = yaml.safe_load(ship_raos_spec_path.read_bytes())
+        data["vessel"]["geometry"]["mesh_file"] = hull.name
+        data["damping_lid"] = {
+            "mesh_file": "out/hull_2.gdf", "aqwa_gap_m": 1.0, "damping_factor": 0.1,
+        }
+        path = tmp_path / "source.yml"
+        path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+        runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+        result = runner.run(_load_spec(path), spec_path=path)
+
+        assert result.status == AQWARunStatus.DRY_RUN
+        assert "VLID" in result.input_file.read_text(encoding="utf-8")
+        assert lid.read_bytes() == original_lid
+        assert (out / hull.name).samefile(hull)
+        assert result.mesh_files == [out / "hull_3.gdf"]
+        assert result.mesh_files[0].read_bytes() == original_hull
+
     def test_linked_copies_keep_distinct_meshes(self, fpso_turret_spec_path, tmp_path):
         mesh = _sample_gdf(fpso_turret_spec_path)
         (tmp_path / "a.gdf").write_bytes(mesh)
