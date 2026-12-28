@@ -145,6 +145,8 @@ class GDFHandler(BaseMeshHandler):
                 continue
             if len(corners) == 4 * npan:
                 raise fail(f"Data after the declared {npan} panels", index)
+            if len(coordinates) % 3 == 0:
+                vertex_start = index
             # WAMIT 7.4 §§4.10 and 6.1 use one free-format READ per panel.
             # Anything after the twelfth coordinate on this record is ignored.
             for field in fields[:12 - len(coordinates)]:
@@ -164,7 +166,7 @@ class GDFHandler(BaseMeshHandler):
                     corners.append(vertex_map[vertex])
                 coordinates.clear()
         if coordinates:
-            raise fail("Incomplete vertex data for panel", len(lines) - 1)
+            raise fail("Incomplete vertex data for panel", vertex_start)
         if len(corners) != 4 * npan:
             raise MeshError(
                 f"GDF file declares {npan} panels but holds {len(corners)} vertices",
