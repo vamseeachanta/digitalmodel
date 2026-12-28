@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="f0890d691245bfc3102183bd5bc039623bff0ccc",
+    reviewed_revision="e31bf5882b6d002d3731431606948117fbbd0983",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -55,7 +55,8 @@ SPEC = kit.ReportSpec(
               "TypeError. check_sheet reports a non-text item tag as invalid-tag (None stays "
               "missing-tag, while 0, False and b'' were previously missing-tag). Non-text index "
               "entries and line numbers produce invalid-tag and invalid-line findings respectively. "
-              "The worked results are unchanged."}],
+              "The worked results are unchanged. The reviewed revision is e31bf588, the merge commit of the pull request "
+              "branch that combines these checks with revision G."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"
