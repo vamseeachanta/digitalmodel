@@ -190,9 +190,9 @@ class HydroStation:
     areas_m2: tuple[float, ...]
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "x_m", finite("x_m", self.x_m))
-        drafts = finite_values("drafts_m", self.drafts_m)
-        areas = non_negative_values("areas_m2", self.areas_m2)
+        object.__setattr__(self, "x_m", finite("station x_m values", self.x_m))
+        drafts = finite_values("station drafts_m values", self.drafts_m)
+        areas = non_negative_values("station areas_m2 values", self.areas_m2)
         if drafts.ndim != 1 or areas.shape != drafts.shape or drafts.size < 2:
             raise ValueError(
                 f"station at x={self.x_m}: drafts_m/areas_m2 must be equal-"
