@@ -1,5 +1,8 @@
 """Pretension analysis module for mooring systems."""
 
+import math
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 import pandas as pd
@@ -7,7 +10,8 @@ import numpy as np
 import logging
 from datetime import datetime
 
-from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.validate import finite, finite_values, non_negative, positive
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 from .models import (
     PretensionLineData,
@@ -18,6 +22,14 @@ from .models import (
 from .exceptions import DataParsingError, ConvergenceError
 
 logger = logging.getLogger(__name__)
+
+_SOURCE = "PretensionAnalyzer tolerance (caller configuration)"
+_DIFF = "tension_diff_percent"
+
+
+def _exact(value: float) -> Decimal:
+    """The shortest decimal text of a float, as callers write it (0.29, not 0.28999...)."""
+    return Decimal(repr(float(value)))
 
 
 class PretensionAnalyzer:
@@ -32,6 +44,29 @@ class PretensionAnalyzer:
         """
         self.tolerance = positive("tolerance", tolerance)
         self.warning_threshold = non_negative("warning_threshold", warning_threshold)
+
+    @property
+    def criterion(self) -> Criterion:
+        """Shared ``relative_error`` criterion: |T / T_target - 1| <= tolerance (fraction)."""
+        limit = Quantity(_exact(positive("tolerance", self.tolerance)), "1")
+        return Criterion("relative_error", "<=", "1", limit, _SOURCE)
+
+    def line_converged(self, tension_diff_percent) -> bool:
+        """Verdict for one line from its signed difference (T - T_target) / T_target x 100.
+
+        The tension ratio 1 + diff / 100 is compared with the reference 1 by the
+        shared ``relative_error`` operator, so +x % and -x % get the same verdict.
+        ``tension_diff_percent`` must be a finite real scalar; NaN, infinity,
+        booleans, None, complex, time values and text are refused. A relative
+        error within rel_tol 1e-9 of the tolerance counts as on it.
+        """
+        percent = finite(_DIFF, tension_diff_percent)
+        criterion = self.criterion
+        ratio = Quantity(1 + Fraction(_exact(percent)) / 100, "1")
+        result = criterion.evaluate(ratio, Quantity(Fraction(1), "1"))
+        return result.status == "PASS" or math.isclose(
+            float(result.metric), float(criterion.limit.value), rel_tol=1e-9
+        )
     
     def parse_pretension_csv(self, file: Path) -> PretensionData:
         """Parse pretension CSV file.
@@ -74,7 +109,7 @@ class PretensionAnalyzer:
                     calculated_length=float(row['calculated_length']),
                     new_line_length=self._parse_list_value(row['new_line_length']),
                     tension_diff_percent=float(row['tension_diff_percent']),
-                    converged=abs(row['tension_diff_percent']) <= self.tolerance * 100,
+                    converged=self.line_converged(row['tension_diff_percent']),
                     end_forces=(
                         float(row['end_Gx_force']),
                         float(row['end_Gy_force']),
@@ -107,6 +142,11 @@ class PretensionAnalyzer:
     
     def calculate_metrics(self, data: PretensionData) -> PretensionMetrics:
         """Calculate pretension metrics.
+
+        Each line's verdict comes from ``line_converged``. The
+        ``tension_diff_percent`` column must be present and every entry a
+        finite real number; a missing column, NaN, infinity, booleans, None
+        and text are refused with ValueError or TypeError.
         
         Args:
             data: Pretension data
@@ -115,10 +155,16 @@ class PretensionAnalyzer:
             Calculated metrics
         """
         df = data.raw_dataframe
-        
+        if _DIFF not in df.columns:
+            raise ValueError(f"{_DIFF} column is missing")
+        column = df[_DIFF]
+        finite_values(_DIFF, column.to_numpy())
+
         # Calculate convergence metrics
-        convergence_rates = abs(df['tension_diff_percent'])
-        converged_mask = convergence_rates <= self.tolerance * 100
+        convergence_rates = column.astype(float).abs()
+        converged_mask = pd.Series(
+            [self.line_converged(item) for item in column], index=df.index, dtype=bool
+        )
         
         # Get tension values
         tensions = df['current_tension']

@@ -10,7 +10,8 @@ sections and parameter ranges into solver-neutral case specs (geometry,
 material, environment, soil, load case, criteria). ``evaluate_case`` screens
 one spec with the existing engine: natural frequencies by
 :class:`SpanNaturalFrequency` (fundamental mode, Sec. 6.7.2 assumed) and the allowable span by
-:class:`SpanAllowableLength` (Sec. 2.3).
+:class:`SpanAllowableLength` (Sec. 2.3 assumed). The modified in-line screen uses
+Uc + Uw even when the current fraction falls below 0.6.
 
 Pipe sections, steel and content densities, span lengths, gaps, currents and
 the effective axial force are caller inputs. The catalogue holds factors only.
@@ -297,7 +298,11 @@ def expand_cases(
             "wave_velocity_ms": 0.0, "water_density_kgm3": float(water_density_kgm3)}
         coatings = _coatings(pipe)
         outer_diameter = float(pipe["od_m"]) + 2 * sum(c["thickness_m"] for c in coatings)
+        method = (f"{STANDARD} Sec. 2.3 screening, "
+                  "Sec. 6.7.2 natural frequency (fundamental mode, clause assumed)")
         if state is not None:
+            method += (". The modified in-line screen uses Uc + Uw without a minimum current "
+                       "fraction (Sec. 2.3.3 assumed pending edition verification)")
             case_id += f"-hs{state['hs_m']:g}-tp{state['tp_s']:g}"
             # Kinematics at the centre of the coated pipe (gap + outer diameter / 2).
             wave = compute_wave_velocity(Hs=state["hs_m"], Tp=state["tp_s"],
@@ -323,9 +328,10 @@ def expand_cases(
                           "effective_axial_force_n": float(effective_axial_force_n)},
             "criteria": {"safety_class": safety_class,
                          **{name: dict(factors[name]) for name in CRITERIA}},
-            "method": f"{STANDARD} Sec. 2.3 screening, "
-                      "Sec. 6.7.2 natural frequency (fundamental mode, clause assumed)",
+            "method": method,
         })
+    if len({case["case_id"] for case in cases}) != len(cases):
+        raise ValueError("duplicate case_id in free-span cases")
     return cases
 
 
@@ -447,6 +453,8 @@ def region_sea_states(region_id: str, *, min_probability: float = 0.0) -> dict[s
 
 def _span_input(case: dict[str, Any]) -> PipeSpanInput:
     g, m, env, load = case["geometry"], case["material"], case["environment"], case["load_case"]
+    if env.get("sea_state") is not None and env.get("wave_velocity_ms") is None:
+        raise ValueError("wave_velocity_ms must be resolved for a sea state")
     crit = {name: case["criteria"][name]["value"] for name in FACTORS}
     return PipeSpanInput(
         od_m=g["od_m"], wt_m=g["wt_m"], span_length_m=g["span_length_m"],
@@ -523,7 +531,10 @@ def concrete_stiffness_for_case(
     """
     g, m = case["geometry"], case["material"]
     diameter = g["od_m"]
-    for coating in g.get("coatings", []):
+    coatings = g.get("coatings", [])
+    if sum(coating["name"] == layer for coating in coatings) > 1:
+        raise ValueError(f"multiple coating layers named {layer!r}")
+    for coating in coatings:
         if coating["name"] == layer:
             return concrete_stiffness_factor(
                 steel_od_m=g["od_m"], steel_wt_m=g["wt_m"],
@@ -703,10 +714,11 @@ _SEABED_SPAN_GAPS = (
     _EFFECTIVE_SPAN_GAPS[0],
     f"{NOT_ESTABLISHED}: Table 6-1 C3 (sag term) for a single span on seabed is not "
     "held, so a case with sag is refused",
-    f"{NOT_ESTABLISHED}: the allowable span length and the fatigue screen still use "
-    "the caller boundary condition and L, not Leff (seabed_span_onset_for_case and "
-    "seabed_span_screen_for_case apply Leff to the onset screen and to the Sec. 2.3.3 "
-    "and 2.3.4 criteria at the case span)",
+    f"{NOT_ESTABLISHED}: in evaluate_case the allowable span length and the fatigue "
+    "screen still use the caller boundary condition and L, not Leff "
+    "(seabed_span_onset_for_case, seabed_span_screen_for_case and "
+    "seabed_span_allowable_for_case apply Leff to the onset screen, to the Sec. 2.3.3 "
+    "and 2.3.4 criteria at the case span and to the allowable span length)",
     f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5",
 )
 
@@ -830,6 +842,108 @@ def seabed_span_screen_for_case(case: dict[str, Any]) -> dict[str, Any]:
     out["span_within_screen"] = out["in_line"]["meets_screen"] and out["cross_flow"]["meets_screen"]
     out["source"] = SEABED_SPAN_SCREEN_SOURCE
     out["gaps"] = list(freq["gaps"])
+    return out
+
+
+def _seabed_span_range(case: dict[str, Any]) -> tuple[float, float]:
+    """Span lengths [m] at which beta of KV and KL both lie inside Figure 6-1.
+
+    ``L(beta) = ((1 + CSF) EI 10^beta / K)^(1/4)``, the inverse of the beta of
+    :func:`effective_span_ratio`; the range is the overlap of the KV and KL ranges.
+    """
+    stiffness = case["soil"].get("dynamic_stiffness")
+    if not isinstance(stiffness, dict) or "kv_kn_m_m" not in stiffness:
+        raise ValueError(f"case {case['case_id']!r} has no recorded soil stiffness; "
+                         "record it with with_soil_stiffness first")
+    g = case["geometry"]
+    od, wt = g["od_m"], g["wt_m"]
+    # The EI and CSF of effective_span_for_case, which itself refuses a case span outside the figure.
+    ei = case["material"]["e_modulus_pa"] * math.pi / 64.0 * (od**4 - (od - 2 * wt) ** 4)
+    csf = case_concrete_stiffness_factor(case)
+    low_beta, high_beta = EFFECTIVE_SPAN_BETA_RANGE
+    lows, highs = [], []
+    for key in ("kv_kn_m_m", "kl_kn_m_m"):
+        k = stiffness[key] * 1e3
+        lows.append(((1.0 + csf) * ei * 10.0**low_beta / k) ** 0.25)
+        highs.append(((1.0 + csf) * ei * 10.0**high_beta / k) ** 0.25)
+    low, high = max(lows), min(highs)
+    if low >= high:
+        raise ValueError(f"case {case['case_id']!r}: no span length puts beta of both KV "
+                         f"and KL inside {STANDARD} Figure 6-1; the allowable span is "
+                         f"{NOT_ESTABLISHED}")
+    return low, high
+
+
+def _seabed_span_margins(case: dict[str, Any], span_m: float) -> dict[str, float]:
+    """fn / gamma - demand [Hz] per direction at span ``span_m``; -inf once the span buckles."""
+    trial = {**case, "geometry": {**case["geometry"], "span_length_m": span_m}}
+    try:
+        screen = seabed_span_screen_for_case(trial)
+    except ValueError as exc:
+        if "buckled" not in str(exc):
+            raise
+        return {"axial_buckling": -math.inf}
+    return {direction: screen[direction]["factored_frequency_hz"] - screen[direction]["demand_hz"]
+            for direction in ("in_line", "cross_flow")}
+
+
+def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
+    """Allowable length of a single span on the seabed with Leff, F105 (2006).
+
+    The allowable length is the shortest L at which the Sec. 2.3.3 (in-line) or
+    Sec. 2.3.4 (cross-flow) criterion of :func:`seabed_span_screen_for_case`
+    fails, with Leff/L of Sec. 6.7.9 recomputed at each trial L (beta depends on
+    L). The search runs only where beta of KV and KL lies inside Figure 6-1
+    (p. 34). When the screen fails at the shortest span of that range, or
+    passes at the longest, the allowable length is not established and only
+    the bound is returned. A trial span at or beyond Pcr counts as failing.
+    The search is the march and bisection of :class:`SpanAllowableLength`.
+    """
+    from .span_allowable_length import _first_violation
+
+    if case["geometry"]["sag_m"] > 0:
+        raise ValueError(f"case {case['case_id']!r} has sag; Table 6-1 C3 for a single "
+                         f"span on seabed is {NOT_ESTABLISHED} here")
+    low, high = _seabed_span_range(case)
+
+    def margin(span_m: float) -> float:
+        return min(_seabed_span_margins(case, span_m).values())
+
+    span = case["geometry"]["span_length_m"]
+    out: dict[str, Any] = {"case_id": case["case_id"], "status": "incomplete",
+                           "boundary_condition": "single span on seabed",
+                           "span_length_m": span, "span_range_m": [low, high],
+                           "beta_range": list(EFFECTIVE_SPAN_BETA_RANGE),
+                           "allowable_span_m": None, "allowable_span_at_least_m": None,
+                           "governing_criterion": None}
+    gaps = list(_SEABED_SPAN_GAPS)
+    if margin(low) < 0.0:
+        out["bound"] = "below_figure_6_1"
+        out["span_within_screen"] = None
+        gaps.append(f"{NOT_ESTABLISHED}: the screen fails at {low:.3f} m, the shortest span "
+                    f"inside {STANDARD} Figure 6-1; an allowable length below it needs Leff/L "
+                    "outside the figure")
+    else:
+        allowable = _first_violation(margin, low, high)
+        if math.isinf(allowable):
+            out["bound"] = "above_figure_6_1"
+            out["allowable_span_at_least_m"] = high
+            out["span_within_screen"] = True if low <= span <= high else None
+            gaps.append(f"{NOT_ESTABLISHED}: the screen passes up to {high:.3f} m, the longest "
+                        f"span inside {STANDARD} Figure 6-1; a longer allowable length needs "
+                        "Leff/L outside the figure")
+        else:
+            out["bound"] = "solved"
+            out["allowable_span_m"] = allowable
+            past = _seabed_span_margins(case, min(allowable * (1.0 + 1e-6), high))
+            out["governing_criterion"] = min(past, key=past.get)
+            out["span_within_screen"] = None if span < low else bool(span <= allowable)
+    if span < low and out["bound"] != "below_figure_6_1":
+        gaps.append(f"{NOT_ESTABLISHED}: the case span {span:.3f} m is shorter than {low:.3f} m, "
+                    f"the shortest span inside {STANDARD} Figure 6-1, so it was not screened; "
+                    "its Leff/L lies outside the figure")
+    out["source"] = SEABED_SPAN_SCREEN_SOURCE
+    out["gaps"] = gaps
     return out
 
 

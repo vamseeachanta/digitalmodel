@@ -1,0 +1,1 @@
+- `field_development.lng_train_energy.run_inputs` names every missing input in a ValueError before any work, refuses an input without `value` and `source`, and refuses an input set that is not a mapping; it raised a bare KeyError before (module report revision B, F3, #7104).

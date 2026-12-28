@@ -80,7 +80,7 @@
     "revision": "P"
   },
   {
-    "change": "Adds operations_envelope: the ABS 2017 Eqs. (3.1) and (3.2) tension budget of a synthetic foam-joint string and the St U / D shedding frequency, worked by hand. Records F35 and F36, fixed by #8275 (fractional, boolean and NaN counts, densities and factors; NaN, infinite and boolean shedding inputs). Fix F42: RiserString accepted a NaN, infinite or boolean joint length and a NaN or negative depth, height, stiffness or density, and minimum_tension then returned NaN. Fix F43: a tension budget that overflowed returned inf. Each now raises ValueError. F44 and F45 are open: JointType and CurrentProfileShape check no inputs.",
+    "change": "Adds operations_envelope: the ABS 2017 Eqs. (3.1) and (3.2) tension budget of a synthetic foam-joint string and the St U / D shedding frequency, worked by hand. Records F35 and F36, fixed by #8275 (fractional, boolean and NaN counts, densities and factors; NaN, infinite and boolean shedding inputs). Fix F42: RiserString accepted NaN, infinite, boolean and negative inputs, and minimum_tension then returned NaN for a NaN length, water depth, height or seawater density, inf for an infinite length, and a finite wrong tension for a boolean length read as 1 m (4,197.682 kN for lengths True and 1,500 m, a 1,501 m string) or a negative water depth, drill-floor height or seawater density. A NaN or negative flex-joint stiffness was accepted and left the tension at 1,721.464 kN; the stiffnesses do not enter the budget. Fix F43: a tension budget that overflowed returned inf. Each now raises ValueError. F44 and F45 are open: JointType checks no input; CurrentProfileShape checks matching lengths, at least two entries and increasing depths, but neither finiteness nor type.",
     "date": "2026-12-26",
     "revision": "Q"
   },
@@ -93,5 +93,20 @@
     "change": "F19 and F31 remain open. The review found neither the test report nor the design note in a public index (both assumed not public). F19 and section 9 cite Drilling Riser Structural Damping Test (ISOPE 2012) as a possible source. It describes a DeepStar test assumed to be the test the document number cites. No engineering values changed.",
     "date": "2026-12-26",
     "revision": "S"
+  },
+  {
+    "change": "Corrects the pre-fix outcomes that revision Q recorded, after replaying the historical sources. F42: not every invalid input gave NaN; a boolean length gave a finite tension, an infinite length gave inf and a NaN stiffness left the tension unchanged. F36: an infinite diameter gave a silent 0.0 Hz, not NaN or inf. F45: CurrentProfileShape did check lengths and increasing depths at revision Q, but lacked checks for non-finite values and invalid types: a boolean ratio was used as a number (ratios 1.0 and False gave 0.0 at 10 m). No engineering values changed.",
+    "date": "2026-12-26",
+    "revision": "T"
+  },
+  {
+    "change": "Fix F3: effective_tension accepted a depth share above 1, so effective_tension(1000, 800, 1.5) returned -200.0 kN for a point below the mudline; a share outside 0 to 1 now raises ValueError. Fix F4: RiserStackupModel.from_records applied int() to a record's count, so a count of 1.5 became one joint; a fractional count now raises TypeError (fractional text raises ValueError), while a whole-number float or digit text is read as that integer. The worked example, half way down, is unchanged.",
+    "date": "2026-12-27",
+    "revision": "U"
+  },
+  {
+    "change": "Fix F11: nothing in tool_passage compared a radial clearance with a criterion, so a caller had to test the sign of annular_clearance_mm. tool_passage_check(ID, OD, required) now returns the clearance, the criterion, the margin and a verdict (passes when the margin is at or above 0). The required clearance has no default; a 450.0 mm tool in a 480.0 mm bore against 12.7 mm gives a 2.3 mm margin and passes, and a 490.0 mm tool against 0.0 mm gives -5.0 mm and fails. annular_clearance_mm is unchanged and documents its sign.",
+    "date": "2026-12-27",
+    "revision": "V"
   }
 ]

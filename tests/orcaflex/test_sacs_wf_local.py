@@ -182,15 +182,15 @@ def test_global_instead_of_local_fails():
         _check_model(doc, "pipe")
 
 
-def test_reader_reads_wf_and_refuses_member2():
-    # README: the reader reads the SECT WF and named GRUP cards (#6154) and
-    # still refuses MEMBER2 local offsets. When it learns them, this fails and
-    # the README line must change.
-    from digitalmodel.orcaflex.sacs_input import SacsInputError, parse_sacinp
+def test_reader_reads_wf_and_member2():
+    # README: the reader reads the SECT WF and named GRUP cards and the
+    # MEMBER2 local offsets of the non-vertical member 101-102 (#6154).
+    from digitalmodel.orcaflex.sacs_input import parse_sacinp
 
-    text = DECK.read_text(encoding="latin-1")
-    with pytest.raises(SacsInputError, match="line 14: MEMBER offset flag '2'"):
-        parse_sacinp(text)
+    model = parse_sacinp(DECK.read_text(encoding="latin-1"))
+    end_a, end_b = model.member_ends(model.find_member("101", "102"))
+    assert end_a == pytest.approx((0.04, 0.22, 0.05), abs=1e-12)
+    assert end_b == pytest.approx((2.90, 3.70, -0.05), abs=1e-12)
 
 
 @pytest.mark.parametrize("mode", ["general", "pipe"])

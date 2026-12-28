@@ -29,9 +29,10 @@ text was not seen, and the code uses van der Waerden scores).
 Parametric joint model: ``parametric_joint_sample`` draws Hs from a
 3-parameter Weibull and Tp from a log-normal conditional on Hs, with
 ``mu(h) = a0 + a1 h**a2`` and ``sigma(h) = b0 + b1 exp(b2 h)`` for
-``ln Tp`` (the conditional modelling form of Bitner-Gregersen and Haver
-(1991), Proceedings of the First International Offshore and Polar Engineering
-Conference, Edinburgh). A Latin hypercube in probability space keeps one
+``ln Tp`` (form attributed to Bitner-Gregersen and Haver (1991), Proceedings
+of the First International Offshore and Polar Engineering Conference,
+Edinburgh; assumed: the publisher's text was not seen, and no title or pages
+are given because none could be confirmed). A Latin hypercube in probability space keeps one
 sample per stratum of Hs and of Tp given Hs. The caller supplies every
 coefficient from a fit to its own record; none is held here.
 
@@ -126,6 +127,8 @@ def _set(spec: dict[str, Any], path: str, value: Any) -> None:
         if last:
             node[key] = value
         else:
+            # Detach this branch from any YAML aliases before descending.
+            node[key] = copy.copy(node[key])
             node = node[key]
 
 
@@ -137,7 +140,10 @@ def _case_id(base_id: str, parameters: dict[str, Any]) -> str:
 def _make(base: dict[str, Any], parameters: dict[str, Any]) -> dict[str, Any]:
     spec = copy.deepcopy(base)
     for path, value in parameters.items():
-        _set(spec, path, value)
+        parts = _parts(path)
+        if any(".".join(parts[:i]) in parameters for i in range(1, len(parts))):
+            raise CaseSpecError(f"overlapping variation paths at {path!r}")
+        _set(spec, path, copy.deepcopy(value))
     spec["parameters"] = dict(parameters)
     spec["case_id"] = _case_id(base["case_id"], parameters)
     validate_case_spec(spec)
@@ -188,6 +194,15 @@ def _numeric_text(text: str) -> bool:
     return True
 
 
+def _value_key(value):
+    """Hash plain values using numeric equality, including nested coordinates."""
+    if isinstance(value, list):
+        return tuple(map(_value_key, value))
+    if isinstance(value, dict):
+        return frozenset((k, _value_key(v)) for k, v in value.items())
+    return value
+
+
 def full_factorial(base: dict[str, Any], axes: dict[str, list[Any]]) -> list[dict[str, Any]]:
     """Every combination of the axis values, in axis order (last axis fastest).
 
@@ -211,6 +226,8 @@ def full_factorial(base: dict[str, Any], axes: dict[str, list[Any]]) -> list[dic
             raise CaseSpecError(f"axis {path!r} needs at least one value")
         plain_axes[path] = [_plain_value(f"axis {path!r} value {i}", v)
                             for i, v in enumerate(values)]
+        if len(set(map(_value_key, plain_axes[path]))) != len(values):
+            raise CaseSpecError("repeated axis values give duplicate cases")
     paths = list(plain_axes)
     cases = [_make(base, dict(zip(paths, combo)))
              for combo in itertools.product(*(plain_axes[p] for p in paths))]
@@ -247,6 +264,8 @@ def _check_ranges(ranges: dict[str, tuple[float, float]]) -> None:
         raise CaseSpecError("ranges must not be empty")
     for path, bounds in ranges.items():
         _parts(path)
+        if not isinstance(bounds, (list, tuple)) or len(bounds) != 2:
+            raise CaseSpecError(f"range {path!r} requires two bounds")
         low, high = bounds
         if not (_finite(low) and _finite(high)) or not low < high:
             raise CaseSpecError(f"range {path!r} must be finite with low < high")
@@ -276,10 +295,12 @@ def _cases_from_columns(base: dict[str, Any], ranges: dict[str, Any],
 
 
 def _check_correlation(correlation: Any, size: int) -> np.ndarray:
+    # finite_values refuses masked entries, also inside a list of masked rows.
     try:
-        matrix = np.asarray(correlation, dtype=float)
-    except (TypeError, ValueError):
-        raise CaseSpecError("correlation must be a square matrix of numbers") from None
+        matrix = validate.finite_values("correlation", correlation)
+    except ValueError:
+        raise CaseSpecError(
+            "correlation must be a square matrix of finite, unmasked numbers") from None
     if matrix.shape != (size, size):
         raise CaseSpecError(f"correlation must be {size} x {size}, one row per range")
     if not np.all(np.isfinite(matrix)) or np.any(np.abs(matrix) > 1.0):
@@ -371,8 +392,8 @@ def _check_table(table: Any) -> tuple[list[str], list[tuple[list[Any], float]]]:
         except (TypeError, ValueError) as exc:
             raise CaseSpecError(f"cell {index} weight must be a finite real number "
                                 f"of at least zero ({exc})") from None
-        # Numbers as float, so [1, 6.0] and [1.0, 6.0] are the same cell.
-        key = json.dumps(json.loads(json.dumps(values), parse_int=float), sort_keys=True)
+        # Numeric equality, so [1, 6.0] and [1.0, 6.0] are the same cell.
+        key = _value_key(values)
         if key in seen:
             raise CaseSpecError(f"cell {index}: repeats the values of an earlier cell")
         seen.add(key)
@@ -455,6 +476,8 @@ def _check_joint_model(model: Any) -> tuple[str, str, dict[str, float], list[flo
     _parts(tp_path)
     if hs_path == tp_path:
         raise CaseSpecError("hs_path and tp_path must be distinct")
+    if hs_path.startswith(tp_path + ".") or tp_path.startswith(hs_path + "."):
+        raise CaseSpecError("hs_path and tp_path must not overlap")
     hs = model.get("hs")
     if not isinstance(hs, dict) or hs.get("distribution") != "weibull_3p":
         raise CaseSpecError("model.hs.distribution must be 'weibull_3p'")
@@ -553,15 +576,23 @@ def parametric_joint_sample(
     validate_case_spec(base)
     _check_count_seed(n_samples, seed)
     hs_path, tp_path, weibull, mu, sigma = _check_joint_model(model)
+    # Keep the caller's metadata, but store YAML-safe Python coefficients.
+    recorded = copy.deepcopy(model)
+    for key, value in weibull.items():
+        if key in ("scale", "shape", "location"):
+            recorded["hs"][key] = value
+        else:
+            recorded["hs"]["lower_tail"][key] = value
+    recorded["tp_given_hs"].update(mu=mu, sigma=sigma)
     rng = np.random.default_rng(seed)
     columns = _lhs_columns({"u_hs": (0.0, 1.0), "u_tp": (0.0, 1.0)}, n_samples, rng)
     cases = []
     for index, (u_hs, u_tp) in enumerate(zip(columns["u_hs"], columns["u_tp"])):
         # rng.random() lies in [0, 1); a zero draw in stratum 0 is moved inside (0, 1).
-        u_hs, u_tp = (max(u, 0.5 / (n_samples * 1e6)) for u in (u_hs, u_tp))
+        u_hs, u_tp = (0.5 / (n_samples * 1e6) if u == 0 else u for u in (u_hs, u_tp))
         hs, tp = _joint_quantile(weibull, mu, sigma, u_hs, u_tp)
         spec = _make(base, {hs_path: hs, tp_path: tp})
-        spec["parameters"].update(seed=seed, sample=index, joint_model=copy.deepcopy(model))
+        spec["parameters"].update(seed=seed, sample=index, joint_model=copy.deepcopy(recorded))
         cases.append(spec)
     return cases
 

@@ -141,3 +141,9 @@ def test_bending_stress_and_pressure():
 def test_rejects_bad_angle():
     with pytest.raises(ValueError):
         ct.catenary_length_to_touchdown(100.0, math.pi / 2)
+
+
+def test_hanging_weight_sign():
+    with pytest.raises(ValueError, match="submerged_weight"):
+        ct.catenary_effective_tension(500000, -400, 1000)
+    assert ct.catenary_effective_tension(500000, 400, 1000) == 900000

@@ -46,6 +46,15 @@ def test_centred_hull_has_no_coupling_note():
     assert all(math.isfinite(v) for v in yc["stiffness_terms"].values())
 
 
+@pytest.mark.parametrize("i,j", [(0, 5), (1, 1)])
+def test_missing_yaw_term_or_reference_cannot_pass_as_uncoupled(i, j):
+    model, data, _ = model_and_data(cog=(0.0, 0.0, -8.0))
+    zero = data["hydrodynamics"]["added_mass_zero_frequency_nondimensional"]["value"]
+    zero[i][j] = zero[j][i] = math.nan
+    with pytest.raises(ValueError, match="finite"):
+        natural_periods(model, data, np.zeros(6))
+
+
 def test_periods_are_unchanged_by_the_note():
     model, data, _ = model_and_data()
     got = natural_periods(model, data, np.zeros(6))["periods"]

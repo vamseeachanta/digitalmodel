@@ -316,3 +316,232 @@ def test_report_cli(tmp_path):
 def test_ambiguous_tables_are_refused(text, message):
     with pytest.raises(ModelTextError, match=message):
         extract(parse_model_text(text))
+
+
+BUOY_MODEL = """\
+Environment:
+  WaterDepth: 100
+6DBuoys:
+  - Name: Float
+    BuoyType: Lumped buoy
+    Connection: Fixed
+    DegreesOfFreedomInStatics: All
+    InitialPosition: [0, 0, -20]
+    InitialAttitude: [0, 0, 0]
+    Mass: 5.5
+    MomentsOfInertia: [10, 10, 12]
+    CentreOfMass: [0, 0, 0.5]
+    Volume: 8
+    Height: 2
+    DragArea: [3, 3, 4]
+    AddedMassCoefficient: [1, 1, 1]
+    Pen: [1, Solid, Yellow]
+    VertexX, VertexY, VertexZ:
+      - [0, 0, 0]
+      - [1, 0, 0]
+Lines:
+  - Name: L
+    LineType, Length:
+      - [A, 10]
+"""
+
+
+def test_6d_buoys_are_in_the_spec():
+    model = parse_model_text(BUOY_MODEL)
+    ext = extract(model)
+    buoy = ext.spec["buoys_6d"]["Float"]
+    assert buoy["buoy_type"] == "Lumped buoy"
+    assert buoy["mass"] == 5.5
+    assert buoy["moments_of_inertia"] == [10, 10, 12]
+    assert buoy["volume"] == 8
+    assert buoy["drag_area"] == [3, 3, 4]
+    assert buoy["added_mass_coefficient"] == [1, 1, 1]
+    cov = ext.coverage["6DBuoys"]
+    assert (cov.objects, cov.keys, cov.keys_in_spec) == (1, 14, 12)
+    assert cov.residual == {"Pen": 1, "VertexX, VertexY, VertexZ": 1}
+    assert "6DBuoys" not in ext.out_of_scope_sections
+    assert verify_round_trip(model).ok
+
+
+def test_edited_6d_buoy_reaches_model_text():
+    model = parse_model_text(BUOY_MODEL)
+    spec = extract(model).spec
+    spec["buoys_6d"]["Float"]["mass"] = 7.25
+    spec["buoys_6d"]["Float"]["initial_position"] = [5, 0, -30]
+    new = parse_model_text(render(model, spec))
+    buoy = new.data["6DBuoys"][0]
+    assert (buoy["Mass"], buoy["InitialPosition"]) == (7.25, [5, 0, -30])
+    assert list(buoy) == list(model.data["6DBuoys"][0])
+    # A key absent from the base is refused, not inserted.
+    spec["buoys_6d"]["Float"]["munk_moment_coefficient"] = 1
+    with pytest.raises(SpecApplicationError, match="not present in the base"):
+        apply_spec(model, spec)
+
+
+def test_name_keyed_6d_buoys_round_trip():
+    text = "6DBuoys:\n  New: B\n  B:\n    Mass: 2\n    Volume: 3\n  C:\n"
+    model = parse_model_text(text)
+    ext = extract(model)
+    assert ext.spec["buoys_6d"] == {"B": {"mass": 2, "volume": 3}, "C": {}}
+    assert ext.coverage["6DBuoys"].residual == {"<operation New>": 1}
+    assert verify_round_trip(model).ok
+
+
+def test_repository_6d_buoys_round_trip():
+    model = load_model(REPO / "docs/domains/orcaflex/reference/monolithic/v_NF_SZ_PLET_MM.yml")
+    result = verify_round_trip(model)
+    assert result.ok
+    buoys = result.extraction.spec["buoys_6d"]
+    assert len(buoys) == result.extraction.coverage["6DBuoys"].objects
+    assert sum("mass" in buoy for buoy in buoys.values()) > 0
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        ("6DBuoys: 5\n", "neither a list nor a name-keyed mapping"),
+        ("6DBuoys:\n  - Mass: 1\n", "has no Name"),
+        ("6DBuoys:\n  - Name: B\n  - Name: B\n", "duplicate object name"),
+    ],
+)
+def test_malformed_6d_buoys_are_refused(text, message):
+    with pytest.raises(ModelTextError, match=message):
+        extract(parse_model_text(text))
+
+
+@pytest.mark.parametrize("section", ["6DBuoys", "LineTypes", "Vessels", "Lines"])
+@pytest.mark.parametrize("value", ["", " ~", " []", " {}", " ''"])
+def test_blank_named_section_is_an_empty_section(tmp_path, section, value):
+    # Point 1 of the second read: a blank or ~ section was refused by apply_spec.
+    sections = dict.fromkeys(["6DBuoys", "LineTypes", "Vessels", "Lines"], " []")
+    sections[section] = value
+    text = "Environment:\n  WaterDepth: 100\n" + "".join(
+        f"{name}:{body}\n" for name, body in sections.items()
+    )
+    model = parse_model_text(text)
+    ext = extract(model)
+    assert apply_spec(model, ext.spec) == model.data
+    assert verify_round_trip(model).ok
+    path = tmp_path / "blank.yml"
+    path.write_text(text, encoding="utf-8")
+    from digitalmodel.solvers.orcaflex.parameterised_model import corpus_report
+
+    _, summary = corpus_report(tmp_path, [path])
+    assert summary["status"] == {"ok": 1}
+
+
+@pytest.mark.parametrize("text", ["6DBuoys: 0\n", "6DBuoys: false\n", "6DBuoys: text\n"])
+def test_falsy_or_scalar_named_section_is_refused_by_extract(text):
+    with pytest.raises(ModelTextError, match="neither a list nor a name-keyed mapping"):
+        extract(parse_model_text(text))
+
+
+BUOY_3D_MODEL = """\
+Environment:
+  WaterDepth: 100
+3DBuoys:
+  - Name: Mid
+    Connection: L
+    InitialPosition: [0, 0, 2450]
+    ConnectionzRelativeTo: End A
+    Mass: 0.5
+    Volume: 0
+    BulkModulus: Infinity
+    Height: 1
+    SeabedFrictionCoefficient: 0
+    ContactArea: ~
+    DisturbanceVessel: (none)
+    WaveCalculationMethod: Specified by environment
+    DragArea: [0, 0, 0]
+    Cd: [1.2, 1.2, 0.8]
+    Ca: [1, 1, 0.5]
+    IncludedInStatics: Yes
+    Pen: [1, Solid, Yellow]
+Lines:
+  - Name: L
+    LineType, Length:
+      - [A, 10]
+"""
+
+
+def test_3d_buoys_are_in_the_spec():
+    model = parse_model_text(BUOY_3D_MODEL)
+    ext = extract(model)
+    buoy = ext.spec["buoys_3d"]["Mid"]
+    assert buoy["mass"] == 0.5
+    assert buoy["initial_position"] == [0, 0, 2450]
+    assert buoy["z_relative_to"] == "End A"
+    assert buoy["contact_area"] is None
+    assert buoy["drag_coefficient"] == [1.2, 1.2, 0.8]
+    assert buoy["added_mass_coefficient"] == [1, 1, 0.5]
+    assert buoy["included_in_statics"] == "Yes"
+    cov = ext.coverage["3DBuoys"]
+    assert (cov.objects, cov.keys, cov.keys_in_spec) == (1, 16, 15)
+    assert cov.residual == {"Pen": 1}
+    assert "3DBuoys" not in ext.out_of_scope_sections
+    assert verify_round_trip(model).ok
+
+
+def test_edited_3d_buoy_reaches_model_text():
+    model = parse_model_text(BUOY_3D_MODEL)
+    spec = extract(model).spec
+    spec["buoys_3d"]["Mid"]["mass"] = 0.75
+    spec["buoys_3d"]["Mid"]["drag_coefficient"] = [1, 1, 1]
+    new = parse_model_text(render(model, spec))
+    buoy = new.data["3DBuoys"][0]
+    assert (buoy["Mass"], buoy["Cd"]) == (0.75, [1, 1, 1])
+    assert list(buoy) == list(model.data["3DBuoys"][0])
+    spec["buoys_3d"]["Mid"]["diameter"] = 2
+    with pytest.raises(SpecApplicationError, match="not present in the base"):
+        apply_spec(model, spec)
+
+
+def test_legacy_3d_buoy_keys_share_spec_names():
+    # Hand-written templates spell drag and added mass the older way.
+    text = (
+        "3DBuoys:\n  - Name: C\n    BuoyType: Towed fish\n    InitialX: 30\n"
+        "    DragAreaZ: 50.3\n    DragCoefficient: 0.8\n    AddedMassCoefficient: 0.5\n"
+    )
+    model = parse_model_text(text)
+    buoy = extract(model).spec["buoys_3d"]["C"]
+    assert buoy == {
+        "buoy_type": "Towed fish", "initial_x": 30, "drag_area_z": 50.3,
+        "drag_coefficient": 0.8, "added_mass_coefficient": 0.5,
+    }
+    assert verify_round_trip(model).ok
+    both = text + "    Cd: [1, 1, 1]\n"
+    with pytest.raises(ModelTextError, match="more than one source for parameter 'drag_coefficient'"):
+        extract(parse_model_text(both))
+
+
+def test_repository_3d_buoys_round_trip():
+    path = REPO / "docs/domains/orcaflex/pipeline/installation/floating/30in_pipeline/monolithic.yml"
+    result = verify_round_trip(load_model(path))
+    assert result.ok
+    buoys = result.extraction.spec["buoys_3d"]
+    assert buoys["Mid-pipe"]["initial_position"] == [0, 0, 2450]
+    assert result.extraction.coverage["3DBuoys"].objects == len(buoys)
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        ("3DBuoys: 0\n", "neither a list nor a name-keyed mapping"),
+        ("3DBuoys: false\n", "neither a list nor a name-keyed mapping"),
+        ("3DBuoys:\n  - Mass: 1\n", "has no Name"),
+        ("3DBuoys:\n  - Name: B\n  - Name: B\n", "duplicate object name"),
+        ("3DBuoys:\n  B: 5\n", "is not a mapping"),
+    ],
+)
+def test_malformed_3d_buoys_are_refused(text, message):
+    with pytest.raises(ModelTextError, match=message):
+        extract(parse_model_text(text))
+
+
+@pytest.mark.parametrize("value", ["", " ~", " []", " {}", " ''"])
+def test_blank_3d_buoy_section_is_empty(value):
+    model = parse_model_text(f"3DBuoys:{value}\n")
+    ext = extract(model)
+    assert ext.spec["buoys_3d"] == {}
+    assert apply_spec(model, ext.spec) == model.data
+    assert verify_round_trip(model).ok
