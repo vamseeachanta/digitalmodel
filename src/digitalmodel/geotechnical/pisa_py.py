@@ -212,11 +212,25 @@ def _check_fractions(fractions: Sequence[float]) -> tuple[float, ...]:
 
 
 def _curve(v_u: float, n: float, k: float, p_u: float, displacement_scale: float,
-           resistance_scale: float, fractions: Sequence[float]) -> Curve:
+           resistance_scale: float, fractions: Sequence[float], *, grid: str = "fixed") -> Curve:
+    """Build a fixed or adaptive spring from positive finite scales and conic parameters.
+
+    Curvature is in [0, 1), fractions increase in (0, 1] and the initial
+    stiffness must reach the secant stiffness. Only the default grid can
+    be refined. Dunkirk keeps the fixed grid used by its four-component model.
+    """
+    if not isinstance(grid, str) or grid not in ("fixed", "adaptive"):
+        raise ValueError("grid must be fixed or adaptive")
+    v_u = validate.positive("v_u", v_u)
+    n = validate.in_range("n", n, 0, 1, high_inclusive=False)
+    k = validate.positive("k", k)
+    p_u = validate.positive("p_u", p_u)
+    displacement_scale = validate.positive("displacement_scale", displacement_scale)
+    resistance_scale = validate.positive("resistance_scale", resistance_scale)
     fractions = _check_fractions(fractions)
     xs = [0.0] + [f * v_u for f in fractions]
     ys = [0.0] + [pisa_conic(x, x_u=v_u, n=n, k=k, y_u=p_u) for x in xs[1:]]
-    if fractions == DEFAULT_NORMALIZED_DISPLACEMENTS:
+    if grid == "adaptive" and fractions == DEFAULT_NORMALIZED_DISPLACEMENTS:
         # Bisect high-curvature intervals until midpoint resistance agrees
         # within 0.1%. A custom grid retains the caller's exact knots.
         i = 1
@@ -235,19 +249,20 @@ def _curve(v_u: float, n: float, k: float, p_u: float, displacement_scale: float
 
 def _clay_py(c: dict[str, float], name: str, depth_m: float, su_kpa: float, g0_kpa: float,
              diameter_m: float, fractions: Sequence[float]) -> Curve:
-    z = depth_m
-    if isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or z < 0:
-        raise ValueError("depth_m must be a finite number >= 0")
-    su = _positive(su_kpa, "su_kpa")
-    g0 = _positive(g0_kpa, "g0_kpa")
-    d = _positive(diameter_m, "diameter_m")
+    """Use a clay calibration at finite nonnegative depth with positive
+    strength, stiffness and diameter and increasing fractions in (0, 1].
+    """
+    z = validate.non_negative("depth_m", depth_m)
+    su = validate.positive("su_kpa", su_kpa)
+    g0 = validate.positive("g0_kpa", g0_kpa)
+    d = validate.positive("diameter_m", diameter_m)
     zd = z / d
     k = c["k_p1"] + c["k_p2"] * zd
     n = c["n_p1"] + c["n_p2"] * zd
     p_u = c["p_u1"] + c["p_u2"] * math.exp(c["p_u_decay"] * zd)
     if p_u <= 0 or k <= p_u / c["v_pu"]:
         raise ValueError(f"not established: {name} calibration gives k={k:.4g}, p_u={p_u:.4g} at z/D={zd:.4g}")
-    return _curve(c["v_pu"], n, k, p_u, su * d / g0, su * d, fractions)
+    return _curve(c["v_pu"], n, k, p_u, su * d / g0, su * d, fractions, grid="adaptive")
 
 
 def pisa_cowden_clay_py(*, depth_m: float, su_kpa: float, g0_kpa: float, diameter_m: float,
@@ -257,6 +272,8 @@ def pisa_cowden_clay_py(*, depth_m: float, su_kpa: float, g0_kpa: float, diamete
 
     Normalisation: v_bar = v G0 / (su D), p_bar = p / (su D). Points are taken
     at the given fractions of the ultimate normalised displacement v_pu.
+    The default clay grid adds knots where midpoint resistance differs from
+    the linear interpolation by more than 0.1%.
     """
     return _clay_py(COWDEN_CLAY, "Cowden", depth_m, su_kpa, g0_kpa, diameter_m,
                     normalized_displacements)

@@ -63,3 +63,18 @@ def test_no_extrapolation_to_cyclic_pole(cycles):
 def test_boolean_consequence_class():
     with pytest.raises(ValueError, match="consequence"):
         anchor.partial_factors("ULS", np.bool_(True))
+
+
+def test_default_dunkirk_grid_keeps_the_four_component_model_knots():
+    curve = pisa_py.pisa_dunkirk_sand_py(
+        depth_m=4, sigma_v_kpa=40, relative_density=.75,
+        g0_kpa=60000, diameter_m=8, embedded_length_m=32)
+    ultimate = (146.1 - 92.11 * .75) * 40 * 8 / 60000
+    assert curve.displacements_m == pytest.approx(
+        [0.0, *(ultimate * f for f in pisa_py.DEFAULT_NORMALIZED_DISPLACEMENTS)])
+
+
+def test_cowden_accepts_numpy_integer_dimensions():
+    curve = pisa_py.pisa_cowden_clay_py(
+        depth_m=np.int32(0), su_kpa=np.int32(50), g0_kpa=np.int32(50000), diameter_m=np.int32(6))
+    assert curve.resistance_at(1e-9) / 1e-9 == pytest.approx(10.6 * 50000, rel=.003)
