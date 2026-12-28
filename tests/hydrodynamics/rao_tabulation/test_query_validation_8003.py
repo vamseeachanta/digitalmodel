@@ -121,3 +121,15 @@ def test_interpolator_refuses_fully_missing_heave_column():
     rao.amplitudes[:, :, 2] = np.nan
     with pytest.raises(ValueError, match="amplitudes"):
         CoefficientsInterpolator().load_raos(rao)
+
+
+def test_bilinear_heave_across_heading_wrap():
+    # The closing cell runs from 359.999 to 360 degrees. Its centre gives
+    # equal weight to all four heave values and to the two phase vectors.
+    rao = workflow._rao_data(dict(DATABASE, headings_deg=[0, 359.999]))
+    rao.phases[:, :, 2] = [30, 90]
+    interp = CoefficientsInterpolator()
+    interp.load_raos(rao)
+    result = interp.interpolate_all_dofs(np.array([0.75]), np.array([359.9995]))
+    assert result.amplitudes[0, 0, 2] == pytest.approx(2.5, abs=1e-9)
+    assert result.phases[0, 0, 2] == pytest.approx(60.0, abs=1e-8)

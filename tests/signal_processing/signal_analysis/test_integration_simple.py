@@ -17,6 +17,7 @@ Hand values:
 """
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.signal_processing.signal_analysis import (
@@ -82,3 +83,20 @@ def test_constant_load_has_no_weighted_cycle_means():
     assert stats["total_cycles"] == stats["unique_cycles"] == 0
     assert np.isnan(stats["weighted_mean_range"])
     assert np.isnan(stats["weighted_mean_mean"])
+
+
+def test_int16_nyquist_power_and_rainflow_counts():
+    samples = np.array([-1000, 1000] * 32, dtype=np.int16)
+    stats = TimeSeriesProcessor().calculate_statistics(samples)
+    spectrum = SpectralAnalyzer(sampling_rate=128).compute_spectrum(samples, detrend="none")
+
+    # All mean square is in the unpaired 64 Hz bin, with a bin width of 2 Hz.
+    assert isinstance(spectrum, pd.DataFrame)
+    assert spectrum["frequency"].iloc[-1] == 64
+    assert spectrum["power"].iloc[-1] == pytest.approx(1000**2 / 2)
+    assert spectrum["power"].sum() * 2 == pytest.approx(stats["rms"] ** 2)
+
+    # Each of the 63 transitions contributes a half cycle of range 2000.
+    cycles = RainflowCounter().count_cycles(samples)
+    expected = pd.DataFrame({"range": [2000.0], "mean": [0.0], "count": [31.5]})
+    pd.testing.assert_frame_equal(cycles[expected.columns], expected)
