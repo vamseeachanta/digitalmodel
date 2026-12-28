@@ -28,7 +28,9 @@ CHANGES = [{
     "revision": "B", "date": "2026-12-27",
     "change": (
         "Both displacement plots stay in the result folder even when the stem "
-        "starts with a separator (#711). Plots require finite samples. Corrected "
+        "starts with a separator (#711). The plots omit infinite-period endpoints "
+        "and reuse colours across headings. The workflow rejects duplicate plot "
+        "names before writing. Corrected "
         "the short-wave wavelength rounding without changing the screen."
     ),
 }]
@@ -226,7 +228,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
-<li>[G] <a href="https://physics.nist.gov/cgi-bin/cuu/Value?gn">NIST, standard acceleration of gravity</a>, g = 9.80665 m/s² (exact).</li>
+<li>[G] <a href="https://physics.nist.gov/cuu/Constants/Table/allascii.txt">NIST, standard acceleration of gravity</a>, g = 9.80665 m/s² (exact).</li>
 <li>[S] Module source, including <code>long_wave_limits.py</code>; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>

@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Both displacement plots stay in the result folder even when the stem starts with a separator (#711). Plots require finite samples. Corrected the short-wave wavelength rounding without changing the screen.",
+    "change": "Both displacement plots stay in the result folder even when the stem starts with a separator (#711). The plots omit infinite-period endpoints and reuse colours across headings. The workflow rejects duplicate plot names before writing. Corrected the short-wave wavelength rounding without changing the screen.",
     "date": "2026-12-27",
     "revision": "B"
   }

@@ -175,3 +175,116 @@ def test_plot_labels_and_paths_require_text(plot_case, key):
     with pytest.raises((TypeError, ValueError), match=key):
         plot(frame, None if key == "draught" else "operating")
     assert not figures
+
+
+@pytest.mark.parametrize("endpoint", [np.inf, "Infinity"])
+def test_infinite_period_is_omitted_from_traces(plot_case, endpoint):
+    cfg, plot, frame, _, figures = plot_case
+    cfg["rao_plot"]["displacement"]["xaxis_range"] = [4, 10]
+    frame.loc[len(frame)] = [0, endpoint, 1, 90, 0, 0, 1, 0, 0, 0, 0, 270, 0, 0]
+    plot(frame, "operating")
+    (figure,) = figures
+    assert len(figure.data) == 12
+    assert all(list(trace.x) == [4, 6, 8, 10] for trace in figure.data)
+
+
+def test_zero_frequency_is_omitted_without_period_bounds(tmp_path, monkeypatch):
+    entry = _bundled_files()[0]
+    data = yaml.safe_load(Path(entry["Name"]).read_text(encoding="utf-8"))
+    vessel = data["VesselTypes"][0]
+    vessel["WavesReferredToBy"] = "frequency (Hz)"
+    for table in vessel["Draughts"][0]["DisplacementRAOs"]["RAOs"]:
+        rows = table[next(key for key in table if key.startswith("RAOPeriod"))]
+        for row in rows:
+            row[0] = 1 / row[0]
+        rows.append([0, *rows[-1][1:]])
+    path = tmp_path / "frequency.yml"
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    figures = []
+    monkeypatch.setattr(go.Figure, "write_html", lambda fig, path: figures.append(fig))
+    RAOAnalysis().router(_cfg(tmp_path, [{**entry, "Name": str(path)}]))
+    assert len(figures) == 2
+    for figure in figures:
+        assert all(list(trace.x) == [4, 6, 8, 10] for trace in figure.data)
+
+
+def test_all_headings_survive_palette_wrap(plot_case, wave_directions):
+    cfg, plot, frame, _, figures = plot_case
+    cfg["rao_plot"]["displacement"]["RAODirections"] = []
+    frame = frame.iloc[[0] * len(wave_directions)].copy()
+    frame["RAODirection"] = wave_directions.astype(np.int32)
+    plot(frame, "operating")
+    (figure,) = figures
+    assert len(figure.data) == 6 * len(wave_directions)
+    legend = [trace for trace in figure.data if trace.showlegend]
+    assert [trace.name for trace in legend] == list(map(str, wave_directions))
+    assert legend[20].line.color == legend[0].line.color
+    assert all(list(trace.x) == [4] for trace in figure.data)
+
+
+@pytest.mark.parametrize("draughts", [["operating"], []])
+def test_duplicate_destinations_fail_before_any_write(tmp_path, monkeypatch, draughts):
+    files = _bundled_files()
+    for entry in files:
+        data = yaml.safe_load(Path(entry["Name"]).read_text(encoding="utf-8"))
+        data["VesselTypes"][0]["Name"] = "Barge"
+        path = tmp_path / (entry["Label"] + ".yml")
+        path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+        entry.update(Name=str(path), vessel_name="Barge", draughts=draughts)
+    written = []
+    monkeypatch.setattr(go.Figure, "write_html", lambda fig, path: written.append(path))
+    with pytest.raises(ValueError, match="Barge_operating"):
+        RAOAnalysis().router(_cfg(tmp_path, files))
+    assert not written
+
+
+@pytest.mark.parametrize("frequency", [False, np.bool_(False), np.inf, np.nan, None,
+                                       np.ma.masked, np.timedelta64(0, "s"),
+                                       np.datetime64("2026-01-01"), 0j, "bad"])
+def test_invalid_frequency_cannot_become_an_endpoint(frequency):
+    entry = _bundled_files()[0]
+    vessel = yaml.safe_load(Path(entry["Name"]).read_text(encoding="utf-8"))["VesselTypes"][0]
+    vessel["WavesReferredToBy"] = "frequency (Hz)"
+    table = vessel["Draughts"][0]["DisplacementRAOs"]["RAOs"][0]
+    rows = table[next(key for key in table if key.startswith("RAOPeriod"))]
+    rows[0][0] = frequency
+    analysis = RAOAnalysis()
+    with pytest.raises(ValueError, match="RAOPeriodOrFrequency"):
+        analysis.get_rao_data_for_vessel(vessel, analysis.get_draught_indices(entry, vessel))
+
+
+@pytest.mark.parametrize("field", ["RAODirection", "RAOPeriodOrFrequency", "RAOHeavePhase", "RAORollAmp"])
+def test_invalid_samples_cannot_turn_into_numbers_during_import(field):
+    entry = _bundled_files()[0]
+    vessel = yaml.safe_load(Path(entry["Name"]).read_text(encoding="utf-8"))["VesselTypes"][0]
+    vessel.update(RAOResponseUnits="radians", RAOPhaseUnitsConvention="radians")
+    table = vessel["Draughts"][0]["DisplacementRAOs"]["RAOs"][0]
+    if field == "RAODirection":
+        table[field] = False
+    else:
+        header = next(key for key in table if key.startswith("RAOPeriod"))
+        table[header][0][header.split(", ").index(field)] = False
+    analysis = RAOAnalysis()
+    with pytest.raises(ValueError, match=field):
+        analysis.get_rao_data_for_vessel(vessel, analysis.get_draught_indices(entry, vessel))
+
+
+def test_complex_infinity_is_not_a_period_endpoint(plot_case):
+    _, plot, frame, _, figures = plot_case
+    column = "RAOPeriodOrFrequency"
+    frame[column] = frame[column].astype(object)
+    frame.at[0, column] = complex(np.inf, 0)
+    with pytest.raises((TypeError, ValueError), match=column):
+        plot(frame, "operating")
+    assert not figures
+
+
+@pytest.mark.parametrize("key", ["Name", "Label"])
+def test_file_identity_requires_text(tmp_path, monkeypatch, key):
+    entry = _bundled_files()[0]
+    entry[key] = False
+    written = []
+    monkeypatch.setattr(go.Figure, "write_html", lambda fig, path: written.append(path))
+    with pytest.raises(ValueError, match=key):
+        RAOAnalysis().router(_cfg(tmp_path, [entry]))
+    assert not written
