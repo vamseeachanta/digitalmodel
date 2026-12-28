@@ -99,8 +99,17 @@ DEFAULT_NUMERICS: dict[str, Any] = {
 }
 
 
-def _numerics_defaults(soil: Mapping[str, Any]) -> dict[str, Any]:
-    if soil.get("method") == "matlock_1970_soft_clay":
+_GRID_KEYS = {"grid_first_m", "grid_ratio", "grid_points"}
+
+
+def _numerics_defaults(soil: Mapping[str, Any], supplied: Mapping[str, Any]) -> dict[str, Any]:
+    """Select defaults by method and explicit grid keys in the checked case mappings.
+
+    The three geometric grid controls form a set. A partial specification
+    retains the original companion values. Only an omitted Matlock grid
+    selects the refined range, even when other solver settings are supplied.
+    """
+    if soil["method"] == "matlock_1970_soft_clay" and _GRID_KEYS.isdisjoint(supplied):
         # Add four decades below the old first knot, keeping the upper range.
         return DEFAULT_NUMERICS | {"grid_first_m": 1e-9, "grid_points": 166}
     return DEFAULT_NUMERICS
@@ -239,6 +248,8 @@ def expand_case_matrix(base: Mapping[str, Any],
     ``soil.layers.0.su_kpa``. List indices start at zero and contain no sign or
     leading zeros. An axis cannot replace another axis's parent. Generated
     metadata replaces any earlier case ID, schema and matrix in the copy.
+    Each expanded case must meet the input domains of run_lateral_pile_case.
+    Grid defaults apply after expansion, including axes on grid controls.
 
     Input domain: ``base`` and ``axes`` are mappings; each axis is a non-empty
     list, tuple or one-dimensional array with no masked entry; each value
@@ -252,7 +263,13 @@ def expand_case_matrix(base: Mapping[str, Any],
     template = copy.deepcopy(dict(base))
     for key in ("schema", "case_id", "matrix"):
         template.pop(key, None)
-    template["numerics"] = _numerics_defaults(template.get("soil", {})) | dict(template.get("numerics", {}))
+    # Make default controls addressable as axes. Leave omitted grid keys
+    # absent until the soil method and grid overrides for each row are known.
+    raw = _block(template, "numerics") if "numerics" in template else {}
+    template["numerics"] = {
+        key: value for key, value in DEFAULT_NUMERICS.items()
+        if key not in _GRID_KEYS or f"numerics.{key}" in axes
+    } | dict(raw)
     paths = list(axes)
     columns = []
     for path in paths:
@@ -269,6 +286,7 @@ def expand_case_matrix(base: Mapping[str, Any],
         spec = copy.deepcopy(template)
         for path, value in zip(paths, combination):
             _set_path(spec, path, copy.deepcopy(value))
+        spec, _ = _checked_case(spec)
         pairs = list(zip(paths, combination))
         cases.append({"schema": CASE_SCHEMA, "case_id": _case_id(pairs),
                       "matrix": {p: copy.deepcopy(v) for p, v in pairs}} | spec)
@@ -857,6 +875,7 @@ def _block(spec: Mapping[str, Any], key: str) -> Mapping[str, Any]:
 def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """Check a case spec's input domain; return the spec and numerics as plain values.
 
+    An explicit grid control keeps the original defaults for the other two.
     Numbers go through ``digitalmodel.common.validate``, which refuses booleans
     (also ``np.bool_``), masked entries, NaN, infinities, None, complex,
     ``timedelta``/``datetime`` (also ``np.timedelta64``, a NumPy integer) and
@@ -910,7 +929,7 @@ def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, An
     raw = spec.get("numerics", {})
     if not isinstance(raw, Mapping):
         raise TypeError(f"numerics must be a mapping, got {raw!r}")
-    numerics = _numerics_defaults(soil) | dict(raw)
+    numerics = _numerics_defaults(soil, raw) | dict(raw)
     numerics["nodes"] = _whole("numerics.nodes", numerics["nodes"], 5)
     numerics["max_iterations"] = _whole("numerics.max_iterations", numerics["max_iterations"], 1)
     numerics["grid_points"] = _whole("numerics.grid_points", numerics["grid_points"], 1)

@@ -23,7 +23,9 @@ References
 import re
 from typing import Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from digitalmodel.common import validate
 
 from .c203_editions import DNV_RP_C203_DETAIL_CLASSIFICATION, c203_sn_table
 from .c203_sn_tables import BILINEAR
@@ -56,7 +58,7 @@ class WeldDetail(BaseModel):
     transverse_load : bool
         Whether the weld is loaded transversely. Default True.
     attachment_length_mm : float, optional
-        Length L of a longitudinal attachment (gusset) along the stress
+        Positive finite length L of a longitudinal attachment (gusset) along the stress
         direction. Sets the C203 class when ``transverse_load`` is False.
     """
     description: str = ""
@@ -68,6 +70,12 @@ class WeldDetail(BaseModel):
     attachment_length_mm: Optional[float] = Field(
         default=None, gt=0, allow_inf_nan=False
     )
+
+    @field_validator("attachment_length_mm", mode="before")
+    @classmethod
+    def check_length(cls, value: object) -> Optional[float]:
+        """Accept an omitted length or a positive finite real length in mm."""
+        return None if value is None else validate.positive("attachment_length_mm", value)
 
 
 class ClassificationResult(BaseModel):
@@ -99,7 +107,7 @@ class ClassificationResult(BaseModel):
 
 # ---------------------------------------------------------------------------
 # Classification rules — DNV-RP-C203 Appendix A (Tables A-1 to A-10).
-# The per-detail Appendix A table is not assigned here; each rule cites the
+# Cut edges cite the verified 2011 details. Other plated rules cite the
 # appendix. Tubular joints cite the T-curve table of the implemented edition.
 # ---------------------------------------------------------------------------
 
@@ -122,6 +130,9 @@ def _has(text: str, keyword: str) -> bool:
 
 
 def _is_base_material(d: "WeldDetail") -> bool:
+    """Only a WeldDetail with no specified joint can describe plain stock."""
+    if d.joint_type.strip():
+        return False
     text = _NO_WELD.sub(" ", d.description.lower())
     return not any(word in text for word in _JOINT_WORDS)
 
@@ -137,15 +148,6 @@ def _is_plated_joint(d: "WeldDetail") -> bool:
 # Keywords are lower case. "requires_keyword" rules never match on joint type
 # alone; an "overrides" rule wins whenever one of its keywords is present.
 _RULES: List[dict] = [
-    # Machine-cut or sheared edges govern over the rolled stock description.
-    {
-        "keywords": ["gas-cut edge", "gas cut edge", "sheared edge"],
-        "joint_types": [],
-        "requires_keyword": True, "overrides": True,
-        "conditions": _is_base_material,
-        "dnv": "B2", "aws": "A", "bs": "B",
-        "table": _APPENDIX_A, "note": "Base material with cut edges",
-    },
     # Base material
     {
         "keywords": [
@@ -322,6 +324,10 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     in the description always governs, and "partial penetration" in the
     description overrides ``full_penetration``.
 
+    A specified joint takes precedence over stock preparation. For unwelded
+    cut edges use DNV-RP-C203 (2011), Table A-1, details 3 and 4. Check the
+    stated assumptions about finish and other standards before using the class.
+
     Without any keyword or joint-type match the result is class D with
     ``confidence="low"`` and an empty ``dnv_table``: a placeholder that needs
     manual review, not a conservative bound.
@@ -346,11 +352,39 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     >>> result.dnv_class
     'C'
     """
-    desc_lower = _NO_BACKING.sub(" ", detail.description.lower())
+    if not isinstance(detail, WeldDetail):
+        raise TypeError("detail must be a WeldDetail")
+    desc_lower = _NO_BACKING.sub(" ", " ".join(detail.description.lower().split()))
     desc_lower = re.sub(r"\b(?:no|without)\s+(?:machine\s+)?(?:gas[- ]cut|sheared) edges?\b",
                         " ", desc_lower)
     desc_lower = re.sub(r"\bpartial[-\s]+pen", "partial pen", desc_lower)
-    jt = detail.joint_type.lower()
+    jt = detail.joint_type.strip().lower()
+    if _is_base_material(detail) and re.search(r"\b(?:gas[- ]cut|sheared) edges?\b", desc_lower):
+        # An ambiguous edge must not fall through to B1 on the word "rolled".
+        machine = re.search(r"\bmachine[- ]gas[- ]cut edges?\b", desc_lower)
+        manual = re.search(r"\b(?:manual(?:ly)?|hand)[- ]gas[- ]cut edges?\b", desc_lower)
+        sheared = re.search(r"\bsheared edges?\b", desc_lower)
+        finish = re.sub(r"\b(?:no|without) drag[- ]?lines?\b", " ", desc_lower)
+        drag = re.search(r"\bdrag[- ]?lines?\b", finish)
+        shallow = re.search(r"\bshallow(?: and)? regular drag[- ]?lines?\b", finish)
+        dressed = re.search(r"\bdressed\b", finish) and not re.search(
+            r"\b(?:not|never|partially|incompletely)\b[^,.;]*\bdressed\b", finish
+        )
+        if dressed and (manual or (machine and shallow)):
+            return ClassificationResult(
+                dnv_class="C", dnv_table="DNV-RP-C203 (2011), Table A-1, detail 4",
+                notes="Dressing assumed to remove edge discontinuities. AWS and BS not established.",
+            )
+        if (machine or sheared) and not (manual or drag):
+            return ClassificationResult(
+                dnv_class="B2", aws_category="A", bs_class="B",
+                dnv_table="DNV-RP-C203 (2011), Table A-1, detail 3",
+                notes="No drag lines or visible edge discontinuities assumed. AWS A and BS B assumed.",
+            )
+        return ClassificationResult(
+            dnv_class="D", confidence="low",
+            notes="Cutting process or edge finish unresolved. Manual review required.",
+        )
     if _has(desc_lower, "partial pen") and detail.full_penetration:
         detail = detail.model_copy(update={"full_penetration": False})
 
@@ -412,8 +446,8 @@ def list_dnv_detail_categories() -> Dict[str, str]:
     """
     return {
         "B1": "Rolled/extruded base material with no flame-cut edges",
-        "B2": "Base material with machine gas-cut or sheared edges",
-        "C":  "Full penetration butt weld, ground flush, NDE inspected",
+        "B2": "Machine gas-cut or sheared edges without drag lines",
+        "C":  "Ground flush inspected butt weld or qualifying dressed gas-cut edge",
         "C1": "Full penetration butt weld, ground flush, not inspected",
         "C2": "Full penetration butt weld, as-welded on backing",
         "D":  "As-welded butt weld, full penetration",

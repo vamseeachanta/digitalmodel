@@ -257,3 +257,37 @@ def test_flag_type(column, bad):
     data[column] = [column == "fracture"] * 3 + [bad]
     with pytest.raises(ValueError, match=column):
         fit_woehler_curve(data)
+
+
+@pytest.mark.parametrize("method", ["elementary", "maxlike"])
+def test_fracture_only_extrapolation(method):
+    data = pd.DataFrame(dict(load=[200, 125, 100], cycles=[125000, 500000, 1000000]),
+                        dtype=np.int32)
+    fit = fit_woehler_curve(data, method=method)
+    # Least squares on the three log10 pairs, evaluated below the reference stress.
+    expected = 10**11.979944252 / 75**2.992205728
+    assert WoehlerCurve(fit).cycles(75.) == pytest.approx(expected, rel=1e-8)
+    assert fit.k_2 == fit.k_1
+
+
+@pytest.mark.parametrize("column", ["load", "stress_range", "cycles"])
+def test_fit_requires_positive_measurements(column):
+    data = pd.DataFrame(dict(load=[200, 125, 100], cycles=[125000, 500000, 1000000]))
+    if column == "stress_range":
+        data = data.rename(columns={"load": column})
+    for bad in (True, np.bool_(False), None, np.nan, np.inf, np.ma.masked, 0, -1,
+                np.timedelta64(1, "s"), np.datetime64("2021-01-01"), 1+0j, "100", "bad"):
+        changed = data.copy()
+        changed[column] = pd.Series([bad, *data[column][1:]], dtype=object)
+        with pytest.raises((TypeError, ValueError), match=column):
+            fit_woehler_curve(changed)
+    data[column] = np.nan
+    with pytest.raises(ValueError, match=column):
+        fit_woehler_curve(data)
+
+
+def test_invalid_fixed_parameters_refused_before_fit():
+    data = generate_test_data(k_1=3, log_a=11.855, n_samples=30, seed=42)
+    for bad in (True, np.bool_(True), np.nan, None, 0, np.timedelta64(1, "D"), "3", 3j):
+        with pytest.raises((TypeError, ValueError), match="k_1"):
+            fit_woehler_curve(data, "maxlike", {"k_1": bad})

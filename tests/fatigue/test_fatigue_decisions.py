@@ -97,3 +97,51 @@ def test_report_source(env, table):
     assert f"DNV-RP-C203 (2011) Table 2-{table}" in quick.result_to_html(result)
     if table == 3:
         assert result.total_damage == pytest.approx(25 / (10**11.687 / 100**3))
+
+
+def test_explicit_joint_governs_cut_stock():
+    detail = weld.WeldDetail(description="rolled plate with machine gas-cut edges",
+                             joint_type="butt", full_penetration=False)
+    category = weld.classify_weld_detail(detail).dnv_class
+    assert category == "W3"
+    life = sn.calculate_endurance(sn.get_curve(f"DNV-RP-C203:{category}:air"), 100)
+    assert 100_000 / life == pytest.approx(100_000 * 100**3 / 10**10.970)
+
+
+@pytest.mark.parametrize("description,category", [
+    ("manually gas-cut edges, dressed smooth", "C"),
+    ("machine gas-cut edges with shallow regular draglines, dressed smooth", "C"),
+    ("rolled plate with machine gas cut edges, shallow and regular drag lines, dressed", "C"),
+    ("machine gas-cut edges without drag lines", "B2"),
+    ("sheared edges", "B2"),
+])
+def test_cut_edge_condition(description, category):
+    # DNV-RP-C203 (2011), Table A-1 details 3 and 4 and Table 2-1, air.
+    result = weld.classify_weld_detail(weld.WeldDetail(description=description))
+    assert result.dnv_class == category
+    assert "assumed" in result.notes.lower()
+    if category == "C":
+        life = sn.calculate_endurance(sn.get_curve("DNV-RP-C203:C:air"), 100)
+        assert 5_000_000 / life == pytest.approx(5_000_000 * 100**3 / 10**12.592)
+        assert not result.aws_category and not result.bs_class
+    else:
+        assert "AWS" in result.notes and "BS" in result.notes
+
+
+@pytest.mark.parametrize("edge", [
+    "gas-cut edges", "manual gas-cut edges", "manually gas cut edges, not dressed",
+    "machine gas-cut edges with deep draglines, dressed",
+    "machine gas-cut edges with shallow regular drag lines, not fully dressed",
+    "manually gas-cut edges, dressing required, not yet dressed",
+    "machine gas-cut edges with shallow regular drag lines",
+])
+def test_uncertain_cut_edges_need_review(edge):
+    result = weld.classify_weld_detail(weld.WeldDetail(description="rolled plate with " + edge))
+    assert (result.confidence, result.dnv_table) == ("low", "")
+
+
+def test_attachment_length_checked_before_conversion():
+    for bad in (True, np.bool_(True), np.timedelta64(1, "s"), np.ma.masked, "1", 1j):
+        with pytest.raises((TypeError, ValueError)):
+            weld.WeldDetail(attachment_length_mm=bad)
+    assert weld.WeldDetail(attachment_length_mm=np.int32(50)).attachment_length_mm == 50

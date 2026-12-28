@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical import lateral_pile_cases as pile
@@ -76,3 +77,42 @@ def test_matlock_j(j):
 def test_toe_depth():
     spec = case("api_sand", [sand(0, 10.14, 5000)], length=10.14)
     assert pile.run_lateral_pile_case(spec)["depths_m"][-1] == 10.14
+
+
+@pytest.mark.parametrize("shear,mm,moment", [
+    (100, 5.521512, 276.280393),
+    (300, 41.849338, 1141.144768),
+])
+def test_matlock_partial_grid(shear, mm, moment):
+    # Website example with the original geometric grid, y_last = 1e-5 * 1.15**99 m.
+    layer = dict(top_m=0, bottom_m=30, su_kpa=20, effective_unit_weight_kn_m3=6, eps50=.02, j=.5)
+    spec = case("matlock_1970_soft_clay", [layer], length=30, ei=2e6, shear=shear)
+    result = pile.run_lateral_pile_case(dict(spec, numerics={"grid_points": np.int32(100)}))
+    assert result["head_displacement_m"] * 1000 == pytest.approx(mm, abs=1e-6)
+    assert result["max_moment_kn_m"] == pytest.approx(moment, abs=1e-6)
+    assert abs(result["force_balance_kn"]) < 1e-3
+
+
+@pytest.mark.parametrize("key,value", [
+    ("grid_points", np.int32(100)), ("grid_ratio", 1.15), ("grid_first_m", 1e-5),
+])
+def test_matlock_matrix_grid(key, value):
+    spec = case("matlock_1970_soft_clay", [])
+    direct, = pile.expand_case_matrix(dict(spec, numerics={key: value}), {})
+    axis, = pile.expand_case_matrix(spec, {f"numerics.{key}": [value]})
+    for row in (direct, axis):
+        grid = row["numerics"]
+        last = grid["grid_first_m"] * grid["grid_ratio"] ** (grid["grid_points"] - 1)
+        assert last == pytest.approx(1e-5 * 1.15**99)
+    default, = pile.expand_case_matrix(spec, {"numerics.nodes": [121]})
+    assert default["numerics"]["grid_points"] == 166
+    assert default["numerics"]["grid_first_m"] == 1e-9
+
+
+def test_matrix_rejects_invalid_grid_before_expansion():
+    spec = case("matlock_1970_soft_clay", [])
+    for key in ("grid_points", "grid_first_m", "grid_ratio"):
+        for bad in (True, np.bool_(True), np.nan, None, np.ma.masked, np.timedelta64(1, "s"),
+                    np.datetime64("2020-01-01"), "bad", 1j, 0):
+            with pytest.raises((TypeError, ValueError), match=key):
+                pile.expand_case_matrix(dict(spec, numerics={key: bad}), {})
