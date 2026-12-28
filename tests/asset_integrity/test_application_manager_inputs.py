@@ -93,6 +93,24 @@ def test_invalid_row_cannot_fall_back_to_base(manager, contents):
         })
 
 
+@pytest.mark.parametrize("row", [np.nan, np.ma.masked, np.int32(2), "case", []])
+def test_run_record_must_be_a_mapping(manager, row):
+    with pytest.raises(ValueError, match="run_dict"):
+        manager.configure(row)
+
+
+@pytest.mark.parametrize("invalid", [None, np.nan, np.ma.masked, np.int32(2)])
+def test_mapping_loader_requires_a_document(manager, invalid):
+    with pytest.raises(ValueError, match="CustomInputs"):
+        manager._load_input_mapping(invalid, "CustomInputs")
+
+
+@pytest.mark.parametrize("invalid", [None, np.nan, np.ma.masked, np.int32(2)])
+def test_mapping_loader_requires_a_name(manager, invalid):
+    with pytest.raises(ValueError, match="name"):
+        manager._load_input_mapping("basename: API579", invalid)
+
+
 @pytest.mark.parametrize("value", ["false", "0", "-1", ".nan"])
 def test_default_file_must_be_a_path(manager, tmp_path, monkeypatch, value):
     path = tmp_path / "case.yml"
@@ -177,11 +195,78 @@ def test_json_row_keeps_windows_paths(manager, batch_dir):
     assert cfg["ReadingSets"][0]["io"] == r"C:\new\survey.xlsx"
 
 
+@pytest.mark.parametrize("quote", ["'", ""])
+def test_yaml_row_opens_literal_defaults_path(manager, batch_dir, quote):
+    name = r"defaults\new.yml"
+    defaults = batch_dir / name
+    defaults.parent.mkdir(exist_ok=True)
+    defaults.write_text("API579Parameters: {Age: 5}", encoding="utf-8")
+    # A newline inserted before YAML parsing folds to a space inside quotes.
+    (batch_dir / "defaults ew.yml").write_text(
+        "API579Parameters: {Age: 20}", encoding="utf-8"
+    )
+    row = f"default_yaml: {quote}{name}{quote}\nbasename: API579\n"
+    launcher = batch_dir / "launcher.yml"
+    launcher.write_text(row, encoding="utf-8")
+    sys.argv.append(str(launcher))
+
+    cfg = configure_row(manager, row)
+    check_life(cfg)
+    assert cfg["Analysis"]["DefaultInputFile"] == name
+
+
+def test_yaml_row_keeps_workbook_path(manager, batch_dir):
+    cfg = configure_row(manager, r"""
+API579Parameters: {Age: 5}
+ReadingSets:
+  - io: 'C:\new\survey.xlsx'
+""")
+    check_life(cfg)
+    assert cfg["ReadingSets"][0]["io"] == r"C:\new\survey.xlsx"
+
+
 def test_legacy_escaped_row_still_decodes(manager, batch_dir):
     # Older rows store YAML with literal backslash-n line breaks.
     cfg = configure_row(manager, r"API579Parameters:\n  Age: 5\nNote: \'kept\'")
     check_life(cfg)
     assert cfg["Note"] == "kept"
+
+
+def test_legacy_escaped_single_field_is_not_a_flat_key(manager, batch_dir):
+    cfg = configure_row(manager, r"API579Parameters:\n  Age: 5")
+    check_life(cfg)
+
+
+@pytest.mark.parametrize("fields", [{}, {"RunName": None}, {"RunName": "  "}])
+def test_unnamed_rows_have_distinct_output_files(manager, batch_dir, fields):
+    launcher = batch_dir / "launcher.yml"
+    launcher.write_text("API579Parameters: {Age: 5}", encoding="utf-8")
+    sys.argv.append(str(launcher))
+    row = {**fields, "DefaultInputFile": None, "CustomInputs": '{"API579Parameters":{"Age":5}}'}
+    first = manager.configure(row)
+    second = manager.configure(row)
+    check_life(first)
+    check_life(second)
+    for key in ("file_name", "file_name_for_overwrite"):
+        assert first["Analysis"][key] != second["Analysis"][key]
+
+
+@pytest.mark.parametrize("name", [0, 2.5, np.int32(7), np.uint64(2**63 + 1)])
+def test_numeric_run_name_retains_its_digits(manager, batch_dir, name):
+    cfg = manager.configure({"RunName": name, "CustomInputs": "API579Parameters: {Age: 5}"})
+    check_life(cfg)
+    assert cfg["Analysis"]["file_name"] == f"app_API579_{name}"
+
+
+@pytest.mark.parametrize("name", [
+    True, np.bool_(False), np.nan, np.inf, np.ma.masked, np.ma.array(7, mask=True),
+    np.timedelta64(5, "D"), np.datetime64("2026-01-01"), datetime.timedelta(days=1),
+    datetime.datetime(2026, 1, 1), 1j, ["case"], "../case", r"a\b", "a\0b", "a\nb",
+])
+def test_invalid_run_name_is_rejected_before_output(manager, batch_dir, name):
+    with pytest.raises(ValueError, match="RunName"):
+        manager.configure({"RunName": name, "CustomInputs": "API579Parameters: {Age: 5}"})
+    assert not list(batch_dir.iterdir())
 
 
 @pytest.mark.parametrize("text", ["NaN", "null", "0", "true", '"x"', "[]", "{}"])

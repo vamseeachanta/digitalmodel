@@ -7,6 +7,11 @@ import logging
 import functools
 import json
 import pkgutil
+from collections.abc import Mapping
+from io import TextIOBase
+from uuid import uuid4
+
+from digitalmodel.common import validate
 
 from .update_deep import update_deep_dictionary
 from .data import AttributeDict
@@ -181,8 +186,11 @@ class ConfigureApplicationInputs():
         self.cfg = self.generateYMLInput(run_dict)
 
     def get_custom_file(self, run_dict=None):
+        """Select a batch mapping's CustomInputs or the CLI file for a case or None."""
         import sys
 
+        if run_dict is not None and not isinstance(run_dict, Mapping):
+            raise ValueError("run_dict must be a mapping or None")
         # The engine also passes the decoded CLI case as run_dict.
         # Only a batch row supplies CustomInputs in place of the CLI file.
         self.CustomInputs = run_dict.get('CustomInputs') if run_dict is not None else None
@@ -204,26 +212,39 @@ class ConfigureApplicationInputs():
 
     @classmethod
     def _decode_custom_inputs(cls, text):
-        """Decode a batch row's CustomInputs text into a non-empty mapping.
+        """Accept a string containing a non-empty JSON or YAML mapping.
 
-        Accepted domain: a ``str`` holding a JSON or YAML mapping. Valid JSON
-        (the format ``json.dumps`` writes) is parsed as is, so backslashes in
-        Windows paths survive. Only text that is not valid JSON gets the
-        legacy conversion of escaped quotes and newlines before YAML parsing.
+        Parse ordinary documents unchanged. A legacy row can fail YAML
+        parsing or put an escaped line break and indentation in a plain key.
         """
         if not isinstance(text, str):
             raise ValueError("CustomInputs must be YAML text")
         try:
             values = json.loads(text)
         except json.JSONDecodeError:
-            legacy = text.replace("\\\'", "\'").replace("\\n", "\n")
-            return cls._load_input_mapping(legacy, 'CustomInputs')
+            try:
+                values = yaml.safe_load(text)
+            except yaml.YAMLError:
+                values = None
+            # An escaped single-field row parses as one key like "section:\n  field".
+            # Look at the plain key only, never at paths in the values.
+            key = next(iter(values)) if isinstance(values, dict) and len(values) == 1 else None
+            if values is None or (
+                isinstance(key, str) and r":\n " in key and text.lstrip().startswith(key)
+            ):
+                legacy = text.replace(r"\'", "'").replace(r"\n", "\n")
+                return cls._load_input_mapping(legacy, "CustomInputs")
         if not isinstance(values, dict) or not values:
             raise ValueError("CustomInputs must contain a non-empty YAML mapping")
         return values
 
     @staticmethod
     def _load_input_mapping(source, name):
+        """Load a non-empty YAML mapping from text or a text stream with a path or label."""
+        if not isinstance(name, (str, os.PathLike)) or not name:
+            raise ValueError("Input name must be a non-empty path or label")
+        if not isinstance(source, (str, TextIOBase)):
+            raise ValueError(f"{name} must be YAML text or a text stream")
         try:
             values = yaml.safe_load(source)
         except yaml.YAMLError as exc:
@@ -271,14 +292,31 @@ class ConfigureApplicationInputs():
         return update_deep_dictionary(cfg, custom)
 
     def get_application_configuration_parameters(self, run_dict=None):
+        """Build output paths for a CLI case or a batch mapping.
+
+        RunName accepts printable labels without path separators and finite
+        real numbers. Missing, null and blank names get a unique output stem.
+        """
 
         application_start_time = datetime.datetime.now()
 
         if self.customYaml is not None:
             custom_file_name = os.path.split(self.customYaml)[1].split('.')[0]
             AnalysisRootFolder = os.path.split(self.customYaml)[0]
-        elif (self.CustomInputs is not None):
-            custom_file_name = run_dict['RunName']
+        elif self.CustomInputs is not None:
+            name = run_dict.get("RunName")
+            if name is None or (isinstance(name, str) and not name.strip()):
+                name = f"run_{uuid4().hex}"
+            elif not isinstance(name, str):
+                try:
+                    validate.finite("RunName", name)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+            # Converting the validator's float back to text can round large IDs.
+            custom_file_name = str(name)
+            if (not custom_file_name.isprintable()
+                    or "/" in custom_file_name or "\\" in custom_file_name):
+                raise ValueError("RunName must be a printable label without path separators")
             AnalysisRootFolder = os.path.join(os.getcwd(), r'tests\cfg',
                                               self.basename)
         else:
@@ -286,13 +324,11 @@ class ConfigureApplicationInputs():
                 self.ApplicationInputFile)[1].split('.')[0]
             AnalysisRootFolder = os.getcwd()
 
-        file_name = 'app_' + self.basename + '_' + custom_file_name + '_' + application_start_time.strftime(
-            '%Y%m%d_%Hh%Mm')
-        file_name_for_overwrite = 'app_' + self.basename + '_' + custom_file_name
+        file_name_for_overwrite = f"app_{self.basename}_{custom_file_name}"
+        file_name = f"{file_name_for_overwrite}_{application_start_time:%Y%m%d_%Hh%Mm}"
         result_folder = AnalysisRootFolder + '\\results\\'
         result_data_folder = result_folder + '\\Data'
         result_plot_folder = result_folder + '\\Plot'
-        result_folder = AnalysisRootFolder + '\\results\\'
         log_folder = AnalysisRootFolder + '\\logs\\'
 
         # A batch root such as tests\cfg\<basename> may not exist yet.

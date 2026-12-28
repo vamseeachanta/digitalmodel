@@ -1,1 +1,1 @@
-- Asset integrity analyses now apply case and batch inputs over YAML defaults and reject invalid input documents and numeric file descriptors.
+- Asset integrity analyses apply case and batch inputs over YAML defaults, preserve literal file paths and give unnamed batch runs distinct output files. Invalid documents and numeric file descriptors are rejected.
