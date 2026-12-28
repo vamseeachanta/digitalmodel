@@ -14,7 +14,7 @@ from digitalmodel.structural.pipe_capacity.burst_regime import (
     rp1111_required_wall,
 )
 from digitalmodel.structural.pipe_capacity.api_std_2rd import (
-    APIStd2RDCollapseInverse,
+    APIStd2RDInverse,
     resolve_pressure_value,
 )
 from digitalmodel.structural.pipe_capacity.api_tr_5c3 import APITR5C3Citations
@@ -22,7 +22,7 @@ from digitalmodel.units import Q_
 from digitalmodel.well.tubulars.casing import collapse_pressure
 
 
-class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
+class PipeCapacity(PressureResults, APIStd2RDInverse):
     def __init__(self, cfg):
         self.cfg = cfg
 
@@ -316,37 +316,6 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
             design["ExternalPressure"][pipe_flag]
         )
         return rp1111_required_wall(od, strength, transition, net)
-
-    def evaluate_burst_minimum_thickness_API_STD_2RD(
-        self, pipe_flag, specification_code, load_condition_index
-    ):
-        load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
-            pipe_flag
-        ]
-        burst_by_factored_strength = (
-            (
-                self.cfg["Design"][load_condition_index]["InternalPressure"][pipe_flag]
-                - self.cfg["Design"][load_condition_index]["ExternalPressure"][
-                    pipe_flag
-                ]
-            )
-            / self.cfg["DesignFactors"][specification_code][load_condition]["k"][
-                "API 5L"
-            ]
-            / self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
-            / (
-                self.cfg[pipe_flag]["Material"]["SMYS"]
-                + self.cfg[pipe_flag]["Material"]["SMUS"]
-            )
-        )
-
-        minimum_thickness = 0.5 * (
-            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            - self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            / math.exp(burst_by_factored_strength)
-        )
-
-        return minimum_thickness
 
     def _barlow_burst_terms(self, pipe_flag, specification_code, load_condition_index):
         """Outside diameter, allowable hoop stress, D/t transition and design pressures."""

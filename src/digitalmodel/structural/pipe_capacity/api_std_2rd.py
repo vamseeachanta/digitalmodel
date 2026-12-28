@@ -1,7 +1,10 @@
-"""Inverse sizing for the API STD 2RD collapse pressure allowance."""
+"""Inverse sizing for API STD 2RD collapse and burst pressure allowances."""
 
 import math
 from numbers import Real
+from operator import index
+
+from digitalmodel.common.validate import finite, non_negative, positive
 
 
 def is_finite_real(value):
@@ -113,3 +116,48 @@ class APIStd2RDCollapseInverse:
             else:
                 lower = middle
         return upper
+
+
+class APIStd2RDInverse(APIStd2RDCollapseInverse):
+    """Shared structural sizing. The custom engine overrides the choice of k."""
+
+    def api_std_2rd_k(self, pipe_flag, specification_code, load_condition):
+        """Read the positive API 5L factor for nonblank pipe, code and load keys."""
+        if any(not isinstance(key, str) or not key.strip()
+               for key in (pipe_flag, specification_code, load_condition)):
+            raise ValueError("pipe, code and load condition must be nonempty strings")
+        factors = self.cfg["DesignFactors"][specification_code][load_condition]
+        return positive("k", factors["k"]["API 5L"])
+
+    def evaluate_burst_minimum_thickness_API_STD_2RD(
+        self, pipe_flag, specification_code, load_condition_index
+    ):
+        """Size burst for a configured pipe and code at a nonnegative integer index.
+
+        Both signed pressures must be finite real scalars in the strength units.
+        OD, SMYS, SMUS, Fd and k must be finite and positive. External overpressure
+        creates no burst demand. Collapse is a separate load condition.
+        """
+        if not isinstance(pipe_flag, str) or pipe_flag not in ("Outer_Pipe", "Inner_Pipe"):
+            raise ValueError("pipe_flag must be Outer_Pipe or Inner_Pipe")
+        if not isinstance(specification_code, str) or specification_code not in self.cfg["DesignFactors"]:
+            raise ValueError("specification_code must name a configured code")
+        non_negative("load_condition_index", load_condition_index)
+        design = self.cfg["Design"][index(load_condition_index)]
+        try:
+            internal = finite("InternalPressure", design["InternalPressure"][pipe_flag])
+            external = finite("ExternalPressure", design["ExternalPressure"][pipe_flag])
+        except KeyError as exc:
+            raise ValueError(f"missing pressure input {exc} for {pipe_flag}") from exc
+        pipe = self.cfg[pipe_flag]
+        od = positive("Nominal_OD", pipe["Geometry"]["Nominal_OD"])
+        smys = positive("SMYS", pipe["Material"]["SMYS"])
+        smus = positive("SMUS", pipe["Material"]["SMUS"])
+        condition = design["Load Condition"][pipe_flag]
+        k = self.api_std_2rd_k(pipe_flag, specification_code, condition)
+        fd = positive("Fd", self.cfg["DesignFactors"][specification_code][condition]["Fd"])
+        strength = positive("factored strength", fd * k * (smys + smus))
+        if internal <= external:
+            return 0.0
+        net = finite("differential pressure", internal - external)
+        return -0.5 * od * math.expm1(-net / strength)

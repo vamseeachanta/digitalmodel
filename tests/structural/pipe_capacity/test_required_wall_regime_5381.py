@@ -11,7 +11,9 @@ the values quoted below as "main" are those of the copies on main.
 Units are consistent but arbitrary (psi and in).
 """
 
+import json
 import math
+from copy import deepcopy
 
 import numpy as np
 import pytest
@@ -252,6 +254,122 @@ def test_recalculate_only_compares_cases_with_the_same_tag(cls):
         engine.update_pressure_results(wall, PIPE, 30, RISER, 25, "internal_pressure", tag, i)
     result = cfg["Result"][PIPE]["internal_pressure"][RISER]
     assert result["governing_load_index"] == {"a": 1, "b": 2}
+
+
+@pytest.mark.parametrize("changed", [1, 0])
+def test_recalculate_after_json_round_trip(cls, changed):
+    cfg = _indexed_config([60, 30])
+    cfg[PIPE]["Geometry"]["Design_WT"] = 15
+    cls(cfg).evaluate_load_conditions(PIPE)
+    cfg = json.loads(json.dumps(cfg))
+    cfg["Design"][changed]["InternalPressure"][PIPE] = np.int32(10)
+    cls(cfg).internal_pressure(PIPE, RISER, np.int32(changed))
+
+    result = cfg["Result"][PIPE]["internal_pressure"][RISER]
+    cases = result["by_load_index"]
+    retained = 1 - changed
+    # Report H2. The 60 MPa case uses the log form, 30 and 10 MPa the thin form.
+    strength = 0.9 * (450 + 535)
+    walls = [150 * (1 - math.exp(-60 / (0.45 * strength))), 9000 / (0.90 * strength + 30)]
+    walls[changed] = 3000 / (0.90 * strength + 10)
+    for tag, allowance in (("Zero Corrosion Allowance", 0), ("With Corrosion Allowance", 1)):
+        assert result["governing_load_index"][tag] == retained
+        assert set(cases) == {0, 1}
+        for i, wall in enumerate(walls):
+            assert cases[i]["minimum_thickness"][tag] == pytest.approx(wall + allowance)
+        assert result["minimum_thickness"][tag] == pytest.approx(walls[changed] + allowance)
+
+
+def test_reject_conflicting_persisted_indices_before_writing(cls):
+    cfg = _indexed_config([60, 30])
+    engine = cls(cfg)
+    engine.evaluate_load_conditions(PIPE)
+    cases = cfg["Result"][PIPE]["internal_pressure"][RISER]["by_load_index"]
+    cases["0"] = deepcopy(cases[1])
+    before = deepcopy(cfg["Result"])
+    with pytest.raises(ValueError, match="duplicate"):
+        engine.internal_pressure(PIPE, RISER, 1)
+    assert cfg["Result"] == before
+
+
+def test_reject_malformed_persisted_cases(cls):
+    cfg = _indexed_config([60, 30])
+    engine = cls(cfg)
+    engine.evaluate_load_conditions(PIPE)
+    result = cfg["Result"][PIPE]["internal_pressure"][RISER]
+    row = result["by_load_index"][0]
+    for key in ("00", "+1", " 2", "1.0", "-1", "bad", True, np.bool_(False),
+                np.timedelta64(2, "D"), np.datetime64("2026-01-01"), 0.5, 1j, math.nan, None):
+        result["by_load_index"] = {key: row}
+        with pytest.raises((TypeError, ValueError)):
+            engine.internal_pressure(PIPE, RISER, 1)
+    for bad_row in (None, {}, {"minimum_thickness": {"Zero Corrosion Allowance": math.nan}}):
+        result["by_load_index"] = {"0": bad_row}
+        with pytest.raises((TypeError, ValueError), match="minimum_thickness"):
+            engine.internal_pressure(PIPE, RISER, 1)
+
+
+STD_2RD = "API STD 2RD-2013 Section 5"
+
+
+@pytest.fixture
+def burst_cfg():
+    cfg = _indexed_config([np.int32(5), np.int32(30)])
+    cfg["DesignFactors"][STD_2RD] = {
+        "internal_pressure": {"Fd": 0.6, "k": {"API 5L": 0.45}},
+    }
+    for case in cfg["Design"]:
+        case["Code"][0][PIPE] = STD_2RD
+        case["ExternalPressure"][PIPE] = np.int32(10)
+    return cfg
+
+
+def test_2rd_burst_sweep_retains_zero_demand_and_checks_collapse(cls, burst_cfg):
+    cfg = burst_cfg
+    cfg[PIPE]["Material"]["Material"] = "Steel"
+    cfg["Material"] = {"Steel": {"E": 200000, "Poissionsratio": 0.3}}
+    cfg["DesignFactors"][STD_2RD]["external_pressure"] = {"Fd": 0.7}
+    collapse = deepcopy(cfg["Design"][0])
+    collapse["Load Condition"][PIPE] = "external_pressure"
+    cfg["Design"].append(collapse)
+    engine = cls(cfg)
+    engine.evaluate_load_conditions(PIPE)
+    pipe = cfg["Result"][PIPE]
+    result = pipe["internal_pressure"][STD_2RD]
+    # Invert the forward 2RD relation at 30 - 10 MPa for the synthetic pipe.
+    wall = 150 * (1 - math.exp(-20 / (0.6 * 0.45 * (450 + 535))))
+    for tag, allowance in (("Zero Corrosion Allowance", 0), ("With Corrosion Allowance", 1)):
+        assert result["by_load_index"][0]["minimum_thickness"][tag] == allowance
+        assert result["by_load_index"][1]["minimum_thickness"][tag] == pytest.approx(wall + allowance)
+        assert result["governing_load_index"][tag] == 1
+        assert pipe["external_pressure"][STD_2RD]["by_load_index"][2]["minimum_thickness"][tag] > allowance
+    case = cfg["Design"][0]
+    case["InternalPressure"][PIPE] = case["ExternalPressure"][PIPE]
+    assert engine.evaluate_burst_minimum_thickness_API_STD_2RD(PIPE, STD_2RD, np.int32(0)) == 0
+
+
+def test_2rd_burst_rejects_invalid_inputs_even_without_demand(cls, burst_cfg):
+    cfg = burst_cfg
+    inverse = cls(cfg).evaluate_burst_minimum_thickness_API_STD_2RD
+    case = cfg["Design"][0]
+    factors = cfg["DesignFactors"][STD_2RD]["internal_pressure"]
+    for bad in (True, np.bool_(False), np.ma.masked, np.ma.array(1, mask=True), math.nan,
+                math.inf, None, np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad"):
+        for mapping, key in ((case["InternalPressure"], PIPE), (case["ExternalPressure"], PIPE),
+                             (cfg[PIPE]["Geometry"], "Nominal_OD"), (cfg[PIPE]["Material"], "SMYS"),
+                             (cfg[PIPE]["Material"], "SMUS"), (factors, "Fd"), (factors["k"], "API 5L")):
+            original = mapping[key]
+            mapping[key] = bad
+            with pytest.raises((TypeError, ValueError)):
+                inverse(PIPE, STD_2RD, 0)
+            mapping[key] = original
+        for args in ((bad, STD_2RD, 0), (PIPE, bad, 0), (PIPE, STD_2RD, bad)):
+            with pytest.raises((TypeError, ValueError)):
+                inverse(*args)
+    for case in cfg["Design"]:
+        del case["ExternalPressure"]
+    with pytest.raises(ValueError, match="ExternalPressure"):
+        inverse(PIPE, STD_2RD, 0)
 
 
 @pytest.mark.parametrize("initial", [None, {PIPE: None}, {PIPE: {"internal_pressure": {RISER: None}}}])

@@ -46,7 +46,8 @@ class PressureResults:
 
         Supply a nonnegative integer design index for a sweep. Omit it for
         a standalone summary. A fully consumed wall can have zero capacity.
-        Equal minimum walls are governed by the last design index.
+        Stored indices may also be canonical decimal strings after JSON.
+        Each index must be unique. The highest index wins an equal-wall tie.
         """
         minimum_thickness = non_negative("minimum_thickness", minimum_thickness)
         pressure = non_negative("pressure", pressure)
@@ -73,21 +74,28 @@ class PressureResults:
             "minimum_thickness": {custom_tag: minimum_thickness},
         }
         if load_condition_index is not _UNINDEXED:
-            cases = result.setdefault("by_load_index", {})
-            governing = result.setdefault("governing_load_index", {})
-            previous = governing.get(custom_tag)
-            previous_max = (
-                (cases[previous]["minimum_thickness"][custom_tag], previous)
-                if previous in cases else None
-            )
+            # JSON turns integer keys into strings. Rebuild from the rows, so
+            # a stale governing index can never hide a larger retained wall.
+            cases = {}
+            maximum = (minimum_thickness, load_condition_index)
+            for key, row in result.get("by_load_index", {}).items():
+                if isinstance(key, str):
+                    parsed = int(key)
+                    if str(parsed) != key:
+                        raise ValueError(f"invalid stored load index {key!r}")
+                    key = parsed
+                non_negative("stored load index", key)
+                i = index(key)
+                if i in cases:
+                    raise ValueError(f"duplicate load index {i}")
+                cases[i] = row
+                walls = row.get("minimum_thickness") if isinstance(row, MutableMapping) else None
+                if not isinstance(walls, MutableMapping):
+                    raise ValueError("each stored case requires a minimum_thickness mapping")
+                if i != load_condition_index and custom_tag in walls:
+                    wall = non_negative("minimum_thickness", walls[custom_tag])
+                    maximum = max(maximum, (wall, i))
             update_deep_dictionary(cases, {load_condition_index: values})
-            if previous_max is None or (minimum_thickness, load_condition_index) >= previous_max:
-                governing[custom_tag] = load_condition_index
-            elif previous == load_condition_index:
-                # Only a decrease of the governing wall needs a scan.
-                _, governing[custom_tag] = max(
-                    (row["minimum_thickness"][custom_tag], i)
-                    for i, row in cases.items()
-                    if custom_tag in row["minimum_thickness"]
-                )
+            result["by_load_index"] = cases
+            result.setdefault("governing_load_index", {})[custom_tag] = maximum[1]
         update_deep_dictionary(result, values)
