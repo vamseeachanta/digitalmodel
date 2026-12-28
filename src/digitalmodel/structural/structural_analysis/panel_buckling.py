@@ -365,7 +365,11 @@ class StiffenedPanelBucklingAnalyzer:
         |tau| (the shear sign does not change buckling), and when sigma_x or
         sigma_y is tensile beta = 1.0, the Sec. 7.5.2 value and the minimum
         of (3C + 0.2) / (C + 0.2) over C >= 0, so fET is not raised above the
-        Eq. 7.35 value. ``beta_basis`` records which rule set beta.
+        Eq. 7.35 value. When the stiffener spacing exceeds the plate span
+        (s > l, outside the Eq. 7.35 restraint model, c <= 1) beta = 1.0 is
+        also used; that application is **assumed**, because the clause that
+        would establish it is not held. ``beta_basis`` records which rule set
+        beta.
 
         Accepted inputs: ``sigma_x``, ``sigma_y`` and ``tau`` real and
         finite; ``gamma_m``, and ``torsional_length`` and ``beta`` when
@@ -414,7 +418,13 @@ class StiffenedPanelBucklingAnalyzer:
         elif s > panel.plate_length:
             # Outside the plate restraint model (c can be zero or negative).
             beta = 1.0
-            beta_basis = "spacing exceeds span: Sec. 7.5.2 beta = 1.0"
+            # beta = 1.0 is the lowest value of (3C + 0.2)/(C + 0.2) over
+            # C >= 0, so fET is not raised. Applying it to s > l is assumed:
+            # the DNV-RP-C201 clause that covers this case is not held.
+            beta_basis = (
+                "spacing exceeds span: beta = 1.0 assumed (lower bound of Eq. 7.35; "
+                "DNV-RP-C201 clause for s > l not established)"
+            )
         elif sigma_j <= 0:
             beta = 1.0  # no in-plane stress -> no plate restraint reduction
             beta_basis = "no stress: beta = 1.0"

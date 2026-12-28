@@ -130,6 +130,19 @@ def test_saddle_scope():
     assert "crown" in saddle.__doc__ and "efthymiou_ty_axial" in saddle.__doc__
 
 
+def test_shared_ratio_check_scope():
+    # The shared T/Y ratio check resolves ``_v`` from scf_library's module
+    # globals, not from an import local to another validator.
+    import inspect
+
+    from digitalmodel.common import validate
+    from digitalmodel.fatigue import scf_library
+
+    assert scf_library._check_ty_ratios.__globals__["_v"] is validate
+    assert "import" not in inspect.getsource(scf_library._check_ty_ratios)
+    assert scf_library._check_ty_ratios(0.5, 20, 0.6, 12, 20) == (0.5, 20, 0.6, 12, 20)
+
+
 @pytest.mark.parametrize("angle", [10, -30, math.nan])
 def test_saddle_angle(angle):
     with pytest.raises(ValueError, match="theta"):
@@ -193,6 +206,7 @@ def test_zero_exponent_tripping():
     panel = StiffenedPanelGeometry(600, 12, StiffenerGeometry(200, 8, 100, 12, 1200))
     r = PANEL.torsional_buckling(panel, 80)
     assert r["beta"] == 1 and r["utilization"] == pytest.approx(80 * 1.15 / 355)
+    assert "assumed" in r["beta_basis"] and "Sec. 7.5.2" not in r["beta_basis"]
 
 
 def test_s420_source():
