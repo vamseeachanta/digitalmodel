@@ -14,6 +14,8 @@ Version: 3.0.0 (Phase 3.2)
 Status: Data extraction implementation
 """
 
+import math
+
 import numpy as np
 from typing import Dict, List, Tuple, Optional
 
@@ -25,9 +27,39 @@ from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_laz
 # The proxy resolves on first attribute access, so a host without the binding
 # imports this module and gets ModuleNotFoundError at the call site instead.
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import complex_phase_degrees
 
 OrcFxAPI = _orcfxapi_lazy_api()
+
+# Largest gap between a requested coordinate and a table coordinate (#9221).
+PERIOD_WINDOW_S = 0.001
+HEADING_WINDOW_DEG = 0.1
+
+
+def _nearest(coords, target, window, label):
+    """Return the table coordinate closest to ``target``, or None.
+
+    Only finite coordinates within ``window`` (a gap on the window edge
+    counts as inside) are candidates, so a requested 0.05 deg heading takes
+    the 0.05 deg row and not an earlier 0 deg row. Two distinct
+    coordinates equally close to ``target`` are refused as ambiguous.
+    """
+    gaps = {}
+    for c in coords:
+        if math.isfinite(c):
+            gap = abs(c - target)
+            if gap <= window or math.isclose(gap, window, rel_tol=1e-9):
+                gaps[c] = gap
+    if not gaps:
+        return None
+    best = min(gaps.values())
+    tied = sorted(c for c, g in gaps.items() if math.isclose(g, best, rel_tol=1e-9))
+    if len(tied) > 1:
+        raise ValueError(
+            f"{label} {target!r} is ambiguous: table coordinates {tied} are equally close"
+        )
+    return tied[0]
 
 
 class OrcaWaveDataExtractor:
@@ -115,12 +147,23 @@ class OrcaWaveDataExtractor:
 
         Args:
             dof: DOF name ('Surge', 'Sway', 'Heave', 'Roll', 'Pitch', 'Yaw')
-            frequencies: Array of frequencies
-            headings: Array of headings
+            frequencies: 1-D finite, positive frequencies (rad/s)
+            headings: 1-D finite headings (deg)
+
+        Each cell takes the closest table period within 0.001 s, then the
+        closest heading at that period within 0.1 deg; a gap equal to the
+        window counts as inside, and an equally close pair is refused.
+        Booleans, NaN, None, complex, masked, time and text values are refused.
 
         Returns:
             (magnitude, phase) arrays of shape (nfreq, nheading)
         """
+        frequencies = validate.finite_values("frequencies", frequencies)
+        headings = validate.finite_values("headings", headings)
+        if frequencies.ndim != 1 or headings.ndim != 1:
+            raise ValueError("frequencies and headings must be one-dimensional")
+        if (frequencies <= 0).any():
+            raise ValueError("frequencies must be positive (rad/s)")
         load_raos = self.vessel_type.LoadRAOs
 
         nfreq = len(frequencies)
@@ -140,34 +183,32 @@ class OrcaWaveDataExtractor:
             'Yaw': 'LoadRAOYaw'
         }
 
-        if dof not in dof_map:
-            raise ValueError(f"Invalid DOF: {dof}")
+        if not isinstance(dof, str) or dof not in dof_map:
+            raise ValueError(f"Invalid DOF: {dof!r}")
 
         orcaflex_var = dof_map[dof]
 
-        # Extract data for each frequency and heading
+        # Each cell takes the closest unique table period, then the closest
+        # unique heading at that period, never the first row in a window (#9221).
+        rows = {}
+        for k in range(load_raos.Size):
+            entry = load_raos[k]
+            key = (float(entry.Period), float(entry.Direction))
+            rows.setdefault(key, entry)
+        periods = {p for p, _ in rows}
+
         for i, freq in enumerate(frequencies):
-            period = 2.0 * np.pi / freq
-
+            period = _nearest(periods, 2.0 * np.pi / freq, PERIOD_WINDOW_S, "period (s)")
+            if period is None:
+                continue
+            row_headings = [h for p, h in rows if p == period]
             for j, heading in enumerate(headings):
-                # Find RAO entry for this period and heading
-                for k in range(load_raos.Size):
-                    entry = load_raos[k]
-
-                    # Match period and direction (with tolerance)
-                    if (abs(entry.Period - period) < 0.001 and
-                        abs(entry.Direction - heading) < 0.1):
-
-                        # Get RAO value (complex number)
-                        rao_value = getattr(entry, orcaflex_var)
-
-                        # Convert to magnitude and phase
-                        mag = abs(rao_value)
-                        ph = complex_phase_degrees(rao_value)
-
-                        magnitude[i, j] = mag
-                        phase[i, j] = ph
-                        break
+                direction = _nearest(row_headings, heading, HEADING_WINDOW_DEG, "heading (deg)")
+                if direction is None:
+                    continue
+                rao_value = getattr(rows[(period, direction)], orcaflex_var)
+                magnitude[i, j] = abs(rao_value)
+                phase[i, j] = complex_phase_degrees(rao_value)
 
         missing = np.argwhere(np.isnan(magnitude))
         if missing.size:
@@ -213,23 +254,34 @@ class OrcaWaveDataExtractor:
 
         return np.array(sorted(frequencies))
 
+    def _radiation_entry(self, frequency):
+        """Return (entry, period) for the closest unique table period (#9221)."""
+        frequency = validate.positive("frequency", frequency)
+        am_damp = self.vessel_type.AddedMassAndDamping
+        period = 2.0 * np.pi / frequency
+        entries = [am_damp[i] for i in range(am_damp.Size)]
+        match = _nearest(
+            [float(e.Period) for e in entries], period, PERIOD_WINDOW_S, "period (s)"
+        )
+        for entry in entries:
+            if match is not None and float(entry.Period) == match:
+                return entry, period
+        return None, period
+
     def extract_added_mass_at_frequency(self, frequency: float) -> np.ndarray:
         """
         Extract 6×6 added mass matrix at specific frequency
 
         Args:
-            frequency: Frequency in rad/s
+            frequency: Finite, positive frequency in rad/s (bool, NaN, None,
+                complex, time and text refused); the closest table period
+                within 0.001 s is used
 
         Returns:
             6×6 added mass matrix
         """
-        am_damp = self.vessel_type.AddedMassAndDamping
-        period = 2.0 * np.pi / frequency
-
-        # Find entry for this frequency
-        for i in range(am_damp.Size):
-            if abs(am_damp[i].Period - period) < 0.001:
-                entry = am_damp[i]
+        entry, period = self._radiation_entry(frequency)
+        if entry is not None:
 
                 # Extract 6×6 matrix
                 # OrcaFlex stores as 21 independent values (symmetric matrix)
@@ -277,18 +329,15 @@ class OrcaWaveDataExtractor:
         Extract 6×6 damping matrix at specific frequency
 
         Args:
-            frequency: Frequency in rad/s
+            frequency: Finite, positive frequency in rad/s (bool, NaN, None,
+                complex, time and text refused); the closest table period
+                within 0.001 s is used
 
         Returns:
             6×6 damping matrix
         """
-        am_damp = self.vessel_type.AddedMassAndDamping
-        period = 2.0 * np.pi / frequency
-
-        # Find entry for this frequency
-        for i in range(am_damp.Size):
-            if abs(am_damp[i].Period - period) < 0.001:
-                entry = am_damp[i]
+        entry, period = self._radiation_entry(frequency)
+        if entry is not None:
 
                 # Extract 6×6 damping matrix (same structure as added mass)
                 matrix = np.zeros((6, 6))

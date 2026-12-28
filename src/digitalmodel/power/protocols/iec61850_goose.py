@@ -282,10 +282,11 @@ def validate_binding(
     Returns
     -------
     dict
-        ``{"pass": bool, "issues": list[str]}``. Each of the three dataset
-        references must be non-blank text; a missing one (``""``, blank or
-        not a string, such as ``None``) is an issue and the references are
-        not compared.
+        ``{"pass": bool, "issues": list[str]}``. The app_id and dataset
+        reference must match the control block, and every subscriber input
+        must name an attribute of the publisher's dataset (each missing
+        name is listed once). All three dataset references must be non-blank
+        text. Missing references are reported and prevent comparison.
     """
     issues: list[str] = []
 
@@ -317,6 +318,14 @@ def validate_binding(
             f"subscriber='{subscriber.subscribed_dataset_ref}', "
             f"publisher='{publisher.control_block.dataset_ref}'"
         )
+
+    carried = {attr.name for attr in publisher.dataset.attributes}
+    for name in dict.fromkeys(subscriber.inputs):
+        if name not in carried:
+            issues.append(
+                f"input '{name}' is not an attribute of dataset "
+                f"'{publisher.dataset.dataset_ref}'"
+            )
 
     return {"pass": len(issues) == 0, "issues": issues}
 

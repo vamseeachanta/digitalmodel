@@ -12,6 +12,7 @@ Distributed Resource Island Systems with Electric Power Systems.
 from __future__ import annotations
 
 import math
+from numbers import Real
 
 from digitalmodel.power.microgrid.bess_controller import BESSController
 from digitalmodel.power.microgrid.island_detector import IslandDetector
@@ -24,6 +25,17 @@ from digitalmodel.power.microgrid.models import (
 
 BLACK_START_MIN_SOC: float = 0.30
 """Minimum BESS SOC required for black-start sequence."""
+
+
+def _load_kw(load_kw: object) -> float:
+    """Return the load as a float; refuse booleans, non-numbers, non-finite and negative values."""
+    if (isinstance(load_kw, bool) or type(load_kw).__name__ == "bool_"
+            or not isinstance(load_kw, Real)):
+        raise ValueError(f"load_kw must be a real number, got {load_kw!r}")
+    value = float(load_kw)
+    if not (math.isfinite(value) and value >= 0.0):
+        raise ValueError(f"load_kw must be finite and >= 0, got {load_kw!r}")
+    return value
 
 
 class MicrogridEMS:
@@ -71,7 +83,13 @@ class MicrogridEMS:
         -------
         dict[str, float]
             Mapping of asset_id → dispatched power [kW].
+
+        Raises
+        ------
+        ValueError
+            If ``load_kw`` is a boolean, not a real number, not finite or negative.
         """
+        load_kw = _load_kw(load_kw)
         sorted_assets = sorted(
             self.assets,
             key=lambda a: (a.dispatch_priority, a.marginal_cost),
@@ -122,6 +140,7 @@ class MicrogridEMS:
         MicrogridState
             Updated system state snapshot.
         """
+        load_kw = _load_kw(load_kw)
         # Islanding detection
         detection = self.island_detector.detect(
             timestamps, frequencies, voltage_angle_prev, voltage_angle_curr,
