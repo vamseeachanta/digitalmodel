@@ -437,3 +437,29 @@ def test_speeds_without_thrust_pass_the_farm_unchanged(iea):
     u = turbine_speeds(grid_layout(1, 3, 5 * 240.0, 0.0), iea, 270.0, speeds, "gaussian")
     assert (u[0] == 1.0).all() and (u[2] == 30.0).all()
     assert u[1, 0] == 10.0 and u[1, 2] < 10.0
+
+
+@pytest.mark.parametrize("k, scale", [(2, -8), (0, 8), (-1, 8), (2, 0), (np.inf, 8), (2, np.nan)])
+def test_weibull_domain(k, scale):
+    # NIST Engineering Statistics Handbook 1.3.6.6.8, two-parameter Weibull.
+    with pytest.raises(ValueError):
+        resource.Weibull(k, scale)
+
+
+@pytest.mark.parametrize("outside", [1, 18])
+def test_joint_frequency_requires_covered_speeds(outside):
+    # Four equally weighted observations, final edge included.
+    edges = [2, 5, 10, 15]
+    table = resource.joint_frequency([2, 5, 15, 7], [0, 90, 90, 180], edges, 4)
+    assert table[1].tolist() == [0, 0.25, 0.25]
+    with pytest.raises(ValueError, match="speed"):
+        resource.joint_frequency([3, 7, outside, 7], [0, 90, 90, 180], edges, 4)
+
+
+def test_weibull_energy_with_singular_density_at_zero():
+    # Integrate the report's four linear power segments against the NIST
+    # Weibull density (k=0.8, A=8 m/s). Independent quadrature gives 577.664126 kW.
+    curve = PowerCurve([3, 5, 10, 15, 25], [0, 200, 1500, 2000, 2000], [0.8] * 5, 80, 80)
+    with np.errstate(divide="raise", invalid="raise"):
+        energy = curve.aep_mwh_from_weibull(resource.Weibull(0.8, 8))
+    assert energy == pytest.approx(577.664126 * 8.76, rel=1e-5)
