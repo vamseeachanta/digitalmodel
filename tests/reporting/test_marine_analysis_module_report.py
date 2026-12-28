@@ -47,8 +47,8 @@ def assert_hand_values(data):
     assert data["force_arc_length_m"] == pytest.approx(LENGTH, **EXACT)
     assert data["force_weight_suspended_N"] == pytest.approx(W * LENGTH, **EXACT)
     assert data["force_shape_parameter_per_m"] == pytest.approx(0.01, **EXACT)
-    # F1 (open): a missing key escapes as KeyError.
-    assert data["f1_missing_w"] == "KeyError: 'w'"
+    # F1 (closed, revision C): a missing key is refused with ValueError.
+    assert data["f1_missing_w"] == "ValueError: 'w' is required for this calculation"
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -98,15 +98,13 @@ def test_rendered_hand_steps_match_independent_values():
 
 
 def test_f1_text_matches_what_the_docstrings_document():
-    # F1 says what each function documents; the claim must follow its docstring.
+    # F1 (closed, revision C): both wrappers document the missing-key refusal
+    # and the page says so.
     from digitalmodel.marine_ops.marine_analysis.catenary import simplified
 
-    forces_doc = " ".join(simplified.calculate_forces_dict.__doc__.split())
-    assert "raises ValueError" in forces_doc
+    for function in (simplified.solve_catenary_dict, simplified.calculate_forces_dict):
+        doc = " ".join(function.__doc__.split())
+        assert "missing" in doc and "ValueError" in doc, function.__name__
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    finding = page.split("<p>F1 (open).", 1)[1].split("</p>", 1)[0]
-    assert "states no error" not in finding
-    assert (
-        "<code>calculate_forces_dict</code> documents ValueError only for a "
-        "geometry record that matches neither datum"
-    ) in finding
+    finding = page.split("<p>F1 (closed in revision C).", 1)[1].split("</p>", 1)[0]
+    assert "refuse a missing w, d, q, S or weightPerUnitLength with ValueError" in finding

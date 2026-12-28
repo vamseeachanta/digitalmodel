@@ -341,6 +341,13 @@ class SimplifiedCatenarySolver:
         return (Fv, F, Fh)
 
 
+def _required(data: dict, key: str):
+    """Return data[key]; refuse a missing key with ValueError (#7846 F1)."""
+    if key not in data:
+        raise ValueError(f"'{key}' is required for this calculation")
+    return data[key]
+
+
 def solve_catenary_dict(data: dict) -> dict:
     """Dictionary wrapper that accepts and returns catenary data.
 
@@ -360,8 +367,9 @@ def solve_catenary_dict(data: dict) -> dict:
 
     Raises:
         NotImplementedError: If X-based calculation requested
-        ValueError: If inputs are invalid, or a 'q' or 'X' given with 'F'
-            conflicts with the force route
+        ValueError: If inputs are invalid, a needed 'w' or 'd' is missing
+            (#7846 F1), or a 'q' or 'X' given with 'F' conflicts with the
+            force route
 
     Example:
         >>> data = {'F': 10000.0, 'w': 50.0, 'd': 100.0, 'q': None, 'X': None}
@@ -386,8 +394,8 @@ def solve_catenary_dict(data: dict) -> dict:
         # Force-based method
         result = solver.solve_from_force(
             force=data["F"],
-            weight_per_length=data["w"],
-            vertical_distance=data["d"]
+            weight_per_length=_required(data, "w"),
+            vertical_distance=_required(data, "d")
         )
         _check_force_route_extras(solver, data, result, angle_from_vertical_deg)
         data.update({
@@ -407,7 +415,7 @@ def solve_catenary_dict(data: dict) -> dict:
         # Angle-based method
         result = solver.solve_from_angle(
             angle_deg=angle_from_vertical_deg,
-            vertical_distance=data["d"]
+            vertical_distance=_required(data, "d")
         )
         data.update({
             "S": result.arc_length,
@@ -475,7 +483,7 @@ def _legacy_geometry_angle_from_vertical(solver, data):
                 and math.isclose(geometry.arc_length, data["S"],
                                  rel_tol=1e-9, abs_tol=_LEGACY_GEOMETRY_ABS_TOL_M))
 
-    q = data["q"]
+    q = _required(data, "q")
     if fits(q):
         return q
     if fits(90.0 - q):
@@ -507,6 +515,10 @@ def calculate_forces_dict(data: dict) -> dict:
     Returns:
         Updated dictionary with Fv, F, Fh added
 
+    Raises:
+        ValueError: If 'weightPerUnitLength', 'S' or the needed 'q' is
+            missing (#7846 F1), or an input is invalid
+
     Example:
         >>> data = {'weightPerUnitLength': 50.0, 'S': 100.0, 'q': 30.0}
         >>> result = calculate_forces_dict(data)
@@ -519,7 +531,7 @@ def calculate_forces_dict(data: dict) -> dict:
     axis = data.get("q_reference_axis")
     if angle_from_vertical_deg is None and axis is not None:
         if axis == "vertical":
-            angle_from_vertical_deg = data["q"]
+            angle_from_vertical_deg = _required(data, "q")
         elif axis != "horizontal":
             raise ValueError(
                 f"q_reference_axis must be 'vertical' or 'horizontal', got {axis!r}"
@@ -531,11 +543,11 @@ def calculate_forces_dict(data: dict) -> dict:
     if angle_from_vertical_deg is not None:
         angle_from_horizontal_deg = 90.0 - angle_from_vertical_deg
     else:
-        angle_from_horizontal_deg = data["q"]
+        angle_from_horizontal_deg = _required(data, "q")
 
     Fv, F, Fh = solver.calculate_forces(
-        weight_per_length=data["weightPerUnitLength"],
-        arc_length=data["S"],
+        weight_per_length=_required(data, "weightPerUnitLength"),
+        arc_length=_required(data, "S"),
         angle_deg=angle_from_horizontal_deg
     )
 

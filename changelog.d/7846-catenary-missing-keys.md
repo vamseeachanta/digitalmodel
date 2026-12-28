@@ -1,0 +1,1 @@
+- Refuse a missing `w`, `d`, `q`, `S` or `weightPerUnitLength` in the simplified catenary dictionary wrappers with ValueError naming the key, as documented, instead of KeyError (#7846, F1).

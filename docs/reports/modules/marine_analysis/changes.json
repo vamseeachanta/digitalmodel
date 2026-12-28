@@ -8,5 +8,10 @@
     "change": "F2 closed for #7846: solve_catenary_dict refuses a q or X given with F that the force route does not reproduce within 0.0005 m, and keeps one that does, so a solved record can be solved again. The hand values H1 to H3 are unchanged.",
     "date": "2026-12-27",
     "revision": "B"
+  },
+  {
+    "change": "F1 closed for #7846: solve_catenary_dict and calculate_forces_dict refuse a missing w, d, q, S or weightPerUnitLength with ValueError naming the key, as documented, instead of KeyError. The mooring screening (R16), passing-ship and riser-regression records that bind the source are refreshed. The hand values H1 to H3 are unchanged.",
+    "date": "2026-12-28",
+    "revision": "C"
   }
 ]

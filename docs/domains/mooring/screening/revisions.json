@@ -74,6 +74,11 @@
       "change": "The source pin of the simplified catenary module is refreshed for #7846 (finding F2): solve_catenary_dict now refuses a q or X given with F that the force route does not reproduce within 0.0005 m. This record calls the force-based solver directly with no q or X; the five static line solutions and acceptance criteria are unchanged. Python 3.12.3 replaces 3.12.16 as run metadata only.",
       "date": "2026-12-27",
       "revision": "R15"
+    },
+    {
+      "change": "The source pin of the simplified catenary module is refreshed for #7846 (finding F1): solve_catenary_dict and calculate_forces_dict now refuse a missing required key with ValueError instead of KeyError. This record calls the force-based solver directly with every input given; the five static line solutions and acceptance criteria are unchanged.",
+      "date": "2026-12-28",
+      "revision": "R16"
     }
   ]
 }

@@ -49,7 +49,7 @@ def force_route(fairlead_force_N, weight_per_length_N_per_m, vertical_distance_m
 def missing_weight(fairlead_force_N, vertical_distance_m):
     try:
         solve_catenary_dict({"F": fairlead_force_N, "d": vertical_distance_m})
-    except (KeyError, ValueError) as exc:
+    except ValueError as exc:
         return {"f1_missing_w": f"{type(exc).__name__}: {exc}"}
     raise ValueError("Expected refusal of missing weight")
 
