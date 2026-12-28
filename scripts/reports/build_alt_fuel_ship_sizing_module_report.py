@@ -58,6 +58,23 @@ CHANGES = [{
         "and undefined saving fractions. F12 prevents excess probability from "
         "giving a saving above shaft demand."
     ),
+}, {
+    "revision": "E", "date": "2026-12-28",
+    "change": (
+        "Fixes F4 in the shared tonnage equations: gross_tonnage and tonnage took a bool "
+        "volume or dimension (True as 1 m3 or 1 m) and returned inf or NaN for inputs "
+        "whose products overflow (1e308 m3; a draught and depth whose 4d and 3D "
+        "overflow). Both now raise ValueError, as the naval_architecture facade does. "
+        "The worked tonnage cases are unchanged."
+    ),
+}, {
+    "revision": "F", "date": "2026-12-28",
+    "change": (
+        "Fixes F3 in the shared tonnage equations: tonnage accepted a moulded draught "
+        "above the moulded depth and capped (4d/3D)^2 at 1, where the naval_architecture "
+        "facade refuses it. tonnage now raises ValueError for d > D; d = D and the Reg 4 "
+        "unity cap for 0.75 D < d <= D are unchanged. The worked tonnage cases are unchanged."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "tonnage.py", "sail_forces.py", "wind_assist.py", "lh2_fuel_chain.py",
@@ -71,6 +88,8 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/naval_architecture/test_alt_fuel_wind_assist_review_7115.py",
     "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
     "tests/naval_architecture/test_tonnage.py",
+    "tests/naval_architecture/test_alt_fuel_tonnage_inputs_7115.py",
+    "tests/naval_architecture/test_alt_fuel_tonnage_draught_7115.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -349,7 +368,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s1">1. Summary</h2>
 <p><b>Wind assist at 12 kn.</b> Retain the full 500 kW calm-water demand for sizing. The assumed wind rose reduces mean shaft demand by {wind['expected_power_saving_kw']:.3f} kW ({100 * wind['saving_fraction']:.3f} %) to {wind['effective_shaft_power_kw']:.3f} kW [H, S]. Calm conditions and stowed operation still need the full power. Actual route savings are not established because measured winds and a validated device matrix are missing.</p>
 <p>A synthetic ship with 50 000 m<sup>3</sup> of enclosed volume and 30 000 m<sup>3</sup> of cargo space, 10 m draught and 15 m depth, has GT {c['gross_tonnage']:.2f} and NT {c['net_tonnage']:.2f} by ITC 1969 Annex I Regs 3 and 4; with 100 cabin and 200 other passengers NT is {p['net_tonnage']:.2f}; with 5 000 m<sup>3</sup> of cargo space and 4 m draught both Reg 4 floors govern and NT is 0.30 GT = {f['net_tonnage']:.2f} [H, S]. A synthetic 1 000 m<sup>2</sup> rig on a ship at 6 m/s in a 10 m/s beam true wind sees {aw['aws_mps']:.4f} m/s at {aw['awa_deg']:.4f} deg and gives {sf['thrust_n'] / 1e3:.3f} kN of thrust and {sf['side_force_n'] / 1e3:.3f} kN of side force [H, S]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-9 [T]. A synthetic LH2 fuel-cell ship with 950 kW shaft power and 100 kW hotel load burns {fc['fuel_mass_flow_kg_per_h']:.4f} kg/h at sea; over 200 nm at 10 kn, 24 h in port and 100 nm at 10 kn it needs {fco['required_fuel_mass_kg']:.3f} kg of LH2 and a {fco['gross_tank_volume_m3']:.3f} m<sup>3</sup> gross tank when sea BOG feeds the fuel cell (port BOG of {fco['bog_lost_kg']:.3f} kg is carried), and {fcl['required_fuel_mass_kg']:.3f} kg in {fcl['gross_tank_volume_m3']:.3f} m<sup>3</sup> when all BOG is vented [H, S]. The converged tank satisfies its own fixed point to 1e-9 [T]. These are concept estimates, not an admeasurement, a performance prediction or a tank design.</p>
-<p>The code review found two defects, now fixed: <code>tonnage</code> took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN, infinity gave NT infinity), and <code>apparent_wind</code> and <code>sail_forces_apparent</code> returned NaN or infinite forces for non-finite speeds, angles and heights. Revision B adds two more fixed defects in the fuel chain (F6, F7). Revision C adds <code>trade_study</code>: 950 kW at 10 kn scales by the cube law to {ts['cube_law_kw'][3]:.3f} kW at 12 kn, and a curve through (8 kn, 500 kW) and (12 kn, 1600 kW) gives {ts['curve_kw']:.3f} kW at 10 kn [H, S]. It fixes three more defects (F8 to F10); the one that misled was a 0 % fuel saving reported for a wind-assist case that had no no-wind case to compare with. Three findings stay open, F3 to F5 (section 8). Revision D adds the wind calculation and addresses F11 and F12.</p>
+<p>The code review found two defects, now fixed: <code>tonnage</code> took NaN, infinite, fractional and bool passenger counts (NaN gave NT NaN, infinity gave NT infinity), and <code>apparent_wind</code> and <code>sail_forces_apparent</code> returned NaN or infinite forces for non-finite speeds, angles and heights. Revision B adds two more fixed defects in the fuel chain (F6, F7). Revision C adds <code>trade_study</code>: 950 kW at 10 kn scales by the cube law to {ts['cube_law_kw'][3]:.3f} kW at 12 kn, and a curve through (8 kn, 500 kW) and (12 kn, 1600 kW) gives {ts['curve_kw']:.3f} kW at 10 kn [H, S]. It fixes three more defects (F8 to F10); the one that misled was a 0 % fuel saving reported for a wind-assist case that had no no-wind case to compare with. Three findings stayed open, F3 to F5 (section 8). Revision D adds the wind calculation and addresses F11 and F12. Revision E fixes F4 and revision F fixes F3; F5 stays open.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -395,7 +414,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s6">6. Checks</h2>
 <p>The published grid example [G] uses 2x³ + 3y² − z. Interpolation in z is exact, so each fixed-z slice provides a bilinear check. At (2.1, 6.2, 8.3) and (3.3, 5.2, 7.1) the test compares the lookup with 125.80469388 and 146.30069388 respectively, within 5 × 10<sup>−9</sup> [T]. These values have no ship units.</p>
 <p><code>test_alt_fuel_wind_assist_review_7115.py</code> checks F11 and F12 and the conversion at 1 kn against 0.5144444 m/s [N] within rounding (0.00000005 m/s). The report test checks signed thrust, credit, saving and residual demand to 1e-9 relative or absolute [T].</p>
-<p><code>tests/reporting/test_alt_fuel_ship_sizing_module_report.py</code> repeats the section 5 arithmetic on the committed <a href="results.json">results.json</a> and on an API replay, rebuilds the report byte for byte and checks the manifest digests. <code>tests/naval_architecture/test_alt_fuel_review_7115.py</code> pins F1 and F2, and <code>test_alt_fuel_fuel_chain_review_7115.py</code> pins F6 and F7, and <code>test_alt_fuel_trade_study_review_7115.py</code> pins F8 to F10 and the 12 kn cube-law value; <code>tests/naval_architecture/test_tonnage.py</code> and <code>test_alt_fuel_ship_sizing_sail_forces.py</code> hold the earlier hand checks [T]. The comparator class is hand arithmetic on the regulation formulae and the velocity triangle; no admeasured ship, wind-tunnel polar or sea-trial thrust is compared.</p>
+<p><code>tests/reporting/test_alt_fuel_ship_sizing_module_report.py</code> repeats the section 5 arithmetic on the committed <a href="results.json">results.json</a> and on an API replay, rebuilds the report byte for byte and checks the manifest digests. <code>tests/naval_architecture/test_alt_fuel_review_7115.py</code> pins F1 and F2, and <code>test_alt_fuel_fuel_chain_review_7115.py</code> pins F6 and F7, and <code>test_alt_fuel_trade_study_review_7115.py</code> pins F8 to F10 and the 12 kn cube-law value; <code>test_alt_fuel_tonnage_inputs_7115.py</code> pins F4 and <code>test_alt_fuel_tonnage_draught_7115.py</code> pins F3; <code>tests/naval_architecture/test_tonnage.py</code> and <code>test_alt_fuel_ship_sizing_sail_forces.py</code> hold the earlier hand checks [T]. The comparator class is hand arithmetic on the regulation formulae and the velocity triangle; no admeasured ship, wind-tunnel polar or sea-trial thrust is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>TWA [deg]</th><th>AWS [m/s]</th><th>AWA [deg]</th><th>C<sub>L</sub></th><th>C<sub>D</sub></th><th>Thrust [kN]</th><th>Side force [kN]</th><th>Heeling moment [kN m]</th></tr></thead><tbody>{sweep}</tbody></table>
 <p class="caption">Table 6. Sail forces of the synthetic rig against true wind angle, ship 6 m/s, true wind 10 m/s. A negative thrust is drag added by the rig.</p>
@@ -409,8 +428,8 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li><b>F1, fixed.</b> <code>tonnage(50000, 30000, 10, 15, 0, nan)</code> returned NT NaN and <code>inf</code> returned NT infinity; fractional and bool counts were accepted. Counts must now be nonnegative integers, as in the <code>naval_architecture.tonnage</code> facade [S, T].</li>
 <li><b>F2, fixed.</b> <code>apparent_wind</code> and <code>sail_forces_apparent</code> passed NaN or infinite speeds, angles and centre-of-effort heights through to NaN or infinite forces; they now raise ValueError [S, T].</li>
-<li><b>F3, open.</b> <code>alt_fuel_ship_sizing.tonnage</code> accepts a draught above the moulded depth (the factor is then capped at 1), which the facade refuses as outside concept screening [S].</li>
-<li><b>F4, open.</b> The volume and dimension inputs of <code>alt_fuel_ship_sizing.tonnage</code> accept bools (True as 1 m<sup>3</sup>) and very large values that the facade refuses as unrepresentable [S].</li>
+<li><b>F3, fixed (revision F).</b> <code>alt_fuel_ship_sizing.tonnage</code> accepted a draught above the moulded depth (the factor was then capped at 1), which the facade refuses as outside concept screening. The shared equations now raise ValueError for d &gt; D; the Reg 4 unity cap still applies for 0.75 D &lt; d &le; D (d = D = 12 m gives factor 1) [S, T].</li>
+<li><b>F4, fixed (revision E).</b> The volume and dimension inputs of <code>alt_fuel_ship_sizing.tonnage</code> accepted bools (True as 1 m<sup>3</sup>), and very large values returned inf or NaN where the facade refuses them as unrepresentable. The shared equations now raise ValueError for both [S, T].</li>
 <li><b>F5, open.</b> <code>SailCoefficients</code> allows a negative lift coefficient. Angles are folded to [0, 180] deg and the side force is reported as a magnitude, so the sign of the lift is not visible in the result [S].</li>
 <li><b>F6, fixed.</b> <code>cylindrical_tank_geometry</code> checked only for values at or below zero: a NaN volume or L/D gave a NaN tank, an infinite volume an infinite tank, and an infinite L/D a 0 m diameter with a NaN surface. Both inputs must now be finite and positive [S, T].</li>
 <li><b>F7, fixed.</b> <code>size_fuel_chain_voyage</code> and <code>size_fuel_chain</code> checked only for a negative fuel margin: a NaN or infinite margin ran the tank iteration to "did not converge" (RuntimeError) instead of naming the input. It now raises ValueError [S, T].</li>
@@ -424,7 +443,7 @@ nav a {{ margin-right: 1em; }}
 <li>NOT_EVALUATED: certified admeasurement of V and Vc, exempted spaces, wind gradient and twist over the rig height, rig interaction, hull windage, leeway and the induced resistance of the side force.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F4 should move the facade's input checks into the shared tonnage equations so both entry points refuse the same inputs. The remaining review covers the sign convention in F5, the engine route in <code>workflow</code> and the sources of <code>constants</code>.</p>
+<p>Revision F moved the facade's draught-above-depth check into the shared tonnage equations, so both entry points refuse the same inputs. The remaining review covers the sign convention in F5, the engine route in <code>workflow</code> and the sources of <code>constants</code>.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -447,7 +466,7 @@ The [module report](index.html) reviews the `tonnage`, `sail_forces`
 and `lh2_fuel_chain` modules of `{PACKAGE}`, works ITC 1969 gross and net
 tonnage (with passengers and with the Reg 4 floors), the sail forces of a
 synthetic rig and a three-leg LH2 voyage with port dwell by hand, and sweeps the
-true wind angle. Findings F3 to F5 remain open.
+true wind angle. Finding F5 remains open; revision E fixes F4 and revision F fixes F3.
 Revision C adds the shaft power at speed of `trade_study`, worked by hand,
 and three more fixed defects (F8 to F10). Revision D adds `wind_assist`, a hand check
 of interpolation and wind-rose savings, and fixes F11 and F12. The full

@@ -44,3 +44,11 @@ def test_scatter_multiplies_float32_inputs_at_single_screen_precision():
     assert not seastate_operability(2.352, limit, alpha).operable
     assert (result.n_operable, result.operability_pct) == (0, 0.0)
     assert result.hs_oplim == float(limit) * float(alpha)
+
+
+def test_scatter_float32_height_above_tolerance():
+    # float32(1.6) is 1.600000023841858 m, more than 1.6e-9 m above the limit.
+    hs = np.float32(1.6)
+    assert not seastate_operability(hs, 1.6).operable
+    result = scatter_operability([{"hs": hs, "probability": 1}], 1.6)
+    assert (result.n_operable, result.operability_pct) == (0, 0.0)
