@@ -10,6 +10,7 @@ import copy
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -28,6 +29,7 @@ from digitalmodel.naval_architecture.weight_control import register_from_rows
 from digitalmodel.naval_architecture.workflow_calculations import (
     run_hull_resistance,
     run_hull_seakeeping,
+    run_platform_stability,
 )
 
 REPO = Path(__file__).resolve().parents[2]
@@ -259,3 +261,125 @@ def test_nb14_hull_seakeeping_does_not_publish_zero_for_empty_spectrum():
     case["wave"]["spectrum_values"] = []
     with pytest.raises(ValueError):
         run_hull_seakeeping(case)
+
+
+def _barge_case():
+    return dict(
+        platform_type="barge",
+        vessel=dict(displacement_t=10250, kg_m=7, kb_m=3, waterplane_area_m2=1800,
+                    waterplane_inertia_m4=50000),
+        gz_curve=dict(heel_angles_deg=[0, 10, 20, 30, 40]),
+        wind=dict(wind_pressure_kpa=1, projected_area_m2=2000, heeling_arm_m=10),
+    )
+
+
+def test_workflow_cross_curves():
+    from digitalmodel.naval_architecture.workflow_calculations import run_platform_stability
+
+    case = _barge_case()
+    case["gz_curve"].update(kn_angles_deg=[0, 10, 20, 30, 40],
+                            kn_values=[0, 1.39, 2.59, 3.64, 4.54])
+    result = run_platform_stability(case)
+    assert result["gz_at_30deg"] == pytest.approx(3.64 - 7 * 0.5)
+    assert not result["intact"]
+
+
+def test_workflow_flooding_area():
+    from digitalmodel.naval_architecture.workflow_calculations import run_platform_stability
+
+    # MSC.267(85), Part A 2.2, trapezoid truncated at flooding.
+    result = run_platform_stability(dict(_barge_case(), flooding_angle_deg=32))
+    assert result["area_30_to_40"] == pytest.approx(0.017952, abs=1e-6)
+    assert not result["intact"]
+
+
+def test_workflow_deck_edge():
+    from digitalmodel.naval_architecture.workflow_calculations import run_platform_stability
+
+    case = _barge_case()
+    case["wind"]["deck_edge_immersion_deg"] = 10
+    result = run_platform_stability(case)
+    assert result["wind_heel_angle_deg"] > 0.8 * 10  # MSC.267(85), Part A 2.3.1.2
+    assert not result["wind_criterion_ok"] and not result["intact"]
+
+
+def test_workflow_encounter_resonance():
+    raw = yaml.safe_load((REPO / "examples/workflows/hull-seakeeping/input.yml").read_text())
+    case = raw["naval_arch"]["hull_seakeeping"]
+    case["vessel"].update(displacement_tonnes=10055.25, waterplane_area_m2=1000, speed_ms=3.065625)
+    result = run_hull_seakeeping(case)
+    assert result["encounter_frequency_rad_s"] == pytest.approx(1)
+    assert result["simple_heave_rao"] == pytest.approx(1 / (2 * 0.05))
+
+
+@pytest.mark.parametrize("field", ["outputs", "naval_arch"])
+def test_invalid_workflow_keeps_summary(tmp_path, field):
+    from digitalmodel.naval_architecture.workflow import NavalArchitectureWorkflow
+
+    case = _barge_case()
+    case["outputs"] = {"directory": str(tmp_path)}
+    cfg = dict(naval_arch=dict(calculation="platform_stability", platform_stability=case))
+    cfg[field] = None
+    summary = tmp_path / "platform_stability_summary.json"
+    summary.write_text("previous")
+    with pytest.raises(ValueError):
+        NavalArchitectureWorkflow().router(cfg)
+    assert summary.read_text() == "previous"
+
+
+def test_kn_wind_equilibrium_uses_first_rising_intersection():
+    # MSC.267(85), Part A 2.3.1, figure 2.3.1. GZ is linear between stations.
+    case = _barge_case()
+    case["wind"]["deck_edge_immersion_deg"] = np.int32(15)
+    case["gz_curve"].update(kn_angles_deg=[0, 10, 20, 30, 40],
+                            kn_values=[0, 1.37, 2.64, 3.78, 4.79])
+    lever = 2000 * 10 / (10250 * 9.81)
+    gz10 = 1.37 - 7 * math.sin(math.radians(10))
+    gz20 = 2.64 - 7 * math.sin(math.radians(20))
+    heel = 10 + 10 * (lever - gz10) / (gz20 - gz10)
+    result = run_platform_stability(case)
+    assert result["wind_heel_angle_deg"] == pytest.approx(heel)
+    assert heel > 0.8 * 15
+    assert not result["wind_criterion_ok"] and not result["intact"]
+
+    # Outside the available righting curve the GM estimate cannot establish a pass.
+    case["gz_curve"]["kn_values"] = [0, 1.39, 2.59, 3.64, 4.54]
+    assert not run_platform_stability(case)["wind_criterion_ok"]
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_kn_stations_survive_coarse_heel_grid(explicit):
+    case = _barge_case()
+    curve = case["gz_curve"]
+    curve.update(heel_angles_deg=[0, 15, 30, 45],
+                 kn_values=[0, .697, 1.39, 2.06, 2.70, 3.25, 3.78, 4.25, 4.70, 5.08])
+    if explicit:
+        curve["kn_angles_deg"] = np.arange(0, 46, 5, dtype=np.int32)
+    result = run_platform_stability(case)
+    assert result["max_gz_m"] == pytest.approx(2.70 - 7 * math.sin(math.radians(20)))
+    assert result["heel_at_max_gz"] == 20  # Below 25 deg, MSC.267(85) Part A 2.2.3
+    assert not result["intact"]
+    assert [p["heel_deg"] for p in result["gz_curve"]] == list(range(0, 46, 5))
+
+
+def test_kn_rejects_hidden_values_and_disordered_angles():
+    case = _barge_case()
+    curve = case["gz_curve"]
+    curve.update(kn_angles_deg=[0, 10, 20, 30, 40], kn_values=[0, 1.37, 2.64, 3.78, 4.79])
+    for bad in (True, np.bool_(True), np.ma.masked, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), None, math.nan, 1j, "1"):
+        for mapping, key in ((case["wind"], "wind_pressure_kpa"), (case["vessel"], "kg_m"),
+                             (case, "flooding_angle_deg"), (curve, "kn_values")):
+            original = mapping.get(key)
+            mapping[key] = [0, bad, 2.64, 3.78, 4.79] if key == "kn_values" else bad
+            with pytest.raises((TypeError, ValueError)):
+                run_platform_stability(case)
+            if original is None:
+                mapping.pop(key)
+            else:
+                mapping[key] = original
+    for key in ("kn_angles_deg", "heel_angles_deg"):
+        curve[key] = [0, 20, 10, 30, 40]
+        with pytest.raises(ValueError):
+            run_platform_stability(case)
+        curve[key] = [0, 10, 20, 30, 40]
