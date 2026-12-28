@@ -57,16 +57,25 @@ OrcaFlexLoader.add_constructor('tag:yaml.org,2002:null', _construct_native_null)
 
 
 class _ConversionLoader(OrcaFlexLoader):
-    """Load only native mappings with unique, nonblank text keys."""
+    """Load unique, nonblank text keys and finite numeric object names."""
 
     def flatten_mapping(self, node: yaml.MappingNode) -> None:
-        """Check the expanded YAML mapping before dict construction loses order."""
+        """Check expanded mapping keys by spelling before building the dict."""
         super().flatten_mapping(node)
         seen = set()
-        for key_node, _ in node.value:
-            key = self.construct_object(key_node)
-            if not isinstance(key, str) or not key.strip():
-                raise ValueError("OrcaFlex mapping keys must be nonblank text")
+        for index, (key_node, value_node) in enumerate(node.value):
+            if not isinstance(key_node, yaml.ScalarNode) or not key_node.value.strip():
+                raise ValueError("OrcaFlex mapping keys must be nonblank scalars")
+            key = key_node.value
+            if key_node.tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float"):
+                # YAML 1.1 also resolves times such as 12:30 as numbers.
+                if ":" in key:
+                    raise ValueError("Time values cannot be OrcaFlex mapping keys")
+                validate.finite("OrcaFlex mapping key", self.construct_object(key_node))
+                # Replace only this key. An alias may use the same node as a value.
+                node.value[index] = yaml.ScalarNode("tag:yaml.org,2002:str", key), value_node
+            elif key_node.tag != "tag:yaml.org,2002:str":
+                raise ValueError("OrcaFlex mapping keys must be text or finite numbers")
             if key == "includefile":
                 key = "IncludeFile"
             if key in seen:

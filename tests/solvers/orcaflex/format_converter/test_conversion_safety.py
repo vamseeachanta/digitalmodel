@@ -6,8 +6,11 @@ import yaml
 from digitalmodel.solvers.orcaflex.format_converter.cli import main
 from digitalmodel.solvers.orcaflex.format_converter.modular_to_single import ModularToSingleConverter
 from digitalmodel.solvers.orcaflex.format_converter.modular_to_spec import ModularToSpecConverter
+from digitalmodel.solvers.orcaflex.format_converter.single_to_modular import SingleToModularConverter
 from digitalmodel.solvers.orcaflex.format_converter.spec_to_modular import SpecToModularConverter
 from digitalmodel.solvers.orcaflex.format_converter.spec_to_single import SpecToSingleConverter
+from digitalmodel.solvers.orcaflex.yaml_utils import orcaflex_load
+from tests.solvers.orcaflex.format_converter.conftest import ORCAFLEX_DOCS_DIR
 
 
 @pytest.fixture
@@ -16,6 +19,65 @@ def paths(tmp_path):
     master.write_text("Environment: {WaterDepth: 100}")
     output.write_text("Environment: {WaterDepth: 250}")
     return master, output
+
+
+@pytest.mark.parametrize("model", [
+    "installation/manifold/region_a/monolithic/__03b_add_sz_10k_production_mudmat.yml",
+    "installation/manifold/region_a/monolithic/__03d_struc_el_-10m.yml",
+    "installation/manifold/region_a/monolithic/__03f_add_shielding.yml",
+    "installation/manifold/region_a/monolithic/sz_with_shielding.yml",
+    "installation/manifold/region_a/monolithic/sz_without_shielding.yml",
+    "installation/mudmat/monolithic/__mudmat_splash_zone.yml",
+    "installation/mudmat/monolithic/_mudmat_splash_zone.yml",
+    "installation/mudmat/monolithic/mudmat_splash_zone.yml",
+    "jumper/sut_mm/monolithic/SZ.yml",
+    "jumper/sut_mm/monolithic/SZ_QA.yml",
+    "jumper/sut_mm/monolithic/SZ_VA.yml",
+    "structures/mudmat/SUT_MM_SZ.yml",
+])
+def test_numeric_object_names_in_library(model):
+    data, _ = orcaflex_load(ORCAFLEX_DOCS_DIR / model)
+    assert "1" in data.get("Groups", {}).get("Structure", {}) or "1" in data["6DBuoys"]
+
+
+def test_numeric_key_spelling_survives_conversion(tmp_path):
+    source = tmp_path / "model.yml"
+    source.write_text("6DBuoys: {1: {Mass: 1}, 01: {Mass: 2}, 1.0: {Mass: 3}, 0.5: {Mass: 4}}")
+    output = tmp_path / "modular"
+    assert main(["auto", str(source), "--to", "modular", "-o", str(output)]) == 0
+    model = ModularToSingleConverter().merge_to_dict(output / "master.yml")
+    assert model["6DBuoys"] == {
+        "1": {"Mass": 1}, "01": {"Mass": 2}, "1.0": {"Mass": 3}, "0.5": {"Mass": 4},
+    }
+
+
+@pytest.mark.parametrize("key", [
+    "~", "''", "'  '", "true", ".nan", ".inf", "2026-01-01", "12:30", "[1]", "{name: A}",
+])
+def test_invalid_object_key_returns_failed_report(tmp_path, key):
+    source = tmp_path / "model.yml"
+    source.write_text(f"6DBuoys:\n  {key}: {{Mass: 1}}")
+    output = tmp_path / "modular"
+    report = SingleToModularConverter(source, output).convert()
+    assert not report.success and "key" in str(report.warnings)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("target", ["modular", "spec"])
+@pytest.mark.parametrize("text,duplicate", [
+    ("6DBuoys: {1: {}, '1': {}}", "1"),
+    ("Vessels: {Ship: {InitialX: 1}}\nVessels: {Ship: {InitialX: 2}}", "Vessels"),
+])
+def test_duplicate_single_keys_preserve_output(tmp_path, capsys, target, text, duplicate):
+    source = tmp_path / "model.yml"
+    source.write_text(text)
+    output = tmp_path / target
+    previous = output / "master.yml" if target == "modular" else output
+    previous.parent.mkdir(exist_ok=True)
+    previous.write_bytes(b"previous model")
+    assert main(["auto", str(source), "--to", target, "-o", str(output)]) == 1
+    assert f"Repeated {duplicate}" in capsys.readouterr().out
+    assert previous.read_bytes() == b"previous model"
 
 
 def test_non_si_extraction_refused(paths):
@@ -145,7 +207,7 @@ def test_ambiguous_assignments_preserve_output(paths, target, source, fragment, 
 
 
 @pytest.mark.parametrize("include_last", [False, True])
-def test_depth_override_keeps_last_assignment_position(paths, include_last):
+def test_depth_override_keeps_first_position_and_last_value(paths, include_last):
     master, output = paths
     (master.parent / "inc.yml").write_text("RefCurrentSpeed: 2\nWaterDepth: 50")
     entries = ["  IncludeFile: inc.yml", "  Density: 1.025\n  WaterDepth: 200"]
@@ -153,7 +215,24 @@ def test_depth_override_keeps_last_assignment_position(paths, include_last):
 
     assert main(["auto", str(master), "--to", "single", "-o", str(output)]) == 0
     env = yaml.safe_load(output.read_text())["Environment"]
-    assert list(env.items())[-1] == ("WaterDepth", 50 if include_last else 200)
+    assert list(env.items())[1] == ("WaterDepth", 50 if include_last else 200)
+
+
+@pytest.mark.parametrize("section,mode,dependent,extra", [
+    ("General", {"DynamicsSolutionMethod": "Explicit time domain"},
+     {"InnerTimeStep": 0.01}, {"StageDuration": [10, 100]}),
+    ("Environment", {"WaveType": "JONSWAP"}, {"WaveGamma": 2.0}, {"WaveHs": 5}),
+])
+def test_repeated_mode_precedes_dependent_data(paths, section, mode, dependent, extra):
+    """Orcina, Text data files, Ordering issues. A mode activates later data."""
+    master, output = paths
+    settings = {**mode, **dependent, "IncludeFile": "inc.yml"}
+    master.write_text(yaml.safe_dump({section: settings}, sort_keys=False))
+    (master.parent / "inc.yml").write_text(yaml.safe_dump({**mode, **extra}, sort_keys=False))
+
+    assert ModularToSingleConverter().convert(master, output).success
+    written = yaml.safe_load(output.read_text())[section]
+    assert list(written.items()) == list({**mode, **dependent, **extra}.items())
 
 
 @pytest.mark.parametrize("include_last", [False, True])

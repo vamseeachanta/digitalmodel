@@ -68,37 +68,30 @@ class SingleToModularConverter:
     def convert(
         self, source: Path | None = None, target: Path | None = None
     ) -> ConversionReport:
-        """Execute the conversion.
+        """Convert a single nonempty YAML mapping to a modular directory.
 
         Args:
-            source: Override source path (for FormatConverter protocol).
-            target: Override target path (for FormatConverter protocol).
+            source: Optional input file path overriding the configured source.
+            target: Optional directory path overriding the configured output.
 
         Returns:
-            ConversionReport with conversion results.
+            A failed report on a read error, before creating output.
         """
-        src = Path(source) if source else self.source_path
-        tgt = Path(target) if target else self.output_dir
+        src = Path(source) if source is not None else self.source_path
+        tgt = Path(target) if target is not None else self.output_dir
 
-        warnings: list[str] = []
-
-        # Create directory structure
-        tgt.mkdir(parents=True, exist_ok=True)
-        includes_dir = tgt / "includes"
-        includes_dir.mkdir(exist_ok=True)
-        inputs_dir = tgt / "inputs"
-        inputs_dir.mkdir(exist_ok=True)
-
-        # Load source
-        data, header_lines = orcaflex_load(src)
-        if not data:
+        try:
+            data, header_lines = orcaflex_load(src)
+            if not isinstance(data, dict) or not data:
+                raise ValueError("Source file is empty or invalid")
+        except (OSError, ValueError, yaml.YAMLError) as exc:
             return ConversionReport(
                 success=False,
                 source_format="single",
                 target_format="modular",
                 source_path=src,
                 target_path=tgt,
-                warnings=["Source file is empty or invalid"],
+                warnings=[f"Cannot read source {src}: {exc}"],
             )
 
         # Extract input parameters
@@ -107,6 +100,7 @@ class SingleToModularConverter:
         # Group data by target filename
         file_groups = self._group_by_filename(data)
 
+        warnings: list[str] = []
         unknown_sections = [
             key for key in data
             if key not in SECTION_MAPPING
@@ -116,6 +110,11 @@ class SingleToModularConverter:
                 f"Unknown sections placed in {_UNMAPPED_FILENAME} "
                 f"(included last): {', '.join(unknown_sections)}"
             )
+
+        includes_dir = tgt / "includes"
+        includes_dir.mkdir(parents=True, exist_ok=True)
+        inputs_dir = tgt / "inputs"
+        inputs_dir.mkdir(exist_ok=True)
 
         # Generate include files
         include_files: list[str] = []

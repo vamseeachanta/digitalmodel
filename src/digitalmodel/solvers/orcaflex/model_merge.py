@@ -20,9 +20,9 @@ from typing import Any, Dict, List, Literal
 
 
 def _merge(
-    base: Dict[str, Any], override: Dict[str, Any], mode: Literal["native", "fragment", "variation"]
+    base: Dict[str, Any], override: Dict[str, Any], mode: Literal["native", "variation"]
 ) -> Dict[str, Any]:
-    """Merge two text-keyed mappings using the caller's model format."""
+    """Merge two text-keyed mappings in first-declaration order."""
     if mode != "variation" and not base.keys().isdisjoint(override):
         # A repeated property can belong to different objects even when the
         # selectors differ (e.g. SelectedWave and SelectedWaveIndex).
@@ -38,10 +38,7 @@ def _merge(
         elif mode == "variation" and isinstance(held, list) and isinstance(value, list):
             result[key] = merge_named_objects(held, value)
         else:
-            if mode == "native":
-                # Native assignments follow file order. Separate fragments
-                # keep declarations such as UnitsSystem in their first slot.
-                result.pop(key, None)
+            # Keep mode settings before the properties they activate.
             result[key] = value
     return result
 
@@ -56,7 +53,7 @@ def merge_native(base: Dict[str, Any], update: Dict[str, Any]) -> Dict[str, Any]
 
 def merge_include(base: Dict[str, Any], include: Dict[str, Any]) -> Dict[str, Any]:
     """Combine section-wrapped fragment mappings in first-declaration order."""
-    result = _merge(base, include, "fragment")
+    result = merge_native(base, include)
     for key, new in include.items():
         held = base.get(key)
         if isinstance(held, list) and isinstance(new, list) and new and all(
