@@ -140,7 +140,7 @@
     "revision": "AB"
   },
   {
-    "change": "H11 now solves isothermal momentum. The drop rises from 149.642 to 152.009 kPa. The screen checks choking at all flows. Updates wall, flange, flexibility, network and membrane input checks and uses the 2022 cycle curve by default.",
+    "change": "H11 now solves isothermal momentum. The drop rises from 149.642 to 152.009 kPa. The screen checks choking at all flows. Updates wall, flange, flexibility, network and membrane input checks. Both cycle curves retain a minimum of 0.15. The default is 2022. The network resolves idle loop branches before checking laminar flow.",
     "date": "2026-12-27",
     "revision": "AC"
   }

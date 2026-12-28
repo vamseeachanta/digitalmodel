@@ -27,7 +27,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever, and one floater line pressure drop",
     package=PACKAGE,
-    reviewed_revision="64d43b1fa7aa898942002180115ed46102b2b938",
+    reviewed_revision="ba6ba318c8f74186187be19073d368d89911d164",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -217,7 +217,8 @@ SPEC = kit.ReportSpec(
              {"revision": "AC", "date": "2026-12-27", "change":
               "H11 now solves isothermal momentum. The drop rises from 149.642 to 152.009 kPa. "
               "The screen checks choking at all flows. Updates wall, flange, flexibility, "
-              "network and membrane input checks and uses the 2022 cycle curve by default."}],
+              "network and membrane input checks. Both cycle curves retain a minimum of 0.15. "
+              "The default is 2022. The network resolves idle loop branches before checking laminar flow."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
