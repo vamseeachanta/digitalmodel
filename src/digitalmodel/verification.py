@@ -82,9 +82,9 @@ def grid_convergence(
 ) -> GridConvergence:
     """Three-mesh Richardson / GCI, ordered fine, medium, coarse.
 
-    Reject monotone values that diverge with refinement. Oscillatory values
-    retain a diagnostic estimate. For monotone inputs the asymptotic ratio
-    is 1 by construction, rather than independent evidence of convergence.
+    Reject monotone divergence. Alternating values give a diagnostic order
+    only when the differences shrink with refinement. For monotone inputs
+    the asymptotic ratio is 1 by construction and cannot establish convergence.
 
     Accepted domain: ``h`` and ``f`` are three finite real values each,
     with ``0 < h1 < h2 < h3`` and each ratio h2/h1, h3/h2 at least 1.1; a
