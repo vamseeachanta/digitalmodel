@@ -47,6 +47,9 @@ CHANGES = [{
 }, {
     "revision": "D", "date": "2026-12-27",
     "change": "Require an explicit static section, reject rigid modes and infer K = 2 for a cantilever. Correct the mode limit and round the Euler error bounds upward.",
+}, {
+    "revision": "E", "date": "2026-12-28",
+    "change": "Scale the stiffness rank check for uneven element lengths. Use the same restrained degrees of freedom for the solve and the Euler default.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -296,7 +299,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F2, fixed.</b> The solver's per-node coordinates are transverse displacement and rotation, but they were addressed as <code>x</code> and <code>y</code>. A <code>y</code> load acted as a moment: tip deflection {b['tip_y_load_m'] * 1e3:.2f} mm where a force gives {b['tip_hand_m'] * 1e3:.2f} mm [P]. The workflow now takes <code>y</code> as a transverse force and <code>moment</code> as a nodal moment, and refuses <code>x</code>. Inputs that used <code>x</code> for a transverse force are refused rather than reinterpreted.</li>
 <li><b>F3, fixed.</b> The coordinate change rotates (v, θ) as if they were (ux, uy), so an inclined member was wrong: a vertical cantilever returned {b['vertical_tip_m'] * 1e3:.2f} mm against {b['tip_hand_m'] * 1e3:.2f} mm [P]. Elements must now run along +x. <code>pinned_nodes</code> and <code>fixed_dofs</code>, which the static solver ignored, are refused by the static workflow.</li>
 <li><b>F4, fixed.</b> The static workflow requires <code>section: solid_rectangle</code> on each element for the extreme fibre 0.5 √(12 I / A). Other sections are outside its scope [S].</li>
-<li><b>F5, fixed.</b> The Euler reference defaults to K = 2 for a single end clamp with no other restraints and K = 1 otherwise. Supply <code>effective_length_factor</code> for other support conditions. Singular elastic stiffness stops the solve [S].</li>
+<li><b>F5, fixed.</b> The Euler reference defaults to K = 2 when the only restrained degrees of freedom are transverse displacement and rotation at one end [E]. A <code>fixed_nodes</code> clamp, equivalent <code>fixed_dofs</code>, or a pin with rotation restrained give the same result. Other cases default to K = 1. An explicit positive <code>effective_length_factor</code> takes precedence. Reference length and factor must be finite and positive. A supplied relative tolerance must be finite and nonnegative. The solver checks rank after scaling the reduced elastic stiffness to unit diagonal. This rejects a lone pin and retains the stable cantilever with a short first element. The eigenproblem uses the original reduced matrices [S, T].</li>
 <li><b>F6, open.</b> The static workflow labels its result "von Mises" and "safety factor". With no axial or shear stress it is the bending stress and the ratio σy / σ; it is not a code utilization and carries no load or material factor [S].</li>
 <li><b>F7, open.</b> <code>max_displacement</code> is the largest nodal coordinate, so it mixes metres and radians [S].</li>
 <li><b>F8, open.</b> Only nodal loads are applied; there is no distributed load, self weight (rho is not read) or axial load path. The second computed load, when present, must strictly exceed the first. Nearly equal modes can pass because the comparison has no tolerance [S].</li>
@@ -309,6 +312,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the hand derivations in section 5.</li>
+<li>[E] California State University, Northridge, <a href="https://www.csun.edu/sites/default/files/EXP5.pdf#page=3">AM 317, Experiment 5, Column Behavior, p. 3</a> (fixed-free effective length 2L).</li>
 <li>[R] S. P. Timoshenko and J. M. Gere, <i>Theory of Elastic Stability</i>, 2nd ed., McGraw-Hill, 1961, §2.1 to §2.2 (Euler column, effective length); the Euler-Bernoulli beam stiffness and cantilever deflections are standard strength-of-materials results.</li>
 <li>[P] Observation on <code>origin/main</code> f45d6ff4 before this change, by the probe stated in section 8.</li>
 <li>[S] Module and solver source; digests below.</li>

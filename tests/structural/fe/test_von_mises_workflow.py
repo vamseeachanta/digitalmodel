@@ -74,3 +74,17 @@ def test_von_mises_workflow_writes_element_results_next_to_input(tmp_path):
     assert len(element_results) == 2
     assert (element_results["von_mises_stress"] > 0.0).all()
     assert (element_results["safety_factor"] > 0.0).all()
+
+
+def test_base_rectangle_matches_transverse_example(tmp_path):
+    from digitalmodel.structural.fe import von_mises_workflow
+
+    root = Path(__file__).resolve().parents[3]
+    for path in ("src/digitalmodel/base_configs/modules/von_mises/von_mises.yml",
+                 "examples/workflows/von-mises/input.yml"):
+        cfg = yaml.safe_load((root / path).read_text())
+        cfg["von_mises"]["output_dir"] = str(tmp_path)
+        result = von_mises_workflow.router(cfg)["von_mises"]
+        # Rectangular section c = sqrt(3I/A), bending stress = PLc/I.
+        c = math.sqrt(3 * 1e-5 / 0.01)
+        assert result["max_stress"] == pytest.approx(1000 * 2 * c / 1e-5)

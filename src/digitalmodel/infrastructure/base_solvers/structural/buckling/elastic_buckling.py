@@ -8,6 +8,8 @@ from scipy.linalg import eig
 from typing import Dict, Any, List, Tuple
 import logging
 
+from digitalmodel.common import validate
+
 from ..base import StructuralSolver
 
 logger = logging.getLogger(__name__)
@@ -273,7 +275,7 @@ class ElasticBucklingSolver(StructuralSolver):
         matrices; otherwise fixed DOFs create artificial eigenvalues of 1.0.
         """
         n_dof = K.shape[0]
-        constrained = self._constrained_dof_indices(n_dof)
+        constrained = self.constrained_dof_indices(self.boundary_conditions, n_dof)
         free_dofs = [index for index in range(n_dof) if index not in constrained]
         if not free_dofs:
             raise ValueError("All DOFs are constrained; buckling eigenproblem is empty")
@@ -281,37 +283,38 @@ class ElasticBucklingSolver(StructuralSolver):
         selector = np.ix_(free_dofs, free_dofs)
         return K[selector], Kg[selector], free_dofs
 
-    def _constrained_dof_indices(self, n_dof: int) -> set[int]:
+    @classmethod
+    def constrained_dof_indices(cls, supports: Dict[str, Any], n_dof: int) -> set[int]:
+        """Resolve fixed nodes, pins and named restraints on a two-DOF beam.
+
+        The DOF count is positive and even. Node IDs are zero-based integers
+        within the model. Repeated restraints constrain the same DOF once.
+        """
+        count = validate.positive("n_dof", n_dof)
+        if count % 2:
+            raise ValueError("n_dof must be even")
+        restraints = [
+            (node, ("y", "theta")) for node in supports.get("fixed_nodes", [])
+        ]
+        restraints.extend((node, ("y",)) for node in supports.get("pinned_nodes", []))
+        restraints.extend((item["node"], item["dofs"]) for item in supports.get("fixed_dofs", []))
+
         constrained: set[int] = set()
-        dofs_per_node = 2
-
-        for node in self.boundary_conditions.get("fixed_nodes", []):
-            node_id = int(node)
-            constrained.update(
-                index
-                for index in range(
-                    node_id * dofs_per_node,
-                    node_id * dofs_per_node + dofs_per_node,
-                )
-                if 0 <= index < n_dof
-            )
-
-        for node in self.boundary_conditions.get("pinned_nodes", []):
-            dof_index = int(node) * dofs_per_node
-            if 0 <= dof_index < n_dof:
-                constrained.add(dof_index)
-
-        for item in self.boundary_conditions.get("fixed_dofs", []):
-            node_id = int(item["node"])
-            for dof_name in item["dofs"]:
-                offset = self._dof_offset(str(dof_name))
-                dof_index = node_id * dofs_per_node + offset
-                if 0 <= dof_index < n_dof:
-                    constrained.add(dof_index)
-
+        for node, dofs in restraints:
+            index = validate.in_range("support node", node, 0, count / 2 - 1)
+            if not index.is_integer():
+                raise ValueError("support node must be an integer")
+            if not isinstance(dofs, (list, tuple)) or not dofs:
+                raise ValueError("support dofs must be a non-empty sequence of names")
+            for name in dofs:
+                constrained.add(2 * int(index) + cls._dof_offset(name))
         return constrained
 
-    def _dof_offset(self, dof_name: str) -> int:
+    @staticmethod
+    def _dof_offset(dof_name: str) -> int:
+        """Map a transverse displacement or rotation name to its beam DOF."""
+        if not isinstance(dof_name, str):
+            raise TypeError("beam DOF name must be text")
         normalized = dof_name.lower()
         if normalized in {"y", "uy", "translation", "transverse"}:
             return 0
@@ -338,12 +341,9 @@ class ElasticBucklingSolver(StructuralSolver):
         """
         Solve eigenvalue problem (K - λKg)φ = 0.
 
-        Rearranged as: Kg⁻¹*K*φ = (1/λ)*φ
-        Which gives: solve_eig(K, Kg) → λ
-
-        Args:
-            K: Linear stiffness matrix
-            Kg: Geometric stiffness matrix
+        K and Kg must be nonempty, equally sized square matrices of finite
+        real entries. The elastic stiffness K is symmetric and must have
+        positive stiffness in every free direction.
 
         Returns:
             Tuple of (eigenvalues, eigenvectors)
@@ -351,10 +351,22 @@ class ElasticBucklingSolver(StructuralSolver):
         Raises:
             ValueError: If eigenvalue solution fails
         """
-        # A mechanism has zero strain energy. Filtering nonpositive roots
-        # would hide it and report the first bending mode as the critical load.
-        if np.linalg.matrix_rank(K, hermitian=True) < K.shape[0]:
-            raise ValueError("Singular elastic stiffness: check supports for rigid-body modes")
+        K = validate.finite_values("K", K)
+        Kg = validate.finite_values("Kg", Kg)
+        if K.ndim != 2 or not K.size or K.shape[0] != K.shape[1] or Kg.shape != K.shape:
+            raise ValueError("K and Kg must be nonempty square matrices of the same size")
+
+        # A short element can dominate the rank cutoff in physical units.
+        # Diagonal congruence preserves rigid modes and gives unit diagonal.
+        # Use the original matrix pair for the loads and mode shapes.
+        diagonal = K.diagonal()
+        singular = "Singular elastic stiffness: check supports for rigid-body modes"
+        if np.any(diagonal <= 0):
+            raise ValueError(singular)
+        scale = np.sqrt(diagonal)
+        scaled = K / scale[:, None] / scale[None, :]
+        if np.linalg.matrix_rank(scaled, hermitian=True) < K.shape[0]:
+            raise ValueError(singular)
 
         try:
             # Solve generalized eigenvalue problem

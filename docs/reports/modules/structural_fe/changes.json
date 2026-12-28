@@ -18,5 +18,10 @@
     "change": "Require an explicit static section, reject rigid modes and infer K = 2 for a cantilever. Correct the mode limit and round the Euler error bounds upward.",
     "date": "2026-12-27",
     "revision": "D"
+  },
+  {
+    "change": "Scale the stiffness rank check for uneven element lengths. Use the same restrained degrees of freedom for the solve and the Euler default.",
+    "date": "2026-12-28",
+    "revision": "E"
   }
 ]
