@@ -121,6 +121,12 @@ CHANGES = [{
         "(0.708 and 0.590). The spreads are the onset safety factors alone, 1.1 and 1.2. F8 fixed. "
         "Above K_S 1.8 the C205 pure in-line onset is unavailable."
     ),
+}, {
+    "revision": "K", "date": "2026-12-28",
+    "change": (
+        "Correct the hot-finished S460 curve selection at 440 MPa and document the optional "
+        "product grade. The S355 example in section 5.3 still uses curve a."
+    ),
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
@@ -205,9 +211,9 @@ TUBULAR_INVENTORY = {
     "MPA_PER_KSI": ("-", "6.894757293168361 MPa per ksi (the API runner works in kips and inches)."),
     "API": ("-", "Label API RP 2A-WSD (21st edition)."),
     "EC3": ("-", "Label EN 1993-1-1 (2005)."),
-    "INPUTS": ("-", "Tube inputs: outside_diameter_mm, wall_thickness_mm, effective_length_m, yield_strength_mpa and axial_force_kn (required); youngs_modulus_mpa 210000, ec3_load_factor 1.35, manufacturing_route 'hot_finished', ec3_buckling_curve 'auto', ec3_gamma_m1 1.0."),
+    "INPUTS": ("-", "Supply outside_diameter_mm, wall_thickness_mm, effective_length_m, yield_strength_mpa and axial_force_kn. Defaults are youngs_modulus_mpa 210000, ec3_load_factor 1.35, manufacturing_route 'hot_finished', steel_grade 'auto', ec3_buckling_curve 'auto' and ec3_gamma_m1 1.0."),
     "UNITS": ("-", "Tube input units."),
-    "check_inputs": ("Tube inputs.", "Refuses a non-positive number, a manufacturing route other than hot_finished or cold_formed, a buckling curve other than auto or the Table 6.2 curve for the route and yield, and a wall of half the outside diameter or more."),
+    "check_inputs": ("Tube inputs.", "Requires positive finite real scalars and a wall below half the diameter. The route is hot_finished or cold_formed. Grade is auto, S460NH or S460NLH. An explicit curve must match Table 6.2 for the route and grade."),
     "api_2a_wsd": ("Tube inputs (mm, m, MPa, kN).", "Unity check fa / Fa of jacket_topside.member_checks.axial_compression_uc, with Fa split into column strength and safety factor."),
     "en_1993_1_1": ("Tube inputs (mm, m, MPa, kN).", "Utilisation of ColumnBucklingAnalyzer.check_column_buckling; a class 4 tube (d/t above 90 eps^2) raises NotAvailable."),
     "TUBULAR_COLUMN": ("-", "The tubular_column_compression ModuleEntry."),
@@ -937,7 +943,7 @@ nav a {{ margin-right: 1em; }}
 <tr><td>NORSOK M-001 Rev. 4 (2004) 4.3.4 splash allowance for structures</td><td>(design life - X) x 0.4 above 17.5 years, X = 5 (thin) or 10 (thick); thin coating at least 5</td><td>mm; yr</td><td>[S] corrosion_basis_register.yml</td></tr>
 <tr><td>DNV-OS-J101 (2007) Sec. 11 B200 splash-zone rate, North Sea</td><td>0.3 to 0.5, times the design life less coating_credit_yr (0 here)</td><td>mm/yr</td><td>[S] corrosion_basis_register.yml</td></tr>
 <tr><td>Tube case: outside diameter; wall; effective length; yield; axial force (unfactored)</td><td>{ti['outside_diameter_mm']:.1f}; {ti['wall_thickness_mm']:.3f}; {ti['effective_length_m']:.1f}; {ti['yield_strength_mpa']:.1f}; {ti['axial_force_kn']:.1f}</td><td>mm; mm; m; MPa; kN</td><td>[H]</td></tr>
-<tr><td>Tube defaults: Young's modulus; EN 1993-1-1 load factor; buckling curve; gamma_M1</td><td>210000; 1.35; a; 1.0</td><td>MPa; -; -; -</td><td>[S] tubular_column.INPUTS</td></tr>
+<tr><td>Tube defaults for Young's modulus, EN 1993-1-1 load factor, buckling curve and gamma_M1</td><td>210000, 1.35, auto, 1.0</td><td>MPa, -, -, -</td><td>[S] tubular_column.INPUTS</td></tr>
 <tr><td>API RP 2A-WSD (21st edition) 3.2.2, Eq. 3.2.2-1 and 3.2.2-2</td><td>Fa = [1 - (KL/r)^2 / (2 Cc^2)] Fy / FS, FS = 5/3 + 3/8 (KL/r)/Cc - (KL/r)^3 / (8 Cc^3), Cc = (2 pi^2 E / Fy)^0.5 for KL/r below Cc; 12 pi^2 E / (23 (KL/r)^2) above</td><td>MPa</td><td>[S] jacket_topside.member_checks</td></tr>
 <tr><td>EN 1993-1-1 (2005) 6.3.1.2, eq. 6.49; Table 6.1 (curve a imperfection factor); Table 5.2 (class 3 limit d/t 90 eps^2)</td><td>chi = 1 / (Phi + (Phi^2 - lambda^2)^0.5), Phi = 0.5 [1 + alpha (lambda - 0.2) + lambda^2], alpha = 0.21</td><td>-</td><td>[S] structural_analysis.buckling</td></tr>
 <tr><td>Tube sweep effective lengths</td><td>{", ".join(f"{x:g}" for x in TUBULAR['sweep_effective_length_m'])}</td><td>m</td><td>[H]</td></tr>
@@ -1059,7 +1065,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F5, tie.</b> At 120 t, DNV 2020 and ABS both require 240 t (Table 9). The API returns the first listed code for a tied minimum or maximum, here DNV 2020 for the minimum [S, T].</li>
 <li><b>F6, open.</b> A thick coating above 17.5 years gets (life - 10) x 0.4 mm with no minimum: 4.000 mm at 20 years (Table 11), below the 5 mm thin-coating minimum. Whether NORSOK M-001 4.3.4 sets a thick-coating minimum is not established; the register holds none (to verify). The rule lives in <code>corrosion_allowance.allowance</code>, not in the adapter [S, T].</li>
 <li>The splash adapter refuses boolean, NaN and infinite inputs through the shared finite-number check, a coating other than thin or thick and a coating credit outside 0 to the design life; this revision found no defect in it [S].</li>
-<li>The tubular_column adapter refuses boolean, NaN and infinite inputs, an unknown buckling curve and a wall of half the outside diameter or more. It runs EN 1993-1-1 for class 1 to 3 tubes only, and it shares Young's modulus (210 000 MPa by default against API's own 29 000 ksi, 199 948 MPa). This revision found no defect in it [S].</li>
+<li>The tubular_column adapter runs EN 1993-1-1 for class 1 to 3 tubes only. Both checks use the same Young's modulus (210 000 MPa by default against API's own 29 000 ksi, 199 948 MPa). For hot-finished S460NH and S460NLH, 440 MPa applies above 16.000 mm through 40.000 mm. These tubes use curve a0. Cold-formed tubes use curve c. A named grade requires the product minimum for the wall thickness. Automatic selection infers the grade and labels the assumption [S, T, P].</li>
 <li>The lift_point adapter refuses an unknown location or operational class and a non-positive (or boolean, NaN or infinite) mass, net area or yield. It compares one lift point carrying the whole lift and net-section tension only. This revision found no defect in it [S].</li>
 <li><b>F8, fixed.</b> The C205 pure in-line screen in <code>viv_screening</code> withholds utilisation and verdict above K<sub>S</sub> 1.8. At damping 0.1 the shared K<sub>S</sub> is {vv['c205_il_damping_0_1']['characteristic_ks']:.4f}. The limit follows <code>viv_lock_in_bands</code>. The attribution to DNV-RP-C205 (October 2010) Sec. 9.6.3.2 is assumed [S, T].</li>
 <li><b>F7, fixed.</b> A ship outside one method's own table made the whole berthing comparison raise. A 2,400 DWT coaster is below the 5,000 DWT start of the EAU velocities. The runner now raises <code>NotAvailable</code> with the method's reason, so that method is listed and the others are compared. <code>check_inputs</code> refuses the case errors common to every method (no keel clearance, a first contact off the ship or on the far end) before any method runs, so they are never hidden as one unavailable method. A chosen method that cannot run the case still raises [S, T].</li>
@@ -1078,9 +1084,12 @@ nav a {{ margin-right: 1em; }}
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[S] Module source, including the rule, edition and clause named in <code>src/digitalmodel/tug/towline.py</code>, in <code>data/corrosion_basis_register.yml</code>, in <code>src/digitalmodel/lifting_lug/code_checks.py</code>, in <code>src/digitalmodel/hydrodynamics/fender_design.py</code> and in <code>src/digitalmodel/cathodic_protection/f103_tables.py</code>; digests below.</li>
 <li>[T] The test files named in section 6.</li>
+<li>[P] <a href="https://www.steel-sci.com/assets/downloads/High-Strength-Steel-and-Execution-Guide-P432.pdf#page=38">SCI P432, Tables 3.4 and 3.5</a> gives the product strengths. <a href="https://spiral.imperial.ac.uk/server/api/core/bitstreams/9f261a97-7daf-4d7e-b9a5-47946385d64f/content#page=43">Meng and Gardner, Table 7</a> lists the EC3 curves by grade and production route.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Confirm the hot-finished product strength above 65.000 mm before extending named grade checks. Automatic selection at 430 MPa through 80.000 mm remains an assumption beyond that limit.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"

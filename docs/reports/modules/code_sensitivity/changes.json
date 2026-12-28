@@ -48,5 +48,10 @@
     "change": "Review the viv adapter and work it by hand on a pinned-pinned 323.9 x 15.9 mm span of 25 m in 0.6 m/s current, gap 0.5 m, damping 0.01, DNV-RP-F105 chosen: EI 37.865 MN m2, m_e 218.632 kg/m, f_n 1.045968 Hz, V_R 1.771014 and K_S 0.255492. In line both rows fail (F105 onset 1.0 / 1.1, utilisation 1.948; C205 onset 1.0, 1.771); cross flow both pass (0.708 and 0.590). The spreads are the onset safety factors alone, 1.1 and 1.2. F8 fixed. Above K_S 1.8 the C205 pure in-line onset is unavailable.",
     "date": "2026-12-28",
     "revision": "J"
+  },
+  {
+    "change": "Correct the hot-finished S460 curve selection at 440 MPa and document the optional product grade. The S355 example in section 5.3 still uses curve a.",
+    "date": "2026-12-28",
+    "revision": "K"
   }
 ]
