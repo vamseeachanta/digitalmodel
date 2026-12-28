@@ -71,6 +71,42 @@ def assert_oracle(data):
     close(head["aws_mps"], 16.0)
     close(head["thrust_n"], -0.5 * 1.225 * 256.0 * 1000.0 * 0.1)
     assert_fuel_chain_oracle(data["fuel_chain"])
+    assert_wind_oracle(data["wind_assist"])
+
+
+def assert_wind_oracle(wind):
+    """Hand check both interpolation axes and the cap before averaging."""
+    assert wind["inputs"]["matrix"] == {
+        "tws_mps": [5, 10], "twa_deg": [0, 90], "thrust_kn": [[-10, 50], [-20, 100]],
+    }
+    rose = [[7.5, 300, 0.4], [15, 150, 0.2], [2.5, 90, 0.1], [5, 0, 0.1]]
+    assert wind["inputs"]["rose"] == rose
+    assert wind["inputs"]["ship_speed_kn"] == 12
+    assert wind["inputs"]["propulsive_efficiency"] == 0.70
+    assert wind["inputs"]["required_shaft_power_kw"] == wind["required_shaft_power_kw"] == 500
+    speed = 12 * 1852 / 3600
+    close(wind["ship_speed_mps"], speed)
+    close(wind["calm_probability"], 0.2)
+    # At 60 degrees interpolate first along each row, then between rows.
+    thrust = ((-10 + 60 * 2 / 3) + (-20 + 120 * 2 / 3)) / 2
+    signed = [thrust, 100, 50 / 4, -10]
+    assert wind["signed_thrust_kn"] == pytest.approx(signed, rel=1e-9)
+    savings = [45 * speed / 0.7, 500, 12.5 * speed / 0.7, 0]
+    for b, condition, credit, kw in zip(wind["bins"], rose, [45, 100, 12.5, 0], savings, strict=True):
+        assert [b["tws_mps"], b["twa_deg"], b["probability"]] == condition
+        close(b["thrust_kn"], credit)
+        close(b["power_saving_kw"], kw)
+    expected = 19.25 * speed / 0.70 + 100
+    close(wind["expected_power_saving_kw"], expected)
+    close(wind["effective_shaft_power_kw"], 500 - expected)
+    close(wind["saving_fraction"], expected / 500)
+
+
+def test_wind_oracle_detects_cap_applied_after_averaging():
+    wind = builder().calculate()["wind_assist"]
+    wind["expected_power_saving_kw"] = (19.25 + 20) * (12 * 1852 / 3600) / 0.7
+    with pytest.raises(AssertionError):
+        assert_wind_oracle(wind)
 
 
 def assert_fuel_chain_oracle(fc):
@@ -149,6 +185,9 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+    assert "269.767 kW" in text and "230.233 kW" in text
+    assert "NIST SP 811 (2008), Appendix B.8" in text
+    assert "Assumed wind rose" in text and "NOT_EVALUATED (wind assist)" in text
 
 
 def assert_trade_study_oracle(ts):

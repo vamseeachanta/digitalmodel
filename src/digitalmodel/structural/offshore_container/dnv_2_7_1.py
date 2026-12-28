@@ -35,6 +35,8 @@ import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+
+from digitalmodel.common import validate
 from digitalmodel.common.inputs import require_scalars
 
 G = 9.80665  # m/s^2, standard gravity
@@ -57,21 +59,24 @@ class DesignFactors:
     tare_fraction: float = 0.25           # T / R (for internal load Fi)
 
     def __post_init__(self) -> None:
-        # #5364: a NaN or negative factor gave a utilisation.
-        require_scalars(
-            structure_load_factor=(self.structure_load_factor, "positive"),
-            padeye_load_factor=(self.padeye_load_factor, "positive"),
-            single_padeye_load_factor=(self.single_padeye_load_factor, "positive"),
-            usage_factor=(self.usage_factor, "fraction"),
-            tare_fraction=(self.tare_fraction, "nonnegative"),
-            default_sling_angle_to_vertical_deg=(self.default_sling_angle_to_vertical_deg, "nonnegative"),
+        """Require finite real scalars and store floats before load arithmetic.
+
+        Load factors are positive, usage is in (0, 1], the sling angle is in
+        [0, 90) degrees and T/R is in [0, min(1, structure_load_factor)].
+        """
+        for name in ("structure_load_factor", "padeye_load_factor", "single_padeye_load_factor"):
+            object.__setattr__(self, name, validate.positive(name, getattr(self, name)))
+        usage = validate.in_range("usage_factor", self.usage_factor, 0, 1, low_inclusive=False)
+        angle = validate.in_range(
+            "default_sling_angle_to_vertical_deg", self.default_sling_angle_to_vertical_deg,
+            0, 90, high_inclusive=False,
         )
-        if self.tare_fraction > 1:
-            raise ValueError("tare_fraction must be in [0, 1]")
-        angle = self.default_sling_angle_to_vertical_deg
-        if not math.isfinite(angle) or not 0 <= angle < 90:
-            raise ValueError(
-                f"default_sling_angle_to_vertical_deg must be in [0, 90), got {angle}")
+        # Both payload R - T and floor load (structure_load_factor * R - T) g
+        # must be nonnegative.
+        tare = validate.in_range("tare_fraction", self.tare_fraction, 0, min(1, self.structure_load_factor))
+        object.__setattr__(self, "usage_factor", usage)
+        object.__setattr__(self, "default_sling_angle_to_vertical_deg", angle)
+        object.__setattr__(self, "tare_fraction", tare)
 
 
 @dataclass(frozen=True)
