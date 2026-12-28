@@ -1,0 +1,1 @@
+- Wall thickness phase plots retain the selected safety class and include closed-end pressure thrust in the von Mises screen. Sweeps and phase checks reject invalid inputs and convert integer loads before arithmetic.

@@ -21,6 +21,7 @@ pump efficiency at the duty point. Motor and drive losses are excluded.
 """
 
 from dataclasses import dataclass
+from math import isfinite
 
 from digitalmodel.common.validate import in_range, non_negative, positive
 
@@ -52,15 +53,24 @@ def water_injection_pump_power(
         flow is zero; pressure rise and efficiency must still be valid.
 
     Raises:
-        ValueError: An input is nonfinite or outside its permitted range.
+        ValueError: An input is nonfinite or outside its permitted range, or
+            the hydraulic or shaft power overflows a float.
     """
     flow_m3_s = non_negative("flow_m3_s", flow_m3_s)
     pressure_rise_pa = positive("pressure_rise_pa", pressure_rise_pa)
     efficiency = in_range("efficiency", efficiency, 0, 1, low_inclusive=False)
 
-    # NIST SI prefix kilo: 1000 W per kW (reference above).
-    hydraulic_power_kw = pressure_rise_pa * flow_m3_s / 1000.0
+    # NIST SI prefix kilo: 1000 W per kW (reference above). Adding 0.0 turns
+    # the -0.0 of a negative-zero flow into 0.0 (#7104 F2).
+    hydraulic_power_kw = pressure_rise_pa * flow_m3_s / 1000.0 + 0.0
+    shaft_power_kw = hydraulic_power_kw / efficiency
+    if not (isfinite(hydraulic_power_kw) and isfinite(shaft_power_kw)):
+        # Finite inputs can overflow, e.g. 1e300 m3/s at 1e300 Pa (#7104 F1).
+        raise ValueError(
+            "hydraulic or shaft power overflows a float: "
+            f"{hydraulic_power_kw!r} kW, {shaft_power_kw!r} kW"
+        )
     return WaterInjectionPumpPower(
         hydraulic_power_kw=hydraulic_power_kw,
-        shaft_power_kw=hydraulic_power_kw / efficiency,
+        shaft_power_kw=shaft_power_kw,
     )

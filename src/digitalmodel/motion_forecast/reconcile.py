@@ -9,6 +9,7 @@ onto the measured timestamps before any metric is taken. Metrics only — the
 from __future__ import annotations
 
 from dataclasses import dataclass
+from numbers import Integral
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -41,6 +42,13 @@ def _resample(forecast, t_query: np.ndarray) -> Dict[str, np.ndarray]:
             for d in DOF_NAMES}
 
 
+def _min_samples(value) -> int:
+    """Refuse a sample count that is not an integer >= 1 (#7107 F22)."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral) or value < 1:
+        raise ValueError(f"min_overlap_samples must be an integer >= 1, got {value!r}")
+    return int(value)
+
+
 def seam_offset(measured: MeasuredMotion, forecast) -> Dict[str, float]:
     """Per-DOF ``measured(now) - forecast(now)`` at the measured "now".
 
@@ -53,9 +61,12 @@ def seam_offset(measured: MeasuredMotion, forecast) -> Dict[str, float]:
 
 @dataclass
 class DofError:
-    rmse: float
-    bias: float
+    """Per-DOF overlap error; ``None`` metrics mean too few finite pairs (F23)."""
+
+    rmse: Optional[float]
+    bias: Optional[float]
     correlation: Optional[float]
+    dropped_samples: int = 0
 
 
 def overlap_residuals(
@@ -68,7 +79,10 @@ def overlap_residuals(
     query times ``tq`` and, per DOF, the aligned ``(m, fc, m - fc)`` arrays.
     Raises on no overlap or fewer than ``min_overlap_samples``. This is the
     primitive the #1360 skill layer pools across records.
+    ``min_overlap_samples`` shall be an integer >= 1; anything else raises
+    ValueError.
     """
+    min_overlap_samples = _min_samples(min_overlap_samples)
     mt = measured.t
     lo = max(mt[0], forecast.t[0])
     hi = min(mt[-1], forecast.t[-1])
@@ -94,19 +108,33 @@ def overlap_error(
     """Per-DOF RMSE / bias / correlation of forecast vs measured on their overlap.
 
     Correlation is ``None`` on a zero-variance window (RMSE/bias remain defined).
+    A sample whose measured or forecast value is not finite (an MRU dropout) is
+    dropped from that DOF, as ``aggregate_skill`` does, and counted in
+    ``dropped_samples``. A DOF left with fewer than ``min_overlap_samples``
+    finite pairs (an unrecorded DOF) gets ``None`` RMSE, bias and correlation,
+    as ``aggregate_skill`` reports an empty pool (#7107 F23).
     Thin wrapper over :func:`overlap_residuals`.
     """
     _tq, res = overlap_residuals(measured, forecast, min_overlap_samples=min_overlap_samples)
     out: Dict[str, DofError] = {}
     for d in DOF_NAMES:
         m, fc, err = res[d]
+        finite = np.isfinite(m) & np.isfinite(fc)
+        kept = int(finite.sum())
+        dropped = int(finite.size - kept)
+        if kept < min_overlap_samples:
+            out[d] = DofError(rmse=None, bias=None, correlation=None,
+                              dropped_samples=dropped)
+            continue
+        m, fc, err = m[finite], fc[finite], err[finite]
         rmse = float(np.sqrt(np.mean(err**2)))
         bias = float(np.mean(err))
         if np.std(m) > 0 and np.std(fc) > 0:
             corr = float(np.corrcoef(m, fc)[0, 1])
         else:
             corr = None
-        out[d] = DofError(rmse=rmse, bias=bias, correlation=corr)
+        out[d] = DofError(rmse=rmse, bias=bias, correlation=corr,
+                          dropped_samples=dropped)
     return out
 
 

@@ -23,7 +23,7 @@ import numpy as np
 from pydantic import BaseModel, Field, model_validator
 
 from digitalmodel.common.validate import non_negative, positive
-from digitalmodel.materials import legacy_riser_pipe_grades_mpa
+from digitalmodel.materials import get as get_grade, smts_mpa, smys_mpa
 
 
 # ---------------------------------------------------------------------------
@@ -53,11 +53,18 @@ class PipeGrade(str, Enum):
 # Pipe material library
 # ---------------------------------------------------------------------------
 
-# Sourced from the canonical grade matrix (issue #1089). Strengths are the
-# legacy snapshot (X52 SMYS 358 vs canonical ISO 360); E and density come from
-# the canonical record. Preserved verbatim pending the convergence sign-off in
-# docs/domains/grade-table-migration-2026-06-28.md.
-PIPE_GRADES: Dict[str, Dict[str, float]] = legacy_riser_pipe_grades_mpa()
+# Canonical ISO 3183 / API 5L strengths from the grade matrix (issue #1147):
+# SMYS is the L-grade value; SMTS is PSL2, the only level listed for X80.
+# E and density come from the same canonical record.
+PIPE_GRADES: Dict[str, Dict[str, float]] = {
+    g.value: {
+        "smys_mpa": smys_mpa(g.value),
+        "smts_mpa": smts_mpa(g.value, psl="PSL2"),
+        "E_gpa": get_grade(g.value).E_mpa / 1000.0,
+        "density_kg_m3": get_grade(g.value).rho_kg_m3,
+    }
+    for g in PipeGrade
+}
 
 
 # ---------------------------------------------------------------------------
