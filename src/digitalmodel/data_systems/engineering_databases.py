@@ -34,7 +34,7 @@ DATABASES = frozenset(
         "pile_axial_capacity", "mooring_chain", "scr_configurations", "free_span",
         "on_bottom_stability", "scr_design_bases", "scr_field_installations", "scr_touchdown_soil",
         "seabed_roughness", "seawater_properties", "marine_growth", "f110_friction_bounds",
-        "f109_peak_load_coefficients", "f109_soil_friction",
+        "f109_peak_load_coefficients", "f109_soil_friction", "pipeline_weight_coats",
         "slwr_design_bases", "ttr_design_bases", "pipe_soil_dynamic_stiffness",
         "slor_bsr_configurations",
     }
@@ -179,12 +179,20 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "f110_friction_bounds":
         if citation["table"] != "Table 4-1":
             raise CatalogueValidationError("F110 friction bound citation table must be Table 4-1")
+        if (citation["catalogue_number"] != "DNV-RP-F110"
+                or not citation["date"].startswith("2007-10-")
+                or not citation["revision"].startswith("October 2007")
+                or citation["source_class"] != "standard_values"):
+            raise CatalogueValidationError("expected DNV-RP-F110, October 2007")
     elif database == "f109_peak_load_coefficients":
         expected = F109_PEAK_COEFFICIENT_TABLES[row["coefficient"]]
         if citation["table"] != expected:
             raise CatalogueValidationError(
                 f"{row['coefficient']} citation table must be {expected}"
             )
+    elif database == "pipeline_weight_coats":
+        if (row["corrosion_coating_m"] == 0) != (row["corrosion_coating_density_kg_m3"] == 0):
+            raise CatalogueValidationError("corrosion coating thickness and density must agree on absence")
     elif database == "f109_soil_friction":
         # Sec. 3.4.6 states the values in text, not a table; the schema bounds them.
         # friction_coefficient_from_catalogue reports this locator, so a citation
@@ -469,7 +477,11 @@ def _check_normal_drag(drag: dict[str, Any]) -> None:
         raise CatalogueValidationError("normal drag: Reynolds numbers and Cdn must be finite and > 0")
     if any(b <= a for a, b in zip(reynolds, reynolds[1:])):
         raise CatalogueValidationError("normal drag: Reynolds numbers must increase")
+    seen = set()
     for entry in drag["line_type_cdn"]:
+        if entry["line_type"] in seen:
+            raise CatalogueValidationError(f"normal drag: duplicate line type {entry['line_type']!r}")
+        seen.add(entry["line_type"])
         value = entry["cdn"]
         if isinstance(value, str):
             if value != table["source_name"]:
@@ -843,6 +855,19 @@ def _join_rows(
         result.append({**row, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
+    if database == "f110_friction_bounds":
+        pairs = {(r["design_scenario"], r["axial_bound"], r["lateral_bound"]) for r in rows}
+        if len(pairs) != len(rows):
+            raise CatalogueValidationError("duplicate design scenario bound pair")
+        if pairs != {
+            ("no_global_buckling", "BE", "LB"),
+            ("maybe_global_buckling", "LB", "LB"),
+            ("maybe_global_buckling", "LB", "BE"),
+            ("global_buckling", "LB", "LB"),
+            ("global_buckling", "BE", "BE"),
+            ("global_buckling", "UB", "UB"),
+        }:
+            raise CatalogueValidationError("expected all six F110 Table 4-1 scenario pairs")
     return result
 
 
@@ -970,6 +995,13 @@ def load_pipe_soil_dynamic_stiffness(
     return rows
 
 
+def load_pipeline_weight_coats(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Concrete and optional corrosion layers from assumed submerged-weight examples."""
+    return load_database("pipeline_weight_coats", directory, allow_synthetic=allow_synthetic)
+
+
 def load_f109_soil_friction(
     directory: str | Path, *, allow_synthetic: bool = False
 ) -> list[dict[str, Any]]:
@@ -993,11 +1025,7 @@ def load_f110_friction_bounds(
     a design scenario of a pipeline left exposed on the seabed. A scenario may
     not list the same pair twice.
     """
-    rows = load_database("f110_friction_bounds", directory, allow_synthetic=allow_synthetic)
-    keys = [(row["design_scenario"], row["axial_bound"], row["lateral_bound"]) for row in rows]
-    if len(set(keys)) != len(keys):
-        raise CatalogueValidationError("duplicate design scenario bound pair")
-    return rows
+    return load_database("f110_friction_bounds", directory, allow_synthetic=allow_synthetic)
 
 
 def load_seawater_properties(

@@ -304,6 +304,122 @@
     ],
     "verdict_changes": true
   },
+  "bracelet_anode": {
+    "chosen_code": "DNV-RP-F103 (2010)",
+    "codes": [
+      {
+        "anode_capacity": 2000.0,
+        "basis": "DNV-RP-F103 (October 2010)",
+        "code": "DNV-RP-F103 (2010)",
+        "f_cm_field_joint": 0.01375,
+        "f_cm_linepipe": 0.001375,
+        "final_current_demand": 1.453078336790764,
+        "main_cause": null,
+        "mean_current_demand": 1.1417044074784575,
+        "mean_current_density": 0.06,
+        "ratio_to_chosen": 1.0,
+        "tables": "tables: dnv-rp-f103 2010 Table 5-1; dnv-rp-f103 2010 Table A.1; dnv-rp-f103 2010 Table A.2; dnv-rp-b401 2011 Table 10-8; dnv-rp-b401 2011 Table 10-6; dnv-rp-b401 2011 Table 10-6 with Sec. 5.4.1 (design protective potential)",
+        "utilisation_factor": 0.8,
+        "value": 156.27079077361387,
+        "verdict": true
+      },
+      {
+        "anode_capacity": 2000.0,
+        "basis": "DNVGL-RP-F103 (September 2019, amended May 2021)",
+        "code": "DNVGL-RP-F103 (2019, amended 2021)",
+        "f_cm_field_joint": 0.01375,
+        "f_cm_linepipe": 0.001375,
+        "final_current_demand": 1.8163479209884552,
+        "main_cause": "mean current density",
+        "mean_current_demand": 1.427130509348072,
+        "mean_current_density": 0.075,
+        "ratio_to_chosen": 1.25,
+        "tables": "tables: dnv-rp-f103 2019-09 Table 6-2; dnv-rp-f103 2019-09 Table A-1; dnv-rp-f103 2019-09 Table A-2; dnv-rp-f103 2019-09 [6.4.2] (anode utilisation factor); dnv-rp-f103 2019-09 Table 6-3; dnv-rp-f103 2019-09 Table 6-3 with [6.7.11] (design protective potential)",
+        "utilisation_factor": 0.8,
+        "value": 195.33848846701733,
+        "verdict": false
+      }
+    ],
+    "highest": {
+      "code": "DNVGL-RP-F103 (2019, amended 2021)",
+      "value": 195.33848846701733
+    },
+    "inputs": {
+      "bracelet_length_m": 0.5,
+      "bracelet_net_mass_kg": 100.0,
+      "bracelet_thickness_m": 0.05,
+      "design_life_years": 25.0,
+      "field_joint_area_fraction": 0.04,
+      "fluid_temperature_c": 60.0,
+      "length_m": 10000.0,
+      "outer_diameter_m": 0.3239,
+      "provided_net_mass_kg": 180.0,
+      "wall_thickness_m": 0.0159
+    },
+    "lowest": {
+      "code": "DNV-RP-F103 (2010)",
+      "value": 156.27079077361387
+    },
+    "most_onerous_code": "DNVGL-RP-F103 (2019, amended 2021)",
+    "not_comparable": [
+      {
+        "code": "ISO 15589-2 (2004)",
+        "reason": "cathodic_protection.iso_15589_2 holds no coating breakdown table, so it cannot run the same coated pipeline; its anode mass for a given breakdown factor is in the cathodic_protection entry"
+      },
+      {
+        "code": "DNVGL-RP-F103 (July 2016)",
+        "reason": "not on file; normalize_f103_edition maps it to the 2019 print, which carries the same tables"
+      }
+    ],
+    "refusals": {
+      "exposure": "exposure must be one of ['Non-Buried', 'Buried']",
+      "field_joint_area_fraction": "field_joint_area_fraction must be from 0 to below 1"
+    },
+    "spread_ratio": 1.25,
+    "sweep": [
+      {
+        "fluid_temperature_c": 20.0,
+        "most_onerous_code": "DNV-RP-F103 (2010)",
+        "required_kg": {
+          "DNV-RP-F103 (2010)": 130.22565897801155,
+          "DNVGL-RP-F103 (2019, amended 2021)": 130.22565897801155
+        },
+        "spread_ratio": 1.0,
+        "verdict_changes": false
+      },
+      {
+        "fluid_temperature_c": 40.0,
+        "most_onerous_code": "DNVGL-RP-F103 (2019, amended 2021)",
+        "required_kg": {
+          "DNV-RP-F103 (2010)": 130.22565897801155,
+          "DNVGL-RP-F103 (2019, amended 2021)": 156.27079077361387
+        },
+        "spread_ratio": 1.2,
+        "verdict_changes": false
+      },
+      {
+        "fluid_temperature_c": 60.0,
+        "most_onerous_code": "DNVGL-RP-F103 (2019, amended 2021)",
+        "required_kg": {
+          "DNV-RP-F103 (2010)": 156.27079077361387,
+          "DNVGL-RP-F103 (2019, amended 2021)": 195.33848846701733
+        },
+        "spread_ratio": 1.25,
+        "verdict_changes": true
+      },
+      {
+        "fluid_temperature_c": 90.0,
+        "most_onerous_code": "DNVGL-RP-F103 (2019, amended 2021)",
+        "required_kg": {
+          "DNV-RP-F103 (2010)": 182.3159225692162,
+          "DNVGL-RP-F103 (2019, amended 2021)": 260.4513179560231
+        },
+        "spread_ratio": 1.4285714285714282,
+        "verdict_changes": false
+      }
+    ],
+    "verdict_changes": true
+  },
   "codes": [
     {
       "basis": "DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020",
@@ -518,6 +634,104 @@
     "code": "ABS Steel Vessels Under 90 m (2014)",
     "value": 120.0
   },
+  "morison": {
+    "chosen_code": "DNV-RP-C205 (2010)",
+    "codes": [
+      {
+        "basis": "DNV-RP-C205 (October 2010). dnv.cd.steady_smooth: Sec. 6.7.1.5, p. 56, drag coefficient in steady flow for Re > 1e6, C_DS(Delta) for Delta < 1e-4 [confirmed]; dnv.cd.steady_rough: Sec. 6.7.1.5, p. 56, drag coefficient in steady flow for Re > 1e6, C_DS(Delta) for Delta > 1e-2 [confirmed]; dnv.cd.wake_amplification: Sec. 6.7.2.1-6.7.2.2, p. 56 wake amplification factor psi(KC) for KC < 12 (equations not checked against the page image) [to verify]; dnv.cm.kc: Sec. 6.9.1.1-6.9.1.2 and Figure 6-8, p. 57: added mass coefficient C_A against KC (C_A = 1.0 for KC < 3); C_M = 1 + C_A (6.1.3, p. 52). Sec. 6.7.3 is wall interaction [to verify]; dnv.kinematics_factor: Sec. 3.3.4, p. 29 Wave kinematics factor: given as a function of the directional spreading (cos^n spreading of 3.5.8.4); no single value is stated. 1.0 is the unidirectional (long-crested) limit of that definition [to verify]; current blockage: no DNV-RP-C205 rule held, none applied (not established); safety format: Cd and Cm by roughness and KC; F_k 1.0; no blockage",
+        "blockage": 1.0,
+        "cd": 1.415287004223545,
+        "cm": 1.6558416363253716,
+        "code": "DNV-RP-C205 (2010)",
+        "drag_only_n": 97879.62351361306,
+        "inertia_only_n": 71155.03314431237,
+        "kc": 10.82178099260519,
+        "kinematics_factor": 1.0,
+        "main_cause": null,
+        "ratio_to_chosen": 1.0,
+        "reynolds": 3029785.922816216,
+        "u_m_ms": 1.803630165434198,
+        "value": 118253.77689813053
+      },
+      {
+        "basis": "API RP 2A-WSD (21st ed.). api2a.cd.rough: Sec. 2.3.1b(7) unshielded circular members, rough [to verify]; api2a.cm.rough: Sec. 2.3.1b(7) unshielded circular members, rough [to verify]; api2a.kinematics_factor: Sec. 2.3.1b(3) Wave kinematics factor applied to horizontal velocities and accelerations from 2D regular wave theory [to verify]; api2a.current.blockage: Sec. 2.3.1b(4) current blockage factors for jacket structures (table to verify); an isolated member takes 1.0 [to verify]; KC adjustment of Cd and Cm (commentary) not held: not established; safety format: storm Cd and Cm by surface; F_k by storm type; blockage by structure",
+        "blockage": 0.8,
+        "cd": 1.05,
+        "cm": 1.2,
+        "code": "API RP 2A-WSD (21st ed.)",
+        "drag_only_n": 57794.93805236416,
+        "inertia_only_n": 48988.222064840455,
+        "kc": 10.280691942974927,
+        "kinematics_factor": 0.95,
+        "main_cause": "inertia coefficient",
+        "ratio_to_chosen": 0.6178450954279965,
+        "reynolds": 2764851.2485241443,
+        "u_m_ms": 1.803630165434198,
+        "value": 73062.51607234647
+      },
+      {
+        "basis": "ISO 19902 and ISO 19901-1 (editions not recorded). iso19902.cd_cm: Clause 9.5.2 hydrodynamic coefficients for circular members (sub-clause to verify) [to verify]; iso19901.kinematics_factor: Annex A, A.8.7.2, Table A.2 directional spreading factor by storm type and latitude (2005 edition, p. 56); ISO 19902 Clause 9 applies it [confirmed]; iso19902.current.rule: Clause 9.5 actions from waves and currents (sub-clauses to verify) [to verify]; safety format: storm Cd and Cm by surface; F_k by storm type; blockage by structure",
+        "blockage": 0.8,
+        "cd": 1.05,
+        "cm": 1.2,
+        "code": "ISO 19902 with ISO 19901-1",
+        "drag_only_n": 57794.93805236416,
+        "inertia_only_n": 48988.222064840455,
+        "kc": 10.280691942974927,
+        "kinematics_factor": 0.95,
+        "main_cause": "inertia coefficient",
+        "ratio_to_chosen": 0.6178450954279965,
+        "reynolds": 2764851.2485241443,
+        "u_m_ms": 1.803630165434198,
+        "value": 73062.51607234647
+      }
+    ],
+    "highest": {
+      "code": "DNV-RP-C205 (2010)",
+      "value": 118253.77689813053
+    },
+    "inputs": {
+      "current_speed_ms": 0.6,
+      "diameter_m": 1.5,
+      "kinematics_factor": 0.95,
+      "roughness_m": 0.02,
+      "storm_type": "extratropical",
+      "stretching": "none",
+      "structure": "four_leg_end_on",
+      "surface": "rough",
+      "water_depth_m": 40.0,
+      "wave_height_m": 5.0,
+      "wave_period_s": 9.0
+    },
+    "lowest": {
+      "code": "API RP 2A-WSD (21st ed.)",
+      "value": 73062.51607234647
+    },
+    "most_onerous_code": "DNV-RP-C205 (2010)",
+    "not_comparable": [
+      {
+        "code": "API RP 2A-WSD commentary KC adjustment",
+        "reason": "Cd and Cm KC adjustment figures not held (register api2a.coeff.kc_adjustment); the API row uses the storm values unadjusted"
+      },
+      {
+        "code": "DNV-RP-C205 psi at KC >= 12",
+        "reason": "read from a figure the register does not hold; the DNV row needs psi_high_kc as an input there"
+      },
+      {
+        "code": "NORSOK N-003",
+        "reason": "no function in digitalmodel.wave_loads"
+      },
+      {
+        "code": "Stream-function wave rows",
+        "reason": "theory is held common here; the theory step is in digitalmodel.wave_loads.codes.spread_by_step"
+      }
+    ],
+    "refusals": {
+      "kinematics_factor": "kinematics_factor 1.2 outside api2a.kinematics_factor range 0.95-1.0 for a extratropical storm",
+      "surface": "surface 'smooth' with k/D = 0.0133 > 1e-2: DNV-RP-C205 treats it as fully rough"
+    },
+    "spread_ratio": 1.618528669078898
+  },
   "most_onerous_code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
   "not_comparable": [
     {
@@ -525,6 +739,105 @@
       "reason": "towline_load refuses it: no rule, edition and clause on file"
     }
   ],
+  "plate_buckling": {
+    "chosen_code": "DNV-RP-C201",
+    "codes": [
+      {
+        "basis": "DNV Classification Note 30.1, Sec. 3.3.6, 3.3.1 and 3.3.4 (f_y / (sqrt(2) lambda)), as recorded from a legacy engineering workbook; edition not stated and not verified against the Classification Note",
+        "characteristic_resistance_mpa": 217.66001125843576,
+        "code": "DNV Classification Note 30.1",
+        "design_resistance_mpa": 189.26957500733545,
+        "elastic_buckling_stress_mpa": 266.9063690198444,
+        "main_cause": "characteristic resistance over yield",
+        "ratio_to_chosen": 1.145993395002588,
+        "reduced_slenderness": 1.153279860043633,
+        "value": 1.0566938716497285,
+        "verdict": false
+      },
+      {
+        "basis": "DNV-RP-C201, Sec. 6.2 (C_x = (lambda_p - 0.22) / lambda_p^2); edition not stated in the module",
+        "characteristic_resistance_mpa": 249.43693525835633,
+        "code": "DNV-RP-C201",
+        "design_resistance_mpa": 216.90168283335333,
+        "elastic_buckling_stress_mpa": null,
+        "main_cause": null,
+        "ratio_to_chosen": 1.0,
+        "reduced_slenderness": 1.1512312249645307,
+        "value": 0.922076755640762,
+        "verdict": true
+      }
+    ],
+    "highest": {
+      "code": "DNV Classification Note 30.1",
+      "value": 1.0566938716497285
+    },
+    "inputs": {
+      "applied_stress_mpa": 200.0,
+      "breadth_mm": 800.0,
+      "thickness_mm": 15.0,
+      "yield_strength_mpa": 355.0
+    },
+    "lowest": {
+      "code": "DNV-RP-C201",
+      "value": 0.922076755640762
+    },
+    "most_onerous_code": "DNV Classification Note 30.1",
+    "not_comparable": [
+      {
+        "code": "DNV-RP-C201 stiffened panel (Sec. 7)",
+        "reason": "a stiffened-panel check; it is the structural.structural_analysis.panel_buckling module, not an unstiffened plate"
+      },
+      {
+        "code": "EN 1993-1-5",
+        "reason": "no plate buckling function in digitalmodel"
+      },
+      {
+        "code": "Clamped edges",
+        "reason": "the C201 function has no clamped case"
+      }
+    ],
+    "refusals": {
+      "material_factor": "material_factor must be at least 1.0",
+      "thickness_mm": "thickness_mm must be less than breadth_mm"
+    },
+    "spread_ratio": 1.145993395002588,
+    "sweep": [
+      {
+        "breadth_over_thickness": 40.0,
+        "most_onerous_code": "DNV Classification Note 30.1",
+        "spread_ratio": 1.0778910849862817,
+        "thickness_mm": 20.0,
+        "utilisation": {
+          "DNV Classification Note 30.1": 0.8091427493909491,
+          "DNV-RP-C201": 0.7506720861331245
+        },
+        "verdict_changes": false
+      },
+      {
+        "breadth_over_thickness": 53.333333,
+        "most_onerous_code": "DNV Classification Note 30.1",
+        "spread_ratio": 1.145993395002588,
+        "thickness_mm": 15.0,
+        "utilisation": {
+          "DNV Classification Note 30.1": 1.0566938716497285,
+          "DNV-RP-C201": 0.922076755640762
+        },
+        "verdict_changes": true
+      },
+      {
+        "breadth_over_thickness": 80.0,
+        "most_onerous_code": "DNV Classification Note 30.1",
+        "spread_ratio": 1.2362389896310593,
+        "thickness_mm": 10.0,
+        "utilisation": {
+          "DNV Classification Note 30.1": 1.585040807474593,
+          "DNV-RP-C201": 1.2821475627035752
+        },
+        "verdict_changes": false
+      }
+    ],
+    "verdict_changes": true
+  },
   "refusals": {
     "one_code": "on_bottom_stability: the module runs 0 code(s) (none), so there is no spread to show. Other codes of the study: DNV-RP-F109 (2010): the only code the module holds; BS 8010-3 (1993): no function: the study applied the static rule by hand",
     "unknown_code": "towline_mbl: unknown code \"Lloyd's Register\"; choose one of ['DNVGL-RU-SHIP Pt.5 Ch.10 (2020)', 'DNV Rules for Ships Pt.5 Ch.7 (2010)', 'ABS Steel Vessels Under 90 m (2014)']",

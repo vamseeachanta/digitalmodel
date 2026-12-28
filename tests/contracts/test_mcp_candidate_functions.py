@@ -108,6 +108,9 @@ PREPARE = {
 
 # Reduction of each function's result to the table's ``output``, keyed by name.
 REDUCE = {
+    "push_capacity_at_condition": lambda r: [
+        r["push_fraction_of_bollard_pull"], r["minimum_push_fraction"], r["margin_tf"]
+    ],
     "arc_flash_incident_energy": lambda result: result["incident_energy_j_per_cm2"],
     "rainflow_count": _rainflow_count,
     "dirlik_damage": _dirlik_damage,

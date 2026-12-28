@@ -48,8 +48,12 @@ example by hand and fixes F49 to F51. Revision Z fixes F3 and F8 (layer input
 errors now name the layer); no computed value changes. Revision AA fixes F5
 (per-layer alpha, unit friction and shaft friction in the result).
 Revision AB works the `spudcan` clay and sand reference pressures by hand and
-fixes F52 (huge integers raised OverflowError). The other geotechnical modules
-are not worked yet.
+fixes F52 (huge integers raised OverflowError). Revision AC works
+`mudmat_bearing_capacity` (undrained with inclination and eccentricity, drained
+at 1 m embedment) and the `size_mudmat` grid by hand; no defect is found.
+Revision AD works `gravity_base` by hand (rectangle, circle, outside load and the
+width grid) and records F53 as open. The other geotechnical modules are not
+worked yet.
 
 Rebuild from the repository root:
 

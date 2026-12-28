@@ -51,13 +51,17 @@ def resisting_force(
     bha = scalar(buoyed_bha_weight, "N", "buoyed BHA weight")
     cable = scalar(buoyed_cable_weight, "N/m", "buoyed cable weight")
     length = scalar(lateral_length, "m", "lateral length")
-    theta = math.radians(finite(inclination_deg, "inclination", maximum=180))
+    degrees = scalar(inclination_deg, "degree", "inclination")
+    if degrees > 180:
+        raise ValueError("inclination must be <= 180")
+    theta = math.radians(degrees)
+    cosine = 0.0 if degrees == 90 else math.cos(theta)
     friction = finite(mu, "friction coefficient") * (
         1 + finite(eccentricity, "eccentricity")
     )
     return Q_(
         friction * (bha * math.sin(theta) + cable * length)
-        - (bha + cable * length) * math.cos(theta),
+        - (bha + cable * length) * cosine,
         "N",
     )
 
@@ -79,7 +83,7 @@ def capstan_factor(mu: float, turn_deg: float) -> float:
     turn includes azimuth changes and is positive regardless of bend direction.
     """
     friction = finite(mu, "friction coefficient")
-    turn = finite(turn_deg, "turn angle")
+    turn = scalar(turn_deg, "degree", "turn angle")
     return math.exp(friction * math.radians(turn))
 
 
@@ -151,12 +155,16 @@ def tension_profile(
         1 + finite(eccentricity, "eccentricity")
     )
     step = scalar(max_step, "m", "integration step", positive=True)
-    turn_limit = scalar(max_turn_deg, "dimensionless", "turn step", positive=True)
+    turn_limit = scalar(max_turn_deg, "degree", "turn step", positive=True)
+    units = {"measured_depth_m": "m", "inclination_deg": "degree", "azimuth_deg": "degree"}
+    if isinstance(stations, list):
+        stations = [
+            {key: scalar(row[key], unit, key, minimum=-math.inf)
+             for key, unit in units.items() if key in row and row[key] is not None}
+            if isinstance(row, dict) else row
+            for row in stations
+        ]
     checked = _stations({"stations": stations})
-    for station in checked:
-        for name, value in station.items():
-            if not math.isfinite(value):
-                raise ValueError(f"survey {name} must be finite")
     if checked[0]["measured_depth_m"] != 0:
         raise ValueError("surface survey must start at measured_depth_m=0")
     survey = _minimum_curvature_survey(checked, 30.0)
