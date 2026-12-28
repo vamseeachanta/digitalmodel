@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import math
 from typing import Any
 import re
 
@@ -102,7 +103,6 @@ def _axis_overlap(member: Mapping[str, Any], joints: Mapping[int, Any],
 def reference_zone_rows(model: Mapping[str, Any],
                         piles: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Derive class areas in resolved elevation bins and estimated piles."""
-    import math
 
     joints = {j["id"]: j["coordinates_m"] for j in model["joints"]}
     top = max(float(j[2]) for j in joints.values())
@@ -120,6 +120,10 @@ def reference_zone_rows(model: Mapping[str, Any],
                          "area_m2": math.pi * float(cls["diameter_m"]) * length,
                          "locator": "[2], joints, members and circular tubular properties"})
     count = len([j for j in joints.values() if j[2] == -float(model["water_depth_m"])])
+    for name in ("embedment_m", "diameter_m"):
+        value = piles[name]
+        if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
     length = count * float(piles["embedment_m"])
     diameter = float(piles["diameter_m"])
     rows.append({"zone": "Buried piles, initial estimate", "section_class": "Pile estimate",
@@ -164,11 +168,37 @@ def reference_zone_blocks(model: Mapping[str, Any],
         "[1], pp. 810–811, Soil–structure interaction.")), table, totals]
 
 
+def _check_reference_mass(cfg: Mapping[str, Any]) -> None:
+    """Reject a stated net mass that cannot fit in the fresh cylinder.
+
+    Accepted inputs: net mass, length and density (default 2,750 kg/m3) are finite
+    positive real scalars; ``radius_m`` is one too, or None or absent. A missing radius
+    is resolved as the engine resolves it, from mass, length and density, so the
+    cylinder then holds exactly the stated mass. Booleans, NaN, infinities, complex,
+    timedelta and text are refused by :mod:`digitalmodel.common.validate`.
+    """
+    from digitalmodel.cathodic_protection import _kernels as kernel
+    from digitalmodel.common import validate
+
+    anode = cfg["inputs"]["anode"]
+    mass = validate.positive("inputs.anode.individual_anode_mass_kg", anode["individual_anode_mass_kg"])
+    length = validate.positive("inputs.anode.length_m", anode["length_m"])
+    density = validate.positive("inputs.anode.density_kg_m3",
+                                anode.get("density_kg_m3", kernel.ANODE_DENSITY_ALZNI))
+    radius = anode.get("radius_m")
+    radius = (kernel.equivalent_radius_from_mass(mass, length, density) if radius is None
+              else validate.positive("inputs.anode.radius_m", radius))
+    solid_mass = math.pi * radius**2 * length * density
+    if not within_limit(mass, solid_mass):
+        raise ValueError("anode net mass exceeds the solid cylinder mass")
+
+
 def reference_arrangements(cfg: Mapping[str, Any]) -> dict[str, Any]:
     """Evaluate the stated arrangement and recheck a required count increase."""
     from copy import deepcopy
     from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
 
+    _check_reference_mass(cfg)
     evaluated = run_cathodic_protection(deepcopy(dict(cfg)))
     stated = evaluated["results"]
     if stated["status"]["result"] == "PASS":
@@ -218,6 +248,8 @@ def reference_sections(cfg: Mapping[str, Any]) -> list[Any]:
     try:
         arrangements = reference_arrangements(cfg)
     except (KeyError, TypeError, ValueError, OverflowError):
+        # A missing recheck can fall back to the stated design only if it fits.
+        _check_reference_mass(cfg)
         arrangements = {"stated": cfg["results"], "rechecked": None}
     count = arrangements["stated"]["current_output_verification"]["anode_count"]
     passed = arrangements["stated"]["status"]["result"] == "PASS"
@@ -301,7 +333,10 @@ def reference_basis(cfg: Mapping[str, Any]) -> list[Any]:
             ["Coating category", "III", "-", "illustrative input"],
             ["Design life", inputs["design_data"]["design_life"], "yr", "illustrative input"],
             ["Anode length", anode["length_m"], "m", "illustrative input"],
-            ["Anode radius", anode["radius_m"], "m", "illustrative input"],
+            (["Anode radius", anode["radius_m"], "m", "illustrative input"]
+             if anode.get("radius_m") is not None else
+             ["Anode radius", result["current_output_verification"]["equivalent_radius_initial_m"], "m",
+              "calculated from net mass, length and density"]),
             ["Electrochemical capacity", req["electrochemical_capacity_Ah_kg"], "Ah/kg", "based on previous project experience"],
             ["Utilisation factor", req["utilization_factor"], "-", "based on previous project experience"],
         ]),
