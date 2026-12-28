@@ -25,7 +25,7 @@
     "revision": "E"
   },
   {
-    "change": "Correct the harmonic source, input checks, strip units and optional inertia inputs.",
+    "change": "Check the contact law and harmonic fit against #8854 and clarify the strip units, response checks and optional inertia inputs.",
     "date": "2026-12-27",
     "revision": "F"
   }

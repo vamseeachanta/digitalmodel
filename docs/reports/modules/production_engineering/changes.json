@@ -50,7 +50,7 @@
     "revision": "J"
   },
   {
-    "change": "Use dead oil for the Vogel and workflow examples, label water rates and compare gassy flow with shut-in.",
+    "change": "Use an assumed gas-free outflow for the nodal solver and workflow regression, label water rates and compare gassy flow with shut-in.",
     "date": "2026-12-27",
     "revision": "K"
   }

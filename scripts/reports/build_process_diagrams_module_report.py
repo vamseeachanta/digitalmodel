@@ -18,11 +18,12 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="c38deaa2427ae1f8dee20a6f9fdd2ebd5be7b9dd",
+    reviewed_revision="f0890d691245bfc3102183bd5bc039623bff0ccc",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
-             ("__init__", "tags", "geometry", "check", "sheet", "symbols")],
+             ("__init__", "tags", "geometry", "check", "sheet", "symbols")]
+            + ["src/digitalmodel/common/validate.py"],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7985: public API inventory, a synthetic tag, line-number, "
               "pipe-run, connected-sheet and sheet-lint example checked against hand derivations, "
@@ -47,7 +48,7 @@ SPEC = kit.ReportSpec(
               "the bound bytes. Revision E named commit 2c7eaf5c, which is not on main, so the "
               "reviewed-revision test failed on main (#8905). No reported value changes."},
              {"revision": "G", "date": "2026-12-27", "change":
-              "Identify HH/LL thresholds independently of trip logic and check sheet zone rows."}],
+              "Distinguish HH/LL thresholds from trip logic and validate sheet dimensions and zone counts."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"
@@ -159,7 +160,7 @@ def sections(data):
     ])
     return [
         "<p>The public functions of <code>process_diagrams</code> reproduce the hand derivation of every value in this report: five instrument tags split into letters and loop [H1], three line numbers with sizes 12.000, 1.500 and 0.750 in [H2], six pipe runs with line-crossing hops [H3], a polyline length of 120.000 user units [H4], six connected-sheet findings [H5] and the sheet lint [H6]. Three defects are fixed: F1, <code>parse_tag</code> read <code>LSHH-102</code> as level, safety, high-high with no switch; F2, <code>parse_line_number</code> accepted a zero size and raised <code>ZeroDivisionError</code> on a zero denominator; F4, <code>Sheet.lint</code> missed a repeated tag that differed by case or the (SIS) suffix. Findings F3 and F5 are open. Agreement of the letter tables and symbols with ISA-5.1-2009 is NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package builds P&amp;ID sheets as inline SVG fragments with the standard library only. Report scope is the tag and line-number grammar, the pipe-run geometry, the connected-sheet check and the sheet scaffold. The symbol primitives in <code>symbols.py</code> are inventoried but their drawn geometry is not compared with the standard's figures.</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package builds P&amp;ID sheets as inline SVG fragments. The shared validators require positive finite sheet dimensions and nonnegative integer zone counts, with at most eight rows. Report scope is the tag and line-number grammar, the pipe-run geometry, the connected-sheet check and the sheet scaffold. The symbol primitives in <code>symbols.py</code> are inventoried but their drawn geometry is not compared with the standard's figures.</p>{inventory}",
         "<p>All inputs are synthetic. Tags and line numbers follow the formats in the package docstrings; the connected sheet has four lines, two valves and two instruments chosen so each check rule fires once or not at all.</p>"
         + kit.table(["Input", "Value", "Basis"], [
             ("Instrument tags", "PDIC-1204, LSHH-102, PSV-101, PZHH-401, FQI-416", "Synthetic"),
@@ -171,7 +172,7 @@ def sections(data):
             ("Sheet", "bubbles LIC-101, lic-101, PZHH-102 (SIS), PZHH-102; control valve LV-101 with no fail action", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
         "<p>[T] A tag is a first letter, an optional variable modifier, succeeding letters, an optional function modifier (HH, LL, H or L, longest first) and the loop number. Z in second position is the safety-system modifier. Another modifier letter is a modifier only when letters follow it; after F1 a letter that is also a succeeding letter (S, Q, X) and is followed only by a function modifier is the function. A line number is size\"-service-sequence-class[-insulation]; the size is whole, a fraction or whole-fraction, and must be positive after F2. [G] A run jumps each crossing strictly inside it with a semicircle of radius 7 (from x − 7 to x + 7 in the direction of travel); a crossing at an endpoint is a connection. The run length is the sum of segment lengths. [C] The check compares tags (letters and loop) with the index, groups loops by role, compares a line's size with each valve or inline item it joins, and compares service and class across direct joins and across the unmarked ports of one device. [S] The sheet lint reports control valves with no fail action and a tag (letters and loop, as in the check) used more than once.</p>",
-        "<p>[H1] HH and LL mark thresholds. Automatic trip action is not established without documented control logic. PDIC-1204: P first, D is a modifier (IC follows), functions IC, no function modifier. LSHH-102: S followed only by HH, so S is the function (F1). PSV-101: S followed by V is the safety modifier, function V. PZHH-401: Z second is the safety-system modifier, function modifier HH, so both safety and trip. FQI-416: Q followed by I is the modifier.</p>"
+        "<p>[H1] HH and LL mark thresholds. Automatic trip action is not established without documented control logic. PDIC-1204: P first, D is a modifier (IC follows), functions IC, no function modifier. LSHH-102: S followed only by HH, so S is the function (F1). PSV-101: S followed by V is the safety modifier, function V. PZHH-401 identifies a safety-system high-high threshold (Z and HH). Automatic trip action remains unknown until the control logic is checked. FQI-416: Q followed by I is the modifier.</p>"
         + kit.table(["Tag", "First", "Modifier", "Functions", "Function modifier", "Safety", "HH/LL", "Description"],
                     tag_rows, "Table 5.1. Parsed tags.")
         + "<p>[H2] 1-1/2 = 1 + 1/2 = 1.500 in; 3/4 = 0.750 in; 12 = 12.000 in. Zero size and the denominator 0 are refused with TagError (F2).</p>"
@@ -200,7 +201,8 @@ def sections(data):
         f"<li>[Y] {kit.source_link(PACKAGE + '/symbols.py')}: symbol primitives (inventory only).</li>"
         "<li>ANSI/ISA-5.1-2009, Instrumentation Symbols and Identification: named by the package; not read for this report.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
-        "<li>[H1] to [H6]: hand derivations in section 5.</li></ul>",
+        "<li>[H1] to [H6]: hand derivations in section 5.</li></ul>"
+        "<h3>Continual improvement</h3><p>Check trip actions against approved cause-and-effect charts when they become available.</p>",
     ]
 
 

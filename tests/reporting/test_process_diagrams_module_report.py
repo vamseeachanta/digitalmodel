@@ -115,3 +115,15 @@ def test_report_describes_the_inline_sheet():
     html = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "inline SVG" in html
     assert "standalone SVG" not in html
+
+
+def test_review_282_pzhh_trip_is_unknown():
+    from digitalmodel.process_diagrams.tags import parse_tag
+
+    tag = parse_tag("PZHH-401")
+    assert tag.is_safety_function and tag.has_hh_ll and tag.is_trip is None
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    example = page.split("[H1] HH", 1)[1].split("PZHH-401", 1)[1].split("FQI-416", 1)[0]
+    assert "safety-system high-high threshold" in example
+    assert "trip action remains unknown" in example
+    assert "both safety and trip" not in page

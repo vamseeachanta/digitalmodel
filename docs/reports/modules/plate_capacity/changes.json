@@ -25,7 +25,7 @@
     "revision": "E"
   },
   {
-    "change": "Extend F1 to NumPy Boolean scalars and retain the precision of the series coefficients.",
+    "change": "Use shared scalar validation for plate and strut inputs, including NumPy booleans, and retain series precision.",
     "date": "2026-12-27",
     "revision": "F"
   }

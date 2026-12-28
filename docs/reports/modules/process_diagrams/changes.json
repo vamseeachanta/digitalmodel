@@ -30,7 +30,7 @@
     "revision": "F"
   },
   {
-    "change": "Identify HH/LL thresholds independently of trip logic and check sheet zone rows.",
+    "change": "Distinguish HH/LL thresholds from trip logic and validate sheet dimensions and zone counts.",
     "date": "2026-12-27",
     "revision": "G"
   }

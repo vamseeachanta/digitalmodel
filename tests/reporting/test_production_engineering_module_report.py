@@ -88,7 +88,7 @@ def test_vlp_and_nodal_match_hand_traverse(results):
     assert v["aliases_equal"] is True
     for row in v["curve"]:
         close(row["pwf_psi"], traverse_hand(max(1.0, row["q_bwpd"]), 1.0, 0.0))
-    # Nodal point: Vogel Pr = Pb = 3000 psi, qmax 2000 bopd, dead oil.
+    # Numerical crossing of a prescribed Vogel curve and assumed gas-free outflow.
     lo, hi = 0.1, 2000.0
     for _ in range(200):
         mid = 0.5 * (lo + hi)
@@ -720,3 +720,22 @@ def test_review_282_gassy_oil_shut_in(results):
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "2041.341 psia" in page and "1218.489 psia" in page
     assert "10⁻⁶ bbl/d is continuous with it" not in page
+
+
+def test_review_282_crossing_is_a_numerical_regression(results):
+    from digitalmodel.production_engineering.method_selector import assess_ipr_selection
+
+    vlp = results["vlp"]
+    pr = results["inputs"]["vlp"]["nodal_pr_psi"]
+    selection = assess_ipr_selection(
+        {"reservoir_pressure_psi": pr, "bubble_point_psi": pr,
+         "minimum_pwf_psi": vlp["nodal"]["pwf_psi"]},
+        {"phase": "oil", "solution_gas_drive": False},
+    )
+    assert selection.method is None
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    for start in ("Revision C adds <code>vlp_correlations", "<b>Nodal point.</b>", "<b>Workflow (revision J).</b>"):
+        paragraph = page.split(start, 1)[1].split("</p>", 1)[0]
+        assert "numerical regression" in paragraph
+        assert "assumed gas-free outflow" in paragraph
+    assert "dead-oil Vogel" not in page

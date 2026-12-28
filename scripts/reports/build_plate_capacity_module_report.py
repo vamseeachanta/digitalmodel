@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     title="Plate capacity module analysis",
     subtitle="Classical elastic plate buckling, Perry-Robertson first-yield strut strength, square-plate bending and legacy stress curves",
     package=PACKAGE,
-    reviewed_revision="e2dbf7301bf7114cd0c1e2ad2d22a2a2dca8833e",
+    reviewed_revision="f0890d691245bfc3102183bd5bc039623bff0ccc",
     builder="scripts/reports/build_plate_capacity_module_report.py",
     report_test="tests/reporting/test_plate_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -60,7 +60,7 @@ SPEC = kit.ReportSpec(
               "stresses outside the assumed compression range. The linear ordinate "
               "exceeds yield. Design capacity remains NOT_EVALUATED."},
              {"revision": "F", "date": "2026-12-27", "change":
-              "Extend F1 to NumPy Boolean scalars and retain the precision of the series coefficients."}],
+              "Use shared scalar validation for plate and strut inputs, including NumPy booleans, and retain series precision."}],
     readme_intro=("inventories the closed-form core of\n"
                   "`src/digitalmodel/structural/plate_capacity` (square and rectangular elastic plate\n"
                   "buckling and the Perry-Robertson first-yield strut), works a synthetic steel plate\n"
@@ -374,7 +374,7 @@ def sections(data):
         "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H7 at relative tolerance 1e-12, recomputes the Navier series [N] and the Galerkin solution [G] with its own code, and checks the three refusals of <code>elastic_bending</code>. A negative control regenerates a consistent report with a wrong strut stress and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover input refusal, mode transitions and limits; the mesh-machine test [M] checks <code>elastic_bending</code> on its own 1000 mm plate.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        "<p>F1 (fixed in revision B). In revision A the input checks used <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> passed as 1 and 0: <code>plate_buckling_coefficient(True)</code> returned 4.0 and <code>perry_robertson_stress</code> accepted boolean modulus, yield strength and slenderness. Revision F extends the guard to NumPy booleans. Every scalar check of the three modules now refuses a boolean with ValueError, as <code>half_waves</code> already did; the tests [B] fail on revision A.</p>"
+        "<p>F1 (fixed in revision B). In revision A the input checks used <code>isfinite</code> and sign tests only, so <code>True</code> and <code>False</code> passed as 1 and 0: <code>plate_buckling_coefficient(True)</code> returned 4.0 and <code>perry_robertson_stress</code> accepted boolean modulus, yield strength and slenderness. Revision F uses the shared real scalar checks. Omit <code>half_waves</code> for automatic selection or supply a positive integer. Explicit <code>None</code> is refused. Every scalar check of the three modules now refuses a boolean with ValueError, as <code>half_waves</code> already did; the tests [B] fail on revision A.</p>"
         "<p>F2 (open). The legacy script previously allowed negative compression "
         "to reduce the combined strip force. Revision E rejects that input [L]. "
         "H6 and H7 check arithmetic only. A published worked value for these curves "
@@ -403,7 +403,8 @@ def sections(data):
         "Edition and applicable clause are not established. MIT 2.080J (Fall 2013), "
         "Lecture 11 §11.2, Eqs. 11.15–11.16 and Lecture 4 Eq. 4.60 [E] apply only "
         "to the elastic comparison.</li>"
-        "<li>[H1] to [H7] are hand calculations in section 5.</li></ul>",
+        "<li>[H1] to [H7] are hand calculations in section 5.</li></ul>"
+        "<h3>Continual improvement</h3><p>Compare the clamped centre coefficients with the original tables and seek independent benchmarks for the legacy curves.</p>",
     ]
 
 

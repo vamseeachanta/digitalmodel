@@ -382,3 +382,32 @@ def test_review_282_harmonic_source():
 ])
 def test_review_282_solver_scope(statement):
     assert statement in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
+def test_review_282_contact_and_rank_match_report():
+    import numpy as np
+
+    from digitalmodel.hydrodynamics.planing_hull import PlaningHullGeometry, PlaningStripModel, solver
+
+    # At unit slope and speed, c = pi*t/2. Differentiate rho*pi*c²/2 at unit speed.
+    hull = PlaningHullGeometry(length=3, beam=2, deadrise=45, chine_height=1, lcg=1.5)
+    strip = PlaningStripModel(hull, rho=1025)
+    for duration in (0.01, 0.04):
+        assert strip.half_wetted_beam(1, duration) == pytest.approx(math.pi * duration / 2)
+        load = 1025 * math.pi**3 * duration / 4
+        assert strip.water_entry_force_per_length(1, duration) == pytest.approx(load)
+
+    # Samples a quarter period apart lose the sin(2t) column.
+    t = np.arange(8) * np.pi / 2
+    y = np.cos(t + 0.4) + 0.2 * np.cos(2 * t - 0.7)
+    with pytest.raises(ValueError, match="rank-deficient"):
+        solver._harmonics(t, y, 1)
+    # Eight distinct phases resolve all five columns.
+    t = np.arange(8) * np.pi / 4
+    y = np.cos(t + 0.4) + 0.2 * np.cos(2 * t - 0.7)
+    first, second = solver._harmonics(t, y, 1)
+    assert first == pytest.approx((1, 0.4))
+    assert second == pytest.approx((0.2, -0.7))
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "bf36ec38cf" in page
+    assert "rank below five" in page
