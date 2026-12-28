@@ -1,0 +1,1 @@
+- `alt_fuel_ship_sizing`: work in progress on finding F3, the draught above moulded depth accepted by the shared tonnage equations (#7115).
