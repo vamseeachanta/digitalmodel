@@ -241,3 +241,30 @@ def test_non_numeric_observations_cannot_become_real_pairs():
                 metric([0, bad], [0, 1])
             with pytest.raises((TypeError, ValueError), match="observation"):
                 metric([0, 1], np.array([bad, bad]))
+
+
+@pytest.mark.parametrize("dtype", ["timedelta64[ns]", "datetime64[ns]"])
+@pytest.mark.parametrize("metric", [ResidualModel.fit, rmse, correlation])
+def test_time_arrays_refused_before_stacking(dtype, metric):
+    samples = np.arange(1, 9, dtype=np.int32)
+    times = samples.astype("timedelta64[s]").astype(dtype)
+    for numeric, invalid in (
+        (samples, times), ([samples], [times]), ([(samples,)], [(times,)]),
+    ):
+        for a, b in ((invalid, numeric), (numeric, invalid)):
+            with pytest.raises(TypeError, match="observation"):
+                metric(a, b)
+
+
+def test_nested_observations_keep_masks_and_missing_values():
+    samples = np.arange(9, dtype=np.int32)
+    measured = np.ma.array(samples.copy(), mask=samples == 4)
+    measured.data[4] = -100
+    predicted = [(samples,)]
+    fit = ResidualModel.fit([(measured,)], predicted)
+    assert fit.active and fit.n_pairs == 8
+    assert (fit.scale, fit.bias) == pytest.approx((1, 0))
+    assert rmse([(measured,)], predicted) == 0
+    missing = [(np.full(samples.shape, np.nan),)]
+    assert ResidualModel.fit(missing, predicted).status == "escalate:insufficient_pairs(0<8)"
+    assert np.isnan(rmse(missing, predicted))

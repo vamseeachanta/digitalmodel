@@ -14,9 +14,21 @@ from digitalmodel.common.validate import finite_values, real
 
 
 def _observations(values):
-    """Read real observations, preserving nulls as NaN and excluding masks and booleans."""
-    # Keep array dtypes intact: converting nanosecond dates to objects yields integers.
+    """Read rectangular arrays of finite real observations.
+
+    Mask booleans and masked entries. Represent nulls and nonfinite values
+    as NaN so fitting can drop incomplete pairs and metrics can report NaN.
+    """
+    # Stacking raw rows as objects can turn nanosecond times into integers
+    # and discard nested masks. Validate each row in its original dtype first.
+    if isinstance(values, (list, tuple)) and any(
+        isinstance(row, (list, tuple, np.ndarray)) for row in values
+    ):
+        return np.ma.stack([_observations(row) for row in values])
+
     data = np.ma.asarray(values, dtype=None if isinstance(values, np.ndarray) else object)
+    if data.dtype.kind in "mM":
+        raise TypeError("observation must be real, got a time array")
     mask = np.ma.getmaskarray(data).copy()
     numbers = np.full(data.shape, np.nan)
     if data.dtype.kind in "iuf":
