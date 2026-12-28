@@ -11,10 +11,17 @@ import numpy as np
 import pytest
 import yaml
 
+from digitalmodel.common import validate
+from digitalmodel.riser_database import flexible_jumper_cases, slwr_cases
 from scripts.reusable import orcaflex_test_tools as tools
+from tests.riser_database.test_flexible_jumper_lumped_can_7302 import case as a03_case
+from tests.riser_database.test_slwr_flexjoint_bridge_7290 import case as a05_case
+
+__all__ = ["a03_case", "a05_case"]
 
 EXAMPLES = tools.ROOT / "examples/orcaflex_test_tools"
 CONTRACTS = (EXAMPLES / "contracts.yaml").read_text(encoding="utf-8")
+MODULAR = tools.ROOT / "docs/domains/orcaflex/examples/modular"
 
 
 def run(tmp_path, command, text, *options):
@@ -42,6 +49,63 @@ def test_generated_contracts_run_offline_and_repeat(tmp_path):
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "18 passed" in result.stdout
+
+
+def test_a03_jumper_matches_converted_current(a03_case, tmp_path):
+    """Use the production jumper fixture and finite nonnegative speeds in m/s."""
+    sources = a03_case["sources"]
+    assert sources["row_id"] == "orcina-a03-production-jumper"
+    assert sources["line_name"] == "Product N Out"
+    source = MODULAR / "A03/A03 Jumper to high tower/includes"
+    contracts = tools.Contracts.model_validate(yaml.safe_load(CONTRACTS))
+    case = next(c for c in contracts.includes if c.id == "a03-jumper")
+    tools.check_includes(
+        case, a03_case, flexible_jumper_cases.to_modular_spec, tmp_path
+    )
+
+    current = a03_case["environment"]["current"]
+    assert current["profile"] == "power_law"
+    speed = validate.non_negative("surface_speed_m_s", current["surface_speed_m_s"])
+    assert speed == 1.5
+    generated = tmp_path / "model/includes"
+    for directory in (source, generated):
+        text = (directory / "03_environment.yml").read_text(encoding="utf-8")
+        env = yaml.load(text, Loader=tools.StrictLoader)["Environment"]
+        assert env["VerticalCurrentVariationMethod"] == "Power law"
+        assert (
+            validate.non_negative("surface speed", env["CurrentSpeedAtSurface"])
+            == speed
+        )
+
+    text = (generated / "07_riser_lines.yml").read_text(encoding="utf-8")
+    (line,) = yaml.load(text, Loader=tools.StrictLoader)["Lines"]
+    assert line["Name"] == "Flexible jumper"
+    connections = next(v for k, v in line.items() if k.startswith("Connection, "))
+    assert connections[1][0] == "Fixed"
+
+
+def test_a05_flexjoint_angle_index(a05_case, tmp_path):
+    """Use the FPSO lazy-wave fixture and finite nonnegative angles in degrees."""
+    assert a05_case["sources"]["row_id"] == "orcina-a05-slwr-fpso"
+    source = MODULAR / "A05/A05 Lazy wave with FPSO/includes"
+    contracts = tools.Contracts.model_validate(yaml.safe_load(CONTRACTS))
+    case = next(c for c in contracts.includes if c.id == "a05-lazy-wave")
+    tools.check_includes(case, a05_case, slwr_cases.to_modular_spec, tmp_path)
+
+    joint = a05_case["geometry"]["end_a_bending_stiffness"]
+    angles = validate.non_negative_values("angle_deg", joint["angle_deg"])
+    assert angles.shape == (25,)
+    # A05 02_var_data.yml lines 84-112: five angles from 0 to 0.08,
+    # then nine from 0.1 to 0.9. The next pair is at index 5 + 9 = 14.
+    assert np.flatnonzero(angles == 1.0).tolist() == [14]
+    for directory in (source, tmp_path / "model/includes"):
+        text = (directory / "02_var_data.yml").read_text(encoding="utf-8")
+        data = yaml.load(text, Loader=tools.StrictLoader)["VariableData"]
+        (table,) = data["Bendingconnectionstiffness"]
+        assert table["Name"] == "Flexjoint Stiffness"
+        pairs = table["IndependentValue, DependentValue"]
+        column = validate.non_negative_values("angle", [angle for angle, _ in pairs])
+        np.testing.assert_array_equal(column, angles)
 
 
 def test_optimized_generated_tests_fail_on_wrong_pins(tmp_path):
