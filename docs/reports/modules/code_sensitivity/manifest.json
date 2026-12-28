@@ -1,22 +1,25 @@
 {
   "artifacts": {
-    "README.md": "3680ee3598b3d1225b40445b801e6703f085ca3480cd35572e21f040c527b1d7",
-    "changes.json": "2ed691fdb0f4c9c612dec74f40bafeda5e4fae15325cb3be70c88c1454c9ee5c",
-    "index.html": "ca6d44f5a2a87681b48f76fe1dc4f724ddd47bc9ce34f594b48a404c08e3b3b1",
-    "results.json": "ee9389e9bfd3b8e76a43fd809ffeeb936c54d7dacb39f581574c98400360a365"
+    "README.md": "affbd9789d24d561a4405193ca5205108bdc08cf3121db07ea265358f4409bea",
+    "changes.json": "6cd2ba255fed686994d25236afc9d9feb0afe53e2a64e9edaa316d6268a827f1",
+    "index.html": "4497254f7c44d314138aa77abcdb4a7b039dcfebea7dc5f8b91736103ab6f646",
+    "results.json": "ad1a2247e0a965fdb67c9d713bac5b2b57dcdf290c146f1404c9910325d1869b"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_code_sensitivity_module_report.py": "18e8271f93710cc7afdb6e4b1aca52076641a936a80cd8b88dcc25dea5ff0985",
+    "scripts/reports/build_code_sensitivity_module_report.py": "e9cc30b3ff2a6fbef773352766b95c6e52c4f0ebf8a1bac6aaea93a46ed4b5a9",
+    "src/digitalmodel/asset_integrity/corroded_pipe.py": "8166f0e07fcdfe6402749404b531d692ee27c651159fdff5ebe3ed50677e816b",
+    "src/digitalmodel/asset_integrity/dnv_rp_f101.py": "4fdab7833afc60da2179184d04f8d2b355a0375d3973c9141cdd10a046843e26",
     "src/digitalmodel/cathodic_protection/dnv_rp_f103.py": "04160a1f9ac15763dd71be3357ab025760bc775a53f5278cba1e3c6d08fb689e",
     "src/digitalmodel/cathodic_protection/f103_tables.py": "c1dd82dbdfd5705903adc9b1823698e3f0f7d5a24cb896e8e8c4884422dcbe20",
     "src/digitalmodel/code_sensitivity/__init__.py": "71ca8781bc7720f3388ceb82c1dc48027f7a188b7df4c219f45d2ead010fb36f",
     "src/digitalmodel/code_sensitivity/berthing.py": "2cc2b7b0afc0fa08a6e32321da5c45d6d07339f7ad392f10c7c2d68565cc0292",
     "src/digitalmodel/code_sensitivity/bracelet_anode.py": "a80368dbb5e90cdb52e1100fd88b593081b141c266ec47a76ff7a5786ad1cc8a",
     "src/digitalmodel/code_sensitivity/core.py": "0cd014f52ddb9a9034d06de7ebcca1e5f9b866b3a9040e85a1b66fdadf180e92",
+    "src/digitalmodel/code_sensitivity/corroded_pipe.py": "327eb8a919209a9354f1d43699f9de0fd78094a522199f98b697b85b32b68a36",
     "src/digitalmodel/code_sensitivity/lift_point.py": "72aa0d8bb4a6e2f5b1f11886bac93428f4d757baa0087e26d8440097a007ebfa",
     "src/digitalmodel/code_sensitivity/morison.py": "f9a437457122e211a7dd9e45f7cb9e177cca51e1a7f8b9a372881e36d09a40d2",
     "src/digitalmodel/code_sensitivity/plate_buckling.py": "9c2285afd6008d7375266c808b9cf89b487369a00b7bcb8d1a70b70d289d016d",
@@ -51,6 +54,7 @@
     "tests/code_sensitivity/test_towline_codes.py": "3b9818f8fd432e0cc9a5d365dc558d28074b37a3b5ce3e195a68d99c85ecaff9",
     "tests/code_sensitivity/test_tubular_column_codes.py": "83691d064d6227809cf2adb4433a5d0099cbcf8cad2b81b3b56a3d38b0f6749a",
     "tests/code_sensitivity/test_wind_basis.py": "e3097fbebbb25edbcfb104dfe5fe5c1de345595756e1ba138bb9b26baee41f9b",
+    "tests/reporting/test_code_sensitivity_corroded_pipe_report_7108.py": "04ed8e69a6750d727d9c40ad410dd479d1f372192da74188b5835600e9832ef8",
     "tests/reporting/test_code_sensitivity_module_report.py": "56defe31ce2445de269edbdf2e094bfa0ceae93fbd1d4650031cbeccef7199fd",
     "tests/reporting/test_code_sensitivity_viv_report_7108.py": "a21ca7d45b553c7e8b8ab3a058d4c28f27f3175226b00ac4e5eece1ae0a2b63a",
     "tests/wind/test_wind_mooring.py": "dd52fb42baa37b544809c890798d87ceadc267d11ef82c5f91812f8933778002"
