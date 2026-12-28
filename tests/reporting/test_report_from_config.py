@@ -1,0 +1,158 @@
+"""Exercise the public command, including both migrations and a scalar sweep."""
+
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+
+from scripts.reusable import report_from_config as builder
+
+ROOT = Path(__file__).resolve().parents[2]
+EXAMPLES = ROOT / "examples/reporting/modules"
+
+
+def files(directory):
+    return {p.name: p.read_bytes() for p in directory.iterdir()}
+
+
+@pytest.mark.parametrize("slug", ["drilling", "marine_analysis"])
+def test_checked_delivery_is_repeatable(tmp_path, slug):
+    config = EXAMPLES / f"{slug}.yaml"
+    out = tmp_path / slug
+    args = [str(config), "--output-dir", str(out)]
+    builder.main([*args, "--dry"])
+    assert not out.exists()
+    builder.main(args)
+    first = files(out)
+    assert first == files(ROOT / "docs/reports/modules" / slug)
+    assert (
+        json.loads(first["manifest.json"])["config_sha256"]
+        == hashlib.sha256(config.read_bytes()).hexdigest()
+    )
+    assert b"<meter " in first["index.html"]
+    builder.main(args)
+    assert files(out) == first
+
+
+@pytest.fixture
+def scalar():
+    # Same drilling hydrostatics, using only the public scalar function.
+    cfg = yaml.safe_load((EXAMPLES / "drilling.yaml").read_bytes())
+    cfg.update(
+        slug="pressure",
+        title="Pressure <screen>",
+        functions={"drilling.bottom_hole_pressure": {}},
+        inputs={k: cfg["inputs"][k] for k in ("MW", "TD", "dMW_ob")},
+        ranges={"TD": {"gt": 0, "samples": [10000, 20000]}},
+        checks={"bottom_hole_pressure": [14040, "psi", "Pressure", "H1"]},
+        charts={"Pressure by depth": {"vary": "TD", "result": "bottom_hole_pressure"}},
+        summary="Pore pressure is {bottom_hole_pressure:3} psi.",
+        worked="H1 uses 0.052 × (14 − 0.5) × TD.",
+        limits="Static screen only.",
+    )
+    return cfg
+
+
+def run(tmp_path, config):
+    path = tmp_path / "case.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    builder.main([str(path), "--output-dir", str(tmp_path / "out")])
+
+
+def test_sweep_recalculates_each_depth_and_escapes_text(tmp_path, scalar):
+    run(tmp_path, scalar)
+    report = files(tmp_path / "out")
+    rows = json.loads(report["results.json"])["sweeps"]["TD"]
+    for row in rows:
+        assert row["results"]["bottom_hole_pressure"] == pytest.approx(
+            0.052 * (14 - 0.5) * row["input"]
+        )
+    assert report["index.html"].count(b"<meter ") == 2
+    assert b"Pressure &lt;screen&gt;" in report["index.html"]
+    assert b"7020.0" in report["index.html"]
+
+
+@pytest.mark.parametrize(
+    "field, bad, message",
+    [
+        ("functions", {"os.system": {}}, "Unknown calculation module"),
+        ("functions", {"drilling.unknown": {}}, "Unknown function"),
+        (
+            "functions",
+            {"drilling.bottom_hole_pressure": {"extra": 0}},
+            "unknown overrides",
+        ),
+        ("sources", {"tests/../AGENTS.md": "text"}, "unsafe source"),
+        ("inputs", {}, "inputs"),
+        ("charts", {"bad": ["unknown"]}, "known results"),
+        ("checks", {"bottom_hole_pressure": [0, "psi", "Pressure", "H1"]}, "computed"),
+        ("ranges", {"TD": {"gt": 0, "samples": [-1]}}, "outside range"),
+        ("summary", "{unknown}", "Unknown result"),
+        ("relative_tolerance", float("inf"), "relative_tolerance"),
+    ],
+)
+def test_failure_preserves_previous_delivery(
+    tmp_path, scalar, capsys, field, bad, message
+):
+    run(tmp_path, scalar)
+    before = files(tmp_path / "out")
+    with pytest.raises(SystemExit) as error:
+        run(tmp_path, {**scalar, field: bad})
+    assert error.value.code != 0
+    assert message in capsys.readouterr().err
+    assert files(tmp_path / "out") == before
+
+
+@pytest.mark.parametrize("value", [True, None, "5000", float("nan"), float("inf")])
+def test_refuse_bad_number(tmp_path, scalar, value):
+    scalar["inputs"]["TD"]["value"] = value
+    with pytest.raises(SystemExit):
+        run(tmp_path, scalar)
+    assert not (tmp_path / "out").exists()
+
+
+def test_units_must_match_function(tmp_path, scalar, capsys):
+    scalar["inputs"]["TD"]["unit"] = "m"
+    with pytest.raises(SystemExit):
+        run(tmp_path, scalar)
+    assert "TD in ft" in capsys.readouterr().err
+
+
+def test_duplicate_yaml_keys_and_unsafe_tags_are_rejected(tmp_path):
+    path = tmp_path / "case.yaml"
+    path.write_text("title: first\ntitle: second\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate key"):
+        builder.Report(path)
+    path.write_text("!!python/name:builtins.print", encoding="utf-8")
+    with pytest.raises(yaml.YAMLError):
+        builder.Report(path)
+
+
+def test_refuse_symlink_output(tmp_path, scalar):
+    other = tmp_path / "other"
+    other.mkdir()
+    (tmp_path / "out").symlink_to(other, target_is_directory=True)
+    with pytest.raises(SystemExit):
+        run(tmp_path, scalar)
+    assert not files(other)
+
+
+def test_relabelled_result_rejected(tmp_path, scalar, capsys):
+    scalar["checks"]["bottom_hole_pressure"][1] = "Pa"
+    with pytest.raises(SystemExit):
+        run(tmp_path, scalar)
+    assert "incorrect unit" in capsys.readouterr().err
+
+
+def test_failed_computation_cannot_use_reference_value(tmp_path, scalar, monkeypatch):
+    from scripts.reusable.report_functions import drilling
+
+    def bad(MW, TD, dMW_ob):
+        return float("nan")
+
+    monkeypatch.setitem(drilling.FUNCTIONS, "bottom_hole_pressure", bad)
+    with pytest.raises(SystemExit):
+        run(tmp_path, scalar)
+    assert not (tmp_path / "out").exists()

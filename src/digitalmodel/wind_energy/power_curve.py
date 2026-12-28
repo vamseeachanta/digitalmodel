@@ -21,9 +21,6 @@ from pathlib import Path
 
 import numpy as np
 
-# numpy 1.x has only trapz; 2.x renamed it trapezoid.
-_trapezoid = getattr(np, "trapezoid", None) or np.trapz
-
 from .atmosphere import RHO_STANDARD
 
 HOURS_PER_YEAR = 8760.0
@@ -148,9 +145,18 @@ class PowerCurve:
         return self.mean_power_kw(u_series) * HOURS_PER_YEAR / 1000.0
 
     def aep_mwh_from_weibull(self, weibull, du: float = 0.05) -> float:
-        """Annual energy, MWh, integrating the curve over a Weibull pdf."""
-        u = np.arange(0.0, self.cut_out + 5.0, du)
-        return float(_trapezoid(self.power(u) * weibull.pdf(u), u) * HOURS_PER_YEAR / 1000.0)
+        """Annual energy, MWh, by two-point Gauss quadrature on each power segment."""
+        if not np.isfinite(du) or du <= 0:
+            raise ValueError("du must be finite and positive")
+        # Include every knot and integrate strictly inside each interval.
+        # The Weibull density can be infinite at zero for k < 1.
+        grid = np.arange(self.wind_speed[0], self.cut_out, du)
+        edges = np.union1d(self.wind_speed, grid[grid < self.cut_out])
+        half = np.diff(edges) / 2
+        mid = edges[:-1] + half
+        u = mid + np.array([[-1.0], [1.0]]) * half / np.sqrt(3)
+        mean_kw = np.sum(half * self.power(u) * weibull.pdf(u))
+        return float(mean_kw * HOURS_PER_YEAR / 1000.0)
 
     # --- construction -----------------------------------------------------
     @classmethod

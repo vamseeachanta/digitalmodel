@@ -31,10 +31,10 @@
       "required_design_factor": 1.4
     },
     "triaxial": {
-      "governing_depth_ft": 0.0,
-      "load_case": "tubing leak (SITP on packer fluid)",
-      "max_load": 30029.641257828316,
-      "min_design_factor": 3.6630474222306773,
+      "governing_depth_ft": 10000.0,
+      "load_case": "injection down casing (screen-out)",
+      "max_load": 47228.00963855421,
+      "min_design_factor": 2.3291263138517353,
       "mode": "triaxial",
       "passes": true,
       "rating": 110000,
@@ -67,6 +67,16 @@
     "td_ft": 10000.0,
     "toc_ft": 4000.0,
     "weight_ppf": 23.0
+  },
+  "leak_triaxial": {
+    "governing_depth_ft": 0.0,
+    "load_case": "tubing leak (SITP on packer fluid)",
+    "max_load": 30029.641257828316,
+    "min_design_factor": 3.6630474222306773,
+    "mode": "triaxial",
+    "passes": true,
+    "rating": 110000,
+    "required_design_factor": 1.25
   },
   "max_frac_surface_pressure_psi": 11616.0,
   "product": {
