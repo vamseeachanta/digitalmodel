@@ -29,17 +29,18 @@ import numbers
 
 import numpy as np
 
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
+
 MAX_SLING_ANGLE = math.radians(45.0)
 """Largest sling angle from vertical covered by DNV 2.7-1 (June 2013), radians."""
 
 
 def sling_angle_from_vertical(dx: float, dz: float, sling_length: float) -> float:
     """Sling angle from vertical, ``asin(sqrt(dx**2 + dz**2) / L)``, radians."""
-    if not (math.isfinite(sling_length) and sling_length > 0.0):
-        raise ValueError("sling_length must be finite and positive")
-    horizontal = math.hypot(dx, dz)
-    if horizontal > sling_length:
-        raise ValueError("horizontal offset exceeds sling length")
+    sling_length = positive("sling_length", sling_length)
+    horizontal = math.hypot(finite("dx", dx), finite("dz", dz))
+    if horizontal >= sling_length:
+        raise ValueError("horizontal offset must be less than sling length")
     return math.asin(horizontal / sling_length)
 
 
@@ -78,7 +79,12 @@ def sling_force_components(load: float, angle: float, dx: float, dz: float) -> t
     The horizontal part ``load sin(angle)`` is split along the offsets
     ``dx`` and ``dz`` of the pad eye from the hook.
     """
+    load = non_negative("load", load)
+    angle = in_range("angle", angle, 0, math.pi / 2, high_inclusive=False)
+    dx, dz = finite("dx", dx), finite("dz", dz)
     horizontal = math.hypot(dx, dz)
+    if (horizontal == 0) != (angle == 0):
+        raise ValueError("angle must be zero exactly when both horizontal offsets are zero")
     vertical = load * math.cos(angle)
     if horizontal == 0.0:
         return 0.0, vertical, 0.0
