@@ -67,6 +67,12 @@ with the Inshaw and Wilson (2004) cal/cm2 form to 1e-4. F19 is open: the Lee
 interface accepts a working distance below 305 mm. The IEEE 1584-2018 VCB path
 is not evaluated.
 
+Revision P reviews `commissioning/test_sequence_validator`: the FAT sequence with one subsystem
+(six chained steps) and the inclusive FAT-001 limit of 100 MOhm are worked by
+hand; 0.1 GOhm passes at the limit and a stated pass at 99.9 MOhm becomes a
+fail with a critical punch item. F20 is open: two results for one step are
+both counted with no error.
+
 Rebuild from the repository root:
 
 ```sh
