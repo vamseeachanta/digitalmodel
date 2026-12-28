@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "a0ef8bdebc7b239c14551b06f8f01f7f1275c4354ebf23db0c260dd47f2c814a",
-    "changes.json": "5becc8d8b19db3a6ff4831ee5a25aa983721dd7d7c9b90d2058d5a7ad0e4ec2e",
-    "index.html": "8d9e11fdcfe8d7c952a831d965fb7c99d7fda731df2ccdc11917b6b2720c4702",
+    "changes.json": "6b984f0d85e99f2c07808be10f44d8cb57880c4b51d6441fe00c8ed49fac2c64",
+    "index.html": "1f8532a7f9fb4d5881dab8576e38ace728c8ee02fcd3becdddadfced5173870d",
     "results.json": "566f1d707a7795215916e282b2d0b44b9df4cd9622172da65d704f9c6dc7ae34"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_code_sensitivity_module_report.py": "a1854395e3b9c8ee5a77af91e1a32ed0d86d828e0959a6f62bf081e28b552286",
+    "scripts/reports/build_code_sensitivity_module_report.py": "f915f2fe49cfdf0a5a3f9ca696e21991a58d0edf58ae4f88ae98ffbe86a3d9af",
     "src/digitalmodel/cathodic_protection/dnv_rp_f103.py": "04160a1f9ac15763dd71be3357ab025760bc775a53f5278cba1e3c6d08fb689e",
     "src/digitalmodel/cathodic_protection/f103_tables.py": "c1dd82dbdfd5705903adc9b1823698e3f0f7d5a24cb896e8e8c4884422dcbe20",
     "src/digitalmodel/code_sensitivity/__init__.py": "71ca8781bc7720f3388ceb82c1dc48027f7a188b7df4c219f45d2ead010fb36f",
@@ -47,7 +47,7 @@
     "tests/code_sensitivity/test_towline_codes.py": "3b9818f8fd432e0cc9a5d365dc558d28074b37a3b5ce3e195a68d99c85ecaff9",
     "tests/code_sensitivity/test_tubular_column_codes.py": "ac8036031143c6ec6f9fe003961c010798b55d13a1726df54d3e1237b198dd2f",
     "tests/code_sensitivity/test_wind_basis.py": "e3097fbebbb25edbcfb104dfe5fe5c1de345595756e1ba138bb9b26baee41f9b",
-    "tests/reporting/test_code_sensitivity_module_report.py": "27747b0ecc7ee8bf64de7239aeeb40fd85df87b622d316278b46f4babcdc8f58",
+    "tests/reporting/test_code_sensitivity_module_report.py": "2c2f8f7332e8fee9ebba897bc08e23aa4344d3fed9799f03669817228c83c6ac",
     "tests/wind/test_wind_mooring.py": "dd52fb42baa37b544809c890798d87ceadc267d11ef82c5f91812f8933778002"
   }
 }
