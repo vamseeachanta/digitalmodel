@@ -10,6 +10,8 @@ from typing import Dict, List, Tuple, Any, Optional
 import numpy as np
 from pathlib import Path
 
+from digitalmodel.common import validate
+
 from .models.rao_data import rao_period_to_frequency
 
 
@@ -32,34 +34,32 @@ class OrcaFlexReader:
         self.dof_map = {name.lower(): idx for idx, name in enumerate(self.dof_names)}
     
     def parse_yml_file(self, file_path: str) -> Dict[str, Any]:
-        """Parse OrcaFlex YAML file and extract RAO data.
-        
-        Returns:
-            Dictionary with frequency, heading, and RAO arrays
+        """Read a YAML path with SI displacement RAOs per wave amplitude.
+
+        Assume SI, forward/port/up and right-hand rotations when omitted.
+        Angles default to degrees. The frequency and heading grid must have
+        six finite amplitude/phase pairs per cell with nonnegative amplitudes.
         """
         try:
-            with open(file_path, 'r') as f:
-                # Handle multi-document YAML files
+            with Path(file_path).open(encoding="utf-8") as f:
                 documents = list(yaml.safe_load_all(f))
-                if len(documents) == 1:
-                    data = documents[0]
-                else:
-                    # Find the document with VesselTypes
-                    data = None
-                    for doc in documents:
-                        if doc and self.vessel_types_key in doc:
-                            data = doc
-                            break
-                    if data is None:
-                        data = documents[0]  # Fall back to first document
-        except Exception as e:
-            raise OrcaFlexFileError(f"Failed to read YAML file {file_path}: {str(e)}")
-        
-        if not data:
-            raise OrcaFlexFileError("Empty YAML file")
-        
-        # Navigate to VesselTypes
-        if self.vessel_types_key not in data:
+        except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+            raise OrcaFlexFileError(f"Failed to read YAML file {file_path}: {exc}") from exc
+
+        # General can be in a separate document. A rotation per foot cannot
+        # be combined with a crane offset in metres.
+        data = None
+        for doc in documents:
+            if doc is None:
+                continue
+            if not isinstance(doc, dict):
+                raise OrcaFlexFileError("Expected a YAML mapping")
+            general = doc.get("General", {})
+            if not isinstance(general, dict) or general.get("UnitsSystem", "SI") != "SI":
+                raise OrcaFlexFileError("General.UnitsSystem must be SI for RAOs per metre")
+            if data is None and self.vessel_types_key in doc:
+                data = doc
+        if data is None:
             raise OrcaFlexFileError(f"'{self.vessel_types_key}' not found in YAML file")
         
         vessel_types = data[self.vessel_types_key]
@@ -88,26 +88,38 @@ class OrcaFlexReader:
         
         rao_data_raw = draught_data[self.displacement_raos_key]
         
-        # Refuse a normalization this reader does not convert. A steepness RAO
-        # is per unit wave slope, not per metre of wave amplitude, so the
-        # degree conversion below would misstate it (rao_checks.py refuses it too).
-        # An absent key keeps the earlier reading: per unit amplitude, degrees.
-        for key, allowed in (("RAOWaveUnit", ("amplitude",)),
-                             ("RAOResponseUnits", ("degrees", "radians")),
-                             ("RAOPhaseUnitsConvention", ("degrees", "radians"))):
+        # Match the crane-tip cross product. A reversed axis would require
+        # a phase correction even when the angular units are already degrees.
+        for key, allowed in (
+            ("SurgePositive", ("forward",)),
+            ("SwayPositive", ("port",)),
+            ("HeavePositive", ("up",)),
+            ("RollPositiveStarboard", ("down",)),
+            ("PitchPositiveBow", ("down",)),
+            ("YawPositiveBow", ("port",)),
+            ("RAOWaveUnit", ("amplitude",)),
+            ("RAOResponseUnits", ("degrees", "radians")),
+            ("RAOPhaseUnitsConvention", ("degrees", "radians")),
+        ):
             if key in vessel_data and vessel_data[key] not in allowed:
                 raise OrcaFlexFileError(
                     f"{key}={vessel_data[key]!r} is not converted; expected one of {allowed}")
 
-        # Parse the RAO data structure
+        tables = rao_data_raw.get("RAOs") if isinstance(rao_data_raw, dict) else None
+        if not isinstance(tables, list) or not tables or not all(isinstance(t, dict) for t in tables):
+            raise OrcaFlexFileError("Expected displacement RAO direction tables")
         axis = vessel_data.get("WavesReferredToBy", "period (s)")
-        frequencies, headings, raos = self._parse_orcaflex_rao_data(rao_data_raw, axis)
-        if vessel_data.get("RAOResponseUnits") == "radians":
-            for dof in ("roll", "pitch", "yaw"):
-                raos[dof]["amplitude"] = np.rad2deg(raos[dof]["amplitude"])
-        if vessel_data.get("RAOPhaseUnitsConvention") == "radians":
-            for response in raos.values():
-                response["phase"] = np.rad2deg(response["phase"])
+        try:
+            frequencies, headings, raos = self._parse_orcaflex_rao_data(rao_data_raw, axis)
+            with np.errstate(over="raise"):
+                if vessel_data.get("RAOResponseUnits") == "radians":
+                    for dof in ("roll", "pitch", "yaw"):
+                        raos[dof]["amplitude"] = np.rad2deg(raos[dof]["amplitude"])
+                if vessel_data.get("RAOPhaseUnitsConvention") == "radians":
+                    for response in raos.values():
+                        response["phase"] = np.rad2deg(response["phase"])
+        except (TypeError, ValueError, ArithmeticError, KeyError) as exc:
+            raise OrcaFlexFileError(f"Invalid displacement RAOs: {exc}") from exc
         
         return {
             'frequencies': frequencies,
@@ -238,13 +250,16 @@ class OrcaFlexReader:
     
     @staticmethod
     def _angular_frequency(value, axis):
+        """Read positive periods (+inf denotes zero) or finite nonnegative Hz or rad/s."""
         if axis == "period (s)":
-            return rao_period_to_frequency(value)
+            period = validate.real("RAO period", value)
+            return validate.finite("angular frequency", rao_period_to_frequency(period))
         if axis not in ("frequency (rad/s)", "frequency (Hz)"):
             raise OrcaFlexFileError(f"Unknown WavesReferredToBy {axis!r}")
-        if not np.isfinite(value) or value < 0:
-            raise OrcaFlexFileError("Expected a finite nonnegative frequency")
-        return value if axis == "frequency (rad/s)" else 2 * np.pi * value
+        frequency = validate.non_negative("frequency", value)
+        if axis == "frequency (Hz)":
+            return validate.finite("angular frequency", 2 * np.pi * frequency)
+        return frequency
 
     def _extract_frequencies(self, rao_data: Dict, axis="period (s)") -> List[float]:
         """Extract frequency values from RAO data structure."""
@@ -276,55 +291,41 @@ class OrcaFlexReader:
         
         return sorted(frequencies)
     
-    def _fill_rao_values(self, rao_data: Dict, frequencies: List[float], 
-                        headings: List[float], raos: Dict, axis="period (s)") -> None:
-        """Fill RAO values from the raw data structure."""
-        # Build a lookup table from the OrcaFlex RAO data
-        data_lookup = {}  # {heading: {frequency: {dof: {'amplitude': amp, 'phase': phase}}}}
-        
-        for rao_direction in rao_data['RAOs']:
-            heading = rao_direction['RAODirection']
-            
-            # Find the data key (long key with comma-separated field names)
-            data_key = None
-            for key in rao_direction.keys():
-                if 'RAOPeriodOrFreq' in key:
-                    data_key = key
-                    break
-            
-            if data_key and data_key in rao_direction:
-                data_rows = rao_direction[data_key]
-                
-                for row in data_rows:
-                    if isinstance(row, list) and len(row) >= 13:
-                        # Row format: [period, surge_amp, surge_phase, sway_amp, sway_phase, 
-                        #              heave_amp, heave_phase, roll_amp, roll_phase, 
-                        #              pitch_amp, pitch_phase, yaw_amp, yaw_phase]
-                        frequency = self._angular_frequency(row[0], axis)
-                        if not np.isfinite(np.asarray(row[1:13], dtype=float)).all():
-                            raise OrcaFlexFileError("Expected finite RAO amplitudes and phases")
-                        
-                        if heading not in data_lookup:
-                            data_lookup[heading] = {}
-                        
-                        data_lookup[heading][frequency] = {
-                            'surge': {'amplitude': row[1], 'phase': row[2]},
-                            'sway': {'amplitude': row[3], 'phase': row[4]},
-                            'heave': {'amplitude': row[5], 'phase': row[6]},
-                            'roll': {'amplitude': row[7], 'phase': row[8]},
-                            'pitch': {'amplitude': row[9], 'phase': row[10]},
-                            'yaw': {'amplitude': row[11], 'phase': row[12]}
-                        }
-        
-        # Fill the RAO arrays
+    def _fill_rao_values(self, rao_data: Dict, frequencies: List[float],
+                         headings: List[float], raos: Dict, axis="period (s)") -> None:
+        """Fill a complete grid of six motion pairs at finite headings and frequencies.
+
+        Each direction table has one axis column and alternating nonnegative
+        amplitudes and finite phases. Validate the cells before any float cast.
+        """
+        frequencies = validate.non_negative_values("frequencies", frequencies)
+        headings = validate.finite_values("headings", headings)
+        lookup = {}
+        for table in rao_data["RAOs"]:
+            heading = validate.finite("RAODirection", table["RAODirection"])
+            columns = [key for key in table if key.startswith("RAOPeriodOrFreq")]
+            if len(columns) != 1 or not table[columns[0]]:
+                raise OrcaFlexFileError("Expected one nonempty RAO table per direction")
+            for row in table[columns[0]]:
+                if not isinstance(row, list) or len(row) != 13:
+                    raise OrcaFlexFileError("Expected a period or frequency and six RAO pairs")
+                frequency = self._angular_frequency(row[0], axis)
+                amplitudes = validate.non_negative_values("RAO amplitudes", row[1::2])
+                phases = validate.finite_values("RAO phases", row[2::2])
+                if amplitudes.ndim != 1 or phases.ndim != 1:
+                    raise OrcaFlexFileError("Expected scalar amplitudes and phases")
+                if (frequency, heading) in lookup:
+                    raise OrcaFlexFileError("Duplicate RAO frequency and heading")
+                lookup[frequency, heading] = amplitudes, phases
+
         for i, freq in enumerate(frequencies):
             for j, heading in enumerate(headings):
-                values = data_lookup.get(heading, {}).get(freq)
-                if values is None:
+                if (freq, heading) not in lookup:
                     raise OrcaFlexFileError(f"Missing RAO at {freq} rad/s, {heading} deg")
-                for dof, response in values.items():
-                    raos[dof]["amplitude"][i, j] = response["amplitude"]
-                    raos[dof]["phase"][i, j] = response["phase"]
+                amplitudes, phases = lookup[freq, heading]
+                for dof, index in self.dof_map.items():
+                    raos[dof]["amplitude"][i, j] = amplitudes[index]
+                    raos[dof]["phase"][i, j] = phases[index]
 
     def _parse_table_format(self, rao_table: List) -> Tuple[List[float], List[float], Dict]:
         """Parse RAO data in table format."""

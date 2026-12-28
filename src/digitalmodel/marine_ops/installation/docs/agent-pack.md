@@ -60,6 +60,10 @@ UNVERIFIED: the registry does not establish maturity for this module at the pin;
 
 The transfer represents a complex RAO as amplitude × exp(i × phase); rotational amplitudes are always converted from deg/m, so a rad/m input needs conversion before this interface. [src/digitalmodel/marine_ops/installation/crane_tip_motion.py:L28-L42] [src/digitalmodel/marine_ops/installation/crane_tip_motion.py:L76-L96]
 
+`OrcaFlexReader` accepts displacement responses per metre of wave amplitude. It converts rotational amplitudes and phases from radians independently. The reader assumes SI, forward/port/up translations and right-hand rotations (starboard down, bow down, bow to port) when omitted. An explicit different direction or unit system stops the import. Check the source model against [Orcina’s vessel conventions](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes%2CConventions.htm) and [general units](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Generaldata.htm) before relying on those assumptions.
+
+`AQWAReaderFixed` reads adjacent period and frequency fields by column. Only a row with both fields blank can continue the preceding frequency. A malformed record or a missing heading in the grid stops the import. Both readers require a finite heading and six nonnegative finite amplitudes paired with finite phases. [tests/marine_ops/marine_analysis/test_response_inputs_127.py]
+
 UNVERIFIED: physical heading zero and time-phase convention are not established by the array contract; do not equate the structure, sensor and RAO frames without a sourced transformation (issue pending (1)). [src/digitalmodel/marine_ops/installation/models.py:L142-L181] [src/digitalmodel/marine_ops/installation/realtime_feedback.py:L19-L47]
 
 ### Outputs

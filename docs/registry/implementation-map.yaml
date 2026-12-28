@@ -12276,59 +12276,63 @@ families:
     body_sha256: 0cef2b56bb41cce647a5f6b862b4a77cb75e4dfc4486131c6057baf5049a955b
   - path: &ad37d112f80 src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py
     symbol: &a2f4be8d665 AQWAReaderFixed.parse_lis_file
-    line: 61
+    line: 53
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: caller
     module: *adf89d469d1
-    file_sha256: 14505a66cb987af6e243cbd5bc973e3189d06582a498e096199b47abf595bf39
+    file_sha256: d5c5f87489f8c96d70c6cff25dfaa0cfd4ab3fb88046e307d93b87818c888bba
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py:L61-L119'}
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py:L53-L112'
     delegates_to:
     - {path: *ad37d112f80, symbol: &a99825c9707 AQWAReaderFixed._parse_rao_section_fixed}
-    body_sha256: 3d96574f56b0aea679fd31dd529a43856a84aa4a41f891f7851b90a22ec5a368
+    body_sha256: 4d7a25de2fc42414766e9f31e71caec85061c0dbf5448b86a3409f8c6e96ddcd
   - path: *ad37d112f80
     symbol: *a99825c9707
-    line: 136
+    line: 130
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *adf89d469d1
-    file_sha256: 14505a66cb987af6e243cbd5bc973e3189d06582a498e096199b47abf595bf39
+    file_sha256: d5c5f87489f8c96d70c6cff25dfaa0cfd4ab3fb88046e307d93b87818c888bba
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py:L136-L185'}
-    body_sha256: 8352a6a0e6d8d11c197bda56de177e79d1bfdd722604573b23b8998f6880d1ae
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py:L130-L181'
+    body_sha256: 192f00bcf4157050c04757d4a086daf91131f80206d01305cce986d837a96ec2
   - path: &aaa70209bcf src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py
     symbol: &a2572b10da7 OrcaFlexReader.parse_yml_file
-    line: 34
+    line: 36
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: caller
     module: *adf89d469d1
-    file_sha256: 909282da4eb7e97592d2b3aeff0d595d0af1c94adee4f9416650828126bddb34
+    file_sha256: ec37ef860b9bf5b2c910cb45c2a4bf6ed950d6aebe61321640e7a9f0c854feb0
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L34-L117'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L36-L129'
     delegates_to:
     - {path: *aaa70209bcf, symbol: &a5e28649a2c OrcaFlexReader._parse_orcaflex_rao_data}
-    body_sha256: d0f478eb785b80457a1bd5597516014a4e205967019d7d47bdfc6adc07b22338
+    body_sha256: 77c6a259c03596b40888761f472042ca2318a2e8631c9df5632c639e39126f0d
   - path: *aaa70209bcf
     symbol: *a5e28649a2c
-    line: 173
+    line: 185
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: wrapper
     module: *adf89d469d1
-    file_sha256: 909282da4eb7e97592d2b3aeff0d595d0af1c94adee4f9416650828126bddb34
+    file_sha256: ec37ef860b9bf5b2c910cb45c2a4bf6ed950d6aebe61321640e7a9f0c854feb0
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L173-L207'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L185-L219'
     delegates_to:
     - {path: *aaa70209bcf, symbol: &a370575074b OrcaFlexReader._extract_frequencies}
     - {path: *aaa70209bcf, symbol: &a15c5cbaee8 OrcaFlexReader._extract_headings}
@@ -12337,59 +12341,59 @@ families:
     body_sha256: 1c701fa5eb2da5910d47eec71932984791b56ee810b68c4ef396e0e0b0a9f441
   - path: *aaa70209bcf
     symbol: *a15c5cbaee8
-    line: 209
+    line: 221
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: independent
     module: *adf89d469d1
-    file_sha256: 909282da4eb7e97592d2b3aeff0d595d0af1c94adee4f9416650828126bddb34
+    file_sha256: ec37ef860b9bf5b2c910cb45c2a4bf6ed950d6aebe61321640e7a9f0c854feb0
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L209-L237'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L221-L249'
     body_sha256: d3a121df2aae042d3dd3eca09e232fd2f72784d3a725f2cd43104bb7c0e58b01
   - path: *aaa70209bcf
     symbol: *a370575074b
-    line: 249
+    line: 264
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *adf89d469d1
-    file_sha256: 909282da4eb7e97592d2b3aeff0d595d0af1c94adee4f9416650828126bddb34
+    file_sha256: ec37ef860b9bf5b2c910cb45c2a4bf6ed950d6aebe61321640e7a9f0c854feb0
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L249-L277'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L264-L292'
     body_sha256: ef29a672b40f5ca0e840216304ada7c1fe207b2e743be2ceb54ad5b019792085
   - path: *aaa70209bcf
     symbol: *a279c11980e
-    line: 279
+    line: 294
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: independent
     module: *adf89d469d1
-    file_sha256: 909282da4eb7e97592d2b3aeff0d595d0af1c94adee4f9416650828126bddb34
+    file_sha256: ec37ef860b9bf5b2c910cb45c2a4bf6ed950d6aebe61321640e7a9f0c854feb0
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L279-L327'
-    body_sha256: d1bdf0d36acc56863eb506a2eee4506c3976baf99df1c97ff6f559fdc3023f3e
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L294-L328'
+    body_sha256: 4da4e01d7ffc139d1a74ce6cfa075460febb5713c8712406c9fb853efaa1249e
   - path: *aaa70209bcf
     symbol: *ac2b010a565
-    line: 329
+    line: 330
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *adf89d469d1
-    file_sha256: 909282da4eb7e97592d2b3aeff0d595d0af1c94adee4f9416650828126bddb34
+    file_sha256: ec37ef860b9bf5b2c910cb45c2a4bf6ed950d6aebe61321640e7a9f0c854feb0
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L329-L347'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L330-L348'
     body_sha256: c1d311c39d8a9548fca069e9c3e7b12c2115cfd639f509ab5d523127a932ce63
   - path: &a7c7d50edd7 src/digitalmodel/marine_ops/marine_analysis/parsers/aqwa_lis_parser.py
     symbol: &a6e4a183092 AQWALISParser.parse_lis_file

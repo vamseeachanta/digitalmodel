@@ -1,5 +1,7 @@
 """Synthetic six-pair AQWA and OrcaFlex RAO tables."""
 
+from datetime import datetime, timedelta
+
 import numpy as np
 import pytest
 import yaml
@@ -41,6 +43,36 @@ def test_negative_continuation(tmp_path):
     assert listing(tmp_path, text).max() == 9
 
 
+def test_fixed_adjacent_columns(tmp_path):
+    second = "   5.0001.256637" + row(2, period=5)[16:]
+    path = tmp_path / "adjacent.lis"
+    path.write_text(HEADER + row(1) + second)
+    data = fixed.AQWAReaderFixed().parse_lis_file(path)
+    assert data["frequencies"].tolist() == [0.628, 1.256637]
+    assert data["raos"]["surge"]["amplitude"].tolist() == [[1], [2]]
+
+    # The continuation belongs to the second block. The first now lacks -90°.
+    with pytest.raises(fixed.AQWAFileError, match="Incomplete RAO grid"):
+        listing(tmp_path, row(1) + second + row(8, -90, None))
+    complete = row(1) + row(9, -90, None) + second + row(8, -90, None)
+    assert listing(tmp_path, complete).tolist() == [[9, 1], [8, 2]]
+
+
+def test_fixed_invalid_record_cannot_inherit_frequency(tmp_path):
+    for prefix in ("****************", "     N/A   1.257", "     N/A1.256637", "           1.257",
+                   "   5.000        ", "   5.000  -1.257", "   5.000    1_25"):
+        with pytest.raises(fixed.AQWAFileError):
+            listing(tmp_path, row(1) + prefix + row(2)[16:] + row(8, -90, None))
+    with pytest.raises(fixed.AQWAFileError):
+        listing(tmp_path, row(1, heave="") + row(2, period=5, heave=""))
+
+
+def test_fixed_decorated_section_boundary(tmp_path):
+    # The ship example ends the table with a page break and this heading.
+    boundary = "1\n              * * * * H Y D R O D Y N A M I C   P A R A M E T E R S\n"
+    assert listing(tmp_path, row(1) + boundary + row(2)).tolist() == [[1]]
+
+
 def test_broken_frequency(tmp_path):
     text = row(1) + row(2, period=5, heave="*****") + row(8, 90, None)
     with pytest.raises(enhanced.AQWAFileError):
@@ -72,7 +104,7 @@ def test_conflicting_rows(tmp_path):
         listing(tmp_path, row(1) + row(0.3), enhanced.AQWAEnhancedParser())
 
 
-def vessel_file(tmp_path, axes, phase=0, **conventions):
+def vessel_file(tmp_path, axes, phase=0, *, general=None, **conventions):
     tables = [
         {"RAODirection": heading, "RAOPeriodOrFreq, pairs": [
             [x, 1, 0, 1, 0, 1, phase, 0.02, 0, 0, 0, 0, 0] for x in grid
@@ -80,8 +112,71 @@ def vessel_file(tmp_path, axes, phase=0, **conventions):
     ]
     vessel = dict(Name="test", Draughts=[dict(DisplacementRAOs=dict(RAOs=tables))], **conventions)
     path = tmp_path / "test.yml"
-    path.write_text(yaml.safe_dump(dict(VesselTypes=[vessel])))
+    model = dict(VesselTypes=[vessel])
+    if general is not None:
+        model["General"] = general
+    path.write_text(yaml.safe_dump(model))
     return OrcaFlexReader().parse_yml_file(str(path))
+
+
+@pytest.mark.parametrize("field, opposite", [
+    ("RollPositiveStarboard", "up"), ("PitchPositiveBow", "up"),
+    ("YawPositiveBow", "starboard"), ("SurgePositive", "aft"),
+    ("SwayPositive", "starboard"), ("HeavePositive", "down"),
+    ("RollPositiveStarboard", None), ("HeavePositive", "unknown"),
+])
+def test_unsupported_motion_direction(tmp_path, field, opposite):
+    conventions = dict(RAOResponseUnits="radians", RAOWaveUnit="amplitude",
+                       HeavePositive="up", RollPositiveStarboard="down")
+    periods = [20 * np.pi / i for i in range(1, 41)]
+    # With y = -40 m, reversing roll changes |1 - 40 * 0.02| to |1 + 40 * 0.02|.
+    data = vessel_file(tmp_path, {0: periods}, general={"UnitsSystem": "SI"}, **conventions)
+    roll = data["raos"]["roll"]["amplitude"]
+    np.testing.assert_allclose(roll, 0.02 * 180 / np.pi)
+    conventions[field] = opposite
+    with pytest.raises(OrcaFlexFileError, match=field):
+        vessel_file(tmp_path, {0: periods}, **conventions)
+
+
+@pytest.mark.parametrize("units", ["US", "User", None, True, np.nan, "unknown"])
+def test_unsupported_length_basis(tmp_path, units):
+    for angles in ("radians", "degrees"):
+        with pytest.raises(OrcaFlexFileError, match="UnitsSystem"):
+            vessel_file(tmp_path, {0: [20 * np.pi / i for i in range(1, 41)]},
+                        general={"UnitsSystem": units}, RAOResponseUnits=angles,
+                        RAOWaveUnit="amplitude", HeavePositive="up", RollPositiveStarboard="down")
+
+
+def test_units_in_separate_yaml_document(tmp_path):
+    vessel_file(tmp_path, {0: [10]}, RAOResponseUnits="radians")
+    path = tmp_path / "test.yml"
+    path.write_text("General:\n  UnitsSystem: US\n---\n" + path.read_text())
+    with pytest.raises(OrcaFlexFileError, match="UnitsSystem"):
+        OrcaFlexReader().parse_yml_file(path)
+
+
+def test_rao_values_checked_before_conversion(tmp_path, monkeypatch):
+    # Exercise typed inputs at the loader boundary, before NumPy can coerce them.
+    vessel_file(tmp_path, {0: [10, 5]}, RAOResponseUnits="radians")
+    path = tmp_path / "test.yml"
+    model = yaml.safe_load(path.read_text())
+    table = model["VesselTypes"][0]["Draughts"][0]["DisplacementRAOs"]["RAOs"][0]
+    rows = table["RAOPeriodOrFreq, pairs"]
+    monkeypatch.setattr(yaml, "safe_load_all", lambda stream: [model])
+    read = OrcaFlexReader().parse_yml_file
+    for record, key in [(table, "RAODirection"), (rows[0], 0), (rows[0], 7), (rows[0], 8)]:
+        record[key] = np.int32(10)
+        assert read(path)["frequencies"].size == 2
+        for value in (True, np.bool_(False), np.ma.masked, np.nan, None, 1j, "1x", "1",
+                      timedelta(seconds=1), datetime.min, np.timedelta64(1, "s"), np.datetime64("NaT")):
+            record[key] = value
+            with pytest.raises(OrcaFlexFileError):
+                read(path)
+        record[key] = np.int32(10)
+    for record in rows:
+        record[8] = None
+    with pytest.raises(OrcaFlexFileError):
+        read(path)
 
 
 @pytest.mark.parametrize("axis, scale", [("frequency (rad/s)", 1), ("frequency (Hz)", 2*np.pi)])

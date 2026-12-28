@@ -9,20 +9,12 @@ from typing import Dict, List, Tuple, Any, Optional
 import numpy as np
 from pathlib import Path
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite, finite_values, non_negative_values, positive
 
 
 class AQWAFileError(Exception):
     """Exception raised for AQWA file parsing errors."""
     pass
-
-
-def _reads_as_float(token: str) -> bool:
-    try:
-        float(token)
-    except ValueError:
-        return False
-    return True
 
 
 class AQWAReaderFixed:
@@ -59,9 +51,10 @@ class AQWAReaderFixed:
         self.value_width = 9
     
     def parse_lis_file(self, file_path: str) -> Dict[str, Any]:
-        """Parse AQWA .lis file and extract RAO data."""
+        """Read a listing path with a complete fixed-width displacement grid."""
         try:
-            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+            # Keep invalid characters in their columns so a bad field fails.
+            with Path(file_path).open(encoding="utf-8", errors="replace") as f:
                 content = f.read()
         except Exception as e:
             raise AQWAFileError(f"Failed to read file {file_path}: {str(e)}")
@@ -119,13 +112,14 @@ class AQWAReaderFixed:
         }
     
     def _find_displacement_rao_sections(self, content: str) -> List[str]:
-        """Find all displacement RAO sections in the content."""
+        """Split listing text at response tables and printed section titles."""
         sections = []
         
         for match in self.rao_section_pattern.finditer(content):
             tail = content[match.end():]
             boundary = re.search(
-                r"(?m)^.*R\.A\.O\.S-VARIATION|^ *(?:\*{10,}|H Y D R O D Y N A M I C|WAVE DRIFT|END OF)",
+                r"(?m)^.*R\.A\.O\.S-VARIATION|^ *(?:\*{10,} *$|"
+                r"(?:\* +)*H Y D R O D Y N A M I C|WAVE DRIFT|END OF)",
                 tail,
             )
             end = match.end() + boundary.start() if boundary else len(content)
@@ -134,7 +128,11 @@ class AQWAReaderFixed:
         return sections
     
     def _parse_rao_section_fixed(self, section: str) -> Dict[float, Dict[float, Dict[str, Dict[str, float]]]]:
-        """Parse RAO section using fixed-width format."""
+        """Read a fixed-width text table with positive periods and frequencies.
+
+        Only two blank axis fields continue a frequency. Each row needs a
+        finite heading and six nonnegative amplitudes with finite phases.
+        """
         lines = section.split('\n')
         
         # Find the header line
@@ -153,30 +151,28 @@ class AQWAReaderFixed:
         rao_data = {}
         current_freq = None
         for line in lines[data_start:]:
-            tokens = line.split()
-            # A data row starts with a token float() reads (NaN, inf and "5."
-            # included) or an overflow field; header and rule lines do not.
-            if not line.strip(" -\t") or not (
-                    _reads_as_float(tokens[0]) or tokens[0].startswith("*")):
+            if not line.strip(" -\t") or line.strip() == "1":  # rules and page breaks
                 continue
-            if line.strip() == "1":  # listing page break
-                continue
+            # Adjacent Fortran fields need no whitespace between them.
+            period, frequency = line[:8], line[8:16]
             try:
-                if line[:16].strip():
-                    # A wave period is finite and positive; NaN, inf, zero or a
-                    # negative period refuses the record and its responses.
-                    positive("period", float(line[:8]))
-                    current_freq = float(line[8:16])
-                direction = float(line[16:27])
+                if "_" in line:  # float() accepts Python digit separators
+                    raise ValueError("invalid numeric field")
+                if period.strip() or frequency.strip():
+                    positive("period", float(period))
+                    current_freq = positive("frequency", float(frequency))
+                direction = finite("direction", float(line[16:27]))
                 values = [float(line[pos:pos + self.value_width])
                           for pos in range(27, 27 + 12 * self.value_width, self.value_width)]
+                amplitudes = non_negative_values("amplitudes", values[::2])
+                phases = finite_values("phases", values[1::2])
             except ValueError as exc:
                 raise AQWAFileError("Incomplete or invalid fixed-width RAO row") from exc
-            if current_freq is None or not np.isfinite([current_freq, direction, *values]).all():
-                raise AQWAFileError("RAO row needs a frequency and finite responses")
+            if current_freq is None:
+                raise AQWAFileError("RAO continuation needs a frequency")
             raos = rao_data.setdefault(current_freq, {})
             response = {
-                dof: {"amplitude": values[2*i], "phase": values[2*i+1]}
+                dof: {"amplitude": amplitudes[i], "phase": phases[i]}
                 for i, dof in enumerate(("surge", "sway", "heave", "roll", "pitch", "yaw"))
             }
             if direction in raos and raos[direction] != response:
