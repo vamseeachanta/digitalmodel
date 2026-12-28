@@ -22,48 +22,41 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from fractions import Fraction
-from numbers import Real
 
-
-def _finite(value: float) -> bool:
-    try:
-        return isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
-    except OverflowError:
-        return False
-
-
-def _require_positive(name: str, value: float) -> None:
-    if not (_finite(value) and value > 0):
-        raise ValueError(f"{name} must be finite and > 0")
-
-
-def _require_droop(name: str, value: float) -> None:
-    if not (_finite(value) and 0 <= value <= 10):
-        raise ValueError(f"{name} must be in [0, 10]")
+from digitalmodel.common.validate import in_range, non_negative, positive
 
 
 def _check_governor(governor: "GovernorDroop") -> None:
+    """Require positive finite ratings and speeds, and finite droop in [0, 10] %."""
     if not isinstance(governor, GovernorDroop):
         raise ValueError("governor must be a GovernorDroop record")
-    _require_positive("governor.rated_power_kw", governor.rated_power_kw)
-    _require_droop("droop_percent", governor.droop_percent)
-    _require_positive("governor.nominal_freq_hz", governor.nominal_freq_hz)
-    if governor.no_load_freq_hz is not None:
-        _require_positive("governor.no_load_freq_hz", governor.no_load_freq_hz)
+    try:
+        positive("governor.rated_power_kw", governor.rated_power_kw)
+        in_range("governor.droop_percent", governor.droop_percent, 0, 10)
+        positive("governor.nominal_freq_hz", governor.nominal_freq_hz)
+        if governor.no_load_freq_hz is not None:
+            positive("governor.no_load_freq_hz", governor.no_load_freq_hz)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _no_load_freq(governor: "GovernorDroop") -> float:
+    """Return the validated governor's positive no-load or nominal speed in Hz."""
     if governor.no_load_freq_hz is None:
-        return governor.nominal_freq_hz
-    return governor.no_load_freq_hz
+        return float(governor.nominal_freq_hz)
+    return float(governor.no_load_freq_hz)
 
 
 def _check_avr(avr: "AVRDroop") -> None:
+    """Require a positive finite rating and voltage, and finite droop in [0, 10] %."""
     if not isinstance(avr, AVRDroop):
         raise ValueError("avr must be an AVRDroop record")
-    _require_positive("avr.rated_reactive_kvar", avr.rated_reactive_kvar)
-    _require_droop("droop_percent", avr.droop_percent)
-    _require_positive("avr.nominal_voltage_v", avr.nominal_voltage_v)
+    try:
+        positive("avr.rated_reactive_kvar", avr.rated_reactive_kvar)
+        in_range("avr.droop_percent", avr.droop_percent, 0, 10)
+        positive("avr.nominal_voltage_v", avr.nominal_voltage_v)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 @dataclass
@@ -147,9 +140,9 @@ def power_at_frequency(governor: GovernorDroop, frequency_hz: float) -> float:
     Parameters
     ----------
     governor : GovernorDroop
-        Governor droop settings.
+        Positive finite rating and speeds, finite droop in [0, 10] %.
     frequency_hz : float
-        System frequency [Hz].
+        Finite non-negative real system frequency [Hz].
 
     Returns
     -------
@@ -157,13 +150,15 @@ def power_at_frequency(governor: GovernorDroop, frequency_hz: float) -> float:
         Active power output [kW].
     """
     _check_governor(governor)
-    if not (_finite(frequency_hz) and frequency_hz >= 0):
-        raise ValueError("frequency_hz must be finite and >= 0")
+    try:
+        frequency_hz = non_negative("frequency_hz", frequency_hz)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if governor.droop_percent == 0:
         return 0.0
-    f_nom = governor.nominal_freq_hz
-    drop_pct = max(0.0, float(_no_load_freq(governor)) - float(frequency_hz)) / f_nom * 100.0
-    return governor.rated_power_kw * min(1.0, drop_pct / governor.droop_percent)
+    f_nom = float(governor.nominal_freq_hz)
+    drop_pct = max(0.0, _no_load_freq(governor) - frequency_hz) / f_nom * 100.0
+    return float(governor.rated_power_kw) * min(1.0, drop_pct / float(governor.droop_percent))
 
 
 def reactive_at_voltage(avr: AVRDroop, voltage_v: float) -> float:
@@ -177,9 +172,9 @@ def reactive_at_voltage(avr: AVRDroop, voltage_v: float) -> float:
     Parameters
     ----------
     avr : AVRDroop
-        AVR droop settings.
+        Positive finite rating and voltage, finite droop in [0, 10] %.
     voltage_v : float
-        System voltage [V].
+        Finite non-negative real system voltage [V].
 
     Returns
     -------
@@ -187,13 +182,15 @@ def reactive_at_voltage(avr: AVRDroop, voltage_v: float) -> float:
         Reactive power output [kVAR].
     """
     _check_avr(avr)
-    if not (_finite(voltage_v) and voltage_v >= 0):
-        raise ValueError("voltage_v must be finite and >= 0")
+    try:
+        voltage_v = non_negative("voltage_v", voltage_v)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if avr.droop_percent == 0:
         return 0.0
     v_nom = float(avr.nominal_voltage_v)
-    drop_pct = max(0.0, v_nom - float(voltage_v)) / v_nom * 100.0
-    return avr.rated_reactive_kvar * min(1.0, drop_pct / avr.droop_percent)
+    drop_pct = max(0.0, v_nom - voltage_v) / v_nom * 100.0
+    return float(avr.rated_reactive_kvar) * min(1.0, drop_pct / float(avr.droop_percent))
 
 
 def _total_power_at_freq(
@@ -229,11 +226,13 @@ def parallel_load_sharing(
     Parameters
     ----------
     generators : list[Generator]
-        List of generators.
+        Nonempty list or tuple of uniquely named generators with valid governors
+        and AVRs. Droop units require positive droop. Only droop units may set
+        a no-load speed. The isochronous flag is a Python bool.
     total_load_kw : float
-        Non-negative active load to serve [kW].
+        Finite non-negative real active load to serve [kW].
     nominal_freq_hz : float
-        Nominal system frequency [Hz], shared by all governors. Default 60.0.
+        Positive finite real frequency [Hz], shared by all governors. Default 60.0.
 
     Returns
     -------
@@ -275,11 +274,14 @@ def _check_generators(generators: list[Generator]) -> None:
 
 def _check_load_case(
     generators: list[Generator], total_load_kw: float, nominal_freq_hz: float
-) -> None:
+) -> tuple[float, float]:
+    """Check the generator group, non-negative load and positive shared frequency."""
     _check_generators(generators)
-    if not _finite(total_load_kw) or total_load_kw < 0:
-        raise ValueError("total_load_kw must be finite and non-negative")
-    _require_positive("nominal_freq_hz", nominal_freq_hz)
+    try:
+        total_load_kw = non_negative("total_load_kw", total_load_kw)
+        nominal_freq_hz = positive("nominal_freq_hz", nominal_freq_hz)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if generators[0].governor.nominal_freq_hz != nominal_freq_hz:
         raise ValueError("nominal_freq_hz must match the generator settings")
     for g in generators:
@@ -288,6 +290,7 @@ def _check_load_case(
                 f"generator {g.gen_id!r} has 0 % droop but is_isochronous=False; "
                 "a 0 % droop machine is isochronous"
             )
+    return total_load_kw, nominal_freq_hz
 
 
 def _solve_with_isochronous(
@@ -295,7 +298,7 @@ def _solve_with_isochronous(
     total_load_kw: float,
     nominal_freq_hz: float,
 ) -> dict:
-    """Solve load sharing with isochronous generator(s).
+    """Solve a valid parallel load case with at least one isochronous generator.
 
     Isochronous generators hold nominal frequency. Droop generators
     output their droop-line power at nominal frequency (zero unless a
@@ -307,7 +310,7 @@ def _solve_with_isochronous(
     rating, the isochronous units run at their ratings and the droop units
     carry the rest at a frequency below nominal (isochronous saturation).
     """
-    _check_load_case(generators, total_load_kw, nominal_freq_hz)
+    total_load_kw, nominal_freq_hz = _check_load_case(generators, total_load_kw, nominal_freq_hz)
     if not any(g.is_isochronous for g in generators):
         raise ValueError("generators must include an isochronous unit")
     freq = nominal_freq_hz
@@ -337,7 +340,7 @@ def _solve_with_isochronous(
             # Every unit at rating: report the highest frequency at which every
             # droop unit is at rating, never above nominal (an isochronous unit
             # above nominal would unload, not stay saturated).
-            full = min(_no_load_freq(g.governor) - nominal_freq_hz * g.governor.droop_percent / 100.0
+            full = min(_no_load_freq(g.governor) - nominal_freq_hz * float(g.governor.droop_percent) / 100.0
                        for g in droop_units)
             freq = max(0.0, min(nominal_freq_hz, full))
             outputs = [{"gen_id": g.gen_id, "power_kw": float(g.governor.rated_power_kw),
@@ -357,14 +360,15 @@ def _solve_with_isochronous(
     outputs = []
     for gen in generators:
         if gen.is_isochronous:
-            share = remaining * (gen.governor.rated_power_kw / iso_capacity)
-            pct = share / gen.governor.rated_power_kw * 100.0
+            rating = float(gen.governor.rated_power_kw)
+            share = remaining * (rating / iso_capacity)
+            pct = share / rating * 100.0
             outputs.append(
                 {"gen_id": gen.gen_id, "power_kw": share, "pct_rated": pct}
             )
         else:
             p = power_at_frequency(gen.governor, freq)
-            pct = p / gen.governor.rated_power_kw * 100.0
+            pct = p / float(gen.governor.rated_power_kw) * 100.0
             outputs.append(
                 {"gen_id": gen.gen_id, "power_kw": p, "pct_rated": pct}
             )
@@ -381,39 +385,61 @@ def _solve_droop_only(
     total_load_kw: float,
     nominal_freq_hz: float,
 ) -> dict:
-    """Solve load sharing for droop-only generators via bisection."""
-    _check_load_case(generators, total_load_kw, nominal_freq_hz)
+    """Bisect a valid parallel load case with only positive-droop generators.
+
+    The finite load must be non-negative and the positive finite nominal
+    frequency common to all units. The imbalance limit is the smaller of
+    0.01 kW and 0.1 % of the demand left after units at rating.
+    """
+    total_load_kw, nominal_freq_hz = _check_load_case(generators, total_load_kw, nominal_freq_hz)
     if any(g.is_isochronous for g in generators):
         raise ValueError("droop-only generators cannot be isochronous")
-    total_capacity = sum(float(g.governor.rated_power_kw) for g in generators)
+    ratings = [float(g.governor.rated_power_kw) for g in generators]
+    total_capacity = sum(ratings)
     if not math.isfinite(total_capacity):
         raise ValueError("generator capacity exceeds the finite range")
     effective_load = min(total_load_kw, total_capacity)
     unserved = total_load_kw - effective_load
 
-    max_droop_pct = max(g.governor.droop_percent for g in generators)
+    max_droop_pct = max(float(g.governor.droop_percent) for g in generators)
     f_nl_low = min(_no_load_freq(g.governor) for g in generators)
     f_low = max(0.0, f_nl_low - nominal_freq_hz * max_droop_pct / 100.0 - 0.1)
     f_high = max(_no_load_freq(g.governor) for g in generators)
+    # As frequency falls, units can only enter saturation. Equal counts
+    # at both bounds therefore identify the same set of units at rating.
+    count_low, count_high = len(generators), 0
     for _ in range(200):
         freq = f_high if effective_load == 0 else f_low + (f_high - f_low) / 2.0
+        # At a knee between adjacent floats, use the saturated side and
+        # its stricter tolerance. An unresolvable imbalance still fails.
+        adjacent = math.nextafter(f_low, f_high) == f_high
+        if adjacent and effective_load:
+            freq = f_low
         powers = [power_at_frequency(g.governor, freq) for g in generators]
-        total_gen = sum(powers)
-        # Only unsaturated units can adjust to meet the remaining demand.
-        saturated = sum(p for p, g in zip(powers, generators) if p == g.governor.rated_power_kw)
-        tolerance = min(0.01, max(0.0, effective_load - saturated) * 0.001)
-        if abs(total_gen - effective_load) <= tolerance:
+        # Compare the adjustable output directly with the residual. Adding a
+        # small output to a large rating can round away the entire mismatch.
+        saturated = [p for p, rating in zip(powers, ratings) if p == rating]
+        residual = effective_load - sum(saturated)
+        adjustable = sum(p for p, rating in zip(powers, ratings) if p < rating)
+        mismatch = adjustable - residual
+        if mismatch == 0:
             break
-        if total_gen < effective_load:
-            f_high = freq
+        if mismatch < 0:
+            f_high, count_high = freq, len(saturated)
         else:
-            f_low = freq
+            f_low, count_low = freq, len(saturated)
+        if count_low == count_high or adjacent:
+            tolerance = min(0.01, max(0.0, residual) * 0.001)
+            if abs(mismatch) <= tolerance:
+                break
+        if adjacent:
+            raise ValueError("load sharing did not converge within the power tolerance")
     else:
         raise ValueError("load sharing did not converge within the power tolerance")
 
     outputs = []
     for gen, p in zip(generators, powers):
-        pct = p / gen.governor.rated_power_kw * 100.0
+        pct = p / float(gen.governor.rated_power_kw) * 100.0
         outputs.append(
             {"gen_id": gen.gen_id, "power_kw": p, "pct_rated": pct}
         )
@@ -440,9 +466,10 @@ def recommend_droop_settings(
     Parameters
     ----------
     generators : list[Generator]
-        List of generators.
+        Valid, uniquely named droop generators with a common no-load speed.
     target_splits : list[float]
-        Positive fraction per generator. The sum must be within 1e-9 of 1.0.
+        List or tuple of finite real fractions in (0, 1], one per generator.
+        The sum must be within 1e-9 of 1.0.
 
     Returns
     -------
@@ -465,9 +492,12 @@ def recommend_droop_settings(
     # So: rated_i / droop_i = k * split_i  =>  droop_i = rated_i / (k * split_i)
     # We choose k so average droop = 5%.
 
-    for split in target_splits:
-        if not _finite(split) or not 0 < split <= 1:
-            raise ValueError("target_splits must be finite fractions in (0, 1]")
+    try:
+        target_splits = [
+            in_range("target_splits", split, 0, 1, low_inclusive=False) for split in target_splits
+        ]
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if not math.isclose(sum(target_splits), 1.0, rel_tol=0.0, abs_tol=1e-9):
         raise ValueError("target_splits must sum to 1.0")
 

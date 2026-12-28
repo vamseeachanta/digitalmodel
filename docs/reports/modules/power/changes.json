@@ -80,7 +80,7 @@
     "revision": "P"
   },
   {
-    "change": "Subtract unsigned readings as floats and validate each AVR before load sharing. Scale the relative power tolerance to the load left after saturated units. At 10.3 kW with 10 kW saturated the second unit carries 0.300 kW.",
+    "change": "Subtract unsigned readings as floats, reject duration counts and check each AVR before dispatch. Resolve saturation before testing the residual load. At 1400 kW the sweep now gives 57.6 Hz and 400 kW on B to floating-point precision.",
     "date": "2026-12-28",
     "revision": "Q"
   }

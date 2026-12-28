@@ -1,21 +1,21 @@
 {
   "artifacts": {
-    "README.md": "c0e81936d4d931dfaa49294dc648dc51f67474499edc0b64a4c54fd0c40de765",
-    "changes.json": "af275607d035d13b0e2c56823c88b344b2a47640d3dcf45967f7c87a70bb51b9",
-    "index.html": "fc200066bd7c2c8251eebf282d49360ffce2e12b059d6425d675a3e445521f2a",
-    "results.json": "79386c9480eb5fdcc33b39a0d952f0baaaaf63aedc0a5ed814e73f801a0a4dc1"
+    "README.md": "1729b5208ab17450b025b2935a4f7f30fe0033fdd8efa5b52e67006a3ad05ca1",
+    "changes.json": "ad49e368db63ba51a84cb1bd9615c8fcee50aaff78cb5a28be470d5181c9bf2b",
+    "index.html": "231d77582de50a14adaefa7c3aeebae1116679d372af24dd1b5cf1c78a7f31db",
+    "results.json": "e7909e77f4fc96f7991ba741a167deba7db20c85ca2c5ab8648df120f7ee6cb3"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_power_module_report.py": "dcfd40356b6e8c614f4180c712cadfef0ec67f81fab83cb3389629aca71abfbf",
+    "scripts/reports/build_power_module_report.py": "2a9e79fda5e7da144b97e6ce4ced0c3417c6402e3328aafe0bec70391b5b62d1",
     "src/digitalmodel/power/analysis/docs/reference-cases.md": "710065924c8c92b745e6b3a8dd22f0d48d0334cf08e029ff85c791ebc9512a4d",
     "src/digitalmodel/power/analysis/load_flow.py": "361853bdf7fb69f9db142dc4f4c58ac94f1fb7938ad276c414239ffdddb56db8",
     "src/digitalmodel/power/commissioning/test_sequence_validator.py": "470a269cee3c3f510d46df386cc0d0fb5978c6cc1e5124416d8d770064166b46",
     "src/digitalmodel/power/microgrid/bess_controller.py": "09707452856c643804c8be7e465e3dc52c6f7ab70397d5e26952966e386432d1",
-    "src/digitalmodel/power/microgrid/droop_control.py": "3cbd12892e02b85e1af9f05320a692028b7ac950044f1e875bc652a275b82512",
+    "src/digitalmodel/power/microgrid/droop_control.py": "e21c65fba386484d7048ea265a37bdbacb8ab5548e208708a4a4c514f1001509",
     "src/digitalmodel/power/microgrid/island_detector.py": "2d65882dd1da950d9046677f31a9177dbb53f51b87c6a20afd17da3699273eac",
     "src/digitalmodel/power/protection/arc_flash.py": "bcbc07524e0c4d96a5f92102dcfe5d687785811e878b4fea895bd8d46b0baf44",
     "src/digitalmodel/power/protection/fault_current.py": "b444b8ccde7b877c17701204457ca76b9377c8da1bc6e1ca3d75aa90542da848",
@@ -27,7 +27,7 @@
     "tests/power/microgrid/test_bess_controller.py": "2ef7cf2276d624cc2708d25f955e16752d5f3cb91a6d6289f70e074e74583169",
     "tests/power/microgrid/test_bess_inputs_7106.py": "66db7778f5e9785419e9ec8cda70ddfb675d9144a159bb352de50463618bac6d",
     "tests/power/microgrid/test_droop_control.py": "9d3c23f83ee9fd299341322c55ee60066041b86deac9b3b2a19b95e78cd1040f",
-    "tests/power/microgrid/test_droop_inputs_7106.py": "df8d7a9b1222a91e3b14ec5b72ccdc6b426d5921f6c58dcf247926de10e2d169",
+    "tests/power/microgrid/test_droop_inputs_7106.py": "91e892f6667fbef296d6db4a4a8484224fa3fa08ecc09cc4a5d186b5681c5e95",
     "tests/power/microgrid/test_droop_iso_saturation_7106.py": "8fb904ddedf977d9b2d5ffc33dfe14cf84bfc2ee650a4461042827d09e5fffe3",
     "tests/power/microgrid/test_droop_no_load_7106.py": "a722eb85524982ecc21fabe9b8d38a78e56096042696a0c7220e3501b5363f0d",
     "tests/power/microgrid/test_island_detector.py": "8dd84db9af3de3d5758f292ae49e3abae47b1748296873ea49eafc9dd8b595ea",

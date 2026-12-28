@@ -13,7 +13,8 @@ protection/relay_coordination and fixes F17 and F18; revision N reports
 the 30,000 A rating as unresolved between the fault estimate and the
 infinite-bus bound (FIX 028); revision O reviews protection/arc_flash
 (Lee path by hand) and records F19; revision P reviews
-commissioning/test_sequence_validator and records F20."""
+commissioning/test_sequence_validator and records F20. Revision Q resolves
+droop saturation before accepting a residual power imbalance."""
 
 import argparse
 import ast
@@ -216,9 +217,9 @@ CHANGES = [{
 }, {
     "revision": "Q", "date": "2026-12-28",
     "change": (
-        "Subtract unsigned readings as floats and validate each AVR before load sharing. "
-        "Scale the relative power tolerance to the load left after saturated units. "
-        "At 10.3 kW with 10 kW saturated the second unit carries 0.300 kW."
+        "Subtract unsigned readings as floats, reject duration counts and check each "
+        "AVR before dispatch. Resolve saturation before testing the residual load. "
+        "At 1400 kW the sweep now gives 57.6 Hz and 400 kW on B to floating-point precision."
     ),
 }]
 SOURCES = [
@@ -755,7 +756,7 @@ nav a {{ margin-right: 1em; }}
 <tr><td>AVR: rating; droop; nominal voltage; voltage</td><td>600; 4; 480; 470.4</td><td>kVAR; %; V; V</td><td>[H]</td></tr>
 <tr><td>Target split for two 1000 kW machines</td><td>0.6; 0.4</td><td>-</td><td>[H]</td></tr>
 <tr><td>Average droop of recommendations</td><td>5</td><td>%</td><td>[S] module choice, a normalization choice with no design criterion established</td></tr>
-<tr><td>Solver power tolerance</td><td>0.01</td><td>kW</td><td>[S] upper bound, also limited to 0.1 % of demand remaining after saturated units</td></tr>
+<tr><td>Solver power tolerance</td><td>0.01</td><td>kW</td><td>[S] upper bound, also limited to 0.1 % of the load within capacity left after units at rating</td></tr>
 <tr><td>Load flow: slack voltage; line r; line x; charging; tap</td><td>1 at 0 rad; 0; 0.1; 0; 1</td><td>pu</td><td>[H] revision C</td></tr>
 <tr><td>Load flow: PQ load at unity power factor</td><td>1, 2, 3, 4, 4.9, 5.5</td><td>pu on 100 MVA</td><td>[H] revision C</td></tr>
 <tr><td>Load flow: mismatch tolerance; iteration cap</td><td>1e-6; 50</td><td>pu; -</td><td>[S] module defaults</td></tr>
@@ -801,6 +802,7 @@ nav a {{ margin-right: 1em; }}
 <p>[H20] Arc flash (revision O), Lee at 34.5 kV, 20 kA, 0.1 s and 914.4 mm: 2.142 × 10<sup>6</sup> × 34.5 × 20 × 0.1 = 1.47798 × 10<sup>8</sup>; divided by 914.4² = 836,127.36 mm² this gives 176.765 J/cm², or 176.765 / 4.184 = 42.248 cal/cm². The module gives {al['incident_energy_j_per_cm2']:.3f} J/cm² and {al['incident_energy_cal_per_cm2']:.3f} cal/cm². The boundary is √(1.47798 × 10<sup>8</sup> / 5.0208) = 5425.60 mm; the module gives {al['arc_flash_boundary_mm']:.2f} mm. The published cal/cm² constant gives 5.12 × 10<sup>5</sup> × 69 / 836,127.36 = 42.252 cal/cm², a relative difference of 9.7 × 10<sup>−5</sup> from 2.142 × 10<sup>6</sup> / 4.184. 34.5 kV lies above 15 kV, so the voltage flag is false, and the open-air dispatcher (VOA, 153 mm gap) returns {ar['dispatcher_voa']['incident_energy_j_per_cm2']:.3f} J/cm² with no arcing current [H, S, P].</p>
 <p>[H21] Commissioning (revision P), FAT with one subsystem (UPS): the five template steps are FAT-001 to FAT-005 and the subsystem step is FAT-006, each depending on the step before; the module gives {esc(", ".join(cm["fat_step_ids"]))}. FAT-001 carries {esc(cm["fat_001_criterion"])}, a limit of 100 × 10<sup>6</sup> = 1 × 10<sup>8</sup> ohm. A reading of 0.1 GOhm is 0.1 × 10<sup>9</sup> = 1 × 10<sup>8</sup> ohm, equal to the limit, so the stated pass stands (passed {cm["at_limit"]["passed"]}, failed {cm["at_limit"]["failed"]}, not run {cm["at_limit"]["not_run"]}). A stated pass at 99.9 MOhm = 9.99 × 10<sup>7</sup> ohm misses the limit and is judged a fail, with the punch item “{esc(cm["below_limit_punch"][0])}” [H, S].</p>
 <h2 id="s6">6. Checks</h2>
+<p>Revision Q checks the saturation boundary [D, S, T]. At 60 Hz, a 10 kW unit with 1.4 % droop reaches its rating at 60 − 0.84 = 59.16 Hz. A 1 kW unit with 7 % droop then supplies 0.84 / 4.2 = 0.2 kW. At 10.207 kW the second unit must supply 0.207 kW, giving 60 − 4.2 × 0.207 = 59.1306 Hz. The permitted imbalance is 0.000207 kW. The solver compares the adjustable output directly with the remaining demand. Unless power balances exactly, bisection continues until both frequency bounds agree on the units at rating or are adjacent representable frequencies. In the latter case the lower frequency must meet the tighter tolerance.</p>
 <p>For revision P, <code>tests/power/commissioning/test_commissioning_resistance_criterion.py</code> covers the inclusive limits, unit scaling and refused readings. The report test repeats H21 and F20 [T].</p>
 <p>For revision G, <code>tests/power/microgrid/test_droop_no_load_7106.py</code> checks the no-load setting against the hand cases of F7 and its input limits.</p>
 <p>For revision H, <code>tests/power/microgrid/test_droop_iso_saturation_7106.py</code> checks isochronous saturation by hand: 500 kW isochronous with a 1000 kW, 5 % droop unit at 1200 kW gives 700 kW on the droop unit at 60 − 3 × 0.7 = 57.9 Hz, and 59.4 Hz with the droop unit set to 61.5 Hz; at 1800 kW, 300 kW is unserved with both units at rating. An isochronous-only group and a load within the isochronous rating keep their earlier results.</p>
@@ -948,6 +950,10 @@ Revision P reviews `{MODULE_P}`: the FAT sequence with one subsystem
 hand; 0.1 GOhm passes at the limit and a stated pass at 99.9 MOhm becomes a
 fail with a critical punch item. F20 is open: two results for one step are
 both counted with no error.
+
+Revision Q checks the saturation transition before applying the smaller of
+0.01 kW and 0.1 % of the remaining load. The 1400 kW sweep point now gives
+57.6 Hz, with 1000 kW on A and 400 kW on B to floating-point precision.
 
 Rebuild from the repository root:
 

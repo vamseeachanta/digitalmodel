@@ -73,6 +73,10 @@ hand; 0.1 GOhm passes at the limit and a stated pass at 99.9 MOhm becomes a
 fail with a critical punch item. F20 is open: two results for one step are
 both counted with no error.
 
+Revision Q checks the saturation transition before applying the smaller of
+0.01 kW and 0.1 % of the remaining load. The 1400 kW sweep point now gives
+57.6 Hz, with 1000 kW on A and 400 kW on B to floating-point precision.
+
 Rebuild from the repository root:
 
 ```sh

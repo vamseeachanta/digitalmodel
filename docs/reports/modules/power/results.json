@@ -634,7 +634,7 @@
       "unserved_kw": 0.0
     },
     {
-      "frequency_hz": 57.599978637695315,
+      "frequency_hz": 57.599999999999994,
       "gen_outputs": [
         {
           "gen_id": "a",
@@ -643,8 +643,8 @@
         },
         {
           "gen_id": "b",
-          "pct_rated": 80.00071207682282,
-          "power_kw": 400.0035603841141
+          "pct_rated": 80.0000000000002,
+          "power_kw": 400.00000000000097
         }
       ],
       "unserved_kw": 0.0
