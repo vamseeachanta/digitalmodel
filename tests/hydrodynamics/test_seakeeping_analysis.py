@@ -99,6 +99,17 @@ def test_non_finite_rao_is_refused():
         SeakeepingAnalysis(FREQS, {"heave": rao})
 
 
+def test_masked_rao_or_frequency_is_refused():
+    rao = np.ma.masked_array(_constant(1.0), mask=np.zeros(FREQS.size, bool))
+    rao.mask[10] = True
+    with pytest.raises(ValueError, match="masked"):
+        SeakeepingAnalysis(FREQS, {"heave": rao})
+    freqs = np.ma.masked_array(FREQS, mask=np.zeros(FREQS.size, bool))
+    freqs.mask[3] = True
+    with pytest.raises(ValueError, match="masked"):
+        SeakeepingAnalysis(freqs, {"heave": _constant(1.0)})
+
+
 def test_complex_rao_uses_its_magnitude():
     phase = np.exp(1j * np.linspace(0.0, 3.0, FREQS.size))
     complex_case = SeakeepingAnalysis(FREQS, {"heave": 2.0 * phase})

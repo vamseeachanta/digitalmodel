@@ -34,7 +34,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/60 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
 | Vortex-induced vibration (VIV) screen | `orcaflex/viv_screening.py` | DNV-RP-C205, DNV-RP-F105 | 1/19 | 6/9 (66.7%) | 65 | 122/123 (99.2%) | 41/42 (97.6%) | PARTIAL |
 | Grid-normalized spectra | `hydrodynamics/wave_spectra.py` | DNV-RP-C205 §§3.5.1–2 | 3/104 | 1/3 (33.3%) | 179 | 130/132 (98.5%) | 22/24 (91.7%) | PARTIAL |
-| Spectral motion, extremes and operability | `hydrodynamics/seakeeping.py` | DNV-RP-C205 in module notes | 3/50 | 10/12 (83.3%) | 82 | 241/250 (96.4%) | 81/90 (90.0%) | PARTIAL |
+| Spectral motion, extremes and operability | `hydrodynamics/seakeeping.py` | DNV-RP-C205 in module notes | 3/51 | 10/12 (83.3%) | 83 | 245/254 (96.5%) | 85/94 (90.4%) | PARTIAL |
 | Shared encounter-based resonance margin | — | No verified criterion | — | — | — | — | — | GAP |
 | Joint motion limits by vessel class and operation | — | No verified criterion | — | — | — | — | — | GAP |
 

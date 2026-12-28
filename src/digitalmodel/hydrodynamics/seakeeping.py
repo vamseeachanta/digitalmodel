@@ -466,6 +466,10 @@ class SeakeepingAnalysis:
     """
 
     def __init__(self, frequencies, raos: Mapping[str, np.ndarray]) -> None:
+        # np.asarray drops a NumPy mask, which would expose placeholder values
+        # as valid samples; refuse masked input before converting.
+        if np.ma.is_masked(frequencies):
+            raise ValueError("frequencies must not contain masked samples")
         freqs = np.asarray(frequencies, dtype=float)
         if freqs.ndim != 1 or freqs.size < 2:
             raise ValueError("frequencies must be a 1-D array of at least two values")
@@ -477,6 +481,8 @@ class SeakeepingAnalysis:
         for dof, values in raos.items():
             if dof not in DOF_NAMES:
                 raise ValueError(f"unknown DOF {dof!r}; expected one of {DOF_NAMES}")
+            if np.ma.is_masked(values):
+                raise ValueError(f"RAO for {dof} must not contain masked samples")
             arr = np.asarray(values)
             if arr.shape != freqs.shape:
                 raise ValueError(
