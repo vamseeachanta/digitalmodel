@@ -1,5 +1,6 @@
 """Reviewed scalar calls for static well screens, the F1 and F2 probes and the
-revision C casing-seat and kick-tolerance case (#7856)."""
+revision C casing-seat and kick-tolerance case and the revision D annular
+hydraulics case (#7856)."""
 
 from dataclasses import asdict
 
@@ -10,9 +11,10 @@ from digitalmodel.well.drilling.casing_seats import (
     select_casing_seats,
 )
 from digitalmodel.well.drilling.dual_gradient import DrillingWindow, DualGradientScreen
+from digitalmodel.well.drilling.hydraulics import WellboreHydraulics
 from digitalmodel.well.drilling.masp import bottom_hole_pressure, masp_screen, masp_shoe
 
-UNITS = {
+MASP_UNITS = {
     "WD": "ft",
     "TD": "ft",
     "D_shoe": "ft",
@@ -28,10 +30,22 @@ UNITS = {
     "f_hc": "fraction",
     "P_app": "psi",
 }
+UNITS = {
+    **MASP_UNITS,
+    "D_pi": "in",
+    "Q": "gal/min",
+    "PV": "cp",
+    "YP": "lbf/100 ft^2",
+}
+
+
+def _masp(inputs):
+    # The keyword screens receive every unit; masp_screen takes the MASP inputs.
+    return {k: v for k, v in inputs.items() if k in MASP_UNITS}
 
 
 def screen(**inputs):
-    values = asdict(masp_screen(**inputs))
+    values = asdict(masp_screen(**_masp(inputs)))
     del values["basis"]
     return values
 
@@ -40,7 +54,7 @@ def shoe_probe(**inputs):
     shoe = masp_shoe(inputs["D_shoe"], inputs["FG"], inputs["MW"], inputs["dFG"])
     return {
         "f1_shoe_fg_below_mw_psi": shoe,
-        "f1_shoe_broken_down": masp_screen(**inputs).shoe_broken_down,
+        "f1_shoe_broken_down": masp_screen(**_masp(inputs)).shoe_broken_down,
     }
 
 
@@ -124,6 +138,34 @@ def casing_seats_case(D_h, D_p, rho_i):
     return values
 
 
+def hydraulics_case(D_h, D_p, D_pi, MW, TD, Q, PV, YP):
+    """Laminar Bingham annular velocity, friction gradient, loss, ECD and CTR.
+
+    One pipe-in-hole section over the whole vertical depth TD.
+    """
+    hyd = WellboreHydraulics(
+        pipe_od=D_p, pipe_id=D_pi, hole_diameter=D_h, mud_weight=MW, flow_rate=Q,
+        tvd=TD, plastic_viscosity=PV, yield_point=YP,
+    )
+    loss = hyd.pressure_drop_annulus()
+    return {
+        "hyd_annular_velocity_ft_min": hyd.annular_velocity(),
+        "hyd_gradient_psi_ft": loss / TD,
+        "hyd_annular_loss_psi": loss,
+        "hyd_ecd_ppg": hyd.ecd(loss),
+        "hyd_cuttings_transport_ratio": hyd.cuttings_transport_ratio(),
+    }
+
+
+HYDRAULICS_UNITS = {
+    "hyd_annular_velocity_ft_min": "ft/min",
+    "hyd_gradient_psi_ft": "psi/ft",
+    "hyd_annular_loss_psi": "psi",
+    "hyd_ecd_ppg": "ppg",
+    "hyd_cuttings_transport_ratio": "ratio",
+}
+
+
 SEAT_UNITS = {
     "seat_step_ft": "ft",
     "shoe_margin_psi": "psi",
@@ -159,6 +201,7 @@ RESULT_UNITS = {
     "masp_shoe": "psi",
     "bottom_hole_pressure": "psi",
     **SEAT_UNITS,
+    **HYDRAULICS_UNITS,
 }
 
 FUNCTIONS = {
@@ -168,4 +211,5 @@ FUNCTIONS = {
     "shoe_probe": shoe_probe,
     "overbalance_probe": overbalance_probe,
     "casing_seats_case": casing_seats_case,
+    "hydraulics_case": hydraulics_case,
 }

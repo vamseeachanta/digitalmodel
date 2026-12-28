@@ -62,3 +62,36 @@ def test_min_overlap_samples_above_overlap_refused():
     measured, forecast = _pair()
     with pytest.raises(ValueError, match="overlap has 7 samples"):
         rc.overlap_residuals(measured, forecast, min_overlap_samples=8)
+
+
+def _with_heave_dropout(times):
+    measured, forecast = _pair()
+    heave = measured.dof["heave"].copy()
+    for t in times:
+        heave[int(t - 2)] = np.nan
+    dof = {**measured.dof, "heave": heave}
+    return MeasuredMotion(t=measured.t, dof=dof), forecast
+
+
+def test_overlap_error_drops_a_nan_sample_like_aggregate_skill():
+    # F23: a measured dropout at t = 5 s gave NaN RMSE and bias without a word.
+    # Residual t + 0.5 at t = 2, 3, 4, 6, 7, 8 s: sum 33, squares sum 209.5.
+    measured, forecast = _with_heave_dropout([5.0])
+    err = rc.overlap_error(measured, forecast)
+    assert err["heave"].bias == pytest.approx(33.0 / 6.0, abs=1e-12)
+    assert err["heave"].rmse == pytest.approx(math.sqrt(209.5 / 6.0), abs=1e-12)
+    assert err["heave"].correlation == pytest.approx(1.0, abs=1e-12)
+    assert err["heave"].dropped_samples == 1
+    assert err["roll"].dropped_samples == 0
+
+
+def test_overlap_error_gives_none_for_too_few_finite_pairs():
+    # As aggregate_skill reports an empty pool: None, not NaN, and the count dropped.
+    measured, forecast = _with_heave_dropout([5.0])
+    err = rc.overlap_error(measured, forecast, min_overlap_samples=7)
+    assert (err["heave"].rmse, err["heave"].bias, err["heave"].correlation) == (None, None, None)
+    assert err["heave"].dropped_samples == 1
+    assert err["roll"].rmse == pytest.approx(math.sqrt(3.0 / 7.0), abs=1e-12)
+    measured, forecast = _with_heave_dropout(range(2, 9))
+    err = rc.overlap_error(measured, forecast)
+    assert err["heave"].rmse is None and err["heave"].dropped_samples == 7

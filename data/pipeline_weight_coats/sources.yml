@@ -1,0 +1,25 @@
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  submerged-weight-h2:
+    title: "Submerged weight and specific gravity lookup table"
+    publisher: "digitalmodel"
+    url: "https://github.com/vamseeachanta/digitalmodel/blob/91af31cb807f584c2a53ad1a62fdbe3982da3482/docs/lookup/submerged_weight/README.md#hand-calculations"
+    catalogue_number: "P14 module 17"
+    revision: "91af31cb8"
+    date: "2026-12-25"
+    page: null
+    table: "Hand calculations, H2"
+    source_class: synthetic_fixture
+    reuse_terms: "MIT, retrieved 2026-12-26. Assumed example only. Supplier data and design suitability not established."
+  submerged-weight-h3:
+    title: "Submerged weight and specific gravity lookup table"
+    publisher: "digitalmodel"
+    url: "https://github.com/vamseeachanta/digitalmodel/blob/91af31cb807f584c2a53ad1a62fdbe3982da3482/docs/lookup/submerged_weight/README.md#hand-calculations"
+    catalogue_number: "P14 module 17"
+    revision: "91af31cb8"
+    date: "2026-12-25"
+    page: null
+    table: "Hand calculations, H3"
+    source_class: synthetic_fixture
+    reuse_terms: "MIT, retrieved 2026-12-26. Assumed example only. Supplier data and design suitability not established."
