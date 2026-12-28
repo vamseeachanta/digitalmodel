@@ -212,6 +212,34 @@ def test_composite_refuses_numerically_equal_sea_states(first, second):
             sea_states=[{**wave, "gamma": np.int32(4)}, {**wave, "gamma": 4.0}], **inputs)
 
 
+@pytest.mark.parametrize("first,second", [
+    ("JONSWAP", "jonswap"),
+    ("pierson_moskowitz", "Pierson-Moskowitz"),
+])
+def test_composite_refuses_duplicate_wave_theories(first, second):
+    inputs = dict(legs={"leg": _leg()}, water_depths_m=[300], **LAYOUT)
+    waves = [dict(SEA_STATES[0], theory=name, heading_deg=90, gamma=3.3)
+             for name in (first, second)]
+    with pytest.raises(ValueError, match="duplicate"):
+        rope.expand_composite_matrix(sea_states=waves, **inputs)
+    assert [wave["theory"] for wave in waves] == [first, second]
+
+
+def test_composite_bridges_distinct_native_wave_theories():
+    waves = [dict(SEA_STATES[0], theory=name) for name in ("jonswap", "pierson_moskowitz")]
+    cases = rope.expand_composite_matrix(legs={"leg": _leg()}, water_depths_m=[300],
+                                         sea_states=waves, **LAYOUT)
+    trains = [rope.to_orcaflex(case).environment.waves.trains[0] for case in cases]
+    assert [train.type for train in trains] == ["JONSWAP", "Pierson-Moskowitz"]
+
+
+@pytest.mark.parametrize("field,bad", [("theory", "unknown"), ("gamma", "bad"), ("gamma", [4])])
+def test_composite_refuses_malformed_wave_fields(field, bad):
+    with pytest.raises((TypeError, ValueError), match=field):
+        rope.expand_composite_matrix(legs={"leg": _leg()}, water_depths_m=[300],
+                                     sea_states=[{**SEA_STATES[0], field: bad}], **LAYOUT)
+
+
 def test_composite_keeps_distinct_signed_headings_and_spectra():
     wave = {"theory": "jonswap", "hs_m": 2, "tp_s": 8}
     waves = [dict(wave, heading_deg=h, gamma=g)

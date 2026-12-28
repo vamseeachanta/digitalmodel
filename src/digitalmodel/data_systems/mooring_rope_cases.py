@@ -75,6 +75,10 @@ from digitalmodel.solvers.orcaflex.modular_generator.routers.mooring_router impo
     POLYESTER_DEFAULTS,
     WIRE_ROPE_DEFAULTS,
 )
+from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import (
+    SPECTRAL_WAVE_TYPES,
+    native_wave_type,
+)
 
 DEFAULT_DIRECTORY = (Path(__file__).resolve().parents[1]
                      / "data" / "marine_engineering" / "mooring_components")
@@ -357,26 +361,35 @@ def _with_wave(case: dict[str, Any], wave: dict[str, Any] | None) -> dict[str, A
 
 
 def _composite_wave(wave: dict[str, Any]) -> dict[str, Any]:
+    """Normalise a spectral wave dict for both the case ID and the bridge.
+
+    Require a known spectral theory, finite Hs >= 0, Tp > 0, finite heading
+    and, if supplied, finite scalar gamma. Extra fields follow ``_plain_value``.
+    """
     if not isinstance(wave, dict):
         raise ValueError("each sea state must be a wave mapping")
-    if not isinstance(wave.get("theory"), str) or not wave["theory"].strip():
+    fields = _plain_value("wave", wave)
+    theory = fields.get("theory")
+    if not isinstance(theory, str):
         raise ValueError("sea state needs a wave theory")
-    heading = validate.finite("heading_deg", wave.get("heading_deg")) % 360.0
-    return _canonical_numbers({
-        **_plain_value("wave", wave),
-        "hs_m": validate.non_negative("hs_m", wave.get("hs_m")),
-        "tp_s": validate.positive("tp_s", wave.get("tp_s")),
-        # The OrcaFlex bridge writes direction modulo 360; a heading a hair
-        # below zero rounds to 360.0 there and here, so 360.0 is folded to 0.0.
-        "heading_deg": 0.0 if heading == 360.0 else heading,
-    })
+    fields["theory"] = native_wave_type(theory)
+    if fields["theory"] not in SPECTRAL_WAVE_TYPES:
+        raise ValueError("sea state needs a recognised spectral wave theory")
+    if "gamma" in fields:
+        fields["gamma"] = validate.finite("gamma", fields["gamma"])
+    fields["hs_m"] = validate.non_negative("hs_m", fields.get("hs_m"))
+    fields["tp_s"] = validate.positive("tp_s", fields.get("tp_s"))
+    heading = validate.finite("heading_deg", fields.get("heading_deg")) % 360.0
+    # A heading just below zero can round to 360.0 after the modulo.
+    fields["heading_deg"] = 0.0 if heading == 360.0 else heading
+    return _canonical_numbers(fields)
 
 
 def _canonical_numbers(value: Any) -> Any:
     """Write every number of plain wave data as a float without negative zero.
 
     ``gamma=4`` and ``gamma=4.0`` (or ``np.int32(4)``), and headings ``0.0``
-    and ``-0.0``, then give the same case ID. Text is kept as given.
+    and ``-0.0``, then give the same case ID. The theory already has its native name.
     """
     if isinstance(value, dict):
         return {key: _canonical_numbers(item) for key, item in value.items()}
@@ -393,12 +406,13 @@ def expand_composite_matrix(*, legs: dict[str, list[dict[str, Any]]],
                             **layout: Any) -> list[dict[str, Any]]:
     """Combine depth, leg build and sea state in that order.
 
-    Each wave needs a theory, nonnegative Hs, positive Tp and finite heading.
+    Each wave needs a recognised spectral theory, finite nonnegative Hs,
+    finite positive Tp and finite heading. Optional gamma must be a finite scalar.
     Other wave fields follow ``_plain_value`` (finite real numbers, text, lists
     and mappings; booleans, None, NaN, dates, times and complex are refused).
-    Numbers are stored as floats without negative zero and the heading modulo
-    360, as the OrcaFlex bridge writes it. The case ID includes a digest of
-    every wave field, so numerically equal sea states are refused as duplicates.
+    Store the native OrcaFlex theory name, numbers as floats without negative
+    zero and the heading modulo 360. The case ID hashes every wave field after
+    normalisation, so spelling aliases and equal numbers count as duplicates.
     """
     if not legs or not water_depths_m:
         raise ValueError("legs and water_depths_m must not be empty")
