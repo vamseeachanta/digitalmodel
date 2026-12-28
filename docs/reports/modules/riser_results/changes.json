@@ -8,5 +8,10 @@
     "change": "Contact uses line nodes and adjacent stress stations. The exchange checks stress identity and units, strength and fatigue summaries, and station, fibre and sea-state coverage on retry.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "The strength summary checks the contact bounds and records separate stations for peak utilisation and longitudinal range. Retry rejects obsolete summaries and checks the range against the fatigue histories when supplied.",
+    "date": "2026-12-28",
+    "revision": "C"
   }
 ]

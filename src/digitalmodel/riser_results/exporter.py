@@ -20,9 +20,11 @@ import json
 import math
 import re
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
+from digitalmodel.common.validate import positive
 from digitalmodel.structural.rainflow_cycles import count_cycles
 
 from .schema import (
@@ -57,14 +59,16 @@ def _positive(value: Any, label: str) -> float:
 
 
 def _row_float(case: Document, key: str) -> float:
+    """Read a positive finite real or decimal string from a frozen case row."""
     raw = case[key]
-    if isinstance(raw, bool):
-        raise ValueError(f"{key}: expected a number, not a boolean")
+    if isinstance(raw, str):
+        if not re.fullmatch(r"[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][+-]?[0-9]+)?", raw.strip()):
+            raise ValueError(f"{key}: invalid decimal value")
+        raw = float(raw)
     try:
-        value = float(raw)
-    except OverflowError:
+        return positive(key, raw)
+    except (TypeError, ValueError):
         raise ValueError(f"{key}: invalid numeric value") from None
-    return _positive(value, key)
 
 
 def _geometry(snapshot: Document, case: Document) -> None:
@@ -176,6 +180,7 @@ def build_documents(snapshot: Document, case: Document, options: Document,
 
 def _build(snapshot: Document, case: Document, options: Document,
            run: Document) -> tuple[Document, Document | None]:
+    """Use aligned finite profiles and node contacts, plus fixed-fibre histories for dynamics."""
     _geometry(snapshot, case)
     mode = options["analysis_type"]
     if mode not in {"static", "dynamic"}:
@@ -219,6 +224,8 @@ def _build(snapshot: Document, case: Document, options: Document,
             raise ValueError("recorded history does not cover the specified stationary period")
     touchdown_arcs = _array(snapshot["touchdown_arc_length"], length, "touchdown", len(times) if dynamic else 1)
     nodes = _array(snapshot["contact_nodes"], length, "contact nodes") if "contact_nodes" in snapshot else arcs
+    if nodes[0] < 0 or any(b <= a for a, b in zip(nodes, nodes[1:])):
+        raise ValueError("contact nodes must be nonnegative and strictly increasing")
     if any(arc not in nodes for arc in touchdown_arcs):
         raise ValueError("final touchdown must be on an extracted material station")
     zone = _stress_zone(arcs, min(touchdown_arcs), max(touchdown_arcs))
@@ -226,7 +233,9 @@ def _build(snapshot: Document, case: Document, options: Document,
                       length, stress, len(times)) if dynamic else []
     critical = max((row for row in rows if row["name"] == "touchdown"),
                    key=lambda row: row["stress_range_MPa"]) if dynamic else None
-    td_arc = critical["arc_length_m"] if critical else max(zone, key=lambda s: utilisation[arcs.index(s)])
+    # Strength and signed range can govern at different fixed stations.
+    by_arc = dict(zip(arcs, utilisation))
+    td_arc = max(zone, key=by_arc.__getitem__)
     peak_index = utilisation.index(max(utilisation))
     peak_arc = arcs[peak_index]
     location = "hang_off" if peak_arc == 0 else ("touchdown" if peak_arc in zone else "span")
@@ -253,7 +262,8 @@ def _build(snapshot: Document, case: Document, options: Document,
                                        "load_condition": condition,
                                        "basis": "native pressure/membrane/bending equivalent stress on checked section; screening only"},
                 "max_utilisation": {"value": utilisation[peak_index], "arc_length_m": peak_arc, "location": location},
-                "touchdown": {"arc_length_m": td_arc, "utilisation": utilisation[arcs.index(td_arc)],
+                "touchdown": {"arc_length_m": td_arc, "utilisation": by_arc[td_arc],
+                              "stress_range_arc_m": critical["arc_length_m"] if critical else None,
                               "stress_range_MPa": critical["stress_range_MPa"] if critical else None,
                               "fibre_deg": critical["fibre_deg"] if critical else None,
                               "contact_arc_m": None if dynamic else touchdown_arcs[0],
@@ -282,12 +292,17 @@ def _sha256(path: Path) -> str:
 
 def export_results(sim: Path, input_file: Path, case: Document, options: Document,
                    out: Path, adapter: ResultsAdapter) -> list[Path]:
-    """Read once, validate everything, then write exchange files without NaN."""
+    """Export a completed simulation and input file using a frozen JSON row and settings.
+
+    Reuse only complete, validated results for the same extraction in the output directory.
+    """
     if not isinstance(options, dict):
         raise ValueError("extraction must be an object")
     input_digest, result_digest = _sha256(input_file), _sha256(sim)
-    row_digest = hashlib.sha256(json.dumps(case, sort_keys=True, allow_nan=False).encode()).hexdigest()
-    extraction_digest = hashlib.sha256(json.dumps(options, sort_keys=True, allow_nan=False).encode()).hexdigest()
+    # NumPy scalars must use the same finite conversion for identity and output.
+    encoding = {"allow_nan": False, "default": partial(number, label="exchange value")}
+    row_digest = hashlib.sha256(json.dumps(case, sort_keys=True, **encoding).encode()).hexdigest()
+    extraction_digest = hashlib.sha256(json.dumps(options, sort_keys=True, **encoding).encode()).hexdigest()
     identity = {"input_sha256": input_digest, "result_sha256": result_digest, "result_file": sim.name,
                 "matrix_row_sha256": row_digest, "extraction_sha256": extraction_digest}
     sea = options.get("sea_state")
@@ -306,18 +321,29 @@ def export_results(sim: Path, input_file: Path, case: Document, options: Documen
             if existing["case_id"] != case["case_id"] or any(
                     existing["run"].get(key) != value for key, value in identity.items()):
                 raise FileExistsError("different results already exist; select a distinct output directory")
+        strength = saved["strength"]
+        if strength["analysis_type"] != options["analysis_type"]:
+            raise ValueError("saved analysis type differs from extraction")
+        td = strength["touchdown"]
+        if (strength["analysis_type"] == "dynamic"
+                and td["fibre_deg"] not in vector(options["fibres_deg"], "fibres_deg")):
+            raise ValueError("saved touchdown range fibre differs from extraction")
         if sea:
-            strength, fatigue = saved["strength"], saved["fatigue"]
+            fatigue = saved["fatigue"]
             start, end = vector(options["period_s"], "period_s", 2)
             if fatigue["sea_state"] != sea or fatigue["duration_s"] != end - start:
                 raise ValueError("saved sea state or duration differs from extraction")
-            arcs, td = strength["arc_length_m"], strength["touchdown"]
-            zone = _stress_zone(arcs, number(td.get("dynamic_arc_min_m"), "minimum touchdown"),
-                                number(td.get("dynamic_arc_max_m"), "maximum touchdown"))
+            arcs = strength["arc_length_m"]
+            zone = _stress_zone(arcs, td["dynamic_arc_min_m"], td["dynamic_arc_max_m"])
             found = {(hot["name"], hot["arc_length_m"], hot.get("fibre_deg"))
                      for hot in fatigue["hot_spots"]}
             if found != _required_histories(options, arcs, zone):
                 raise ValueError("saved station/fibre coverage differs from extraction")
+            ranges = {(hot["arc_length_m"], hot["fibre_deg"]): hot["stress_range_MPa"]
+                      for hot in fatigue["hot_spots"] if hot["name"] == "touchdown"}
+            selected = (td["stress_range_arc_m"], td["fibre_deg"])
+            if not ranges.get(selected) == td["stress_range_MPa"] == max(ranges.values()):
+                raise ValueError("saved touchdown range differs from governing station/fibre history")
         return paths
     snapshot = adapter.read(sim, case, options)
     if _sha256(input_file) != input_digest or _sha256(sim) != result_digest:
@@ -327,7 +353,7 @@ def export_results(sim: Path, input_file: Path, case: Document, options: Documen
     documents = {"strength.json": strength}
     if fatigue is not None:
         documents[f"fatigue-{fatigue['sea_state']['id']}.json"] = fatigue
-    encoded = {name: json.dumps(doc, indent=2, allow_nan=False) + "\n" for name, doc in documents.items()}
+    encoded = {name: json.dumps(doc, indent=2, **encoding) + "\n" for name, doc in documents.items()}
     out.mkdir(parents=True, exist_ok=True)
     for name, content in encoded.items():
         with (out / name).open("x", encoding="utf-8") as stream:

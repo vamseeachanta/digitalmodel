@@ -11,6 +11,7 @@ licensed binding. Native engineering qualification remains outstanding.
 | --- | --- | --- |
 | 1 | 2026-10-26 | Introduce extraction and validation for consistent downstream results. |
 | 2 | 2026-10-25 | Reconcile exported arithmetic and identify unsupported inputs in a versioned assumption record. |
+| 3 | 2026-12-28 | Separate physical contact, maximum utilisation and maximum stress range. Require the new fields on retry. |
 
 ## Run from the simulation loop
 
@@ -100,8 +101,9 @@ Each output directory represents **one simulation**, including its load case,
 sea and seed. Select distinct directories for different simulations, for example
 `results/R10-W1-SCR/nominal-fatigue-F03/`. All files retain `case_id` and
 `load_case` identity. A digest-matched completed export is reused without another
-native read. A different existing result or partial export is rejected; preserve
-it and select a fresh directory. The exporter neither combines strength envelopes
+native read only after validation. Older strength files without the contact
+and range station fields cannot establish which stations were checked.
+Preserve older, partial or mismatched exports and extract into a fresh directory. The exporter neither combines strength envelopes
 across simulations nor selects a governing simulation for the study.
 
 ## Engineering basis and units
@@ -111,11 +113,22 @@ systems are rejected. The adapter boundary also supports explicit N, N.m, Pa,
 MPa, mm and radians, with dimensional conversions tested independently. The three strength
 range graphs must share a grid. The adapter checks the equivalent and signed
 stress identifiers and their kPa units against native variable metadata.
-Clearance is sampled on the separate line node grid. When contact falls
-between stress stations, both adjacent stations enter the assessment.
-The touchdown arc in the strength summary identifies the governing stress
-station. The dynamic arc bounds or static `contact_arc_m` retain the physical
-contact position. No stress interpolation is used.
+Clearance is sampled on the separate line node grid. The touchdown zone
+includes the stress stations swept by contact and both neighbours wherever
+a bound falls between stations. An exact grid match needs only that station
+at the bound. No stress interpolation is used.
+
+| Field in `touchdown` | Meaning |
+| --- | --- |
+| `contact_arc_m` | Static physical contact on the line in metres. Null for a dynamic result. |
+| `dynamic_arc_min_m`, `dynamic_arc_max_m` | Minimum and maximum physical contact during the record, in metres. Both null for a static result. |
+| `arc_length_m`, `utilisation` | Stress station with the largest equivalent-stress utilisation in the zone and its value. The lowest arc wins a tie. |
+| `stress_range_arc_m`, `fibre_deg`, `stress_range_MPa` | Fixed station, fibre and largest signed longitudinal stress range in the zone. All three are null for a static result. |
+
+For example, with synthetic contact at 15 m, an 80 MPa longitudinal range at
+10 m can govern range while 396 MPa equivalent stress at 20 m governs strength.
+At the assumed 360 MPa allowable, the touchdown utilisation is 396 / 360 = 1.10,
+above unity. The range and strength records retain their respective stations.
 
 `von_mises_utilisation` uses the larger of static and dynamic maximum equivalent
 stress at each station. The allowable is `C_f * (2/3) * SMYS`, labelled
@@ -184,6 +197,15 @@ This is **air-equivalent benchmark damage**, with no service-life qualification:
 
 ## Shared validation and provenance
 
+The adapter accepts completed SI results with increasing, nonnegative node
+coordinates. The strength grid increases from zero. Contact must lie within
+the grid. Numerical profiles and histories must be nonempty, one-dimensional
+and aligned with their station or time axis. Measurements must be finite reals,
+including Python and NumPy integers. Boolean, complex, masked, time-valued
+and missing measurements are rejected. Only the frozen case row accepts
+positive decimal text for dimensions and duration. Dynamic fibres are unique
+angles in [0, 360) degrees. Equivalent stresses and ranges are nonnegative.
+
 Downstream consumers import `read_document` and `validate_document` from
 `digitalmodel.riser_results`. Call `validate_document(document, "strength")` or
 `validate_document(document, "fatigue")` after reading. These checks enforce
@@ -191,7 +213,12 @@ required schema fields, finite numbers, aligned increasing arcs, extrema,
 nonnegative equivalent stresses, utilisation as stress / allowable, consistency
 with the larger static/dynamic stress envelope, allowable/method labels,
 timestamps, digests, occurrence fractions, both hotspot regions and unique
-material points. Fatigue validation requires histograms, positive `duration_s`
+material points. Strength validation reconstructs the zone from physical
+contact, checks the governing station and utilisation, and requires a dynamic
+range station inside the zone. On retry with a fatigue file, the range and
+fibre must match a largest touchdown range in the saved station histories.
+A strength file alone cannot verify the range against those histories.
+Fatigue validation requires histograms, positive `duration_s`
 and `annual_hours_basis`, and station damage. It independently recomputes annual
 cycles and damage using occurrence, SCF and the recorded S-N curve and thickness
 multiplier, then checks governing damage and reciprocal life. Incomplete or
@@ -225,3 +252,9 @@ absolute from vertical; flex-joint socket excursion and hardware capacity are no
 evaluated. Additional fatigue regions at buoyancy transitions and hog/sag remain
 outside the two-region exchange. No output represents qualified fatigue adequacy
 or complete code compliance.
+
+
+## Continual improvement
+
+Compare node contact and both governing stations with licensed native readback
+and study sensitivity to mesh spacing and fibre resolution.

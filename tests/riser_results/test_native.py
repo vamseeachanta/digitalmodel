@@ -193,3 +193,83 @@ def test_contact_nodes_distinct_from_stress_stations():
     result = NativeAdapter(binding).read("synthetic.sim", {}, options)
     assert result["touchdown_arc_length"] == [30] * 3
     assert {row["arc_length"] for row in result["stress_histories"]} == {0, 25, 35}
+
+
+@pytest.mark.parametrize("mode", ["static", "dynamic"])
+def test_retry_refuses_legacy_stress_grid_contact(tmp_path, mode):
+    """The former adapter sampled clearance at 35 m and missed the 25 m stress."""
+    from digitalmodel.riser_results import read_document
+    from digitalmodel.riser_results.exporter import export_results
+    import json
+
+    binding, options, objects, _ = fake_binding()
+    line = objects["riser"]
+    grid = [0, 5, 15, 25, 35, 40]
+    line.RangeGraph = lambda *args: SimpleNamespace(X=grid, Min=[1]*6, Max=[2]*6)
+
+    def history(variable, period, objectExtra):
+        if variable == "Seabed clearance":
+            return [int(objectExtra < 30)] * 3
+        if variable == "ZZ stress":
+            return [0, 80_000 if objectExtra[0] == 25 else 40_000, 0]  # kPa
+        return [1, 2, 1]
+
+    def static(variable, arc):
+        if variable == "Seabed clearance":
+            return int(arc < 30)
+        if variable == "Max von Mises stress":
+            return 396_000 if arc == 25 else 150_000
+        return 1
+
+    line.TimeHistory, line.StaticResult = history, static
+    case = {"case_id": "synthetic", "outside_diameter_mm": "273.100",
+            "wall_thickness_mm": "25.600", "checked_wall_mm": "19.400",
+            "fatigue_stationary_seconds": "3600", "fatigue_seas": "F03"}
+    options.update(analysis_type=mode, load_condition="extreme", design_case_factor=1.2,
+                   smys_MPa=450, load_case={"id": "test", "offset": 0, "wave": {}, "current": {}})
+    if mode == "dynamic":
+        options.update(scf=1.2, sea_state={"id": "F03", "Hs_m": 2, "Tp_s": 6,
+                                          "direction_deg": 180, "occurrence": 0.015})
+    sim, inp = tmp_path / "test.sim", tmp_path / "test.dat"
+    sim.touch()
+    inp.touch()
+    adapter = NativeAdapter(binding)
+    args = sim, inp, case, options
+    line.NodeArclengths = grid
+    old = export_results(*args, tmp_path / "old", adapter)
+    strength = read_document(old[0])
+    td = strength["touchdown"]
+    assert td["arc_length_m"] == 35
+    assert td["utilisation"] == pytest.approx(150 / 360)
+    td.pop("contact_arc_m")
+    td.pop("stress_range_arc_m", None)
+    old[0].write_text(json.dumps(strength))
+    retained = [path.read_bytes() for path in old]
+
+    line.NodeArclengths = [0, 10, 20, 30, 40]
+    with pytest.raises(ValueError, match="touchdown"):
+        export_results(*args, tmp_path / "old", adapter)
+    assert [path.read_bytes() for path in old] == retained
+    fresh = export_results(*args, tmp_path / "fresh", adapter)
+    td = read_document(fresh[0])["touchdown"]
+    assert td["arc_length_m"] == 25
+    assert td["utilisation"] == pytest.approx(396 / 360)
+    if mode == "dynamic":
+        assert td["dynamic_arc_min_m"] == td["dynamic_arc_max_m"] == 30
+        assert td["stress_range_MPa"] == 80
+        # One cycle/hour, 8760 * 0.015 hours/year, N = 2e6 * (80 / (1.2 * range))**3.
+        assert read_document(old[1])["damage_per_year"] == pytest.approx(0.0000141912)
+        assert read_document(fresh[1])["damage_per_year"] == pytest.approx(0.0001135296)
+    else:
+        assert td["contact_arc_m"] == 30
+
+
+@pytest.mark.parametrize("variable", ["Seabed clearance", "Max von Mises stress"])
+def test_static_read_refuses_boolean_measurements(variable):
+    binding, options, objects, _ = fake_binding()
+    line = objects["riser"]
+    original = line.StaticResult
+    line.StaticResult = lambda name, arc: (bool(original(name, arc)) if name == variable
+                                           else original(name, arc))
+    with pytest.raises(ValueError, match=variable):
+        NativeAdapter(binding).read("synthetic.sim", {}, {**options, "analysis_type": "static"})

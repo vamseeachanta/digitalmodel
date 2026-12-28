@@ -30,6 +30,13 @@ CHANGES = [{
 }, {
     "revision": "B", "date": "2026-12-26",
     "change": "Contact uses line nodes and adjacent stress stations. The exchange checks stress identity and units, strength and fatigue summaries, and station, fibre and sea-state coverage on retry.",
+}, {
+    "revision": "C", "date": "2026-12-28",
+    "change": (
+        "The strength summary checks the contact bounds and records separate stations "
+        "for peak utilisation and longitudinal range. Retry rejects obsolete summaries "
+        "and checks the range against the fatigue histories when supplied."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in MODULES] + [
     "src/digitalmodel/structural/rainflow_cycles.py",
@@ -38,6 +45,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in MODULES] + [
     "scripts/reports/build_riser_results_module_report.py",
     "tests/reporting/test_riser_results_module_report.py",
     "tests/riser_results/test_exchange.py",
+    "tests/riser_results/test_native.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -136,7 +144,7 @@ def refusals(strength):
         return {"refused": False, "message": ""}
 
     cases = {
-        "utilisation at 20 m raised from 0.5 to 0.4 without the stress": lambda d: d["von_mises_utilisation"].__setitem__(2, 0.4),
+        "utilisation at 20 m reduced from 0.5 to 0.4 without the stress": lambda d: d["von_mises_utilisation"].__setitem__(2, 0.4),
         "peak moved to the 10 m station": lambda d: d["max_utilisation"].__setitem__("arc_length_m", 10.0),
         "allowable set to zero": lambda d: d["utilisation_method"].__setitem__("allowable_MPa", 0),
         "touchdown placed between stations (15 m)": lambda d: d["touchdown"].__setitem__("arc_length_m", 15.0),
@@ -255,9 +263,9 @@ nav a {{ margin-right: 1em; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Strength: the governing equivalent stress at each station is the larger of the static value and the dynamic maximum. Utilisation u = σ<sub>eq</sub> / σ<sub>a</sub> with σ<sub>a</sub> = C<sub>f</sub> × (2/3) × SMYS, the legacy WSD form labelled in the repository strategy for API RP 2RD [S, B]. The peak station is labelled hang-off at 0 m, touchdown inside the swept touchdown range, and span otherwise. Units are converted by SI prefix (kPa × 0.001 = MPa) [S].</p>
+<p>Strength: the governing equivalent stress at each station is the larger of the static value and the dynamic maximum. Utilisation u = σ<sub>eq</sub> / σ<sub>a</sub> with σ<sub>a</sub> = C<sub>f</sub> × (2/3) × SMYS, the legacy WSD form labelled in the repository strategy for API RP 2RD [S, B]. The peak station is labelled hang-off at 0 m, touchdown at any other station in the swept zone including its bounding stress stations, and span otherwise. Units are converted by SI prefix (kPa × 0.001 = MPa) [S].</p>
 <p>Fatigue: each touchdown and hang-off history at each fibre is rainflow counted with <code>structural/rainflow_cycles</code> into a range histogram. Annual damage D = Σ n<sub>i</sub> (SCF × S<sub>i</sub>)<sup>m</sup> / a × (8760 × 3600 / T) × p, with a = 2 × 10⁶ × 80<sup>m</sup>, m = 3, T the recorded duration and p the annual occurrence. The governing damage is the largest station damage; its reciprocal is reported as a benchmark life, not a service life [S, F].</p>
-<p><code>validate_document</code> checks envelope ordering, each stress-to-allowable ratio, the peak value and station, each hot spot’s annual cycle count and damage from its histogram, and reciprocal life [S]. For touchdown it checks station membership and utilisation at that station. It does not check the recorded touchdown bounds. In Table 4, moving the reported touchdown to 10 m with utilisation 150 / 360 = 0.416667 passes validation even though both bounds are 20 m, where utilisation is 180 / 360 = 0.500000 [T].</p>
+<p><code>validate_document</code> checks envelope ordering, each stress-to-allowable ratio, the peak value and station, each hot spot’s annual cycle count and damage from its histogram, and reciprocal life [S]. It checks the recorded touchdown bounds against the grid and selects the largest utilisation in the zone, including both stations bracketing contact. In Table 4 both contact bounds are 20 m. The validator rejects a summary moved to 10 m even with the correct local utilisation of 150 / 360 [T]. The separate <code>stress_range_arc_m</code> locates the largest longitudinal range. Retry requires both contact and range fields and checks that range against the fatigue histories when available.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public module-level names of the package; <code>__all__</code> exports <code>read_document</code> and <code>validate_document</code>.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -269,7 +277,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Arc [m]</th><th>T<sub>e</sub> max [kN]</th><th>M max [kN.m]</th><th>σ<sub>eq</sub> dynamic [MPa]</th><th>u extreme [-]</th><th>σ<sub>eq</sub> static [MPa]</th><th>u functional [-]</th></tr></thead><tbody>{station_rows}</tbody></table>
 <p class="caption">Table 4. Strength documents by station; allowable 360.0 MPa (extreme) and 300.0 MPa (functional).</p>
-<p>Top angle: static {s['top_angle_deg']['static']:.1f}°, dynamic {s['top_angle_deg']['dynamic_min']:.1f}° to {s['top_angle_deg']['dynamic_max']:.1f}° from vertical. Hang-off tension: static {s['hang_off_tension_kN']['static']:.1f} kN, dynamic maximum {s['hang_off_tension_kN']['dynamic_max']:.1f} kN. Touchdown stress range {s['touchdown']['stress_range_MPa']:.1f} MPa at fibre {s['touchdown']['fibre_deg']:.0f}° [S].</p>
+<p>Top angle: static {s['top_angle_deg']['static']:.1f}°, dynamic {s['top_angle_deg']['dynamic_min']:.1f}° to {s['top_angle_deg']['dynamic_max']:.1f}° from vertical. Hang-off tension: static {s['hang_off_tension_kN']['static']:.1f} kN, dynamic maximum {s['hang_off_tension_kN']['dynamic_max']:.1f} kN. Touchdown stress range {s['touchdown']['stress_range_MPa']:.1f} MPa at {s['touchdown']['stress_range_arc_m']:.0f} m on fibre {s['touchdown']['fibre_deg']:.0f}° [S].</p>
 <table><thead><tr><th>Hot spot</th><th>Arc [m]</th><th>Fibre [°]</th><th>Range histogram per record</th><th>Cycles per year</th><th>Damage per year</th></tr></thead><tbody>{hot_rows}</tbody></table>
 <p class="caption">Table 5. Fatigue document hot spots for sea state S1; governing damage {f['damage_per_year']:.6e} per year.</p>
 <table><thead><tr><th>Tampered strength document</th><th>Validator</th><th>Message</th></tr></thead><tbody>{refusal_rows}</tbody></table>
@@ -299,6 +307,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h2>Continual improvement</h2>
+<p>Verify contact and the two governing stations against licensed native results across mesh and fibre refinements.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -319,10 +329,14 @@ Rebuild from the repository root:
 uv run python scripts/reports/build_riser_results_module_report.py --output-dir docs/reports/modules/riser_results
 ```
 
-The builder uses the standard library and the public package only. It writes
+The builder uses the public package and its NumPy dependency. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_riser_results_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare the synthetic examples with licensed readback across mesh refinements.
 """
 
 
