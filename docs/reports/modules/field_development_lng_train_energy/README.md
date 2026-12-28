@@ -9,6 +9,9 @@ two-train input set by hand and through the public API (175 MW per train,
 overflowing result returned inf or nan) and F2 (a non-text source was accepted
 as a citation).
 
+Revision B fixes F3: `run_inputs` raised a bare KeyError for a missing input;
+it now names every missing input in a ValueError before any work is done.
+
 Rebuild from the repository root:
 
 ```sh
