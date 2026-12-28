@@ -27,6 +27,11 @@ _POLAR_HEADING = re.compile(
 
 _POLAR_TOKEN = re.compile(r'\([^()]*\)|\[[^\[\]]*\]|[^\s_()\[\]]+')
 
+_POLAR_STAT = re.compile(
+    r"(?:max(?:imum)?|min(?:imum)?|mean|std|standard|dev(?:iation)?|stddev|rms|range|peak)\.?",
+    re.IGNORECASE,
+)
+
 # Suppress pandas warnings for cleaner logs
 warnings.filterwarnings('ignore', category=pd.errors.ParserWarning)
 
@@ -474,9 +479,9 @@ class CSVParser:
 def _polar_label(col: str, match: "re.Match") -> tuple:
     """Return the channel and quantity for a string with one matched heading.
 
-    The match comes from _POLAR_HEADING on col. Preserve identifiers before
-    the quantity word. With bracketed fields, require one known bracketed
-    unit and leave bare words in the channel name.
+    The match comes from _POLAR_HEADING on col. Identifiers precede the
+    quantity or name a numbered line. A force label can also carry a
+    summary qualifier and a bare channel letter with an explicit unit.
     """
     from .component_classifier import (
         UNIT_QUANTITY_ONLY, UNIT_TABLE, _AMBIGUOUS_UNIT_WORDS, _NAME_QUANTITY_WORDS,
@@ -493,37 +498,43 @@ def _polar_label(col: str, match: "re.Match") -> tuple:
     tokens = _POLAR_TOKEN.finditer(label)
     next(tokens, None)  # The first word names the channel.
     known_units = UNIT_TABLE.keys() | UNIT_QUANTITY_ONLY.keys()
-    explicit, bare = [], []
+    fields = []
     for token in tokens:
-        word = token[0].strip("()[] ")
-        lower = word.lower()
-        if any(lower in words for _, words in _NAME_QUANTITY_WORDS):
-            # e.g. the (N) in "Line (N) Tension" names the line.
-            explicit.clear()
-            bare.clear()
-        elif token[0] != word and word:
-            explicit.append(token)
-        elif lower in known_units:
-            if (lower not in _AMBIGUOUS_UNIT_WORDS or token.end() == len(prefix)
-                    or token.start() == len(prefix) + 1 or token.end() == len(label)):
-                bare.append(token)
+        word = token[0].lower()
+        if any(word in words for _, words in _NAME_QUANTITY_WORDS):
+            # In "Line (N) Tension" the letter belongs to the line.
+            fields.clear()
+            continue
+        field = word.strip("()[] ")
+        if field and not re.fullmatch(r"line\s+\d+", field) and not _POLAR_STAT.fullmatch(word):
+            fields.append(token)
 
-    if not explicit and not bare:
+    # Never narrow a set of bracketed fields to just the recognized units.
+    # In "(kgf) [N]" either field could be the channel identifier.
+    explicit = [t for t in fields if t[0].startswith(("(", "["))]
+    candidates = explicit or [t for t in fields if t[0].lower() in known_units]
+    if not candidates:
         return label, QuantityInfo(None, None, None, None)
-    # Resolve the unit only within the selected group. In "N (kgf)" the
-    # channel letter cannot stand in for an unsupported bracketed unit.
-    candidates = bare
-    if explicit:
-        candidates = [t for t in explicit if t[0].strip("()[] ").lower() in known_units]
     if len(candidates) != 1:
         raise ValueError(f"Incompatible polar units for {col}")
     token = candidates[0]
     unit = token[0].strip("()[] ")
+    if unit.lower() not in known_units:
+        raise ValueError(f"Incompatible polar units for {col}")
+    if not explicit and unit.lower() in _AMBIGUOUS_UNIT_WORDS:
+        if token.end() not in (len(prefix), len(label)) and token.start() != len(prefix) + 1:
+            raise ValueError(f"Incompatible polar units for {col}")
     left, right = label[:token.start()].rstrip(" _"), label[token.end():].lstrip(" _")
     name = (left + " " + right).strip()
     info = classify_quantity(f"({unit}) {name}")
     if info.quantity is None:
         raise ValueError(f"Incompatible polar units for {col}")
+    # With a bracketed force unit, N and S can name channels. Any other
+    # leftover field could be the actual force unit, as in "N kgf".
+    if info.quantity == "force":
+        channels = {"n", "s"} if explicit else set()
+        if any(t is not token and t[0].lower() not in channels for t in fields):
+            raise ValueError(f"Incompatible polar units for {col}")
     return name, info
 
 

@@ -524,3 +524,28 @@ def test_scalar_speed_order_preserves_first_measurement(decoder):
     })
     assert decoder.decode_from_data(frame).environmental.current_speed == 3
     assert decoder.decode_from_data(frame.iloc[:, -1:]).environmental.current_speed is None
+
+
+@pytest.mark.parametrize("field, measurement, statistic", [
+    ("wave_height", "Hs", "Wave height Std Dev (m)"),
+    ("wave_period", "Tp", "Tp Min (s)"),
+    ("wind_speed", "Wind speed", "Wind speed P10 (m/s)"),
+    ("current_speed", "Current velocity", "Current speed Q95 [m/s]"),
+    ("wave_period", "Peak wave period", "P90_Tp_s"),
+    ("wave_height", "Significant wave height", "Hs (m) P99"),
+    ("wind_speed", "Wind velocity", "Wind speed (m/s) Mean"),
+])
+def test_statistics_never_supply_environmental_measurements(decoder, field, measurement, statistic):
+    frame = pd.DataFrame({measurement: [np.int32(5)], statistic: [1]})
+    for columns in ([measurement, statistic], [statistic, measurement]):
+        env = decoder.decode_from_data(frame[columns]).environmental
+        assert getattr(env, field) == 5
+    frame[measurement] = np.nan
+    assert getattr(decoder.decode_from_data(frame).environmental, field) is None
+    assert getattr(decoder.decode_from_data(frame[[statistic]]).environmental, field) is None
+
+
+@pytest.mark.parametrize("labels", [["Hs", "Hs"], ["Tp", np.int32(1)]])
+def test_environmental_labels_are_unique_text(decoder, labels):
+    with pytest.raises(ValueError, match="column labels"):
+        decoder._infer_environmental_from_data(pd.DataFrame([[1, 5]], columns=labels))

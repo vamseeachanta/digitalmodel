@@ -161,19 +161,14 @@ class LoadingDecoder:
         r'(?P<unit>\s*(?:deg(?![a-z])|degrees?(?![a-z])|°))?'
     )
 
-    # Whole-word names used to read environmental columns (#4958): "output"
-    # holds no "tp", and a wind direction or force is not a wind speed.
+    # Only the measurement name and an optional unit can supply a scalar.
+    # Extra words can describe a component or a derived statistic (#4958).
     COLUMN_NAMES = {
-        'wave_height': re.compile(r'(?<![a-z])(hs|(wave|sig(nificant)?)[_\s-]*(wave[_\s-]*)?(height|hs))(?![a-z])'),
-        'wave_period': re.compile(r'(?<![a-z])(tp|(wave|peak)[_\s-]*(wave[_\s-]*)?(period|tp))(?![a-z])'),
-        'wind_speed': re.compile(r'(?<![a-z])wind(?![a-z])'),
-        'current_speed': re.compile(r'(?<![a-z])(current|curr)(?![a-z])'),
+        'wave_height': re.compile(r'(?:hs|(?:wave|sig(?:nificant)?) *(?:wave *)?(?:height|hs))\b'),
+        'wave_period': re.compile(r'(?:tp|(?:wave|peak) *(?:wave *)?(?:period|tp))\b'),
+        'wind_speed': re.compile(r'wind(?: (?:speed|velocity))?\b'),
+        'current_speed': re.compile(r'curr(?:ent)?(?: (?:speed|velocity))?\b'),
     }
-    NOT_A_SPEED = re.compile(
-        r'(?<![a-z])(dir(ection)?|heading|hdg|deg(rees?)?|angle|forces?|loads?|moments?|'
-        r'x|y|z|component|tension|drag|pressure|area|coeff(icient)?|factor|height|period|gust|k?n|k?nm|'
-        r'std(?:dev(?:iation)?)?|stdev|sd|deviation|variance|range|min(?:imum)?|max(?:imum)?|'
-        r'peak|rms|median|percentile|quantile)(?![a-z])|°')
 
     def __init__(self):
         """Initialize loading decoder"""
@@ -422,41 +417,43 @@ class LoadingDecoder:
     }
 
     def _infer_environmental_from_data(self, df: pd.DataFrame) -> EnvironmentalConditions:
-        """Read environmental conditions from columns that name them.
+        """Read a DataFrame with unique text labels and scalar measurements.
 
-        A value is the mean, converted to m, s or m/s, of the first column
-        whose name is a whole-word match and whose mean lies in the plausible
-        range below. Columns that state a supported unit come first, then
-        those with no unit read (taken as m, s or m/s); a stated unit
-        that is not supported is refused. Ignore components and speed
-        statistics such as extrema and standard deviations. Within each unit
-        priority, keep input order. Use finite nonnegative real observations
-        (strictly positive for periods). Missing cells supply no measurement.
+        Accept only a measurement name with an optional unit. Prefer stated
+        units, then assume m, s or m/s for bare names, preserving input order
+        within each group. Use the first plausible mean of present finite
+        nonnegative real measurements (strictly positive for periods).
+        Missing cells supply no measurement.
         """
+        if not isinstance(df, pd.DataFrame) or not df.columns.is_unique:
+            raise ValueError("Expected a DataFrame with unique column labels")
+        if not all(isinstance(col, str) for col in df.columns):
+            raise ValueError("Expected string column labels")
+        labels = {col: re.sub(r'[\s_-]+', ' ', col.strip().lower()) for col in df.columns}
         env_conditions = EnvironmentalConditions()
-        from .component_classifier import extract_unit
-
         plausible = {'wave_height': 10, 'wave_period': 20, 'wind_speed': 50, 'current_speed': 5}
         for attr, high in plausible.items():
             factors = self._ENV_FACTORS[attr]
             candidates = []
-            for col in df.columns:
-                name = str(col).lower()
-                if not self.COLUMN_NAMES[attr].search(name):
+            for col, name in labels.items():
+                match = self.COLUMN_NAMES[attr].match(name)
+                if not match:
                     continue
-                if attr.endswith('_speed') and self.NOT_A_SPEED.search(name.replace('_', ' ')):
+                suffix = name[match.end():].strip()
+                bracket = re.fullmatch(r'\(([^()]+)\)|\[([^\[\]]+)\]', suffix)
+                if bracket:
+                    unit = (bracket[1] or bracket[2]).strip()
+                    if unit not in factors:
+                        raise ValueError(f"Unsupported {attr} unit {unit}")
+                elif not suffix or suffix in factors:
+                    unit = suffix or None
+                else:
+                    # An unsupported bare rate is an error even before a
+                    # qualifier. Other extra words exclude this column.
+                    rate = re.match(r'[a-z]+/[a-z]+\b', suffix)
+                    if rate and rate[0] not in factors:
+                        raise ValueError(f"Unsupported {attr} unit {rate[0]}")
                     continue
-                unit = extract_unit(str(col))
-                if unit is None:
-                    # A unit may sit before a qualifier ("Wind speed km/h
-                    # Mean"), so every token after the first is checked.
-                    tokens = [t for t in re.split(r'[\s_]+', str(col).strip()) if t][1:]
-                    unit = next((t for t in tokens if t.lower() in factors),
-                                next((t for t in tokens if '/' in t), None))
-                if unit is not None and unit.lower() in factors:
-                    unit = unit.lower()
-                if unit is not None and unit not in factors:
-                    raise ValueError(f"Unsupported {attr} unit {unit}")
                 candidates.append((col, unit))
             candidates.sort(key=lambda c: c[1] is None)
             for col, unit in candidates:

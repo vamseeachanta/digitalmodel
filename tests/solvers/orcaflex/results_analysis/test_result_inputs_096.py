@@ -442,3 +442,19 @@ def test_unsupported_bracketed_unit_cannot_turn_channel_into_newtons(tmp_path, u
     pd.DataFrame(cols).to_csv(path, index=False)
     with pytest.raises(ValueError, match="Incompatible polar units"):
         CSVParser().parse_file(path)
+
+
+@pytest.mark.parametrize("label", ["(kgf) [N]", "[N] (kgf)", "kgf [N]", "N kgf", "kgf N", "N_unknown"])
+@pytest.mark.parametrize("mixed", [False, True])
+def test_ambiguous_force_label_refused_before_grouping(tmp_path, label, mixed):
+    # NIST SP 811 B.8 gives 200,000 kgf = 1,961,330 N. A channel
+    # letter must neither change the unit nor split off this peak.
+    path = tmp_path / "dm_summary.csv"
+    if mixed:
+        columns = {f"Tension {h} deg N (kN)": [900] for h in range(0, 345, 15)}
+        columns[f"Tension 345 deg {label}"] = [np.int32(200_000)]
+    else:
+        columns = {f"Tension {h} deg {label}": [np.int32(200_000)] for h in range(0, 360, 15)}
+    pd.DataFrame(columns).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="Incompatible polar units"):
+        CSVParser().parse_file(path)
