@@ -53,6 +53,10 @@ UNVERIFIED: vertical datum and transverse positive direction are not established
 | Direct damaged condition | displacement: t; GM/KG/draft/trim: m; heel: deg | Positive displacement; heel magnitude nonnegative; positive KG if supplied; KG required with KN | Optional properties absent | Config; [src/digitalmodel/vessel_stability_screening/workflow.py:L809-L853] [src/digitalmodel/naval_architecture/damage_stability_screening.py:L140-L164] |
 | `output_dir` and config provenance | path | Relative directory resolved against config directory, falling back to current directory | `results`; basename-derived stem | Config; [src/digitalmodel/vessel_stability_screening/workflow.py:L994-L1012] |
 
+For manually supplied compartments, the open area fraction is independent of volume permeability.
+The geometric comparison in `compartment_flooding.flooded_compartment_at` assumes uniform permeability.
+It applies the same fraction to volume, centroidal inertia and the gross area in the parallel-axis term.
+
 | Output | Unit / interpretation | Availability and evidence |
 |---|---|---|
 | Loading-condition and equilibrium CSVs / result blocks | Weight t; centres, draft, GM, FSC and trim m; FSM t m | Always; individual and total loading rows; unavailable trim/end drafts remain absent values; [src/digitalmodel/vessel_stability_screening/workflow.py:L263-L280] [src/digitalmodel/vessel_stability_screening/workflow.py:L887-L930] |

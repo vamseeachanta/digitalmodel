@@ -53,10 +53,13 @@ and the added-weight comparison.
 from __future__ import annotations
 
 import math
+import operator
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
 import numpy as np
+
+from digitalmodel.common.validate import finite, finite_values, in_range, positive
 
 from .damage_stability_screening import (DamageCaseResult, DamageCriteria, DamageGZAnalysis,
                                          FloodedCompartment, damage_gz_analysis,
@@ -242,7 +245,7 @@ def hull_trimmed_box(hull, *, x: Optional[Sequence[float]] = None,
 
 @dataclass(frozen=True)
 class Compartment:
-    """A floodable space: closed body in the hull frame and a permeability in (0, 1]."""
+    """Named closed body with uniform real permeability in (0, 1] for volume and waterplane."""
 
     name: str
     body: ClosedBody
@@ -253,9 +256,10 @@ class Compartment:
             raise MeshContractError("compartment needs a name")
         if not isinstance(self.body, ClosedBody):
             raise MeshContractError(f"compartment {self.name!r}: body must be a ClosedBody")
-        mu = float(self.permeability)
-        if not math.isfinite(mu) or not 0.0 < mu <= 1.0:
-            raise MeshContractError(f"compartment {self.name!r}: permeability must be in (0, 1]")
+        try:
+            mu = in_range("permeability", self.permeability, 0, 1, low_inclusive=False)
+        except (TypeError, ValueError) as exc:
+            raise MeshContractError(f"compartment {self.name!r}: {exc}") from exc
         object.__setattr__(self, "permeability", mu)
 
 
@@ -794,10 +798,23 @@ def flooded_compartment_at(comp: Compartment, normal: Sequence[float], offset_m:
                            ) -> Optional[FloodedCompartment]:
     """Floodwater of ``comp`` up to a waterplane as the screener's added-weight input.
 
-    Volume below the plane, its centroid (VCG, LCG from the AP, TCG positive to port) and the
-    floodwater free-surface moment ``rho mu I_T`` (t m) about the longitudinal axis through the
-    centroid of its surface; ``free_communication`` is set. None when the compartment is dry.
+    Supply a Compartment, a three-component unit normal, finite plane and AP offsets
+    in metres and positive density in t/m³. A dry compartment returns None.
+
+    As in _net_cut, uniform permeability scales both the centroidal inertia and
+    the parallel-axis term. Keep the gross area for the screener to scale once.
     """
+    if not isinstance(comp, Compartment):
+        raise MeshContractError("comp must be a Compartment")
+    try:
+        normal = finite_values("normal", normal)
+        offset_m = finite("offset_m", offset_m)
+        x_ap = finite("x_ap", x_ap)
+        rho_t_m3 = positive("rho_t_m3", rho_t_m3)
+    except (TypeError, ValueError) as exc:
+        raise MeshContractError(str(exc)) from exc
+    if normal.shape != (3,) or not math.isclose(math.hypot(*normal), 1.0):
+        raise MeshContractError("normal must be a three-component unit vector")
     cut = body_below(comp.body, normal, offset_m)
     if cut.volume_m3 <= 0.0:
         return None
@@ -806,7 +823,7 @@ def flooded_compartment_at(comp: Compartment, normal: Sequence[float], offset_m:
     return FloodedCompartment(
         name=comp.name, volume_m3=cut.volume_m3, permeability=comp.permeability,
         vcg_m=float(c[2]), lcg_m=float(c[0] - x_ap), tcg_m=float(c[1]), fsm_t_m=fsm,
-        free_communication=fsm > 0.0,
+        free_communication=fsm > 0.0, surface_permeability=comp.permeability,
         waterplane_area_m2=cut.waterplane.area_m2 if cut.waterplane is not None else None,
         surface_tcg_m=float(cut.waterplane.centroid[1]) if cut.waterplane is not None else None)
 
@@ -858,16 +875,32 @@ def added_weight_equilibrium_from_geometry(
     Floodwater fills each compartment to the current waterplane; the intact hull is re-floated
     with that weight added (free trim) until the waterplane moves less than ``tol_m``. Returned
     beside the lost-buoyancy solution of the same case.
+
+    Supply a ClosedBody or TriMesh with one or more named compartments inside it.
+    Displacement, density, tolerance and length must be positive, and the iteration
+    limit a positive integer. All measurements must be finite real numbers.
+    LCG, KG and the AP coordinate are signed. Omitted AP and length use hull bounds.
     """
     body = _as_body(hull)
     comps = _check_comps(body, compartments)
     if not comps:
         raise MeshContractError("a damage case needs at least one compartment")
-    rho = _check_rho(rho_t_m3)
     lo, hi = body.bounds
-    xa = float(lo[0]) if x_ap is None else float(x_ap)
-    length = float(hi[0] - lo[0]) if lpp is None else float(lpp)
-    w, kg, lcg = float(displacement_t), float(kg_fluid_m), float(lcg_m)
+    try:
+        rho = positive("rho_t_m3", rho_t_m3)
+        xa = finite("x_ap", lo[0] if x_ap is None else x_ap)
+        length = positive("lpp", hi[0] - lo[0] if lpp is None else lpp)
+        w = positive("displacement_t", displacement_t)
+        kg = finite("kg_fluid_m", kg_fluid_m)
+        lcg = finite("lcg_m", lcg_m)
+        tol_m = positive("tol_m", tol_m)
+        positive("max_iter", max_iter)
+    except (TypeError, ValueError) as exc:
+        raise MeshContractError(str(exc)) from exc
+    try:
+        max_iter = operator.index(max_iter)
+    except TypeError as exc:
+        raise MeshContractError("max_iter must be a positive integer") from exc
     kw = dict(x_ap=xa, lpp=length, rho_t_m3=rho)
     lb = float_damaged(body, comps, w, 0.0, lcg_m=lcg, vcg_m=kg, **kw)
 

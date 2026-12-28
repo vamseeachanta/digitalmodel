@@ -352,3 +352,68 @@ def test_open_wing_pair_preserves_righting_moment(hull):
         hull, wings, W, lcg_m=L/2, kg_fluid_m=KG, rho_t_m3=RHO
     )
     assert result.righting_moment_aw_t_m == pytest.approx(result.righting_moment_lb_t_m, rel=1e-8)
+
+
+def test_partly_permeable_wings_match_equivalent_open_waterplane(hull):
+    # Two 30 m wings at 60% have the same transverse integrals as open 18 m wings.
+    for length, mu in ((30, 0.6), (18, np.int32(1))):
+        wings = [
+            cf.Compartment(str(y), cf.hull_trimmed_box(
+                hull, x=(-length / 2, length / 2), y=(y - 1, y + 1)), mu)
+            for y in (-5, 5)
+        ]
+        result = cf.added_weight_equilibrium_from_geometry(
+            hull, wings, np.int32(11070), lcg_m=np.int32(60), kg_fluid_m=np.int32(6),
+            rho_t_m3=RHO, max_iter=np.int32(200))
+        # Net area 1800 - 2*18*2 = 1728 m². Net inertia about the centreline
+        # is 33750 - 2*(18*2³/12 + 36*5²) = 31926 m⁴.
+        draft = 10800 / 1728
+        moment = 11070 * (draft / 2 + 31926 / 10800 - 6)
+        assert result.lost_buoyancy.draft_mid_m == pytest.approx(draft)
+        assert result.added_weight.draft_mid_m == pytest.approx(draft)
+        assert result.righting_moment_lb_t_m == pytest.approx(moment)
+        assert result.righting_moment_aw_t_m == pytest.approx(moment)
+        assert result.gm_added_weight_m == pytest.approx(moment / (RHO * 1800 * draft))
+        for wing in result.floodwater:
+            assert wing.waterplane_area_m2 == pytest.approx(length * 2)
+            assert wing.surface_permeability == mu
+
+
+_INVALID_MEASUREMENTS = (
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "D"),
+    np.datetime64("2025-01-01"), 1 + 2j, "bad", "1",
+)
+
+
+def test_geometric_permeability_refuses_invalid_measurements(hull):
+    body = _mid(hull).body
+    for value in _INVALID_MEASUREMENTS:
+        with pytest.raises(MeshContractError, match="permeability"):
+            cf.Compartment("mid", body, value)
+
+
+def test_geometric_floodwater_validates_even_a_dry_cut(hull):
+    comp = _mid(hull)
+    fields = dict(normal=[0, 0, 1], offset_m=-1, x_ap=-60, rho_t_m3=RHO)
+    for name in fields:
+        for value in _INVALID_MEASUREMENTS:
+            bad = [0, 0, value] if name == "normal" else value
+            with pytest.raises(MeshContractError, match=name):
+                cf.flooded_compartment_at(comp, **{**fields, name: bad})
+    for normal in (np.ma.masked_all(3), [np.nan] * 3, [0, 1], [0, 0, 0]):
+        with pytest.raises(MeshContractError, match="normal"):
+            cf.flooded_compartment_at(comp, **{**fields, "normal": normal})
+
+
+def test_geometric_comparison_validates_before_casting(hull):
+    fields = dict(displacement_t=W, lcg_m=60, kg_fluid_m=6, x_ap=-60, lpp=L,
+                  rho_t_m3=RHO, tol_m=1e-10, max_iter=200)
+    comps = [_mid(hull)]
+    for name in fields:
+        for value in _INVALID_MEASUREMENTS:
+            if value is None and name in ("x_ap", "lpp"):
+                continue  # Optional geometry overrides default to the hull bounds.
+            with pytest.raises(MeshContractError, match=name):
+                cf.added_weight_equilibrium_from_geometry(hull, comps, **{**fields, name: value})
+    with pytest.raises(MeshContractError, match="max_iter"):
+        cf.added_weight_equilibrium_from_geometry(hull, comps, **{**fields, "max_iter": 2.5})
