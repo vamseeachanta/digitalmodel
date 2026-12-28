@@ -105,8 +105,13 @@ conformance, are **not established** in this review.
    openpile's. openpile's curves are float32, and two discretisation choices
    (cases 2 and 3) differ from the published forms.
 
-**Not established** is the response of a PISA monopile against a published
-calibration pile; it needs the field test data. The Dunkirk constants were
+The four-component Dunkirk sand run reproduces the published 1D model of
+Burd et al. (2020) Table 7 (piles C1 and C4, DR 75 %): C1 within 0.17 % and
+C4 1.43 % (H_sd) and 1.66 % (H_ult) stiffer, with the Euler-Bernoulli beam
+against the paper's Timoshenko elements
+(`test_pisa_dunkirk_burd2020_table7_5773.py`). **Not established** is the
+response of a PISA monopile against a field test or the 3D finite element
+calibration data; it needs that data. The Dunkirk constants were
 read from Burd et al. (2020) Table 6 in #8685, and row 8 compares the m-theta,
 H_B and M_B springs.
 

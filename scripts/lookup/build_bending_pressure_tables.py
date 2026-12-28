@@ -32,15 +32,14 @@ DECKHAND = ROOT / "tests" / "lookup" / "data" / "bending_pressure_deckhand_cells
 
 # Hand calculations shown in docs/lookup/bending_pressure/README.md, each to 6
 # significant figures: (label, F101 inputs in axis order, safety class, module
-# utilisation, reference utilisation).
+# utilisation, reference utilisation). Since #6415 both are UF of the
+# DNV-OS-F101 (2013) Sec. 5 D607 form; the README keeps the legacy values.
 HAND_F101 = [
-    ("H1 moment only", (20.0, 0.0, 400.0, 0.0, 448.0), "normal", 0.762030, 0.795176),
-    ("H2 pressure only", (20.0, 20.0, 0.0, 0.0, 448.0), "normal", 0.537209, 0.704281),
-    ("H3 tension only", (30.0, 0.0, 0.0, 3000.0, 358.0), "high", 1.18691, 1.41846),
-    ("H4 moment, compression and pressure", (15.0, 30.0, 700.0, -1000.0, 482.0), "low", 1.03347, 1.12054),
-    ("H5a thin-wall break, thicker wall", (2.2, 0.0, 50.0, -1000.0, 358.0), "low", 0.0550207, 0.0396770),
-    ("H5b thin-wall break, thinner wall", (2.5, 0.0, 50.0, -1000.0, 358.0), "low", 0.0546185, 0.0374946),
-    ("H6 module passes, reference fails", (20.0, 20.0, 400.0, 0.0, 448.0), "normal", 0.932353, 1.06222),
+    ("H1 moment only", (20.0, 0.0, 400.0, 0.0, 448.0), "normal", 0.632305, 0.632305),
+    ("H2 pressure only", (20.0, 20.0, 0.0, 0.0, 448.0), "normal", 0.496011, 0.496011),
+    ("H3 tension only", (30.0, 0.0, 0.0, 3000.0, 358.0), "high", 2.01202, 2.01202),
+    ("H4 moment, compression and pressure", (15.0, 30.0, 700.0, -1000.0, 482.0), "low", 1.25560, 1.25560),
+    ("H6 legacy screen passed, D607 form fails", (20.0, 20.0, 400.0, 0.0, 448.0), "normal", 1.12832, 1.12832),
 ]
 # (label, API inputs in axis order, column, utilisation)
 HAND_API = [

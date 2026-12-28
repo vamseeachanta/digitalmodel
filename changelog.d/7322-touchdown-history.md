@@ -1,0 +1,3 @@
+- Pipe-soil cases can now calculate cyclic clay resistance and extra buoyancy from a prescribed touchdown history and export a nonlinear OrcaFlex seabed with sourced inputs.
+- Generation and extraction refuse nonlinear soil inputs in a model whose units are not kN, m and te, as no unit conversion is applied.
+- Writing a nonlinear seabed record into a spec requires the record's water density and refuses a spec with a different one.

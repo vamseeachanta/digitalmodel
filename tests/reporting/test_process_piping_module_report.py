@@ -391,3 +391,14 @@ def test_not_evaluated_list_does_not_contradict_the_net1_check():
     assert "the network solver against a published loop example" not in html
     assert ("the network solver against published loop results (Net1 is checked "
             "against an EPANET 2.2 run, H17)") in html
+
+
+@pytest.mark.parametrize("label, expected", [
+    ("Water Darcy f, Swamee-Jain", 0.01824873233),  # H8
+    ("Net1 largest relative flow difference", abs(0.002830999857553 / 0.002829931 - 1)),
+    ("Net1 largest head difference", 0.002290422),  # H17, node 32
+])
+def test_review_282_small_table_values(label, expected):
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    cell = page.split(f"<td>{label}</td><td>", 1)[1].split("</td>", 1)[0]
+    assert float(cell) == pytest.approx(expected, rel=1e-6)

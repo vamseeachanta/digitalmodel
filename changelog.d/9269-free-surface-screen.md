@@ -1,0 +1,1 @@
+- Add `naval_architecture.free_surface_screen.slack_tank_free_surface_screen`: GM lost to up to 20 slack rectangular tanks, effective GM, tanks ranked by loss, and the GM regained by pressing up, emptying or one more lengthwise bulkhead (USNA EN400 §4.8.3, reusing `tank_gauging.free_surface`).

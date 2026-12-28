@@ -491,8 +491,10 @@ def _pisa_spring_case(component: str, model: str, args: dict[str, Any],
     ``model`` ``cowden_clay`` or ``dunkirk_sand``; exactly the keys that pair needs, each a
     finite real number (``validate.finite``: bool, NumPy bool, NaN, inf, None, complex,
     text and time values are refused). The digitalmodel spring then checks the calibration
-    domain (positive Su, G0, sig, D, L and |p|; 0 <= X <= L, 2 <= L/D <= 6 and Dr in [45, 90] % for sand,
-    a positive conic). openpile instead replaces a conic below its secant by a line.
+    domain. Su, G0, sig, D and L are positive, X is nonnegative and p may be zero.
+    Sand requires X <= L, 2 <= L/D <= 6 and Dr in [45, 90] %. The deformation
+    fractions must increase strictly in (0, 1] on a nonempty one-dimensional grid.
+    The spring requires a positive conic. OpenPile replaces a conic below its secant by a line.
     """
     key = (component, model)
     if not isinstance(component, str) or not isinstance(model, str) or key not in _PISA_SPRINGS:
@@ -520,9 +522,12 @@ def openpile_pisa_spring(component: str, model: str, **args: float) -> tuple[lis
     Arguments use openpile's names and units: X, D and L in m, Su, sig and G0 in kPa,
     p in kN/m (lateral load at X; sign ignored) and Dr in percent. Returns (deformation
     in m or rad, resistance in kN*m/m, kN or kN*m), ``PISA_POINTS`` finite pairs from
-    the origin, else ``RuntimeError``. The domain is checked by digitalmodel first.
+    the origin, else ``RuntimeError``. This comparison requires a positive
+    resistance scale. The dimensional spring itself permits zero lateral load.
     """
-    args, _ = _pisa_spring_case(component, model, args)
+    args, spring = _pisa_spring_case(component, model, args)
+    if spring.resistances[-1] == 0:
+        raise ValueError("relative comparison is undefined for zero ultimate resistance")
     request = {"component": component, "model": model, "output_length": PISA_POINTS, **args}
     if component != "distributed_moment":
         request["X"] = args["L"]

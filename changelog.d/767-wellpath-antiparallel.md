@@ -1,0 +1,1 @@
+- `minimum_curvature_survey` refuses opposite station tangents (180-degree dogleg) at any angles, not only where `acos` rounds to pi (follow-up to #9332).
