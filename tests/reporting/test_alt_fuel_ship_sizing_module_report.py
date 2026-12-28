@@ -211,3 +211,51 @@ def test_wrong_trade_study_value_fails_oracle():
     data["cube_law_kw"][3] = 950.0 * 1.2  # linear, not the cube law
     with pytest.raises(AssertionError):
         assert_trade_study_oracle(data)
+
+
+# Revision G: the constants re-read from the NIST Chemistry WebBook (SRD 69).
+# Fluid values: "Thermophysical Properties of Fluid Systems", isobaric data at
+# 0.101325 MPa, default reference state; enthalpy of vaporization is the vapour
+# minus the liquid enthalpy at the saturation point. Formation and combustion
+# enthalpies: the gas and liquid thermochemistry pages (CODATA, Cox et al. 1984;
+# methanol combustion, Chao and Rossini 1965). Molar masses from the same pages.
+H2O_VAP_KJ_PER_MOL = 285.830 - 241.826
+NIST_CONSTANTS = {
+    "LH2_DENSITY_KG_PER_M3": 70.8281,
+    "LH2_HEAT_OF_VAPORIZATION_KJ_PER_KG": 446.065,
+    "LH2_NBP_K": 20.2713,
+    "H2_LOWER_HEATING_VALUE_MJ_PER_KG": 241.826 / 2.01588,
+    "NH3_LIQUID_DENSITY_KG_PER_M3": 681.635,
+    "NH3_HEAT_OF_VAPORIZATION_KJ_PER_KG": 1564.07 - 194.405,
+    "NH3_NBP_K": 239.834,
+    "NH3_LOWER_HEATING_VALUE_MJ_PER_KG": (1.5 * 241.826 - 45.94) / 17.0305,
+    "METHANOL_DENSITY_KG_PER_M3": 791.012,
+    "METHANOL_HEAT_OF_VAPORIZATION_KJ_PER_KG": 1101.07,
+    "METHANOL_NBP_K": 337.632,
+    "METHANOL_LOWER_HEATING_VALUE_MJ_PER_KG": (725.7 - 2 * H2O_VAP_KJ_PER_MOL) / 32.0419,
+}
+
+
+def assert_constants_oracle(rows):
+    from digitalmodel.alt_fuel_ship_sizing import constants
+
+    assert [r["name"] for r in rows] == list(NIST_CONSTANTS)
+    for r in rows:
+        module, nist = getattr(constants, r["name"]), NIST_CONSTANTS[r["name"]]
+        assert r["module_value"] == module, r["name"]
+        close(r["nist_value"], nist, rel=1e-6)
+        close(r["relative_difference_percent"], 100.0 * (module - nist) / nist, rel=1e-6)
+        assert abs(r["relative_difference_percent"]) < 0.1, r["name"]
+        assert r["locator"], r["name"]
+
+
+def test_constants_review_matches_nist_reread():
+    assert_constants_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["constants_review"])
+    assert_constants_oracle(builder().calculate()["constants_review"])
+
+
+def test_wrong_constant_fails_oracle():
+    rows = builder().calculate()["constants_review"]
+    rows[4]["module_value"] = 610.0  # pressurised ambient NH3, not the NBP liquid
+    with pytest.raises(AssertionError):
+        assert_constants_oracle(rows)
