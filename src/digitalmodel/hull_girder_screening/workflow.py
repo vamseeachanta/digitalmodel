@@ -88,11 +88,12 @@ approved loading manual and gate ``|still-water + S11 wave|`` per sign.
 ``screening_status`` is ``pass``, ``fail`` or ``not_evaluated``, with the
 grounds in ``status_reasons``. The assessment includes load edges, hydrostatic
 stations, direct buoyancy knots, wave breakpoints, frames and allowable knots
-between output stations. Integration of linear loads accounts exactly for the
+between output stations. Trimmed tables retain quadratic buoyancy between
+section and draft crossings. Integration of linear loads accounts exactly for the
 bending moment of a linearly varying load, its first moment for LCG and trim,
 and each interior shear or moment extremum, with and without the S11 wave.
 The station table retains the requested spacing and averages the two weight
-densities at a step. ``frames`` only selects the rows that are reported. A failed
+densities at a step. ``frames`` selects the rows to report and adds sample points. A failed
 check always gives ``fail``. Otherwise the result is ``not_evaluated`` when a
 needed input is missing: an undeclared load group, a still-water SF or BM
 allowable, a total allowable when ``wave_loads`` is set, an allowable curve
@@ -107,7 +108,6 @@ Units: t, t/m, t·m (kN·m in the summary via g = 9.81).
 from __future__ import annotations
 
 import csv
-from collections.abc import Callable, Iterable
 from dataclasses import asdict
 from functools import partial
 from pathlib import Path
@@ -125,6 +125,7 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
     PointWeight,
     SectionElement,
     WaveLoads,
+    _buoyancy_curve,
     assessment_grid,
     buoyancy_box,
     buoyancy_direct,
@@ -195,7 +196,8 @@ def router(cfg: dict) -> dict:
         if curve is not None:
             knots.extend(curve.x_m)
     try:
-        buoyancy_knots, solve_buoyancy = _buoyancy(settings)
+        grid = partial(_integration_grid, report_x, distributed, points)
+        buoyancy_knots, solve_buoyancy, hydro_curve = _buoyancy(settings, grid)
     except np.ma.MaskError as exc:
         raise ValueError("buoyancy curves cannot contain masked entries") from exc
     knots.extend(buoyancy_knots)
@@ -221,7 +223,7 @@ def router(cfg: dict) -> dict:
     )
 
     def solve(extra):
-        x, w_per_m = _integration_grid(report_x, distributed, points, knots + extra)
+        x, w_per_m = grid(knots + extra)
         b_per_m, equilibrium = solve_buoyancy(x, w_per_m)
         solved = still_water_sf_bm(
             x, w_per_m, b_per_m,
@@ -229,6 +231,7 @@ def router(cfg: dict) -> dict:
             closure_tolerance=closure_tolerance,
             equilibrium=equilibrium,
             piecewise_linear=True,
+            buoyancy_quadratic=hydro_curve(x[:-1], 2) / 2 if hydro_curve is not None else ...,
         )
         if wave_inputs is None:
             return solved, None
@@ -238,7 +241,7 @@ def router(cfg: dict) -> dict:
     if wave is not None:
         # Still water plus a wave curve linear between stations has its own
         # interior extrema. Add them as stations and solve once more.
-        extra = _total_stationary_points(result, wave)
+        extra = _total_stationary_points(result, wave, hydro_curve)
         if extra:
             result, wave = solve(extra)
     limit = _s11_scalar("utilization_limit", settings.get("utilization_limit", 1.0))
@@ -464,10 +467,11 @@ def _integration_grid(report_x, distributed, points, knots):
     return x, weight
 
 
-def _buoyancy(
-    settings: dict,
-) -> tuple[Iterable[float], Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, dict]]]:
-    """Prepare the grid knots and solver from the same buoyancy mapping.
+def _buoyancy(settings: dict, grid):
+    """Prepare knots, sampler and optional quadratic from the buoyancy mapping.
+
+    The workflow grid supplies nondecreasing positions and nonnegative
+    weight densities, checked by buoyancy_hydrostatics_table.
 
     Box buoyancy needs no knots. Hydrostatics needs distinct finite positions,
     ascending finite drafts, matching nonnegative areas and positive density.
@@ -477,7 +481,7 @@ def _buoyancy(
     raw = settings["buoyancy"]
     method = str(raw.get("method", "")).lower()
     if method == "box":
-        return (), partial(buoyancy_box, piecewise_linear=True)
+        return (), partial(buoyancy_box, piecewise_linear=True), None
     if method == "hydrostatics_table":
         stations_raw = raw.get("stations")
         if not isinstance(stations_raw, list) or len(stations_raw) < 2:
@@ -489,28 +493,24 @@ def _buoyancy(
             if not isinstance(row, dict):
                 raise ValueError("each hydrostatic station must be a mapping")
             x_m = _s11_scalar("x_m", row.get("x_m"))
-            drafts = finite_values("drafts_m", row.get("drafts_m"))
-            areas = non_negative_values("areas_m2", row.get("areas_m2"))
-            if drafts.ndim != 1 or areas.ndim != 1:
-                raise ValueError("drafts_m and areas_m2 must be one-dimensional")
-            stations.append(HydroStation(x_m, tuple(drafts), tuple(areas)))
-        positions = [s.x_m for s in stations]
-        if len(set(positions)) != len(stations):
-            raise ValueError("duplicate hydrostatic station x_m")
+            stations.append(HydroStation(x_m, row.get("drafts_m"), row.get("areas_m2")))
+        stations.sort(key=lambda s: s.x_m)
         rho = (
             _positive_float(settings, "water_density_t_m3")
             if "water_density_t_m3" in settings
             else RHO_SEAWATER_T_M3
         )
-        return positions, partial(
-            buoyancy_hydrostatics_table, stations=stations, rho_t_m3=rho, piecewise_linear=True
-        )
+        # Freeze the equilibrium before adding frames or wave extrema.
+        x, weight = grid([])
+        _, eq = buoyancy_hydrostatics_table(x, weight, stations, rho, piecewise_linear=True)
+        curve = _buoyancy_curve(stations, x, eq["draft_aft_m"], eq["draft_fwd_m"], rho)
+        return curve.x, lambda x, _: (np.maximum(curve(x), 0.0), eq), curve
     if method == "direct":
         x_b = finite_values("x_m", raw.get("x_m"))
         loads = non_negative_values("buoyancy_per_m_t", raw.get("buoyancy_per_m_t"))
         if x_b.ndim != 1 or loads.ndim != 1:
             raise ValueError("x_m and buoyancy_per_m_t must be one-dimensional")
-        return x_b, lambda x, _: buoyancy_direct(x, x_b, loads)
+        return x_b, lambda x, _: buoyancy_direct(x, x_b, loads), None
     raise ValueError(
         "hull_girder_screening buoyancy.method must be box, "
         "hydrostatics_table or direct"
@@ -589,15 +589,15 @@ def _frames(
     return [(f"x={xi:g} m", float(xi)) for xi in positions]
 
 
-def _total_stationary_points(result, wave: WaveLoads) -> list[float]:
-    """Interior points where still water plus a wave curve is stationary."""
-    x = np.asarray(result.x_m)
-    q = np.asarray(result.weight_per_m_t) - np.asarray(result.buoyancy_per_m_t)
-    sf = np.asarray(result.shear_force_t)
+def _total_stationary_points(result, wave: WaveLoads, curve) -> list[float]:
+    """Use aligned finite still-water and wave results and the solved table, if any."""
+    x = finite_values("stations x", result.x_m)
+    q = finite_values("weight", result.weight_per_m_t) - finite_values("buoyancy", result.buoyancy_per_m_t)
+    sf = finite_values("shear", result.shear_force_t)
     h = np.diff(x)
 
     def slope(values):
-        dv = np.diff(np.asarray(values, dtype=float))
+        dv = np.diff(finite_values("wave loads", values))
         return np.divide(dv, h, out=np.zeros_like(dv), where=h > 0)
 
     found = set()
@@ -605,7 +605,10 @@ def _total_stationary_points(result, wave: WaveLoads) -> list[float]:
         (wave.shear_positive_t, wave.hogging_t_m),
         (wave.shear_negative_t, wave.sagging_t_m),
     ):
-        found.update(stationary_points(x, q, sf, slope(shear), slope(moment)))
+        found.update(stationary_points(
+            x, q, sf, slope(shear), slope(moment),
+            quadratic=-curve(x[:-1], 2) / 2 if curve is not None else ...,
+        ))
     return sorted(found)
 
 

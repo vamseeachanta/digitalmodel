@@ -82,7 +82,7 @@ from digitalmodel.naval_architecture.hull_girder_strength import (
     wave_length_applicable,
 )
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite_values, non_negative_values
+from digitalmodel.common.validate import finite, finite_values, non_negative_values, positive
 
 G_M_S2 = 9.81  # m/s^2 (tonnes-force -> kN)
 RHO_SEAWATER_T_M3 = 1.025
@@ -181,8 +181,8 @@ class PointWeight:
 class HydroStation:
     """Bonjean-style immersed sectional area vs draft at one station.
 
-    ``drafts_m`` must be ascending and should start at ``(0.0, 0.0)``;
-    areas are interpolated linearly and clamped at the table ends.
+    Supply a finite position, increasing finite drafts and matching finite
+    nonnegative areas. Areas interpolate linearly above the first draft.
     """
 
     x_m: float
@@ -190,14 +190,17 @@ class HydroStation:
     areas_m2: tuple[float, ...]
 
     def __post_init__(self) -> None:
-        if len(self.drafts_m) != len(self.areas_m2) or len(self.drafts_m) < 2:
+        object.__setattr__(self, "x_m", finite("x_m", self.x_m))
+        drafts = finite_values("drafts_m", self.drafts_m)
+        areas = non_negative_values("areas_m2", self.areas_m2)
+        if drafts.ndim != 1 or areas.shape != drafts.shape or drafts.size < 2:
             raise ValueError(
                 f"station at x={self.x_m}: drafts_m/areas_m2 must be equal-"
                 "length lists with at least 2 points"
             )
-        if not np.all(np.isfinite((self.x_m, *self.drafts_m, *self.areas_m2))):
-            raise ValueError(f"station at x={self.x_m}: values must be finite")
-        if any(b <= a for a, b in zip(self.drafts_m, self.drafts_m[1:])):
+        object.__setattr__(self, "drafts_m", tuple(drafts))
+        object.__setattr__(self, "areas_m2", tuple(areas))
+        if np.any(np.diff(drafts) <= 0):
             raise ValueError(f"station at x={self.x_m}: drafts_m must ascend")
 
     def area_at(self, draft_m: float) -> float:
@@ -441,21 +444,34 @@ def _cumtrapz(y: np.ndarray, x: np.ndarray) -> np.ndarray:
     return out
 
 
-def _cumint2(y: np.ndarray, x: np.ndarray, piecewise_linear: bool) -> np.ndarray:
-    """Cumulative double integral of ``y``, same length, starting at 0.
+def _integrals(y, x, piecewise_linear, quadratic=...):
+    """Cumulative first and second integrals on a nondecreasing finite axis.
 
-    With ``piecewise_linear`` the result is exact for ``y`` linear between
-    stations: the single integral is then quadratic on each interval, and
-    ``∫F = h (F_i + F_i+1) / 2 - h² (y_i+1 - y_i) / 12`` holds exactly.
-    Otherwise both integrals are trapezoidal.
+    Supply one finite signed ordinate per station, a Python bool for exact
+    integration and optionally one finite signed x² coefficient per interval.
     """
+    _check_stations(x)
+    x = np.asarray(x, dtype=float)
+    y = finite_values("load", y)
+    if y.shape != x.shape:
+        raise ValueError("load needs one value per station")
     first = _cumtrapz(y, x)
-    if not piecewise_linear:
-        return _cumtrapz(first, x)
+    _require_flag("piecewise_linear", piecewise_linear)
     h = np.diff(x)
-    out = np.zeros_like(first)
-    out[1:] = np.cumsum(0.5 * h * (first[1:] + first[:-1]) - h**2 * np.diff(y) / 12.0)
-    return out
+    if quadratic is not ...:
+        k = finite_values("quadratic", quadratic)
+        if k.shape != h.shape:
+            raise ValueError("quadratic needs one coefficient per interval")
+        if not piecewise_linear and np.any(k):
+            raise ValueError("quadratic loads require exact integration")
+        # The load differs from its chord by k t(t-h).
+        first[1:] -= np.cumsum(k * h**3 / 6)
+    if not piecewise_linear:
+        return first, _cumtrapz(first, x)
+    # Endpoint derivative correction is exact through cubic shear.
+    second = np.zeros_like(first)
+    second[1:] = np.cumsum(0.5 * h * (first[1:] + first[:-1]) - h**2 * np.diff(y) / 12)
+    return first, second
 
 
 def _first_moment(y: np.ndarray, x: np.ndarray, piecewise_linear: bool) -> float:
@@ -478,10 +494,13 @@ def stationary_points(
     sf: np.ndarray,
     shear_slope: np.ndarray | EllipsisType = ...,
     moment_slope: np.ndarray | EllipsisType = ...,
+    *,
+    quadratic: np.ndarray | EllipsisType = ...,
 ) -> np.ndarray:
     """Positions strictly between stations where a demand curve is stationary.
 
-    ``q`` is linear and ``sf`` quadratic on each interval (``sf' = q``). The
+    By default ``q`` is linear. For a quadratic load supply its finite
+    x² coefficient per interval in ``quadratic`` (``sf' = q``). The
     shear ``sf + s_i x`` is stationary where ``q = -s_i``; the moment
     ``bm + m_i x`` where ``sf = -m_i``. ``shear_slope`` and ``moment_slope``
     give one added slope per interval, for a wave curve that is linear
@@ -498,12 +517,15 @@ def stationary_points(
         raise ValueError("stations x must have at least two nondecreasing positions")
     if q.shape != xs.shape or sf.shape != xs.shape:
         raise ValueError("x, q and sf need one value per station")
-    slopes = []
-    for name, slope in (("shear_slope", shear_slope), ("moment_slope", moment_slope)):
-        arr = np.zeros(n) if slope is ... else finite_values(name, slope)
+    intervals = []
+    for name, values in (
+        ("shear_slope", shear_slope), ("moment_slope", moment_slope), ("quadratic", quadratic)
+    ):
+        arr = np.zeros(n) if values is ... else finite_values(name, values)
         if arr.shape != (n,):
             raise ValueError(f"{name} needs one value per interval")
-        slopes.append(arr)
+        intervals.append(arr)
+    shear_slope, moment_slope, quadratic = intervals
     found = []
     for i in range(n):
         h = xs[i + 1] - xs[i]
@@ -511,11 +533,23 @@ def stationary_points(
             continue
         dq = q[i + 1] - q[i]
         roots = []
+        if quadratic[i] != 0:
+            # In u = (x-x_i)/h, the load is q_i + (dq-k)u + k u².
+            k = quadratic[i] * h**2
+            for polynomial in (
+                [q[i] + shear_slope[i], dq - k, k],
+                [sf[i] + moment_slope[i], h * q[i], h * (dq - k) / 2, h * k / 3],
+            ):
+                for root in np.polynomial.polynomial.polyroots(polynomial):
+                    position = xs[i] + h * root.real
+                    if root.imag == 0 and xs[i] < position < xs[i + 1]:
+                        found.append(position)
+            continue
         # Shear stationary: q_i + dq t / h + s = 0.
         if dq != 0.0:
-            roots.append(-(q[i] + slopes[0][i]) * h / dq)
+            roots.append(-(q[i] + shear_slope[i]) * h / dq)
         # Moment stationary: sf_i + q_i t + dq t² / (2h) + m = 0.
-        a, b, c = dq / (2.0 * h), q[i], sf[i] + slopes[1][i]
+        a, b, c = dq / (2.0 * h), q[i], sf[i] + moment_slope[i]
         if a == 0.0 and b != 0.0:
             roots.append(-c / b)
         elif a != 0.0:
@@ -553,13 +587,16 @@ def _linear_closure(
     piecewise_linear: bool = False,
 ) -> np.ndarray:
     """Linear curve ``a + c*(x - L/2)`` whose discrete integral and double
-    integral equal the targets (loading_computer closure device)."""
+    integral equal the targets on a finite nondecreasing axis. Supply
+    finite signed targets and a Python bool for exact integration."""
+    _check_stations(x)
+    x = np.asarray(x, dtype=float)
+    force_target = finite("force_target", force_target)
+    moment_target = finite("moment_target", moment_target)
     phi = x - 0.5 * (x[0] + x[-1])
     ones = np.ones_like(x)
-    a1 = _cumtrapz(ones, x)[-1]
-    p1 = _cumtrapz(phi, x)[-1]
-    a2 = _cumint2(ones, x, piecewise_linear)[-1]
-    p2 = _cumint2(phi, x, piecewise_linear)[-1]
+    a1, a2 = (v[-1] for v in _integrals(ones, x, piecewise_linear))
+    p1, p2 = (v[-1] for v in _integrals(phi, x, piecewise_linear))
     det = a1 * p2 - p1 * a2
     if abs(det) < 1e-12:
         raise ValueError("degenerate station grid for closure correction")
@@ -641,19 +678,65 @@ def buoyancy_box(
     """Linear (trimmed box waterplane) buoyancy pinned to discrete closure.
 
     ``piecewise_linear`` integrates the weight curve exactly as linear between
-    stations, so its force and first moment are preserved.
+    stations, so its force and first moment are preserved. Supply finite
+    nonnegative weights on a finite nondecreasing axis and a Python bool.
     """
     _require_flag("piecewise_linear", piecewise_linear)
     _check_stations(x, w_per_m=w_per_m)
-    force = _cumtrapz(w_per_m, x)[-1]
-    moment = _cumint2(w_per_m, x, piecewise_linear)[-1]
-    b = _linear_closure(x, force, moment, piecewise_linear)
+    force, moment = _integrals(w_per_m, x, piecewise_linear)
+    b = _linear_closure(x, force[-1], moment[-1], piecewise_linear)
     if float(np.min(b)) < 0.0:
         raise ValueError(
             "box-mode buoyancy goes negative — trim too extreme for a linear "
             "waterplane; use a hydrostatics_table"
         )
     return b, {"method": "box"}
+
+
+def _buoyancy_curve(stations, x, t_aft, t_fwd, rho_t_m3):
+    """Quadratic buoyancy on the hull span for a finite linear waterline.
+
+    Ordered HydroStations cover the nondecreasing finite hull axis. Drafts
+    may be signed (dry ends), and water density must be positive.
+    """
+    from scipy.interpolate import PPoly
+
+    _check_stations(x)
+    start, end = float(x[0]), float(x[-1])
+    aft, fwd = finite("t_aft", t_aft), finite("t_fwd", t_fwd)
+    rho = positive("rho_t_m3", rho_t_m3)
+    slope = (fwd - aft) / positive("hull length", end - start)
+    grid = [start]
+    coefficients = []
+    for left, right in zip(stations, stations[1:]):
+        lo, hi = max(start, left.x_m), min(end, right.x_m)
+        if hi <= lo:
+            continue
+        # Both adjacent sections are evaluated at the local draft. Either
+        # table can change slope within this span, as can the dry-end clamp.
+        cuts = {lo, hi}
+        if slope:
+            for draft in (0.0, *left.drafts_m, *right.drafts_m):
+                cross = start + (draft - aft) / slope
+                if lo < cross < hi:
+                    cuts.add(cross)
+        span = right.x_m - left.x_m
+        for upper in sorted(cuts)[1:]:
+            lower = grid[-1]
+            t0 = max(0.0, aft + slope * (lower - start))
+            t1 = max(0.0, aft + slope * (upper - start))
+            l0, r0 = left.area_at(t0), right.area_at(t0)
+            dl = (left.area_at(t1) - l0) / (upper - lower)
+            dr = (right.area_at(t1) - r0) / (upper - lower)
+            # Expand A_left + fraction * (A_right - A_left) about lower.
+            frac = (lower - left.x_m) / span
+            coefficients.append((
+                (dr - dl) / span,
+                dl + frac * (dr - dl) + (r0 - l0) / span,
+                (1 - frac) * l0 + frac * r0,
+            ))
+            grid.append(upper)
+    return PPoly(rho * np.asarray(coefficients).T, grid, extrapolate=False)
 
 
 def solve_waterline(
@@ -671,44 +754,57 @@ def solve_waterline(
     Finds end drafts ``(T_aft, T_fwd)`` (linear waterline) such that the
     integrated buoyancy equals the displacement and the LCB aligns with the
     LCG. Returns ``(buoyancy_per_m_t, t_aft, t_fwd)``. ``piecewise_linear``
-    takes the buoyancy moment exactly for a curve linear between stations.
+    uses the exact interpolated table for balance, including draft crossings.
+
+    Supply distinct HydroStations covering a finite nondecreasing axis of
+    positive span, positive displacement, density and tolerance, finite LCG,
+    a positive integer iteration count and a Python bool for the mode.
     """
     _require_flag("piecewise_linear", piecewise_linear)
+    _check_stations(x)
+    x = np.asarray(x, dtype=float)
+    displacement_t = positive("displacement_t", displacement_t)
+    rho_t_m3 = positive("rho_t_m3", rho_t_m3)
+    lcg_m = finite("lcg_m", lcg_m)
+    tolerance = positive("tolerance", tolerance)
+    iterations = positive("max_iter", max_iter)
+    if not iterations.is_integer():
+        raise ValueError("max_iter must be an integer")
+    if not isinstance(stations, (list, tuple)) or len(stations) < 2 or not all(
+        isinstance(s, HydroStation) for s in stations
+    ):
+        raise ValueError("stations needs at least two HydroStations")
     stations = sorted(stations, key=lambda s: s.x_m)
     xs = np.array([s.x_m for s in stations])
-    if xs[0] > x[0] + 1e-9 or xs[-1] < x[-1] - 1e-9:
+    if np.any(np.diff(xs) <= 0):
+        raise ValueError("duplicate hydrostatic station x_m")
+    if xs[0] > x[0] or xs[-1] < x[-1]:
         raise ValueError("hydrostatics stations must cover the full hull length")
-    length = float(x[-1] - x[0])
-
-    def buoyancy(t_aft: float, t_fwd: float) -> np.ndarray:
-        drafts = t_aft + (t_fwd - t_aft) * (x - x[0]) / length
-        areas_lo = np.empty_like(x)
-        for k, xi in enumerate(x):
-            j = int(np.searchsorted(xs, xi, side="right")) - 1
-            j = min(max(j, 0), len(stations) - 2)
-            s0, s1 = stations[j], stations[j + 1]
-            t = max(float(drafts[k]), 0.0)
-            frac = (float(xi) - s0.x_m) / (s1.x_m - s0.x_m)
-            areas_lo[k] = (1.0 - frac) * s0.area_at(t) + frac * s1.area_at(t)
-        return rho_t_m3 * areas_lo
+    length = positive("hull length", x[-1] - x[0])
 
     def residuals(t_aft: float, t_fwd: float) -> tuple[float, float]:
-        b = buoyancy(t_aft, t_fwd)
-        total = _cumtrapz(b, x)[-1]
-        lcb = _first_moment(b, x, piecewise_linear) / total if total > 0 else 0.0
-        return total - displacement_t, total * lcb - displacement_t * lcg_m
+        curve = _buoyancy_curve(stations, x, t_aft, t_fwd, rho_t_m3)
+        if piecewise_linear:
+            force = curve.antiderivative()
+            total = float(force(x[-1]))
+            first = x[-1] * total - float(force.antiderivative()(x[-1]))
+        else:
+            b = np.maximum(curve(x), 0.0)
+            total = _cumtrapz(b, x)[-1]
+            first = _first_moment(b, x, False)
+        return total - displacement_t, first - displacement_t * lcg_m
 
     # Initial guess: even-keel draft by bisection on the mean immersed area.
     t_max = min(s.drafts_m[-1] for s in stations)
     lo, hi = 0.0, t_max
-    if _cumtrapz(buoyancy(hi, hi), x)[-1] < displacement_t:
+    if residuals(hi, hi)[0] < 0:
         raise ValueError(
             "displacement exceeds the buoyancy available in the hydrostatics "
             "table — vessel floats deeper than the table covers"
         )
     for _ in range(80):
         mid = 0.5 * (lo + hi)
-        if _cumtrapz(buoyancy(mid, mid), x)[-1] < displacement_t:
+        if residuals(mid, mid)[0] < 0:
             lo = mid
         else:
             hi = mid
@@ -716,10 +812,11 @@ def solve_waterline(
 
     scale_f = displacement_t
     scale_m = displacement_t * length
-    for _ in range(max_iter):
+    for _ in range(int(iterations)):
         r1, r2 = residuals(t_aft, t_fwd)
         if abs(r1) <= tolerance * scale_f and abs(r2) <= tolerance * scale_m:
-            return buoyancy(t_aft, t_fwd), t_aft, t_fwd
+            curve = _buoyancy_curve(stations, x, t_aft, t_fwd, rho_t_m3)
+            return np.maximum(curve(x), 0.0), t_aft, t_fwd
         step = max(1e-6, 1e-6 * max(t_aft, t_fwd, 1.0))
         r1a, r2a = residuals(t_aft + step, t_fwd)
         r1f, r2f = residuals(t_aft, t_fwd + step)
@@ -752,12 +849,15 @@ def buoyancy_hydrostatics_table(
     """Buoyancy from the waterline that matches displacement and LCG.
 
     ``piecewise_linear`` takes the weight's first moment exactly for a curve
-    linear between stations, so a specified block LCG is preserved.
+    linear between stations, so a specified block LCG is preserved. Supply
+    finite nonnegative weights on the solve_waterline axis with positive
+    total weight. Stations and density follow solve_waterline.
     """
     _require_flag("piecewise_linear", piecewise_linear)
-    displacement = _cumtrapz(w_per_m, x)[-1]
-    lcg = _first_moment(np.asarray(w_per_m, dtype=float), np.asarray(x, dtype=float),
-                        piecewise_linear) / displacement
+    _check_stations(x, w_per_m=w_per_m)
+    x, w_per_m = np.asarray(x, dtype=float), np.asarray(w_per_m, dtype=float)
+    displacement = positive("displacement_t", _cumtrapz(w_per_m, x)[-1])
+    lcg = _first_moment(w_per_m, x, piecewise_linear) / displacement
     b, t_aft, t_fwd = solve_waterline(
         stations, displacement, lcg, x, rho_t_m3, piecewise_linear=piecewise_linear
     )
@@ -845,6 +945,8 @@ def still_water_sf_bm(
     closure_tolerance: float = DEFAULT_CLOSURE_TOLERANCE,
     equilibrium: dict | None = None,
     piecewise_linear: bool = False,
+    *,
+    buoyancy_quadratic: np.ndarray | EllipsisType = ...,
 ) -> StillWaterResult:
     """Integrate the load curve and report SF/BM with closure diagnostics.
 
@@ -859,34 +961,55 @@ def still_water_sf_bm(
     stations. Shear is then integrated exactly and bending moment exactly as
     the integral of a quadratic shear, the LCG exactly as a first moment, and
     each interior point where shear or moment is stationary is added as a
-    station. The default keeps trapezoidal integration of both curves.
+    station. With this mode, an optional finite x² coefficient per interval
+    in ``buoyancy_quadratic`` represents a trimmed table exactly. The default
+    keeps trapezoidal integration of both curves.
+
+    Supply a nondecreasing finite station vector of positive span, matching
+    nonnegative finite densities, positive displacement, Python Boolean
+    flags and a finite tolerance strictly between zero and one.
     """
     _require_flag("closure_correction", closure_correction)
     _require_flag("piecewise_linear", piecewise_linear)
+    closure_tolerance = finite("closure_tolerance", closure_tolerance)
     if not 0.0 < closure_tolerance < 1.0:
         raise ValueError("closure_tolerance must be a fraction between 0 and 1")
     _check_stations(x, w_per_m=w_per_m, b_per_m=b_per_m)
     x = np.asarray(x, dtype=float)
     w = np.asarray(w_per_m, dtype=float)
     b = np.asarray(b_per_m, dtype=float)
-    length = float(x[-1] - x[0])
-    displacement = float(_cumtrapz(w, x)[-1])
+    length = positive("hull length", x[-1] - x[0])
+    displacement = positive("displacement_t", _cumtrapz(w, x)[-1])
     lcg = _first_moment(w, x, piecewise_linear) / displacement
 
-    q_raw = w - b
-    sf_raw = _cumtrapz(q_raw, x)
-    bm_raw = _cumint2(q_raw, x, piecewise_linear)
-    frac_sf = float(sf_raw[-1] / displacement)
-    frac_bm = float(bm_raw[-1] / (displacement * length))
+    h = np.diff(x)
+    curvature = np.zeros_like(h)
+    if buoyancy_quadratic is not ...:
+        curvature = finite_values("buoyancy_quadratic", buoyancy_quadratic)
+        if not piecewise_linear or curvature.shape != h.shape:
+            raise ValueError("buoyancy_quadratic needs one coefficient per interval in exact mode")
+        # A parabola first touches zero when k h² = (√b_left + √b_right)².
+        bound = (np.sqrt(b[:-1]) + np.sqrt(b[1:])) ** 2
+        if np.any(curvature * h**2 > bound * (1 + 32 * np.finfo(float).eps)):
+            raise ValueError("buoyancy goes negative between stations")
+
+    sf, bm = _integrals(w - b, x, piecewise_linear, -curvature)
+    frac_sf = float(sf[-1] / displacement)
+    frac_bm = float(bm[-1] / (displacement * length))
     closure_ok = abs(frac_sf) <= closure_tolerance and abs(frac_bm) <= closure_tolerance
 
     if closure_correction:
-        b = b + _linear_closure(x, sf_raw[-1], bm_raw[-1], piecewise_linear)
+        b = b + _linear_closure(x, sf[-1], bm[-1], piecewise_linear)
+        sf, bm = _integrals(w - b, x, piecewise_linear, -curvature)
     if piecewise_linear:
-        sf = _cumtrapz(w - b, x)
-        x, w, b = _insert_stations(x, stationary_points(x, w - b, sf), w, b)
-    sf = _cumtrapz(w - b, x)
-    bm = _cumint2(w - b, x, piecewise_linear)
+        extra = stationary_points(x, w - b, sf, quadratic=-curvature)
+        if extra.size:
+            i = np.searchsorted(x, extra, side="right") - 1
+            delta = curvature[i] * (extra - x[i]) * (extra - x[i + 1])
+            x, w, b = _insert_stations(x, extra, w, b)
+            b[np.searchsorted(x, extra)] += delta
+            curvature = np.insert(curvature, i, curvature[i])
+            sf, bm = _integrals(w - b, x, piecewise_linear, -curvature)
 
     i_sf = int(np.argmax(np.abs(sf)))
     i_hog = int(np.argmax(bm))
@@ -921,9 +1044,8 @@ def assessment_grid(
 ) -> list[tuple[str, float]]:
     """Every station and allowable knot on the hull, as ``(name, x)`` frames.
 
-    Demand and allowable are both linear between these points, so the largest
-    utilisation on the hull occurs at one of them. Reporting frames alone can
-    miss it.
+    This includes resolved demand extrema. With varying allowables,
+    utilisation can still peak between sampled positions.
     """
     _check_stations(result.x_m)
     first, last = result.x_m[0], result.x_m[-1]

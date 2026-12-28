@@ -35,19 +35,23 @@ mirrors the governance posture of the loading-computer screening lane.
    * `hydrostatics_table` supplies immersed sectional area versus draft at
      distinct longitudinal positions. Each station needs increasing finite
      drafts and matching nonnegative areas. Water density must be positive
-     when supplied. The workflow includes every station on the hull in the
-     integration grid before solving for the end drafts by damped Newton
-     iteration. This preserves changes in section shape between reporting
-     frames while balancing displacement and aligning LCB with LCG.
+     when supplied. The workflow solves the waterline once, before adding
+     reporting frames. At each trial trim it splits the hull at section
+     stations and wherever the waterline crosses zero or a draft in either
+     adjacent table. The sectional areas and the interpolation fraction
+     vary linearly on each interval. Their product gives quadratic buoyancy.
+     Integrating that curve and its first moment balances displacement and
+     aligns LCB with LCG.
    * `direct` — a buoyancy-per-metre curve exported from a hydrostatics
      program (GHS, ShipLoad, ...).
 3. **Still-water SF/BM.** Load curve `q(x) = w(x) − b(x)`; `SF = ∫ q dx`;
    `BM = ∫ SF dx`. **Positive BM = hogging.** The registry workflow sets
-   `piecewise_linear`: shear is integrated exactly, bending moment exactly as
-   the integral of a quadratic shear, LCG and the hydrostatic trim from the
-   exact first moment, and each interior point where shear or moment is
-   stationary (still water, and still water plus the S11 wave curve) becomes a
-   station. For nearly uniform loads, the solver finds the smaller root
+   `piecewise_linear` and supplies the quadratic coefficient for trimmed
+   tables. It integrates linear weight and up to quadratic buoyancy exactly.
+   Shear can therefore be cubic and bending moment quartic. The workflow
+   adds every interior shear and moment extremum to the assessment grid
+   for still water alone and with the S11 wave curve. For nearly uniform
+   linear loads, the solver finds the smaller root
    of the quadratic shear from the product of the two roots. This avoids
    cancellation near a moment peak. Library callers that omit the flag
    keep cumulative trapezoidal integration of both curves.
@@ -61,8 +65,8 @@ mirrors the governance posture of the loading-computer screening lane.
    (hogging/sagging) magnitude curves are linearly interpolated; utilisation
    is `|value| / allowable` against a configurable limit. The pass/fail result
    and the summary maxima use every station and allowable knot on the hull.
-   The reporting frames (default: the allowable-curve knots) only select the
-   rows of the utilisation tables.
+   Reporting frames select rows of the utilisation tables and add sample
+   points. With varying limits the ratio can still peak between samples.
 5. **IACS UR S11 wave loads + total utilisation (optional, `wave_loads`).**
    IACS UR S11 Rev.10 (Dec 2020) gives the following wave envelopes.
    * wave bending moment (S11.2.2.1) `Mwv,hog = +0.19·C·L²·B·Cb`,
@@ -136,6 +140,11 @@ synthetic fixtures only, no client-derived values:
   SF extreme W/4 = 2 500 t at the quarter points; midship BM
   −WL/16 = −62 500 t·m (sagging); SF/BM close to ~0 at both free ends.
   The mirrored condition reproduces +WL/16 (hogging) — sign convention.
+* In a synthetic 100 m hull tapering from full breadth at 92 m to zero
+  at the bow, the 2,000 t load at 40 m gives **519.561736 t·m** hogging at
+  64.731997 m. This exceeds the assumed 500 t·m limit with or without
+  a frame at 96 m. `test_trimmed_taper_balances_quadratic_buoyancy`
+  derives the result from the integrals of the taper.
 * Bonjean waterline solve recovers the closed-form box-hull drafts
   (T_mean = W/(ρBL); end-draft difference 12·W·(LCG − L/2)/(ρBL²)).
 * Box-girder section properties against a hand-calculated neutral axis,

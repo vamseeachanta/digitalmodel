@@ -488,6 +488,67 @@ def test_hydrostatic_knots_do_not_depend_on_reporting_frames(tmp_path):
         assert [row["x_m"] for row in result["utilization"]] == list(positions)
 
 
+@pytest.mark.parametrize("count", [np.int32(11), 401])
+@pytest.mark.parametrize("frames", [[], [{"name": "F96", "x_m": 96}]])
+def test_trimmed_taper_balances_quadratic_buoyancy(tmp_path, count, frames):
+    table = {
+        "method": "hydrostatics_table",
+        "stations": [
+            {"x_m": x, "drafts_m": [0, 6], "areas_m2": [0, area]}
+            for x, area in [(0, 120), (92, 120), (100, 0)]
+        ],
+    }
+    cfg = _box(tmp_path, n_stations=count, moment=500, buoyancy=table, frames=frames)
+    cfg["hull_girder_screening"]["weights"]["lightship"][0]["lcg_m"] = 40
+    result = router(cfg)["hull_girder_screening"]
+
+    # b = (a + cx) f, where f is 1 to 92 m then tapers to zero at 100 m.
+    # Integrate x^k f for k = 0, 1, 2 and balance weight and first moment.
+    i0, i1, i2 = 96, 13832 / 3, 295424
+    det = i0 * i2 - i1**2
+    a = (2000 * i2 - 80000 * i1) / det
+    c = (80000 * i0 - 2000 * i1) / det
+    # Before the taper, q = 32 - a - (0.24 + c)x. Set its integral to zero.
+    peak = 2 * (32 - a) / (0.24 + c)
+    hog = (32 - a) * peak**2 / 6
+    assert result["max_hogging_t_m"] == pytest.approx(hog, abs=1e-6)
+    assert result["x_max_hogging_m"] == pytest.approx(peak, abs=1e-6)
+    assert result["max_bending_utilization"] == pytest.approx(hog / 500)
+    assert result["screening_status"] == "fail"
+    assert result["equilibrium"]["draft_aft_m"] == pytest.approx(a / 20.5)
+    assert result["equilibrium"]["draft_fwd_m"] == pytest.approx((a + 100 * c) / 20.5)
+    assert abs(result["closure_moment_fraction"]) < 1e-9
+    assert len(result["stations"]) == count
+    if frames:
+        # On the last 4 m, measure u from the bow. q = 8 + 0.24u - b(100-u).
+        # The lever arm at x=96 is 4-u.
+        bm96 = 8 * 4**2 / 2 + (0.24 - (a + 100 * c) / 8) * 4**3 / 6 + c / 8 * 4**4 / 12
+        assert result["utilization"][0]["bending_moment_t_m"] == pytest.approx(bm96)
+
+
+def test_trim_crosses_draft_knot_between_stations(tmp_path):
+    # Choose T = 1.37 - x/100. At unit density the load is 20T plus
+    # a triangle of height 3.7 t/m and base 37 m above the 1 m draft knot.
+    stations = [{"x_m": x, "drafts_m": [0, 1, 3], "areas_m2": [0, 20, 80]}
+                for x in (0, 100)]
+    table = {"method": "hydrostatics_table", "stations": stations, "closure_correction": False}
+    cfg = _box(tmp_path, n_stations=11, buoyancy=table, water_density_t_m3=np.int32(1))
+    weight = 20 * 0.87 * 100 + 3.7 * 37 / 2
+    first = 27.4 * 100**2 / 2 - 0.2 * 100**3 / 3 + 3.7 * 37**2 / 6
+    cfg["hull_girder_screening"]["weights"]["lightship"][0].update(
+        weight_t=weight, lcg_m=first / weight
+    )
+    result = router(cfg)["hull_girder_screening"]
+    assert result["equilibrium"]["draft_aft_m"] == pytest.approx(1.37, abs=1e-9)
+    assert result["equilibrium"]["draft_fwd_m"] == pytest.approx(0.37, abs=1e-9)
+    # Integrate the linear weight minus 20T to 40 m and subtract the triangle.
+    slope = 12 * (first - 50 * weight) / 100**3
+    bm = (weight / 100 - 50 * slope - 27.4) * 40**2 / 2 + (slope + 0.2) * 40**3 / 6
+    assert result["stations"][4]["bending_moment_t_m"] == pytest.approx(
+        bm - 3.7 * 37 / 2 * (40 - 37 / 3)
+    )
+
+
 @pytest.mark.parametrize("column", ["x_m", "drafts_m", "areas_m2"])
 def test_missing_hydrostatic_column(tmp_path, column):
     stations = [{"x_m": x, "drafts_m": [0, 6], "areas_m2": [0, 120]} for x in (0, 100)]
