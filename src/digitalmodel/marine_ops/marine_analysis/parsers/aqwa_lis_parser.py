@@ -73,22 +73,15 @@ class AQWALISParser:
             re.IGNORECASE
         )
 
-        # Fixed column positions (Fortran format)
-        self.full_line_format = {
-            'period': (0, 8),
-            'freq': (8, 16),
-            'direction': (16, 27),
-            'data_start': 27
-        }
-
-        self.value_width = 9  # Each value ~9 characters wide
+        # The first two eight-character columns precede the direction.
+        self.direction_columns = slice(16, 27)
 
         # Common section ending patterns
         self.section_end_patterns = [
             r'\n\s*\*{10,}',
             r'\n\s*VEL\s+R\.A\.O\.S',
             r'\n\s*ACC\s+R\.A\.O\.S',
-            r'\n\s*H Y D R O D Y N A M I C',
+            r'\n[ *]*H Y D R O D Y N A M I C',
             r'\n\s*WAVE DRIFT',
             r'\n\s*END OF'
         ]
@@ -306,61 +299,52 @@ class AQWALISParser:
                              line: str,
                              current_period: Optional[float],
                              current_freq: Optional[float]) -> Optional[Tuple]:
-        """Read 15 finite fields, or 13 with the prior positive period and frequency.
+        """Read a text row with positive period and frequency and 12 finite responses.
 
-        Heading must be in [-180, 360] degrees. A missing direction cannot
-        be distinguished from a missing response field in a 14-field row.
+        The heading is in [-180, 360] degrees. Only blank period and frequency
+        columns can inherit a prior pair of finite positive values.
         """
+        if not isinstance(line, str):
+            raise AQWAParseError("Expected an AQWA text line")
         if self._should_skip_table_line(line):
             return None
 
         tokens = self._numeric_tokens(line)
+        has_prefix = bool(line[:self.direction_columns.start].strip())
         try:
-            values = validate.finite_values("RAO fields", [float(t) for t in tokens]).tolist()
-        except ValueError as exc:
-            raise AQWAParseError("Nonfinite RAO field") from exc
-        if len(values) == 15:
-            period, freq, direction = values[:3]
-            dof_numbers = values[3:15]
-        elif len(values) == 14:
-            raise AQWAParseError("Ambiguous or truncated 14-field RAO row")
-        elif len(values) == 13 and current_freq is not None:
-            period = current_period
-            freq = current_freq
-            direction = values[0]
-            dof_numbers = values[1:13]
-        else:
-            return None
-
-        try:
+            if len(tokens) == 15 and has_prefix:
+                period, freq = map(float, tokens[:2])
+            elif len(tokens) == 13 and not has_prefix and line[self.direction_columns].strip():
+                period, freq = current_period, current_freq
+            else:
+                raise AQWAParseError(f"Ambiguous or truncated {len(tokens)}-field RAO row")
             period = validate.positive("period", period)
             freq = validate.positive("frequency", freq)
-            direction = validate.in_range("heading", direction, -180, 360)
+            direction = validate.in_range("heading", float(tokens[-13]), -180, 360)
+            dofs = self._extract_dof_values([float(t) for t in tokens[-12:]])
         except (TypeError, ValueError) as exc:
             raise AQWAParseError(str(exc)) from exc
-        if len(values) == 15:
+        if has_prefix:
             # Each printed value may differ by half a unit in its last place.
             dt, dw = (0.5 * 10.0**Decimal(x).as_tuple().exponent for x in tokens[:2])
             if not (period-dt)*(freq-dw) <= 2*np.pi <= (period+dt)*(freq+dw):
                 raise AQWAParseError("Inconsistent period and angular frequency")
-        return period, freq, direction, self._extract_dof_values(dof_numbers)
+        return period, freq, direction, dofs
 
     def _should_skip_table_line(self, line: str) -> bool:
         """Return True for header, unit, separator, and boundary lines."""
         stripped = line.strip()
-        if not stripped:
+        if not stripped or line == "1":  # Fortran page break
             return True
         if '*' in line and len(line.replace('*', '').replace(' ', '')) < 5:
             return True
-        if set(stripped) <= {'-'}:
+        if set(stripped) <= {'-', ' ', '\t'}:
             return True
         return stripped.upper().startswith(('PERIOD', '(SECS)', '(RAD/S)'))
 
     def _numeric_tokens(self, line: str) -> List[str]:
         """Keep adjacent signed Fortran fields, refusing gaps in data rows."""
         text = line.strip()
-        if not self.number_pattern.match(text) and len(text.split()) < 13:
-            return []
         tokens = []
         end = 0
         for match in self.number_pattern.finditer(text):
@@ -373,28 +357,11 @@ class AQWALISParser:
         return tokens
 
     def _extract_dof_values(self, values: List[float]) -> Dict:
-        """Extract 6-DOF amplitude and phase values from line.
-
-        Returns:
-            Dictionary: {dof_name: {'amplitude': val, 'phase': val}}
-        """
+        """Group exactly twelve finite values into six amplitude and phase pairs."""
         dof_names = ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']
-
-        # Ensure we have 12 values
-        while len(values) < 12:
-            values.append(0.0)
-
-        # Build result dictionary
-        result = {}
-        for i, dof in enumerate(dof_names):
-            amp_idx = i * 2
-            phase_idx = i * 2 + 1
-            result[dof] = {
-                'amplitude': values[amp_idx],
-                'phase': values[phase_idx]
-            }
-
-        return result
+        pairs = validate.finite_values("RAO responses", values).reshape(6, 2)
+        return {name: {"amplitude": amp, "phase": phase}
+                for name, (amp, phase) in zip(dof_names, pairs)}
 
     def _create_displacement_rao(self,
                                 parsed_data: Dict,

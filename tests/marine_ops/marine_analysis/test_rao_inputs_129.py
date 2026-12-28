@@ -1,11 +1,14 @@
 """Public RAO readers preserve units, field positions and coverage."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 import yaml
 
 from digitalmodel.marine_ops.marine_analysis import (
     AQWALISParser, AQWAParseError, OrcaFlexYMLParser, OrcaFlexParseError,
+    UnifiedRAOReader, RAOReaderError,
 )
 
 
@@ -37,6 +40,47 @@ def test_radians(tmp_path, key):
     assert data.roll.amplitude[0, 0] == pytest.approx(1.145916 if key == "RAOResponseUnits" else 0.02)
     assert data.surge.phase[0, 0] == pytest.approx(90 if key == "RAOPhaseUnitsConvention" else np.pi/2)
     assert data.surge.amplitude[0, 0] == 1
+
+
+def test_us_displacement_example():
+    # Orcina, General data and Vessel types, Conventions. NIST defines 1 ft as 0.3048 m.
+    path = (Path(__file__).resolve().parents[3] / "docs/domains/orcaflex/risers"
+            / "drilling/drilling_riser1/drilling_riser.yml")
+    data = UnifiedRAOReader().read(str(path)).displacement
+    assert data.frequencies[-1] == pytest.approx(2 * np.pi * 0.25)
+    assert data.headings.tolist() == [180]
+    assert data.pitch.amplitude[-1, 0] == pytest.approx(0.006096 / 0.3048)
+    assert data.pitch.phase[-1, 0] == 35
+    assert data.surge.amplitude[-1, 0] == 0.06
+
+
+def test_us_radians_and_model_units(tmp_path):
+    path = tmp_path / "vessel.yml"
+    rows = [{"RAODirection": 0, "RAOPeriodOrFreq": [[10] + [1, 0.5] * 6]}]
+    vessel = {"RAOResponseUnits": "radians", "RAOPhaseUnitsConvention": "radians",
+              "Draughts": [{"DisplacementRAOs": {"RAOs": rows}}]}
+    for system, metres in [("US", 0.3048), ("SI", 1)]:
+        docs = [{"General": {"UnitsSystem": system}}, {"VesselTypes": [vessel]}]
+        path.write_text(yaml.safe_dump_all(docs), encoding="utf-8")
+        data = OrcaFlexYMLParser().parse_yml_file(path).displacement
+        for translation in (data.surge, data.sway, data.heave):
+            assert translation.amplitude[0, 0] == 1
+        for rotation in (data.roll, data.pitch, data.yaw):
+            assert rotation.amplitude[0, 0] == pytest.approx(180 / np.pi / metres)
+            assert rotation.phase[0, 0] == pytest.approx(90 / np.pi)
+
+
+@pytest.mark.parametrize("general", [
+    None, {"UnitsSystem": "User"}, {"UnitsSystem": None}, {"UnitsSystem": True},
+    {"UnitsSystem": "invalid"}, {"UnitsSystem": "SI", "LengthUnits": "ft"},
+])
+def test_invalid_model_units(tmp_path, general):
+    path = tmp_path / "test.yml"
+    read_yaml(tmp_path, {0: [ROW]})
+    model = yaml.safe_load(path.read_text(encoding="utf-8"))
+    path.write_text(yaml.safe_dump({**model, "General": general}), encoding="utf-8")
+    with pytest.raises(OrcaFlexParseError, match="General|Units"):
+        OrcaFlexYMLParser().parse_yml_file(path)
 
 
 @pytest.mark.parametrize("index,value", [(0, True), (1, False), (1, None), (1, -0.5), (2, np.inf)])
@@ -86,8 +130,43 @@ def test_truncated_full_lis_row(tmp_path):
                  "5 1.257 2 0 1.2 0 .7 0 2 0 .2 0 .1 0\n"):
         with pytest.raises(AQWAParseError, match="14-field"):
             read_lis(tmp_path, LINE + line)
-    data = read_lis(tmp_path, LINE + "90 2 0 1.2 0 .7 0 2 0 .2 0 .1 0\n")
+    heading = "90 2 0 1.2 0 .7 0 2 0 .2 0 .1 0\n"
+    with pytest.raises(AQWAParseError, match="13-field"):
+        read_lis(tmp_path, LINE + heading)
+    data = read_lis(tmp_path, LINE + " " * 16 + heading)
     assert data.displacement.surge.amplitude.tolist() == [[1, 2]]
+
+
+def test_lis_missing_yaw_pair(tmp_path):
+    path = tmp_path / "test.lis"
+    responses = "".join(f"{x:9.3f}" for x in (1, 0, 1.2, 0, .7, 0, 2, 0, .2, 0, .1, 0))
+    first = "   10.00   0.628       0.00" + responses + "\n"
+    second = "    5.00   1.257      90.00" + responses[:-18] + "\n"
+    path.write_text(HEADER + first + second, encoding="utf-8")
+    with pytest.raises(RAOReaderError, match="13-field"):
+        UnifiedRAOReader().read(str(path))
+    for prefix in ("    5.00        ", "           1.257", "                "):
+        with pytest.raises(AQWAParseError):
+            read_lis(tmp_path, first + prefix + "      90.00" + responses[:-18])
+    data = read_lis(tmp_path, first + "                      90.00" + responses)
+    assert data.displacement.headings.tolist() == [0, 90]
+    assert data.displacement.yaw.amplitude.tolist() == [[0.1, 0.1]]
+
+
+def test_lis_continuation_domain(tmp_path):
+    parse = AQWALISParser()._parse_rao_data_line
+    line = " " * 16 + "90 2 0 1.2 0 .7 0 2 0 .2 0 .1 0"
+    period, freq, heading, dofs = parse(line, np.int32(10), 0.628)
+    assert (period, freq, heading, dofs["surge"]["amplitude"]) == (10, 0.628, 90, 2)
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2020-01-01"), 1+0j, "bad"):
+        for args in ((line, bad, 0.628), (line, 10, bad), (bad, 10, 0.628)):
+            with pytest.raises(AQWAParseError):
+                parse(*args)
+    with pytest.raises(AQWAParseError):
+        read_lis(tmp_path, line)
+    with pytest.raises(AQWAParseError):
+        read_lis(tmp_path, LINE + line.rsplit(" ", 1)[0])
 
 
 @pytest.mark.parametrize("unit", ["max wave slope", "wave steepness", "bad", None])

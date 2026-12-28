@@ -72,6 +72,62 @@ def test_frequency_blocks(hydro, tmp_path):
     assert quality["missing_damping"] == [1]
 
 
+@pytest.mark.parametrize("declaration,reason", [
+    ("FREQUENCY = ", "frequency"), ("FREQUENCY = 0.5000", "Duplicate"),
+    ("FREQUENCY = 5D-1", "Duplicate"),
+])
+def test_matrix_key_reuse(tmp_path, declaration, reason):
+    path = tmp_path / "repeated.lis"
+    first = "ADDED MASS MATRIX\n" + matrix(300) + "\nDAMPING MATRIX\n" + matrix(30)
+    second = "ADDED MASS MATRIX\n" + matrix(100) + "\nDAMPING MATRIX\n" + matrix(10)
+    path.write_text("\n" * 5 + "FREQUENCY = 0.5\n" + first + "\n" + declaration
+                    + "\n" + second, encoding="utf-8")
+    parser = analysis.AQWAParser(path)
+    for read in (parser.parse, parser.validate_data_quality):
+        with pytest.raises(ValueError, match=reason):
+            read()
+
+
+def test_repeated_damping_key(tmp_path):
+    path = tmp_path / "damping.lis"
+    text = ("FREQUENCY = 0.5\nADDED MASS MATRIX\n" + matrix(300)
+            + "FREQUENCY = 5.0E-1\nDAMPING MATRIX\n" + matrix(30))
+    path.write_text(text, encoding="utf-8")
+    db = analysis.AQWAParser(path).parse()
+    assert db.get_added_mass(0.5, 2, 2) == 300
+    assert db.get_damping(0.5, 2, 2) == 30
+    path.write_text(text + "DAMPING MATRIX\n" + matrix(10), encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate.*damping"):
+        analysis.AQWAParser(path).parse()
+
+
+def test_frequency_declaration_domain():
+    extract = analysis.AQWADataExtractor.extract_frequency
+    lines = ["header", "FREQUENCY = 5D-1 RAD/S"]
+    assert extract(["header"]) is None
+    assert extract(lines, np.int32(1)) == 0.5
+    for token in ("", "NaN", "inf", "-1", "0_5", "False", "1j", "2020-01-01", "bad"):
+        with pytest.raises(ValueError, match="frequency"):
+            extract([f"FREQUENCY = {token}\n", *lines])
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2020-01-01"), 1+0j, "bad", -1, 0.5):
+        with pytest.raises((TypeError, ValueError)):
+            extract(lines, bad)
+        if not isinstance(bad, str):
+            with pytest.raises((TypeError, ValueError)):
+                extract([bad])
+
+
+def test_batch_matrix_collision(tmp_path):
+    paths = [tmp_path / "first.lis", tmp_path / "second.lis"]
+    for path, scale in zip(paths, (300, 100)):
+        path.write_text("FREQUENCY = 0.5\nADDED MASS MATRIX\n" + matrix(scale)
+                        + "DAMPING MATRIX\n" + matrix(30), encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate.*added_mass"):
+        analysis.AQWAParser.batch_parse(paths, tmp_path)
+    assert not list(tmp_path.glob("*.csv"))
+
+
 @pytest.mark.parametrize("rows", [matrix(20).replace("3 0 0 20", "3 0 0 NaN"),
                                   matrix(20).rsplit("6 ", 1)[0]])
 def test_partial_matrix(hydro, rows):

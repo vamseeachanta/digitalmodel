@@ -17,6 +17,8 @@ from typing import Dict, List, Tuple, Optional, Union
 from dataclasses import dataclass
 import warnings
 
+from digitalmodel.common import validate
+
 from .coefficients import CoefficientDatabase, FrequencyDependentMatrix, DOF_NAMES
 
 
@@ -40,7 +42,8 @@ class AQWADataExtractor:
     """Extracts specific data sections from AQWA output files."""
 
     # Regular expression patterns for AQWA output
-    FREQUENCY_PATTERN = re.compile(r'FREQUENCY\s*=\s*(\S+)')
+    # A blank declaration still ends the preceding frequency block.
+    FREQUENCY_PATTERN = re.compile(r'\bFREQUENCY\s*=\s*(.*)', re.IGNORECASE)
     ADDED_MASS_HEADER = re.compile(r'ADDED\s+MASS\s+MATRIX')
     DAMPING_HEADER = re.compile(r'DAMPING\s+MATRIX')
 
@@ -95,19 +98,23 @@ class AQWADataExtractor:
 
     @staticmethod
     def extract_frequency(lines: List[str], search_start: int = 0) -> Optional[float]:
-        """Extract frequency value from lines.
+        """Read a finite nonnegative rad/s declaration from a list of text lines.
 
-        Args:
-            lines: List of file lines
-            search_start: Line index to start searching from
-
-        Returns:
-            Extracted frequency or None
+        Search up to ten lines from a nonnegative integer offset. Return None
+        only when there is no declaration. Accept decimal and E or D exponents.
         """
-        for line in lines[search_start:search_start + 10]:
+        start = validate.non_negative("search_start", search_start)
+        if not start.is_integer() or not isinstance(lines, list):
+            raise ValueError("Expected a list of lines and an integer search_start")
+        for line in lines[int(start):int(start) + 10]:
+            if not isinstance(line, str):
+                raise ValueError("Expected AQWA text lines")
             match = AQWADataExtractor.FREQUENCY_PATTERN.search(line)
             if match:
-                return float(match.group(1).upper().replace("D", "E"))
+                value = match.group(1).strip().upper().removesuffix("RAD/S").strip()
+                if not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[ED][+-]?\d+)?", value):
+                    raise ValueError(f"Missing or malformed AQWA frequency in {line.strip()!r}")
+                return validate.non_negative("frequency", float(value.replace("D", "E")))
         return None
 
 
@@ -141,10 +148,9 @@ class AQWAParser:
             self.lines = f.readlines()
 
     def parse(self) -> CoefficientDatabase:
-        """Parse AQWA file and create coefficient database.
+        """Read finite 6-by-6 matrices keyed by nonnegative frequency in rad/s.
 
-        Returns:
-            Populated CoefficientDatabase instance
+        Each frequency may have one added mass matrix and one damping matrix.
         """
         db = CoefficientDatabase()
 
@@ -159,8 +165,10 @@ class AQWAParser:
                 kind, records = "damping", db.damping_matrices
             else:
                 continue
-            if frequency is None or not np.isfinite(frequency):
-                raise ValueError("AQWA matrix without a finite frequency")
+            if frequency is None:
+                raise ValueError("AQWA matrix without a frequency")
+            if frequency in records:
+                raise ValueError(f"Duplicate AQWA {kind} matrix at {frequency} rad/s")
             header = extractor.ADDED_MASS_HEADER if kind == "added_mass" else extractor.DAMPING_HEADER
             _, end = extractor.find_section_boundaries(self.lines[i:i + 50], header)
             matrix = extractor.extract_matrix_from_lines(self.lines, i + 1, i + end)
@@ -209,24 +217,32 @@ class AQWAParser:
     @staticmethod
     def batch_parse(aqwa_files: List[Union[str, Path]],
                    output_dir: Union[str, Path]) -> CoefficientDatabase:
-        """Parse multiple AQWA files and combine into single database.
+        """Combine AQWA files with disjoint (matrix kind, frequency) keys.
 
         Args:
-            aqwa_files: List of AQWA .LIS file paths
-            output_dir: Directory to save combined CSV output
+            aqwa_files: Nonempty list of paths to AQWA .LIS files.
+            output_dir: Directory path for combined CSV output.
 
         Returns:
             Combined CoefficientDatabase
         """
+        if not isinstance(aqwa_files, list) or not aqwa_files:
+            raise ValueError("Expected a nonempty list of AQWA paths")
+        output_dir = Path(output_dir)
         combined_db = CoefficientDatabase()
 
         for file_path in aqwa_files:
             parser = AQWAParser(file_path)
             db = parser.parse()
 
-            # Merge databases
-            combined_db.added_mass_matrices.update(db.added_mass_matrices)
-            combined_db.damping_matrices.update(db.damping_matrices)
+            for kind, target, incoming in (
+                ("added_mass", combined_db.added_mass_matrices, db.added_mass_matrices),
+                ("damping", combined_db.damping_matrices, db.damping_matrices),
+            ):
+                overlap = target.keys() & incoming.keys()
+                if overlap:
+                    raise ValueError(f"Duplicate AQWA {kind} matrix at {min(overlap)} rad/s")
+                target.update(incoming)
 
         # Rebuild frequency array
         combined_db.frequencies = np.array(

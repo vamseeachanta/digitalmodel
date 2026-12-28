@@ -51,11 +51,12 @@ class OrcaFlexYMLParser:
         # DOF names in OrcaFlex
         self.dof_names = ['Surge', 'Sway', 'Heave', 'Roll', 'Pitch', 'Yaw']
 
-    def parse_yml_file(self, file_path: str) -> UnifiedRAOData:
+    def parse_yml_file(self, file_path: str | Path) -> UnifiedRAOData:
         """Parse OrcaFlex YAML file and extract RAO data.
 
         Args:
-            file_path: Path to OrcaFlex YAML file
+            file_path: Path to a UTF-8 OrcaFlex model with SI or US units.
+                A vessel export without a unit declaration assumes SI.
 
         Returns:
             UnifiedRAOData with displacement RAOs
@@ -64,15 +65,27 @@ class OrcaFlexYMLParser:
             OrcaFlexParseError: If file cannot be parsed or structure is invalid
         """
         try:
-            with open(file_path, 'r', encoding='utf-8') as f:
+            with Path(file_path).open(encoding='utf-8') as f:
                 # Handle multi-document YAML
                 documents = list(yaml.safe_load_all(f))
                 data = self._find_vessel_types_document(documents)
         except Exception as e:
             raise OrcaFlexParseError(f"Failed to read YAML file {file_path}: {str(e)}")
 
-        if not data:
+        if not isinstance(data, dict) or not data:
             raise OrcaFlexParseError("Empty or invalid YAML file")
+
+        # General can be in a separate YAML document from VesselTypes.
+        settings = [doc["General"] for doc in documents if isinstance(doc, dict) and "General" in doc]
+        general = settings[0] if settings else {}
+        if len(settings) > 1 or not isinstance(general, dict):
+            raise OrcaFlexParseError("Expected a single General mapping")
+        system = general.get("UnitsSystem", "SI")
+        if not isinstance(system, str) or system.upper() not in ("SI", "US"):
+            raise OrcaFlexParseError(f"Unsupported General.UnitsSystem {system!r}")
+        length = "ft" if system.upper() == "US" else "m"
+        if general.get("LengthUnits", length) != length:
+            raise OrcaFlexParseError("General.LengthUnits conflicts with UnitsSystem")
 
         # Navigate structure
         vessel_data = self._navigate_to_vessel_type(data)
@@ -82,7 +95,9 @@ class OrcaFlexYMLParser:
         rao_data_raw = self._extract_displacement_raos_raw(draught_data)
 
         # Parse RAO structure
-        frequencies, headings, dof_arrays = self._parse_orcaflex_rao_structure(rao_data_raw, vessel_data)
+        frequencies, headings, dof_arrays = self._parse_orcaflex_rao_structure(
+            rao_data_raw, vessel_data, length_unit=length
+        )
 
         # Create metadata
         metadata = RAOMetadata(
@@ -202,15 +217,22 @@ class OrcaFlexYMLParser:
 
         return draught_data[self.displacement_raos_key]
 
-    def _parse_orcaflex_rao_structure(self, rao_data_raw: Any, vessel: Dict) -> Tuple[np.ndarray, np.ndarray, Dict]:
+    def _parse_orcaflex_rao_structure(
+        self, rao_data_raw: Any, vessel: Dict, *, length_unit: str = "m"
+    ) -> Tuple[np.ndarray, np.ndarray, Dict]:
         """Read a complete grid of unique, amplitude-normalized displacement RAOs.
 
-        Each group needs a finite heading in degrees. Rows contain a period
-        or frequency and six finite nonnegative amplitude and finite phase
-        pairs. Angular amplitudes and phases may use radians or degrees.
+        The RAO and vessel mappings supply finite headings in degrees, positive
+        periods (including +inf) or finite nonnegative frequencies, and six
+        finite nonnegative amplitude and finite phase pairs per row. Angles
+        use radians or degrees. Wave amplitude uses m or ft.
         """
         if not isinstance(rao_data_raw, dict) or not isinstance(vessel, dict):
             raise OrcaFlexParseError("Expected RAO and vessel mappings")
+        if not isinstance(length_unit, str) or length_unit not in ("m", "ft"):
+            raise OrcaFlexParseError("Expected wave amplitude in m or ft")
+        # Orcina vessel conventions give rotations per wave amplitude. NIST defines the foot exactly.
+        metres_per_unit = 0.3048 if length_unit == "ft" else 1.0
 
         wave_unit = vessel.get("RAOWaveUnit", "amplitude")
         if not isinstance(wave_unit, str) or wave_unit.lower() != "amplitude":
@@ -224,6 +246,8 @@ class OrcaFlexYMLParser:
         for unit in (response, phase_units):
             if not isinstance(unit, str) or unit.lower() not in ("degrees", "radians"):
                 raise OrcaFlexParseError(f"Unsupported angular units {unit!r}")
+        rotation_scale = (180 / np.pi if response.lower() == "radians" else 1) / metres_per_unit
+        phase_scale = 180 / np.pi if phase_units.lower() == "radians" else 1
 
         groups = rao_data_raw.get("RAOs")
         if not isinstance(groups, list) or not groups:
@@ -251,10 +275,9 @@ class OrcaFlexYMLParser:
                         phases = validate.finite_values("RAO phases", row[2::2])
                         if amplitudes.shape != (6,) or phases.shape != (6,):
                             raise OrcaFlexParseError("Expected scalar amplitudes and phases")
-                        if response.lower() == "radians":
-                            amplitudes[3:] = np.degrees(amplitudes[3:])
-                        if phase_units.lower() == "radians":
-                            phases = np.degrees(phases)
+                        with np.errstate(over="raise"):
+                            amplitudes[3:] *= rotation_scale
+                            phases *= phase_scale
                         lookup[freq, heading] = amplitudes, phases
 
             headings = sorted(directions)
@@ -266,7 +289,7 @@ class OrcaFlexYMLParser:
             if "Periods" in rao_data_raw or "Frequencies" in rao_data_raw:
                 if self._extract_frequencies(rao_data_raw) != frequencies:
                     raise OrcaFlexParseError("Declared frequencies do not match RAO rows")
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, FloatingPointError) as exc:
             raise OrcaFlexParseError(str(exc)) from exc
 
         if not lookup or len(lookup) != len(frequencies) * len(headings):
