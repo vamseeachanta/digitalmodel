@@ -19,6 +19,7 @@ from typing import Any, Callable
 import pandas as pd
 
 from digitalmodel.common import validate
+from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
 from digitalmodel.parametric.atlas import Atlas, Axis
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -514,8 +515,6 @@ def _weather_extrema(atlas: Atlas):
     """
     import numpy as np
 
-    from digitalmodel.common.limits import LIMIT_REL_TOL, within_limit
-
     grids = {ax.name: validate.finite_values(ax.name, ax.grid) for ax in atlas.axes}
     heights, durations = grids["hs_limit_m"], grids["required_window_hours"]
     if atlas.physics != "linear" or any(ax.scale != "linear" for ax in atlas.axes):
@@ -883,18 +882,18 @@ def generate_atlas(
         "max_rel_error": worst,
         "threshold": tolerance,
         # an empty hold-out set (one knot per axis) is no evidence (r3)
-        "passes": bool(samples) and worst <= tolerance and not undefined,
+        "passes": bool(samples) and within_limit(worst, tolerance) and not undefined,
         "n_holdout": len(samples),
         "undefined_errors": undefined,
         "zero_reference_misses": zero_reference_misses,
         "worst_samples": worst_samples,
         "local_error_map": local_error_map,
     }
-    if basename == "weather_window" and not undefined and worst > tolerance:
+    if basename == "weather_window" and not undefined and not atlas.validation["passes"]:
         # Split a failing centre first to keep both halves of a coarse cell
         # covered before targeting a narrow persistence jump.
         regular = max(samples[:regular_count], key=lambda s: s["rel_error"])
-        if regular["rel_error"] > tolerance:
+        if not within_limit(regular["rel_error"], tolerance):
             atlas.validation["refinement_point"] = regular["point"]
     return atlas
 

@@ -3842,13 +3842,13 @@ families:
     body_sha256: f75fd72f7c7c46efb5226b62962892083baada6025f4563d5e1d0461deb23710
   - path: &a065d851614 src/digitalmodel/parametric/generate.py
     symbol: _code_check_utilisation
-    line: 73
+    line: 74
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: parametric/generate.py
-    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
+    file_sha256: e46335f32f85efd0d466b4e630dbed677186d6b63dffb49bd2f2eeffb3c7c0b8
     body_sha256: 1654565169ae3275ac50d253c5aba19c41bc6fe88e3a5482f14122c9847b6642
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
@@ -12805,17 +12805,17 @@ families:
     body_sha256: 6aa3b2f61aa731e8834098e1dec5af705e56d3b97607dba1917a0bda6e00d076
   - path: *a065d851614
     symbol: _rao_interpolator
-    line: 108
+    line: 109
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: parametric/generate.py
-    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
+    file_sha256: e46335f32f85efd0d466b4e630dbed677186d6b63dffb49bd2f2eeffb3c7c0b8
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/parametric/generate.py:L108-L131'
+      evidence: 'src/digitalmodel/parametric/generate.py:L109-L132'
     body_sha256: 145e4678419b79bc493230738f01f882503153a7928010c0a0db856169cbebf5
   - path: *ac11b72e9b0
     symbol: run_orcawave
@@ -14833,31 +14833,31 @@ families:
     body_sha256: 8d40c6cea59cfd6c8d0e2e977d0bea6f13f8eaed4e1f11370dfc4e23db7d2758
   - path: *a065d851614
     symbol: &a3f7f2a5e42 _spectral_fatigue_annual_damage
-    line: 220
+    line: 221
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: parametric/generate.py
-    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
+    file_sha256: e46335f32f85efd0d466b4e630dbed677186d6b63dffb49bd2f2eeffb3c7c0b8
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/parametric/generate.py:L220-L259'
+      evidence: 'src/digitalmodel/parametric/generate.py:L221-L260'
     body_sha256: 297f3e3b73980fe99623d3fb3fcd8d4ea3dd9b34162e235fd74af07ca408a315
   - path: *a065d851614
     symbol: _esp_pump_utilisation
-    line: 432
+    line: 433
     kind: function
     what: *a28b9c3911c
     signals: &a40fe61f800 [*a60e376e5f7]
     relation: independent
     module: parametric/generate.py
-    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
+    file_sha256: e46335f32f85efd0d466b4e630dbed677186d6b63dffb49bd2f2eeffb3c7c0b8
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/parametric/generate.py:L432-L453'
+      evidence: 'src/digitalmodel/parametric/generate.py:L433-L454'
     body_sha256: a853bfd218e1811291cc6a40b549fbe37c0d49cbaef826ef7d04268b63e48611
   - path: &aa14d8977f7 src/digitalmodel/rao_spectral_fatigue/workflow.py
     symbol: _stress_psd_from_rao
@@ -18838,34 +18838,34 @@ families:
     body_sha256: b9966bc314a0d77274f32b2506a26a364d33ead0418be3019cf043d871b5b4dd
   - path: *a065d851614
     symbol: _mooring_fatigue_damage
-    line: 29
+    line: 30
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: parametric/generate.py
-    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
+    file_sha256: e46335f32f85efd0d466b4e630dbed677186d6b63dffb49bd2f2eeffb3c7c0b8
     delegates_to: *a7bd168c4db
     body_sha256: 63d320708bd933421f321e0aa61bdf38c1352dec19c6ae515b24de96795624b2
   - path: *a065d851614
     symbol: _free_span_utilisation
-    line: 149
+    line: 150
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: parametric/generate.py
-    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
+    file_sha256: e46335f32f85efd0d466b4e630dbed677186d6b63dffb49bd2f2eeffb3c7c0b8
     body_sha256: 6b2763046e6a6cd7f5c92e06848c7246894a4614137ab002efd9f9869fd9257a
   - path: *a065d851614
     symbol: _span_rectification_utilisation
-    line: 350
+    line: 351
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: parametric/generate.py
-    file_sha256: 09a91f97504f7504d770fe735283bb8df5b9a2601eafd11b5171ac3eab5817a7
+    file_sha256: e46335f32f85efd0d466b4e630dbed677186d6b63dffb49bd2f2eeffb3c7c0b8
     body_sha256: df6315b418987d27e41c5b18744c5448971339c444126cc8743723f7a5ca00eb
   - path: &a3b64f2e118 src/digitalmodel/parametric/refresh.py
     symbol:
@@ -52534,49 +52534,49 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _code_check_utilisation
-  line: 73
+  line: 74
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _free_span_utilisation
-  line: 149
+  line: 150
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _span_rectification_utilisation
-  line: 350
+  line: 351
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _fowt_mbr_utilisation
-  line: 391
+  line: 392
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _lifting_lug_utilisation
-  line: 414
+  line: 415
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _esp_pump_utilisation
-  line: 432
+  line: 433
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a065d851614
   symbol: _mudmat_bearing_utilisation
-  line: 579
+  line: 578
   families:
   - *a794c4a707f
   disposition: needs_review
