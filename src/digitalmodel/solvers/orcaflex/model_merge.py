@@ -16,16 +16,14 @@ from __future__ import annotations
 
 from copy import deepcopy
 from itertools import chain
-from typing import Any, Callable, Dict, List
-
-ListRule = Callable[[List[Any], List[Any]], List[Any]]
+from typing import Any, Dict, List, Literal
 
 
 def _merge(
-    base: Dict[str, Any], override: Dict[str, Any], variation_lists: ListRule | None
+    base: Dict[str, Any], override: Dict[str, Any], mode: Literal["native", "fragment", "variation"]
 ) -> Dict[str, Any]:
-    """Merge text-keyed mappings, with a named-object rule only for variations."""
-    if variation_lists is None and not base.keys().isdisjoint(override):
+    """Merge two text-keyed mappings using the caller's model format."""
+    if mode != "variation" and not base.keys().isdisjoint(override):
         # A repeated property can belong to different objects even when the
         # selectors differ (e.g. SelectedWave and SelectedWaveIndex).
         for key in chain(base, override):
@@ -36,12 +34,13 @@ def _merge(
     for key, value in override.items():
         held = result.get(key)
         if isinstance(held, dict) and isinstance(value, dict):
-            result[key] = _merge(held, value, variation_lists)
-        elif variation_lists is not None and isinstance(held, list) and isinstance(value, list):
-            result[key] = variation_lists(held, value)
+            result[key] = _merge(held, value, mode)
+        elif mode == "variation" and isinstance(held, list) and isinstance(value, list):
+            result[key] = merge_named_objects(held, value)
         else:
-            if variation_lists is None:
-                # A replacement belongs at the position of its last assignment.
+            if mode == "native":
+                # Native assignments follow file order. Separate fragments
+                # keep declarations such as UnitsSystem in their first slot.
                 result.pop(key, None)
             result[key] = value
     return result
@@ -52,12 +51,12 @@ def merge_native(base: Dict[str, Any], update: Dict[str, Any]) -> Dict[str, Any]
 
     Refuse overlapping keys in a mapping with creation or selection commands.
     """
-    return _merge(base, update, None)
+    return _merge(base, update, "native")
 
 
 def merge_include(base: Dict[str, Any], include: Dict[str, Any]) -> Dict[str, Any]:
-    """Combine two section-wrapped fragment mappings of a list-style master."""
-    result = merge_native(base, include)
+    """Combine section-wrapped fragment mappings in first-declaration order."""
+    result = _merge(base, include, "fragment")
     for key, new in include.items():
         held = base.get(key)
         if isinstance(held, list) and isinstance(new, list) and new and all(
@@ -69,7 +68,7 @@ def merge_include(base: Dict[str, Any], include: Dict[str, Any]) -> Dict[str, An
 
 def merge_variation(base: Dict[str, Any], variation: Dict[str, Any]) -> Dict[str, Any]:
     """``base`` with a variation applied, as an independent copy."""
-    return deepcopy(_merge(base, variation, merge_named_objects))
+    return deepcopy(_merge(base, variation, "variation"))
 
 
 def merge_named_objects(base: List[Any], override: List[Any]) -> List[Any]:
