@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "4f9705ee727b7cd6ca09548010cfe14f7f85e29118b7c63c81fa24dcea1c17c4",
     "changes.json": "4b458e3331a850e08de56f0b05a55fbe7396756b9f4598956540a85bc2f2413c",
-    "index.html": "608b84493863f9b6d6cc808628008b131c431ed4c8ef219e2205a8956c3a8844",
+    "index.html": "d068862a46216a5fe14abef78f07bf8108878ffeca88c02f16f47cdea16cde43",
     "results.json": "374f2575568041e11f441b1814b65a6b01baaa57ab492201c554036e94b2e867"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -16,7 +16,7 @@
     "src/digitalmodel/signal_processing/signal_analysis/core/rainflow.py": "7408f6a44be6f4f9bf5094e8fd23773af9838b8a06a05b0e693d7cac451ab3a6",
     "src/digitalmodel/signal_processing/signal_analysis/core/spectral.py": "d65c02c5f4f11bc685d3a4d3d532405d5893e4f46120e653203702f5c93f3c4f",
     "src/digitalmodel/signal_processing/signal_analysis/core/timeseries.py": "f35d29d731eb8cf76182dce827ac9126ea1390a69e29679d5606852fee04ce8d",
-    "src/digitalmodel/structural/rainflow_cycles.py": "35188d6ca040cc8e5141a37e9736afeb7c69f9196182fc31e86cb45f63c32cd3",
+    "src/digitalmodel/structural/rainflow_cycles.py": "c3b0443cac3a388bfdd9a31871356abfb1fbd131f8d01f3a70bc009172a0d9de",
     "tests/reporting/test_signal_processing_module_report.py": "541a1d547975224b7c6c52060d9c2474913f21b03b68de077c31e374f20d5887",
     "tests/signal_processing/signal_analysis/core/test_fft_nyquist_bin.py": "a85a80ad1d391b1bf6a37e8a0184d3323ebae411b188f7bef422e16fa20bc6c7",
     "tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py": "626001e4a3ae32851fe1728cd38b19199cc4b619dd3be581f4add805c18a1877"

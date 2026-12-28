@@ -1,0 +1,1 @@
+- `LinePipe` and the four NPS lookups reject invalid sizes, including booleans and NaN. Direct construction checks the API 5L grade, catalog OD and scheduled wall. Dimensions must give positive finite weight and bore volume. The materials report updates F1 and F8.

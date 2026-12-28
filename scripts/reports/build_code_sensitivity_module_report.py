@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the code_sensitivity module report: core, towline, splash allowance, tubular column, lift point and berthing energy worked examples (#7108)."""
+"""Build the code_sensitivity module report: core, towline, splash allowance, tubular column, lift point, berthing energy, Morison and bracelet anode worked examples (#7108)."""
 
 import argparse
 import ast
@@ -90,13 +90,27 @@ CHANGES = [{
         "input checks refuse a kinematics factor outside the API range and a surface label "
         "that contradicts k/D; no code change."
     ),
+}, {
+    "revision": "H", "date": "2026-12-27",
+    "change": (
+        "Review the bracelet_anode adapter and work it by hand: a 323.9 mm coated pipeline, "
+        "10 km, three-layer FBE/PP linepipe, 4 % field joints, non-buried, fluid 60 degC, "
+        "25 years, 100 kg aluminium bracelets, 180 kg provided, DNV-RP-F103 (2010) chosen. "
+        "The 2010 edition needs 156.271 kg (pass) and the 2019 edition 195.338 kg (fail); "
+        "the spread of 1.25 is the mean current density alone (0.060 against 0.075 A/m2). "
+        "A fluid-temperature sweep shows the editions agree at 25 degC and below; no code change."
+    ),
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
 LIFT_MODULE = "lift_point.py"
 BERTH_MODULE = "berthing.py"
 MORISON_MODULE = "morison.py"
-SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MODULE, LIFT_MODULE, BERTH_MODULE, MORISON_MODULE, "registry.py", "runners.py")] + [
+BRACELET_MODULE = "bracelet_anode.py"
+SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MODULE, LIFT_MODULE, BERTH_MODULE, MORISON_MODULE, BRACELET_MODULE, "registry.py", "runners.py")] + [
+    "src/digitalmodel/cathodic_protection/dnv_rp_f103.py",
+    "src/digitalmodel/cathodic_protection/f103_tables.py",
+    "tests/code_sensitivity/test_bracelet_anode_codes.py",
     "tests/code_sensitivity/test_morison_codes.py",
     "src/digitalmodel/hydrodynamics/fender_design.py",
     "src/digitalmodel/hydrodynamics/berthing_energy.py",
@@ -215,6 +229,29 @@ MORISON_INVENTORY = {
                             "current_speed_ms 0, structure 'isolated_member', stretching 'wheeler', "
                             "psi_high_kc None."),
 }
+BRACELET_INVENTORY = {
+    "F103_2010": ("-", "Label DNV-RP-F103 (2010)."),
+    "F103_2019": ("-", "Label DNVGL-RP-F103 (2019, amended 2021)."),
+    "INPUTS": ("-", "Pipeline inputs: outer_diameter_m, wall_thickness_m, length_m, fluid_temperature_c, "
+                    "design_life_years, bracelet_net_mass_kg, bracelet_length_m and bracelet_thickness_m (required); "
+                    "linepipe_coating 'three_layer_fbe_pp', concrete_weight_coating False, field_joint_area_fraction 0, "
+                    "field_joint_coating_2010 '3C', field_joint_coating_2019 '2C(2)', exposure 'Non-Buried', "
+                    "provided_net_mass_kg None."),
+    "UNITS": ("-", "Bracelet input units and table ids."),
+    "check_inputs": ("Bracelet inputs.", "Refuses a coating, field-joint or exposure id outside the edition's "
+                                         "tables, a non-boolean concrete flag, a field-joint fraction outside "
+                                         "0 to below 1, non-positive sizes or life and a non-positive provided mass."),
+    "run": ("Code label.", "Runner: cathodic_protection.dnv_rp_f103.design_bracelet_cp with that edition's tables; "
+                           "required net anode mass [kg], and a verdict when a provided mass is given."),
+    "BRACELET_ANODE_MASS": ("-", "The bracelet_anode_mass ModuleEntry."),
+}
+# [H] synthetic pipeline of tests/code_sensitivity/test_bracelet_anode_codes.py; not a pipeline on file.
+BRACELET = {"inputs": {"outer_diameter_m": 0.3239, "wall_thickness_m": 0.0159, "length_m": 10000.0,
+                       "field_joint_area_fraction": 0.04, "fluid_temperature_c": 60.0, "design_life_years": 25.0,
+                       "bracelet_net_mass_kg": 100.0, "bracelet_length_m": 0.5, "bracelet_thickness_m": 0.05,
+                       "provided_net_mass_kg": 180.0},
+            "chosen_code": "DNV-RP-F103 (2010)",
+            "sweep_fluid_temperature_c": [20.0, 40.0, 60.0, 90.0]}
 # [H] synthetic cylinder of tests/code_sensitivity/test_morison_codes.py; not a structure on file.
 MORISON = {"inputs": {"diameter_m": 1.5, "water_depth_m": 40.0, "wave_height_m": 5.0, "wave_period_s": 9.0,
                       "current_speed_ms": 0.6, "roughness_m": 0.02, "surface": "rough",
@@ -299,6 +336,7 @@ def calculate():
             errors[key] = str(exc)
     return {"inputs": i, "codes": rows, "splash": calculate_splash(), "tubular": calculate_tubular(),
             "lift_point": calculate_lift(), "berthing": calculate_berth(), "morison": calculate_morison(),
+            "bracelet_anode": calculate_bracelet(),
             "lowest": r["lowest"], "highest": r["highest"], "spread_ratio": r["spread_ratio"],
             "most_onerous_code": r["most_onerous_code"], "verdict_changes": r["verdict_changes"],
             "codes_with_another_verdict": r["codes_with_another_verdict"], "not_comparable": r["not_comparable"],
@@ -460,6 +498,49 @@ def calculate_morison():
             "lowest": r["lowest"], "highest": r["highest"], "spread_ratio": r["spread_ratio"],
             "most_onerous_code": r["most_onerous_code"], "not_comparable": r["not_comparable"],
             "refusals": refusals}
+
+
+def calculate_bracelet():
+    """Call the public API on the synthetic coated pipeline."""
+    from digitalmodel.code_sensitivity import code_sensitivity
+
+    module, chosen, t = "bracelet_anode_mass", BRACELET["chosen_code"], BRACELET
+    r = code_sensitivity(module, t["inputs"], chosen)
+    names = {"mean_current_density": "mean current density", "f_cm_linepipe": "mean breakdown factor, linepipe",
+             "f_cm_field_joint": "mean breakdown factor, field joint", "anode_capacity": "anode capacity",
+             "utilisation_factor": "utilisation factor", "mean_current_demand": "mean current demand",
+             "final_current_demand": "final current demand"}
+    rows = [{k: c[k] for k in ("code", "value", "verdict", "ratio_to_chosen", "main_cause", "basis")}
+            | {"tables": c["notes"][0]} | {k: c["steps"][step]["value"] for k, step in names.items()}
+            for c in r["codes"]]
+    sweep = []
+    for temperature in t["sweep_fluid_temperature_c"]:
+        s = code_sensitivity(module, {**t["inputs"], "fluid_temperature_c": temperature}, chosen)
+        sweep.append({"fluid_temperature_c": temperature, "spread_ratio": s["spread_ratio"],
+                      "most_onerous_code": s["most_onerous_code"], "verdict_changes": s["verdict_changes"],
+                      "required_kg": {c["code"]: c["value"] for c in s["codes"]}})
+    refusals = {}
+    for key, probe in (("field_joint_area_fraction", {"field_joint_area_fraction": 1.0}),
+                       ("exposure", {"exposure": "Splash"})):
+        try:
+            code_sensitivity(module, {**t["inputs"], **probe}, chosen)
+            refusals[key] = "accepted"
+        except ValueError as exc:
+            refusals[key] = str(exc)
+    return {"inputs": t["inputs"], "chosen_code": chosen, "codes": rows,
+            "lowest": r["lowest"], "highest": r["highest"], "spread_ratio": r["spread_ratio"],
+            "most_onerous_code": r["most_onerous_code"], "verdict_changes": r["verdict_changes"],
+            "not_comparable": r["not_comparable"], "sweep": sweep, "refusals": refusals}
+
+
+def bracelet_inventory_rows():
+    """Bind the bracelet inventory to the public top-level names of bracelet_anode.py."""
+    names = _public_names(BRACELET_MODULE)
+    if {n for _, n in names} != set(BRACELET_INVENTORY):
+        raise ValueError(f"Bracelet API inventory has drifted from the module: {sorted({n for _, n in names} ^ set(BRACELET_INVENTORY))}")
+    return "".join(
+        f"<tr><td><code>{html.escape(m[:-3])}.{html.escape(n)}</code></td><td>{html.escape(BRACELET_INVENTORY[n][0])}</td>"
+        f"<td>{html.escape(BRACELET_INVENTORY[n][1])} [S]</td></tr>" for m, n in names)
 
 
 def morison_inventory_rows():
@@ -630,6 +711,21 @@ def render(data):
         f"<td>{r['cm']:.6f}</td><td>{r['drag_only_n']:,.1f}</td><td>{r['inertia_only_n']:,.1f}</td>"
         f"<td>{r['value']:,.1f}</td><td>{r['ratio_to_chosen']:.4f}</td><td>{esc(r['main_cause'] or '-')}</td></tr>"
         for r in mo["codes"])
+    ba = data["bracelet_anode"]
+    bar = {r["code"]: r for r in ba["codes"]}
+    b10, b19 = bar["DNV-RP-F103 (2010)"], bar["DNVGL-RP-F103 (2019, amended 2021)"]
+    bracelet_rows = "".join(
+        f"<tr><td>{esc(r['code'])}</td><td>{r['mean_current_density']:.3f}</td><td>{r['f_cm_linepipe']:.6f}</td>"
+        f"<td>{r['f_cm_field_joint']:.6f}</td><td>{r['anode_capacity']:.0f}</td><td>{r['utilisation_factor']:.2f}</td>"
+        f"<td>{r['mean_current_demand']:.6f}</td><td>{r['final_current_demand']:.6f}</td><td>{r['value']:.3f}</td>"
+        f"<td>{'pass' if r['verdict'] else 'fail'}</td><td>{r['ratio_to_chosen']:.4f}</td>"
+        f"<td>{esc(r['main_cause'] or '-')}</td></tr>" for r in ba["codes"])
+    bracelet_labels = [r["code"] for r in ba["codes"]]
+    bracelet_sweep = "".join(
+        f"<tr><td>{p['fluid_temperature_c']:g}</td>"
+        + "".join(f"<td>{p['required_kg'][c]:.3f}</td>" for c in bracelet_labels)
+        + f"<td>{p['spread_ratio']:.4f}</td><td>{esc(p['most_onerous_code'])}</td>"
+        f"<td>{'yes' if p['verdict_changes'] else 'no'}</td></tr>" for p in ba["sweep"])
     bf = data["berthing"]
     br = {r["code"]: r for r in bf["codes"]}
     bp, bw, bb, be, bo, bu = (br[k] for k in ("PIANC WG33 (2002)", "PIANC WG211 (2024)", "BS 6349-4:2014", "EAU 2012",
@@ -673,11 +769,12 @@ nav a {{ margin-right: 1em; }}
 <p>For a {li['gross_mass_t']:.0f} t offshore lift on one lift point with a {li['net_area_mm2']:.0f} mm2 net section in S355, DNV 2.7-3 R60 (the chosen code) gives a net-section utilisation of {ld['value']:.4f}, a fail. DNVGL-ST-N001 gives {ln['value']:.4f} and API RP 2A-WSD {la['value']:.4f}, both passes. The spread is {lf['spread_ratio']:.4f} and DNV 2.7-3 is the most onerous. The main cause is the total load factor on the static load ({ld['total_factor']:.3f} against {ln['total_factor']:.3f} and {la['total_factor']:.3f}); the stress limit over yield also differs (0.850, 0.870 and 0.600) [H, S, T].</p>
 <p>For a {bi['displacement_t']:,.0f} t ({bi['dwt_t']:,.0f} DWT) bulk carrier at an open berth with a keel clearance of 0.3 of the draught and first contact at the quarter point, PIANC WG33 (2002) (the chosen code) needs a fender rated energy of {bp['value']:.3f} kNm. The other methods need {bw['value']:.3f} (WG211), {bb['value']:.3f} (BS 6349-4), {be['value']:.3f} (EAU 2012), {bo['value']:.3f} (ROM 2.0-11) and {bu['value']:.3f} kNm (UFC 4-152-01). A {bi['fender_rated_energy_knm']:.0f} kNm fender passes four and fails WG211 and EAU. The spread is {bf['spread_ratio']:.4f} and EAU 2012 is the most onerous. The berthing velocity is the main cause for four methods and the added mass factor for UFC [H, S, T].</p>
 <p>For a 1.5 m vertical cylinder in 40 m under a 5 m, 9 s Airy wave with a 0.6 m/s current and marine growth, DNV-RP-C205 (the chosen code) gives a maximum base shear of {md['value']:,.1f} N, and API RP 2A-WSD and ISO 19902 give {ma['value']:,.1f} N. The spread is {mo['spread_ratio']:.4f}, and the inertia coefficient (1.656 against 1.2 at KC {md['kc']:.1f}) is the main cause [H, S, T].</p>
+<p>For a 10 km, 323.9 mm coated pipeline with 100 kg aluminium bracelets, non-buried, at a fluid temperature of 60 degC for 25 years, DNV-RP-F103 (2010) (the chosen edition) needs {b10['value']:.3f} kg of net anode mass, and a 180 kg provision passes. DNVGL-RP-F103 (2019, amended 2021) needs {b19['value']:.3f} kg, and 180 kg fails. The spread is {ba['spread_ratio']:.4f}; the mean current density ({b10['mean_current_density']:.3f} against {b19['mean_current_density']:.3f} A/m2) is the main cause and the only step that differs [H, S, T].</p>
 <p>Screening result. Verify with a qualified engineer before use. Confirm the governing rule and the line condition before selection. Section 8 covers the input checks and comparison limits.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> registers 27 comparisons in <code>registry.py</code>. Two have no runnable codes [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and six complete adapters as worked examples: <code>towline.py</code> (revision A), <code>splash_allowance.py</code> (revision C), <code>tubular_column.py</code> (revision D), <code>lift_point.py</code> (revision E), <code>berthing.py</code> (revision F) and <code>morison.py</code> (revision G). The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>bracelet_anode</code>, <code>corroded_pipe</code>, <code>fea_capacity</code>, <code>mooring_line_fatigue</code>, <code>padeye_fea</code>, <code>plate_buckling</code>, <code>tank_acceleration</code>, <code>viv</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
+<p>The package <code>{PACKAGE}</code> registers 27 comparisons in <code>registry.py</code>. Two have no runnable codes [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and seven complete adapters as worked examples: <code>towline.py</code> (revision A), <code>splash_allowance.py</code> (revision C), <code>tubular_column.py</code> (revision D), <code>lift_point.py</code> (revision E), <code>berthing.py</code> (revision F), <code>morison.py</code> (revision G) and <code>bracelet_anode.py</code> (revision H). The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>corroded_pipe</code>, <code>fea_capacity</code>, <code>mooring_line_fatigue</code>, <code>padeye_fea</code>, <code>plate_buckling</code>, <code>tank_acceleration</code>, <code>viv</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The inputs are synthetic and chosen for clean hand arithmetic [H]; they are not a tug or a towline on file. The rule factors are those that <code>tug.towline</code> holds, with the rule, edition and clause it names [S]; no text of the rules is reproduced.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -726,6 +823,8 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 7. Public top-level names of <code>berthing</code>.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{morison_inventory_rows()}</tbody></table>
 <p class="caption">Table 7b. Public top-level names of <code>morison</code> (revision G).</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{bracelet_inventory_rows()}</tbody></table>
+<p class="caption">Table 7c. Public top-level names of <code>bracelet_anode</code> (revision H).</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Design load: 60 t x dynamic factor 1.0 = 60 t for every rule. DNV 2020: Tb = 60 x 9.80665 = 588.399 kN, between 200 and 1000 kN, so K = 2.625 - 588.399 / 1600 = 2.257251. The required minimum breaking load is 60 x 2.257251 = 135.435 t, and 150 t is enough. DNV 2010: 60 t is between 40 and 90 t, so the factor is 3.64 - 0.8 x 60 / 50 = 2.680. It requires 160.800 t, and 150 t fails. ABS 2014: factor 2.0, 120.000 t required, pass [H].</p>
 <p>Comparison with DNV 2020 chosen: ratio 160.8 / 135.435 = 1.18729 for DNV 2010 and 120 / 135.435 = 0.88603 for ABS. Spread 160.8 / 120 = 1.34000, most onerous DNV 2010 (higher is more onerous). The only step that differs is the class factor; the design load is equal and is an intermediate result, so it cannot be the main cause. One code gives another verdict, so <code>verdict_changes</code> is {str(data['verdict_changes']).lower()} [H]. Lloyd's Register is listed as not comparable: "{esc(data['not_comparable'][0]['reason'])}" [S].</p>
@@ -750,8 +849,12 @@ nav a {{ margin-right: 1em; }}
 <p>Case: D = 1.5 m, d = 40 m, Airy wave H = 5 m (a = 2.5 m), T = 9 s, uniform in-line current U = 0.6 m/s, marine growth k = 0.02 m (k/D = 0.0133, rough), extratropical storm, four legs end-on, no stretching, DNV-RP-C205 chosen; g = 9.80665 m/s², ρ = 1025 kg/m³, ν = 1.19 × 10<sup>−6</sup> m²/s [H, S]. ω = 2π / 9 = 0.698132 rad/s, and ω² = g k tanh(kd) gives k = 0.0513599 1/m (kd = 2.0544). From the seabed to still water level, S1 = ∫u dz = ωa / k = 33.982334 m²/s, S2 = ∫u² dz = (ωa)² / sinh²(kd) × (d/2 + sinh(2kd) / 4k) = 34.783933 m³/s² and SI = ∫∂u/∂t dz = g a tanh(kd) = 23.724145 m²/s². The base shear over the cycle is F(θ) = ½ρ C<sub>d</sub> D (F<sub>k</sub>² S2 cos²θ + 2 F<sub>k</sub> b U S1 cos θ + b² U² d) + ρ C<sub>m</sub> (πD²/4) F<sub>k</sub> SI sin θ, maximised over 0 ≤ θ ≤ π/2 [H].</p>
 <p>DNV-RP-C205 (F<sub>k</sub> = 1, no blockage rule held, b = 1): u<sub>m</sub> = ωa / tanh(kd) = {md['u_m_ms']:.6f} m/s and KC = u<sub>m</sub> T / D = {md['kc']:.3f}. With k/D above 10<sup>−2</sup>, C<sub>DS</sub> = 1.05; C<sub>π</sub> = 1.50 − 0.024 (12 / 1.05 − 10) = 1.465714, ψ = C<sub>π</sub> + 0.10 (KC − 12) = 1.347892, so C<sub>d</sub> = 1.05 ψ = {md['cd']:.6f}; C<sub>m</sub> = max(2.0 − 0.044 (KC − 3), 1.6 − (1.05 − 0.65)) = {md['cm']:.6f}. The maximum base shear is {md['value']:,.1f} N [H, S].</p>
 <p>API RP 2A-WSD and ISO 19902: C<sub>d</sub> 1.05 and C<sub>m</sub> 1.2 for a rough surface, F<sub>k</sub> 0.95 and b 0.80, so the maximum is {ma['value']:,.1f} N, ratio {ma['ratio_to_chosen']:.4f} to DNV; ISO 19902 holds the API values and gives the same result. The spread is {mo['spread_ratio']:.4f}, DNV-RP-C205 is the most onerous, and the main cause is the {esc(ma['main_cause'])} (1.656 against 1.2). A kinematics factor of 1.2 is refused ("{esc(mo['refusals']['kinematics_factor'])}"), and so is a smooth label for this growth ("{esc(mo['refusals']['surface'])}") [H, S, T]. Table 18 lists every step.</p>
+<h3>5.7 Bracelet anode mass on a coated pipeline (revision H)</h3>
+<p>Case: OD 0.3239 m, 10,000 m, three-layer FBE/PP linepipe, 4 % of the surface in field joints (2010 system 3C, 2019 system 2C(2), both FBE with a PP heat-shrink sleeve), non-buried, fluid 60 degC, design life 25 years, 100 kg aluminium bracelets at ambient anode temperature, 180 kg provided, DNV-RP-F103 (2010) chosen [H]. Surface A = π × 0.3239 × 10,000 = 10,175.619 m², of which 407.025 m² is field joint and 9,768.594 m² linepipe. Mean coating breakdown f<sub>cm</sub> = a + b t<sub>f</sub>/2: linepipe 0.001 + 0.00003 × 12.5 = 0.001375 and field joint 0.01 + 0.0003 × 12.5 = 0.01375, the same constants in both editions (2010 Tables A.1 and A.2, 2019 Tables A-1 and A-2), so Σ A f<sub>cm</sub> = 13.43182 + 5.59659 = 19.02841 m² [H, S].</p>
+<p>Mean current density for a non-buried line at 60 degC: 2010 Table 5-1 (&gt;50-80 degC) {b10['mean_current_density']:.3f} A/m², 2019 Table 6-2 (&gt;50-80 degC) {b19['mean_current_density']:.3f} A/m² [S]. Mean current demand I<sub>cm</sub> = 19.02841 × i<sub>cm</sub> = {b10['mean_current_demand']:.6f} A (2010) and {b19['mean_current_demand']:.6f} A (2019). Net anode mass M = I<sub>cm</sub> × t<sub>f</sub> × 8760 / (ε u) with ε = {b10['anode_capacity']:.0f} Ah/kg and u = {b10['utilisation_factor']:.2f} in both editions: {b10['value']:.3f} kg (2010) and {b19['value']:.3f} kg (2019). A 180 kg provision passes 2010 and fails 2019, so <code>verdict_changes</code> is {str(ba['verdict_changes']).lower()}; the ratio is {b19['ratio_to_chosen']:.4f} = 0.075 / 0.060 [H, S, T].</p>
+<p>Table 20 sweeps the fluid temperature. At 25 degC and below both editions take 0.050 A/m², so the spread is 1. Between 25 and 50 degC the 2019 table takes 0.060 against 0.050; above 50 to 80 degC 0.075 against 0.060; above 80 to 120 degC 0.100 against 0.070. A field-joint fraction of 1 is refused ("{esc(ba['refusals']['field_joint_area_fraction'][:90])}"), and so is an exposure outside the tables ("{esc(ba['refusals']['exposure'][:90])}") [S, T].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/code_sensitivity/</code> asserts every registered comparison against its source functions; <code>test_towline_codes.py</code> asserts the three factors, and <code>test_wind_basis.py</code> now refuses boolean, text and missing wind inputs. <code>test_berthing_energy_codes.py</code> asserts the berthing methods by hand and the F7 listing of a method outside its table; <code>tests/reporting/test_code_sensitivity_berthing_report_7108.py</code> repeats the section 5.5 arithmetic on the delivered results and on a fresh run. <code>test_morison_codes.py</code> works the Morison rows from the closed forms, and <code>tests/reporting/test_code_sensitivity_morison_report_7108.py</code> repeats section 5.6 to a relative 1e-7 on the delivered results and on a fresh run. <code>tests/reporting/test_code_sensitivity_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The independent arithmetic uses the factors in <code>tug.towline</code>. Agreement with the original DNV and ABS clauses is not established because the editions were unavailable for review.</p>
+<p><code>tests/code_sensitivity/</code> asserts every registered comparison against its source functions; <code>test_towline_codes.py</code> asserts the three factors, and <code>test_wind_basis.py</code> now refuses boolean, text and missing wind inputs. <code>test_berthing_energy_codes.py</code> asserts the berthing methods by hand and the F7 listing of a method outside its table; <code>tests/reporting/test_code_sensitivity_berthing_report_7108.py</code> repeats the section 5.5 arithmetic on the delivered results and on a fresh run. <code>test_morison_codes.py</code> works the Morison rows from the closed forms, and <code>tests/reporting/test_code_sensitivity_morison_report_7108.py</code> repeats section 5.6 to a relative 1e-7 on the delivered results and on a fresh run. <code>test_bracelet_anode_codes.py</code> works the bracelet masses by hand, and <code>tests/reporting/test_code_sensitivity_bracelet_report_7108.py</code> repeats section 5.7 and the Table 20 sweep on the delivered results and on a fresh run. <code>tests/reporting/test_code_sensitivity_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The independent arithmetic uses the factors in <code>tug.towline</code>. Agreement with the original DNV and ABS clauses is not established because the editions were unavailable for review.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Code</th><th>Class factor [-]</th><th>Required MBL [t]</th><th>150 t line</th><th>Ratio to chosen</th><th>Main cause</th><th>Basis returned</th></tr></thead><tbody>{code_rows}</tbody></table>
 <p class="caption">Table 8. Towline comparison at a 60 t bollard pull, DNVGL-RU-SHIP 2020 chosen.</p>
@@ -776,6 +879,10 @@ nav a {{ margin-right: 1em; }}
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <table><thead><tr><th>Code</th><th>u<sub>m</sub> [m/s]</th><th>F<sub>k</sub> [-]</th><th>Blockage [-]</th><th>KC [-]</th><th>Re [-]</th><th>C<sub>d</sub> [-]</th><th>C<sub>m</sub> [-]</th><th>Drag only [N]</th><th>Inertia only [N]</th><th>Maximum base shear [N]</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{morison_rows}</tbody></table>
 <p class="caption">Table 18. Morison maximum base shear on a 1.5 m vertical cylinder in 40 m, Airy wave 5 m and 9 s with 0.6 m/s current, DNV-RP-C205 chosen (revision G).</p>
+<table><thead><tr><th>Edition</th><th>i<sub>cm</sub> [A/m²]</th><th>f<sub>cm</sub> linepipe [-]</th><th>f<sub>cm</sub> field joint [-]</th><th>ε [Ah/kg]</th><th>u [-]</th><th>I<sub>cm</sub> [A]</th><th>I<sub>cf</sub> [A]</th><th>Net mass [kg]</th><th>180 kg</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{bracelet_rows}</tbody></table>
+<p class="caption">Table 19. Net bracelet anode mass for a 10 km, 323.9 mm coated pipeline, non-buried, 60 degC, 25 years, DNV-RP-F103 (2010) chosen (revision H).</p>
+<table><thead><tr><th>Fluid temperature [degC]</th>{"".join(f"<th>{esc(c)} [kg]</th>" for c in bracelet_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{bracelet_sweep}</tbody></table>
+<p class="caption">Table 20. Net bracelet anode mass over fluid temperature, same pipeline, 180 kg provided.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> The five <code>wind_basis</code> inputs must be positive finite numbers. The wind comparison rejects an unresolved averaging conversion or a non-positive or non-finite force [S, T].</li>
@@ -790,6 +897,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F7, fixed.</b> A ship outside one method's own table made the whole berthing comparison raise. A 2,400 DWT coaster is below the 5,000 DWT start of the EAU velocities. The runner now raises <code>NotAvailable</code> with the method's reason, so that method is listed and the others are compared. <code>check_inputs</code> refuses the case errors common to every method (no keel clearance, a first contact off the ship or on the far end) before any method runs, so they are never hidden as one unavailable method. A chosen method that cannot run the case still raises [S, T].</li>
 <li>The berthing adapter applies no coefficient of its own; each method keeps its own velocity, added mass and factor. The PIANC 2002 and BS 6349-4 velocities come from <code>navigation</code> and the others from <code>condition</code>, so the two inputs must describe the same approach. The UFC Cm reads the Cb in F as the berthing coefficient (the printed wording); the block-coefficient reading (F = 0.9 here) would change the UFC result and is not compared [S].</li>
 <li>NOT_EVALUATED: the berthing coefficients against the PIANC WG33 (2002), WG211 (2024), BS 6349-4, EAU 2012, ROM 2.0-11, UFC 4-152-01 and IS 4651-3 texts (held by <code>hydrodynamics.fender_design</code>, partly from vendor manuals and background papers; the WG211 final guideline tables and the EAU 2012 text were not read), fender reaction, hull pressure and the catalogue fender factors.</li>
+<li>NOT_EVALUATED: the F103 current densities, coating breakdown constants, anode capacity and utilisation against the printed DNV-RP-F103 (2010), DNVGL-RP-F103 (2019) and DNV-RP-B401 tables (held in <code>cathodic_protection.f103_tables</code> with the table numbers named in section 5.7; the printed editions were not read for this revision), the final current demand check by anode resistance, other field-joint systems, concrete-coated lines and heated anodes.</li>
 <li>NOT_EVALUATED: the Morison coefficients and factors against the DNV-RP-C205, API RP 2A-WSD and ISO 19902 texts (held in the <code>wave_loads</code> and <code>current_loads</code> registers; every wave clause there is "to verify" except C<sub>DS</sub>), the DNV ψ at KC ≥ 12 (a figure not held), the API KC adjustment, stream-function waves and a cross-solver check.</li>
 <li>NOT_EVALUATED: the lifting factors of DNVGL-ST-N001, DNV 2.7-3 and API RP 2A-WSD against their editions (held by <code>lifting_lug.code_checks</code>; the editions were not available for review), lifts on more than one lift point, bending and weld checks.</li>
 <li>NOT_EVALUATED: which code applies to a project, the equation forms of API RP 2A-WSD 3.2.2 and EN 1993-1-1 6.3.1.2 against the editions (held by the engine functions; the editions were not available for review), the rule factors against the rule texts (held by <code>tug.towline</code>), the dynamic factor for a given speed or sea state, and the line's condition and splice efficiency.</li>
@@ -800,7 +908,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
-<li>[S] Module source, including the rule, edition and clause named in <code>src/digitalmodel/tug/towline.py</code>, in <code>data/corrosion_basis_register.yml</code>, in <code>src/digitalmodel/lifting_lug/code_checks.py</code> and in <code>src/digitalmodel/hydrodynamics/fender_design.py</code>; digests below.</li>
+<li>[S] Module source, including the rule, edition and clause named in <code>src/digitalmodel/tug/towline.py</code>, in <code>data/corrosion_basis_register.yml</code>, in <code>src/digitalmodel/lifting_lug/code_checks.py</code>, in <code>src/digitalmodel/hydrodynamics/fender_design.py</code> and in <code>src/digitalmodel/cathodic_protection/f103_tables.py</code>; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
@@ -813,7 +921,7 @@ nav a {{ margin-right: 1em; }}
 README = f"""# Code sensitivity module report
 
 The [module report](index.html) reviews the entry point and the comparison
-rules of `{PACKAGE}` and works six comparisons by hand: the towline (three
+rules of `{PACKAGE}` and works seven comparisons by hand: the towline (three
 class rules at a 60 t bollard pull and a 150 t line, one verdict that changes),
 the splash-zone corrosion allowance (NORSOK M-001 and the DNV-OS-J101 rate
 bounds for a 25-year structure and an 8 mm allowance) and a tubular column
@@ -824,8 +932,10 @@ bounds for a 25-year structure and an 8 mm allowance) and a tubular column
 needs (six berthing methods for a 50,000 t bulk carrier and a 700 kNm fender,
 one verdict that changes), and the Morison base shear on a vertical cylinder
 (DNV-RP-C205, API RP 2A-WSD and ISO 19902 for a 1.5 m cylinder in 40 m with a
-5 m, 9 s wave and 0.6 m/s current; spread 1.6185). The sweeps show how the results and their spread
-change with pull, design life, effective length, gross mass and water depth.
+5 m, 9 s wave and 0.6 m/s current; spread 1.6185), and the net bracelet anode
+mass on a coated pipeline (DNV-RP-F103 2010 and 2019 for a 10 km, 323.9 mm line
+at 60 degC and 180 kg provided, one verdict that changes; spread 1.25). The sweeps show how the results and their spread
+change with pull, design life, effective length, gross mass, water depth and fluid temperature.
 Section 8 covers wind and pipe input checks, comparison fixes and limits.
 
 Rebuild from the repository root:
