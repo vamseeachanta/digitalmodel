@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.fatigue.spectral_fatigue import (
+    SpectralMoments,
     benasciutti_tovo_damage,
     compute_spectral_moments,
     dirlik_damage,
@@ -21,6 +22,7 @@ from digitalmodel.fatigue.spectral_fatigue import (
     wirsching_light_damage,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative_values, positive
 
 from ._occurrence import occurrence_weight
 
@@ -93,13 +95,28 @@ def _evaluate_location(
     design_life_years: float,
     dff: float,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Use positive S-N parameters, life and DFF with validated annual weights.
+
+    Each state supplies a nonnegative tabulated PSD or integrated RAO moments.
+    """
+    sn_slope = positive("sn_slope", sn_slope)
+    sn_intercept = positive("sn_intercept", sn_intercept)
+    design_life_years = positive("design_life_years", design_life_years)
+    dff = positive("dff", dff)
     location_id = str(location.get("id", location.get("name", "location")))
     sea_states = _sea_states(location, location_id)
     fractions = _occurrence_fractions(sea_states, location_id)
     rows: list[dict[str, Any]] = []
     for index, (sea_state, occurrence) in enumerate(zip(sea_states, fractions)):
-        frequency, psd = _psd(sea_state, location_id)
-        moments = compute_spectral_moments(frequency, psd)
+        # The RAO workflow integrates the continuous spectrum before export.
+        # Ordinary PSD configurations still use the tabulated trapezoid rule.
+        moments = sea_state.get("_rao_moments")
+        if isinstance(moments, SpectralMoments):
+            for name in ("m0", "m1", "m2", "m4"):
+                positive(name, getattr(moments, name))
+        else:
+            frequency, psd = _psd(sea_state, location_id)
+            moments = compute_spectral_moments(frequency, psd)
         result = damage_fn(moments, sn_slope, sn_intercept, duration=1.0)
         contribution = result.damage_per_year * occurrence
         rows.append(
@@ -165,6 +182,7 @@ def _sea_states(location: dict[str, Any], location_id: str) -> list[dict[str, An
 
 
 def _psd(sea_state: dict[str, Any], location_id: str) -> tuple[list[float], list[float]]:
+    """Read finite nonnegative one-sided frequencies and PSD values."""
     frequency = sea_state.get("frequency_Hz")
     psd = sea_state.get("stress_psd_MPa2_Hz")
     if not isinstance(frequency, list) or not isinstance(psd, list):
@@ -175,7 +193,11 @@ def _psd(sea_state: dict[str, Any], location_id: str) -> tuple[list[float], list
         raise ValueError(
             f"{location_id} frequency_Hz and stress_psd_MPa2_Hz must be equal-length (>=2)"
         )
-    return [float(v) for v in frequency], [float(v) for v in psd]
+    f = non_negative_values(f"{location_id} frequency_Hz", frequency)
+    density = non_negative_values(f"{location_id} stress_psd_MPa2_Hz", psd)
+    if f.ndim != 1 or density.ndim != 1:
+        raise ValueError("frequency_Hz and stress_psd_MPa2_Hz must be one-dimensional")
+    return f.tolist(), density.tolist()
 
 
 def _occurrence_fractions(sea_states: list[dict[str, Any]], location_id: str) -> list[float]:
@@ -204,10 +226,10 @@ def _positive_float(source: dict[str, Any], name: str, label: str | None = None)
     value = source.get(name)
     if value is None:
         raise ValueError(f"spectral_fatigue {label} is required")
-    value = float(value)
-    if value <= 0.0:
-        raise ValueError(f"spectral_fatigue {label} must be positive")
-    return value
+    try:
+        return positive(f"spectral_fatigue {label}", value)
+    except TypeError as exc:
+        raise ValueError(f"spectral_fatigue {label} must be a finite positive number") from exc
 
 
 def _results_csv_path(cfg: dict, settings: dict[str, Any]) -> Path:

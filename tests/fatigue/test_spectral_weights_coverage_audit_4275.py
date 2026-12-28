@@ -9,7 +9,6 @@ import pytest
 from scipy.integrate import quad, trapezoid
 
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
-from digitalmodel.rao_spectral_fatigue.workflow import _resolved_subdivisions
 from digitalmodel.rao_spectral_fatigue.workflow import router as rao_router
 from digitalmodel.spectral_fatigue.workflow import router as spectral_router
 from digitalmodel.structural.fatigue.scatter_fatigue import SeaStateEntry, scatter_fatigue_damage
@@ -190,28 +189,26 @@ def test_reported_out_of_band_stress_variance(tmp_path, band, gains):
         omega, wave = WaveSpectra().jonswap(hs=4, tp=period, gamma=3.3, freq_max=8.0, n_points=400)
         grid = omega / (2 * np.pi)
         assert grid[[0, -1]] == pytest.approx([0.003183, 1.273240], abs=0.0000005)
-        # A sloped two-knot RAO adds both knots and the resolved number of
-        # interior points (at least 15).
+        lo, hi = max(grid[0], band[0]), min(grid[-1], band[-1])
         if gains[0] != gains[1]:
-            parts, _ = _resolved_subdivisions(
-                list(band), list(gains), {"Hs": 4, "Tp": period}, "t", 3.0, "narrow_band")
-            assert parts >= 32
-            extra = np.linspace(band[0], band[1], parts + 1)
-            f = np.union1d(grid, extra[(extra > grid[0]) & (extra < grid[-1])])
-            # The JONSWAP itself at every point (``_jonswap_shape``), scaled
-            # by the trapezoid normalisation on the grid.
-            grid_wave = _jonswap_shape(2 * np.pi * f, period, 3.3) * (
-                4**2 / 16 / trapezoid(_jonswap_shape(omega, period, 3.3), omega))
+            # Independent adaptive integration of the continuous JONSWAP.
+            scale = 1 / trapezoid(_jonswap_shape(omega, period, 3.3), omega)
+
+            def stress(f):
+                return (np.interp(f, band, gains)**2 * 2 * np.pi * scale
+                        * _jonswap_shape(2 * np.pi * f, period, 3.3))
+
+            total, _ = quad(stress, grid[0], grid[-1], points=[lo, hi, 1 / period],
+                            epsabs=1e-12, epsrel=1e-12)
+            in_band, _ = quad(stress, lo, hi, points=[1 / period], epsabs=1e-12, epsrel=1e-12)
         else:
-            f, grid_wave = grid, wave
-        stress = np.interp(f, band, gains) ** 2 * grid_wave * (2 * np.pi)
-        total = trapezoid(stress, f)
-        assert float(row["rms_stress_MPa"]) ** 2 == pytest.approx(total, rel=1e-12)
-        if gains == (1.0, 1.0):
+            # Constant gain retains the original piecewise-linear wave PSD.
+            psd = wave * 2 * np.pi
+            total = trapezoid(psd, grid)
             assert total == pytest.approx(1.0)
-        lo, hi = max(f[0], band[0]), min(f[-1], band[-1])
-        in_band, _ = quad(lambda x: np.interp(x, f, stress), lo, hi,
-                          points=f[(f > lo) & (f < hi)], limit=len(f) + 1)
+            in_band, _ = quad(lambda x: np.interp(x, grid, psd), lo, hi,
+                              points=grid[(grid > lo) & (grid < hi)], limit=len(grid) + 1)
+        assert float(row["rms_stress_MPa"]) ** 2 == pytest.approx(total, rel=1e-12)
         expected = (total - in_band) / total
         assert 0.0 <= share <= 1.0
         assert share == pytest.approx(expected, abs=1e-12)
@@ -242,10 +239,10 @@ def _pm_screen(tmp_path):
 @pytest.mark.parametrize("freq,gains,hs,tp,years,change", [
     # Independent PM quadrature gives 20.73 years. The RAO peak lies mostly
     # above the 1.273 Hz wave cutoff, so the cutoff doubling refuses the grid.
-    ([0, 1.25, 1.5, 1.75], [18, 18, 90, 0], 1, 3, 25, 0.23915),
+    ([0, 1.25, 1.5, 1.75], [18, 18, 90, 0], 1, 3, 25, 0.239157924),
 ])
 def test_unqualified_rao_never_publishes_pass(tmp_path, freq, gains, hs, tp, years, change):
-    from digitalmodel.rao_spectral_fatigue.workflow import _grid_doubling_change
+    from digitalmodel.rao_spectral_fatigue.workflow import _checked_response
 
     settings = _pm_screen(tmp_path)
     settings["design_life_years"] = years
@@ -254,8 +251,8 @@ def test_unqualified_rao_never_publishes_pass(tmp_path, freq, gains, hs, tp, yea
     wave = loc["sea_states"][0]["wave_spectrum"]
     wave.update(Hs=hs, Tp=tp)
     # Compare the larger of separate spacing and cutoff changes.
-    delta = _grid_doubling_change(freq, gains, wave, "test", 3, "narrow_band")
-    assert delta == pytest.approx(change, abs=0.0001)
+    _, _, _, delta = _checked_response(freq, gains, wave, "test", 3, "narrow_band")
+    assert delta == pytest.approx(change, abs=1e-8)
     with pytest.raises(ValueError, match="grid"):
         rao_router({RAO: settings})
     assert not list(tmp_path.glob("*.csv"))
@@ -272,6 +269,10 @@ def test_unqualified_rao_never_publishes_pass(tmp_path, freq, gains, hs, tp, yea
     ("rao_stress_MPa_per_m", [10, np.timedelta64(1, "ns"), 0]), ("Hs", np.timedelta64(1, "ns")),
     ("rao_frequency_Hz", [0, np.bool_(True), 0.4]), ("Tp", 1 + 1j),
     ("rao_stress_MPa_per_m", [10, "1e", 0]),
+    ("rao_stress_MPa_per_m", [10, np.ma.masked, 0]),
+    ("rao_frequency_Hz", [0, np.datetime64("2026-01-01"), 0.4]),
+    ("Hs", np.ma.masked), ("Tp", np.datetime64("NaT")),
+    ("gamma", np.bool_(True)), ("slope", np.timedelta64(3, "D")),
 ])
 def test_rao_refuses_invalid_fields_before_screening(tmp_path, field, bad):
     settings = _pm_screen(tmp_path)
@@ -288,15 +289,9 @@ def test_rao_refuses_invalid_fields_before_screening(tmp_path, field, bad):
 
 
 @pytest.mark.parametrize("freq,years,life", [
-    # Review case of round 2: a resonance narrower than the 0.00318 Hz wave
-    # spacing. The wave grid alone gave 84.8683 years and a false pass.
-    # Gauss-Legendre quadrature of the continuous PM, normalised by the
-    # trapezoid m0 on 0.02-8 rad/s, gives 49.131728 years (-0.023 %).
-    ([0, 0.1243, 0.125, 0.1257, 0.4], 75, 49.12033),
-    # Round 1 case; it was refused as unconverged (0.89 damage change). With
-    # the knots on the grid it converges; independent quadrature 24.828086
-    # years (-0.035 %).
-    ([0, 0.124, 0.126, 0.128, 0.4], 30, 24.81933),
+    # Continuous PM quadrature with trapezoidal normalisation on 0.02–8 rad/s.
+    ([0, 0.1243, 0.125, 0.1257, 0.4], 75, 49.131728),
+    ([0, 0.124, 0.126, 0.128, 0.4], 30, 24.828086),
 ])
 def test_rao_peak_between_wave_points_is_resolved(tmp_path, freq, years, life):
     settings = _pm_screen(tmp_path)
@@ -313,21 +308,14 @@ def test_rao_peak_between_wave_points_is_resolved(tmp_path, freq, years, life):
     assert row["passes"] == "False"
 
 
-@pytest.mark.parametrize("tp,gamma,peak,years,life,expected,passes", [
-    # Round 3 review case: a resonance between wave points on a sharp JONSWAP.
-    # Linear interpolation of S_wave gave 4.809386 years, a qualified pass.
-    # Gauss-Legendre quadrature of the continuous JONSWAP, normalised by the
-    # trapezoid m0 on 0.02-8 rad/s, gives 4.651741 years; the code gives
-    # 4.650806 (-0.020 %), so the 4.7-year design life fails.
-    (20.0, 7.0, 0.0516, 4.7, 4.650806, 4.651741, False),
-    # Ordinary resonances 0.0016 Hz above the peak, gamma 3.3. Linear
-    # interpolation refused them as unconverged; independent 8.386678 and
-    # 9.177504 years.
-    (15.0, 3.3, 1 / 15 + 0.0016, 8.0, 8.385127, 8.386678, True),
-    (12.0, 3.3, 1 / 12 + 0.0016, 9.0, 9.175832, 9.177504, True),
+@pytest.mark.parametrize("tp,gamma,peak,years,life,passes", [
+    # Linear interpolation across a sharp JONSWAP peak gave a false pass.
+    (20.0, 7.0, 0.0516, 4.7, 4.651741, False),
+    (15.0, 3.3, 1 / 15 + 0.0016, 8.0, 8.386678, True),
+    (12.0, 3.3, 1 / 12 + 0.0016, 9.0, 9.177504, True),
 ])
 def test_rao_peak_on_sharp_spectrum_uses_spectrum_density(
-        tmp_path, tp, gamma, peak, years, life, expected, passes):
+        tmp_path, tp, gamma, peak, years, life, passes):
     settings = _pm_screen(tmp_path)
     settings["design_life_years"] = years
     loc = settings["locations"][0]
@@ -336,7 +324,6 @@ def test_rao_peak_on_sharp_spectrum_uses_spectrum_density(
     loc["sea_states"][0]["wave_spectrum"] = {"type": "jonswap", "Hs": 4, "Tp": tp, "gamma": gamma}
     (summary,) = rao_router({RAO: settings})[RAO]["locations"]
     assert summary["fatigue_life_years"] == pytest.approx(life, abs=0.000001)
-    assert summary["fatigue_life_years"] == pytest.approx(expected, rel=0.01)
     assert summary["grid_qualified"] is True
     assert summary["passes"] is passes
 
@@ -348,7 +335,7 @@ def test_rao_flat_plateau_on_sharp_spectrum_is_resolved(tmp_path):
     and gave 20.241319 years, a qualified pass (spacing change 0.99 %).
     Gauss-Legendre quadrature of the continuous JONSWAP times the squared
     RAO, normalised by the trapezoid m0 on 0.02-8 rad/s, gives m0 104.671378,
-    m2 10.365136 and 19.642162 years; the code gives 19.639617 (-0.013 %).
+    m2 10.365136 and 19.642162 years.
     """
     settings = _pm_screen(tmp_path)
     loc = settings["locations"][0]
@@ -357,8 +344,7 @@ def test_rao_flat_plateau_on_sharp_spectrum_is_resolved(tmp_path):
     loc["sea_states"][0]["wave_spectrum"] = {"type": "jonswap", "Hs": 2.85, "Tp": 20, "gamma": 7}
     result = rao_router({RAO: settings})[RAO]
     (summary,) = result["locations"]
-    assert summary["fatigue_life_years"] == pytest.approx(19.639617, abs=0.000001)
-    assert summary["fatigue_life_years"] == pytest.approx(19.642162, rel=0.005)
+    assert summary["fatigue_life_years"] == pytest.approx(19.642162, abs=0.000001)
     assert summary["grid_qualified"] is True
     assert summary["passes"] is False
     with open(result["summary_csv"], encoding="utf-8", newline="") as stream:
@@ -366,21 +352,13 @@ def test_rao_flat_plateau_on_sharp_spectrum_is_resolved(tmp_path):
     assert row["passes"] == "False"
 
 
-@pytest.mark.parametrize("freq,hs,gamma,life,expected,old", [
-    # Round 5 review cases: a 25 MPa/m resonance on a Tp 20 s JONSWAP. With 16
-    # subdivisions per RAO interval the code gave 20.203250 and 20.146418
-    # years, qualified passes; halving the spacing changed the damage by only
-    # 0.79 % and 0.94 %. Gauss-Legendre quadrature of the continuous JONSWAP,
-    # normalised by the trapezoid m0 on 0.02-8 rad/s, gives 19.865010 and
-    # 19.864271 years. The subdivisions are now doubled to 128 (successive
-    # change 0.041 % and 0.032 %), giving 19.865586 (+0.003 %) and 19.866323
-    # (+0.010 %), so the 20-year design life fails.
-    ([0, 0.035, 0.042, 0.089, 0.15], 2.16, 7, 19.865586, 19.865010, 20.203250),
-    ([0, 0.032, 0.045, 0.091, 0.15], 2.15, 3.3, 19.866323, 19.864271, 20.146418),
+@pytest.mark.parametrize("freq,hs,gamma,life", [
+    # Earlier 25 MPa/m resonances on a 20 s JONSWAP. Fixed subdivisions
+    # missed the peak even though the wave-spacing check changed by <1%.
+    ([0, 0.035, 0.042, 0.089, 0.15], 2.16, 7, 19.865010),
+    ([0, 0.032, 0.045, 0.091, 0.15], 2.15, 3.3, 19.864271),
 ])
-def test_rao_resonance_is_refined_until_resolved(tmp_path, freq, hs, gamma, life, expected, old):
-    from digitalmodel.rao_spectral_fatigue.workflow import _damage_per_year, _resolved_subdivisions
-
+def test_rao_resonance_is_resolved(tmp_path, freq, hs, gamma, life):
     settings = _pm_screen(tmp_path)
     loc = settings["locations"][0]
     # NumPy integer gains are accepted as numbers.
@@ -388,15 +366,9 @@ def test_rao_resonance_is_refined_until_resolved(tmp_path, freq, hs, gamma, life
                rao_stress_MPa_per_m=[np.int32(g) for g in (1, 1, 25, 1, 0)])
     wave = {"type": "jonswap", "Hs": hs, "Tp": 20, "gamma": gamma}
     loc["sea_states"][0]["wave_spectrum"] = wave
-    gains = [1, 1, 25, 1, 0]
-    assert 1 / _damage_per_year(freq, gains, wave, "t", 3, "narrow_band",
-                                knot_subdivisions=16) == pytest.approx(old, abs=0.000001)
-    parts, change = _resolved_subdivisions(freq, gains, wave, "t", 3, "narrow_band")
-    assert parts == 128 and change < 0.001
     result = rao_router({RAO: settings})[RAO]
     (summary,) = result["locations"]
     assert summary["fatigue_life_years"] == pytest.approx(life, abs=0.000001)
-    assert summary["fatigue_life_years"] == pytest.approx(expected, rel=0.0002)
     assert summary["grid_qualified"] is True
     assert summary["passes"] is False
     with open(result["summary_csv"], encoding="utf-8", newline="") as stream:
@@ -420,7 +392,7 @@ def test_rao_ten_second_resonance_uses_resolved_life(tmp_path, years, passes):
 
     result = rao_router({RAO: settings})[RAO]
     (summary,) = result["locations"]
-    assert summary["fatigue_life_years"] == pytest.approx(377.22938, rel=0.001)
+    assert summary["fatigue_life_years"] == pytest.approx(377.229377, abs=1e-6)
     assert summary["grid_qualified"] is True
     assert summary["passes"] is passes
     with open(result["summary_csv"], encoding="utf-8", newline="") as stream:
@@ -428,17 +400,15 @@ def test_rao_ten_second_resonance_uses_resolved_life(tmp_path, years, passes):
     assert row["passes"] == str(passes)
 
 
-def test_unresolved_rao_subdivisions_are_not_qualified(tmp_path, monkeypatch):
-    """A resonance still changing at the subdivision cap refuses qualification."""
+def test_unresolved_rao_quadrature_is_not_qualified(tmp_path, monkeypatch):
+    """Two low orders disagree by more than 0.1% but less than the 1% grid limit."""
     import digitalmodel.rao_spectral_fatigue.workflow as module
 
-    # Stop the refinement at 32 subdivisions: the round 5 case still changes
-    # by 1.42 % there (20.203250 -> 19.919837 years).
-    monkeypatch.setattr(module, "MAX_KNOT_SUBDIVISIONS", 32)
-    freq, gains = [0, 0.035, 0.042, 0.089, 0.15], [1, 1, 25, 1, 0]
-    wave = {"type": "jonswap", "Hs": 2.16, "Tp": 20, "gamma": 7}
-    parts, change = module._resolved_subdivisions(freq, gains, wave, "t", 3, "narrow_band")
-    assert parts == 32 and change == pytest.approx(0.014228, abs=0.000001)
+    monkeypatch.setattr(module, "QUADRATURE_ORDER", 4)
+    freq, gains = [0, 0.046, 0.049, 0.051, 0.054, 0.2], [1, 1, 25, 25, 1, 0]
+    wave = {"type": "jonswap", "Hs": 2.85, "Tp": 20, "gamma": 7}
+    _, _, resolution, grid = module._checked_response(freq, gains, wave, "t", 3, "narrow_band")
+    assert 0.001 < resolution < 0.01 and grid < 0.01
     settings = _pm_screen(tmp_path)
     settings["design_life_years"] = 19
     loc = settings["locations"][0]
@@ -447,17 +417,11 @@ def test_unresolved_rao_subdivisions_are_not_qualified(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="grid"):
         rao_router({RAO: settings})
     assert not list(tmp_path.glob("*.csv"))
-
-
-def test_rao_points_subdivide_every_interval_unless_constant():
-    from digitalmodel.rao_spectral_fatigue.workflow import _rao_points
-
-    # Constant RAO: no added points, the fixed-gain screening grid.
-    assert _rao_points([0, 0.1, 0.4], [5, 5, 5], 16).size == 0
-    # Varying RAO: both knots-and-interior of every interval, flat ones included.
-    pts = _rao_points([0, 0.1, 0.2, 0.4], [1, 1, 3, 3], 4)
-    assert pts == pytest.approx([0, 0.025, 0.05, 0.075, 0.1, 0.125, 0.15, 0.175,
-                                 0.2, 0.25, 0.3, 0.35, 0.4])
+    settings["design_life_years"] = 20
+    (summary,) = rao_router({RAO: settings})[RAO]["locations"]
+    assert summary["quadrature_damage_changes"] == pytest.approx([resolution])
+    assert summary["grid_qualified"] is False
+    assert summary["passes"] is False
 
 
 def _jonswap_shape(w, tp, gamma):
@@ -473,47 +437,105 @@ def _jonswap_shape(w, tp, gamma):
         -((w - wp) ** 2) / (2 * sigma**2 * wp**2))
 
 
-def test_rao_psd_uses_spectrum_density_between_wave_points():
+@pytest.mark.parametrize("kind,gamma", [
+    ("pierson_moskowitz", 1), ("bretschneider", 1), ("jonswap", 7),
+])
+def test_rao_moments_use_continuous_spectrum_between_knots(kind, gamma):
     from digitalmodel.rao_spectral_fatigue.workflow import _stress_psd_from_rao
 
     freq = [0, 0.0511, 0.0516, 0.0521, 0.2]
-    f, psd, _ = _stress_psd_from_rao(
-        freq, [1, 1, 100, 1, 0], {"type": "jonswap", "Hs": 4, "Tp": 20, "gamma": 7}, "t")
-    omega, wave = WaveSpectra().jonswap(hs=4, tp=20, gamma=7, freq_max=8.0, n_points=400)
-    keep = np.array(f) < 0.2  # nonzero gain
-    f = np.array(f)[keep]
-    s_wave = np.array(psd)[keep] / np.interp(f, freq, [1, 1, 100, 1, 0]) ** 2
-    on_grid = np.isin(f, omega / (2 * np.pi))
-    # On the wave grid: the generator's own density, in m^2/Hz.
-    grid_keep = omega / (2 * np.pi) < 0.2
-    assert s_wave[on_grid] == pytest.approx(wave[grid_keep] * 2 * np.pi, rel=1e-12)
-    # Between grid points: the JONSWAP shape with the grid's normalisation.
-    factor = 1.0 / trapezoid(_jonswap_shape(omega, 20, 7), omega)
-    expected = _jonswap_shape(2 * np.pi * f[~on_grid], 20, 7) * factor * 2 * np.pi
-    assert s_wave[~on_grid] == pytest.approx(expected, rel=1e-12)
-    # At the RAO peak the true density is not the linear one.
-    peak = f == 0.0516
-    linear = np.interp(f[peak], omega / (2 * np.pi), wave * 2 * np.pi)
-    assert s_wave[peak] != pytest.approx(linear, rel=0.01)
+    gains = [1, 1, 100, 1, 0]
+    wave = {"type": kind, "Hs": 4, "Tp": 20, "gamma": gamma}
+    moments, _ = _stress_psd_from_rao(freq, gains, wave, "t")
+    omega = np.linspace(0.02, 8, 400)
+    scale = 1 / trapezoid(_jonswap_shape(omega, 20, gamma), omega)
+    points = 2 * np.pi * np.array([0.05, *freq[1:]])
+    for j in (0, 1, 2, 4):
+        def integrand(w):
+            return w**j * np.interp(w / (2 * np.pi), freq, gains)**2 * _jonswap_shape(w, 20, gamma)
+
+        expected, _ = quad(integrand, 0.02, 8, points=points, epsrel=1e-12)
+        assert getattr(moments, f"m{j}") == pytest.approx(scale * expected, rel=1e-11)
 
 
-@pytest.mark.parametrize("kind", ["pierson_moskowitz", "bretschneider"])
-def test_rao_psd_spectrum_kinds_take_the_generator_shape(kind):
-    from digitalmodel.rao_spectral_fatigue.workflow import _stress_psd_from_rao
+@pytest.mark.parametrize("freq,hs,slope,intercept,m0,m2,life", [
+    ([0, 0.039, 0.134, 0.164], 2.273, 5, 15.606, 128.161270358, 16.8702489945, 19.801604041),
+    ([0, 0.045, 0.24, 0.27], 1.933, 3, 12, 92.431105909, 12.9773098092, 19.878986346),
+])
+def test_rao_wide_plateau_does_not_hide_the_wave_peak(
+        tmp_path, freq, hs, slope, intercept, m0, m2, life):
+    # Independent adaptive integration of H² S and omega² H² S split at
+    # the knots and 2*pi/Tp, with the 400-point trapezoidal wave normalisation.
+    settings = _pm_screen(tmp_path)
+    settings["sn_curve"] = {"slope": np.int32(slope), "log_intercept": intercept}
+    loc = settings["locations"][0]
+    loc.update(rao_frequency_Hz=freq, rao_stress_MPa_per_m=list(np.int32([0, 20, 20, 0])))
+    loc["sea_states"][0]["wave_spectrum"] = {
+        "type": "jonswap", "Hs": hs, "Tp": np.int32(20), "gamma": 7,
+    }
+    result = rao_router({RAO: settings})[RAO]
+    (summary,) = result["locations"]
+    assert summary["fatigue_life_years"] == pytest.approx(life, abs=1e-8)
+    rate = math.sqrt(m2 / m0) / (2 * math.pi)
+    damage = rate * (8 * m0)**(slope / 2) * math.gamma(1 + slope / 2) * 31557600 / 10**intercept
+    assert summary["annual_damage"] == pytest.approx(damage, rel=1e-10)
+    assert summary["grid_qualified"] is True
+    assert summary["passes"] is False
+    with open(result["summary_csv"], encoding="utf-8", newline="") as stream:
+        (row,) = list(csv.DictReader(stream))
+    assert row["passes"] == "False"
 
-    f, psd, _ = _stress_psd_from_rao(
-        [0, 0.1243, 0.125, 0.1257, 0.4], [1, 1, 1, 1, 1],
-        {"type": kind, "Hs": 2, "Tp": 8}, "t")
-    # A flat RAO adds no points: the PSD is the generator's grid exactly.
-    omega, wave = getattr(WaveSpectra(), kind)(hs=2, tp=8, freq_max=8.0, n_points=400)
-    assert np.array(f) == pytest.approx(omega / (2 * np.pi), rel=1e-15)
-    assert np.array(psd) == pytest.approx(wave * 2 * np.pi, rel=1e-15)
-    f, psd, _ = _stress_psd_from_rao(
-        [0, 0.1243, 0.125, 0.1257, 0.4], [1, 1, 3, 1, 1],
-        {"type": kind, "Hs": 2, "Tp": 8}, "t")
-    wp = 2 * math.pi / 8
-    w = 2 * np.pi * np.array(f)
-    shape = w**-5 * np.exp(-1.25 * (wp / w) ** 4)
-    factor = (2**2 / 16) / trapezoid(omega**-5 * np.exp(-1.25 * (wp / omega) ** 4), omega)
-    gain = np.interp(f, [0, 0.1243, 0.125, 0.1257, 0.4], [1, 1, 3, 1, 1])
-    assert np.array(psd) == pytest.approx(gain**2 * shape * factor * 2 * np.pi, rel=1e-12)
+
+@pytest.mark.parametrize("field", ["rao_frequency_Hz", "rao_stress_MPa_per_m"])
+def test_rao_missing_column(tmp_path, field):
+    settings = _pm_screen(tmp_path)
+    del settings["locations"][0][field]
+    with pytest.raises(ValueError, match=field):
+        rao_router({RAO: settings})
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1, "ns"),
+    np.datetime64("2026-01-01"), 1+2j, "1e",
+])
+@pytest.mark.parametrize("field", [
+    "frequency_Hz", "stress_psd_MPa2_Hz", "slope", "log_intercept", "design_life_years", "dff",
+])
+def test_plain_spectral_refuses_invalid_inputs_before_moments(tmp_path, field, bad):
+    state = {"frequency_Hz": [0.04, 0.10, 0.20], "stress_psd_MPa2_Hz": [40, 1800, 120]}
+    settings = _pm_screen(tmp_path)
+    settings["locations"] = [{"sea_states": [state]}]
+    if field in state:
+        state[field][1] = bad
+    elif field in settings["sn_curve"]:
+        settings["sn_curve"][field] = bad
+    else:
+        settings[field] = bad
+    with pytest.raises(ValueError, match=field):
+        spectral_router({SPECTRAL: settings})
+    assert not list(tmp_path.glob("*.csv"))
+
+
+def test_study_integrates_the_same_rao_on_each_wave_grid():
+    from scripts.studies.response_grid_convergence import grid, rao_fatigue
+
+    with grid(8, 400):
+        base = rao_fatigue(np.int32(5))
+        assert rao_fatigue(5, "zero") < base
+        with pytest.raises((ValueError, TypeError), match="Tp"):
+            rao_fatigue(np.timedelta64(5, "s"))
+        with pytest.raises(ValueError, match="continuation"):
+            rao_fatigue(5, None)
+    with grid(2, 100):
+        assert rao_fatigue(5) > 1.1 * base
+
+
+@pytest.mark.parametrize("field", ["sn_slope", "sn_intercept", "design_life_years", "dff"])
+def test_location_rejects_non_numeric_parameters(field):
+    from digitalmodel.spectral_fatigue.workflow import METHODS, _evaluate_location
+
+    location = {"sea_states": [{"frequency_Hz": [0.1, 0.2], "stress_psd_MPa2_Hz": [1, 1]}]}
+    values = dict(sn_slope=3, sn_intercept=12, design_life_years=1, dff=1)
+    values[field] = np.bool_(True)
+    with pytest.raises((ValueError, TypeError), match=field):
+        _evaluate_location(location, METHODS["narrow_band"], "narrow_band", **values)
