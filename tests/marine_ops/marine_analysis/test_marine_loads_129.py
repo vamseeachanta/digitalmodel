@@ -84,6 +84,25 @@ def test_vessel_type(database):
         database.get_coefficients(60, 50000)
 
 
+def test_coefficient_grid_clips_finite_pairs():
+    db = OCIMFDatabase(StringIO(
+        "heading,displacement,CXw,CYw,CMw,CXc,CYc,CMc\n"
+        "0,100,1,0,0,0,0,0\n90,100,2,0,0,0,0,0\n"
+        "0,200,3,0,0,0,0,0\n90,200,4,0,0,0,0,0\n"
+    ))
+    lookup = db.interpolators["CXw"]
+    points = np.array([[-10, 50], [45, 150], [100, 300]], dtype=np.int32)
+    # Clipped corners and the mean of all four corners at the centre.
+    np.testing.assert_allclose(lookup(points), [1, (1 + 2 + 3 + 4) / 4, 4])
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2020-01-01"), 1+0j, "bad"):
+        for pair in ([bad, 150], [45, bad]):
+            with pytest.raises(ValueError):
+                lookup(pair)
+    with pytest.raises(ValueError):
+        lookup(points[:, :1])
+
+
 def test_validation_units(database, monkeypatch):
     monkeypatch.setattr(plt, "show", lambda: None)
     values = dict(wind_fy=392000, wind_mz=9800000, current_mz=20500000)

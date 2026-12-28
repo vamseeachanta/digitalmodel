@@ -273,12 +273,21 @@ class _CoefficientInterpolator:
         return grid_frame.to_numpy(dtype=float)
 
     def __call__(self, points: np.ndarray) -> np.ndarray:
-        points_array = np.asarray(points, dtype=float)
+        """Interpolate finite (heading in degrees, displacement in tonnes) pairs.
+
+        Accept a single pair or an array with a final axis of length two.
+        Clip both coordinates to the sorted grid limits before interpolation.
+        """
+        points_array = _v.finite_values("heading and displacement", points)
+        if points_array.shape[-1:] != (2,):
+            raise ValueError("Expected heading and displacement pairs")
         if points_array.ndim == 1:
             points_array = points_array.reshape(1, 2)
 
         result_shape = points_array.shape[:-1]
-        clipped = self._clip_points(points_array.reshape(-1, 2))
+        lower = (self._headings[0], self._displacements[0])
+        upper = (self._headings[-1], self._displacements[-1])
+        clipped = np.minimum(np.maximum(points_array.reshape(-1, 2), lower), upper)
 
         if self._mode == 'constant':
             values = np.full(len(clipped), self._constant, dtype=float)
@@ -297,16 +306,6 @@ class _CoefficientInterpolator:
             values = self._nearest(clipped)
 
         return np.asarray(values, dtype=float).reshape(result_shape)
-
-    def _clip_points(self, points: np.ndarray) -> np.ndarray:
-        clipped = points.copy()
-        clipped[:, 0] = np.clip(clipped[:, 0], self._headings.min(), self._headings.max())
-        clipped[:, 1] = np.clip(
-            clipped[:, 1],
-            self._displacements.min(),
-            self._displacements.max(),
-        )
-        return clipped
 
 
 def read_coefficient_csv(source: Union[str, Path, TextIO]) -> pd.DataFrame:
