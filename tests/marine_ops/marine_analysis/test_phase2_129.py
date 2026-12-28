@@ -99,3 +99,13 @@ def test_unstretched_length(capsys):
 def test_analytical_fixture():
     source = inspect.getsource(cat.validate_excel_reference_case)
     assert "76mm" not in source and "studlink" not in source
+
+
+def test_single_heading_correlation(case, monkeypatch):
+    v, refs = case
+    refs["ocimf"]["headings"] = refs["ocimf"]["headings"][:1]
+    assert v.validate_ocimf_module(refs["ocimf"])["passed"]
+    labels = []
+    monkeypatch.setattr(Axes, "text", lambda ax, x, y, text, **kw: labels.append(text))
+    v._create_scatter_correlation_charts(refs)
+    assert labels.count("R² undefined") == 6

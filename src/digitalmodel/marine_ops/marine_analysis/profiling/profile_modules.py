@@ -18,6 +18,7 @@ Generates:
 """
 
 import time
+import re
 import math
 from uuid import uuid4
 import cProfile
@@ -524,9 +525,14 @@ def main(argv=None):
     parser.add_argument('--output', default='outputs/profiling',
                        help='Output directory for profiling results')
 
+    parser.add_argument('--run-id', help='Workflow identifier YYYYMMDD_HHMMSS_<UUID hex>')
     args = parser.parse_args(argv)
+    if args.run_id is not None and not re.fullmatch(r"[0-9]{8}_[0-9]{6}_[0-9a-f]{32}", args.run_id):
+        parser.error("Invalid workflow run identifier")
 
     profiler = PerformanceProfiler(output_dir=args.output)
+    if args.run_id is not None:
+        profiler.timestamp = args.run_id
 
     if args.module == 'all':
         profiler.run_all()

@@ -66,7 +66,7 @@ def main():
     print("\n### STEP 1: Running Performance Profiler ###")
     success1 = run_command(
         [sys.executable, '-m', f'{package}.profile_modules',
-         '--module', 'all', '--output', str(output_dir)],
+         '--module', 'all', '--output', str(output_dir), '--run-id', timestamp],
         "Performance Profiling"
     )
 
@@ -91,16 +91,12 @@ def main():
     else:
         print("\n### STEP 2: Skipping Pytest Benchmarks (--quick mode) ###")
 
-    # Step 3: Find latest metrics file
-    metrics_dir = output_dir / 'metrics'
-    metrics_files = sorted(metrics_dir.glob('performance_metrics_*.json'))
-
-    if not metrics_files:
-        print("\n✗ No metrics files found. Cannot generate charts.")
+    # Step 3: Never substitute another run's metrics, even in the same second.
+    metrics = output_dir / "metrics" / f"performance_metrics_{timestamp}.json"
+    if not metrics.is_file():
+        print(f"\n✗ No metrics for this run: {metrics}")
         return 1
-
-    latest_metrics = metrics_files[-1]
-    print(f"\n### STEP 3: Using Metrics File: {latest_metrics} ###")
+    print(f"\n### STEP 3: Using Metrics File: {metrics} ###")
 
     # Step 4: Generate charts
     print("\n### STEP 4: Generating Performance Charts ###")
@@ -108,7 +104,7 @@ def main():
     report = output_dir / f"performance_optimization_report_{timestamp}.md"
     success4 = run_command(
         [sys.executable, '-m', f'{package}.performance_charts',
-         '--input', str(latest_metrics),
+         '--input', str(metrics),
          '--output', charts_output],
         "Chart Generation"
     )
@@ -120,7 +116,7 @@ def main():
     print("\n### STEP 5: Generating Optimization Report ###")
     success5 = run_command(
         [sys.executable, '-m', f'{package}.optimization_report',
-         '--input', str(latest_metrics),
+         '--input', str(metrics),
          '--output', str(report)],
         "Optimization Report"
     )
@@ -131,7 +127,7 @@ def main():
     print("="*60)
     print(f"\nOutputs:")
     print(f"  - Profiling data: {output_dir}")
-    print(f"  - Metrics: {latest_metrics}")
+    print(f"  - Metrics: {metrics}")
     print(f"  - Charts: {charts_output}")
     print(f"  - Report: {report}")
     print("\n" + "="*60)

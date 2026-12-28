@@ -14,6 +14,8 @@ from typing import Dict, List, Tuple, Optional, Set
 from pathlib import Path
 import numpy as np
 
+from digitalmodel.common import validate
+
 from ..models.rao_data import (
     UnifiedRAOData,
     DisplacementRAO,
@@ -312,19 +314,28 @@ class AQWALISParser:
                              current_period: Optional[float],
                              current_freq: Optional[float],
                              current_heading: Optional[float]) -> Optional[Tuple]:
-        """Parse one RAO table row in full or continuation form."""
+        """Read a finite 15-field row or inherit the heading or period/frequency.
+
+        Period and angular frequency must be positive. A 14-field continuation
+        inherits the heading and must advance to another frequency.
+        """
         if self._should_skip_table_line(line):
             return None
 
         tokens = self._numeric_tokens(line)
-        values = [float(token) for token in tokens]
-        if not np.isfinite(values).all():
-            raise AQWAParseError("Nonfinite RAO field")
+        try:
+            values = validate.finite_values("RAO fields", [float(t) for t in tokens]).tolist()
+        except ValueError as exc:
+            raise AQWAParseError("Nonfinite RAO field") from exc
         if len(values) == 15:
             period, freq, direction = values[:3]
             dof_numbers = values[3:15]
-        elif len(values) == 14 and current_heading is not None:
+        elif len(values) == 14:
             period, freq = values[:2]
+            # Reusing the heading here would overwrite the previous cell
+            # with a truncated row's direction as its surge amplitude.
+            if current_heading is None or freq == current_freq or period == current_period:
+                raise AQWAParseError("Ambiguous or truncated 14-field RAO row")
             direction = current_heading
             dof_numbers = values[2:14]
         elif len(values) == 13 and current_freq is not None:
@@ -335,11 +346,12 @@ class AQWALISParser:
         else:
             return None
 
-        if period is None or not self._is_valid_direction(direction):
-            return None
-
-        if period <= 0 or freq <= 0:
-            raise AQWAParseError("Period and frequency must be positive")
+        try:
+            period = validate.positive("period", period)
+            freq = validate.positive("frequency", freq)
+            direction = validate.in_range("heading", direction, -180, 360)
+        except (TypeError, ValueError) as exc:
+            raise AQWAParseError(str(exc)) from exc
         if len(values) >= 14:
             # Each printed value may differ by half a unit in its last place.
             dt, dw = (0.5 * 10.0**Decimal(x).as_tuple().exponent for x in tokens[:2])
@@ -373,10 +385,6 @@ class AQWALISParser:
         if text[end:].strip():
             raise AQWAParseError("Malformed RAO field")
         return tokens
-
-    def _is_valid_direction(self, direction: float) -> bool:
-        """Check whether a parsed wave direction is in the AQWA heading range."""
-        return -180 <= direction <= 360
 
     def _extract_dof_values(self, values: List[float]) -> Dict:
         """Extract 6-DOF amplitude and phase values from line.

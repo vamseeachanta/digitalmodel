@@ -78,3 +78,11 @@ def test_displacement(tmp_path, kind, amp):
 def test_invalid_lis(tmp_path, prefix):
     with pytest.raises(AQWAParseError):
         read_lis(tmp_path, LINE + LINE.replace("10 .628 0 1", prefix))
+
+
+def test_truncated_full_lis_row(tmp_path):
+    # A new period may inherit a heading. Repeating it cannot supply a new cell.
+    data = read_lis(tmp_path, LINE + "5 1.257 2 0 1.2 0 .7 0 2 0 .2 0 .1 0\n")
+    assert sorted(data.displacement.surge.amplitude.ravel()) == [1, 2]
+    with pytest.raises(AQWAParseError, match="14-field"):
+        read_lis(tmp_path, LINE + "10 .628 90 1 0 1.2 0 .7 0 2 0 .2 0 .1\n")

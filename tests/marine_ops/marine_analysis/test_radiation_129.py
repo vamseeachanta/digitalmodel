@@ -103,3 +103,76 @@ def test_dof_order(hydro, tmp_path):
     db = hydro.CoefficientDatabase.from_csv(tmp_path)
     assert db.get_added_mass(1, "Heave", "Heave") == 300
     assert db.get_damping(1, "Heave", "Heave") == 30
+
+
+def test_unpaired_lookups(tmp_path):
+    path = tmp_path / "unpaired.lis"
+    path.write_text("FREQUENCY = 0.5\nADDED MASS MATRIX\n" + matrix(300)
+                    + "DAMPING MATRIX\n" + matrix(3)
+                    + "FREQUENCY = 1.0\nADDED MASS MATRIX\n" + matrix(310)
+                    + "DAMPING MATRIX\n" + matrix(5)
+                    + "FREQUENCY = 1.5\nDAMPING MATRIX\n" + matrix(7))
+    db = analysis.AQWAParser(path).parse()
+    db.export_to_csv(tmp_path)
+    for source in ("lis", "csv"):
+        database = db if source == "lis" else analysis.CoefficientDatabase.from_csv(tmp_path)
+        np.testing.assert_array_equal(database.frequencies, [0.5, 1, 1.5])
+        assert database.get_added_mass(0.5, np.int32(2), "Heave") == 300
+        assert database.get_added_mass_matrix(0.75)[2, 2] == (300 + 310) / 2
+        assert database.get_damping(0.75, 2, 2) == (3 + 5) / 2
+        assert database.get_damping_matrix(1.5)[2, 2] == 7
+        with pytest.raises(ValueError, match="1.5"):
+            database.validate_causality(2, 2)
+
+
+def test_single_mass_without_damping():
+    db = analysis.CoefficientDatabase()
+    db.added_mass_matrices[1] = analysis.FrequencyDependentMatrix(1, np.eye(6), "added_mass")
+    db.frequencies = np.array([1])
+    assert db.get_added_mass(np.int32(1), 0, 0) == 1
+    with pytest.raises(ValueError, match="interpolat"):
+        db.get_added_mass(2, 0, 0)
+    with pytest.raises(ValueError, match="damping"):
+        db.get_damping(1, 0, 0)
+
+
+def test_dc_mass_cannot_be_screened():
+    w = np.arange(5) / 2
+    # Z = 10 s / (1 + s)^2, A_inf = 100. The analytic DC mass is 110.
+    mass = 100 + 10 * (1 - w**2) / (1 + w**2)**2
+    damping = 20 * w**2 / (1 + w**2)**2
+    for dc in (110, 50, 900, -1e6):
+        mass[0] = dc
+        with pytest.raises(ValueError, match="positive"):
+            analysis.KramersKronigValidator.validate_pair(w, mass, damping)
+
+
+def test_radiation_input_domains():
+    check = analysis.KramersKronigValidator.validate_pair
+    w = np.arange(1, 5, dtype=np.int32)
+    assert check(w, [100]*4, [0]*4, np.int32(1)) == (True, 0)
+    db = analysis.CoefficientDatabase()
+    db.frequencies = w
+    for freq in w:
+        for kind, records in [("added_mass", db.added_mass_matrices),
+                              ("damping", db.damping_matrices)]:
+            records[freq] = analysis.FrequencyDependentMatrix(freq, np.eye(6), kind)
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2020-01-01"), 1+0j, "bad"):
+        for index in range(4):
+            args = [w, [100]*4, [0]*4, 0.1]
+            args[index] = [1, bad, 3, 4] if index < 3 else bad
+            with pytest.raises((ValueError, TypeError)):
+                check(*args)
+        for lookup in (db.get_damping, db.get_added_mass):
+            for args in [(bad, 0, 0), (1, bad, 0), (1, 0, bad)]:
+                with pytest.raises((ValueError, TypeError)):
+                    lookup(*args)
+        for args in [(bad, 0), (0, bad), (0, 0, bad)]:
+            with pytest.raises((ValueError, TypeError)):
+                db.validate_causality(*args)
+        for args in [(bad, 1), (1, bad)]:
+            with pytest.raises((ValueError, TypeError)):
+                db.calculate_critical_damping_ratio(*args, 1, "Roll")
+    with pytest.raises(ValueError):
+        check(w, np.ma.array(w, mask=[0, 1, 0, 0]), w)

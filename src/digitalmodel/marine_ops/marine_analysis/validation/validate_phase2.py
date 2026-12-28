@@ -50,6 +50,7 @@ except ImportError:
     warnings.warn("Plotly not available. Interactive charts disabled.")
 
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.common.limits import display_round, within_limit
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
     OCIMFDatabase,
@@ -828,7 +829,8 @@ class Phase2Validator:
         print(f"   Created: {filepath.name}")
 
     def _create_scatter_correlation_charts(self, excel_ref: Dict):
-        """Create scatter plots showing Python vs synthetic correlation."""
+        """Plot one finite reference/calculation pair per synthetic heading."""
+        headings = finite_values("headings", excel_ref["ocimf"]["headings"])
         print("\nCreating correlation scatter plots...")
 
         fig, axes = plt.subplots(2, 3, figsize=(18, 10))
@@ -840,8 +842,12 @@ class Phase2Validator:
             titles = ['Wind Fx', 'Wind Fy', 'Wind Mz', 'Current Fx', 'Current Fy', 'Current Mz']
 
             for ax, force_type, title in zip(axes, force_types, titles):
-                excel_vals, python_vals = np.asarray(self.ocimf_results["force_pairs"][force_type]).T
+                excel_vals, python_vals = finite_values(
+                    force_type, self.ocimf_results["force_pairs"][force_type]
+                ).T
 
+                if excel_vals.shape != headings.shape:
+                    raise ValueError(f"Expected one {force_type} pair per heading")
                 ax.scatter(excel_vals, python_vals, s=100, alpha=0.6, c='purple', edgecolors='black')
 
                 # Perfect correlation line
@@ -861,8 +867,11 @@ class Phase2Validator:
 
                 # Add R² value
                 from scipy.stats import pearsonr
-                r, _ = pearsonr(excel_vals, python_vals)
-                ax.text(0.05, 0.95, f'R² = {r**2:.4f}', transform=ax.transAxes,
+                label = "R² undefined"
+                if len(excel_vals) >= 2 and np.ptp(excel_vals) and np.ptp(python_vals):
+                    r, _ = pearsonr(excel_vals, python_vals)
+                    label = f'R² = {r**2:.4f}'
+                ax.text(0.05, 0.95, label, transform=ax.transAxes,
                        fontsize=9, verticalalignment='top',
                        bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
 

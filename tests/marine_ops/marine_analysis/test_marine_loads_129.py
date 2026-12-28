@@ -93,3 +93,19 @@ def test_validation_units(database, monkeypatch):
     plt.close(fig)
     assert [p.get_height() for p in wind.patches] == pytest.approx([0, 392, 9.8]*2)
     assert [p.get_height() for p in current.patches] == pytest.approx([0, 0, 20.5]*2)
+
+
+@pytest.mark.parametrize("method", ["read_csv", "read_csv_with_time"])
+def test_bare_tension_headers(method):
+    read = getattr(fatigue.OrcaFlexTensionReader(), method)
+    with pytest.raises(ValueError, match="Duplicate"):
+        read(StringIO("Time (s),A (kN),A (kN)\n0,500,500\n5,600,620\n10,500,500\n"))
+    for sample in ("", "NaN", "True", "inf", "1j", "bad"):
+        with pytest.raises(ValueError):
+            read(StringIO(f"Time (s),A (kN)\n0,{sample}\n5,{sample}\n"))
+
+
+def test_missing_tension_column():
+    reader = fatigue.OrcaFlexTensionReader()
+    with pytest.raises(ValueError, match="tension"):
+        reader.read_csv_with_time(StringIO("Time (s)\n0\n5\n"))

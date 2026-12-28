@@ -13,10 +13,12 @@ Classes:
 import numpy as np
 import pandas as pd
 from pathlib import Path
-from typing import Dict, List, Tuple, Optional, Union
+from typing import Dict, Tuple, Union
 from dataclasses import dataclass
-from scipy.interpolate import interp1d, interp2d, RectBivariateSpline
+from scipy.interpolate import interp1d
 import warnings
+
+from digitalmodel.common import validate
 
 
 # DOF mapping for marine engineering
@@ -29,7 +31,7 @@ class FrequencyDependentMatrix:
     """Container for a 6×6 hydrodynamic coefficient matrix at a specific frequency.
 
     Attributes:
-        frequency: Wave frequency in rad/s
+        frequency: Finite nonnegative wave frequency in rad/s
         matrix: 6×6 numpy array of coefficient values
         matrix_type: Type of matrix ('added_mass' or 'damping')
     """
@@ -38,7 +40,9 @@ class FrequencyDependentMatrix:
     matrix_type: str
 
     def __post_init__(self):
-        """Validate matrix dimensions and type."""
+        """Require a nonnegative frequency and finite real 6×6 coefficients."""
+        self.frequency = validate.non_negative("frequency", self.frequency)
+        self.matrix = validate.finite_values("matrix", self.matrix)
         if self.matrix.shape != (6, 6):
             raise ValueError(f"Matrix must be 6×6, got {self.matrix.shape}")
         if self.matrix_type not in ['added_mass', 'damping']:
@@ -54,9 +58,17 @@ class FrequencyDependentMatrix:
         Returns:
             Coefficient value at (i, j)
         """
-        i = DOF_INDEX[dof_i] if isinstance(dof_i, str) else dof_i
-        j = DOF_INDEX[dof_j] if isinstance(dof_j, str) else dof_j
-        return self.matrix[i, j]
+        indices = []
+        for name, dof in (("dof_i", dof_i), ("dof_j", dof_j)):
+            if isinstance(dof, str):
+                if dof not in DOF_INDEX:
+                    raise ValueError(f"Unknown {name}: {dof!r}")
+                dof = DOF_INDEX[dof]
+            index = validate.in_range(name, dof, 0, 5)
+            if not index.is_integer():
+                raise ValueError(f"{name} must be an integer index or DOF name")
+            indices.append(int(index))
+        return float(self.matrix[tuple(indices)])
 
     def is_symmetric(self, rtol: float = 1e-5) -> bool:
         """Check if matrix is symmetric.
@@ -96,22 +108,24 @@ class KramersKronigValidator:
         """Validate Kramers-Kronig relation for a DOF pair.
 
         Args:
-            frequencies: Array of frequencies in rad/s
-            added_mass: Added mass coefficients at each frequency
-            damping: Damping coefficients at each frequency
-            tolerance: Maximum allowed relative error
+            frequencies: At least two distinct finite positive frequencies in rad/s
+            added_mass: Finite real added mass at each frequency
+            damping: Finite real damping at each frequency
+            tolerance: Positive finite relative error limit
 
         Returns:
             Fit verdict and maximum complex residual relative to peak radiation
             impedance. A missing stable fit returns (False, 1.0).
         """
-        w, mass, b = (np.asarray(x, dtype=float) for x in
-                      (frequencies, added_mass, damping))
-        if any(x.ndim != 1 or x.shape != w.shape or not np.isfinite(x).all()
-               for x in (w, mass, b)):
-            raise ValueError("Expected matching finite radiation series")
-        if len(w) < 2 or np.any(w < 0) or len(np.unique(w)) != len(w):
-            raise ValueError("Need distinct nonnegative radiation frequencies")
+        w = validate.finite_values("frequencies", frequencies)
+        mass = validate.finite_values("added_mass", added_mass)
+        b = validate.finite_values("damping", damping)
+        tolerance = validate.positive("tolerance", tolerance)
+        if w.ndim != 1 or mass.shape != w.shape or b.shape != w.shape:
+            raise ValueError("Expected matching one-dimensional radiation series")
+        # At DC, i*w*A vanishes for every A. This fit cannot validate A(0).
+        if len(w) < 2 or np.any(w <= 0) or len(np.unique(w)) != len(w):
+            raise ValueError("Need distinct positive radiation frequencies")
 
         # Remove a nominal inertial slope for conditioning. Fit its correction
         # alongside the kernel so the last sample need not equal A_inf.
@@ -174,9 +188,7 @@ class CoefficientDatabase:
         self.frequencies: np.ndarray = np.array([])
         self.added_mass_matrices: Dict[float, FrequencyDependentMatrix] = {}
         self.damping_matrices: Dict[float, FrequencyDependentMatrix] = {}
-        self._interpolators_added_mass: Dict[Tuple[int, int], interp1d] = {}
-        self._interpolators_damping: Dict[Tuple[int, int], interp1d] = {}
-        self._interpolators_built = False
+        self._interpolators: Dict[str, interp1d] = {}
 
     @classmethod
     def from_csv(cls, data_dir: Union[str, Path]) -> 'CoefficientDatabase':
@@ -185,6 +197,10 @@ class CoefficientDatabase:
         Expected file naming convention:
         - added_mass_omega_{frequency}.csv
         - damping_omega_{frequency}.csv
+
+        Frequencies are finite and nonnegative in rad/s. Each matrix has
+        six labelled rows and columns of finite real coefficients. Coverage
+        includes frequencies present in either series.
 
         Args:
             data_dir: Directory containing CSV files
@@ -229,53 +245,37 @@ class CoefficientDatabase:
                 matrix_type='damping'
             )
 
-        # Build frequency array
-        db.frequencies = np.array(sorted(db.added_mass_matrices.keys()))
-
-        # Validate matching frequencies
-        damping_freqs = np.array(sorted(db.damping_matrices.keys()))
-        if not np.allclose(db.frequencies, damping_freqs):
+        mass = db.added_mass_matrices.keys()
+        damping = db.damping_matrices.keys()
+        db.frequencies = np.array(sorted(mass | damping))
+        if mass != damping:
             warnings.warn("Added mass and damping frequencies do not match")
-
         return db
 
     def _build_interpolators(self):
-        """Build interpolation functions for all DOF pairs."""
-        if self._interpolators_built:
-            return
+        """Interpolate each finite matrix series on its own frequency grid."""
+        for kind, records in (("added_mass", self.added_mass_matrices),
+                              ("damping", self.damping_matrices)):
+            if kind in self._interpolators or len(records) < 2:
+                continue
+            grid = sorted(records)
+            self._interpolators[kind] = interp1d(
+                grid, [records[w].matrix for w in grid], axis=0,
+                kind="cubic" if len(grid) >= 4 else "linear",
+                bounds_error=False, fill_value="extrapolate",
+            )
 
-        interp_kind = 'cubic' if len(self.frequencies) >= 4 else 'linear'
-
-        # Build interpolators for each DOF pair
-        for i in range(6):
-            for j in range(6):
-                # Added mass interpolator
-                added_mass_values = np.array([
-                    self.added_mass_matrices[freq].matrix[i, j]
-                    for freq in self.frequencies
-                ])
-                self._interpolators_added_mass[(i, j)] = interp1d(
-                    self.frequencies,
-                    added_mass_values,
-                    kind=interp_kind,
-                    bounds_error=False,
-                    fill_value='extrapolate'
-                )
-
-                # Damping interpolator
-                damping_values = np.array([
-                    self.damping_matrices[freq].matrix[i, j]
-                    for freq in self.frequencies
-                ])
-                self._interpolators_damping[(i, j)] = interp1d(
-                    self.frequencies,
-                    damping_values,
-                    kind=interp_kind,
-                    bounds_error=False,
-                    fill_value='extrapolate'
-                )
-
-        self._interpolators_built = True
+    def _matrix_at(self, frequency: float, kind: str) -> FrequencyDependentMatrix:
+        """Look up added_mass or damping at a finite nonnegative frequency."""
+        frequency = validate.non_negative("frequency", frequency)
+        records = (self.added_mass_matrices if kind == "added_mass"
+                   else self.damping_matrices)
+        if frequency in records:
+            return records[frequency]
+        if len(records) < 2:
+            raise ValueError(f"Need at least two {kind} frequencies to interpolate")
+        self._build_interpolators()
+        return FrequencyDependentMatrix(frequency, self._interpolators[kind](frequency), kind)
 
     def get_added_mass(self, frequency: float,
                        dof_i: Union[int, str],
@@ -283,19 +283,14 @@ class CoefficientDatabase:
         """Get added mass coefficient at specified frequency.
 
         Args:
-            frequency: Wave frequency in rad/s
+            frequency: Finite nonnegative wave frequency in rad/s
             dof_i: First DOF (0-5 or 'Surge', 'Sway', etc.)
             dof_j: Second DOF (0-5 or 'Surge', 'Sway', etc.)
 
         Returns:
             Interpolated added mass coefficient
         """
-        self._build_interpolators()
-
-        i = DOF_INDEX[dof_i] if isinstance(dof_i, str) else dof_i
-        j = DOF_INDEX[dof_j] if isinstance(dof_j, str) else dof_j
-
-        return float(self._interpolators_added_mass[(i, j)](frequency))
+        return self._matrix_at(frequency, "added_mass").get_coefficient(dof_i, dof_j)
 
     def get_damping(self, frequency: float,
                     dof_i: Union[int, str],
@@ -303,55 +298,36 @@ class CoefficientDatabase:
         """Get damping coefficient at specified frequency.
 
         Args:
-            frequency: Wave frequency in rad/s
+            frequency: Finite nonnegative wave frequency in rad/s
             dof_i: First DOF (0-5 or 'Surge', 'Sway', etc.)
             dof_j: Second DOF (0-5 or 'Surge', 'Sway', etc.)
 
         Returns:
             Interpolated damping coefficient
         """
-        self._build_interpolators()
-
-        i = DOF_INDEX[dof_i] if isinstance(dof_i, str) else dof_i
-        j = DOF_INDEX[dof_j] if isinstance(dof_j, str) else dof_j
-
-        return float(self._interpolators_damping[(i, j)](frequency))
+        return self._matrix_at(frequency, "damping").get_coefficient(dof_i, dof_j)
 
     def get_added_mass_matrix(self, frequency: float) -> np.ndarray:
         """Get full 6×6 added mass matrix at specified frequency.
 
         Args:
-            frequency: Wave frequency in rad/s
+            frequency: Finite nonnegative wave frequency in rad/s
 
         Returns:
             6×6 added mass matrix
         """
-        self._build_interpolators()
-
-        matrix = np.zeros((6, 6))
-        for i in range(6):
-            for j in range(6):
-                matrix[i, j] = self._interpolators_added_mass[(i, j)](frequency)
-
-        return matrix
+        return self._matrix_at(frequency, "added_mass").matrix.copy()
 
     def get_damping_matrix(self, frequency: float) -> np.ndarray:
         """Get full 6×6 damping matrix at specified frequency.
 
         Args:
-            frequency: Wave frequency in rad/s
+            frequency: Finite nonnegative wave frequency in rad/s
 
         Returns:
             6×6 damping matrix
         """
-        self._build_interpolators()
-
-        matrix = np.zeros((6, 6))
-        for i in range(6):
-            for j in range(6):
-                matrix[i, j] = self._interpolators_damping[(i, j)](frequency)
-
-        return matrix
+        return self._matrix_at(frequency, "damping").matrix.copy()
 
     def calculate_critical_damping_ratio(self, mass: float,
                                         stiffness: float,
@@ -360,52 +336,43 @@ class CoefficientDatabase:
         """Calculate critical damping ratio for a DOF.
 
         Args:
-            mass: System mass (including added mass)
-            stiffness: System stiffness
-            frequency: Wave frequency in rad/s
+            mass: Positive finite system mass (including added mass)
+            stiffness: Positive finite system stiffness
+            frequency: Finite nonnegative wave frequency in rad/s
             dof: Degree of freedom (0-5 or 'Surge', 'Sway', etc.)
 
         Returns:
             Critical damping ratio (dimensionless)
         """
-        dof_idx = DOF_INDEX[dof] if isinstance(dof, str) else dof
-
-        # Critical damping: C_critical = 2 * sqrt(k * m)
-        # Damping ratio: ζ = C / C_critical = B / (2 * sqrt(k * m))
-        mass, stiffness = float(mass), float(stiffness)
-        if not (0 < mass < np.inf and 0 < stiffness < np.inf):
-            raise ValueError("Mass and stiffness must be finite and positive")
-        B = self.get_damping(frequency, dof_idx, dof_idx)
+        mass = validate.positive("mass", mass)
+        stiffness = validate.positive("stiffness", stiffness)
+        B = self.get_damping(frequency, dof, dof)
         return B / (2.0 * np.sqrt(stiffness * mass))
 
     def validate_causality(self, dof_i: Union[int, str],
                           dof_j: Union[int, str],
                           tolerance: float = 0.1) -> Tuple[bool, float]:
-        """Validate Kramers-Kronig causality for a DOF pair.
+        """Screen a DOF pair on matching, strictly positive frequency grids.
 
         Args:
             dof_i: First DOF (0-5 or 'Surge', 'Sway', etc.)
             dof_j: Second DOF (0-5 or 'Surge', 'Sway', etc.)
-            tolerance: Maximum allowed relative error
+            tolerance: Positive finite relative error limit
 
         Returns:
             Tuple of (is_valid, max_error)
         """
-        i = DOF_INDEX[dof_i] if isinstance(dof_i, str) else dof_i
-        j = DOF_INDEX[dof_j] if isinstance(dof_j, str) else dof_j
-
-        # Extract coefficient arrays
-        added_mass = np.array([
-            self.added_mass_matrices[freq].matrix[i, j]
-            for freq in self.frequencies
-        ])
-        damping = np.array([
-            self.damping_matrices[freq].matrix[i, j]
-            for freq in self.frequencies
-        ])
-
+        mass = self.added_mass_matrices
+        damping = self.damping_matrices
+        if mass.keys() != damping.keys():
+            raise ValueError(
+                f"Unpaired frequencies: missing added mass at {sorted(damping.keys() - mass.keys())}, "
+                f"missing damping at {sorted(mass.keys() - damping.keys())}"
+            )
+        grid = sorted(mass)
         return KramersKronigValidator.validate_pair(
-            self.frequencies, added_mass, damping, tolerance
+            grid, [mass[w].get_coefficient(dof_i, dof_j) for w in grid],
+            [damping[w].get_coefficient(dof_i, dof_j) for w in grid], tolerance
         )
 
     def get_frequency_range(self) -> Tuple[float, float]:

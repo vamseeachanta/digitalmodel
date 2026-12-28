@@ -94,11 +94,21 @@ def test_workflow_paths(tmp_path, monkeypatch):
     calls = []
 
     def run(cmd, description):
+        if cmd[2].endswith(".profile_modules"):
+            profile_modules.main(cmd[3:])
         calls.append(cmd)
         return True
 
-    (tmp_path / "metrics").mkdir()
-    (tmp_path / "metrics/performance_metrics_test.json").touch()
+    def profile(profiler):
+        profiler.metrics = [metric(actual=20)]
+        profiler.save_metrics()
+        # A concurrent pass sorts last, even when saved in the same second.
+        other = profiler.timestamp.rsplit("_", 1)[0] + "_" + "f"*32
+        profiler.timestamp = other
+        profiler.metrics = [metric(actual=5)]
+        profiler.save_metrics()
+
+    monkeypatch.setattr(profile_modules.PerformanceProfiler, "run_all", profile)
     monkeypatch.setattr(run_analysis, "run_command", run)
     monkeypatch.setattr(sys, "argv", ["run_analysis", "--output", str(tmp_path)])
     assert run_analysis.main() == 0
@@ -106,3 +116,14 @@ def test_workflow_paths(tmp_path, monkeypatch):
     for cmd in (calls[0], calls[2], calls[3]):
         assert cmd[1] == "-m"
         assert cmd[2].startswith("digitalmodel.marine_ops.marine_analysis.profiling.")
+    for cmd in calls[2:]:
+        path = Path(cmd[cmd.index("--input") + 1])
+        assert json.loads(path.read_text())["metrics"][0]["execution_time_ms"] == 20
+
+
+def test_missing_run_metrics(tmp_path, monkeypatch):
+    (tmp_path / "metrics").mkdir()
+    (tmp_path / "metrics/performance_metrics_other.json").touch()
+    monkeypatch.setattr(run_analysis, "run_command", lambda *args: True)
+    monkeypatch.setattr(sys, "argv", ["run_analysis", "--quick", "--output", str(tmp_path)])
+    assert run_analysis.main() == 1
