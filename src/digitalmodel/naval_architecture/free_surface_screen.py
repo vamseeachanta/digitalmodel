@@ -123,6 +123,36 @@ def _check_heel(heel_deg) -> float:
     return float(heel_deg)
 
 
+def _surface_centre_height(breadth: float, height: float, fill: float,
+                           tan_heel: float) -> float:
+    """Mid-breadth height ``c`` of the heeled surface ``z = c + y tan(heel)``.
+
+    The liquid section below the surface, clipped to the box ``[0, height]``,
+    keeps the upright area ``breadth x fill``. With ``R(x) = max(x, 0)**2 / 2``
+    the clipped area is ``(R(c + a t) - R(c - a t) - R(c + a t - H)
+    + R(c - a t - H)) / t`` for ``a = breadth / 2``, ``t = tan(heel)``; it rises
+    with ``c``, so ``c`` is found by bisection.
+    """
+    a, t = 0.5 * breadth, tan_heel
+    target = breadth * fill
+
+    def ramp(x: float) -> float:
+        return 0.5 * max(x, 0.0) ** 2
+
+    def area(c: float) -> float:
+        return (ramp(c + a * t) - ramp(c - a * t)
+                - ramp(c + a * t - height) + ramp(c - a * t - height)) / t
+
+    lo, hi = -a * t, height + a * t
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if area(mid) < target:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
 def _at_heel(t: Mapping[str, Any], heel_deg: float, displacement_t: float) -> dict:
     """Heel-dependent moment of one slack tank from the integrated liquid shift.
 
@@ -143,14 +173,16 @@ def _at_heel(t: Mapping[str, Any], heel_deg: float, displacement_t: float) -> di
         raise ValueError(f"{name}: fill_height_m must be below height_m for a slack tank")
     n = t["compartments"]
     length, part = t["length_m"], t["breadth_m"] / n
-    rise = 0.5 * part * math.tan(math.radians(heel_deg))
+    tan_heel = math.tan(math.radians(heel_deg))
+    rise = 0.5 * part * tan_heel
+    centre = _surface_centre_height(part, height, fill, tan_heel)
     one = free_surface_moment_at_heel(
         box_body((0.0, length), (-0.5 * part, 0.5 * part), (0.0, height)),
         length * part * fill, heel_deg, density_t_m3=t["liquid_density_t_m3"])
     moment = n * one.moment_t_m
     return {"height_m": height, "fill_height_m": fill,
             "heeling_moment_t_m": moment, "gz_reduction_m": moment / displacement_t,
-            "touches_top": fill + rise > height, "uncovers_bottom": fill - rise < 0.0}
+            "touches_top": centre + rise > height, "uncovers_bottom": centre - rise < 0.0}
 
 
 def _tank(index: int, raw: Mapping[str, Any]) -> dict:
