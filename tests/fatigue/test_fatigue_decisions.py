@@ -145,3 +145,12 @@ def test_attachment_length_checked_before_conversion():
         with pytest.raises((TypeError, ValueError)):
             weld.WeldDetail(attachment_length_mm=bad)
     assert weld.WeldDetail(attachment_length_mm=np.int32(50)).attachment_length_mm == 50
+
+
+def test_direct_gusset_class_requires_a_positive_finite_length():
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None, 0, -1,
+                np.timedelta64(50, "s"), np.datetime64("2020-01-01"), 50+0j, "50", "bad"):
+        with pytest.raises((TypeError, ValueError), match="length_mm"):
+            weld.c203_class_for_gusset_length(bad)
+    assert weld.c203_class_for_gusset_length(np.int32(300)) == "F1"
+    assert weld.c203_class_for_gusset_length(np.array(120.0)) == "F"

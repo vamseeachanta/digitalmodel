@@ -276,11 +276,11 @@ _RULES: List[dict] = [
 def c203_class_for_gusset_length(length_mm: float) -> str:
     """C203 Appendix A class of a longitudinal fillet-welded attachment.
 
-    Class by attachment length L (mm): E (L <= 50), F (50 < L <= 120),
+    L must be a positive finite real scalar in mm.
+    Class by attachment length L: E (L <= 50), F (50 < L <= 120),
     F1 (120 < L <= 300), G (L > 300).
     """
-    if not length_mm > 0:
-        raise ValueError("attachment length must be positive")
+    length_mm = validate.positive("length_mm", length_mm)
     if length_mm <= 50.0:
         return "E"
     if length_mm <= 120.0:
