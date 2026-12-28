@@ -60,7 +60,7 @@
     "revision": "L"
   },
   {
-    "change": "S-N coefficients and slopes are converted to float before evaluation so that integer coefficients above int64 no longer produce object arrays (#6564). Reviewed source revision 9114a35905 includes these changes and the damage corrections from audit 034. The worked results are unchanged.",
+    "change": "S-N coefficients and slopes are converted to float before evaluation so that integer coefficients above int64 no longer produce object arrays (#6564). Reviewed source revision 9f02ab2d6b includes these changes and the damage corrections from audit 034. The worked results are unchanged.",
     "date": "2026-12-27",
     "revision": "M"
   }
