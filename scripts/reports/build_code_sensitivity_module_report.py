@@ -640,11 +640,8 @@ def calculate_viv():
         out[direction] = {"codes": rows(r), "spread_ratio": r["spread_ratio"],
                           "most_onerous_code": r["most_onerous_code"], "verdict_changes": r["verdict_changes"]}
     i = v["inputs"]
-    d_i = i["od_m"] - 2 * i["wt_m"]
-    ei = i["e_modulus_pa"] * math.pi / 64 * (i["od_m"] ** 4 - d_i ** 4)
     fn = out["in_line"]["codes"][0]["natural_frequency_hz"]
     out["fn_with_pi_squared_hz"] = fn * math.pi ** 2 / 9.87
-    out["bending_stiffness_hand_nm2"] = ei
     damped = code_sensitivity(module, {**i, "structural_damping": 0.1, "direction": "in_line"}, chosen)
     c205 = [r for r in rows(damped) if r["code"].startswith("DNV-RP-C205")][0]
     out["c205_il_damping_0_1"] = {k: c205[k] for k in ("value", "verdict", "characteristic_ks", "onset_vr")}

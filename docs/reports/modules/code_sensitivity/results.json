@@ -1242,7 +1242,6 @@
   },
   "verdict_changes": true,
   "viv": {
-    "bending_stiffness_hand_nm2": 37864772.21769766,
     "c205_il_damping_0_1": {
       "characteristic_ks": 2.5549198176622814,
       "onset_vr": 1.0,
