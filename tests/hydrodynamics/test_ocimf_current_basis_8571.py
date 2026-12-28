@@ -6,6 +6,7 @@ forces below pin that basis; inputs are generic, not from any project.
 """
 
 import math
+from copy import copy
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -63,7 +64,9 @@ def test_numpy_scalars_and_zero_speed_are_accepted():
 
 
 BAD = [True, np.bool_(False), math.nan, math.inf, None, 1 + 0j, "1.5",
-       timedelta(seconds=1), datetime(2026, 1, 1), np.ma.masked]
+       timedelta(seconds=1), datetime(2026, 1, 1), np.ma.masked,
+       np.timedelta64(1, "s"), np.datetime64("2026-01-01"), "invalid",
+       np.full((2, 1), np.nan), np.ma.masked_all((2, 1))]
 
 
 @pytest.mark.parametrize("value", BAD + [-0.1])
@@ -78,10 +81,35 @@ def test_bad_current_direction_is_refused(value):
         _load(1.5, value)
 
 
-@pytest.mark.parametrize("value", [v for v in BAD if v is not None] + [0.0, -1025.0])
+@pytest.mark.parametrize("value", BAD + [0.0, -1025.0])
 def test_bad_water_density_is_refused(value):
     with pytest.raises((TypeError, ValueError), match="water_density"):
         _load(1.5, 0.0, value)
+
+
+@pytest.mark.parametrize("value", BAD)
+def test_bad_vessel_is_refused(value):
+    with pytest.raises(TypeError, match="vessel"):
+        OCIMFLoading().current_load(value, 1.5)
+
+
+@pytest.mark.parametrize("field", ["length_overall", "beam", "draft"])
+@pytest.mark.parametrize("value", BAD + [0.0, -1.0])
+def test_bad_reference_dimension_is_refused(field, value):
+    vessel = copy(VESSEL)
+    setattr(vessel, field, value)
+    with pytest.raises((TypeError, ValueError), match=field):
+        OCIMFLoading().current_load(vessel, 1.5)
+
+
+def test_omitted_density_uses_configured_value_but_none_is_invalid():
+    model = OCIMFLoading()
+    model.rho_water = np.int32(1000)
+    # 0.5 × 1000 × 1² × 720 × 0.55 = 198,000 N
+    load = model.current_load(VESSEL, np.int32(1), np.int32(0))
+    assert load["Fx_surge_N"] == pytest.approx(198_000.0)
+    with pytest.raises(TypeError, match="water_density"):
+        model.current_load(VESSEL, 1, 0, None)
 
 
 def _sum_of_tenths(steps):

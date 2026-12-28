@@ -10,6 +10,7 @@ from digitalmodel.common.validate import finite, non_negative, positive
 from .models import VesselProperties, EnvironmentalConditions
 
 
+_DEFAULT_DENSITY = object()
 _ESTIMATED_AREA_BASIS = (
     "estimated: freeboard = 0.3 x beam (no freeboard or wind area supplied)"
 )
@@ -143,15 +144,16 @@ class OCIMFLoading:
         vessel: VesselProperties,
         current_speed: float,
         current_direction: float = 0.0,
-        water_density: Optional[float] = None
-    ) -> Dict[str, float]:
+        water_density: object = _DEFAULT_DENSITY
+    ) -> Dict[str, float | str | dict[str, float]]:
         """
         Calculate current loads on vessel
 
         With q = 0.5 · ρ · V², L = length overall, B = beam, T = draft:
 
         - Fx = q · (B · T) · Cx · sign(cos θ), Cx = 0.45 + 0.1 · |cos θ|,
-          times 0.3 when 45° <= |θ| <= 135° (θ wrapped to [-180°, 180°))
+          times 0.3 when 45° <= |θ| <= 135° (θ wrapped to [-180°, 180°)).
+          The reduced band includes headings within 1e-9 relative of either edge.
         - Fy = q · (L · T) · Cy · sign(sin θ), Cy = 1.2 + 0.4 · |cos θ|
         - Mz = q · (L · T) · L · Cmz, Cmz = 0.4 · sin θ · (1 + |cos θ|)
 
@@ -171,21 +173,20 @@ class OCIMFLoading:
         ``coefficient_basis``.
 
         Args:
-            vessel: VesselProperties object
+            vessel: VesselProperties with real, finite, positive length_overall,
+                beam and draft in metres
             current_speed: Current speed (m/s), real, finite, >= 0
             current_direction: Current direction from bow (degrees,
                 0=head current), real and finite
-            water_density: Water density (kg/m³), real, finite, > 0;
-                None uses ``self.rho_water``
+            water_density: Water density (kg/m³), real, finite, > 0.
+                Omitting this argument uses ``self.rho_water``
 
-        Booleans, None (except water_density), NaN, inf, complex, text and
-        other non-real values raise TypeError or ValueError.
+        Booleans, masked entries, None, NaN, infinity, complex values,
+        dates, durations and text raise TypeError or ValueError.
 
         Returns:
-            Dictionary with current loads:
-            - Fx: Surge force (N)
-            - Fy: Sway force (N)
-            - Mz: Yaw moment (N·m)
+            Loads under Fx_surge_N, Fy_sway_N and Mz_yaw_Nm, together with
+            the input speed and direction, reference areas and coefficient basis.
 
         Directions that differ by 360 degrees give the same loads, and a load
         component is zero where the current has no component along it (0, 90,
@@ -193,9 +194,11 @@ class OCIMFLoading:
 
         Reference: OCIMF MEG4 Section 3.2
         """
+        if not isinstance(vessel, VesselProperties):
+            raise TypeError("vessel must be a VesselProperties instance")
         current_speed = non_negative("current_speed", current_speed)
         current_direction = finite("current_direction", current_direction)
-        if water_density is None:
+        if water_density is _DEFAULT_DENSITY:
             water_density = self.rho_water
         water_density = positive("water_density", water_density)
 
@@ -207,19 +210,16 @@ class OCIMFLoading:
         cos_sign = _sign_or_zero(np.cos(theta))
         sin_sign = _sign_or_zero(np.sin(theta))
 
-        # Reference area (wetted surface)
-        L = vessel.length_overall
-        T = vessel.draft
-
-        # Frontal underwater area: the surge coefficient basis (#8571)
-        A_long = vessel.beam * T
+        # Projected underwater areas for the screening coefficients (#8571)
+        L = positive("vessel.length_overall", vessel.length_overall)
+        B = positive("vessel.beam", vessel.beam)
+        T = positive("vessel.draft", vessel.draft)
+        A_long = B * T
 
         # Lateral projected area
         A_lat = L * T
 
         # Current coefficients (empirical)
-        # Based on vessel L/B ratio and block coefficient
-
         # Surge coefficient
         Cx = 0.45 + 0.1 * np.abs(np.cos(theta))
 

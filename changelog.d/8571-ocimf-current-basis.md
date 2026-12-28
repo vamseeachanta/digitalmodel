@@ -1,0 +1,1 @@
+- The current load screen reports beam × draft for surge and overall length × draft for sway. It checks the projected dimensions and current inputs, uses the configured density when omitted, rejects explicit `None`, and applies the reduced surge factor at rounded band edges (#8571 item 3).
