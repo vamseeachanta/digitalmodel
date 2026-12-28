@@ -197,7 +197,8 @@ def test_closed_end_hand_balance_without_native_solver():
     check_far(line)
 
 
-def test_pressure_cards_balance_both_cap_thrusts_without_mesher():
+@pytest.fixture
+def pressure_mesh():
     # Two curved brick corner sets cover shell bore/end and neck bore/end.
     # Only corners are used by face selection; midsides are unnecessary here.
     shell = [(x, r*np.sin(t), -r*np.cos(t))
@@ -206,11 +207,43 @@ def test_pressure_cards_balance_both_cap_thrusts_without_mesher():
     neck = [(r*np.cos(t), r*np.sin(t), z)
             for r,t,z in [(40,0,600),(50,0,600),(50,.1,600),(40,.1,600),
                           (40,0,610),(50,0,610),(50,.1,610),(40,.1,610)]]
-    cards = list(pressure_cards(Vessel(), np.array(shell+neck),
-                               np.arange(16).reshape(2,8), 2))[1:]
+    return np.array(shell + neck), np.arange(16).reshape(2, 8)
+
+
+@pytest.mark.parametrize("pressure", [2, np.uint16(2)])
+def test_pressure_cards_balance_both_cap_thrusts_without_mesher(pressure_mesh, pressure):
+    cards = list(pressure_cards(Vessel(), *pressure_mesh, pressure))[1:]
     loads = {row.split(',')[1]: float(row.split(',')[2]) for row in cards}
     assert loads['P1'] == loads['P6'] == 2
     # Shell half-end and neck quarter-end reflect to these full thrusts.
     # Negative pressure is tensile end traction in CalculiX.
     assert -loads['P4'] * np.pi*(510**2-500**2) == pytest.approx(500000*np.pi)
     assert -loads['P2'] * np.pi*(50**2-40**2) == pytest.approx(3200*np.pi)
+
+
+@pytest.mark.parametrize("pressure", [True, np.bool_(True), np.nan, np.inf])
+def test_invalid_pressure_refused(pressure_mesh, pressure):
+    with pytest.raises((ValueError, TypeError), match="pressure"):
+        list(pressure_cards(Vessel(), *pressure_mesh, pressure))
+
+
+@pytest.mark.parametrize("field,value", [("nozzle_diameter", True), ("t", 0), ("tn", 0),
+                                         ("projection", np.inf), ("diameter", -1)])
+def test_invalid_vessel_dimension(field, value):
+    with pytest.raises((ValueError, TypeError), match=field):
+        Vessel(**{field: value})
+
+
+@pytest.mark.parametrize("bad_index", [None, -1, 16])
+def test_bad_geometry_cannot_silently_drop_a_face(pressure_mesh, bad_index):
+    xyz, cells = pressure_mesh
+    # A second intact shell cell still supplies P1 and P4.
+    cells = np.vstack([cells, cells[0]])
+    if bad_index is None:
+        xyz = np.vstack([xyz, xyz[0]])
+        cells[2, 0] = 16
+        xyz[0, 2] = np.nan
+    else:
+        cells[0, 0] = bad_index
+    with pytest.raises(ValueError):
+        list(pressure_cards(Vessel(), xyz, cells, 2))
