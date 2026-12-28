@@ -223,20 +223,15 @@ def m01_cases(
 
     Pipe, material, as-laid tension, line length, end conditions and the
     seabed elevation range along the line come from the models; temperature
-    rise, pressure and friction are the caller's ranges. Each case's geometry
-    carries ``line_length_m``, ``end_a``, ``end_b`` and
-    ``seabed_elevation_range_m``, so :func:`buckling_cases.evaluate_case`
-    caps the walking model's driving force at W * (mu_a * L + dz). That line
-    is 3000 m long, anchored at End A (seabed z = -1000 m) and free at End B
-    (z = -900 m), so dz = 100 m. Heated, it expands uphill towards End B;
-    friction and the weight component along the slope then both build the
-    force towards End A. It reaches the fully restrained force only where
-    W * (mu_a * s + rise over s) is at least that force, s being the
-    distance from End B (#7468 after-merge read). Susceptibility compares
-    the capped driving force with the critical force. The walking model's
-    sleepers (support friction 0.1) are not in the cap: for mu_a below 0.1
-    it can be below the real force. The lateral buckling model is anchored
-    at both ends.
+    rise, pressure and friction are the caller's ranges. The walking line
+    rises 100 m from anchored End A to free End B over a length of 3000 m.
+    The lateral buckling model is anchored at both ends.
+
+    The hot fluid density in contents.txt is not established. Both models
+    use the fully restrained force for screening. The walking case retains
+    the empty pipe weight for a separate W * (mu_a * L + dz) estimate that
+    omits contents and sleepers. Changing submerged_weight_n_per_m to model
+    liquid contents changes the critical force and leaves this estimate alone.
 
     Domain: ``gravity_m_s2`` as :func:`m01_pipe`. The four ranges are
     one-dimensional, non-empty iterables of finite real numbers: sequences,
@@ -247,12 +242,10 @@ def m01_cases(
     (2-D) ranges are refused; temperature rises and
     frictions must also be positive, as ``expand_cases`` requires.
     ``variants`` is a tuple or list of ``VARIANTS`` keys (empty gives no
-    cases).
+    cases). ``examples`` is a directory path (string or Path).
     """
-    temperature_rises_K = tuple(temperature_rises_K)
-    internal_pressures_pa = tuple(internal_pressures_pa)
-    axial_frictions = tuple(axial_frictions)
-    lateral_frictions = tuple(lateral_frictions)
+    if not isinstance(examples, (str, Path)) or not str(examples).strip():
+        raise TypeError("examples must be a non-blank directory path")
     if not isinstance(variants, (tuple, list)):
         raise TypeError(f"variants must be a tuple or list of {sorted(VARIANTS)}, got {variants!r}")
     for variant in variants:
@@ -264,7 +257,13 @@ def m01_cases(
                          ("internal_pressures_pa", internal_pressures_pa),
                          ("axial_frictions", axial_frictions),
                          ("lateral_frictions", lateral_frictions)):
-        numbers = _v.non_negative_values(name, values)
+        if isinstance(values, (str, bytes, bytearray)):
+            raise TypeError(f"{name} must be a numeric range")
+        numbers = _v.non_negative_values(name, tuple(values))
+        if not numbers.size:
+            raise ValueError(f"{name} must not be empty")
+        if name != "internal_pressures_pa" and (numbers == 0).any():
+            raise ValueError(f"{name} values must be positive")
         if numbers.ndim != 1:
             raise ValueError(f"{name} must be one-dimensional, got {numbers.ndim} dimensions")
         ranges[name] = numbers.tolist()
@@ -279,8 +278,10 @@ def m01_cases(
             poisson_ratio=m["poisson_ratio"], residual_lay_tension_N=row["as_laid_tension_n"],
         )
         for case in own:
-            case["geometry"].update(line_length_m=row["line_length_m"],
-                                    end_a=row["end_a"], end_b=row["end_b"],
-                                    seabed_elevation_range_m=row["seabed_elevation_range_m"])
+            case["geometry"].update(
+                line_length_m=row["line_length_m"], end_a=row["end_a"], end_b=row["end_b"],
+                seabed_elevation_range_m=row["seabed_elevation_range_m"],
+                empty_pipe_weight_n_per_m=pipe["submerged_weight_n_per_m"],
+            )
         cases.extend(own)
     return cases
