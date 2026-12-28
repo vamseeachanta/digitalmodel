@@ -23,6 +23,8 @@ from .seakeeping import (
     significant_amplitude,
     motion_exceedance,
     operability_analysis,
+    SeakeepingAnalysis,
+    SeaState,
 )
 from .sloshing import (
     rectangular_tank_periods,
@@ -59,6 +61,8 @@ __all__ = [
     "significant_amplitude",
     "motion_exceedance",
     "operability_analysis",
+    "SeakeepingAnalysis",
+    "SeaState",
     "rectangular_tank_periods",
     "cylindrical_tank_periods",
     "horizontal_cylinder_periods",

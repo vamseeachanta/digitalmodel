@@ -26,6 +26,7 @@ DIRECT = {
     "hydrodynamics/seakeeping.py": [
         "hydrodynamics/test_seakeeping.py",
         "hydrodynamics/test_seakeeping_closed_form.py",
+        "hydrodynamics/test_seakeeping_analysis.py",
     ],
     "hydrodynamics/wave_spectra.py": [
         "marine_ops/marine_engineering/test_wave_spectra.py",

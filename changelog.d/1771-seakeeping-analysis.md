@@ -1,0 +1,1 @@
+- Hydrodynamics: `SeakeepingAnalysis` gives per-DOF motion spectra, m0, m2, significant amplitude, Tz, the Rayleigh most probable maximum over an exposure, and combined operability across six DOFs from RAOs and a sea state (#1771).
