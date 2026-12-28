@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "e22ffae212f57b680d0bc425c79cb5327d95ad7ba52f6706cedc1c77c07a3670",
     "changes.json": "ee5106e9b8ce2b43963812f9a374c02bed99e5858dcb6a7ae1a7b32493d36735",
-    "index.html": "cb5658f2eb79ce0ede025d07d1ba1a7b6a25098e813a78264dca818e7a731d69",
+    "index.html": "abd8f761c97eb26cb7de2cc862d5c430acc34eea36e17fd8cf985df4c60e694a",
     "results.json": "621a2a7dbe151a2e1aed229ef4d7f8ba662e470269497a2da16f8b5985b0eb43"
   },
   "config_sha256": "81f8cf791f3eae2fe5c14b1e7c9f124195a0dcdf11b80b3fac79a3ce1ab71663",
@@ -25,7 +25,7 @@
     "src/digitalmodel/well/drilling/dual_gradient.py": "b2fa737c24ddd9efd66f75c077698ee929fdfa061c15cd5f7682570f05ce64aa",
     "src/digitalmodel/well/drilling/hydraulics.py": "1668a3f30c577cadd086812d4aa523712defed2d9641df657e163ee376c2daa7",
     "src/digitalmodel/well/drilling/masp.py": "d9175e14e23184628af31acae8de034f28350a032ec033fe82c25988def0f34e",
-    "tests/reporting/test_drilling_module_report.py": "f658d39efaaa6c7247786b428bd235db83c6ebf56e3b20bbf1689e9763df413d",
+    "tests/reporting/test_drilling_module_report.py": "d2392782258df2b2218f61b51dc9c5850128bef093a69578dfddec8e11ad3828",
     "tests/well/drilling/test_annular_friction_5434.py": "91a18586b342f4c81a6684a15e80db0377b8116c1d7fa899991850f178d29ae4",
     "tests/well/drilling/test_casing_seats.py": "bbbc8c73994a5e3a6d108711e9aec0f77fc24eb67a140f36a2e8c96fd4eb39a3",
     "tests/well/drilling/test_hydraulics.py": "fa647a1c5cea6a70aa58f25f8200d90b49e16becceade877b68f0dcd25efc537",

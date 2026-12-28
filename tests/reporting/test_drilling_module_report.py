@@ -140,7 +140,7 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-@pytest.mark.parametrize("error", ["pressure", "false_pass"])
+@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics"])
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error):
     module = builder()
     original = module.calculate
@@ -149,6 +149,9 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error)
         data = copy.deepcopy(original(scratch))
         if error == "pressure":
             data["masp_full_psi"] = 12000.0
+        elif error == "hydraulics":
+            # The former 239400 constant (#5434) gives a 16 % lower loss.
+            data["hyd_annular_loss_psi"] *= 0.84
         else:
             data.update(kick_tight_passes=True, kick_tight_status="meets minimum volume")
         return data
