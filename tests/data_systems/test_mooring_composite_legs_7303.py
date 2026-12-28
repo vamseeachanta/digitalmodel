@@ -19,10 +19,15 @@ import math
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.data_systems import mooring_rope_cases as rope
 from digitalmodel.parametrics.case_spec import validate_case_spec
+from digitalmodel.solvers.orcaflex.modular_generator.builders.context import BuilderContext
+from digitalmodel.solvers.orcaflex.modular_generator.builders.environment_builder import (
+    EnvironmentBuilder,
+)
 
 CHAIN_DIRECTORY = Path(__file__).resolve().parents[2] / "data/mooring_chain"
 
@@ -223,6 +228,43 @@ def test_composite_refuses_duplicate_wave_theories(first, second):
     with pytest.raises(ValueError, match="duplicate"):
         rope.expand_composite_matrix(sea_states=waves, **inputs)
     assert [wave["theory"] for wave in waves] == [first, second]
+
+
+@pytest.mark.parametrize("bad", [False, np.bool_(False), np.ma.masked, np.timedelta64(0, "s"), "", {}])
+def test_composite_invalid_sea_states_cannot_select_static_cases(bad):
+    with pytest.raises((TypeError, ValueError), match="sea_states"):
+        rope.expand_composite_matrix(legs={"leg": _leg()}, water_depths_m=[300],
+                                     sea_states=bad, **LAYOUT)
+
+
+@pytest.mark.parametrize("bad", [None, True, np.bool_(True), math.nan, ""])
+def test_composite_requires_text_leg_names(bad):
+    with pytest.raises((TypeError, ValueError), match="leg"):
+        rope.expand_composite_matrix(legs={bad: _leg()}, water_depths_m=[300], **LAYOUT)
+
+
+@pytest.mark.parametrize("theory,first,second", [
+    ("jonswap", {}, {"gamma": 3.3}),
+    ("Pierson-Moskowitz", {"gamma": 3.3}, {"gamma": np.int32(4)}),
+    ("Torsethaugen", {"gamma": 3.3}, {"gamma": 4}),
+    ("Ochi-Hubble", {"gamma": 3.3}, {"gamma": 4}),
+])
+def test_composite_refuses_identical_emitted_wave_trains(theory, first, second):
+    inputs = dict(legs={"leg": _leg()}, water_depths_m=[300], **LAYOUT)
+    wave = dict(SEA_STATES[0], theory=theory, heading_deg=90)
+    waves = [{**wave, **first}, {**wave, **second}]
+    trains = []
+    for state in waves:
+        case, = rope.expand_composite_matrix(sea_states=[state], **inputs)
+        builder = EnvironmentBuilder(rope.to_orcaflex(case), BuilderContext())
+        trains.append(builder.build()["Environment"]["WaveTrains"][0])
+    assert trains[0] == trains[1]
+    if theory == "jonswap":
+        assert trains[0]["WaveGamma"] == 3.3
+    else:
+        assert "WaveGamma" not in trains[0]
+    with pytest.raises(ValueError, match="duplicate"):
+        rope.expand_composite_matrix(sea_states=waves, **inputs)
 
 
 def test_composite_bridges_distinct_native_wave_theories():

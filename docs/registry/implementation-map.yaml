@@ -38909,7 +38909,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/mooring_rope_cases.py
   symbol: to_orcaflex
-  line: 454
+  line: 466
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -54274,7 +54274,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/mooring_rope_cases.py
   symbol: to_orcaflex
-  line: 454
+  line: 466
   families:
   - *ada1ca9f368
   disposition: needs_review

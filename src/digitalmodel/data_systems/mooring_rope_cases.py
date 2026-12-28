@@ -77,6 +77,7 @@ from digitalmodel.solvers.orcaflex.modular_generator.routers.mooring_router impo
 )
 from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import (
     SPECTRAL_WAVE_TYPES,
+    WaveTrain,
     native_wave_type,
 )
 
@@ -375,8 +376,11 @@ def _composite_wave(wave: dict[str, Any]) -> dict[str, Any]:
     fields["theory"] = native_wave_type(theory)
     if fields["theory"] not in SPECTRAL_WAVE_TYPES:
         raise ValueError("sea state needs a recognised spectral wave theory")
-    if "gamma" in fields:
-        fields["gamma"] = validate.finite("gamma", fields["gamma"])
+    # The writer emits gamma only for JONSWAP. Validate even an unused input.
+    default_gamma = WaveTrain.model_fields["gamma"].default
+    gamma = validate.finite("gamma", fields.pop("gamma", default_gamma))
+    if fields["theory"] == "JONSWAP":
+        fields["gamma"] = gamma
     fields["hs_m"] = validate.non_negative("hs_m", fields.get("hs_m"))
     fields["tp_s"] = validate.positive("tp_s", fields.get("tp_s"))
     heading = validate.finite("heading_deg", fields.get("heading_deg")) % 360.0
@@ -406,16 +410,24 @@ def expand_composite_matrix(*, legs: dict[str, list[dict[str, Any]]],
                             **layout: Any) -> list[dict[str, Any]]:
     """Combine depth, leg build and sea state in that order.
 
-    Each wave needs a recognised spectral theory, finite nonnegative Hs,
-    finite positive Tp and finite heading. Optional gamma must be a finite scalar.
+    Supply a nonempty dict of composite legs with nonblank text names,
+    positive depths and the spread layout. Sea states are a list or tuple of
+    wave dicts. None or an empty sequence gives static cases. Each wave needs a
+    recognised spectral theory, finite nonnegative Hs, finite positive Tp and
+    finite heading. Optional gamma must be a finite scalar. JONSWAP uses the
+    WaveTrain default when omitted. Other theories discard gamma.
     Other wave fields follow ``_plain_value`` (finite real numbers, text, lists
     and mappings; booleans, None, NaN, dates, times and complex are refused).
     Store the native OrcaFlex theory name, numbers as floats without negative
     zero and the heading modulo 360. The case ID hashes every wave field after
     normalisation, so spelling aliases and equal numbers count as duplicates.
     """
-    if not legs or not water_depths_m:
+    if not isinstance(legs, dict) or not legs or not water_depths_m:
         raise ValueError("legs and water_depths_m must not be empty")
+    if any(not isinstance(name, str) or not name.strip() for name in legs):
+        raise ValueError("leg names must be nonempty text")
+    if sea_states is not None and not isinstance(sea_states, (list, tuple)):
+        raise ValueError("sea_states must be a sequence of wave mappings or None")
     waves = [_composite_wave(w) for w in sea_states] if sea_states else [None]
     cases = []
     for depth, name, wave in itertools.product(water_depths_m, legs, waves):
