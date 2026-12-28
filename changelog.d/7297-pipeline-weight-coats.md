@@ -1,0 +1,1 @@
+- On-bottom stability cases can use two assumed concrete weight coats from the public submerged-weight examples, retaining the corrosion layer, source and limits of each example.

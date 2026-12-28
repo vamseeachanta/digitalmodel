@@ -43,7 +43,7 @@ def test_csf_by_hand():
     assert result["csf"] == pytest.approx(0.33 * (ei_conc / ei_steel) ** 0.75, rel=1e-9)
     assert result["csf"] == pytest.approx(0.297602, abs=1e-6)
     assert result["kc"] == 0.33
-    assert result["within_validity"] is True
+    assert result["within_validity"] is None
 
 
 def test_pp_pe_kc_and_explicit_kc():
@@ -71,6 +71,9 @@ def test_joint_lengths_checked_when_given():
                   concrete_strength_pa=FCN_PA, corrosion_coating="asphalt")
     unchecked = concrete_stiffness_factor(**common)
     assert any("not checked" in w for w in unchecked["warnings"])
+    for joint in ({"pipe_joint_length_m": 12.2}, {"field_joint_length_m": 0.7}):
+        assert concrete_stiffness_factor(**common, **joint)["within_validity"] is None
+    assert concrete_stiffness_factor(**common, pipe_joint_length_m=12)["within_validity"] is False
     ok = concrete_stiffness_factor(**common, pipe_joint_length_m=12.2,
                                    field_joint_length_m=0.7)
     assert ok["within_validity"] is True
@@ -98,4 +101,13 @@ def test_case_helper_uses_the_ring_below_the_concrete():
     assert result["csf"] == pytest.approx(0.297602, abs=1e-6)
     with pytest.raises(ValueError, match="no coating layer"):
         concrete_stiffness_for_case(case, layer="cwc", concrete_strength_pa=FCN_PA,
+                                    corrosion_coating="asphalt")
+
+
+def test_ambiguous_concrete_layer_is_refused():
+    ring = dict(CWC, thickness_m=0.025)
+    case = expand_cases(pipes=[{"name": "p1", "od_m": OD, "wt_m": WT, "coatings": [FBE, ring, ring]}],
+                        span_lengths_m=[20.0], gaps_m=[0.5], current_velocities_ms=[0.3])[0]
+    with pytest.raises(ValueError, match="multiple.*concrete"):
+        concrete_stiffness_for_case(case, layer="concrete", concrete_strength_pa=FCN_PA,
                                     corrosion_coating="asphalt")
