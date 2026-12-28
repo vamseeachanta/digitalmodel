@@ -209,6 +209,52 @@ def old_values(stdout):
 WINDOW = dict(required_duration_hours=2, record_hours=100)
 
 
+@pytest.mark.parametrize("function", ["endurance_hours", "size_fuel_chain"])
+def test_voyage_distance_requires_unambiguous_units(function):
+    module = "digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain"
+    inputs = {"speed_kn": {"value": 12, "unit": "kn"}}
+    record = {
+        "id": "transit",
+        "function": f"{module}:{function}",
+        "units": {"distance_nm": "nmi", "speed_kn": "kn"},
+        "inputs": inputs,
+    }
+    # NIST SP 811 B.9: 120 nmi * 1.852 km/nmi = 222.24 km. At 12 kn this takes 10 h.
+    expected = {"return": 10}
+    if function == "size_fuel_chain":
+        inputs.update(
+            shaft_power_kw=900,
+            hotel_load_kw=100,
+            eta_electric_drivetrain=0.9,
+            eta_fuel_cell_lhv=0.5,
+            tank={"new": f"{module}:TankParameters", "fields": {"insulation_heat_flux_w_per_m2": 1}},
+        )
+        record["outputs"] = {"kg": "required_fuel_mass_kg", "m3": "gross_tank_volume_m3"}
+        # Model defaults for liquid hydrogen, consumed boil-off, reserve and ullage.
+        fuel = (900 / 0.9 + 100) / 0.5 * 3.6 / 119.96 * 10 * 1.10
+        expected = {"kg": fuel, "m3": fuel / 70.85 / 0.92}
+
+    for distance, unit in [(120, "nmi"), (120, "nautical_mile"), (222.24, "km")]:
+        inputs["distance_nm"] = {"value": distance, "unit": unit}
+        assert numbers_diff.evaluate(numbers_diff.normalize(record)) == pytest.approx(expected)
+
+    inputs["distance_nm"] = {"value": 120, "unit": "nm"}
+    with pytest.raises(ValueError, match="ambiguous unit 'nm'.*nmi"):
+        numbers_diff.evaluate(numbers_diff.normalize(record))
+
+
+@pytest.mark.parametrize(
+    "given, target",
+    [("nmi", "nm"), ("nm", "nm"), ("nm/h", "kn"), ("nm/nm", "dimensionless")],
+)
+def test_ambiguous_nm_stops_replay_before_comparison(repo, given, target):
+    quantity = {"value": 120, "unit": given}
+    record = case(quantity, quantity, units={"old": target, "new": target})
+    result = run(repo, [record])
+    assert result.returncode == 2 and not result.stdout
+    assert "ambiguous unit 'nm'" in result.stderr
+
+
 @pytest.mark.parametrize("unit", ["bbl", "bbls", "barrel", "barrels"])
 def test_petroleum_barrels_in_stored_energy(unit):
     record = {

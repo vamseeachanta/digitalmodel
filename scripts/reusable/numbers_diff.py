@@ -16,6 +16,8 @@ function takes: the record's units mapping (input name; new_input.field for a
 class field; method.name for a method input), else the bracketed unit on the
 parameter's docstring line (p_d: Design pressure [MPa]). Both units must be
 registered even when their names match. Replay uses rational Pint factors.
+Replay refuses nm in either unit. Write nmi or nautical_mile for a nautical
+mile and nanometer for a nanometre.
 The units bbl, bbls, barrel and barrels all mean petroleum barrels (42 US
 gallons each), including in rates such as barrels/day. Petroleum barrel
 prefixes are refused. Write the count in bbl or bbl/day explicitly because
@@ -312,7 +314,7 @@ def registry():
 
 
 def parse_unit(unit):
-    """Parse a registered unit string of 1–100 characters. Petroleum barrels take no prefix."""
+    """Parse 1–100 characters of registered unit text without nm or prefixed oil barrels."""
     if not unit_text(unit):
         raise ValueError(f"invalid unit {unit!r}")
     text = {"-": "dimensionless", "%": "percent"}.get(unit, unit)
@@ -321,9 +323,11 @@ def parse_unit(unit):
     if re.search(r"(?i)sq|square|cubic|squared|cubed", text):
         raise ValueError(f"unit {unit!r} needs ** for a power")
     ureg = registry()
-    # Check each name before Pint can cancel it or apply an SI prefix to bbl.
+    # Check each name before Pint can cancel it or interpret an ambiguous prefix.
     names = re.findall(r"[A-Za-z_][A-Za-z_0-9]*", text)
     for name in names:
+        if name == "nm":
+            raise ValueError("ambiguous unit 'nm'. Use nmi or nautical_mile, or spell out nanometer")
         candidates = ureg.parse_unit_name(name)
         if any(prefix and base == "oil_barrel" for prefix, base, _ in candidates):
             raise ValueError(f"ambiguous unit {name!r}. Use unprefixed bbl and scale the value")
