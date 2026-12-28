@@ -20,6 +20,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from digitalmodel.common.validate import finite_values
+from digitalmodel.gis.io._properties import _properties
+
 if TYPE_CHECKING:
     from digitalmodel.gis.layers.feature_layer import FeatureLayer
 
@@ -63,10 +66,12 @@ def _json_property(value: object) -> object:
 
 
 def _inline_geojson(layer: "FeatureLayer") -> str:
+    """Encode a WGS84 point layer with the same attribute names as the GeoPackage."""
     collection = layer.to_geojson()
     for feature in collection["features"]:
+        properties = _properties(feature["properties"], {"geometry"})
         feature["properties"] = {
-            str(key): _json_property(value) for key, value in feature["properties"].items()
+            str(key): _json_property(value) for key, value in properties.items()
         }
     return json.dumps(collection, allow_nan=False)
 
@@ -123,16 +128,22 @@ def _to_xml_string(root: ET.Element) -> str:
 
 
 def _build_extent_from_layer(layer: FeatureLayer) -> dict[str, float]:
-    """Return buffered bounds, or the WGS84 world extent for an empty layer."""
+    """Require finite WGS84 points and return buffered bounds, or the world if empty."""
     if not layer:
         return {"xmin": -180, "ymin": -90, "xmax": 180, "ymax": 90}
-    bbox = layer.bounding_box
+    data = layer.data
+    lon = finite_values(layer.lon_col, data[layer.lon_col])
+    lat = finite_values(layer.lat_col, data[layer.lat_col])
+    if (abs(lon) > 180).any():
+        raise ValueError(f"{layer.lon_col} must be within [-180, 180] degrees")
+    if (abs(lat) > 90).any():
+        raise ValueError(f"{layer.lat_col} must be within [-90, 90] degrees")
     buffer = 0.1  # degrees
     return {
-        "xmin": bbox.min_x - buffer,
-        "ymin": bbox.min_y - buffer,
-        "xmax": bbox.max_x + buffer,
-        "ymax": bbox.max_y + buffer,
+        "xmin": lon.min() - buffer,
+        "ymin": lat.min() - buffer,
+        "xmax": lon.max() + buffer,
+        "ymax": lat.max() + buffer,
     }
 
 
@@ -162,7 +173,9 @@ class QGISExporter:
         Parameters
         ----------
         layer:
-            Source feature layer (typically a WellLayer).
+            WGS84 points with finite longitude and latitude in degrees.
+            A property named ``geometry`` gets a ``property_`` prefix repeated
+            until the name is unused.
 
         Returns
         -------
@@ -185,6 +198,9 @@ class QGISExporter:
         ET.SubElement(crs_el, "srsid").text = "3452"
         ET.SubElement(crs_el, "srid").text = "4326"
         ET.SubElement(crs_el, "description").text = "WGS 84"
+        # QGIS ignores projectCrs when the project has projections disabled.
+        settings = ET.SubElement(ET.SubElement(root, "properties"), "SpatialRefSys")
+        ET.SubElement(settings, "ProjectionsEnabled", type="int").text = "1"
 
         # ---- Extent ----
         extent_el = ET.SubElement(root, "mapcanvas")
@@ -202,6 +218,7 @@ class QGISExporter:
         )
         ET.SubElement(maplayer, "id").text = layer_id
         ET.SubElement(maplayer, "layername").text = layer.name
+        ET.SubElement(maplayer, "srs").append(crs_el)
         if datasource is None:
             # A pipe separates OGR provider options in QGIS.
             datasource = _inline_geojson(layer).replace("|", "\\u007c")
@@ -221,7 +238,9 @@ class QGISExporter:
         Parameters
         ----------
         layer:
-            Source feature layer.
+            WGS84 points with finite longitude in [-180, 180] and latitude
+            in [-90, 90] degrees. Empty layers retain their attribute columns.
+            A ``geometry`` attribute is renamed as in ``generate_project``.
         filepath:
             Destination file path (should end in ``.qgs``).
 
@@ -236,13 +255,16 @@ class QGISExporter:
 
         # A unique sibling keeps an earlier project's data intact on failure.
         package = filepath.with_name(f"wells-{uuid.uuid4().hex}.gpkg")
-        if layer:
-            frame = gpd.GeoDataFrame.from_features(layer.to_geojson(), crs="EPSG:4326")
-        else:
-            attributes = layer.data.drop(columns=[layer.lon_col, layer.lat_col])
-            frame = gpd.GeoDataFrame(attributes, geometry=[], crs="EPSG:4326")
         source = f"./{package.name}|layername=wells"
         project = cls.generate_project(layer, datasource=source)
+        # Build points only from the checked axes. GeoPandas.from_features
+        # would let a property named geometry replace the point.
+        data = layer.data
+        points = gpd.points_from_xy(data.pop(layer.lon_col), data.pop(layer.lat_col))
+        if "geometry" in data:
+            data["geometry"] = data["geometry"].map(_json_property)
+        attributes = _properties(dict(data.items()), {"geometry"})
+        frame = gpd.GeoDataFrame(attributes, geometry=points, crs="EPSG:4326")
         frame.to_file(package, driver="GPKG", layer="wells", index=False, geometry_type="Point")
         filepath.write_text(project, encoding="utf-8")
         return filepath.resolve()

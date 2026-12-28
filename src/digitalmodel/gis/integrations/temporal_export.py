@@ -8,6 +8,9 @@ from pathlib import Path
 import pandas as pd
 from lxml import etree
 
+from digitalmodel.common.validate import in_range
+from digitalmodel.gis.layers.temporal_layer import _timestamps
+
 KML_NS = "http://www.opengis.net/kml/2.2"
 NSMAP = {None: KML_NS}
 
@@ -15,15 +18,6 @@ NSMAP = {None: KML_NS}
 def _tag(local_name: str) -> str:
     """Return a fully-qualified KML tag name."""
     return f"{{{KML_NS}}}{local_name}"
-
-
-def _timestamps(df, column):
-    if column not in df:
-        raise ValueError(f"missing timestamp column {column}")
-    times = pd.to_datetime(df[column])
-    if times.isna().any():
-        raise ValueError(f"missing timestamp in {column}")
-    return times
 
 
 class TemporalExporter:
@@ -34,22 +28,27 @@ class TemporalExporter:
         cls, layer, filepath: str | Path,
         time_col: str = "timestamp", name_col: str = "name",
     ) -> Path:
-        """Export layer to KML with ``<TimeStamp>`` per Placemark."""
+        """Write timestamped WGS84 points. ISO dates and times may mix precision.
+
+        Longitude and latitude are finite degrees in [-180, 180] and [-90, 90].
+        Every row needs a timestamp in the named column.
+        """
         filepath = Path(filepath)
         filepath.parent.mkdir(parents=True, exist_ok=True)
         kml, document = cls._create_document(layer.name)
 
-        times = _timestamps(layer.data, time_col)
-        for index, row in layer.data.iterrows():
+        df = layer.data
+        times = _timestamps(df, time_col)
+        for index, row in df.iterrows():
             pm = etree.SubElement(document, _tag("Placemark"))
-            if name_col in layer.data.columns:
+            if name_col in df.columns:
                 etree.SubElement(pm, _tag("name")).text = str(row[name_col])
             ts = etree.SubElement(pm, _tag("TimeStamp"))
             etree.SubElement(ts, _tag("when")).text = times.loc[index].isoformat()
             point = etree.SubElement(pm, _tag("Point"))
-            etree.SubElement(point, _tag("coordinates")).text = (
-                f"{row[layer.lon_col]},{row[layer.lat_col]}"
-            )
+            lon = in_range(layer.lon_col, row[layer.lon_col], -180, 180)
+            lat = in_range(layer.lat_col, row[layer.lat_col], -90, 90)
+            etree.SubElement(point, _tag("coordinates")).text = f"{lon},{lat}"
 
         cls._write_tree(kml, filepath)
         return filepath.resolve()
@@ -92,6 +91,8 @@ class TemporalExporter:
     ) -> Path:
         """Export frames of GeoJSON FeatureCollections grouped by time period.
 
+        Every WGS84 point needs a timestamp. ISO dates and times may mix precision.
+        Longitude and latitude are finite degrees in [-180, 180] and [-90, 90].
         Output: ``{"frames": [{"timestamp": "...", "features": {...}}, ...]}``
         """
         filepath = Path(filepath)
@@ -135,7 +136,7 @@ class TemporalExporter:
 
     @classmethod
     def _group_frames(cls, df: pd.DataFrame, layer, time_col: str, freq: str) -> list[dict]:
-        """Group rows by time period and build GeoJSON FeatureCollections."""
+        """Group timestamped WGS84 points by pandas frequency into GeoJSON frames."""
         frames: list[dict] = []
         for period, group in df.groupby(pd.Grouper(key=time_col, freq=freq)):
             if group.empty:
@@ -150,7 +151,10 @@ class TemporalExporter:
                     "type": "Feature",
                     "geometry": {
                         "type": "Point",
-                        "coordinates": [float(row[layer.lon_col]), float(row[layer.lat_col])],
+                        "coordinates": [
+                            in_range(layer.lon_col, row[layer.lon_col], -180, 180),
+                            in_range(layer.lat_col, row[layer.lat_col], -90, 90),
+                        ],
                     },
                     "properties": props,
                 })

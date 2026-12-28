@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 import pyogrio
 import pytest
+from shapely.geometry import Point
 
 from digitalmodel.gis.integrations.blender_export import BlenderExporter
 from digitalmodel.gis.integrations.google_earth_export import GoogleEarthExporter
@@ -20,6 +21,8 @@ from digitalmodel.gis.integrations.qgis_export import QGISExporter
 from digitalmodel.gis.integrations.qgis_script_generator import QGISScriptGenerator
 from digitalmodel.gis.integrations.temporal_export import TemporalExporter
 from digitalmodel.gis.io.geojson_handler import GeoJSONHandler
+from digitalmodel.gis.layers.feature_layer import FeatureLayer
+from digitalmodel.gis.layers.temporal_layer import TemporalLayer
 from digitalmodel.gis.layers.well_layer import WellLayer
 
 
@@ -74,6 +77,60 @@ def test_project_features(tmp_path):
     assert points.well_name.tolist() == ["A", "B"]
 
 
+def test_project_crs(tmp_path):
+    layer = wells(longitude=np.array([-90, -89], dtype=np.int32))
+    saved = ET.parse(QGISExporter.write_project(layer, tmp_path / "wells.qgs"))
+    inline = ET.fromstring(QGISExporter.generate_project(layer))
+    for root in (saved, inline):
+        assert root.findtext("properties/SpatialRefSys/ProjectionsEnabled") == "1"
+        assert root.findtext("projectCrs/spatialrefsys/authid") == "EPSG:4326"
+        assert root.findtext(".//maplayer/srs/spatialrefsys/authid") == "EPSG:4326"
+
+
+@pytest.mark.parametrize("attribute", [None, Point(-80, 25), "POINT (-80 25)"])
+def test_project_geometry_property(tmp_path, attribute):
+    feature = {
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [-90, 28]},
+        "properties": {"geometry": attribute, "property_geometry": "original"},
+    }
+    layer = FeatureLayer.from_geojson({"type": "FeatureCollection", "features": [feature]}, "wells")
+    project = QGISExporter.write_project(layer, tmp_path / "points.qgs")
+    path, table = ET.parse(project).findtext(".//datasource").split("|layername=")
+    saved = gpd.read_file(project.parent / path, layer=table)
+    inline = ET.fromstring(QGISExporter.generate_project(layer)).findtext(".//datasource")
+    for points in (saved, pyogrio.read_dataframe(inline)):
+        assert points.geometry.tolist() == [Point(-90, 28)]
+        assert points["property_geometry"].tolist() == ["original"]
+        value = points["property_property_geometry"].iloc[0]
+        assert pd.isna(value) if attribute is None else value == str(attribute)
+    assert layer.data["geometry"].iloc[0] == attribute
+
+
+def test_project_empty_geometry_property(tmp_path):
+    layer = wells(geometry=[None, None]).filter(pd.Series([False, False]))
+    project = QGISExporter.write_project(layer, tmp_path / "empty.qgs")
+    path, table = ET.parse(project).findtext(".//datasource").split("|layername=")
+    saved = gpd.read_file(project.parent / path, layer=table)
+    assert saved.empty and "property_geometry" in saved
+
+
+@pytest.mark.parametrize("column", ["longitude", "latitude"])
+def test_export_coordinate_domain(tmp_path, column):
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.inf, 1j,
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01"), "bad", 181):
+        layer = wells(timestamp=["2026-01-01", "2026-01-02"],
+                      **{column: pd.Series([np.int32(1), bad], dtype=object)})
+        for export in (TemporalExporter.export_temporal_kml, TemporalExporter.export_animated_geojson):
+            with pytest.raises((TypeError, ValueError), match=column):
+                export(layer, tmp_path / "bad")
+        with pytest.raises((TypeError, ValueError), match=column):
+            QGISExporter.write_project(layer, tmp_path / "bad.qgs")
+        with pytest.raises((TypeError, ValueError), match=column):
+            QGISExporter.generate_project(layer)
+    assert not list(tmp_path.iterdir())
+
+
 def test_geojson_blank_depth(tmp_path):
     layer = wells(depth_m=[40, None])
     path = GeoJSONHandler.write(layer.to_geojson(), tmp_path / "wells.geojson")
@@ -118,6 +175,36 @@ def test_water_depth_alias():
 def test_dropout(export, tmp_path):
     with pytest.raises(ValueError, match="timestamp"):
         export(wells(timestamp=["2025-01-01", None]), tmp_path / "out")
+
+
+def test_mixed_timestamp_precision(tmp_path):
+    layer = wells(timestamp=["2026-01-01", "2026-01-02T06:30:00"],
+                  longitude=np.array([-90, -89], dtype=np.int32))
+    kml = TemporalExporter.export_temporal_kml(layer, tmp_path / "events.kml")
+    times = ["2026-01-01T00:00:00", "2026-01-02T06:30:00"]
+    assert [node.text for node in ET.parse(kml).iterfind(".//{*}when")] == times
+    path = TemporalExporter.export_animated_geojson(layer, tmp_path / "events.json")
+    features = json.loads(path.read_text())["frames"][0]["features"]["features"]
+    assert [feature["properties"]["timestamp"] for feature in features] == times
+
+
+def test_mixed_temporal_layer_precision():
+    data = wells(timestamp=["2026-01-02T06:30:00.125", "2026-01-01"]).data
+    assert TemporalLayer(data).duration == datetime.timedelta(days=1, hours=6, minutes=30,
+                                                             milliseconds=125)
+
+
+@pytest.mark.parametrize("export", [TemporalExporter.export_temporal_kml,
+                                    TemporalExporter.export_animated_geojson])
+def test_timestamp_domain(export, tmp_path):
+    for columns in ({}, {"timestamp": [None, None]}, {"timestamp": [np.nan, np.nan]},
+                    {"timestamp": ["2026-01-01", pd.NaT]},
+                    {"timestamp": ["2026-01-01", "invalid"]},
+                    {"timestamp": [False, np.bool_(True)]},
+                    {"timestamp": [np.timedelta64(1, "s"), np.timedelta64(2, "s")]}):
+        with pytest.raises(ValueError, match="timestamp"):
+            export(wells(**columns), tmp_path / "out")
+    assert not (tmp_path / "out").exists()
 
 
 @pytest.mark.parametrize("dtype", ["object", "string"])

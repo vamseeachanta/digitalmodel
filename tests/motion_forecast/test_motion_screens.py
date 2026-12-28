@@ -153,8 +153,11 @@ def test_reduced_forecast_offset(dofs, rotation, offset):
                           origin_time=motion.origin_time, horizon=motion.horizon)
     assert reduced.current_value == pytest.approx(
         rolling_decision(full, helideck, offset=offset).current_value)
-    # Rotation -2 deg*sin(wt), 35 m lever: |dz/dt| at 0 is 70*pi/180*w = 0.7677 m/s.
-    assert reduced.current_value == pytest.approx(70 * np.pi / 180 * 2 * np.pi / 10, rel=.05)
+    # Analytic speed at zero is 70*pi/180*w = 0.767636 m/s. The sampled
+    # endpoint uses (-3*z(0) + 4*z(dt) - z(2*dt)) / (2*dt) with dt = 0.5 s.
+    phase = np.arange(3) * 0.5 * 2 * np.pi / 10
+    z = 0.5 * np.cos(phase) + np.deg2rad(70) * np.sin(phase)
+    assert reduced.current_value == pytest.approx(-3 * z[0] + 4 * z[1] - z[2])
     assert reduced.display == "NO-GO"
 
 

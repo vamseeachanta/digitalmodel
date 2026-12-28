@@ -14,11 +14,34 @@ from pathlib import Path
 
 import pandas as pd
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.gis.core.crs import CRSDefinition
 from digitalmodel.gis.io.geojson_handler import GeoJSONHandler
 from digitalmodel.gis.layers.feature_layer import FeatureLayer
 
 logger = logging.getLogger(__name__)
+
+
+def _timestamps(df: pd.DataFrame, column: str) -> pd.Series:
+    """Parse a complete timestamp column, allowing different precision per row.
+
+    Accept pandas date and datetime values, parseable timestamp text and
+    finite numeric Unix nanoseconds. A date alone denotes midnight.
+    """
+    if column not in df:
+        raise ValueError(f"missing timestamp column {column}")
+    values = df[column]
+    if values.isna().any():
+        raise ValueError(f"missing timestamp in {column}")
+    if pd.api.types.is_numeric_dtype(values):
+        finite_values(column, values)
+    try:
+        times = pd.to_datetime(values, format="mixed")
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"invalid timestamp in {column}") from exc
+    if times.isna().any():
+        raise ValueError(f"missing timestamp in {column}")
+    return times
 
 
 class TemporalLayer(FeatureLayer):
@@ -37,7 +60,7 @@ class TemporalLayer(FeatureLayer):
     lat_col:
         Name of the column holding latitude values.
     time_col:
-        Name of the column holding timestamp values.
+        Name of the column holding complete timestamps, including mixed ISO precision.
     """
 
     def __init__(
@@ -55,9 +78,7 @@ class TemporalLayer(FeatureLayer):
         self._crs = crs
         self._time_col = time_col
         if time_col in self._data.columns and not self._data.empty:
-            self._data[time_col] = pd.to_datetime(self._data[time_col])
-            if self._data[time_col].isna().any():
-                raise ValueError(f"missing timestamp in {time_col}")
+            self._data[time_col] = _timestamps(self._data, time_col)
 
     # ------------------------------------------------------------------
     # Properties
