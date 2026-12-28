@@ -255,6 +255,76 @@ def test_ambiguous_nm_stops_replay_before_comparison(repo, given, target):
     assert "ambiguous unit 'nm'" in result.stderr
 
 
+@pytest.mark.parametrize("ambiguous", ["ton", "tons"])
+def test_ship_impact_requires_explicit_mass_unit(ambiguous):
+    from digitalmodel.foam_system.sizing import Citation
+    from digitalmodel.technical_safety.accidental_loads import screen_ship_impact
+    from digitalmodel.technical_safety.criteria import CitedValue, EditionCriteria
+
+    citation = Citation("Synthetic screening basis", "test-A", "arithmetic fixture")
+    criteria = EditionCriteria(
+        standard=citation.standard,
+        edition=citation.edition,
+        status="project",
+        values={
+            "supply_vessel_collision_energy": CitedValue(
+                value=13, unit="MJ", citation=citation
+            )
+        },
+    )
+    mass = {"value": 5000, "unit": ambiguous}
+    spec = {
+        "new": "digitalmodel.technical_safety.accidental_loads:ShipImpactInputs",
+        "fields": dict(
+            mass_kg=mass,
+            speed_m_s=2,
+            added_mass_coefficient=0.4,
+            added_mass_citation=citation,
+        ),
+    }
+    units = {"inputs.mass_kg": "kg"}
+    # NIST SP 811 B.9 and Handbook 44 C-17. A short ton is 2000 lb, a long ton 2240 lb.
+    for unit, kg, within in [
+        ("tonne", 5_000_000, False),
+        ("short_ton", 4_535_923.7, True),
+        ("long_ton", 5_080_234.544, False),
+    ]:
+        mass["unit"] = unit
+        inputs = numbers_diff.value(spec, units, key="inputs")
+        result = screen_ship_impact(inputs, criteria)
+        assert inputs.mass_kg == kg
+        energy = 0.5 * kg * 1.4 * 2**2 / 1e6
+        assert result.energy_mj == pytest.approx(energy)
+        assert result.margin_mj == pytest.approx(13 - energy)
+        assert result.within_design_energy is within
+
+    mass["unit"] = ambiguous
+    with pytest.raises(
+        ValueError, match=f"ambiguous unit '{ambiguous}'.*tonne.*short_ton.*long_ton"
+    ):
+        numbers_diff.value(spec, units, key="inputs")
+
+
+@pytest.mark.parametrize(
+    "given, target",
+    [
+        ("kg", "ton"),
+        ("kg", "tons"),
+        ("ton", "ton"),
+        ("tons/h", "kg/h"),
+        ("ton/ton", "dimensionless"),
+        ("dimensionless", "tons/tons"),
+        ("ktons", "kg"),
+    ],
+)
+def test_ambiguous_tons_stop_replay_before_comparison(repo, given, target):
+    quantity = {"value": 1, "unit": given}
+    record = case(quantity, quantity, units={"old": target, "new": target})
+    result = run(repo, [record])
+    assert result.returncode == 2 and not result.stdout
+    assert "ambiguous unit" in result.stderr and "short_ton" in result.stderr
+
+
 @pytest.mark.parametrize("unit", ["bbl", "bbls", "barrel", "barrels"])
 def test_petroleum_barrels_in_stored_energy(unit):
     record = {

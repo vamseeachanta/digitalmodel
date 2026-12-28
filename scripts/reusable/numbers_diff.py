@@ -18,6 +18,8 @@ parameter's docstring line (p_d: Design pressure [MPa]). Both units must be
 registered even when their names match. Replay uses rational Pint factors.
 Replay refuses nm in either unit. Write nmi or nautical_mile for a nautical
 mile and nanometer for a nanometre.
+Replay refuses ton and tons, including prefixed forms, in either unit.
+Specify tonne, short_ton or long_ton.
 The units bbl, bbls, barrel and barrels all mean petroleum barrels (42 US
 gallons each), including in rates such as barrels/day. Petroleum barrel
 prefixes are refused. Write the count in bbl or bbl/day explicitly because
@@ -313,8 +315,11 @@ def registry():
     return _UNITS
 
 
-def parse_unit(unit):
-    """Parse 1–100 characters of registered unit text without nm or prefixed oil barrels."""
+def parse_unit(unit: str):
+    """Parse 1–100 characters of registered unit text.
+
+    Exclude nm, ambiguous ton or tons (including prefixes) and prefixed oil barrels.
+    """
     if not unit_text(unit):
         raise ValueError(f"invalid unit {unit!r}")
     text = {"-": "dimensionless", "%": "percent"}.get(unit, unit)
@@ -328,9 +333,12 @@ def parse_unit(unit):
     for name in names:
         if name == "nm":
             raise ValueError("ambiguous unit 'nm'. Use nmi or nautical_mile, or spell out nanometer")
-        candidates = ureg.parse_unit_name(name)
-        if any(prefix and base == "oil_barrel" for prefix, base, _ in candidates):
-            raise ValueError(f"ambiguous unit {name!r}. Use unprefixed bbl and scale the value")
+        for prefix, base, _ in ureg.parse_unit_name(name):
+            # Pint names the US short ton "ton", even for an explicit short_ton.
+            if base == "ton" and not name.endswith(("short_ton", "short_tons")):
+                raise ValueError(f"ambiguous unit {name!r}. Use tonne, short_ton or long_ton")
+            if prefix and base == "oil_barrel":
+                raise ValueError(f"ambiguous unit {name!r}. Use unprefixed bbl and scale the value")
     try:
         for name in names:
             ureg.get_name(name)
