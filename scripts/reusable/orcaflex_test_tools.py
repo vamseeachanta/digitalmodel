@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Generate offline OrcaFlex pytest contracts or refresh dependency evidence.
 
-Run from the repository root with the test dependencies. Paths are relative
-to that root. See examples/orcaflex_test_tools for both manifest formats.
+Run from the repository root with the test dependencies. Manifest entries
+use unanchored, slash-separated paths inside that root, without symlinks.
+See examples/orcaflex_test_tools for both manifest formats.
 A fixture is a dotted pytest fixture in tests or examples. An include
 fixture supplies the single argument to a modular spec builder. A thread
 fixture supplies invoke(runner, **kwargs) and sets up any availability flags.
@@ -16,18 +17,29 @@ import ast
 import html
 import keyword
 import math
+import operator
 import os
 import re
 import sys
 from collections import Counter
-from pathlib import Path
+from numbers import Integral
+from pathlib import Path, PureWindowsPath
 from pprint import pformat
 from tempfile import NamedTemporaryFile
 from types import SimpleNamespace
 from typing import Annotated, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PositiveInt,
+    field_validator,
+    model_validator,
+)
+
+from digitalmodel.common import validate
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = "python scripts/reusable/orcaflex_test_tools.py generate examples/orcaflex_test_tools/contracts.yaml --dry"
@@ -53,12 +65,47 @@ class Record(BaseModel):
 
 
 class Assertion(Record):
+    """Match YAML literals exactly or finite numbers with nonnegative tolerances."""
+
     path: list[Annotated[str, Field(min_length=1)] | Annotated[int, Field(ge=0)]] = (
         Field(min_length=1)
     )
     expected: str | bool | int | float | None
     abs: float = Field(default=0, ge=0)
     rel: float = Field(default=0, ge=0)
+
+    @field_validator("path", mode="before")
+    @classmethod
+    def check_path(cls, path):
+        """Accept nonempty keys and nonnegative Python or NumPy integer indices."""
+        if not isinstance(path, list):
+            raise ValueError("path must be a list")
+        keys = []
+        for key in path:
+            if not isinstance(key, str):
+                try:
+                    validate.non_negative("path index", key)
+                    key = operator.index(key)
+                except TypeError as exc:
+                    raise ValueError(
+                        "path index must be a nonnegative integer"
+                    ) from exc
+            keys.append(key)
+        return keys
+
+    @field_validator("expected", "abs", "rel", mode="before")
+    @classmethod
+    def check_number(cls, value, info):
+        """Validate before Pydantic can cast a boolean or complex scalar to float."""
+        try:
+            if info.field_name != "expected":
+                return validate.non_negative(info.field_name, value)
+            if type(value) in (str, bool, type(None)):
+                return value
+            number = validate.finite("expected", value)
+            return int(value) if isinstance(value, Integral) else number
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     @model_validator(mode="after")
     def check_tolerance(self):
@@ -91,6 +138,30 @@ class Threads(Record):
     success: str | bool
     failure: str | bool
 
+    @field_validator("requested", "native_default", mode="before")
+    @classmethod
+    def check_count(cls, value, info):
+        """Require positive Python or NumPy integers for both thread counts."""
+        try:
+            validate.positive(info.field_name, value)
+            return operator.index(value)
+        except TypeError as exc:
+            raise ValueError(f"{info.field_name} must be a positive integer") from exc
+
+    @field_validator("invalid", mode="before")
+    @classmethod
+    def check_invalid_examples(cls, values):
+        """Keep literal boolean and text probes, and require finite numeric probes."""
+        if not isinstance(values, list):
+            raise ValueError("invalid must be a list")
+        for value in values:
+            if type(value) not in (bool, str):
+                try:
+                    validate.finite("invalid thread example", value)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+        return values
+
     @model_validator(mode="after")
     def check_counts(self):
         if self.requested == self.native_default or self.success == self.failure:
@@ -120,17 +191,22 @@ class Evidence(Record):
 
 
 def local(root, relative):
+    """Resolve a portable relative path under an absolute repository directory."""
     path = Path(relative)
     if (
         not path.parts
-        or path.is_absolute()
+        or path.anchor
+        or PureWindowsPath(relative).anchor
         or ".git" in path.parts
         or ".." in path.parts
         or "\\" in relative
     ):
         raise ValueError(f"expected a repository-relative path: {relative!r}")
     target = root / path
-    if target.resolve() != target:
+    resolved = target.resolve()
+    if not resolved.is_relative_to(root.resolve()):
+        raise ValueError(f"path outside repository: {relative!r}")
+    if resolved != target:
         raise ValueError(f"symlink in path: {relative}")
     return target
 
@@ -230,6 +306,11 @@ def generate(spec):
 
 
 def check_includes(case, fixture, builder, tmp_path):
+    """Check an Include case against YAML built from its fixture in a test directory.
+
+    Paths contain mapping keys and zero-based indices. Numeric pins require
+    finite numbers. Text, boolean and null literals match only their own type.
+    """
     from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
     from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
 
@@ -242,31 +323,41 @@ def check_includes(case, fixture, builder, tmp_path):
         for check in checks:
             value = data
             for key in check.path:
-                assert isinstance(value, list if isinstance(key, int) else dict), (
-                    filename,
-                    check.path,
-                )
+                if not isinstance(value, list if isinstance(key, int) else dict):
+                    raise AssertionError(f"{filename} {check.path}: invalid container")
                 value = value[key]
             expected = check.expected
             context = f"{filename} {check.path}: got {value!r}, expected {expected!r}"
             if type(expected) in (float, int):
-                assert type(value) in (float, int) and math.isfinite(value), context
-                if check.abs or check.rel:
-                    assert math.isclose(
-                        value, expected, abs_tol=check.abs, rel_tol=check.rel
-                    ), context
-                else:
-                    assert value == expected, context
+                try:
+                    validate.finite("include value", value)
+                except (TypeError, ValueError) as exc:
+                    raise AssertionError(context) from exc
+                matches = (
+                    math.isclose(value, expected, abs_tol=check.abs, rel_tol=check.rel)
+                    if check.abs or check.rel
+                    else value == expected
+                )
             else:
-                assert type(value) is type(expected) and value == expected, context
+                matches = type(value) is type(expected) and value == expected
+            if not matches:
+                raise AssertionError(context)
 
 
 def check_threads(case, invoke, runner, mode, monkeypatch, tmp_path):
-    """Observe the order of construction, readback, loading and solving."""
+    """Run a Threads case via its fixture, runner and pytest temporary directory.
+
+    Mode is explicit, omitted, mismatch or a zero-based invalid-input index.
+    """
     import pytest
 
     calls, events = [], []
-    invalid = isinstance(mode, int)
+    invalid = not isinstance(mode, str)
+    if invalid:
+        validate.in_range("mode", mode, 0, len(case.invalid) - 1)
+        mode = operator.index(mode)
+    elif mode not in {"explicit", "omitted", "mismatch"}:
+        raise ValueError(f"unknown thread mode: {mode!r}")
     requested = case.invalid[mode] if invalid else case.requested
     args = {} if mode == "omitted" else {"solver_threads": requested}
     observed = case.requested if mode == "explicit" else case.native_default
@@ -294,9 +385,12 @@ def check_threads(case, invoke, runner, mode, monkeypatch, tmp_path):
             self.state = SimpleNamespace(name="SimulationStopped")
 
         def SaveSimulation(self, path):
+            """Write a fake simulation only inside the test directory."""
             events.append("save")
-            assert Path(path).resolve().is_relative_to(tmp_path.resolve())
-            Path(path).write_text("fake model for thread tests\n", encoding="utf-8")
+            destination = Path(path).resolve()
+            if not destination.is_relative_to(tmp_path.resolve()):
+                raise AssertionError(f"simulation outside test directory: {path}")
+            destination.write_text("fake model for thread tests\n", encoding="utf-8")
 
     binding = SimpleNamespace(Model=Model)
     if case.dll_version is not None:
@@ -310,25 +404,42 @@ def check_threads(case, invoke, runner, mode, monkeypatch, tmp_path):
                 (ValueError, TypeError) if invalid else RuntimeError
             ) as exc:
                 invoke(runner, **args)
-            assert message in str(exc.value)
+            if message not in str(exc.value):
+                raise AssertionError(f"expected {message!r} in {exc.value!s}")
         else:
             result = invoke(runner, **args)
-            assert result[case.status_field] == case.failure, result
-            assert message in result["error"], result
-        assert calls == ([] if invalid else [{"threadCount": requested}]), calls
-        assert set(events) == (set() if invalid else {"read"}), events
+            if (
+                type(result[case.status_field]) is not type(case.failure)
+                or result[case.status_field] != case.failure
+                or message not in result["error"]
+            ):
+                raise AssertionError(
+                    f"expected {case.failure!r} and {message!r}: {result}"
+                )
+        if set(events) != (set() if invalid else {"read"}):
+            raise AssertionError(f"unexpected model events: {events}")
     else:
         result = invoke(runner, **args)
-        assert result[case.status_field] == case.success, result
-        assert calls == ([{}] if not args else [{"threadCount": requested}]), calls
-        assert events[:1] == ["read"] and "solve" in events, events
-        assert result["solver_threads_requested"] == args.get("solver_threads"), result
-        assert (
-            type(result["solver_threads"]) is int
-            and result["solver_threads"] == observed
-        ), result
-    if not invalid and args:
-        assert type(calls[0]["threadCount"]) is int
+        status = result[case.status_field]
+        if type(status) is not type(case.success) or status != case.success:
+            raise AssertionError(
+                f"expected {case.status_field}={case.success!r}: {result}"
+            )
+        if events[:1] != ["read"] or "solve" not in events:
+            raise AssertionError(f"unexpected model events: {events}")
+        reported = result["solver_threads_requested"]
+        if (
+            type(reported) is not type(args.get("solver_threads"))
+            or reported != args.get("solver_threads")
+            or type(result["solver_threads"]) is not int
+            or result["solver_threads"] != observed
+        ):
+            raise AssertionError(f"unexpected thread counts: {result}")
+    expected_calls = [] if invalid else [{"threadCount": requested} if args else {}]
+    if calls != expected_calls or (
+        not invalid and args and type(calls[0]["threadCount"]) is not int
+    ):
+        raise AssertionError(f"expected model calls {expected_calls}, got {calls}")
 
 
 SUMMARY = re.compile(
@@ -337,21 +448,32 @@ SUMMARY = re.compile(
     r"\((?:the \d+ are|\d+) also interface-dependent\)\."
 )
 HEADER_ROW = "<tr><th>Test file</th><th>Dependency status</th></tr>"
+STATUS_LABELS = {
+    status: status.replace(" ", ", ")
+    for status in (
+        "offline",
+        "untraced",
+        "interface-dependent",
+        "external-service-dependent",
+        "interface-dependent external-service-dependent",
+    )
+}
 
 
 def refresh(page, statuses):
-    """Replace only the inventory rows and the counts, including their overlap."""
+    """Refresh one unannotated HTML inventory from filename-to-classification pairs."""
     if page.count(HEADER_ROW) != 1 or len(SUMMARY.findall(page)) != 1:
         raise ValueError("expected one test table and one test file counts summary")
     before, tail = page.split(HEADER_ROW)
     old, end, after = tail.partition("</table>")
     row = re.compile(
-        r'  <tr data-test-file="([^"]+)" data-test-status="'
-        r'(?:offline|untraced|interface-dependent(?: external-service-dependent)?|external-service-dependent)">'
-        r"<td><code>\1</code></td><td>[^<]+</td></tr>"
+        r'  <tr data-test-file="([^"]+)" data-test-status="([^"]+)">'
+        r"<td><code>\1</code></td><td>([^<]+)</td></tr>"
     )
     if not end or any(
-        not row.fullmatch(line) for line in old.splitlines() if line.strip()
+        not (match := row.fullmatch(line)) or match[3] != STATUS_LABELS.get(match[2])
+        for line in old.splitlines()
+        if line.strip()
     ):
         raise ValueError(
             "unexpected test table content, review the page before refreshing"
@@ -375,7 +497,7 @@ def refresh(page, statuses):
         name = html.escape(filename)
         rows.append(
             f'  <tr data-test-file="{name}" data-test-status="{status}">'
-            f"<td><code>{name}</code></td><td>{status.replace(' ', ', ')}</td></tr>"
+            f"<td><code>{name}</code></td><td>{STATUS_LABELS[status]}</td></tr>"
         )
     updated = newline.join([before + HEADER_ROW, *rows, end + after])
     return SUMMARY.sub(summary, updated)
