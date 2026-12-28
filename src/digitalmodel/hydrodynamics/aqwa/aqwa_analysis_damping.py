@@ -6,6 +6,7 @@ from typing import Dict, Iterable, Optional, Sequence
 # Third party imports
 from assetutilities.common.update_deep import AttributeDict
 import numpy as np
+from digitalmodel.common.validate import finite, finite_values
 from .damping_physics import (
     citation_sidecar, critical_dof, frequency_grid, motion_amplitudes, positive,
 )
@@ -62,11 +63,18 @@ class AqwaDamping:
     # ------------------------------------------------------------------
 
     def compute_heading_rms(self, amplitudes: np.ndarray, axis: int = 1) -> np.ndarray:
-        """Compute RMS of RAO amplitudes across headings."""
+        """RMS of finite real, unmasked samples along an integer heading axis.
 
-        values = np.asarray(amplitudes, dtype=float)
-        if not np.isfinite(values).all():
-            raise ValueError("heading amplitudes must be finite")
+        An empty array stays empty. A vector represents one heading per row.
+        """
+        values = finite_values("heading amplitudes", amplitudes)
+        try:
+            finite("axis", axis)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        ndim = max(values.ndim, 2)
+        if not isinstance(axis, (int, np.integer)) or not -ndim <= int(axis) < ndim:
+            raise ValueError("axis must be a valid integer heading dimension")
         if values.size == 0:
             return values
         if values.ndim == 1:

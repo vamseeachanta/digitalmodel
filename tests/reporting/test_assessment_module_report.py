@@ -139,3 +139,36 @@ def test_vessel_pressure_screen_uses_inside_radius():
 def test_arrest_depth_table_preserves_micrometres():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "Arrest depth</td><td>0.002333</td>" in page
+
+
+def test_vessel_ug27_pressure_limit_includes_joint_efficiency():
+    import numpy as np
+    from digitalmodel.asset_integrity.assessment.level1_screener import Level1Screener
+
+    # UG-27(c)(1) pressure limit. Both materials give SE = 15000 psi.
+    for stress, efficiency in [(15000, 1), (20000, 0.75)]:
+        def vessel(pressure):
+            return Level1Screener("ASME_VIII_DIV1", np.int32(6), pressure,
+                                  allowable_stress_psi=stress, weld_joint_efficiency=efficiency)
+
+        limit = np.int32(5775)  # 0.385 * 15000
+        assert vessel(limit).t_min() == pytest.approx(17325 / 17310)
+        with pytest.raises(ValueError, match="UG-27"):
+            vessel(9000).evaluate(1.46)
+        with pytest.raises(ValueError, match="UG-27"):
+            vessel(np.nextafter(float(limit), math.inf)).t_min()
+
+
+def test_vessel_rejects_nonphysical_scalars():
+    import numpy as np
+    from digitalmodel.asset_integrity.assessment.level1_screener import Level1Screener
+
+    params = dict(nominal_od_in=6, design_pressure_psi=300, allowable_stress_psi=15000,
+                  weld_joint_efficiency=1, b31_design_factor=1, smys_psi=52000)
+    for bad in (np.timedelta64(1, "ns"), np.datetime64("2026-01-01"), np.ma.masked,
+                True, np.bool_(False), np.nan, 1j, "invalid"):
+        for key in params:
+            with pytest.raises(ValueError, match=key):
+                Level1Screener("ASME_VIII_DIV1", **{**params, key: bad})
+        with pytest.raises(ValueError, match="tmm_in"):
+            Level1Screener("ASME_VIII_DIV1", **params).evaluate(bad)

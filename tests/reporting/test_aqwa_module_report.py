@@ -523,3 +523,29 @@ def test_deck6_explicit_frequency_padding():
     # Section 10.3. Only indices 1 and 2 are declared in the six F10 fields.
     card = "      FREQ    1    2" + "".join(f"{v:10.3f}" for v in (0.2, 0.4, 0, 0, 0, 0))
     assert parse_frequency_records([card])[0] == [0.2, 0.4]
+
+
+def test_heading_rms_rejects_hidden_measurements_and_non_numeric_inputs():
+    from io import StringIO
+    from digitalmodel.hydrodynamics.aqwa.aqwa_analysis_damping import AqwaDamping
+
+    rms = AqwaDamping().compute_heading_rms
+    sample = np.genfromtxt(StringIO("0.6,\n"), delimiter=",", usemask=True,
+                           filling_values=0, ndmin=2)
+    with pytest.raises(ValueError, match="heading amplitudes"):
+        rms(sample)
+    for bad in (None, np.nan, True, np.bool_(False), 1j, np.timedelta64(1, "ns"),
+                np.datetime64("2026-01-01"), "invalid"):
+        with pytest.raises(ValueError, match="heading amplitudes"):
+            rms([[0.6, bad], [0.8, bad]])
+    assert rms(np.empty((0, 2))).shape == (0, 2)
+    assert rms([[3, 4]], axis=np.int32(1)) == pytest.approx([math.sqrt(12.5)])
+
+
+def test_heading_rms_requires_an_integer_axis():
+    from digitalmodel.hydrodynamics.aqwa.aqwa_analysis_damping import AqwaDamping
+
+    for axis in (None, True, np.bool_(False), np.timedelta64(1, "ns"), np.nan,
+                 np.ma.masked, np.datetime64("2026-01-01"), 1j, "invalid", 1.5):
+        with pytest.raises(ValueError, match="axis"):
+            AqwaDamping().compute_heading_rms([[3, 4]], axis=axis)

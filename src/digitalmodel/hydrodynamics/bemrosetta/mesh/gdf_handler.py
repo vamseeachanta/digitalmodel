@@ -15,6 +15,8 @@ from typing import List
 import numpy as np
 from loguru import logger
 
+from digitalmodel.common.validate import finite, in_range, positive
+
 from .mesh_handler import BaseMeshHandler
 from ..core.exceptions import MeshError
 from ..models import PanelMesh, MeshFormat
@@ -60,7 +62,9 @@ class GDFHandler(BaseMeshHandler):
         """Parse GDF file content.
 
         Args:
-            lines: Lines from GDF file.
+            lines: GDF text with positive ULEN and GRAV, binary symmetry flags,
+                a positive panel count and twelve finite real coordinates per panel.
+                Each panel starts on a new line. Its final line may contain comments.
             file_path: Path for error reporting.
 
         Returns:
@@ -91,6 +95,8 @@ class GDFHandler(BaseMeshHandler):
             """Two leading values of the current header line."""
             try:
                 first, second = lines[line_idx].split()[:2]
+                if "_" in first or "_" in second:
+                    raise ValueError("invalid numeric field")
                 return convert(first), convert(second)
             except (IndexError, ValueError) as e:
                 raise fail(f"Invalid {name} line", line_idx) from e
@@ -98,12 +104,18 @@ class GDFHandler(BaseMeshHandler):
         # WAMIT v7 User Manual, 6.1: ULEN makes the output nondimensional. It
         # does not scale the vertices, which are read as metres.
         units = record("ULEN GRAV", float)
-        if not all(np.isfinite(v) and v > 0 for v in units):
+        try:
+            positive("ULEN", units[0])
+            positive("GRAV", units[1])
+        except ValueError:
             raise fail(f"ULEN and GRAV must be finite and positive, got {units}", line_idx)
         line_idx += 1
 
         isx, isy = record("ISX ISY", int)
-        if isx not in (0, 1) or isy not in (0, 1):
+        try:
+            in_range("ISX", isx, 0, 1)
+            in_range("ISY", isy, 0, 1)
+        except ValueError:
             raise fail(f"ISX and ISY must be 0 or 1, got {isx} {isy}", line_idx)
         line_idx += 1
 
@@ -114,49 +126,45 @@ class GDFHandler(BaseMeshHandler):
 
         # Read number of panels (line 4)
         try:
-            npan = int(lines[line_idx].split()[0])
+            count = lines[line_idx].split()[0]
+            if "_" in count:
+                raise ValueError("invalid panel count")
+            npan = int(count)
+            positive("NPAN", npan)
             line_idx += 1
         except (IndexError, ValueError) as e:
-            raise MeshError(
-                f"Invalid panel count line: {lines[line_idx]}",
-                mesh_file=str(file_path)
-            ) from e
+            raise fail("Invalid panel count line", line_idx) from e
 
-        # Read panel vertices
         vertices = []
         vertex_map = {}
-
         corners = []
         coordinates = []
         for index in range(line_idx, len(lines)):
-            if not lines[index].strip():
+            fields = lines[index].split()
+            if not fields:
                 continue
-            # WAMIT 7.4 section 6.1 permits line breaks within a panel.
-            if not coordinates:
-                record_start = index
-            for position, field in enumerate(lines[index].split()):
-                # Some exports annotate the fourth vertex with "end of panel N".
-                if position and not coordinates and len(corners) % 4 == 0 and field.lower() == "end":
-                    break
-                if len(corners) == 4 * npan:
-                    raise fail(f"Data after the declared {npan} panels", index)
+            if len(corners) == 4 * npan:
+                raise fail(f"Data after the declared {npan} panels", index)
+            # WAMIT 7.4 §§4.10 and 6.1 use one free-format READ per panel.
+            # Anything after the twelfth coordinate on this record is ignored.
+            for field in fields[:12 - len(coordinates)]:
                 try:
-                    coordinates.append(float(field))
+                    if "_" in field:
+                        raise ValueError("invalid coordinate")
+                    coordinates.append(finite("vertex", float(field)))
                 except ValueError as e:
-                    prefix = "No valid panels: i" if len(corners) < 4 else "I"
-                    raise fail(f"{prefix}nvalid vertex {lines[index].strip()!r}", index) from e
-                if len(coordinates) < 3:
-                    continue
-                vertex = tuple(coordinates)
+                    prefix = "" if corners else "No valid panels: "
+                    raise fail(f"{prefix}Invalid vertex {field!r}", index) from e
+            if len(coordinates) == 12:
+                for start in range(0, 12, 3):
+                    vertex = tuple(coordinates[start:start + 3])
+                    if vertex not in vertex_map:
+                        vertex_map[vertex] = len(vertices)
+                        vertices.append(vertex)
+                    corners.append(vertex_map[vertex])
                 coordinates.clear()
-                if not np.all(np.isfinite(vertex)):
-                    raise fail("Vertex is not finite", index)
-                if vertex not in vertex_map:
-                    vertex_map[vertex] = len(vertices)
-                    vertices.append(vertex)
-                corners.append(vertex_map[vertex])
         if coordinates:
-            raise fail("Incomplete vertex", record_start)
+            raise fail("Incomplete vertex data for panel", len(lines) - 1)
         if len(corners) != 4 * npan:
             raise MeshError(
                 f"GDF file declares {npan} panels but holds {len(corners)} vertices",

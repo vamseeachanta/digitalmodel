@@ -30,10 +30,8 @@ References:
 
 from __future__ import annotations
 
-import math
-from numbers import Real
-
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import in_range, non_negative, positive
 
 _SUPPORTED_CODES = {"B31.8", "B31.4", "ASME_VIII_DIV1"}
 
@@ -91,16 +89,18 @@ class Level1Screener:
             )
 
         self._code = normalised_code
-        self._od = _positive_finite(nominal_od_in, "nominal_od_in")
-        self._pressure = _positive_finite(design_pressure_psi, "design_pressure_psi")
-        self._smys = (None if smys_psi is None
-                      else _positive_finite(smys_psi, "smys_psi"))
-        self._b31_df = _factor(b31_design_factor, "b31_design_factor")
-        self._weld_eff = _factor(weld_joint_efficiency, "weld_joint_efficiency")
-        # An omitted allowable stress is missing material/temperature evidence;
-        # it is not replaced by a strength-based default (#3279 A02).
-        self._s_allow = (None if allowable_stress_psi is None
-                         else _positive_finite(allowable_stress_psi, "allowable_stress_psi"))
+        try:
+            self._od = positive("nominal_od_in", nominal_od_in)
+            self._pressure = positive("design_pressure_psi", design_pressure_psi)
+            self._smys = None if smys_psi is None else positive("smys_psi", smys_psi)
+            self._s_allow = (None if allowable_stress_psi is None else
+                             positive("allowable_stress_psi", allowable_stress_psi))
+            self._b31_df = in_range("b31_design_factor", b31_design_factor, 0, 1,
+                                    low_inclusive=False)
+            self._weld_eff = in_range("weld_joint_efficiency", weld_joint_efficiency,
+                                      0, 1, low_inclusive=False)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     # ------------------------------------------------------------------
     # Public interface
@@ -130,7 +130,7 @@ class Level1Screener:
         """Compare minimum measured thickness to code-required minimum.
 
         Args:
-            tmm_in: Minimum measured wall thickness from inspection (inches).
+            tmm_in: Finite real wall thickness in inches, in [0, OD/2).
 
         Returns:
             dict with keys:
@@ -140,7 +140,10 @@ class Level1Screener:
                 margin_in (float): t_mm - t_min (positive = acceptable margin)
                 design_code (str): Design code used
         """
-        tmm_in = _nonnegative_finite(tmm_in, "tmm_in")  # zero = through-wall
+        try:
+            tmm_in = non_negative("tmm_in", tmm_in)  # zero = through-wall
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
         if tmm_in >= self._od / 2:
             raise ValueError("tmm_in must leave a positive inside diameter")
         t_min_val = self.t_min()
@@ -185,6 +188,7 @@ class Level1Screener:
         t = P * R / (S * E + 0.4 * P)
           where R = OD / 2 (outside radius),
           S = allowable stress, E = weld joint efficiency.
+        This screen uses the pressure criterion P <= 0.385 S E.
         """
         if self._s_allow is None:
             raise ValueError(
@@ -192,39 +196,10 @@ class Level1Screener:
                 "for design_code='ASME_VIII_DIV1'; no SMYS-based default is applied."
             )
         r = self._od / 2.0
-        # Retain the pressure guard on the original inside-radius equation.
         se = self._s_allow * self._weld_eff
-        if se <= 0.6 * self._pressure:
+        if self._pressure > 0.385 * se:
             raise ValueError(
-                "Pressure exceeds allowable limit for ASME VIII Div 1 "
-                "(S*E - 0.6*P <= 0).  Check inputs."
+                "design_pressure_psi exceeds the UG-27(c)(1) screen limit "
+                "of 0.385 S E. A thick-cylinder assessment is required."
             )
         return (self._pressure * r) / (se + 0.4 * self._pressure)
-
-
-def _positive_finite(value, name: str) -> float:
-    """Return ``value`` as a float; reject booleans, non-finite and nonpositive."""
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a finite positive number; got {value!r}")
-    value = float(value)
-    if not math.isfinite(value) or value <= 0.0:
-        raise ValueError(f"{name} must be finite and positive; got {value!r}")
-    return value
-
-
-def _nonnegative_finite(value, name: str) -> float:
-    """Return ``value`` as a float; reject booleans, non-finite and negative."""
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a finite nonnegative number; got {value!r}")
-    value = float(value)
-    if not math.isfinite(value) or value < 0.0:
-        raise ValueError(f"{name} must be finite and nonnegative; got {value!r}")
-    return value
-
-
-def _factor(value, name: str) -> float:
-    """A design / joint factor in (0, 1]."""
-    value = _positive_finite(value, name)
-    if value > 1.0:
-        raise ValueError(f"{name} must lie in (0, 1]; got {value!r}")
-    return value

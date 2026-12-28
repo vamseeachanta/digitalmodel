@@ -2,6 +2,7 @@ import logging
 import os
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from assetutilities.common.data import ReadData, SaveData
 
@@ -9,6 +10,7 @@ from assetutilities.common.data import ReadData, SaveData
 from assetutilities.common.file_management import FileManagement
 
 # Reader imports
+from digitalmodel.common.validate import finite_values
 from digitalmodel.hydrodynamics.aqwa.aqwa_utilities import AqwaUtilities
 
 fm = FileManagement()
@@ -224,58 +226,79 @@ class AqwaLISFiles:
         return df
 
     def get_output_transformed_data(self, df, cfg):
-        ot_cfg = cfg.get("output_transformation", None)
-        if ot_cfg is not None and ot_cfg["flag"]:
-            columns = ot_cfg["input"]["columns"]
-            frequency_column = columns["frequency"]
-            reserved = {frequency_column, *columns["transform"]}
-            for key in ("rao_velocity", "rao_acceleration"):
-                output = ot_cfg["output"][key]
-                if output["flag"]:
-                    for name in output["columns"]:
-                        if name in reserved:
-                            raise ValueError(f"Conflicting LIS output column: {name}")
-                        reserved.add(name)
-            transform_data_key = "rao_velocity"
-            df = self.transform_by_data_key(
-                df, ot_cfg, frequency_column, transform_data_key
-            )
-            transform_data_key = "rao_acceleration"
-            df = self.transform_by_data_key(
-                df, ot_cfg, frequency_column, transform_data_key
-            )
+        """Append enabled responses to a frame with finite real frequency and RAOs.
 
+        Flags are Boolean. Each selected input needs one fresh output name per
+        enabled response. Disabled responses require no columns.
+        """
+        transform = cfg.get("output_transformation")
+        if transform is None:
+            return df
+        if not isinstance(transform["flag"], (bool, np.bool_)):
+            raise ValueError("output_transformation flag must be boolean")
+        if not transform["flag"]:
+            return df
+
+        enabled = {}
+        for key in ("rao_velocity", "rao_acceleration"):
+            output = transform["output"][key]
+            if not isinstance(output["flag"], (bool, np.bool_)):
+                raise ValueError(f"{key} flag must be boolean")
+            if output["flag"]:
+                enabled[key] = output["columns"]
+        if not enabled:
+            return df
+
+        columns = transform["input"]["columns"]
+        inputs = columns["transform"]
+        frequency = columns["frequency"]
+        if not isinstance(inputs, (list, tuple)) or not all(
+            isinstance(name, str) and name.strip() for name in (frequency, *inputs)
+        ):
+            raise ValueError("Expected LIS frequency and response column names")
+        if not df.columns.is_unique:
+            raise ValueError("LIS input column names must be unique")
+        reserved = set(df.columns)
+        for names in enabled.values():
+            if not isinstance(names, (list, tuple)) or len(names) != len(inputs):
+                raise ValueError("Expected one LIS output column per input")
+            for name in names:
+                if not isinstance(name, str) or not name.strip() or name in reserved:
+                    raise ValueError(f"Conflicting or invalid LIS output column: {name}")
+                reserved.add(name)
+
+        # Check every selected column before mutating the frame, including
+        # when the last response is missing or a product overflows.
+        omega = finite_values(frequency, df[frequency])
+        pending = {}
+        amplitudes = [finite_values(column, df[column]) for column in inputs]
+        with np.errstate(over="ignore", invalid="ignore"):
+            for key, names in enabled.items():
+                factor = omega if key == "rao_velocity" else omega**2
+                for name, amplitude in zip(names, amplitudes):
+                    response = finite_values(name, amplitude * factor)
+                    pending[name] = [round(float(x), 4) for x in response]
+        for name, response in pending.items():
+            df[name] = response
         return df
 
     def transform_by_data_key(self, df, ot_cfg, frequency_column, transform_data_key):
-        if ot_cfg["output"][transform_data_key]["flag"]:
-            input_columns = ot_cfg["input"]["columns"]["transform"]
-            for column_idx in range(0, len(input_columns)):
-                input_column = input_columns[column_idx]
-                output_column = ot_cfg["output"][transform_data_key]["columns"][
-                    column_idx
-                ]
-                if transform_data_key == "rao_velocity":
-                    df[output_column] = df.apply(
-                        lambda row: round(
-                            (float(row[input_column]) * float(row[frequency_column])), 4
-                        ),
-                        axis=1,
-                    )
-                elif transform_data_key == "rao_acceleration":
-                    df[output_column] = df.apply(
-                        lambda row: round(
-                            (
-                                float(row[input_column])
-                                * float(row[frequency_column]) ** 2
-                            ),
-                            4,
-                        ),
-                        axis=1,
-                    )
-
-        # Returned for both flag states: a disabled transform keeps the frame.
-        return df
+        """Apply one velocity or acceleration output with the same frame checks."""
+        keys = ("rao_velocity", "rao_acceleration")
+        if transform_data_key not in keys:
+            raise ValueError("Expected rao_velocity or rao_acceleration")
+        output = ot_cfg["output"][transform_data_key]
+        if not isinstance(output["flag"], (bool, np.bool_)):
+            raise ValueError(f"{transform_data_key} flag must be boolean")
+        if not output["flag"]:
+            return df
+        transform = {
+            "flag": True,
+            "input": {"columns": {**ot_cfg["input"]["columns"], "frequency": frequency_column}},
+            "output": {key: output if key == transform_data_key else {"flag": False}
+                       for key in keys},
+        }
+        return self.get_output_transformed_data(df, {"output_transformation": transform})
 
     def save_to_csv(self, df, result_item, cfg, input_file):
         save_csv = result_item.get("save_csv", True)

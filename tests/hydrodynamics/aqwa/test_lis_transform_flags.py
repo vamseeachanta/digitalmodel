@@ -53,11 +53,33 @@ def test_numpy_integer_columns_and_numpy_bool_flags():
     assert list(off.columns) == ["freq", "heave"]
 
 
-def test_nan_amplitude_stays_nan_in_its_own_row():
-    frame = pd.DataFrame({"freq": [0.5, 2.0], "heave": [np.nan, 0.25]})
-    result = AqwaLISFiles().get_output_transformed_data(frame, config(True, True))
-    assert np.isnan(result["heave_vel"][0]) and np.isnan(result["heave_acc"][0])
-    assert result["heave_vel"][1] == 0.5 and result["heave_acc"][1] == 1.0
+def test_disabled_outputs_do_not_require_transform_list():
+    cfg = config(False, False)
+    cfg["output_transformation"]["input"]["columns"] = {"frequency": "freq"}
+    frame = pd.DataFrame({"freq": [0.5]})
+    assert AqwaLISFiles().get_output_transformed_data(frame, cfg) is frame
+
+
+@pytest.mark.parametrize("key", ["rao_velocity", "rao_acceleration"])
+def test_existing_direction_survives_output_collision(key):
+    cfg = config(True, True)
+    cfg["output_transformation"]["output"][key]["columns"] = ["direction"]
+    frame = pd.DataFrame({"freq": [0.5], "heave": [1.2], "direction": [90]})
+    original = frame.copy()
+    with pytest.raises(ValueError, match="direction"):
+        AqwaLISFiles().get_output_transformed_data(frame, cfg)
+    pd.testing.assert_frame_equal(frame, original)
+
+
+@pytest.mark.parametrize("column", ["freq", "heave"])
+def test_lis_rejects_invalid_samples_before_writing(column):
+    for bad in (np.nan, None, True, np.bool_(False), np.ma.masked, 1j,
+                np.timedelta64(1, "ns"), np.datetime64("2026-01-01"), "invalid"):
+        frame = pd.DataFrame({"freq": [0.5, 2.0], "heave": [1.2, 0.25]})
+        frame[column] = pd.Series([bad, 1], dtype=object)
+        with pytest.raises(ValueError, match=column):
+            AqwaLISFiles().get_output_transformed_data(frame, config(True, True))
+        assert list(frame) == ["freq", "heave"]
 
 
 @pytest.mark.parametrize("missing", ["heave", "freq"])
@@ -77,3 +99,15 @@ def test_four_decimal_rounding_depends_on_frequency():
     result = AqwaLISFiles().get_output_transformed_data(frame, config(True, True))
     assert list(result["heave_vel"]) == [0.0, 0.0]
     assert list(result["heave_acc"]) == [0.0, 0.0002]
+
+
+def test_direct_lis_call_respects_disabled_and_existing_columns():
+    cfg = config(True, False)["output_transformation"]
+    cfg["output"]["rao_velocity"]["columns"] = ["direction"]
+    frame = pd.DataFrame({"freq": [0.5], "heave": [1.2], "direction": [90]})
+    reader = AqwaLISFiles()
+    with pytest.raises(ValueError, match="direction"):
+        reader.transform_by_data_key(frame, cfg, "freq", "rao_velocity")
+    assert reader.transform_by_data_key(
+        frame, {"output": cfg["output"]}, "freq", "rao_acceleration"
+    ) is frame
