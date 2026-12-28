@@ -1,1 +1,1 @@
-- Pin `well.wellpath.workflow.minimum_curvature_survey` in `tests/contracts/mcp_ported_functions.yaml` at the Deckhand `well_path` tool example: total TVD 1827.178 m and the largest dogleg 3 deg/30 m at 800 m, checked by hand (part of aceengineer-website#767).
+- Pin `well.wellpath.workflow.minimum_curvature_survey` in `tests/contracts/mcp_ported_functions.yaml` at the Deckhand `well_path` tool example: total TVD 1827.178 m and the largest dogleg 3 deg/30 m at 800 m, both checked by hand with the USGS WRI 83-4275 minimum-curvature equations (part of aceengineer-website#767).
