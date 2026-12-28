@@ -175,6 +175,101 @@ def test_seabed_waterline(box, waterline, ok):
         assert "clearance -0.2 m under the OrcaWave placement" in result.output
 
 
+@pytest.mark.parametrize("depth, waterline, clearance", [
+    (1.8, -0.5, 0.3),
+    (1.5, -0.5, 0.0),
+    (1.4, -0.5, -0.1),
+    (2.2, 0.5, -0.3),
+    (1.78, -0.24, 0.02),
+])
+def test_aqwa_seabed_placement(box, depth, waterline, clearance):
+    """Aqwa Reference Manual 2025 R1 §§6.11–6.12, 11.4.1. Only OrcaWave gets +1 m."""
+    from digitalmodel.hydrodynamics.diffraction.aqwa_backend import AQWABackend
+    from digitalmodel.hydrodynamics.diffraction.aqwa_deck_basis import read_aqwa_basis
+
+    assert resolve(box).exit_code == 0
+    path = box.with_suffix(".yml")
+    data = yaml.safe_load(path.read_text())
+    data["environment"]["water_depth"] = depth
+    data["vessel"]["geometry"]["waterline_z"] = waterline
+    data["bodies"] = [dict(vessel=data.pop("vessel"), position=[0, 0, 1])]
+    path.write_text(yaml.safe_dump(data))
+
+    spec = schema.DiffractionSpec.from_yaml(path)
+    deck = AQWABackend().generate_single(spec, box.parent / "aqwa")
+    basis = read_aqwa_basis(deck)
+    assert basis.waterline_z == waterline
+    # In node axes the bed is at ZLWL - DPTH. The bottom remains at z = -2 m.
+    nodes = deck.read_text().split("NOD5", 1)[1].split(" END", 1)[0].splitlines()
+    bottom = min(float(line[40:50]) for line in nodes if line[6:11].strip().isdigit())
+    assert bottom == -2
+    assert bottom - (basis.waterline_z - basis.water_depth) == pytest.approx(clearance)
+    result = CliRunner().invoke(commands.cli, ["validate-spec", str(path)])
+    if clearance > 0:
+        assert result.exit_code == 0, result.output
+    else:
+        assert result.exit_code == 1, result.output
+        assert f"clearance {clearance:g} m under the AQWA placement" in result.output
+
+
+@pytest.mark.parametrize("invalid", [
+    True, np.True_, np.ma.masked, np.nan, np.inf, None, np.timedelta64(1, "s"),
+    np.datetime64("2024-01-01"), 1 + 0j, "bad",
+])
+def test_aqwa_waterline_domain(box, invalid):
+    from digitalmodel.hydrodynamics.diffraction.aqwa_backend import AQWABackend
+
+    assert resolve(box).exit_code == 0
+    spec = schema.DiffractionSpec.from_yaml(box.with_suffix(".yml"))
+    spec.vessel.geometry.waterline_z = invalid  # Exercise the writer after schema validation.
+    with pytest.raises((TypeError, ValueError), match="waterline_z"):
+        AQWABackend().build_deck2(spec)
+
+
+@pytest.mark.parametrize("field", ["waterline_z", "position", "attitude"])
+@pytest.mark.parametrize("invalid", [np.timedelta64(1, "ns"), np.array(True)])
+def test_placement_before_float_conversion(vessel, field, invalid):
+    # Either input would become 1.0 if converted before checking its type.
+    with pytest.raises(ValueError, match=field):
+        if field == "waterline_z":
+            schema.VesselGeometry(mesh_file="box.gdf", waterline_z=invalid)
+        else:
+            schema.BodySpec(vessel=vessel, **{field: [0, 0, invalid]})
+
+
+def test_orcawave_seabed_attitude(box):
+    """OrcaWave Theory, Coordinate systems, and Data, Bodies. Check the native field order."""
+    from digitalmodel.hydrodynamics.diffraction.orcawave_backend import OrcaWaveBackend
+
+    # Native exports of Orcina validation report R1429 §2.3 and example L04.
+    # Heel is first, heading last, leaving trim in the middle.
+    root = Path(__file__).parents[3] / "docs/domains/orcawave"
+    cylinder = root / "L00_validation_wamit/2.3/benchmark/test01a_input.yml"
+    platform = root / "examples/L04 Sectional bodies/L04 Sectional bodies.yml"
+    heeled = yaml.safe_load(cylinder.read_text(encoding="utf-8-sig"))["Bodies"][0]
+    bodies = yaml.safe_load(platform.read_text(encoding="utf-8-sig"))["Bodies"]
+    port = next(b for b in bodies if b["BodyName"] == "Port pontoon")
+    assert heeled["BodyMeshAttitude"] == [15, 0, 0]
+    assert port["BodyMeshAttitude"] == [0, 0, 120]
+
+    assert resolve(box).exit_code == 0
+    path = box.with_suffix(".yml")
+    data = yaml.safe_load(path.read_text())
+    data["environment"]["water_depth"] = 3
+    data["bodies"] = [dict(vessel=data.pop("vessel"), attitude=[-15, 10, 120])]
+    path.write_text(yaml.safe_dump(data))
+    spec = schema.DiffractionSpec.from_yaml(path)
+    deck = OrcaWaveBackend().generate_single(spec, box.parent / "orcawave")
+    assert yaml.safe_load(deck.read_text())["Bodies"][0]["BodyMeshAttitude"] == [-15, 10, 120]
+
+    # The lowest corner is (10, 4, -2). Right-handed heel lowers +y here,
+    # positive trim lowers +x and heading leaves z alone. In degrees,
+    # 3 - 10 sin(10) - (4 sin(15) + 2 cos(15)) cos(10) = -1.65853227 m.
+    result = CliRunner().invoke(commands.cli, ["validate-spec", str(path)])
+    assert result.exit_code == 1, result.output
+    assert "clearance -1.65853 m under the OrcaWave placement" in result.output
+
+
 def test_failed_aqwa_validation(tmp_path, monkeypatch, fail_diffraction_results):
     converter = Mock()
     converter.return_value.convert_to_unified_schema.return_value = fail_diffraction_results

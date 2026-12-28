@@ -31,6 +31,7 @@ from typing import Optional
 import numpy as np
 from scipy.spatial import cKDTree
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import rad_per_s_to_hz
 from digitalmodel.hydrodynamics.diffraction.input_schemas import (
     DiffractionSpec,
@@ -634,7 +635,8 @@ class AQWABackend:
         """Build Deck 2: element connectivity cards.
 
         Parses mesh files referenced in the spec and emits panel
-        (element) connectivity in AQWA TPPL/QPPL format.
+        (element) connectivity in AQWA TPPL/QPPL format. Each body's
+        waterline_z is a finite real height in metres in the node axes.
         """
         cards: list[str] = []
         cards.extend(_deck_banner(2))
@@ -652,9 +654,10 @@ class AQWABackend:
 
             # SEAG card — resolution only (non-Workbench mode accepts 2 params)
             cards.append("      SEAG          ( 81, 51)")
-            # ZLWL (waterline) card
-            wl_z = body.vessel.geometry.waterline_z or 0.0
-            cards.append(f"      ZLWL          ({wl_z:>9.1f})")
+            # Aqwa Reference Manual 2025 R1 §6.12 allows free format in columns
+            # 21–80. Rounding to tenths can reverse the sign of seabed clearance.
+            wl_z = validate.finite("vessel.geometry.waterline_z", body.vessel.geometry.waterline_z)
+            cards.append(f"      ZLWL          ({wl_z:>9})")
             # ILID AUTO — internal lid for irregular frequency removal
             # Only emit when remove_irregular_frequencies is enabled,
             # matching the LHFR option set in Deck 0.

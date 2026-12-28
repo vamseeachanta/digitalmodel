@@ -223,13 +223,20 @@ def expand_sector(mesh):
 def check_seabed_clearance(spec, spec_dir):
     """Require positive clearance under every placed body in finite water.
 
-    Each writer's own placement is checked. The OrcaWave writer exports the
-    mesh unchanged at ``BodyMeshPosition`` and ``BodyMeshAttitude``, the
-    global position of the mesh origin (OrcaWave Help, Data: Bodies), and
-    ignores ``waterline_z``. The AQWA writer emits mesh coordinates with a
-    ``ZLWL`` waterline record and no body position or attitude; the waterline
-    shift ``z - waterline_z`` for that placement is an assumption carried
-    from the earlier check. The smaller clearance governs.
+    The spec supplies positive finite depth (m) or "infinite" (no bed).
+    For finite depth, mesh vertices, position (m) and attitude (degrees)
+    are finite real triples and waterline_z is a finite real height (m).
+    Relative mesh paths resolve from spec_dir. The smaller clearance governs.
+
+    Aqwa Reference Manual 2025 R1 §§6.11–6.12 and 11.4.1 place the still
+    water lid at ZLWL in node axes. The analysis shift is ZCGE - CGPOS =
+    -ZLWL for every node. The writer applies no body position or attitude.
+
+    OrcaWave Help (Theory, Coordinate systems and Data, Bodies) gives the
+    mesh origin in global axes and right-handed heading, trim, heel about
+    successive rotated axes. BodyMeshAttitude stores [heel, trim, heading]
+    (Orcina R1429 §2.3 and L04 exports). The equivalent fixed-axis order
+    is x, y, z. OrcaWave ignores waterline_z.
     """
     from .mesh_packaging import resolve_mesh_path
     from .mesh_pipeline import MeshPipeline

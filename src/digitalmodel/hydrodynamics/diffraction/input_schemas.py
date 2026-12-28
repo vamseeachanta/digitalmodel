@@ -39,6 +39,8 @@ from pydantic import (
     model_validator,
 )
 
+from digitalmodel.common import validate
+
 
 # ---------------------------------------------------------------------------
 # Enumerations
@@ -185,6 +187,15 @@ class VesselGeometry(BaseModel):
         default="m",
         description="Length units of the mesh file",
     )
+
+    @field_validator("waterline_z", mode="before")
+    @classmethod
+    def validate_waterline_z(cls, value: Any) -> float:
+        """Require a finite real height in metres before float conversion."""
+        try:
+            return validate.finite("waterline_z", value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     @field_validator("reference_point")
     @classmethod
@@ -1201,7 +1212,7 @@ class BodySpec(BaseModel):
     )
     attitude: list[_Quantity] = Field(
         default=[0.0, 0.0, 0.0], min_length=3, max_length=3,
-        description="Body attitude [rx, ry, rz] degrees",
+        description="Body attitude [heel, trim, heading] about x, y, z in degrees",
     )
     control_surface: Optional[ControlSurfaceSpec] = Field(
         None,
@@ -1217,6 +1228,12 @@ class BodySpec(BaseModel):
             "Parent body name for constraints, or None for free"
         ),
     )
+
+    @field_validator("position", "attitude", mode="before")
+    @classmethod
+    def validate_placement(cls, value: Any) -> list[float]:
+        """Require three finite reals in metres (position) or degrees (attitude)."""
+        return validate.finite_values("body placement", value).tolist()
 
     @model_validator(mode="after")
     def _warn_control_surface_override(self) -> "BodySpec":
