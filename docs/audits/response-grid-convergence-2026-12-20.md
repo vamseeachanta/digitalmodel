@@ -1,8 +1,8 @@
 # Response-caller spectrum grids · 20 December 2026
 
-**Both 20-year plateau cases fail. Integrated life is 19.801604 and 19.878986 years.** Agreement between two coarse RAO subdivisions missed the spectral peak in both cases. The workflow now integrates varying gains separately on each smooth interval and checks resolution before qualifying a result.
+**Both plateau cases fail the 20-year requirement. Their fatigue lives are 19.801604 and 19.878986 years.** A fixed number of subdivisions of each RAO interval can miss the wave peak even when doubling that number barely changes the result. For varying gains, the workflow splits the integral at the peak and every RAO knot and wave grid point.
 
-Doubling the cutoff and the points from 8 rad/s and 400 points changes the example RAO fatigue damage by at most 0.34 % and catalog significant heave by at most 0.18 % for Tp = 3 to 20 s. The tolerance is 1 % (issue #4094, job PRO-93). The study `scripts/studies/response_grid_convergence.py` uses Hs = 4 m. Hs cancels from the ratios.
+When the cutoff and point count double from 8 rad/s and 400 points, the largest changes for Tp = 3 to 20 s round to 0.34 % for example RAO fatigue damage and 0.18 % for catalog significant heave. Both are below the study's assumed 1 % tolerance (#4094). The study `scripts/studies/response_grid_convergence.py` uses Hs = 4 m. Hs cancels from the ratios.
 
 ## Grid basis per caller
 
@@ -22,19 +22,19 @@ For the two 20 s JONSWAP cases with gamma 7 and a 20 MPa/m plateau, independent 
 
 | Tp (s) | RAO fatigue, legacy (1/yr) | RAO fatigue, 8 rad/s (1/yr) | Catalog heave, legacy (m) | Catalog heave, 8 rad/s (m) |
 |---:|---:|---:|---:|---:|
-| 3 | refused (peak above band) | 1.5056e-05 | refused | 0.970 |
-| 4 | 0.00013054 | 9.2379e-05 | 2.000 | 1.755 |
-| 5 | 0.00071168 | 0.0005996 | 2.000 | 1.890 |
-| 6 | 0.0022545 | 0.0020672 | 2.000 | 1.945 |
-| 8 | 0.013426 | 0.01305 | 2.000 | 1.982 |
-| 10 | 0.026146 | 0.025843 | 2.000 | 1.993 |
+| 3 | refused (peak above band) | 1.5056e-05 | refused | 0.943 |
+| 4 | 0.00013054 | 9.2379e-05 | 2.000 | 1.739 |
+| 5 | 0.00071168 | 0.0005996 | 2.000 | 1.883 |
+| 6 | 0.0022545 | 0.0020672 | 2.000 | 1.942 |
+| 8 | 0.013426 | 0.01305 | 2.000 | 1.981 |
+| 10 | 0.026146 | 0.025843 | 2.000 | 1.992 |
 | 12 | 0.02193 | 0.021809 | 2.000 | 1.996 |
-| 15 | 0.010259 | 0.010237 | 2.000 | 1.999 |
+| 15 | 0.010259 | 0.010237 | 2.000 | 1.998 |
 | 20 | 0.0028743 | 0.0028728 | 2.000 | 2.000 |
 
-Table 2. Hs = 4 m. RAO fatigue uses the example riser-splash-zone stress RAO; the catalog case is a unit heave RAO on 0.1 to 2.0 rad/s.
+Table 2. Hs = 4 m. RAO fatigue uses the example riser-splash-zone stress RAO. The catalog case uses unit heave gain from 0.1 to 2.0 rad/s and zero elsewhere. The study sets `max_uncovered_m0_fraction=1.0` to measure the response even where the default coverage check would reject the case.
 
-The legacy grid sets m0 = Hs²/16 over 0.02 to 2.0 rad/s. Wave energy above 2.0 rad/s is therefore moved into the band. The legacy RAO damage is 41 % above the 8 rad/s value at Tp = 4 s and 19 % above at Tp = 5 s. Catalog heave is held at exactly Hs/2 for every Tp. In the example `rao-spectral-fatigue` workflow (Tp 9 to 12 s), annual damage at riser-splash-zone goes from 0.015112 to 0.014963 /yr (−0.99 %), and at riser-keel-joint from 0.0017636 to 0.0017431 /yr (−1.16 %). Both verdicts are unchanged.
+The legacy grid sets m0 = Hs²/16 over 0.02 to 2.0 rad/s. Wave energy above 2.0 rad/s is therefore moved into the band. The legacy RAO damage is 41 % above the 8 rad/s value at Tp = 4 s and 19 % above at Tp = 5 s. Legacy catalog heave rounds to Hs/2 at every accepted period. In the example `rao-spectral-fatigue` workflow (Tp 9 to 12 s), annual damage at riser-splash-zone goes from 0.015112 to 0.0149626 /yr (−0.99 %), and at riser-keel-joint from 0.0017636 to 0.0017431 /yr (−1.16 %). The splash zone still fails and the keel joint still passes.
 
 The catalog now refuses, at its default 5 % coverage limit, a sea state with more than 5 % of the wave m0 outside the RAO range. The legacy grid could not see that energy. For the synthetic Tp = 6 s case it is 5.7 %.
 
@@ -42,7 +42,7 @@ The catalog now refuses, at its default 5 % coverage limit, a sea state with mor
 
 The #4045 table reported −95 % for the fixed-gain caller at Tp = 5 s. That change is not reproduced on main at fa091a01. At Hs = 4 m the legacy grid gives 1.108 /yr and the Tp-based default grid (15 ωp, 200 points) gives 1.299 /yr, which is +17 %.
 
-The difference comes from the spectrum above 2.0 rad/s, which is 1.59 ωp at Tp = 5 s. With m0 fixed at Hs²/16, extending the band to 18.8 rad/s raises m2 by 39 % and m4 by a factor of 5.4. Dirlik damage follows the peak rate √(m4/m2) and the bandwidth. With a constant gain, the stress PSD keeps the ω⁻⁵ wave tail, so m4 grows with ln(cutoff). The damage rises by 1 to 2.5 % for every doubling of the cutoff, for Tp = 4 to 20 s, and never converges.
+The difference comes from the spectrum above 2.0 rad/s, which is 1.59 ωp at Tp = 5 s. With m0 fixed at Hs²/16, extending the band to 18.8 rad/s raises m2 by 39 % and m4 by a factor of 5.4. Dirlik damage depends on the peak rate √(m4/m2)/(2π) and the bandwidth. With a constant gain, the stress PSD keeps the ω⁻⁵ wave tail, so m4 grows with ln(cutoff). A small damage change on one doubling cannot establish convergence of m4.
 
 Neither value is established as the physical response. A constant gain of 20 MPa/m at wave periods below 3 s is not physical: a structure's stress transfer rolls off there. A physical answer needs a stress RAO. With the example RAO, which falls to 0.2 MPa/m at 0.4 Hz, the converged damage at Tp = 5 s is 5.996e-04 /yr. The legacy grid gives 7.12e-04 /yr, which is 19 % above it. The fixed-gain atlas therefore keeps its 2.0 rad/s truncation, now stated as such; its grid is unchanged (largest difference 0.0 after `refresh --apply`).
 
