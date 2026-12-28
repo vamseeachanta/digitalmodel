@@ -347,3 +347,83 @@ def test_polar_extraction_needs_distinct_headings():
 def test_numeric_response_must_be_real_and_finite(values):
     frame = pd.DataFrame({"time": [0, 1], "Tension (N)": values})
     assert "error" in extract_time_series_stats(frame)
+
+
+def test_explicit_force_unit_precedes_channel_letter(tmp_path):
+    path = tmp_path / "dm_summary.csv"
+    pd.DataFrame({f"Tension (kN) {h} deg N": [900] for h in range(0, 360, 15)}).to_csv(
+        path, index=False
+    )
+    parser = CSVParser()
+    (curve,) = parser.parse_file(path)["polar_data"].values()
+    assert curve.units == "kN"
+    np.testing.assert_array_equal(curve.values, np.full(24, 900))
+    assert parser.validate_polar_data(curve)["is_valid"]
+
+
+def test_polar_identifiers_keep_internal_underscores():
+    loads = {"Line_1 Tension": 100, "Line 1 Tension": 900}
+    frame = pd.DataFrame({f"{name} {h} deg (kN)": [np.int32(load)]
+                          for name, load in loads.items() for h in range(0, 360, 15)})
+    curves = CSVParser().extract_polar_data(frame)
+    assert curves.keys() == loads.keys()
+    for name, load in loads.items():
+        np.testing.assert_array_equal(curves[name].values, np.full(24, load))
+
+
+@pytest.mark.parametrize("name, peak", [
+    ("Tension", "Max (kgf)"),
+    ("Tension", "Max kgf"),
+    ("Line (N) Tension", "(kgf) Max"),
+])
+def test_polar_rejects_displaced_unknown_unit(name, peak):
+    cols = {f"{name} {h} deg (kN) Max": [900] for h in range(0, 345, 15)}
+    cols[f"{name} 345 deg {peak}"] = [200_000]
+    with pytest.raises(ValueError, match="Incompatible polar units"):
+        CSVParser().extract_polar_data(pd.DataFrame(cols))
+
+
+@pytest.mark.parametrize("peak", ["345 degrees (kN) Max", "345 deg_kN_Max", "345 deg. (kN) Max"])
+def test_alternate_heading_keeps_peak(peak):
+    cols = {f"Tension {h} deg (kN) Max": [900] for h in range(0, 345, 15)}
+    cols[f"Tension {peak}"] = [2000]
+    curve = CSVParser().extract_polar_data(pd.DataFrame(cols))["Tension Max"]
+    np.testing.assert_array_equal(curve.headings, np.arange(0, 360, 15))
+    assert curve.units == "kN"
+    assert max(curve.values) == 2000
+
+
+def test_polar_refuses_conflicting_labels():
+    cols = {f"Line A Tension {h} deg (kN)": [100] for h in range(0, 360, 15)}
+    cols["Line a Tension 345 deg (kN)"] = [900]
+    with pytest.raises(ValueError, match="Conflicting polar"):
+        CSVParser().extract_polar_data(pd.DataFrame(cols))
+
+
+@pytest.mark.parametrize("unit", ["(m)", "(N) (kN)"])
+def test_polar_refuses_incompatible_or_ambiguous_force_unit(unit):
+    cols = {f"Tension {h} deg {unit}": [100] for h in range(0, 360, 15)}
+    with pytest.raises(ValueError, match="Incompatible polar units"):
+        CSVParser().extract_polar_data(pd.DataFrame(cols))
+
+
+@pytest.mark.parametrize("bad", [np.ma.masked, np.timedelta64(1, "s"), np.datetime64("2026-12-27")])
+def test_polar_checks_present_cells_before_taking_last(bad):
+    cols = {"Tension 0 deg (kN)": pd.Series([bad, np.int32(900)], dtype=object)}
+    with pytest.raises(ValueError):
+        CSVParser().extract_polar_data(pd.DataFrame(cols))
+
+
+def test_underscore_heading_rejects_unsupported_unit():
+    cols = {f"Tension {h} deg_kN_Max": [900] for h in range(0, 345, 15)}
+    cols["Tension 345 deg_kgf_Max"] = [200_000]
+    with pytest.raises(ValueError, match="Incompatible polar units"):
+        CSVParser().extract_polar_data(pd.DataFrame(cols))
+
+
+def test_structure_recognizes_full_degree_spelling(tmp_path):
+    path = tmp_path / "export.csv"
+    cols = {f"Tension {h} degrees (kN)": [900] for h in range(0, 360, 15)}
+    pd.DataFrame(cols).to_csv(path, index=False)
+    curve = CSVParser().parse_file(path)["polar_data"]["Tension"]
+    np.testing.assert_array_equal(curve.headings, np.arange(0, 360, 15))

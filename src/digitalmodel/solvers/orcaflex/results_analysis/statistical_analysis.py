@@ -483,11 +483,14 @@ class StatisticalAnalysisService:
         Perform trend analysis on time series data
         
         Args:
-            time_series_data: DataFrame with time and value columns
-            time_column: Name of time column
-            value_column: Name of value column
-            trend_method: 'linear', 'polynomial', or 'moving_average'
-            
+            time_series_data: DataFrame with at least three complete pairs.
+                Missing cells drop their pair. All present responses must be
+                finite reals. Times may be finite reals, numeric strings or a
+                typed datetime or timedelta series. Empty text is invalid.
+            time_column: String name of the time column
+            value_column: String name of the response column
+            trend_method: 'linear' or 'moving_average'
+
         Returns:
             Dict with trend analysis results. ``time_unit`` is ``'s'`` for
             datetime and timedelta timestamps, whose slope is per second
@@ -496,55 +499,44 @@ class StatisticalAnalysisService:
             whose slope is per unit of the timestamp as given.
         """
         try:
-            # Validate input
-            if time_column not in time_series_data.columns:
+            if not isinstance(time_series_data, pd.DataFrame) or not time_series_data.columns.is_unique:
+                raise ValueError("Expected a DataFrame with unique column labels")
+            if not isinstance(time_column, str) or time_column not in time_series_data:
                 raise ValueError(f"Time column '{time_column}' not found")
-            
-            if value_column not in time_series_data.columns:
+            if not isinstance(value_column, str) or value_column not in time_series_data:
                 raise ValueError(f"Value column '{value_column}' not found")
-            
-            # Clean data
-            clean_data = time_series_data.dropna(subset=[time_column, value_column])
-            if len(clean_data) < 3:
+            if not isinstance(trend_method, str) or trend_method not in ("linear", "moving_average"):
+                raise ValueError(f"Unknown trend method: {trend_method}")
+
+            # Validate present cells before pairing. Empty text can convert
+            # to NaN even with errors="raise" and must never enter a window.
+            times = time_series_data[time_column]
+            responses = time_series_data[value_column]
+            has_time = times.notna().to_numpy()
+            has_value = responses.notna().to_numpy()
+            if (has_time & has_value).sum() < 3:
                 raise ValueError("Need at least 3 data points for trend analysis")
 
-            # Timestamps: datetime or timedelta, converted to seconds
-            # whatever their stored resolution, so the slope is per second
-            # (#9060 r4). Datetimes are measured from the earliest one, an
-            # exact integer difference, so steps finer than a microsecond are
-            # not lost to rounding of seconds since 1970; or
-            # real numbers, numeric text included ("10" is 10), with the slope
-            # per their own unit. They are converted before the chronological
-            # sort, so "10" follows "9" (#9060 r3). Booleans and malformed
-            # text are refused.
-            times = clean_data[time_column]
-            one_second = pd.Timedelta(seconds=1)
+            values = finite_values(value_column, responses[has_value])[has_time[has_value]]
             time_unit = None
-            if pd.api.types.is_datetime64_any_dtype(times):
-                time_numeric = (times - times.min()) / one_second
-                time_unit = 's'
-            elif pd.api.types.is_timedelta64_dtype(times):
-                time_numeric = times / one_second
+            if times.dtype.kind in "Mm":
+                times = times[has_time & has_value]
+                if times.dtype.kind == "M":
+                    # Subtract before converting to preserve subsecond differences.
+                    times = times - times.min()
+                time_numeric = finite_values("Timestamps", times / pd.Timedelta(seconds=1))
                 time_unit = 's'
             else:
-                if pd.api.types.is_bool_dtype(times) or any(
-                        isinstance(t, (bool, np.bool_)) for t in times):
-                    raise ValueError("Timestamps must not be Boolean")
-                try:
-                    time_numeric = pd.to_numeric(times, errors="raise")
-                except (TypeError, ValueError) as exc:
-                    raise ValueError("Timestamps must be numeric, datetime or timedelta") from exc
-            clean_data = clean_data.assign(_time_numeric=time_numeric.to_numpy())
-            if trend_method == "moving_average":
-                clean_data = clean_data.sort_values("_time_numeric", kind="stable")
-            time_numeric = clean_data["_time_numeric"]
+                times = times[has_time]
+                if times.dtype.kind in "OU" or pd.api.types.is_string_dtype(times):
+                    # Convert only strings. Preserve mixed cells for validation.
+                    times = [pd.to_numeric(t) if isinstance(t, str) else t for t in times]
+                time_numeric = finite_values("Timestamps", times)[has_value[has_time]]
 
-            values = clean_data[value_column].values
-            
             if trend_method == 'linear':
                 # Linear trend
                 regression_result = self.perform_linear_regression(
-                    time_numeric.values, values
+                    time_numeric, values
                 )
                 
                 trend_strength = abs(regression_result.slope)
@@ -563,16 +555,17 @@ class StatisticalAnalysisService:
                     'residuals': regression_result.residuals.tolist()
                 }
                 
-            elif trend_method == 'moving_average':
+            else:
                 # Moving average trend
                 window_size = min(10, len(values) // 3)
-                moving_avg = clean_data[value_column].rolling(
+                order = np.argsort(time_numeric, kind="stable")
+                moving_avg = pd.Series(values[order]).rolling(
                     window=window_size, center=True
                 ).mean()
                 
                 # Calculate trend from moving average
                 ma_regression = self.perform_linear_regression(
-                    time_numeric.values[~moving_avg.isna()],
+                    time_numeric[order][moving_avg.notna()],
                     moving_avg.dropna().values
                 )
                 
@@ -585,9 +578,6 @@ class StatisticalAnalysisService:
                     'moving_average': moving_avg.tolist(),
                     'trend_direction': _direction(ma_regression.slope)
                 }
-            
-            else:
-                raise ValueError(f"Unknown trend method: {trend_method}")
             
             return result
             

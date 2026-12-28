@@ -20,6 +20,13 @@ from digitalmodel.common.validate import finite, finite_values
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
+_POLAR_HEADING = re.compile(
+    r'(?<![\d.])([+−-]?\d+(?:\.\d+)?)\s*(?:deg(?:rees?)?\.?(?=[\W_]|$)|°)',
+    re.IGNORECASE,
+)
+
+_POLAR_TOKEN = re.compile(r'\([^()]*\)|\[[^\[\]]*\]|[^\s_()\[\]]+')
+
 # Suppress pandas warnings for cleaner logs
 warnings.filterwarnings('ignore', category=pd.errors.ParserWarning)
 
@@ -125,14 +132,14 @@ class CSVParser:
             return FileType.UNKNOWN
     
     def _identify_by_structure(self, file_path: Path) -> FileType:
-        """Identify file type by examining first few rows"""
+        """Infer the file type from a readable CSV path with text headers."""
         try:
             # Read just the header
             df_sample = pd.read_csv(file_path, nrows=5)
             columns = [col.lower() for col in df_sample.columns]
             
             # Check for polar heading patterns
-            heading_count = sum(1 for col in columns if re.search(r'\b\d{1,3}\.?\d*\s*deg\b', col))
+            heading_count = sum(1 for col in columns if _POLAR_HEADING.search(col))
             if heading_count >= 20:  # Likely has polar data
                 return FileType.DM_SUMMARY
                 
@@ -190,102 +197,75 @@ class CSVParser:
         Extract polar heading data from DataFrame.
         
         Args:
-            df: String column labels with signed decimal headings in
+            df: DataFrame with unique text labels and signed decimal headings in
                 [-360, 360) degrees. Use finite real summary values. Missing
                 cells are skipped and the last present value is used.
             
         Returns:
             Dictionary mapping parameter names to PolarData objects
         """
+        if not isinstance(df, pd.DataFrame) or not df.columns.is_unique:
+            raise ValueError("Expected a DataFrame with unique column labels")
+
+        # Compare channel names independently of the location of the unit.
+        groups = {}
+        labelled = set()
+        unlabelled = set()
+        for col in df.columns:
+            if not isinstance(col, str):
+                raise ValueError("Expected string column labels")
+            match = _POLAR_HEADING.search(col)
+            if match is None:
+                continue
+            heading = finite("heading", float(match[1].replace("−", "-")))
+            if not -360 <= heading < 360:
+                continue
+            name, info = _polar_label(col, match)
+            key = " ".join(word.casefold().rstrip(".") for word in name.split())
+            # Tokenize only for the unit check. Keep the original separators
+            # in the group key so "Line_1" and "Line 1" remain distinct.
+            words = tuple(_POLAR_TOKEN.findall(key))
+            if info.unit:
+                labelled.add(words)
+            else:
+                unlabelled.add(words)
+            groups.setdefault(key, []).append((heading % 360, col, name, info))
+
+        # An unread unit may precede or follow a qualifier. Check even a
+        # single such observation before applying the coverage threshold.
+        for words in unlabelled:
+            if any(words[:i] + words[i + 1:] in labelled for i in range(len(words))):
+                raise ValueError(f"Incompatible polar units for {' '.join(words)}")
+
         polar_data = {}
-        
-        try:
-            # Find columns with heading information
-            heading_columns = []
-            for col in df.columns:
-                # Look for degree patterns: "123 deg", "123.0°", etc.
-                match = re.search(
-                    r'(?<![\d.])([+−-]?\d+(?:\.\d+)?)\s*(?:deg\b|°)', col, re.IGNORECASE
+        for columns in groups.values():
+            columns.sort(key=lambda item: item[0])
+            _, first, param_name, reference = columns[0]
+            headings, values = [], []
+            names = {}
+            for heading, col, name, info in columns:
+                if names.setdefault(heading, name) != name:
+                    raise ValueError(f"Conflicting polar labels at {heading} degrees for {name}")
+                scale = 1.0
+                if info.unit != reference.unit:
+                    if (info.quantity != reference.quantity or info.to_base is None
+                            or reference.to_base is None):
+                        raise ValueError(f"Incompatible polar units for {param_name}")
+                    scale = info.to_base / reference.to_base
+                present = finite_values(col, df[col].dropna())
+                if len(present):
+                    values.append(finite(col, float(present[-1]) * scale))
+                    headings.append(heading)
+
+            if len(set(headings)) >= 12:
+                polar_data[param_name] = PolarData(
+                    headings=np.array(headings),
+                    values=np.array(values),
+                    units=reference.unit,
+                    parameter=self.parse_column_metadata(first).parameter,
                 )
-                if match:
-                    heading = finite("heading", float(match[1].replace("−", "-")))
-                    if -360 <= heading < 360:
-                        heading_columns.append((col, heading % 360, match))
-            
-            if not heading_columns:
-                self.logger.debug("No polar heading columns found")
-                return polar_data
-            
-            # Sort by heading
-            heading_columns.sort(key=lambda x: x[1])
-            
-            # Group by the name without heading and unit, retaining Max/Min
-            # etc.; convert each heading's unit to the first one's (#9060 r4).
-            param_groups = {}
-            unit_positions = set()
-            unlabelled = set()
-            for col, heading, match in heading_columns:
-                parts, info, position = _polar_label(col, match)
-                name = " ".join(parts)
-                key = tuple(part.casefold().rstrip(".") for part in parts)
-                if position is None:
-                    unlabelled.add(key)
-                else:
-                    unit_positions.add((position, key))
-                param_groups.setdefault(key, []).append((col, heading, info, name))
-
-            # A peer column establishes where the unit goes. An unknown word
-            # there must not turn a peak into a separate, discarded channel.
-            for key in unlabelled:
-                for i in range(len(key)):
-                    if (i, key[:i] + key[i + 1:]) in unit_positions:
-                        raise ValueError(f"Incompatible polar units for {' '.join(key)}")
-
-            # Process each parameter group
-            for columns in param_groups.values():
-                param_name = columns[0][3]
-                headings = []
-                values = []
-
-                reference = columns[0][2]
-                for col, heading, info, _ in columns:
-                    scale = 1.0
-                    if info.unit != reference.unit:
-                        if (info.quantity != reference.quantity or info.to_base is None
-                                or reference.to_base is None):
-                            raise ValueError(f"Incompatible polar units for {param_name}")
-                        scale = info.to_base / reference.to_base
-                    # The last present value of the column is the summary
-                    # value; a column with none leaves its heading missing.
-                    col_data = df[col].dropna()
-                    if len(col_data) > 0:
-                        try:
-                            value = finite(str(col), col_data.iloc[-1])
-                        except TypeError as exc:
-                            raise ValueError(f"Invalid polar value in {col}") from exc
-                        values.append(value * scale)
-                        headings.append(heading)
-
-                if len(set(headings)) >= 12:  # Minimum for meaningful polar data
-                    # Parse metadata from first column
-                    parsed_col = self.parse_column_metadata(columns[0][0])
-                    
-                    polar_data[param_name] = PolarData(
-                        headings=np.array(headings),
-                        values=np.array(values),
-                        units=reference.unit,
-                        parameter=parsed_col.parameter
-                    )
-                    
-                    self.logger.debug(f"Extracted polar data for {param_name}: {len(headings)} points")
-        
-        except ValueError:
-            raise
-        except Exception as e:
-            self.logger.error(f"Error extracting polar data: {e}")
-            
         return polar_data
-    
+
     def parse_file(self, file_path: Path, **kwargs) -> Dict:
         """
         Parse OrcaFlex CSV file with automatic type detection.
@@ -492,38 +472,53 @@ class CSVParser:
 
 
 def _polar_label(col: str, match: "re.Match") -> tuple:
-    """Split a text label at its matched heading, keeping channel IDs intact.
+    """Return the channel and quantity for a string with one matched heading.
 
-    Read one whole unit after the heading or, failing that, before it.
-    Bracketed identifiers such as (Line N) stay together as one token.
+    Preserve identifiers before the quantity word. An explicit bracketed
+    unit takes priority over bare words on either side of the heading.
     """
     from .component_classifier import (
-        UNIT_QUANTITY_ONLY, UNIT_TABLE, _AMBIGUOUS_UNIT_WORDS, QuantityInfo, classify_quantity,
+        UNIT_QUANTITY_ONLY, UNIT_TABLE, _AMBIGUOUS_UNIT_WORDS, _NAME_QUANTITY_WORDS,
+        QuantityInfo, classify_quantity,
     )
     prefix, suffix = col[:match.start()].rstrip(), col[match.end():].lstrip()
     if prefix[-1:] + suffix[:1] in ('()', '[]'):
         prefix, suffix = prefix[:-1], suffix[1:]
 
-    token = r'\([^()]*\)|\[[^\[\]]*\]|[^\s_()\[\]]+'
-    before = re.findall(token, prefix)
-    parts = before + re.findall(token, suffix)
-    boundary = len(before)
-    # In each half prefer brackets, then the token closest to the heading.
-    positions = sorted(range(1, len(parts)), key=lambda i: (
-        i < boundary, parts[i][0] not in "([", abs(i - boundary),
-    ))
-    for i in positions:
-        unit = parts[i].strip("()[] ")
-        if unit.lower() not in UNIT_TABLE and unit.lower() not in UNIT_QUANTITY_ONLY:
-            continue
-        # Bare N, s and in are ambiguous away from the heading or end.
-        if (parts[i] == unit and unit.lower() in _AMBIGUOUS_UNIT_WORDS
-                and i not in (boundary - 1, boundary, len(parts) - 1)):
-            continue
-        parts.pop(i)
-        # Put the unit first so a parenthesised line ID cannot mask it.
-        return parts, classify_quantity(f"({unit}) {' '.join(parts)}"), i
-    return parts, QuantityInfo(None, None, None, None), None
+    # Remove only separators touching the heading or unit. In particular
+    # the underscore in Line_1 is part of the channel.
+    prefix = prefix.rstrip(" _")
+    label = (prefix + " " + suffix.lstrip(" _")).strip()
+    tokens = _POLAR_TOKEN.finditer(label)
+    next(tokens, None)  # The first word names the channel.
+    explicit, bare = [], []
+    for token in tokens:
+        word = token[0].strip("()[] ")
+        lower = word.lower()
+        if any(lower in words for _, words in _NAME_QUANTITY_WORDS):
+            # e.g. the (N) in "Line (N) Tension" names the line.
+            explicit.clear()
+            bare.clear()
+        elif lower in UNIT_TABLE or lower in UNIT_QUANTITY_ONLY:
+            if token[0] != word:
+                explicit.append(token)
+            elif (lower not in _AMBIGUOUS_UNIT_WORDS or token.end() == len(prefix)
+                  or token.start() == len(prefix) + 1 or token.end() == len(label)):
+                bare.append(token)
+
+    candidates = explicit or bare
+    if not candidates:
+        return label, QuantityInfo(None, None, None, None)
+    if len(candidates) != 1:
+        raise ValueError(f"Incompatible polar units for {col}")
+    token = candidates[0]
+    unit = token[0].strip("()[] ")
+    left, right = label[:token.start()].rstrip(" _"), label[token.end():].lstrip(" _")
+    name = (left + " " + right).strip()
+    info = classify_quantity(f"({unit}) {name}")
+    if info.quantity is None:
+        raise ValueError(f"Incompatible polar units for {col}")
+    return name, info
 
 
 # Utility functions for common parsing tasks

@@ -16,14 +16,14 @@ def service():
 
 @pytest.mark.parametrize("last, test, key, expected", [
     (30, "kstest", "kolmogorov_smirnov", .00323),
-    (19, "jarque_bera", "jarque_bera", .01351),
+    (19, "jarque_bera", "jarque_bera", .01352),
 ])
 def test_fitted_normal_null(service, last, test, key, expected):
-    # Reference: 100,000 standard normal samples of size 10, refitting
-    # mean and sample SD for each KS test, NumPy default_rng(42).
+    # Seed 42 gives 322 KS and 1,351 JB exceedances in 99,999 draws.
+    # Include the observation in both counts and in the denominator.
     out = service.analyze_distribution(np.array([*range(1, 10), last]), [test])
     row = out["normality_tests"][key]
-    assert row["p_value"] == pytest.approx(expected, abs=.002)
+    assert row["p_value"] == pytest.approx(expected, abs=1e-12)
     assert not row["is_normal"] and out["recommended_analysis"] == "non_parametric"
 
 
@@ -213,3 +213,32 @@ def test_correlation_refuses_nonfinite_9060_r4(service, bad):
     df = pd.DataFrame({"x": [0.0, 1, 2, 3], "y": [1.0, 2, 3, bad]})
     with pytest.raises(ValueError):
         service.calculate_correlation_matrix(df)
+
+
+@pytest.mark.parametrize("method", ["moving_average", "linear"])
+def test_trend_rejects_empty_present_timestamp(service, method):
+    times = pd.Series(["0", "1", "2", "", "3", "4", "5", "6", "7"], dtype="string")
+    frame = pd.DataFrame({"t": times, "y": [0, 1, 2, 0, 3, 4, 5, 6, 7]})
+    with pytest.raises(ValueError, match="Timestamps"):
+        service.perform_trend_analysis(frame, "t", "y", method)
+    frame.loc[3, "t"] = pd.NA
+    assert service.perform_trend_analysis(frame, "t", "y", method)["slope"] == pytest.approx(1)
+
+
+def test_trend_checks_cells_before_rolling(service):
+    for column in ("y", "t"):
+        for bad in (True, np.bool_(False), np.ma.masked, 1 + 2j, np.inf,
+                    np.timedelta64(1, "s"), np.datetime64("2026-12-27"), "bad"):
+            frame = pd.DataFrame({"t": range(9), "y": range(9)}, dtype=object)
+            frame.loc[3, column] = bad
+            with pytest.raises((ValueError, TypeError)):
+                service.perform_trend_analysis(frame, "t", "y", "moving_average")
+
+
+@pytest.mark.parametrize("column, other", [("t", "y"), ("y", "t")])
+def test_trend_rejects_malformed_cell_even_without_partner(service, column, other):
+    frame = pd.DataFrame({"t": range(9), "y": range(9)}, dtype=object)
+    frame.loc[3, column] = ""
+    frame.loc[3, other] = None
+    with pytest.raises(ValueError):
+        service.perform_trend_analysis(frame, "t", "y", "moving_average")
