@@ -3,7 +3,7 @@
 
 """Hand checks and delivery integrity of the well/drilling module report (#7856).
 
-Expected values are the hand calculations H1 to H10 of the report, section 5,
+Expected values are the hand calculations H1 to H11 of the report, section 5,
 never builder output.
 """
 import copy
@@ -99,6 +99,23 @@ def assert_swab_surge_values(case):
     assert round(case["ss_swab_limit_ft_min"], 3) == 171.157
     assert round(case["ss_surge_limit_ft_min"], 3) == 3091.525
     assert case["ss_governing_limit_ft_min"] == case["ss_swab_limit_ft_min"]
+    # H11: Joukowsky rho a dv for stopping the closed string from 90 ft/min,
+    # a = 4400 ft/s (assumed), over the TD column. Exact SI factors: 1 lb =
+    # 0.45359237 kg, 1 US gal = 3.785411784 L, 1 ft = 0.3048 m, 1 in = 0.0254 m,
+    # g = 9.80665 m/s^2 (NIST SP 811 (2008), App. B.8).
+    psi = 0.45359237 * 9.80665 / 0.0254**2
+    rho = MW * 0.45359237 / 3.785411784e-3
+    dv = 90.0 * (0.45 + 25 / 47.25) * 0.3048 / 60
+    stop = rho * 4400 * 0.3048 * dv / psi
+    assert case["ss_transient_stop_psi"] == pytest.approx(stop, rel=1e-9)
+    assert round(case["ss_transient_stop_psi"], 3) == 146.071
+    # Field-unit cross-check with the rounded 0.052 psi/ft/ppg and g = 32.174 ft/s^2.
+    assert case["ss_transient_stop_psi"] == pytest.approx(
+        G * MW * 4400 * 88.1190476 / 60 / 32.174, rel=2e-3)  # 0.052 is 0.10 % high
+    # A 20 s ramp exceeds 2 L / a = 9.0909 s: attenuation (40000 / 4400) / 20.
+    assert case["ss_transient_ramp_psi"] == pytest.approx(stop * 40000 / 4400 / 20, rel=1e-9)
+    # A reversal from +90 to -90 ft/min doubles the velocity change.
+    assert case["ss_transient_reversal_psi"] == pytest.approx(2 * stop, rel=1e-9)
     # F7 (fixed, revision G): a boolean trip speed is refused.
     assert case["f7_transient_bool_refusal"].startswith("TypeError: initial_trip_speed_ft_min")
 
@@ -201,7 +218,7 @@ def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
-@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics", "rig", "swab"])
+@pytest.mark.parametrize("error", ["pressure", "false_pass", "hydraulics", "rig", "swab", "transient"])
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error):
     module = builder()
     original = module.calculate
@@ -216,6 +233,9 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch, error)
         elif error == "swab":
             # Clinging constant dropped: displacement only.
             data["ss_effective_velocity_ft_min"] = 90.0 * 25 / 47.25
+        elif error == "transient":
+            # Displacement only: the clinging constant dropped from dv.
+            data["ss_transient_stop_psi"] *= (25 / 47.25) / (0.45 + 25 / 47.25)
         elif error == "rig":
             # A duplex-style double count of the swept volume.
             data["rig_volume_per_stroke_bbl"] *= 2
@@ -255,6 +275,7 @@ def test_rendered_hand_steps_match_independent_values():
         "= 78.480 min",
         "= 88.119 ft/min", "= 476.648 psi", "= 13.542 ppg", "is 457.654 psi",
         "= 171.157 ft/min", "gives 3 091.525 ft/min",
+        "= 146.071 psi", "= 66.396 psi", "= 292.141 psi",
     ):
         assert text in section, text
 
