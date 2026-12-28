@@ -18,7 +18,15 @@ from pathlib import Path
 from typing import Optional
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from digitalmodel.common.validate import in_range
 
@@ -157,7 +165,7 @@ class HullProfile(BaseModel):
         description="Block coefficient Cb (0 < Cb <= 1)",
     )
     midship_coefficient: Optional[float] = Field(
-        None, gt=0, le=1, exclude_if=lambda value: value is None,
+        None, gt=0, le=1,
         description="Independent midship area divided by beam and draft (0 < Cm <= 1)",
     )
     displacement: Optional[float] = Field(
@@ -174,6 +182,14 @@ class HullProfile(BaseModel):
             return in_range("midship_coefficient", value, 0, 1, low_inclusive=False)
         except TypeError as exc:
             raise ValueError(str(exc)) from exc
+
+    @model_serializer(mode="wrap")
+    def _serialize_profile(self, handler: SerializerFunctionWrapHandler):
+        """Keep an omitted Cm absent on every Pydantic 2.x round trip."""
+        data = handler(self)
+        if self.midship_coefficient is None:
+            data.pop("midship_coefficient", None)
+        return data
 
     @field_validator("stations")
     @classmethod

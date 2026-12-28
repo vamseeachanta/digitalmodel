@@ -95,6 +95,18 @@ def test_catalog_midship_upper_limit_and_omitted_coefficient():
     assert hull_profile_to_vessel_config(inferred).midship_area == pytest.approx(144)
 
 
+def test_profile_round_trip_distinguishes_omitted_and_null_midship():
+    profile = _profile(block_coefficient=0.6)
+    data = profile.model_dump()
+    assert "midship_coefficient" not in data
+    assert HullProfile.model_validate(data) == profile
+    assert HullProfile.model_validate_json(profile.model_dump_json()) == profile
+    explicit = _profile(block_coefficient=0.6, midship_coefficient=0.98)
+    assert HullProfile.model_validate(explicit.model_dump()) == explicit
+    with pytest.raises(ValueError, match="midship_coefficient"):
+        HullProfile.from_yaml_dict({**profile.to_yaml_dict(), "midship_coefficient": None})
+
+
 def test_scale_step_count_refuses_booleans():
     with pytest.raises((ValueError, TypeError)):
         HullParametricSpace(base_hull_id="box", ranges={

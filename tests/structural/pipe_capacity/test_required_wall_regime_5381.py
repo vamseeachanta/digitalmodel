@@ -226,6 +226,34 @@ def test_indexed_wall_results(cls, targets):
         assert row["With Corrosion Allowance"] == pytest.approx(walls[target] + 1)
 
 
+@pytest.mark.parametrize("targets", [(60, 30), (60, 30, 30)])
+def test_recalculate_governing_pressure_case(cls, targets):
+    cfg = _indexed_config(targets)
+    engine = cls(cfg)
+    engine.evaluate_load_conditions(PIPE)
+    result = cfg["Result"][PIPE]["internal_pressure"][RISER]
+    cfg["Design"][0]["InternalPressure"][PIPE] = np.int32(10)
+    engine.internal_pressure(PIPE, RISER, np.int32(0))
+
+    # Report H2, thin branch at both pressures. The last equal maximum wins.
+    strength = 0.90 * 0.9 * (450 + 535)
+    for tag, allowance in (("Zero Corrosion Allowance", 0), ("With Corrosion Allowance", 1)):
+        assert result["governing_load_index"][tag] == len(targets) - 1
+        for i, pressure in enumerate((10, *targets[1:])):
+            wall = 300 * pressure / (strength + pressure) + allowance
+            assert result["by_load_index"][i]["minimum_thickness"][tag] == pytest.approx(wall)
+        assert result["minimum_thickness"][tag] == result["by_load_index"][0]["minimum_thickness"][tag]
+
+
+def test_recalculate_only_compares_cases_with_the_same_tag(cls):
+    cfg = {"basename": "Result"}
+    engine = cls(cfg)
+    for i, tag, wall in [(0, "a", 4), (1, "a", 3), (2, "b", 5), (0, "a", 2)]:
+        engine.update_pressure_results(wall, PIPE, 30, RISER, 25, "internal_pressure", tag, i)
+    result = cfg["Result"][PIPE]["internal_pressure"][RISER]
+    assert result["governing_load_index"] == {"a": 1, "b": 2}
+
+
 @pytest.mark.parametrize("initial", [None, {PIPE: None}, {PIPE: {"internal_pressure": {RISER: None}}}])
 def test_null_result_mappings(cls, initial):
     cfg = _indexed_config([np.int32(30)])

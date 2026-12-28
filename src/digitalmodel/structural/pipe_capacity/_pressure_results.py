@@ -46,6 +46,7 @@ class PressureResults:
 
         Supply a nonnegative integer design index for a sweep. Omit it for
         a standalone summary. A fully consumed wall can have zero capacity.
+        Equal minimum walls are governed by the last design index.
         """
         minimum_thickness = non_negative("minimum_thickness", minimum_thickness)
         pressure = non_negative("pressure", pressure)
@@ -73,9 +74,20 @@ class PressureResults:
         }
         if load_condition_index is not _UNINDEXED:
             cases = result.setdefault("by_load_index", {})
-            update_deep_dictionary(cases, {load_condition_index: values})
             governing = result.setdefault("governing_load_index", {})
             previous = governing.get(custom_tag)
-            if previous not in cases or minimum_thickness >= cases[previous]["minimum_thickness"][custom_tag]:
+            previous_max = (
+                (cases[previous]["minimum_thickness"][custom_tag], previous)
+                if previous in cases else None
+            )
+            update_deep_dictionary(cases, {load_condition_index: values})
+            if previous_max is None or (minimum_thickness, load_condition_index) >= previous_max:
                 governing[custom_tag] = load_condition_index
+            elif previous == load_condition_index:
+                # Only a decrease of the governing wall needs a scan.
+                _, governing[custom_tag] = max(
+                    (row["minimum_thickness"][custom_tag], i)
+                    for i, row in cases.items()
+                    if custom_tag in row["minimum_thickness"]
+                )
         update_deep_dictionary(result, values)
