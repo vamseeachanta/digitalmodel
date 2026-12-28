@@ -19,6 +19,7 @@ tests = [
   "tests/asset_integrity/test_api579_calculations_standalone.py",
   "tests/asset_integrity/test_api579_coverage.py",
   "tests/asset_integrity/test_applicability.py",
+  "tests/asset_integrity/test_assessment_audit_011.py",
   "tests/asset_integrity/test_audit_001.py",
   "tests/asset_integrity/test_bs7910_legacy_module.py",
   "tests/asset_integrity/test_calculations.py",
@@ -3211,6 +3212,7 @@ tests = [
   "tests/asset_integrity/test_alarp_demonstration.py",
   "tests/asset_integrity/test_api579_coverage.py",
   "tests/asset_integrity/test_applicability.py",
+  "tests/asset_integrity/test_assessment_audit_011.py",
   "tests/asset_integrity/test_audit_001.py",
   "tests/asset_integrity/test_bs7910_legacy_module.py",
   "tests/asset_integrity/test_calculations.py",
@@ -3309,6 +3311,7 @@ tests = [
 tests = [
   "tests/asset_integrity/hull_wastage_screen/",
   "tests/asset_integrity/test_applicability.py",
+  "tests/asset_integrity/test_assessment_audit_011.py",
   "tests/asset_integrity/test_code_provenance.py",
   "tests/asset_integrity/test_composite_repair.py",
   "tests/asset_integrity/test_crack_fad.py",
@@ -3948,6 +3951,7 @@ tests = [
 tests = [
   "tests/asset_integrity/hull_wastage_screen/",
   "tests/asset_integrity/test_applicability.py",
+  "tests/asset_integrity/test_assessment_audit_011.py",
   "tests/asset_integrity/test_circumferential_defect.py",
   "tests/asset_integrity/test_code_provenance.py",
   "tests/asset_integrity/test_codes_register.py",
@@ -4047,6 +4051,7 @@ tests = [
 tests = [
   "tests/asset_integrity/hull_wastage_screen/test_workflow.py",
   "tests/asset_integrity/test_api579_coverage.py",
+  "tests/asset_integrity/test_assessment_audit_011.py",
   "tests/asset_integrity/test_audit_001.py",
   "tests/asset_integrity/test_ffs_field_and_pit_boundaries.py",
   "tests/asset_integrity/test_mooring_chain_degradation.py",
@@ -10501,6 +10506,7 @@ tests = [
   "tests/asset_integrity/test_alarp_demonstration.py",
   "tests/asset_integrity/test_api579_coverage.py",
   "tests/asset_integrity/test_applicability.py",
+  "tests/asset_integrity/test_assessment_audit_011.py",
   "tests/asset_integrity/test_bs7910_legacy_module.py",
   "tests/asset_integrity/test_calculations.py",
   "tests/asset_integrity/test_code_provenance.py",
