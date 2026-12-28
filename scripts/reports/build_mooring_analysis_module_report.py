@@ -408,7 +408,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>One correctness defect was fixed: the <code>design</code> command assigned its line length onto the shared material catalog record, so later in-process callers saw a length they never set (F1). One modelling finding is recorded without a change: the elastic stiffness uses the suspended length s, not the full line length (F2); for this fixture the series stiffness is {f2["ratio_reported_to_full"] - 1:.1%} above the full-length value. The module does not implement DNV-OS-E301; the scalar factors are quoted only as implemented [S], and no standards conformance is claimed. The DYNMOOR port is inventoried, not evaluated.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package covers a closed-form grounded catenary (<code>catenary.py</code>), a prescribed-offset line-strength screen with simplified environmental loads (<code>designer.py</code>), data models and a small material catalog (<code>models.py</code>), and the <code>mooring-analysis</code> command line (<code>cli.py</code>). Reviewed base revision: <code>{REVIEWED_REVISION}</code> [S]; the manifest binds the exact file bytes after the F1 fix.</p>
+<p>The package covers a closed-form grounded catenary (<code>catenary.py</code>), a prescribed-offset line-strength screen with simplified environmental loads (<code>designer.py</code>), data models and a small material catalog (<code>models.py</code>), and the <code>mooring-analysis</code> command line (<code>cli.py</code>). The reviewed source revision <code>{REVIEWED_REVISION}</code> [S] includes the F1 fix and the wind loading caution. The manifest binds the exact file bytes.</p>
 <p>Scope: the four reviewed files above. The legacy DYNMOOR port (<code>dynmoor.py</code>) and the OrcaFlex, MoorPy, endpoint-geometry and FPSO workflow files are listed by public name in section 4 and are NOT_EVALUATED here. All inputs are synthetic arithmetic fixtures, not a material, site, vessel or design basis.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every numerical input below as a synthetic arithmetic value. The mass 100 kg/m with the implemented g = {data["implemented_g_m_s2"]} m/s² [S] gives w = 0.981 kN/m, so H = 981 kN gives a = 1000 m exactly. The implemented g is a code convention, not standard gravity.</p>
@@ -454,10 +454,12 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Hand derivations in sections 4 and 5; every synthetic input is in section 3 and is pinned in the report test.</li>
 <li>[L] <a href="{LIBRETEXTS}">LibreTexts, General Physics I: Classical Mechanics, section 19.3 The Catenary</a>: y = a cosh(x/a) − a with a = H/w, and s = a sinh(x/a); consulted 2026-12-18.</li>
-<li>[S] Package source at base revision <code>{REVIEWED_REVISION}</code> with the F1 change; digests below. Docstrings describe code; they are not evidence of standards qualification.</li>
+<li>[S] Package source at <code>{REVIEWED_REVISION}</code>, including the shared caution table. The digests below identify the reviewed files. Docstrings describe the implementation. Standards qualification remains unverified.</li>
 <li>[T] <code>tests/reporting/test_mooring_analysis_module_report.py</code> and <code>tests/subsea/mooring_analysis/test_cli_catalog_isolation.py</code>. Running the builder does not assert a passing test run.</li></ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest; digests are SHA-256 over exact UTF-8 bytes with LF line endings. No timestamps, absolute paths or environment identities enter the evidence.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Check that future releases retain the reviewed revision and reproduce the package file digests from that revision.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"

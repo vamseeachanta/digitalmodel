@@ -4,6 +4,10 @@
 # --check verifies the shipped table offline. --json exports it for Deckhand.
 # Full addresses and dates are in lessons.json. For archived MMS notices,
 # use the date printed in the PDF hosted by BSEE, including Pacific notices.
+# OSHA 201862737 can also be checked by SUMMARY_NR in the DOL downloads.
+# Join ABSTRACT_TEXT in LINE_NR order without inserting spaces.
+# https://data.dol.gov/data-catalog/OSHA/accident/OSHA_accident.zip
+# https://data.dol.gov/data-catalog/OSHA/accident_abstract/OSHA_accident_abstract.zip
 publishers:
   www.bsee.gov: alert
   www.ntsb.gov: incident

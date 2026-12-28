@@ -163,6 +163,21 @@ def test_manifest_binds_delivered_bytes(tmp_path):
     assert_manifest(build_delivery(tmp_path / "manifest"))
 
 
+def test_reviewed_revision_is_reachable_and_holds_package_sources():
+    """A squash can leave a commit in the local object store but off the delivered history."""
+    git = ["git", "-C", str(ROOT)]
+    if subprocess.check_output([*git, "rev-parse", "--is-shallow-repository"]).strip() == b"true":
+        pytest.skip("shallow checkout cannot prove ancestry")
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    revision = manifest["reviewed_source_revision"]
+    ancestor = subprocess.run([*git, "merge-base", "--is-ancestor", revision, "HEAD"])
+    assert ancestor.returncode == 0, f"{revision} is not an ancestor of HEAD"
+    for path, digest in manifest["sources"].items():
+        if path.startswith("src/"):
+            content = subprocess.check_output([*git, "show", f"{revision}:{path}"])
+            assert hashlib.sha256(content).hexdigest() == digest, path
+
+
 @pytest.mark.parametrize("factor", [2, -1])
 def test_tampered_result_is_detected(tmp_path, monkeypatch, factor):
     """Coherently regenerated wrong values still fail the hand oracle."""

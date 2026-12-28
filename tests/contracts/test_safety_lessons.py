@@ -6,7 +6,9 @@ from dataclasses import asdict
 from math import pi
 from urllib.parse import urlsplit
 
+import jsonschema
 import pytest
+import yaml
 
 from digitalmodel.common.safety_cautions import CAUTIONS
 from digitalmodel.marine_operations.towing import TowEquipment, check_towing_gear
@@ -37,14 +39,13 @@ OPERATIONS = {
 def test_lessons_are_sourced_and_match_the_shipped_cautions():
     assert build_cautions() == CAUTIONS
     lessons = json.loads((DATA / "lessons.json").read_text(encoding="utf-8"))
+    publishers = yaml.safe_load((DATA / "sources.yml").read_text(encoding="utf-8"))["publishers"]
     counts = Counter(row["operation"] for row in lessons)
     for operation in {*OPERATIONS.values(), "hot work"}:
         assert counts[operation] >= 3
     assert set(CAUTIONS) == set(OPERATIONS)
     for row in lessons:
-        assert urlsplit(row["source"]).netloc in {
-            "www.bsee.gov", "www.ntsb.gov", "www.osha.gov", "www.csb.gov", "www.hse.gov.uk"
-        }
+        assert publishers[urlsplit(row["source"]).netloc] == row["date_kind"]
         assert len(row["caution"].splitlines()) == 1
         assert "://" not in row["caution"]
     for tool, value in CAUTIONS.items():
@@ -52,6 +53,16 @@ def test_lessons_are_sourced_and_match_the_shipped_cautions():
         assert (OPERATIONS[tool], advice, source) in {
             (row["operation"], row["caution"], row["source"]) for row in lessons
         }
+
+
+@pytest.mark.parametrize("field", ["id", "what_happened", "caution", "source"])
+def test_schema_rejects_trailing_newline_in_unmapped_lesson(field):
+    schema = json.loads((DATA / "schema.json").read_text(encoding="utf-8"))
+    lessons = json.loads((DATA / "lessons.json").read_text(encoding="utf-8"))
+    row = next(row for row in lessons if row["id"] == "osha-113093")
+    row[field] += "\n"
+    with pytest.raises(jsonschema.ValidationError, match="does not match"):
+        jsonschema.validate(lessons, schema, format_checker=jsonschema.FormatChecker())
 
 
 def test_mooring_catenary():

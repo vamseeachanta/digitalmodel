@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "c839108465147dc16e3cdbebc5340b50f32cab57bde36e6e62831886062eff62",
     "changes.json": "0f900dca75a7876758552945f3587ecc81beb8301c3718d526b0faf7bea511ca",
-    "index.html": "7b8be9d1e21c885dffe6163c13b75504d6cc53a9985af85069cefc3620a353fb",
+    "index.html": "9e843e7aae08ea2de4960399ac52a3e188d6afc184a06cc5f9acdfe4acbc3474",
     "results.json": "2b73d8e9b42ae192b64b8df1eea341de394db70674accb8c26016dea8516f341"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -11,7 +11,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_mooring_analysis_module_report.py": "167e69b0123dcd9ec96bd4c42e2ec24f638d7adfa568b7e65c139dbdb82ea034",
+    "scripts/reports/build_mooring_analysis_module_report.py": "442ed9bed3433e0d19db6b4ac484584ce51b6a339391966b2193834f8c057021",
     "src/digitalmodel/common/safety_cautions.py": "5d5eb68ee31e59d83ab09ef889e1f09fec05fc5a0d29947c3540ce6786140772",
     "src/digitalmodel/subsea/mooring_analysis/README.md": "25c9a447056e642a65e0bae733adaefc026d6dea3720bd15c125555bae959d1d",
     "src/digitalmodel/subsea/mooring_analysis/__init__.py": "d1092567effe8e0c7c0c4dda4fea2959368045cf9b45940bd0addc7a375ac3e6",
@@ -24,7 +24,7 @@
     "src/digitalmodel/subsea/mooring_analysis/models.py": "d37bb1349a744ae9dd864c281d92490204dfc680b78e536c4dd12dfeba70cae5",
     "src/digitalmodel/subsea/mooring_analysis/moorpy_adapter.py": "934125a585de860afa77e3e51c44389a66a80bbd9907055b0155e3ac39343b32",
     "src/digitalmodel/subsea/mooring_analysis/orcaflex_generator.py": "e644cf31b387ec945611df61ff1f55e7336f3b7107e42d12e652eda83fa33019",
-    "tests/reporting/test_mooring_analysis_module_report.py": "3d387c0d7ee11ecc8439b78ebb92d5f2b180b8bb06edcb769fad7add811c81f6",
+    "tests/reporting/test_mooring_analysis_module_report.py": "d25291b18eb4056b2c05362a735f21cf4973c53d950524a16ca83cf8e0dd5479",
     "tests/subsea/mooring_analysis/test_cli_catalog_isolation.py": "3b228a01b57e23fa1ba92186063d51e8bd1d95b8a39fd4d4a4577f67565e0429"
   }
 }
