@@ -1,22 +1,23 @@
 {
   "artifacts": {
-    "README.md": "d87714b68a447d889885a76403e200bcaf62d6dec823bef13d2ba17c3a7fdb3f",
-    "changes.json": "494f51b604a2296560e967fb099fad029a9035708f64cb4904475174e9255a7e",
-    "index.html": "44a47d42bc7e42e74bc5204143cceb5f13f7d87c5697de6714b01751cd8724c0",
-    "results.json": "1e5506f8da37b5f0d4dbf438f6d4755010ef08630a0ad3e2a7e369cb3548bdf4"
+    "README.md": "5f8d181ab9e0abc8d8719990553acb1e86cc1f78c42e628e896f61c7c00d6441",
+    "changes.json": "d1efc132f94ae77aead9dde80a00631257c90477d6c4a336af80e60e43dbca6a",
+    "index.html": "5db2883cb5afca4ed91583d06647f0b8cd60bb64939b4effdd3950ac5ea05c76",
+    "results.json": "4a1b509db906d7003448490fea4ef9f9d565643d319ddd725fa475be6ca0ab1a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_geotechnical_module_report.py": "d32721509f0a871215433c6802c5364c272b103be0ad232867295400b5a39aa9",
+    "scripts/reports/build_geotechnical_module_report.py": "d8637f3979568a976900b2052047d3e8b2236f3700f94c89528ab4683a634626",
     "src/digitalmodel/geotechnical/__init__.py": "a41546819be6cbb9c65724b219c41aa9fefc03fb02e404b9d3e43b8711dac97a",
     "src/digitalmodel/geotechnical/ags4_cpt.py": "2fbd2e4a81685d4f6ccb93e4642ce1b7180517e9fdbe9814ca0502142b39af43",
     "src/digitalmodel/geotechnical/anchors.py": "a21623ac93878ccd99af5a18de8582351be36140ae0a3ed00517359f420c8e97",
     "src/digitalmodel/geotechnical/cpt.py": "ecef1018285fa7eec62cfd20d4a834e72f2d1f6227ac374fb370ddec8d92a413",
     "src/digitalmodel/geotechnical/gef_cpt.py": "d800699e7d301f682fb9b6d0748e7d88caf0d2251d30b27ba9adae3ac9d7b638",
     "src/digitalmodel/geotechnical/gravity_anchor_sliding.py": "5140fcb44fc3c5b59df242dcabaa384efabc8afb43d867f3b3ab495cf108e93d",
+    "src/digitalmodel/geotechnical/gravity_base.py": "2bbd66b3611a6e17d8665aeb4f0fa51c747ce6b651091de4a37e3be619edcf97",
     "src/digitalmodel/geotechnical/lateral_soil_response.py": "32f2040c6955415c180c5c11d26585a1a2e5a3f93f6faa2934c2470f47c5f496",
     "src/digitalmodel/geotechnical/lateral_soil_springs.py": "301f3417f6606e1c190b66722bba3d5d07ee8726c7b428d464cf755de1634a47",
     "src/digitalmodel/geotechnical/liquefaction.py": "d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2",
@@ -40,6 +41,7 @@
     "tests/geotechnical/test_cpt_readers_7103.py": "eb4370159ae2e4dfda1c8b6c6310f9e5ac4819df02a896a9a635e64c2877a43f",
     "tests/geotechnical/test_gravity_anchor_sliding.py": "5ecb6278794f9c4c3b06fe8a8497426509ccbd0a2688dfc97965f2feb98a9924",
     "tests/geotechnical/test_gravity_anchor_sliding_inputs_7103.py": "473016c838ccd813c12c72d2afb20d40fd310e4dd35a813ae03fd1db37b7634f",
+    "tests/geotechnical/test_gravity_base.py": "0580e1cd284243ba4232aa252e4003d75c26e002bf85f2d082e4eaae8f4e238a",
     "tests/geotechnical/test_lateral_soil_response_inputs_7103.py": "e7acfde7ec7e1f06d4b8641b2e8d2139525ac0b16377338c3c98f14b84ee31ff",
     "tests/geotechnical/test_lateral_soil_springs_inputs_7103.py": "77c2baf630c2174c55fe75c5b6ea8cb09cd95e0907c93fd6dfc1094fd8761b43",
     "tests/geotechnical/test_liquefaction_inputs_7103.py": "97856a7a57338b8dc4c1da0febfc8bd6291020ed7e925b80572ab83b42863c24",
@@ -65,6 +67,6 @@
     "tests/geotechnical/test_spudcan_inputs_7103.py": "c26c78d04df7d5b8d8db47579150ccf3e9e4c0ba9b5b05c35048e159f275638d",
     "tests/geotechnical/test_tabulated_py_curves_inputs_7103.py": "05105472868949b572e97b23c5d5b829bc001ef7b7fce43d548f75646ffcc046",
     "tests/geotechnical/test_tabulated_py_inputs_7103.py": "2847ee51dd4e5d326ec80889c58218517c4dbe7e436224b1379bf1b1b4e1b0cb",
-    "tests/reporting/test_geotechnical_module_report.py": "04281e15778348ca5725669ffce7fe30671afd24be8b82dd2abf0d6533203739"
+    "tests/reporting/test_geotechnical_module_report.py": "a3334dd9d84acc926b43039bed7df94a68b02392b2cc38a8666a32babc4ecd03"
   }
 }
