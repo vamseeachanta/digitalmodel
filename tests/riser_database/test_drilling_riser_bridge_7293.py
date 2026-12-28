@@ -14,7 +14,10 @@ Hand checks (closed form, not a solver result):
   cannot carry (L0 = 5.73 - 2886.5/50 < 0 for the 50 kN/m segment slope).
 """
 
+import json
 import math
+import shutil
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -427,6 +430,37 @@ def test_numpy_counts_match_python_counts(group, dtype):
     counts = case["structure"][group]
     counts["count"] = dtype(counts["count"])
     assert bridge_mod.to_modular_spec(case, bridge=b) == expected
+
+
+@pytest.mark.parametrize("group", ["choke_and_kill", "tensioners"])
+def test_whole_float_catalogue_counts_generate_the_same_model(tmp_path, group):
+    directory = shutil.copytree(drs.DATABASE_DIR, tmp_path / "catalogue")
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    component = data["records"][0][group]
+    component["count"] = float(component["count"])
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    bridge = _bridge()
+    case = drs.base_case_spec(ROW, directory)
+    spec = bridge_mod.to_modular_spec(case, bridge=bridge)
+    assert spec == bridge_mod.to_modular_spec(drs.base_case_spec(ROW), bridge=bridge)
+    # B01 steel plus two effective choke and kill masses, converted to t/m.
+    assert spec["riser"]["line_types"][0]["mass_per_length"] == pytest.approx(
+        0.5616131720514042, rel=1e-12)
+
+
+@pytest.mark.parametrize("group", ["choke_and_kill", "tensioners"])
+@pytest.mark.parametrize("bad", [
+    -1, 2.5, Decimal("2.00000000000000001"), math.nan, math.inf, None, True,
+    np.bool_(True), np.ma.masked, np.ma.array(2, mask=True), np.timedelta64(2, "s"),
+    np.datetime64("2025-08-20"), 2 + 0j, "2", "two",
+])
+def test_edited_case_refuses_invalid_counts(group, bad):
+    case = drs.base_case_spec(ROW)
+    case["structure"][group]["count"] = bad
+    with pytest.raises(ValueError, match="count"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
 
 
 def test_zero_mud_matrix_reaches_generated_line(tmp_path):

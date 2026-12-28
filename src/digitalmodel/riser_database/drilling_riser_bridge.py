@@ -44,7 +44,6 @@ the held source example. ``MODULAR_BRIDGE_GAPS`` lists what is not carried.
 from __future__ import annotations
 
 import math
-from numbers import Integral
 from typing import Any
 
 from digitalmodel.common import validate
@@ -227,9 +226,10 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     Args:
         case: A case from ``base_case_spec`` or ``expand_matrix``. Dimensions,
             water depth, seawater density and wave period must be positive.
-            Contents density and wave height must be non-negative. Choke and
-            kill count is a non-negative integer and tensioner count a positive
-            integer (Python or NumPy). The B01 ring has zero volume.
+            Contents density and wave height must be non-negative. Counts
+            must be finite whole numbers (including 2.0), non-negative for
+            choke and kill lines and positive for tensioners. The B01 ring
+            has zero volume.
         bridge: Every key of ``BRIDGE_KEYS``: segment length (m), plan
             radius of the tensioner points about the riser axis (m), riser
             top elevation above mean water level (m), seabed normal and
@@ -285,24 +285,24 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     sea = _number("seawater_density_kg_per_m3", env["seawater_density_kg_per_m3"], validate.positive)
     ck = s["choke_and_kill"]
     ck_od, ck_bore = _diameters("choke_and_kill", ck)
-    ck_count = ck.get("count")
-    _number("choke_and_kill count", ck_count, validate.non_negative)
-    if not isinstance(ck_count, Integral):
+    _number("choke_and_kill count", ck.get("count"), validate.non_negative)
+    # Compare with the original value so float rounding cannot hide a fraction.
+    ck_count = int(ck["count"])
+    if ck_count != ck["count"]:
         raise ValueError("choke_and_kill count must be a non-negative integer")
     try:
         a_main = math.pi / 4.0 * (od**2 - bore**2)
         ck_eff = drs._tube(ck_od, ck_bore, rho_s, mud, sea)["effective_kg_m"]
-        mass_kg_m = _number("line mass", rho_s * a_main + int(ck_count) * ck_eff, validate.positive)
+        mass_kg_m = _number("line mass", rho_s * a_main + ck_count * ck_eff, validate.positive)
         ei = _number("bending stiffness", e * math.pi / 64.0 * (od**4 - bore**4), validate.positive)
         ea = _number("axial stiffness", e * a_main, validate.positive)
     except OverflowError as exc:
         raise ValueError("riser properties exceed the numeric range") from exc
     t = s["tensioners"]
-    count = t.get("count")
-    _number("tensioner count", count, validate.positive)
-    if not isinstance(count, Integral):
+    _number("tensioner count", t.get("count"), validate.positive)
+    count = int(t["count"])
+    if count != t["count"]:
         raise ValueError("tensioner count must be a positive integer")
-    count = int(count)
     damping = _number("damping_kn_s_m", t.get("damping_kn_s_m"), validate.non_negative)
     host_z = _number("connection_height_on_host_m", t.get("connection_height_on_host_m"))
     dz = host_z - top_z
@@ -356,7 +356,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
             "line_types": [{
                 "name": "riser_main_tube",
                 "description": f"Drilling riser main tube OD {od:.4f} m with "
-                               f"{ck['count']} choke and kill lines as mass",
+                               f"{ck_count} choke and kill lines as mass",
                 "outer_diameter": od, "inner_diameter": bore,
                 "mass_per_length": mass_kg_m / 1000.0,
                 "bending_stiffness": ei / 1000.0,
