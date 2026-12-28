@@ -46275,29 +46275,8 @@ rejected_candidates:
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/yaw_moment.py
-  symbol: _validate_finite
-  line: 91
-  families:
-  - *a7fa80f5c67
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/naval_architecture/yaw_moment.py
-  symbol: _validate_positive
-  line: 110
-  families:
-  - *a7fa80f5c67
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/naval_architecture/yaw_moment.py
-  symbol: _validate_nonnegative
-  line: 117
-  families:
-  - *a7fa80f5c67
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/naval_architecture/yaw_moment.py
   symbol: validate_yaw_moment_input
-  line: 245
+  line: 228
   families:
   - *a7fa80f5c67
   disposition: needs_review
