@@ -165,19 +165,24 @@ class PDFExtractor:
         self.logger.info(f"Found {len(spec_tables)} specification tables out of {len(all_tables)} total tables")
         return spec_tables
 
-    def parse_fender_specifications(self, df: pd.DataFrame) -> pd.DataFrame:
+    def parse_fender_specifications(
+        self, df: pd.DataFrame, *continuations: pd.DataFrame
+    ) -> pd.DataFrame:
         """
-        Parse and standardize fender specifications from DataFrame.
+        Parse one PDF's fender tables in source order.
 
         Args:
             df: PDF table with finite real measurements or complete numeric
                 tokens. A comma that cannot group thousands establishes decimal
                 commas for that column. Conflicting separators fail the batch.
+            continuations: Further tables from the same PDF, with the same
+                input domain. Match measurements by name and occurrence.
 
         Returns:
             Standardized DataFrame with fender specifications
         """
-        df_clean = df.copy()
+        if not all(isinstance(table, pd.DataFrame) for table in (df, *continuations)):
+            raise ValueError("Each PDF table must be a DataFrame")
 
         # Common column mappings for fender specifications
         column_mappings = {
@@ -192,47 +197,61 @@ class PDFExtractor:
             'energy_absorption_kj': ['energy', 'e', 'energy (kj)', 'absorption'],
         }
 
-        # Map by position so repeated headers cannot select a whole DataFrame.
         aliases = {alias: key for key, names in column_mappings.items() for alias in names}
-        names = []
-        for index, col in enumerate(df_clean.columns):
-            key = aliases.get(str(col).lower().strip(), col)
-            name = key
-            suffix = 2
-            while name in names:
-                name = f"{key}_{suffix}"
-                suffix += 1
-            names.append(name)
-            if key in column_mappings and key != "product_name":
-                cells = [cell.strip() if isinstance(cell, str) else cell
-                         for cell in df_clean.iloc[:, index]]
-                # Try grouped digits across the whole column first. One
-                # ungroupable comma rules that convention out for every row.
-                values = [number(cell, decimal_comma=False) if isinstance(cell, str) else cell
-                          for cell in cells]
-                if any(value is None and isinstance(cell, str) and "," in cell
-                       for cell, value in zip(cells, values)):
-                    if any(isinstance(cell, str) and ("." in cell or cell.endswith(","))
-                           for cell in cells):
-                        raise ValueError(f"Inconsistent decimal commas in {name}")
-                    values = [number(cell.replace(",", ".")) if isinstance(cell, str) else cell
-                              for cell in cells]
-                df_clean.isetitem(index, finite_values(name, values))
-        df_clean.columns = names
+        tables = [table.copy() for table in (df, *continuations)]
+        sources: dict[str, list[pd.DataFrame]] = {}
+        for table in tables:
+            names = []
+            for col in table.columns:
+                key = aliases.get(str(col).lower().strip(), col)
+                name = key
+                suffix = 2
+                while name in names:
+                    name = f"{key}_{suffix}"
+                    suffix += 1
+                names.append(name)
+                if key in column_mappings and key != "product_name":
+                    sources.setdefault(name, []).append(table)
+            table.columns = names
 
-        return df_clean
+        # Validate before concatenation. A column absent from a different
+        # table is not a missing measurement in a table that has the column.
+        for name, frames in sources.items():
+            cells = [cell.strip() if isinstance(cell, str) else cell
+                     for frame in frames for cell in frame[name]]
+            values = [number(cell, decimal_comma=False) if isinstance(cell, str) else cell
+                      for cell in cells]
+            if any(value is None and isinstance(cell, str) and "," in cell
+                   for cell, value in zip(cells, values)):
+                if any(isinstance(cell, str) and ("." in cell or cell.endswith(","))
+                       for cell in cells):
+                    raise ValueError(f"Inconsistent decimal commas in {name}")
+                values = [number(cell.replace(",", ".")) if isinstance(cell, str) else cell
+                          for cell in cells]
+            numbers = finite_values(name, values)
+            for frame in frames:
+                frame[name] = numbers[:len(frame)]
+                numbers = numbers[len(frame):]
+
+        return tables[0] if not continuations else pd.concat(tables, ignore_index=True)
 
     def extract_from_catalog(self, pdf_path: Path, equipment_type: str = "fender") -> Optional[pd.DataFrame]:
         """
         Extract equipment specifications from catalog PDF.
 
         Args:
-            pdf_path: Path to catalog PDF
-            equipment_type: Type of equipment (fender, anchor, buoy, etc.)
+            pdf_path: Path to a catalogue PDF.
+            equipment_type: Nonblank equipment name. For fenders, every mapped
+                measurement must be a finite real or complete numeric token.
+                Matching columns share a decimal convention across pages.
 
         Returns:
-            Combined DataFrame with all extracted specifications
+            Combined specifications, or None if no specification tables exist.
         """
+        if not isinstance(pdf_path, Path):
+            raise ValueError("pdf_path must be a Path")
+        if not isinstance(equipment_type, str) or not equipment_type.strip():
+            raise ValueError("equipment_type must be a nonblank name")
         self.logger.info(f"Processing {equipment_type} catalog: {pdf_path.name}")
 
         # Extract specification tables
@@ -242,23 +261,13 @@ class PDFExtractor:
             self.logger.warning(f"No specification tables found in {pdf_path.name}")
             return None
 
-        # Process based on equipment type
-        processed_tables = []
-
-        for df in spec_tables:
-            if equipment_type == "fender":
-                df_processed = self.parse_fender_specifications(df)
-            else:
-                df_processed = df  # Generic processing
-
-            processed_tables.append(df_processed)
-
-        # Combine all tables
-        if len(processed_tables) == 1:
-            combined_df = processed_tables[0]
+        if equipment_type.strip().lower() == "fender":
+            combined_df = self.parse_fender_specifications(*spec_tables)
+        elif len(spec_tables) == 1:
+            combined_df = spec_tables[0]
         else:
             # Ensure unique column names before concatenation
-            for i, df in enumerate(processed_tables):
+            for df in spec_tables:
                 # Make column names unique by appending table index if duplicates exist
                 cols = df.columns.tolist()
                 if len(cols) != len(set(cols)):
@@ -275,7 +284,7 @@ class PDFExtractor:
                     df.columns = new_cols
 
             # Combine tables with similar columns
-            combined_df = pd.concat(processed_tables, ignore_index=True, sort=False)
+            combined_df = pd.concat(spec_tables, ignore_index=True, sort=False)
 
         # Add source metadata
         combined_df['catalog_source'] = pdf_path.name
@@ -287,16 +296,25 @@ class PDFExtractor:
     def process_directory(self, pdf_dir: Path, equipment_type: str = "fender",
                          pattern: str = "*.pdf") -> pd.DataFrame:
         """
-        Process all PDF files in a directory.
+        Publish a dated CSV only if every matching PDF yields data.
 
         Args:
-            pdf_dir: Directory containing PDF files
-            equipment_type: Type of equipment
-            pattern: File pattern to match
+            pdf_dir: Path to the directory containing PDF files.
+            equipment_type: Equipment name as for extract_from_catalog.
+            pattern: Relative glob for PDF files.
 
         Returns:
-            Combined DataFrame with all extracted data
+            Combined data, or an empty DataFrame if no files match.
+
+        Raises:
+            ValueError: A PDF has no data or an invalid fender measurement.
         """
+        if not isinstance(pdf_dir, Path):
+            raise ValueError("pdf_dir must be a Path")
+        if not isinstance(equipment_type, str) or not equipment_type.strip():
+            raise ValueError("equipment_type must be a nonblank name")
+        if not isinstance(pattern, str) or not pattern.strip() or Path(pattern).is_absolute():
+            raise ValueError("pattern must be a nonblank relative glob")
         self.logger.info(f"Processing {equipment_type} PDFs in: {pdf_dir}")
 
         pdf_files = list(pdf_dir.glob(pattern))
@@ -305,13 +323,10 @@ class PDFExtractor:
         all_data = []
 
         for pdf_file in pdf_files:
-            try:
-                df = self.extract_from_catalog(pdf_file, equipment_type)
-                if df is not None and not df.empty:
-                    all_data.append(df)
-            except Exception as e:
-                self.logger.error(f"Error processing {pdf_file.name}: {e}")
-                continue
+            df = self.extract_from_catalog(pdf_file, equipment_type)
+            if df is None or df.empty:
+                raise ValueError(f"No data extracted from {pdf_file.name}")
+            all_data.append(df)
 
         if not all_data:
             self.logger.warning("No data extracted from any PDFs")

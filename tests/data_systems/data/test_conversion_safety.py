@@ -216,6 +216,75 @@ def test_header_only_composed_requirements(tmp_path, contract):
     assert catalog.load("wall", validate=True).empty
 
 
+@pytest.mark.parametrize("keyword,invalid", [
+    ("anyOf", "name"), ("oneOf", "name"), ("oneOf", "name,wall_mm,wall_in"),
+])
+@pytest.mark.parametrize("nested", [False, True])
+def test_header_only_alternative_requirements(tmp_path, keyword, invalid, nested):
+    number = {"type": "number"}
+    alternatives = {keyword: [{"required": ["wall_mm"]}, {"required": ["wall_in"]}]}
+    if nested:
+        alternatives = {"$defs": {"wall": alternatives}, "allOf": [{"$ref": "#/$defs/wall"}]}
+    schema = {"type": "object", "properties": {
+        "name": {"type": "string"}, "wall_mm": number, "wall_in": number,
+    }, **alternatives}
+    (tmp_path / "wall.json").write_text(json.dumps(schema))
+    path = tmp_path / "wall.csv"
+    strict = SchemaValidator(tmp_path, strict=True)
+    catalog = DataCatalog(tmp_path / "catalog.yml", schema_dir=tmp_path)
+    catalog.add_entry(CatalogEntry("wall", "wall.csv", "csv", "1", "Wall", schema="wall.json"))
+
+    valid = ["name,wall_mm", "name,wall_in"]
+    if keyword == "anyOf":
+        valid.append("name,wall_mm,wall_in")
+    for header in valid:
+        path.write_text(header + "\n")
+        assert strict.validate(pd.read_csv(path), "wall.json")
+        assert catalog.load("wall", validate=True).empty
+
+    path.write_text(invalid + "\n")
+    with pytest.raises(SchemaValidationError, match=keyword):
+        strict.validate(pd.read_csv(path), "wall.json")
+    with pytest.warns(UserWarning, match=keyword), pytest.raises(SchemaValidationError):
+        catalog.load("wall", validate=True)
+
+
+def test_alternatives_require_records_and_a_schema_name(tmp_path):
+    # The required keyword alone has no effect on non-object instances.
+    schema = {"anyOf": [{"required": ["wall_mm"]}, {"required": ["wall_in"]}]}
+    (tmp_path / "wall.json").write_text(json.dumps(schema))
+    strict = SchemaValidator(tmp_path, strict=True)
+    for bad in (None, True, np.bool_(True), np.ma.masked, np.nan, np.timedelta64(1, "s"),
+                np.datetime64("2025-01-01"), 1j, " "):
+        with pytest.raises(SchemaValidationError, match="object"):
+            strict.validate(bad, "wall.json")
+        with pytest.raises(ValueError, match="schema_name"):
+            strict.validate({"wall_mm": np.int32(10)}, bad)
+
+
+def test_json_record_array_keeps_its_array_schema(tmp_path):
+    schema = {"type": "array", "items": {"type": "object", "required": ["wall"]}}
+    (tmp_path / "rows.json").write_text(json.dumps(schema))
+    strict = SchemaValidator(tmp_path, strict=True)
+    assert strict.validate([{"wall": np.int32(10)}], "rows.json")
+    with pytest.raises(SchemaValidationError):
+        strict.validate([{"wall": 10}, {}], "rows.json")
+
+
+@pytest.mark.parametrize("keyword", ["additionalProperties", "unevaluatedProperties"])
+def test_header_checks_names_without_inventing_extra_cells(tmp_path, keyword):
+    schema = {"type": "object", "required": ["wall"], keyword: {"type": "number"}}
+    (tmp_path / "wall.json").write_text(json.dumps(schema))
+    strict = SchemaValidator(tmp_path, strict=True)
+    assert strict.validate(pd.DataFrame(columns=["wall"]), "wall.json")
+    with pytest.raises(SchemaValidationError):
+        strict.validate(pd.DataFrame({"wall": ["bad"]}), "wall.json")
+    schema[keyword] = False
+    (tmp_path / "closed.json").write_text(json.dumps(schema))
+    with pytest.raises(SchemaValidationError):
+        strict.validate(pd.DataFrame(columns=["wall"]), "closed.json")
+
+
 @pytest.mark.parametrize("value", [1+2j, np.timedelta64(1, "s")])
 def test_numeric_schema_requires_real_measurements(tmp_path, value):
     schema = {"type": "object", "properties": {"wall": {"type": "number"}}}

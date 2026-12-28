@@ -14,7 +14,7 @@ from typing import Dict, List, Optional, Any, Union
 import pandas as pd
 import yaml
 from jsonschema import ValidationError
-from jsonschema.validators import validator_for
+from jsonschema.validators import extend, validator_for
 
 from digitalmodel.common.validate import finite
 
@@ -153,10 +153,11 @@ class SchemaValidator:
         Validate data against schema
 
         Args:
-            data: JSON object or DataFrame of objects. Numeric fields must be
-                finite reals. Missing cells require a nullable schema. An empty
-                frame must still supply the schema's required columns.
-            schema_name: Name of schema file
+            data: JSON object, JSON array of objects or DataFrame. Numeric
+                fields must be finite reals. Missing cells require a nullable
+                schema. An empty frame must satisfy column requirements, including
+                alternatives, without inventing values for its fields.
+            schema_name: Nonblank name of a JSON schema file.
 
         Returns:
             True if valid
@@ -164,32 +165,39 @@ class SchemaValidator:
         Raises:
             SchemaValidationError: If validation fails in strict mode
         """
+        if not isinstance(schema_name, str) or not schema_name.strip():
+            raise ValueError("schema_name must be a nonblank file name")
         schema = self.load_schema(schema_name)
 
         cls = validator_for(schema)
         cls.check_schema(schema)
-        validator = cls(schema)
-        if isinstance(data, pd.DataFrame):
-            if data.empty:
-                # Let the schema engine follow references and conjunctions.
-                # Only presence errors apply to headers without row values.
-                header = dict.fromkeys(data.columns)
-                for error in validator.iter_errors(header):
-                    if error.validator in ("required", "dependentRequired", "dependencies"):
-                        message = f"Missing required columns: {error.message}"
-                        if self.strict:
-                            raise SchemaValidationError(message) from error
-                        warnings.warn(message, UserWarning)
-                        return False
+        header_only = isinstance(data, pd.DataFrame) and data.empty
+        if header_only:
+            # Evaluate composition and references on the keys alone. Skip
+            # cell schemas, but keep False rules that forbid extra columns.
+            cell_rules = {"properties", "patternProperties",
+                          "additionalProperties", "unevaluatedProperties"}
+            cls = extend(cls, {
+                key: lambda v, rule, obj, schema, check=check: (
+                    check(v, rule, obj, schema) if rule is False else ()
+                )
+                for key, check in cls.VALIDATORS.items() if key in cell_rules
+            })
+            records = [dict.fromkeys(data.columns)]
+        elif isinstance(data, pd.DataFrame):
             # Represent missing cells as JSON null and let the schema decide.
             records = data.astype(object).where(data.notna(), None).to_dict(orient="records")
         else:
             records = [data]
+        validator = cls(schema)
         valid = True
         for index, record in enumerate(records):
             try:
-                if isinstance(record, dict):
-                    for field_name, value in record.items():
+                objects = record if isinstance(record, list) else [record]
+                for obj in objects:
+                    if not isinstance(obj, dict):
+                        raise ValidationError("Expected a JSON object in the dataset")
+                    for field_name, value in obj.items():
                         if validator.is_type(value, "number"):
                             try:
                                 finite(field_name, value)
@@ -197,7 +205,8 @@ class SchemaValidator:
                                 raise ValidationError(str(exc)) from exc
                 validator.validate(record)
             except ValidationError as e:
-                message = f"Validation failed at row {index}: {e.message}"
+                location = f"header ({e.validator})" if header_only else f"row {index}"
+                message = f"Validation failed at {location}: {e.message}"
                 if self.strict:
                     raise SchemaValidationError(message) from e
                 warnings.warn(message, UserWarning)

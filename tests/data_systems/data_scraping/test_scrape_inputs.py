@@ -304,6 +304,38 @@ def test_pdf_decimal_convention_per_column(pdf_batch):
     assert saved.reaction_force_kn.tolist() == [1250, 100, 2000]
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+def test_continued_pdf_uses_one_convention_per_measurement(pdf_batch, reverse):
+    page, target = pdf_batch
+    page.extract_tables.return_value = [[
+        ["Model", "Diameter (m)"], ["A", "0,750"], ["B", "0,900"],
+    ]]
+    continuation = Mock()
+    continuation.extract_tables.return_value = [[
+        ["Model", "Diameter (m)"], ["C", "1,250"], ["D", "1,500"],
+    ]]
+    pages = [continuation, page] if reverse else [page, continuation]
+    sys.modules["pdfplumber"].open.return_value.__enter__.return_value.pages = pages
+    batch.main()
+    saved = pd.read_csv(target)
+    assert saved.pdf_page.tolist() == [1, 1, 2, 2]
+    assert saved.product_name.tolist() == list("CDAB" if reverse else "ABCD")
+    # The three digits after each decimal comma are thousandths of a metre.
+    assert saved.sort_values("product_name").diameter_m.tolist() == [0.75, 0.9, 1.25, 1.5]
+
+
+def test_conflicting_continued_pdf_preserves_catalogue(pdf_batch):
+    page, target = pdf_batch
+    page.extract_tables.return_value = [
+        [["Model", "Diameter (m)"], ["A", "0,750"]],
+        [["Model", "Reaction"], ["B", np.int32(100)]],
+        [["Model", "Dia"], ["C", "1.25"]],
+    ]
+    with pytest.raises(SystemExit, match="Extraction failed"):
+        batch.main()
+    assert target.read_text() == "reaction_force_kn_2\n1250\n"
+
+
 @pytest.mark.parametrize("conflict", ["1.25", "1,250,000"])
 def test_mixed_pdf_separators_preserve_catalogue(pdf_batch, conflict):
     page, target = pdf_batch
@@ -355,3 +387,69 @@ def test_incomplete_pdf_batch(count, tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         batch.main()
     assert target.read_text() == "name\nA\nB\n"
+
+
+@pytest.mark.parametrize("invalid", [
+    None, np.nan, np.inf, True, np.bool_(False), np.ma.masked, np.timedelta64(1, "s"),
+    timedelta(days=1), np.datetime64("2025-01-01"), datetime(2025, 1, 1), 1+2j, "1,2,50",
+])
+def test_directory_preserves_csv_on_bad_measurement(tmp_path, monkeypatch, invalid):
+    extractor = PDFExtractor(tmp_path)
+    for name in ("a.pdf", "b.pdf"):
+        (tmp_path / name).touch()
+    target = tmp_path / f"fenders_extracted_{pd.Timestamp.now():%Y%m%d}.csv"
+    target.write_bytes(b"previous catalogue\n")
+    tables = {
+        "a.pdf": pd.DataFrame({"Model": ["A"], "Reaction": [np.int32(100)]}),
+        "b.pdf": pd.DataFrame({"Model": ["B", "C"], "Reaction": [200, invalid]}, dtype=object),
+    }
+    monkeypatch.setattr(extractor, "find_specification_tables", lambda path: [tables[path.name]])
+    with pytest.raises(ValueError, match="reaction_force_kn"):
+        extractor.process_directory(tmp_path)
+    assert target.read_bytes() == b"previous catalogue\n"
+
+
+def test_directory_requires_every_pdf_and_keeps_conventions_separate(tmp_path, monkeypatch):
+    extractor = PDFExtractor(tmp_path)
+    (tmp_path / "a.pdf").touch()
+    (tmp_path / "b.pdf").touch()
+    tables = {
+        "a.pdf": [pd.DataFrame({"Model": ["A", "B"], "Reaction": ["0,750", "1,250"]})],
+        "b.pdf": [pd.DataFrame({"Model": ["C"], "Force": ["1,250"]})],
+    }
+    monkeypatch.setattr(extractor, "find_specification_tables", lambda path: tables[path.name])
+    extractor.process_directory(tmp_path)
+    target, = tmp_path.glob("*.csv")
+    assert pd.read_csv(target).sort_values("product_name").reaction_force_kn.tolist() == [
+        0.75, 1.25, 1250,
+    ]
+    original = target.read_bytes()
+    tables["b.pdf"] = []
+    with pytest.raises(ValueError, match="b.pdf"):
+        extractor.process_directory(tmp_path)
+    assert target.read_bytes() == original
+
+
+def test_invalid_pdf_arguments_cannot_bypass_fender_checks(tmp_path, monkeypatch):
+    extractor = PDFExtractor(tmp_path)
+    pdf = tmp_path / "a.pdf"
+    pdf.touch()
+    table = pd.DataFrame({"Model": ["A"], "Reaction": [None]})
+    monkeypatch.setattr(extractor, "find_specification_tables", lambda path: [table])
+    for bad in (None, True, np.bool_(True), np.ma.masked, np.nan, np.timedelta64(1, "s"),
+                np.datetime64("2025-01-01"), 1j, " "):
+        with pytest.raises(ValueError, match="equipment_type"):
+            extractor.extract_from_catalog(pdf, bad)
+        with pytest.raises(ValueError, match="equipment_type"):
+            extractor.process_directory(tmp_path, bad)
+        with pytest.raises(ValueError, match="pattern"):
+            extractor.process_directory(tmp_path, pattern=bad)
+        with pytest.raises(ValueError, match="pdf_path"):
+            extractor.extract_from_catalog(bad)
+        with pytest.raises(ValueError, match="pdf_dir"):
+            extractor.process_directory(bad)
+        with pytest.raises(ValueError, match="DataFrame"):
+            extractor.parse_fender_specifications(bad)
+        with pytest.raises(ValueError, match="DataFrame"):
+            extractor.parse_fender_specifications(table, bad)
+    assert not list(tmp_path.glob("*.csv"))
