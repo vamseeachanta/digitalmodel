@@ -13,7 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 
 def router(cfg: dict) -> dict:
     settings = cfg.get("wellpath") or {}
-    stations = _stations(settings)
+    stations = _checked_stations(settings.get("stations"))
     dls_normalization = _positive_float(settings, "dls_normalization", 30.0)
 
     rows = _minimum_curvature_survey(stations, dls_normalization)
@@ -33,23 +33,125 @@ def router(cfg: dict) -> dict:
     return cfg
 
 
+METHOD = (
+    "minimum curvature: a circular arc between successive stations, scaled by the "
+    "ratio factor RF = (2/D) tan(D/2) (USGS WRI 83-4275, equations 1 to 5)"
+)
+LIMITATIONS = (
+    "no position uncertainty (error model) is computed",
+    "no anti-collision or separation check is made",
+    "azimuths are used as given: grid or magnetic corrections are the user's",
+)
+DOGLEG_180_TOLERANCE_RAD = 1.0e-9
+
+
+def minimum_curvature_survey(
+    stations: list[dict[str, float]],
+    *,
+    tie_in: dict[str, float] | None = None,
+    vertical_section_azimuth_deg: float = 0.0,
+    dls_course_length: float = 30.0,
+) -> dict[str, Any]:
+    """Well path from a directional survey by the minimum-curvature method.
+
+    ``stations`` are mappings with ``measured_depth_m``, ``inclination_deg``
+    and ``azimuth_deg``; lengths may be in any one unit (metres or feet), and
+    every length in the result is in that unit. The first station is the
+    tie-in point; ``tie_in`` gives its ``tvd``, ``north`` and ``east`` (zero
+    by default). Dogleg severity is in degrees per ``dls_course_length``
+    (30 m by default). Vertical section is the horizontal position projected
+    on ``vertical_section_azimuth_deg``.
+
+    Raises ``ValueError`` for fewer than two stations, a measured depth that
+    does not increase, an inclination outside 0 to 180 degrees, or a dogleg
+    of 180 degrees between two stations (the ratio factor is unbounded).
+    """
+    checked = _checked_stations(stations)
+    tie = _checked_tie_in(tie_in)
+    vs_azimuth = _finite(vertical_section_azimuth_deg, "vertical_section_azimuth_deg")
+    course = _finite(dls_course_length, "dls_course_length")
+    if course <= 0.0:
+        raise ValueError("wellpath dls_course_length must be positive")
+
+    rows = _minimum_curvature_survey(checked, course, tie_in=tie)
+    cos_vs = math.cos(math.radians(vs_azimuth))
+    sin_vs = math.sin(math.radians(vs_azimuth))
+    for row in rows:
+        row["vertical_section"] = row["north"] * cos_vs + row["east"] * sin_vs
+    max_row = max(rows, key=lambda row: row["dls"])
+    last = rows[-1]
+    return {
+        "stations": rows,
+        "max_dls": max_row["dls"],
+        "max_dls_depth": max_row["md"],
+        "total_tvd": last["tvd"],
+        "horizontal_displacement": math.hypot(
+            last["north"] - tie["north"], last["east"] - tie["east"]
+        ),
+        "dls_course_length": course,
+        "vertical_section_azimuth_deg": vs_azimuth,
+        "method": METHOD,
+        "limitations": list(LIMITATIONS),
+    }
+
+
+def _checked_stations(stations: Any) -> list[dict[str, float]]:
+    if not isinstance(stations, list) or len(stations) < 2:
+        raise ValueError("wellpath needs at least two survey stations")
+    checked = _stations({"stations": stations})
+    for index, (previous, current) in enumerate(zip(checked, checked[1:]), start=1):
+        # pi - D = 2 asin(|t1 + t2| / 2) for unit tangents t1, t2: exact near
+        # 180 degrees, where acos of the rounded cosine is not.
+        t1, t2 = _tangent(previous), _tangent(current)
+        gap = 2.0 * math.asin(min(1.0, 0.5 * math.dist(t1, tuple(-c for c in t2))))
+        if gap <= DOGLEG_180_TOLERANCE_RAD:
+            raise ValueError(
+                f"wellpath dogleg of 180 degrees between stations {index - 1} and {index}: "
+                "the minimum-curvature ratio factor is unbounded"
+            )
+    return checked
+
+
+def _tangent(station: dict[str, float]) -> tuple[float, float, float]:
+    inc = math.radians(station["inclination_deg"])
+    azi = math.radians(station["azimuth_deg"])
+    return (math.sin(inc) * math.cos(azi), math.sin(inc) * math.sin(azi), math.cos(inc))
+
+
+def _checked_tie_in(tie_in: dict[str, float] | None) -> dict[str, float]:
+    tie = {"tvd": 0.0, "north": 0.0, "east": 0.0}
+    for key in tie:
+        if tie_in is not None and tie_in.get(key) is not None:
+            tie[key] = _finite(tie_in[key], f"tie_in.{key}")
+    return tie
+
+
+def _finite(value: Any, name: str) -> float:
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"wellpath {name} must be finite")
+    return value
+
+
 def _minimum_curvature_survey(
     stations: list[dict[str, float]],
     dls_normalization: float,
+    tie_in: dict[str, float] | None = None,
 ) -> list[dict[str, float]]:
+    tie = tie_in or {"tvd": 0.0, "north": 0.0, "east": 0.0}
+    tvd, north, east = tie["tvd"], tie["north"], tie["east"]
     rows = [
         {
             "md": stations[0]["measured_depth_m"],
             "inc": stations[0]["inclination_deg"],
             "azi": stations[0]["azimuth_deg"],
-            "tvd": 0.0,
-            "north": 0.0,
-            "east": 0.0,
+            "tvd": tvd,
+            "north": north,
+            "east": east,
             "dls": 0.0,
         }
     ]
 
-    tvd = north = east = 0.0
     for previous, current in zip(stations, stations[1:]):
         delta_md = current["measured_depth_m"] - previous["measured_depth_m"]
         inc_1 = math.radians(previous["inclination_deg"])
@@ -108,9 +210,17 @@ def _dogleg_angle(
         math.sin(inc_1) * math.sin(inc_2) * math.cos(azi_2 - azi_1)
         + math.cos(inc_1) * math.cos(inc_2)
     )
-    if cosine <= -1.0 + 1e-15:
-        raise ValueError("antiparallel survey tangents require an intermediate station")
-    return math.acos(max(-1.0, min(1.0, cosine)))
+    if cosine > -0.5:
+        return math.acos(max(-1.0, min(1.0, cosine)))
+    # Beyond 120 degrees acos of the rounded cosine loses the gap to pi, which
+    # the ratio factor magnifies; D = 2 atan2(|t2 - t1|, |t2 + t1|) keeps it.
+    t1 = _unit_tangent(inc_1, azi_1)
+    t2 = _unit_tangent(inc_2, azi_2)
+    return 2.0 * math.atan2(math.dist(t1, t2), math.dist(t1, tuple(-c for c in t2)))
+
+
+def _unit_tangent(inc: float, azi: float) -> tuple[float, float, float]:
+    return (math.sin(inc) * math.cos(azi), math.sin(inc) * math.sin(azi), math.cos(inc))
 
 
 def _ratio_factor(dogleg: float) -> float:

@@ -372,13 +372,14 @@ def test_site1_normalised_clay_strengths_match_the_source_text():
     assert [round(r, 2) for r in ratios] == [-0.27, 0.99]
 
 
-def test_layered_case_spec_keeps_all_four_layers_and_is_not_screened():
+def test_layered_case_spec_keeps_all_four_layers_and_refuses_two_layer_method():
     spec, = expand_cases([rows()["hossain-2019-site-1"]], water_depths_m=[60.0],
                          preload_factors=[1.0])
     assert spec["soil"]["profile_type"] == "layered"
     assert spec["soil"]["layers"] == SITE1_LAYERS
     assert spec["load_case"]["preload_kn"] == 35500
     assert yaml.safe_load(yaml.safe_dump(spec)) == spec
+    spec["method"]["name"] = "hu_2015_sand_over_clay"
     with pytest.raises(ValueError, match="two-layer"):
         evaluate_case(spec)
 

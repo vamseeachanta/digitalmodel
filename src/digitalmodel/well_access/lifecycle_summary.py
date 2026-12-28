@@ -17,10 +17,13 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from digitalmodel.common.validate import in_range
+
 from .intervention_rates import (
     build_intervention_types,
     expected_events,
     resolve_access_multiplier,
+    unrounded_realized_events,
 )
 from .models import (
     AccessClass,
@@ -57,17 +60,41 @@ def run_lifecycle(
     resources_cfg: list[dict],
     deferred_loss_per_event_days: float,
 ) -> LifecycleSummary:
-    """Run the full W7 chain for ONE architecture and return its lifecycle summary."""
+    """Run the full W7 chain for ONE architecture and return its lifecycle summary.
+
+    Accepted domain. ``well_program`` has ``n_wells`` > 0, ``field_life_years``
+    > 0 and ``facility_availability`` in (0, 1]. ``calibration`` follows
+    ``build_intervention_types`` and must hold at least one intervention type.
+    Multipliers for the architecture lie in [0, 1]. Pools follow
+    ``compute_resource_demand``, with nonempty text resource classes. The
+    deferred loss is >= 0. Numbers are checked with
+    ``digitalmodel.common.validate``: booleans, None, NaN, infinities, text,
+    complex, datetime and timedelta values raise ``TypeError`` or ``ValueError``.
+
+    The event table and uptime use the reported (rounded) counts. The resource
+    queue uses unrounded realized counts, so display rounding cannot turn a
+    small overload into a capacity pass (#8669 after-merge read, point 2).
+    """
+    in_range(
+        "facility_availability", well_program.facility_availability, 0.0, 1.0,
+        low_inclusive=False,
+    )
     itypes = build_intervention_types(calibration)
     pools = _build_pools(resources_cfg)
+    for spec in resources_cfg:
+        rclass = spec["resource_class"]
+        if not isinstance(rclass, str) or not rclass.strip():
+            raise ValueError(f"resource_class must be nonempty text, got {rclass!r}")
 
     mult, basis = resolve_access_multiplier(
         well_program.access_class, access_multiplier_table
     )
+    # Validates the well count, life and multipliers before expected_events.
+    exact_events = unrounded_realized_events(well_program, itypes, mult)
     events = expected_events(well_program, itypes, mult)
     # WED supplies a single heavy fleet. Limit only the queue to that fleet,
     # keeping all interventions in the event totals and downtime calculation.
-    queue_events = events
+    queue_events = exact_events
     unassessed = sorted(
         {t.resource_class for t in itypes} - {p.resource_class for p in pools}
     )
@@ -78,7 +105,7 @@ def run_lifecycle(
         covered = {t.name for t in itypes if t.resource_class == fleet}
         if not covered:
             raise ValueError(f"WED resource_class {fleet!r} matches no intervention")
-        queue_events = [e for e in events if e.intervention_type in covered]
+        queue_events = [e for e in exact_events if e.intervention_type in covered]
     resources = compute_resource_demand(
         queue_events, itypes, pools, well_program.field_life_years
     )

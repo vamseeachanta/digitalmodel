@@ -645,8 +645,10 @@ def max_frac_surface_pressure(
     surface pressure ``P_s`` — the tightest depth governs:
     ``P_s = min_z [ rating / DF_min - G_f z + p_ext(z) ]``.
     """
+    td_ft = _v.positive("td_ft", td_ft)
+    frac_fluid_ppg = _v.positive("frac_fluid_ppg", frac_fluid_ppg)
+    df_min = _v.positive("design_factor", factors.burst if design_factor is None else design_factor)
     rating = api_round_pressure_psi(casing_product.burst_psi)
-    df_min = design_factor if design_factor is not None else factors.burst
     grad = PPG_TO_PSI_PER_FT * frac_fluid_ppg
     z = _depth_grid(td_ft, (external,))
     allowable = rating / df_min - grad * z + external.at(z)
