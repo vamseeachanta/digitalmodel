@@ -167,6 +167,11 @@ Main class for stress-strain curve analysis and material modeling.
 real numbers with at least two paired readings. Strain must increase strictly.
 Stress can level off or fall after the elastic segment.
 
+`calculate_engineering_properties()` validates both columns before converting
+them to floating point. A drop in unsigned stress readings therefore counts
+as a decrease. The proportional limit is interpolated only when two samples
+bracket the 1% deviation threshold. Otherwise the result is `None`.
+
 `get_elastic_modulus()` assumes the first two readings are elastic. It uses
 their stress difference divided by their strain difference. A zero, negative
 or nonfinite slope raises `ValueError`. In that case `compare_models()` returns

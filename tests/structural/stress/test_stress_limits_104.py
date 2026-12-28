@@ -124,6 +124,27 @@ def test_proportional_crossing():
     assert props["proportional_limit"] == pytest.approx(380 / (1 - 1.01 / 20))
 
 
+def test_engineering_properties_require_a_curve():
+    with pytest.raises(ValueError, match="curve"):
+        ss.StressStrainAnalyzer().calculate_engineering_properties(None)
+
+
+@pytest.mark.parametrize("plateau", [398, 380])
+def test_unsigned_stress_drop_matches_float_coupon(plateau):
+    strains = [0, .001, .002, .0021, .003, .005]
+    stresses = np.array([0, 200, 400, plateau, plateau, plateau], dtype=np.uint16)
+    analyze = ss.StressStrainAnalyzer().calculate_engineering_properties
+    unsigned = analyze(ss.StressStrainCurve(strains, stresses))
+    floating = analyze(ss.StressStrainCurve(strains, stresses.astype(float)))
+
+    # E * strain rises from 400 to 420 MPa. The gap to 1.01 * stress
+    # starts at -4 MPa and ends at 420 - 1.01 * plateau.
+    fraction = 4 / (4 + 420 - 1.01 * plateau)
+    expected = 400 - (400 - plateau) * fraction
+    assert unsigned["proportional_limit"] == pytest.approx(expected)
+    assert unsigned == floating
+
+
 @pytest.mark.parametrize("key,value", [
     ("strains", [0, math.nan, .001]), ("strains", [0, True, 2]),
     ("elastic_modulus", math.nan), ("yield_strength", True),

@@ -467,7 +467,9 @@ class StressStrainAnalyzer:
         Calculate engineering properties from stress-strain curve
 
         Args:
-            curve: Stress-strain curve data
+            curve: At least two finite real stress-strain pairs with strictly
+                increasing strain and a finite positive first slope. Stress
+                may fall after the first segment.
 
         Returns:
             Dictionary of engineering properties.  ``proportional_limit`` is
@@ -476,12 +478,13 @@ class StressStrainAnalyzer:
             bracketed by two samples (no sample deviates, or the first sample
             that deviates follows one that already deviates).
         """
-        strains = np.array(curve.strains)
-        stresses = np.array(curve.stresses)
-
-        properties = {}
-
-        properties["elastic_modulus"] = curve.get_elastic_modulus()
+        if not isinstance(curve, StressStrainCurve):
+            raise ValueError("curve must be a StressStrainCurve")
+        # The modulus check validates both original columns before conversion.
+        # Interpolate in float so a stress drop cannot wrap in unsigned data.
+        properties = {"elastic_modulus": curve.get_elastic_modulus()}
+        strains = np.asarray(curve.strains, dtype=float)
+        stresses = np.asarray(curve.stresses, dtype=float)
 
         # Yield strength (0.2% offset method)
         if max(strains) >= 0.002:
