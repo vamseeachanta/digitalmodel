@@ -5,8 +5,8 @@ line-crossing jumps, instrument-tag and line-number parsing, and the sheet
 scaffold (zone-gridded border, numbered notes column, title block).
 
 Standard library plus NumPy, which :mod:`digitalmodel.common.validate` loads
-for the tag input checks; no plotting or CAD dependency, so a sheet can be
-generated in a report pipeline or embedded in an HTML page.
+to check tags, sheet dimensions and grid counts.
+Rendering requires no plotting or CAD software.
 
     >>> from digitalmodel.process_diagrams import Sheet, TitleBlock, symbols
     >>> sheet = Sheet(width=800, height=600,

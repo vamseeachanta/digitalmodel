@@ -67,7 +67,8 @@ def test_f22_invalid_record_is_refused(field, value, message):
 def test_f23_zero_test_gor_is_used_as_zero():
     test = record(gas_rate_mscfd=0.0)
     assert test.gor_scf_per_bbl == 0.0
-    flow = FlowConditions(q_l_bopd=600.0, watercut=100.0 / 600.0, gor_scf_per_bbl=0.0)
+    rate = compare(test).model_rate_bopd
+    flow = FlowConditions(q_l_bopd=rate, watercut=100.0 / 600.0, gor_scf_per_bbl=0.0)
     expected = IPR.flow_rate(simplified_homogeneous_pwf(flow, TUBING, FLUID, 200.0))
     assert compare(test).model_rate_bopd == pytest.approx(expected, rel=1e-12)
 
