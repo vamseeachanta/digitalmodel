@@ -11,9 +11,14 @@ import cmath
 import math
 from collections import defaultdict
 from copy import deepcopy
-from typing import Any, Literal
+from functools import partial
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictFloat, field_validator, model_validator
+from pydantic import (
+    BaseModel, BeforeValidator, ConfigDict, Field, StrictFloat, field_validator, model_validator,
+)
+
+from digitalmodel.common.validate import finite_values
 
 METHOD_NAMES = {"newman": "Newman's approximation", "full_qtf": "Full QTFs"}
 DOFS = ("Surge", "Sway", "Heave", "Roll", "Pitch", "Yaw")
@@ -25,6 +30,7 @@ FULL_QTF_COLUMNS = (
     *(f"RAO{dof}{part}" for dof in DOFS for part in ("Amp", "Phase")),
 )
 FULL_QTF_KEY = ", ".join(FULL_QTF_COLUMNS)
+_QTFRows = Annotated[list[list[StrictFloat]], BeforeValidator(partial(finite_values, "full_qtfs"))]
 
 
 class _Strict(BaseModel):
@@ -51,29 +57,33 @@ class VesselTypeWaveDrift(_Strict):
     draught: str | None = None
     cutoff_period: StrictFloat | None = Field(default=None, ge=0)
     qtf_origin: list[StrictFloat] | None = Field(default=None, min_length=3, max_length=3)
-    full_qtfs: list[list[StrictFloat]] | None = Field(default=None, min_length=1)
+    full_qtfs: _QTFRows | None = Field(default=None, min_length=1)
 
     @field_validator("full_qtfs")
     @classmethod
     def _check_table(cls, rows: list[list[float]] | None) -> list[list[float]] | None:
-        """Check widths, real mean drift, and one whole triangle per direction pair."""
+        """Check finite real rows with nonnegative periods and headings in degrees.
+
+        Compare headings modulo a full turn without changing the exported rows.
+        """
         if rows is None:
             return None
         pairs: dict[tuple[float, float], set[tuple[float, float]]] = defaultdict(set)
-        headings = {d for row in rows for d in row[2:4]}
         for number, row in enumerate(rows, 1):
             if len(row) != len(FULL_QTF_COLUMNS):
                 raise ValueError(
                     f"row {number} has {len(row)} values, not {len(FULL_QTF_COLUMNS)}"
                 )
-            period_1, period_2, direction_1, direction_2 = row[:4]
+            period_1, period_2, x, y = row[:4]
+            directions = (x % 360, y % 360)
             if period_1 < 0 or period_2 < 0:
                 raise ValueError(f"row {number}: periods must not be negative")
-            if (period_1, period_2) in pairs[direction_1, direction_2]:
+            if (period_1, period_2) in pairs[directions]:
                 raise ValueError(f"row {number} repeats an earlier pair")
-            pairs[direction_1, direction_2].add((period_1, period_2))
+            pairs[directions].add((period_1, period_2))
         # Orcina allows unidirectional tables (only equal direction pairs).
         # Once any row couples two directions, every ordered pair is needed.
+        headings = {d for pair in pairs for d in pair}
         bidirectional = any(d1 != d2 for d1, d2 in pairs)
         if bidirectional and len(pairs) != len(headings) ** 2:
             raise ValueError("full QTFs need every ordered direction pair")
@@ -99,13 +109,14 @@ class VesselTypeWaveDrift(_Strict):
 
     @staticmethod
     def _check_phases(rows: list[list[float]], units: str) -> None:
-        """Orcina, Vessel types, Conventions and Wave drift QTFs."""
+        """Check validated finite QTF rows in degrees or radians, headings in degrees."""
         if units not in ("degrees", "radians"):
             raise ValueError(f"Unknown RAOPhaseUnitsConvention {units!r}")
         half_turn = math.pi if units == "radians" else 180.0
         seen = {}
         for number, row in enumerate(rows, 1):
             a, b, x, y = row[:4]
+            x, y = x % 360, y % 360
             reverse = seen.get((b, a, y, x))
             values = []
             for i, (dof, amplitude, phase) in enumerate(zip(DOFS, row[4::2], row[5::2])):

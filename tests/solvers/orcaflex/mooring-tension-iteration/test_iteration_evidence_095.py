@@ -3,6 +3,7 @@
 import sys
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from digitalmodel.solvers.orcaflex.mooring_tension_iteration.config import IterationConfig
@@ -199,10 +200,44 @@ def test_bounded_total_domain(iterator, total):
 
 
 def test_bounded_total_numpy_integer(iterator):
-    import numpy as np
     prop = iterator.line_manager.line_properties["A"]
     prop.min_length, prop.max_length = 90, 110
     assert iterator.line_manager._bounded_total(prop, np.int32(80)) == 90
     assert iterator.line_manager._bounded_total(prop, np.int32(100)) == 100
     with pytest.raises((TypeError, ValueError)):
         iterator.line_manager._bounded_total(prop, np.timedelta64(100))
+
+
+@pytest.mark.parametrize("bounds", [{}, {"min_length": np.int32(940)}])
+def test_ea_backtracks_before_consuming_fixed_sections(bounds):
+    cfg = case(6100, sections=[475, None, 475], **bounds)
+    cfg["mooring_tension_iteration"]["mock_lines"]["A"] = {
+        "EA": 100000, "sections": [475, 50, 475], "stretched_length": 1010,
+    }
+    # 949 m is infeasible, but EA * Ls / (EA + target) exceeds 950 m.
+    result = router(cfg)["mooring_tension_iteration"]["result"]
+    line, = result["lines"]
+    assert result["converged"]
+    length = line["final_length_m"]
+    assert length > 950
+    assert length == pytest.approx(100000 * 1010 / 106100, abs=0.1)
+    assert line["final_tension_kN"] == pytest.approx(100000 * (1010 / length - 1))
+
+
+def test_ea_shortens_only_the_variable_section(iterator):
+    manager = iterator.line_manager
+    # At -EA the linear trial is zero. Halving the available 20 m leaves 10 m.
+    assert manager.calculate_length_updates_ea({"A": np.int32(-100000)})["A"] == [40, 10, 40]
+
+
+def test_ea_rejects_invalid_inputs(iterator):
+    manager = iterator.line_manager
+    prop = manager.line_properties["A"]
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError)):
+            manager.calculate_length_updates_ea({"A": bad})
+        prop.EA = bad
+        with pytest.raises((TypeError, ValueError)):
+            manager.calculate_length_updates_ea({"A": 0})
+        prop.EA = 100000

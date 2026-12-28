@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.solvers.orcaflex.modular_generator.schema.simulation import Simulation
@@ -105,8 +106,35 @@ def test_boolean_quantities(schema, fields):
 @pytest.mark.parametrize("retained", [False, True])
 def test_unidirectional_table(retained):
     # Orcina, Wave drift and sum frequency QTFs: a table may hold equal
-    # direction pairs only. Each heading gives a whole lower triangle.
+    # direction pairs only. Each heading gives a whole upper triangle.
     rows = [row(a, b, x, x) for x in (0, 90) for a, b in ((8, 8), (8, 10), (10, 10))]
     apply(rows, retained=retained)
     with pytest.raises(ValueError):
         apply([*rows, row(x=0, y=90)], retained=retained)
+
+
+@pytest.mark.parametrize("retained", [False, True])
+def test_equivalent_qtf_headings(retained):
+    # Orcina's full QTF directions: -90 degrees and 270 degrees coincide.
+    rows = [row(8, 8, x, y) for x in (0, np.int32(-90)) for y in (0, 270)]
+    result = apply(rows, retained=retained)
+    assert result["Draughts"][0]["WaveDrift"][FULL_QTF_KEY] == rows
+    apply([row(x=-90, y=270), row(x=360, y=0)], retained=retained)
+    with pytest.raises(ValueError, match="repeats"):
+        apply([*rows, row(x=270, y=-90)], retained=retained)
+    with pytest.raises(ValueError, match="mean drift"):
+        apply([row(x=-90, y=270, phase=90)], retained=retained)
+    rows[1][4] = 2
+    with pytest.raises(ValueError, match="conjugates"):
+        apply(rows, retained=retained)
+
+
+@pytest.mark.parametrize("retained", [False, True])
+def test_qtf_cells_checked_before_numeric_conversion(retained):
+    for bad in (np.bool_(True), True, np.ma.masked, math.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1j, "bad"):
+        for column in range(len(row())):
+            values = row()
+            values[column] = bad
+            with pytest.raises(ValueError):
+                apply([values], retained=retained)

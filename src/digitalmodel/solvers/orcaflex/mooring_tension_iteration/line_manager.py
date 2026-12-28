@@ -225,7 +225,10 @@ class LinePropertyManager:
         is shortened. This is the sign used by ``mooring.py``
         ``evaluate_line_length_next_iteration``.
 
-        Units: tension error in kN, EA in kN, lengths in m.
+        Errors are finite real kN. EA (kN), lengths and optional bounds (m)
+        are finite and positive. None marks a variable section. If the trial
+        would consume the fixed sections, use a feasible minimum or halve
+        the available variable length. The maximum still applies.
 
         Args:
             tension_errors: Line name to tension error (current - target), kN
@@ -246,17 +249,26 @@ class LinePropertyManager:
                 logger.warning(f"No properties for line {line_name}")
                 continue
 
-            strain_change = finite(f"tension error of {line_name}", error) / prop.EA
-            if None in prop.sections and len(prop.sections) == len(state.sections):
-                total = self._bounded_total(prop, state.total_length * (1.0 + strain_change))
+            prop.validate()
+            strain_change = finite(f"tension error of {line_name}", error) / positive("EA", prop.EA)
+            lengths = [
+                None if s is None else positive(f"{line_name} section", s)
+                for s in state.sections
+            ]
+            if None in prop.sections and len(prop.sections) == len(lengths):
+                current = positive(f"{line_name} total length", state.total_length)
+                fixed = sum(float(s) for s in prop.sections if s is not None)
+                trial = current * (1.0 + strain_change)
+                if trial <= fixed:
+                    minimum = prop.min_length or 0.0
+                    trial = minimum if minimum > fixed else fixed + (current - fixed) / 2
+                total = self._bounded_total(prop, trial)
                 updated_lengths[line_name] = self._variable_sections(prop, total)
             else:
                 # Keep the model's own variable-section marker (None).
                 updated_lengths[line_name] = [
-                    None if length is None else max(
-                        0.1, positive(f"{line_name} section", length) * (1.0 + strain_change)
-                    )
-                    for length in state.sections
+                    None if s is None else max(0.1, s * (1.0 + strain_change))
+                    for s in lengths
                 ]
 
         return updated_lengths

@@ -42,7 +42,7 @@
 # guards (wave_tank.py:116), refinement-ratio input checks (kcs_step1.py:390) and the
 # resonance band choice (wave_excited_body_rao.py:237), which selects a limit.
 # orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
-# line-length clamps (line_manager.py:144, :146, :166, :172, :284), which limit a step and set no verdict.
+# line-length clamps (line_manager.py:144, :146, :166, :172, :262, :296), which limit a step and set no verdict.
 # mooring_analysis also excludes the eigenvalue zero clamp (natural_periods.py:317),
 # a rounding bound on each mode that sets no verdict.
 # The small orcaflex sub-packages (analysis, browser, core, examples_integration,
@@ -64,7 +64,7 @@
 # modular_generator also excludes schema and router input checks (matrix symmetry in
 # schema/generic.py:292, schema/fowt.py:209, routers/fowt_router.py:50; the blade tip
 # station in schema/beam_blade.py:155; the seabed position in schema/root.py:247;
-# wave phase in schema/wave_drift.py:112), iteration caps (schema/campaign.py:403,
+# wave phase in schema/wave_drift.py:123), iteration caps (schema/campaign.py:403,
 # :593), the segment boundary snap (builders/riser_lines_builder.py:189), the axis
 # offset input check (slay_probe.py:87) and node and station searches in
 # slay_readback.py; none compares a response with a limit.
