@@ -15,8 +15,8 @@ from digitalmodel.common.validate import finite, in_range, non_negative, positiv
 
 Document = dict[str, Any]
 
-FAT80_ADDRESS = "strathprints.strath.ac.uk/52862"
-SN_SOURCE = f"https://{FAT80_ADDRESS}/ section 3.2.1 / Figure 16"
+FAT80_HOST, FAT80_RECORD = "strathprints.strath.ac.uk", "52862"
+SN_SOURCE = f"https://{FAT80_HOST}/{FAT80_RECORD}/ section 3.2.1 / Figure 16"
 FAT80_NAME = "FAT80 single-slope screening benchmark"
 FAT80_SLOPE = 3.0
 FAT80_INTERCEPT = 2_000_000 * 80.0**FAT80_SLOPE
@@ -185,8 +185,8 @@ def _fatigue(doc: Document) -> None:
     Life is reciprocal damage, or null for zero damage.
     S-N curves require a nonblank name and source, finite log10(a) and
     positive slope, intercept and thickness factor. FAT80 anywhere in the
-    name or the paper's address anywhere in the source fixes the slope and
-    intercept. Neither identifier matches the start of a longer number.
+    name or either Strathprints address for the paper in the source fixes
+    the slope and intercept. Longer class and record numbers are distinct.
     """
     _keys(doc, ("sea_state", "hot_spots", "sn_curve", "damage_per_year", "life_years",
                 "duration_s", "annual_hours_basis"), "fatigue")
@@ -209,7 +209,7 @@ def _fatigue(doc: Document) -> None:
     intercept = positive("S-N intercept", 10 ** finite("log_a", curve["log_a"]))
     is_fat80 = (
         re.search(r"FAT[\W_]*80(?!\d)", curve_name, re.IGNORECASE)
-        or re.search(rf"{re.escape(FAT80_ADDRESS)}(?!\d)", source, re.IGNORECASE)
+        or re.search(rf"{re.escape(FAT80_HOST)}/(?:id/eprint/)?{FAT80_RECORD}(?!\d)", source, re.IGNORECASE)
     )
     if is_fat80 and (slope != FAT80_SLOPE or not math.isclose(intercept, FAT80_INTERCEPT)):
         raise ValueError("FAT80: inconsistent slope or intercept")

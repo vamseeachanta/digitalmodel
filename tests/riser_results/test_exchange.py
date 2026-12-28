@@ -475,12 +475,19 @@ def test_fatigue_validator_recomputes_histogram(case, settings, snapshot, run, m
         validate_document(fatigue, "fatigue")
 
 
-def test_fatigue_validator_independent_arithmetic(case, settings, snapshot, run):
+RECORD_URI = "https://strathprints.strath.ac.uk/id/eprint/52862"
+
+
+@pytest.mark.parametrize("source", [
+    "Independent arithmetic fixture",
+    pytest.param(RECORD_URI + "0", id="longer-record"),
+])
+def test_fatigue_validator_independent_arithmetic(case, settings, snapshot, run, source):
     _, fatigue = build_documents(snapshot, case, settings, run)
     fatigue.update(duration_s=7200, annual_hours_basis=1000)
     fatigue["sea_state"]["occurrence"] = 0.2
     fatigue["sn_curve"].update(
-        name="Synthetic curve", source="Independent arithmetic fixture",
+        name="Synthetic curve", source=source,
         m=2, log_a=8, thickness_correction=2,
     )
     # 1000*3600/7200*0.2 = 100 repetitions/year; stress factor = 1.5*2.
@@ -501,9 +508,16 @@ def test_fatigue_validator_independent_arithmetic(case, settings, snapshot, run)
         validate_document(fatigue, "fatigue")
 
 
-@pytest.mark.parametrize("kind", ["strength", "fatigue", "renamed-curve"])
+@pytest.mark.parametrize("kind, source", [
+    ("strength", None),
+    ("fatigue", None),
+    pytest.param("renamed-curve", None, id="original-citation"),
+    pytest.param("renamed-curve", RECORD_URI, id="record-uri"),
+    pytest.param("renamed-curve", RECORD_URI + " section 3.2.1 / Figure 16, IIW FAT80",
+                 id="record-citation"),
+])
 def test_retry_rejects_inconsistent_arithmetic_without_reading(
-        tmp_path, case, settings, snapshot, kind):
+        tmp_path, case, settings, snapshot, kind, source):
     sim, inp, out = tmp_path / "synthetic.sim", tmp_path / "synthetic.dat", tmp_path / "results"
     sim.write_bytes(b"synthetic simulation")
     inp.write_bytes(b"synthetic input")
@@ -522,7 +536,9 @@ def test_retry_rejects_inconsistent_arithmetic_without_reading(
         doc["von_mises_stress_MPa"][2] = 720
         doc["envelopes"]["von_mises_stress_MPa"]["max"][2] = 720
     elif kind == "renamed-curve":
-        # Only the original citation identifies the benchmark on this retry.
+        # Only the citation identifies the benchmark on this retry.
+        if source is not None:
+            doc["sn_curve"]["source"] = source
         doc["sn_curve"].update(name="Screening curve", log_a=math.log10(2 * 2_000_000 * 80**3))
         for hot in doc["hot_spots"]:
             hot["damage_per_year"] /= 2

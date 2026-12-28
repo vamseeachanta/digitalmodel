@@ -173,8 +173,8 @@ Every station/fibre retains its histogram and annual contribution. The document'
 Consumers must sum sea contributions at the **same station and fibre first**,
 then take the spatial maximum; adding independent per-sea maxima is invalid.
 `life_years` is only reciprocal benchmark annual damage and is null at zero damage.
-This is **air-equivalent benchmark damage**, with no service-life qualification:
-**screening sensitivity: three sea states, not a full fatigue analysis**.
+Each document screens one sea state. Air-equivalent benchmark damage alone
+cannot establish service life.
 
 ## Shared validation and provenance
 
@@ -189,9 +189,16 @@ material points. Fatigue validation requires histograms, positive `duration_s`
 and `annual_hours_basis`, and station damage. It independently recomputes annual
 cycles and damage using occurrence, SCF and the recorded S-N curve and thickness
 multiplier, then checks governing damage and reciprocal life. Incomplete or
-arithmetically inconsistent existing exports are rejected on retry. JSON with
-nonfinite constants or duplicate keys is rejected. Additional evidence fields
-are permitted so consumers can retain provenance.
+arithmetically inconsistent existing exports are rejected on retry.
+
+Both validation and retry enforce the FAT80 slope and intercept when the curve
+name contains FAT80 or the source contains either address for the paper,
+`strathprints.strath.ac.uk/52862` or `strathprints.strath.ac.uk/id/eprint/52862`.
+Matching ignores case and allows separators between FAT and 80. Longer class
+and record numbers remain distinct.
+
+JSON with nonfinite constants or duplicate keys is rejected. Additional evidence
+fields are permitted so consumers can retain provenance.
 
 `run` records SHA-256 of the input and result bytes, result basename, UTC timestamp,
 frozen matrix-row digest and extraction-settings digest. Input and result bytes

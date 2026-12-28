@@ -115,6 +115,7 @@ def test_named_fat80_rejects_recalculated_curve(slope, intercept):
 
 FAT80_NAME = "FAT80 single-slope screening benchmark"
 PAPER_URL = "https://strathprints.strath.ac.uk/52862/"
+RECORD_URI = "https://strathprints.strath.ac.uk/id/eprint/52862"
 OTHER_SOURCE = "Alternate benchmark citation"
 UNDERSCORED_NAME = "FAT80_single-slope_screening_benchmark"
 COMPACT_CITATION = PAPER_URL + " section 3.2.1/Figure 16"
@@ -140,6 +141,9 @@ COMPACT_CITATION = PAPER_URL + " section 3.2.1/Figure 16"
     pytest.param("FAT 80MPa", OTHER_SOURCE, id="spaced-units"),
     pytest.param("FAT80m3", OTHER_SOURCE, id="slope-suffix"),
     pytest.param("Screening curve", PAPER_URL, id="url-only"),
+    pytest.param("Screening curve", RECORD_URI, id="record-uri"),
+    pytest.param("Screening curve", RECORD_URI + " section 3.2.1 / Figure 16, IIW FAT80",
+                 id="record-citation"),
     pytest.param("Screening curve", COMPACT_CITATION, id="compact-citation"),
     pytest.param("Screening curve", PAPER_URL.rstrip("/").upper() + "#fig16", id="url-fragment"),
     pytest.param("Screening curve", PAPER_URL + ", section 3.2.1 / Figure 16", id="comma-citation"),
