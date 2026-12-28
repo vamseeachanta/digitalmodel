@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "README.md": "c5c34f2be21df23abdeff546dc5296f5199f99b5bb89bc063a698067c054903f",
-    "changes.json": "99bbabbabb88e60ae949b9b4e9fb50d786da6d884dcbb715e6050d2db1aba448",
-    "index.html": "12b1e3ad8d0a680822893d1b1afc33d5daabc0e77b5e7d504f8f56ad771307c2",
+    "README.md": "8ffa1afc049c8f4a7fa5f38697171b54793596653b2550527e07efcafccc7cee",
+    "changes.json": "be55c1120a907a4d7059c87e1912ba48a2117fe677c2be24af6dd17e6433cec2",
+    "index.html": "8fe4d525f110b1f2c2e358a747ae14c493356dbc798cc5995a66cb3aa2e0d40a",
     "results.json": "45313567a06d3338dcbae29ad240299e437c2eff16339abe7bbd48577f593fb1"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -12,15 +12,16 @@
     "data/bha_database/manifest.yaml": "39372cb1f6f05d52f3aae02f7e91a76eb0fdf9adef406fdecca6aa046f1d0a47",
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_bha_database_module_report.py": "ce91bf358e1b4a494d5b1fbcd8a53017f1c9295b4c191064c49c2a8f8e20c632",
+    "scripts/reports/build_bha_database_module_report.py": "0da21628032d18190c65ebe2c47926b70e82b76e7b781adb9951c8218d4f4a43",
     "src/digitalmodel/bha_database/__init__.py": "f97c70ed7a3ceb300468d6d51610b8ecac3f0d33cb2fc445d7c1db03db69171c",
     "src/digitalmodel/bha_database/__main__.py": "399d05ef75a9d9b9deab8fc586626c763723992db68a7f20613f7f79b234859a",
-    "src/digitalmodel/bha_database/calcs.py": "4f0b45e0d6333051c1f744305c040029ef409fb94fd413181061482be0a5f6bd",
+    "src/digitalmodel/bha_database/calcs.py": "07b138546980eeba9c4d3a52afca8ef021eb20dfcf59452fff80e0f50ac47603",
     "src/digitalmodel/bha_database/checks.py": "2a633daa0e17b88c1397a187e98933cbbe781639f585ee9e9952516ae668f7c9",
     "src/digitalmodel/bha_database/iso_table14.py": "0ece6b43f88c611bd21358991864d9be8414c339c577452f5d32b3e99402395a",
     "src/digitalmodel/bha_database/loader.py": "da6428c82c4610ca8b08dcc5f054a7f219182c60096a1ba1c6572d65fc72504f",
-    "src/digitalmodel/bha_database/schema.py": "0b9dca4cf722d036702730c40482cad2f3de9f2ba47519ce513f05b1c513865a",
-    "tests/bha_database/test_wob_weight_scope.py": "9ef623831f4226ddc59a702b1f24e1c53f2e44eb955039a81456e93b938eb012",
-    "tests/reporting/test_bha_database_module_report.py": "23a59a90839837f6b6503777d911a10426bb5aca2ca56bd4a0c88246fb68ef12"
+    "src/digitalmodel/bha_database/schema.py": "559913aaec1130f31e06e07defa23c3a6c2fe9cd2a1006032ef61653074dc8cd",
+    "tests/bha_database/test_database.py": "35d9ef1ba33edb8c3154eebf6b4d5fdfed7bb4ef1108defb35009392db7781fb",
+    "tests/bha_database/test_wob_weight_scope.py": "01931efb00dd10ddd9e1f58ad72a4ae987382f47eb37e2876f4aedfde196ecb4",
+    "tests/reporting/test_bha_database_module_report.py": "e8c1baffe46a377028726952b87b77cc994482376beb55ac09cc4d061032f26f"
   }
 }

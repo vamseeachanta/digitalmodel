@@ -1,4 +1,4 @@
-"""Eleven public acceptance tests; all catalogue values are synthetic assumptions."""
+"""Public acceptance tests. All catalogue values are synthetic assumptions."""
 from copy import deepcopy
 import hashlib
 import shutil
@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from digitalmodel.bha_database import BhaDatabaseError, load_database
 from digitalmodel.bha_database.loader import DEFAULT_ROOT
-from digitalmodel.bha_database.schema import Connection
+from digitalmodel.bha_database.schema import Connection, Quantity
 
 
 @pytest.fixture
@@ -265,6 +265,58 @@ def test_r7_warning_and_missing_input(catalogue):
     assert result['r7']['state'] == 'NOT_EVALUATED'
     assert 'R7' in result['warnings'][0]
     assert result['buoyed_weight_N'] is None
+
+
+@pytest.mark.parametrize('mud, material', [
+    ('bbl', 'bbls'), ('bbls', 'bbl'), ('barrel', 'bbl'), ('bbl', 'barrels'),
+    ('BBL', 'Bbls'),
+])
+def test_mixed_oilfield_barrels_exceed_available_wob(catalogue, mud, material):
+    """The SLB and SEC filing glossaries give 42 US gal per oilfield barrel."""
+    doc = read(catalogue)
+    pendulum = next(a for a in doc['assemblies'] if a['bha_id'] == 'SYNTHETIC-PENDULUM')
+    pendulum['mud_weight_basis'].update(value=420, unit=f'lb/{mud}', as_published='420')
+    pendulum['material_density'].update(value=2751, unit=f'lb/{material}', as_published='2751')
+    pendulum['planned_wob'].update(value=1820, as_published='1820')
+    write(catalogue, doc)
+
+    db = load_database(catalogue)
+    assembly = db.assembly(pendulum['bha_id'])
+    r7 = db.summary(assembly.bha_id)['r7']
+    expected = 31 * 80 * (1 - 10 / 65.5) * 0.85 * 4.4482216152605
+    assert r7['available_wob_N']['value'] == pytest.approx(expected, rel=1e-12)
+    assert r7['state'] == 'EXCEEDED'
+    reference = db.assembly('SYNTHETIC-BUILDING')
+    for quantity, unit, per_gallon in (
+        (assembly.mud_weight_basis, mud, reference.mud_weight_basis),
+        (assembly.material_density, material, reference.material_density),
+    ):
+        assert quantity.unit == f'lb/{unit}'
+        assert quantity.to('lb/gal') == pytest.approx(per_gallon.value)
+        assert per_gallon.to(quantity.unit) == pytest.approx(quantity.value)
+
+
+def test_quantity_checks_real_scalar_before_float_conversion(catalogue):
+    import numpy as np
+
+    record = read(catalogue)['assemblies'][0]['mud_weight_basis']
+    for value in (np.bool_(True), True, np.complex128(1j), np.ma.masked, np.nan,
+                  np.timedelta64(1, 'D'), np.datetime64('2026-01-01'), None, '10 lb'):
+        with pytest.raises(ValidationError, match='value'):
+            Quantity.model_validate({**record, 'value': value})
+    assert Quantity.model_validate({**record, 'value': np.int32(10)}).value == 10
+
+
+@pytest.mark.parametrize('unit', ['lb/bbls,', 'lb/bbl # trailing text'])
+def test_barrel_units_must_parse_in_full(catalogue, unit):
+    doc = read(catalogue)
+    doc['assemblies'][0]['mud_weight_basis']['unit'] = unit
+    write(catalogue, doc)
+    with pytest.raises(BhaDatabaseError):
+        load_database(catalogue)
+    density = load_database().assembly('SYNTHETIC-PENDULUM').material_density
+    with pytest.raises(ValueError, match='unit'):
+        density.to(unit)
 
 
 def test_public_loader_refuses_restricted_rows(catalogue):

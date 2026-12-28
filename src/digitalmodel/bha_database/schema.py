@@ -5,9 +5,14 @@ import math
 from typing import Literal
 
 import pint
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
+
+# In drilling, one barrel is 42 US gal (SLB Energy Glossary). Define the
+# underlying unit so Pint resolves plurals and conversion targets identically.
 UNITS = pint.UnitRegistry()
+UNITS.define('barrel = oil_barrel = bbl = Bbl = BBL = BBLS')
 DataClass = Literal['STANDARD-NOMINAL', 'VENDOR-PUBLISHED', 'REAL-EXTERNAL',
                     'SYNTHETIC-EXAMPLE', 'CLIENT-PRIVATE']
 COMPONENT_TYPES = {
@@ -26,6 +31,8 @@ class StrictModel(BaseModel):
 
 
 class Quantity(StrictModel):
+    """A finite real magnitude with its original catalogue unit and provenance."""
+
     value: float
     unit: str = Field(min_length=1)
     source_key: str = Field(min_length=1)
@@ -34,17 +41,34 @@ class Quantity(StrictModel):
     as_published_on: str = Field(min_length=1, pattern=r'\S')
     formula: str | None = None
 
+    @field_validator('value', mode='before')
+    @classmethod
+    def finite_value(cls, value: object) -> float:
+        """Check the real scalar before Pydantic can cast a NumPy bool or complex."""
+        try:
+            return validate.finite('value', value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
     @model_validator(mode='after')
-    def finite_value(self):
-        if not math.isfinite(self.value):
-            raise ValueError('nonfinite quantity')
+    def check_basis_and_unit(self):
         if self.basis == 'computed' and not self.formula:
             raise ValueError('computed quantity needs formula')
         self.to(self.unit)
         return self
 
     def to(self, unit: str) -> float:
-        return float(UNITS.Quantity(self.value, self.unit).to(unit).magnitude)
+        """Convert a finite magnitude between complete, compatible BHA unit strings."""
+        # Use the shared syntax check before Pint drops comments or commas.
+        # The catalogue's oilfield aliases belong to this registry only.
+        for expression in (self.unit, unit):
+            if (not isinstance(expression, str) or not expression.strip()
+                    or len(expression) > validate._MAX_UNIT_LENGTH
+                    or not validate._whole_unit_expression(expression)):
+                raise ValueError('expected a complete unit expression')
+        value = validate.finite('value', self.value)
+        result = UNITS.Quantity(value, self.unit).to(unit)
+        return validate.finite('converted value', result.magnitude)
 
 
 def physical(value: Quantity, unit: str, *, zero: bool = False) -> float:

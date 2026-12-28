@@ -79,7 +79,7 @@ class Database:
             factor = 1 - a.mud_weight_basis.to('kg/m^3') / a.material_density.to('kg/m^3')
         below = 0.0
         for section, c in zip(sections, parts):
-            # Weight on bit comes from the collars; HWDP and drill pipe are excluded.
+            # Count every component below the first HWDP or drill pipe, including the bit.
             if c.type in ('hwdp', 'drill_pipe'):
                 break
             below += section['length']['value'] * c.weight_per_length.to('N/m')
