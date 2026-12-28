@@ -396,6 +396,89 @@ def test_router_reports_flow_and_concentrate_from_different_areas(tmp_path):
     assert "helideck" in conc["warnings"][0] and "drill floor" in conc["warnings"][0]
 
 
+def test_proportioner_needs_full_concentrate_flow():
+    result = proportioner_check(Proportioner(100, 1500, 20, 3), 1000, 10, 3)
+    assert not result.ok and not result.concentrate_flow_ok
+    assert result.injection_rate_lpm == 30  # 3% of 1000 L/min
+
+
+def test_proportioner_accepts_rounding_without_relaxing_capacity():
+    # PR #8935 hand check: 1234 L/min x 3% = 37.02 L/min, reported as 37.0.
+    prop = Proportioner(100, 1500, 150, 3)
+    result = proportioner_check(prop, 1234, 37.0, 3)
+    assert result.ok
+    assert result.injection_rate_lpm == pytest.approx(37.02)
+    assert not proportioner_check(Proportioner(100, 1500, 37, 3), 1234, 37.0, 3).ok
+    assert not proportioner_check(prop, 1234, 36.6, 3).ok  # Over 1% short.
+    assert proportioner_check(prop, 1000, 30.3).ok  # Rated 3%, exactly 1% over.
+    assert not proportioner_check(prop, 1000, 30.31).ok
+
+
+@pytest.mark.parametrize("density", [math.inf, math.nan])
+def test_terminal_pressure_needs_finite_density(density):
+    args = Pump("P", 1200, 50), [PipeRun("P", "T", 10, 100)], [Terminal("T", 1000, 7)]
+    with pytest.raises(ValueError, match="density"):
+        solve_tree_network(*args, density_kg_m3=density)
+    result = solve_tree_network(*args, density_kg_m3=1000)
+    assert result.required_pump_head_m == pytest.approx(71.948, abs=0.001)
+    assert not result.pump_head_ok
+
+
+# FIX 081 round 2, point 2: rated 3% at 1000 L/min needs 30 L/min, above the
+# 20 L/min concentrate limit, even when the caller omits the concentration.
+def test_rated_concentration_sets_injection_when_concentration_omitted():
+    result = proportioner_check(Proportioner(100, 1500, 20, 3), 1000, 10)
+    assert result.concentration_percent == 3 and result.concentration_established
+    assert result.injection_rate_lpm == 30
+    assert not result.concentrate_flow_ok and not result.ok
+
+
+def test_unknown_concentration_withholds_qualification():
+    # 1000 L/min within [100, 1500]; 10 L/min within 20 L/min, but no concentration.
+    result = proportioner_check(Proportioner(100, 1500, 20), 1000, 10)
+    assert result.solution_flow_ok and result.concentrate_flow_ok
+    assert not result.concentration_established and not result.ok
+    assert proportioner_check(Proportioner(100, 1500, 20), 1000, 10, 1).ok  # 1% x 1000 = 10
+
+
+def test_numpy_scalars_are_accepted():
+    import numpy as np
+
+    result = proportioner_check(Proportioner(np.int32(100), np.float64(1500), np.int32(30),
+                                             np.int32(3)), np.int32(1000), np.float32(30.0))
+    assert result.ok and type(result.injection_rate_lpm) is float
+
+
+@pytest.mark.parametrize("bad", [True, None, "30", math.nan,
+                                 math.inf, 1j, -1])
+def test_proportioner_check_refuses_bad_injection(bad):
+    with pytest.raises((TypeError, ValueError)):
+        proportioner_check(Proportioner(100, 1500, 20, 3), 1000, bad)
+
+
+@pytest.mark.parametrize("bad", [True, "3", math.nan, 0, 100, 1j])
+def test_proportioner_refuses_bad_rated_concentration(bad):
+    with pytest.raises((TypeError, ValueError)):
+        Proportioner(100, 1500, 20, bad)
+    with pytest.raises((TypeError, ValueError)):
+        proportioner_check(Proportioner(100, 1500, 20, 3), 1000, 30, bad)
+
+
+@pytest.mark.parametrize("bad", ["numpy_bool", "timedelta", "datetime", "masked"])
+def test_numpy_non_reals_are_refused(bad):
+    import datetime
+
+    import numpy as np
+
+    value = {"numpy_bool": np.bool_(True), "timedelta": np.timedelta64(30, "s"),
+             "datetime": datetime.datetime(2026, 1, 1),
+             "masked": np.ma.masked_array([30.0], mask=[True])[0]}[bad]
+    with pytest.raises((TypeError, ValueError)):
+        proportioner_check(Proportioner(100, 1500, 20, 3), 1000, value)
+    with pytest.raises((TypeError, ValueError)):
+        Proportioner(100, 1500, value, 3)
+
+
 @pytest.mark.parametrize("policy, hose, design, ok", [
     ("max", 0, 1000, False), ("max", 300, 1300, True), ("sum", 0, 1200, True),
 ])

@@ -102,6 +102,7 @@ def assert_hand_values(data):
     assert lib["duplicate_key_refused_F8"] is True
     assert lib["boolean_rate_refused_F9"] is True and lib["quoted_rate_refused_F9"] is True
     assert lib["null_notes_F10"] == ["[VERIFY AGAINST SOURCE before use in a deliverable]", ""]
+    assert lib["coinciding_area_names_refused_F11"] is True
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -156,11 +157,13 @@ def test_report_includes_turbulent_boundary():
     assert "turbulent for Re ≥ 4000" in (REPORT / "index.html").read_text(encoding="utf-8")
 
 
-def test_revision_h_is_mains_binding_and_i_is_the_darcy_fix():
-    """Main's revision H (#8801) survives the merge; this PR's entry is I."""
+def test_darcy_revision_preserves_foam_report_history():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     letters = [entry["revision"] for entry in changes]
-    assert letters == sorted(set(letters)) and letters[-2:] == ["H", "I"]
+    assert letters == sorted(set(letters))
+    assert letters[7:11] == ["H", "I", "J", "K"]
     by_letter = {entry["revision"]: entry["change"] for entry in changes}
     assert by_letter["H"].startswith("Binds the report to main commit d2d91cec (#8824)")
-    assert by_letter["I"].startswith("Corrects both Darcy regime boundaries")
+    assert by_letter["I"].startswith("Fixes F11")
+    assert by_letter["J"].startswith("FIX 081 applies the monitor minimum")
+    assert by_letter["K"].startswith("Corrects both Darcy regime boundaries")
