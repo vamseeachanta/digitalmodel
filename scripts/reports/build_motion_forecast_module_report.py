@@ -127,6 +127,17 @@ CHANGES = [{
         "None or text (F22). It now shall be an integer >= 1. One open finding: a NaN "
         "sample in the overlap gives NaN RMSE and bias without a warning (F23)."
     ),
+}, {
+    "revision": "K", "date": "2026-12-27",
+    "change": (
+        "Fix F23 in reconcile.overlap_error: a sample whose measured or forecast value "
+        "is not finite is dropped from that DOF, as aggregate_skill drops MRU dropouts, "
+        "and counted in dropped_samples. A DOF left with fewer than min_overlap_samples "
+        "finite pairs gets None RMSE, bias and correlation instead of NaN. Worked by "
+        "hand: with the revision J records and the heave sample at 5 s lost, the heave "
+        "residual t + 0.5 at 2, 3, 4, 6, 7 and 8 s gives bias 33 / 6 = 5.5 m and RMSE "
+        "sqrt(209.5 / 6)."
+    ),
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
@@ -337,7 +348,10 @@ def calculate_reconcile():
         return "accepted"
 
     later = np.arange(2.0, 13.0, 1.0)
+    lost = dict(mdof, heave=np.where(mt == 5.0, np.nan, mdof["heave"]))
+    dropout = rc.overlap_error(MeasuredMotion(t=mt, dof=lost), forecast)
     return {
+        "heave_dropout_at_5_s": vars(dropout["heave"]),
         "overlap_samples": int(tq.size),
         "seam_offset_heave": rc.seam_offset(measured, forecast)["heave"],
         "roll_forecast_at_3_s": float(res["roll"][1][1]),
@@ -682,7 +696,7 @@ nav a {{ margin-right: 1em; }}
 <p>A DOF whose overlaps hold no finite measured and forecast pair is now refused ("{esc(rk['no_finite_overlap_refusal'][:80])}") (F21) [T]. The module's own caveat stands: an affine correction leaves the correlation unchanged, so a lower RMSE after it is not evidence of a better forecast.</p>
 <h3>5.9 Measured against forecast: reconcile</h3>
 <p>Revision J covers <code>seam_offset</code>, <code>overlap_residuals</code> and <code>overlap_error</code>. The forecast is linearly resampled onto the measured time stamps inside the overlap of the two records, with no extrapolation, and the per-DOF RMSE, bias and correlation are taken on the residual measured minus forecast [S]. A forecast on the even nodes 0 to 10 s (heave t, roll t<sup>2</sup>, other DOFs zero) is compared with a measured record at 1 s from 2 to 8 s (heave 2t + 0.5, roll t<sup>2</sup>). The overlap holds 7 samples (API {rr['overlap_samples']}). The heave seam offset at now = 8 s is 16.5 &minus; 8 = 8.5 m (API {rr['seam_offset_heave']:.6f} m). The heave residual t + 0.5 runs from 2.5 to 8.5 m, so the bias is 5.5 m (API {rr['heave']['bias']:.6f} m) and the RMSE is &radic;(239.75 / 7) = 5.852350 m (API {rr['heave']['rmse']:.6f} m), with correlation 1 [H, T]. Linear resampling of t<sup>2</sup> at an odd t gives ((t &minus; 1)<sup>2</sup> + (t + 1)<sup>2</sup>) / 2 = t<sup>2</sup> + 1, for example 10 at 3 s (API {rr['roll_forecast_at_3_s']:.6f}). The roll residual is therefore &minus;1 at 3, 5 and 7 s and 0 elsewhere: bias &minus;3/7 = &minus;0.428571 (API {rr['roll']['bias']:.6f}) and RMSE &radic;(3/7) = 0.654654 (API {rr['roll']['rmse']:.6f}) [H, T]. Surge is zero in both records, so its correlation is not defined (None) and its RMSE is 0. A measured now at 12 s, outside the forecast, is refused ("{esc(rr['seam_outside_refusal'][:80])}") [T].</p>
-<p><code>min_overlap_samples</code> of True, 0, NaN or text is now refused, for example "{esc(rr['min_overlap_refusals']['zero'])}" (F22) [T]. <code>measured_status</code> is not worked in this revision. F23 stays open: a NaN sample in the overlap gives NaN RMSE and bias without a warning, while <code>aggregate_skill</code> excludes such dropouts.</p>
+<p><code>min_overlap_samples</code> of True, 0, NaN or text is now refused, for example "{esc(rr['min_overlap_refusals']['zero'])}" (F22) [T]. <code>measured_status</code> is not worked in this revision. F23 was left open in this revision and is fixed in revision K.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. Revision J: <code>tests/motion_forecast/test_reconcile_inputs_7107.py</code> holds the reconcile hand cases and the F22 refusals; it failed on the unfixed code (8 failed, 6 passed). The report test repeats the seam offset, both biases and both RMSE values from the equations; it failed on the revision I builder (4 failed, 18 passed) [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -714,7 +728,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F19, fixed (revision G).</b> <code>SyntheticMMS</code> with a negative or NaN <code>noise_std</code> returned the noiseless truth and recorded the bad value in its metadata; an infinite one gave infinite motions. The noise must now be finite and 0 or above [S, T].</li>
 <li><b>F20, fixed (revision H).</b> <code>error_vs_lead</code> checked the time, reference and lead arrays but not the forecast components. A NaN phase or heading, or an infinite amplitude, returned NaN nrmse in a bin holding 40 samples, which reads like an empty bin; a boolean amplitude was read as 1 m. Each component's amplitude, phase and heading must now be a finite number [S, T].</li>
 <li><b>F22, fixed (revision J).</b> <code>overlap_residuals</code> and <code>overlap_error</code> compared <code>min_overlap_samples</code> without a check: True, 0, &minus;1, 2.5 and NaN were accepted, and None or text raised TypeError. It shall now be an integer &ge; 1, and anything else raises ValueError naming the argument [S, T].</li>
-<li><b>F23, open (revision J).</b> A NaN measured or forecast sample in the overlap gives NaN RMSE and bias from <code>overlap_error</code> without a warning. <code>aggregate_skill</code> excludes such dropouts (F9). Whether <code>overlap_error</code> should exclude or refuse them is not decided [S].</li>
+<li><b>F23, fixed (revision K).</b> A NaN measured or forecast sample in the overlap gave NaN RMSE and bias from <code>overlap_error</code> without a warning. Such a sample is now dropped from its DOF, as <code>aggregate_skill</code> drops dropouts (F9), and counted in <code>dropped_samples</code>; a DOF with fewer than <code>min_overlap_samples</code> finite pairs gets None RMSE, bias and correlation. With the heave sample at 5 s lost, the heave bias is 33 / 6 = 5.5 m (API {rr['heave_dropout_at_5_s']['bias']:.6f} m) and the RMSE &radic;(209.5 / 6) = 5.909033 m (API {rr['heave_dropout_at_5_s']['rmse']:.6f} m), with {rr['heave_dropout_at_5_s']['dropped_samples']} sample dropped [H, T].</li>
 <li><b>F21, fixed (revision I).</b> <code>fit_correction</code> and <code>holdout_report</code> pooled the finite overlap pairs of each DOF but did not check that any were left. With every sample a dropout, the gain, bias and RMSE were NaN with only a NumPy warning. The DOF is now refused by name [T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
@@ -779,6 +793,11 @@ the seam offset 8.5 m, bias 5.5 m and RMSE sqrt(239.75 / 7), and linear
 resampling of t squared gives roll bias -3/7, worked by hand. F22 is fixed
 (`min_overlap_samples` shall be an integer >= 1); F23 (NaN residuals without
 a warning) stays open.
+
+Revision K fixes F23: `overlap_error` drops a non-finite measured or forecast
+sample from its DOF and counts it in `dropped_samples`. With the heave sample
+at 5 s lost, the heave bias is 33 / 6 = 5.5 m and the RMSE sqrt(209.5 / 6),
+worked by hand.
 
 Rebuild from the repository root:
 
