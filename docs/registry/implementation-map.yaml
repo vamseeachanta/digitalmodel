@@ -4296,14 +4296,14 @@ families:
     body_sha256: 61b3e7d41d9fbd8fba5a657fa3808073375e1fe3c4b3684f112334e03dff95ed
   - path: &aeb233813e3 src/digitalmodel/structural/parametric_coordinator.py
     symbol: ParametricCoordinator._run_wall_thickness
-    line: 257
+    line: 259
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/parametric_coordinator.py
-    file_sha256: 51943d6c26d6112afef4162cd7d95e3e21063ae29961c25c544de377c57c7bc2
-    body_sha256: ea0463559833e04db2339bc84513fd3c31d279cc81c1d11252580a704e34a64b
+    file_sha256: 85c4c19f0301281eeee55bbd6a0bb78f9c4a92a5d5e9fabe66c593a639f3d623
+    body_sha256: df8f679c72b68a9f7b5736200c82f1f9d48a895a0215c2f717d33e5d699de88d
   - path: &aec661ca1f1 src/digitalmodel/structural/pipe_capacity/common/PipeCapacity.py
     symbol: *a2d5384007c
     line: 908
@@ -15049,7 +15049,7 @@ families:
     signals: *a653af6d17d
     relation: independent
     module: structural/fatigue
-    file_sha256: 76eb9854a2882cdb540623c7a407fc34e3e499d879aa475707e26077a9ca225c
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
     defects:
     - issue: 2543
       affected: not_checked
@@ -15063,7 +15063,7 @@ families:
     signals: *a653af6d17d
     relation: independent
     module: structural/fatigue
-    file_sha256: 76eb9854a2882cdb540623c7a407fc34e3e499d879aa475707e26077a9ca225c
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
     defects:
     - issue: 2543
       affected: not_checked
@@ -15077,7 +15077,7 @@ families:
     signals: *a653af6d17d
     relation: independent
     module: structural/fatigue
-    file_sha256: 76eb9854a2882cdb540623c7a407fc34e3e499d879aa475707e26077a9ca225c
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
     defects:
     - issue: 2543
       affected: not_checked
@@ -15091,7 +15091,7 @@ families:
     signals: *a653af6d17d
     relation: independent
     module: structural/fatigue
-    file_sha256: 76eb9854a2882cdb540623c7a407fc34e3e499d879aa475707e26077a9ca225c
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
     defects:
     - issue: 2543
       affected: not_checked
@@ -15598,7 +15598,7 @@ families:
     signals: *a653af6d17d
     relation: test_helper
     module: tests
-    file_sha256: 1bb728eabb6435cf7955a7805bc4b1a4ea05b194573cf061990ead396180039c
+    file_sha256: 022801a47a2afc72456c54ad9aec57ef74dcc29b3b87444fd3cd42135fea8840
     defects:
     - issue: 2543
       affected: not_checked
@@ -19537,7 +19537,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 76eb9854a2882cdb540623c7a407fc34e3e499d879aa475707e26077a9ca225c
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
   - path: *a3b25fa582f
     symbol: *a31596fd0f2
     line: 305
@@ -19546,7 +19546,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 76eb9854a2882cdb540623c7a407fc34e3e499d879aa475707e26077a9ca225c
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
     body_sha256: 462bd78d3a1b3992e0b43518b1b62040e73b3695fc09cd8b652428c4bc388169
   - path: *a3b25fa582f
     symbol: *a426088637a
@@ -19556,7 +19556,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 76eb9854a2882cdb540623c7a407fc34e3e499d879aa475707e26077a9ca225c
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
     body_sha256: 321db1207a210d8738d2818b84355a0db7babe5c933a041e2904e0f20d7a9de5
   - path: *a3b25fa582f
     symbol: *a8b4f8229ed
@@ -19566,7 +19566,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 76eb9854a2882cdb540623c7a407fc34e3e499d879aa475707e26077a9ca225c
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
     body_sha256: 231333031dc38bf4d935dc77dd3a27f7096572267075ca81345748dcb3b69d56
   - path: *a3b25fa582f
     symbol: *a17f338ff5a
@@ -19576,17 +19576,17 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 76eb9854a2882cdb540623c7a407fc34e3e499d879aa475707e26077a9ca225c
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
     body_sha256: 7712948f3da73d622131a0948fddf6fc6afd8550d38d54139fcca8fc913b9589
   - path: *a3b25fa582f
     symbol: compare_frequency_methods
-    line: 752
+    line: 747
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue
-    file_sha256: 76eb9854a2882cdb540623c7a407fc34e3e499d879aa475707e26077a9ca225c
+    file_sha256: c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178
     body_sha256: ea8fdbb4a8b079c463bc0c4723c45c262ee6018601d5da5014ad89d0f5f1dfd4
   - path: &a9639bc1945 src/digitalmodel/structural/fatigue/parametric_sweep.py
     symbol: run_sweep
@@ -19596,7 +19596,7 @@ families:
     signals: *a3c15e3ae40
     relation: independent
     module: structural/fatigue
-    file_sha256: 7a4a3bfe9c09f4448eac3516c592cf2270f75db3be248c4ddb8873a08930da77
+    file_sha256: 6caa88829c371c6445dea28db4d98a870bf06a4055f7e45918e84f385dad0842
     body_sha256: 6632684c6866475885b6392d43ecaddbe2e7098511566d6fa7d23481bce4b409
   - path: *a9639bc1945
     symbol: compute_sensitivity._single_damage
@@ -19606,17 +19606,17 @@ families:
     signals: *a3c15e3ae40
     relation: independent
     module: structural/fatigue
-    file_sha256: 7a4a3bfe9c09f4448eac3516c592cf2270f75db3be248c4ddb8873a08930da77
+    file_sha256: 6caa88829c371c6445dea28db4d98a870bf06a4055f7e45918e84f385dad0842
     body_sha256: 9185da4c67bc189741419fbea6cb9fea7c1d5d31995dd6c40d6d2e86233c4519
   - path: *a9639bc1945
     symbol: _build_scatter_json
-    line: 526
+    line: 544
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: 7a4a3bfe9c09f4448eac3516c592cf2270f75db3be248c4ddb8873a08930da77
+    file_sha256: 6caa88829c371c6445dea28db4d98a870bf06a4055f7e45918e84f385dad0842
     body_sha256: 7d2fdc17b7056cfb48c9b28a8651fc8f9edf158051cffe02777e6f815830f410
   - path: &a99c85b63ba src/digitalmodel/structural/fatigue/rainflow.py
     symbol:
@@ -20892,7 +20892,7 @@ families:
     signals: *a3c15e3ae40
     relation: test_helper
     module: tests
-    file_sha256: 1bb728eabb6435cf7955a7805bc4b1a4ea05b194573cf061990ead396180039c
+    file_sha256: 022801a47a2afc72456c54ad9aec57ef74dcc29b3b87444fd3cd42135fea8840
     body_sha256: fff413580f77edc3607e33fbec383c0b3726c4ff611ab4bb9dcd0c05d94aa58d
   - path: &a9f261761c7 tests/structural/fatigue/test_rainflow.py
     symbol: default_counter
@@ -33156,7 +33156,7 @@ rejected_candidates:
   reason: *aba6a311013
 - path: *aeb233813e3
   symbol: ParametricCoordinator._run_orcaflex_campaign
-  line: 300
+  line: 320
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: src/digitalmodel/structural/pipe_capacity/PipeSizing.py
@@ -39689,14 +39689,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aeb233813e3
   symbol: OrcaFlexUnavailableError
-  line: 57
+  line: 59
   families:
   - *a4a6997f7bf
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aeb233813e3
   symbol: OrcaFlexParams
-  line: 130
+  line: 132
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -48614,7 +48614,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a9639bc1945
   symbol: _validate_histogram
-  line: 472
+  line: 490
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -57756,14 +57756,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aeb233813e3
   symbol: OrcaFlexUnavailableError
-  line: 57
+  line: 59
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aeb233813e3
   symbol: OrcaFlexParams
-  line: 130
+  line: 132
   families:
   - *ada1ca9f368
   disposition: needs_review

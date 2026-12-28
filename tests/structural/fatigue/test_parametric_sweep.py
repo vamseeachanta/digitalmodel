@@ -621,11 +621,48 @@ def test_report_refuses_rows_from_another_reference_thickness():
     assert "<html" in generate_sweep_report(histogram, rows, reference_thickness_mm=16.0)
 
 
-def test_report_unknown_saved_curve_is_unevaluated():
-    rows = run_sweep(HIST, [1], [D], [25], [1]).assign(
-        standard="DNV", curve_class="BAD", curve_label="DNV-BAD", passes_dff=True)
-    html = generate_sweep_report(HIST, rows)
-    assert "Not evaluated:</b> 1" in html and "✓ PASS" not in html
+@pytest.mark.parametrize("copy_on_write", [False, True])
+@pytest.mark.parametrize("include_known", [False, True])
+def test_report_unknown_saved_curve_is_unevaluated(copy_on_write, include_known):
+    known = run_sweep(HIST, [1], [D], [25], [1])
+    unknown = known.assign(curve_class="BAD", curve_label="DNV-BAD", passes_dff=True)
+    # Independently saved sweeps can both start at row label 0.
+    saved = pd.concat([known, unknown]) if include_known else unknown
+    original = saved.copy()
+    with pd.option_context("mode.copy_on_write", copy_on_write):
+        html = generate_sweep_report(HIST, saved, max_table_rows=np.int32(2))
+    # DNV-D gives 3e6 * 100**3 / 10**12.164 > 1. BAD has no verdict.
+    assert "Not evaluated:</b> 1" in html
+    assert f"Fail:</b> {int(include_known)}" in html
+    assert "Pass:</b> 0" in html and "✓ PASS" not in html
+    scatter, _ = json.JSONDecoder().raw_decode(html.split("Plotly.newPlot('scatter', ", 1)[1])
+    assert all("DNV-BAD" not in trace["name"] for trace in scatter["data"])
+    pd.testing.assert_frame_equal(saved, original)
+
+
+def test_report_checks_counts_even_for_unknown_curves():
+    saved = run_sweep(HIST, [1], [D], [25], [1]).assign(curve_class="BAD", curve_label="DNV-BAD")
+    with pytest.raises(ValueError, match="count"):
+        generate_sweep_report(HIST.assign(count=np.nan), saved)
+
+
+def test_report_requires_results_frame():
+    with pytest.raises(ValueError, match="results"):
+        generate_sweep_report(HIST, None)
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("reference_thickness_mm", np.timedelta64(1, "s")),
+    ("max_table_rows", True), ("max_table_rows", np.bool_(True)),
+    ("max_table_rows", np.ma.masked), ("max_table_rows", np.nan),
+    ("max_table_rows", None), ("max_table_rows", np.timedelta64(2, "D")),
+    ("max_table_rows", np.datetime64("2026-01-01")), ("max_table_rows", 1j),
+    ("max_table_rows", "two"), ("max_table_rows", -1), ("max_table_rows", 1.5),
+    ("title", None), ("output_path", False),
+])
+def test_report_checks_options_before_empty_result(field, bad):
+    with pytest.raises(ValueError, match=field):
+        generate_sweep_report(HIST, pd.DataFrame(columns=RESULT_COLS), **{field: bad})
 
 
 @pytest.mark.parametrize("changes", [

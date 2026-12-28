@@ -705,13 +705,13 @@ class ResponsePSDCalculator:
         Parameters
         ----------
         frequency : np.ndarray
-            Frequency array
+            Nonempty vector of finite real frequencies (Hz).
         modal_frequencies : list
-            Natural frequencies for each mode
+            Nonempty vector of positive finite natural frequencies (Hz).
         modal_damping : list
-            Damping ratios for each mode
+            One real damping ratio strictly between zero and one per mode.
         mode_shapes : np.ndarray, optional
-            Mode shape participation factors
+            Vector of finite real participation factors. Omitted factors default to one.
 
         Returns
         -------
@@ -724,12 +724,7 @@ class ResponsePSDCalculator:
                 or modal_damping.shape != modal_frequencies.shape):
             raise ValueError("Supply one modal_damping per mode and at least one modal frequency")
         if mode_shapes is not None:
-            if np.iscomplexobj(mode_shapes):
-                mode_shapes = np.asanyarray(mode_shapes)
-                finite_values("mode_shapes", mode_shapes.real)
-                finite_values("mode_shapes", mode_shapes.imag)
-            else:
-                mode_shapes = finite_values("mode_shapes", mode_shapes)
+            mode_shapes = finite_values("mode_shapes", mode_shapes)
             if mode_shapes.ndim != 1:
                 raise ValueError("mode_shapes must be one-dimensional")
         H_total = 0j

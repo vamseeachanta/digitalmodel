@@ -48,7 +48,7 @@ from digitalmodel.structural.fatigue.sn_curves import (
 )
 from digitalmodel.structural.fatigue.damage_accumulation import LinearDamageAccumulation
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite_values, non_negative_values
+from digitalmodel.common.validate import finite_values, non_negative, non_negative_values, positive
 from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_value, is_missing
 
 logger = logging.getLogger(__name__)
@@ -317,7 +317,8 @@ def generate_sweep_report(
     Parameters
     ----------
     histogram : pd.DataFrame
-        The original stress histogram used for the sweep.
+        Nonempty original histogram of finite non-negative stress ranges
+        (``range``, MPa) and cycle counts (``count``).
     results : pd.DataFrame
         Output of :func:`run_sweep`.
     title : str
@@ -325,9 +326,9 @@ def generate_sweep_report(
     output_path : str or Path, optional
         If provided, the HTML is also written to this file.
     max_table_rows : int, default 50
-        Maximum rows shown in the results table.
+        Non-negative integer limit on rows shown in the results table.
     reference_thickness_mm : float, default 25.0
-        Reference thickness passed to :func:`run_sweep`. Each saved row's
+        Positive finite reference thickness passed to :func:`run_sweep`. Each saved row's
         damage is recalculated from ``histogram`` with this value. A row whose
         saved damage differs (relative tolerance 1e-9) is refused with a
         ValueError, and a row whose curve is unknown is left unevaluated, so a
@@ -343,26 +344,42 @@ def generate_sweep_report(
     str
         Self-contained HTML string.
     """
+    if not isinstance(results, pd.DataFrame):
+        raise ValueError("results must be a DataFrame")
+    if not isinstance(title, str):
+        raise ValueError("title must be text")
+    if output_path is not None and not isinstance(output_path, (str, Path)):
+        raise ValueError("output_path must be a string or Path")
+    try:
+        reference_thickness_mm = positive("reference_thickness_mm", reference_thickness_mm)
+        row_limit = non_negative("max_table_rows", max_table_rows)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if not row_limit.is_integer():
+        raise ValueError("max_table_rows must be an integer")
+    _validate_histogram(histogram)
+    ranges = non_negative_values("range", histogram["range"])
+    non_negative_values("count", histogram["count"])
     if results.empty:
         html = _empty_report(title)
         if output_path:
             Path(output_path).write_text(html, encoding="utf-8")
         return html
 
-    ranges = _validate_sweep(histogram, [1.0], [("DNV", "D")], [1.0], [1.0],
-                             reference_thickness_mm)
     # A saved pass flag may be stale or missing, and saved damage may not
     # belong to this histogram (for example a narrow integer range that
     # wrapped during SCF scaling). Recalculate each saved case, apply the sweep
     # criterion to the verified damage and leave missing cases unevaluated.
-    results = results.copy()
-    evaluated = results[["damage", "dff_adjusted_damage"]].notna().all(axis=1).to_numpy()
-    raw = non_negative_values("damage", results.loc[evaluated, "damage"])
-    dff = finite_values("dff", results.loc[evaluated, "dff"])
-    adjusted = non_negative_values("dff_adjusted_damage", results.loc[evaluated, "dff_adjusted_damage"])
+    # Saved sweeps can share index labels. Use positions for the report and
+    # retain the original labels only for error messages.
+    labels = results.index
+    results = results.reset_index(drop=True)
+    rows = results.dropna(subset=["damage", "dff_adjusted_damage"])
+    raw = non_negative_values("damage", rows["damage"])
+    dff = finite_values("dff", rows["dff"])
+    adjusted = non_negative_values("dff_adjusted_damage", rows["dff_adjusted_damage"])
     if np.any(dff <= 0) or not np.allclose(adjusted, raw * dff, rtol=1e-12, atol=0):
         raise ValueError("dff_adjusted_damage must equal damage times a positive dff")
-    rows = results.loc[evaluated]
     scf = finite_values("scf", rows["scf"])
     thickness = finite_values("thickness_mm", rows["thickness_mm"])
     if np.any(scf <= 0) or np.any(thickness <= 0):
@@ -370,24 +387,25 @@ def generate_sweep_report(
     if not all(isinstance(v, str) for v in rows[["standard", "curve_class"]].to_numpy().flat):
         raise ValueError("standard and curve_class must be text")
     cache = {}
-    positions = np.flatnonzero(evaluated)
-    for position, saved, *case in zip(positions, raw, rows["standard"], rows["curve_class"],
-                                   scf, thickness):
+    # Only verified cases get a value. Never write through a pandas array view.
+    verified = np.full(len(results), np.nan)
+    for position, saved, scaled, *case in zip(
+        rows.index, raw, adjusted, rows["standard"], rows["curve_class"], scf, thickness
+    ):
         key = tuple(case)
         if key not in cache:
             cache[key] = _case_damage(histogram, ranges, *case, reference_thickness_mm)
         expected = cache[key]
         if np.isnan(expected):
-            evaluated[position] = False
-        elif not np.isclose(saved, expected, rtol=1e-9, atol=0):
+            continue
+        if not np.isclose(saved, expected, rtol=1e-9, atol=0):
             raise ValueError(
-                f"damage {saved!r} in row {results.index[position]!r} "
+                f"damage {saved!r} in row {labels[position]!r} "
                 f"does not match {expected!r} "
                 "recalculated from the histogram"
             )
-    adjusted = results.loc[evaluated, "dff_adjusted_damage"].to_numpy(dtype=float)
-    results["dff_adjusted_damage"] = np.nan
-    results.loc[evaluated, "dff_adjusted_damage"] = adjusted
+        verified[position] = scaled
+    results["dff_adjusted_damage"] = verified
     results["passes_dff"] = results["dff_adjusted_damage"].map(lambda d: within_limit(d, 1.0))
     axes = {
         "scf": "SCF", "curve_label": "S-N Curve",
@@ -401,9 +419,9 @@ def generate_sweep_report(
         at_baseline[column] = results[column] == values.iloc[len(values) // 2]
 
     sensitivity = []
-    finite_damage = np.isfinite(results["dff_adjusted_damage"])
+    evaluated = np.isfinite(verified)
     for column, label in axes.items():
-        rows = results.loc[finite_damage & at_baseline.drop(columns=column).all(axis=1)]
+        rows = results.loc[evaluated & at_baseline.drop(columns=column).all(axis=1)]
         if not rows.empty:
             sensitivity.append(_sensitivity_row(
                 label, rows["dff_adjusted_damage"].tolist(), rows[column].astype(str).tolist()
@@ -414,7 +432,7 @@ def generate_sweep_report(
 
     tornado_json = _build_tornado_json(sensitivity_df)
     scatter_json = _build_scatter_json(results.loc[evaluated]) if evaluated.any() else '{"data":[],"layout":{}}'
-    table_html = _build_table_html(results, max_table_rows)
+    table_html = _build_table_html(results, int(row_limit))
     summary = _build_summary(results)
 
     html = _HTML_TEMPLATE.format(

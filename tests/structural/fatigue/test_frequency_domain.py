@@ -1149,6 +1149,7 @@ def test_oscillator_domain(index, value):
     ([], [], None), (None, [.05], None), ([1, 2], [.05], None),
     ([1], [.05, .05], None), ([1, 2], [.05, .05], [1., np.nan]),
     ([1, 2], [.05, .05], [1., False]),
+    ([1, 2], [.05, .05], [True, 1j]), ([1], [.05], [1 + 2j]),
 ])
 def test_invalid_modal_sum(modes, damping, shapes):
     with pytest.raises(ValueError, match="modal|mode_shapes"):
