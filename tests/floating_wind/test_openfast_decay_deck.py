@@ -280,6 +280,37 @@ def test_linked_output_preserves_wamit_input_named_by_root(case, tmp_path, link)
     assert {p: p.read_bytes() for p in tmp_path.iterdir()} == original
 
 
+@pytest.mark.parametrize("potfile, override, component, output", [
+    ('"OC4"', None, "OC4.hst", "OC4_decay_pitch_HydroDyn.dat"),
+    ("'OC4 data.v1'", None, "OC4 data.v1.1", "OC4_decay_pitch.fst"),
+    ('"OC4"', "new", "OC4.3", "OC4_decay_pitch_ElastoDyn.dat"),
+    ('"OC4"', "new", "new.hst", "OC4_decay_pitch_SeaState.dat"),
+    ('"first", "second"', None, "first.12d", "OC4_decay_pitch_HydroDyn.dat"),
+    ('"data PotFile root"', None, "data PotFile root.ss", "OC4_decay_pitch.fst"),
+])
+def test_wamit_symlink_to_ordinary_output_is_protected(
+    case, tmp_path, potfile, override, component, output,
+):
+    fst = case(seastate=output.endswith("SeaState.dat"))
+    (tmp_path / "OC4_HydroDyn.dat").write_text(set_value(HD, "PotFile", potfile))
+    destination = tmp_path / output
+    destination.write_text("3 3 1.0\n")
+    (tmp_path / component).symlink_to(destination.name)
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(FileExistsError, match="replace an input"):
+        write_decay_case(fst, "pitch", np.int32(8), tmax_s=np.int32(600),
+                         wamit_root=tmp_path / override if override else None)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("root", ['bad"name', "bad\nname", "bad\rname", "   "])
+def test_invalid_potfile_text_refused_before_writing(case, tmp_path, root):
+    fst = case()
+    with pytest.raises(ValueError, match="wamit_root"):
+        write_decay_case(fst, "pitch", 8, tmax_s=600, wamit_root=root)
+    assert not list(tmp_path.glob("*_decay_*"))
+
+
 def test_unrelated_mooring_input_still_writes(case, tmp_path):
     fst = case()
     _add_mooring(fst)

@@ -1,1 +1,1 @@
-- Resolve the sign of hybrid tower base tension after a zero-tension trial and protect single-quoted OpenFAST inputs and linked WAMIT files from free-decay output collisions.
+- Resolve hybrid tower base tension after a zero-tension trial. Before writing an OpenFAST decay case, protect single-quoted inputs, reject linked outputs and check whether WAMIT files point to any output.

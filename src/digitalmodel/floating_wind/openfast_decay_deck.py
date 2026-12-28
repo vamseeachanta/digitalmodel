@@ -65,6 +65,14 @@ _FILE_KEY_LINE = re.compile(
     re.MULTILINE | re.IGNORECASE)
 _MAX_SCAN_BYTES = 5_000_000
 _MAX_SCAN_DEPTH = 3
+# HydroDyn 4.0.5, sections 4.10.2.3.1–2. PotFile can list multiple roots.
+_ROOT_TOKEN = re.compile(r"""(?:"[^"\n]*"|'[^'\n]*'|[^\s,'"]+)""")
+_POTFILE_LINE = re.compile(
+    rf"^[ \t]*((?:{_ROOT_TOKEN.pattern}[ \t,]+)+)PotFile\b", re.MULTILINE | re.IGNORECASE)
+_WAMIT_SUFFIXES = (
+    ".hst", ".1", ".3", ".ss", ".ssexctn", ".7", ".8", ".9",
+    ".10d", ".11d", ".12d", ".10s", ".11s", ".12s",
+)
 
 
 def _referenced_files(start: Path) -> set:
@@ -119,26 +127,27 @@ def write_decay_case(
 ) -> Path:
     """Write the free-decay case and return the new ``.fst`` path.
 
-    Accepted inputs: ``dof`` one of ``DECAY_DOFS``; ``offset`` a finite,
-    non-zero real (m or deg); ``tmax_s`` a finite positive real (s);
-    ``wamit_root`` a path without suffix (written as an absolute path; a
-    relative one is taken from the working directory), or None to keep the
-    case's PotFile.  A root with an empty final name (``""``, ``"."``) or
-    one that names an existing directory is refused: it would write a
-    folder, not a WAMIT root, as PotFile. The ElastoDyn, HydroDyn and SeaState
-    files named by the ``.fst`` must sit in its folder. No output may be, or
+    ``fst_path`` names an existing OpenFAST deck. ``dof`` is a key in
+    ``DECAY_DOFS``, ``offset`` a finite non-zero real (m or deg) and
+    ``tmax_s`` a finite positive real (s). Both paths accept strings or
+    Path objects. Leave ``wamit_root`` as None to keep the case's PotFile.
+    Otherwise supply a nonblank WAMIT root without a component extension,
+    double quotes or line breaks. Relative roots are taken from the working
+    directory and written as absolute paths. Directories are refused.
+    The ElastoDyn, HydroDyn and SeaState files named by the ``.fst`` must
+    sit in its folder. No output may be, or
     link to, a file the case names (any module input such as MooringFile or
-    ServoFile, and the files those name, three levels deep). Linked
-    destinations are refused before writing, including aliases of implicit
-    inputs such as the WAMIT files selected by PotFile.
+    ServoFile, and the files those name, three levels deep). The writer
+    refuses linked destinations and resolves WAMIT components of both the
+    original and replacement PotFile roots before writing any output.
 
     Raises:
         FileNotFoundError: the ``.fst`` or a file it names does not exist.
         TypeError: ``offset`` or ``tmax_s`` is not a real scalar, or
             ``wamit_root`` is not a str or path.
         ValueError: unknown ``dof``, zero or non-finite ``offset``, bad
-            ``tmax_s``, a ``wamit_root`` that is empty, ``"."`` or an
-            existing directory, a key missing or repeated in an input file, or a
+            ``tmax_s``, a blank, malformed or directory ``wamit_root``,
+            a key missing or repeated in an input file, or a
             named file outside the ``.fst`` folder.
         FileExistsError: an output path names an input or is a symbolic or hard link.
     """
@@ -151,10 +160,12 @@ def write_decay_case(
     potfile = None
     if wamit_root is not None:
         root = Path(wamit_root)  # TypeError for a number or None-like value
-        if not root.name or root.is_dir():
+        if not root.name.strip() or root.is_dir():
             raise ValueError(
                 f"wamit_root must name a WAMIT root (no suffix), not a folder; got {wamit_root!r}")
-        potfile = f'"{root.resolve().as_posix()}"'
+        potfile = root.resolve().as_posix()
+        if any(c in potfile for c in '"\r\n'):
+            raise ValueError("wamit_root must fit in one double-quoted PotFile token")
     fst = Path(fst_path)
     if not fst.is_file():
         raise FileNotFoundError(f"OpenFAST input file {fst} does not exist")
@@ -185,8 +196,17 @@ def write_decay_case(
         texts["EDFile"] = set_value(texts["EDFile"], name, "False")
     sea = "SeaStFile" if "SeaStFile" in texts else "HydroFile"
     texts[sea] = set_value(texts[sea], "WaveMod", "0")
+    # Protect the original deck even if the decay copy uses a different root.
+    # Append extensions before resolving links, since the root itself need not exist.
+    roots = {
+        folder / (token[1:-1] if token[0] in "\"'" else token)
+        for values in _POTFILE_LINE.findall(texts["HydroFile"])
+        for token in _ROOT_TOKEN.findall(values)
+    }
     if potfile is not None:
-        texts["HydroFile"] = set_value(texts["HydroFile"], "PotFile", potfile)
+        roots.add(Path(potfile))
+        texts["HydroFile"] = set_value(texts["HydroFile"], "PotFile", f'"{potfile}"')
+    wamit_inputs = {Path(f"{root}{ext}").resolve() for root in roots for ext in _WAMIT_SUFFIXES}
 
     suffix = {"EDFile": "ElastoDyn", "HydroFile": "HydroDyn", "SeaStFile": "SeaState"}
     out = folder / f"{stem}.fst"
@@ -194,11 +214,10 @@ def write_decay_case(
     protected = _referenced_files(fst)
     protected.update(src.resolve() for src in sources)
     for destination in destinations:
-        # A root such as PotFile does not enumerate its component files.
-        # Never follow an output link into one of those implicit inputs.
         if destination.is_symlink() or (destination.exists() and destination.stat().st_nlink > 1):
             raise FileExistsError(f"linked decay output could replace an input: {destination}")
-        if destination.resolve() in protected or (
+        resolved = destination.resolve()
+        if resolved in wamit_inputs or resolved in protected or (
             destination.exists() and any(destination.samefile(src) for src in protected)
         ):
             raise FileExistsError(f"decay output would replace an input: {destination}")
