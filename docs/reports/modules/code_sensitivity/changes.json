@@ -38,5 +38,10 @@
     "change": "Review the bracelet_anode adapter and work it by hand: a 323.9 mm coated pipeline, 10 km, three-layer FBE/PP linepipe, 4 % field joints, non-buried, fluid 60 degC, 25 years, 100 kg aluminium bracelets, 180 kg provided, DNV-RP-F103 (2010) chosen. The 2010 edition needs 156.271 kg (pass) and the 2019 edition 195.338 kg (fail); the spread of 1.25 is the mean current density alone (0.060 against 0.075 A/m2). A fluid-temperature sweep shows the editions agree at 25 degC and below; no code change.",
     "date": "2026-12-27",
     "revision": "H"
+  },
+  {
+    "change": "Review the plate_buckling adapter and work it by hand: an 800 x 15.000 mm simply supported plate, f_y 355 MPa, 200 MPa longitudinal compression, gamma_M 1.15, DNV-RP-C201 chosen. C201 Sec. 6.2 gives utilisation 0.922 (pass) and the Classification Note 30.1 method as recorded from a legacy workbook 1.057 (fail); the spread of 1.146 is the reduction formula alone, as the two slenderness values differ only by 0.525 against 0.525935. A b/t sweep shows the verdicts agree at 40 and 80; no code change.",
+    "date": "2026-12-28",
+    "revision": "I"
   }
 ]

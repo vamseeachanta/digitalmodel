@@ -266,3 +266,68 @@ def test_wrong_tubular_value_fails_oracle():
     data["tubular"]["codes"][1]["value"] *= 1.001
     with pytest.raises(AssertionError):
         assert_tubular_oracle(data)
+
+
+CN301 = "DNV Classification Note 30.1"
+C201 = "DNV-RP-C201"
+
+
+def plate_hand(breadth_over_thickness=800.0 / 15.0, fy=355.0, e=210_000.0, nu=0.3, sigma=200.0, gamma=1.15):
+    """Revision I hand calculation: simply supported plate, k = 4, both reduction formulas."""
+    import math
+
+    sigma_e = 4.0 * math.pi**2 * e / (12.0 * (1.0 - nu**2)) / breadth_over_thickness**2
+    lam = math.sqrt(fy / sigma_e)
+    fk_cn = fy / math.sqrt(1.0 + lam**4) if lam < 1.0 else fy / (math.sqrt(2.0) * lam)
+    lam_p = 0.525 * breadth_over_thickness * math.sqrt(fy / e)
+    cx = 1.0 if lam_p <= 0.673 else (lam_p - 0.22) / lam_p**2
+    return {"sigma_e": sigma_e, "lambda": lam, "fk_cn": fk_cn, "lambda_p": lam_p, "cx": cx,
+            CN301: sigma / (fk_cn / gamma), C201: sigma / (cx * fy / gamma)}
+
+
+def assert_plate_oracle(data):
+    """Revision I: 800 x 15 mm plate, f_y 355 MPa, 200 MPa applied, gamma_M 1.15, C201 chosen."""
+    p = data["plate_buckling"]
+    h = plate_hand()
+    rows = {r["code"]: r for r in p["codes"]}
+    close(rows[CN301]["elastic_buckling_stress_mpa"], h["sigma_e"])
+    close(rows[CN301]["reduced_slenderness"], h["lambda"])
+    close(rows[CN301]["characteristic_resistance_mpa"], h["fk_cn"])
+    close(rows[C201]["reduced_slenderness"], h["lambda_p"])
+    close(rows[C201]["characteristic_resistance_mpa"], h["cx"] * 355.0)
+    for code in (CN301, C201):
+        close(rows[code]["value"], h[code])
+    assert [rows[c]["verdict"] for c in (CN301, C201)] == [False, True]
+    close(p["spread_ratio"], h[CN301] / h[C201])
+    assert p["most_onerous_code"] == CN301 and p["verdict_changes"] is True
+    # The two slenderness values differ only by 0.525 against sqrt(3 (1 - nu^2)) / pi = 0.525935.
+    close(rows[CN301]["reduced_slenderness"] / rows[C201]["reduced_slenderness"],
+          (3.0 * 0.91) ** 0.5 / 3.141592653589793 / 0.525)
+    assert [s["breadth_over_thickness"] for s in p["sweep"]] == [40.0, 53.333333, 80.0]
+    for s in p["sweep"]:
+        hs = plate_hand(breadth_over_thickness=800.0 / s["thickness_mm"])
+        for code in (CN301, C201):
+            close(s["utilisation"][code], hs[code])
+    assert p["refusals"]["thickness_mm"].startswith("thickness_mm must be less than breadth_mm")
+    assert p["refusals"]["material_factor"].startswith("material_factor must be at least 1.0")
+
+
+def test_committed_plate_results_match_hand_calculation():
+    assert_plate_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "I" and "plate_buckling" in changes[-1]["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "5.8 Unstiffened plate in longitudinal compression (revision I)" in text
+    assert "Table 21." in text and "Table 7d." in text
+    assert "plate_buckling.py</code> (revision I)" in text
+
+
+def test_api_replay_matches_plate_hand_calculation():
+    assert_plate_oracle(builder().calculate())
+
+
+def test_wrong_plate_value_fails_oracle():
+    data = builder().calculate()
+    data["plate_buckling"]["codes"][0]["value"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_plate_oracle(data)

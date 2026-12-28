@@ -6,8 +6,10 @@
 import hashlib
 import importlib.util
 import json
+import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -66,6 +68,31 @@ def test_committed_results_match_hand_calculation():
 
 def test_api_replay_matches_hand_calculation():
     assert_oracle(builder().calculate())
+
+
+def test_table_2_distinguishes_benchmark_distance_from_direct_ranking():
+    from digitalmodel.field_development.benchmarks import load_projects
+    from digitalmodel.field_development.concept_selection import (
+        concept_selection,
+        concept_selection_with_benchmarks,
+    )
+
+    projects = load_projects([dict(name="A", water_depth_m=1000, concept_type="TLP")])
+    direct = concept_selection(1000, 120, np.inf, "oil")
+    assert direct.selected_host.value == "TLP"
+    for distance in (np.inf, -np.inf, np.nan, -1):
+        with pytest.raises(ValueError, match="distance_to_infra_km"):
+            concept_selection_with_benchmarks(1000, 120, distance, "oil", projects)
+    for distance in (None, np.uint8(0)):
+        result = concept_selection_with_benchmarks(1000, 120, distance, "oil", projects)
+        assert result.selected_host.value == "TLP"
+
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    inputs = dict(re.findall(r"<tr><td><code>(\w+)</code></td><td>([^<]+)</td>", page))
+    wrapper = inputs["concept_selection_with_benchmarks"]
+    assert "distance_to_infra_km [km, finite nonnegative real or None]" in wrapper
+    assert "infinity" not in wrapper
+    assert "positive infinity" in inputs["concept_selection"]
 
 
 def test_wrong_value_fails_oracle():

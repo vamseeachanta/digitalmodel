@@ -57,6 +57,11 @@ Revision M works `top_tension` by hand: m 10 000 kg on k 40 000 N/m with zeta
 tension amplitude of 13 320 N per metre of heave at 1 rad/s. A 2 m heave at
 resonance goes slack and the DAF is flagged not valid. No defect is found.
 
+Revision N works `irf` by hand: a flat 0.5 m/m heave RAO to 6 rad/s has
+h(0) = 3 / pi per second, and a 0.5 m, 10 s wave gives 0.25 m at 60 s. A
+lightly damped resonance is refused at tau_max 60 s. F25 is fixed: a DOF
+listed twice was summed twice and is now refused.
+
 Rebuild from the repository root:
 
 ```sh
