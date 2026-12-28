@@ -254,6 +254,16 @@ def test_constants_review_matches_nist_reread():
     assert_constants_oracle(builder().calculate()["constants_review"])
 
 
+def test_stated_constants_bound_matches_largest_difference():
+    rows = builder().calculate()["constants_review"]
+    worst = max(rows, key=lambda r: abs(r["relative_difference_percent"]))
+    assert worst["name"] == "METHANOL_HEAT_OF_VAPORIZATION_KJ_PER_KG"
+    close(worst["relative_difference_percent"], 100.0 * (1100.0 - 1101.07) / 1101.07, rel=1e-6)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "0.06 %" not in page and "within 0.1 %" in page
+    assert f"{worst['relative_difference_percent']:+.3f} %" in page
+
+
 def test_wrong_constant_fails_oracle():
     rows = builder().calculate()["constants_review"]
     rows[4]["module_value"] = 610.0  # pressurised ambient NH3, not the NBP liquid

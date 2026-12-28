@@ -9,7 +9,7 @@ Revision C adds the shaft power at speed of `trade_study`, worked by hand,
 and three more fixed defects (F8 to F10). Revision D adds `wind_assist`, a hand check
 of interpolation and wind-rose savings, and fixes F11 and F12. Revision G
 re-reads the twelve fuel constants from the NIST Chemistry WebBook (all within
-0.06 %) and fixes F13 in their docstrings. The full `workflow` review remains open.
+0.1 %) and fixes F13 in their docstrings. The full `workflow` review remains open.
 
 To rebuild from the repository root, run
 
