@@ -58,7 +58,7 @@ class ComparisonPolicy:
     def __post_init__(self) -> None:
         for name in ("solver_relative_uncertainty", "response_absolute_resolution"):
             value = getattr(self, name)
-            if not np.isfinite(value) or value <= 0.0:
+            if isinstance(value, (bool, np.bool_)) or not np.isfinite(value) or value <= 0.0:
                 raise ValueError(f"{name} must be finite and positive")
         if not 0.0 < self.minimum_explained_variance < 1.0:
             raise ValueError("minimum_explained_variance must be between zero and one")
@@ -131,7 +131,34 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults,
     DOF,
     RAOComponent,
+    Unit,
 )
+
+
+class _InvalidResponse(ValueError):
+    """RAO data or metadata prevent a physical comparison."""
+
+
+def _validated_heading_columns(first: RAOComponent, second: RAOComponent) -> list[int]:
+    """Index the second response in the first response's heading order."""
+    if first.unit != second.unit:
+        raise _InvalidResponse(f"RAO unit mismatch: {first.unit} vs {second.unit}")
+    for component in (first, second):
+        if component.frequencies.unit != Unit.FREQUENCY.value:
+            raise _InvalidResponse(f"Expected rad/s, got {component.frequencies.unit}")
+        headings = component.headings.values
+        if (component.headings.unit != Unit.HEADING.value or headings.ndim != 1
+                or not headings.size or not np.isfinite(headings).all()
+                or np.unique(headings).size != headings.size
+                or component.magnitude.shape != (component.frequencies.values.size, headings.size)
+                or component.phase.shape != component.magnitude.shape):
+            raise _InvalidResponse("Expected one RAO column per unique heading in degrees")
+        if np.any(component.magnitude < 0):
+            raise _InvalidResponse("RAO magnitude must be nonnegative")
+    columns = {angle: i for i, angle in enumerate(second.headings.values)}
+    if columns.keys() != set(first.headings.values):
+        raise _InvalidResponse("Incompatible RAO headings")
+    return [columns[angle] for angle in first.headings.values]
 
 
 # ---------------------------------------------------------------------------
@@ -311,6 +338,8 @@ class MultiSolverComparator:
                 if not matrices:
                     continue
                 units_by_solver[solver_name] = dict(matrices[0].units)
+                if any(matrix.units != matrices[0].units for matrix in matrices[1:]):
+                    raise ValueError(f"Unit mismatch within {solver_name} for {matrix_attr}")
 
             distinct = {
                 tuple(sorted(units.items())) for units in units_by_solver.values()
@@ -598,13 +627,20 @@ class MultiSolverComparator:
                 rao_b: RAOComponent = getattr(res_b.raos, dof_name)
 
                 try:
+                    columns = _validated_heading_columns(rao_a, rao_b)
+                    phase_b = rao_b.phase[:, columns]
+                    if res_a.phase_convention != res_b.phase_convention:
+                        if {res_a.phase_convention, res_b.phase_convention} != {"orcina_lag", "iso_lead"}:
+                            raise _InvalidResponse("Incompatible phase conventions")
+                        # Express B in A's convention before complex interpolation.
+                        phase_b = -np.asarray(phase_b, dtype=float)
                     alignment = align_responses(
                         rao_a.frequencies.values,
                         rao_a.magnitude,
                         rao_a.phase,
                         rao_b.frequencies.values,
-                        rao_b.magnitude,
-                        rao_b.phase,
+                        rao_b.magnitude[:, columns],
+                        phase_b,
                         config=(
                             self.policy.abscissa_config
                             if self.policy is not None
@@ -615,18 +651,16 @@ class MultiSolverComparator:
                     AbscissaOrderError,
                     AbscissaOverlapError,
                     AbscissaGapError,
+                    _InvalidResponse,
                 ) as exc:
-                    unavailable = self._invalid_abscissa_stats(
-                        rao_a.magnitude.shape,
-                    )
+                    refusal_stats = (self._insufficient_data_stats if isinstance(exc, _InvalidResponse)
+                                     else self._invalid_abscissa_stats)
                     pair_comparisons[dof_name] = PairwiseRAOComparison(
                         dof=dof,
                         solver_a=solver_a,
                         solver_b=solver_b,
-                        magnitude_stats=unavailable,
-                        phase_stats=self._invalid_abscissa_stats(
-                            rao_a.phase.shape,
-                        ),
+                        magnitude_stats=refusal_stats(rao_a.magnitude.shape),
+                        phase_stats=refusal_stats(rao_a.phase.shape),
                         max_magnitude_diff=0.0,
                         max_phase_diff=0.0,
                         relative_rms_error=None,
@@ -926,7 +960,7 @@ class MultiSolverComparator:
 
         Consensus levels:
             FULL:         all pairs agree (high corr AND low rms)
-            MAJORITY:     >= 2 of 3 pairs agree (for 3 solvers)
+            MAJORITY:     more than half of all pairs agree
             SPLIT:        >= 1 pair agrees
             NO_CONSENSUS: no pairs agree
         """
@@ -996,7 +1030,7 @@ class MultiSolverComparator:
                     level = "FULL" if high_pairs else "NO_CONSENSUS"
                 elif all(pair_agrees.values()):
                     level = "FULL"
-                elif len(high_pairs) >= 2:
+                elif 2 * len(high_pairs) > len(pairs):
                     level = "MAJORITY"
                 elif len(high_pairs) >= 1:
                     level = "SPLIT"
@@ -1185,7 +1219,7 @@ class MultiSolverComparator:
         elif levels.count("FULL") + levels.count("MAJORITY") >= 4:
             overall = "MAJORITY"
             comparison_status = "DECIDED"
-        elif any(lv in ("FULL", "MAJORITY") for lv in levels):
+        elif any(lv in ("FULL", "MAJORITY", "SPLIT") for lv in levels):
             overall = "SPLIT"
             comparison_status = "DECIDED"
         else:
