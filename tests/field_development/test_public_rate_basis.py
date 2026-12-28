@@ -124,3 +124,76 @@ def test_load_public_rates_without_package(monkeypatch):
     monkeypatch.setitem(sys.modules, "worldenergydata.cost.unit_rates", None)
     with pytest.raises(ImportError, match="worldenergydata"):
         prb.load_public_rates()
+
+
+@pytest.mark.parametrize("code", ["N/A", "US$", "US1", "ZZZ", "XXX", "XTS"])
+def test_unsupported_currency(code):
+    with pytest.raises(ValueError, match="CURRENCY"):
+        prb.steel_rate_per_kg(_row(CURRENCY=code), money_year=2020)
+
+
+@pytest.mark.parametrize("key, value", [
+    ("ACCESSED_DATE", "12:34"), ("ACCESSED_DATE", "2026-02-30"),
+    ("ACCESSED_DATE", "2023-02-29"), ("ACCESSED_DATE", "20261201"),
+    ("ACCESSED_DATE", "2026-W01-1"), ("ACCESSED_DATE", "2026-12-01T12:34"),
+    ("SOURCE_URL", "N/A"), ("SOURCE_URL", "https:///rate"),
+    ("SOURCE_URL", "https://bad host.org"), ("SOURCE_URL", "https://example.org:99999"),
+    ("SOURCE_URL", "https://example.org/%xy"), ("SOURCE_URL", "ftp://example.org/rate"),
+    ("SOURCE_URL", "https://.org/rate"), ("SOURCE_URL", "https://[bad"),
+    ("RATE_VALUE", "8_00"), ("RATE_VALUE", "８００"), ("MONEY_YEAR", "２０２０"),
+])
+def test_malformed_row_text(key, value):
+    with pytest.raises(ValueError, match=key):
+        prb.steel_rate_per_kg(_row(**{key: value}), money_year=2020)
+
+
+def test_calendar_date_and_same_year_currency_preserved():
+    url = "https://example.org/rate%20sheet.pdf?edition=1#page=3"
+    row = _row(ACCESSED_DATE="2024-02-29", SOURCE_URL=url, CURRENCY="EUR")
+    rate = prb.steel_rate_per_kg(row, money_year=np.int32(2020))
+    assert rate.value == 0.8 and rate.currency == "EUR"
+    assert url in rate.provenance and "2024-02-29" in rate.provenance
+
+
+@pytest.mark.parametrize("index, factor, description, expected", [
+    ("index_cpi[2020:2026]", 125 / 100, "CPI", 1.0),
+    ("(0.5*index_ppi_machinery[2020:2026]+0.5*index_ppi_drilling[2020:2026])",
+     (150 / 100 + 300 / 100) / 2, "PPI blended-index", 1.8),
+])
+def test_public_index_provenance(index, factor, description, expected):
+    result = SimpleNamespace(factor=factor, index_used=index)
+    esc = SimpleNamespace(factor=lambda *args, **kwargs: result)
+    rate = prb.steel_rate_per_kg(_row(), money_year=2026, escalator=esc)
+    assert rate.value == pytest.approx(expected)
+    assert f"{index}; {description}" in rate.provenance
+    assert ("blended-index" in rate.provenance) == ("PPI" in description)
+
+
+def test_missing_or_unrecognized_public_index():
+    for result in (SimpleNamespace(factor=1.25), SimpleNamespace(factor=1.25, index_used=" "),
+                   SimpleNamespace(factor=1.25, index_used="index_cpi[2019:2026]"),
+                   SimpleNamespace(factor=1.25, index_used="unknown")):
+        esc = SimpleNamespace(factor=lambda *args, **kwargs: result)
+        with pytest.raises(ValueError, match="index_used"):
+            prb.steel_rate_per_kg(_row(), money_year=2026, escalator=esc)
+
+
+def test_missing_fields_and_invalid_scalar_types():
+    invalid = (True, np.bool_(True), np.ma.masked, np.ma.array(2020, mask=True),
+               nan, None, np.timedelta64(2020, "D"), np.datetime64("2020-01-01"),
+               2020 + 0j, "garbage")
+    for key in _row():
+        row = _row()
+        del row[key]
+        with pytest.raises(ValueError):
+            prb.steel_rate_per_kg(row, money_year=2020)
+        for value in invalid[:-1]:
+            with pytest.raises(ValueError):
+                prb.steel_rate_per_kg(_row(**{key: value}), money_year=2020)
+    for value in invalid:
+        with pytest.raises((TypeError, ValueError)):
+            prb.steel_rate_per_kg(_row(), money_year=value, escalator=_Escalator(1))
+        with pytest.raises((TypeError, ValueError)):
+            prb.steel_rate_per_kg(_row(), money_year=2026, escalator=_Escalator(value))
+        with pytest.raises((TypeError, ValueError)):
+            prb.steel_rate_per_kg(_row(), money_year=2026, escalator=value)
