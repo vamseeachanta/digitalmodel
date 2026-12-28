@@ -1,1 +1,1 @@
-- `alt_fuel_ship_sizing`: work in progress on finding F3, the draught above moulded depth accepted by the shared tonnage equations (#7115).
+- `alt_fuel_ship_sizing`: module report revision F fixes finding F3. `alt_fuel_ship_sizing.tonnage` refuses a moulded draught above the moulded depth, as the `naval_architecture.tonnage` facade does; d = D and the Reg 4 unity cap on (4d/3D)^2 are unchanged, and so are the worked cases (#7115).

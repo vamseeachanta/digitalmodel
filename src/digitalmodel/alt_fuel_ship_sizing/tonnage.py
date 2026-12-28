@@ -36,6 +36,8 @@ Volumes and dimensions must be real numbers: booleans and text raise
 ValueError. Inputs whose products or results cannot be represented as finite
 floats (for example 1e308 m3, or a draught and depth whose 4d and 3D
 overflow) raise ValueError instead of returning inf or NaN (#7115 F4).
+A moulded draught above the moulded depth raises ValueError; the unity cap
+on ``(4d/3D)^2`` still applies for draughts between 0.75 D and D (#7115 F3).
 """
 
 from __future__ import annotations
@@ -122,6 +124,10 @@ def tonnage(
         raise ValueError("cargo_volume_m3 cannot exceed total_enclosed_volume_m3")
     if moulded_draught_m <= 0.0 or moulded_depth_m <= 0.0:
         raise ValueError("moulded draught and depth must be positive")
+    # Reg 4 caps (4d/3D)^2 at unity for 0.75 D < d <= D; a draught above the
+    # depth is outside concept screening, as in the facade (#7115 F3).
+    if moulded_draught_m > moulded_depth_m:
+        raise ValueError("moulded_draught_m cannot exceed moulded_depth_m")
     # Reg 4 counts passengers: NaN gave NT NaN and infinity NT infinity (#7115).
     for name, count in (
         ("passengers_in_cabins_up_to_8_berths", passengers_in_cabins_up_to_8_berths),
