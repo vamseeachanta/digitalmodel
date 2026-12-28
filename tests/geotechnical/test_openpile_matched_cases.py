@@ -842,6 +842,20 @@ def test_dunkirk_worker_boundary(tmp_path, monkeypatch, component, density, leng
     assert result == tuple(reply.values())
 
 
+def test_dunkirk_rejects_nonfinite_worker_knee(tmp_path, monkeypatch):
+    # OpenPile 1.0.3 returned NaN at the penultimate point but a finite tail.
+    component, model, args = PISA_SPRING_CASES[3]
+    case = args | {"Dr": 45, "L": 48}
+    # p D [0.2605 + (-0.1989 + 0.2019 Dr) X/L] with Dr as a fraction.
+    _, ultimate = crosscheck.pisa_spring_ultimate(component, model, **case)
+    assert ultimate == pytest.approx(1005.985)
+    reply = _spring_reply(last=ultimate)
+    reply["resistance"][-2] = math.nan
+    _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
+    with pytest.raises(RuntimeError, match="invalid resistance"):
+        crosscheck.openpile_pisa_spring(component, model, **case)
+
+
 def test_pisa_spring_request_and_point_count(monkeypatch):
     sent = []
     monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda op, a: sent.append((op, a)) or _spring_reply())
