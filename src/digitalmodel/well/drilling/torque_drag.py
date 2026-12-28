@@ -329,8 +329,11 @@ def _elements(path, sections, bf, shoe_md, mu_cased, mu_open, max_len):
     # section boundaries as measured depths (from the bit upward)
     bounds = []  # (top_md, bottom_md, section)
     bottom = bit_md
-    for sec in sections:
-        top = max(0.0, bottom - sec.length_m)
+    for i, sec in enumerate(sections):
+        # The top section ends at the surface: bit_md is the sum of the
+        # lengths, but subtracting them one by one can leave a rounding
+        # residue (about 5e-15 m for 200 + 0.2157052) that no section covers.
+        top = 0.0 if i == len(sections) - 1 else max(0.0, bottom - sec.length_m)
         bounds.append((top, bottom, sec))
         bottom = top
     breaks = {0.0, bit_md}
