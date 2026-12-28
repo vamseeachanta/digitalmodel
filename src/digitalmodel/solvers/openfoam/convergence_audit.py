@@ -6,7 +6,8 @@ extrema count, last half period, latest cycle mean of the total, cycle-to-cycle 
 Aitken and damped-fit asymptotes of the settled total, the iteration at which the fitted
 wobble falls below `--amp-pct` % of the total, and a verdict:
   settled     : cycle change < gate and fit amplitude already below amp_pct
-  extrapolable: >= 3 extrema, asymptote available (Aitken and fit within 2 % of each other)
+  extrapolable: >= 3 extrema, asymptote available (Aitken and fit within 2 % of each other,
+                ASYMPTOTE_AGREEMENT: shared relative_error, |aitken - fit| / max(|fit|, 1e-9 N) < 0.02)
   transient   : fewer than 3 extrema (half period known if 2)
   short       : fewer than 800 rows
 Output: a markdown table (stdout) and optional JSON.
@@ -18,10 +19,39 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
+from decimal import Decimal
 from pathlib import Path
 
+from digitalmodel.infrastructure.analysis_criteria import Criterion, CriterionResult, Quantity
+
 from .force_cycle_average import analyse
+
+#: Aitken and damped-fit asymptotes of the settled total agree when their relative
+#: difference, referred to the fit total, is below 2 %. The limit and the 1e-9 N
+#: denominator floor are this module's verdict rule, not an engineering tolerance.
+ASYMPTOTE_AGREEMENT = Criterion(
+    operator="relative_error",
+    comparator="<",
+    response_unit="N",
+    limit=Quantity("0.02", "1"),
+    source="convergence_audit extrapolable verdict: Aitken and fit asymptotes within 2 %",
+    reference_floor=Quantity("1E-9", "N"),
+    floor_source="convergence_audit denominator floor for a zero fit total",
+)
+
+
+def _force(value):
+    """A finite float force as an exact Quantity in N; None for a missing or nonfinite value."""
+    if value is None or not math.isfinite(value):
+        return None
+    return Quantity(Decimal(value), "N")
+
+
+def asymptote_agreement(aitken_total, fit_total) -> CriterionResult:
+    """Evaluate ASYMPTOTE_AGREEMENT on the Aitken total against the fit total (reference)."""
+    return ASYMPTOTE_AGREEMENT.evaluate(_force(aitken_total), _force(fit_total))
 
 
 def audit_one(label, path, start, gate, amp):
@@ -44,13 +74,14 @@ def audit_one(label, path, start, gate, amp):
     flat = bool(fit and fit["amplitude"] <= 0.002 * tot_ref)   # no wobble to speak of
     if not fit_sane:
         row["fit_total"] = None; row["fit_period"] = None; row["fit_tau"] = None; row["amp_ok_at"] = None
+    agreement = asymptote_agreement(row["aitken_total"], row["fit_total"])
+    row["asymptote_agreement"] = agreement.to_record()
     if r["rows"] < 800:
         v = "short"
     elif len(r["extrema"]) < 3:
         v = "transient"
     else:
-        agree = (row["aitken_total"] is not None and row["fit_total"] is not None and
-                 abs(row["aitken_total"] - row["fit_total"]) / max(abs(row["fit_total"]), 1e-9) < 0.02)
+        agree = agreement.status == "PASS"
         amp_ok = row["amp_ok_at"] is not None and row["amp_ok_at"] <= r["last_iteration"]
         cyc_ok = row["cycle_change_pct"] is not None and row["cycle_change_pct"] < gate
         if cyc_ok and (amp_ok or flat):

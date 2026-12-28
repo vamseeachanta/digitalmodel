@@ -129,7 +129,8 @@ def _growth_seed_depth(initial_depths, flaw_length):
     if len(depths) != 1:
         raise FlawApplicabilityError(
             "no single approximate {}: got {}".format(where, sorted(depths)))
-    seed = round(depths.pop() * 0.75, 1)
+    # Preserve the approximate solver's NumPy rounding at half steps.
+    seed = float(np.round(depths.pop() * 0.75, 1))
     if seed <= 0:
         raise FlawApplicabilityError(
             "approximate {} gives a zero seed after rounding".format(where))

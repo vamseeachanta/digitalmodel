@@ -83,8 +83,9 @@ submerged_unit_weight_kn_m3 finite and >= 0 (not needed for a linear-su soil);
 undrained_shear_strength_kpa and su_mudline_kpa finite and >= 0;
 su_gradient_kpa_per_m finite and > 0; roughness in [0, 1]; friction_angle_deg
 and interface_friction_angle_deg in [0, 90); effective_cohesion_kpa finite and
->= 0; skirt_reaction_coefficient in [1, 6]; skirt_side_resistance True or
-False; condition "undrained" or "drained"; resistance factors finite and >= 1.
+>= 0 (unused null cohesion is omitted for undrained soil);
+skirt_reaction_coefficient in [1, 6]; skirt_side_resistance True or False;
+condition "undrained" or "drained"; resistance factors finite and >= 1.
 Python and NumPy real numbers are accepted (np.int64, np.float32 included);
 booleans, NumPy booleans, None, NaN, infinities, masked entries, complex,
 datetime and timedelta values (np.timedelta64 included) and text are refused
@@ -299,6 +300,8 @@ def _checked_soil(soil: Any) -> dict[str, Any]:
         if "roughness" in soil:
             out["roughness"] = in_range("roughness", soil["roughness"], 0.0, 1.0)
     elif out["condition"] == "undrained":
+        if out.get("effective_cohesion_kpa") is None:
+            out.pop("effective_cohesion_kpa", None)  # unused, as when omitted
         out["undrained_shear_strength_kpa"] = non_negative(
             "undrained_shear_strength_kpa", soil["undrained_shear_strength_kpa"])
     else:
@@ -434,9 +437,11 @@ def vh_envelope(
         h_max = _bisect(lambda h: v_max(h) is not None, 0.0, h_upper, iterations=40)
     points = []
     for index in range(n_points):
-        horizontal = h_max * index / (n_points - 1)
+        horizontal = h_max if index == n_points - 1 else h_max * index / (n_points - 1)
         vertical = v_max(horizontal)
-        point = {"horizontal_kn": horizontal, "vertical_kn": vertical or 0.0}
+        if vertical is None:
+            raise ValueError(f"no vertical solution at horizontal load {horizontal:g} kN")
+        point = {"horizontal_kn": horizontal, "vertical_kn": vertical}
         if factors is not None:
             point.update(vertical_factored_kn=point["vertical_kn"] / factors[0],
                          horizontal_factored_kn=horizontal / factors[1],
@@ -509,9 +514,9 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     resistance_factor_source. On this convention, the one the factored
     envelope of ``vh_envelope`` uses, a load outside the factored envelope
     never passes. An overturned case fails with bearing_utilisation_factored
-    inf. A case with ``torsion_knm`` also fails status_factored when its
-    torsion_sliding_utilisation (unfactored: no torsion factor is applied
-    here) exceeds 1, as ``status`` does. A load with no horizontal component
+    inf. With ``torsion_knm`` the factored check also requires
+    torsion_sliding_utilisation_factored <= 1 at gamma_s H and unchanged
+    torsion, as in the envelope. A load with no horizontal component
     has sliding utilisation 0, even on a base with no sliding resistance. When
     H is above the sliding resistance the base slides: governing is
     "sliding" and bearing_utilisation is nan (not applicable), with a note.
@@ -542,12 +547,15 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         else:
             bearing = _utilisation(factors[0] * vertical, factored.vertical_capacity_kn)
         worst = _worst(bearing, sliding)
-    torsion = result.get("torsion_sliding_utilisation")
-    torsion_fails = (torsion is not None and torsion > 1.0
-                     and not math.isclose(torsion, 1.0, rel_tol=1e-9))
+        if "torsion_sliding_utilisation" in result:
+            utilisation = _torsion_utilisation(
+                base, soil, vertical, factors[1] * horizontal, load["moment_knm"],
+                load["moment_other_axis_knm"], load["torsion_knm"])
+            result["torsion_sliding_utilisation_factored"] = utilisation
+            worst = max(worst, utilisation)
     return {**result, "bearing_utilisation_factored": bearing,
             "sliding_utilisation_factored": sliding,
-            "status_factored": "pass" if worst <= 1.0 and not torsion_fails else "fail",
+            "status_factored": "pass" if worst <= 1.0 else "fail",
             "resistance_factor_source": factors[2]}
 
 
@@ -618,7 +626,7 @@ def _evaluate_unfactored(case: dict[str, Any]) -> dict[str, Any]:
     utilisation = check["utilisation"]
     if utilisation > worst:
         out["governing"] = "sliding with torsion"
-    if utilisation > 1.0 and not math.isclose(utilisation, 1.0, rel_tol=1e-9):
+    if utilisation > 1.0:
         out["status"] = "fail"
     out["notes"].append("torsion: base interface H-T sliding on B' x L' with su at base level "
                         f"({METHOD_TORSION}); skirt side resistance not counted")

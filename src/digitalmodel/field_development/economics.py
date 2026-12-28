@@ -59,6 +59,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from importlib import import_module, resources
 from importlib.util import module_from_spec
+from math import isfinite, log1p
 from numbers import Integral
 from pkgutil import iter_modules
 from typing import TYPE_CHECKING, Callable, Optional
@@ -119,17 +120,20 @@ class FiscalRegime(str, Enum):
 # ---------------------------------------------------------------------------
 
 
+DEFAULT_RECOVERY_FACTOR = 0.15
+
+
 def _derive_decline_rate_from_eur(
     reservoir_size_mmbbl: float,
     production_capacity_bopd: float,
     field_life_years: int,
-    recovery_factor: float = 0.15,
+    recovery_factor: float = DEFAULT_RECOVERY_FACTOR,
 ) -> float:
     """Derive exponential decline rate D so cumulative production ≈ EUR.
 
-    EUR = reservoir_size_mmbbl * recovery_factor.  Plateau is 60% of field
-    life at full rate; D is chosen so the post-plateau exponential tail
-    constrains total cumulative to EUR.  Uses bisection (50 iterations).
+    EUR = reservoir_size_mmbbl * recovery_factor. Fit the tail after the
+    nominal 60% plateau by bisection. If the plateau exhausts EUR or the
+    field can run at capacity throughout, use a volume-limited flat profile.
     """
     annual_prod = production_capacity_bopd * 365.0 / 1e6  # MMbbl/yr
     eur = reservoir_size_mmbbl * recovery_factor
@@ -137,19 +141,17 @@ def _derive_decline_rate_from_eur(
     decline_years = field_life_years - plateau_years
     plateau_cum = annual_prod * plateau_years
 
-    if decline_years <= 0 or plateau_cum >= eur:
-        return 2.0  # fast decline — EUR already met or exceeded in plateau
+    if plateau_cum >= eur or annual_prod * field_life_years <= eur:
+        # No declining tail. The volume budget truncates the plateau at EUR.
+        return 0.0
 
     target_decline_cum = eur - plateau_cum
-    max_decline_cum = annual_prod * decline_years
-
-    if target_decline_cum >= max_decline_cum:
-        return 0.01  # very slow decline — need nearly full production
 
     # Bisection: find D where annual_prod * Σ exp(-D*t) = target_decline_cum
     target_sum = target_decline_cum / annual_prod
     t = np.arange(1, decline_years + 1, dtype=float)
-    d_low, d_high = 0.001, 5.0
+    # The infinite geometric tail at the upper bound sums to target_sum.
+    d_low, d_high = 0.0, log1p(1 / target_sum)
     for _ in range(50):
         d_mid = (d_low + d_high) / 2.0
         cum = float(np.sum(np.exp(-d_mid * t)))
@@ -248,9 +250,10 @@ class EconomicsInput:
     decline_type: DeclineType = DeclineType.LINEAR
     decline_rate: Optional[float] = None
     b_factor: float = 0.5
-    reservoir_recovery_factor: float = 0.15  # Fraction of OOIP used to derive EUR
+    reservoir_recovery_factor: float = DEFAULT_RECOVERY_FACTOR  # Fraction of OOIP used to derive EUR
     production_profile: tuple[ProductionPeriod, ...] | None = None
     price_deck: tuple[AnnualPrices, ...] | None = None
+    tieback_distance_km: Optional[float] = None
     brazil_participation_schedule: ParticipationSchedule | None = None
 
     def __post_init__(self) -> None:
@@ -270,10 +273,7 @@ class EconomicsInput:
         if self.production_profile is not None:
             _annual_volumes(self.production_profile, self.field_life_years)
 
-        # EUR-based decline rate derivation — only fires when caller did NOT
-        # explicitly provide decline_rate (None sentinel).  An explicit
-        # decline_rate=0.0 is preserved as-is and will fail later validation
-        # for non-LINEAR types, giving the caller a clear error.
+        # Fit only when no profile or decline rate was supplied.
         if (
             self.production_profile is None
             and self.reservoir_size_mmbbl is not None
@@ -292,7 +292,17 @@ class EconomicsInput:
         if self.decline_type == DeclineType.LINEAR and self.decline_rate is None:
             self.decline_rate = 0.0
 
-        if self.decline_type != DeclineType.LINEAR and not self.decline_rate:
+        # dataclasses.replace carries the derived rate into price sweeps.
+        flat_eur = (
+            self.decline_type == DeclineType.EXPONENTIAL
+            and self.decline_rate == 0
+            and self.reservoir_size_mmbbl is not None
+            and _derive_decline_rate_from_eur(
+                self.reservoir_size_mmbbl, self.production_capacity_bopd,
+                self.field_life_years, self.reservoir_recovery_factor,
+            ) == 0
+        )
+        if not flat_eur and self.decline_type != DeclineType.LINEAR and not self.decline_rate:
             raise ValueError(f"decline_rate must be > 0 for {self.decline_type.value} decline")
 
     def _validate_inputs(self) -> None:
@@ -431,6 +441,10 @@ def _resolve_capex_adapter() -> Callable[[EconomicsInput], tuple[float, str]]:
         ``money_year`` restates only the 2024-basis GoM benchmark (#3961);
         the CostPredictor figure is returned as the predictor gives it.
         """
+        # The predictor has no distance feature. Use the distance bands when supplied.
+        if inp.host_type == "Subsea_Tieback" and inp.tieback_distance_km is not None:
+            return _benchmark(inp, money_year)
+
         # --- Primary: worldenergydata ML cost predictor ---
         try:
             from worldenergydata.cost import CostPredictor, CostDataPoint, load_public_dataset
@@ -492,12 +506,16 @@ def _resolve_capex_adapter() -> Callable[[EconomicsInput], tuple[float, str]]:
         except ImportError:
             pass
 
-        # --- Fallback: digitalmodel GoM benchmark ---
+        return _benchmark(inp, money_year)
+
+    def _benchmark(inp: EconomicsInput, money_year: Optional[int]) -> tuple[float, str]:
         from digitalmodel.field_development.capex_estimator import estimate_capex
         from digitalmodel.field_development.concept_selection import HostType
 
         host = HostType(inp.host_type)
-        tieback_km = 15.0 if host is HostType.SUBSEA_TIEBACK else None
+        tieback_km = inp.tieback_distance_km
+        if host is HostType.SUBSEA_TIEBACK and tieback_km is None:
+            tieback_km = 15.0
         est = estimate_capex(
             host_type=host,
             production_capacity_bopd=inp.production_capacity_bopd,
@@ -721,6 +739,13 @@ def _production_factors(inp: EconomicsInput, n: int) -> list[float]:
     plateau_years = max(1, int(n * 0.6))
     decline_years = n - plateau_years
     dt = inp.decline_type
+    if (dt == DeclineType.EXPONENTIAL and inp.decline_rate == 0
+            and inp.reservoir_size_mmbbl is not None):
+        # Budget in full-capacity years, including a partial final year.
+        eur = inp.reservoir_size_mmbbl * inp.reservoir_recovery_factor
+        years = eur * 1e6 / (inp.production_capacity_bopd * 365.0)
+        return [0.0] + [min(1.0, max(0.0, years - i)) for i in range(n)]
+
     factors: list[float] = [0.0]  # year 0
 
     for yr in range(1, n + 1):
@@ -1124,7 +1149,7 @@ def evaluate_economics(inp: EconomicsInput) -> EconomicsResult:
         f"{inp.host_type} at {inp.water_depth_m:.0f} m; "
         f"regime={inp.fiscal_regime.value}; "
         f"{pricing}; "
-        f"discount rate={inp.discount_rate:.0%}. "
+        f"discount rate={inp.discount_rate * 100:.15g}%. "
         + ("Fiscal adjustment applied." if fiscal_applied else "Pre-tax only. Tax not evaluated.")
     )
     if inp.fiscal_regime == FiscalRegime.Brazil:

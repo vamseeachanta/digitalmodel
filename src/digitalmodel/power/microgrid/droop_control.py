@@ -302,6 +302,9 @@ def _solve_with_isochronous(
     the remaining load. If the droop units alone carry more than the load
     at nominal frequency, the isochronous units unload to 0 kW and the droop
     units set a frequency above nominal; reverse power is not modelled.
+    If the load is above the droop output at nominal plus the isochronous
+    rating, the isochronous units run at their ratings and the droop units
+    carry the rest at a frequency below nominal (isochronous saturation).
     """
     _check_load_case(generators, total_load_kw, nominal_freq_hz)
     if not any(g.is_isochronous for g in generators):
@@ -319,6 +322,32 @@ def _solve_with_isochronous(
         by_id = {o["gen_id"]: o for o in result["gen_outputs"]}
         outputs = [by_id.get(g.gen_id, {"gen_id": g.gen_id, "power_kw": 0.0, "pct_rated": 0.0})
                    for g in generators]
+        return {"frequency_hz": result["frequency_hz"], "gen_outputs": outputs,
+                "unserved_kw": result["unserved_kw"]}
+    if droop_units and total_load_kw - droop_at_nominal > iso_capacity:
+        # Isochronous saturation (#7106, F7): at their ratings the isochronous
+        # units cannot hold nominal frequency, so it falls and the droop units
+        # carry the excess on their droop lines.
+        residual = total_load_kw - iso_capacity
+        droop_capacity = sum(float(g.governor.rated_power_kw) for g in droop_units)
+        if not math.isfinite(droop_capacity):
+            raise ValueError("generator capacity exceeds the finite range")
+        if residual >= droop_capacity:
+            # Every unit at rating: report the highest frequency at which every
+            # droop unit is at rating, never above nominal (an isochronous unit
+            # above nominal would unload, not stay saturated).
+            full = min(_no_load_freq(g.governor) - nominal_freq_hz * g.governor.droop_percent / 100.0
+                       for g in droop_units)
+            freq = max(0.0, min(nominal_freq_hz, full))
+            outputs = [{"gen_id": g.gen_id, "power_kw": float(g.governor.rated_power_kw),
+                        "pct_rated": 100.0} for g in generators]
+            return {"frequency_hz": freq, "gen_outputs": outputs,
+                    "unserved_kw": residual - droop_capacity}
+        result = _solve_droop_only(droop_units, residual, nominal_freq_hz)
+        by_id = {o["gen_id"]: o for o in result["gen_outputs"]}
+        outputs = [by_id[g.gen_id] if not g.is_isochronous else
+                   {"gen_id": g.gen_id, "power_kw": float(g.governor.rated_power_kw),
+                    "pct_rated": 100.0} for g in generators]
         return {"frequency_hz": result["frequency_hz"], "gen_outputs": outputs,
                 "unserved_kw": result["unserved_kw"]}
     remaining = min(total_load_kw - droop_at_nominal, iso_capacity)

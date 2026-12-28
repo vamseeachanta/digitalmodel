@@ -15,8 +15,9 @@ Source: OpenFAST/r-test at the pinned revision (Apache-2.0): the WAMIT ``.hst``,
 WAMITULEN, AddCLin, AddBLin, AddBQuad, and the strip-theory member: joints,
 cylindrical property set, simple cylindrical-member coefficients (model 1) and
 member). Wave excitation is written at heading 0, and at headings 0 to 180 deg
-in 30 deg steps for all six modes; the files hold -180 to 180 deg in 10 deg
-steps. The definition reports were not read; no value here is taken from them.
+in 30 deg steps for all six modes; every heading of the files (-180 to 180 deg
+in 10 deg steps) goes to ``wave_excitation_all_headings.csv`` beside it, pinned
+in ``generator_data.yml`` by its SHA-256. The definition reports were not read; no value here is taken from them.
 
 ``raw_dir`` holds the r-test files under their base names. Their SHA-256
 digests are verified against the pinned values before parsing; any other
@@ -146,6 +147,9 @@ def build(platform: str, raw: Path) -> dict:
                 "source": src("wamit3", "rows at headings 0 to 180 deg in 30 deg steps, "
                                         "modes 1 to 6"),
             },
+            "wave_excitation_all_headings_nondimensional": oc3.all_headings_entry(
+                oc3.wamit3_all_headings_csv(names["wamit3"]),
+                src("wamit3", "rows at headings -180 to 180 deg in 10 deg steps, modes 1 to 6")),
             "member_joints": {
                 "columns": joints, "unit": "m (joint coordinates, z up from SWL)",
                 "value": joint_rows,
@@ -188,6 +192,9 @@ def main(argv: list[str]) -> int:
     platform, raw, out = argv[1], Path(argv[2]), Path(argv[3])
     data = build(platform, raw)
     out.mkdir(parents=True, exist_ok=True)
+    wamit3 = raw / Path(PLATFORMS[platform]["files"]["wamit3"]).name
+    (out / oc3.ALL_HEADINGS_FILE).write_text(oc3.wamit3_all_headings_csv(wamit3),
+                                             encoding="utf-8", newline="\n")
     (out / "generator_data.yml").write_text(yaml.safe_dump(data, sort_keys=False, width=100),
                                             encoding="utf-8", newline="\n")
     return 0

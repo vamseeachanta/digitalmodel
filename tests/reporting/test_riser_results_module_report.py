@@ -92,3 +92,23 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_touchdown_scope_matches_station_check():
+    from digitalmodel.riser_results import validate_document
+
+    module = builder()
+    data = module.calculate()
+    page = module.render(data)
+    doc = data["dynamic_strength"]
+    td = doc["touchdown"]
+    assert td["dynamic_arc_min_m"] == td["dynamic_arc_max_m"] == 20
+    td.update(arc_length_m=10, utilisation=150 / 360)
+    with pytest.raises(ValueError, match="touchdown"):
+        validate_document(doc, "strength")
+    td["utilisation"] = 180 / 360
+    with pytest.raises(ValueError, match="touchdown"):
+        validate_document(doc, "strength")
+    assert "any structural or arithmetic inconsistency" not in page
+    assert "checks the recorded touchdown bounds" in page
+    assert "stress_range_arc_m" in page

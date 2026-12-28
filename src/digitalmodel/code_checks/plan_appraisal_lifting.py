@@ -128,6 +128,8 @@ def run_lifting_appraisal(packet: dict) -> dict[str, Any]:
     if not isinstance(cases, list) or not cases:
         raise ValueError("load_cases must be a non-empty list")
     parsed = [_case(case, i) for i, case in enumerate(cases)]
+    if len({name for name, *_ in parsed}) != len(parsed):
+        raise ValueError("duplicate load case name after applying defaults")
 
     rows, load_factors, design_loads = [], {}, {}
     for name, static, factors, submitted in parsed:

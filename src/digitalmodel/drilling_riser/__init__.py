@@ -40,9 +40,11 @@ from digitalmodel.drilling_riser.adapter import (
     register_riser_components,
 )
 from digitalmodel.drilling_riser.tool_passage import (
+    ToolPassageCheck,
     annular_clearance_mm,
     minimum_riser_id_required,
     spacing_requirement_m,
+    tool_passage_check,
 )
 
 __all__ = [
@@ -56,6 +58,8 @@ __all__ = [
     "annular_clearance_mm",
     "minimum_riser_id_required",
     "spacing_requirement_m",
+    "ToolPassageCheck",
+    "tool_passage_check",
     "structural_damping_ratio",
     "rayleigh_damping_coefficients",
     "modal_damping_equivalent",

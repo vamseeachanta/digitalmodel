@@ -1,0 +1,1 @@
+- CFD pipeline: geometry (FreeCAD box hull to STEP) and mesh (gmsh STEP to MSH) stage adapters with a dry-run mode (#9053, slice 2 of #155).
