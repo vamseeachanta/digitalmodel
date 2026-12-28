@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "1ebefef376502c06ca24bc03dba05c9548fd9a2b0352852b2610b4dc74739dfe",
     "changes.json": "e92839965463fa20e79bb94e3abd9e783afd83d1fd785c82cbe1a0cf82e81f90",
-    "index.html": "8d62383544bcd37dc5ccc024a19365aa2ac0da8a90653a4c634990e62f1a7382",
+    "index.html": "383072d2b37c74757acdb8ef04f53341c4c758331456ed9392fc371dc09ab68f",
     "results.json": "3e3aabaab0a1c3ced3d532558002b901dd58d95043220f83da1aaba19ff95c4a"
   },
   "calculation_source": "The files and digests under sources identify the source: the baseline plus later main changes, including revision C (#6275), revision D (#7859, #7909) and revision E (#6015).",
@@ -21,7 +21,7 @@
     "src/digitalmodel/well/tubulars/casing_design.py": "7b6e7c68d331949102eb0eca01a7231eabf1c7251b9d51b0d0d926e738c91a32",
     "src/digitalmodel/well/tubulars/design_envelope.py": "a46a8b85cd56d66c7b2818131acbd3d2476c30c6adfb65d3e9a83a3af6d262ec",
     "src/digitalmodel/well/tubulars/sucker_rod.py": "5266057ceb649e1d71ff88c8aca1cbaa105c1ba156a28b11e025e5e3d8af79b6",
-    "src/digitalmodel/well/tubulars/tubing_design.py": "4b0be3bee94559887d00ce2b25f8e4f0b367d78ef9db3556e57d7c95601988ee",
+    "src/digitalmodel/well/tubulars/tubing_design.py": "1240db221b4dc880300b697bf98b083d6671bceb194b782c00cf2a7415ebc75b",
     "tests/reporting/test_well_tubulars_module_report.py": "09aa710b0561bcd6aad691c2dba03f6580f1e9f9c032bf7b1272d546e461a7c9"
   }
 }

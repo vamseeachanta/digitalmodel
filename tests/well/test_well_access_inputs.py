@@ -2,6 +2,7 @@
 
 import json
 
+import numpy as np
 import pytest
 import yaml
 
@@ -49,6 +50,16 @@ def test_unknown_multiplier_architecture():
 def test_integral_program_life(life):
     with pytest.raises(ValueError, match="field_life_years"):
         WellProgram(20, life, SUB)
+
+
+@pytest.mark.parametrize("field", ["n_wells", "field_life_years", "first_production_year", "facility_availability"])
+def test_program_time_and_boolean_values_are_not_numbers(field):
+    valid = dict(n_wells=np.int32(20), field_life_years=np.int32(2), access_class=SUB)
+    assert WellProgram(**valid).field_life_years == 2
+    for bad in (np.timedelta64(1, "D"), np.datetime64("2026-01-01"), np.bool_(True),
+                np.ma.masked, None, 1j, "bad", np.nan):
+        with pytest.raises((TypeError, ValueError), match=field):
+            WellProgram(**(valid | {field: bad}))
 
 
 @pytest.fixture

@@ -29,7 +29,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     utilisation_factor,
 )
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import non_negative, positive
 
 CASE_ORDER = ("mass", "initial", "final")
 
@@ -314,19 +314,43 @@ def design_anode_family(
 
 
 def overall_family_status(results: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """Return the dimensionless worst-margin family/case and conjunction status."""
-    name = max(sorted(results), key=lambda key: results[key]["governing_ratio"])
+    """Combine a nonempty mapping of named families and their check mappings.
+
+    Each row needs a governing case and a finite nonnegative dimensionless
+    ratio. Invalid ratios fail verification and cannot be ranked. A pass
+    requires mass, initial and final checks, literal True for every supplied
+    check, and every ratio within unity.
+    """
+    if not isinstance(results, Mapping) or not results:
+        raise ValueError("results must be a nonempty family mapping")
+    ratios = {}
+    for family, row in results.items():
+        if not isinstance(family, str) or not family or not isinstance(row, Mapping):
+            raise ValueError("each family needs a name and a result mapping")
+        if not isinstance(row.get("checks"), Mapping):
+            raise ValueError(f"{family} needs a checks mapping")
+        if not isinstance(row.get("governing_case"), str) or not row["governing_case"]:
+            raise ValueError(f"{family} needs a governing_case")
+        try:
+            ratios[family] = non_negative("governing_ratio", row.get("governing_ratio"))
+        except (TypeError, ValueError):
+            ratios[family] = None
+
+    # Report missing evidence ahead of any numeric margin, with stable ties.
+    name = max(sorted(results), key=lambda key: (ratios[key] is None, ratios[key]))
     result = results[name]
     passed = all(
-        all(row["checks"].get(case) is True for case in CASE_ORDER)
-        and within_limit(row["governing_ratio"], 1.0)
-        for row in results.values()
+        all(case in row["checks"] for case in CASE_ORDER)
+        and all(value is True for value in row["checks"].values())
+        and ratios[family] is not None
+        and within_limit(ratios[family], 1.0)
+        for family, row in results.items()
     )
     return {
         "result": "PASS" if passed else "FAIL",
         "governing_family": name,
         "governing_case": result["governing_case"],
-        "governing_ratio": result["governing_ratio"],
+        "governing_ratio": ratios[name],
         "checks": {family: dict(row["checks"]) for family, row in results.items()},
     }
 

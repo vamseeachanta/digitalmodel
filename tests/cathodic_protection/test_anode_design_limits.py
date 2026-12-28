@@ -158,6 +158,37 @@ def test_family_proof(checks, ratio):
     assert families.overall_family_status({"F": row})["result"] == "FAIL"
 
 
+@pytest.mark.parametrize("layout", [False, "True", 1, np.bool_(True), None, np.ma.masked])
+def test_family_requires_all_supplied_checks(layout):
+    checks = dict(mass=True, initial=True, final=True, layout=layout)
+    row = dict(checks=checks, governing_case="final", governing_ratio=.9)
+    status = families.overall_family_status({"F": row})
+    assert status["result"] == "FAIL"
+    assert status["checks"]["F"]["layout"] is layout
+    row["checks"]["layout"] = True
+    row["governing_ratio"] = np.int32(1)
+    assert families.overall_family_status({"F": row})["result"] == "PASS"
+
+
+@pytest.mark.parametrize("ratio", [
+    -1, math.nan, math.inf, None, False, np.bool_(True), np.ma.masked,
+    np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad",
+])
+def test_family_invalid_ratio_cannot_pass(ratio):
+    checks = dict(mass=True, initial=True, final=True)
+    row = dict(checks=checks, governing_case="mass", governing_ratio=ratio)
+    assert families.overall_family_status({"F": row})["result"] == "FAIL"
+
+
+def test_family_missing_ratio_prevents_ranking():
+    checks = dict(mass=True, initial=True, final=True)
+    row = dict(checks=checks, governing_case="final")
+    status = families.overall_family_status({"A": dict(row, governing_ratio=.9), "B": row})
+    assert status["result"] == "FAIL"
+    assert status["governing_family"] == "B"
+    assert status["governing_ratio"] is None
+
+
 def test_integral_pitch():
     grid = tank.ribbon_grid(21, 1.4)
     assert len(grid.offsets_m) == 15

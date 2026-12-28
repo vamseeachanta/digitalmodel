@@ -22,6 +22,8 @@ from enum import Enum
 from numbers import Integral
 from typing import Optional
 
+from digitalmodel.common.validate import finite, in_range
+
 
 class AccessClass(str, Enum):
     """Well-access architecture classes."""
@@ -78,22 +80,22 @@ class WellProgram:
     facility_availability: float = 0.95   # A_facility (topsides/host uptime fraction)
 
     def __post_init__(self) -> None:
-        # A boolean is an Integral; a fractional or non-numeric count is not a well count.
-        if isinstance(self.n_wells, bool) or not isinstance(self.n_wells, Integral):
-            raise ValueError(f"n_wells must be a whole number of wells, got {self.n_wells!r}")
-        if self.n_wells <= 0:
-            raise ValueError(f"n_wells must be > 0, got {self.n_wells!r}")
-        if isinstance(self.field_life_years, bool) or not isinstance(self.field_life_years, Integral):
-            raise ValueError("field_life_years must be a whole number of years")
-        if self.field_life_years <= 0:
-            raise ValueError(
-                f"field_life_years must be > 0, got {self.field_life_years!r}"
-            )
-        if not 0.0 < self.facility_availability <= 1.0:
-            raise ValueError(
-                f"facility_availability must be in (0, 1], got "
-                f"{self.facility_availability!r}"
-            )
+        """Require positive integer counts and life, an integer year offset,
+        an AccessClass and finite real availability in (0, 1].
+        """
+        for name, unit in (("n_wells", "wells"), ("field_life_years", "years"),
+                           ("first_production_year", "years")):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, Integral):
+                raise ValueError(f"{name} must be a whole number of {unit}, got {value!r}")
+            # NumPy time deltas also implement Integral.
+            finite(name, value)
+            if name != "first_production_year" and value <= 0:
+                raise ValueError(f"{name} must be > 0, got {value!r}")
+        if not isinstance(self.access_class, AccessClass):
+            raise ValueError("access_class must be an AccessClass")
+        in_range("facility_availability", self.facility_availability, 0.0, 1.0,
+                 low_inclusive=False)
 
 
 @dataclass

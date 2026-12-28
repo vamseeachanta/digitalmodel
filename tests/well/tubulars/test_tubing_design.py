@@ -288,8 +288,8 @@ def test_free_seal_hook_load(n80_278_65):
     assert result["tension"].max_load == pytest.approx(97500 + force)
     assert not result["tension"].passes
     # Evacuated collapse: 97,500 + 6.0745 in2 * 7,020 psi = 140,143 lbf on
-    # 1.812 in2 -> 77,340 psi, equivalent yield 5,077 psi, below the API 5C3
-    # regime range: collapse is not established and fails closed.
+    # 1.812027 in2 -> 77,341 psi, equivalent yield 5,077 psi, below the
+    # API TR 5C3 minimum of 24,000 psi. Collapse is not established.
     collapse = result["collapse"]
     assert math.isnan(collapse.rating) and math.isnan(collapse.min_design_factor)
     assert not collapse.passes
@@ -354,16 +354,61 @@ def test_collapse_end_force_needs_weight(n80_278_65):
                        axial_end_force_lbf=1000.0)
 
 
-@pytest.mark.parametrize("mode,od,weight,well,df", [
-    # Air weight 12.95 * 12,000 = 155,400 lbf -> 42,210.4 psi -> Ypa 19,988.7
-    # psi -> collapse 3,824.37 psi against 5,000 psi at surface.
-    ("collapse", 3.5, 12.95, TubingWell(12000, 7, 1400, 5000),
-     j55_yield_collapse_under_air_weight(155_400) / 5000),
-    ("burst", 4.5, 12.75, TubingWell(6000, 9, 5500, 5000), 5800 / 4900),
+@pytest.mark.parametrize("well", [
+    TubingWell(12000, 7, 1400, 5000),
+    TubingWell(np.int32(12000), 8, 5000, 3400, 3.5),
 ])
-def test_j55_combined_load_and_burst_limit(mode, od, weight, well, df):
-    result = check_production_tubing(build_tubing("J55", od_in=od, weight_ppf=weight), weight, well)[mode]
-    assert result.min_design_factor == pytest.approx(df, abs=0.0002)
+def test_j55_below_combined_yield_limit(well):
+    # API TR 5C3 Addendum §8.4.6, Eq. 42. The seal bore equals OD, so
+    # 155,400 lbf / 3.681554 in² gives 42,210.44 psi axial stress.
+    stress = 12.95 * 12000 / (math.pi * .375 * (3.5 - .375))
+    equivalent = math.sqrt(55_000**2 - .75 * stress**2) - .5 * stress
+    assert equivalent == pytest.approx(19_988.69, abs=.01)
+    product = build_tubing("J55", od_in=3.5, weight_ppf=12.95)
+    result = check_production_tubing(product, 12.95, well)
+    collapse = result["collapse"]
+    assert not collapse.passes
+    assert math.isnan(collapse.rating) and math.isnan(collapse.min_design_factor)
+    assert "not established" in collapse.load_case and "24,000" in collapse.load_case
+    assert collapse.max_load == pytest.approx(
+        well.surface_casing_pressure_psi + .052 * well.packer_fluid_ppg * 12000)
+    if well.surface_casing_pressure_psi == 3400:
+        assert result["burst"].passes and result["tension"].passes
+
+
+def test_combined_yield_limit_is_inclusive():
+    # Solve Eq. 42 for the stress at 24,000 psi. Zero end force at OD.
+    product = build_tubing("C90", od_in=2.875, weight_ppf=6.5)
+    stress = math.sqrt(90_000**2 - .75 * 24_000**2) - .5 * 24_000
+    depth = stress * product.metal_area_in2 / 6.5
+    at_limit = check_production_tubing(product, 6.5, TubingWell(depth, 8, 5000))
+    assert math.isfinite(at_limit["collapse"].rating)
+    deeper = check_production_tubing(product, 6.5, TubingWell(depth + .001, 8, 5000))
+    assert math.isnan(deeper["collapse"].rating)
+
+
+def test_exhausted_surface_yield_preserves_other_modes(n80_278_65):
+    pressure = .052 * 10.5 * 15000
+    evacuated = 6.5 * 15000 + math.pi / 4 * (4**2 - 2.875**2) * pressure
+    assert evacuated / n80_278_65.metal_area_in2 == pytest.approx(81_262.98, abs=.01)
+    result = check_production_tubing(n80_278_65, 6.5, TubingWell(15000, 10.5, 4000, 0, 4))
+    collapse = result["collapse"]
+    assert not collapse.passes and math.isnan(collapse.rating)
+    assert math.isnan(collapse.min_design_factor)
+    assert "not established" in collapse.load_case and "exhausted" in collapse.load_case
+    assert collapse.max_load == pytest.approx(pressure)
+    assert result["burst"].passes
+    assert result["burst"].min_design_factor == pytest.approx(10_570 / 2500)
+    hook_load = evacuated - math.pi / 4 * (4**2 - 2.441**2) * 4000
+    assert not result["tension"].passes
+    assert result["tension"].min_design_factor == pytest.approx(145_000 / hook_load)
+
+
+def test_j55_burst_limit():
+    product = build_tubing("J55", od_in=4.5, weight_ppf=12.75)
+    result = check_production_tubing(product, 12.75, TubingWell(6000, 9, 5500, 5000))["burst"]
+    assert result.min_design_factor == pytest.approx(5800 / 4900)
+    assert result.required_design_factor == 1.25
     assert not result.passes
 
 
