@@ -17,6 +17,7 @@ import math
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -382,3 +383,21 @@ def test_impossible_environment_axis(path, value):
 def test_matrix_cannot_override_derived_thickness():
     with pytest.raises(ValueError, match="derived"):
         pipelay_cases.expand_matrix("e01-simple-stinger", {"line_types.0.wall_thickness_m": [0.1]})
+
+
+def test_density_cases_own_their_lines_and_refuse_derived_axes():
+    row_id = "e01-simple-stinger"
+    line = pipelay_cases.line_type(pipelay_cases.pipelay_row(row_id))
+    line["smys_pa"] = 355e6
+    line.pop("smys_note")
+    density = "environment.seawater_density_kg_per_m3"
+    axes = {density: [np.int32(1025), np.int32(1000)]}
+    with pytest.raises(ValueError, match="derived"):
+        pipelay_cases.expand_matrix(row_id, {"line_types.0": [line], **axes})
+
+    sea, fresh = pipelay_cases.expand_matrix(row_id, axes)
+    first, second = sea["line_types"][0], fresh["line_types"][0]
+    assert first is not second
+    area = math.pi * 0.25**2 / 4  # E01 outside diameter in metres
+    assert first["displaced_mass_kg_per_m"] == pytest.approx(1025 * area)
+    assert second["displaced_mass_kg_per_m"] == pytest.approx(1000 * area)

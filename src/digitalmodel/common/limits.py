@@ -4,6 +4,8 @@ import math
 
 import numpy as np
 
+from digitalmodel.common.validate import real
+
 #: Relative tolerance of the comparison. It covers floating-point rounding only;
 #: it is not an engineering margin.
 LIMIT_REL_TOL: float = 1e-9
@@ -23,7 +25,12 @@ def within_limit(value: float, limit: float) -> bool:
 
 
 def strictly_below(value: float, limit: float) -> bool:
-    """True for two finite operands with value below limit by more than roundoff."""
+    """Compare real scalars, excluding equality and differences within roundoff.
+
+    Nonfinite readings fail the check. Non-real inputs, including booleans,
+    raise TypeError.
+    """
+    value, limit = real("value", value), real("limit", limit)
     return math.isfinite(value) and math.isfinite(limit) and not within_limit(limit, value)
 
 

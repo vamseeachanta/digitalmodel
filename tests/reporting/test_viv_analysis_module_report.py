@@ -112,3 +112,21 @@ def test_output_conflict_precedes_any_write(tmp_path, previous_build):
         module.build(tmp_path)
     assert (tmp_path / "README.md").read_text(encoding="utf-8") == "project notes"
     assert not (tmp_path / "index.html").exists()
+
+
+@pytest.mark.parametrize("edit", ["review_notes", "schema_version", "sources"])
+def test_edited_manifest_stops_rebuild_before_writes(tmp_path, monkeypatch, edit):
+    module = builder()
+    module.build(tmp_path)
+    path = tmp_path / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    if edit == "sources":
+        manifest[edit][module.CORE] = "0" * 64
+    else:
+        manifest[edit] = "pending engineer verification"
+    path.write_text(module.json_text(manifest), encoding="utf-8")
+    before = {file: file.read_bytes() for file in tmp_path.iterdir()}
+    monkeypatch.setattr(module, "README", "replacement")
+    with pytest.raises(ValueError, match="manifest"):
+        module.build(tmp_path)
+    assert {file: file.read_bytes() for file in tmp_path.iterdir()} == before

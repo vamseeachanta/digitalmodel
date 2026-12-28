@@ -67,3 +67,16 @@ def test_rounding_preserves_limit_side(value, limit):
 
 def test_thin_wall_gauge_keeps_precision():
     assert display_value(0.0125, "in", "Wall thickness") == "0.0125"
+
+
+def test_strict_operands_require_real_scalars():
+    for bad in (False, True, np.bool_(True), None, np.ma.masked, np.ma.array(1, mask=True),
+                np.timedelta64(1, "s"), np.datetime64("2020-01-01"), 1j, "1", "bad", [1]):
+        with pytest.raises(TypeError):
+            limits.strictly_below(bad, 1.0)
+        with pytest.raises(TypeError):
+            limits.strictly_below(0.8, bad)
+    assert limits.strictly_below(np.int32(0), np.int32(1))
+    assert not limits.strictly_below(np.int32(1), np.int32(1))
+    missing = np.full((3, 1), np.nan)
+    assert not limits.within_limit_each(missing, 1).any()

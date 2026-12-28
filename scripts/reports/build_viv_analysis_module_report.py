@@ -28,6 +28,10 @@ CHANGES = [{
     "revision": "B", "date": "2026-12-26",
     "change": "Reject empty output paths and preserve unrelated or edited files during rebuilds.",
 }]
+MANIFEST_HEADER = {
+    "schema_version": 1,
+    "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+}
 SOURCES = [
     CORE, f"{PACKAGE}/models.py", f"{PACKAGE}/validation.py", f"{PACKAGE}/__init__.py",
     "scripts/reports/build_viv_analysis_module_report.py",
@@ -244,13 +248,20 @@ uv run python scripts/reports/build_viv_analysis_module_report.py --output-dir d
 
 The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
+Use an empty destination or an intact previous build. The builder checks
+the previous manifest against all four artifacts and the source digests in
+the page before writing. Save any edits separately before rebuilding.
 `tests/reporting/test_viv_analysis_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
 """
 
 
 def _check_outputs(directory, names):
-    """Only replace unmodified artifacts of a prior VIV build."""
+    """Accept an unused target set or a complete, unedited VIV report.
+
+    directory is a Path and names are the four artifact filenames. Reconstruct
+    the previous manifest from those files so a source update can still rebuild.
+    """
     manifest = directory / "manifest.json"
     targets = [directory / name for name in names] + [manifest]
     for path in targets:
@@ -258,16 +269,21 @@ def _check_outputs(directory, names):
             raise ValueError(f"Unsafe report target: {path.name}")
     if not any(path.exists() for path in targets):
         return
-    previous = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {}
-    if not isinstance(previous, dict) or CORE not in previous.get("sources", {}):
-        raise ValueError("Output files do not belong to a VIV report")
-    artifacts = previous.get("artifacts", {})
-    if not isinstance(artifacts, dict) or artifacts.keys() != names:
-        raise ValueError("Unexpected VIV report manifest")
-    for name in names:
-        path = directory / name
-        if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() != artifacts[name]:
-            raise ValueError(f"Edited report artifact: {name}")
+    if not all(path.is_file() for path in targets):
+        raise ValueError("Incomplete VIV report or missing manifest")
+    page = (directory / "index.html").read_text(encoding="utf-8")
+    sources = dict(re.findall(
+        r"<li><code>([^<]+)</code>; SHA-256: <code>([0-9a-f]{64})</code></li>", page))
+    if sources.keys() != set(SOURCES):
+        raise ValueError("Unexpected VIV report sources in manifest or page")
+    expected = {
+        **MANIFEST_HEADER,
+        "sources": sources,
+        "artifacts": {name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
+                      for name in names},
+    }
+    if manifest.read_bytes() != json_text(expected).encode("utf-8"):
+        raise ValueError("Edited VIV report artifact or manifest")
 
 
 def build(output_dir):
@@ -283,8 +299,7 @@ def build(output_dir):
     for name, text in outputs.items():
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
-        "schema_version": 1,
-        "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+        **MANIFEST_HEADER,
         "sources": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES},
         "artifacts": {n: hashlib.sha256((output_dir / n).read_bytes()).hexdigest() for n in outputs},
     }
