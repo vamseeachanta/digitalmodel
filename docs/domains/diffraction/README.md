@@ -162,8 +162,9 @@ and prevents full consensus.
 
 Hydrodynamic YAML records separate added-mass and damping axes when they
 differ from the response grid. Each matrix axis must be in rad/s, positive,
-increasing and consistent with the individual matrix frequencies. Convert
-Hz to rad/s before export.
+increasing and contain the sampled frequencies in order. For incomplete
+sets, the comparison stays refused and the export labels only the samples
+present. Convert Hz to rad/s before export.
 
 ### CLI Tools (Recommended)
 

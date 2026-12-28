@@ -410,3 +410,16 @@ def test_matrix_axis_must_match_samples(runner, two_identical_results):
     path = runner._generate_hydro_data_yaml(two_identical_results, report)
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert data["solvers"]["SolverA"]["added_mass_frequencies_rad_s"][0] == 1
+
+
+def test_export_only_sampled_matrix_frequencies(runner, two_identical_results):
+    group = two_identical_results["SolverB"].added_mass
+    group.matrices = group.matrices[::2]
+    report = runner._compare(two_identical_results)
+    assert report.comparison_status == "REFUSED"
+    path = runner._generate_hydro_data_yaml(two_identical_results, report)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    solver = data["solvers"]["SolverB"]
+    assert solver["added_mass_frequencies_rad_s"] == [
+        round(m.frequency, 6) for m in group.matrices
+    ]

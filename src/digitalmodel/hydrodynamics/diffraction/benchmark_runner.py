@@ -357,7 +357,8 @@ class BenchmarkRunner:
         comparison correlation metrics.  This is the canonical structured
         data file for each benchmark case. Require finite RAOs and degree
         headings. Matrix axes must be positive, increasing rad/s values
-        matching the individual samples. Invalid matrices export as null.
+        covering the individual samples in order. Only sampled frequencies
+        are exported. Invalid matrices export as null.
         """
         output_dir = Path(self.config.output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -453,12 +454,14 @@ class BenchmarkRunner:
                 samples = validate.finite_values(
                     f"{label} sample frequencies", [m.frequency for m in group.matrices],
                 )
+                # Refused comparisons can retain a subset of the declared
+                # grid. Label only the samples actually present, in order.
                 if (frequencies.ndim != 1 or np.any(frequencies <= 0)
                         or np.any(np.diff(frequencies) <= 0)
-                        or not np.array_equal(frequencies, samples)):
+                        or not np.array_equal(frequencies[np.isin(frequencies, samples)], samples)):
                     raise ValueError(f"{label} frequencies must increase and match samples")
-                if not np.array_equal(frequencies, dr.raos.surge.frequencies.values):
-                    solvers_data[solver_name][f"{label}_frequencies_rad_s"] = _round_list(frequencies)
+                if not np.array_equal(samples, dr.raos.surge.frequencies.values):
+                    solvers_data[solver_name][f"{label}_frequencies_rad_s"] = _round_list(samples)
             if grid is None:
                 solvers_data[solver_name]["grid"] = grids[solver_name]
 
