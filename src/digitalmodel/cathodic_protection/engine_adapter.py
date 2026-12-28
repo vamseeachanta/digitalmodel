@@ -144,6 +144,7 @@ from digitalmodel.cathodic_protection.pipeline_anode_bank import (
     design_anode_bank_cp,
 )
 from digitalmodel.citations import CitedValue
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 KEY_B401: Final = "DNV_RP_B401_offshore"
@@ -1019,29 +1020,21 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
 def _f103_field_joint_coating(
     fj_name: Any, infill: Any, edition: F103Edition
 ) -> FieldJointCoating | FieldJointCoating2019:
-    """Map ``pipeline.field_joint_coating`` (+ ``field_joint_infill``) for the edition.
+    """Resolve text identifiers for the selected edition.
 
-    The edition is resolved first: 2010 uses the Table A.2 ids of
-    :class:`FieldJointCoating`; 2019 uses the DNVGL-RP-F102 (2011) ids of the
-    Table A-2 (:func:`resolve_field_joint_coating_2019`), where an id whose
-    row splits by infill (3A FBE) requires ``field_joint_infill``. No
-    ``field_joint_coating`` keeps the bare-steel ``none`` row of either edition.
-    An infill given without ``field_joint_coating`` is read as the ``none``
-    row with that infill: 2019 resolves it like an explicit ``"none"``; 2010
-    has no infilled bare-steel member, so the combination is refused rather
-    than the infill discarded.
+    Omitted coating means uncoated steel. For 2010, Table A.2 has one
+    uncoated row for several infills, so the input retains the infill.
+    For 2019, the resolved coating member already identifies the infill.
     """
-    bare = fj_name is None or str(fj_name).strip().lower() == "none"
-    if bare and infill is None:
-        return FieldJointCoating.NONE
-    if bare and edition != "2019":
-        raise ValueError(
-            f"field_joint_infill {infill!r} needs a field_joint_coating id under "
-            "DNV-RP-F103 (2010); this model treats the Table A.2 none row as bare steel"
-        )
-    name = "none" if fj_name is None else str(fj_name)
+    name = "none" if fj_name is None else fj_name
+    if not isinstance(name, str) or (infill is not None and not isinstance(infill, str)):
+        raise ValueError("field_joint_coating and field_joint_infill must be text")
+    if name.strip().lower() == "none":
+        name = "none"
+        if infill is None or infill == "none":
+            return FieldJointCoating.NONE
     if edition == "2019":
-        return resolve_field_joint_coating_2019(name, None if infill is None else str(infill))
+        return resolve_field_joint_coating_2019(name, infill)
     try:
         return FieldJointCoating(name)
     except ValueError:
@@ -1054,15 +1047,12 @@ def _f103_field_joint_coating(
 
 def _f103_number(value: Any, path: str) -> float:
     """Read a finite project input without interpreting a boolean as a number."""
-    if isinstance(value, bool):
-        raise ValueError(f"{path} must be a number, not a boolean")
     try:
-        number = float(value)
-        if math.isfinite(number):
-            return number
-    except (TypeError, ValueError, OverflowError):
-        pass
-    raise ValueError(f"{path} must be a finite number, got {value!r}")
+        return validate.finite(path, value)
+    except TypeError as exc:
+        if isinstance(value, bool):
+            raise ValueError(f"{path} must be a number, not a boolean") from exc
+        raise ValueError(str(exc)) from exc
 
 
 def _f103_input(
@@ -1102,16 +1092,22 @@ def _f103_input(
     material_name = str(anode.get("material", "aluminium"))
 
     if "seawater_resistivity_ohm_m" in environment:
-        rho = float(environment["seawater_resistivity_ohm_m"])
+        rho = environment["seawater_resistivity_ohm_m"]
     elif "seawater_resistivity_ohm_cm" in environment:
-        rho = float(environment["seawater_resistivity_ohm_cm"]) / _OHM_CM_PER_OHM_M
+        rho = validate.positive(
+            "seawater_resistivity_ohm_cm", environment["seawater_resistivity_ohm_cm"]
+        ) / _OHM_CM_PER_OHM_M
     else:
         rho = DEFAULT_SEAWATER_RESISTIVITY_OHM_M
 
-    fjc = _f103_field_joint_coating(
-        pipeline.get("field_joint_coating"), pipeline.get("field_joint_infill"), edition
-    )
+    for key in ("field_joint_coating", "field_joint_infill"):
+        if key in pipeline and pipeline[key] is None:
+            raise ValueError(f"inputs.pipeline.{key} must be text")
+    infill = pipeline.get("field_joint_infill")
+    fjc = _f103_field_joint_coating(pipeline.get("field_joint_coating"), infill, edition)
     kwargs: dict[str, Any] = {}
+    if edition == "2010":
+        kwargs["field_joint_infill"] = infill
     for key in ("surface_temperature_C", "anode_surface_temperature_C", "anode_surface_temperature_c"):
         if key in anode:
             temperature = _f103_number(anode[key], f"inputs.anode.{key}")
@@ -1139,14 +1135,14 @@ def _f103_input(
         "field_joint_count",
         "field_joint_length_m",
     ):
-        if pipeline.get(key) is not None:
-            kwargs[key] = pipeline[key]
+        if key in pipeline:
+            kwargs[key] = _require(pipeline, key, "pipeline")
     for src, dst in (
         ("thickness_m", "bracelet_thickness_m"),
         ("exposed_area_m2", "bracelet_exposed_area_m2"),
     ):
-        if anode.get(src) is not None:
-            kwargs[dst] = anode[src]
+        if src in anode:
+            kwargs[dst] = _require(anode, src, "anode")
 
     inp = BraceletDesignInput(
         outer_diameter_m=_require(pipeline, "outer_diameter_m", "pipeline"),
@@ -1160,19 +1156,13 @@ def _f103_input(
         fluid_temperature_c=_require(
             pipeline, "internal_fluid_temperature_C", "pipeline"
         ),
-        design_life_years=_positive(
-            design_data.get("design_life", 25.0), "design_life"
-        ),
+        design_life_years=design_data.get("design_life", 25.0),
         seawater_resistivity_ohm_m=rho,
-        steel_resistivity_ohm_m=float(
-            pipeline.get("resistivity_ohm_m", STEEL_RESISTIVITY)
-        ),
+        steel_resistivity_ohm_m=pipeline.get("resistivity_ohm_m", STEEL_RESISTIVITY),
         anode_material=_lookup(_MATERIAL_BY_NAME, material_name, "anode material"),
         bracelet_net_mass_kg=_require(anode, "individual_anode_mass_kg", "anode"),
         bracelet_length_m=_require(anode, "length_m", "anode"),
-        delta_E_me_V=float(
-            design.get("metallic_voltage_drop_V", DEFAULT_METALLIC_VOLTAGE_DROP_V)
-        ),
+        delta_E_me_V=design.get("metallic_voltage_drop_V", DEFAULT_METALLIC_VOLTAGE_DROP_V),
         **kwargs,
     )
     names = {
@@ -1190,12 +1180,12 @@ def _f103_results(
     names: Mapping[str, str],
     u_source: str,
 ) -> dict[str, Any]:
-    if inp.field_joint_coating is FieldJointCoating.NONE:
+    if inp.bare_field_joint:
         infill, a, b = "none", 1.0, 0.0
     else:
         _, fj_row = field_joint_coating_row(inp.field_joint_coating, res.edition_used)
         fj_a, fj_b = field_joint_coating_constants(inp.field_joint_coating, res.edition_used)
-        infill, a, b = fj_row.infill, fj_a.value, fj_b.value
+        infill, a, b = inp.field_joint_infill or fj_row.infill, fj_a.value, fj_b.value
     return {
         "standard": res.standard,
         "edition": res.edition_used,
