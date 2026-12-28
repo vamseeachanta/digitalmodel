@@ -539,6 +539,14 @@ def calculate_morison():
              "inertia_only_n": "inertia-only base shear"}
     rows = [{k: c[k] for k in ("code", "value", "ratio_to_chosen", "main_cause", "basis")}
             | {k: c["steps"][step]["value"] for k, step in names.items()} for c in r["codes"]]
+    # Quadrature varies in the last bits across NumPy builds. Keep the
+    # report reproducible without rounding the API calculation or its inputs.
+    for row in rows:
+        for key in ("drag_only_n", "inertia_only_n", "value", "ratio_to_chosen"):
+            row[key] = float(format(row[key], ".13g"))
+    for bound in ("lowest", "highest"):
+        r[bound]["value"] = float(format(r[bound]["value"], ".13g"))
+    r["spread_ratio"] = float(format(r["spread_ratio"], ".13g"))
     refusals = {}
     for key, probe in (("kinematics_factor", {"kinematics_factor": 1.2}), ("surface", {"surface": "smooth"})):
         try:
@@ -1037,7 +1045,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 16. Fender rated energy needed for a 50,000 t (40,000 DWT) bulk carrier at an open berth, keel clearance 0.3 of the draught, quarter-point contact, PIANC WG33 (2002) chosen.</p>
 <table><thead><tr><th>Water depth [m]</th><th>Keel clearance over draught [-]</th>{"".join(f"<th>{esc(c)} [kNm]</th>" for c in berth_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{berth_sweep}</tbody></table>
 <p class="caption">Table 17. Fender rated energy needed over water depth, draught 11 m, {bi['fender_rated_energy_knm']:.0f} kNm fender. The keel-clearance Cm of PIANC 2002, WG211, EAU and ROM falls from 1.8 to 1.5 between 0.1 and 0.5; BS 6349-4 does not depend on depth; the UFC Cm falls with (T/d)^3.5.</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>The tables show rounded values. <a href="results.json">Results JSON</a> records Morison forces and ratios to 13 significant digits to keep rebuilds consistent across platforms.</p>
 <table><thead><tr><th>Code</th><th>u<sub>m</sub> [m/s]</th><th>F<sub>k</sub> [-]</th><th>Blockage [-]</th><th>KC [-]</th><th>Re [-]</th><th>C<sub>d</sub> [-]</th><th>C<sub>m</sub> [-]</th><th>Drag only [N]</th><th>Inertia only [N]</th><th>Maximum base shear [N]</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{morison_rows}</tbody></table>
 <p class="caption">Table 18. Morison maximum base shear on a 1.5 m vertical cylinder in 40 m, Airy wave 5 m and 9 s with 0.6 m/s current, DNV-RP-C205 chosen (revision G).</p>
 <table><thead><tr><th>Edition</th><th>i<sub>cm</sub> [A/m²]</th><th>f<sub>cm</sub> linepipe [-]</th><th>f<sub>cm</sub> field joint [-]</th><th>ε [Ah/kg]</th><th>u [-]</th><th>I<sub>cm</sub> [A]</th><th>I<sub>cf</sub> [A]</th><th>Net mass [kg]</th><th>180 kg</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{bracelet_rows}</tbody></table>
@@ -1079,7 +1087,7 @@ nav a {{ margin-right: 1em; }}
 <li>[S] Module source, including the rule, edition and clause named in <code>src/digitalmodel/tug/towline.py</code>, in <code>data/corrosion_basis_register.yml</code>, in <code>src/digitalmodel/lifting_lug/code_checks.py</code>, in <code>src/digitalmodel/hydrodynamics/fender_design.py</code> and in <code>src/digitalmodel/cathodic_protection/f103_tables.py</code>; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>Delivery files: <a href="results.json">calculation results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
