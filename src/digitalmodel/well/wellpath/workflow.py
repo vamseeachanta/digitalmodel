@@ -100,18 +100,22 @@ def _checked_stations(stations: Any) -> list[dict[str, float]]:
         raise ValueError("wellpath needs at least two survey stations")
     checked = _stations({"stations": stations})
     for index, (previous, current) in enumerate(zip(checked, checked[1:]), start=1):
-        dogleg = _dogleg_angle(
-            math.radians(previous["inclination_deg"]),
-            math.radians(current["inclination_deg"]),
-            math.radians(previous["azimuth_deg"]),
-            math.radians(current["azimuth_deg"]),
-        )
-        if math.pi - dogleg <= DOGLEG_180_TOLERANCE_RAD:
+        # pi - D = 2 asin(|t1 + t2| / 2) for unit tangents t1, t2: exact near
+        # 180 degrees, where acos of the rounded cosine is not.
+        t1, t2 = _tangent(previous), _tangent(current)
+        gap = 2.0 * math.asin(min(1.0, 0.5 * math.dist(t1, tuple(-c for c in t2))))
+        if gap <= DOGLEG_180_TOLERANCE_RAD:
             raise ValueError(
                 f"wellpath dogleg of 180 degrees between stations {index - 1} and {index}: "
                 "the minimum-curvature ratio factor is unbounded"
             )
     return checked
+
+
+def _tangent(station: dict[str, float]) -> tuple[float, float, float]:
+    inc = math.radians(station["inclination_deg"])
+    azi = math.radians(station["azimuth_deg"])
+    return (math.sin(inc) * math.cos(azi), math.sin(inc) * math.sin(azi), math.cos(inc))
 
 
 def _checked_tie_in(tie_in: dict[str, float] | None) -> dict[str, float]:
@@ -206,7 +210,17 @@ def _dogleg_angle(
         math.sin(inc_1) * math.sin(inc_2) * math.cos(azi_2 - azi_1)
         + math.cos(inc_1) * math.cos(inc_2)
     )
-    return math.acos(max(-1.0, min(1.0, cosine)))
+    if cosine > -0.5:
+        return math.acos(max(-1.0, min(1.0, cosine)))
+    # Beyond 120 degrees acos of the rounded cosine loses the gap to pi, which
+    # the ratio factor magnifies; D = 2 atan2(|t2 - t1|, |t2 + t1|) keeps it.
+    t1 = _unit_tangent(inc_1, azi_1)
+    t2 = _unit_tangent(inc_2, azi_2)
+    return 2.0 * math.atan2(math.dist(t1, t2), math.dist(t1, tuple(-c for c in t2)))
+
+
+def _unit_tangent(inc: float, azi: float) -> tuple[float, float, float]:
+    return (math.sin(inc) * math.cos(azi), math.sin(inc) * math.sin(azi), math.cos(inc))
 
 
 def _ratio_factor(dogleg: float) -> float:
