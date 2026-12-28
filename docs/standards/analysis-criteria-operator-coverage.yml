@@ -462,7 +462,7 @@ rows:
       lines 777, 952 and 989 (#8425, #8436)
     class: shared-operator
   - module: src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py
-    line: 468
+    line: 474
     operator: "tension_value > capacity_kn gives FAIL (tensioner capacity check, kN)"
     class: signed-by-design
     reason: >-
