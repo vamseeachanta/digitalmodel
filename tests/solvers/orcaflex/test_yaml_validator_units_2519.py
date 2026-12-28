@@ -4,9 +4,8 @@ OrcaFlex text files write ``UnitsSystem`` as ``SI``, ``US`` or ``User``;
 with ``User`` the file also names ``LengthUnits``, ``MassUnits``,
 ``ForceUnits`` and ``TemperatureUnits`` (see the OrcaFlex-written files in
 docs/domains/orcaflex/examples). The validator records what each file
-states and refuses any other value. YAML inputs resolve through
-``yaml.safe_load``: ``true`` is a bool, ``.nan`` a float, a date a
-datetime.date.
+states. SafeLoader resolves YAML tags before constructing Python values.
+The source pairs retain repeated keys and distinguish a blank from a default.
 """
 
 import pytest
@@ -116,3 +115,84 @@ def test_include_example_with_user_units_is_recorded():
     result = validate_orcaflex_yaml(path)
     assert result.units["01_general.yml"]["UnitsSystem"] == "User"
     assert result.units["01_general.yml"]["LengthUnits"] == "ft"
+
+
+@pytest.mark.parametrize(("text", "key", "line"), [
+    ("General:\n  UnitsSystem: Metric\n  UnitsSystem: SI\n", "UnitsSystem", 2),
+    ("UnitsSystem: .nan\n'UnitsSystem': US\n", "UnitsSystem", 1),
+    ("General: {UnitsSystem: Metric}\nGeneral: {UnitsSystem: User}\n", "UnitsSystem", 1),
+    ("General: {UnitsSystem: US, LengthUnits: ft, UnitsSystem: User}\n", "LengthUnits", 1),
+    ("General: {UnitsSystem: SI}\nGeneral: {MassUnits: lb}\n", "MassUnits", 2),
+    ("General:\n  ForceUnits: ~\n  ForceUnits: kpf\n", "ForceUnits", 2),
+    ("TemperatureUnits: []\nTemperatureUnits: °C\n", "TemperatureUnits", 1),
+    ("General:\n  <<: {LengthUnits: false}\n  LengthUnits: ft\n", "LengthUnits", 2),
+])
+def test_reassignment_cannot_hide_a_unit_error(tmp_path, text, key, line):
+    result, errors = _run(tmp_path, text)
+    assert not result.valid
+    assert [(e.property, e.line) for e in errors] == [(key, line)]
+    assert result.units == {}
+
+
+@pytest.mark.parametrize(("later", "expected"), [
+    ("StageDuration: [1]", {"UnitsSystem": "User", "LengthUnits": "ft"}),
+    ("MassUnits: lb", {"UnitsSystem": "User", "LengthUnits": "ft", "MassUnits": "lb"}),
+    ("LengthUnits: m", {"UnitsSystem": "User", "LengthUnits": "m"}),
+])
+def test_repeated_general_retains_unmodified_units(tmp_path, later, expected):
+    text = f"General: {{UnitsSystem: User, LengthUnits: ft}}\nGeneral: {{{later}}}\n"
+    result, errors = _run(tmp_path, text)
+    assert result.valid and not errors
+    assert result.units == {"model.yml": expected}
+
+
+def test_switch_to_fixed_system_clears_earlier_user_names(tmp_path):
+    result, errors = _run(tmp_path, "UnitsSystem: User\nLengthUnits: ft\nUnitsSystem: SI\n")
+    assert result.valid and not errors
+    assert result.units == {"model.yml": {"UnitsSystem": "SI"}}
+
+
+@pytest.mark.parametrize("strict_profile", [False, True])
+@pytest.mark.parametrize("template", ["General:\n  UnitsSystem:{}\n", "UnitsSystem:{}\n"])
+@pytest.mark.parametrize("suffix", ["", "  # blank", " !!null wrong", " !!int bad", " 2026-02-30"])
+def test_blank_or_malformed_selector_is_no_default(tmp_path, strict_profile, template, suffix):
+    result, errors = _run(tmp_path, template.format(suffix), strict_profile)
+    assert not result.valid
+    assert [e.property for e in errors] == ["UnitsSystem"]
+    assert result.units == {}
+
+
+def test_directory_excludes_file_with_hidden_unit_error(tmp_path):
+    (tmp_path / "a.yml").write_text("UnitsSystem: SI\n", encoding="utf-8")
+    (tmp_path / "b.yml").write_text("UnitsSystem:\nUnitsSystem: User\n", encoding="utf-8")
+    (tmp_path / "c.yml").write_text("UnitsSystem: US\n", encoding="utf-8")
+    result = OrcaFlexYAMLValidator().validate_directory(tmp_path)
+    assert not result.valid
+    assert [(e.file, e.line) for e in result.errors] == [("b.yml", 1)]
+    assert result.units == {"a.yml": {"UnitsSystem": "SI"}, "c.yml": {"UnitsSystem": "US"}}
+
+
+def test_unit_error_preserves_other_diagnostics(tmp_path):
+    result, _ = _run(tmp_path, "UnitsSystem: Metric\nWaterDepth: -1\n")
+    assert {e.property for e in result.errors} == {"UnitsSystem", "WaterDepth"}
+    assert result.format_detected == "fragment"
+
+
+def test_unconstructable_file_has_no_unit_record(tmp_path):
+    result, _ = _run(tmp_path, "General: {UnitsSystem: SI}\nOther: !unknown value\n")
+    assert not result.valid
+    assert result.units == {}
+
+
+def test_fragment_name_before_default_remains_explicit(tmp_path):
+    result, _ = _run(tmp_path, "LengthUnits: ft\nUnitsSystem: ~\n")
+    assert result.issues == []
+    assert result.units == {"model.yml": {"LengthUnits": "ft"}}
+
+
+@pytest.mark.parametrize("fixed", ["SI", "US"])
+def test_name_before_only_fixed_selector_is_still_invalid(tmp_path, fixed):
+    result, errors = _run(tmp_path, f"LengthUnits: ft\nUnitsSystem: {fixed}\n")
+    assert not result.valid
+    assert [(e.property, e.line) for e in errors] == [("LengthUnits", 1)]
+    assert result.units == {}

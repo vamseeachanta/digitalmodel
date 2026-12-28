@@ -1,0 +1,1 @@
+- OrcaFlex (#2519) checks unit assignments in order across General sections and fragments. Blank selectors and invalid assignments fail even if a later value replaces them. Valid unit records remain available by file.

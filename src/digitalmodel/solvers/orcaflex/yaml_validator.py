@@ -139,7 +139,11 @@ WAVE_TRAIN_ONLY_PROPERTIES = {
     "WaveSpectrumMaxComponentFrequencyRange",
 }
 
+UNITS_SYSTEMS = ("SI", "US", "User")
+USER_UNIT_KEYS = ("LengthUnits", "MassUnits", "ForceUnits", "TemperatureUnits")
+
 KNOWN_GENERAL_PROPS = {
+    *USER_UNIT_KEYS,
     "ImplicitUseVariableTimeStep", "ImplicitVariableMaxTimeStep",
     "UnitsSystem", "StageDuration", "StaticsMinDamping",
     "DynamicsSolutionMethod", "ImplicitConstantTimeStep",
@@ -184,42 +188,66 @@ def _check_water_depth(container, result, filename):
         )
 
 
-UNITS_SYSTEMS = ("SI", "US", "User")
-USER_UNIT_KEYS = ("LengthUnits", "MassUnits", "ForceUnits", "TemperatureUnits")
+def _check_units(
+    root: yaml.MappingNode, loader: yaml.SafeLoader, result: ValidationResult, filename: str,
+) -> dict[str, str]:
+    """Check General mappings or a bare fragment in assignment order (#2519).
 
-
-def _check_units(container, result, filename):
-    """Check and record the UnitsSystem a General section or fragment states.
-
-    Accepted: ``SI``, ``US`` or ``User`` written exactly; with ``User`` each
-    stated unit name must be nonblank text. Any other value, unit names
-    under ``SI`` or ``US``, and a non-text unit name are errors (#2519).
-    An absent key or ``~`` is not inferred; unit names stated without it
-    are checked and recorded, since another include can state the system.
+    The file's SafeLoader expands merges after source preflight. Only exact
+    SI, US and User text selectors or explicit YAML null tokens are valid.
+    Names require nonblank text and a User or unspecified system. Return
+    the final explicit values, or no evidence on a unit error.
     """
-    stated = {}
-    system = container.get("UnitsSystem")
+    loader.flatten_mapping(root)
+    if any(isinstance(k, yaml.ScalarNode) and k.value in VALID_TOP_LEVEL_SECTIONS
+           for k, _ in root.value):
+        mappings = [v for k, v in root.value
+                    if k.value == "General" and isinstance(v, yaml.MappingNode)]
+        for mapping in mappings:
+            loader.flatten_mapping(mapping)
+    else:
+        mappings = [root]
+
+    system = None
+    names: dict[str, tuple[str, int]] = {}
+    for mapping in mappings:
+        for key, node in mapping.value:
+            name = key.value
+            if name != "UnitsSystem" and name not in USER_UNIT_KEYS:
+                continue
+            line = key.start_mark.line + 1
+            value = node.value
+            text = node.tag == "tag:yaml.org,2002:str" and type(value) is str
+            if name == "UnitsSystem":
+                # SafeLoader would turn a blank or even !!null wrong into None.
+                if node.tag == "tag:yaml.org,2002:null" and value in ("~", "null", "Null", "NULL"):
+                    system = None
+                    continue
+                if not text or value not in UNITS_SYSTEMS:
+                    result.add(Severity.ERROR, f"UnitsSystem must be one of {UNITS_SYSTEMS}, "
+                               f"got {value!r}", file=filename, line=line, prop=name)
+                    return {}
+                if system == "User" and value in ("SI", "US"):
+                    names.clear()
+                system = value
+            else:
+                if not text or not value.strip():
+                    result.add(Severity.ERROR, f"{name} must be a nonblank unit name, got {value!r}",
+                               file=filename, line=line, prop=name)
+                    return {}
+                names[name] = (value, line)
+
+            # Check both orders, including a name before the first selector.
+            if system in ("SI", "US") and names:
+                prop, (_, source_line) = next(iter(names.items()))
+                result.add(Severity.ERROR, f"{prop} needs UnitsSystem: User, got UnitsSystem "
+                           f"{system!r}", file=filename, line=source_line, prop=prop)
+                return {}
+
+    stated = {name: value for name, (value, _) in names.items()}
     if system is not None:
-        if type(system) is not str or system not in UNITS_SYSTEMS:
-            result.add(Severity.ERROR, f"UnitsSystem must be one of {UNITS_SYSTEMS}, "
-                       f"got {system!r}", file=filename, prop="UnitsSystem")
-            return
         stated["UnitsSystem"] = system
-    for key in USER_UNIT_KEYS:
-        if key not in container:
-            continue
-        value = container[key]
-        if system in ("SI", "US"):
-            result.add(Severity.ERROR, f"{key} needs UnitsSystem: User, got UnitsSystem "
-                       f"{system!r}", file=filename, prop=key)
-            return
-        if type(value) is not str or not value.strip():
-            result.add(Severity.ERROR, f"{key} must be a nonblank unit name, got {value!r}",
-                       file=filename, prop=key)
-            return
-        stated[key] = value
-    if stated:
-        result.units[filename] = stated
+    return stated
 
 
 def _add_source_issues(result, source_issues, filename):
@@ -255,7 +283,7 @@ class OrcaFlexYAMLValidator:
         """Validate a single YAML file.
 
         Args:
-            path: Path to the YAML file.
+            path: Path to a UTF-8 YAML model, include list or fragment.
 
         Returns:
             ValidationResult with any issues found.
@@ -289,7 +317,27 @@ class OrcaFlexYAMLValidator:
             if halt:
                 _add_source_issues(result, source_issues, filename)
                 return result
-            data = yaml.safe_load(raw_text)
+            # Keep the pairs and scalar spelling from SafeLoader's composition
+            # step until the unit check has seen every assignment.
+            loader = yaml.SafeLoader(raw_text)
+            try:
+                root = loader.get_single_node()
+                units = {}
+                if isinstance(root, yaml.MappingNode):
+                    units = _check_units(root, loader, result, filename)
+                try:
+                    data = loader.construct_document(root) if root is not None else None
+                except (ValueError, OverflowError, LookupError, AttributeError) as exc:
+                    # Bad typed scalars (e.g. impossible dates) can bypass
+                    # YAMLError. Keep the more specific unit error if present.
+                    if result.valid:
+                        result.add(Severity.ERROR, f"YAML parse error: {exc}", file=filename)
+                    _add_source_issues(result, source_issues, filename)
+                    return result
+                if units:
+                    result.units[filename] = units
+            finally:
+                loader.dispose()
         except (yaml.YAMLError, RecursionError) as exc:
             # The YAML composer can exhaust recursion before our graph check.
             result.add(Severity.ERROR, f"YAML parse error: {exc}", file=filename)
@@ -521,10 +569,9 @@ class OrcaFlexYAMLValidator:
     )
 
     def _validate_fragment(self, data: dict, result: ValidationResult, filename: str) -> None:
-        """Validate a fragment file (bare properties, not wrapped in a section)."""
+        """Validate a mapping of bare fragment properties after unit inspection."""
         self._check_invalid_properties_recursive(data, result, filename)
         _check_water_depth(data, result, filename)
-        _check_units(data, result, filename)
 
         # Check for wave properties at top level (valid only inside WaveTrains list)
         for prop in WAVE_TRAIN_ONLY_PROPERTIES:
@@ -595,9 +642,8 @@ class OrcaFlexYAMLValidator:
                     pass
 
     def _validate_general(self, gen: dict, result: ValidationResult, filename: str) -> None:
-        """Validate General section properties."""
+        """Validate the constructed General mapping after unit inspection."""
         self._check_invalid_properties(gen, result, filename)
-        _check_units(gen, result, filename)
 
         # StageDuration should be a list of positive numbers
         if "StageDuration" in gen:
