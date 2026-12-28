@@ -3,7 +3,7 @@
 Source: Granherne Inc, "New Touch Down Zone (TDZ) Solutions for Steel Catenary
 Risers (SCRs)", JIP summary report to the US Minerals Management Service and
 PHMSA, March 2008, BSEE Technical Assessment Program file 494aa.pdf. Values
-are the Table 4.1 entries (page 4-1) and the Figure 4.1 caption (page 4-2),
+are the Table 4.1 entries (page 4-1) and the Figure 4.2 (page 4-2),
 read from the report on 25 Dec 2026. The imperial values are the report's
 primary values; the SI values printed beside them are rounded by the report.
 
@@ -112,7 +112,9 @@ def test_paper_row_holds_table_2_values() -> None:
 def test_hang_off_angle_and_pressure_only_where_the_report_gives_them() -> None:
     rows = {row["id"]: row for row in load_scr_design_bases(DATA)}
     production = rows["mms-tdz-gom-semisub-production"]
-    assert production["hang_off_angle_from_vertical_deg"] == 20.0  # Figure 4.1 caption
+    assert "Figure 4.2" in production["citation"]["page"]
+    assert "100 m titanium segment" in production["citation"]["page"]
+    assert production["hang_off_angle_from_vertical_deg"] == 20.0  # Figure 4.2
     assert production["internal_pressure_psi"] == 10000.0  # Section 4.2
     for key in ("mms-tdz-gom-semisub-oil-export", "mms-tdz-woa-fpso-production"):
         assert rows[key]["hang_off_angle_from_vertical_deg"] is None
@@ -130,7 +132,7 @@ def test_cited_ranges_over_the_bases() -> None:
     assert ranges["wall_thickness_m"] == pytest.approx((16.7e-3, 1.25 * INCH), rel=1e-12)
     # D/t: 10.75/1.25 = 8.6 (GOM production) to 24/0.938 = 25.586 (export).
     assert ranges["od_over_wall"] == pytest.approx((8.6, 24.0 / 0.938), rel=1e-12)
-    # 12 deg (paper, Table 2) to 20 deg (GOM production, Figure 4.1 caption).
+    # 12 deg (paper, Table 2) to 20 deg (GOM production, Figure 4.2).
     assert ranges["hang_off_angle_from_vertical_deg"] == (12.0, 20.0)
     assert ranges["hang_off_row_count"] == 2
     assert ranges["host_types"] == ("fpso", "semisubmersible")
