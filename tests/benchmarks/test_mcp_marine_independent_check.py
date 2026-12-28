@@ -278,7 +278,15 @@ def _parity_problems(c, got):
 
 @pytest.mark.parametrize("c", NUMERIC, ids=[f"{c['tool']}-{c['case']}" for c in NUMERIC])
 def test_module_matches_independent_value(c):
-    assert _parity_problems(c, ADAPTERS[c["tool"]](c["args"])) == []
+    args = c["args"]
+    if (c["tool"], c["case"]) == ("scatter_workability", "curve_ends_held"):
+        # The archived tool extended [7, 9] s to [6, 10] s. The module now
+        # requires evidence at both outer bins. Check refusal first, then
+        # replay the captured assumption with explicit 3 m and 1 m limits.
+        with pytest.raises(ValueError, match="outside assessed period range"):
+            _scatter(args)
+        args = dict(args, limits={"Tp": [6, 7, 9, 10], "Hs": [3, 3, 1, 1]})
+    assert _parity_problems(c, ADAPTERS[c["tool"]](args)) == []
 
 
 def test_parity_rejects_missing_fields_and_booleans():
