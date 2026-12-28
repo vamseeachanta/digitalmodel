@@ -1,0 +1,1 @@
+- `subsea.on_bottom_stability.stability_cases.to_modular_spec` now returns `metadata.status` `incomplete` and `metadata.gaps`: the case gaps, a `not established` line naming a missing Hs or Tp when no waves are written, and `MODULAR_BRIDGE_GAPS` (#7297).
