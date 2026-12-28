@@ -1,0 +1,1 @@
+- Correct pump, compressor, inflow, test reconciliation and well economics decisions. Check ventilation, cooling flow, fire demand, temperatures and package warpage against physical limits.

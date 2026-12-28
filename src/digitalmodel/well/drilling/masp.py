@@ -8,7 +8,9 @@ influx of known height at the bit, no gas expansion, temperature or
 circulation. Results are hand-calculation screens for riser, BOP and casing
 sizing, not a well-control approval.
 
-Units: depths are TVD in ft from one datum (rig floor or sea level), mud,
+TD and D_shoe are TVD in ft from the same datum. WD is water depth from
+sea level. For a rig-floor datum, supply air_gap_ft above sea level so
+mudline TVD is Z_ml = WD + air_gap_ft. Other units: mud,
 influx and sea-water densities in ppg, pressures in psi, diameters in in,
 volumes in bbl. ``g = 0.052`` psi/ft/ppg (:data:`casing_seats.PPG_TO_PSI_PER_FT`).
 
@@ -17,7 +19,7 @@ Method, with pore pressure ``P_bh = g*(MW - dMW_ob)*TD``:
 * influx at the bit, shut in:
   ``P_s = P_bh - g*rho_i*h_i - g*MW*(TD - h_i) + P_app``;
 * mudline differential with the riser displaced to sea water (internal minus
-  external): ``P_ml = P_bh - g*rho_i*h_i - g*MW*(TD - h_i - WD) - g*rho_sw*WD + P_app``;
+  external): ``P_ml = P_bh - g*rho_i*h_i - g*MW*(TD - h_i - Z_ml) - g*rho_sw*WD + P_app``;
 * partial evacuation: ``P_bh - g*TD*(f_hc*rho_i + (1 - f_hc)*MW)``;
 * full evacuation to hydrocarbon: ``P_bh - g*rho_i*TD``;
 * shoe-limited: ``g*D_shoe*(FG + dFG - MW)``;
@@ -31,18 +33,17 @@ Open points:
 * The legacy workbook computes the shoe case with ``FG + 1`` ppg, which makes
   the result larger, not smaller; practice usually subtracts a margin.
   ``dFG`` defaults to 0 and the golden cases pass ``dFG = +1``.
-* A negative ``P_s`` means the mud column alone holds the well. The signed
-  value is returned and :attr:`MaspScreen.mud_column_holds_well` is set; it is
-  never clamped.
+* A negative balance before ``P_app`` sets :attr:`MaspScreen.mud_column_holds_well`.
+  The signed shut-in pressure includes ``P_app``.
 * The static shoe breakdown flag compares MW directly with FG. A negative
   signed shoe pressure warns that MW exceeds the adjusted limit FG + dFG.
   The workbook offset does not change the physical fracture gradient.
 * The workbook's kick-height formula omits the mud column between the shoe and
   the bubble top and is not ported; use :func:`casing_seats.kick_tolerance`.
 * ``f_hc = 0.33`` is a legacy workbook choice, not a code value.
-* :func:`masp_screen` reports the largest of the four surface cases as the
-  issue specifies; it does not cap the evacuation cases by the shoe-limited
-  value.
+* :func:`masp_screen` takes the maximum of shut-in and both evacuation loads.
+  The shoe allowance is a separate capacity (IADC well control definitions,
+  p. 12).
 
 References (editions not confirmed in this round): Bourgoyne et al., *Applied
 Drilling Engineering*, SPE Textbook vol. 2 (1986), ch. 4; API Std 53 (MASP
@@ -95,10 +96,10 @@ def _nonneg(name: str, value: float) -> float:
     return number
 
 
-def _influx_height(h_i: float, TD: float) -> float:
+def _influx_height(h_i: float, available: float) -> float:
     h = _nonneg("h_i", h_i)
-    if h > TD:
-        raise ValueError(f"h_i ({h_i}) must not exceed TD ({TD})")
+    if h > available:
+        raise ValueError(f"h_i ({h_i}) must not exceed the available interval ({available} ft)")
     return h
 
 
@@ -137,16 +138,18 @@ def shut_in_surface_pressure(
 def mudline_differential(
     WD: float, TD: float, MW: float, h_i: float, rho_i: float = 3.0,
     rho_sw: float = 8.5, dMW_ob: float = 0.0, P_app: float = 0.0,
+    *, air_gap_ft: float = 0.0,
 ) -> float:
-    """Internal minus external pressure at the mudline, psi, riser displaced to sea water."""
+    """Mudline differential, psi. Only water depth WD contributes external head."""
     td = _pos("TD", TD)
     wd = _pos("WD", WD)
-    if wd >= td:
-        raise ValueError(f"WD ({WD}) must be less than TD ({TD})")
-    h = _influx_height(h_i, td)
+    interval = td - (wd + _nonneg("air_gap_ft", air_gap_ft))
+    if interval <= 0:
+        raise ValueError("WD + air_gap_ft must be less than TD")
+    h = _influx_height(h_i, interval)
     mw = _pos("MW", MW)
     return (bottom_hole_pressure(mw, td, dMW_ob) - _G * _pos("rho_i", rho_i) * h
-            - _G * mw * (td - h - wd) - _G * _pos("rho_sw", rho_sw) * wd
+            - _G * mw * (interval - h) - _G * _pos("rho_sw", rho_sw) * wd
             + finite("P_app", P_app))
 
 
@@ -208,6 +211,7 @@ def masp_screen(
     *, WD: float, TD: float, D_shoe: float, MW: float, FG: float, h_i: float,
     D_h: float, D_p: float, rho_i: float = 3.0, rho_sw: float = 8.5,
     dMW_ob: float = 0.0, dFG: float = 0.0, f_hc: float = 0.33, P_app: float = 0.0,
+    air_gap_ft: float = 0.0,
 ) -> MaspScreen:
     """Evaluate every static case and name the governing (largest) surface case.
 
@@ -217,30 +221,30 @@ def masp_screen(
     """
     td = _pos("TD", TD)
     wd = _pos("WD", WD)
-    if wd >= td:
-        raise ValueError(f"WD ({WD}) must be less than TD ({TD})")
-    _influx_height(h_i, td)
-    _fraction(f_hc)
-    p_s = shut_in_surface_pressure(td, MW, h_i, rho_i, dMW_ob, P_app)
+    mudline = wd + _nonneg("air_gap_ft", air_gap_ft)
+    p_ml = mudline_differential(wd, td, MW, h_i, rho_i, rho_sw, dMW_ob, P_app,
+                                air_gap_ft=air_gap_ft)
+    if not mudline < _pos("D_shoe", D_shoe) <= td:
+        raise ValueError("D_shoe must be below the mudline and no deeper than TD")
+    balance = shut_in_surface_pressure(td, MW, h_i, rho_i, dMW_ob)
+    p_s = balance + finite("P_app", P_app)
     cases = {
         "influx_shut_in": p_s,
         "partial_evacuation": masp_partial_evacuation(td, MW, rho_i, f_hc, dMW_ob),
         "full_evacuation": masp_full_evacuation(td, MW, rho_i, dMW_ob),
-        "shoe_limited": masp_shoe(D_shoe, FG, MW, dFG),
     }
     governing = max(cases, key=cases.get)
     return MaspScreen(
         bottom_hole_psi=bottom_hole_pressure(MW, td, dMW_ob),
         shut_in_surface_psi=p_s,
-        mud_column_holds_well=p_s < 0.0,
-        mudline_differential_psi=mudline_differential(
-            wd, td, MW, h_i, rho_i, rho_sw, dMW_ob, P_app),
+        mud_column_holds_well=balance < 0.0,
+        mudline_differential_psi=p_ml,
         masp_partial_psi=cases["partial_evacuation"],
         masp_full_psi=cases["full_evacuation"],
-        masp_shoe_psi=cases["shoe_limited"],
+        masp_shoe_psi=masp_shoe(D_shoe, FG, MW, dFG),
         shoe_broken_down=float(MW) > float(FG),
         influx_volume_bbl=annular_volume_bbl(D_h, D_p, h_i),
-        annulus_below_mudline_bbl=annular_volume_bbl(D_h, D_p, td - wd),
+        annulus_below_mudline_bbl=annular_volume_bbl(D_h, D_p, td - mudline),
         masp_psi=cases[governing],
         governing_case=governing,
     )

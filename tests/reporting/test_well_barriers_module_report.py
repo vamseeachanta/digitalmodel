@@ -130,17 +130,27 @@ def test_report_has_ten_sections_revision_table_and_index_pointer():
 
 
 def assert_plug_oracle(data):
-    # Revision B, synthetic rules (not a standard value): the required interval is
-    # base = reference + min_below, top = min(reference - min_above, base - min_length).
+    # Revisions B and G, synthetic rules (not a standard value): the rule is feasible
+    # only when reference >= min_above; base0 = reference + min_below,
+    # top = max(0, min(reference - min_above, base0 - min_length)),
+    # base = max(base0, top + min_length).
     pp = data["plug_placement"]
     rules = pp["inputs"]["rules"]
+
+    def interval(ref, r):
+        assert ref >= r["min_above_reference_md_m"]
+        base0 = ref + r["min_below_reference_md_m"]
+        top = max(0.0, min(ref - r["min_above_reference_md_m"], base0 - r["min_plug_length_md_m"]))
+        return [top, max(base0, top + r["min_plug_length_md_m"])]
+
     for zone in pp["inputs"]["zones"]:
-        r = rules[zone["kind"]]
-        base = zone["reference_md_m"] + r["min_below_reference_md_m"]
-        top = min(zone["reference_md_m"] - r["min_above_reference_md_m"],
-                  base - r["min_plug_length_md_m"])
-        assert pp["required"][zone["zone_id"]] == [top, base]
+        assert pp["required"][zone["zone_id"]] == interval(zone["reference_md_m"], rules[zone["kind"]])
     assert pp["required"] == {"res-1": [2970.0, 3000.0], "lt-1": [1985.0, 2015.0]}
+    # Revision G: a shallow but feasible reservoir reference, 20 m >= 15 m, is clamped
+    # at MD 0 and the base extends to 0 + 30 = 30 m.
+    assert pp["shallow_feasible"] == interval(pp["inputs"]["shallow_feasible_reference_md_m"],
+                                              rules["reservoir"])
+    assert pp["shallow_feasible"] == [0.0, 30.0]
     for check in pp["checks"]:
         zone = next(z for z in pp["inputs"]["zones"] if z["zone_id"] == check["zone_id"])
         r, ref = rules[zone["kind"]], zone["reference_md_m"]
@@ -186,6 +196,18 @@ def test_report_plug_refusals_match_api():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "A Boolean depth or length raises TypeError" in page
     assert "A Boolean barrier count, an out-of-range depth or length" in page
+
+
+def test_report_states_feasibility_clamp_and_base_extension():
+    # Revision G: the page must describe the final rule, not the bare revision B equation.
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    text = page.split("<b>Plug placement (revision B).</b>")[1].split("</p>")[0]
+    assert "reference ≥ min_above" in text
+    assert "max(0, min(reference − min_above, reference + min_below − min_length))" in text
+    assert "base = max(reference + min_below, top + min_length)" in text
+    assert "at a reference of 20.0 m" in text and "0.0 to 30.0 m" in text
+    assert "min(−5.0, −20.0)" not in text
+    assert "10.0 m is shallower than the 15.0 m above-minimum" in text
 
 
 def test_report_cement_bond_scope():
@@ -388,7 +410,7 @@ def test_report_records_revision_d_two_barrier():
 def hand_leak(inputs, case):
     """Independent leak_path evaluation (revision E), without the module.
 
-    q = lambda * tau / 2 per band (1 for a known-failed event); a connection
+    Integrate the exponential per band (1 for a known-failed event); a connection
     is active for an external leak, a closed valve's closed leak, an open
     valve's failure to close on demand, or an open eventless conduit. Simple
     paths give event sets; supersets are dropped; the union probability is
@@ -399,9 +421,14 @@ def hand_leak(inputs, case):
     events = {e["event_id"]: dict(e, **case.get("event_overrides", {}).get(e["event_id"], {}))
               for e in inputs["events"]}
     connections = case.get("connections", inputs["connections"])
+    from math import exp
+
+    def mean(x):
+        return 1 - (1 - exp(-x)) / x if x else 0
+
     q = {}
     for name, e in events.items():
-        q[name] = {b: 1.0 if e["known_failed"] else e[f"rate_{b}_per_hour"] * e["proof_test_interval_h"] / 2
+        q[name] = {b: 1.0 if e["known_failed"] else mean(e[f"rate_{b}_per_hour"] * e["proof_test_interval_h"])
                    for b in ("low", "nominal", "high")}
 
     def active(c):
@@ -471,12 +498,12 @@ def assert_leak_oracle(data):
     # Worked example by hand (section 5): surface = DHSV.MV or PKR.AV or DHSV.TUB.AV.
     surface, aquifer = by_case["base"]["rows"]
     assert (surface["sink_id"], aquifer["sink_id"]) == ("surface", "aquifer")
-    assert surface["probability"]["nominal"] == pytest.approx(3.009551e-4, rel=1e-12)
-    assert surface["risk"]["nominal"] == pytest.approx(4.5143265e-3, rel=1e-12)
-    assert aquifer["probability"]["nominal"] == pytest.approx(5.04975e-5, rel=1e-12)
-    assert aquifer["risk"]["nominal"] == pytest.approx(1.514925e-3, rel=1e-12)
+    assert surface["probability"]["nominal"] == pytest.approx(0.00029533604753867557, rel=1e-12)
+    assert surface["risk"]["nominal"] == pytest.approx(0.004430040713080134, rel=1e-12)
+    assert aquifer["probability"]["nominal"] == pytest.approx(4.9992476121582595e-05, rel=1e-12)
+    assert aquifer["risk"]["nominal"] == pytest.approx(0.0014997742836474778, rel=1e-12)
     open_mv = {r["sink_id"]: r for r in by_case["master_valve_open"]["rows"]}["surface"]
-    assert open_mv["probability"]["nominal"] == pytest.approx(0.010099, rel=1e-12)
+    assert open_mv["probability"]["nominal"] == pytest.approx(0.010031040125830578, rel=1e-12)
     assert lp["refusals"]["common_cause_pair"].startswith("ValueError: dependent common-cause events")
     assert lp["refusals"]["rare_event_limit"].startswith("ValueError: lambda*tau exceeds")
 
@@ -502,9 +529,9 @@ def test_report_records_revision_e_leak_path():
         assert marker in page
 
 
-def test_report_names_first_order_pfd_and_source_status():
+def test_report_names_exact_pfd_and_source_status():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert "first-order approximation q ≈ λ·τ/2" in page
+    assert "q = 1 − (1 − exp(−x))/x" in page
     assert "NUREG-0492" in page and "attribution assumed pending verification" in page
 
 
@@ -514,7 +541,7 @@ def test_report_limits_rate_cutoff_to_unfailed_events():
     case["event_overrides"]["DHSV"]["proof_test_interval_h"] = 10000.0  # λ_high τ = 0.4
     cases = report.calculate()["leak_path"]["cases"]
     failed = next(c for c in cases if c["case"] == case["case"])
-    assert failed["rows"][0]["probability"]["nominal"] == pytest.approx(0.02019551)
+    assert failed["rows"][0]["probability"]["nominal"] == pytest.approx(0.019928319783491924)
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "λ_high·τ above 0.1 for unfailed events" in page
     assert "Known-failed events use q = 1" in page

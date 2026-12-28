@@ -39,5 +39,7 @@ def test_report_names_revision_j_and_the_snapshot():
     assert "[H9]" in text and "Table 8.4" in text
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     assert [c["revision"] for c in changes].count("J") == 1
+    by_revision = {c["revision"]: c["change"] for c in changes}
+    assert "H9" in by_revision["J"]
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
     assert "src/digitalmodel/well_access/wed_calibration.py" in manifest["sources"]

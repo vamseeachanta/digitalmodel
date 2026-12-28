@@ -24,6 +24,18 @@ ENTRIES = yaml.safe_load(TABLE.read_text(encoding="utf-8"))["functions"]
 REL_TOL = 1e-9
 
 
+def test_printed_ttr_weight_reproduces_base_tension():
+    entry = next(e for e in ENTRIES if e["tool"] == "ttr_static_screen")
+    weight = entry["source"].split("w = ")[1].split()[0]
+    assert f"0.4 x {weight} x 1500 = {0.4 * float(weight) * 1500:.3f} N" in entry["source"]
+    assert 0.4 * float(weight) * 1500 == pytest.approx(entry["expected"], rel=REL_TOL)
+
+
+def test_preheat_method_attribution_is_assumed():
+    entry = next(e for e in ENTRIES if e["tool"] == "weld_preheat")
+    assert "EN 1011-2 method B, CET, assumed" in entry["source"]
+
+
 def resolve(path: str):
     """Import ``path``; the tail may be ``Class.method``."""
     parts = path.split(".")
@@ -767,6 +779,24 @@ def _mudmat_vhm_capacity(fn):
     assert math.isclose(result.vertical_capacity_kn, 20.0 * (math.pi + 2.0) * 1.2 * 25.0,
                         rel_tol=REL_TOL)
     assert math.isclose(result.sliding_capacity_kn, 20.0 * 25.0, rel_tol=REL_TOL)
+    return result
+
+
+def _mattress_restraint_spacing(fn):
+    # aceengineer-website#684: line 400 N/m horizontal, 200 N/m lift, 500 N/m submerged,
+    # friction 0.5; mattress 50 kN, friction 0.5; SF 1.5.
+    case1 = fn(400.0, 200.0, 500.0, 0.5, 50.0, 0.0, 0.0, 0.5, 1.5)
+    assert math.isclose(case1["unrestrained_line_load_n_per_m"], 250.0, rel_tol=REL_TOL)
+    assert math.isclose(case1["mattress_restraint_kn"], 25.0, rel_tol=REL_TOL)
+    assert math.isclose(case1["max_spacing_m"], 25000.0 / 375.0, rel_tol=REL_TOL)
+    case2 = fn(400.0, 200.0, 500.0, 0.5, 50.0, 5.0, 10.0, 0.5, 1.5)
+    assert math.isclose(case2["mattress_restraint_kn"], 15.0, rel_tol=REL_TOL)
+    assert math.isclose(case2["max_spacing_m"], 40.0, rel_tol=REL_TOL)
+    # Follow-up: lift 2500 N/m above the weight; the net uplift 2000 N/m loads the mattress.
+    result = fn(400.0, 2500.0, 500.0, 0.5, 50.0, 0.0, 0.0, 0.5, 1.5, spacing_m=40.0)
+    assert math.isclose(result["utilisation"], 2.56, rel_tol=REL_TOL)
+    assert math.isclose(result["mattress_normal_force_kn"], -30.0, rel_tol=REL_TOL)
+    assert math.isclose(result["uplift_spacing_limit_m"], 25.0, rel_tol=REL_TOL)
     return result
 
 
