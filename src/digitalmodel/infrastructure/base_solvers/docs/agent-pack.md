@@ -13,6 +13,8 @@
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+Removal note, 2026-12-28 (#9330): the legacy graphical well-path program `well/wellpath3D.py`, its package `well/__init__.py` and the shim `infrastructure/common/wellpath3D.py` were removed from main because the file names an outside author and no licence permitting publication was found. Failure-sweep rows 440-504 and the inventory rows that cite those files describe the code pin above only; they have no counterpart on main.
+
 ## 1. Purpose and scope
 
 The public framework exports solver base classes, configuration-aware and analysis-aware classes, and structural protocols. [src/digitalmodel/infrastructure/base_solvers/__init__.py:L6-L32]
