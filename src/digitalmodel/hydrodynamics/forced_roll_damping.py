@@ -29,13 +29,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from numbers import Real
 from typing import Sequence
 
 import numpy as np
 
-# NumPy 1.26 has no trapezoid.
-_trapezoid = getattr(np, "trapezoid", None) or np.trapz
+from digitalmodel.common import validate
 
 __all__ = [
     "DecayFit",
@@ -74,18 +72,19 @@ class ForcedRollCoefficients:
 
 
 def _arrays(t: Sequence[float], *series: Sequence[float]) -> tuple[np.ndarray, ...]:
-    t = np.asarray(t, dtype=float)
+    """Require matching finite real vectors and at least 16 increasing times."""
+    try:
+        t = validate.finite_values("time", t)
+        values = [validate.finite_values("series", s) for s in series]
+    except ValueError as exc:
+        raise ForcedRollDataError(str(exc)) from exc
     if t.ndim != 1 or len(t) < 16:
         raise ForcedRollDataError("time history needs at least 16 samples")
-    if not np.all(np.isfinite(t)) or np.any(np.diff(t) <= 0.0):
+    if np.any(np.diff(t) <= 0.0):
         raise ForcedRollDataError("time must be finite and strictly increasing")
-    out = [t]
-    for s in series:
-        a = np.asarray(s, dtype=float)
-        if a.shape != t.shape or not np.all(np.isfinite(a)):
-            raise ForcedRollDataError("each series must be finite and match the time vector")
-        out.append(a)
-    return tuple(out)
+    if any(a.shape != t.shape for a in values):
+        raise ForcedRollDataError("each series must be finite and match the time vector")
+    return (t, *values)
 
 
 def forced_roll_coefficients(
@@ -101,19 +100,16 @@ def forced_roll_coefficients(
     largest whole number of remaining periods is used. The roll and moment are
     projected on ``sin`` and ``cos`` of ``omega t`` over that window (first
     harmonic), which is the equal-energy linearisation for a harmonic roll.
+    Time (s), roll (rad) and moment must be equal-length finite real vectors
+    with at least 16 strictly increasing times. Omega is positive and
+    skip_cycles nonnegative, both finite real scalars.
     """
     t, roll, moment = _arrays(t, roll, moment)
-    if not (math.isfinite(omega) and omega > 0.0):
-        raise ForcedRollDataError("omega must be finite and positive")
-    # HY-09: a negative skip starts the window before the record, where
-    # np.interp would pad with the first sample and distort the projection.
-    if isinstance(skip_cycles, bool) or not (
-        isinstance(skip_cycles, Real) and math.isfinite(skip_cycles)
-        and skip_cycles >= 0.0
-    ):
-        raise ForcedRollDataError(
-            f"skip_cycles must be finite and non-negative, got {skip_cycles!r}"
-        )
+    try:
+        omega = validate.positive("omega", omega)
+        skip_cycles = validate.non_negative("skip_cycles", skip_cycles)
+    except (TypeError, ValueError) as exc:
+        raise ForcedRollDataError(str(exc)) from exc
     period = 2.0 * math.pi / omega
     start = t[0] + skip_cycles * period
     if start < t[0]:
@@ -123,24 +119,26 @@ def forced_roll_coefficients(
         raise ForcedRollDataError("fewer than one whole cycle after the start-up window")
     end = start + cycles * period
     end = min(end, t[-1])
-    inside = t[(t > start) & (t < end)]
-    if len(inside) < 14:
+    # Fit the mean with the harmonic. Gaps make the constant, sine and
+    # cosine columns non-orthogonal even over a whole number of periods.
+    window = (t >= start) & (t <= end)
+    times = t[window]
+    phase = omega * times
+    if len(phase) < 15:
         raise ForcedRollDataError("too few samples in the analysis window")
-    # Whole cycles exactly: samples rarely fall on the window ends, and a
-    # shorter window lets a constant moment leak into the first harmonic.
-    tw = np.concatenate(([start], inside, [end]))
-    s, c = np.sin(omega * tw), np.cos(omega * tw)
-    span = end - start
-
-    def project(y: np.ndarray) -> complex:
-        a = 2.0 / span * _trapezoid(y * s, tw)
-        b = 2.0 / span * _trapezoid(y * c, tw)
-        return complex(a, b)  # y ~ a sin + b cos
-
-    phi = project(np.interp(tw, t, roll))
-    mom = project(np.interp(tw, t, moment))
+    basis = np.column_stack((np.ones_like(phase), np.sin(phase), np.cos(phase)))
+    signals = np.column_stack((roll[window], moment[window]))
+    # Each sample represents the time between adjacent midpoints, clipped
+    # to the whole-cycle window. With sampled endpoints these are trapezoid
+    # weights. Scale both sides by sqrt(dt) to weight squared residuals by dt.
+    midpoints = times[:-1] + np.diff(times) / 2
+    scale = np.sqrt(np.diff(np.r_[start, midpoints, end]))[:, None]
+    coef, _, rank, _ = np.linalg.lstsq(basis * scale, signals * scale, rcond=None)
+    if rank < 3:
+        raise ForcedRollDataError("insufficient phase coverage")
+    phi, mom = coef[1] + 1j * coef[2]
     amp = abs(phi)
-    if amp == 0.0:
+    if amp <= np.finfo(float).eps * len(phase) * np.max(np.abs(roll[window])):
         raise ForcedRollDataError("roll has no first-harmonic content at omega")
     # phi = amp sin(omega t + theta); velocity unit vector cos(omega t + theta).
     unit = phi / amp
@@ -177,9 +175,20 @@ def decay_coefficients(t: Sequence[float], roll: Sequence[float]) -> DecayFit:
     """
     t, roll = _arrays(t, roll)
     y = roll
-    idx = [i for i in range(1, len(y) - 1) if (y[i] - y[i - 1]) * (y[i + 1] - y[i]) < 0.0]
+    # Consecutive nonzero slopes bracket a single peak or a rounded plateau.
+    slopes = np.diff(y)
+    changes = np.flatnonzero(slopes)
     peaks_t, peaks = [], []
-    for i in idx:
+    for left, right in zip(changes, changes[1:]):
+        if np.sign(slopes[left]) == np.sign(slopes[right]):
+            continue
+        i = left + 1
+        if y[i] * slopes[left] <= 0:
+            raise ForcedRollDataError("successive extrema must alternate about zero")
+        if i != right:
+            peaks_t.append((t[i] + t[right]) / 2)
+            peaks.append(abs(y[i]))
+            continue
         y0, y1, y2 = y[i - 1], y[i], y[i + 1]
         den = y0 - 2 * y1 + y2
         off = 0.5 * (y0 - y2) / den if den != 0 else 0.0
@@ -189,8 +198,6 @@ def decay_coefficients(t: Sequence[float], roll: Sequence[float]) -> DecayFit:
     if len(peaks) < 3:
         raise ForcedRollDataError("a decay needs at least three extrema")
     peaks = np.asarray(peaks)
-    keep = peaks > 0.0
-    peaks, peaks_t = peaks[keep], np.asarray(peaks_t)[keep]
     delta = np.log(peaks[:-1] / peaks[1:])
     zetas = delta / np.sqrt(math.pi**2 + delta**2)
     amps = 0.5 * (peaks[:-1] + peaks[1:])
