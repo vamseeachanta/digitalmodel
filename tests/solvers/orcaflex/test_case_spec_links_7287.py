@@ -159,6 +159,18 @@ def test_refuses_invalid_link_and_buoy_numbers(block, key, value):
         to_modular_spec(case)
 
 
+@pytest.mark.parametrize("block, key, value", [
+    ("links", "release_stage", None),
+    ("links", "stiffness_kn", [1]),
+    ("buoys", "position_m", 1),
+])
+def test_bridge_checks_supplied_scalars_and_vectors_before_conversion(block, key, value):
+    case = copy.deepcopy(BUOY_CASE)
+    case["structure"][block][0][key] = value
+    with pytest.raises(CaseSpecError, match=rf"structure\.{block}\.0\.{key}"):
+        to_modular_dict(case)
+
+
 @pytest.mark.parametrize("convert", [to_modular_dict, to_modular_spec])
 @pytest.mark.parametrize("bad", [["tether"], {}])
 def test_refuses_non_text_link_type(convert, bad):

@@ -31,7 +31,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from digitalmodel.common.validate import finite, positive
+from digitalmodel.common.validate import finite, finite_values, positive
 from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
 
 # Field -> unit suffix of the neutral key; None means the key carries no unit.
@@ -121,7 +121,13 @@ def _keys(table: dict[str, str | None]) -> dict[str, str]:
 
 
 def _map(obj: Any, table: dict[str, str | None], where: str, *,
-         numeric: tuple[str, ...] = ()) -> dict[str, Any]:
+         scalars: tuple[str, ...] = (), vectors: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Map a dictionary of known unit-suffixed keys to generator fields.
+
+    Supplied scalar fields must be finite reals and vector fields must be
+    one-dimensional sequences of finite reals. Omit optional numeric fields
+    to use defaults. The generator schema checks lengths and physical limits.
+    """
     if not isinstance(obj, dict):
         raise CaseSpecError(f"{where}: expected a mapping")
     names = _keys(table)
@@ -131,12 +137,11 @@ def _map(obj: Any, table: dict[str, str | None], where: str, *,
             raise CaseSpecError(
                 f"{where}.{key}: unknown key or unit; expected one of {sorted(names)}")
         field = names[key]
-        if field in numeric and value is not None:
-            # Check scalars and vector entries before the schema can coerce booleans.
-            try:
-                validate.finite_values(f"{where}.{key}", value)
-            except ValueError as exc:
-                raise CaseSpecError(str(exc)) from None
+        if field in scalars:
+            _number(f"{where}.{key}", value)
+        elif field in vectors:
+            if _number(f"{where}.{key}", value, finite_values).ndim != 1:
+                raise CaseSpecError(f"{where}.{key} must be a vector")
         out[field] = value
     return out
 
@@ -263,6 +268,7 @@ def _environment(env: dict[str, Any], soil: dict[str, Any]) -> dict[str, Any]:
 
 
 def _link(link: Any, where: str) -> dict[str, Any]:
+    """Map a tether or spring_damper with finite length, stiffness and optional release stage."""
     if not isinstance(link, dict):
         raise CaseSpecError(f"{where}: expected a mapping")
     if "link_type" not in link:
@@ -275,7 +281,7 @@ def _link(link: Any, where: str) -> dict[str, Any]:
         raise CaseSpecError(f"{where}.link_type {link['link_type']!r}: expected one of "
                             f"{sorted(_LINK_STIFFNESS)}")
     mapped = _map(link, {**_LINK, "stiffness": unit}, where,
-                  numeric=("unstretched_length", "stiffness", "release_stage"))
+                  scalars=("unstretched_length", "stiffness", "release_stage"))
     mapped["connections"] = [_map(c, _LINK_CONNECTION, f"{where}.connections.{j}")
                              for j, c in enumerate(_items(mapped.get("connections"),
                                                           f"{where}.connections"))]
@@ -283,6 +289,7 @@ def _link(link: Any, where: str) -> dict[str, Any]:
 
 
 def _riser(structure: dict[str, Any], line_types: list[Any]) -> dict[str, Any]:
+    """Map riser data with finite zone limits, attachment geometry, clump data and buoy vectors."""
     lines = []
     for i, line in enumerate(_items(structure.get("lines"), "structure.lines")):
         where = f"structure.lines.{i}"
@@ -298,11 +305,11 @@ def _riser(structure: dict[str, Any], line_types: list[Any]) -> dict[str, Any]:
         if "buoyancy_zone" in mapped:
             mapped["buoyancy_zone"] = _map(mapped["buoyancy_zone"], _BUOYANCY_ZONE,
                                            f"{where}.buoyancy_zone",
-                                           numeric=("start_arc_length", "end_arc_length"))
+                                           scalars=("start_arc_length", "end_arc_length"))
         if "clump_attachments" in mapped:
             mapped["clump_attachments"] = _map(
                 mapped["clump_attachments"], _CLUMP_ATTACHMENTS, f"{where}.clump_attachments",
-                numeric=("start_arc_length", "end_arc_length", "spacing"))
+                scalars=("start_arc_length", "end_arc_length", "spacing"))
         lines.append(mapped)
     riser = {
         "vessel": _map(structure.get("vessel"), _VESSEL, "structure.vessel"),
@@ -310,16 +317,16 @@ def _riser(structure: dict[str, Any], line_types: list[Any]) -> dict[str, Any]:
                        for i, lt in enumerate(_items(line_types, "line_types"))],
         "lines": lines,
     }
-    for key, table, numeric in (
-        ("clump_types", _CLUMP_TYPE, ("mass", "volume", "height", "drag_area",
-                                      "drag_coefficient", "added_mass_coefficient")),
-        ("buoys", _BUOY, ("position", "attitude", "moments_of_inertia", "centre_of_mass",
-                          "centre_of_volume", "drag_area", "drag_coefficient",
-                          "added_mass_coefficient")),
-        ("tensioners", _TENSIONER, ()),
+    for key, table, scalars, vectors in (
+        ("clump_types", _CLUMP_TYPE, ("mass", "volume", "height"),
+         ("drag_area", "drag_coefficient", "added_mass_coefficient")),
+        ("buoys", _BUOY, (), ("position", "attitude", "moments_of_inertia", "centre_of_mass",
+                              "centre_of_volume", "drag_area", "drag_coefficient",
+                              "added_mass_coefficient")),
+        ("tensioners", _TENSIONER, (), ()),
     ):
         if key in structure:
-            riser[key] = [_map(item, table, f"structure.{key}.{i}", numeric=numeric)
+            riser[key] = [_map(item, table, f"structure.{key}.{i}", scalars=scalars, vectors=vectors)
                           for i, item in enumerate(_items(structure[key], f"structure.{key}"))]
     if "end_stiffness_tables" in structure:
         riser["end_stiffness_tables"] = [

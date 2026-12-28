@@ -176,6 +176,14 @@ def test_refuses_section_edits_instead_of_reporting_the_original_mesh(edit):
         orcaflex_line_domain([deck], 'L1')
 
 
+@pytest.mark.parametrize('fragments', [[], ['Length[1]: 20\n']], ids=['missing', 'supplied'])
+def test_refuses_unresolved_line_include(fragments):
+    # The edit continues inside L1. At a 1 m target it changes 10 segments to 20.
+    deck = _yml() + '  IncludeFile: edit.yml\n'
+    with pytest.raises(ValueError, match='IncludeFile'):
+        orcaflex_line_domain([deck, *fragments], 'L1')
+
+
 @pytest.mark.parametrize('deck', [
     'General: {UnitsSystem: SI}\n' + _yml(),
     _yml() + '  LineType, Length, TargetSegmentLength: [[pipe, 20, 1]]\n',

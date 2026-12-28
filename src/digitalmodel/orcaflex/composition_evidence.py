@@ -108,16 +108,18 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     """Return the section segmentation and node arc lengths of one OrcaFlex line.
 
     Accepted input: ``yml_texts`` a list or tuple of ``str`` OrcaFlex YAML
-    texts (one model file, or its include files) that together hold exactly
+    texts (one model or separate top-level blocks) that together hold exactly
     one ``General`` with ``UnitsSystem: SI``, a ``LineTypes`` list naming each
     type once, and exactly one line named ``line_name`` (a ``str``) with
     ``Representation: Finite element`` and a non-empty ``LineType, Length,
     TargetSegmentLength`` table (a ``ClashCheck`` column is allowed). Each
-    section names a defined line type. Duplicate model keys and edits to
-    section data are refused. Length and target are finite positive
-    numbers (``~`` targets are refused). ``half_counts`` maps a 1-based
-    section number (whole number, NumPy integers allowed) to the segment count
-    the solver reported, only for sections whose ratio is k + 0.5 within
+    section names a defined line type. Duplicate model keys and section
+    edits are refused. The selected line must have a standalone section
+    table. An ``IncludeFile`` on that line is refused because it can edit the
+    table at the insertion point and the texts carry no filenames to resolve it.
+    Length and target are finite positive numbers (``~`` targets are refused).
+    ``half_counts`` maps a 1-based section number (NumPy integers allowed)
+    to the reported segment count for sections whose ratio is k + 0.5 within
     rel_tol 1e-9, and only k or k + 1 (at least 1). A ratio that rounds to no
     segment is refused. Each row has exactly as many cells as its table key
     names (3, or 4 with ``ClashCheck``). Booleans, NaN, infinity, text
@@ -164,6 +166,8 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     if len(lines) != 1:
         raise ValueError(f'the model must hold exactly one line named {line_name!r}')
     line = lines[0]
+    if 'IncludeFile' in line:
+        raise ValueError(f'line {line_name!r} has an unresolved IncludeFile that may edit sections')
     if line.get('Representation') != 'Finite element':
         raise ValueError('only a finite element line has a segmented domain')
     # OrcaFlex processes row edits in order. Only a standalone table is supported.

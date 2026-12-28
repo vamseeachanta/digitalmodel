@@ -97,6 +97,7 @@ def test_attachment_to_an_undefined_clump_type_is_refused():
 @pytest.mark.parametrize("key, value", [
     ("spacing_m", True), ("spacing_m", float("inf")), ("start_arc_length_m", False),
     ("mass_te", False), ("volume_m3", float("inf")), ("drag_coefficient", [True, 1]),
+    ("drag_area_m2", None),
 ])
 def test_rejects_invalid_module_numbers_before_coercion(key, value):
     attachments = {"clump_type": "Module", "start_arc_length_m": 81.25,
