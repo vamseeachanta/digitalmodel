@@ -235,6 +235,123 @@
       "dropped_samples": 1,
       "rmse": 5.909032633745278
     },
+    "measured_status": {
+      "earlier_dropout": {
+        "current_value": 2.0,
+        "state": "GO",
+        "states": [
+          "GO",
+          "NO_GO",
+          "GO",
+          "GO",
+          "GO"
+        ],
+        "unit": "deg",
+        "values": [
+          0.0,
+          null,
+          2.0,
+          3.0,
+          2.0
+        ]
+      },
+      "heave_velocity": {
+        "current_value": 0.8999999999999997,
+        "state": "MARGINAL",
+        "states": [
+          "GO",
+          "GO",
+          "GO",
+          "MARGINAL",
+          "MARGINAL"
+        ],
+        "unit": "m/s",
+        "values": [
+          0.0,
+          0.0,
+          0.3,
+          0.7,
+          0.8999999999999997
+        ]
+      },
+      "inclination_at_caution": {
+        "current_value": 3.0,
+        "state": "GO",
+        "states": [
+          "GO",
+          "GO",
+          "GO",
+          "GO",
+          "GO"
+        ],
+        "unit": "deg",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          3.0
+        ]
+      },
+      "inclination_in_band": {
+        "current_value": 3.5,
+        "state": "MARGINAL",
+        "states": [
+          "GO",
+          "GO",
+          "GO",
+          "GO",
+          "MARGINAL"
+        ],
+        "unit": "deg",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          3.5
+        ]
+      },
+      "inclination_over_limit": {
+        "current_value": 5.0,
+        "state": "NO_GO",
+        "states": [
+          "GO",
+          "GO",
+          "GO",
+          "NO_GO",
+          "NO_GO"
+        ],
+        "unit": "deg",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          5.0,
+          5.0
+        ]
+      },
+      "latest_dropout": {
+        "current_value": null,
+        "state": "NO_GO",
+        "states": [
+          "GO",
+          "GO",
+          "GO",
+          "GO",
+          "NO_GO"
+        ],
+        "unit": "deg",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          null
+        ]
+      },
+      "one_sample_refusal": "measured_status requires >= 2 samples (a velocity governing needs a time base)"
+    },
     "min_overlap_refusals": {
       "nan": "min_overlap_samples must be an integer >= 1, got nan",
       "text": "min_overlap_samples must be an integer >= 1, got '3'",
