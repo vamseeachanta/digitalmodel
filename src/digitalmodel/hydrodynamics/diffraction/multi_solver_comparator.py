@@ -138,7 +138,9 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
 
 def _validated_heading_columns(first: RAOComponent, second: RAOComponent) -> list[int]:
     """Match equal-unit rad/s responses on unique finite headings in degrees."""
-    if first.unit != second.unit:
+    units = ((Unit.RAO_TRANSLATION.value,) if first.dof in (DOF.SURGE, DOF.SWAY, DOF.HEAVE)
+             else (Unit.RAO_ROTATION.value, "rad/m"))
+    if first.unit not in units or first.unit != second.unit:
         raise ValueError(f"RAO unit mismatch: {first.unit} vs {second.unit}")
     axes = []
     for component in (first, second):

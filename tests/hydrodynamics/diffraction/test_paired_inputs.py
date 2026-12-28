@@ -424,3 +424,32 @@ def test_readback_mass(tmp_path, unit_box, mass):
     ow.write_text(yaml.safe_dump(data))
     with pytest.raises(ValueError, match="BodyMass"):
         compare_models(paths["aqwa"], ow)
+
+
+@pytest.mark.parametrize("second", ["0", "1"])
+def test_sstf_structure_and_row(tmp_path, unit_box, second):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    # AQWA §11.7.1. Row 3, column 3 adds 100 kN/m in heave.
+    card = f"      SSTF{second:>5}{3:5}" + "".join(
+        f"{v:10}" for v in (0, 0, 100_000, 0, 0, 0)
+    )
+    deck = aq.read_text(encoding="utf-8")
+    aq.write_text(deck.replace("WFS1", "WFS1\n" + card), encoding="utf-8")
+    report = compare_models(aq, paths["orcawave"])
+    assert report["aqwa"]["external_stiffness"][2][2] == 100_000
+    assert "external_stiffness" in report["differences"]
+    assert not report["consistent"]
+
+
+@pytest.mark.parametrize("mode, value", [
+    ("3", "NaN"), ("3", "bad"), ("3", ""), ("7", "1"), ("3.5", "1"),
+])
+def test_unreadable_sstf(tmp_path, unit_box, mode, value):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    card = f"      SSTF     {mode:>5}{0:10}{0:10}{value:>10}" + f"{0:10}" * 3
+    deck = aq.read_text(encoding="utf-8")
+    aq.write_text(deck.replace("WFS1", "WFS1\n" + card), encoding="utf-8")
+    with pytest.raises(ValueError, match="SSTF"):
+        compare_models(aq, paths["orcawave"])

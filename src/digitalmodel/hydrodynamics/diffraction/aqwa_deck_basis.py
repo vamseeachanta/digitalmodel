@@ -224,20 +224,20 @@ def _keyword_of(raw: str) -> str:
     return field
 
 
-def _column_fields(raw: str, count: int) -> list[float] | None:
-    """``count`` ten-column fields, read by position.
+def _column_fields(raw: str) -> list[float] | None:
+    """Read finite ten-column numbers through column 80 of an active AQWA card.
 
     Returns None when any field is not a number, which is how a record of a
     different shape is rejected instead of being partly believed.
     """
     out: list[float] = []
-    for i in range(count):
-        start = _FIRST_FIELD + i * _FIELD_WIDTH
-        chunk = raw[start:start + _FIELD_WIDTH].strip()
-        if not chunk:
+    start = 20 if _keyword_of(raw) in ("SSTF", "FISK") else _FIRST_FIELD
+    for offset in range(start, 80, _FIELD_WIDTH):
+        chunk = raw[offset:offset + _FIELD_WIDTH].strip()
+        if not re.fullmatch(_NUM, chunk):
             return None
         try:
-            out.append(float(chunk.replace("d", "e").replace("D", "E")))
+            out.append(validate.finite("AQWA field", float(chunk.replace("D", "E"))))
         except ValueError:
             return None
     return out
@@ -265,7 +265,8 @@ def structures_in_deck(path: str | Path) -> tuple[int, ...]:
     A deck with more than one entry here cannot be read without saying which
     body is wanted.
     """
-    return _structure_numbers(active_records(Path(path).read_text(errors="replace").splitlines()))
+    lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    return _structure_numbers(active_records(lines))
 
 
 def _structure_numbers(lines: list[str]) -> tuple[int, ...]:
@@ -339,8 +340,9 @@ def read_aqwa_basis(
     """Read one structure's physical basis from an AQWA deck.
 
     Fields the deck does not define come back as ``None`` rather than a guess,
-    and anything ambiguous is recorded in ``warnings`` rather than resolved
-    silently.
+    with warnings for incomplete rows. Active stiffness records require an
+    integer row from 1 to 6 and six finite coefficients. SSTF accepts a blank,
+    zero or matching second structure. Unreadable stiffness raises ValueError.
 
     Parameters
     ----------
@@ -353,7 +355,7 @@ def read_aqwa_basis(
         Use :func:`structures_in_deck` to see what a deck offers.
     """
     path = Path(path)
-    raw_lines = path.read_text(errors="replace").splitlines()
+    raw_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     lines = active_records(raw_lines)
 
     present = _structure_numbers(lines)
@@ -432,7 +434,7 @@ def read_aqwa_basis(
 
         if keyword == "PMAS" and mine and "(" not in line:
             # node, then six inertia terms, in ten-column fields.
-            fields = _column_fields(raw, 7)
+            fields = _column_fields(raw)
             if fields is not None:
                 if stray:
                     refuse()
@@ -467,30 +469,41 @@ def read_aqwa_basis(
                         headings.append(value)
         # SSTF: AQWA Reference Manual 2025 R1, section 11.7.1. Retain
         # legacy FISK readback for existing repository evidence only.
-        elif keyword in ("FIDP", "FISK", "SSTF") and mine:
+        elif keyword in ("SSTF", "FISK") and mine:
+            if stray:
+                refuse()
+            # SSTF has two I5 fields before the six E10 coefficients.
+            row = raw[10:20].strip()
             if keyword == "SSTF":
-                second_structure = int(raw[10:15].strip() or 0)
-                if second_structure not in (0, structure):
+                second = raw[10:15].strip() or "0"
+                if not second.isdecimal():
+                    raise ValueError("invalid SSTF second structure")
+                if int(second) not in (0, structure):
                     raise AmbiguousDeck("coupled SSTF readback is unsupported")
-            fields = _column_fields(raw, 7)
+                row = raw[15:20].strip()
+            fields = _column_fields(raw)
+            if not row.isdecimal() or fields is None:
+                raise ValueError(f"unreadable {keyword} record: {raw!r}")
+            mode = int(validate.in_range(f"{keyword} row", int(row), 1, 6))
+            if keyword == "SSTF" and mode in stiffness_cards:
+                fields = [validate.finite("SSTF sum", a + b)
+                          for a, b in zip(stiffness_cards[mode], fields)]
+            stiffness_cards[mode] = fields
+        elif keyword == "FIDP" and mine:
+            fields = _column_fields(raw)
             if fields is not None:
                 if stray:
                     refuse()
                 mode = int(fields[0])
                 if 1 <= mode <= 6:
-                    target = (damping_cards if keyword == "FIDP"
-                              else stiffness_cards)
-                    if keyword == "SSTF" and mode in target:
-                        target[mode] = [a + b for a, b in zip(target[mode], fields[1:7])]
-                    else:
-                        target[mode] = fields[1:7]
+                    damping_cards[mode] = fields[1:7]
                 else:
                     notes.append(
-                        f"{keyword} record carries mode index {mode}, outside "
+                        f"FIDP record carries mode index {mode}, outside "
                         f"1 to 6; the record was not applied")
             elif raw[_FIRST_FIELD:].strip():
                 notes.append(
-                    f"{keyword} record could not be read and was not applied: "
+                    f"FIDP record could not be read and was not applied: "
                     f"{raw.strip()!r}")
 
     # Mass sits on a bare MATE data card: structure, node, mass. The scan stops

@@ -146,11 +146,24 @@ depth and centre of gravity are already in metres. In finite water,
 It checks signed volume separately on each closed component, including
 components closed entirely by symmetry planes.
 
-The response comparison uses finite, nonnegative magnitudes and finite
-phases in degrees on positive increasing frequency grids. Complex relative
+AQWA readback treats a blank or zero second structure on an `SSTF` card
+as the current structure. It reads the row separately and sums repeated
+entries. Unreadable stiffness and coupling to another structure stop the
+comparison. See [AQWA §11.7.1](https://ansyshelp.ansys.com/public/Views/Secured/corp/v251/en/aqwa_ref/aqwaref_deck7_sstf.html).
+
+The response comparison matches columns by unique heading in degrees.
+It requires positive increasing frequencies in rad/s, finite nonnegative
+magnitudes and finite phases in degrees. Both solvers must use m/m for
+translation and the same rotational unit (deg/m or rad/m). Complex relative
 RMS uses the aligned phase difference even below the response resolution.
 The existing null-response decision uses absolute magnitude error. A missing
-sample makes the complex error unavailable and prevents full consensus.
+sample or incompatible grid or unit makes the complex error unavailable
+and prevents full consensus.
+
+Hydrodynamic YAML records separate added-mass and damping axes when they
+differ from the response grid. Each matrix axis must be in rad/s, positive,
+increasing and consistent with the individual matrix frequencies. Convert
+Hz to rad/s before export.
 
 ### CLI Tools (Recommended)
 

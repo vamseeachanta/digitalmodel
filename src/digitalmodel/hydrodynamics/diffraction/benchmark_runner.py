@@ -31,6 +31,7 @@ import numpy as np
 import yaml
 from pydantic import BaseModel, field_validator
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction.benchmark_plotter import (
     BenchmarkPlotter,
 )
@@ -49,6 +50,7 @@ from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import (
 )
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults,
+    Unit,
     require_water_depth,
 )
 
@@ -353,7 +355,9 @@ class BenchmarkRunner:
         Exports per-solver RAO arrays (magnitude + phase), added mass and
         radiation damping 6x6 matrices at every frequency, plus the
         comparison correlation metrics.  This is the canonical structured
-        data file for each benchmark case.
+        data file for each benchmark case. Require finite RAOs and degree
+        headings. Matrix axes must be positive, increasing rad/s values
+        matching the individual samples. Invalid matrices export as null.
         """
         output_dir = Path(self.config.output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -382,10 +386,12 @@ class BenchmarkRunner:
         def _solver_grid(result: DiffractionResults) -> Dict[str, Any]:
             freq_data = result.raos.surge.frequencies
             head_data = result.raos.surge.headings
+            if freq_data.unit != Unit.FREQUENCY.value or head_data.unit != Unit.HEADING.value:
+                raise ValueError("RAO grid requires rad/s and degrees")
             return {
-                "frequencies_rad_s": _round_list(freq_data.values, 6),
-                "periods_s": _round_list(freq_data.periods, 6),
-                "headings_deg": _round_list(head_data.values, 2),
+                "frequencies_rad_s": _round_list(validate.finite_values("frequencies", freq_data.values)),
+                "periods_s": _round_list(validate.finite_values("periods", freq_data.periods)),
+                "headings_deg": _round_list(validate.finite_values("headings", head_data.values), 2),
             }
 
         # One shared grid only when every solver has it. Otherwise the shared
@@ -401,10 +407,12 @@ class BenchmarkRunner:
             raos_dict: Dict[str, Any] = {}
             for dof_name in dof_names:
                 comp = getattr(dr.raos, dof_name)
+                if comp.frequencies.unit != Unit.FREQUENCY.value:
+                    raise ValueError(f"{dof_name} frequencies must be in rad/s")
                 raos_dict[dof_name] = {
                     "unit": comp.unit,
-                    "magnitude": _round_list(comp.magnitude, 6),
-                    "phase_deg": _round_list(comp.phase, 4),
+                    "magnitude": _round_list(validate.non_negative_values("magnitude", comp.magnitude)),
+                    "phase_deg": _round_list(validate.finite_values("phase", comp.phase), 4),
                 }
 
             raw_data_refusals = []
@@ -413,9 +421,9 @@ class BenchmarkRunner:
                 arrays = []
                 for index, sample in enumerate(matrix_set.matrices):
                     try:
-                        values = np.asarray(sample.matrix, dtype=float)
+                        values = validate.finite_values(label, sample.matrix)
                         # Shape follows output_schemas.HydrodynamicMatrix.
-                        if values.shape != (6, 6) or not np.all(np.isfinite(values)):
+                        if values.shape != (6, 6):
                             raise ValueError("invalid matrix array")
                         arrays.append(_round_list(values, 6))
                     except (TypeError, ValueError):
@@ -438,7 +446,17 @@ class BenchmarkRunner:
                 "raw_data_refusals": raw_data_refusals,
             }
             for label in ("added_mass", "damping"):
-                frequencies = getattr(dr, label).frequencies.values
+                group = getattr(dr, label)
+                if group.frequencies.unit != Unit.FREQUENCY.value:
+                    raise ValueError(f"{label} frequencies must be in rad/s")
+                frequencies = validate.finite_values(f"{label} frequencies", group.frequencies.values)
+                samples = validate.finite_values(
+                    f"{label} sample frequencies", [m.frequency for m in group.matrices],
+                )
+                if (frequencies.ndim != 1 or np.any(frequencies <= 0)
+                        or np.any(np.diff(frequencies) <= 0)
+                        or not np.array_equal(frequencies, samples)):
+                    raise ValueError(f"{label} frequencies must increase and match samples")
                 if not np.array_equal(frequencies, dr.raos.surge.frequencies.values):
                     solvers_data[solver_name][f"{label}_frequencies_rad_s"] = _round_list(frequencies)
             if grid is None:

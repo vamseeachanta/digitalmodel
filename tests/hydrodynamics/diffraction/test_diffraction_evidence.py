@@ -320,3 +320,93 @@ def test_standalone_package(monkeypatch, tmp_path, capsys, deliverable):
         diffraction_cli.run_orcawave(args)
         (package,) = vessel.glob("Test_package_*")
         assert sorted(p.name for p in package.iterdir()) == ["README.md", deliverable]
+
+
+def test_complex_error_by_heading(runner, two_identical_results):
+    a, b = two_identical_results.values()
+    a.phase_convention = b.phase_convention = "iso_lead"
+    roll = b.raos.roll
+    roll.headings.values = roll.headings.values[::-1].astype(np.int32)
+    z = roll.magnitude * np.exp(1j * np.deg2rad(roll.phase))
+    expected = np.linalg.norm(z - z[:, ::-1]) / np.linalg.norm(z)
+    report = runner._compare(two_identical_results)
+    pair = next(iter(report.pairwise_results.values()))
+    assert pair.rao_comparisons["roll"].complex_relative_rms_error == pytest.approx(expected)
+    assert report.overall_consensus != "FULL"
+
+
+@pytest.mark.parametrize("unit", ["rad/m", "Hz"])
+def test_complex_error_refuses_units(runner, two_identical_results, unit):
+    a, b = two_identical_results.values()
+    a.phase_convention = b.phase_convention = "iso_lead"
+    roll = b.raos.roll
+    if unit == "Hz":
+        roll.frequencies.unit = unit
+        roll.frequencies.periods = 1 / roll.frequencies.values
+    else:
+        roll.unit = unit
+        for result in (a, b):
+            result.raos.roll.magnitude *= 0.03
+    report = runner._compare(two_identical_results)
+    pair = next(iter(report.pairwise_results.values()))
+    assert pair.rao_comparisons["roll"].complex_relative_rms_error is None
+    assert report.overall_consensus != "FULL"
+
+
+@pytest.mark.parametrize("label", ["added_mass", "damping"])
+def test_export_refuses_hz(runner, two_identical_results, label):
+    group = getattr(two_identical_results["SolverB"], label)
+    axis = group.frequencies
+    axis.unit = "Hz"
+    axis.min_freq, axis.max_freq = 0.1, 0.3
+    axis.values = np.geomspace(axis.min_freq, axis.max_freq, axis.count)
+    axis.periods = 1 / axis.values
+    for sample, frequency in zip(group.matrices, axis.values):
+        sample.frequency = frequency
+    report = runner._compare(two_identical_results)
+    with pytest.raises(ValueError, match="rad/s"):
+        runner._generate_hydro_data_yaml(two_identical_results, report)
+    assert not (runner.config.output_dir / "hydro_data.yml").exists()
+
+
+@pytest.mark.parametrize("field", ["headings", "added_mass", "damping"])
+def test_invalid_axis_entries(runner, two_identical_results, field):
+    result = two_identical_results["SolverB"]
+    axis = (result.raos.roll.headings if field == "headings"
+            else getattr(result, field).frequencies)
+    original = axis.values
+    report = runner._compare(two_identical_results)
+    for value in (True, np.bool_(False), np.timedelta64(1, "s"), np.datetime64("2025-01-01"),
+                  1 + 0j, "bad", None, np.nan, np.ma.masked):
+        axis.values = np.ma.array(original) if value is np.ma.masked else original.astype(object)
+        axis.values[0] = value
+        if field == "headings":
+            report = runner._compare(two_identical_results)
+            pair = next(iter(report.pairwise_results.values()))
+            assert pair.rao_comparisons["roll"].complex_relative_rms_error is None, value
+            assert report.overall_consensus != "FULL"
+        else:
+            with pytest.raises(ValueError, match="frequencies"):
+                runner._generate_hydro_data_yaml(two_identical_results, report)
+
+
+def test_unknown_roll_unit(runner, two_identical_results):
+    for result in two_identical_results.values():
+        result.raos.roll.unit = "invalid"
+    report = runner._compare(two_identical_results)
+    pair = next(iter(report.pairwise_results.values()))
+    assert pair.rao_comparisons["roll"].complex_relative_rms_error is None
+    assert report.overall_consensus != "FULL"
+
+
+def test_matrix_axis_must_match_samples(runner, two_identical_results):
+    report = runner._compare(two_identical_results)
+    group = two_identical_results["SolverA"].added_mass
+    group.frequencies.values = np.arange(1, group.frequencies.count + 1, dtype=np.int32)
+    with pytest.raises(ValueError, match="frequencies"):
+        runner._generate_hydro_data_yaml(two_identical_results, report)
+    for sample, frequency in zip(group.matrices, group.frequencies.values):
+        sample.frequency = frequency
+    path = runner._generate_hydro_data_yaml(two_identical_results, report)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert data["solvers"]["SolverA"]["added_mass_frequencies_rad_s"][0] == 1
