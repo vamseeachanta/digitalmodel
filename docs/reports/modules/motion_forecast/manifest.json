@@ -1,16 +1,16 @@
 {
   "artifacts": {
-    "README.md": "72905df99cf8f975b9039f791b1dbef9ad1ec404a45cb0d2ced60850fb64e54f",
-    "changes.json": "71d9b6c0790c235ab63c4eb076a6ed45f295d399be5707cab92fa9e205f3fd8a",
-    "index.html": "0db33d2fac7d3a32d640471ce734ba22dc90a734148fcc7ab18bef7c2520a98e",
-    "results.json": "daaa611df613afc3c28ce57343f7ee7e5baca86b0d29d6a5a95682aca5e10243"
+    "README.md": "29ab07003b5709e8f28a0ebafebb80c2e44a806d8f2cb9da6684d1690f5d143a",
+    "changes.json": "37bd4abc2ea0776fa9c1e00cfef8519b9bbfe0e8c67b956f1ecd078827ca7a95",
+    "index.html": "0f2a5566bae6031c3df2acd67f49ff063d61d82622eed40906f3276ba03a03e5",
+    "results.json": "6e24aacae0a80e8a4e91464f5872f701d5a4477a5af9ea9cfa4e1cffc3850a30"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_motion_forecast_module_report.py": "35262a81cf3a4696a9b19e2068986344abad3efff02a82e854de9414e991c5b3",
+    "scripts/reports/build_motion_forecast_module_report.py": "0a50e1b2840719d30b0f18c4fcf47506cb31de118b0f2cf7dcba33ff5febe29e",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/common/validate.py": "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62",
     "src/digitalmodel/decision_spine.py": "956e9e38d9cf72c5cb718fc71f85ef47be28c3b4c2aaf181e17bc8b6236709b2",
@@ -18,6 +18,7 @@
     "src/digitalmodel/motion_forecast/conventions.py": "d9244089bbc175d12cfe416b26bf5239044eb27e63949c2880a0f85c3d9a3bba",
     "src/digitalmodel/motion_forecast/criteria.py": "460d1c6209259aca884d2bb1a91ac0a4173bea08f7a6a299c5f87b521f31131b",
     "src/digitalmodel/motion_forecast/criteria_defaults.yml": "0a38ddc3b4822c2b7a198761e414e3740dbdb7f49d70dd490e4ad50b9174f564",
+    "src/digitalmodel/motion_forecast/cummins.py": "005648c2846343c75425255f96285d147da22ec378be77b2594289a6ca51774f",
     "src/digitalmodel/motion_forecast/decision.py": "2dedca1cddbe6998d9967ae26b65a424b22fa2529f73a0c4e45956ff6df9d440",
     "src/digitalmodel/motion_forecast/derived.py": "13782153b56623a2f0b022b3902fce4d2ffdc4cf76dffd501fecf31d81250be8",
     "src/digitalmodel/motion_forecast/docs/agent-pack.md": "ff05e64232f7a9aeed2b7eca508ba73b261414db8fbd90120a9ee4ac83c2548a",
@@ -52,6 +53,6 @@
     "tests/motion_forecast/test_top_tension.py": "d06566fd6dd561578cd273a17dda5b1f3f7f6fafb512749605d31988c712250a",
     "tests/motion_forecast/test_wave_forecast_inputs_7107.py": "ce2a44478767042c1832856cb7543aa6251fa5ef6bf92b0d473f31d99a7daba2",
     "tests/motion_forecast/test_wave_source_inputs_7107.py": "33eb2c917637030dcf3a80d2ab008c75d3a437d7d8beef117dd70efc631944f6",
-    "tests/reporting/test_motion_forecast_module_report.py": "2486164e70d62ca5ec92731e77f05da054f1648e74331af88aaa72c3beeacbd7"
+    "tests/reporting/test_motion_forecast_module_report.py": "0d317fc55fe5fb5eed18d57f5a6c8c850158c96117c213aeedc3df8c79ddc66d"
   }
 }

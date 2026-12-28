@@ -173,10 +173,21 @@ CHANGES = [{
         "dofs=('heave', 'heave') gave 0.5 m against 0.25 m; a repeated DOF is now "
         "refused (F25)."
     ),
+}, {
+    "revision": "O", "date": "2026-12-28",
+    "change": (
+        "Work cummins by hand. A constant retardation kernel kappa turns the memory "
+        "integral into kappa x(t), an added stiffness: (1000 + 1000) x'' + (6000 + 2000) x "
+        "= 8000 N gives wn = 2 rad/s and x = 1 - cos(2 t), peak 2 m at pi/2 s, and the "
+        "run equals a stiffness-only run to 2e-15 m. A flat damping of 500 to 3 rad/s "
+        "gives K(0) = 3000 / pi = 954.930 and K(t) = (1000 / pi) sin(3 t) / t; "
+        "Ogilvie's relation returns A_inf = 2000 within 0.012 %. The coupled solver "
+        "with diagonal matrices equals the one-DOF solver. No defect is found."
+    ),
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
-    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "top_tension.py", "irf.py", "measured.py", "measured_source.py", "reference_compare.py", "recalibrate.py", "criteria_defaults.yml",
+    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "top_tension.py", "irf.py", "cummins.py", "measured.py", "measured_source.py", "reference_compare.py", "recalibrate.py", "criteria_defaults.yml",
     "docs/agent-pack.md")] + [
     "tests/motion_forecast/test_skill.py",
     "tests/motion_forecast/test_feedback.py",
@@ -319,6 +330,7 @@ def calculate():
         "reconcile": calculate_reconcile(),
         "top_tension": calculate_top_tension(),
         "irf": calculate_irf(),
+        "cummins": calculate_cummins(),
     }
 
 
@@ -409,6 +421,65 @@ def calculate_irf():
         "n_samples": int(len(x)),
         "resonance_refusal": refusal,
         "f25_repeated_dof_refusal": repeated,
+    }
+
+
+def calculate_cummins():
+    """cummins: step load with a constant kernel, flat-damping kernel and Ogilvie [O]."""
+    import numpy as np
+
+    from digitalmodel.motion_forecast import WaveComponent, WaveForecast
+    from digitalmodel.motion_forecast.cummins import (
+        added_mass_infinite, cummins_forecast, retardation_kernel, simulate_cummins,
+        simulate_cummins_coupled)
+    from digitalmodel.motion_forecast.rao_adapter import AnalyticRAO
+
+    mass, a_inf, stiffness, kappa, force0, dt = 1000.0, 1000.0, 6000.0, 2000.0, 8000.0, 0.01
+    n = int(round(4.0 * math.pi / dt)) + 1
+    t = dt * np.arange(n)
+    force = np.full(n, force0)
+    x = simulate_cummins(mass, a_inf, stiffness, np.full(n, kappa), dt, force)
+    x_stiff = simulate_cummins(mass, a_inf, stiffness + kappa, np.zeros(1), dt, force)
+    wn = math.sqrt((stiffness + kappa) / (mass + a_inf))
+    closed = force0 / (stiffness + kappa) * (1.0 - np.cos(wn * t))
+
+    b0, w_max = 500.0, 3.0
+    omega = np.linspace(0.0, w_max, 3001)
+    damping = np.full(omega.size, b0)
+    k_hand = retardation_kernel(omega, damping, np.array([0.0, 1.0, 2.0]))
+    tk = np.arange(0.0, 400.0, 0.01)
+    kernel = np.concatenate([retardation_kernel(omega, damping, chunk)
+                             for chunk in np.array_split(tk, 20)])
+    w_ogilvie = np.array([0.5, 1.0, 1.5])
+    added = 2000.0 - b0 / (math.pi * w_ogilvie) * np.log((w_max + w_ogilvie) / (w_max - w_ogilvie))
+    a_inf_ogilvie = added_mass_infinite(w_ogilvie, added, tk, kernel)
+
+    x2 = simulate_cummins(500.0, 250.0, 3000.0, np.full(n, 0.0), dt, np.full(n, 1500.0))
+    coupled = simulate_cummins_coupled(
+        np.diag([mass, 500.0]), np.diag([a_inf, 250.0]), np.diag([stiffness, 3000.0]),
+        np.stack([np.diag([kappa, 0.0])] * n), dt, np.column_stack([force, np.full(n, 1500.0)]))
+    coupled_diff = max(np.max(np.abs(coupled[:, 0] - x)), np.max(np.abs(coupled[:, 1] - x2)))
+
+    flat = AnalyticRAO({"heave": lambda w, heading: 1000.0})
+    fc = WaveForecast([WaveComponent(2.0 * math.pi / 10.0, 0.5, 0.0, 0.0)], horizon=20.0,
+                      phase_reference_location=(0.0, 0.0))
+    motion = cummins_forecast(fc, flat, "heave", mass=mass, a_inf=a_inf, stiffness=stiffness,
+                              kernel=np.zeros(1), dt=0.5)
+    f = motion.metadata["force"]
+    return {
+        "wn_rad_s": wn,
+        "step_peak_m": float(f"{np.max(x):.10g}"),
+        "step_peak_time_s": float(f"{t[int(np.argmax(x))]:.10g}"),
+        "constant_kernel_vs_stiffness_max_diff_m": float(f"{np.max(np.abs(x - x_stiff)):.3g}"),
+        "step_max_error_vs_closed_form_m": float(f"{np.max(np.abs(x - closed)):.6g}"),
+        "kernel_0_s": float(f"{k_hand[0]:.12g}"),
+        "kernel_1_s": float(f"{k_hand[1]:.10g}"),
+        "kernel_2_s": float(f"{k_hand[2]:.10g}"),
+        "a_inf_ogilvie": float(f"{a_inf_ogilvie:.10g}"),
+        "coupled_diagonal_vs_single_max_diff_m": float(f"{coupled_diff:.3g}"),
+        "forecast_force_0_N": float(f"{f[0]:.12g}"),
+        "forecast_force_2_5_s_N": float(f"{f[5]:.6g}"),
+        "forecast_starts_at_rest": bool(motion.metadata["starts_at_rest"]),
     }
 
 
@@ -813,6 +884,7 @@ def render(data):
     ms = rr["measured_status"]
     tt = data["top_tension"]
     ir = data["irf"]
+    cu = data["cummins"]
     loop_rows = "".join(
         f"<tr><td>{esc(label)}</td><td>{lp[key]['operable_fraction']:.3f}</td>"
         f"<td>{lp[key]['waiting_on_weather_fraction']:.3f}</td><td>{lp[key]['longest_operable_run']}</td>"
@@ -835,7 +907,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>top_tension</code> (section 5.10, revision M) and <code>irf</code> (section 5.11, revision N) are worked by hand; <code>cummins</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) from revision I <code>recalibrate</code> (section 5.8) and from revision J <code>reconcile</code> (section 5.9): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. <code>top_tension</code> (section 5.10, revision M), <code>irf</code> (section 5.11, revision N) and <code>cummins</code> (section 5.12, revision O) are worked by hand; <code>workflow</code> is left to a follow-up report. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -887,7 +959,9 @@ nav a {{ margin-right: 1em; }}
 <p>Revision M covers <code>LumpedLine</code>, the two transmissibilities and <code>dynamic_tension</code>: a payload mass on the line stiffness k = EA/L, base-excited by the vertical motion at the deployment point, integrated by Newmark-beta (beta 1/4, gamma 1/2) with T = T<sub>static</sub> + k(z &minus; x) + c(z&#x27; &minus; x&#x27;) [S]. All inputs are assumed. A 9000 kg payload with 1000 kg added mass on EA = 4 &times; 10<sup>6</sup> N over 100 m and zeta 0.05 gives k = {tt['k_N_per_m']:.0f} N/m, wn = sqrt(40 000 / 10 000) = {tt['wn_rad_s']:.6f} rad/s and c = 2 &times; 0.05 &times; sqrt(4 &times; 10<sup>8</sup>) = {tt['c_Ns_per_m']:.3f} N s/m [H, T]. The base-excited transmissibility |X/Z| = sqrt((1 + (2 zeta r)<sup>2</sup>) / ((1 &minus; r<sup>2</sup>)<sup>2</sup> + (2 zeta r)<sup>2</sup>)) is sqrt(1.0025 / 0.565) = {tt['displacement_transmissibility_r_0_5']:.6f} at omega 1 rad/s (r = 0.5) and sqrt(101) = {tt['displacement_transmissibility_r_1']:.6f} at resonance; the force per metre of base heave, m omega<sup>2</sup> |X/Z|, is {tt['force_transmissibility_r_0_5_N_per_m']:.3f} and {tt['force_transmissibility_r_1_N_per_m']:.3f} N/m [H, T].</p>
 <p>In the time domain a still record keeps T = {tt['still_water']['min_tension_N']:.3f} N with DAF {tt['still_water']['daf']:.6f}. A heave of 1 m at 1 rad/s over 300 s gives a steady tension amplitude of {tt['steady_r_0_5']['tension_amplitude_N']:.3f} N after 150 s, within 0.06 % of the hand value 13 320.421 N; its DAF of {tt['steady_r_0_5']['daf']:.6f} includes the start-up transient, against 1 + 13 320.421 / 50 000 = 1.266 in the steady state. A heave of 2 m at resonance gives a minimum tension of {tt['resonant_2_m']['min_tension_N']:.3f} N, so the line goes slack (snatch = {tt['resonant_2_m']['snatch']}) and the DAF is flagged not valid, as the module states: past first slack the linear model does not apply [S, T]. No defect is found. The snatch load itself, distributed line dynamics and the quadratic drag behind zeta are NOT_EVALUATED.</p>
 <h3>5.11 Time-domain impulse response: irf</h3>
-<p>Revision N covers <code>motion_irf</code> and <code>reconstruct_motion_irf</code>: h(tau) = (1/pi) &int;<sub>0</sub><sup>omega_max</sup> Re[H(omega) e<sup>i omega tau</sup>] d omega by the trapezoid rule, then x(t) = &int; h(tau) eta(t &minus; tau) d tau, issued only where the whole &plusmn;tau_max window lies inside the predictable zone [S]. All inputs are assumed. For a flat heave RAO H = 0.5 m/m up to omega_max = 6 rad/s the integral is 0.5 sin(6 tau) / (pi tau), so h(0) = 3 / pi = 0.954930 and h(1 s) = 0.5 sin 6 / pi = &minus;0.044470 per second; the API gives {ir['h_0_per_s']:.6f} and {ir['h_1_s_per_s']:.6f} [H, T]. A 0.5 m wave of 10 s period convolved over tau_max = 60 s at dt = 0.2 s starts at t = {ir['first_time_s']:.1f} s, six periods in, where a |H| cos(omega t) = 0.25 m; the API gives {ir['heave_at_60_s_m']:.6f} m, peak {ir['heave_peak_m']:.6f} m over {ir['n_samples']} samples, and a discrete-transfer error of {ir['transfer_error']:.6f} of max|H| against the 0.01 tolerance [H, T]. A lightly damped resonance, H = 1 / (1 &minus; (omega/0.8)<sup>2</sup> + 0.02 i omega/0.8), has not decayed within 60 s (e<sup>&minus;0.008 &times; 60</sup> = 0.62), and the call is refused: &quot;{esc(ir['resonance_refusal'])}&quot; [T]. F25 is fixed (section 8). The windowed sinc ripple near omega_max, other window and step choices, and the Cummins radiation-memory path in <code>cummins</code> are NOT_EVALUATED.</p>
+<p>Revision N covers <code>motion_irf</code> and <code>reconstruct_motion_irf</code>: h(tau) = (1/pi) &int;<sub>0</sub><sup>omega_max</sup> Re[H(omega) e<sup>i omega tau</sup>] d omega by the trapezoid rule, then x(t) = &int; h(tau) eta(t &minus; tau) d tau, issued only where the whole &plusmn;tau_max window lies inside the predictable zone [S]. All inputs are assumed. For a flat heave RAO H = 0.5 m/m up to omega_max = 6 rad/s the integral is 0.5 sin(6 tau) / (pi tau), so h(0) = 3 / pi = 0.954930 and h(1 s) = 0.5 sin 6 / pi = &minus;0.044470 per second; the API gives {ir['h_0_per_s']:.6f} and {ir['h_1_s_per_s']:.6f} [H, T]. A 0.5 m wave of 10 s period convolved over tau_max = 60 s at dt = 0.2 s starts at t = {ir['first_time_s']:.1f} s, six periods in, where a |H| cos(omega t) = 0.25 m; the API gives {ir['heave_at_60_s_m']:.6f} m, peak {ir['heave_peak_m']:.6f} m over {ir['n_samples']} samples, and a discrete-transfer error of {ir['transfer_error']:.6f} of max|H| against the 0.01 tolerance [H, T]. A lightly damped resonance, H = 1 / (1 &minus; (omega/0.8)<sup>2</sup> + 0.02 i omega/0.8), has not decayed within 60 s (e<sup>&minus;0.008 &times; 60</sup> = 0.62), and the call is refused: &quot;{esc(ir['resonance_refusal'])}&quot; [T]. F25 is fixed (section 8). The windowed sinc ripple near omega_max, other window and step choices, are NOT_EVALUATED; the Cummins radiation-memory path is section 5.12.</p>
+<h3>5.12 Radiation memory: cummins</h3>
+<p>Revision O covers <code>retardation_kernel</code>, <code>added_mass_infinite</code>, <code>simulate_cummins</code>, <code>simulate_cummins_coupled</code> and <code>cummins_forecast</code>: (M + A<sub>inf</sub>) x&#x27;&#x27; + &int;<sub>0</sub><sup>t</sup> K(t &minus; s) x&#x27;(s) ds + C x = F(t), with K(t) = (2/pi) &int; B(omega) cos(omega t) d omega and Ogilvie&#x27;s A<sub>inf</sub> = A(omega) + (1/omega) &int; K(t) sin(omega t) dt, integrated by Newmark average acceleration with the memory by the trapezoid rule [S]. All inputs are assumed. A kernel that stays at kappa = 2000 N/m makes the memory integral kappa x(t), an added stiffness, so 2000 x&#x27;&#x27; + 8000 x = 8000 N from rest gives wn = sqrt(8000 / 2000) = {cu['wn_rad_s']:.6f} rad/s and x = 1 &minus; cos(2 t) m [H]. At dt = 0.01 s over 4 pi s the API peaks at {cu['step_peak_m']:.6f} m at {cu['step_peak_time_s']:.2f} s (pi/2 = 1.5708 s); it differs from a run with stiffness 8000 N/m and no kernel by {cu['constant_kernel_vs_stiffness_max_diff_m']:.1e} m, because the trapezoid memory over Newmark velocities equals the displacement step; and it differs from the closed form by {cu['step_max_error_vs_closed_form_m']:.6f} m, within the Newmark period elongation (wn dt)<sup>2</sup> / 12 over four periods, 8.4 &times; 10<sup>&minus;4</sup> m [H, T]. A flat damping B = 500 up to 3 rad/s has K(t) = (1000/pi) sin(3 t) / t: K(0) = 2 &times; 500 &times; 3 / pi = 954.929659, K(1 s) = 44.919894 and K(2 s) = &minus;44.470358; the API gives {cu['kernel_0_s']:.6f}, {cu['kernel_1_s']:.6f} and {cu['kernel_2_s']:.6f} [H, T]. The same kernel, since &int;<sub>0</sub><sup>&infin;</sup> sin(3 t) sin(omega t) / t dt = (1/2) ln((3 + omega) / (3 &minus; omega)), belongs to A(omega) = A<sub>inf</sub> &minus; (500 / (pi omega)) ln((3 + omega) / (3 &minus; omega)); with A<sub>inf</sub> = 2000 at omega 0.5, 1.0 and 1.5 rad/s and the kernel to 400 s, Ogilvie&#x27;s relation returns {cu['a_inf_ogilvie']:.3f}, 0.012 % above, from the kernel cut at 400 s [H, T]. The coupled solver with diagonal matrices equals the one-DOF solver for each DOF to {cu['coupled_diagonal_vs_single_max_diff_m']:.1e} m. A flat 1000 N/m force RAO under a 0.5 m, 10 s wave gives F(0) = {cu['forecast_force_0_N']:.3f} N and F(2.5 s) = {cu['forecast_force_2_5_s_N']:.1e} N, a quarter period on, and the forecast is flagged to start at rest [T]. No defect is found. A kernel from a diffraction run, a state-space fit and a comparison with a solver time series are NOT_EVALUATED.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. Revision J: <code>tests/motion_forecast/test_reconcile_inputs_7107.py</code> holds the reconcile hand cases and the F22 refusals; it failed on the unfixed code (8 failed, 6 passed). The report test repeats the seam offset, both biases and both RMSE values from the equations; it failed on the revision I builder (4 failed, 18 passed) [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -1006,6 +1080,12 @@ Revision N works `irf` by hand: a flat 0.5 m/m heave RAO to 6 rad/s has
 h(0) = 3 / pi per second, and a 0.5 m, 10 s wave gives 0.25 m at 60 s. A
 lightly damped resonance is refused at tau_max 60 s. F25 is fixed: a DOF
 listed twice was summed twice and is now refused.
+
+Revision O works `cummins` by hand: a constant kernel of 2000 N/m acts as an
+added stiffness, so a step of 8000 N on 2000 kg and 6000 N/m gives
+x = 1 - cos(2 t) m, peak 2 m. A flat damping of 500 to 3 rad/s gives
+K(0) = 3000 / pi, and Ogilvie's relation returns A_inf = 2000 within 0.012 %.
+No defect is found.
 
 Rebuild from the repository root:
 

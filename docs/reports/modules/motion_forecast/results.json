@@ -59,6 +59,21 @@
     ],
     "unit": "m/s"
   },
+  "cummins": {
+    "a_inf_ogilvie": 2000.230943,
+    "constant_kernel_vs_stiffness_max_diff_m": 2e-15,
+    "coupled_diagonal_vs_single_max_diff_m": 1.55e-15,
+    "forecast_force_0_N": 500.0,
+    "forecast_force_2_5_s_N": 3.06162e-14,
+    "forecast_starts_at_rest": true,
+    "kernel_0_s": 954.929658551,
+    "kernel_1_s": 44.91988996,
+    "kernel_2_s": -44.47034289,
+    "step_max_error_vs_closed_form_m": 0.000786062,
+    "step_peak_m": 1.99999856,
+    "step_peak_time_s": 1.57,
+    "wn_rad_s": 2.0
+  },
   "decision": {
     "current_value_ms": 0.05747019569153178,
     "lead_time_to_caution_s": 1.6,
