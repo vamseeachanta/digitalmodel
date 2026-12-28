@@ -203,3 +203,53 @@ def test_repeated_identical_frequency_consolidated(freq, unit):
 def test_repeated_conflicting_frequency_refused(unit):
     with pytest.raises(ValueError, match="repeat"):
         response([0.21, 0.21, 8], heave=np.array([1.0, 2.0, 1.0]), unit=unit)
+
+
+@pytest.mark.parametrize("unit, expected", [(None, 0.945186), ("rad/m", 0.427690)])
+def test_response_preserves_frequency_transfer_pairs(unit, expected):
+    # Integrate (1 - 0.9*(w-.02)/7.98)^2 against the normalized Bretschneider
+    # density as in test_narrow_resonance, with w^4 for acceleration.
+    ascending = response([0.02, 8], heave=[1, 0.1], unit=unit)
+    assert ascending == pytest.approx(expected, abs=5e-7)
+    assert response([8, 0.02], heave=[0.1, 1], unit=unit) == ascending
+
+
+@pytest.mark.parametrize("unit", [None, "rad/m"])
+def test_response_preserves_shuffled_resonance(unit):
+    freq = np.array([0.02, 0.38, 0.39, 0.4, 8])
+    gain = np.array([1, 1, 5, 1, 1], dtype=np.int32)
+    order = [3, 0, 4, 2, 1]
+    assert response(freq[order], gain[order], unit=unit) == response(freq, gain, unit=unit)
+
+
+@pytest.mark.parametrize("index", range(3))
+def test_interpolation_refuses_invalid_column(index):
+    for bad in (
+        np.ma.masked_all(2), [np.nan, np.nan], [None, None], [True, 1],
+        [np.bool_(False), 1], [np.timedelta64(1, "s"), 1],
+        [np.datetime64("2026-01-01"), 1], [1j, 1], ["bad", 1], ["1", 1],
+    ):
+        columns = [[8, 1], [2, 3], [1, 8]]
+        columns[index] = bad
+        with pytest.raises(ValueError):
+            HullCatalog._interpolate_rao(*columns)
+
+
+@pytest.mark.parametrize(
+    "field", ["amplitudes", "phases", "directions", "point", "cog", "heading_tolerance_deg"]
+)
+def test_acceleration_refuses_boolean_inputs(field):
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(significant_height=2, peak_period=16)
+    amps = np.ones((2, 1, 6))
+    data = RAOData(np.array([8, 0.02]), np.array([0]), amps, np.zeros_like(amps))
+    kwargs = dict(point=(0, 0, 0), cog=(0, 0, 0))
+    if field in kwargs:
+        kwargs[field] = (False, 0, 0)
+    elif field == "heading_tolerance_deg":
+        kwargs[field] = True
+    else:
+        setattr(data, field, np.zeros_like(getattr(data, field), dtype=bool))
+    with pytest.raises((ValueError, TypeError), match=field):
+        cat.compute_accelerations("synthetic_box", sea, data, **kwargs)

@@ -16,7 +16,6 @@ from typing import Optional
 import numpy as np
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
-from scipy.interpolate import interp1d
 
 logger = logging.getLogger(__name__)
 
@@ -364,6 +363,12 @@ class HullCatalog:
     ) -> dict[str, float]:
         """Compute point-specific accelerations via rigid-body transfer.
 
+        Use a registered hull and a sea state with positive wave height and
+        peak period. RAO frequencies and heading tolerance are non-negative,
+        coverage is in [0, 1], and directions, amplitudes, phases (degrees)
+        and both coordinate triples are finite real values. Input rows may
+        be unordered. Repeated frequencies must agree in complex transfer.
+
         Algorithm:
             1. Compute lever arms dx, dy, dz from COG to point.
             2. For each translational direction, combine direct translational
@@ -403,14 +408,17 @@ class HullCatalog:
         omega, s_wave = self._response_grid(sea_state, rao_data)
 
         # 2. Lever arms
-        for name, position in (("point", point), ("cog", cog)):
-            if len(position) != 3 or not np.all(np.isfinite(position)):
-                raise ValueError(f"{name} must be three finite coordinates, got {position!r}")
-        dx = point[0] - cog[0]
-        dy = point[1] - cog[1]
-        dz = point[2] - cog[2]
+        point = validate.finite_values("point", point)
+        cog = validate.finite_values("cog", cog)
+        if point.shape != (3,) or cog.shape != (3,):
+            raise ValueError("point and cog must each have three coordinates")
+        dx, dy, dz = point - cog
 
         # 3. Heading index (with coverage and heading-tolerance checks)
+        validate.finite_values("RAO directions", rao_data.directions)
+        heading_tolerance_deg = validate.non_negative(
+            "heading_tolerance_deg", heading_tolerance_deg
+        )
         dir_idx = self._check_rao_applicability(
             rao_data,
             sea_state,
@@ -423,8 +431,11 @@ class HullCatalog:
         omega, s_wave = self._covered_grid(omega, s_wave, rao_data.frequencies)
 
         # Interpolate complex transfers so relative phase survives the rigid-body sum.
-        phases = np.deg2rad(rao_data.phases[:, dir_idx, :])
-        transfers = rao_data.amplitudes[:, dir_idx, :] * np.exp(1j * phases)
+        amplitudes = validate.finite_values(
+            "RAO amplitudes", rao_data.amplitudes[:, dir_idx, :]
+        )
+        phases = validate.finite_values("RAO phases", rao_data.phases[:, dir_idx, :])
+        transfers = amplitudes * np.exp(1j * np.deg2rad(phases))
         unit = rao_data.rotation_unit
         if unit is not None:
             label = str(unit).strip().lower()
@@ -433,9 +444,12 @@ class HullCatalog:
             elif label not in {"rad/m", "radian/m", "radians/m"}:
                 raise ValueError(f"Unknown rotation_unit {unit!r}")
         rao_interp = np.empty((len(omega), 6), dtype=complex)
-        for dof_idx in range(6):
-            rao_interp[:, dof_idx] = self._interpolate_rao(
-                rao_data.frequencies, transfers[:, dof_idx], omega
+        for dof_idx, transfer in enumerate(transfers.T):
+            rao_interp.real[:, dof_idx] = self._interpolate_rao(
+                rao_data.frequencies, transfer.real, omega
+            )
+            rao_interp.imag[:, dof_idx] = self._interpolate_rao(
+                rao_data.frequencies, transfer.imag, omega
             )
 
         # Name aliases for clarity
@@ -587,38 +601,27 @@ class HullCatalog:
         rao_amplitudes: np.ndarray,
         target_frequencies: np.ndarray,
     ) -> np.ndarray:
-        """Interpolate RAO amplitudes onto *target_frequencies*.
+        """Linearly interpolate one real transfer component, zero outside its band.
 
-        Uses linear interpolation with zero fill outside the RAO range.
-        Input domain: *rao_frequencies* are finite and non-negative (checked
-        by ``_response_grid`` with ``validate.non_negative_values``) and may
-        repeat only with an identical transfer; a repeat is merged into one
-        sample, because a zero-width interval divides by zero in the
-        interpolant. A repeat with a different transfer raises ValueError.
+        Source and target frequencies are finite non-negative vectors in rad/s.
+        Each source frequency has one finite real value, in any row order.
+        Repeated frequencies must agree in amplitude for motions and in both
+        real and imaginary components for accelerations.
         """
-        rao_frequencies, first, inverse = np.unique(
-            np.asarray(rao_frequencies, dtype=float),
-            return_index=True,
-            return_inverse=True,
-        )
-        rao_amplitudes = np.asarray(rao_amplitudes)
-        if len(rao_frequencies) < len(rao_amplitudes):
-            if np.any(rao_amplitudes != rao_amplitudes[first][inverse.ravel()]):
-                raise ValueError(
-                    "RAO frequencies repeat with different transfers"
-                )
-            rao_amplitudes = rao_amplitudes[first]
-        if len(rao_frequencies) == 1:
-            on_sample = np.equal(target_frequencies, rao_frequencies[0])
-            return np.where(on_sample, rao_amplitudes[0], 0.0)
-        interp_fn = interp1d(
-            rao_frequencies,
-            rao_amplitudes,
-            kind="linear",
-            bounds_error=False,
-            fill_value=0.0,
-        )
-        return interp_fn(target_frequencies)
+        frequencies = validate.non_negative_values("RAO frequencies", rao_frequencies)
+        values = validate.finite_values("RAO amplitudes", rao_amplitudes)
+        targets = validate.non_negative_values("target frequencies", target_frequencies)
+        if frequencies.ndim != 1 or not frequencies.size or values.shape != frequencies.shape:
+            raise ValueError("RAO frequencies and amplitudes must be matching nonempty vectors")
+        if targets.ndim != 1:
+            raise ValueError("target frequencies must be a vector")
+
+        # unique sorts even when there are no repeats. Always take the paired rows.
+        knots, first, inverse = np.unique(frequencies, return_index=True, return_inverse=True)
+        paired = values[first]
+        if not np.array_equal(values, paired[inverse.ravel()]):
+            raise ValueError("RAO frequencies repeat with different transfers")
+        return np.interp(targets, knots, paired, left=0.0, right=0.0)
 
 
 __all__ = [
