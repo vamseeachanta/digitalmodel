@@ -3,7 +3,7 @@
 | Header | Value |
 | --- | --- |
 | Package | `src/digitalmodel/foam_system` |
-| Code pin | `1d9d0018aaf61db4cbba3d6c4d5864a34adbf4b0` |
+| Code pin | `500e789be6c7e7b3e87af312947fa8967c471b71` |
 | Status | DRAFT; software contracts documented, engineering qualification incomplete |
 | Import | `digitalmodel.foam_system` |
 
@@ -26,7 +26,7 @@ proportioner envelope checks and hydraulic demand for a tree network. The
 workflow combines these calculations and writes CSV outputs. Criteria may be
 inline or selected from the shipped YAML library. This is screening only.
 [src/digitalmodel/foam_system/sizing.py:L1-L29]
-[src/digitalmodel/foam_system/workflow.py:L102-L262]
+[src/digitalmodel/foam_system/workflow.py:L104-L285]
 
 Inventory policy: section 2 includes public function/class definitions in
 all package Python files and explicit public class members. Re-exports have
@@ -66,15 +66,15 @@ rows show getter signatures; access those members as attributes.
 | `proportioner_check` | `proportioner_check(proportioner: Proportioner, design_solution_flow_lpm: float, injection_rate_lpm: float, concentration_percent: float \| None=None)` | ProportionerCheck | [src/digitalmodel/foam_system/sizing.py:L388-L475] |
 | `pipe_velocity_m_s` | `pipe_velocity_m_s(flow_lpm: float, diameter_mm: float)` | float | [src/digitalmodel/foam_system/sizing.py:L481-L488] |
 | `hazen_williams_headloss_m` | `hazen_williams_headloss_m(flow_lpm: float, length_m: float, diameter_mm: float, c_factor: float=120.0)` | float | [src/digitalmodel/foam_system/sizing.py:L491-L515] |
-| `darcy_weisbach_headloss_m` | `darcy_weisbach_headloss_m(flow_lpm: float, length_m: float, diameter_mm: float, roughness_mm: float=0.045, kinematic_viscosity_m2_s: float=1e-06)` | float | [src/digitalmodel/foam_system/sizing.py:L518-L550] |
-| `darcy_weisbach_regime` | `darcy_weisbach_regime(flow_lpm: float, diameter_mm: float, kinematic_viscosity_m2_s: float=1e-06)` | str | [src/digitalmodel/foam_system/sizing.py:L553-L582] |
-| `PipeRun` | `from_node: str; to_node: str; length_m: float; diameter_mm: float; equivalent_length_m: float = 0.0` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L589-L608] |
-| `Terminal` | `node: str; flow_lpm: float; required_pressure_bar: float; elevation_m: float = 0.0` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L612-L629] |
-| `Pump` | `node: str; rated_flow_lpm: float; rated_head_m: float; elevation_m: float = 0.0` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L633-L645] |
-| `RunResult` | `from_node: str; to_node: str; flow_lpm: float; velocity_m_s: float; headloss_m: float; regime: str = ''` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L649-L655] |
-| `TerminalResult` | `node: str; flow_lpm: float; path: tuple[str, ...]; friction_headloss_m: float; static_head_m: float; pressure_head_m: float; required_pump_head_m: float` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L659-L666] |
-| `HydraulicsResult` | `method: str; runs: tuple[RunResult, ...]; terminals: tuple[TerminalResult, ...]; total_flow_lpm: float; governing_terminal: str; required_pump_head_m: float; pump_head_margin_m: float; pump_head_margin_percent: float; pump_flow_margin_lpm: float; pump_head_ok: bool; pump_flow_ok: bool; max_velocity_m_s: float; warnings: tuple[str, ...] = ()` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L670-L683] |
-| `solve_tree_network` | `solve_tree_network(pump: Pump, runs: list[PipeRun], terminals: list[Terminal], method: str='hazen_williams', hazen_williams_c: float=120.0, roughness_mm: float=0.045, kinematic_viscosity_m2_s: float=1e-06, density_kg_m3: float=1000.0)` | HydraulicsResult | [src/digitalmodel/foam_system/sizing.py:L686-L825] |
+| `darcy_weisbach_headloss_m` | `darcy_weisbach_headloss_m(flow_lpm: float, length_m: float, diameter_mm: float, roughness_mm: float=0.045, kinematic_viscosity_m2_s: float=1e-06)` | float | [src/digitalmodel/foam_system/sizing.py:L523-L555] |
+| `darcy_weisbach_regime` | `darcy_weisbach_regime(flow_lpm: float, diameter_mm: float, kinematic_viscosity_m2_s: float=1e-06)` | str | [src/digitalmodel/foam_system/sizing.py:L558-L586] |
+| `PipeRun` | `from_node: str; to_node: str; length_m: float; diameter_mm: float; equivalent_length_m: float = 0.0` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L593-L612] |
+| `Terminal` | `node: str; flow_lpm: float; required_pressure_bar: float; elevation_m: float = 0.0` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L616-L633] |
+| `Pump` | `node: str; rated_flow_lpm: float; rated_head_m: float; elevation_m: float = 0.0` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L637-L649] |
+| `RunResult` | `from_node: str; to_node: str; flow_lpm: float; velocity_m_s: float; headloss_m: float; regime: str = ''` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L653-L659] |
+| `TerminalResult` | `node: str; flow_lpm: float; path: tuple[str, ...]; friction_headloss_m: float; static_head_m: float; pressure_head_m: float; required_pump_head_m: float` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L663-L670] |
+| `HydraulicsResult` | `method: str; runs: tuple[RunResult, ...]; terminals: tuple[TerminalResult, ...]; total_flow_lpm: float; governing_terminal: str; required_pump_head_m: float; pump_head_margin_m: float; pump_head_margin_percent: float; pump_flow_margin_lpm: float; pump_head_ok: bool; pump_flow_ok: bool; max_velocity_m_s: float; warnings: tuple[str, ...] = ()` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L674-L687] |
+| `solve_tree_network` | `solve_tree_network(pump: Pump, runs: list[PipeRun], terminals: list[Terminal], method: str='hazen_williams', hazen_williams_c: float=120.0, roughness_mm: float=0.045, kinematic_viscosity_m2_s: float=1e-06, density_kg_m3: float=1000.0)` | HydraulicsResult | [src/digitalmodel/foam_system/sizing.py:L690-L831] |
 | `PumpRedundancyCriteria` | `standard: str; edition: str; status: str; required_independent_systems: int; capacity_fraction: float; citation: Citation` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/pump_redundancy.py:L107-L146] |
 | `PumpRedundancyCriteria.require` | `PumpRedundancyCriteria.require(self, *, allow_test_criteria: bool=False)` | PumpRedundancyCriteria | [src/digitalmodel/foam_system/pump_redundancy.py:L138-L146] |
 | `get_pump_criteria` | `get_pump_criteria(key: str, path: Path \| None=None)` | PumpRedundancyCriteria | [src/digitalmodel/foam_system/pump_redundancy.py:L197-L218] |
@@ -92,7 +92,7 @@ rows show getter signatures; access those members as attributes.
 | `PumpRedundancyResult.meets_requirement` | `PumpRedundancyResult.meets_requirement(self)` | bool | [src/digitalmodel/foam_system/pump_redundancy.py:L362-L366] |
 | `PumpRedundancyResult.shortfall` | `PumpRedundancyResult.shortfall(self)` | int | [src/digitalmodel/foam_system/pump_redundancy.py:L369-L373] |
 | `screen_pump_redundancy` | `screen_pump_redundancy(demand: FireWaterDemand, systems: Sequence[FireWaterPumpSystem], criteria: PumpRedundancyCriteria, *, allow_test_criteria: bool=False)` | PumpRedundancyResult | [src/digitalmodel/foam_system/pump_redundancy.py:L376-L450] |
-| `router` | `router(cfg: dict)` | dict | [src/digitalmodel/foam_system/workflow.py:L102-L269] |
+| `router` | `router(cfg: dict)` | dict | [src/digitalmodel/foam_system/workflow.py:L104-L285] |
 
 Table 1. Public definitions, including methods and properties.
 
@@ -115,7 +115,7 @@ local to each call, rather than a common finite-value/unit system. The library
 requires schema_version=1, nonempty criteria, explicit boolean verification flags,
 application text and complete citation fields. Unknown selection keys raise
 ValueError; listing returns entries in key order. File errors propagate.
-[src/digitalmodel/foam_system/sizing.py:L534-L592]
+[src/digitalmodel/foam_system/sizing.py:L593-L649]
 [src/digitalmodel/foam_system/criteria_library.py:L85-L178]
 
 The router takes a mutable cfg dictionary under foam_system_sizing. It requires
@@ -127,11 +127,15 @@ are rejected. An inline criterion carries an optional `minimum_flow_lpm`
 keeps its monitor minimum; a field the criterion cannot hold, or a `key` that
 differs from the mapping key, is refused. Inline criterion keys and each
 protected area's `criterion` must be text: YAML reads `1` and `"1"` as two
-keys, so a numeric key is refused rather than turned into `"1"`. Config-relative output selection is
-implemented by private helpers.
-[src/digitalmodel/foam_system/workflow.py:L102-L269]
-[src/digitalmodel/foam_system/workflow.py:L275-L362]
-[src/digitalmodel/foam_system/workflow.py:L449-L462]
+keys, so a numeric key is refused rather than turned into `"1"`. Hydraulic nodes accept numbered identifiers.
+An omitted pump node defaults to `PUMP`. Run endpoints and terminal nodes are
+required. Null, blank and boolean identifiers are rejected. Under max, the
+smallest fire plus hose flow governs the proportioner minimum.
+Private helpers select the output path relative to the configuration file.
+[src/digitalmodel/foam_system/workflow.py:L104-L285]
+[src/digitalmodel/foam_system/workflow.py:L291-L378]
+[src/digitalmodel/foam_system/workflow.py:L442-L490]
+[src/digitalmodel/foam_system/workflow.py:L512-L531]
 
 The pump redundancy screen takes a cited demand (L/min, m), cited pump
 systems (flow deliverable at the stated head, and a common-mode map) and
@@ -165,8 +169,8 @@ terminal flows, adds path friction, elevation difference and terminal pressure
 head, then selects the maximum required head. Pump head and flow margins are
 separate checks. The topology rejects duplicate feeds, disconnected nodes,
 cycles and duplicate terminals. No network balancing iteration is performed.
-[src/digitalmodel/foam_system/sizing.py:L321-L421]
-[src/digitalmodel/foam_system/sizing.py:L632-L771]
+[src/digitalmodel/foam_system/sizing.py:L346-L475]
+[src/digitalmodel/foam_system/sizing.py:L690-L831]
 
 Pipe friction uses the implemented Hazen-Williams or Darcy-Weisbach expression;
 the latter selects laminar or explicit turbulent friction by Reynolds number.
@@ -174,7 +178,7 @@ Gravity, fluid properties, roughness and friction parameters are software inputs
 or defaults, not values independently qualified here. The source restricts use
 to water-like solution screening and excludes loops and eductor losses.
 [src/digitalmodel/foam_system/sizing.py:L19-L29]
-[src/digitalmodel/foam_system/sizing.py:L427-L531]
+[src/digitalmodel/foam_system/sizing.py:L481-L586]
 
 | Topic | Status | Evidence needed before engineering use |
 | --- | --- | --- |
@@ -245,12 +249,12 @@ checks documentation identity; it does not authenticate engineering criteria.
   not a pump curve; no loop solver, transient calculation or eductor model is
   present. Optional checks can be absent from router results.
   [src/digitalmodel/foam_system/workflow.py:L110-L149]
-  [src/digitalmodel/foam_system/sizing.py:L632-L771]
+  [src/digitalmodel/foam_system/sizing.py:L690-L831]
 - Library verification flags append a warning to citation notes rather than
   preventing calculation. CSV writes create output directories and can replace
   existing files; choose an appropriate output directory.
   [src/digitalmodel/foam_system/criteria_library.py:L138-L178]
-  [src/digitalmodel/foam_system/workflow.py:L437-L469]
+  [src/digitalmodel/foam_system/workflow.py:L512-L545]
 
 ## 7. Lessons log
 
@@ -274,7 +278,7 @@ functions. Initializer re-exports do not add definitions. No independent solver
 comparison is supplied by this pack.
 [src/digitalmodel/foam_system/sizing.py:L31-L34]
 [src/digitalmodel/foam_system/criteria_library.py:L34-L42]
-[src/digitalmodel/foam_system/workflow.py:L74-L96]
+[src/digitalmodel/foam_system/workflow.py:L75-L98]
 [src/digitalmodel/foam_system/__init__.py:L1-L17]
 
 Existing operating guidance: `docs/domains/fire_safety/foam-system-sizing.md`.
