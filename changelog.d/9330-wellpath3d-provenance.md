@@ -1,1 +1,1 @@
-- Provenance of `infrastructure/base_solvers/well/wellpath3D.py` (outside author, no licence statement) checked; see #9330.
+- Removed the legacy tkinter well-path program `infrastructure/base_solvers/well/wellpath3D.py`, its package and the shim `infrastructure/common/wellpath3D.py`: the file names an outside author and no licence permitting publication was found (#9330). Minimum curvature in `well/wellpath/workflow.py` is unchanged.
