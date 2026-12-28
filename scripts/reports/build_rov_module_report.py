@@ -31,6 +31,9 @@ CHANGES = [{
         "Figure 1 shows only the evaluated points because operability changes "
         "in steps as each sea state qualifies."
     ),
+}, {
+    "revision": "C", "date": "2026-12-27",
+    "change": "Compare each validated scatter height at the same precision as the single sea state.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "interface_checks.py", "intervention_sequence.py",
