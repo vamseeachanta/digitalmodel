@@ -103,9 +103,34 @@ def test_analytical_fixture():
 
 def test_single_heading_correlation(case, monkeypatch):
     v, refs = case
-    refs["ocimf"]["headings"] = refs["ocimf"]["headings"][:1]
-    assert v.validate_ocimf_module(refs["ocimf"])["passed"]
-    labels = []
-    monkeypatch.setattr(Axes, "text", lambda ax, x, y, text, **kw: labels.append(text))
+    ref = refs["ocimf"]
+    ref["headings"] = ref["headings"][:1].astype(np.int32)
+    ref["displacement"] = np.int32(ref["displacement"])
+    for source in ("wind", "current"):
+        ref[source] = {key: values[:1] for key, values in ref[source].items()}
+    assert v.validate_ocimf_module(ref)["passed"]
+    axes = []
+    monkeypatch.setattr(phase.plt, "savefig", lambda *a, **kw: axes.extend(phase.plt.gcf().axes))
     v._create_scatter_correlation_charts(refs)
-    assert labels.count("R² undefined") == 6
+    # At zero heading only the longitudinal loads are nonzero (kN).
+    wind = 0.5 * 1.225 * 20**2 * 600 * 0.95 / 1000
+    current = 0.5 * 1025 * 1.5**2 * 330 * 22 * 1.05 / 1000
+    assert len(axes) == 6
+    for ax, load in zip(axes, [wind, 0, 0, current, 0, 0]):
+        np.testing.assert_allclose(ax.collections[0].get_offsets(), [[load, load]], atol=1e-9)
+        assert [label.get_text() for label in ax.texts] == ["R² undefined"]
+
+
+@pytest.mark.parametrize("source,field", [("wind", "CYw"), ("current", "Fy")])
+def test_invalid_zero_heading_observation(case, source, field):
+    v, refs = case
+    ref = refs["ocimf"]
+    # These observations are zero at the first heading. False and 0j must
+    # not earn a pass by comparing equal to a real zero.
+    for bad in (False, np.bool_(False), np.ma.masked, np.nan, None,
+                np.timedelta64(0, "s"), np.datetime64("2020-01-01"), 0j, "bad"):
+        ref[source][field][0] = bad
+        result = v.validate_ocimf_module(ref)
+        assert not result["passed"] and "force_pairs" not in result
+    del ref[source][field]
+    assert not v.validate_ocimf_module(ref)["passed"]

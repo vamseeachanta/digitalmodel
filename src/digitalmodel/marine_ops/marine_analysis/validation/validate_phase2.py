@@ -50,7 +50,7 @@ except ImportError:
     warnings.warn("Plotly not available. Interactive charts disabled.")
 
 
-from digitalmodel.common.validate import finite_values
+from digitalmodel.common.validate import finite_values, positive
 from digitalmodel.common.limits import display_round, within_limit
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
     OCIMFDatabase,
@@ -299,7 +299,10 @@ class Phase2Validator:
         Validate OCIMF module against synthetic reference.
 
         Args:
-            excel_ref: synthetic reference data
+            excel_ref: Positive finite displacement (tonnes), a nonempty vector
+                of finite headings (degrees) and finite real wind and current
+                series covering those headings in order. Forces are in kN,
+                moments in kN·m and coefficients are dimensionless.
 
         Returns:
             Validation results dictionary
@@ -317,6 +320,21 @@ class Phase2Validator:
         }
 
         try:
+            displacement = positive("displacement", excel_ref["displacement"])
+            headings = finite_values("headings", excel_ref["headings"])
+            if headings.ndim != 1 or not headings.size:
+                raise ValueError("Expected a nonempty vector of reference headings")
+
+            # Check the original columns before arithmetic can turn False or
+            # complex zero into an apparently exact match at a symmetry axis.
+            observations = {}
+            for source, suffix in (("wind", "w"), ("current", "c")):
+                for name in (f"CX{suffix}", f"CY{suffix}", f"CM{suffix}", "Fx", "Fy", "Mz"):
+                    values = finite_values(f"{source} {name}", excel_ref[source][name])
+                    if values.ndim != 1 or values.size < headings.size:
+                        raise ValueError(f"Expected a {source} {name} value for every heading")
+                    observations[source, name] = values
+
             # Create sample database
             db_path = self.output_dir / "temp_ocimf_db.csv"
             create_sample_database(str(db_path), num_vessels=3, num_headings=13, num_displacements=3)
@@ -332,21 +350,11 @@ class Phase2Validator:
             force_calc = EnvironmentalForces(db)
 
             # Validate for each heading
-            displacement = excel_ref['displacement']
-
-            wind_fx_errors = []
-            wind_fy_errors = []
-            wind_mz_errors = []
-            current_fx_errors = []
-            current_fy_errors = []
-            current_mz_errors = []
-
             coefficient_errors = {coef: [] for coef in ['CXw', 'CYw', 'CMw', 'CXc', 'CYc', 'CMc']}
 
-            if len(excel_ref["headings"]) == 0:
-                raise ValueError("No reference headings")
             pairs = {}
-            for i, heading in enumerate(excel_ref['headings']):
+            force_errors = {}
+            for i, heading in enumerate(headings):
                 # Get Python coefficients
                 start_time = time.time()
                 coeffs = db.get_coefficients(heading, displacement)
@@ -370,7 +378,7 @@ class Phase2Validator:
 
                 for name, errors in coefficient_errors.items():
                     source = "wind" if name.endswith("w") else "current"
-                    reference = excel_ref[source][name][i]
+                    reference = observations[source, name][i]
                     actual = getattr(coeffs, name)
                     if not np.isfinite([actual, reference]).all():
                         raise ValueError(f"Nonfinite {name} at {heading} degrees")
@@ -385,62 +393,20 @@ class Phase2Validator:
                 for source in ("wind", "current"):
                     for component in ("Fx", "Fy", "Mz"):
                         key = f"{source}_{component.lower()}"
-                        pairs.setdefault(key, []).append((
-                            excel_ref[source][component][i], getattr(force_results, key) / 1000
-                        ))
-
-                # Compare forces (convert to kN)
-                excel_wind_fx = excel_ref['wind']['Fx'][i]
-                excel_wind_fy = excel_ref['wind']['Fy'][i]
-                excel_wind_mz = excel_ref['wind']['Mz'][i]
-
-                python_wind_fx = force_results.wind_fx / 1000
-                python_wind_fy = force_results.wind_fy / 1000
-                python_wind_mz = force_results.wind_mz / 1000
-
-                wind_fx_error = 100 * abs(python_wind_fx - excel_wind_fx) / max(abs(excel_wind_fx), 1e-6)
-                wind_fy_error = 100 * abs(python_wind_fy - excel_wind_fy) / max(abs(excel_wind_fy), 1e-6)
-                wind_mz_error = 100 * abs(python_wind_mz - excel_wind_mz) / max(abs(excel_wind_mz), 1e-6)
-
-                wind_fx_errors.append(wind_fx_error)
-                wind_fy_errors.append(wind_fy_error)
-                wind_mz_errors.append(wind_mz_error)
-
-                # Current forces
-                excel_current_fx = excel_ref['current']['Fx'][i]
-                excel_current_fy = excel_ref['current']['Fy'][i]
-                excel_current_mz = excel_ref['current']['Mz'][i]
-
-                python_current_fx = force_results.current_fx / 1000
-                python_current_fy = force_results.current_fy / 1000
-                python_current_mz = force_results.current_mz / 1000
-
-                current_fx_error = 100 * abs(python_current_fx - excel_current_fx) / max(abs(excel_current_fx), 1e-6)
-                current_fy_error = 100 * abs(python_current_fy - excel_current_fy) / max(abs(excel_current_fy), 1e-6)
-                current_mz_error = 100 * abs(python_current_mz - excel_current_mz) / max(abs(excel_current_mz), 1e-6)
-
-                current_fx_errors.append(current_fx_error)
-                current_fy_errors.append(current_fy_error)
-                current_mz_errors.append(current_mz_error)
+                        reference = observations[source, component][i]
+                        actual = getattr(force_results, key) / 1000  # kN or kN·m
+                        pairs.setdefault(key, []).append((reference, actual))
+                        error = 100 * abs(actual - reference) / max(abs(reference), 1e-6)
+                        force_errors.setdefault(key, []).append(error)
 
             # Store errors
-            results['force_errors'] = {
-                'wind_fx': wind_fx_errors,
-                'wind_fy': wind_fy_errors,
-                'wind_mz': wind_mz_errors,
-                'current_fx': current_fx_errors,
-                'current_fy': current_fy_errors,
-                'current_mz': current_mz_errors
-            }
-
+            results['force_errors'] = force_errors
             results['coefficient_errors'] = coefficient_errors
             results['force_pairs'] = pairs
 
             # Calculate statistics
-            all_errors = (wind_fx_errors + wind_fy_errors + wind_mz_errors +
-                         current_fx_errors + current_fy_errors + current_mz_errors)
-            for errors in coefficient_errors.values():
-                all_errors.extend(errors)
+            all_errors = [error for series in (force_errors, coefficient_errors)
+                          for errors in series.values() for error in errors]
             if not np.isfinite(all_errors).all():
                 raise ValueError("Nonfinite comparison error")
 
