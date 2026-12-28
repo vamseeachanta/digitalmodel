@@ -37,12 +37,16 @@ all of them green has removed the only thing protecting this boundary.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.hydrodynamics.diffraction.orcawave_runner import OrcaWaveRunner
+from digitalmodel.hydrodynamics.diffraction.output_schemas import DOF
+from digitalmodel.hydrodynamics.hull_library.rao_extractor import xlsx_to_rao_data
 
 
 N_FREQ = 3
@@ -159,6 +163,57 @@ def test_imaginary_rao_is_negative_lag():
     results = _runner()._build_results_from_object(fake, [])
     assert results.phase_convention == "orcina_lag"
     assert results.raos.surge.phase[0, 0] == pytest.approx(-90)
+
+
+def test_saved_displacement_raos_match_native_phase_leads():
+    """Replay the Test01 API export against the native displacement RAO sheet.
+
+    OrcaWave Results, RAO conventions (Phase) gives cos(ωt + φ). For the
+    same wave crest, cos(ωt − lag) therefore requires lag + φ = 0 mod 360°.
+    https://www.orcina.com/webhelp/OrcaWave/Content/html/Results,RAOconventions.htm
+
+    In OrcFxAPI.py, displacementRAOs calls HelperMethods.DiffractionRAOs,
+    which views the output buffer as complex128 without conjugating it.
+    https://pypi.org/project/OrcFxAPI/11.6.4/
+    """
+    root = Path(__file__).resolve().parents[3]
+    fixtures = root / "tests/fixtures/solver"
+    api = xlsx_to_rao_data(fixtures / "test01_unit_box.xlsx")
+    native = xlsx_to_rao_data(fixtures / "L00_test01.xlsx")
+    np.testing.assert_allclose(api.frequencies, native.frequencies)
+    np.testing.assert_array_equal(api.directions, native.directions)
+
+    # scripts/benchmark/validate_owd_vs_spec.py::_extract_from_diffraction
+    # records angle(diff.displacementRAOs) directly, despite the legacy
+    # orcina_lag label. BenchmarkRunner writes those angles to four decimals.
+    case = root / "docs/domains/orcawave/L00_validation_wamit/2.1/benchmark"
+    saved = yaml.safe_load((case / "hydro_data.yml").read_bytes())
+    np.testing.assert_allclose(api.frequencies, saved["grid"]["frequencies_rad_s"])
+    np.testing.assert_array_equal(api.directions, saved["grid"]["headings_deg"])
+    raw = saved["solvers"]["OrcaWave (.owd)"]["raos"]
+    angles = np.stack([raw[d.name.lower()]["phase_deg"] for d in DOF], axis=-1)
+    np.testing.assert_allclose(api.phases, angles, rtol=0, atol=0.00005)
+
+    # Replay the API workbook in heading, frequency, DOF order.
+    phasors = api.amplitudes * np.exp(1j * np.deg2rad(api.phases))
+    diffraction = SimpleNamespace(
+        frequencies=api.frequencies / (2 * np.pi),
+        headings=api.directions,
+        displacementRAOs=phasors.transpose(1, 0, 2),
+        addedMass=np.zeros((len(api.frequencies), 6, 6)),
+        damping=np.zeros((len(api.frequencies), 6, 6)),
+    )
+    results = _runner()._diffraction_to_results(
+        diffraction, fixtures / "test01_unit_box.owr", case / "test01_input.yml"
+    )
+    assert results.phase_convention == "orcina_lag"
+    # Native sheet D19 and L19 at 1 rad/s, heading 0° give 270.00023° and 89.99979°.
+    assert results.raos.surge.phase[9, 0] == pytest.approx(89.9997721726)
+    assert results.raos.pitch.phase[9, 0] == pytest.approx(-89.9997922118)
+    for i, dof in enumerate(DOF):
+        lag = results.raos.get_component(dof).phase
+        error = (lag + native.phases[:, :, i] + 180) % 360 - 180
+        np.testing.assert_allclose(error, 0, atol=1e-10)
 
 
 @pytest.mark.parametrize("field", ["headings", "mass", "restoringMatrix"])
