@@ -49,6 +49,39 @@ def test_weak_layer_paper_factor_gives_spread_and_lower_peak_governs():
         assert screen["methods"][name]["status"] == "not established"
 
 
+def test_peak_at_branch_crossing_before_interface():
+    screen = clay_crust_screen(profile(su_crust_kpa=40, su_soft_kpa=39.7), D, 30000)
+    for factor, depth in ((6.05, 2.8185), (6.34, 2.8098)):
+        method = screen["methods"][f"punching_{factor}"]
+        # Eq. 6 branches meet at z = 3 - 12 N (40 - 39.7) / (3 * 40).
+        assert method["peak_tip_depth_m"] == pytest.approx(depth)
+        assert method["peak_load_kn"] == pytest.approx((factor * 40 + 7 * depth) * AREA)
+        assert method["capacity_drop"] is True
+    assert screen["punch_through_flag"] is True
+
+
+def test_rising_crust_peaks_at_interface():
+    screen = clay_crust_screen(profile(su_crust_kpa=24), D, 30000)
+    assert screen["peak_tip_depth_m"] == 3
+    assert screen["peak_load_kn"] == pytest.approx((6.05 * 15 + 7 * 3) * AREA)
+    assert screen["punch_through_flag"] is False
+
+
+def test_flat_punching_branch_has_no_drop():
+    clay = profile(su_crust_kpa=32, su_soft_kpa=10, crust_weight_kn_m3=8)
+    screen = clay_crust_screen(clay, D, 30000)
+    assert screen["peak_load_kn"] == pytest.approx(84.5 * AREA)
+    assert screen["methods"]["punching_6.05"]["capacity_drop"] is False
+    assert screen["punch_through_flag"] is False
+
+
+@pytest.mark.parametrize("depths", ["", {}, True, 1.0])
+def test_screen_rejects_non_list_depths(depths):
+    with pytest.raises(ValueError, match="depths_m"):
+        stiff_over_soft_clay_screen(**vars(profile()), diameter_m=D, preload_kn=30000,
+                                    depths_m=depths)
+
+
 def test_preload_below_peak_is_not_flagged():
     screen = clay_crust_screen(profile(), D, preload_kn=10000.0)
     assert screen["punch_through_flag"] is False
@@ -83,6 +116,8 @@ def test_mcp_function_is_json_ready_and_names_mitigations():
     json.dumps(result, allow_nan=False)
     assert result["tool"] == "spudcan_clay_crust_punch_through"
     assert "perforation" in result["mitigation_note"]
+    assert "assumed" in result["mitigation_note"].lower()
+    assert "outside" not in result["mitigation_note"]
     assert result["curve"][0]["tip_depth_m"] == 0.0
 
 

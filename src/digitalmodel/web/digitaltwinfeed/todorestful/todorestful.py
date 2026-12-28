@@ -4,6 +4,8 @@ Provides a Flask-RESTful API with authentication for managing
 a TODO task list including create, read, update, and delete operations.
 """
 
+from itertools import count
+
 from digitalmodel.web.digitaltwinfeed.basic_auth import basic_auth_verify_password
 import os
 
@@ -46,6 +48,7 @@ tasks = [{
     'description': u'Need to find a good Python tutorial on the web',
     'done': False
 }]
+task_ids = count(max(task['id'] for task in tasks) + 1)
 
 task_fields = {
     'title': fields.String,
@@ -102,10 +105,12 @@ class TaskListAPI(Resource):
         Raises:
             400: If request body is missing or lacks a 'title' field.
         """
-        if not request.json or not 'title' in request.json:
+        if not isinstance(request.json, dict) or not isinstance(request.json.get('title'), str):
+            abort(400)
+        if not isinstance(request.json.get('done', False), bool):
             abort(400)
         task = {
-            'id': tasks[-1]['id'] + 1,
+            'id': next(task_ids),
             'title': request.json['title'],
             'description': request.json.get('description', ""),
             'done': request.json.get('done', False)
@@ -162,6 +167,8 @@ class TaskAPI(Resource):
         if len(task) == 0:
             abort(404)
         task = task[0]
+        if not isinstance(request.json, dict) or not isinstance(request.json.get('done', False), bool):
+            abort(400)
         args = self.reqparse.parse_args()
         for k, v in args.items():
             if v != None:

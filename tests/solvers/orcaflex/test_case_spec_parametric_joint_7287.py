@@ -13,10 +13,13 @@ import copy
 import math
 from statistics import NormalDist
 
+import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.parametrics.case_spec import (
     CaseSpecError,
+    dump_yaml,
     hs_tp_conditional_quantile,
     parametric_joint_sample,
     validate_case_spec,
@@ -86,6 +89,32 @@ def test_sample_is_stratified_in_probability_and_reproducible():
     assert first["environment"]["wave"]["hs_m"] == first["parameters"][HS]
     assert first["parameters"]["seed"] == 7 and first["parameters"]["sample"] == 0
     assert first["parameters"]["joint_model"] == MODEL
+
+
+def test_positive_tail_draw_keeps_its_quantile():
+    case, = parametric_joint_sample(BASE, MODEL, n_samples=1, seed=1118768)
+    # Invert the two seed draws with the fixture's Weibull and conditional normal.
+    hs = 0.5 + 2 * (-math.log1p(-0.9505912566577687)) ** (2 / 3)
+    mu, sigma = _mu_sigma(hs)
+    tp = math.exp(mu + sigma * NormalDist().inv_cdf(7.419857916968198e-8))
+    assert case["parameters"][HS] == pytest.approx(hs)
+    assert case["parameters"][TP] == pytest.approx(tp)
+
+
+@pytest.mark.parametrize("path", ["hs_path", "tp_path"])
+def test_joint_paths_cannot_overlap(path):
+    with pytest.raises(CaseSpecError, match="overlap"):
+        parametric_joint_sample(BASE, {**MODEL, path: "environment.wave"}, n_samples=1, seed=0)
+
+
+def test_fitted_coefficients_round_trip_yaml(tmp_path):
+    model = copy.deepcopy(MODEL)
+    model["hs"]["scale"] = np.float64(2.0)
+    for key in ("mu", "sigma"):
+        model["tp_given_hs"][key] = list(np.array(model["tp_given_hs"][key]))
+    cases = parametric_joint_sample(BASE, model, n_samples=1, seed=0)
+    saved = yaml.safe_load(dump_yaml(cases, tmp_path / "cases.yml").read_text())
+    assert saved[0]["parameters"]["joint_model"] == MODEL
 
 
 def test_base_spec_is_not_changed():

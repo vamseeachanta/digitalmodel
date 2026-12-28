@@ -138,19 +138,20 @@ def test_case_id_includes_every_independent_input(name, other):
     assert first["result"] != second["result"] or name == "water_depth_m"
 
 
-def test_consecutive_writes_never_replace_an_earlier_screen(tmp_path):
+@pytest.mark.parametrize("writer", [write_case_specs, write_suction_caisson_cases])
+def test_consecutive_writes_never_replace_an_earlier_screen(tmp_path, writer):
     failed = matrix(nc_heave=6.2)
-    paths = write_suction_caisson_cases(failed, tmp_path)
+    paths = writer(failed, tmp_path)
     assert failed[0]["result"]["pressure_margin_kpa"] == pytest.approx(-2.584842)
     other = matrix(nc_heave=9)
     assert other[0]["result"]["pressure_margin_kpa"] == pytest.approx(31.378221)
-    assert len(write_suction_caisson_cases(other, tmp_path) + paths) == 2
+    assert len(writer(other, tmp_path) + paths) == 2
     before = {p.name: p.read_text() for p in tmp_path.iterdir()}
     with pytest.raises(ValueError, match="already exists"):
-        write_suction_caisson_cases(other + failed, tmp_path)
+        writer(matrix(nc_heave=8) + failed, tmp_path)
     upper = [failed[0] | {"case_id": failed[0]["case_id"].upper()}]
     with pytest.raises(ValueError, match="already exists"):
-        write_suction_caisson_cases(upper, tmp_path)
+        writer(upper, tmp_path)
     assert {p.name: p.read_text() for p in tmp_path.iterdir()} == before
     assert yaml.safe_load(paths[0].read_text()) == failed[0]
 

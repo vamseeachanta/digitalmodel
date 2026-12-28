@@ -52,6 +52,9 @@ def _pooled_m_fc(records: Sequence[SkillRecord], dof: str) -> Tuple[np.ndarray, 
         fcs.append(fc)
     m_arr, fc_arr = np.concatenate(ms), np.concatenate(fcs)
     finite = np.isfinite(m_arr) & np.isfinite(fc_arr)  # drop MRU dropouts
+    if not finite.any():
+        # F21 (#7107): an empty pool gave NaN gain, bias and RMSE without a word
+        raise ValueError(f"{dof}: no finite measured/forecast pair in the overlaps")
     return m_arr[finite], fc_arr[finite]
 
 
@@ -60,6 +63,9 @@ def fit_correction(records: Sequence[SkillRecord], *, var_eps: float = 1e-12) ->
 
     Zero-variance guard: when the forecast DOF is ~constant over the overlap,
     fall back to bias-only (``gain = 1``) instead of dividing by ~0.
+    Raises ``ValueError`` naming the DOF when its overlaps hold no finite
+    measured/forecast pair (F21, #7107); ``holdout_report`` does the same for
+    its test split.
     """
     gain: Dict[str, float] = {}
     bias: Dict[str, float] = {}

@@ -4,8 +4,8 @@ The [module report](index.html) reviews the static path of
 `src/digitalmodel/subsea/catenary_riser` (`simple_catenary.py`,
 `effective_weight.py`, `models.py`). It works the engineering-basis unit riser
 by hand, compares the three catenary solution routes, sweeps the horizontal
-tension and checks the buoyancy-module balance. It records six open findings and
-no fixed defect. It computes weight and static geometry only, not code capacity.
+tension and checks the buoyancy-module balance. Section 8 records the limits
+on design verdicts and tension distributions. The report covers weight and static geometry only.
 
 Rebuild from the repository root:
 
