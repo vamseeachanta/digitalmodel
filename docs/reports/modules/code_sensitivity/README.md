@@ -17,7 +17,9 @@ mass on a coated pipeline (DNV-RP-F103 2010 and 2019 for a 10 km, 323.9 mm line
 at 60 degC and 180 kg provided, one verdict that changes; spread 1.25), and an
 unstiffened plate in compression (DNV-RP-C201 and the Classification Note 30.1
 method for an 800 x 15.000 mm plate at 200 MPa, one verdict that changes; spread
-1.1460). The sweeps show how the results and their spread
+1.1460), and the free-span VIV onset (DNV-RP-F105 and DNV-RP-C205 for a 25 m
+323.9 mm span in 0.6 m/s current; in line both fail, cross flow both pass; spreads
+1.1 and 1.2, the onset safety factors; F8 open). The sweeps show how the results and their spread
 change with pull, design life, effective length, gross mass, water depth, fluid temperature and plate thickness.
 Section 8 covers wind and pipe input checks, comparison fixes and limits.
 

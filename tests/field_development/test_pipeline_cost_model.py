@@ -366,3 +366,26 @@ def test_decimal_joint_boundary(inputs):
     assert result.total_cost == pytest.approx(61 * 183 * pi + 4000)
     inputs["length_m"] = nextafter(61, float("inf"))
     assert estimate_pipeline_cost(**inputs).weld_count == 5
+
+
+def test_lay_rate_is_not_a_duration(inputs):
+    day = np.timedelta64(1, "D").astype("timedelta64[ns]")
+    with pytest.raises(ValueError, match="lay_rate"):
+        estimate_pipeline_capex(**inputs, vessel_day_rate=150000, lay_rate_m_per_day=day)
+
+
+def test_exact_rational_joint_boundary(inputs):
+    inputs.update(length_m=61, joint_length_m=Fraction(61, 5), outer_diameter_m=0.3,
+                  wall_thickness_m=0.01, steel_density_kg_m3=7850, weld_ndt_rate_per_weld=1000)
+    result = estimate_pipeline_cost(**inputs)
+    assert result.weld_count == 4  # five exact sections
+    assert result.total_cost == pytest.approx(12897.71, abs=0.005)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("mobilisation_cost", np.ma.masked), ("mobilisation_cost", np.bool_(False)),
+    ("tie_in_ends", np.ma.masked),
+])
+def test_missing_category_requires_valid_default(inputs, key, value):
+    with pytest.raises(ValueError, match=key):
+        estimate_pipeline_capex(**inputs, **{key: value})

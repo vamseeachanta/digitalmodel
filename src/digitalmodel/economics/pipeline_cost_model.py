@@ -16,7 +16,8 @@ The circular annulus area is pi/4 * (OD^2 - ID^2), where ID = OD - 2*wall.
 The equivalent pi*wall*(OD-wall) avoids subtracting nearly equal squares.
 Coating covers pi*OD*length, excluding ends, field-joint coating and allowances.
 Section count is ceil(length/joint_length); the final section may be cut short.
-Boundaries use the decimal representations of the validated lengths.
+Section boundaries preserve exact rational lengths and use the decimal
+representation of other validated lengths.
 Connecting weld count is section count minus one; end connections are excluded.
 Consequently weld costs change in steps, while steel and coating scale with length.
 Positive geometry and density, a positive bore, and nonnegative rates are required.
@@ -69,6 +70,7 @@ import inspect
 from dataclasses import dataclass
 from decimal import Decimal
 from math import isfinite, pi
+from numbers import Rational, Real
 
 from digitalmodel.common import validate
 
@@ -138,6 +140,14 @@ def _number(name: str, value: float, *, allow_zero: bool = False) -> float:
         raise ValueError(str(exc)) from exc
 
 
+def _ratio(original: Real) -> tuple[int, int]:
+    """Return the section-count ratio for a finite positive real length."""
+    converted = validate.positive("length", original)
+    if isinstance(original, Rational):
+        return int(original.numerator), int(original.denominator)
+    return Decimal(str(converted)).as_integer_ratio()
+
+
 def estimate_pipeline_cost(
     *,
     length_m: float,
@@ -201,8 +211,8 @@ def estimate_pipeline_cost(
         )
         mass = area * inputs.length_m * inputs.steel_density_kg_m3
         coating_area = pi * inputs.outer_diameter_m * inputs.length_m
-        length_num, length_den = Decimal(str(inputs.length_m)).as_integer_ratio()
-        joint_num, joint_den = Decimal(str(inputs.joint_length_m)).as_integer_ratio()
+        length_num, length_den = _ratio(length_m)
+        joint_num, joint_den = _ratio(joint_length_m)
         # For positive integer ratios, ceil(n/d) - 1 equals (n - 1) // d.
         welds = (length_num * joint_den - 1) // (length_den * joint_num)
         steel = mass * inputs.steel_rate_per_kg
@@ -302,7 +312,9 @@ def estimate_pipeline_capex(
     concrete group is refused, since it would be dropped. Lay days are
     length/lay_rate; installation is days*vessel_day_rate + mobilisation_cost.
     Survey is fixed + per-km*length/1000. Tie-in is per_end*tie_in_ends.
-    Category inputs must be supplied as complete groups, otherwise ValueError.
+    Supply complete groups with finite nonnegative costs, rates and coating
+    allowances, positive concrete thickness and lay rate, and a nonnegative
+    integer tie-in count. Omit optional groups with None.
     A nonzero mobilisation_cost without the vessel inputs, or a tie_in_ends
     other than the default 2 without tie_in_cost_per_end, is refused, since
     its category would not be evaluated and the input would be dropped.
@@ -349,7 +361,7 @@ def estimate_pipeline_capex(
         mob = _number("mobilisation_cost", mobilisation_cost, allow_zero=True)
         lay_days = length / lay
         bd["installation"] = lay_days * day + mob
-    elif isinstance(mobilisation_cost, bool) or mobilisation_cost != 0.0:
+    elif _number("mobilisation_cost without vessel inputs", mobilisation_cost, allow_zero=True) != 0.0:
         raise ValueError("mobilisation_cost given without vessel_day_rate and "
                          "lay_rate_m_per_day; installation would drop it")
     if survey_fixed_cost is not None or survey_rate_per_km is not None:
@@ -369,7 +381,7 @@ def estimate_pipeline_capex(
             _number("tie_in_cost_per_end", tie_in_cost_per_end, allow_zero=True)
             * tie_in_ends
         )
-    elif isinstance(tie_in_ends, bool) or tie_in_ends != 2:
+    elif not isinstance(tie_in_ends, int) or tie_in_ends != 2:
         raise ValueError("tie_in_ends given without tie_in_cost_per_end; "
                          "tie-in would drop it")
     total = sum(v for v in bd.values() if v is not None)

@@ -231,8 +231,8 @@ CHANGES = [{
 }, {
     "revision": "T", "date": "2026-12-25",
     "change": (
-        "Adds anchors worked by hand: the NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power "
-        "law for a 10 kip stevpris_mk3 in soft and stiff clay, and the two uplift "
+        "Works the assumed NAVFAC SP-2209-OCN Eq. 7-2 drag anchor power "
+        "law for a 10 kip stevpris_mk3 in the soft and hard groups, and the two uplift "
         "mechanisms of a synthetic 5 m by 10 m suction caisson at su 10 kPa (wall "
         "pull-out governs). Fix F38: drag_anchor_capacity read a boolean (Python or NumPy) "
         "as a 1 kN anchor, suction_anchor_capacity accepted a NumPy bool and "
@@ -347,7 +347,15 @@ CHANGES = [{
         "infinite (F53). No computed value changes."
     ),
 }, {
-    "revision": "AE", "date": "2026-12-28",
+    "revision": "AE", "date": "2026-12-27",
+    "change": (
+        "Marks the Table 4ah hard group (sand or very stiff to hard clay) and its "
+        "source as assumed. Anchor checks reject complex inputs. "
+        "Spring reflection preserves the sign for unsigned force inputs and layer "
+        "interpolation preserves zero at endpoints and at the worked zero crossing."
+    ),
+}, {
+    "revision": "AF", "date": "2026-12-28",
     "change": "Fix F36 with the unrounded magnitude scaling coefficient. "
               "Cite both scour coefficients for each branch in Table 4n.",
 }]
@@ -2110,8 +2118,8 @@ def render(data):
         f"<tr><td>{label}</td><td>{value:.3f}</td></tr>" for label, value in (
             ("Drag H, stevpris_mk3 10 kips, soft clay [kN]", and_["drag"]["soft_clay"]["holding_capacity_kn"]),
             ("Drag H / W, soft clay [-]", and_["drag"]["soft_clay"]["efficiency"]),
-            ("Drag H, stevpris_mk3 10 kips, stiff clay [kN]", and_["drag"]["stiff_clay"]["holding_capacity_kn"]),
-            ("Drag H / W, stiff clay [-]", and_["drag"]["stiff_clay"]["efficiency"]),
+            ("Drag H, stevpris_mk3 10 kips, hard group (API key stiff_clay) [kN]", and_["drag"]["stiff_clay"]["holding_capacity_kn"]),
+            ("Drag H / W, hard group (API key stiff_clay) [-]", and_["drag"]["stiff_clay"]["efficiency"]),
             ("Caisson plug uplift [kN]", and_sc["plug_uplift_capacity_kn"]),
             ("Caisson wall pull-out [kN]", and_sc["wall_pullout_capacity_kn"]),
             ("Caisson governing capacity [kN]", and_sc["total_capacity_kn"]),
@@ -2420,7 +2428,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{ga_refusal_rows}</tbody></table>
 <p class="caption">Table 4ag. Gravity anchor refusals (F37).</p>
 <h3>Drag anchors and suction caissons (revision T)</h3>
-<p><code>anchors</code> holds three public functions. <code>drag_anchor_capacity</code> is the US Navy power law H = m W<sup>b</sup>, H and W in kips, with (m, b) by anchor model and soil group from NAVFAC SP-2209-OCN (February 2012) Eq. 7-2 and Table 7.5-1, as held in the module [S]. By hand for a 10 kip ({and_['drag']['soft_clay']['anchor_weight_kn']:.3f} kN) stevpris_mk3: soft clay (22.7, 0.92) gives 22.7 &times; 10<sup>0.92</sup> = 188.810 kips = {and_['drag']['soft_clay']['holding_capacity_kn']:.3f} kN; stiff clay (24.1, 0.94) gives 24.1 &times; 10<sup>0.94</sup> = 209.902 kips = {and_['drag']['stiff_clay']['holding_capacity_kn']:.3f} kN [H]. The table pairs were not re-read from the handbook for this report; <code>tests/geotechnical/test_anchor_published_checks.py</code> holds the module's own comparison with the handbook figures [T]. <code>suction_anchor_capacity</code> takes the lower of plug uplift &alpha; s<sub>u</sub> &pi; D L + N<sub>c</sub> s<sub>u</sub> &pi;/4 D<sup>2</sup> and wall pull-out &alpha; s<sub>u</sub> &pi; (D + D<sub>i</sub>) L + N<sub>c</sub> s<sub>u</sub> &pi;/4 (D<sup>2</sup> &minus; D<sub>i</sub><sup>2</sup>), D<sub>i</sub> = D &minus; 2t; DNV-RP-E303 is named as its basis and was not re-opened [S]. By hand for a synthetic caisson, D 5 m, L 10 m, t 0.040 m, s<sub>u</sub> 10 kPa, &alpha; 0.65 and N<sub>c</sub> 9 (module defaults): plug uplift {and_sc['plug_uplift_capacity_kn']:.3f} kN and wall pull-out {and_sc['wall_pullout_capacity_kn']:.3f} kN, so wall pull-out governs at {and_sc['total_capacity_kn']:.3f} kN [H]. <code>check_anchor_fos</code> gives {and_sc['total_capacity_kn']:.3f} / 1,000 = {and_['fos']['actual_fos']:.3f} against a synthetic caller ratio of 1.5; that ratio is not a code factor, and the DNV-RP-E301 and DNV-RP-E303 factors are not established here [S].</p>
+<p><code>anchors</code> holds three public functions. <code>drag_anchor_capacity</code> uses H = m W<sup>b</sup> with H and W in kips [S]. The attribution to NAVFAC SP-2209-OCN (February 2012) Eq. 7-2 and Table 7.5-1 and both coefficient pairs are assumed pending publisher verification. The hard group (assumed: sand or very stiff to hard clay) has the API key <code>stiff_clay</code> for the clay case. By hand for a 10 kip ({and_['drag']['soft_clay']['anchor_weight_kn']:.3f} kN) stevpris_mk3: soft clay (22.7, 0.92) gives 22.7 &times; 10<sup>0.92</sup> = 188.810 kips = {and_['drag']['soft_clay']['holding_capacity_kn']:.3f} kN. The hard group (24.1, 0.94) gives 24.1 &times; 10<sup>0.94</sup> = 209.902 kips = {and_['drag']['stiff_clay']['holding_capacity_kn']:.3f} kN [H]. The table pairs were not re-read from the handbook for this report; <code>tests/geotechnical/test_anchor_published_checks.py</code> holds the module's own comparison with the handbook figures [T]. <code>suction_anchor_capacity</code> takes the lower of plug uplift &alpha; s<sub>u</sub> &pi; D L + N<sub>c</sub> s<sub>u</sub> &pi;/4 D<sup>2</sup> and wall pull-out &alpha; s<sub>u</sub> &pi; (D + D<sub>i</sub>) L + N<sub>c</sub> s<sub>u</sub> &pi;/4 (D<sup>2</sup> &minus; D<sub>i</sub><sup>2</sup>), D<sub>i</sub> = D &minus; 2t; DNV-RP-E303 is named as its basis and was not re-opened [S]. By hand for a synthetic caisson, D 5 m, L 10 m, t 0.040 m, s<sub>u</sub> 10 kPa, &alpha; 0.65 and N<sub>c</sub> 9 (module defaults): plug uplift {and_sc['plug_uplift_capacity_kn']:.3f} kN and wall pull-out {and_sc['wall_pullout_capacity_kn']:.3f} kN, so wall pull-out governs at {and_sc['total_capacity_kn']:.3f} kN [H]. <code>check_anchor_fos</code> gives {and_sc['total_capacity_kn']:.3f} / 1,000 = {and_['fos']['actual_fos']:.3f} against a synthetic caller ratio of 1.5; that ratio is not a code factor, and the DNV-RP-E301 and DNV-RP-E303 factors are not established here [S].</p>
 <table><thead><tr><th>Quantity</th><th>Value</th></tr></thead><tbody>{an_rows}</tbody></table>
 <p class="caption">Table 4ah. Drag anchor and suction caisson terms.</p>
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{an_refusal_rows}</tbody></table>
@@ -2538,7 +2546,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F51, fixed (revision Y).</b> Revision Y accepted NumPy integers such as <code>numpy.int64(-10)</code> for the model bottom ({spd['numpy_int_bottom_m']:.3f} m). The follow-up rejects NumPy durations as well as booleans. The profile now retains the checked floats for circle geometry, saturated unit weight, permeability, seepage element size and prescribed heads so that the workbook can use them [S, T].</li>
 <li><b>F53, open (revision AD).</b> When the load reaches or passes the edge of the base, <code>check_gravity_base</code> returns a sliding ratio of 0 and a failed sliding check even with no horizontal load, while its docstring calls a ratio without a load infinite. <code>tests/geotechnical/test_gravity_base.py</code> asserts that every check fails in that case, so the result is kept; overturning fails either way. Whether sliding is reported as not loaded there is a method decision [S].</li>
 <li><b>F52, fixed (revision AB).</b> The <code>spudcan</code> number check passed an integer too large for a float to <code>math.isfinite</code>, which raised <code>OverflowError</code>, for example <code>clay_resistance_kpa(10**400, 0, 10)</code>. It now raises ValueError [S, T].</li>
-<li><b>F36, fixed (revision AE).</b> <code>magnitude_scaling_factor</code> uses 10<sup>2.24</sup> in place of 174, following Youd et al. (2001), equation 24, as cited in <a href="https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/geotechnical-services/202601-gm-liquefactionevaluation-a11y.pdf#page=18">Caltrans, Liquefaction Evaluation, Appendix B, step 7</a>. At 0.1634 g and M<sub>w</sub> 7, the 6 m layer gives FS 1.198868 below the required 1.2. The rounded coefficient gave 1.200385 [S, T].</li>
+<li><b>F36, fixed (revision AF).</b> <code>magnitude_scaling_factor</code> uses 10<sup>2.24</sup> in place of 174, following Youd et al. (2001), equation 24, as cited in <a href="https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/geotechnical-services/202601-gm-liquefactionevaluation-a11y.pdf#page=18">Caltrans, Liquefaction Evaluation, Appendix B, step 7</a>. At 0.1634 g and M<sub>w</sub> 7, the 6 m layer gives FS 1.198868 below the required 1.2. The rounded coefficient gave 1.200385 [S, T].</li>
 <li><b>F34, fixed (revision Q).</b> <code>assemble_py_family</code> raised TypeError when <code>layers</code>, <code>depths_m</code> or <code>displacements_m</code> was a number or None, and AttributeError for a layer that is not a <code>ClayLayer</code>. Each is now refused with ValueError (Table 4ac) [S, T].</li>
 <li><b>F30, fixed (revision O).</b> <code>soft_clay_py</code> read <code>degradation.strength_factor</code> without a type check, so a degradation argument that is not a <code>CyclicDegradation</code> (text, a number, a boolean or a mapping) raised AttributeError. It is now refused with ValueError (Table 4y) [S, T].</li>
 <li><b>F29, fixed (revision N).</b> When motion inputs were missing, the reason of <code>monopile_scour_depth</code> and <code>pipeline_scour_depth</code> ran the list of missing inputs into the next sentence without a full stop (&quot;Missing motion inputs: sediment_d50_mm, critical_shields_parameter No qualified monopile depth model.&quot;; the revision L pipeline result held the same text). The list now ends with a full stop [S, T].</li>
@@ -2602,7 +2610,7 @@ fixes F34. Revision R works `liquefaction` on a synthetic three-layer profile
 by hand, fixes F35 and records F36 (the MSF constant). Revision S works
 `gravity_anchor_sliding` on a synthetic deadweight anchor by hand and fixes F37
 (booleans, huge integers and unchecked inputs). Revision T works `anchors` (the
-NAVFAC drag power law and a synthetic suction caisson) by hand and fixes F38.
+assumed NAVFAC drag power law and a synthetic suction caisson) by hand and fixes F38.
 Revision U works the `tabulated_py` adapter by hand and fixes F39 and F40.
 Revision V works `tabulated_py_curves` (force and depth interpolation, unit
 conversions and the odd spring table) by hand and fixes F41 and F42.
@@ -2619,8 +2627,11 @@ fixes F52 (huge integers raised OverflowError). Revision AC works
 `mudmat_bearing_capacity` (undrained with inclination and eccentricity, drained
 at 1 m embedment) and the `size_mudmat` grid by hand; no defect is found.
 Revision AD works `gravity_base` by hand (rectangle, circle, outside load and the
-width grid) and records F53 as open. Revision AE corrects the magnitude
+width grid) and records F53 as open. Revision AE qualifies the hard
+group in Table 4ah and corrects complex anchor inputs, unsigned spring
+reflection and zero layer values. Revision AF corrects the magnitude
 scaling factor (F36) and cites both scour coefficients in Table 4n.
+The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
 

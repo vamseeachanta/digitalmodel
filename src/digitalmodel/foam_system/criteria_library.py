@@ -110,7 +110,9 @@ def load_criteria_library(path: Path | None = None) -> dict[str, LibraryEntry]:
         )
     entries: dict[str, LibraryEntry] = {}
     for key, item in table.items():
-        entries[str(key)] = _entry(str(key), item, library_path)
+        if not isinstance(key, str):
+            raise ValueError(f"criterion key must be text, got {key!r}")
+        entries[key] = _entry(key, item, library_path)
     return entries
 
 
@@ -137,7 +139,7 @@ def list_criteria(path: Path | None = None) -> tuple[LibraryEntry, ...]:
 
 
 def _entry(key: str, item: Any, library_path: Path) -> LibraryEntry:
-    """Read one named YAML mapping with a citation and positive rate and time."""
+    """Require a cited YAML mapping, positive rate and time, and nonnegative minimum flow."""
     label = f"foam criteria library {library_path}: criteria['{key}']"
     if not isinstance(item, dict):
         raise ValueError(f"{label} must be a mapping")
@@ -169,6 +171,7 @@ def _entry(key: str, item: Any, library_path: Path) -> LibraryEntry:
             key=key,
             application_rate_lpm_per_m2=_number(item, "application_rate_lpm_per_m2", label),
             discharge_time_min=_number(item, "discharge_time_min", label),
+            minimum_flow_lpm=validate.non_negative("minimum_flow_lpm", item.get("minimum_flow_lpm", 0.0)),
             citation=citation,
         )
     except (TypeError, ValueError) as exc:

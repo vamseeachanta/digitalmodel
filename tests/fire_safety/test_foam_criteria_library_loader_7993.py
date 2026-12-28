@@ -109,3 +109,20 @@ def test_integer_identifiers_and_duration_remain_usable(tmp_path):
         row["citation"]["clause"] = bad
         with pytest.raises(ValueError, match="clause"):
             _entry("deck", row, path)
+
+
+def test_integer_key_cannot_overwrite_text_rate(tmp_path):
+    path = _write(tmp_path, {"key": '"1"', "rate": 6}, {"key": 1, "rate": 3})
+    with pytest.raises(ValueError, match="key"):
+        load_criteria_library(path)
+
+
+def test_explicit_zero_minimum_matches_omitted_minimum(tmp_path):
+    import yaml
+
+    path = _write(tmp_path, {"key": "deck"})
+    default = load_criteria_library(path)["deck"].criterion
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["criteria"]["deck"]["minimum_flow_lpm"] = 0
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    assert load_criteria_library(path)["deck"].criterion == default

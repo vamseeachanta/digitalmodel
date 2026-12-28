@@ -67,26 +67,27 @@ def test_reviewed_revision_is_on_main_and_holds_the_package_bytes(report):
     assert isinstance(revision, str) and FULL_SHA.fullmatch(revision), revision
     sources = package_sources(manifest)
     assert sources, f"{report} binds no package source"
+    if report == "structural_analysis":
+        # Check the manifest contract even when history is unavailable.
+        required = {"reviewed_sources", "changed_since_review", "sources_differing_from_baseline"}
+        assert required <= manifest.keys(), f"missing structural fields: {required - manifest.keys()}"
+    reviewed = manifest.get("reviewed_sources", sources)
+    assert reviewed.keys() == sources.keys(), "review must cover every package source"
+    changed = {path for path in sources if sources[path] != reviewed[path]}
+    assert changed == set(manifest.get("changed_since_review", []))
+    if report == "structural_analysis":
+        differences = manifest["sources_differing_from_baseline"]
+        assert changed == {path for path in differences if path.startswith("src/")}
+        assert holds(git, "HEAD", sources), "current package hashes differ from HEAD"
     if git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
         pytest.skip("shallow checkout cannot prove ancestry")
     if git("rev-parse", "--verify", "--quiet", MAIN).returncode:
         pytest.skip("origin/main is unavailable, cannot prove ancestry")
-    ref = MAIN
-    if report == "structural_analysis":
-        # A historical calculation baseline must match all reviewed files.
-        # Check the current bytes independently, including any declared changes.
-        assert holds(git, "HEAD", sources), "current package hashes differ from HEAD"
-        reviewed = manifest["reviewed_sources"]
-        assert reviewed.keys() == sources.keys()
-        changed = {path for path in sources if sources[path] != reviewed[path]}
-        assert changed == set(manifest["changed_since_review"])
-        assert changed == sources.keys() & manifest["sources_differing_from_baseline"].keys()
-        sources = reviewed
-    elif not holds(git, ref, sources):
-        pytest.skip(f"this change binds package bytes {ref} does not hold yet")
-    assert git("merge-base", "--is-ancestor", revision, ref).returncode == 0, \
-        f"{revision} is not an ancestor of {ref}"
-    assert holds(git, revision, sources), f"{revision} does not hold the bound package bytes"
+    if report != "structural_analysis" and not holds(git, MAIN, sources):
+        pytest.skip(f"this change binds package bytes {MAIN} does not hold yet")
+    assert git("merge-base", "--is-ancestor", revision, MAIN).returncode == 0, \
+        f"{revision} is not an ancestor of {MAIN}"
+    assert holds(git, revision, reviewed), f"{revision} does not hold the reviewed package bytes"
 
 
 def test_missing_main_cannot_certify_a_branch_commit(monkeypatch):
