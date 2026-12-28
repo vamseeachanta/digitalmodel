@@ -185,3 +185,102 @@ def test_stated_kh_matches_the_dispersion_relation():
     for where, match in stated.items():
         assert match is not None, where
         assert float(match.group(1)) == round(kh, 1), where
+
+
+@pytest.mark.parametrize("field", ["current", "wave"])
+def test_companion_conflict_keeps_first_deck_loads(tmp_path, field):
+    from digitalmodel.parametrics.case_spec_moordyn import write_moordyn_input
+
+    case = wave_case(dict(WAVE, height_m=6))
+    case["environment"]["current"] = dict(surface_speed_m_s=2, heading_deg=0, profile=[[0, 1], [100, .5]])
+    write_moordyn_input(case, tmp_path / "a.txt")
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    case["environment"][field]["height_m" if field == "wave" else "surface_speed_m_s"] = 1
+    with pytest.raises(CaseSpecError, match="conflicting"):
+        write_moordyn_input(case, tmp_path / "b.txt")
+    assert before == {p: p.read_bytes() for p in tmp_path.iterdir()}
+
+
+def test_documented_initial_join():
+    from digitalmodel.parametrics import case_spec_moordyn as writer
+
+    assert "level run" in writer.__doc__ and "straight incline" in writer.__doc__
+    assert writer._initial_join([0, 0, -150], [760, 0, 0], 800, 300) == [300, 0, -150]
+
+
+def test_hard_linked_deck_keeps_wave_frequencies(tmp_path):
+    # #8944 review round 2, point 2: a deck path that is a hard link to the
+    # companion must not overwrite the frequency rows.
+    import os
+
+    from digitalmodel.parametrics.case_spec_moordyn import write_moordyn_input
+
+    case = wave_case(WAVE)
+    write_moordyn_input(case, tmp_path / "deck.txt")
+    companion = tmp_path / "wave_frequencies.txt"
+    before = companion.read_bytes()
+    os.link(companion, tmp_path / "alias.txt")
+    with pytest.raises(CaseSpecError, match="same file"):
+        write_moordyn_input(case, tmp_path / "alias.txt")
+    assert companion.read_bytes() == before
+
+
+@pytest.mark.parametrize("hard_links", [True, False])
+def test_companion_created_by_a_concurrent_writer_is_checked(tmp_path, monkeypatch, hard_links):
+    # #8944 review round 3, point 2: a second writer publishes a 2 m wave's
+    # frequency file after this call's conflict checks. The 6 m deck must be
+    # refused, not paired with the 1 m amplitude rows.
+    from digitalmodel.parametrics.case_spec_moordyn import (
+        to_moordyn_wave_frequencies,
+        write_moordyn_input,
+    )
+
+    companion = tmp_path / "wave_frequencies.txt"
+    other = to_moordyn_wave_frequencies(wave_case(dict(WAVE, height_m=2)))
+    exists = Path.exists
+    raced = []
+
+    def exists_then_race(self, *args, **kwargs):
+        result = exists(self, *args, **kwargs)
+        if self == companion and not raced:
+            raced.append(True)
+            companion.write_text(other, encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(Path, "exists", exists_then_race)
+    if not hard_links:
+        def no_link(*args):
+            raise PermissionError("no hard links on this file system")
+
+        monkeypatch.setattr("os.link", no_link)
+    with pytest.raises(CaseSpecError, match="conflicting"):
+        write_moordyn_input(wave_case(dict(WAVE, height_m=6)), tmp_path / "b.txt")
+    assert raced
+    assert companion.read_text(encoding="utf-8") == other
+    assert not (tmp_path / "b.txt").exists()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["wave_frequencies.txt"]
+
+
+def test_concurrent_identical_writers_share_one_companion(tmp_path, monkeypatch):
+    from digitalmodel.parametrics.case_spec_moordyn import (
+        to_moordyn_wave_frequencies,
+        write_moordyn_input,
+    )
+
+    case = wave_case(WAVE)
+    companion = tmp_path / "wave_frequencies.txt"
+    same = to_moordyn_wave_frequencies(case)
+    exists = Path.exists
+    raced = []
+
+    def exists_then_race(self, *args, **kwargs):
+        result = exists(self, *args, **kwargs)
+        if self == companion and not raced:
+            raced.append(True)
+            companion.write_text(same, encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(Path, "exists", exists_then_race)
+    write_moordyn_input(case, tmp_path / "b.txt")
+    assert companion.read_text(encoding="utf-8") == same
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["b.txt", "wave_frequencies.txt"]

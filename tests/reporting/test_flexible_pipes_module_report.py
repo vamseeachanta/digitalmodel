@@ -270,3 +270,24 @@ def test_local_readme_links_resolve():
     for target in re.findall(r"\]\(([^)]+)\)", (REPORT / "README.md").read_text()):
         if not urlsplit(target).scheme:
             assert (REPORT / target).is_file(), target
+
+
+def test_both_reports_explain_paired_radii():
+    from digitalmodel.subsea.flexible_pipes.design_checks_17J import (
+        TensileArmour, verify_flexible_pipe,
+    )
+
+    armour = TensileArmour(metallic_area=0.002, lay_angle_deg=30, smys=1.4e9, mean_radius=0.12)
+    inputs = dict(armour=armour, effective_tension=200_000, utilisation_factor=0.65)
+    with pytest.raises(ValueError, match="both"):
+        verify_flexible_pipe(**inputs, applied_radius=4)
+    omitted = verify_flexible_pipe(**inputs)
+    assert omitted.u_curvature == 0
+    assert any("curvature" in item for item in omitted.not_evaluated)
+    checked = verify_flexible_pipe(**inputs, applied_radius=4, minimum_bend_radius=5)
+    assert checked.u_curvature == 5 / 4 and not checked.passes
+    for folder in (REPORT, REPORT / "cpython-3.12"):
+        page = (folder / "index.html").read_text(encoding="utf-8")
+        assert "Supplying only one radius raises ValueError" in page
+        assert "zero curvature utilisation and lists curvature as not evaluated" in page
+        assert "5 / 4 = 1.25" in page
