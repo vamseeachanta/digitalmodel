@@ -118,6 +118,13 @@ def test_jetted_clay_k_gamma_is_passed_through():
     assert one["consolidated_height_m"] == pytest.approx(math.sqrt(0.75), rel=1e-12)
 
 
+@pytest.mark.parametrize("material", ["clay", "sand"])
+def test_jetted_clay_rejects_null_wall_value_even_without_a_wall_check(material):
+    with pytest.raises((TypeError, ValueError), match="wall_shear_strength_pa"):
+        screen(layers=[dict(CLAY[0], material=material)],
+               uplift_jetted_clay=dict(JET, wall_shear_strength_pa=None))
+
+
 def test_jetted_clay_wall_condition_is_passed_through():
     wall = {"wall_shear_strength_pa": 10e3, "wall_adhesion_factor": 0.5,
             "wall_vertical_effective_stress_pa": 7.5e3}

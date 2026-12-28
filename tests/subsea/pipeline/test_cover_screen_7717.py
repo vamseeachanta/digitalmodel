@@ -11,9 +11,11 @@ Comparators are closed-form geometry and Archimedes, worked by hand below:
 import inspect
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.pipeline import cover_screen as cs
+from digitalmodel.subsea.pipeline.download_demand import required_download_n_per_m
 
 G = 9.80665
 RHO_W = 1025.0
@@ -95,6 +97,55 @@ def test_rounded_pipe_weight_is_used_for_download(sg, w):
     # Archimedes gives 2368.403 N/m at SG 2.2 and 1499.989 N/m at SG 1.76.
     result = screen(pipe_specific_gravity=sg, pipe_submerged_weight_n_per_m=w)
     assert result["download"]["available_n_per_m"] == pytest.approx(w + 7091.427, abs=0.001)
+
+
+def test_rounding_cannot_clear_incompatible_sinking_and_download_limits():
+    # Sinking needs w < 9000 pi D²/4. Download needs w >= demand - overburden.
+    result = screen(pipe_specific_gravity=1.89, pipe_submerged_weight_n_per_m=1774,
+                    required_download_n_per_m=8863)
+    assert weight(1.89) < 9000 * math.pi / 16 < 8863 - result["overburden_block_n_per_m"] < 1774
+    for check in ("sinking", "download"):
+        assert result[check]["status"] == "not established"
+        assert "rounding" in result[check]["reason"]
+
+
+def test_water_flotation_needs_both_weights_at_the_limit():
+    # At SG 1.1 the water check needs 197.367 N/m.
+    result = screen(pipe_specific_gravity=1.1, pipe_submerged_weight_n_per_m=197)
+    assert result["vertical_stability_in_water"]["status"] == "not established"
+    assert screen(pipe_specific_gravity=1.1)["vertical_stability_in_water"]["status"] == "pass"
+
+
+@pytest.mark.parametrize("sg,w,factor,minimum", [
+    (1.90, 1760, 1.0, "not established"),
+    (2.20, 2360, 1.16, "pass"),
+])
+def test_rounded_weight_must_support_each_backfill_pass(sg, w, factor, minimum):
+    result = screen(pipe_specific_gravity=sg, pipe_submerged_weight_n_per_m=w,
+                    flotation_safety_factor=factor)
+    flot = result["liquefied_backfill"]
+    assert flot["status"] == "not established"
+    assert flot["f109_status"] == minimum
+
+
+def test_both_weights_support_the_lower_download_demand():
+    result = screen(pipe_specific_gravity=1.89, pipe_submerged_weight_n_per_m=np.int32(1774),
+                    required_download={"value": np.int32(8847), "unit": "N/m"})
+    assert result["download"]["status"] == "pass"
+    assert result["sinking"]["status"] == "not established"
+
+
+@pytest.mark.parametrize("label", [None, np.ma.masked, np.timedelta64(1, "D"), " "])
+def test_layer_and_demand_names_must_be_nonblank_text(label):
+    with pytest.raises(ValueError, match="name"):
+        screen(layers=[dict(LAYERS[0], name=label)])
+    with pytest.raises(ValueError, match="name"):
+        required_download_n_per_m({"value": 1, "unit": "N/m"}, name=label)
+
+
+def test_missing_particle_size_must_be_omitted():
+    with pytest.raises((ValueError, TypeError), match="particle_size_mm"):
+        screen(layers=[dict(layer, particle_size_mm=None) for layer in LAYERS])
 
 
 @pytest.mark.parametrize("w", [100.0, 1500.0, 2344, 2393])
