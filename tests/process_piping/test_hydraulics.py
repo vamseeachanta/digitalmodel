@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import importlib.util
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -466,3 +467,15 @@ def test_network_rejects_invalid_settings_even_without_loop_iterations():
                 solve_network(pipes, {}, **{key: bad})
         with pytest.raises((TypeError, ValueError)):
             solve_network(pipes, {"A": bad})
+
+
+def test_network_accepts_incompressible_limit_but_refuses_invalid_fluid_properties():
+    pipes = [Pipe("A", "B", 100, .2)]
+    # The fire-water ring uses infinite bulk modulus for incompressible water.
+    fluid = replace(WATER_20C, bulk_modulus=math.inf)
+    assert solve_network(pipes, {}, fluid=fluid).flows_m3_s == (0.0,)
+    for field in ("density", "bulk_modulus", "kinematic_viscosity"):
+        for bad in (None, np.nan, -math.inf, 0, True, np.bool_(True), np.ma.masked,
+                    np.timedelta64(1, "D"), np.datetime64("2022-01-01"), 1+0j, "bad"):
+            with pytest.raises((TypeError, ValueError), match=field):
+                solve_network(pipes, {}, fluid=replace(fluid, **{field: bad}))

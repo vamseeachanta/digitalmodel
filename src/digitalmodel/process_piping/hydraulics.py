@@ -378,8 +378,9 @@ def solve_network(
 
     Supply connected Pipe instances, a mapping of node names to finite real
     demands, a finite reference head and, if given, a network node name.
-    Fluid properties and tolerance must be finite and positive. The iteration
-    limit is a positive integer. Methods are colebrook and swamee_jain.
+    Density, kinematic viscosity and tolerance must be finite and positive.
+    Positive bulk modulus includes +infinity for incompressible flow.
+    The iteration limit is a positive integer. Methods are colebrook and swamee_jain.
 
     Each loop must balance within tolerance_m. For low-Re Hazen-Williams
     branches, resolve the flow to the same relative precision as continuity.
@@ -400,7 +401,8 @@ def solve_network(
     if not isinstance(fluid, Fluid):
         raise ValueError("fluid must be a Fluid")
     _positive("density", fluid.density)
-    _positive("bulk_modulus", fluid.bulk_modulus)
+    if not validate.real("bulk_modulus", fluid.bulk_modulus) > 0:
+        raise ValueError("bulk_modulus must be positive")
     tol = _positive("tolerance_m", tolerance_m)
     if not isinstance(max_iterations, Integral):
         raise ValueError("max_iterations must be a positive integer")
