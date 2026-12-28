@@ -73,10 +73,11 @@ def current_load(vessel: VesselProperties, profile: Callable[[float], float],
     equal ``water_depth`` (PS-16). When neither holds, the depths cannot be
     compared and a ``UserWarning`` says so: a profile built for a deeper section
     understates the load. A profile that does not vary with depth can pass
-    ``profile_depth=water_depth``. The first candidate uses at least
-    the default 1000 slices, even for a smaller request. Refine until
-    successive mean signed velocity squares agree within 1e-7 relative or
-    1e-12 m²/s² absolute. Refuse a load if refinement fails to converge.
+    ``profile_depth=water_depth``. Double the requested grid to at least
+    1000 slices before accepting a load. Each doubling preserves the original
+    slice boundaries. Successive mean signed velocity squares must agree
+    within 1e-7 relative or 1e-12 m²/s² absolute. Refuse the load if the
+    next refinement would exceed 131072 slices without convergence.
     """
     if not isinstance(vessel, VesselProperties):
         raise TypeError("vessel must be a VesselProperties instance")
@@ -131,16 +132,18 @@ def current_load(vessel: VesselProperties, profile: Callable[[float], float],
     def midpoint(count: int) -> float:
         return math.fsum(signed_square(i, count) for i in range(count)) / count
 
-    # Coarse grids can agree simply because both miss a velocity gradient.
-    count = max(_DEFAULT_SLICES, int(n_slices))
+    # Split each slice in place so a measured layer boundary stays on the grid.
+    count = int(n_slices)
+    while count < _DEFAULT_SLICES:
+        count *= 2
     previous = midpoint(count // 2)
-    while True:
+    while count <= _MAX_SLICES:
         mean = midpoint(count)
         if math.isclose(previous, mean, rel_tol=1e-7, abs_tol=1e-12):
             break
-        if count >= _MAX_SLICES:
-            raise ValueError("current profile midpoint integration did not converge")
-        previous, count = mean, min(2 * count, _MAX_SLICES)
+        previous, count = mean, 2 * count
+    else:
+        raise ValueError("current profile midpoint integration did not converge")
     pressure_ratio = mean * factor
     return {key: float(unit[key] * pressure_ratio)
             for key in ('Fx_surge_N', 'Fy_sway_N', 'Mz_yaw_Nm')}

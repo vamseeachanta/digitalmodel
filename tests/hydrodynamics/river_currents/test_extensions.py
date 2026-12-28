@@ -313,6 +313,21 @@ def test_one_slice_refined_before_towing_decision():
     assert not result["go"]
 
 
+def test_layer_boundary_survives_midpoint_refinement():
+    from digitalmodel.hydrodynamics.models import VesselProperties
+    from digitalmodel.hydrodynamics.river_currents.vessel_forces import current_load, towing_assessment
+
+    vessel = VesselProperties("generic", 130, 24, 5.9, 14_000)
+    loads = current_load(vessel, lambda z: 1 if z < 4.9 else 3, 7.9,
+                         vessel_speed=2, profile_depth=7.9, n_slices=np.int32(59))
+    result = towing_assessment(loads, 15_000, efficiency=0.8, reserve_factor=1.2)
+    # Relative speeds of -1 and +1 occupy 29 and 30 equal intervals.
+    # The signed mean square is 1/59. Use the generic head-current coefficient.
+    surge = 0.5 * 1000 * 24 * 5.9 * 0.55 * (7.9 / 2) ** 2 / 59
+    assert result["required_bollard_pull_N"] == pytest.approx(surge * 1.2 / 0.8)
+    assert not result["go"]
+
+
 def test_render_without_yaw_capacity():
     from digitalmodel.hydrodynamics.river_currents.examples import compute, render
 
