@@ -267,6 +267,24 @@ def test_roll_resonance_below_wave_peak(vessel):
     assert result["screening_status"] == "pass"
 
 
+def test_refined_roll_and_heave_drive_joint_verdict(vessel):
+    vessel.update(
+        required_operability_pct=70, spectrum_type="bretschneider",
+        rao_frequency_rad_s=[.2, .7, .75, .8, .85, .9, 4],
+        dofs=[dict(name="heave", rao_amplitude=[1] * 7, criterion=.8),
+              dict(name="roll", rao_amplitude=[0, 0, 5, 20, 5, 0, 0], criterion=.1)],
+        sea_states=[dict(hs=1.5, tp=4.5, probability=.5),
+                    dict(hs=2, tp=3.5, probability=.25),
+                    dict(hs=1, tp=8, probability=.25)])
+    result = motions.router(dict(vessel_seakeeping=vessel))["vessel_seakeeping"]
+    # At 4.5 s, refined roll is 0.0996655 degrees and unit heave is Hs/2.
+    # Each axis passes one other state, but only this half passes both.
+    assert [s["failing_dofs"] for s in result["joint_sea_states"]] == [[], ["heave"], ["roll"]]
+    assert [d["operability_pct"] for d in result["dofs"]] == pytest.approx([75, 75])
+    assert result["joint_operability_pct"] == pytest.approx(50)
+    assert result["screening_status"] == "fail"
+
+
 def _narrow_roll(vessel, hs, tp):
     vessel.update(spectrum_type="bretschneider", sea_states=[dict(hs=hs, tp=tp)],
                   rao_frequency_rad_s=[.2, .7, .75, .8, .85, .9, 4],

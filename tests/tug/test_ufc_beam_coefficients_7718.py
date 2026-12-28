@@ -138,6 +138,31 @@ def test_wind_uses_hull_area_over_length():
     assert wind["lateral_coefficient"] == pytest.approx(expected)
 
 
+def test_beam_wind_limit_when_forward_tug_would_need_to_pull():
+    beam = ufc.beam_coefficients(**(HULL | dict(hull_height_m=3)))
+    wind, current = beam["wind"], beam["current"]
+    result = pa.tug_push_alongside(
+        ship_length_m=beam["ship_length_m"], wind_speed_m_s=20,
+        wind_lateral_area_m2=wind["lateral_area_m2"],
+        wind_lateral_coefficient=wind["lateral_coefficient"],
+        wind_yaw_moment_coefficient=wind["yaw_moment_coefficient"],
+        current_speed_m_s=.5, current_lateral_area_m2=current["lateral_area_m2"],
+        current_lateral_coefficient=current["lateral_coefficient"],
+        current_yaw_moment_coefficient=current["yaw_moment_coefficient"],
+        tug_forward_position_m=10, tug_aft_position_m=-10,
+        tug_bollard_pull_tf=50, push_fraction_of_bollard_pull=.8,
+        tugs_forward=1, tugs_aft=1)
+    # At mean height 600/100 = 6 m, Cyw = 0.769491. Stern windage gives
+    # Cnw = -0.106988. Current acts 2.67 m forward with Cyc = 0.705207.
+    # Forward push (10 F + M)/20 = 28619.845 - 91.768638 V² N reaches
+    # zero while the aft tug still has capacity.
+    assert result["limiting_wind_speed_m_s"] == pytest.approx(math.sqrt(28619.845 / 91.768638))
+    forward = result["positions"]["forward"]
+    assert forward["push_required_tf"] == pytest.approx(-.824707, abs=1e-6)
+    assert forward["status"] == "not established"
+    assert result["positions"]["aft"]["status"] == "pass"
+
+
 @pytest.mark.parametrize("field,value", [
     ("longitudinal_area_m2", 600), ("displaced_volume_m3", 16000),
     ("midship_coefficient", 96), ("cg_forward_of_midships_m", 80),

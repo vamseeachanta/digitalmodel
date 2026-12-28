@@ -860,3 +860,16 @@ def test_laminar_hazen_williams_duty_point_is_refused():
     system = SystemCurve(10, .02, 500, method="hazen_williams", c_factor=140)
     with pytest.raises(ValueError, match="laminar"):
         pump_duty_point(system, [(0, 10.5), (.0001, 10)])
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_pump_duty_uses_validated_unsigned_heads():
+    system = SystemCurve(np.uint8(10), .02, np.uint16(500),
+                         method="hazen_williams", c_factor=np.uint8(140))
+    # The pump slope uses 10 - 14 = -4 m. Unsigned subtraction would give 252 m.
+    q, head = pump_duty_point(system, [(0, np.uint8(14)), (.000135, np.uint8(10))])
+    assert q == pytest.approx(6.739052e-05, rel=1e-6)
+    assert head == pytest.approx(14 - 4 * q / .000135)
+    # Float conversion would silently round this head down by one metre.
+    with pytest.raises(ValueError, match="pump_curve_head"):
+        pump_duty_point(system, [(0, np.uint64(2**53 + 1)), (.000135, 10)])
