@@ -13,5 +13,10 @@
     "change": "Convert angle quantities to degrees and enforce the stall, open-bore, static-loss and tool geometry limits.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Show the calculated stall boundary between the first two lateral positions in Figure 1.",
+    "date": "2026-12-27",
+    "revision": "D"
   }
 ]

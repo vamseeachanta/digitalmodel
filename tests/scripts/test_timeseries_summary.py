@@ -1,5 +1,6 @@
 """CLI checks for numeric CSV time histories."""
 
+import importlib.util
 import json
 import math
 import shlex
@@ -8,10 +9,18 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reusable/timeseries_summary.py"
+
+
+def load_script():
+    spec = importlib.util.spec_from_file_location("timeseries_summary", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def run(*args, error=None):
@@ -52,7 +61,11 @@ def test_statistics_mpm_envelope_and_repeat(tmp_path):
     assert channel["max_time"] == 1
     assert "Rayleigh" in doc["methods"]["mpm"]
     assert channel["mpm"]["mean_upcrossings"] == 2
-    assert channel["mpm"]["value"] == pytest.approx(10 + 2 * math.sqrt(2 * math.log(2)))
+    # Mode of the larger of two Rayleigh peaks, found independently by
+    # maximizing 2 F f with SciPy's bounded scalar search: x = 1.457016, so
+    # 10 + 2 x = 12.914033. The large-N form 10 + 2 sqrt(2 ln 2) = 12.354820
+    # is 4.33 % lower and is not used.
+    assert channel["mpm"]["value"] == pytest.approx(12.914033, abs=1e-6)
     flat = doc["cases"]["b.csv"]["channels"]["x"]
     assert flat["rainflow"] == []
     assert flat["std"] == 0
@@ -63,6 +76,59 @@ def test_statistics_mpm_envelope_and_repeat(tmp_path):
         "max": {"value": 12, "time": 1, "case": "a.csv"},
         "governing_case": "b.csv",
     }
+
+
+@pytest.mark.parametrize(
+    ("n", "mode"),
+    [
+        # Independent bounded maximization of n F^(n-1) f, F = 1 - exp(-x^2/2).
+        (2, 1.4570163),
+        (14, 2.3754504),
+        (15, 2.4027659),
+        (36, 2.7290876),
+        (1000, 3.7368409),
+    ],
+)
+def test_rayleigh_mpm_factor_finite_sample(n, mode):
+    tool = load_script()
+    assert tool.rayleigh_mpm_factor(n) == pytest.approx(mode, abs=1e-6)
+    assert tool.rayleigh_mpm_factor(np.int32(n)) == tool.rayleigh_mpm_factor(n)
+    # Exceeds the large-N limit, which converges from below.
+    assert tool.rayleigh_mpm_factor(n) > math.sqrt(2 * math.log(n))
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        1,
+        0,
+        -3,
+        2.5,
+        math.nan,
+        math.inf,
+        None,
+        np.timedelta64(2),
+        np.datetime64("2020-01-01"),
+        2 + 0j,
+        "2",
+        np.ma.masked,
+        10**400,
+    ],
+)
+def test_rayleigh_mpm_factor_refuses_outside_domain(bad):
+    with pytest.raises((TypeError, ValueError)):
+        load_script().rayleigh_mpm_factor(bad)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [[1, math.nan, 2], [True, False, True], [None, 1, 2], [1, 2]],
+)
+def test_summarize_refuses_outside_domain(values):
+    with pytest.raises((TypeError, ValueError)):
+        load_script().summarize([0, 1, 2], values)
 
 
 def test_astm_e1049_85_figure_6(tmp_path):

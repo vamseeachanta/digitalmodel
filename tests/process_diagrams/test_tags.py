@@ -40,10 +40,14 @@ class TestInstrumentTags:
         assert position_tag.variable_modifier is None
         assert not position_tag.is_safety_function
 
-    def test_high_high_and_low_low_are_trips(self):
-        assert parse_tag("PZHH-401").is_trip
-        assert parse_tag("LSLL-102").is_trip
-        assert not parse_tag("LAH-102").is_trip
+    def test_review_282_threshold_does_not_establish_trip(self):
+        for raw in ("LAHH-101", "LSHH-102"):
+            tag = parse_tag(raw)
+            assert tag.has_hh_ll
+            assert tag.is_trip is None
+        assert parse_tag("PZHH-401").has_hh_ll
+        assert parse_tag("LSLL-102").has_hh_ll
+        assert not parse_tag("LAH-102").has_hh_ll
         assert parse_tag("LAH-102").function_modifier == "H"
 
     @pytest.mark.parametrize(

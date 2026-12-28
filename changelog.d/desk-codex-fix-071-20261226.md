@@ -1,0 +1,1 @@
+- Riser contracts and engineering catalogues reject inconsistent inputs and evidence. Current loads retain precision, 100 mm studless chain routes at 0.199 t/m, and regional cases preserve their depth and headings. Hourly current coverage allows timestamps up to 5 s early to account for rounded decimal days.

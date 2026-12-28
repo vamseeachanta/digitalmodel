@@ -1,0 +1,1 @@
+- Add a large-angle mode to `slack_tank_free_surface_screen`: with `heel_deg` and each slack tank's `height_m` and `fill_height_m`, `at_heel` gives the heeling moment and GZ reduction from `tank_capacity.free_surface_moment_at_heel` and flags a liquid surface that touches the tank top or uncovers the bottom.
