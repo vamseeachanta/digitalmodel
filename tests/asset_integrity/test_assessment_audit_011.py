@@ -1,5 +1,6 @@
 """Synthetic hand checks for surface flaws, Paris growth and wall readings."""
 
+from decimal import Decimal
 from types import SimpleNamespace
 
 import numpy as np
@@ -135,6 +136,36 @@ def test_nonpositive_k_at_the_cap_still_brackets_a_valid_depth():
     assert fine <= MIXED_LIMIT_MM + 1e-12
 
 
+@pytest.mark.parametrize("tol", [0.1, 0.001])
+def test_depth_recovers_after_a_rejected_midpoint(tol):
+    plate = dict(
+        t_mm=80, sigma_m_mpa=-265.1, sigma_b_mpa=400,
+        sigma_y_mpa=830, sigma_u_mpa=920, k_mat=20,
+    )
+    # Newman-Raju surface opening vanishes at the positive root of
+    # 0.11*a**2/60 + 0.34*a = 80*(1 - 265.1/400). The deep point is closed.
+    rhs = 80 * (1 - 265.1 / 400)
+    closure = 2 * rhs / (0.34 + (0.34**2 + 4 * 0.11 / 60 * rhs)**0.5)
+    assert not fad.inside_fad(fad.assess_crack_like_flaw(a_mm=30, c_mm=60, **plate))
+    assert fad.inside_fad(fad.assess_crack_like_flaw(a_mm=45, c_mm=60, **plate))
+    depth = fad.critical_flaw_depth_mm(length_mm=120, tol_mm=tol, **plate)
+    assert closure - tol <= depth < closure
+    assert fad.inside_fad(fad.assess_crack_like_flaw(a_mm=depth, c_mm=60, **plate))
+
+
+def test_depth_recovers_in_an_interior_interval_with_positive_k_at_cap():
+    # Newman-Raju Kr vs Option 1 height at 53, 54 and 55 mm:
+    # .705115 > .691566, .657626 < .680422, .608293 > .588118.
+    # The final crossing is at Lr=711.624379/710, Kr=.612400.
+    plate = dict(
+        t_mm=80, sigma_m_mpa=-250, sigma_b_mpa=400,
+        sigma_y_mpa=710, sigma_u_mpa=740, k_mat=18,
+    )
+    depth = fad.critical_flaw_depth_mm(length_mm=120, tol_mm=0.001, **plate)
+    assert 54.91814634 - 0.001 <= depth <= 54.91814635
+    assert fad.inside_fad(fad.assess_crack_like_flaw(a_mm=depth, c_mm=60, **plate))
+
+
 def test_pure_compression_is_still_unsupported():
     with pytest.raises(ValueError, match="stress intensity is not positive"):
         fad.critical_flaw_depth_mm(tol_mm=0.1, **dict(MIXED, sigma_m_mpa=-100, sigma_b_mpa=0))
@@ -143,6 +174,11 @@ def test_pure_compression_is_still_unsupported():
 def test_numpy_integer_dimensions_match_python_numbers():
     numpy_inputs = dict(MIXED, length_mm=np.int32(20), t_mm=np.int32(12))
     assert fad.critical_flaw_depth_mm(tol_mm=0.1, **numpy_inputs) == 2.5
+
+
+def test_depth_search_uses_the_converted_real_scalars():
+    inputs = {key: Decimal(value) for key, value in MIXED.items()}
+    assert fad.critical_flaw_depth_mm(tol_mm=Decimal("0.1"), **inputs) == 2.5
 
 
 @pytest.mark.parametrize(
@@ -155,6 +191,13 @@ def test_numpy_integer_dimensions_match_python_numbers():
         ("t_mm", "12"),
         ("max_depth_fraction", np.bool_(True)),
         ("max_depth_fraction", float("nan")),
+        ("cvn_joules", np.ma.masked),
+        ("cvn_joules", np.timedelta64(1, "D")),
+        ("cvn_joules", np.datetime64("2026-01-01")),
+        ("cvn_joules", np.bool_(True)),
+        ("cvn_joules", float("nan")),
+        ("cvn_joules", "bad"),
+        ("cvn_joules", 1j),
     ],
 )
 def test_depth_search_refuses_non_numeric_inputs(key, bad):

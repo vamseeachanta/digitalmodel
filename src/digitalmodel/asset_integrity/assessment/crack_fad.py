@@ -382,65 +382,90 @@ def critical_flaw_depth_mm(
 ) -> float:
     """Deepest acceptable depth for a surface flaw of the given total length.
 
-    Bisects :func:`assess_crack_like_flaw` — the fracture analogue of the
-    metal-loss acceptance envelope (feeds the weld region of the riser-joint
-    Level-1 chart).  Returns 0.0 when even a vanishing depth is unacceptable.
-    Depth is additionally capped so a/c stays within Newman-Raju validity;
-    the cap itself is returned when it is acceptable.
+    Test the inclusive Newman-Raju cap, then search deeper intervals first.
+    Return a tested depth inside the FAD within ``tol_mm`` of the upper
+    boundary (or at float resolution), or zero if none is resolved. A
+    nonpositive K excludes that depth. Loads with no opening raise ValueError.
 
-    Accepted inputs: ``length_mm``, ``t_mm`` and ``tol_mm`` finite and
-    positive; ``max_depth_fraction`` finite in the open interval (0, 1); the
-    remaining inputs as for :func:`assess_crack_like_flaw`.  Booleans, None,
-    NaN, infinities, text, complex, datetime and timedelta values raise
-    ``ValueError``.
-
-    A trial depth whose governing stress intensity is not positive (mixed
-    membrane compression and bending can do this at depth) is not proven
-    acceptable, so it bounds the search from above.  ``ValueError`` is raised
-    only when no trial depth gives a positive governing stress intensity.
+    Inputs are finite real scalars. Length, thickness, tolerance, modulus
+    and strengths are positive, with ultimate above yield. Total length must
+    be below the default plate half-width. Membrane stress is signed,
+    bending nonnegative and the depth fraction strictly between zero and one.
+    Supply positive measured toughness or positive Charpy energy giving
+    positive toughness. None denotes an omitted alternative only. Measured
+    toughness takes precedence. Boolean, masked, nonfinite, complex, text
+    and date/time values raise ValueError.
     """
-    _require_positive(length_mm, "length_mm")
-    _require_positive(t_mm, "t_mm")
-    _require_positive(tol_mm, "tol_mm")
     try:
+        length_mm = _v.positive("length_mm", length_mm)
+        t_mm = _v.positive("t_mm", t_mm)
+        tol_mm = _v.positive("tol_mm", tol_mm)
+        sigma_m_mpa = _v.finite("sigma_m_mpa", sigma_m_mpa)
+        sigma_b_mpa = _v.non_negative("sigma_b_mpa", sigma_b_mpa)
+        sigma_y_mpa = _v.positive("sigma_y_mpa", sigma_y_mpa)
+        sigma_u_mpa = _v.positive("sigma_u_mpa", sigma_u_mpa)
+        e_mpa = _v.positive("e_mpa", e_mpa)
+        if k_mat is not None:
+            k_mat = _v.positive("k_mat", k_mat)
+        if cvn_joules is not None:
+            cvn_joules = _v.positive("cvn_joules", cvn_joules)
         max_depth_fraction = _v.in_range("max_depth_fraction", max_depth_fraction,
                                          0.0, 1.0, low_inclusive=False,
                                          high_inclusive=False)
     except TypeError as exc:
         raise ValueError(str(exc)) from exc
     c_mm = length_mm / 2.0
-    hi_cap = min(max_depth_fraction * t_mm, c_mm)  # a <= c validity
-    kwargs = dict(c_mm=c_mm, t_mm=t_mm, sigma_m_mpa=sigma_m_mpa,
-                  sigma_b_mpa=sigma_b_mpa, sigma_y_mpa=sigma_y_mpa,
-                  sigma_u_mpa=sigma_u_mpa, k_mat=k_mat,
-                  cvn_joules=cvn_joules, e_mpa=e_mpa)
-    unsupported: list = []
-    assessed = False
+    cap = min(max_depth_fraction * t_mm, c_mm)  # a <= c validity
 
-    def ok(a: float) -> bool:
-        nonlocal assessed
+    def trial(a: float) -> Optional[CrackFlawAssessment]:
         try:
-            result = assess_crack_like_flaw(a_mm=a, **kwargs)
-        except _NonPositiveK as exc:
-            unsupported.append(exc)
-            return False
-        assessed = True
-        return inside_fad(result)
+            return assess_crack_like_flaw(
+                a_mm=a, c_mm=c_mm, t_mm=t_mm, sigma_m_mpa=sigma_m_mpa,
+                sigma_b_mpa=sigma_b_mpa, sigma_y_mpa=sigma_y_mpa,
+                sigma_u_mpa=sigma_u_mpa, k_mat=k_mat,
+                cvn_joules=cvn_joules, e_mpa=e_mpa,
+            )
+        except _NonPositiveK:
+            if sigma_m_mpa + sigma_b_mpa <= 0:
+                raise  # Neither front point opens even at vanishing depth.
+            return None
 
-    lo, hi = 0.0, hi_cap
-    if ok(hi):
-        return hi
-    while hi - lo > tol_mm:
+    upper = trial(cap)
+    if upper is not None and inside_fad(upper):
+        return cap
+
+    # Kr can fall back inside the FAD. Keep both halves until a bound
+    # excludes one, visiting the deeper half first. Zero is a sentinel.
+    pending = [(0.0, cap, None, upper)]
+    while pending:
+        lo, hi, left, right = pending.pop()
+        # For x=a/c, y=a/t in (0,1], Kr/a**6 decreases wherever K>0.
+        # In Newman-Raju, H1 and H2 decrease and Q increases. For the
+        # positive factor M=m1+m2*y²+m3*y⁴, a*M'-4*M <= -4*1.13+3*.09
+        # + x/(.65+x)² < 0. Each of g, f_phi, fw and sqrt(a) grows at
+        # most as sqrt(a) (a*fw'/fw = z*tan(z)/4, z < pi/4).
+        # Thus the right endpoint bounds Kr below throughout the interval,
+        # while increasing reference stress bounds FAD height above at lo.
+        if (left is not None and right is not None
+                and right.kr * (lo / hi) ** 6 > left.f_lr):
+            continue
+        # A small interval with two rejected ends may still contain a
+        # passing depth. Stop only on a tested lower bound or adjacent floats.
         mid = 0.5 * (lo + hi)
-        if mid == lo or mid == hi:  # no representable depth between the bounds
-            break
-        if ok(mid):
-            lo = mid
-        else:
-            hi = mid
-    if not assessed:
-        raise unsupported[-1]
-    return lo
+        adjacent = mid == lo or mid == hi
+        if hi - lo <= tol_mm or adjacent:
+            if left is None or inside_fad(left):
+                return lo
+            if adjacent:
+                continue
+
+        point = trial(mid)
+        pending.append((lo, mid, left, point))
+        # Closure and plastic collapse, unlike fracture rejection, persist
+        # at all greater depths.
+        if point is not None and point.lr <= point.lr_max:
+            pending.append((mid, hi, point, right))
+    return 0.0
 
 
 class _NonPositiveK(ValueError):
