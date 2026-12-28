@@ -30,8 +30,13 @@
     "revision": "F"
   },
   {
-    "change": "Correct the publication dates for the riser references and accept the F201 edition and amendment years. wall_thickness.py now also differs from the baseline by that F201 edition selector. The worked pipe results are unchanged.",
+    "change": "#8730: wall_thickness.py now refuses non-real measurements and holds loads as floats, so its bytes differ further from the reviewed revision bedd9be7. Section 10 gives, for each hashed package file that changed since that revision, its SHA-256 there; the manifest records the reviewed package digests and the files changed since review. No reported value changes; the infinite Young's modulus probe message now names the value.",
     "date": "2026-12-27",
     "revision": "G"
+  },
+  {
+    "change": "Correct the riser publication dates. The F201 edition selector accepts the edition and amendment years. The worked pipe results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "H"
   }
 ]

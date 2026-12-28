@@ -1,0 +1,1 @@
+- Landing-string `tension_screen`: the rotating-while-tripping friction split now cites its published form, Tikhonov et al. (2012), doi:10.2495/TD120061, p. 67, eqs (2) and (3), and is pinned to those equations (#7294).
