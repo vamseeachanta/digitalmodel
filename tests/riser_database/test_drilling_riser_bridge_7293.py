@@ -526,6 +526,11 @@ def test_shorter_riser_cannot_absorb_full_length_auxiliaries():
     with pytest.raises(ValueError, match="choke_and_kill"):
         bridge_mod.to_modular_spec(case, bridge=_bridge())
 
+    case["structure"]["choke_and_kill"]["length_m"] = np.int32(500)
+    spec = bridge_mod.to_modular_spec(case, bridge=_bridge())
+    line, = spec["riser"]["lines"]
+    assert sum(section["length"] for section in line["sections"]) == 500
+
 
 @pytest.mark.parametrize("bad", [
     True, np.bool_(True), np.ma.masked, np.ma.array(1020, mask=True), math.nan,
