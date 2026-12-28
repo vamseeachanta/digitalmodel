@@ -10,6 +10,7 @@ changes:
   - {"revision": "C", "date": "2026-12-26", "change": "F3 adds casing_seats. Compare bottom-up and top-down seats and check kick tolerance against public issue #3842. Fix F4 (invalid or unmet fracture requirement) and F5 (numeric wraparound and unrepresentable inputs). Ten modules remain."}
   - {"revision": "D", "date": "2026-12-27", "change": "F3 adds hydraulics. WellboreHydraulics annular velocity, laminar Bingham slot-flow loss, ECD and cuttings transport ratio are checked by hand [H8] from exact SI unit factors; no defect is found. F6 (open) records that the loss is laminar only, with no flow-regime check. Nine modules remain."}
   - {"revision": "E", "date": "2026-12-28", "change": "F3 adds rig_calcs. Triplex pump_output delivered volume and flow, annular_capacity and circulation_times bottoms-up for the H8 annulus are checked by hand [H9] from 231 in³/US gal and 42 US gal/bbl; no defect is found. Eight modules remain."}
+  - {"revision": "F", "date": "2026-12-28", "change": "Separate shoe capacity from MASP and mud balance from applied pressure. Check shoe and influx geometry and account for rig-floor air gap."}
 sources:
   src/digitalmodel/well/drilling/__init__.py: Drilling package
   src/digitalmodel/well/drilling/masp.py: "[M] Static MASP screens (ft, ppg, in to psi and bbl). Applied Drilling Engineering, SPE Textbook vol. 2 (1986), ch. 4. API Std 53 and IADC Drilling Manual editions unconfirmed."
@@ -77,7 +78,7 @@ ranges:
   pump_eff: {gt: 0, max: 1}
   spm: {gt: 0}
 charts:
-  Surface pressure cases: [shut_in_surface_psi, masp_partial_psi, masp_full_psi, masp_shoe_psi]
+  Surface pressure loads: [shut_in_surface_psi, masp_partial_psi, masp_full_psi]
   Deep-section kick volume margin (available less assumed minimum): [kick_swab_margin_bbl, kick_tight_margin_bbl, kick_design_margin_bbl]
 relative_tolerance: 1.0e-12
 # H1–H7 and negative controls from the independent test.
@@ -158,16 +159,16 @@ checks:
   rig_bottoms_up_min: [78.48022422921208, min, Bottoms-up time, H9]
 summary: |
   Revisit the {seat_deep_ft:g0} ft shoe before relying on it for the assumed {kick_design_intensity_ppg:g3} ppg kick. Both seats meet the fracture requirement [H5], yet the deep section has {kick_design_status}. The kick exceeds the {ki0_ppg:g3} ppg zero-volume limit. Available volume is {kick_design_volume_bbl:g3} bbl against {kick_design_minimum_bbl:g3} bbl required, a margin of {kick_design_margin_bbl:g3} bbl [H6]. Screening result. Verify with a qualified engineer before use.
-  In the separate MASP example full evacuation governs the synthetic static screen at {masp_psi:g3} psi against {masp_shoe_psi:g3} psi at the shoe [H3]. The signed shut-in pressure is {shut_in_surface_psi:g3} psi with {influx_volume_bbl:g3} bbl of influx. The largest surface pressure is a load case. Well-control approval is NOT_EVALUATED.
+  In the separate MASP example, full evacuation governs the synthetic static screen at {masp_psi:g3} psi of anticipated surface pressure. The separate shoe allowance with the specified mud column is {masp_shoe_psi:g3} psi [H3]. The signed shut-in pressure is {shut_in_surface_psi:g3} psi with {influx_volume_bbl:g3} bbl of influx. Well-control approval is NOT_EVALUATED.
 basis: |
   All inputs are assumed. The seating example [K] starts public issue #3842 (github.com/vamseeachanta/digitalmodel/issues/3842) at a 1 000 ft mudline (925 ft water and 75 ft air gap). At 1 000, 6 000 and 12 000 ft TVD the pore equivalent mud weights are 9, 9 and 15 ppg and fracture gradients (FG) are 11.6, 14.6 and 17.6 ppg. Trip and kick margins are each 0.5 ppg. The grid step is 250 ft [D]. The deep section uses the influx density rho_i, hole D_h and pipe D_p below. The 10 and 15 bbl minimums are assumed for sensitivity.
   The hydraulics example [B] circulates Q = 400 gal/min of a mud with PV 20 cp and YP 15 lbf/100 ft² at MW through the same D_h × D_p annulus over the whole TD; the pipe bore D_pi = 4.0 in is assumed and enters no hydraulics result.
   The pump example [F] is a single-acting triplex with a 6.5 in liner, a 12 in stroke, 95 % volumetric efficiency and 100 SPM, all assumed, circulating the same gauge D_h × D_p annulus over TD.
-  The separate MASP example is a synthetic vertical well with true vertical depths from one datum, influx at the bit and sea water in the displaced riser.
+  The separate MASP example is a synthetic vertical well with true vertical depths from sea level. WD is water depth. For a rig-floor datum, mudline depth Z_ml = WD + air_gap_ft. Here air_gap_ft is zero. The shoe lies below the mudline at or above TD, and the influx fits below the mudline. The influx is at the bit and seawater fills the displaced riser.
 method: |
   [K] Interpolate linearly between common knots. Working upward, add trip margin to bottom pore weight for MW, then kick margin for required FG. Choose the shallowest shoe whose entire interval holds that FG. Check that no intervening pore peak consumes the trip margin. The profile top ends the search. Kick intensity (KI) is excess formation weight over MW. A single bubble displaces mud at the bit. At zero or negative calculated height there is no tolerance. At or above the shoe the model refuses a volume limit. The comparison uses 1e−9 relative rounding tolerance [K].
-  [M] At g = 0.052 psi/ft/ppg, P_bh = g(MW − dMW_ob)TD. Shut-in pressure P_s = P_bh − g ρ_i h_i − g MW (TD − h_i) + P_app. Mudline differential P_ml = P_bh − g ρ_i h_i − g MW (TD − h_i − WD) − g ρ_sw WD + P_app.
-  Partial evacuation gives P_bh − g TD (f_hc ρ_i + (1 − f_hc) MW), full evacuation gives P_bh − g ρ_i TD and the shoe gives g D_shoe (FG + dFG − MW). The largest of the four surface cases governs, uncapped by the shoe. Annular volume is (π/4)(D_h² − D_p²)/144 × L/5.615 bbl. There is no gas expansion, temperature or circulation term.
+  [M] At g = 0.052 psi/ft/ppg, P_bh = g(MW − dMW_ob)TD. Shut-in pressure P_s = P_bh − g ρ_i h_i − g MW (TD − h_i) + P_app. The mud-hold flag uses the balance before adding P_app. Mudline differential P_ml = P_bh − g ρ_i h_i − g MW (TD − h_i − Z_ml) − g ρ_sw WD + P_app.
+  Partial evacuation gives P_bh − g TD (f_hc ρ_i + (1 − f_hc) MW), full evacuation gives P_bh − g ρ_i TD and the shoe gives g D_shoe (FG + dFG − MW). MASP is the largest of shut-in, partial evacuation and full evacuation. The shoe allowance is a separate capacity. Annular volume is (π/4)(D_h² − D_p²)/144 × L/5.615 bbl. There is no gas expansion, temperature or circulation term.
   [B] Annular velocity AV = 24.51 Q / (D_h² − D_p²) ft/min. Laminar Bingham slot flow with gap (D_h − D_p)/2 gives dp/dL = PV AV / (59 850 (D_h − D_p)²) + YP / (200 (D_h − D_p)) psi/ft, applied over TD. ECD = MW + loss / (0.052 TD). The cuttings transport ratio is AV / 120 ft/min, capped at 1.
   [F] A single-acting triplex delivers 3 (π/4) liner² × stroke × efficiency in³ per pump revolution, divided by 231 × 42 in³/bbl; flow = volume × SPM × 42 gal/min. Annular capacity is (π/4)(D_h² − D_p²) × 12 / 9 702 bbl/ft. Bottoms-up strokes = annular volume / volume per stroke and minutes = strokes / SPM, at constant flow with no cuttings slip.
 worked: |
