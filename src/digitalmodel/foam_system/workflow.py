@@ -305,7 +305,15 @@ def _criteria(settings: dict) -> dict[str, FoamCriterion]:
             "foam_system_sizing criteria must be a non-empty mapping of "
             "criterion key -> {application_rate_lpm_per_m2, discharge_time_min, citation}"
         )
+    # Accepted keys: text only, as in criteria_library. YAML reads 1 and "1"
+    # as distinct keys; turning both into "1" would let a protected area that
+    # names one select the other (FIX 081 round 3).
     for key, item in table.items():
+        if not isinstance(key, str):
+            raise ValueError(
+                f"foam_system_sizing criteria key must be text, got {key!r} "
+                f"({type(key).__name__}); quote it in YAML"
+            )
         if key in criteria:
             raise ValueError(
                 f"foam_system_sizing criteria['{key}'] collides with the "
@@ -375,7 +383,12 @@ def _protected_area(
     item: dict[str, Any], index: int, criteria: dict[str, FoamCriterion]
 ) -> ProtectedArea:
     label = f"protected_areas[{index}]"
-    key = str(item.get("criterion", ""))
+    key = item.get("criterion")
+    if not isinstance(key, str):
+        raise ValueError(
+            f"foam_system_sizing {label}.criterion must be a text key, got {key!r}; "
+            "quote it in YAML"
+        )
     if key not in criteria:
         raise ValueError(
             f"foam_system_sizing {label}.criterion '{key}' not found in criteria table "

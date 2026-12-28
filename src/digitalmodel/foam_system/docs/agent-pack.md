@@ -125,7 +125,9 @@ results and CSV locations. Library/inline collisions and repeated library keys
 are rejected. An inline criterion carries an optional `minimum_flow_lpm`
 (default 0), so a library criterion written out with `dataclasses.asdict`
 keeps its monitor minimum; a field the criterion cannot hold, or a `key` that
-differs from the mapping key, is refused. Config-relative output selection is
+differs from the mapping key, is refused. Inline criterion keys and each
+protected area's `criterion` must be text: YAML reads `1` and `"1"` as two
+keys, so a numeric key is refused rather than turned into `"1"`. Config-relative output selection is
 implemented by private helpers.
 [src/digitalmodel/foam_system/workflow.py:L102-L269]
 [src/digitalmodel/foam_system/workflow.py:L275-L362]

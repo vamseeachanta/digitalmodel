@@ -393,3 +393,57 @@ def test_fss_duration_note_states_both_thirty_minute_conditions():
         assert "not fitted with an inert gas installation" in note
         assert "not required to use an inert gas system" in note
         assert "20 min here assumes both" in note
+
+
+# FIX 081 round 3, point 1: YAML reads 1 and "1" as two keys. Both used to
+# become criterion "1", so a protected area naming the tank criterion (1) got
+# the monitor criterion ("1"): 1250 L/min, 37.5 L/min and 750 L passed a
+# 1000-1500 L/min, 45 L/min proportioner, where the tank criterion needs
+# 300 x 6 = 1800 L/min and 1800 x 0.03 = 54 L/min, and fails.
+def _mixed_key_config(tmp_path, area_key):
+    from dataclasses import asdict
+
+    tank = asdict(get_criterion("fss_deck_foam_largest_tank_section"))
+    monitor = asdict(get_criterion("fss_deck_foam_largest_monitor_area"))
+    del tank["key"], monitor["key"]
+    text = yaml.safe_dump({"criteria": {1: tank, "1": monitor}})
+    criteria = yaml.safe_load(text)["criteria"]
+    assert set(criteria) == {1, "1"}
+    cfg = _monitor_config(tmp_path, criteria=criteria)
+    settings = cfg["foam_system_sizing"]
+    settings["protected_areas"][0]["criterion"] = area_key
+    settings["proportioner"].update(max_solution_flow_lpm=1500.0, max_concentrate_flow_lpm=45.0)
+    return cfg
+
+
+@pytest.mark.parametrize("area_key", [1, "1"])
+def test_inline_criteria_refuse_non_text_keys(tmp_path, area_key):
+    with pytest.raises(ValueError, match="criteria key must be text, got 1"):
+        router(_mixed_key_config(tmp_path, area_key))
+
+
+@pytest.mark.parametrize("area_key", [1, None, 1.0, True])
+def test_area_criterion_reference_must_be_text(tmp_path, area_key):
+    from dataclasses import asdict
+
+    item = asdict(get_criterion("fss_deck_foam_largest_monitor_area"))
+    del item["key"]
+    cfg = _monitor_config(tmp_path, criteria={"1": item})
+    cfg["foam_system_sizing"]["protected_areas"][0]["criterion"] = area_key
+    with pytest.raises(ValueError, match="criterion must be a text key"):
+        router(cfg)
+
+
+def test_text_key_one_selects_its_own_criterion(tmp_path):
+    from dataclasses import asdict
+
+    tank = asdict(get_criterion("fss_deck_foam_largest_tank_section"))
+    del tank["key"]
+    cfg = _mixed_key_config(tmp_path, "1")
+    cfg["foam_system_sizing"]["criteria"] = {"1": tank}
+    out = router(cfg)["foam_system_sizing"]
+    assert out["demand"]["design_solution_flow_lpm"] == pytest.approx(1800)
+    assert out["concentrate_result"]["total_concentrate_l"] == pytest.approx(1080)
+    prop = out["proportioner_result"]
+    assert prop["solution_flow_ok"] is False and prop["concentrate_flow_ok"] is False
+    assert prop["ok"] is False
