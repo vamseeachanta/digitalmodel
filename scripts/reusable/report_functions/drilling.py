@@ -1,10 +1,28 @@
-"""Reviewed scalar calls for static well screens, including the F1 and F2 probes."""
+"""Reviewed scalar calls for static well screens, the F1 and F2 probes and the
+revision C casing-seat and kick-tolerance case, the revision D annular
+hydraulics case, the revision E pump output and bottoms-up case and the
+revision G swab and surge case with the F7 probe (#7856)."""
 
 from dataclasses import asdict
 
+from digitalmodel.well.drilling.casing_seats import (
+    CasingPressureProfile,
+    compare_seat_methods,
+    kick_tolerance,
+    select_casing_seats,
+)
+from digitalmodel.well.drilling.dual_gradient import DrillingWindow, DualGradientScreen
+from digitalmodel.well.drilling.hydraulics import WellboreHydraulics
 from digitalmodel.well.drilling.masp import bottom_hole_pressure, masp_screen, masp_shoe
+from digitalmodel.well.drilling.rig_calcs import (
+    annular_capacity,
+    circulation_times,
+    pipe_capacity,
+    pump_output,
+)
+from digitalmodel.well.drilling.swab_surge import SwabSurge
 
-UNITS = {
+MASP_UNITS = {
     "WD": "ft",
     "TD": "ft",
     "D_shoe": "ft",
@@ -20,10 +38,28 @@ UNITS = {
     "f_hc": "fraction",
     "P_app": "psi",
 }
+UNITS = {
+    **MASP_UNITS,
+    "D_pi": "in",
+    "Q": "gal/min",
+    "PV": "cp",
+    "YP": "lbf/100 ft^2",
+    "liner": "in",
+    "stroke": "in",
+    "pump_eff": "fraction",
+    "spm": "1/min",
+    "V_trip": "ft/min",
+    "K_c": "fraction",
+}
+
+
+def _masp(inputs):
+    # The keyword screens receive every unit; masp_screen takes the MASP inputs.
+    return {k: v for k, v in inputs.items() if k in MASP_UNITS}
 
 
 def screen(**inputs):
-    values = asdict(masp_screen(**inputs))
+    values = asdict(masp_screen(**_masp(inputs)))
     del values["basis"]
     return values
 
@@ -32,7 +68,7 @@ def shoe_probe(**inputs):
     shoe = masp_shoe(inputs["D_shoe"], inputs["FG"], inputs["MW"], inputs["dFG"])
     return {
         "f1_shoe_fg_below_mw_psi": shoe,
-        "f1_shoe_broken_down": masp_screen(**inputs).shoe_broken_down,
+        "f1_shoe_broken_down": masp_screen(**_masp(inputs)).shoe_broken_down,
     }
 
 
@@ -45,6 +81,200 @@ def overbalance_probe(MW, TD, dMW_ob):
         raise
     raise ValueError("Expected refusal of overbalance at or above MW")
 
+
+SEAT_BASIS = "assumed, synthetic #3842 profile from the mudline"
+SEATS = ("deep", "shallow", "top")
+KICKS = ("swab", "tight", "design")
+TOP_DOWN = ("1", "2", "3")
+
+
+def casing_seats_case(D_h, D_p, rho_i):
+    """Bottom-up and top-down seats and deep-section kick tolerance, flattened.
+
+    The profile is the part of public issue #3842 at and below a 1000 ft mudline
+    (925 ft water and 75 ft air gap). Trip and kick margins are 0.5 ppg each.
+    """
+    profile = CasingPressureProfile((1000, 6000, 12000), (9, 9, 15), (11.6, 14.6, 17.6), SEAT_BASIS)
+    selection = select_casing_seats(
+        profile, td_ft=profile.depths_ft[-1], trip_margin_ppg=0.5, kick_margin_ppg=0.5,
+        trip_margin_basis=SEAT_BASIS, kick_margin_basis=SEAT_BASIS,
+    )
+    window = DrillingWindow(
+        depths_ft=list(profile.depths_ft), pore_emw_ppg=list(profile.pore_ppg),
+        fracture_emw_ppg=list(profile.fracture_ppg),
+    )
+    screen_ = DualGradientScreen(
+        window=window, water_depth_ft=925, air_gap_ft=75,
+        kick_margin_ppg=selection.trip_margin_ppg, fracture_margin_ppg=selection.kick_margin_ppg,
+    )
+    comparison = compare_seat_methods(selection, screen_, step_ft=250)
+    deep = selection.sections[0]
+
+    def kick(intensity, minimum):
+        return kick_tolerance(
+            deep, influx_density_ppg=rho_i, hole_diameter_in=D_h, pipe_diameter_in=D_p,
+            design_kick_intensity_ppg=intensity, minimum_volume_bbl=minimum,
+            influx_density_basis=SEAT_BASIS, kick_intensity_basis=SEAT_BASIS,
+            minimum_volume_basis="assumed volume screen",
+        )
+
+    kicks = (kick(0, 10), kick(0, 15), kick(0.5, 10))
+    values = {
+        "seat_step_ft": comparison.step_ft,
+        "shoe_margin_psi": kicks[0].shoe_margin_psi,
+        "ki0_ppg": kicks[0].zero_volume_kick_intensity_ppg,
+        "capacity_bbl_ft": kicks[0].annular_capacity_bbl_ft,
+    }
+    for name, section in zip(SEATS, selection.sections, strict=True):
+        values |= {
+            f"seat_{name}_ft": section.shoe_ft,
+            f"seat_{name}_criterion": section.criterion,
+            f"seat_{name}_mw_ppg": section.mud_weight_ppg,
+            f"seat_{name}_required_fg_ppg": section.required_fracture_ppg,
+            f"seat_{name}_fg_ppg": section.fracture_at_shoe_ppg,
+        }
+    for name, result in zip(KICKS, kicks, strict=True):
+        values |= {
+            f"kick_{name}_intensity_ppg": result.design_kick_intensity_ppg,
+            f"kick_{name}_minimum_bbl": result.minimum_volume_bbl,
+            f"kick_{name}_height_ft": result.influx_height_ft,
+            f"kick_{name}_volume_bbl": result.volume_bbl,
+            f"kick_{name}_margin_bbl": result.volume_bbl - result.minimum_volume_bbl,
+            f"kick_{name}_status": result.status,
+            f"kick_{name}_passes": result.passes,
+        }
+    for name, row in zip(TOP_DOWN, comparison.top_down, strict=True):
+        values |= {
+            f"top_down_{name}_ft": row.seat_ft,
+            f"top_down_{name}_criterion": row.criterion,
+            f"top_down_{name}_mw_ppg": row.mud_weight_ppg,
+        }
+    return values
+
+
+def hydraulics_case(D_h, D_p, D_pi, MW, TD, Q, PV, YP):
+    """Laminar Bingham annular velocity, friction gradient, loss, ECD and CTR.
+
+    One pipe-in-hole section over the whole vertical depth TD.
+    """
+    hyd = WellboreHydraulics(
+        pipe_od=D_p, pipe_id=D_pi, hole_diameter=D_h, mud_weight=MW, flow_rate=Q,
+        tvd=TD, plastic_viscosity=PV, yield_point=YP,
+    )
+    loss = hyd.pressure_drop_annulus()
+    return {
+        "hyd_annular_velocity_ft_min": hyd.annular_velocity(),
+        "hyd_gradient_psi_ft": loss / TD,
+        "hyd_annular_loss_psi": loss,
+        "hyd_ecd_ppg": hyd.ecd(loss),
+        "hyd_cuttings_transport_ratio": hyd.cuttings_transport_ratio(),
+    }
+
+
+def rig_calcs_case(D_h, D_p, D_pi, TD, liner, stroke, pump_eff, spm):
+    """Triplex delivered volume and flow, then bottoms-up over the TD annulus.
+
+    One gauge pipe-in-hole section over the whole measured depth TD.
+    """
+    pump = pump_output(liner, stroke, pump_eff, spm)
+    annulus = annular_capacity(D_h, D_p) * TD
+    pipe = pipe_capacity(D_pi) * TD
+    times = circulation_times(pipe, annulus, pump.volume_per_stroke, spm)
+    return {
+        "rig_volume_per_stroke_bbl": pump.volume_per_stroke,
+        "rig_flow_gpm": pump.flow_rate,
+        "rig_annular_volume_bbl": annulus,
+        "rig_bottoms_up_strokes": times.bottoms_up.strokes,
+        "rig_bottoms_up_min": times.bottoms_up.minutes,
+    }
+
+
+def swab_surge_case(D_h, D_p, D_pi, MW, TD, PV, YP, V_trip, K_c, dMW_ob, FG):
+    """Closed- and open-pipe swab and surge at one trip speed, the safe trip
+    speeds in the window from pore MW - dMW_ob to FG, and the F7 probe.
+
+    One gauge pipe-in-hole section; the friction length is TD, as in H8.
+    """
+    section = dict(
+        pipe_od=D_p, pipe_id=D_pi, hole_diameter=D_h, mud_weight=MW, tvd=TD,
+        plastic_viscosity=PV, yield_point=YP, clinging_constant=K_c,
+    )
+    closed = SwabSurge(**section)
+    opened = SwabSurge(**section, pipe_config="open")
+    at_speed = closed.evaluate(V_trip)
+    limit = closed.max_safe_trip_speed(MW - dMW_ob, FG)
+    try:
+        closed.transient_pressure(
+            True, 0.0, wave_speed_ft_s=4000.0, column_length_ft=TD)
+    except TypeError as exc:
+        refusal = f"TypeError: {exc}"
+    else:
+        raise ValueError("Expected refusal of a boolean trip speed (F7)")
+    return {
+        "ss_displacement_factor": closed.displacement_factor(),
+        "ss_effective_velocity_ft_min": at_speed.effective_velocity_ft_min,
+        "ss_pressure_psi": at_speed.pressure_psi,
+        "ss_surge_emw_ppg": at_speed.surge_emw_ppg,
+        "ss_swab_emw_ppg": at_speed.swab_emw_ppg,
+        "ss_open_displacement_factor": opened.displacement_factor(),
+        "ss_open_effective_velocity_ft_min": opened.effective_velocity(V_trip),
+        "ss_open_pressure_psi": opened.pressure(V_trip),
+        "ss_swab_limit_ft_min": limit.swab_limited_ft_min,
+        "ss_surge_limit_ft_min": limit.surge_limited_ft_min,
+        "ss_governing_limit_ft_min": limit.governing_ft_min,
+        "f7_transient_bool_refusal": refusal,
+    }
+
+
+SWAB_SURGE_UNITS = {
+    "ss_displacement_factor": "ratio",
+    "ss_effective_velocity_ft_min": "ft/min",
+    "ss_pressure_psi": "psi",
+    "ss_surge_emw_ppg": "ppg",
+    "ss_swab_emw_ppg": "ppg",
+    "ss_open_displacement_factor": "ratio",
+    "ss_open_effective_velocity_ft_min": "ft/min",
+    "ss_open_pressure_psi": "psi",
+    "ss_swab_limit_ft_min": "ft/min",
+    "ss_surge_limit_ft_min": "ft/min",
+    "ss_governing_limit_ft_min": "ft/min",
+    "f7_transient_bool_refusal": "exception",
+}
+
+
+RIG_UNITS = {
+    "rig_volume_per_stroke_bbl": "bbl",
+    "rig_flow_gpm": "gal/min",
+    "rig_annular_volume_bbl": "bbl",
+    "rig_bottoms_up_strokes": "strokes",
+    "rig_bottoms_up_min": "min",
+}
+
+
+HYDRAULICS_UNITS = {
+    "hyd_annular_velocity_ft_min": "ft/min",
+    "hyd_gradient_psi_ft": "psi/ft",
+    "hyd_annular_loss_psi": "psi",
+    "hyd_ecd_ppg": "ppg",
+    "hyd_cuttings_transport_ratio": "ratio",
+}
+
+
+SEAT_UNITS = {
+    "seat_step_ft": "ft",
+    "shoe_margin_psi": "psi",
+    "ki0_ppg": "ppg",
+    "capacity_bbl_ft": "bbl/ft",
+    **{f"seat_{n}_{k}": u for n in SEATS for k, u in (
+        ("ft", "ft"), ("criterion", "criterion"), ("mw_ppg", "ppg"),
+        ("required_fg_ppg", "ppg"), ("fg_ppg", "ppg"))},
+    **{f"kick_{n}_{k}": u for n in KICKS for k, u in (
+        ("intensity_ppg", "ppg"), ("minimum_bbl", "bbl"), ("height_ft", "ft"),
+        ("volume_bbl", "bbl"), ("margin_bbl", "bbl"), ("status", "decision"),
+        ("passes", "flag"))},
+    **{f"top_down_{n}_{k}": u for n in TOP_DOWN for k, u in (
+        ("ft", "ft"), ("criterion", "criterion"), ("mw_ppg", "ppg"))},
+}
 
 RESULT_UNITS = {
     "masp_psi": "psi",
@@ -64,6 +294,10 @@ RESULT_UNITS = {
     "f2_overbalance_refusal": "exception",
     "masp_shoe": "psi",
     "bottom_hole_pressure": "psi",
+    **SEAT_UNITS,
+    **HYDRAULICS_UNITS,
+    **RIG_UNITS,
+    **SWAB_SURGE_UNITS,
 }
 
 FUNCTIONS = {
@@ -72,4 +306,8 @@ FUNCTIONS = {
     "masp_screen": screen,
     "shoe_probe": shoe_probe,
     "overbalance_probe": overbalance_probe,
+    "casing_seats_case": casing_seats_case,
+    "hydraulics_case": hydraulics_case,
+    "rig_calcs_case": rig_calcs_case,
+    "swab_surge_case": swab_surge_case,
 }

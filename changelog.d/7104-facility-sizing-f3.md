@@ -1,0 +1,1 @@
+- The `facility_sizing` module report revision B fixes F3: the `water_injection_pump_power` docstring names the TypeError for a boolean, text or None input (#7104).

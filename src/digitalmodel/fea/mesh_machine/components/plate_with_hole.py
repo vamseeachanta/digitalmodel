@@ -5,6 +5,7 @@ from math import isclose, isfinite, ulp
 from pathlib import Path
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import positive
 from digitalmodel.verification import GridConvergenceError, observed_order
 from digitalmodel.solvers.calculix import FEMChain
 
@@ -26,9 +27,9 @@ class HoleStudy:
     kt: tuple[float, ...]
 
     def __post_init__(self):
+        object.__setattr__(self, "kt", tuple(positive("Kt", k) for k in self.kt))
         if (
             len(self.kt) != len(self.sides_mm)
-            or any(not isfinite(k) or k <= 0 for k in self.kt)
             or any(not isfinite(w) or w <= 20 for w in self.sides_mm)
             or any(a >= b for a, b in zip(self.sides_mm, self.sides_mm[1:]))
         ):
@@ -88,11 +89,11 @@ class MeshStudy:
     kt: tuple[float, ...]
 
     def __post_init__(self):
+        object.__setattr__(self, "kt", tuple(positive("Kt", k) for k in self.kt))
         sizes, kt = self.rim_sizes_mm, self.kt
         if (
             len(sizes) < 2
             or len(kt) != len(sizes)
-            or any(not isfinite(k) or k <= 0 for k in kt)
             or any(not isfinite(h) or h <= 0 for h in sizes)
             or any(a <= b for a, b in zip(sizes, sizes[1:]))
         ):
