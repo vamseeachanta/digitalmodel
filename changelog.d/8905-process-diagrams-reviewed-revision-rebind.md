@@ -1,0 +1,1 @@
+- `process_diagrams` module report revision F: the reviewed source revision is rebound to main commit 2a58a10a (the merge of #6324), which holds the bound bytes; commit 2c7eaf5c is not on main (#8905). No reported value changes; only the revision-F history entry and the rebuilt artifact digests in `manifest.json` differ.

@@ -8,7 +8,15 @@ no-load setting (F7); revision H completes F7 with isochronous saturation;
 revision I reviews protection/fault_current against a published example;
 revision J fixes F14 (the rating check uses within_limit); revision K
 completes F10 with PV reactive limits in the load flow; revision L reviews
-microgrid/island_detector and fixes F15 and F16."""
+microgrid/island_detector and fixes F15 and F16; revision M reviews
+protection/relay_coordination and fixes F17 and F18; revision N reports
+the 30,000 A rating as unresolved between the fault estimate and the
+infinite-bus bound (FIX 028); revision O reviews protection/arc_flash
+(Lee path by hand) and records F19; revision P reviews
+commissioning/test_sequence_validator and records F20; revision Q reviews
+microgrid/microgrid_ems, fixes F21 and records F22; revision R reviews
+protocols/iec61850_goose, fixes F24 and records F23; revision S reviews
+datacenter/topology and datacenter/validator and fixes F25."""
 
 import argparse
 import ast
@@ -25,6 +33,13 @@ MODULE_C = "analysis/load_flow"
 MODULE_D = "microgrid/bess_controller"
 MODULE_I = "protection/fault_current"
 MODULE_L = "microgrid/island_detector"
+MODULE_M = "protection/relay_coordination"
+MODULE_O = "protection/arc_flash"
+MODULE_P = "commissioning/test_sequence_validator"
+MODULE_Q = "microgrid/microgrid_ems"
+MODULE_R = "protocols/iec61850_goose"
+MODULE_S = "datacenter/topology"
+MODULE_S2 = "datacenter/validator"
 FAULT_SOURCE = "https://iaeimagazine.org/magazine/topics/short-circuit-calculations"
 OUT = "docs/reports/modules/power"
 CHANGES = [{
@@ -158,6 +173,86 @@ CHANGES = [{
         "samples, so distinct times near 1e9 s no longer divide by zero. Other valid inputs "
         "give the same results to rounding."
     ),
+}, {
+    "revision": "M", "date": "2026-12-27",
+    "change": (
+        "Adds protection/relay_coordination: public API inventory and a very-inverse "
+        "grading case by hand on the module's equation, 0.689081 s downstream "
+        "(M = 10, TDS 1) and 2.616167 s upstream (M = 5, TDS 2) at 2000 A, a "
+        "margin of 1.927086 s. coordination_check accepted a negative or NaN "
+        "min_margin_s, so with -2 s a pair whose upstream relay trips 1.5 s "
+        "before the downstream relay passed (F17). DifferentialRelay accepted a "
+        "NaN or infinite minimum operate current and a negative or NaN restraint "
+        "current, and OvercurrentRelay a zero, negative or NaN instantaneous "
+        "pickup (F18). Each is now refused with ValueError. Valid inputs give "
+        "the same results."
+    ),
+}, {
+    "revision": "N", "date": "2026-12-27",
+    "change": (
+        "fault_current_point_to_point no longer passes a rating that lies between "
+        "the equal-angle estimate and the infinite-bus bound, because the unknown "
+        "utility angle could raise the current above the estimate (FIX 028). The "
+        "assumed 30,000 A rating lies between 26,834.880 A and 31,377.732 A, so "
+        "rating_satisfied is now null (unresolved) with a warning. The margin of "
+        "3,165.120 A and every current are unchanged."
+    ),
+}, {
+    "revision": "O", "date": "2026-12-27",
+    "change": (
+        "Adds protection/arc_flash: public API inventory and the Ralph Lee (1982) case "
+        "by hand, 34.5 kV, 20 kA, 0.1 s at 914.4 mm: 176.765 J/cm2 (42.248 cal/cm2) and "
+        "a 5425.60 mm boundary at 1.2 cal/cm2, within 1e-4 of the Inshaw and Wilson "
+        "(2004) cal/cm2 form. The open-air dispatcher above 15 kV returns the same "
+        "value. F19 is recorded open: the Lee interface accepts a working distance "
+        "below the dispatcher's 305 mm floor. The IEEE 1584-2018 VCB path is not "
+        "evaluated. No code change and no published value change."
+    ),
+}, {
+    "revision": "P", "date": "2026-12-27",
+    "change": (
+        "Adds commissioning/test_sequence_validator: public API inventory, the FAT "
+        "sequence with one subsystem worked by hand (six steps, each depending on the "
+        "one before) and the inclusive resistance criterion of FAT-001, R >= 100 MOhm: "
+        "0.1 GOhm (1e8 ohm) passes at the limit, and a stated pass at 99.9 MOhm is "
+        "judged a fail with a critical punch item. F20 is recorded open: two results "
+        "for one step are both counted with no error (1 passed, 1 failed and 5 not run "
+        "for 6 steps). The template criteria are not traced to a cited standard. No "
+        "code change and no published value change."
+    ),
+}, {
+    "revision": "Q", "date": "2026-12-28",
+    "change": (
+        "Adds microgrid/microgrid_ems: public API inventory and the merit-order dispatch "
+        "worked by hand on a PV, BESS and diesel fleet at 600 kW (300, 50 and 250 kW "
+        "grid-connected; 300, 20 and 280 kW islanded, where the 0.30 SOC floor leaves "
+        "the BESS 20 kW at 0.32 SOC), and one islanded cycle at 900 kW with 180 kW "
+        "unserved. Fixes F21: a NaN, infinite, negative, boolean or non-numeric load "
+        "is refused with ValueError; a NaN load had dispatched NaN to every asset. "
+        "F22 is recorded open: the BESS asset's capacity_kw is not used, so the "
+        "controller's power limit governs. No published value change."
+    ),
+}, {
+    "revision": "R", "date": "2026-12-28",
+    "change": (
+        "Adds protocols/iec61850_goose: public API inventory, the SCL structure of one "
+        "publisher worked by hand (appID 0x1, two FCDA entries) and three binding cases. "
+        "Fixes F24: validate_binding did not read the subscriber's inputs, so an input "
+        "the dataset does not carry passed; each missing input is now listed once as an "
+        "issue. F23 is recorded open: a control block with min_time_ms above max_time_ms, "
+        "or with a zero or negative time, is accepted, and the module states no rule. "
+        "No published value change."
+    ),
+}, {
+    "revision": "S", "date": "2026-12-28",
+    "change": (
+        "Adds datacenter/topology and datacenter/validator: public API inventory, the "
+        "cascaded efficiency and effective capacity of a three-component path worked by "
+        "hand (30 kVA against a propagated 80 kVA), SPOF cases and the local tier levels. "
+        "Fixes F25: find_spofs counted every listing of a component, so one listed twice "
+        "in one path of two was reported as a single point of failure shared by both "
+        "paths; each path now counts a component once. No published value change."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/microgrid/droop_control.py",
@@ -168,6 +263,24 @@ SOURCES = [
     f"{PACKAGE}/{MODULE_L}.py",
     "tests/power/microgrid/test_island_detector.py",
     "tests/power/microgrid/test_island_inputs_7106.py",
+    f"{PACKAGE}/{MODULE_M}.py",
+    "tests/power/protection/test_relay_coordination.py",
+    "tests/power/protection/test_relay_inputs_7106.py",
+    f"{PACKAGE}/{MODULE_O}.py",
+    "tests/power/protection/test_arc_flash_lee_8056.py",
+    f"{PACKAGE}/{MODULE_P}.py",
+    "tests/power/commissioning/test_commissioning_resistance_criterion.py",
+    f"{PACKAGE}/{MODULE_Q}.py",
+    "tests/power/microgrid/test_microgrid_ems.py",
+    "tests/power/microgrid/test_microgrid_ems_inputs_7106.py",
+    f"{PACKAGE}/{MODULE_R}.py",
+    "tests/power/protocols/test_iec61850_goose.py",
+    "tests/power/protocols/test_goose_binding_inputs_7106.py",
+    f"{PACKAGE}/{MODULE_S}.py",
+    f"{PACKAGE}/{MODULE_S2}.py",
+    "tests/power/datacenter/test_topology.py",
+    "tests/power/datacenter/test_validator.py",
+    "tests/power/datacenter/test_validator_spof_paths_7106.py",
     "scripts/reports/build_power_module_report.py",
     "tests/reporting/test_power_module_report.py",
     "tests/power/microgrid/test_droop_control.py",
@@ -221,6 +334,123 @@ INVENTORY_L = {
         "Detector; compute_rocof (least-squares slope [Hz/s]), compute_vector_shift (smaller angle "
         "[deg], 0 to 180) and detect (trip at or above either threshold). ValueError on invalid numbers."),
 }
+INVENTORY_M = {
+    "RelayType": ("-", "ANSI function: 50, 51 or 87. Stored only; the time functions do not read it."),
+    "CurveType": ("-", "Moderately, very or extremely inverse, or definite time."),
+    "OvercurrentRelay": (
+        "Pickup [A] and time dial, positive and finite; instantaneous pickup [A], positive and finite or None.",
+        "Settings; the instantaneous pickup is stored only. ValueError on invalid numbers."),
+    "DifferentialRelay": (
+        "Slope [%] in (0, 100]; minimum operate current [A], positive and finite; restraint current [A], "
+        "finite and not negative.",
+        "Settings only; no operating criterion is computed. ValueError on invalid numbers."),
+    "inverse_time_curve": (
+        "Fault current and pickup [A], time dial, curve type; fault current above pickup.",
+        "Operating time [s], t = TDS (A / ((I / Ip)^p - 1) + B); the time dial in s for definite time."),
+    "coordination_check": (
+        "Upstream and downstream relays, fault current [A], required margin [s], finite and not negative.",
+        "Pass flag, margin, upstream and downstream times [s]."),
+    "time_current_intersection": (
+        "Two relays, current range [A], tolerance [A], iteration limit.",
+        "Current [A] and time [s] where the curves cross, by bisection, or None."),
+}
+INVENTORY_O = {
+    "ArcFlashResult": ("-", "Lee result: incident energy [J/cm2 and cal/cm2], boundary [mm], boundary "
+                            "energy [J/cm2], IEEE 1584 voltage flag, equation, references, warnings, "
+                            "empty review block; ppe_category is None."),
+    "arc_flash_incident_energy_lee": (
+        "System voltage [kV, line to line], bolted fault current [kA], clearing time [s], working "
+        "distance [mm], boundary energy [cal/cm2, default 1.2]; each real, finite and > 0.",
+        "E = 2.142e6 V I_bf t / D^2 [J/cm2] and D_B = sqrt(2.142e6 V I_bf t / E_B) [mm]."),
+    "as_dict": ("ArcFlashResult.", "JSON-ready dictionary for a Deckhand tool port."),
+    "arc_flash_incident_energy": (
+        "Bolted fault current [kA], voltage [kV], gap [mm], electrode code, working distance "
+        "[mm, >= 305], clearing time [s, or normal and reduced], enclosure [mm, VCB only].",
+        "Above 15 kV: the Lee value for VOA or HOA. From 0.208 to 15 kV: the IEEE 1584-2018 VCB "
+        "model (not evaluated in this report)."),
+}
+INVENTORY_Q = {
+    "MicrogridEMS": (
+        "DER assets (id, type, capacity [kW], marginal cost [$/kWh], priority >= 1, "
+        "available); BESSController; IslandDetector.",
+        "merit_order_dispatch: kW per asset in (priority, cost) order, the BESS limited by "
+        "its controller; update: islands on a detector trip and returns the state (grid "
+        "import or unserved load [kW]); black_start needs SOC >= 0.30; reconnect. "
+        "ValueError on a non-finite, negative or boolean load."),
+}
+INVENTORY_R = {
+    "LogicalNodeType": ("-", "Seven logical node classes: XCBR, XSWI, CSWI, PTOC, PDIF, MMXU, CILO."),
+    "DAType": ("-", "BOOLEAN, INT32, FLOAT32, VISIBLE_STRING, QUALITY or TIMESTAMP."),
+    "GOOSEDataAttribute": ("Name; DAType; value.", "One dataset member."),
+    "GOOSEDataset": ("Dataset reference; attributes.", "ValueError when there is no attribute."),
+    "GOOSEControlBlock": ("Control block and dataset references; app_id; conf_rev; "
+                          "max_time_ms and min_time_ms [ms].",
+                          "ValueError when app_id is outside 0x0000 to 0x3FFF; times not checked."),
+    "GOOSEPublisher": ("IED name; access point; logical device; control block; dataset.",
+                       "Publisher record."),
+    "GOOSESubscriber": ("IED name; subscribed app_id and dataset reference; input names.",
+                        "Subscriber record."),
+    "LogicalNode": ("LogicalNodeType; instance; description.", "Logical node record."),
+    "validate_dataset": ("GOOSEDataset.", "pass and issues: duplicate attribute names."),
+    "validate_binding": ("GOOSEPublisher; GOOSESubscriber.",
+                         "pass and issues: app_id or dataset reference mismatch, and each input "
+                         "the dataset does not carry."),
+    "generate_scl_structure": ("GOOSEPublisher.",
+                               "Nested dict IED > AccessPoint > Server > LDevice > LN0 with "
+                               "GOOSEControl (appID as Python hex) and DataSet FCDA list."),
+}
+INVENTORY_S = {
+    "DataCenterPowerPath": ("Path name; components ordered source to load (rated_kva [kVA], efficiency).",
+                            "cascaded_efficiency (product of efficiencies); bottleneck_kva (minimum "
+                            "rating [kVA]); effective_capacity_kva (bottleneck times cascaded "
+                            "efficiency, a local lower bound [kVA]); has_ups; has_sts."),
+}
+INVENTORY_S2 = {
+    "TopologyValidator": ("Paths; optional declared redundancy scheme.",
+                          "find_spofs (one path: every component; several paths: each component "
+                          "instance in every path); classify_local_tier (local levels 1 to 4, not "
+                          "a certified Uptime tier)."),
+}
+INVENTORY_P = {
+    "CommissioningPhase": ("-", "FAT, SAT or IST."),
+    "TestStep": ("Step id; phase; description; preconditions; action; acceptance criterion; "
+                 "step ids it depends on.", "Step record."),
+    "TestResult": ("Step id; status pass, fail or not_run; reading as text; notes; timestamp.",
+                   "Result record."),
+    "PunchItem": ("Step id; description; phase; severity critical, major or minor; action.",
+                  "Punch record; ValueError on another severity."),
+    "CommissioningSequenceGenerator": (
+        "System configuration with an optional list of subsystems.",
+        "generate_sequence: five template steps per phase, then one step per subsystem, each "
+        "depending on the step before; generate_all_phases; validate_dependencies (unknown ids)."),
+    "TestResultsValidator": (
+        "Expected sequence; results as records or a CSV file.",
+        "validate: passed, failed and not_run counts and errors; a pass that misses an inclusive "
+        "R >= or R <= limit in Ohm, kOhm, MOhm or GOhm is judged a fail. generate_punch_list: one "
+        "critical item per fail; CSV and Markdown export."),
+}
+# [H] synthetic commissioning case: one subsystem, FAT phase; not a real project.
+COMMISSIONING = {"subsystems": ["UPS"], "at_limit": "0.1 GOhm", "below_limit": "99.9 MOhm"}
+# [H] synthetic fleet of tests/power/microgrid/test_microgrid_ems_inputs_7106.py; not a real site.
+EMS = {"assets": [["diesel", "genset", 400.0, 0.25, 2], ["bess", "bess", 50.0, 0.05, 1],
+                  ["pv", "pv", 300.0, 0.0, 1]],
+       "bess": {"capacity_kwh": 100.0, "max_power_kw": 50.0, "soc": 0.32, "soc_min": 0.10,
+                "soc_max": 0.90},
+       "dispatch_load_kw": 600.0, "update_load_kw": 900.0, "f22_bess_asset_kw": 30.0}
+# [H] synthetic publisher of tests/power/protocols/test_goose_binding_inputs_7106.py; not a real IED.
+GOOSE = {"ied": "IED1", "access_point": "AP1", "logical_device": "LD0", "cb_ref": "IED1/LLN0$GO$gcb01",
+         "app_id": 1, "conf_rev": 1, "dataset_ref": "IED1/LLN0$DS_GOOSE1", "max_time_ms": 1000,
+         "min_time_ms": 4, "attributes": [["stVal", "BOOLEAN", True], ["q", "QUALITY", "good"]],
+         "f23_times_ms": [2000, 0]}
+# [H] synthetic path of tests/power/datacenter/test_validator_spof_paths_7106.py; not a real site.
+DC = {"ratings_kva": [400.0, 200.0, 100.0], "efficiencies": [0.5, 0.75, 0.8], "ups_kva": 500.0,
+      "sts_kva": 500.0, "switchgear_kva": 2000.0}
+# [H] synthetic case of tests/power/protection/test_arc_flash_lee_8056.py; not a real bus.
+ARC = {"system_voltage_kv": 34.5, "bolted_fault_current_ka": 20.0, "clearing_time_s": 0.1,
+       "working_distance_mm": 914.4}
+# [H] synthetic settings, chosen for whole-number current multiples; not a real scheme.
+GRADING = {"fault_current_a": 2000.0,
+           "downstream": {"pickup_a": 200.0, "tds": 1.0}, "upstream": {"pickup_a": 400.0, "tds": 2.0}}
 # [H] synthetic samples, chosen for clean hand arithmetic; not a measured record.
 ISLAND = {"timestamps_s": [0.0, 0.1, 0.2, 0.3], "frequencies_hz": [60.0, 59.9, 59.85, 59.7],
           "angle_prev_deg": 350.0, "angle_curr_deg": 10.0}
@@ -311,6 +541,12 @@ def calculate():
         "fault": calculate_fault(),
         "bess": calculate_bess(),
         "island": calculate_island(),
+        "grading": calculate_grading(),
+        "arc_flash": calculate_arc_flash(),
+        "commissioning": calculate_commissioning(),
+        "ems": calculate_ems(),
+        "goose": calculate_goose(),
+        "datacenter": calculate_datacenter(),
     }
 
 
@@ -348,6 +584,184 @@ def calculate_island():
         "f16_nan_frequency": stem(lambda: det.compute_rocof([0.0, 0.5, 1.0], [60.0, nan, 58.0])),
         "f16_equal_times": stem(lambda: det.compute_rocof([1.0, 1.0, 1.0], [60.0, 59.0, 58.0])),
         "f16_nan_angle": stem(lambda: det.detect([0.0, 1.0], [60.0, 60.0], nan, 0.0)),
+    }
+
+
+def calculate_grading():
+    """Revision M: very-inverse grading by hand, and the refusals of F17 and F18."""
+    from digitalmodel.power.protection import relay_coordination as rc
+
+    g = GRADING
+
+    def relay(name, curve=rc.CurveType.VERY_INVERSE, inst=None):
+        return rc.OvercurrentRelay(name, rc.RelayType.OVERCURRENT_51, curve,
+                                   g[name]["pickup_a"], g[name]["tds"], inst)
+
+    result = rc.coordination_check(relay("upstream"), relay("downstream"), g["fault_current_a"])
+    fast_up = rc.OvercurrentRelay("up", rc.RelayType.OVERCURRENT_51, rc.CurveType.DEFINITE_TIME, 100.0, 0.5)
+    slow_down = rc.OvercurrentRelay("down", rc.RelayType.OVERCURRENT_51, rc.CurveType.DEFINITE_TIME, 100.0, 2.0)
+    nan = float("nan")
+    return {
+        "inputs": g,
+        "downstream_time_s": result["downstream_time_s"],
+        "upstream_time_s": result["upstream_time_s"],
+        "margin_s": result["margin_s"],
+        "min_margin_s": 0.3,
+        "pass": result["pass"],
+        "f17_negative_margin": stem(lambda: rc.coordination_check(fast_up, slow_down, 500.0, -2.0)),
+        "f17_nan_margin": stem(lambda: rc.coordination_check(fast_up, slow_down, 500.0, nan)),
+        "f18_nan_minimum_operate": stem(lambda: rc.DifferentialRelay("87", 20.0, nan, 100.0)),
+        "f18_negative_restraint": stem(lambda: rc.DifferentialRelay("87", 20.0, 10.0, -1.0)),
+        "f18_zero_instantaneous": stem(lambda: relay("downstream", inst=0.0)),
+    }
+
+
+def calculate_arc_flash():
+    """Revision O: Lee energy and boundary by hand, the open-air dispatcher, and F19."""
+    from digitalmodel.power.protection import arc_flash as af
+
+    lee = af.arc_flash_incident_energy_lee(**ARC)
+    voa = af.arc_flash_incident_energy(ARC["bolted_fault_current_ka"], ARC["system_voltage_kv"], 153.0,
+                                       "VOA", ARC["working_distance_mm"], ARC["clearing_time_s"])
+    near = dict(ARC, working_distance_mm=100.0)
+    return {
+        "inputs": ARC,
+        "lee": {k: v for k, v in af.as_dict(lee).items()
+                if k in ("incident_energy_j_per_cm2", "incident_energy_cal_per_cm2", "arc_flash_boundary_mm",
+                         "boundary_energy_j_per_cm2", "within_ieee_1584_voltage_range", "ppe_category")},
+        "dispatcher_voa": {"incident_energy_j_per_cm2": voa["incident_energy_j_per_cm2"],
+                           "arcing_current_ka": voa["arcing_current_ka"]},
+        "f19_lee_100_mm_j_per_cm2": af.arc_flash_incident_energy_lee(**near).incident_energy_j_per_cm2,
+        "f19_dispatcher_100_mm": refused(lambda: af.arc_flash_incident_energy(
+            ARC["bolted_fault_current_ka"], ARC["system_voltage_kv"], 153.0, "VOA", 100.0,
+            ARC["clearing_time_s"])),
+    }
+
+
+def calculate_commissioning():
+    """Revision P: the FAT sequence, the resistance criterion at and below its limit, and F20."""
+    from digitalmodel.power.commissioning import test_sequence_validator as tv
+
+    steps = tv.CommissioningSequenceGenerator({"subsystems": COMMISSIONING["subsystems"]}).generate_sequence(
+        tv.CommissioningPhase.FAT)
+    validator = tv.TestResultsValidator(steps)
+
+    def result(status, reading):
+        return tv.TestResult("FAT-001", status, reading, "", "")
+
+    below = [result("pass", COMMISSIONING["below_limit"])]
+    return {
+        "inputs": COMMISSIONING,
+        "fat_step_ids": [s.step_id for s in steps],
+        "fat_dependencies": [s.dependencies for s in steps],
+        "fat_001_criterion": steps[0].acceptance_criteria,
+        "at_limit": validator.validate([result("pass", COMMISSIONING["at_limit"])]),
+        "below_limit": validator.validate(below),
+        "below_limit_punch": [f"{p.step_id} {p.severity}: {p.description}"
+                              for p in validator.generate_punch_list(below)],
+        "f20_duplicate": validator.validate([result("pass", COMMISSIONING["at_limit"]), result("fail", "")]),
+    }
+
+
+def calculate_ems():
+    """Revision Q: merit-order dispatch by hand, one islanded cycle, F21 and F22."""
+    from digitalmodel.power.microgrid.bess_controller import BESSController
+    from digitalmodel.power.microgrid.island_detector import IslandDetector
+    from digitalmodel.power.microgrid.microgrid_ems import MicrogridEMS
+    from digitalmodel.power.microgrid.models import DERAsset, DERType
+
+    e = EMS
+
+    def make(bess_kw=None):
+        assets = [DERAsset(a, DERType(t), bess_kw if (t == "bess" and bess_kw) else kw, c, p)
+                  for a, t, kw, c, p in e["assets"]]
+        return MicrogridEMS(assets, BESSController(**e["bess"]), IslandDetector())
+
+    i = ISLAND
+    state = make().update(e["update_load_kw"], i["timestamps_s"], i["frequencies_hz"],
+                          i["angle_prev_deg"], i["angle_curr_deg"])
+    return {
+        "inputs": e,
+        "grid_dispatch_kw": make().merit_order_dispatch(e["dispatch_load_kw"]),
+        "island_dispatch_kw": make().merit_order_dispatch(e["dispatch_load_kw"], island_mode=True),
+        "island_update": {"mode": state.mode.value, "generation_kw": state.total_generation_kw,
+                          "unserved_kw": state.unserved_load_kw, "grid_import_kw": state.grid_import_kw,
+                          "frequency_hz": state.frequency_hz},
+        "f21_nan_load": stem(lambda: make().merit_order_dispatch(float("nan"))),
+        "f21_negative_load": stem(lambda: make().merit_order_dispatch(-1.0)),
+        "f21_boolean_load": stem(lambda: make().merit_order_dispatch(True)),
+        "f22_bess_dispatch_kw": make(e["f22_bess_asset_kw"]).merit_order_dispatch(
+            e["dispatch_load_kw"])["bess"],
+    }
+
+
+def calculate_goose():
+    """Revision R: SCL structure by hand, three binding cases, F23 and F24."""
+    from digitalmodel.power.protocols import iec61850_goose as g
+
+    c = GOOSE
+
+    def block(max_ms=c["max_time_ms"], min_ms=c["min_time_ms"]):
+        return g.GOOSEControlBlock(c["cb_ref"], c["app_id"], c["conf_rev"], c["dataset_ref"],
+                                   max_ms, min_ms)
+
+    ds = g.GOOSEDataset(c["dataset_ref"], [g.GOOSEDataAttribute(n, g.DAType(t), v)
+                                           for n, t, v in c["attributes"]])
+    pub = g.GOOSEPublisher(c["ied"], c["access_point"], c["logical_device"], block(), ds)
+
+    def bind(inputs, app_id=c["app_id"]):
+        return g.validate_binding(pub, g.GOOSESubscriber("IED2", app_id, c["dataset_ref"], inputs))
+
+    ln0 = g.generate_scl_structure(pub)["IED"]["AccessPoint"]["Server"]["LDevice"]["LN0"]
+    f23_max, f23_min = c["f23_times_ms"]
+    return {
+        "inputs": c,
+        "scl_goose_control": ln0["GOOSEControl"],
+        "scl_fcda": ln0["DataSet"]["FCDA"],
+        "bind_carried": bind(["stVal", "q"]),
+        "bind_missing": bind(["stVal", "mag"]),
+        "bind_app_id_and_missing": bind(["mag", "t", "mag"], app_id=0x99),
+        "f23_min_above_max": refused(lambda: block(min_ms=f23_max)),
+        "f23_zero_min": refused(lambda: block(min_ms=f23_min)),
+        "app_id_above_range": refused(lambda: g.GOOSEControlBlock(
+            c["cb_ref"], 0x4000, 1, c["dataset_ref"], 1000, 4)),
+    }
+
+
+def calculate_datacenter():
+    """Revision S: path capacity by hand, SPOF cases with F25 and the local tier levels."""
+    from digitalmodel.power.datacenter.models import PowerComponent, STSModule, UPSModule
+    from digitalmodel.power.datacenter.topology import DataCenterPowerPath
+    from digitalmodel.power.datacenter.validator import TopologyValidator
+
+    c = DC
+    chain = DataCenterPowerPath("A", [
+        PowerComponent("x", k, e, n) for k, e, n in zip(c["ratings_kva"], c["efficiencies"], "abc")])
+
+    def side(tag, shared=None):
+        parts = [shared] if shared else []
+        return DataCenterPowerPath(tag, parts + [UPSModule(rated_kva=c["ups_kva"], name=f"ups_{tag}"),
+                                                 STSModule(rated_kva=c["sts_kva"], name=f"sts_{tag}")])
+
+    def spofs(paths):
+        return [x.name for x in TopologyValidator(paths).find_spofs()]
+
+    gear = PowerComponent("switchgear", c["switchgear_kva"], 1.0, "switchgear")
+    breaker = PowerComponent("breaker", c["switchgear_kva"], 1.0, "breaker")
+    independent = [side("A"), side("B")]
+    shared = [side("A", gear), side("B", gear)]
+    repeated = [DataCenterPowerPath("A", [breaker, breaker]), side("B")]
+    return {
+        "inputs": c,
+        "cascaded_efficiency": chain.cascaded_efficiency,
+        "bottleneck_kva": chain.bottleneck_kva,
+        "effective_capacity_kva": chain.effective_capacity_kva,
+        "spofs_independent": spofs(independent),
+        "spofs_shared": spofs(shared),
+        "f25_spofs_repeated_in_one_path": spofs(repeated),
+        "tier_independent": TopologyValidator(independent).classify_local_tier(),
+        "tier_shared": TopologyValidator(shared).classify_local_tier(),
+        "tier_empty": TopologyValidator([]).classify_local_tier(),
     }
 
 
@@ -509,6 +923,13 @@ def render(data):
     bd = data["bess"]
     bw = bd["worked"]
     il = data["island"]
+    gr = data["grading"]
+    ar = data["arc_flash"]
+    al = ar["lee"]
+    cm = data["commissioning"]
+    em = data["ems"]
+    go = data["goose"]
+    dc = data["datacenter"]
     bess_rows = "".join(
         f"<tr><td>{r['soc']:.2f}</td><td>{r['max_discharge_kw']:.3f}</td>"
         f"<td>{r['max_discharge_island_kw']:.3f}</td><td>{r['max_charge_kw']:.3f}</td></tr>"
@@ -567,15 +988,43 @@ nav a {{ margin-right: 1em; }}
 <p><code>{MODULE_L}</code> (revision L) fits f(t) = a + b t to the samples by least squares and reports ROCOF = b = S<sub>tf</sub> / S<sub>tt</sub>, with S<sub>tt</sub> = &Sigma;(t − t̄)² and S<sub>tf</sub> = &Sigma;(t − t̄)(f − f̄) on centred samples, so that times with a large offset (near 10<sup>9</sup> s) do not cancel the denominator to zero. The vector shift is the smaller angle between two voltage phasor angles, (&theta;<sub>2</sub> − &theta;<sub>1</sub>) mod 360 folded into 0 to 180°. A trip occurs when |ROCOF| or the shift is at or above its threshold. The defaults, 1.0 Hz/s and 10°, are assumed values; a basis in IEEE 1547.4-2011 §6.4 is not established [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_L, INVENTORY_L)}</tbody></table>
 <p class="caption">Table 5b. Module-level public names of <code>{MODULE_L}</code>.</p>
+<p><code>{MODULE_M}</code> (revision M) gives the operating time t = TDS (A / ((I / I<sub>p</sub>)<sup>p</sup> − 1) + B) with the module's moderately, very and extremely inverse constants, named after IEEE C37.112; the constants were not checked against the standard, which is not held [S]. Definite time returns the time dial in seconds. <code>coordination_check</code> passes when the upstream time less the downstream time is at least the required margin, 0.3 s by default; no source for the default is cited [S]. The instantaneous pickup and the differential settings are stored only: no instantaneous or differential trip is computed.</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_M, INVENTORY_M)}</tbody></table>
+<p class="caption">Table 5c. Module-level public names of <code>{MODULE_M}</code>.</p>
+<p><code>{MODULE_O}</code> (revision O) gives the Ralph Lee (1982) incident energy E = 2.142 × 10<sup>6</sup> V I<sub>bf</sub> t / D² in J/cm² (V in kV, I<sub>bf</sub> in kA, t in s, D in mm) and the boundary D<sub>B</sub> = √(2.142 × 10<sup>6</sup> V I<sub>bf</sub> t / E<sub>B</sub>) at E<sub>B</sub> = 1.2 cal/cm² (5.0208 J/cm²) unless the caller sets it. Inshaw and Wilson (2004), eqs (9) and (11), state the cal/cm² form with 5.12 × 10<sup>5</sup> [P]. The voltage flag checks only 0.208 to 15 kV and does not establish applicability; no PPE category is assigned. <code>arc_flash_incident_energy</code> uses Lee above 15 kV for open-air electrodes and the IEEE 1584-2018 VCB model from 0.208 to 15 kV; the VCB coefficients come from a public third-party implementation and were not checked against the standard, which is not held [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_O, INVENTORY_O)}</tbody></table>
+<p class="caption">Table 5d. Module-level public names of <code>{MODULE_O}</code>.</p>
+<p><code>{MODULE_P}</code> (revision P) builds a fixed sequence per phase from five template steps, each depending on the step before, then adds one step per subsystem. It judges only a criterion of the form R &gt;= x or R &lt;= x in Ohm, kOhm, MOhm or GOhm, inclusive, in exact decimal arithmetic; any other criterion, such as R &gt;= 1 MOhm per km, keeps the stated status. The template criteria (for example 100 MOhm insulation resistance at 1 kV DC and 1 Ohm grounding resistance) are module choices with no cited standard [S]. Dependencies are listed but not enforced: a pass on a step whose predecessor failed is counted [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_P, INVENTORY_P)}</tbody></table>
+<p class="caption">Table 5e. Module-level public names of <code>{MODULE_P}</code>.</p>
+<p><code>{MODULE_Q}</code> (revision Q) dispatches the available assets in (priority, marginal cost) order until the load is met; a BESS asset is limited by its controller's discharge limit, which in island mode adds a 0.20 SOC reserve to the floor. Grid-connected, the grid covers any shortfall; once the island detector trips, the shortfall is unserved load. The merit order, the 0.20 island reserve and the 0.30 black-start SOC are module choices; the docstring names IEEE 1547.4-2011 but no clause [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_Q, INVENTORY_Q)}</tbody></table>
+<p class="caption">Table 5f. Module-level public names of <code>{MODULE_Q}</code>.</p>
+<p><code>{MODULE_R}</code> (revision R) holds data classes for GOOSE publishers, subscribers, datasets and control blocks, two validators and an SCL-like dictionary. It sends and parses no frame and holds no timing model. The app_id range 0x0000 to 0x3FFF is a module choice that its docstring attributes to IEC 61850-8-1 without a clause; the clause is not checked here [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_R, INVENTORY_R)}</tbody></table>
+<p class="caption">Table 5g. Module-level public names of <code>{MODULE_R}</code>.</p>
+<p><code>{MODULE_S}</code> and <code>{MODULE_S2}</code> (revision S) model a data-centre power path as an ordered chain of components and inspect several paths for shared components. Ratings are local input-side kVA with equal power factors; the effective capacity is a local lower bound, not a design-load check, and the tier levels are local rules (issue 2749), not Uptime Institute tiers [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_S, INVENTORY_S)}{inventory_rows(MODULE_S2, INVENTORY_S2)}</tbody></table>
+<p class="caption">Table 5h. Module-level public names of <code>{MODULE_S}</code> and <code>{MODULE_S2}</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Curve: generator A at 59 Hz gives 1000 &times; 1 / (60 &times; 0.04) = {w['curve_a_kw']:.3f} kW. AVR: 600 &times; (480 - 470.4) / (480 &times; 0.04) = 600 &times; 9.6 / 19.2 = {w['reactive_kvar']:.3f} kVAR [H].</p>
 <p>Sharing: below saturation &Sigma;P = &Delta;f / f<sub>nom</sub> &times; (1000 / 0.04 + 500 / 0.05) = 35,000 &Delta;f / 60. For 900 kW: &Delta;f = 900 &times; 60 / 35,000 = 1.542857 Hz, f = 58.457143 Hz, P<sub>A</sub> = 25,000 &times; 1.542857 / 60 = 642.857 kW and P<sub>B</sub> = 257.143 kW. The API gives {d['frequency_hz']:.6f} Hz, {pa:.3f} kW and {pb:.3f} kW [H, S]. A reaches its rating at &Delta;f = 2.4 Hz, where the load is 1400 kW. Above that, B alone takes the increment, and the full 1500 kW is reached at 57.0 Hz. At 1450 kW, B carries 450 kW and the frequency is 60 &minus; 3 &times; 450 / 500 = 57.3 Hz.</p>
 <p>Isochronous A: B gives 0 kW at 60 Hz, so A carries {iso['gen_outputs'][0]['power_kw']:.3f} kW at {iso['frequency_hz']:.1f} Hz. Recommended droop for a 0.6 / 0.4 split of two 1000 kW machines: raw values 1000 / 0.6 = 1666.67 and 1000 / 0.4 = 2500, scale (1666.67 + 2500) / (2 &times; 5) = 416.667, droops {w['recommended_droop_pct'][0]:.3f} % and {w['recommended_droop_pct'][1]:.3f} % [H].</p>
 <p>Load flow: with r = 0, the received power at bus 2 is P = V<sub>2</sub> sin &delta; / x and the received reactive power is Q<sub>2</sub> = (V<sub>2</sub> cos &delta; − V<sub>2</sub>²) / x, with &delta; the angle of bus 1 over bus 2 and V<sub>1</sub> = 1. Unity power factor sets Q<sub>2</sub> = 0, so V<sub>2</sub> = cos &delta; and P = sin 2&delta; / (2x) = 5 sin 2&delta;. Hence &delta; = 0.5 asin(P / 5), and with C = cos 2&delta; = (1 − (P/5)²)<sup>0.5</sup>, V<sub>2</sub> = ((1 + C) / 2)<sup>0.5</sup>. The slack supplies Q<sub>1</sub> = (1 − V<sub>2</sub> cos &delta;) / x = 10 sin² &delta; = 5 (1 − C), which is also the series loss |I|² x [H]. At P = 3 pu, C = 0.8, V<sub>2</sub> = 0.9<sup>0.5</sup> = 0.948683 pu and Q<sub>1</sub> = 1 pu; at P = 4 pu, C = 0.6, V<sub>2</sub> = 0.8<sup>0.5</sup> = 0.894427 pu and Q<sub>1</sub> = 2 pu. The transfer limit is 1 / (2x) = 5 pu at &delta; = 45°. Below it a second, low-voltage root exists (for 3 pu, C = −0.8 and V<sub>2</sub> = 0.1<sup>0.5</sup> = 0.316228 pu); the flat start reaches the high-voltage root. At 5.5 pu no real solution exists [H].</p>
 <p>Battery: at 0.12 SOC the discharge margin is 0.02, so the limit is 50 &times; 0.02 / 0.05 = 20 kW; in island mode the floor is 0.30, so 0.32 SOC also gives 20 kW. At 0.87 SOC the charge margin is 0.03, so the limit is 30 kW and an 80 kW charge request becomes {bw['charge_request_kw']:.3f} kW. From 0.50 SOC an 80 kW request is clamped to 50 kW; 50 kW for 0.5 h is 25 kWh, or 0.25 of 100 kWh, so SOC falls to 0.25 [H].</p>
-<p>[H17] Fault current (revision I): I<sub>FL</sub> = 1,500,000 / (√3 × 480) = {fs['full_load_current_a']:.3f} A. kVA<sub>SC</sub> = √3 × 13,200 × 6740 / 1000 = {fs['short_circuit_kva']:,.1f} kVA, so %Z<sub>source</sub> = 100 × 1500 / {fs['short_circuit_kva']:,.1f} = {fs['source_percent_impedance']:.5f} %. The total is {fs['total_percent_impedance']:.5f} %, and I<sub>SC</sub> = 100 × {fs['full_load_current_a']:.3f} / {fs['total_percent_impedance']:.5f} = {fs['fault_current_a']:,.1f} A. The article prints 26,845 A because it carries 0.97 % and 1,804 A; the difference is 0.04 %. On an infinite bus I<sub>SC</sub> = 100 × {fs['full_load_current_a']:.3f} / 5.75 = {fi['fault_current_a']:,.1f} A against 31,374 A printed. A 30,000 A rating leaves {fs['rating_margin_a']:,.1f} A.</p>
+<p>[H17] Fault current (revision I): I<sub>FL</sub> = 1,500,000 / (√3 × 480) = {fs['full_load_current_a']:.3f} A. kVA<sub>SC</sub> = √3 × 13,200 × 6740 / 1000 = {fs['short_circuit_kva']:,.1f} kVA, so %Z<sub>source</sub> = 100 × 1500 / {fs['short_circuit_kva']:,.1f} = {fs['source_percent_impedance']:.5f} %. The total is {fs['total_percent_impedance']:.5f} %, and I<sub>SC</sub> = 100 × {fs['full_load_current_a']:.3f} / {fs['total_percent_impedance']:.5f} = {fs['fault_current_a']:,.1f} A. The article prints 26,845 A because it carries 0.97 % and 1,804 A; the difference is 0.04 %. On an infinite bus I<sub>SC</sub> = 100 × {fs['full_load_current_a']:.3f} / 5.75 = {fi['fault_current_a']:,.1f} A against 31,374 A printed. A 30,000 A rating leaves {fs['rating_margin_a']:,.1f} A against the estimate, but it is below the infinite-bus bound, so its adequacy is unresolved (revision N): an unknown utility angle could raise the current above the estimate.</p>
 <p>[H18] Island detection (revision L): for t = 0, 0.1, 0.2, 0.3 s and f = 60.00, 59.90, 59.85, 59.70 Hz, the means are 0.15 s and 59.8625 Hz. The deviations give S<sub>tt</sub> = 0.15² + 0.05² + 0.05² + 0.15² = 0.05 s² and S<sub>tf</sub> = −0.15 × 0.1375 − 0.05 × 0.0375 + 0.05 × (−0.0125) + 0.15 × (−0.1625) = −0.0475 Hz s, so ROCOF = −0.0475 / 0.05 = −0.95 Hz/s; the module gives {il['rocof_hz_per_s']:.6f} Hz/s. |−0.95| is below the 1.0 Hz/s default, so ROCOF does not trip. From 350° to 10°: (10 − 350) mod 360 = 20°, at or above the 10° default, so the vector shift trips; the module gives {il['vector_shift_deg']:.3f}° [H, S].</p>
+<p>[H19] Relay grading (revision M), very inverse (A = 19.61, B = 0.491, p = 2 in the module) at 2000 A: the downstream relay, 200 A pickup and TDS 1, sees M = 10, so t = 19.61 / 99 + 0.491 = 0.689081 s; the module gives {gr['downstream_time_s']:.6f} s. The upstream relay, 400 A pickup and TDS 2, sees M = 5, so t = 2 × (19.61 / 24 + 0.491) = 2.616167 s; the module gives {gr['upstream_time_s']:.6f} s. The margin, 1.927086 s, is above the 0.3 s default, so the pair passes [H, S].</p>
+<p>[H20] Arc flash (revision O), Lee at 34.5 kV, 20 kA, 0.1 s and 914.4 mm: 2.142 × 10<sup>6</sup> × 34.5 × 20 × 0.1 = 1.47798 × 10<sup>8</sup>; divided by 914.4² = 836,127.36 mm² this gives 176.765 J/cm², or 176.765 / 4.184 = 42.248 cal/cm². The module gives {al['incident_energy_j_per_cm2']:.3f} J/cm² and {al['incident_energy_cal_per_cm2']:.3f} cal/cm². The boundary is √(1.47798 × 10<sup>8</sup> / 5.0208) = 5425.60 mm; the module gives {al['arc_flash_boundary_mm']:.2f} mm. The published cal/cm² constant gives 5.12 × 10<sup>5</sup> × 69 / 836,127.36 = 42.252 cal/cm², a relative difference of 9.7 × 10<sup>−5</sup> from 2.142 × 10<sup>6</sup> / 4.184. 34.5 kV lies above 15 kV, so the voltage flag is false, and the open-air dispatcher (VOA, 153 mm gap) returns {ar['dispatcher_voa']['incident_energy_j_per_cm2']:.3f} J/cm² with no arcing current [H, S, P].</p>
+<p>[H21] Commissioning (revision P), FAT with one subsystem (UPS): the five template steps are FAT-001 to FAT-005 and the subsystem step is FAT-006, each depending on the step before; the module gives {esc(", ".join(cm["fat_step_ids"]))}. FAT-001 carries {esc(cm["fat_001_criterion"])}, a limit of 100 × 10<sup>6</sup> = 1 × 10<sup>8</sup> ohm. A reading of 0.1 GOhm is 0.1 × 10<sup>9</sup> = 1 × 10<sup>8</sup> ohm, equal to the limit, so the stated pass stands (passed {cm["at_limit"]["passed"]}, failed {cm["at_limit"]["failed"]}, not run {cm["at_limit"]["not_run"]}). A stated pass at 99.9 MOhm = 9.99 × 10<sup>7</sup> ohm misses the limit and is judged a fail, with the punch item “{esc(cm["below_limit_punch"][0])}” [H, S].</p>
+<p>[H22] Microgrid dispatch (revision Q): the fleet is PV 300 kW at 0 $/kWh (priority 1), a BESS at 0.05 $/kWh (priority 1) and a diesel set 400 kW at 0.25 $/kWh (priority 2), so the order is PV, BESS, diesel. The BESS controller holds 100 kWh and 50 kW at 0.32 SOC with a 0.10 floor. Grid-connected, the margin is 0.32 − 0.10 = 0.22 &ge; 0.05, so the BESS gives 50 kW, and 600 kW is met by 300 + 50 + 250; the module gives {em['grid_dispatch_kw']['pv']:g}, {em['grid_dispatch_kw']['bess']:g} and {em['grid_dispatch_kw']['diesel']:g} kW. Islanded, the floor is 0.10 + 0.20 = 0.30, the margin 0.02, and the BESS gives 50 &times; 0.02 / 0.05 = 20 kW, so the diesel set carries 280 kW; the module gives {em['island_dispatch_kw']['bess']:.6f} and {em['island_dispatch_kw']['diesel']:.6f} kW. With the revision L record (H18), which trips, one cycle at 900 kW islands the grid and generates 300 + 20 + 400 = 720 kW, leaving 180 kW unserved; the module gives mode {esc(em['island_update']['mode'])}, {em['island_update']['generation_kw']:.6f} kW, {em['island_update']['unserved_kw']:.6f} kW unserved and {em['island_update']['grid_import_kw']:g} kW import at {em['island_update']['frequency_hz']:g} Hz [H, S].</p>
+<p>[H23] GOOSE publisher (revision R): IED1, access point AP1, logical device LD0, control block IED1/LLN0$GO$gcb01 with app_id 1, confRev 1, maxTime 1000 ms and minTime 4 ms, and a dataset of stVal (BOOLEAN) and q (QUALITY). Python's <code>hex(1)</code> is <code>0x1</code>, so the GOOSEControl entry is appID 0x1, and the FCDA list holds the two names and types in dataset order; the module gives appID {esc(go['scl_goose_control']['appID'])}, maxTime {go['scl_goose_control']['maxTime']} and minTime {go['scl_goose_control']['minTime']}, and FCDA {esc(", ".join(f"{f['daName']} ({f['daType']})" for f in go['scl_fcda']))}. A subscriber with app_id 1, the same dataset reference and inputs stVal and q passes (pass {go['bind_carried']['pass']}). Inputs stVal and mag give one issue, because mag is not in the dataset: “{esc(go['bind_missing']['issues'][0])}”. App_id 0x99 with inputs mag, t, mag gives three issues, the app_id mismatch and mag and t once each; the module gives {len(go['bind_app_id_and_missing']['issues'])}. App_id 0x4000 is outside the range: <code>{esc(go['app_id_above_range'])}</code> [H, S].</p>
+<p>[H24] Data-centre path (revision S): ratings 400, 200 and 100 kVA with efficiencies 0.5, 0.75 and 0.8 give a cascaded efficiency of 0.5 &times; 0.75 &times; 0.8 = 0.3 and an effective capacity of 100 &times; 0.3 = 30 kVA; the module gives {dc['cascaded_efficiency']:.6f}, {dc['bottleneck_kva']:g} kVA and {dc['effective_capacity_kva']:.6f} kVA. Propagating the losses downstream of each component gives min(400 &times; 0.3, 200 &times; 0.6, 100 &times; 0.8) = 80 kVA, so the local estimate is 62.5 % lower, as its docstring states. Two paths of UPS and STS with no shared component have no SPOF ({len(dc['spofs_independent'])} listed) and local level {dc['tier_independent']}; one switchgear in both paths is the SPOF ({esc(", ".join(dc['spofs_shared']))}) and the level falls to {dc['tier_shared']}, from UPS presence alone. An empty topology is level {dc['tier_empty']} [H, S].</p>
 <h2 id="s6">6. Checks</h2>
+<p>For revision S, <code>tests/power/datacenter/test_validator_spof_paths_7106.py</code> checks H24 and the SPOF cases; it failed on the unfixed module (1 failed, 3 passed: only the case with a component listed twice in one path failed). The report test repeats H24 and F25 [T].</p>
+<p>For revision R, <code>tests/power/protocols/test_goose_binding_inputs_7106.py</code> checks the binding cases of H23; it failed on the unfixed module (2 failed, 2 passed: the cases with every input carried passed, and both cases with a missing input failed). The report test repeats H23, F23 and F24 [T].</p>
+<p>For revision P, <code>tests/power/commissioning/test_commissioning_resistance_criterion.py</code> covers the inclusive limits, unit scaling and refused readings. The report test repeats H21 and F20 [T].</p>
+<p>For revision Q, <code>tests/power/microgrid/test_microgrid_ems_inputs_7106.py</code> checks H22 and the F21 refusals; it failed on the unfixed module (9 failed, 4 passed: the hand cases passed and every refusal failed). The report test repeats H22, F21 and F22 [T].</p>
 <p>For revision G, <code>tests/power/microgrid/test_droop_no_load_7106.py</code> checks the no-load setting against the hand cases of F7 and its input limits.</p>
 <p>For revision H, <code>tests/power/microgrid/test_droop_iso_saturation_7106.py</code> checks isochronous saturation by hand: 500 kW isochronous with a 1000 kW, 5 % droop unit at 1200 kW gives 700 kW on the droop unit at 60 − 3 × 0.7 = 57.9 Hz, and 59.4 Hz with the droop unit set to 61.5 Hz; at 1800 kW, 300 kW is unserved with both units at rating. An isochronous-only group and a load within the isochronous rating keep their earlier results.</p>
 <p><code>tests/power/microgrid/test_droop_inputs_7106.py</code> checks input limits, convergence and that served plus unserved load equals the load at full capacity. <code>tests/reporting/test_power_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call. Frequencies are checked to 1e-4 Hz below saturation, and every row is checked for a power balance within 0.01 kW and utilisation within 0.002 percentage points. The test also rebuilds the report byte for byte and checks the manifest digests [T]. The comparator is hand arithmetic on synthetic inputs; no measured island data or second implementation is compared.</p>
@@ -583,6 +1032,8 @@ nav a {{ margin-right: 1em; }}
 <p>For revision D, <code>tests/power/microgrid/test_bess_controller.py</code> covers the derating, clamping and SOC update, and <code>test_bess_inputs_7106.py</code> covers F11 to F13. The report test checks every row of Table 8 against the hand limits to 1e-9 kW, the worked step and the F13 case [T].</p>
 <p>For revision I, <code>tests/power/protection/test_fault_current_8056.py</code> checks the published example (1,804 A, 154,097 kVA, 0.97 %, 26,845 A and 31,374 A to the article's rounding), the X/R reporting, the rating margin and the refusals. The report test repeats H17 to a relative 1e-12 [T, P].</p>
 <p>For revision L, <code>tests/power/microgrid/test_island_detector.py</code> covers the ROCOF slope, the vector shift wrap and the trip logic at and above the thresholds. <code>test_island_inputs_7106.py</code> checks H18 to a relative 1e-9 and the refusals of F15 and F16. The report test repeats H18 [T].</p>
+<p>For revision O, <code>tests/power/protection/test_arc_flash_lee_8056.py</code> checks H20, the published cal/cm² constant, the boundary level, the voltage flag and the input refusals. The report test repeats H20 to a relative 1e-12 and the published form to 1e-4 [T, P].</p>
+<p>For revision M, <code>tests/power/protection/test_relay_coordination.py</code> covers the three inverse curves, definite time, the grading margin and the crossing search. <code>test_relay_inputs_7106.py</code> checks H19 to a relative 1e-9 and the refusals of F17 and F18. The report test repeats H19 [T].</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Load [kW]</th><th>Frequency [Hz]</th><th>A [kW]</th><th>B [kW]</th><th>Unserved [kW]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Load sweep, generators A and B in droop, 60 Hz nominal.</p>
@@ -597,6 +1048,12 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Vector shift [deg]</td><td>{il['vector_shift_deg']:.3f}</td><td>20.000 [H18]</td><td>{il['thresholds']['vector_shift_deg']:.1f}</td><td>{'yes' if il['vector_shift_tripped'] else 'no'}</td></tr>
 </tbody></table>
 <p class="caption">Table 10. Island detection on the synthetic samples of H18; the detector trips: {'yes' if il['tripped'] else 'no'} [H, S].</p>
+<table><thead><tr><th>Quantity</th><th>Module</th><th>Hand value</th></tr></thead><tbody>
+<tr><td>Downstream time [s]</td><td>{gr['downstream_time_s']:.6f}</td><td>0.689081 [H19]</td></tr>
+<tr><td>Upstream time [s]</td><td>{gr['upstream_time_s']:.6f}</td><td>2.616167 [H19]</td></tr>
+<tr><td>Margin [s]</td><td>{gr['margin_s']:.6f}</td><td>1.927086 [H19]</td></tr>
+</tbody></table>
+<p class="caption">Table 11. Very-inverse grading of two synthetic relays at 2000 A against a {gr['min_margin_s']:.1f} s required margin; the pair passes: {'yes' if gr['pass'] else 'no'} [H, S].</p>
 <p>Frequency falls linearly at 60 / 35,000 Hz per kW until A saturates at 1400 kW. From there it falls faster, at 0.006 Hz per kW, because only B responds. At 1500 kW and above the frequency is not unique: every frequency at or below 57.0 Hz gives 1500 kW. The solver reports one point in that range, and the load above 1500 kW is unserved. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -616,7 +1073,16 @@ nav a {{ margin-right: 1em; }}
 <li><b>F14, fixed in revision J.</b> <code>fault_current_point_to_point</code> set <code>rating_satisfied</code> from <code>margin &gt;= 0</code>, so a rating one floating-point step below the computed current read as failing. The check now uses <code>common.limits.within_limit</code>, which judges equality to a relative 1e-9 as other checks in the repository do; a rating 1e-6 relative below the current still fails, and the reported margin is unchanged [S, T].</li>
 <li><b>F15, fixed in revision L.</b> <code>compute_rocof</code> took n from the timestamps but summed over <code>zip</code>, which stops at the shorter list. Three times against two frequencies therefore gave a slope from mismatched sums instead of an error. Unequal lists are now refused (<code>{esc(il['f15_unequal_lengths'])}</code>) [S, T].</li>
 <li><b>F16, fixed in revision L.</b> A NaN frequency gave a NaN ROCOF, and a NaN angle a NaN shift; <code>abs(NaN) &gt;= threshold</code> is false, so a bad record read as no trip. Timestamps that were all equal returned 0 Hz/s, which also reads as a steady grid. Each is now refused (<code>{esc(il['f16_nan_frequency'])}</code>; <code>{esc(il['f16_equal_times'])}</code>; <code>{esc(il['f16_nan_angle'])}</code>) [S, T].</li>
-<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>commissioning</code>, <code>datacenter</code>, <code>microgrid_ems</code> and the rest of <code>microgrid</code>, <code>protection</code> other than <code>fault_current</code>, and <code>protocols</code>. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
+<li><b>F17, fixed in revision M.</b> <code>coordination_check</code> compared the margin with any requested value. With <code>min_margin_s</code> = −2 s, an upstream relay at 0.5 s and a downstream relay at 2.0 s gave a margin of −1.5 s and passed, although the backup trips first. A NaN margin never passed and gave no reason. Both are now refused (<code>{esc(gr['f17_negative_margin'])}</code>; <code>{esc(gr['f17_nan_margin'])}</code>) [S, T].</li>
+<li><b>F18, fixed in revision M.</b> <code>DifferentialRelay</code> checked the minimum operate current with <code>&lt;= 0</code>, which NaN passes, and did not check the restraint current; <code>OvercurrentRelay</code> did not check the instantaneous pickup. A NaN, infinite or negative setting was stored. Each is now refused (<code>{esc(gr['f18_nan_minimum_operate'])}</code>; <code>{esc(gr['f18_negative_restraint'])}</code>; <code>{esc(gr['f18_zero_instantaneous'])}</code>) [S, T].</li>
+<li><b>F19, open.</b> <code>arc_flash_incident_energy_lee</code> accepts any positive working distance, while <code>arc_flash_incident_energy</code> refuses distances below 305 mm (<code>{esc(ar['f19_dispatcher_100_mm'])}</code>). At 100 mm the Lee interface returns {ar['f19_lee_100_mm_j_per_cm2']:,.1f} J/cm², 914.4² / 100² times the 914.4 mm value, with no warning. Whether the Lee interface should share the floor is not established; its Deckhand tool takes the same inputs [S, T].</li>
+<li><b>F20, open.</b> <code>TestResultsValidator.validate</code> counts every result row, so two rows for one step are both counted: a pass and a fail for FAT-001 give passed {cm["f20_duplicate"]["passed"]}, failed {cm["f20_duplicate"]["failed"]} and not run {cm["f20_duplicate"]["not_run"]}, seven outcomes for six steps, with no error. Whether a retest row should replace the earlier one, or a duplicate should be refused, is not established; the module states no rule [S, T].</li>
+<li><b>F21, fixed in revision Q.</b> <code>MicrogridEMS.merit_order_dispatch</code> and <code>update</code> took any load. A NaN load failed <code>remaining &lt;= 0</code> and <code>min</code> returned NaN, so every asset was dispatched NaN kW; an infinite load dispatched every asset at its limit and reported infinite unserved load; <code>True</code> was read as 1 kW. The load is now a real number, finite and &ge; 0: <code>{esc(em['f21_nan_load'])}</code>; <code>{esc(em['f21_negative_load'])}</code> [S, T].</li>
+<li><b>F22, open.</b> The dispatch of a BESS asset uses the controller's discharge limit and not the asset's <code>capacity_kw</code>: a 30 kW BESS asset with a 50 kW controller is dispatched {em['f22_bess_dispatch_kw']:g} kW at 600 kW load. Which of the two ratings governs is not stated in the module, so the change waits for a method decision [S].</li>
+<li><b>F23, open.</b> <code>GOOSEControlBlock</code> checks app_id only. A block with min_time_ms {go['inputs']['f23_times_ms'][0]} above max_time_ms {go['inputs']['max_time_ms']} is {esc(go['f23_min_above_max'])}, and a min_time_ms of {go['inputs']['f23_times_ms'][1]} is {esc(go['f23_zero_min'])}. The module states no rule for the retransmission times and no published limit is held here, so the change waits for a cited basis [S, T].</li>
+<li><b>F24, fixed in revision R.</b> <code>validate_binding</code> compared app_id and the dataset reference but did not read <code>GOOSESubscriber.inputs</code>, which the module documents as the attribute names consumed from the dataset. A subscriber consuming an attribute the dataset does not carry passed. Each missing input is now listed once as an issue [S, T].</li>
+<li><b>F25, fixed in revision S.</b> <code>TopologyValidator.find_spofs</code> counted every listing of a component instance, so a breaker listed twice in path A of two paths reached the count of two and was reported as a single point of failure shared by both paths, although path B does not contain it. Each path now counts a component once; the module gives {len(dc['f25_spofs_repeated_in_one_path'])} SPOFs for that case [S, T].</li>
+<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>microgrid_ems</code> and the rest of <code>microgrid</code>. For <code>datacenter</code>: campus cost and economics, the cooling plant, critical power capacity, commissioning, the ABS checks and EPW weather; power-factor and load-dependent loss models, and any equivalence of the local levels to Uptime Institute tiers. For <code>protocols</code>: frame encoding, retransmission timing and the IEC 61850-8-1 clauses behind the app_id range. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, instantaneous and differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>For the load flow, PV reactive limits should be applied (F10). The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
@@ -625,7 +1091,7 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li>[D] <a href="https://github.com/NREL-Sienna/PowerSimulationsDynamics.jl/blob/03acde980eaae3e6c41a71958bce1556d05c1ab9/docs/src/component_models/outer_control.md#L36-L58">PowerSimulationsDynamics.jl, outer control, equations 2f and 2g</a>. With steady measurements, zero power references and per-unit slopes on the respective ratings, the active and reactive droop relations agree. This comparison of linear slopes does not validate a physical governor or AVR.</li>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
-<li>[P] <a href="{FAULT_SOURCE}">J. Phillips, "Short-circuit calculations using transformer and source impedance", IAEI Magazine, July/August 2018</a>, worked example (free).</li>
+<li>[P] <a href="{FAULT_SOURCE}">J. Phillips, "Short-circuit calculations using transformer and source impedance", IAEI Magazine, July/August 2018</a>, worked example (free). C. Inshaw and R. A. Wilson, "Arc Flash Hazard Analysis and Mitigation", 2004, eqs (9) and (11) (free); R. H. Lee, "The Other Electrical Hazard: Electric Arc Blast Burns", IEEE Trans. Industry Applications IA-18(3), 1982, as cited by the module.</li>
 <li>[S] Module sources and docstrings, and the reference cases in <code>{PACKAGE}/analysis/docs/reference-cases.md</code>; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
@@ -681,11 +1147,53 @@ Revision J fixes F14: the interrupting-rating check uses `within_limit`, so a
 rating equal to the computed fault current within 1e-9 relative is satisfied.
 The reported margin is unchanged.
 
+Revision N: a rating between the equal-angle estimate and the infinite-bus
+bound is unresolved, because the utility angle is unknown. The assumed
+30,000 A rating lies between 26,835 A and 31,378 A, so the check reports null;
+the margin is unchanged.
+
 Revision L reviews `{MODULE_L}`: a four-sample least-squares ROCOF of
 -0.95 Hz/s and a 350 to 10 degree vector shift of 20 degrees are worked by
 hand. It fixes F15 (ROCOF from time and frequency lists of unequal length) and
 F16 (a NaN sample or angle, or equal timestamps, read as no trip); both are
 now refused with ValueError.
+
+Revision M reviews `{MODULE_M}`: a very-inverse grading case is worked by
+hand (0.689081 s downstream, 2.616167 s upstream at 2000 A). It fixes F17 (a
+negative or NaN required margin, which passed a pair whose upstream relay
+trips first) and F18 (NaN, infinite or negative differential settings and a
+non-positive instantaneous pickup were stored); both are now refused with
+ValueError.
+
+Revision O reviews `{MODULE_O}`: the Lee case at 34.5 kV, 20 kA, 0.1 s and
+914.4 mm is worked by hand (176.765 J/cm2, boundary 5425.60 mm) and agrees
+with the Inshaw and Wilson (2004) cal/cm2 form to 1e-4. F19 is open: the Lee
+interface accepts a working distance below 305 mm. The IEEE 1584-2018 VCB path
+is not evaluated.
+
+Revision P reviews `{MODULE_P}`: the FAT sequence with one subsystem
+(six chained steps) and the inclusive FAT-001 limit of 100 MOhm are worked by
+hand; 0.1 GOhm passes at the limit and a stated pass at 99.9 MOhm becomes a
+fail with a critical punch item. F20 is open: two results for one step are
+both counted with no error.
+
+Revision Q reviews `{MODULE_Q}`: the merit-order dispatch of a PV, BESS and
+diesel fleet is worked by hand (600 kW as 300, 50 and 250 kW grid-connected;
+300, 20 and 280 kW islanded) and one islanded cycle at 900 kW leaves 180 kW
+unserved. It fixes F21 (a NaN, infinite, negative or boolean load was taken;
+NaN was dispatched to every asset). F22 is open: the BESS asset's
+`capacity_kw` is not used in dispatch.
+
+Revision R reviews `{MODULE_R}`: the SCL structure of one publisher is
+worked by hand (appID 0x1, two FCDA entries) with three binding cases. It
+fixes F24 (a subscriber input the dataset does not carry passed
+`validate_binding`). F23 is open: retransmission times are not checked.
+
+Revision S reviews `{MODULE_S}` and `{MODULE_S2}`: a three-component path
+is worked by hand (cascaded efficiency 0.3, effective capacity 30 kVA
+against a propagated 80 kVA), with SPOF cases and local tier levels. It
+fixes F25 (a component listed twice in one path was reported as shared by
+two paths).
 
 Rebuild from the repository root:
 

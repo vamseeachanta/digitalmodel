@@ -382,3 +382,13 @@ def test_non_string_yaml_mapping_key_is_rejected(tmp_path: Path) -> None:
 
     with pytest.raises(ContractValidationError, match="mapping key must be a string"):
         validate_parent_contract(manifest, output)
+
+
+@pytest.mark.parametrize("document", [
+    "composition: null", "composition: {components: null}", "review_date: 2026-02-30",
+])
+def test_audit_invalid_manifest_is_a_contract_error(tmp_path, document):
+    path = tmp_path / "manifest.yaml"
+    path.write_text(document)
+    with pytest.raises(ContractValidationError):
+        validate_parent_contract(path, tmp_path / "out.yaml")

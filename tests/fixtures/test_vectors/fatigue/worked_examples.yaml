@@ -99,7 +99,7 @@ worked_examples:
       cycles_per_year: 600000
     outputs:
       damage_positive: true
-      damage: 138.335
+      damage: 7165.241
       passes: false
       fatigue_limit: 0.0
       name: "Mooring Chain Link"

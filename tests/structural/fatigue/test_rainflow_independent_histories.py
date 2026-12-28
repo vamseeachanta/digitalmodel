@@ -138,3 +138,49 @@ def test_public_counter_offset_and_scale_hand_tables(history, offset, scale, exp
 def test_public_counter_degenerate_histories_residual_policy(history, expected):
     """Check the open-record residual policy in hand calculation 4."""
     assert _public_cycle_table(history) == expected
+
+
+def test_unsigned_reversals_do_not_wrap():
+    import numpy as np
+    from digitalmodel.structural.rainflow_cycles import count_reversals
+
+    # Both legs span |200 - 0|, midpoint (0 + 200) / 2.
+    cycles = count_reversals(np.array([0, 200, 0], dtype=np.uint8), range(3))
+    assert [(c.range_value, c.mean_value, c.count) for c in cycles] == [(200, 100, 0.5)] * 2
+
+
+@pytest.mark.parametrize("bad", [True, "1", float("nan")])
+def test_invalid_samples_cannot_create_cycles(bad):
+    from digitalmodel.structural.rainflow_cycles import count_cycles, count_reversals
+
+    with pytest.raises((TypeError, ValueError)):
+        count_reversals([0, bad, 0], range(3))
+    with pytest.raises((TypeError, ValueError)):
+        count_cycles([0, bad, 0])
+
+
+@pytest.mark.parametrize("indices", [[0, 1], [0, 1, 1], [0, -1, 2], [0, True, 2], [0, 1.5, 2]])
+def test_reversals_need_one_ordered_sample_index_each(indices):
+    from digitalmodel.structural.rainflow_cycles import count_reversals
+
+    with pytest.raises(ValueError):
+        count_reversals([0, 100, 0], indices)
+
+
+def test_held_peak_is_one_reversal():
+    from digitalmodel.structural.rainflow_cycles import count_cycles, count_reversals
+
+    history = [0, 10, 10, 0]
+    assert [(c.range_value, c.count) for c in count_cycles(history)] == [(10, 0.5)] * 2
+    with pytest.raises(ValueError):
+        count_reversals(history, range(4))
+
+
+def test_monotonic_history_has_only_two_reversals():
+    from digitalmodel.structural.rainflow_cycles import count_cycles, count_reversals
+
+    # One half cycle spanning 20. Splitting at 10 loses 75% of sum(n * range^3).
+    history = [0, 10, 20]
+    assert [(c.range_value, c.count) for c in count_cycles(history)] == [(20, 0.5)]
+    with pytest.raises(ValueError):
+        count_reversals(history, range(3))

@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for field_development/hp_modu_supply.py: public API review, intervention rig-days from rigs, supply and demand at or above each pressure class, the crossover year, shortfall and wells deferred for a synthetic three-class scenario, the utilization sweep and the 1e-9 equality band, all worked by hand. No code change and no published value change; three open findings are recorded.",
+    "date": "2026-12-27",
+    "revision": "A"
+  }
+]
