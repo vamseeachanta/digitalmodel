@@ -236,7 +236,10 @@ def test_unsupported_length_unit(lookup, args):
 def test_short_padeye_starts_at_base():
     pytest.importorskip("build123d")
     solid = families.padeye(200, 60, 20, 50)
+    assert solid.is_valid
+    assert len(solid.solids()) == 1
     assert solid.bounding_box().min.Y == pytest.approx(0, abs=1e-6)
+    # Only the upper semicircle extends beyond the 200 × 60 rectangle.
     assert solid.volume == pytest.approx((200 * 60 + math.pi * (5000 - 625)) * 20)
 
 
@@ -269,3 +272,33 @@ def test_weld_neck_requires_positive_wall(bore):
 def test_active_countersink_angle(angle):
     with pytest.raises(ValueError, match="csk_angle"):
         families.hex_nut_volume(16, 8, 10, csk_d=12, csk_angle=angle)
+
+
+@pytest.mark.parametrize("circle", [80, 118, 182, 200])
+def test_plate_flange_solid_rejects_bolt_holes_at_or_across_edges(circle):
+    with pytest.raises(ValueError, match="bolt holes must clear"):
+        families.plate_flange(200, 100, 20, circle, 8, 18)
+
+
+@pytest.mark.parametrize("edge", ["bore", "od"])
+def test_weld_neck_solid_rejects_tangent_bolt_holes(edge):
+    pytest.importorskip("build123d")
+    params = HAND["weld_neck_flange"][0].copy()
+    offset = params["bolt_hole_d"] if edge == "bore" else -params["bolt_hole_d"]
+    params["bolt_circle"] = params[edge] + offset
+    with pytest.raises(ValueError, match="bolt holes must clear"):
+        families.weld_neck_flange(**params)
+
+
+@pytest.mark.parametrize("bore", [114.3, 120])
+def test_weld_neck_solid_requires_positive_wall(bore):
+    pytest.importorskip("build123d")
+    params = dict(HAND["weld_neck_flange"][0], bore=bore)
+    with pytest.raises(ValueError, match="bore must be nonnegative and smaller"):
+        families.weld_neck_flange(**params)
+
+
+@pytest.mark.parametrize("angle", [0, 180, None])
+def test_hex_nut_solid_rejects_invalid_active_countersink(angle):
+    with pytest.raises(ValueError, match="csk_angle"):
+        families.hex_nut(16, 8, 10, csk_d=12, csk_angle=angle)
