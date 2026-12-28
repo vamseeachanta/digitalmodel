@@ -65,14 +65,17 @@ def test_rounding_asymmetry_with_equal_surge_and_sway_has_real_periods():
     assert sorted([result.surge, result.sway]) == pytest.approx([expected, expected])
 
 
-@pytest.mark.parametrize("i, j, noise", [(0, 1, 0.005), (3, 4, 0.001)])
-def test_rounding_skew_in_repeated_and_free_mooring_modes(i, j, noise):
+@pytest.mark.parametrize("i, j, noise, reverse", [
+    (0, 1, 0.005, -0.005), (3, 4, 0.001, -0.001),
+    (1, 3, 1e-9, -1e-9), (1, 3, 0.001, -0.001), (1, 3, 1e-6, 0),
+])
+def test_rounding_skew_in_repeated_and_free_mooring_modes(i, j, noise, reverse):
     analyzer = NaturalPeriodAnalyzer()
     analyzer.set_vessel_properties(
         VesselMassProperties(150000, 1e7, 1e7, 1e9, added_mass_factor=1)
     )
     stiffness = np.diag([250000.0, 250000.0, 0, 0, 0, 5e9])
-    stiffness[i, j], stiffness[j, i] = noise, -noise
+    stiffness[i, j], stiffness[j, i] = noise, reverse
     analyzer.set_stiffness_matrix(stiffness)
     result = analyzer.calculate_natural_periods()
     # Hand check: T = 2 pi sqrt(150e6 kg / 250000 N/m). Roll and pitch are free.

@@ -5,10 +5,11 @@ This is not an include interpreter or a native OrcaFlex acceptance check.
 
 from collections import Counter
 from copy import deepcopy
-from math import isfinite
 
 import yaml
 from yaml.nodes import MappingNode, ScalarNode, SequenceNode
+
+from digitalmodel.common.validate import positive
 
 MAXIMUM = "ImplicitVariableMaxTimeStep"
 MODE = "ImplicitUseVariableTimeStep"
@@ -83,7 +84,8 @@ def _positive_number(node):
             value = loader.construct_object(node)
         finally:
             loader.dispose()
-        return isfinite(value) and value > 0
+        positive("value", value)
+        return True
     except (ValueError, TypeError, OverflowError, IndexError):
         return False
 
@@ -322,10 +324,12 @@ def inspect_source(raw_text, sections, invalid_properties, *, strict_profile=Fal
                 seen.add((id(key), name))
                 issues.append(("error", f"Invalid property '{name}' — this property does not exist in OrcaFlex",
                                name, key.start_mark.line + 1))
-        placement = "general" if path == ("General",) else "unknown"
+        # Bare settings have no inherited method, but a local selection
+        # activates the same checks as one in a General section.
+        placement = "general" if not path or path == ("General",) else "unknown"
         if path and path[0] in sections and placement != "general" and KEY_EDGE not in path:
             placement = "wrong"
-        ambiguous = _ambiguous(node, counts) or duplicate_general
+        ambiguous = not path or _ambiguous(node, counts) or duplicate_general
         # Orcina, Text data files: data are read in source order, so each
         # General section starts from the context left by what precedes it.
         state = (general_contexts.get(id(node), (None, None, False))

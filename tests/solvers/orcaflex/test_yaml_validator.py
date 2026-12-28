@@ -824,3 +824,56 @@ def test_repeated_general_reports_known_maximum_conflict(tmp_yaml, first):
     assert not result.valid
     assert any(i.property == "ImplicitVariableMaxTimeStep" and "conflicts" in i.message
                for i in result.errors)
+
+
+@pytest.mark.parametrize("assignments", [
+    "LineType: [Chain]\n    LineType: [Rope]",
+    "LineType[1]: Chain\n    LineType[1]: Rope",
+    "<<: {Length: [100]}\n    LineType: [Chain]\n    LineType: [Rope]",
+])
+def test_repeated_line_assignment_keeps_forward_reference(tmp_yaml, assignments):
+    text = ("LineTypes: [{Name: Rope}]\nLines:\n  - Name: L\n    "
+            f"{assignments}\nLineTypes: [{{Name: Chain}}]")
+    result = validate_orcaflex_yaml(tmp_yaml(text))
+    assert any("'Chain' before its definition" in i.message for i in result.errors)
+
+
+def test_line_types_sequence_replaces_previous_names(tmp_yaml):
+    text = ("LineTypes: [{Name: Chain}]\nLineTypes: [{Name: Rope}]\n"
+            "Lines: [{Name: L, LineType: [Chain]}]\nLineTypes: [{Name: Chain}]")
+    result = validate_orcaflex_yaml(tmp_yaml(text))
+    assert any(i.property == "LineType" and "Chain" in i.message for i in result.errors)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("assignments", [
+    "LineType, Length, TargetSegmentLength: [[Chain, 100, 5]]\n    LineType[2]: Chain",
+    "NumberOfSections: 2\n    Length, LineType: [[100, Chain]]\n    LineType[2]: Chain",
+    "LineType[2]: Chain\n    NumberOfSections: 2",
+    "LineType[-1]: Chain",
+    "LineType[bad]: Chain",
+    "LineType: [.nan]",
+    "Length, LineType: [[100], [50]]",
+    "NumberOfSections: true\n    LineType[2]: Chain",
+])
+def test_line_section_assignments_use_current_table(tmp_yaml, strict, assignments):
+    text = f"LineTypes: [{{Name: Chain}}]\nLines:\n  - Name: L\n    {assignments}"
+    result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
+    assert any(i.property == "LineType" for i in result.errors), result.issues
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("text, prop, detail", [
+    ("General:\n  StageCount: 2\n  StageDuration[-1]: -20", "StageDuration", "index"),
+    ("StageDuration[-1]: -20", "StageDuration", "positive"),
+    ("StageDuration[1.5]: 10", "StageDuration", "index"),
+    ("<<: {General: {StageDuration: [-20, 100]}}", "StageDuration", "positive"),
+    ("<<: [{General: {StageDuration: [.nan]}}, {General: {StageDuration: [1]}}]",
+     "StageDuration", "finite"),
+    ("DynamicsSolutionMethod: Explicit\nImplicitConstantTimeStep: 0.1",
+     "ImplicitConstantTimeStep", "conflicts"),
+    ("DynamicsSolutionMethod: Implicit\nInnerTimeStep: 0.1", "InnerTimeStep", "conflicts"),
+])
+def test_stage_and_fragment_assignments(tmp_yaml, strict, text, prop, detail):
+    result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
+    assert any(i.property == prop and detail in i.message for i in result.errors), result.issues

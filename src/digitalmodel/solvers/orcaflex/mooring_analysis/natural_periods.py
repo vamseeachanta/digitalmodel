@@ -319,7 +319,9 @@ class NaturalPeriodAnalyzer:
         """
         Calculate natural periods considering coupling between DOF.
         
-        Uses eigenvalue analysis of the coupled mass-stiffness system.
+        Uses the validated finite real 6x6 stiffness and positive diagonal mass.
+        The optional band is an ordered pair of finite, nonnegative Hz bounds
+        checked by calculate_natural_periods.
         """
         # Solve generalized eigenvalue problem: K*x = omega^2*M*x
         try:
@@ -333,9 +335,11 @@ class NaturalPeriodAnalyzer:
             skew = np.abs(stiffness - stiffness.T)
             # Opposite rounding errors add. Allow 2e-8 of the local scale per
             # entry (0.005 N/m at 250 kN/m), capped at that absolute error.
-            # Two free DOFs have no diagonal scale. Allow 0.001 SI per entry.
+            # A free DOF makes the pair scale zero. Cancel only opposite
+            # rounding errors there, up to 0.001 SI per entry. Averaging a
+            # one-sided coupling would create a spurious restoring term.
             rounding = np.minimum(2e-8 * scale, 0.005)
-            rounding[np.logical_and.outer(diagonal == 0, diagonal == 0)] = 0.001
+            rounding[(scale == 0) & (stiffness == -stiffness.T)] = 0.001
             tolerance = np.maximum(np.sqrt(np.finfo(float).eps) * scale, 2 * rounding)
             if np.any(skew) and np.all(skew <= tolerance):
                 stiffness = (stiffness + stiffness.T.conj()) / 2

@@ -13,12 +13,13 @@ import re
 from copy import deepcopy
 from dataclasses import dataclass, field
 from enum import Enum
+from numbers import Integral
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite, positive
 
 from .turbine_version_gate import turbine_version_issue
 from .starting_shape_validation import StartingShapeFinding, validate_starting_shapes
@@ -196,28 +197,39 @@ def _add_source_issues(result, source_issues, filename):
 
 
 def _scalar_name(value: Any) -> str | None:
-    """Return a native object name (text or number) as text; None otherwise."""
-    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+    """Accept nonblank text or a finite real object name."""
+    if isinstance(value, str):
+        return value if value.strip() else None
+    try:
+        finite("Name", value)
+    except (TypeError, ValueError):
         return None
     return str(value)
 
 
-_INDEXED_KEY = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)\s*\[\s*([0-9]+)\s*\]\s*$")
+_INDEXED_KEY = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)\s*\[(.*)\]\s*$")
 _DIRECTIVES = {"BaseFile", "IncludeFile", "includefile", "<<"}
 
 
-def _indexed_key(key: Any) -> tuple[str, int] | None:
+def _indexed_key(key: Any) -> tuple[str, int | None] | None:
     """(property, index) of a native indexed assignment such as ``StageDuration[3]``.
 
     Orcina, OrcaFlex help, Text data files, Examples of setting data
     (https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles%2CExamplesofsettingdata.htm)
     sets one table cell with ``Name[index]: value``; table rows are numbered
-    from 1. Returns None for any other key, including non-text keys.
+    from 1. Retain the property even when the index is malformed.
     """
     if not isinstance(key, str):
         return None
     match = _INDEXED_KEY.match(key)
-    return (match.group(1), int(match.group(2))) if match else None
+    if not match:
+        return None
+    token = match.group(2).strip()
+    try:
+        index = int(token) if re.fullmatch(r"-?[0-9]+", token) else None
+    except ValueError:  # Python limits the length of decimal integers.
+        index = None
+    return match.group(1), index
 
 
 def _indexed_name(key: Any) -> str | None:
@@ -227,17 +239,21 @@ def _indexed_name(key: Any) -> str | None:
 
 
 def _row_count(value: Any) -> int | None:
-    """A known active row count: a plain positive int (not bool); None if unknown."""
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+    """A positive integer YAML row count, or None for invalid data."""
+    try:
+        positive("row count", value)
+    except (TypeError, ValueError):
         return None
-    return value
+    return int(value) if isinstance(value, Integral) else None
 
 
 def _index_issue(key: str, rows: int | None) -> str | None:
-    """Message for a table index of 0 or above a known row count; None if in range."""
+    """Require a one-based ASCII decimal index within any known row count."""
     index = _indexed_key(key)[1]
-    if index == 0:
-        return f"{key}: table index 0 is invalid; OrcaFlex table rows start at 1"
+    if index is None:
+        return f"{key}: expected a decimal table index"
+    if index < 1:
+        return f"{key}: table index {index} is invalid; OrcaFlex table rows start at 1"
     if rows is not None and index > rows:
         return f"{key}: table index {index} exceeds the {rows} active rows"
     return None
@@ -251,21 +267,34 @@ def _construct(node: yaml.Node) -> Any:
         loader.dispose()
 
 
-def _source_pairs(node: yaml.Node) -> list[tuple[Any, Any]] | None:
-    """Assignments of a mapping node in source order, repeated keys included.
+def _source_pairs(node: yaml.Node) -> list[tuple[Any, yaml.Node]]:
+    """Effective defaults followed by every explicit assignment in source order.
 
-    A mapping with a merge key is read after merging (yaml.org/type/merge).
-    Returns None for a node that is not a mapping.
+    The input is an already parsed, acyclic YAML graph. Keep value nodes intact
+    so nested mappings retain duplicate assignments too. Earlier merge sources
+    take precedence and local keys override defaults (yaml.org/type/merge).
     """
     if not isinstance(node, yaml.MappingNode):
-        return None
-    if any(key.tag == "tag:yaml.org,2002:merge" for key, _ in node.value):
-        value = _construct(node)
-        return list(value.items()) if isinstance(value, dict) else None
-    return [(_construct(key), _construct(value)) for key, value in node.value]
+        return []
+    sources = []
+    local = []
+    for key, value in node.value:
+        if key.tag == "tag:yaml.org,2002:merge":
+            sources.extend(value.value if isinstance(value, yaml.SequenceNode) else [value])
+        else:
+            local.append((_construct(key), value))
+    if not sources:
+        return local
+    overridden = {name for name, _ in local}
+    inherited = []
+    for source in sources:
+        pairs = _source_pairs(source)
+        inherited.extend((k, v) for k, v in pairs if k not in overridden)
+        overridden.update(k for k, _ in pairs)
+    return inherited + local
 
 
-def _stage_duration_issues(pairs: list[tuple[Any, Any]], state: dict) -> list[str]:
+def _stage_duration_issues(pairs: list[tuple[Any, yaml.Node]], state: dict) -> list[str]:
     """Check every stage duration assignment of one General section in source order.
 
     Orcina, Text data files: data are read in source order, so each assignment
@@ -283,17 +312,20 @@ def _stage_duration_issues(pairs: list[tuple[Any, Any]], state: dict) -> list[st
     (https://www.orcina.com/webhelp/OrcaFlex/Content/html/Generaldata%2CAnalysis.htm).
     """
     issues: list[str] = []
-    for key, value in pairs:
+    for key, node in pairs:
         if key in _DIRECTIVES:
             state.update(method=None, rows=None)
         elif key == "DynamicsSolutionMethod":
-            state["method"] = value
+            state["method"] = _construct(node)
         elif key == "StageCount":
-            state["rows"] = _row_count(value)
+            state["rows"] = _row_count(_construct(node))
+            if state["rows"] is None:
+                issues.append("StageCount must be a positive integer")
         elif key == "StageDuration" or _indexed_name(key) == "StageDuration":
             if state["method"] == "Frequency domain":
                 issues.append(f"{key} is unavailable with DynamicsSolutionMethod Frequency domain")
                 continue
+            value = _construct(node)
             if key == "StageDuration":
                 if not isinstance(value, list) or not value:
                     issues.append("StageDuration must be a nonempty list")
@@ -313,37 +345,64 @@ def _stage_duration_issues(pairs: list[tuple[Any, Any]], state: dict) -> list[st
     return issues
 
 
-def _line_type_issues(lines: Any, defined: set[str], defined_anywhere: set[str]):
-    """(severity, message) for each LineType reference of one Lines section.
+def _line_type_issues(lines: yaml.Node, defined: set[str], defined_anywhere: set[str]):
+    """Check section assignments of a Lines sequence against active LineTypes.
 
-    ``defined`` holds the names defined before this section; a name defined
-    only later in the file is a forward reference (Orcina, Text data files).
-    An indexed ``LineType[n]`` needs 1 <= n <= a known NumberOfSections.
+    Assume a new line starts with one section. A positive NumberOfSections
+    or a replacement table sets the count for subsequent one-based indices.
+    Each LineType cell must be a nonblank name or a finite real number.
     """
-    issues = []
-    for idx, line in enumerate(lines if isinstance(lines, list) else []):
-        if not isinstance(line, dict):
-            continue
-        for key in line:
-            if _indexed_name(key) == "LineType":
-                index_issue = _index_issue(key, _row_count(line.get("NumberOfSections")))
-                if index_issue:
-                    issues.append((Severity.ERROR, f"Lines[{idx}] {index_issue}"))
-        for name in _line_type_references(line):
-            if name in defined:
+    if not isinstance(lines, yaml.SequenceNode):
+        return
+    for idx, line in enumerate(lines.value):
+        rows = 1
+        for key, node in _source_pairs(line):
+            if key == "NumberOfSections":
+                rows = _row_count(_construct(node))
+                if rows is None:
+                    yield Severity.ERROR, f"Lines[{idx}] NumberOfSections must be a positive integer"
                 continue
-            if name in defined_anywhere:
-                issues.append((Severity.ERROR,
-                               f"Lines[{idx}] references LineType {name!r} before its definition"))
-            elif defined_anywhere:
-                issues.append((Severity.WARNING,
-                               f"Lines[{idx}] references LineType '{name}' which is not defined in this file"))
-    return issues
+            if key in _DIRECTIVES:
+                rows = None
+                continue
+            if not isinstance(key, str):
+                continue
+            columns = [column.strip() for column in key.split(",")]
+            if _indexed_name(key) == "LineType":
+                issue = _index_issue(key, rows)
+                if issue:
+                    yield Severity.ERROR, f"Lines[{idx}] {issue}"
+                cells = [_construct(node)]
+            elif "LineType" in columns:
+                value = _construct(node)
+                cells = value if isinstance(value, list) else [value]
+                if len(columns) > 1:
+                    pos = columns.index("LineType")
+                    if cells and not any(isinstance(row, list) for row in cells):
+                        cells = [cells]
+                    cells = [row[pos] if isinstance(row, list) and pos < len(row) else None
+                             for row in cells]
+                rows = len(cells)
+            else:
+                continue
+            for cell in cells:
+                name = _scalar_name(cell)
+                if name is None:
+                    yield Severity.ERROR, f"Lines[{idx}] needs a valid LineType name"
+                elif name in defined:
+                    continue
+                elif name in defined_anywhere:
+                    yield Severity.ERROR, f"Lines[{idx}] references LineType {name!r} before its definition"
+                elif defined_anywhere:
+                    yield Severity.WARNING, f"Lines[{idx}] references LineType {name!r} which is not defined in this file"
 
 
 def _line_type_names(line_types: Any) -> set[str]:
-    return {_scalar_name(lt["Name"]) for lt in line_types if isinstance(lt, dict)
-            and _scalar_name(lt.get("Name")) is not None} if isinstance(line_types, list) else set()
+    """Nonblank text and finite numeric names in a LineTypes list."""
+    if not isinstance(line_types, list):
+        return set()
+    return {name for lt in line_types if isinstance(lt, dict)
+            and (name := _scalar_name(lt.get("Name"))) is not None}
 
 
 def _source_order_issues(raw_text: str, fragment: bool):
@@ -351,8 +410,8 @@ def _source_order_issues(raw_text: str, fragment: bool):
 
     Works on the composed node graph, so a repeated ``General``, ``Lines`` or
     ``LineTypes`` section, or a repeated key, cannot hide an earlier
-    assignment (second-reader round 4, points 1 to 4). The model starts with
-    the default implicit time-domain method; a base file, include or merge
+    assignment. The model starts with
+    the default implicit time-domain method. A base file or include
     leaves the method and row count unknown. A fragment is included into a
     model whose method is unknown.
     """
@@ -362,9 +421,8 @@ def _source_order_issues(raw_text: str, fragment: bool):
     general = {"method": None if fragment else "Implicit time domain", "rows": None}
     if fragment:
         return [(Severity.ERROR, "StageDuration", message)
-                for message in _stage_duration_issues(_source_pairs(root) or [], general)]
-    sections = [(key.value if isinstance(key, yaml.ScalarNode) else None, value)
-                for key, value in root.value]
+                for message in _stage_duration_issues(_source_pairs(root), general)]
+    sections = _source_pairs(root)
     defined_anywhere: set[str] = set()
     for name, node in sections:
         if name == "LineTypes":
@@ -374,48 +432,17 @@ def _source_order_issues(raw_text: str, fragment: bool):
         if name in _DIRECTIVES:
             general.update(method=None, rows=None)
         elif name == "General":
-            pairs = _source_pairs(node)
-            if pairs is None:
+            if not isinstance(node, yaml.MappingNode):
                 general.update(method=None, rows=None)
             else:
                 issues.extend((Severity.ERROR, "StageDuration", message)
-                              for message in _stage_duration_issues(pairs, general))
+                              for message in _stage_duration_issues(_source_pairs(node), general))
         elif name == "LineTypes":
-            defined |= _line_type_names(_construct(node))
+            defined = _line_type_names(_construct(node))
         elif name == "Lines":
             issues.extend((severity, "LineType", message) for severity, message
-                          in _line_type_issues(_construct(node), defined, defined_anywhere))
+                          in _line_type_issues(node, defined, defined_anywhere))
     return issues
-
-
-def _line_type_references(line: dict) -> list[str]:
-    """Names in a Line's LineType key, its indexed ``LineType[n]`` keys or in
-    the LineType column of a combined table.
-
-    Orcina's text data files allow a table whose key lists its columns, for
-    example ``LineType, Length, TargetSegmentLength``, in any order, with one
-    row per section, and an indexed assignment ``LineType[1]: Chain``.
-    """
-    names: list[str] = []
-    for key, value in line.items():
-        if not isinstance(key, str):
-            continue
-        columns = [column.strip() for column in key.split(",")]
-        if _indexed_name(key) == "LineType":
-            columns = ["LineType"]
-        elif "LineType" not in columns:
-            continue
-        if len(columns) == 1:
-            cells = value if isinstance(value, list) else [value]
-        else:
-            position = columns.index("LineType")
-            rows = value if isinstance(value, list) else []
-            if rows and not any(isinstance(row, list) for row in rows):
-                rows = [rows]
-            cells = [row[position] for row in rows
-                     if isinstance(row, list) and len(row) > position]
-        names.extend(name for name in map(_scalar_name, cells) if name is not None)
-    return names
 
 
 class OrcaFlexYAMLValidator:
@@ -632,10 +659,8 @@ class OrcaFlexYAMLValidator:
             items = data.get(section)
             if isinstance(items, list):
                 for idx, item in enumerate(items):
-                    if isinstance(item, dict) and "Name" in item and (
-                        not isinstance(item["Name"], (str, int, float))
-                        or isinstance(item["Name"], bool) or not str(item["Name"]).strip()
-                    ):
+                    if (isinstance(item, dict) and "Name" in item
+                            and _scalar_name(item["Name"]) is None):
                         result.add(Severity.ERROR, f"{section}[{idx}] needs a scalar Name",
                                    file=filename, prop="Name")
                         return
