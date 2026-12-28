@@ -1,0 +1,41 @@
+{
+  "base": {
+    "hydraulic_power_kw": 3000.0,
+    "shaft_power_kw": 4000.0
+  },
+  "efficiency_sweep": [
+    {
+      "efficiency": 1.0,
+      "shaft_power_kw": 3000.0
+    },
+    {
+      "efficiency": 0.85,
+      "shaft_power_kw": 3529.4117647058824
+    },
+    {
+      "efficiency": 0.75,
+      "shaft_power_kw": 4000.0
+    },
+    {
+      "efficiency": 0.5,
+      "shaft_power_kw": 6000.0
+    }
+  ],
+  "inputs": {
+    "efficiency": 0.75,
+    "flow_m3_s": 0.25,
+    "pressure_rise_pa": 12000000.0
+  },
+  "refusals": {
+    "boolean_flow": "TypeError: flow_m3_s must be a real scalar, got True",
+    "efficiency_above_one": "ValueError: efficiency must be in (0.0, 1.0], got 1.2",
+    "overflow_hydraulic": "ValueError: hydraulic or shaft power overflows a float: inf kW, inf kW",
+    "overflow_shaft": "ValueError: hydraulic or shaft power overflows a float: inf kW, inf kW",
+    "zero_pressure": "ValueError: pressure_rise_pa must be finite and positive, got 0.0"
+  },
+  "zero_flow": {
+    "hydraulic_power_kw": 0.0,
+    "hydraulic_sign": 1.0,
+    "shaft_power_kw": 0.0
+  }
+}

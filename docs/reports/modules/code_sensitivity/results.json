@@ -304,6 +304,122 @@
     ],
     "verdict_changes": true
   },
+  "bracelet_anode": {
+    "chosen_code": "DNV-RP-F103 (2010)",
+    "codes": [
+      {
+        "anode_capacity": 2000.0,
+        "basis": "DNV-RP-F103 (October 2010)",
+        "code": "DNV-RP-F103 (2010)",
+        "f_cm_field_joint": 0.01375,
+        "f_cm_linepipe": 0.001375,
+        "final_current_demand": 1.453078336790764,
+        "main_cause": null,
+        "mean_current_demand": 1.1417044074784575,
+        "mean_current_density": 0.06,
+        "ratio_to_chosen": 1.0,
+        "tables": "tables: dnv-rp-f103 2010 Table 5-1; dnv-rp-f103 2010 Table A.1; dnv-rp-f103 2010 Table A.2; dnv-rp-b401 2011 Table 10-8; dnv-rp-b401 2011 Table 10-6; dnv-rp-b401 2011 Table 10-6 with Sec. 5.4.1 (design protective potential)",
+        "utilisation_factor": 0.8,
+        "value": 156.27079077361387,
+        "verdict": true
+      },
+      {
+        "anode_capacity": 2000.0,
+        "basis": "DNVGL-RP-F103 (September 2019, amended May 2021)",
+        "code": "DNVGL-RP-F103 (2019, amended 2021)",
+        "f_cm_field_joint": 0.01375,
+        "f_cm_linepipe": 0.001375,
+        "final_current_demand": 1.8163479209884552,
+        "main_cause": "mean current density",
+        "mean_current_demand": 1.427130509348072,
+        "mean_current_density": 0.075,
+        "ratio_to_chosen": 1.25,
+        "tables": "tables: dnv-rp-f103 2019-09 Table 6-2; dnv-rp-f103 2019-09 Table A-1; dnv-rp-f103 2019-09 Table A-2; dnv-rp-f103 2019-09 [6.4.2] (anode utilisation factor); dnv-rp-f103 2019-09 Table 6-3; dnv-rp-f103 2019-09 Table 6-3 with [6.7.11] (design protective potential)",
+        "utilisation_factor": 0.8,
+        "value": 195.33848846701733,
+        "verdict": false
+      }
+    ],
+    "highest": {
+      "code": "DNVGL-RP-F103 (2019, amended 2021)",
+      "value": 195.33848846701733
+    },
+    "inputs": {
+      "bracelet_length_m": 0.5,
+      "bracelet_net_mass_kg": 100.0,
+      "bracelet_thickness_m": 0.05,
+      "design_life_years": 25.0,
+      "field_joint_area_fraction": 0.04,
+      "fluid_temperature_c": 60.0,
+      "length_m": 10000.0,
+      "outer_diameter_m": 0.3239,
+      "provided_net_mass_kg": 180.0,
+      "wall_thickness_m": 0.0159
+    },
+    "lowest": {
+      "code": "DNV-RP-F103 (2010)",
+      "value": 156.27079077361387
+    },
+    "most_onerous_code": "DNVGL-RP-F103 (2019, amended 2021)",
+    "not_comparable": [
+      {
+        "code": "ISO 15589-2 (2004)",
+        "reason": "cathodic_protection.iso_15589_2 holds no coating breakdown table, so it cannot run the same coated pipeline; its anode mass for a given breakdown factor is in the cathodic_protection entry"
+      },
+      {
+        "code": "DNVGL-RP-F103 (July 2016)",
+        "reason": "not on file; normalize_f103_edition maps it to the 2019 print, which carries the same tables"
+      }
+    ],
+    "refusals": {
+      "exposure": "exposure must be one of ['Non-Buried', 'Buried']",
+      "field_joint_area_fraction": "field_joint_area_fraction must be from 0 to below 1"
+    },
+    "spread_ratio": 1.25,
+    "sweep": [
+      {
+        "fluid_temperature_c": 20.0,
+        "most_onerous_code": "DNV-RP-F103 (2010)",
+        "required_kg": {
+          "DNV-RP-F103 (2010)": 130.22565897801155,
+          "DNVGL-RP-F103 (2019, amended 2021)": 130.22565897801155
+        },
+        "spread_ratio": 1.0,
+        "verdict_changes": false
+      },
+      {
+        "fluid_temperature_c": 40.0,
+        "most_onerous_code": "DNVGL-RP-F103 (2019, amended 2021)",
+        "required_kg": {
+          "DNV-RP-F103 (2010)": 130.22565897801155,
+          "DNVGL-RP-F103 (2019, amended 2021)": 156.27079077361387
+        },
+        "spread_ratio": 1.2,
+        "verdict_changes": false
+      },
+      {
+        "fluid_temperature_c": 60.0,
+        "most_onerous_code": "DNVGL-RP-F103 (2019, amended 2021)",
+        "required_kg": {
+          "DNV-RP-F103 (2010)": 156.27079077361387,
+          "DNVGL-RP-F103 (2019, amended 2021)": 195.33848846701733
+        },
+        "spread_ratio": 1.25,
+        "verdict_changes": true
+      },
+      {
+        "fluid_temperature_c": 90.0,
+        "most_onerous_code": "DNVGL-RP-F103 (2019, amended 2021)",
+        "required_kg": {
+          "DNV-RP-F103 (2010)": 182.3159225692162,
+          "DNVGL-RP-F103 (2019, amended 2021)": 260.4513179560231
+        },
+        "spread_ratio": 1.4285714285714282,
+        "verdict_changes": false
+      }
+    ],
+    "verdict_changes": true
+  },
   "codes": [
     {
       "basis": "DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020",
@@ -348,6 +464,192 @@
   "codes_with_another_verdict": [
     "DNV Rules for Ships Pt.5 Ch.7 (2010)"
   ],
+  "corroded_pipe": {
+    "chosen_code": "ASME B31G (2012), modified (0.85 dL)",
+    "codes": [
+      {
+        "area_ratio": 0.2666666666666667,
+        "bulging_factor": 3.0000000000000004,
+        "code": "ASME B31G (2012), original",
+        "defect_free_pressure_mpa": 19.7175,
+        "failure_pressure_mpa": 15.870182926829266,
+        "flow_stress_mpa": 394.35,
+        "main_cause": "metal-loss area ratio",
+        "modelling_factor": 1.0,
+        "notes": [
+          "z = L^2/(D t) = 10; B31G applies no modelling factor; safe pressure = failure pressure x F"
+        ],
+        "ratio_to_chosen": 0.979852409305795,
+        "value": 11.426531707317071,
+        "verdict": null
+      },
+      {
+        "area_ratio": 0.3400000000000001,
+        "bulging_factor": 2.6339134382131846,
+        "code": "ASME B31G (2012), modified (0.85 dL)",
+        "defect_free_pressure_mpa": 21.372378646584178,
+        "failure_pressure_mpa": 16.196503448996936,
+        "flow_stress_mpa": 427.4475729316836,
+        "main_cause": null,
+        "modelling_factor": 1.0,
+        "notes": [
+          "z = L^2/(D t) = 10; B31G applies no modelling factor; safe pressure = failure pressure x F"
+        ],
+        "ratio_to_chosen": 1.0,
+        "value": 11.661482483277794,
+        "verdict": null
+      },
+      {
+        "area_ratio": 0.4000000000000001,
+        "bulging_factor": 2.024845673131659,
+        "code": "DNV-RP-F101 (2010), Part B",
+        "defect_free_pressure_mpa": 23.33333333333333,
+        "failure_pressure_mpa": 17.446481159781033,
+        "flow_stress_mpa": 455.00000000000006,
+        "main_cause": "bulging factor",
+        "modelling_factor": 0.9,
+        "notes": [
+          "flow stress is SMTS; the defect-free pressure is 2 t SMTS / (D - t); safe working pressure = F1 x F2 x capacity"
+        ],
+        "ratio_to_chosen": 0.9694581977677015,
+        "value": 11.30531979153811,
+        "verdict": null
+      }
+    ],
+    "deep_defect": {
+      "codes": [
+        {
+          "area_ratio": 0.5466666666666666,
+          "bulging_factor": 3.0000000000000004,
+          "code": "ASME B31G (2012), original",
+          "defect_free_pressure_mpa": 19.7175,
+          "failure_pressure_mpa": 10.930353260869564,
+          "flow_stress_mpa": 394.35,
+          "main_cause": "metal-loss area ratio",
+          "modelling_factor": 1.0,
+          "notes": [
+            "d/t=0.820 exceeds the ASME B31G validity limit 0.80; assess by repair/replace criteria",
+            "z = L^2/(D t) = 10; B31G applies no modelling factor; safe pressure = failure pressure x F"
+          ],
+          "ratio_to_chosen": 1.2412161683078393,
+          "value": 7.869854347826087,
+          "verdict": null
+        },
+        {
+          "area_ratio": 0.6970000000000001,
+          "bulging_factor": 2.6339134382131846,
+          "code": "ASME B31G (2012), modified (0.85 dL)",
+          "defect_free_pressure_mpa": 21.372378646584178,
+          "failure_pressure_mpa": 8.806164099337355,
+          "flow_stress_mpa": 427.4475729316836,
+          "main_cause": null,
+          "modelling_factor": 1.0,
+          "notes": [
+            "d/t=0.820 exceeds the ASME B31G validity limit 0.80; assess by repair/replace criteria",
+            "z = L^2/(D t) = 10; B31G applies no modelling factor; safe pressure = failure pressure x F"
+          ],
+          "ratio_to_chosen": 1.0,
+          "value": 6.340438151522895,
+          "verdict": null
+        },
+        {
+          "area_ratio": 0.8200000000000001,
+          "bulging_factor": 2.024845673131659,
+          "code": "DNV-RP-F101 (2010), Part B",
+          "defect_free_pressure_mpa": 23.33333333333333,
+          "failure_pressure_mpa": 7.058457374916975,
+          "flow_stress_mpa": 455.00000000000006,
+          "main_cause": "bulging factor",
+          "modelling_factor": 0.9,
+          "notes": [
+            "flow stress is SMTS; the defect-free pressure is 2 t SMTS / (D - t); safe working pressure = F1 x F2 x capacity"
+          ],
+          "ratio_to_chosen": 0.7213823823591134,
+          "value": 4.5738803789462,
+          "verdict": false
+        }
+      ],
+      "verdict_changes": false
+    },
+    "inputs": {
+      "defect_depth_mm": 5.08,
+      "defect_length_mm": 254.0,
+      "design_factor": 0.72,
+      "outside_diameter_mm": 508.0,
+      "smts_mpa": 455.0,
+      "smys_mpa": 358.5,
+      "wall_thickness_mm": 12.7
+    },
+    "maop_11_4": {
+      "codes": [
+        {
+          "area_ratio": 0.2666666666666667,
+          "bulging_factor": 3.0000000000000004,
+          "code": "ASME B31G (2012), original",
+          "defect_free_pressure_mpa": 19.7175,
+          "failure_pressure_mpa": 15.870182926829266,
+          "flow_stress_mpa": 394.35,
+          "main_cause": "metal-loss area ratio",
+          "modelling_factor": 1.0,
+          "notes": [
+            "z = L^2/(D t) = 10; B31G applies no modelling factor; safe pressure = failure pressure x F"
+          ],
+          "ratio_to_chosen": 0.979852409305795,
+          "value": 11.426531707317071,
+          "verdict": true
+        },
+        {
+          "area_ratio": 0.3400000000000001,
+          "bulging_factor": 2.6339134382131846,
+          "code": "ASME B31G (2012), modified (0.85 dL)",
+          "defect_free_pressure_mpa": 21.372378646584178,
+          "failure_pressure_mpa": 16.196503448996936,
+          "flow_stress_mpa": 427.4475729316836,
+          "main_cause": null,
+          "modelling_factor": 1.0,
+          "notes": [
+            "z = L^2/(D t) = 10; B31G applies no modelling factor; safe pressure = failure pressure x F"
+          ],
+          "ratio_to_chosen": 1.0,
+          "value": 11.661482483277794,
+          "verdict": true
+        },
+        {
+          "area_ratio": 0.4000000000000001,
+          "bulging_factor": 2.024845673131659,
+          "code": "DNV-RP-F101 (2010), Part B",
+          "defect_free_pressure_mpa": 23.33333333333333,
+          "failure_pressure_mpa": 17.446481159781033,
+          "flow_stress_mpa": 455.00000000000006,
+          "main_cause": "bulging factor",
+          "modelling_factor": 0.9,
+          "notes": [
+            "flow stress is SMTS; the defect-free pressure is 2 t SMTS / (D - t); safe working pressure = F1 x F2 x capacity"
+          ],
+          "ratio_to_chosen": 0.9694581977677015,
+          "value": 11.30531979153811,
+          "verdict": false
+        }
+      ],
+      "verdict_changes": true
+    },
+    "most_onerous_code": "DNV-RP-F101 (2010), Part B",
+    "not_comparable": [
+      {
+        "code": "RSTRENG effective area (ASME B31G (2012) Level 2)",
+        "reason": "needs a measured river-bottom depth profile; with one depth and length the profile is not established (asset_integrity.corroded_pipe.rstreng_effective_area)"
+      },
+      {
+        "code": "DNV-RP-F101 Part A (partial safety factors)",
+        "reason": "needs the sizing accuracy StD[d/t], the sizing method and a safety class; it answers the question with inspection uncertainty, which this case does not state (dnv_f101_psf)"
+      },
+      {
+        "code": "API 579-1/ASME FFS-1 Part 5",
+        "reason": "takes a thickness grid and a remaining strength factor, not one depth and length; not run in this entry"
+      }
+    ],
+    "spread_ratio": 1.031503990891639
+  },
   "highest": {
     "code": "DNV Rules for Ships Pt.5 Ch.7 (2010)",
     "value": 160.8
@@ -623,6 +925,105 @@
       "reason": "towline_load refuses it: no rule, edition and clause on file"
     }
   ],
+  "plate_buckling": {
+    "chosen_code": "DNV-RP-C201",
+    "codes": [
+      {
+        "basis": "DNV Classification Note 30.1, Sec. 3.3.6, 3.3.1 and 3.3.4 (f_y / (sqrt(2) lambda)), as recorded from a legacy engineering workbook; edition not stated and not verified against the Classification Note",
+        "characteristic_resistance_mpa": 217.66001125843576,
+        "code": "DNV Classification Note 30.1",
+        "design_resistance_mpa": 189.26957500733545,
+        "elastic_buckling_stress_mpa": 266.9063690198444,
+        "main_cause": "characteristic resistance over yield",
+        "ratio_to_chosen": 1.145993395002588,
+        "reduced_slenderness": 1.153279860043633,
+        "value": 1.0566938716497285,
+        "verdict": false
+      },
+      {
+        "basis": "DNV-RP-C201, Sec. 6.2 (C_x = (lambda_p - 0.22) / lambda_p^2); edition not stated in the module",
+        "characteristic_resistance_mpa": 249.43693525835633,
+        "code": "DNV-RP-C201",
+        "design_resistance_mpa": 216.90168283335333,
+        "elastic_buckling_stress_mpa": null,
+        "main_cause": null,
+        "ratio_to_chosen": 1.0,
+        "reduced_slenderness": 1.1512312249645307,
+        "value": 0.922076755640762,
+        "verdict": true
+      }
+    ],
+    "highest": {
+      "code": "DNV Classification Note 30.1",
+      "value": 1.0566938716497285
+    },
+    "inputs": {
+      "applied_stress_mpa": 200.0,
+      "breadth_mm": 800.0,
+      "thickness_mm": 15.0,
+      "yield_strength_mpa": 355.0
+    },
+    "lowest": {
+      "code": "DNV-RP-C201",
+      "value": 0.922076755640762
+    },
+    "most_onerous_code": "DNV Classification Note 30.1",
+    "not_comparable": [
+      {
+        "code": "DNV-RP-C201 stiffened panel (Sec. 7)",
+        "reason": "a stiffened-panel check; it is the structural.structural_analysis.panel_buckling module, not an unstiffened plate"
+      },
+      {
+        "code": "EN 1993-1-5",
+        "reason": "no plate buckling function in digitalmodel"
+      },
+      {
+        "code": "Clamped edges",
+        "reason": "the C201 function has no clamped case"
+      }
+    ],
+    "refusals": {
+      "material_factor": "material_factor must be at least 1.0",
+      "thickness_mm": "thickness_mm must be less than breadth_mm"
+    },
+    "spread_ratio": 1.145993395002588,
+    "sweep": [
+      {
+        "breadth_over_thickness": 40.0,
+        "most_onerous_code": "DNV Classification Note 30.1",
+        "spread_ratio": 1.0778910849862817,
+        "thickness_mm": 20.0,
+        "utilisation": {
+          "DNV Classification Note 30.1": 0.8091427493909491,
+          "DNV-RP-C201": 0.7506720861331245
+        },
+        "verdict_changes": false
+      },
+      {
+        "breadth_over_thickness": 53.333333,
+        "most_onerous_code": "DNV Classification Note 30.1",
+        "spread_ratio": 1.145993395002588,
+        "thickness_mm": 15.0,
+        "utilisation": {
+          "DNV Classification Note 30.1": 1.0566938716497285,
+          "DNV-RP-C201": 0.922076755640762
+        },
+        "verdict_changes": true
+      },
+      {
+        "breadth_over_thickness": 80.0,
+        "most_onerous_code": "DNV Classification Note 30.1",
+        "spread_ratio": 1.2362389896310593,
+        "thickness_mm": 10.0,
+        "utilisation": {
+          "DNV Classification Note 30.1": 1.585040807474593,
+          "DNV-RP-C201": 1.2821475627035752
+        },
+        "verdict_changes": false
+      }
+    ],
+    "verdict_changes": true
+  },
   "refusals": {
     "one_code": "on_bottom_stability: the module runs 0 code(s) (none), so there is no spread to show. Other codes of the study: DNV-RP-F109 (2010): the only code the module holds; BS 8010-3 (1993): no function: the study applied the static rule by hand",
     "unknown_code": "towline_mbl: unknown code \"Lloyd's Register\"; choose one of ['DNVGL-RU-SHIP Pt.5 Ch.10 (2020)', 'DNV Rules for Ships Pt.5 Ch.7 (2010)', 'ABS Steel Vessels Under 90 m (2014)']",
@@ -912,7 +1313,7 @@
         "load_factor": 1.35,
         "main_cause": "safety or partial resistance factor",
         "notes": [
-          "buckling curve a (Table 6.2: hot-finished tube a, cold-formed c); chi = 0.4968; d/t = 30.5 against the class 3 limit 59.58",
+          "buckling curve a (Table 6.2: hot-finished a, cold-formed c, hot-finished S460 a0 assumed at 460 MPa or 430 MPa for 40 < t <= 80 mm); chi = 0.4968; d/t = 30.5 against the class 3 limit 59.58",
           "load factor 1.35 on the unfactored force (an input: EN 1990 Table A1.2(B) recommends 1.35 for permanent and 1.5 for variable actions; the national annex sets it)",
           "gamma_M1 = 1 (EN 1993-1-1 6.1 recommends 1.00; the national annex sets it)"
         ],
@@ -1026,6 +1427,109 @@
     "verdict_changes": true
   },
   "verdict_changes": true,
+  "viv": {
+    "c205_il_damping_0_1": {
+      "characteristic_ks": 2.5549198176622814,
+      "reason": "C205 pure in-line onset not established at Ks = 2.555 > 1.8",
+      "value": null,
+      "verdict": null
+    },
+    "chosen_code": "DNV-RP-F105 (2006), free-span onset",
+    "cross_flow": {
+      "codes": [
+        {
+          "basis": "DNV-RP-F105 (February 2006), Sec. 4.3.5 / Fig. 4-2 (IL), 4.4.6 (CF); Table 2-2",
+          "bending_stiffness_nm2": 37864772.21769765,
+          "characteristic_ks": 0.2554919817662281,
+          "code": "DNV-RP-F105 (2006), free-span onset",
+          "design_ks": 0.19653229366632932,
+          "effective_mass_kgm": 218.63172048108345,
+          "main_cause": null,
+          "natural_frequency_hz": 1.045967896426461,
+          "onset_current_ms": 0.8469725041313269,
+          "onset_vr": 2.5,
+          "ratio_to_chosen": 1.0,
+          "reduced_velocity": 1.7710138082208844,
+          "value": 0.7084055232883537,
+          "verdict": true
+        },
+        {
+          "basis": "DNV-RP-C205 (October 2010), Sec. 9.1.7 (CF), 9.1.8 (Ks); IL onset 1.0: Sec. 9.6.3.2, p. 94 (steady current)",
+          "bending_stiffness_nm2": 37864772.21769765,
+          "characteristic_ks": 0.2554919817662281,
+          "code": "DNV-RP-C205 (2010), submerged onset boundary",
+          "design_ks": 0.2554919817662281,
+          "effective_mass_kgm": 218.63172048108345,
+          "main_cause": "stability safety factor",
+          "natural_frequency_hz": 1.045967896426461,
+          "onset_current_ms": 1.0163670049575921,
+          "onset_vr": 3.0,
+          "ratio_to_chosen": 0.8333333333333335,
+          "reduced_velocity": 1.7710138082208844,
+          "value": 0.5903379360736282,
+          "verdict": true
+        }
+      ],
+      "most_onerous_code": "DNV-RP-F105 (2006), free-span onset",
+      "spread_ratio": 1.2,
+      "verdict_changes": false
+    },
+    "fn_with_pi_squared_hz": 1.045925973046482,
+    "in_line": {
+      "codes": [
+        {
+          "basis": "DNV-RP-F105 (February 2006), Sec. 4.3.5 / Fig. 4-2 (IL), 4.4.6 (CF); Table 2-2",
+          "bending_stiffness_nm2": 37864772.21769765,
+          "characteristic_ks": 0.2554919817662281,
+          "code": "DNV-RP-F105 (2006), free-span onset",
+          "design_ks": 0.19653229366632932,
+          "effective_mass_kgm": 218.63172048108345,
+          "main_cause": null,
+          "natural_frequency_hz": 1.045967896426461,
+          "onset_current_ms": 0.3079900015023006,
+          "onset_vr": 0.9090909090909091,
+          "ratio_to_chosen": 1.0,
+          "reduced_velocity": 1.7710138082208844,
+          "value": 1.9481151890429729,
+          "verdict": false
+        },
+        {
+          "basis": "DNV-RP-C205 (October 2010), Sec. 9.1.7 (CF), 9.1.8 (Ks); IL onset 1.0: Sec. 9.6.3.2, p. 94 (steady current)",
+          "bending_stiffness_nm2": 37864772.21769765,
+          "characteristic_ks": 0.2554919817662281,
+          "code": "DNV-RP-C205 (2010), submerged onset boundary",
+          "design_ks": 0.2554919817662281,
+          "effective_mass_kgm": 218.63172048108345,
+          "main_cause": "stability safety factor",
+          "natural_frequency_hz": 1.045967896426461,
+          "onset_current_ms": 0.33878900165253073,
+          "onset_vr": 1.0,
+          "ratio_to_chosen": 0.9090909090909091,
+          "reduced_velocity": 1.7710138082208844,
+          "value": 1.7710138082208844,
+          "verdict": false
+        }
+      ],
+      "most_onerous_code": "DNV-RP-F105 (2006), free-span onset",
+      "spread_ratio": 1.1,
+      "verdict_changes": false
+    },
+    "inputs": {
+      "content_density_kgm3": 200.0,
+      "current_velocity_ms": 0.6,
+      "e_modulus_pa": 207000000000.0,
+      "gamma_k": 1.3,
+      "gamma_on_CF": 1.2,
+      "gamma_on_IL": 1.1,
+      "od_m": 0.3239,
+      "seabed_gap_m": 0.5,
+      "span_length_m": 25.0,
+      "steel_density_kgm3": 7850.0,
+      "structural_damping": 0.01,
+      "water_density_kgm3": 1025.0,
+      "wt_m": 0.0159
+    }
+  },
   "wind_boolean_refusals": {
     "area_m2": "area_m2 must be a finite number, not True",
     "cf": "cf must be a finite number, not True",

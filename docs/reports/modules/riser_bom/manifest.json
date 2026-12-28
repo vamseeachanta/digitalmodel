@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "2c73722381e87a8b22efbb9516bc811d28c201049e33febe807c81cb665f910a",
-    "changes.json": "b66761700ee35cd7c840d284b74add0aa5e03799b2e914e4e16a4ec29459ffd8",
-    "index.html": "39873e0f3b79db49b0fdd042ad1d4ea9a0cffb865a6bd5d017803d408ca023a6",
+    "changes.json": "08c783bb35bf9f2b034652e092bbe03b9c4a129ecf1dd2be5ebb7ab2826f1578",
+    "index.html": "9d7be7b211727f6ca1a995cb14efd10095cb8952682594735bde63b989a73cba",
     "results.json": "aa18162f578cd7d2f1f0a2486bc6ddb5c53eff9519b62b0a35ef57a018420633"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -13,11 +13,11 @@
     "examples/riser_bom/synthetic_cost_basis.json": "d13095019c72e39b5f6306a74efae0d58724dbcfbe9ff4e8a21d51393fd7cc40",
     "examples/riser_bom/wikis/engineering/concepts/synthetic-bom.md": "226cc3e96b3d51112c40147ab29de6e249652f6f442e1ffd0a111a3da39c4e9f",
     "examples/riser_bom/worked_example.py": "5d96f5a42186491c353235c9899e4143cf89bd5cbedf1cd5e62144f5e90a5d82",
-    "scripts/reports/build_riser_bom_module_report.py": "6174e22e829cab3da7cd224a2f26c567b55c21a7c71e7506d5cbf18fbeddda54",
+    "scripts/reports/build_riser_bom_module_report.py": "a2f824a054b69f17ca0eaedca1f0d8d6eb3b1d6d2e8ce46df217743c2f164102",
     "src/digitalmodel/riser_bom/__init__.py": "d916ab695506f59098cba846cd7c46e14abc95709a7451bda468ffea433a4661",
-    "src/digitalmodel/riser_bom/adapters.py": "b6f251d7e6a576752b2d270d59fcecab3e0feeebd7d63d1173337828d02bc782",
-    "src/digitalmodel/riser_bom/costing.py": "ae479f0d029a54592c43ca0075c3c74f021a0447d5617ab6f85c8e262f441742",
-    "src/digitalmodel/riser_bom/loader.py": "7230c034dad8250b8b789e8c61a3f48ce1424a1dc967b62dc0defd28a1ffe083",
+    "src/digitalmodel/riser_bom/adapters.py": "785280ff2ac26cffc4cc29dcf2ffe03ce64199259506ee064711d988b4e45bbf",
+    "src/digitalmodel/riser_bom/costing.py": "2b58ae6e8fd7dbcb44813bb82a713936c80d173cf76d50649188dc1662c4a182",
+    "src/digitalmodel/riser_bom/loader.py": "dd6afd024054ec3df33d8a0244d3fe540bce110c01a3275d7a00ea302345e44a",
     "tests/reporting/test_riser_bom_module_report.py": "82421c867a474098fad6ee9aa9792109c2855752d9b9ef35a422243a48b324b3",
     "tests/riser_bom/test_costing.py": "8958501c06761ba716930326c97a19c63ae5461da335e5ad519a635931e53bdb"
   }

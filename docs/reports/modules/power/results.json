@@ -121,6 +121,121 @@
       "soc_after": 0.25
     }
   },
+  "commissioning": {
+    "at_limit": {
+      "errors": [],
+      "failed": 0,
+      "not_run": 5,
+      "passed": 1
+    },
+    "below_limit": {
+      "errors": [],
+      "failed": 1,
+      "not_run": 5,
+      "passed": 0
+    },
+    "below_limit_punch": [
+      "FAT-001 critical: Insulation resistance test: 99.9 MOhm (criterion: R >= 100 MOhm)"
+    ],
+    "f20_duplicate": {
+      "errors": [],
+      "failed": 1,
+      "not_run": 5,
+      "passed": 1
+    },
+    "fat_001_criterion": "R >= 100 MOhm",
+    "fat_dependencies": [
+      [],
+      [
+        "FAT-001"
+      ],
+      [
+        "FAT-002"
+      ],
+      [
+        "FAT-003"
+      ],
+      [
+        "FAT-004"
+      ],
+      [
+        "FAT-005"
+      ]
+    ],
+    "fat_step_ids": [
+      "FAT-001",
+      "FAT-002",
+      "FAT-003",
+      "FAT-004",
+      "FAT-005",
+      "FAT-006"
+    ],
+    "inputs": {
+      "at_limit": "0.1 GOhm",
+      "below_limit": "99.9 MOhm",
+      "subsystems": [
+        "UPS"
+      ]
+    }
+  },
+  "ems": {
+    "f21_boolean_load": "ValueError: load_kw must be a real number",
+    "f21_nan_load": "ValueError: load_kw must be finite and >= 0",
+    "f21_negative_load": "ValueError: load_kw must be finite and >= 0",
+    "f22_bess_dispatch_kw": 50.0,
+    "grid_dispatch_kw": {
+      "bess": 50.0,
+      "diesel": 250.0,
+      "pv": 300.0
+    },
+    "inputs": {
+      "assets": [
+        [
+          "diesel",
+          "genset",
+          400.0,
+          0.25,
+          2
+        ],
+        [
+          "bess",
+          "bess",
+          50.0,
+          0.05,
+          1
+        ],
+        [
+          "pv",
+          "pv",
+          300.0,
+          0.0,
+          1
+        ]
+      ],
+      "bess": {
+        "capacity_kwh": 100.0,
+        "max_power_kw": 50.0,
+        "soc": 0.32,
+        "soc_max": 0.9,
+        "soc_min": 0.1
+      },
+      "dispatch_load_kw": 600.0,
+      "f22_bess_asset_kw": 30.0,
+      "update_load_kw": 900.0
+    },
+    "island_dispatch_kw": {
+      "bess": 19.99999999999996,
+      "diesel": 280.00000000000006,
+      "pv": 300.0
+    },
+    "island_update": {
+      "frequency_hz": 59.7,
+      "generation_kw": 720.0,
+      "grid_import_kw": 0.0,
+      "mode": "islanded",
+      "unserved_kw": 180.0
+    }
+  },
   "fault": {
     "infinite_bus": {
       "fault_current_a": 31377.732021175314,
@@ -151,6 +266,74 @@
       "source_percent_impedance": 0.9734122423617917,
       "total_percent_impedance": 6.723412242361792,
       "x_over_r": null
+    }
+  },
+  "goose": {
+    "app_id_above_range": "ValueError: app_id must be in range 0x0000–0x3FFF, got 0x4000",
+    "bind_app_id_and_missing": {
+      "issues": [
+        "app_id mismatch: subscriber=153, publisher=1",
+        "input 'mag' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'",
+        "input 't' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'"
+      ],
+      "pass": false
+    },
+    "bind_carried": {
+      "issues": [],
+      "pass": true
+    },
+    "bind_missing": {
+      "issues": [
+        "input 'mag' is not an attribute of dataset 'IED1/LLN0$DS_GOOSE1'"
+      ],
+      "pass": false
+    },
+    "f23_min_above_max": "accepted",
+    "f23_zero_min": "accepted",
+    "inputs": {
+      "access_point": "AP1",
+      "app_id": 1,
+      "attributes": [
+        [
+          "stVal",
+          "BOOLEAN",
+          true
+        ],
+        [
+          "q",
+          "QUALITY",
+          "good"
+        ]
+      ],
+      "cb_ref": "IED1/LLN0$GO$gcb01",
+      "conf_rev": 1,
+      "dataset_ref": "IED1/LLN0$DS_GOOSE1",
+      "f23_times_ms": [
+        2000,
+        0
+      ],
+      "ied": "IED1",
+      "logical_device": "LD0",
+      "max_time_ms": 1000,
+      "min_time_ms": 4
+    },
+    "scl_fcda": [
+      {
+        "daName": "stVal",
+        "daType": "BOOLEAN"
+      },
+      {
+        "daName": "q",
+        "daType": "QUALITY"
+      }
+    ],
+    "scl_goose_control": {
+      "appID": "0x1",
+      "cbRef": "IED1/LLN0$GO$gcb01",
+      "confRev": 1,
+      "datSet": "IED1/LLN0$DS_GOOSE1",
+      "maxTime": 1000,
+      "minTime": 4
     }
   },
   "grading": {

@@ -198,7 +198,11 @@ def test_padeye_members_agree():
         }
         for name, value in bearing.items():
             assert _rel(value, mech.pin_bearing) <= REL, name
-        assert _rel(lug[1].demand_mpa, mech.net_tension) <= REL
+        # AISC ASD (1989) D3 limits the effective area. Recover the same
+        # force from both stresses even when the geometric ligament is wider.
+        effective = min(r - hole / 2, 4 * t, .8 * hole)
+        assert _rel(lug[1].demand_mpa * 2 * effective * t, mech.net_tension * (2 * r - hole) * t) <= REL
+        assert _rel(lug[1].allowable_mpa, .45 * fy) <= REL
         assert _rel(plate.net_tension, mech.net_tension) <= REL
         tearout = {
             "lug_checks": lug[2].demand_mpa,
