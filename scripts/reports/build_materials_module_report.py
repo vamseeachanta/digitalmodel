@@ -67,9 +67,10 @@ CHANGES = [{
 }, {
     "revision": "F", "date": "2026-12-28",
     "change": (
-        "Apply the A25/L175 registry limit of 141.300 mm to catalog and explicit "
-        "outside diameters. This is a repository assumption. Confirmation from "
-        "the API 5L text is not established. The sweep covers catalog entries only."
+        "For A25/L175 the assumed registry limit of nominal 141.3 mm includes "
+        "NPS 5. Catalog and explicit outside diameters may reach 5.563 in "
+        "(141.3002 mm). Confirmation from the API 5L text is not established. "
+        "The sweep covers catalog entries only."
     ),
 }]
 SOURCES = [

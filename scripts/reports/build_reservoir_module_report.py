@@ -37,7 +37,7 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-27",
     "change": (
-        "Allow for midpoint rounding at the inclusive pay thickness limit. "
+        "Allow for depth and midpoint rounding at the inclusive pay thickness limit. "
         "Fit thickness trends only with at least two distinct finite coordinates."
     ),
 }]
@@ -59,7 +59,7 @@ INVENTORY = {
     "cutoffs.net_flag": ("Porosity [-]; Vsh [-]; phi_min 0.10; vsh_max 0.40.", "Net-reservoir flag; NaN fails."),
     "cutoffs.pay_flag": ("Porosity; Sw; Vsh [-]; phi_min 0.10; sw_max 0.60; vsh_max 0.40.", "Net-pay flag; NaN fails."),
     "cutoffs.net_to_gross": ("Depth; flag.", "Flagged thickness / gross thickness [-]."),
-    "cutoffs.pay_zones": ("Depth; flag; minimum thickness.", "Contiguous intervals: top, base, thickness [length]."),
+    "cutoffs.pay_zones": ("Increasing finite depths, numeric 0/1 flags and a finite nonnegative minimum thickness.", "Contiguous intervals: top, base, thickness [length]."),
     "cutoffs.cutoff_summary": ("Depth; porosity; Sw; Vsh; cutoffs.", "Gross, net, pay [length], N/G, pay/gross and thickness-weighted pay porosity and Sw."),
     "facies_analysis.facies_proportions": ("Depth; facies codes; weighting.", "Facies fraction over valid samples; sums to 1."),
     "facies_analysis.proportions_by_group": ("{well: (depth, facies)}.", "Facies thickness fraction per well."),
@@ -147,13 +147,13 @@ def calculate():
             "net_flag": [bool(x) for x in co.net_flag(phi, vsh)],
             "pay_flag": [bool(x) for x in pay],
             "summary": {k: nan_none(v) for k, v in co.cutoff_summary(d, phi, sw, vsh).items()},
-            "pay_zones": co.pay_zones(d, pay),
+            "pay_zones": co.pay_zones(d, pay.astype(int)),
             "isochores_m": {w: {c: nan_none(iso.loc[w, c]) for c in iso.columns} for w in iso.index},
             "check_order": [list(t) for t in wc.check_order(table)],
             # polyfit's last bits depend on the platform's LAPACK; round so rebuilds match byte for byte.
             "trend_a_b": {k: round(v, 9) if isinstance(v, float) else v
                           for k, v in wc.thickness_trend(table, i["well_x_m"], "A", "B").items()},
-            "f1_pay_zones": co.pay_zones(f1["depth_m"], f1["flag"]),
+            "f1_pay_zones": co.pay_zones(f1["depth_m"], [int(x) for x in f1["flag"]]),
             "f2_beds": {f: {k: float(f2_stats.loc[f, k]) for k in f2_stats.columns} for f in f2_stats.index},
         },
         "phi_min_sweep": [
@@ -279,7 +279,7 @@ nav a {{ margin-right: 1em; }}
 <p>The pay thickness stays at 5.000 m for porosity cutoffs up to 0.15, falls to 4.000 m at 0.18 and 2.000 m at 0.20, and is zero at 0.25, where no sample passes; the cutoff is an engineering input that changes the result more than any arithmetic choice in the module. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> <code>pay_zones([0, 1, 3, 4], [False, True, False, False])</code> returned top 0.25 m and base 1.75 m; the midpoint edges are 0.5 and 2.0 m. Edges now come from the same midpoints as <code>sample_thickness</code> [S, T].</li>
+<li><b>F1, fixed.</b> <code>pay_zones([0, 1, 3, 4], [0, 1, 0, 0])</code> returned top 0.25 m and base 1.75 m; the midpoint edges are 0.5 and 2.0 m. Edges now come from the same midpoints as <code>sample_thickness</code>. Convert Boolean masks to integer flags before calling <code>pay_zones</code>. The inclusive comparison allows three units in the last place of the larger absolute edge plus one of the minimum thickness. The reported thickness remains base minus top [S, T].</li>
 <li><b>F2, open.</b> <code>facies_thickness_stats</code> drops missing samples before it finds beds, so a bed of A either side of a missing sample counts as one bed: depths 0 to 4 m, facies A, A, missing, A, A give {bed['beds']:.0f} bed of {bed['total']:.3f} m. It is recommended that a missing sample end a bed [S].</li>
 <li><b>F3, open.</b> <code>incremental_recovery_stb</code> returns a negative volume when RF<sub>to</sub> is below RF<sub>from</sub>, without a flag or refusal [S].</li>
 <li><b>F4, open.</b> <code>BBL_PER_ACRE_FT</code> is 7,758. A barrel is 42 US gal &times; 231 in&sup3; = 9,702 in&sup3; = 5.614583 ft&sup3;, so an acre-foot is 43,560 / 5.614583 = 7,758.37 bbl [N]; the constant is that value rounded to 4 figures, and OOIP is low by 4.7e-5 of its value. The rounded value is the one in common field-unit use; the rounding is recorded, not changed [S].</li>

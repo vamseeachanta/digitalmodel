@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "Allow for midpoint rounding at the inclusive pay thickness limit. Fit thickness trends only with at least two distinct finite coordinates.",
+    "change": "Allow for depth and midpoint rounding at the inclusive pay thickness limit. Fit thickness trends only with at least two distinct finite coordinates.",
     "date": "2026-12-27",
     "revision": "C"
   }

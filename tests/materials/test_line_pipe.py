@@ -19,7 +19,12 @@ from digitalmodel.materials.grades import MaterialGrade, get
 
 
 def test_a25_diameter_limit():
-    # The A25/L175 registry entry limits OD to 141.3 mm. NPS 10 is 273.05 mm.
+    # The catalog quotes nominal 141.3 mm as 5.563 in (141.3002 mm).
+    pipe = line_pipe("A25", nps=5, schedule="STD")
+    assert pipe.od_mm == pytest.approx(141.3002, abs=1e-10)
+    assert LinePipe(5.563, 0.375, get("L175")).od_in == 5.563
+    with pytest.raises(ValueError, match="A25"):
+        LinePipe(math.nextafter(5.563, math.inf), 0.375, get("L175"))
     with pytest.raises(ValueError, match="A25"):
         line_pipe("A25", nps=10, schedule="STD")
     with pytest.raises(ValueError, match="A25"):

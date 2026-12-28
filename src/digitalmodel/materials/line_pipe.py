@@ -208,7 +208,7 @@ class LinePipe:
                 ASME B36.10M outside diameter matches ``od_in``.
             schedule: ``None`` or a catalog label matching nps and wt_in.
             grade: an API 5L :class:`MaterialGrade`. The A25/L175 registry
-                entry limits outside diameter to 141.300 mm.
+                limit of nominal 141.3 mm includes the NPS 5 OD of 5.563 in.
 
         Catalog dimensions within a relative tolerance of 1e-9 are stored
         at their tabulated values. An unscheduled wall stays as supplied.
@@ -265,8 +265,9 @@ class LinePipe:
         if self.grade.standard != "API 5L":
             raise ValueError(
                 f"{self.grade.name} is a {self.grade.standard} grade, not an API 5L line pipe grade")
-        if self.grade.name == "A25" and self.od_mm > 141.3:
-            raise ValueError("A25 requires od_mm <= 141.3")
+        # The nominal 141.3 mm boundary converts from 5.563 in to 141.3002 mm.
+        if self.grade.name == "A25" and od > NPS_OD_IN[5]:
+            raise ValueError("A25 requires od_in <= 5.563 (NPS 5)")
 
     # --- geometry -------------------------------------------------------
     @property

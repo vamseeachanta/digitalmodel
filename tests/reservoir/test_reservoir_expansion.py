@@ -55,7 +55,9 @@ def test_net_to_gross_all_and_none():
 
 
 def test_pay_zones_intervals():
-    flag = np.array([0, 1, 1, 0, 0, 1, 0, 0, 0, 0], bool)
+    flag = np.array([0, 1, 1, 0, 0, 1, 0, 0, 0, 0], dtype=np.int32)
+    with pytest.raises(ValueError, match="flag"):
+        co.pay_zones(D, flag.astype(bool))
     z = co.pay_zones(D, flag)
     assert [(a["top"], a["base"]) for a in z] == [(1000.5, 1002.5), (1004.5, 1005.5)]
     assert co.pay_zones(D, flag, min_thickness=1.5)[0]["thickness"] == pytest.approx(2.0)
@@ -70,8 +72,37 @@ def test_inclusive_minimum_at_depth_precision():
     assert co.pay_zones(*args, min_thickness=0.100001) == []
 
 
+def test_pay_zone_includes_decimal_depth_and_midpoint_rounding():
+    # Midpoints 2048.225 and 2048.525 enclose exactly two 0.15 m samples.
+    depth = np.array([2048.15, 2048.30, 2048.45, 2048.60])
+    for d in (depth, -depth[::-1]):
+        zone, = co.pay_zones(d, [0, 1, 1, 0], min_thickness=0.3)
+        assert zone["thickness"] == pytest.approx(0.3, abs=1e-12)
+        assert co.pay_zones(d, [0, 1, 1, 0], min_thickness=0.300000001) == []
+
+
+def test_pay_zones_require_finite_depth_binary_flags_and_nonnegative_minimum():
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, np.inf, None,
+                np.timedelta64(1, "ns"), np.datetime64("2026-01-01"), 1j, "1", "bad"):
+        with pytest.raises((ValueError, TypeError), match="min_thickness"):
+            co.pay_zones([0, 1], [0, 1], bad)
+        with pytest.raises(ValueError, match="flag"):
+            co.pay_zones([0, 1], [0, bad])
+        with pytest.raises(ValueError, match="depth"):
+            co.pay_zones([0, bad], [0, 1])
+    with pytest.raises(ValueError, match="min_thickness"):
+        co.pay_zones([0, 1], [0, 1], -1)
+    with pytest.raises(ValueError, match="flag"):
+        co.pay_zones([0, 1], [0, 2])
+    with pytest.raises(ValueError, match="flag"):
+        co.pay_zones([0, 1], np.ma.array([0, 1], mask=[False, True]))
+    assert co.pay_zones(np.arange(3, dtype=np.int32), [0, 1, 0], np.int32(1))
+
+
 def test_pay_zone_at_edge_uses_log_bounds():
-    flag = np.array([1, 1] + [0] * 8, bool)
+    flag = [1, 1] + [0] * 8
+    with pytest.raises(ValueError, match="flag"):
+        co.pay_zones(D, [True, *flag[1:]])
     z = co.pay_zones(D, flag)
     assert z[0]["top"] == 1000.0 and z[0]["base"] == pytest.approx(1001.5)
 
@@ -206,10 +237,12 @@ def test_pay_zones_uneven_spacing_uses_midpoint_edges():
     # [H] depths 0, 1, 3, 4 m: midpoint edges 0, 0.5, 2.0, 3.5, 4.0.
     # Sample at 1 m spans 0.5 to 2.0 m (1.5 m), not 1 - 1.5/2 = 0.25 m.
     depth = np.array([0.0, 1.0, 3.0, 4.0])
-    z = co.pay_zones(depth, [False, True, False, False])
+    with pytest.raises(ValueError, match="flag"):
+        co.pay_zones(depth, [False, True, False, False])
+    z = co.pay_zones(depth, [0, 1, 0, 0])
     assert z == [{"top": pytest.approx(0.5), "base": pytest.approx(2.0),
                   "thickness": pytest.approx(1.5)}]
     # Zone thickness agrees with the flagged thickness net_to_gross uses.
-    flag = [False, True, True, False]
+    flag = [0, 1, 1, 0]
     assert sum(r["thickness"] for r in co.pay_zones(depth, flag)) == pytest.approx(
         co.net_to_gross(depth, flag) * 4.0)

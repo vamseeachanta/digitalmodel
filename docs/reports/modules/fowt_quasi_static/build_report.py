@@ -447,7 +447,9 @@ draft. The union area is integrated over x from exact chord lengths.</p>
 <p>The inextensible grounded catenary follows Irvine (1981) {ref(3)}: with catenary parameter
 a = H/w, suspended length <span class="formula">s = √(z² + 2az)</span> and horizontal span of the
 suspended part <span class="formula">x_s = a·acosh(1 + z/a)</span>, the line length L and the
-horizontal anchor distance X satisfy <span class="formula">L − X = s − x_s</span>. The system
+horizontal anchor distance X satisfy <span class="formula">L − X = s − x_s</span>.
+At lift-off, s = L gives a = (L² − z²)/(2z). The grounded solution includes
+X = a·acosh(1 + z/a) at this limit and rejects larger spans. The system
 solution uses the elastic catenary with seabed contact of MoorPy 1.3.0 {ref(4)}. Equilibrium is
 solved in surge and sway only, at the published draft and zero heel; the vertical force and
 moments are reported as constraint reactions.</p>

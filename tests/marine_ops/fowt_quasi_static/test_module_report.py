@@ -37,6 +37,30 @@ def test_grounded_solver_refuses_lift_off():
         grounded_horizontal_tension(825, 186, 850, 5846)
 
 
+def test_grounded_solver_at_and_just_beyond_lift_off():
+    from digitalmodel.marine_ops.fowt_quasi_static.mooring import grounded_horizontal_tension
+
+    # L = 300, z = 100 gives a = (90000 - 10000) / 200 = 400 m.
+    span = 400 * math.acosh(1.25)
+    args = (np.int32(100), np.int32(300), np.int32(5846))
+    assert grounded_horizontal_tension(span, *args) == 2_338_400
+    assert grounded_horizontal_tension(span - 1e-6, *args) < 2_338_400
+    with pytest.raises(ValueError, match="fully suspended"):
+        grounded_horizontal_tension(math.nextafter(span, math.inf), *args)
+
+
+def test_grounded_solver_requires_positive_real_inputs():
+    from digitalmodel.marine_ops.fowt_quasi_static.mooring import grounded_horizontal_tension
+
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None, 0, -1,
+                np.timedelta64(1, "ns"), np.datetime64("2026-01-01"), 1j, "1", "bad"):
+        for name in ("weight", "rise", "distance", "length"):
+            inputs = dict(distance=813, rise=186, length=850, weight=5846)
+            inputs[name] = bad
+            with pytest.raises((TypeError, ValueError), match=name):
+                grounded_horizontal_tension(**inputs)
+
+
 def test_integer_force_rao_preserves_spectral_energy():
     from digitalmodel.marine_ops.fowt_quasi_static.response import wave_statistics
 
