@@ -449,6 +449,30 @@ def test_box_shear_at_load_steps(tmp_path, count):
     assert len(result["stations"]) == count
 
 
+@pytest.mark.parametrize("length,count", [(122, 15), (120, 23), (100, 23)])
+def test_exported_weight_at_rounded_midship_step(tmp_path, length, count):
+    # linspace rounds midship down in the first two cases and up in the third.
+    mid = length // 2
+    loads = [
+        {"name": "hull", "weight_t": 20 * length, "x_start_m": 0, "x_end_m": length},
+        {"name": "cargo", "weight_t": 20 * mid, "x_start_m": np.int32(mid), "x_end_m": length},
+    ]
+    cfg = _cfg(tmp_path, length_m=length, n_stations=np.int32(count), frames=[],
+               allowables={}, weights={"lightship": loads, "tanks": [], "point_weights": []})
+    result = router(cfg)["hull_girder_screening"]
+    with open(result["stations_csv"], newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    x = [float(row["x_m"]) for row in rows]
+    density = [float(row["weight_per_m_t"]) for row in rows]
+    assert len(rows) == count
+    assert x[count // 2] == pytest.approx(mid)
+    assert density[count // 2] == pytest.approx((20 + 40) / 2)
+    assert density == [row["weight_per_m_t"] for row in result["stations"]]
+    exported = sum((b - a) * (u + v) / 2 for a, b, u, v in zip(x, x[1:], density, density[1:]))
+    assert exported == pytest.approx(20 * length + 20 * mid)
+    assert exported == pytest.approx(result["displacement_t"])
+
+
 def test_direct_buoyancy_between_stations(tmp_path):
     x, b = [0], [20]
     for centre, delta in [(12.5, 10), (37.5, -10), (62.5, -10), (87.5, 10)]:

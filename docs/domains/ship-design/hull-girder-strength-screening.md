@@ -216,6 +216,11 @@ set, and a one-row summary CSV — ready to feed the `report_pack` workflow as
 data tables — plus the same content in the returned config under
 `hull_girder_screening` (with `screening_status` stamped on the config).
 
+The station table keeps the requested spacing. When a station coincides
+with a load edge within one floating-point step, its weight density is the
+mean of the densities on either side. Edges between reporting stations
+remain on the integration grid, so use the summary for displacement.
+
 ## Report-pack demo
 
 `examples/workflows/hull-girder-report-pack/` is the end-to-end demo

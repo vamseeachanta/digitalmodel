@@ -160,7 +160,9 @@ def router(cfg: dict) -> dict:
 
     Hull length and any supplied rule length, beam and block coefficient
     must be positive finite reals. The station count must be integral and
-    at least 11. Omit the rule length to use the hull span. Buoyancy
+    at least 11. Distributed loads require finite nonnegative weights
+    and finite positions satisfying 0 <= start < end <= hull length.
+    Omit the rule length to use the hull span. Buoyancy
     inputs follow the domains in ``_buoyancy``.
     """
     if not isinstance(cfg, dict) or not isinstance(cfg.get("hull_girder_screening"), dict):
@@ -325,15 +327,15 @@ def router(cfg: dict) -> dict:
                     "total_shear_negative_t": row["shear_force_t"] + wv_sf_neg,
                 }
             )
-    # Keep the requested station table. At a step report the mean of the two
-    # one-sided densities. Both faces have identical integrated SF and BM.
+    # Keep the requested coordinates and integrated loads. A linspace station
+    # can land one floating-point step to either side of a load edge.
     x = np.asarray(result.x_m)
-    w_per_m = np.asarray(result.weight_per_m_t)
-    left = np.searchsorted(x, report_x)
-    right = np.searchsorted(x, report_x, side="right") - 1
-    stations_rows = [stations_rows[i] for i in left]
-    for row, density in zip(stations_rows, (w_per_m[left] + w_per_m[right]) / 2):
-        row["weight_per_m_t"] = float(density)
+    stations_rows = [stations_rows[i] for i in np.searchsorted(x, report_x)]
+    for i in np.flatnonzero(x[:-1] == x[1:]):
+        j = round(x[i] / report_x[1])
+        if abs(report_x[j] - x[i]) <= np.spacing(x[i]):
+            left, right = result.weight_per_m_t[i:i + 2]
+            stations_rows[j]["weight_per_m_t"] = (left + right) / 2
     utilization_rows = [asdict(row) for row in utilization]
     total_utilization_rows = [asdict(row) for row in total_utilization]
 
