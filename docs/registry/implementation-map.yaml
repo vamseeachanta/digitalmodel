@@ -4762,8 +4762,8 @@ families:
     signals: *ac227a1b9d3
     relation: test_helper
     module: tests
-    file_sha256: 6a7b298ca7b1c7c36cea4009e3d18fb833cbea88d41eb06f5bb4078b402efb35
-    body_sha256: 7561cec13c9aa53df3052bc0af000f4210fec510232679a3cd494952f91014dd
+    file_sha256: 2a9855879070e021ae908d65a3ff8ff8df41ed8a7e326c41dcebc60f4fe8dbff
+    body_sha256: 311feddb652dae1ff459592fb8c0013bb4a0682f0dd062eeee22332252508265
   - path: &ad09923b9b2 tests/drilling_riser/global_model/test_orcaflex_solver.py
     symbol: test_statics_tension_and_modes_agree_with_hand_checks
     line: 17
@@ -8966,7 +8966,7 @@ families:
     signals: *a4abe3763d9
     relation: test_helper
     module: tests
-    file_sha256: 96257bc7ba9bf1ead8124187f5b066b8909757f52eedee8d6204efb0d39c4be8
+    file_sha256: 3e5bd670ab11e7dc4493764c653bf2e61637b31504199fece2d9ed2bb9e84591
     delegates_to:
     - {path: *a3b59c6c98d, symbol: build_generic_spec}
     body_sha256: b6e3713ab4d1edd6d7a1bdffa061cc4ab7f55f0b2d195310f26c5277f6efa01b
@@ -8978,7 +8978,7 @@ families:
     signals: *aeef24b049b
     relation: test_helper
     module: tests
-    file_sha256: 96257bc7ba9bf1ead8124187f5b066b8909757f52eedee8d6204efb0d39c4be8
+    file_sha256: 3e5bd670ab11e7dc4493764c653bf2e61637b31504199fece2d9ed2bb9e84591
     body_sha256: 61f8a3ef8bd3273cd7016d0ba6a32c9d9c0ded1093fa83c27e53198a84357ab7
   - path: *ab5d8ee4b60
     symbol: _ow_case
@@ -12976,7 +12976,7 @@ families:
     signals: *a84f1a640dd
     relation: test_helper
     module: tests
-    file_sha256: 4bb124d1ca9525cffda5110f00a36cb879010402a70720f45591c9416ededb60
+    file_sha256: a43b8d4d789b328d6158ef82f543ad3e4e467a50e7adcd9faa5118a644a7dbfe
     defects:
     - {issue: 2107, affected: not_checked, evidence: 'tests/drilling_riser/global_model/test_nonlinear_vessel_foundation.py:L116-L119'}
     delegates_to:
