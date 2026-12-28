@@ -144,8 +144,8 @@ def unrounded_realized_events(
     Accepted domain: that of ``expected_events``, which this function calls
     first, and in addition ``n_wells`` > 0, ``field_life_years`` > 0 and each
     multiplier in [0, 1], all checked with ``digitalmodel.common.validate``.
-    So NumPy timedelta and boolean values, which pass the ``numbers`` checks of
-    ``WellProgram`` and ``expected_events``, raise ``TypeError`` here.
+    Repeat the numeric checks here because a program can be modified after
+    construction. NumPy time deltas and booleans are invalid inputs.
     """
     positive("n_wells", well_program.n_wells)
     life = positive("field_life_years", well_program.field_life_years)
