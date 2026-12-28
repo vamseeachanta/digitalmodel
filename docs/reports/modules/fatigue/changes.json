@@ -45,8 +45,33 @@
     "revision": "I"
   },
   {
-    "change": "Revision 826140e is the squash merge of #8727 on main. It contains the same six source files as revision I. The worked example results are unchanged.",
+    "change": "PowerLawSNCurve and BilinearSNCurve now reject non-finite, negative and non-numeric stress ranges (#6564 item 5). A NaN previously gave infinite life on two-slope power laws and zero cycles on single-slope and bilinear curves.",
     "date": "2026-12-27",
     "revision": "J"
+  },
+  {
+    "change": "Both curves reject byte buffers and nested masked ranges. Extreme stresses retain representable lives or raise ValueError. Bilinear curves return arrays for numeric sequences.",
+    "date": "2026-12-27",
+    "revision": "K"
+  },
+  {
+    "change": "The source review combined the response PSD changes from revision H with the stress range checks from revision K. The worked results were unchanged.",
+    "date": "2026-12-27",
+    "revision": "L"
+  },
+  {
+    "change": "S-N coefficients and slopes are converted to float before evaluation so that integer coefficients above int64 no longer produce object arrays (#6564). Reviewed source revision 9f02ab2d6b includes these changes and the damage corrections from audit 034. The worked results are unchanged.",
+    "date": "2026-12-27",
+    "revision": "M"
+  },
+  {
+    "change": "Reviewed source revision e4b68435e6 combines the stress range checks from revision M with audit 037. S-N curves preserve unsigned slopes, validate inputs and handle the Gerber and Walker limits. The worked results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "N"
+  },
+  {
+    "change": "Revision ad46127193 is the squash merge of #8747 on main. It retains all six source files from revision N. The worked results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "O"
   }
 ]
