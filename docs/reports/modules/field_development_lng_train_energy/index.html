@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: LNG train energy and mass balance</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: LNG train energy and mass balance</h1>
+<p>Refrigeration power, driver fuel, storage cover and cargoes of an LNG liquefaction train from caller-supplied, cited inputs, through the public API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the repository's cited input set (two 5 Mt/a trains, 306.6 kWh/t, driver efficiency 0.41, LHV 50 MJ/kg), <code>run_inputs</code> returns 175.000 MW of refrigeration shaft power per train and 350.000 MW for the plant, 30.732 t/h of driver fuel per train (0.0511 of the liquefaction feed), 126.144 h of storage cover and 128.452 cargoes a year. Each equals the hand value in Table 4 [H, S, T]. The synthetic docstring case gives 1000.000 t/h, 250.000 MW and 45.000 t/h, equal to 1000 t/h, 250 MW and 45 t/h by hand.</p>
+<p>Two defects are fixed. Finite inputs whose rate, power, storage time or cargo count overflows a float returned inf or nan without an error (F1); they now raise ValueError. A source that is not text was accepted as a citation: <code>run_inputs</code> turned a null source into the text "None" (F2). <code>Cited</code> now raises TypeError for a non-text source. The fuel figure is a lower bound on plant fuel: only the refrigeration drivers are counted [S].</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-28</td><td>Initial module report for field_development/lng_train_energy.py: public API review of Cited, TrainBalance, train_balance, storage_hours, cargoes_per_year and run_inputs, worked by hand on the synthetic docstring case (1000 t/h, 250 MW, 45 t/h) and on the repository&#x27;s cited two-train input set (175 MW per train, 350 MW plant, 126.144 h of storage, 128.452 cargoes a year). Two fixes: finite inputs whose rate, power or count overflows returned inf or nan (F1) and now raise ValueError; a source that is not text was accepted as a citation, None as the text &#x27;None&#x27; (F2), and now raises TypeError.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>This report covers <code>lng_train_energy.py</code> in <code>src/digitalmodel/field_development</code>, one of the modules issue #7104 lists as not yet in a report. The module turns a nameplate capacity into the quantities that size an LNG plant: refrigeration compression power, driver fuel, storage cover and ship loadings. It holds no default data; every input is a caller value with a citation string, kept verbatim in the result [S]. Power generation, flare, end-flash and pre-treatment losses, boil-off, ship turnaround and train availability are outside the module.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>The worked example uses <code>tests/field_development/data/lng_typical_train_inputs.json</code>, the cited input set that <code>tests/field_development/test_field_input_domains.py</code> already uses (Table 2). The citations are the file's own; this run did not reopen the cited documents, so their locators are carried as recorded, not re-checked. The synthetic case uses 8.76 Mt/a, 365 stream days, 250 kWh/t, efficiency 0.4 and LHV 50 MJ/kg, chosen for arithmetic only [H].</p>
+<table><thead><tr><th>Input</th><th>Value</th><th>Source as recorded in the input file</th></tr></thead><tbody><tr><td><code>trains</code></td><td>2</td><td>Worked example: two 5 mtpa trains</td></tr><tr><td><code>capacity_mtpa_per_train</code></td><td>5.0</td><td>Worked example: two 5 mtpa trains</td></tr><tr><td><code>stream_days</code></td><td>365</td><td>Continuous year, so that 35 MW per Mt/a applies as stated (rule of thumb is per annual tonne)</td></tr><tr><td><code>specific_power_kwh_per_t</code></td><td>306.6</td><td>35 MW of shaft power per Mt/a (SPE Gulf Coast Section, KBR presentation, slide 23, https://spegcs.org/files/10086/download); 35 MW x 8,760 h / 1 Mt = 306.6 kWh/t</td></tr><tr><td><code>driver_efficiency</code></td><td>0.41</td><td>Open cycle gas turbine efficiency 41%, OIES NG 137 (2018), chapter 6, printed p24</td></tr><tr><td><code>lng_lhv_mj_per_kg</code></td><td>50.0</td><td>Methane lower heating value about 50 MJ/kg, from NIST Chemistry WebBook heat of combustion less water vaporisation</td></tr><tr><td><code>lng_density_kg_m3</code></td><td>450</td><td>About 45% of the density of water, M. M. Foss, Introduction to LNG, UT Center for Energy Economics (2012), p17</td></tr><tr><td><code>tanks</code></td><td>2</td><td>A two-train 8 to 10 mtpa plant requires 2 tanks and 1 jetty, OIES NG 137, printed p13</td></tr><tr><td><code>tank_volume_m3</code></td><td>160000</td><td>Industry norm 160,000 m3 full containment tank, OIES NG 137, printed p15</td></tr><tr><td><code>cargo_m3</code></td><td>173000</td><td>Norm LNG carrier 173,000 m3, OIES NG 137, printed p15</td></tr></tbody></table>
+<p class="caption">Table 2. Cited two-train input set.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>For capacity C Mt/a over D stream days, the LNG rate is m = C &times; 10<sup>9</sup> / (24 D) kg/h. The refrigeration shaft power is m &times; w / 1000 kW for specific power w in kWh/t. The driver fuel heat rate is the shaft power over the driver efficiency, and the fuel mass rate is 3.6 Q / LHV kg/h (kW to MJ/h is &times; 3.6). The fuel share is m<sub>f</sub> / (m + m<sub>f</sub>). Storage cover is V &rho; / 1000 / rate hours, and cargoes a year are C &times; 10<sup>9</sup> / (V<sub>ship</sub> &rho;) [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>Cited</code></td><td>value [&gt; 0, finite]; source [text, not blank].</td><td>A value with its citation; refuses a non-text source (TypeError) and a blank one. [S]</td></tr><tr><td><code>TrainBalance</code></td><td>-</td><td>Frozen result: capacity_mtpa, lng_t_per_h, shaft_power_mw, fuel_heat_mw, fuel_t_per_h, fuel_share_of_feed and the citations. [S]</td></tr><tr><td><code>train_balance</code></td><td>capacity_mtpa [Mt/a]; stream_days [d, &lt;= 366]; specific_power_kwh_per_t [kWh/t]; driver_efficiency [1, &lt; 1]; lng_lhv_mj_per_kg [MJ/kg]; all Cited.</td><td>m = C 1e9 / (24 D) kg/h; P = m w / 1e3 kW; Q = P / eta; m_f = 3.6 Q / LHV kg/h; share = m_f / (m + m_f). [S]</td></tr><tr><td><code>storage_hours</code></td><td>working_volume_m3 [m3]; lng_density_kg_m3 [kg/m3], both Cited; lng_t_per_h [t/h].</td><td>V rho / 1e3 / rate, hours. [S]</td></tr><tr><td><code>cargoes_per_year</code></td><td>capacity_mtpa [Mt/a]; cargo_m3 [m3]; lng_density_kg_m3 [kg/m3]; all Cited.</td><td>C 1e9 / (V_ship rho), cargoes a year. [S]</td></tr><tr><td><code>run_inputs</code></td><td>dict of {value, source} items: trains, capacity_mtpa_per_train, stream_days, specific_power_kwh_per_t, driver_efficiency, lng_lhv_mj_per_kg, lng_density_kg_m3, tanks, tank_volume_m3, cargo_m3.</td><td>Per-train balance, plant shaft power, storage hours and cargoes a year, with the inputs. [S]</td></tr><tr><td><code>main</code></td><td>inputs JSON path; --out path.</td><td>Command line: prints the run_inputs summary and writes JSON. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Top-level public names of lng_train_energy.py.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Per train: 5 &times; 10<sup>9</sup> kg / 8760 h = 570,776.256 kg/h = 570.776 t/h. The specific power 306.6 kWh/t is the recorded 35 MW per Mt/a over 8760 h, so the shaft power is 570.776 &times; 306.6 / 1000 = 175.000 MW. The fuel heat rate is 175 / 0.41 = 426.829 MW and the fuel rate 426,829.268 &times; 3.6 / 50 = 30,731.707 kg/h = 30.732 t/h, a share of 30.732 / 601.508 = 0.051091 of the gas entering liquefaction [H, S].</p>
+<p>Plant: two trains give 350.000 MW and 1141.553 t/h. Two 160,000 m<sup>3</sup> tanks at 450 kg/m<sup>3</sup> hold 144,000 t, which is 144,000 / 1141.553 = 126.144 h of full-rate output. 10 Mt/a over 173,000 m<sup>3</sup> &times; 450 kg/m<sup>3</sup> = 77,850 t a cargo gives 128.452 cargoes a year [H]. The API values are in Table 4.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_lng_train_energy_module_report.py</code> writes the hand values out independently and checks them against the API replay and the committed <a href="results.json">results.json</a>. A shaft power with the efficiency applied to it must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. <code>tests/field_development/test_lng_train_energy_7104.py</code> holds the F1 and F2 tests; they failed on the unfixed code (10 failed, 1 passed). The comparator is a hand calculation of the same relations; no plant data or process simulation is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Quantity</th><th>API</th><th>Hand calculation</th></tr></thead><tbody><tr><td>LNG rate per train [t/h]</td><td>570.776</td><td>5e9 / 8760 / 1000 = 570.776</td></tr><tr><td>Refrigeration shaft power per train [MW]</td><td>175.000</td><td>570.776 x 306.6 / 1000 = 175.000</td></tr><tr><td>Driver fuel heat per train [MW]</td><td>426.829</td><td>175 / 0.41 = 426.829</td></tr><tr><td>Driver fuel per train [t/h]</td><td>30.732</td><td>426.829 x 3.6 / 50 = 30.732</td></tr><tr><td>Fuel share of liquefaction feed [-]</td><td>0.051091</td><td>30.732 / (570.776 + 30.732) = 0.051091</td></tr><tr><td>Plant shaft power, 2 trains [MW]</td><td>350.000</td><td>2 x 175 = 350.000</td></tr><tr><td>Storage cover, 2 x 160,000 m3 [h]</td><td>126.144</td><td>320,000 x 450 / 1000 / 1141.553 = 126.144</td></tr><tr><td>Cargoes a year, 173,000 m3 [-]</td><td>128.452</td><td>1e10 / (173,000 x 450) = 128.452</td></tr></tbody></table>
+<p class="caption">Table 4. Cited two-train case through run_inputs against the hand calculation.</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal</th></tr></thead><tbody><tr><td>Capacity 1e300 Mt/a (F1)</td><td>ValueError: LNG rate must be finite, got inf</td></tr><tr><td>LHV 1e-320 MJ/kg (F1)</td><td>ValueError: fuel mass rate must be finite, got inf</td></tr><tr><td>Storage 1e300 m3 at 1e300 kg/m3 (F1)</td><td>ValueError: storage hours must be finite, got inf</td></tr><tr><td>Cited source None (F2)</td><td>TypeError: source must be text, got NoneType</td></tr><tr><td>run_inputs with source null (F2)</td><td>TypeError: source must be text, got NoneType</td></tr><tr><td>Blank source</td><td>ValueError: a citation is required</td></tr><tr><td>Stream days 367</td><td>ValueError: stream_days cannot exceed a year</td></tr><tr><td>Driver efficiency 1.0</td><td>ValueError: driver_efficiency is a fraction below 1</td></tr><tr><td>Cited value True</td><td>TypeError: synthetic: value must be a real scalar, got True</td></tr><tr><td>LNG density 0 kg/m3</td><td>ValueError: synthetic: value must be finite and positive, got 0.0</td></tr></tbody></table>
+<p class="caption">Table 5. Refusals from the public API.</p>
+<p><a href="results.json">results.json</a> keeps the unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> The inputs were checked for finiteness but the products were not: a capacity of 1e300 Mt/a returned inf t/h and a nan fuel share, and a 1e-320 MJ/kg LHV returned inf t/h of fuel. <code>train_balance</code>, <code>storage_hours</code> and <code>cargoes_per_year</code> now raise ValueError for a non-finite result [S, T].</li>
+<li><b>F2, fixed.</b> <code>Cited</code> called <code>.strip()</code> on the source, so a None source raised AttributeError, and <code>run_inputs</code> converted any source with <code>str()</code>, so a null source passed as the citation "None". <code>Cited</code> now raises TypeError for a source that is not text, and <code>run_inputs</code> passes the source unchanged [S, T].</li>
+<li>Open, F3: <code>run_inputs</code> raises KeyError for a missing input key, not a message naming the input set. No result changes; left for a later revision.</li>
+<li>NOT_EVALUATED: whether the recorded locators in the input file match their documents (not reopened in this run); power generation, flare, end-flash and pre-treatment fuel; boil-off; train availability and ship turnaround.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>The input file's citations should be reopened and their locators checked before the cited case is quoted as more than a worked example. The remaining #7104 groups include the layout and schematic modules, <code>benchmarks.py</code>, the subsea modules and <code>stranded_barrels.py</code>.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for field_development/lng_train_energy.py: public API review of Cited, TrainBalance, train_balance, storage_hours, cargoes_per_year and run_inputs, worked by hand on the synthetic docstring case (1000 t/h, 250 MW, 45 t/h) and on the repository&#x27;s cited two-train input set (175 MW per train, 350 MW plant, 126.144 h of storage, 128.452 cargoes a year). Two fixes: finite inputs whose rate, power or count overflows returned inf or nan (F1) and now raise ValueError; a source that is not text was accepted as a citation, None as the text &#x27;None&#x27; (F2), and now raises TypeError.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source and the input file with its recorded citations; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/lng_train_energy.py</code>; SHA-256: <code>922bc589853024727257bcfb2213ad0153c7a0b64f3ea892338103c47a7c0878</code></li><li><code>src/digitalmodel/common/validate.py</code>; SHA-256: <code>2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62</code></li><li><code>tests/field_development/data/lng_typical_train_inputs.json</code>; SHA-256: <code>e74a380b4f5dc79f33f84f1ffaff9f235ea0390fab48e28a9bec83d505f836ec</code></li><li><code>tests/field_development/test_field_input_domains.py</code>; SHA-256: <code>08d7b5959d1a37a83cb0871f4f15a42fdacd90fb0304b8122cbea7e1ab31bf20</code></li><li><code>tests/field_development/test_lng_train_energy_7104.py</code>; SHA-256: <code>21db4a6bc14438100b3539b8a75efc5cef0c541a7610e3aa3ea8281347c43557</code></li><li><code>scripts/reports/build_field_development_lng_train_energy_module_report.py</code>; SHA-256: <code>0354f2d4d87acc6f25e82ab25c4fbfbb6576ca8679b1bad3e590e3c75e44a6fc</code></li><li><code>tests/reporting/test_field_development_lng_train_energy_module_report.py</code>; SHA-256: <code>861a30a765900d41c383bff396848119731a22d9831827dd43dbfae7ac96a0f0</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"cited": {"cargoes_per_year": 128.45215157353886, "input_file": "tests/field_development/data/lng_typical_train_inputs.json", "per_train": {"capacity_mtpa": 5.0, "fuel_heat_mw": 426.82926829268297, "fuel_share_of_feed": 0.05109110636296646, "fuel_t_per_h": 30.731707317073173, "lng_t_per_h": 570.7762557077625, "shaft_power_mw": 175.0}, "plant_shaft_power_mw": 350.0, "storage_hours": 126.144, "trains": 2}, "refusals": {"blank_source": "ValueError: a citation is required", "boolean_capacity": "TypeError: synthetic: value must be a real scalar, got True", "cargoes_zero_density": "ValueError: synthetic: value must be finite and positive, got 0.0", "efficiency_one": "ValueError: driver_efficiency is a fraction below 1", "overflow_fuel_rate": "ValueError: fuel mass rate must be finite, got inf", "overflow_lng_rate": "ValueError: LNG rate must be finite, got inf", "overflow_storage": "ValueError: storage hours must be finite, got inf", "run_inputs_source_none": "TypeError: source must be text, got NoneType", "source_none": "TypeError: source must be text, got NoneType", "stream_days_367": "ValueError: stream_days cannot exceed a year"}, "synthetic": {"capacity_mtpa": 8.76, "fuel_heat_mw": 625.0, "fuel_share_of_feed": 0.0430622009569378, "fuel_t_per_h": 45.0, "lng_t_per_h": 1000.0, "shaft_power_mw": 250.0}, "synthetic_inputs": {"capacity_mtpa": 8.76, "driver_efficiency": 0.4, "lng_lhv_mj_per_kg": 50, "specific_power_kwh_per_t": 250, "stream_days": 365}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for field_development/lng_train_energy.py: public API review of Cited, TrainBalance, train_balance, storage_hours, cargoes_per_year and run_inputs, worked by hand on the synthetic docstring case (1000 t/h, 250 MW, 45 t/h) and on the repository's cited two-train input set (175 MW per train, 350 MW plant, 126.144 h of storage, 128.452 cargoes a year). Two fixes: finite inputs whose rate, power or count overflows returned inf or nan (F1) and now raise ValueError; a source that is not text was accepted as a citation, None as the text 'None' (F2), and now raises TypeError.", "date": "2026-12-28", "revision": "A"}]</script></body></html>
