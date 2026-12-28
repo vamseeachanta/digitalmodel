@@ -1,1 +1,1 @@
-- Pin `well.drilling.torque_drag.soft_string_torque_drag` in `tests/contracts/mcp_ported_functions.yaml` at the Deckhand tool example: rotating off-bottom hook load 535.985 kN, checked by hand from the TVD projection (part of #9329).
+- Pin `well.drilling.torque_drag.soft_string_torque_drag` in `tests/contracts/mcp_ported_functions.yaml` at the Deckhand tool example: rotating off-bottom hook load 535.985 kN, checked by hand as the buoyed weight times the TVD projection (no axial friction when rotating) (part of #9329).
