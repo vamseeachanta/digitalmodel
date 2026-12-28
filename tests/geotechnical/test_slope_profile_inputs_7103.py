@@ -4,6 +4,7 @@ The profile is the synthetic one of docs/examples/slope-profile-preflight.md.
 """
 
 from copy import deepcopy
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -74,3 +75,37 @@ def test_f51_numpy_integer_reads_as_its_float_value():
 def test_f51_numpy_boolean_is_still_refused():
     with pytest.raises(ValueError, match="finite number"):
         validate_profile(changed(bottom_elevation_m=np.bool_(True)))
+
+
+@pytest.mark.parametrize("duration", [np.timedelta64(-10, "ns"), np.timedelta64("NaT")])
+def test_f51_duration_is_not_an_elevation(duration):
+    with pytest.raises(ValueError, match="bottom_elevation_m"):
+        validate_profile(changed(bottom_elevation_m=duration))
+
+
+def test_f51_checked_floats_reach_the_workbook():
+    from openpyxl import Workbook
+
+    from digitalmodel.geotechnical.slope_stability import _populate_workbook
+
+    data = changed()
+    data["circles"][0]["radius_m"] = Fraction(41, 2)
+    for layer in data["layers"]:
+        layer["saturated_unit_weight_kn_m3"] = Fraction(43, 2)
+        layer["permeability_m_s"] = Fraction(1, 1000)
+    data["seepage"] = {
+        "element_size_m": Fraction(1, 2),
+        "heads_m": [{"head_m": Fraction(3, 2), "boundary_m": [[x, -10], [x, 0]]}
+                    for x in (0, 40)],
+    }
+    out = validate_profile(data)
+    workbook = Workbook()
+    for name in ("main", "profile", "mat", "piezo", "circles", "seep bc"):
+        workbook.create_sheet(name)
+    _populate_workbook(workbook, out)
+    assert workbook["circles"]["H3"].value == 20.5
+    assert workbook["seep bc"]["F3"].value == 1.5
+    assert type(out["seepage"]["element_size_m"]) is float
+    for layer in out["layers"]:
+        assert type(layer["saturated_unit_weight_kn_m3"]) is float
+        assert type(layer["permeability_m_s"]) is float

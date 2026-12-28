@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import NamedTuple
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import non_negative, positive
 
 
 class InstallationPhase(Enum):
@@ -103,6 +103,17 @@ class Structure:
         """
         rho = positive("rho_w", rho_w)
         mass = positive("mass_air_kg", self.mass_air_kg)
+        return mass * 9.80665 - rho * 9.80665 * self.checked_volume_m3()
+
+    def checked_volume_m3(self) -> float:
+        """Displaced volume [m3]: ``displaced_volume_m3``, else the bounding box.
+
+        Accepted domain: ``length_m``, ``width_m``, ``height_m`` and a given
+        ``displaced_volume_m3`` are finite real scalars greater than zero
+        (Python or NumPy), and the volume is not above length * width *
+        height. Booleans, NaN, infinity, None, text, complex, datetime,
+        timedelta and masked values raise TypeError or ValueError.
+        """
         box = (
             positive("length_m", self.length_m)
             * positive("width_m", self.width_m)
@@ -113,7 +124,9 @@ class Structure:
             if self.displaced_volume_m3 is None
             else positive("displaced_volume_m3", self.displaced_volume_m3)
         )
-        return mass * 9.80665 - rho * 9.80665 * volume
+        if volume > box and not math.isclose(volume, box, rel_tol=1e-14):
+            raise ValueError("displaced_volume_m3 exceeds the bounding box")
+        return volume
 
 
 @dataclass
@@ -163,7 +176,21 @@ class CraneCurve:
 
     def capacity_at_radius(self, radius_m: float) -> float:
         """Interpolated crane capacity [te] at a given radius."""
-        return float(np.interp(radius_m, self.radii_m, self.capacities_te))
+        radius = non_negative("radius_m", radius_m)
+        hook = positive("max_hook_load_te", self.max_hook_load_te)
+        points = sorted(
+            (non_negative("radius", r), non_negative("capacity", c))
+            for r, c in zip(self.radii_m, self.capacities_te, strict=True)
+        )
+        if not points:
+            raise ValueError("empty crane chart")
+        radii, capacities = zip(*points)
+        if len(set(radii)) != len(radii):
+            raise ValueError("duplicate crane radii")
+        # A lone zero-radius record carries only the headline load.
+        if radii != (0.0,) and not radii[0] <= radius <= radii[-1]:
+            raise ValueError("radius_m outside crane chart")
+        return min(hook, float(np.interp(radius, radii, capacities)))
 
 
 @dataclass

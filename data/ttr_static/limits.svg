@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 370" font-family="sans-serif" font-size="14" fill="#17354a">
+<title>Current at the rotation limits of the 1500 m example</title>
+<rect width="840" height="370" fill="white"/>
+<text x="22" y="24" font-weight="bold">Uniform current (m/s)</text>
+<rect x="80" y="42" width="168" height="264" fill="#f4e9e0"/>
+<path d="M80 306.0H640" stroke="#d5dfe6"/>
+<text x="66" y="311.0" text-anchor="end">0.00</text>
+<path d="M80 262.0H640" stroke="#d5dfe6"/>
+<text x="66" y="267.0" text-anchor="end">0.25</text>
+<path d="M80 218.0H640" stroke="#d5dfe6"/>
+<text x="66" y="223.0" text-anchor="end">0.50</text>
+<path d="M80 174.0H640" stroke="#d5dfe6"/>
+<text x="66" y="179.0" text-anchor="end">0.75</text>
+<path d="M80 130.0H640" stroke="#d5dfe6"/>
+<text x="66" y="135.0" text-anchor="end">1.00</text>
+<path d="M80 86.0H640" stroke="#d5dfe6"/>
+<text x="66" y="91.0" text-anchor="end">1.25</text>
+<path d="M80 42.0H640" stroke="#d5dfe6"/>
+<text x="66" y="47.0" text-anchor="end">1.50</text>
+<text x="80" y="328" text-anchor="middle">1.1</text>
+<text x="192" y="328" text-anchor="middle">1.2</text>
+<text x="248" y="328" text-anchor="middle">1.25</text>
+<text x="304" y="328" text-anchor="middle">1.3</text>
+<text x="416" y="328" text-anchor="middle">1.4</text>
+<text x="528" y="328" text-anchor="middle">1.5</text>
+<text x="640" y="328" text-anchor="middle">1.6</text>
+<text x="360" y="355" text-anchor="middle">Top tension / submerged weight</text>
+<path d="M248 42V306" stroke="#98501e" stroke-dasharray="5 4"/>
+<text x="164" y="68" text-anchor="middle" fill="#85421b">Below 1.25</text>
+<polyline points="80,274.5 192,232.26 237,221.52 248,219.06 259,216.59 416,188.78 640,158.51" stroke="#007369" stroke-width="2.5" fill="none"/>
+<circle cx="80" cy="274.5" r="4" fill="#007369"/>
+<circle cx="192" cy="232.26" r="4" fill="#007369"/>
+<circle cx="237" cy="221.52" r="4" fill="#007369"/>
+<circle cx="248" cy="219.06" r="4" fill="#007369"/>
+<circle cx="259" cy="216.59" r="4" fill="#007369"/>
+<text x="410" y="178.78" text-anchor="end" fill="#007369">0.666</text>
+<circle cx="416" cy="188.78" r="4" fill="#007369"/>
+<circle cx="640" cy="158.51" r="4" fill="#007369"/>
+<text x="658" y="163.51" fill="#007369">5° study limit</text>
+<polyline points="80,208.32 192,165.38 237,152.18 248,149.01 259,146.02 416,108.88 640,66.64" stroke="#964011" stroke-width="2.5" fill="none"/>
+<circle cx="80" cy="208.32" r="4" fill="#964011"/>
+<circle cx="192" cy="165.38" r="4" fill="#964011"/>
+<circle cx="237" cy="152.18" r="4" fill="#964011"/>
+<circle cx="248" cy="149.01" r="4" fill="#964011"/>
+<circle cx="259" cy="146.02" r="4" fill="#964011"/>
+<text x="410" y="98.88" text-anchor="end" fill="#964011">1.120</text>
+<circle cx="416" cy="108.88" r="4" fill="#964011"/>
+<circle cx="640" cy="66.64" r="4" fill="#964011"/>
+<text x="658" y="71.64" fill="#964011">10° model limit</text>
+</svg>

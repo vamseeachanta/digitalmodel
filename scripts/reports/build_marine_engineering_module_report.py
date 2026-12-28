@@ -65,12 +65,14 @@ SPEC = kit.ReportSpec(
               "source revision to 63d50dde, the #8848 branch commit that holds every bound source byte; "
               "a rebind to the squash commit follows the merge. No reported value changes. F2 stays open."},
              {"revision": "H", "date": "2026-12-27", "change":
-              "Binds the #6365 change to SNcurve.cycles_to_failure: a negative, infinite or boolean range, "
-              "or one whose cycle count overflows, now raises ValueError; before, a negative range returned "
-              "infinite life. A zero range still returns infinite life and NaN is still refused. "
-              "Rebinds the reviewed source revision to b6c152be, the #6365 branch commit that holds every "
-              "bound source byte; a rebind to the squash commit follows the merge. "
-              "No reported value changes. F2 stays open."}],
+              "Rebinds the reviewed source revision to main commit 6fb22c38 (the squash merge of #8848), "
+              "which holds every bound source byte. Revision G named 63d50dde, a #8848 branch commit "
+              "that the squash merge left off main. No reported value changes. F2 stays open."},
+             {"revision": "I", "date": "2026-12-28", "change":
+              "Binds the #6365 fatigue range checks to branch commit b6c152be. "
+              "SNcurve.cycles_to_failure now rejects negative, infinite and boolean ranges "
+              "and raises ValueError on overflow. Zero still gives infinite life and NaN is still refused. "
+              "The worked results are unchanged. F2 stays open."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"

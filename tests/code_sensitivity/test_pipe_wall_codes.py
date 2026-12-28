@@ -158,3 +158,26 @@ def test_f101_2005_matches_2013_where_the_criteria_have_the_same_form(module):
 def test_pipe_wall_refuses_non_numeric_pressure(module, inputs, pressure, bad):
     with pytest.raises(ValueError, match=pressure):
         code_sensitivity(module, {**inputs, pressure: bad}, API)
+
+
+def test_required_wall_rejects_no_remaining_wall():
+    with pytest.raises(ValueError, match="fabrication_tolerance"):
+        code_sensitivity("required_wall_thickness", dict(REQ, internal_pressure_mpa=20, fabrication_tolerance=1), PD)
+
+
+def test_pd_differential_is_demand():
+    case = dict(outside_diameter_m=.3239, wall_thickness_m=.015, corrosion_allowance_m=.003,
+                smys_mpa=450, smts_mpa=535, internal_pressure_mpa=45, external_pressure_mpa=15)
+    steps = row(code_sensitivity("pressure_containment", case, PD), PD)["steps"]
+    assert steps["design resistance"]["value"] == pytest.approx(2 * .72 * 450 * 12 / 323.9)
+    assert steps["applied differential pressure"]["value"] == 30
+
+
+def test_required_wall_brackets_unity_on_each_codes_wall():
+    case = dict(outside_diameter_m=.3239, corrosion_allowance_m=.003, smys_mpa=450, smts_mpa=535,
+                internal_pressure_mpa=15.5, external_pressure_mpa=15, fabrication_tolerance=.125)
+    result = code_sensitivity("required_wall_thickness", case, PD)
+    assert row(result, PD)["value"] == pytest.approx(3 + .5 * 323.9 / (2 * .72 * 450))
+    for code in (PD, B314, B318, ISO, API, F101):
+        trial = dict(case, wall_thickness_m=row(result, code)["value"] / 1000)
+        assert row(code_sensitivity("pressure_containment", trial, code), code)["value"] == pytest.approx(1, abs=1e-6)
