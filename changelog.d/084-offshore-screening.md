@@ -1,0 +1,1 @@
+- Correct atlas queries, solver load cases, cable and pipelay screening, and preserve prior evidence on failed issuance.
