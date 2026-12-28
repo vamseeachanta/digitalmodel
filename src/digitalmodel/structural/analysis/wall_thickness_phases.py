@@ -35,10 +35,11 @@ from digitalmodel.structural.analysis.wall_thickness import (
     WallThicknessResult,
 )
 from digitalmodel.structural.analysis.wall_thickness_parametric import (
+    _check_grid_size,
+    _section_inputs,
     _von_mises_utilisation_grid,
 )
-from digitalmodel.common.inputs import require_inputs
-from digitalmodel.common.validate import finite_values, non_negative
+from digitalmodel.common.validate import finite, finite_values, in_range, non_negative, positive
 from digitalmodel.reporting.display import NOT_EVALUATED, format_result_table
 
 logger = logging.getLogger(__name__)
@@ -71,9 +72,9 @@ def compute_hydrostatic_pressure(
     Returns:
         Hydrostatic pressure in Pascals.
     """
-    require_inputs(rho=(rho, 'positive'), g=(g, 'positive'))  # #5364
-    if not (math.isfinite(water_depth) and water_depth >= 0):
-        raise ValueError(f"water depth must be finite and >= 0, got {water_depth}")
+    water_depth = non_negative("water_depth", water_depth)
+    rho = positive("rho", rho)
+    g = positive("g", g)
     return rho * g * water_depth
 
 
@@ -99,15 +100,15 @@ class PipeDefinition:
     fabrication_type: FabricationType = FabricationType.SEAMLESS
 
     def __post_init__(self):
-        if self.outer_diameter <= 0:
-            raise ValueError(f"outer_diameter must be > 0, got {self.outer_diameter}")
-        if self.wall_thickness <= 0:
-            raise ValueError(f"wall_thickness must be > 0, got {self.wall_thickness}")
-        if self.wall_thickness >= self.outer_diameter / 2:
-            raise ValueError(
-                f"wall_thickness ({self.wall_thickness}) must be < OD/2 "
-                f"({self.outer_diameter / 2})"
-            )
+        self.outer_diameter, self.wall_thickness, self.smys, self.smts = _section_inputs(
+            self.outer_diameter, self.wall_thickness, self.smys, self.smts
+        )
+        self.corrosion_allowance = non_negative("corrosion_allowance", self.corrosion_allowance)
+        self.fabrication_tolerance = in_range(
+            "fabrication_tolerance", self.fabrication_tolerance, 0, 1, high_inclusive=False
+        )
+        if not isinstance(self.fabrication_type, FabricationType):
+            raise ValueError("fabrication_type must be a FabricationType")
 
     def to_geometry(self) -> PipeGeometry:
         """Convert to PipeGeometry for the analyser."""
@@ -141,6 +142,13 @@ class PipelinePhase:
     bending_moment: float  # N·m
     effective_tension: float  # N
     description: str = ""
+
+    def __post_init__(self):
+        # Plots also consume phases directly, without constructing DesignLoads.
+        for name in ("internal_pressure", "external_pressure"):
+            object.__setattr__(self, name, non_negative(name, getattr(self, name)))
+        for name in ("bending_moment", "effective_tension"):
+            object.__setattr__(self, name, finite(name, getattr(self, name)))
 
     def to_design_loads(self) -> DesignLoads:
         """Convert phase loads to DesignLoads for the analyser."""
@@ -179,6 +187,7 @@ def create_standard_phases(
         List of 5 PipelinePhase objects.
     """
     pe = compute_hydrostatic_pressure(water_depth)
+    design_pressure = non_negative("design_pressure", design_pressure)
 
     return [
         PipelinePhase(
@@ -247,6 +256,7 @@ class PhaseComparisonResult:
     phases: List[PipelinePhase]
     codes: List[DesignCode]
     results: List[PhaseResult] = field(default_factory=list)
+    safety_class: SafetyClass = SafetyClass.MEDIUM
 
     def to_dataframe(self) -> pd.DataFrame:
         """Flat DataFrame: one row per (phase, code, check) → utilisation."""
@@ -284,6 +294,19 @@ class PhaseComparisonResult:
 # ---------------------------------------------------------------------------
 
 
+def _check_phase_request(phases, codes, safety_class):
+    if not isinstance(phases, (list, tuple)) or not phases or not all(
+        isinstance(p, PipelinePhase) for p in phases
+    ):
+        raise ValueError("phases must contain at least one PipelinePhase and no other types")
+    if not isinstance(codes, (list, tuple)) or not codes or not all(
+        isinstance(c, DesignCode) for c in codes
+    ):
+        raise ValueError("codes must contain at least one DesignCode and no other types")
+    if not isinstance(safety_class, SafetyClass):
+        raise ValueError("safety_class must be a SafetyClass")
+
+
 class PhaseAnalysisRunner:
     """Run wall thickness checks across phases × codes."""
 
@@ -305,6 +328,7 @@ class PhaseAnalysisRunner:
         Returns:
             PhaseComparisonResult with one PhaseResult per combination.
         """
+        _check_phase_request(self.phases, self.codes, self.safety_class)
         geometry = self.pipe.to_geometry()
         material = self.pipe.to_material()
         factors = DesignFactors(safety_class=self.safety_class)
@@ -343,6 +367,7 @@ class PhaseAnalysisRunner:
             phases=self.phases,
             codes=self.codes,
             results=results,
+            safety_class=self.safety_class,
         )
 
 
@@ -507,6 +532,10 @@ def plot_phase_tm_interaction(
     (von Mises screen) and DNV-ST-F101 (combined loading) only; cells for
     any other code carry a "No T-M envelope implemented" note and no trace.
     """
+    from digitalmodel.structural.analysis.wall_thickness_mt_report import end_thrust
+
+    _check_phase_request(phases, codes, safety_class)
+    _check_grid_size(n_points)
     n_phases = len(phases)
     n_codes = len(codes)
 
@@ -549,12 +578,15 @@ def plot_phase_tm_interaction(
             if code == DesignCode.API_RP_1111:
                 # Von Mises approach for API
                 p_net = phase.internal_pressure - phase.external_pressure
-                sigma_h = p_net * d_i / (2 * t) if t > 0 else 0.0
+                sigma_h = p_net * d_i / (2 * t)
                 I_val = math.pi / 64 * (D**4 - d_i**4)
                 Z = I_val / (D / 2)
                 sigma_allow = 0.72 * smys
+                # The operating point and grid axes use effective tension.
+                # The axial stress in the von Mises screen uses wall tension.
+                thrust = end_thrust(D, d_i, phase.internal_pressure, phase.external_pressure)
                 util_grid = _von_mises_utilisation_grid(
-                    T_grid, M_grid, A, Z, sigma_h, sigma_allow
+                    T_grid + thrust, M_grid, A, Z, sigma_h, sigma_allow
                 )
             elif code != DesignCode.DNV_ST_F101:
                 # No interaction is implemented for this code here; showing
@@ -668,7 +700,7 @@ def plot_phase_tm_interaction(
     # Label axes on edge subplots
     for col_idx in range(1, n_codes + 1):
         fig.update_xaxes(
-            title_text="Tension (kN)", row=n_phases, col=col_idx
+            title_text="Effective tension (kN)", row=n_phases, col=col_idx
         )
     for row_idx in range(1, n_phases + 1):
         fig.update_yaxes(
@@ -712,6 +744,7 @@ def generate_phase_report(
         comparison.pipe,
         comparison.phases,
         comparison.codes,
+        safety_class=getattr(comparison, "safety_class", SafetyClass.MEDIUM),
         n_points=80,
     )
 

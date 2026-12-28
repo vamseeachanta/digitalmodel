@@ -86,6 +86,12 @@ def test_manifest_binds_artifacts_and_sources():
         assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
 
 
+def test_payback_equation_requires_positive_margin_and_uplift():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "(C + p q0 d) / (p u) only when p &gt; 0 and u &gt; 0" in page
+    assert "Otherwise there is no finite payback" in page
+
+
 def test_report_has_ten_sections_and_revision_table():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for k in range(1, 11):

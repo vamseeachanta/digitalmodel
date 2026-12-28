@@ -191,12 +191,21 @@ def assert_manifest(directory):
     # #8557: the revision is a commit of main holding the calculation of
     # revisions A to D. #8978: it is the calculation baseline, not the holder
     # of the hashed bytes, which are the current files.
+    # #8730: the hashed files are the current calculation source.
     assert manifest["reviewed_source_revision_role"] == "calculation baseline of revisions A to D"
+    assert "current calculation source" in manifest["calculation_source"]
     assert "#6112" in manifest["calculation_source"]
     assert manifest["sources_basis"] == "current bytes at the commit that carries this manifest"
     differs = manifest["sources_differing_from_baseline"]
     assert set(differs) <= set(manifest["sources"])
     assert "#8970" in differs["src/digitalmodel/structural/analysis/wall_thickness.py"]
+    assert manifest["changed_since_review"] == [
+        name for name, reviewed in manifest["reviewed_sources"].items()
+        if hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != reviewed
+    ]
+    assert set(manifest["reviewed_sources"]) <= set(manifest["sources"])
+    # A package file changed since review must carry a reason.
+    assert set(manifest["changed_since_review"]) <= set(differs)
     assert manifest["sources"]
     for name, digest in manifest["artifacts"].items():
         assert hashlib.sha256((directory / name).read_bytes()).hexdigest() == digest
@@ -283,10 +292,23 @@ def test_report_links_and_required_sections():
     assert changes[-4]["revision"] == "D" and "#6112" in changes[-4]["change"]
     assert changes[-3]["revision"] == "E" and "#8557" in changes[-3]["change"]
     assert changes[-2]["revision"] == "F" and "#8970" in changes[-2]["change"]
+    assert changes[-1]["revision"] == "G" and "#8730" in changes[-1]["change"]
     assert changes[-1]["revision"] == "G" and "2005 collapse" in changes[-1]["change"]
+    # #8730: the reviewed revision no longer claims the bytes hashed today.
     assert "a commit of main that holds the package files hashed" not in page
     assert "Calculation baseline: <code>" + REVISION in page
+    assert "The current calculation source is the package files hashed in section 10" in page
     assert "differs from the baseline: #8970" in page
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    differs = manifest["sources_differing_from_baseline"]
+    for name, reviewed in manifest["reviewed_sources"].items():
+        current = manifest["sources"][name]
+        if current == reviewed:
+            note = "byte-identical at the baseline"
+        else:
+            note = (f"differs from the baseline: {differs[name]}; changed since the reviewed revision, "
+                    f"where its SHA-256 was <code>{reviewed}</code>")
+        assert f"<code>{name}</code>; SHA-256: <code>{current}</code>; {note}</li>" in page
     assert "Public package source at reviewed revision" not in page
 
 
@@ -396,3 +418,13 @@ def test_pipe_capacity_overlap():
     burst = linked["rp1111_burst_MPa"]["15"]
     assert burst == pytest.approx(0.9**2 * 985 * 15 / 285)
     assert f"API RP 1111 burst ({burst:.3f} MPa" in (REPORT / "index.html").read_text()
+
+
+def test_reviewed_digests_are_the_bytes_of_the_reviewed_revision():
+    """#8730: the pinned reviewed digests are read back from the reviewed commit."""
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    for name, reviewed in manifest["reviewed_sources"].items():
+        shown = subprocess.run(["git", "show", f"{REVISION}:{name}"], cwd=ROOT, capture_output=True)
+        if shown.returncode:
+            pytest.skip("reviewed revision is not in this clone")
+        assert hashlib.sha256(shown.stdout).hexdigest() == reviewed, name

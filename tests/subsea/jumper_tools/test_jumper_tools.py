@@ -234,3 +234,12 @@ def test_worked_example_matches_independent_hand_calculation():
     )
     assert result["spreadsheet_comparison"] == "NOT_EVALUATED"
     assert result["design_code_checks"] == "NOT_EVALUATED"
+
+
+def test_omitted_coating_displaces_only_the_bare_pipe():
+    # Report section, OpenStax 14.4. Displaced area is pi * 0.25² / 4.
+    inputs = SectionInputs(0.25, 0.02, 0.005, 7800, 0, 800, 1025, 2e11, 9.80665)
+    result = calculate_section_properties(inputs)
+    assert result == calculate_section_properties(replace(inputs, coating_thickness_m=0))
+    assert result.coated_diameter_m == 0.25 and result.coating_area_m2 == 0
+    assert result.submerged_weight_n_m == pytest.approx(883.723, abs=0.0005)

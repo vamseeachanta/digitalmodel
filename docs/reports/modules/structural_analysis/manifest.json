@@ -1,32 +1,43 @@
 {
   "artifacts": {
     "README.md": "ba35a4dc8697bb574455949ac1bf93bc2c1b14d739bccd08bc086086cac24b5c",
-    "changes.json": "97beeae5a3e2561ee94d6aaf046116415fe372a6053d101ce06d4db57390fa1c",
-    "index.html": "227cb7c9938d1d704ae1c7195a414745cb873ab1094ffb9fdfad9ee08ed7b47f",
-    "results.json": "5a6f47ab678ea19feb13351166276f0f7ffb9d78df606c0dd62b83fa80d4dc9c"
+    "changes.json": "48c0b5e4603af75c467a44a9b0b699d2eeddf31fa86f6014a9fe9ede2d47a1ff",
+    "index.html": "692e660ca71a1dd4104acc4af9229ceebadfdc440c6376da67c16011ad0368cc",
+    "results.json": "9c97a7db64296773047738b4fdf863ba053f30236d30c3fa10045bd36b3c7fc6"
   },
-  "calculation_source": "The reviewed revision holds the calculation of revisions A to D, including revision D (#6112). The sources are hashed at the commit that carries this manifest; sources_differing_from_baseline lists each hashed file whose bytes differ from the reviewed revision.",
+  "calculation_source": "The reviewed revision holds the calculation of revisions A to D, including revision D (#6112). The files listed under sources, hashed at the commit that carries this manifest, are the current calculation source; sources_differing_from_baseline lists each hashed file whose bytes differ from the reviewed revision, reviewed_sources holds the package digests at the reviewed revision and changed_since_review lists the package files that differ.",
+  "changed_since_review": [
+    "src/digitalmodel/structural/analysis/wall_thickness.py"
+  ],
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "reviewed_source_revision": "bedd9be73f52ac124ebb287881fd6b3129226c31",
   "reviewed_source_revision_role": "calculation baseline of revisions A to D",
+  "reviewed_sources": {
+    "src/digitalmodel/structural/analysis/__init__.py": "a95f5b2b56e782ad680b5a3bd51b4194e3f4619190aa51d426e69a0ad6dccb61",
+    "src/digitalmodel/structural/analysis/wall_thickness.py": "da08fe882116fa60701aa3386abb168c6551387b387b82361977210b72362ca2",
+    "src/digitalmodel/structural/analysis/wall_thickness_codes/__init__.py": "45b027cb06e894b8c9d3d16f7811b206b7d6a93e44536e1f73b9b2d88e36e52e",
+    "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "c39bf35afd87f325b1c4205cbca12d288a78e04087a792777e64ee1093bef8bd",
+    "src/digitalmodel/structural/analysis/wall_thickness_codes/base.py": "caa94f4bb5b869a8db7aaa20b7044b5f51492488c228ab6cd1624be0094becf1",
+    "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py": "9e0407a79ce5e57bca05e22c240c0e3f693ad7d33448489050b9652dbe3eca96"
+  },
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_structural_analysis_module_report.py": "8db063c36822e3f9e28579c777cd7b3d064f9ed6ae7ba01cf5bb9aa213112208",
+    "scripts/reports/build_structural_analysis_module_report.py": "6736f18d5a88a8e66d670a4850085d42094e6f9b89cd008831a1a126af077200",
     "src/digitalmodel/structural/analysis/__init__.py": "a95f5b2b56e782ad680b5a3bd51b4194e3f4619190aa51d426e69a0ad6dccb61",
-    "src/digitalmodel/structural/analysis/wall_thickness.py": "17c4f5cf322ccdfb946d4f7638f5b5d4b77eb53aeecd302b9001bdc6841e429b",
+    "src/digitalmodel/structural/analysis/wall_thickness.py": "e3a4b83b5725331fd29419587fad9b0c79b4fed09830534da0e4dd4d01e3c343",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/__init__.py": "45b027cb06e894b8c9d3d16f7811b206b7d6a93e44536e1f73b9b2d88e36e52e",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "c39bf35afd87f325b1c4205cbca12d288a78e04087a792777e64ee1093bef8bd",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/base.py": "caa94f4bb5b869a8db7aaa20b7044b5f51492488c228ab6cd1624be0094becf1",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py": "9e0407a79ce5e57bca05e22c240c0e3f693ad7d33448489050b9652dbe3eca96",
-    "tests/reporting/test_structural_analysis_module_report.py": "483e9b64a737a46d2cb2b8528127d4e9c9a7d0f71ef6948ef1f177b285a3210c",
+    "tests/reporting/test_structural_analysis_module_report.py": "77d3f26ac92b46c3ca1033c097e5582dd94fc5fceb16d46e9417b05639d88954",
     "tests/structural/analysis/test_wall_thickness_material_domain.py": "29fd00de1f0d1b9ed176a438b2f22657dda7662be037a0ca5ede0a3dd169fc46"
   },
   "sources_basis": "current bytes at the commit that carries this manifest",
   "sources_differing_from_baseline": {
     "scripts/reports/build_structural_analysis_module_report.py": "report tooling",
-    "src/digitalmodel/structural/analysis/wall_thickness.py": "#8970 PipeGeometry input validation and revalidation at analysis time",
+    "src/digitalmodel/structural/analysis/wall_thickness.py": "#8970 PipeGeometry input validation and revalidation at analysis time and #8730 measurement and load input checks; no calculation change",
     "tests/reporting/test_structural_analysis_module_report.py": "report tooling"
   }
 }

@@ -97,11 +97,13 @@ class RowDesign:
         return rti(self.return_c, self.supply_c, self.rack_dt_k)
 
     def as_dict(self) -> dict:
+        # With recirculation all return air is rack exhaust.
+        inlet = self.return_c - self.rack_dt_k if self.supply_ratio < 1 else self.supply_c
         return {"n_racks": self.n_racks, "rack_kw": self.rack_kw,
                 "liquid_fraction": self.liquid_fraction, "rack_air_kw": self.rack_air_w / 1000.0,
                 "rack_dt_k": self.rack_dt_k, "rack_kg_s": self.rack_kg_s,
                 "rack_m3_s": self.rack_kg_s / RHO_AIR, "supply_c": self.supply_c,
                 "supply_ratio": self.supply_ratio, "supply_kg_s": self.supply_kg_s,
                 "return_c_hand": self.return_c, "rti_hand_pct": self.rti_hand,
-                "server_inlet_c_hand": self.supply_c,
-                "rack_exhaust_c_hand": self.supply_c + self.rack_dt_k}
+                "server_inlet_c_hand": inlet,
+                "rack_exhaust_c_hand": inlet + self.rack_dt_k}
