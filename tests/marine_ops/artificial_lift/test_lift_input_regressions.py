@@ -53,6 +53,32 @@ def test_mapped_runtime(key):
     assert production(ctx).theoretical_production == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("nested", [False, True])
+def test_only_well_test_supplies_hours(nested):
+    data = well()
+    data["well_test"] = {"runtime": np.int32(12)}
+    data["spm"] = np.int32(6)
+    if nested:
+        data["input_params"] = {"strokes_per_minute": data.pop("spm")}
+    else:
+        data["input_params"] = {"tubing_pressure": 150}
+    ctx = field.load_and_map_well(data)
+    expected = pi * (1.75 / 2)**2 * 80 * 6 * 60 * 12 / 9702
+    for record in (ctx, DynacardAnalysisContext(**ctx.model_dump())):
+        result = production(record)
+        assert result.theoretical_production == pytest.approx(expected)
+        assert (result.runtime_hours, result.runtime_source) == (12, "well_test")
+
+
+def test_runtime_default_and_recorded_full_day_are_distinct():
+    for params, test, source in (({}, {}, "assumed_24h"),
+                                 ({}, {"runtime": 24}, "well_test"),
+                                 ({"runtime": 24}, {}, "card")):
+        ctx = field.load_and_map_well({**well(), "input_params": params, "well_test": test})
+        result = production(DynacardAnalysisContext.model_validate_json(ctx.model_dump_json()))
+        assert (result.runtime_hours, result.runtime_source) == (24, source)
+
+
 def test_nested_speed_drives_displacement_and_overrides_field_default():
     data = well()
     data.pop("spm")
@@ -207,6 +233,77 @@ def context(**kwargs):
     data["rod_string"] = [data.pop("rod")]
     data["pump"]["diameter"] = 2
     return DynacardAnalysisContext(**data, **kwargs)
+
+
+def test_round_trip_preserves_missing_and_measured_zeros():
+    ctx = context(fluid_density=62.4, input_params={"strokes_per_minute": 10, "runtime": 12},
+                  well_test={"runtime": 12})
+    ctx.pump.efficiency = .75
+    for measured in (False, True):
+        if measured:
+            ctx.input_params.tubing_pressure = 0
+            ctx.well_test.oil_rate = ctx.well_test.water_rate = 0
+        expected = (0 if measured else 100) + 62.4 * 5000 / 144 - 7000 / pi
+        for record in (DynacardAnalysisContext(**ctx.model_dump()),
+                       DynacardAnalysisContext.model_validate_json(ctx.model_dump_json())):
+            assert production(record).pump_efficiency == (0 if measured else 75)
+            result = calc.calculate_cpip(record, record.surface_card)
+            assert result.pump_intake_pressure == pytest.approx(expected)
+            assert bool(result.warnings) == measured
+
+
+def test_round_trip_keeps_density_and_water_cut_omitted():
+    ctx = context(input_params={"strokes_per_minute": 10, "tubing_pressure": 150},
+                  well_test={"oil_rate": 10, "water_rate": 90})
+    restored = DynacardAnalysisContext(**ctx.model_dump())
+    result = calc.calculate_cpip(restored, restored.surface_card)
+    assert result.density_source == "well_test_mixture"
+    assert result == calc.calculate_cpip(ctx, ctx.surface_card)
+    ctx.well_test.water_cut = 0
+    restored = DynacardAnalysisContext.model_validate_json(ctx.model_dump_json())
+    assert calc.calculate_cpip(restored, restored.surface_card).tubing_gradient == pytest.approx(
+        .433 * 141.5 / 166.5)
+
+
+def test_legacy_runtime_only_in_well_test():
+    ctx = parse_legacy_json({"InputParameters": {"StrokesPerMinute": 6},
+                             "WellTestData": {"WellTestRuntime": 12}})
+    assert production(ctx).runtime_source == "well_test"
+    assert production(DynacardAnalysisContext(**ctx.model_dump())).runtime_hours == 12
+
+
+@pytest.mark.parametrize("section,key", [
+    ("input_params", "runtime"), ("input_params", "tubing_pressure"),
+    ("well_test", "runtime"), ("well_test", "oil_rate"), ("well_test", "water_rate"),
+    ("well_test", "water_cut"), ("well_test", "gas_rate"),
+    ("", "fluid_density"), ("", "runtime"), ("", "spm"),
+    ("input_params", "strokes_per_minute"), ("pump", "diameter"), ("pump", "efficiency"),
+])
+def test_reconstructed_measurements_reject_coercion(section, key):
+    payload = context(input_params={"strokes_per_minute": 10}, well_test={}).model_dump()
+    for value in INVALID_MEASUREMENTS:
+        (payload[section] if section else payload)[key] = value
+        with pytest.raises((ValueError, TypeError)):
+            DynacardAnalysisContext(**payload)
+
+
+@pytest.mark.parametrize("field", ["diameter", "spm", "efficiency", "gross_stroke", "fillage",
+                                   "oil_rate", "water_rate", "runtime"])
+def test_production_rechecks_mutable_measurements(field):
+    ctx = context(well_test={"runtime": 12})
+    fill = PumpFillageAnalysis(gross_stroke=100, fillage=80)
+    record = next(obj for obj in (ctx.pump, fill, ctx.well_test, ctx) if hasattr(obj, field))
+    for value in INVALID_MEASUREMENTS:
+        setattr(record, field, value)
+        with pytest.raises((ValueError, TypeError)):
+            calc.calculate_theoretical_production(ctx, fill)
+
+
+def test_fill_measurements_before_coercion():
+    for key in ("gross_stroke", "fillage"):
+        for value in INVALID_MEASUREMENTS:
+            with pytest.raises((ValueError, TypeError)):
+                PumpFillageAnalysis(**{key: value})
 
 
 def test_explicit_zero_pressure():

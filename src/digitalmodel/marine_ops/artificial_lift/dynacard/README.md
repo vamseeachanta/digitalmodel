@@ -283,6 +283,11 @@ Supply a positive finite speed. If both names appear on the same well,
 their values must agree. A well's speed overrides either field default.
 With neither speed supplied, field health uses 10 strokes/min.
 
+Production uses positive operating hours supplied with the card, then
+positive hours from the well test. With neither, the result reports
+`assumed_24h`. Supplying only speed or tubing pressure in `input_params`
+leaves the card runtime unset. A measured 24 hours retains its source.
+
 For a 1.75 in pump, a 100 in stroke, 80% fillage and 12 operating hours,
 6 strokes/min gives 85.680 barrels per day. The swept volume in cubic
 inches is `π × (1.75 / 2)² × 100 × 0.80 × 6 × 60 × 12`. Divide by
@@ -292,6 +297,11 @@ In legacy `WellTestData`, omit unmeasured `OilRate` and `WaterRate` fields.
 With neither rate, `calculate_theoretical_production` uses the configured
 pump efficiency. With either rate, it sums the supplied nonnegative rates
 in barrels per day. Two measured zeros give 0% efficiency.
+
+Ordinary dictionary and JSON dumps omit unset liquid and gas rates, water
+cut, tubing pressure, context density and runtime. Reconstruction preserves
+supplied zeros. For example, missing tubing pressure uses the 100 psi
+assumption in the intake calculation. A measured 0 psi contributes zero.
 
 ## References
 

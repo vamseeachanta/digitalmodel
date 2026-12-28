@@ -138,7 +138,10 @@ def parse_legacy_json(data: Dict[str, Any]) -> DynacardAnalysisContext:
     input_params_raw = data.get('InputParameters', {})
     spm = validate.positive("StrokesPerMinute", input_params_raw.get("StrokesPerMinute", 6.0))
     runtime_raw = input_params_raw.get('RunTime')
-    runtime = 24.0 if runtime_raw is None else validate.in_range("RunTime", runtime_raw, 0, 24)
+    # Leave the numeric default unset so it cannot outrank recorded test hours.
+    hours = {}
+    if runtime_raw is not None:
+        hours["runtime"] = validate.in_range("RunTime", runtime_raw, 0, 24)
     for key in ("LoadMaxSP", "LoadMinSP", "FluidDensity"):
         if input_params_raw.get(key) is not None:
             validate.finite(key, input_params_raw[key])
@@ -146,10 +149,10 @@ def parse_legacy_json(data: Dict[str, Any]) -> DynacardAnalysisContext:
     input_params = InputParameters(
         strokes_per_minute=spm,
         tubing_pressure=validate.finite("TubingPressure", input_params_raw.get("TubingPressure", 100.0)),
-        runtime=runtime,
         load_max_sp=input_params_raw.get('LoadMaxSP'),
         load_min_sp=input_params_raw.get('LoadMinSP'),
         fluid_density=input_params_raw.get('FluidDensity'),
+        **hours,
     )
 
     # Extract surface card data
@@ -280,10 +283,10 @@ def parse_legacy_json(data: Dict[str, Any]) -> DynacardAnalysisContext:
         motor=motor,
         spm=spm,
         fluid_density=fluid_density,
-        runtime=runtime,
         well_test=well_test,
         survey=survey,
         input_params=input_params,
+        **hours,
     )
 
     return context

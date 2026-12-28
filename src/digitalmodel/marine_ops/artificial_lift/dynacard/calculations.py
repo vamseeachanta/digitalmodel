@@ -2,6 +2,7 @@
 # ABOUTME: Ported from an operator's well-management system, with Pydantic models.
 
 import numpy as np
+from digitalmodel.common import validate
 from digitalmodel.marine_ops._checks import finite, non_negative, positive
 from typing import Optional, Tuple
 from .models import (
@@ -316,24 +317,19 @@ def calculate_theoretical_production(
     Theoretical Production = Net * Runtime / 24
 
     Args:
-        ctx: Analysis context with pump and operating parameters
-        fillage_analysis: Pump fillage results
+        ctx: Finite real measurements with positive pump diameter (in) and
+            speed (strokes/min), nonnegative liquid rates (BPD), efficiency
+            in [0, 1] and recorded runtime in [0, 24] hours.
+        fillage_analysis: Finite nonnegative stroke (in) and fillage in [0, 100] %.
 
     Returns:
         ProductionAnalysis with gross, net displacement and production
     """
-    # Pump diameter in inches
-    d_pump = ctx.pump.diameter
-
-    # Gross downhole stroke in inches
-    stroke = fillage_analysis.gross_stroke
-
-    # Strokes per minute
-    spm = ctx.spm
-    positive(diameter=d_pump, spm=spm)
-    non_negative(stroke=stroke)
-    if not 0 <= fillage_analysis.fillage <= 100:
-        raise ValueError("fillage must be in [0, 100] percent")
+    d_pump = validate.positive("diameter", ctx.pump.diameter)
+    spm = validate.positive("spm", ctx.spm)
+    stroke = validate.non_negative("gross_stroke", fillage_analysis.gross_stroke)
+    fillage = validate.in_range("fillage", fillage_analysis.fillage, 0, 100)
+    efficiency = validate.in_range("efficiency", ctx.pump.efficiency, 0, 1)
 
     # Conversion factor: 1 barrel = 9702 cubic inches
     # Minutes per day = 1440
@@ -343,7 +339,7 @@ def calculate_theoretical_production(
     gross_displacement = pump_area * stroke * spm * 1440.0 / 9702.0
 
     # Net displacement accounting for fillage
-    fillage_fraction = fillage_analysis.fillage / 100.0
+    fillage_fraction = fillage / 100.0
     net_displacement = gross_displacement * fillage_fraction
 
     # Runtime (hours) -- prefer the value recorded WITH the card.
@@ -358,34 +354,30 @@ def calculate_theoretical_production(
     # A well that cycles but is assumed to run 24 h is overstated by exactly
     # its duty factor. That assumption is reported on the result rather than
     # made silently -- see ProductionAnalysis.runtime_source.
-    if ctx.input_params is not None and ctx.input_params.runtime:
-        runtime = ctx.input_params.runtime
-        runtime_source = "card"
-    elif ctx.well_test is not None and ctx.well_test.runtime:
-        runtime = ctx.well_test.runtime
-        runtime_source = "well_test"
-    else:
-        runtime = 24.0
-        runtime_source = "assumed_24h"
+    runtime, runtime_source = 24.0, "assumed_24h"
+    for record, source in ((ctx.input_params, "card"), (ctx.well_test, "well_test")):
+        if record is not None and "runtime" in record.model_fields_set:
+            hours = validate.in_range("runtime", record.runtime, 0, 24)
+            if hours:
+                runtime, runtime_source = hours, source
+                break
 
     # Theoretical production (BPD) adjusted for runtime
     runtime_fraction = runtime / 24.0
     theoretical_production = net_displacement * runtime_fraction
 
     # Pump efficiency (compare to well test if available)
-    if ctx.well_test is not None:
-        non_negative(oil_rate=ctx.well_test.oil_rate, water_rate=ctx.well_test.water_rate)
-    if ctx.well_test is not None and {"oil_rate", "water_rate"} & ctx.well_test.model_fields_set:
-        actual_production = ctx.well_test.oil_rate + ctx.well_test.water_rate
-        pump_efficiency = (actual_production / theoretical_production) * 100.0 if theoretical_production > 0 else 0.0
-    else:
-        pump_efficiency = ctx.pump.efficiency * 100.0
+    test = ctx.well_test
+    if test is not None and {"oil_rate", "water_rate"} & test.model_fields_set:
+        oil = validate.non_negative("oil_rate", test.oil_rate)
+        water = validate.non_negative("water_rate", test.water_rate)
+        efficiency = (oil + water) / theoretical_production if theoretical_production > 0 else 0.0
 
     return ProductionAnalysis(
         gross_displacement=float(gross_displacement),
         net_displacement=float(net_displacement),
         theoretical_production=float(theoretical_production),
-        pump_efficiency=float(pump_efficiency),
+        pump_efficiency=efficiency * 100.0,
         runtime_hours=float(runtime),
         runtime_source=runtime_source,
     )
