@@ -23,5 +23,10 @@
     "change": "F2, PlateBuckling_212. H6 checks the raw stress curves against hand arithmetic and compares the first inverse-square ordinate with elastic buckling. H7 checks the strip loads. The script now refuses applied stresses outside the assumed compression range. The linear ordinate exceeds yield. Design capacity remains NOT_EVALUATED.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Use shared scalar validation for plate and strut inputs, including NumPy booleans, and retain series precision.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]

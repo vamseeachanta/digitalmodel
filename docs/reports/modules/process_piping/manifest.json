@@ -2,12 +2,12 @@
   "artifacts": {
     "README.md": "0c88419395ae7f8b238b415b95d63593af0f3fdcfd1f975514daf01a259089e1",
     "changes.json": "29e8f5ddf5100a9cb706fd4aaa1f27d1c59cad81deb16264f8d1899ab07f0525",
-    "index.html": "a9a336281c680baaa0bd7edee24fcff06c0d61bcce362132ae0ea4e5820a6b09",
+    "index.html": "2ed3eca60e726cf0fd2c5bf407b6c650dd4d20c5ed38d8173ec8226e4df9cf1f",
     "results.json": "599c0655ff333f50fb4d39e2636f4781622acb15b54ef74844d40973606638d0"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_process_piping_module_report.py",
-  "generator_sha256": "4002155e5ff4b02e0b834d824a9955169d12aff4926e1a8c4ae6d37a3da31491",
+  "generator_sha256": "a06a40a1618a78ad6e51440f4e6717d8cb5c2a1c5173c2ffa2ebea1860b7fff6",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "9e739ff388a67121b3fb93aba2873c0cb02f3c9c",
@@ -28,6 +28,6 @@
     "src/digitalmodel/process_piping/pipe_flexibility.py": "114414c4c3724e9aafdf41b07299c931d4a1c964b77f5bdbd24343937db924f8",
     "src/digitalmodel/process_piping/pressure.py": "d3faf39dc7c0f281b021b0716ce97c79090b199eb35b7e41c14a66a9cb6f2c43",
     "src/digitalmodel/process_piping/reverse_osmosis.py": "c5e06ee2cdace71578da5bc782105fdda74ea5d2aa69d1ad6d97fa8dea71bb40",
-    "tests/reporting/test_process_piping_module_report.py": "ad6a70dfd2ed846c4dcdaba5f5aa99f15aafe61845ede47ca3126a41f2530a9a"
+    "tests/reporting/test_process_piping_module_report.py": "e01ce38b5152f2ae47796106ab611dafe8cb756af64d8d444b9dd7a1972d966d"
   }
 }
