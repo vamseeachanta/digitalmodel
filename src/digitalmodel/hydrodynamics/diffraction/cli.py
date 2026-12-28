@@ -823,7 +823,7 @@ def resolve_cmd(
 
     Supply positive finite dimensions (m), mass (kg), displacement (t)
     and radii of gyration (m) when known. The centre of gravity is a
-    finite coordinate triple (m). Water depth is positive (m) or infinite.
+    finite coordinate triple (m). Use a positive water depth (m) or infinite.
     Displacement does not replace --mass. Use --estimate-inertia only
     for an uncited estimate.
 

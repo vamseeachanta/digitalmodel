@@ -8863,6 +8863,7 @@
   "tests/subsea/pipeline/test_dnv_collapse_check_alpha_fab.py": "subsea",
   "tests/subsea/pipeline/test_dnv_collapse_fy_basis.py": "subsea",
   "tests/subsea/pipeline/test_dnv_collapse_root.py": "subsea",
+  "tests/subsea/pipeline/test_dnv_combined_loading_6368_6371.py": "subsea",
   "tests/subsea/pipeline/test_docstring_contracts_6320.py": "subsea",
   "tests/subsea/pipeline/test_driving_force_balance.py": "subsea",
   "tests/subsea/pipeline/test_f110_friction_bounds_7299.py": "subsea",
