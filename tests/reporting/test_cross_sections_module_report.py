@@ -48,6 +48,28 @@ def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
 
+def test_fixture_mass_and_rigidity_require_more_than_conversion():
+    from digitalmodel.subsea.cross_sections.io import load_cross_section_fixture
+    from digitalmodel.subsea.cross_sections.reporting import fixture_paths
+
+    fixtures = [load_cross_section_fixture(path) for path in fixture_paths()]
+    layers = [layer for fixture in fixtures for layer in fixture.radial_layers]
+    assert sum(layer.density is None for layer in layers) == 11
+    assert sum(not fixture.radial_layers for fixture in fixtures) == 2
+    coating, = [layer for layer in layers if layer.density is not None]
+    mass = coating.density.value * math.pi * (
+        coating.outer_diameter.value**2 - coating.inner_diameter.value**2
+    ) / 4e6  # mm² to m²
+    close(mass, 3040 * math.pi * (0.430**2 - 0.330**2) / 4)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    findings = page.split('id="s8"')[1].split('id="s9"')[0]
+    assert f"{mass:.4f} kg/m" in findings
+    assert "11 of 12 radial layers" in findings
+    actions = page.split('id="s9"')[1].split('id="s10"')[0]
+    for term in ("density", "Young’s modulus", "bonding", "packed-component model"):
+        assert term in actions
+
+
 def test_api_replay_matches_hand_calculation():
     assert_oracle(builder().calculate())
 

@@ -31,6 +31,43 @@ itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
 fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
 refused instead of returning NaN in a bin with samples).
 
+Revision `I` reviews `recalibrate`: a measured heave of 2 x + 0.5 against the
+forecast x gives gain 2 and bias 0.5, worked by hand, and F21 is fixed (a DOF
+with no finite measured and forecast pair is refused instead of giving NaN
+gain, bias and RMSE).
+
+Revision J reviews `reconcile`: heave 2t + 0.5 against a forecast of t gives
+the seam offset 8.5 m, bias 5.5 m and RMSE sqrt(239.75 / 7), and linear
+resampling of t squared gives roll bias -3/7, worked by hand. F22 is fixed
+(`min_overlap_samples` shall be an integer >= 1); F23 (NaN residuals without
+a warning) stays open.
+
+Revision K fixes F23: `overlap_error` drops a non-finite measured or forecast
+sample from its DOF and counts it in `dropped_samples`. With the heave sample
+at 5 s lost, the heave bias is 33 / 6 = 5.5 m and the RMSE sqrt(209.5 / 6),
+worked by hand.
+
+Revision L works `measured_status` by hand: helideck inclination 5 deg against
+caution 3 and limit 4 deg is NO_GO, a latest 3 deg stays GO, and heave
+0, 0, 0, 0.6, 1.4 m gives 0.9 m/s at 4 s (MARGINAL). F24 is open: an earlier
+dropout leaves the measured state GO.
+
+Revision M works `top_tension` by hand: m 10 000 kg on k 40 000 N/m with zeta
+0.05 gives wn 2 rad/s, transmissibility sqrt(101) at resonance and a steady
+tension amplitude of 13 320 N per metre of heave at 1 rad/s. A 2 m heave at
+resonance goes slack and the DAF is flagged not valid. No defect is found.
+
+Revision N works `irf` by hand: a flat 0.5 m/m heave RAO to 6 rad/s has
+h(0) = 3 / pi per second, and a 0.5 m, 10 s wave gives 0.25 m at 60 s. A
+lightly damped resonance is refused at tau_max 60 s. F25 is fixed: a DOF
+listed twice was summed twice and is now refused.
+
+Revision O works `cummins` by hand: a constant kernel of 2000 N/m acts as an
+added stiffness, so a step of 8000 N on 2000 kg and 6000 N/m gives
+x = 1 - cos(2 t) m, peak 2 m. A flat damping of 500 to 3 rad/s gives
+K(0) = 3000 / pi, and Ogilvie's relation returns A_inf = 2000 within 0.012 %.
+No defect is found.
+
 Rebuild from the repository root:
 
 ```sh
