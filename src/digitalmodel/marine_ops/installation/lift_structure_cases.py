@@ -1024,7 +1024,10 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
     """Added mass, drag and slam sums over the lumped parts of an assembly (#7305).
 
     With ``parent_depth_m`` omitted every part is fully submerged (proportion
-    wet 1). With ``parent_depth_m``, the depth of the parent buoy origin below
+    wet 1) and Height is unused. Otherwise each Height is finite and
+    nonnegative. Depth, surface elevation and both components of the slope
+    must be finite real numbers when supplied.
+    With ``parent_depth_m``, the depth of the parent buoy origin below
     a flat water surface (m, negative above it; parent at attitude (0, 0, 0),
     z up), each lumped part's added mass and drag are scaled by its own
     proportion wet, as :func:`lumped_proportion_wet` gives it: PW = h_wet / h,
@@ -1138,10 +1141,11 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         raise ValueError("buoy names must be unique")
     if parent_name not in names:
         raise ValueError(f"no buoy named {parent_name!r}")
-    if parent_depth_m is not None and (
-            isinstance(parent_depth_m, bool) or not isinstance(parent_depth_m, (int, float))
-            or not math.isfinite(parent_depth_m)):
-        raise ValueError(f"parent_depth_m must be a finite number, got {parent_depth_m!r}")
+    if parent_depth_m is not None:
+        try:
+            parent_depth_m = validate.finite("parent_depth_m", parent_depth_m)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
     if surface_elevation_m is not None:
         if parent_depth_m is None:
             raise ValueError("surface_elevation_m needs parent_depth_m")
@@ -1227,29 +1231,30 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             part_added, part_drag, part_cm = local, local_drag, local_cm
             part_rot = local_rot
             part_moment_drag = local_moment_drag
-        height = validate.non_negative("Height", _yaml_number(b["Height"]))
         wet = 1.0
         own_centre = _hydro_axes(b, "CentreOfVolume")
         centre = own_centre if b is parent else _turned_offset(
             _hydro_axes(b, "InitialPosition"), attitude, own_centre)
-        normal = (0.0, 0.0, 1.0)  # upward unit normal of the surface plane
+        load_point = centre
         if wet_by_part is not None:
+            normal = (0.0, 0.0, 1.0)  # upward unit normal of the surface plane
+            height = validate.non_negative("Height", _yaml_number(b["Height"]))
             eta = 0.0
             cosine = 1.0
             if surface_elevation_m is not None:
                 eta = surface_elevation_m(centre[0], centre[1])
-                if isinstance(eta, bool) or not isinstance(eta, (int, float)) or not math.isfinite(eta):
-                    raise ValueError(f"surface_elevation_m at {b['Name']!r} must return a finite "
-                                     f"number, got {eta!r}")
-                eta_by_part[b["Name"]] = float(eta)
+                try:
+                    eta = validate.finite(f"surface_elevation_m at {b['Name']!r}", eta)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+                eta_by_part[b["Name"]] = eta
             if surface_slope is not None:
                 slope = surface_slope(centre[0], centre[1])
-                if (not isinstance(slope, (tuple, list)) or len(slope) != 2 or any(
-                        isinstance(v, bool) or not isinstance(v, (int, float))
-                        or not math.isfinite(v) for v in slope)):
+                gradient = validate.finite_values(f"surface_slope at {b['Name']!r}", slope)
+                if not isinstance(slope, (tuple, list)) or gradient.shape != (2,):
                     raise ValueError(f"surface_slope at {b['Name']!r} must return two finite "
                                      f"numbers (d eta/dx, d eta/dy), got {slope!r}")
-                sx, sy = float(slope[0]), float(slope[1])
+                sx, sy = gradient.tolist()
                 slope_by_part[b["Name"]] = [sx, sy]
                 norm = math.sqrt(1.0 + sx * sx + sy * sy)
                 cosine = 1.0 / norm
@@ -1259,10 +1264,9 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             depth = (float(parent_depth_m) - centre[2] + float(eta)) * cosine
             wet = lumped_proportion_wet({"id": b["Name"], "height_m": height}, depth)
             wet_by_part[b["Name"]] = wet
-        # Centre of wetted volume: (1 - PW) h/2 from the centre of volume along
-        # the downward normal of the surface plane (vertically down when flat).
-        offset = (1.0 - wet) * height / 2.0
-        load_point = [centre[i] - offset * normal[i] for i in range(3)]
+            # Move from the centre of volume along the downward surface normal.
+            offset = (1.0 - wet) * height / 2.0
+            load_point = [centre[i] - offset * normal[i] for i in range(3)]
         drag_parts.append({"name": b["Name"], "proportion_wet": wet,
                            "load_point_m": load_point,
                            # where the surface snapshot was read (the centre of volume)

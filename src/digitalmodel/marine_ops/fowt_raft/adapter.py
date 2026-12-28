@@ -97,6 +97,11 @@ def run_raft(design: Mapping[str, Any], *, cases: bool = False) -> RaftSummary:
     """
     if not isinstance(design, Mapping):
         raise ValueError("design must be a mapping")
+    if cases:
+        table = design.get("cases")
+        if not isinstance(table, Mapping) or not table.get("data"):
+            raise ValueError("RAFT requires nonempty load cases")
+        count = len(table["data"])
     try:
         import raft
     except ImportError as exc:
@@ -125,9 +130,8 @@ def run_raft(design: Mapping[str, Any], *, cases: bool = False) -> RaftSummary:
             model.analyzeCases(meshDir=folder)
             freq_rad = np.array(model.results["freq_rad"], dtype=float)
             # RAFT solves a case twice when it includes second-order mean wave forces.
-            count = len(design["cases"]["data"])
             solved = model.results["mean_offsets"]
-            if not count or len(solved) % count:
+            if not len(solved) or len(solved) % count:
                 raise ValueError("RAFT mean offsets do not match the load cases")
             each = len(solved) // count
             mean_offsets = tuple(
