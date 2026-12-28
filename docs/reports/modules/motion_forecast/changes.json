@@ -75,7 +75,7 @@
     "revision": "O"
   },
   {
-    "change": "Work workflow by hand. generic_vessel_rao at resonance is 1 / (2 i zeta) times its roll-off and wave-number factors: heave 1.979656 m/m at 10 s, pitch 3.126409 deg/m at 12 s and roll 11.910291 deg/m at 13 s, each lagging by 90 deg; heave tends to 1 m/m in long waves. A router run of 16 components over 60 s at dt 0.5 s gives 121 samples. Two open findings: F26, an empty config runs a built-in sea (48 components, 90 s); F27, the generic RAO ignores the heading. No code change.",
+    "change": "Work workflow by hand. generic_vessel_rao at resonance has amplitude 1 / (2 zeta) times its roll-off and wave-number factors: heave 1.979656 m/m at 10 s, pitch 3.126409 deg/m at 12 s and roll 11.910291 deg/m at 13 s, each lagging by 90 deg; heave tends to 1 m/m in long waves. A router run of 16 components over 60 s at dt 0.5 s gives 121 samples. Two open findings: F26, an empty config runs a built-in sea (48 components, 90 s); F27, the generic RAO ignores the heading. No code change.",
     "date": "2026-12-28",
     "revision": "P"
   }
