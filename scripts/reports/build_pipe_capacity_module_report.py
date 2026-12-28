@@ -19,13 +19,14 @@ SPEC = kit.ReportSpec(
     title="Pipe capacity module analysis",
     subtitle="Regime-aware burst pressure and required wall, and the collapse-wall inverse",
     package=PACKAGE,
-    reviewed_revision="bb60a4890e45e16a7184966d5df5a5f04f35f250",
+    reviewed_revision="c3f3a4f564f104442c1c9d46cc6b467f26de4167",
     builder="scripts/reports/build_pipe_capacity_module_report.py",
     report_test="tests/reporting/test_pipe_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
              ("burst_regime", "api_std_2rd", "api_tr_5c3", "pipe_capacity", "PipeSizing",
-              "common/PipeCapacity")]
-            + [GEOMETRY_EXAMPLE, "tests/structural/pipe_capacity/test_review_fixes_3323.py"],
+              "common/PipeCapacity", "custom/PipeCapacity", "_pressure_results")]
+            + [GEOMETRY_EXAMPLE, "tests/structural/pipe_capacity/test_required_wall_regime_5381.py",
+               "tests/structural/pipe_capacity/test_review_fixes_3323.py"],
     changes=[{"revision": "A", "date": "2026-12-22", "change":
               "Initial module report for #3323: API inventory, API RP 1111 and modified Barlow "
               "burst and required-wall values and the collapse-wall inverse checked by hand, fix F1 "
@@ -34,7 +35,9 @@ SPEC = kit.ReportSpec(
               "Label the RP 1111 outputs f_d × P_b, not the minimum burst pressure P_b of "
               "Eqs. (4) and (5); 30 and 60 MPa are synthetic targets for that product. Values unchanged."},
              {"revision": "C", "date": "2026-12-27", "change":
-              "Document the strict Barlow transition and cited collapse results. Check diameter and transition and resolve fluid columns."}],
+              "Document the strict Barlow transition and cited collapse results. Check diameter and transition and resolve fluid columns."},
+             {"revision": "D", "date": "2026-12-28", "change":
+              "Initialize null result mappings and refresh indexed loads for the selected pipe on every sweep."}],
     readme_intro=("inventories the public pressure-capacity API of\n"
                   "`src/digitalmodel/structural/pipe_capacity`, works a synthetic pipe through the\n"
                   "API RP 1111 and modified Barlow burst routes and the collapse-wall inverse\n"
@@ -147,7 +150,7 @@ def sections(data):
     ])
     return [
         f"<p>The regime-aware burst functions of <code>structural/pipe_capacity</code> reproduce independent hand values for a synthetic 300 mm pipe: the factored API RP 1111 product f_d × P_b, {burst['15']:.3f} MPa at 15 mm (thin form) and {burst['25']:.3f} MPa at 25 mm (ln form), which is 0.9 times the unfactored minimum burst pressure P_b of Eqs. (4) and (5) [H1]; the required walls for the synthetic targets f_d × P_b = 30 MPa and 60 MPa, {walls['30']:.3f} mm and {walls['60']:.3f} mm, return their target [H2]; modified Barlow gives {data['barlow_burst_MPa']:.3f} MPa and a {data['barlow_required_wall_mm']:.3f} mm wall [H3]. The collapse-wall inverse recovers the closed-form wall {data['collapse_inverse_wall_mm']:.3f} mm of a probe model [H4]. Fix F1: both burst functions now refuse a wall outside 0 < t < OD/2. The API STD 2RD collapse formula itself, ASME and DNV routes and standard conformance are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction of this report. The package sizes pipe walls for pressure containment, collapse and combined loading through a configuration-driven workflow (<code>pipe_capacity.py</code>, <code>common/</code> and <code>custom/</code> copies). This report exercises the pure functions of [B] and [I], which the two <code>structural/pipe_capacity</code> copies call (<code>asset_integrity/custom</code> shares only the regime selector and [I], finding F2); the configuration routes are covered by <code>tests/structural/test_duplicate_engines_pipe_pressure.py</code>, which checks that every copy agrees with these functions. The section-geometry example of #3323 revision 0 stays in this folder ({kit.source_link(GEOMETRY_EXAMPLE, 'build_worked_example.py')}).</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction of this report. The package sizes pipe walls for pressure containment, collapse and combined loading through a configuration-driven workflow (<code>pipe_capacity.py</code>, <code>common/</code> and <code>custom/</code> copies). This report exercises the pure functions of [B] and [I], which the two <code>structural/pipe_capacity</code> copies call (<code>asset_integrity/custom</code> shares only the regime selector and [I], finding F2); the configuration routes are covered by <code>tests/structural/test_duplicate_engines_pipe_pressure.py</code>, which checks that every copy agrees with these functions. Both engines accept null result placeholders. For each pipe, condition and code, <code>by_load_index</code> holds the current design rows. <code>governing_load_index</code> identifies the largest minimum wall for each corrosion tag. A repeat sweep clears both indices for that pipe, including codes absent from the new list. An empty list leaves no indexed loads. The unindexed summary retains the last result written for each code. The section-geometry example of #3323 revision 0 stays in this folder ({kit.source_link(GEOMETRY_EXAMPLE, 'build_worked_example.py')}).</p>{inventory}",
         "<p>All inputs are synthetic round numbers; no grade from a product specification is claimed.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Outside diameter D", "300 mm", "Synthetic"),

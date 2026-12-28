@@ -18,12 +18,15 @@ SPEC = kit.ReportSpec(
     title="Parametric hull analysis module analysis",
     subtitle="Dispersion, encounter frequency, depth classes and shallow-water factors",
     package=PACKAGE,
-    reviewed_revision="d559d39fc6b8b848ea37769c1f29c8950f90ea02",
+    reviewed_revision="c3f3a4f564f104442c1c9d46cc6b467f26de4167",
     builder="scripts/reports/build_parametric_hull_analysis_module_report.py",
     report_test="tests/reporting/test_parametric_hull_analysis_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "forward_speed", "models", "shallow_water", "sweep",
                                                         "passing_ship_sweep")]
             + [f"{PACKAGE}/docs/agent-pack.md",
+               "src/digitalmodel/hydrodynamics/hull_library/profile_schema.py",
+               "src/digitalmodel/hydrodynamics/hull_library/parametric_hull.py",
+               "tests/hydrodynamics/parametric_hull_analysis/test_passing_ship_sweep_depth.py",
                "tests/hydrodynamics/parametric_hull_analysis/test_review_fixes_3327.py",
                "tests/hydrodynamics/parametric_hull_analysis/test_variation_id_scale_keys_3327.py"],
     changes=[{"revision": "A", "date": "2026-12-22", "change":
@@ -42,7 +45,9 @@ SPEC = kit.ReportSpec(
               "Rebuilt on #6392: wave_number refuses a positive omega whose omega^2, omega^2 / g or "
               "omega^2 h / g is not a finite normal float; no computed value in this report changed."},
              {"revision": "E", "date": "2026-12-27", "change":
-              "Check both dimensional fit limits and describe the zero-speed sweep and input restrictions."}],
+              "Check both dimensional fit limits and describe the zero-speed sweep and input restrictions."},
+             {"revision": "F", "date": "2026-12-28", "change":
+              "Preserve the supplied midship coefficient through the hull catalog and scaled variants."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/parametric_hull_analysis`, checks the dispersion,\n"
                   "encounter-frequency, depth-class and shallow-water-factor functions against hand\n"
@@ -141,6 +146,7 @@ def sections(data):
         "<p>F2 (open). <code>dnv_shallow_water_factor</code> returns the fit up to h/T = 5 and 1 above it, so heave added mass drops by 11.7 % across h/T = 5 (1.132 to 1.000). The fit is stated as approximating DNV-RP-C205 Table 7-1; the table and its range are not verified here. A change of either the cut-off or the fit moves published factors and needs the source table. Tracked in <a href=\"https://github.com/vamseeachanta/digitalmodel/issues/6743\">#6743</a>.</p>"
         "<p>F3 (open). At ω = 0 in finite depth <code>wave_number</code> returns 1e-12 1/m (the positivity floor), not 0. The encounter shift this gives is k U |cos β|, at most 10⁻¹² × 10 = 10⁻¹¹ rad/s at 10 m/s (reached at β = 0 and β = π), and does not affect results.</p>"
         "<p>F4 (open). The package default g = 9.81 m/s² differs from standard gravity 9.80665 m/s²; the docstring states the 3.4e-4 relative effect on k.</p>"
+        "<p>The passing-ship sweep requires a block coefficient Cb. A hull profile may also supply a finite midship coefficient 0 &lt; Cm ≤ 1. Catalog files and scaled variants preserve Cm, so the midship area uses the variant beam and draft times Cm. If Cm is omitted, the parabola implies Cm = 3 Cb / 2 and requires Cb ≤ 2/3. An independent Cm inconsistent with that parabola produces a volume warning.</p>"
         "<p>F5 (corrected). <code>HullParametricSpace</code> labels each variant <code>&lt;base&gt;__beam_scale=1.1_length_scale=0.9</code>, and the code and its docstring name only underscore keys (<code>length_scale</code>, <code>beam_scale</code>, <code>draft_scale</code>, <code>depth_scale</code>). <code>_parse_variation_id</code> in <code>passing_ship_sweep</code> split the label at every <code>_</code>, so <code>run_passing_ship_sweep</code> stored <code>hull_params = {'scale': 0.9}</code> for that variant and lost the other parameters. The parser reads the suffix after the last <code>__</code>. Each value ends at the next <code>_</code> or the end of the label. Hull scales must be finite and positive. Tests [T5] fail on the code before the fix.</p>"
         "<p>F6 (corrected, #6775). <code>PassingShipSweepConfig.stagger_n_points</code> (then default 50, described as points along the track) and <code>parallel</code> (then default true) were not read by <code>run_passing_ship_sweep</code>: the time history used a 1 s step from −2 to +2 times the moored hull’s length between perpendiculars (<code>length_bp</code>), excluding the end point. The scenarios ran in series, so a caller who set either field got no change and no error. Main corrected both in #6775: <code>stagger_n_points</code> now defaults to None, which keeps the 1 s step, and otherwise must be a whole number of at least 100 and is passed to <code>generate_time_history</code> as <code>n_points</code>; <code>parallel</code> now defaults to false and true is refused. <a href=\"https://github.com/vamseeachanta/digitalmodel/issues/6744\">#6744</a> is closed.</p>"
         "<p>NOT_EVALUATED: BEM sweeps (delegated to Capytaine), RAO remapping against a forward-speed solver, strip-theory speed terms, PIANC bank suction and clearance, squat and passing-ship forces, and physical validation.</p>",

@@ -13,5 +13,10 @@
     "change": "Document the strict Barlow transition and cited collapse results. Check diameter and transition and resolve fluid columns.",
     "date": "2026-12-27",
     "revision": "C"
+  },
+  {
+    "change": "Initialize null result mappings and refresh indexed loads for the selected pipe on every sweep.",
+    "date": "2026-12-28",
+    "revision": "D"
   }
 ]
