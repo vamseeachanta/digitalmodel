@@ -400,3 +400,10 @@ def test_weather_rejects_hidden_or_missing_values_and_accepts_integer_angles():
     result = wc.imo_weather_criterion(**worked_inputs(
         heel_deg=np.array(GZ_ANGLES, dtype=np.int32), displacement_t=np.int32(8000)))
     assert result["status"] == "PASS"
+
+
+def test_masked_integer_heel_withholds_weather_decision():
+    angles = [0, np.ma.array(10, mask=True), *GZ_ANGLES[2:]]
+    result = wc.imo_weather_criterion(**worked_inputs(heel_deg=angles))
+    assert result["status"] == "NOT_EVALUATED"
+    assert "heel_deg" in result["reason"]

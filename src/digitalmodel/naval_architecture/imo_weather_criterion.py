@@ -38,6 +38,8 @@ from __future__ import annotations
 
 import math
 
+from numpy.ma import MaskError
+
 from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.naval_architecture._checks import finite, non_negative, positive
@@ -238,7 +240,7 @@ def _curve(heel_deg, gz_m):
     try:
         heel = validate.finite_values("heel_deg", heel_deg)
         gz = validate.finite_values("gz_m", gz_m)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, MaskError):
         return "heel_deg and gz_m must be finite numbers"
     if heel.ndim != 1 or gz.ndim != 1 or heel.size != gz.size or heel.size < 3:
         return "heel_deg and gz_m need equal lengths and at least 3 points"
