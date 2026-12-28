@@ -157,6 +157,58 @@ def test_decimal_sea_state_in_rainflow_filename(tmp_path, monkeypatch, single):
     assert _stress(out / "FC001_Strut1_Hs_2.5_cycles_stress.csv") == pytest.approx(110.0)
 
 
+@pytest.mark.parametrize("single", [True, False], ids=["single", "batch"])
+@pytest.mark.parametrize("field,other", [("Tp_10.0", 10), ("Hs_2.0", 2)])
+def test_sea_state_cannot_select_scf(tmp_path, monkeypatch, single, field, other):
+    stem = f"FC001_3_{field}"
+    loads = tmp_path / "loads"
+    loads.mkdir()
+    (loads / f"{stem}.csv").write_text("load\n0\n250\n0\n", encoding="utf-8")
+    rows = [{"location": other, "scf": 1.1}, {"location": 3, "scf": 2.0}]
+    lookup, scf, cycles, output = _cli_inputs(tmp_path, rows, [])
+    lookup.write_text("tension_kn,stress_mpa\n0,0\n250,100\n", encoding="utf-8")
+    RainflowCounter(output_dir=cycles).process_batch(loads, "*.csv")
+
+    reversed_scf = tmp_path / "reversed.csv"
+    pd.DataFrame(rows[::-1]).to_csv(reversed_scf, index=False)
+    for table in (scf, reversed_scf):
+        out = output / table.stem
+        _run_cli(monkeypatch, lookup, table, cycles, out, single=f"{stem}_cycles.csv" if single else None)
+        # Both halves have a 250 kN range. Location 3 gives 100 MPa × 2 = 200 MPa.
+        result = out / f"{stem}_cycles_stress.csv"
+        assert _stress(result) == pytest.approx(200.0)
+        assert "# Location: 3\n" in result.read_text(encoding="utf-8")
+        if not single:
+            summary = pd.read_csv(out / "stress_conversion_summary.csv")
+            assert summary.loc[0, "max_stress_mpa"] == pytest.approx(200.0)
+
+
+def test_sea_state_separates_location_patterns():
+    match = tension_stress_conversion.match_location
+    name = "FC001_Strut1_hs_2_TP_10.0_3.0_top_cycles.csv"
+    locations = {"Strut1_3_top": "A", "3_top": np.int32(3), "TP_10": "B"}
+    assert match(name, locations) == 3
+    with pytest.raises(ValueError, match="no SCF location"):
+        match(name, {np.int32(2): "A", "10": "B", "hs": "C"})
+
+
+@pytest.mark.parametrize("value", ["NaN", "inf", "bad", ""])
+def test_malformed_sea_state_refused(value):
+    with pytest.raises(ValueError):
+        tension_stress_conversion.match_location(f"FC001_3_Tp_{value}_cycles.csv", {3: 3})
+
+
+@pytest.mark.parametrize("other", [2, 10])
+def test_ambiguous_locations_stop_batch_before_output(tmp_path, other):
+    lookup, scf, cycles, out = _cli_inputs(
+        tmp_path, {"location": [3, other], "scf": [2.0, 1.1]},
+        ["FC000_3_cycles.csv", f"FC001_3_{other}.0_cycles.csv"])
+    conv = TensionStressConverter(lookup, scf, out)
+    with pytest.raises(ValueError, match="ambiguous SCF"):
+        conv.process_batch(cycles, locations={3: 3, other: other})
+    assert not list(out.iterdir())
+
+
 @pytest.mark.parametrize("reverse", [False, True])
 @pytest.mark.parametrize("prefix", ["", "Strut1_"])
 def test_conflicting_patterns_refused_before_batch_output(tmp_path, reverse, prefix):

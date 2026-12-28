@@ -23,6 +23,7 @@ Input Files Required:
 
 import os
 import re
+from collections import defaultdict
 import pandas as pd
 import numpy as np
 from pathlib import Path
@@ -113,9 +114,10 @@ def _scf_key(location) -> str:
 def match_location(file_name: Union[str, Path], locations: Dict) -> object:
     """Match a nonblank file name or path against a dictionary of SCF locations.
 
-    Prefer more consecutive whole tokens, then more normalized characters.
-    Integer aliases in the stem match IDs. Other tokens can be arbitrary
-    filename metadata, including decimal sea-state values.
+    In the underscore-separated stem, Hs and Tp (case-insensitive) introduce
+    a finite numeric sea-state value. Neither field belongs to a location.
+    Integer aliases elsewhere match IDs. The longest consecutive sequence
+    of whole tokens must identify a single location.
     Patterns and targets must be nonblank SCF labels or finite integer IDs.
     Aliases of one pattern must name the same SCF location, even when that
     pattern does not match this file. Reject a missing match.
@@ -126,12 +128,16 @@ def match_location(file_name: Union[str, Path], locations: Dict) -> object:
     if not name.strip() or "\x00" in name:
         raise ValueError("expected a nonblank file stem without null characters")
     parts = (part.strip() for part in name.split("_"))
-    normalized = "_".join(
-        _location_token(part) if _INTEGER_TEXT.fullmatch(part) else part for part in parts
-    )
-    stem = f"_{normalized}_"
+    tokens = []
+    for part in parts:
+        if part.casefold() in {"hs", "tp"}:
+            validate.finite(part, float(next(parts, "")))
+            tokens.append("")  # Keep locations on opposite sides nonconsecutive.
+        else:
+            tokens.append(_location_token(part) if _INTEGER_TEXT.fullmatch(part) else part)
+    stem = "_" + "_".join(tokens) + "_"
     seen = {}
-    best = None
+    matches = defaultdict(dict)
     for pattern, location in locations.items():
         token = _scf_key(pattern)
         target = _scf_key(location)
@@ -139,12 +145,15 @@ def match_location(file_name: Union[str, Path], locations: Dict) -> object:
             raise ValueError("SCF patterns and locations must not be blank")
         if seen.setdefault(token, target) != target:
             raise ValueError(f"conflicting SCF locations for pattern {token!r}")
-        rank = (token.count("_") + 1, len(token))
-        if f"_{token}_" in stem and (best is None or rank > best[0]):
-            best = (rank, location)
-    if best is None:
+        if f"_{token}_" in stem:
+            length = token.count("_") + 1
+            matches[length].setdefault(target, location)
+    if not matches:
         raise ValueError(f"{file_name} matches no SCF location")
-    return best[1]
+    best = matches[max(matches)]
+    if len(best) > 1:
+        raise ValueError(f"{file_name} matches ambiguous SCF locations: {sorted(best)}")
+    return next(iter(best.values()))
 
 
 class TensionStressConverter:

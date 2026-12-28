@@ -154,7 +154,7 @@ def calculate(scratch):
 
 
 def sections(data):
-    """The ten section bodies."""
+    """Render the ten sections from the canonical results returned by calculate."""
     s1, s2 = data["stress_ranges_MPa"]
     n1, n2 = data["cycles_to_failure"]
     numbers = kit.number_rows([
@@ -198,16 +198,16 @@ def sections(data):
         "<p>F1 (corrected). <code>TensionStressConverter</code> replaced a missing lookup table, or a table without recognisable tension and stress columns, with an invented Stress = Tension/4 table and wrote it to the given path, so a later run read the invented table as if supplied. A table of one row was kept on disk but converted with the same Tension/4 relation in memory. Every stress range then came from an assumed cross-section without a message beyond a log warning. The converter now raises <code>FileNotFoundError</code> or <code>ValueError</code>, and also refuses non-finite rows. Tests [F] fail on the reviewed revision.</p>"
         '<p><a href="https://github.com/vamseeachanta/digitalmodel/issues/6749">F2 (corrected, #6749)</a>. '
         "<code>TensionToStressConverter</code>, defined in <code>reference_seastate_processor.py</code> and used by <code>integrated_processor.py</code>, fell back to the same invented 0 to 2000 kN → 0 to 500 MPa line when no table was given, and <code>numpy.interp</code> clamped above 2000 kN, so a larger tension range kept 500 MPa. The converter now raises <code>ValueError</code> when no table path is given and <code>FileNotFoundError</code> when the file is absent; it refuses a table without the <code>Tension Range (kN)</code> and <code>Stress Range (Mpa)</code> columns, with fewer than two rows, with non-finite or negative values or with tensions that do not strictly increase. A tension range that is negative, non-finite, Boolean or outside the table raises <code>ValueError</code>, and a text value raises <code>TypeError</code>; values on and between the knots are interpolated linearly. The batch processors take the table as <code>stress_table_path</code>; a processor built without one raises <code>ValueError</code> at its first conversion. The command-line and parallel drivers pass the table through (<code>--stress-table</code>). Tests [B] fail on the reviewed revision.</p>"
-        "<p>With a supplied SCF mapping, the converter treats integer aliases such as "
-        "3 and 3.0 alike in underscore-separated patterns and file stems. "
-        "The longest sequence of whole tokens wins. Normalized character length breaks "
-        "ties. Thus 3.0_top outranks Strut1 in FC001_Strut1_3.0_top_cycles.csv. "
-        "A decimal such as 2.5 in Hs_2.5 can describe the sea state in a filename "
-        "but cannot serve as a location ID. "
-        "For FC001_Strut1_3.0_cycles.csv, Strut1_3.0 matches Strut1_3 and takes precedence "
-        "over Strut1. A nominal 100 MPa with the specific factor 2.0 gives 200 MPa. "
-        "If equivalent patterns name different locations or a file has no match, "
-        "the batch stops before writing stress files.</p>"
+        "<p>With a supplied SCF mapping, the converter reads Hs and Tp in file stems "
+        "without regard to case. Each takes one finite numeric value. Location matches "
+        "cannot include or span these sea-state fields. In FC001_3_Tp_10.0_cycles.csv "
+        "and FC001_3_Hs_2.0_cycles.csv, location 3 gives 100 MPa × 2.0 = 200 MPa "
+        "at 250 kN on the synthetic lookup table.</p>"
+        "<p>In location patterns and filenames, 3 and 3.0 name the same ID. "
+        "The longest sequence of consecutive whole tokens wins. Thus 3.0_top outranks "
+        "Strut1 in FC001_Strut1_3.0_top_cycles.csv, and Strut1_3 outranks Strut1 in "
+        "FC001_Strut1_3.0_cycles.csv. If the longest matches identify different locations, "
+        "aliases conflict or a file has no match, the batch stops before writing stress files.</p>"
         "<p>F3 (corrected, #6750). <code>convert_tension_to_stress</code> applied SCF 1 when a location was not in the SCF file and extrapolated linearly outside the lookup table without a flag. Column recognition matched the substrings tension and stress and ignored the units in the header: a table headed <code>Tension (N),Stress (MPa)</code> with rows (0, 0) and (100 000, 40) was read as kN, so 50 kN converted to 0.02 MPa instead of 20 MPa. The converter now raises <code>KeyError</code> for a location that is not in the SCF file (location None still means SCF 1). SCF keys and the location argument share one normalisation with the file-name tokens of <code>match_location</code>: text is stripped, and an int, a NumPy integer, an integer-valued float or text such as 3.0 names location 3, so 250 kN at location 0 with SCF 2.0 gives 2.0 &times; 100 = 200 MPa on the 0.4 MPa/kN table. A bool, a NaN or a fractional location raises <code>TypeError</code>. The SCF file refuses two location or two scf columns and a location listed twice, and skips a row with a blank location with a warning. It refuses with <code>ValueError</code> a header that holds any word other than tension or stress, its accepted unit (kN; MPa, N/mm2 or N/mm^2) and the descriptors range, ranges, effective, hot and spot, written before or after the keyword. Extrapolation is still linear, and <code>extrapolated</code> flags each range outside the table. Each output file records the SCF and the number of extrapolated ranges. Tests [G] fail on the revision before the fix.</p>"
         "<p>NOT_EVALUATED: the square-law wind and linear wave scaling against measured strut tensions; the FEA lookup tables used in projects; standard S-N curves (ABS, DNV) against licensed tables; annualisation by sea-state occurrence.</p>",
         "<p>A measured or analysed tension record should replace the synthetic references before any site use; the scaling laws then need a validation case with a stated tolerance.</p>",
