@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 import math
 
+import numpy as np
 import pytest
 from pint import UnitRegistry
 from pint.errors import DimensionalityError
@@ -42,6 +43,28 @@ def test_foreign_registry_oil_rate_uses_petroleum_barrels():
     fit = DeclineFit(UnitRegistry().Quantity(31500, "gallon/day"), 0.002, 1, start, "synthetic")
     assert fit.qi_bopd == pytest.approx(750)
     assert fit.rate_on(start + timedelta(days=500)) == pytest.approx(375)
+
+
+def test_imperial_gallon_registry_preserves_petroleum_payback():
+    registry = UnitRegistry()
+    registry.define("gallon = imperial_gallon")
+    # NIST SP 1038, PDF pp. 8 and 16. 42 × 231 × 2.54³ / 1000 L per bbl.
+    registry.define("bbl = 158.987294928 * liter")
+    result = screen_economics(
+        baseline_bopd=registry.Quantity(np.int32(1000), "bbl/day"),
+        uplift_bopd=Band(50, 50),
+        cost_usd=Band(25000, 25000),
+        duration_days=Band(10, 10),
+        net_price_usd_per_bbl=50,
+        horizon_days=200,
+        basis="synthetic",
+    )
+    # Defer 1000 × 10 bbl. Recover 50 × 190 bbl by day 200.
+    # Cash = (9500 - 10000) × 50 - 25000. Payback = 10 + 525000 / 2500.
+    assert result.pays_out_in_all_cases is False
+    assert result.deferred_oil_bbl.low == pytest.approx(10000)
+    assert result.net_cash_usd == pytest.approx((-50000, -50000))
+    assert result.payback_from_start_days.high == pytest.approx(220)
 
 
 def test_rate_and_decline_unit_conversion():

@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "Convert rates to petroleum barrels across registries and state the payback conditions.",
+    "change": "Convert foreign oil rates through litres per day before using petroleum barrels. This avoids differences in gallon and barrel definitions. State the payback conditions.",
     "date": "2026-12-27",
     "revision": "C"
   }

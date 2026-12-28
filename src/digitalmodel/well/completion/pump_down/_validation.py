@@ -2,25 +2,35 @@
 
 import math
 
-from digitalmodel.common.validate import real
+from pint import Quantity
+
+from digitalmodel.common import validate
 from digitalmodel.units import Q_
 
 
 def scalar(value, unit: str, name: str, *, minimum=0.0, positive=False) -> float:
-    """Convert a quantity to a finite scalar; bare values use the stated unit."""
-    if hasattr(value, "to"):
-        real(name, value.magnitude)
+    """Accept a finite real scalar in the named unit or a compatible Pint quantity.
+
+    The lower bound is finite or -inf (unbounded), inclusive unless the
+    boolean positive flag is true. The diagnostic name must be nonempty.
+    """
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("name must be a nonempty string")
+    if not isinstance(positive, bool):
+        raise TypeError("positive must be a boolean")
+    minimum = validate.real("minimum", minimum)
+    if minimum != -math.inf:
+        validate.finite("minimum", minimum)
+
+    if isinstance(value, Quantity):
+        validate.finite(name, value.magnitude)
         if unit == "bbl/day" and not isinstance(value, Q_):
-            # Transfer through US gallons. Pint's default barrel holds 31.5
-            # gallons, while the petroleum registry uses 42 (NIST SP 1038).
-            value = Q_(value.to("gallon/day").magnitude, "gallon/day")
+            # Both gallon and barrel can differ between registries. Transfer
+            # volume in litres before applying the shared petroleum barrel.
+            value = Q_(value.to("liter/day").magnitude, "liter/day")
         value = value.to(unit).magnitude
-    number = real(name, value)
-    if (
-        not math.isfinite(number)
-        or number < minimum
-        or (positive and number == minimum)
-    ):
+    number = validate.quantity(name, value, unit)
+    if number < minimum or (positive and number == minimum):
         relation = ">" if positive else ">="
         raise ValueError(f"{name} must be finite and {relation} {minimum} {unit}")
     return number

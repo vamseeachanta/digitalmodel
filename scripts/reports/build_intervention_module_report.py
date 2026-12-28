@@ -30,7 +30,8 @@ CHANGES = [{
               "Distinguish the synthetic check from the BSEE production example.",
 }, {
     "revision": "C", "date": "2026-12-27",
-    "change": "Convert rates to petroleum barrels across registries and state the payback conditions.",
+    "change": "Convert foreign oil rates through litres per day before using petroleum barrels. "
+              "This avoids differences in gallon and barrel definitions. State the payback conditions.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "screening.py", "methods.py", "conveyance.py")
