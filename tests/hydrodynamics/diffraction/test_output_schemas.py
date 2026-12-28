@@ -572,3 +572,19 @@ def test_invalid_sample_types(mock_diffraction_results, bad, field):
         record[field][0][0] = bad
     with pytest.raises(ValueError):
         DiffractionResults.from_dict(data)
+
+
+def test_infinity_marker_only_for_added_mass_limit(mock_diffraction_results):
+    data = mock_diffraction_results.to_dict()
+    mass = data["added_mass"]
+    limit = dict(mass["matrices"][0], frequency="Infinity")
+    mass["infinite_frequency"] = limit
+    restored = DiffractionResults.from_dict(data)
+    assert restored.added_mass.infinite_frequency.frequency == np.inf
+    limit["frequency"] = np.int32(1)
+    with pytest.raises(ValueError, match="frequency"):
+        DiffractionResults.from_dict(data)
+    mass["infinite_frequency"] = None
+    mass["matrices"][0]["frequency"] = "Infinity"
+    with pytest.raises(ValueError, match="frequency"):
+        DiffractionResults.from_dict(data)

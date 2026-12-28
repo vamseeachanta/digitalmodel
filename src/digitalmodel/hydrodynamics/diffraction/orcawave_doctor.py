@@ -125,9 +125,8 @@ def run_doctor(
             get_type = ctypes.windll.kernel32.GetBinaryTypeW
             get_type.argtypes = (wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD))
             get_type.restype = wintypes.BOOL
-            if not get_type(str(detected.resolve()), ctypes.byref(binary_type)) or (
-                binary_type.value not in (0, 6)  # SCS_32BIT_BINARY, SCS_64BIT_BINARY
-            ):
+            native = get_type(str(detected.resolve()), ctypes.byref(binary_type))
+            if not native or binary_type.value not in (0, 6):  # SCS_32BIT_BINARY, SCS_64BIT_BINARY
                 detected = None
         elif not os.access(detected, os.X_OK):
             detected = None

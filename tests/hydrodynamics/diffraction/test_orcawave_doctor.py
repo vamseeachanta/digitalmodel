@@ -6,8 +6,10 @@ behavior, plus the documented exit-code policy.
 
 from __future__ import annotations
 
+import shutil
+import sys
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from click.testing import CliRunner
@@ -38,8 +40,7 @@ class TestRunDoctorCombinedInstall:
         root = tmp_path / "Orcina" / "OrcaFlex"
         (root / "11.6").mkdir(parents=True)
         (root / "11.6" / "OrcaWave.exe").touch()
-        (root / "11.6" / "OrcaWave64.exe").touch()
-        (root / "11.6" / "OrcaWave64.exe").chmod(0o755)
+        shutil.copy(sys.executable, root / "11.6" / "OrcaWave64.exe")
         monkeypatch.setattr(
             orcawave_runner, "_COMBINED_INSTALL_ROOTS", [root], raising=False
         )
@@ -77,9 +78,8 @@ class TestRunDoctorUnlicensedHost:
         assert _by_name(checks, "Output directory").status == "PASS"
 
     def test_orcawave_path_env_reported(self, tmp_path, monkeypatch):
-        exe = tmp_path / "orcawave"
-        exe.write_text("")
-        exe.chmod(0o755)
+        exe = tmp_path / "orcawave.exe"
+        shutil.copy(sys.executable, exe)
         monkeypatch.setenv("ORCAWAVE_PATH", str(exe))
         checks, capability = run_doctor(output_dir=tmp_path)
         env = _by_name(checks, "ORCAWAVE_PATH")
@@ -155,7 +155,6 @@ def test_directory_is_not_a_solver(tmp_path, monkeypatch):
 @pytest.mark.parametrize("explicit", [True, False])
 def test_windows_rejects_ordinary_files(tmp_path, monkeypatch, name, explicit):
     import ctypes
-    from unittest.mock import MagicMock
 
     file = tmp_path / name
     file.write_text("ordinary text")
@@ -175,7 +174,6 @@ def test_windows_rejects_ordinary_files(tmp_path, monkeypatch, name, explicit):
 @pytest.mark.parametrize("kind", [0, 6])
 def test_windows_native_binary(tmp_path, monkeypatch, kind):
     import ctypes
-    from unittest.mock import MagicMock
 
     file = tmp_path / "driver.exe"
     file.touch()

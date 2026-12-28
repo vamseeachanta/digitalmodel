@@ -196,7 +196,9 @@ class OrcaWaveBatchRunner:
             deck = directory / f"{OrcaWaveBackend._analysis_name(spec)}.yml"
             outputs.add(deck)
             if config.generate_modular:
-                outputs.update((directory / "modular").glob("*.yml"))
+                outputs.update(
+                    directory / "modular" / name for name in OrcaWaveBackend.MODULAR_FILES
+                )
                 outputs.update((directory / "modular").glob("*.json"))
             # Existing report and result files may be links to input files.
             outputs.update(directory.glob("*.json"))

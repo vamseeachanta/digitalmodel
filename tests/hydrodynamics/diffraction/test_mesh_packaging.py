@@ -479,3 +479,17 @@ def test_package_reserves_hardlinked_sources(tmp_path):
     assert [p.read_text() for p in (a, b)] == ["1", "2"]
     assert [p.read_text() for p in paths] == ["1", "2"]
     assert [ref.mesh_file for ref in mesh_packaging.iter_mesh_references(packaged)] == ["a_2.gdf", "b.gdf"]
+
+
+def test_quality_report_cannot_truncate_mesh_input(tmp_path):
+    source = tmp_path / "hull.gdf"
+    original = (Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf").read_bytes()
+    source.write_bytes(original)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "mesh_quality_report.json").hardlink_to(source)
+    spec = DiffractionSpec.model_validate(_spec_data())
+    with pytest.raises(ValueError, match="mesh input"):
+        package_spec_meshes(spec, out, tmp_path)
+    assert source.read_bytes() == original
+    assert not (out / source.name).exists()

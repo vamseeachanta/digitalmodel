@@ -333,6 +333,16 @@ def package_spec_meshes(
     slots = list(_iter_mesh_slots(packaged_spec))
     sources = [resolve_mesh_path(slot.mesh_file, spec_dir) for slot in slots]
     destinations = mesh_destinations(sources, output_dir, solver)
+    reserved = ReservedInputs(set(sources))
+    if quality_gates:
+        from digitalmodel.hydrodynamics.diffraction.quality_gates import QUALITY_REPORT_FILENAME
+
+        if output_dir / QUALITY_REPORT_FILENAME in reserved:
+            raise ValueError("Quality report would overwrite a mesh input")
+    conversions = _CONVERTIBLE_EXTENSIONS - ready
+    if any(p.suffix.lower() in conversions for p in sources):
+        if output_dir / PROVENANCE_FILENAME in reserved:
+            raise ValueError("Provenance report would overwrite a mesh input")
     convert_dir = None
 
     try:

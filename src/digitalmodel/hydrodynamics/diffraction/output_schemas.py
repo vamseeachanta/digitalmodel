@@ -294,9 +294,10 @@ class AddedMassSet:
 
     @classmethod
     def from_dict(cls, d: Dict) -> "AddedMassSet":
+        """Load finite samples, optionally with a separate infinite-frequency limit."""
         result = _matrix_set_from_dict(cls, d)
-        if d.get("infinite_frequency"):
-            result.infinite_frequency = _matrix_from_dict(d["infinite_frequency"])
+        if d.get("infinite_frequency") is not None:
+            result.infinite_frequency = _matrix_from_dict(d["infinite_frequency"], limit=True)
         return result
 
     def get_matrix_at_frequency(self, freq: float) -> Optional[HydrodynamicMatrix]:
@@ -514,10 +515,19 @@ def _rao_component_from_dict(d: Dict) -> "RAOComponent":
     )
 
 
-def _matrix_from_dict(d: Dict) -> "HydrodynamicMatrix":
-    """Load a finite real matrix and its finite frequency in rad/s."""
+def _matrix_from_dict(d: Dict, *, limit: bool = False) -> "HydrodynamicMatrix":
+    """Load finite coefficients at finite rad/s or the separate +∞ mass limit."""
+    raw = d['frequency']
     try:
-        frequency = finite("matrix frequency", d['frequency'])
+        if limit:
+            # AddedMassSet.to_dict writes this sentinel for strict JSON.
+            if isinstance(raw, str) and raw == "Infinity":
+                raw = math.inf
+            frequency = real("limit frequency", raw)
+            if frequency != math.inf:
+                raise ValueError("Expected positive infinity for the added mass limit frequency")
+        else:
+            frequency = finite("matrix frequency", raw)
     except TypeError as exc:
         raise ValueError(str(exc)) from exc
     return HydrodynamicMatrix(

@@ -876,6 +876,13 @@ class OrcaWaveBackend:
         path = backend.generate_single(spec, Path("output/"))
     """
 
+    # Batch preflight needs the exact filenames even before the folder exists.
+    MODULAR_FILES = (
+        "01_general.yml", "02_units.yml", "03_environment.yml", "04_bodies.yml",
+        "05_frequencies.yml", "06_headings.yml", "07_solver.yml", "08_outputs.yml",
+        "master.yml",
+    )
+
     def __init__(self, *, high_precision: bool = False) -> None:
         """Optionally preserve period precision for paired solver inputs."""
         self.high_precision = high_precision
@@ -963,23 +970,20 @@ class OrcaWaveBackend:
         _check_supported_solver_options(spec)
         self.preflight_reports = buoyancy_preflight(spec)
 
-        sections = [
-            ("01_general.yml", _build_general_section(spec)),
-            ("02_units.yml", _build_units_section()),
-            ("03_environment.yml", _build_environment_section(spec)),
-            ("04_bodies.yml", _build_bodies_section(spec)),
-            (
-                "05_frequencies.yml",
-                _build_frequencies_section(spec, high_precision=self.high_precision),
-            ),
-            ("06_headings.yml", _build_headings_section(spec)),
-            ("07_solver.yml", _build_solver_section(spec)),
-            ("08_outputs.yml", _build_outputs_section(spec)),
-        ]
-
-        for filename in ["master.yml", *(name for name, _ in sections)]:
+        for filename in self.MODULAR_FILES:
             _protect_source(spec, output_dir / filename)
-        for filename, section_data in sections:
+        sections = [
+            _build_general_section(spec),
+            _build_units_section(),
+            _build_environment_section(spec),
+            _build_bodies_section(spec),
+            _build_frequencies_section(spec, high_precision=self.high_precision),
+            _build_headings_section(spec),
+            _build_solver_section(spec),
+            _build_outputs_section(spec),
+        ]
+        *section_names, master_name = self.MODULAR_FILES
+        for filename, section_data in zip(section_names, sections, strict=True):
             _write_yml(section_data, output_dir / filename)
 
         # For the master, merge all sections into one loadable file
@@ -994,7 +998,7 @@ class OrcaWaveBackend:
         merged.update(_build_damping_lid_section(spec))
         merged.update(_build_qtf_section(spec))
 
-        master_path = output_dir / "master.yml"
+        master_path = output_dir / master_name
         write_matrix_provenance(spec, output_dir, "orcawave")
         return _write_yml(merged, master_path)
 

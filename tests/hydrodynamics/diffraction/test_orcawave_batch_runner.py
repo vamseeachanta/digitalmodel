@@ -524,3 +524,14 @@ def test_batch_reserves_config_file(tmp_path, ship_raos_spec_path):
     with pytest.raises(ValueError, match="batch input"):
         run_orcawave_batch(path)
     assert path.read_bytes() == original
+
+
+def test_missing_input_cannot_become_a_modular_deck(tmp_path, ship_raos_spec_path):
+    missing = tmp_path / "modular" / "04_bodies.yml"
+    jobs = [
+        BatchJobConfig(spec_path=ship_raos_spec_path, output_dir=tmp_path, dry_run=True),
+        BatchJobConfig(spec_path=missing, output_dir=tmp_path / "other", dry_run=True),
+    ]
+    with pytest.raises(ValueError, match="batch input"):
+        OrcaWaveBatchRunner(OrcaWaveBatchConfig(jobs=jobs)).run()
+    assert not missing.exists()
