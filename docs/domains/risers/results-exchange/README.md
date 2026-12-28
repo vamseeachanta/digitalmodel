@@ -86,12 +86,15 @@ operational sidecars:
 }
 ```
 
-The variable names are native result identifiers requiring readback against the
-installed version, line formulation and sign convention. `contact_tolerance_m`
-and circumferential stations are extraction choices: zero contact tolerance and
-four fibres above are examples, not demonstrated convergence. Resolve centreline
-versus outer-surface clearance before selecting a contact tolerance. Preserve the
-configured stationary interval, seed, wave/current definitions and offset in
+Agreement with licensed native readback is **assumed**. No completed reference
+simulation was checked. Confirm the variable names, units and sign conventions
+for the installed version and line formulation before use. Zero contact
+tolerance and four fibres are example extraction choices. Convergence is
+unverified. Orcina defines [seabed clearance](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Lineresults,Contact.htm)
+at nodes using the outer contact diameter. This result is unavailable for
+3D seabeds.
+
+Preserve the configured stationary interval, seed, wave/current definitions and offset in
 `load_case`. A strength simulation omits `sea_state`; a functional static result
 sets `analysis_type` to `static`, `load_condition` to `functional` and
 `design_case_factor` to 1. Static results carry null dynamic quantities and no
@@ -252,6 +255,22 @@ Fixtures are labelled synthetic. Tests cover hand-calculated utilisation,
 constant-amplitude damage, full/half rainflow counts, dimensional conversions,
 contact selection, static nulls, malformed schemas, fixed material histories,
 provenance, retries, the command interface and import-time binding isolation.
+
+Orcina documents [variable names and units](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,OrcaFlexObject.htm#varDetails),
+[node arc lengths](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,OrcaFlexLineObject.htm#NodeArclengths)
+and [cross-section positions](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,ObjectExtra.htm).
+In [OrcFxAPI 12.0.0](https://pypi.org/project/OrcFxAPI/12.0.0/),
+`ObjectExtra.setRadialPos` treats integer `1` as `RadialPos.Outer` and a
+float as a specified radius.
+`test_native_metadata_and_outer_fibre_requests` checks these requests on a
+synthetic line. For contact at the 24 m node, the adapter requests [stress histories](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Lineresults,Stressstrain.htm)
+at the adjacent 20 m and 30 m stress stations. The adapter retains the
+qualification warning in `data_basis`.
+
+For licensed verification, compare the export with independently displayed
+results for the same line, period and fibres. Record the solver version,
+nodal clearances, maximum von Mises stress and signed ZZ stress extrema.
+Check the contact node, governing strength station and range station separately.
 
 Actual native identifiers, stress definitions, stress-section pressure-force
 reconciliation, contact conventions, licence access, mesh/step/duration/seed

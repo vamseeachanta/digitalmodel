@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "3fb05a75156c8cb24a6b9668e89b6520182386c5e37bb4b8cc9623d018ebd2bb",
     "changes.json": "2def6357ea8cf1138188cbd8ae7c1559ccedcc63042255d9bea00e8a62e82766",
-    "index.html": "f2285ff09009a9773a7777e84a8afe525406811ce1ab4b4ba9eefea1af86671b",
+    "index.html": "3c9b074c6f99db59993e865fc4460b964526c44a871678d858ffcbf8ee99d464",
     "results.json": "3de787d79117f119c4bd8101b7010a96539fc9077c0fb96dbc1d21c6a62dfcf9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "docs/domains/risers/results-exchange/README.md": "4f892b202def3292b0549d34621664482e68419584d41265afe47d33ce01b042",
+    "docs/domains/risers/results-exchange/README.md": "738657e3822fe5f5cb9c7af38d5a270ba6b8e7f3006e846eca1f01cc7dfa0537",
     "docs/domains/risers/results-exchange/basis-v1.md": "ea631910e280cf16719a6475f73659a1ec28375aeb8460f37aca27f0ba8ab968",
     "scripts/reports/build_riser_results_module_report.py": "c99709b23b6d6f674e6f6ea917446b3b73a35c1a5e640c9f032d87d792b58d6f",
     "src/digitalmodel/riser_results/__init__.py": "81a38d940b34f1a75089fa0edb84677705ce9e4c6e48043618316204fe114344",
@@ -21,6 +21,6 @@
     "src/digitalmodel/structural/rainflow_cycles.py": "c3b0443cac3a388bfdd9a31871356abfb1fbd131f8d01f3a70bc009172a0d9de",
     "tests/reporting/test_riser_results_module_report.py": "2f3287dcdc1a621fe742f21d7fac66c03f3ca192e52fd000d4fbe64eadf53202",
     "tests/riser_results/test_exchange.py": "d71db2d7b5a2f5d092ee256d2ca8952c7465542431bfd48fd75a0eaacbc049fc",
-    "tests/riser_results/test_native.py": "b4fac367ccfa9d35c3f1c38320c891bd6c80c4a2ad278f10640662b6647be05b"
+    "tests/riser_results/test_native.py": "405806d7fb4e94a7a5c69a11a824a3a2d1382683f2a34d7027de5ccccafb8ada"
   }
 }

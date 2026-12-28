@@ -3,7 +3,9 @@
 """Synthetic native-shaped objects; no solver module is imported."""
 
 from types import SimpleNamespace
+from unittest.mock import Mock, call
 
+import numpy as np
 import pytest
 
 from digitalmodel.riser_results.native import NativeAdapter, final_touchdown
@@ -193,6 +195,33 @@ def test_contact_nodes_distinct_from_stress_stations():
     result = NativeAdapter(binding).read("synthetic.sim", {}, options)
     assert result["touchdown_arc_length"] == [30] * 3
     assert {row["arc_length"] for row in result["stress_histories"]} == {0, 25, 35}
+
+
+def test_native_metadata_and_outer_fibre_requests():
+    """Check the OrcFxAPI request arguments on a synthetic line with distinct grids."""
+    binding, options, objects, calls = fake_binding()
+    line = objects["riser"]
+    line.NodeArclengths = np.array([0, 8, 16, 24, 30], dtype=float)
+    line.varDetails = Mock(wraps=line.varDetails)
+    binding.oeLine = SimpleNamespace  # retain the radial selector as well as arc and angle
+
+    snapshot = NativeAdapter(binding).read("synthetic.sim", {}, options)
+
+    probe = SimpleNamespace(ArcLength=0, RadialPos=1, Theta=0)
+    assert line.varDetails.call_args_list == [
+        call(binding.rtRangeGraph, objectExtra=None),
+        call(binding.rtTimeHistory, objectExtra=probe),
+    ]
+    assert [arc for _, name, arc in calls if name == "Seabed clearance"] == [0, 8, 16, 24, 30]
+    assert snapshot["touchdown_arc_length"] == [24, 24, 24]
+    fibres = [extra for _, name, extra in calls if name == "ZZ stress"]
+    assert {(f.ArcLength, f.Theta) for f in fibres} == {
+        (arc, angle) for arc in (0, 20, 30) for angle in (0, 180)
+    }
+    # OrcFxAPI 12.0.0 treats a float as a radius and integer 1 as RadialPos.Outer.
+    for extra in [line.varDetails.call_args.kwargs["objectExtra"], *fibres]:
+        assert type(extra.RadialPos) is int and extra.RadialPos == 1
+    assert "engineering qualification pending readback" in snapshot["data_basis"]
 
 
 @pytest.mark.parametrize("mode", ["static", "dynamic"])
