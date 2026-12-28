@@ -26,6 +26,8 @@ and ``"2019"`` via :func:`~digitalmodel.cathodic_protection._edition.normalize_f
    2010 Sec. 5.6 Eq. (14) or 2019 Sec. 6.7 Eq. (16), so that every point on the pipe lies within one
    protected length of an anode.
 
+The 2010 model assumes B401 anode data. The 2019 table entries and
+clause references are assumed from the repository fixtures and notes.
 All formulas are evaluated by :mod:`digitalmodel.cathodic_protection._kernels`;
 every table value used is returned with its citation (issue #2211).
 """
@@ -89,8 +91,9 @@ GOVERNING_FINAL: Final = "final"
 _LEGACY_RESULT_EDITION: Final[F103Edition] = "2010"
 
 
-# 2010 Table A.2. Only the uncoated row needs infill to distinguish
-# the tabulated breakdown from a completely bare joint.
+# F103 (October 2010), p. 16, Table A.2. The uncoated row applies to
+# infill II, III or IV. With no infill, unity breakdown is a model assumption.
+# https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2010-10/RP-F103.pdf#page=16
 _MASTIC, _PU, _CONCRETE, _PP = "I (Mastic)", "II (PU)", "III (Concrete)", "IV (PP)"
 _INFILL_2010 = {
     FieldJointCoating.NONE: ("none", _PU, _CONCRETE, _PP),
@@ -190,7 +193,7 @@ class BraceletDesignInput(BaseModel):
             "Anode surface temperature [°C] selecting the 2019 Table 6-3 row "
             "(ambient seawater for non-buried anodes; the fluid temperature is "
             "a conservative estimate for buried anodes, F103 2019 [6.4.4]). "
-            "The 2010 edition has ambient-temperature values only"
+            "The 2010 model assumes ambient-temperature B401 values only"
         ),
     )
     anode_environment: AnodeEnvironment | None = Field(

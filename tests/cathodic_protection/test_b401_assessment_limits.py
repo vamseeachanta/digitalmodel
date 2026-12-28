@@ -32,13 +32,31 @@ def _sea(**fields):
 
 
 def test_family_clearance():
-    cfg = _sea(stand_off_clearance_m=0.2, stand_off_resistance_factor=1.3)
+    # DNV-RP-B401 (2005, amended April 2008), p. 24, Table 10-7 note 1.
+    # https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2008-04/Rp-B401.pdf#page=24
+    # The factor multiplies resistance, so both outputs divide by it.
+    cfg = _sea()
     cfg["inputs"]["design_data"]["edition"] = "2005"
-    result = _run(cfg)
-    row = result["anode_families"]["sea"]
-    assert row["current_output_initial_A"] == pytest.approx(2.6167 / 1.3, abs=1e-4)
-    assert row["current_output_final_A"] == pytest.approx(1.9665 / 1.3, abs=1e-4)
-    assert result["status"]["result"] == "FAIL"
+    family = cfg["inputs"]["anode_families"][0]
+    for distance, factor, status in (
+        (0.15, 1.3, "FAIL"), (0.20, 1.3, "FAIL"), (0.30, 1.0, "PASS")
+    ):
+        family["stand_off_clearance_m"] = distance
+        result = _run(cfg)
+        row = result["anode_families"]["sea"]
+        assert row["current_output_initial_A"] == pytest.approx(2.616655 / factor)
+        assert row["current_output_final_A"] == pytest.approx(1.966541 / factor)
+        assert result["status"]["result"] == status
+
+    family["stand_off_clearance_m"] = 0.149
+    with pytest.raises(ValueError, match="distance_m"):
+        _run(cfg)
+
+    # Supplying the matching factor explicitly must not apply it twice.
+    family.update(stand_off_clearance_m=0.20, stand_off_resistance_factor=1.3)
+    row = _run(cfg)["anode_families"]["sea"]
+    assert row["current_output_initial_A"] == pytest.approx(2.616655 / 1.3)
+    assert row["current_output_final_A"] == pytest.approx(1.966541 / 1.3)
 
 
 @pytest.mark.parametrize("life", [0, False, True])

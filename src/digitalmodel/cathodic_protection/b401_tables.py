@@ -34,9 +34,9 @@ Editions and their sources (issue #2208):
     <= 30 °C remains 1500 Ah/kg; the 60 and 80 °C rows give 680 and
     320 Ah/kg. These edition differences are already represented below.
 
-The 2017 and 2021 tables are verified against the text layer of their own
-licensed PDFs (2026-09-26); ``edition_provenance`` returns
-``verified-<edition>-tables`` for them. The 2005 and 2010 tokens read one
+The 2017 and 2021 tables are assumed from the CSV fixtures for this
+assessment. The ``verified-<edition>-tables`` flags record the original
+2026-09-26 extraction check. The 2005 and 2010 tokens read one
 shared fixture family: a single text-layer extraction recorded as
 ``provisional-unverified`` in the dataset PROVENANCE.md and spot-checked
 against hand-derived values. No table-by-table comparison of the two
@@ -361,8 +361,9 @@ _COATING_B: Final[dict[tuple[PaintCategory, str], float]] = {
     (PaintCategory.IV, ">30"): 0.005,  # row >30, column IV (Table 8-4 only)
 }
 
-# Table 10-6 (= A-6): design electrochemical capacity (Ah/kg) at seawater
-# ambient temperatures (ref. 6.5). Editions 2005, 2010 and 2017.
+# Table 10-6, checked in the 2005 print amended April 2008 (p. 23)
+# and 2010 print amended April 2011 (p. 31). Table A-6 (2017) assumed.
+# Design electrochemical capacity (Ah/kg) at seawater ambient temperatures.
 _ANODE_CAPACITY: Final[dict[tuple[AnodeMaterial, AnodeEnvironment], float]] = {
     (AnodeMaterial.ALUMINIUM, AnodeEnvironment.SEAWATER): 2000.0,  # Al, seawater
     (AnodeMaterial.ALUMINIUM, AnodeEnvironment.SEDIMENT): 1500.0,  # Al, sediments
@@ -380,7 +381,8 @@ _ANODE_CLOSED_CIRCUIT_POTENTIAL: Final[
     (AnodeMaterial.ZINC, AnodeEnvironment.SEDIMENT): -0.95,  # Zn, sediments
 }
 
-# Table 8-6 (B401 May 2021), identical to DNVGL-RP-F103 (2019) Table 6-3:
+# Assumed from the matching B401 (2021) Table 8-6 and F103 (2019) Table 6-3
+# fixtures (test_f103_tables.py::test_table_6_3_equals_b401_2021_table_8_6).
 # design closed circuit potential (V) and electrochemical capacity (Ah/kg) by
 # anode surface temperature. Rows are applied stepwise: the first row whose
 # temperature is at or above the requested value is used (no interpolation),

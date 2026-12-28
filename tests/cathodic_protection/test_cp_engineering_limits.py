@@ -167,8 +167,13 @@ def test_project_minimum():
 
 @pytest.mark.parametrize("kind", ["ASPHALT", "COAL_TAR"])
 def test_enamel_limit(kind):
-    assert f106.validate_thickness(kind, 9).is_valid
-    assert not f106.validate_thickness(kind, 10).is_valid
+    # DNV-RP-F106 (October 2003), Annex 1, CDS 5 and 6, §3.2.2,
+    # pp. 26 and 28. Both total thickness limits are inclusive.
+    # https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2003-10/Rp-F106.pdf#page=26
+    for mm in (5.000, 9.000):
+        assert f106.validate_thickness(kind, mm).is_valid
+    for mm in (4.900, 4.999, 9.001, 10.000):
+        assert not f106.validate_thickness(kind, mm).is_valid
 
 
 @pytest.mark.parametrize(

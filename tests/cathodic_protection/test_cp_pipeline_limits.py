@@ -62,14 +62,18 @@ def test_bare_joints():
     result = _bracelets(
         2000, field_joint_area_fraction=0.03, field_joint_coating="none"
     )
-    assert result.total_net_mass_kg == pytest.approx(89.05, abs=0.01)
+    assert result.f_cm_field_joint == 1.0
+    assert result.total_net_mass_kg == pytest.approx(89.0512, abs=0.0001)
     assert result.number_of_anodes == 3
     infilled = _bracelets(
         2000,
         field_joint_area_fraction=0.03,
         field_joint_coating=f103.FieldJointCoating2019.NONE_4E1_PU,
     )
-    assert infilled.total_net_mass_kg == pytest.approx(61.91, abs=0.01)
+    # Assumed F103 (2019) Table A-2, per the 2019-09 CSV fixture.
+    assert infilled.f_cm_field_joint == pytest.approx(0.30 + 0.030 * 5 / 2)
+    assert infilled.total_net_mass_kg == pytest.approx(61.9125, abs=0.0001)
+    assert infilled.number_of_anodes == 2
 
 
 @pytest.mark.parametrize(

@@ -148,7 +148,7 @@ COATING_LIBRARY: dict[CoatingType, CoatingProperties] = {
         holiday_detection_voltage_v=15000.0,
         service_temp_min_c=-10.0,
         service_temp_max_c=70.0,
-        source_note="Annex 1 CDS No.5: asphalt enamel thickness 5-9 mm.",
+        source_note="Annex 1 CDS No.5 §3.2.2 (p. 26), asphalt enamel total thickness 5.000–9.000 mm.",
     ),
     CoatingType.COAL_TAR_ENAMEL: CoatingProperties(
         nominal_thickness_mm=7.0,
@@ -157,7 +157,7 @@ COATING_LIBRARY: dict[CoatingType, CoatingProperties] = {
         holiday_detection_voltage_v=15000.0,
         service_temp_min_c=-10.0,
         service_temp_max_c=70.0,
-        source_note="Annex 1 CDS No.6: coal-tar enamel thickness 5-9 mm.",
+        source_note="Annex 1 CDS No.6 §3.2.2 (p. 28), coal-tar enamel total thickness 5.000–9.000 mm.",
     ),
     CoatingType.POLYCHLOROPRENE: CoatingProperties(
         nominal_thickness_mm=1.0,
