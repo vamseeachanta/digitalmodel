@@ -16,7 +16,7 @@ from enum import Enum
 import math
 import warnings
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, finite_values
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -190,7 +190,9 @@ class CSVParser:
         Extract polar heading data from DataFrame.
         
         Args:
-            df: DataFrame with polar columns
+            df: String column labels with signed decimal headings in
+                [-360, 360) degrees. Use finite real summary values. Missing
+                cells are skipped and the last present value is used.
             
         Returns:
             Dictionary mapping parameter names to PolarData objects
@@ -202,11 +204,13 @@ class CSVParser:
             heading_columns = []
             for col in df.columns:
                 # Look for degree patterns: "123 deg", "123.0°", etc.
-                match = re.search(r'(\d{1,3}(?:\.\d+)?)\s*(?:deg|°)', col, re.IGNORECASE)
+                match = re.search(
+                    r'(?<![\d.])([+−-]?\d+(?:\.\d+)?)\s*(?:deg\b|°)', col, re.IGNORECASE
+                )
                 if match:
-                    heading = float(match.group(1))
-                    if 0 <= heading < 360:
-                        heading_columns.append((col, heading, match))
+                    heading = finite("heading", float(match[1].replace("−", "-")))
+                    if -360 <= heading < 360:
+                        heading_columns.append((col, heading % 360, match))
             
             if not heading_columns:
                 self.logger.debug("No polar heading columns found")
@@ -218,9 +222,24 @@ class CSVParser:
             # Group by the name without heading and unit, retaining Max/Min
             # etc.; convert each heading's unit to the first one's (#9060 r4).
             param_groups = {}
+            unit_positions = set()
+            unlabelled = set()
             for col, heading, match in heading_columns:
-                name, info = _polar_label(col, match)
-                param_groups.setdefault(_group_key(name), []).append((col, heading, info, name))
+                parts, info, position = _polar_label(col, match)
+                name = " ".join(parts)
+                key = tuple(part.casefold().rstrip(".") for part in parts)
+                if position is None:
+                    unlabelled.add(key)
+                else:
+                    unit_positions.add((position, key))
+                param_groups.setdefault(key, []).append((col, heading, info, name))
+
+            # A peer column establishes where the unit goes. An unknown word
+            # there must not turn a peak into a separate, discarded channel.
+            for key in unlabelled:
+                for i in range(len(key)):
+                    if (i, key[:i] + key[i + 1:]) in unit_positions:
+                        raise ValueError(f"Incompatible polar units for {' '.join(key)}")
 
             # Process each parameter group
             for columns in param_groups.values():
@@ -247,7 +266,7 @@ class CSVParser:
                         values.append(value * scale)
                         headings.append(heading)
 
-                if len(headings) >= 12:  # Minimum for meaningful polar data
+                if len(set(headings)) >= 12:  # Minimum for meaningful polar data
                     # Parse metadata from first column
                     parsed_col = self.parse_column_metadata(columns[0][0])
                     
@@ -473,59 +492,38 @@ class CSVParser:
 
 
 def _polar_label(col: str, match: "re.Match") -> tuple:
-    """Return the name and quantity of a polar column without its heading.
+    """Split a text label at its matched heading, keeping channel IDs intact.
 
-    Delimiters enclosing the heading (``"Tension (15 deg) (kN) Max"``) are
-    removed with it. The unit is read from brackets or a whole unit token by
-    ``extract_unit``; failing that, a unit spelling standing next to the
-    heading (``"Tension 345 deg N Maximum"``) is the unit, ``N``, ``s`` and
-    ``in`` included (#9060 r4).
+    Read one whole unit after the heading or, failing that, before it.
+    Bracketed identifiers such as (Line N) stay together as one token.
     """
-    from .component_classifier import (UNIT_QUANTITY_ONLY, UNIT_TABLE,
-                                       classify_quantity, extract_unit)
+    from .component_classifier import (
+        UNIT_QUANTITY_ONLY, UNIT_TABLE, _AMBIGUOUS_UNIT_WORDS, QuantityInfo, classify_quantity,
+    )
     prefix, suffix = col[:match.start()].rstrip(), col[match.end():].lstrip()
     if prefix[-1:] + suffix[:1] in ('()', '[]'):
         prefix, suffix = prefix[:-1], suffix[1:]
-    label = f"{prefix} {suffix}".strip()
-    unit = extract_unit(label)
-    if unit is None:
-        before, after = prefix.split()[-1:], suffix.split()[:1]
-        unit = next((t for t in before + after
-                     if t.lower() in UNIT_TABLE or t.lower() in UNIT_QUANTITY_ONLY), None)
-    name = _strip_unit(label, unit)
-    return name, classify_quantity(f"{name} ({unit})" if unit else name)
 
-
-def _group_key(name: str) -> tuple:
-    """Case-blind name tokens without punctuation or unit spellings.
-
-    Columns whose names differ only in these fall in one group, so a heading
-    whose unit was not read is refused as incompatible, not split off.
-    """
-    from .component_classifier import UNIT_QUANTITY_ONLY, UNIT_TABLE
-    tokens = re.findall(r'[a-z0-9]+(?:[./-][a-z0-9]+)*', name.lower())
-    return tuple(t for t in tokens if t not in UNIT_TABLE and t not in UNIT_QUANTITY_ONLY)
-
-
-def _strip_unit(label: str, unit: Optional[str]) -> str:
-    """Remove the unit that ``extract_unit`` read from ``label``.
-
-    The unit may stand before or after a qualifier such as Max, so it is
-    removed wherever it was read: from brackets anywhere, or as a whole token
-    after the first (#9060 r2).
-    """
-    if unit:
-        bracket = re.compile(r'[\[(]\s*' + re.escape(unit) + r'\s*[\])]')
-        if bracket.search(label):
-            label = bracket.sub(' ', label, count=1)
-        else:
-            parts = [t for t in re.split(r'[\s_]+', label.strip()) if t]
-            for i in range(1, len(parts)):
-                if parts[i] == unit:
-                    del parts[i]
-                    break
-            label = ' '.join(parts)
-    return ' '.join(label.split())
+    token = r'\([^()]*\)|\[[^\[\]]*\]|[^\s_()\[\]]+'
+    before = re.findall(token, prefix)
+    parts = before + re.findall(token, suffix)
+    boundary = len(before)
+    # In each half prefer brackets, then the token closest to the heading.
+    positions = sorted(range(1, len(parts)), key=lambda i: (
+        i < boundary, parts[i][0] not in "([", abs(i - boundary),
+    ))
+    for i in positions:
+        unit = parts[i].strip("()[] ")
+        if unit.lower() not in UNIT_TABLE and unit.lower() not in UNIT_QUANTITY_ONLY:
+            continue
+        # Bare N, s and in are ambiguous away from the heading or end.
+        if (parts[i] == unit and unit.lower() in _AMBIGUOUS_UNIT_WORDS
+                and i not in (boundary - 1, boundary, len(parts) - 1)):
+            continue
+        parts.pop(i)
+        # Put the unit first so a parenthesised line ID cannot mask it.
+        return parts, classify_quantity(f"({unit}) {' '.join(parts)}"), i
+    return parts, QuantityInfo(None, None, None, None), None
 
 
 # Utility functions for common parsing tasks
@@ -540,8 +538,10 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
     Calculate time series statistics including RMS values.
     
     Args:
-        df: DataFrame with time series data
-        time_col: Name of time column
+        df: Finite real numeric measurements. Times may be finite reals,
+            numeric text or a datetime/timedelta Series. Missing cells
+            do not contribute to time integration.
+        time_col: String name of the time column
         
     Returns:
         Dictionary with statistical measures
@@ -560,9 +560,15 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
     # The missing-timestamp mask is read from the original column: the
     # numeric conversion turns NaT into a finite integer sentinel (#9060 r3).
     time_present = df[time_col].notna()
-    times = pd.to_numeric(df[time_col], errors='coerce')
-    time_data = times[time_present]
-    if not np.isfinite(time_data).all():
+    times = df.loc[time_present, time_col]
+    try:
+        if times.dtype.kind in "Mm" or pd.api.types.is_string_dtype(times):
+            times = pd.to_numeric(times, errors="raise")
+        elif times.dtype.kind == "O":
+            # Parse only text cells. Coercing the whole column can turn True into 1.
+            times = [pd.to_numeric(v) if isinstance(v, str) else v for v in times]
+        time_data = finite_values(time_col, times)
+    except (TypeError, ValueError, OverflowError):
         return {'error': 'Invalid timestamps'}
     if len(time_data) < 2:
         return {'error': 'Insufficient time data'}
@@ -572,7 +578,7 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
     
     for col in numeric_cols:
         try:
-            data = df[col].dropna().astype(float)
+            data = finite_values(col, df[col].dropna())
             if len(data) > 0:
                 # Basic statistics
                 col_stats = {
@@ -587,9 +593,9 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
                 # Additional statistics for time series
                 # Pairs are integrated in time order; a repeated timestamp
                 # leaves the integral undefined, so no time RMS is given.
-                paired = time_present & times.notna() & df[col].notna()
-                t = times[paired].to_numpy(dtype=float)
-                y = df.loc[paired, col].to_numpy(dtype=float)
+                response = df.loc[time_present, col]
+                t = time_data[response.notna().to_numpy()]
+                y = response.dropna().to_numpy(dtype=float)
                 order = np.argsort(t, kind='stable')
                 t, y = t[order], y[order]
                 if len(t) >= 2 and np.all(np.diff(t) > 0):
@@ -597,6 +603,8 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
 
                 stats[col] = col_stats
                 
+        except ValueError as exc:
+            return {"error": str(exc)}
         except Exception as e:
             logger.warning(f"Could not calculate stats for column {col}: {e}")
     

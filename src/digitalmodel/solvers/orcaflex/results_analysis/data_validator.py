@@ -14,7 +14,7 @@ from enum import Enum
 
 from decimal import Decimal
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, finite_values
 from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 from .component_classifier import classify_quantity
@@ -738,7 +738,10 @@ class DataValidator:
         }
     
     def _validate_time_series(self, df: pd.DataFrame) -> Tuple[List[ValidationIssue], Dict]:
-        """Validate time series data quality"""
+        """Check present timestamps in a DataFrame with string labels.
+
+        Accept finite reals, numeric text or a datetime/timedelta Series.
+        """
         issues = []
         total_checks = 0
         passed_checks = 0
@@ -757,16 +760,22 @@ class DataValidator:
                 'passed_checks': 0
             }
         
-        time_data = pd.to_numeric(df[time_col].dropna(), errors='coerce')
-        if not np.isfinite(time_data).all():
-            total_checks += 1
+        times = df[time_col].dropna()
+        try:
+            if times.dtype.kind in "Mm" or pd.api.types.is_string_dtype(times):
+                times = pd.to_numeric(times, errors="raise")
+            elif times.dtype.kind == "O":
+                # Parse only text cells. Coercing the whole column can turn True into 1.
+                times = [pd.to_numeric(v) if isinstance(v, str) else v for v in times]
+            time_data = pd.Series(finite_values(time_col, times))
+        except (TypeError, ValueError, OverflowError):
             issues.append(ValidationIssue(
                 category=ValidationCategory.TIME_SERIES,
                 severity=Severity.ERROR,
                 message=f"Column '{time_col}' contains invalid timestamps",
                 column=time_col,
             ))
-            time_data = time_data[np.isfinite(time_data)]
+            return issues, {"score": 0.0, "total_checks": 1, "passed_checks": 0}
         
         # Check time series properties
         total_checks += 1

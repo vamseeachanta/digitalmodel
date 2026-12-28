@@ -244,3 +244,106 @@ def test_polar_missing_column_and_int32():
     curve = CSVParser().extract_polar_data(pd.DataFrame(cols))["F"]
     assert len(curve.values) == 23 and 15 not in curve.headings
     assert set(curve.values) == {5.0}
+
+
+# --- second-reader round 5 -------------------------------------------------
+
+
+@pytest.mark.parametrize("first, second", [
+    ("Line N Tension", "Line S Tension"),
+    ("Tension (Line 1)", "Tension (Line 2)"),
+    ("Tension [Line 1]", "Tension [Line 2]"),
+    ("Line (N) Tension", "Line (S) Tension"),
+])
+def test_polar_channel_identifiers_survive(first, second):
+    parser = CSVParser()
+    frame = pd.DataFrame({
+        f"{name} {h} deg (kN)": [np.int32(v)]
+        for name, v in [(first, 100), (second, 900)] for h in range(0, 360, 15)
+    })
+    curves = parser.extract_polar_data(frame)
+    assert set(curves) == {first, second}
+    for name, value in [(first, 100), (second, 900)]:
+        curve = curves[name]
+        assert curve.units == "kN"
+        np.testing.assert_array_equal(curve.headings, np.arange(0, 360, 15))
+        np.testing.assert_array_equal(curve.values, np.full(24, value))
+        assert parser.validate_polar_data(curve)["is_valid"]
+
+
+@pytest.mark.parametrize("heading", ["-15 deg", "(-15.0°)", "[−15 deg]"])
+def test_negative_polar_peak_does_not_fill_positive_heading(heading):
+    parser = CSVParser()
+    cols = {f"Tension {h} deg (kN)": [900] for h in range(0, 360, 15) if h != 15}
+    cols[f"Tension {heading} (kN)"] = [2000]
+    curve = parser.extract_polar_data(pd.DataFrame(cols))["Tension"]
+    assert curve.values.max() == 2000
+    assert curve.headings[curve.values.argmax()] == 345
+    result = parser.validate_polar_data(curve)
+    assert not result["is_valid"]
+    assert result["completeness"] == pytest.approx(23 / 24)
+
+
+@pytest.mark.parametrize("template", ["Tension {h} deg {u} Max", "Tension {u} {h} deg Max"])
+@pytest.mark.parametrize("unit", ["kgf", "unknown"])
+def test_unread_polar_unit_cannot_hide_peak(template, unit):
+    cols = {template.format(h=h, u="kN"): [900] for h in range(0, 345, 15)}
+    cols[template.format(h=345, u=unit)] = [200_000]
+    with pytest.raises(ValueError, match="Incompatible polar units"):
+        CSVParser().extract_polar_data(pd.DataFrame(cols))
+
+
+@pytest.mark.parametrize("bad", ["bad", "2026-12-27", "12:34", ""])
+def test_nullable_timestamp_conversion_failure(bad):
+    frame = pd.DataFrame({"time": pd.Series(["0", bad, "2"], dtype="string"),
+                          "Tension (N)": [0, 100, 0]})
+    assert extract_time_series_stats(frame) == {"error": "Invalid timestamps"}
+    assert not quick_validate(frame).is_valid()
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(False), np.ma.masked, 1 + 2j,
+                                 np.timedelta64(1, "s"), np.datetime64("2026-12-27")])
+def test_invalid_timestamp_cell_is_not_a_number(bad):
+    frame = pd.DataFrame({"time": pd.Series([0, bad, 2], dtype=object),
+                          "Tension (N)": [0, 100, 0]})
+    assert extract_time_series_stats(frame) == {"error": "Invalid timestamps"}
+    assert not quick_validate(frame).is_valid()
+
+
+@pytest.mark.parametrize("label, expected", [
+    ("Line (N) Tension {h} deg kN Max", "Line (N) Tension Max"),
+    ("Tension (Line 1) {h} deg ( kN )", "Tension (Line 1)"),
+    ("Tension_kN {h} deg", "Tension"),
+])
+def test_polar_removes_only_the_actual_unit(label, expected):
+    cols = {label.format(h=h): [100] for h in range(0, 360, 15)}
+    curves = CSVParser().extract_polar_data(pd.DataFrame(cols))
+    assert list(curves) == [expected]
+    assert curves[expected].units == "kN"
+
+
+def test_numeric_strings_and_int32_timestamps_can_share_a_column():
+    times = pd.Series([np.int32(0), "1", pd.NA, 2], dtype=object)
+    frame = pd.DataFrame({"time": times, "T": [0, 100, 0, 0]})
+    assert quick_validate(frame).is_valid()
+    assert extract_time_series_stats(frame)["T"]["time_rms"] == pytest.approx(np.sqrt(5000))
+
+
+def test_polar_channel_letter_after_heading_precedes_bracketed_unit():
+    cols = {f"Tension {h} deg {line} (kN)": [100]
+            for line in ("N", "S") for h in range(0, 360, 15)}
+    curves = CSVParser().extract_polar_data(pd.DataFrame(cols))
+    assert set(curves) == {"Tension N", "Tension S"}
+    assert all(curve.units == "kN" for curve in curves.values())
+
+
+def test_polar_extraction_needs_distinct_headings():
+    cols = {f"Tension {h} deg (kN)": [100] for h in range(0, 165, 15)}
+    cols["Tension -210 deg (kN)"] = [900]  # Also 150 degrees
+    assert CSVParser().extract_polar_data(pd.DataFrame(cols)) == {}
+
+
+@pytest.mark.parametrize("values", [[1j, 2j], [np.inf, 1], pd.to_timedelta([1, 2], unit="s")])
+def test_numeric_response_must_be_real_and_finite(values):
+    frame = pd.DataFrame({"time": [0, 1], "Tension (N)": values})
+    assert "error" in extract_time_series_stats(frame)
