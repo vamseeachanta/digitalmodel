@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.validate import non_negative, non_negative_values, positive
 from digitalmodel.naval_architecture import kcs_geometry as geometry
 from digitalmodel.solvers.openfoam.validation import ship_resistance as ship
 
@@ -171,23 +171,56 @@ def force_screen(path: Path, config: ship.ShipResistanceConfig) -> dict:
 
 
 def residual_peaks(text: str) -> dict:
-    """Read the first linear solve per field at every LTS iteration (solverInfo)."""
-    fields = ("p_rgh", "k", "omega")
-    records = [
-        line.split() for line in text.splitlines() if line and not line.startswith("#")
-    ]
-    header = next(
-        line[1:].split() for line in text.splitlines() if line.startswith("# Time")
-    )
-    if [float(row[0]) for row in records] != list(range(1, STEPS + 1)):
+    """Return the last 100 iterations' peak initial residuals from solverInfo.
+
+    Expect solverInfo text with one # Time header and one complete row for
+    each step 1..STEPS. Time and the initial p_rgh, k and omega columns must
+    occur once each and contain finite, non-negative decimal numbers.
+    """
+    if not isinstance(text, str):
+        raise TypeError("solverInfo must be text")
+    required = ("Time", "p_rgh_initial", "k_initial", "omega_initial")
+    header = None
+    records = []
+    for line in text.splitlines():
+        row = line.split()
+        if not row:
+            continue
+        if row[:2] == ["#", "Time"]:
+            if header is not None or records:
+                raise ValueError("Expected one solverInfo header before the data")
+            header = row[1:]
+        elif not row[0].startswith("#"):
+            records.append(row)
+    if not header or any(header.count(name) != 1 for name in required):
+        raise ValueError("Invalid solverInfo header for initial residuals")
+
+    # A blank initial residual would shift the final residual into its place.
+    for step, row in enumerate(records, 1):
+        if len(row) != len(header):
+            raise ValueError(
+                f"Residual field count at step {step}: "
+                f"expected {len(header)}, got {len(row)}"
+            )
+    if len(records) != STEPS:
         raise ValueError("Incomplete residual history")
+
     peaks = {}
-    for field in fields:
-        index = header.index(field + "_initial")
-        values = [float(row[index]) for row in records[-100:]]
-        if not all(math.isfinite(v) and v >= 0 for v in values):
-            raise ValueError(f"Invalid {field} residual")
-        peaks[field] = max(values)
+    for column in required:
+        index = header.index(column)
+        tokens = [row[index] for row in records]
+        # Python float() also accepts digit separators and non-ASCII digits.
+        if any("_" in token or not token.isascii() for token in tokens):
+            raise ValueError(f"Invalid {column} in residual history")
+        try:
+            values = non_negative_values(column, [float(token) for token in tokens])
+        except ValueError as exc:
+            raise ValueError(f"Invalid {column} in residual history") from exc
+        if column == "Time":
+            if values.tolist() != list(range(1, STEPS + 1)):
+                raise ValueError("Incomplete residual history")
+        else:
+            peaks[column.removesuffix("_initial")] = float(values[-100:].max())
     return peaks
 
 

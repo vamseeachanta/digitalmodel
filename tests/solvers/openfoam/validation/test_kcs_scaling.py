@@ -57,6 +57,76 @@ def test_residual_window():
         study.residual_peaks(history.replace("0.02", "nan"))
 
 
+def test_missing_initial_column_cannot_pass_as_final(passing_row):
+    header = "# Time p_rgh_initial k_initial omega_initial omega_final\n"
+    history = header + "".join(f"{i} 1e-5 1e-5\t0.01\t1e-7\n" for i in range(1, 2001))
+    peaks = study.residual_peaks(history)
+    assert study.failures(dict(passing_row, omega_peak=peaks["omega"])) == ["omega"]
+    with pytest.raises(ValueError, match="field count"):
+        study.residual_peaks(history.replace("\t0.01\t", "\t\t"))
+
+
+@pytest.mark.parametrize("iteration", [1, 1901, 2000])
+@pytest.mark.parametrize("omega", ["", "0.01 1e-5"])
+def test_residual_row_must_match_full_header(iteration, omega):
+    header = "# Time p_rgh_initial k_initial omega_initial omega_final\n"
+    history = header + "".join(
+        f"{i} 1e-5 1e-5\t{omega if i == iteration else '0.01'}\t1e-7\n"
+        for i in range(1, 2001)
+    )
+    with pytest.raises(ValueError, match=f"field count.*{iteration}\\b"):
+        study.residual_peaks(history)
+
+
+def test_residual_history_requires_text():
+    for value in (
+        False,
+        np.bool_(True),
+        np.int32(1),
+        np.ma.masked,
+        np.ma.array(1, mask=True),
+        float("nan"),
+        None,
+        timedelta(0),
+        np.timedelta64(1, "s"),
+        datetime(2000, 1, 1),
+        np.datetime64("NaT"),
+        0j,
+        b"# Time",
+    ):
+        with pytest.raises(TypeError, match="text"):
+            study.residual_peaks(value)
+
+
+def test_residual_history_requires_one_unambiguous_header():
+    header = "# Time p_rgh_initial k_initial omega_initial\n"
+    rows = "".join(f"{i} 0 0 0\n" for i in range(1, 2001))
+    for text in (
+        "",
+        "malformed",
+        rows,
+        rows + header,
+        header + header + rows,
+        header.replace("omega_initial", "omega_final") + rows,
+        header.rstrip() + " Time\n" + rows.replace(" 0\n", " 0 0\n"),
+        header.rstrip() + " omega_initial\n" + rows.replace(" 0\n", " 0 0\n"),
+    ):
+        with pytest.raises(ValueError, match="header"):
+            study.residual_peaks(text)
+
+
+@pytest.mark.parametrize(
+    "bad", ["nan", "inf", "-1", "null", "False", "0j", "bad", "0_0"]
+)
+def test_invalid_initial_residual_before_peak_window(bad):
+    header = "# Time p_rgh_initial k_initial omega_initial\n"
+    history = (
+        header + f"1 0 {bad} 0\n" + "".join(f"{i} 0 0 0\n" for i in range(2, 2001))
+    )
+    with pytest.raises(ValueError, match="k_initial"):
+        study.residual_peaks(history)
+
+
 @pytest.fixture
 def passing_row():
     return dict(

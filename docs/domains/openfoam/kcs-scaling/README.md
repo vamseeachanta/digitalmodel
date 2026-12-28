@@ -39,6 +39,12 @@ isolate the effect of topology. Keep the free tools while resolving those differ
 The predeclared screen required checkMesh success, [force settling](../force_convergence.md),
 drift ≤0.2% of the preceding mean, final population SD ≤1% of the mean and peak
 initial p_rgh, k and ω residuals ≤1e−4 over the last 100 iterations.
+The reader checks every [solverInfo](https://doc.openfoam.com/2212/tools/post-processing/function-objects/utilities/solverInfo.md/)
+row against the header before taking those peaks. It requires consecutive steps
+from 1 to 2,000 and a finite, non-negative initial residual for each field at
+every step. A missing value or extra field stops the reduction so a final
+residual cannot stand in for a missing initial one.
+
 The screen accepts only L and 2L. It requires Boolean check results, a settling
 verdict and finite, non-negative drift, scatter and residuals. Only 2L may omit
 the tank and pressure checks because it has no matching experiment.
@@ -89,7 +95,9 @@ source geometry. Final hull patches give 9.425 versus 9.513 m² and 1.639 versus
 below still water. Symmetry and waterline caps contribute zero vertical flux.
 Local shape error remains unmeasured. The CSV and JSON give nominal pre-fit spacing
 ratios below still water, input rounding and force components. The manifest retains
-digests and reduced traces. Native archives and fields are temporary.
+digests and reduced traces. The native archives are unavailable for replay.
+Individual residuals, scatter, pressure periods, y+, solver times and final
+patch measurements are recorded results that cannot be checked from the traces.
 
 Screening result. Verify with a qualified engineer before use.
 
