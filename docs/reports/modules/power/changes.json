@@ -88,5 +88,10 @@
     "change": "Adds protocols/iec61850_goose: public API inventory, the SCL structure of one publisher worked by hand (appID 0x1, two FCDA entries) and three binding cases. Fixes F24: validate_binding did not read the subscriber's inputs, so an input the dataset does not carry passed; each missing input is now listed once as an issue. F23 is recorded open: a control block with min_time_ms above max_time_ms, or with a zero or negative time, is accepted, and the module states no rule. No published value change.",
     "date": "2026-12-28",
     "revision": "R"
+  },
+  {
+    "change": "Adds datacenter/topology and datacenter/validator: public API inventory, the cascaded efficiency and effective capacity of a three-component path worked by hand (30 kVA against a propagated 80 kVA), SPOF cases and the local tier levels. Fixes F25: find_spofs counted every listing of a component, so one listed twice in one path of two was reported as a single point of failure shared by both paths; each path now counts a component once. No published value change.",
+    "date": "2026-12-28",
+    "revision": "S"
   }
 ]

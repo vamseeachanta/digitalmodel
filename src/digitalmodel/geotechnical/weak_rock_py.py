@@ -70,21 +70,17 @@ def reese_1997_weak_rock_py(*, depth_below_rock_m: float, initial_modulus_kpa: f
                             k_rm: float, points: int = DEFAULT_POINTS) -> Curve:
     """Reese (1997) weak-rock p-y backbone in kN/m, constant beyond p_ur.
 
-    The power branch is sampled at ``points`` geometric steps from y_A to
-    16 y_rm; between samples the curve is linear, as for every Curve.
-
-    Accepted domain: the rock inputs as in
-    ``reese_1997_weak_rock_parameters``; ``points`` a real scalar that passes
-    ``validate.finite``, is a whole number and is at least 2 (2.9, a boolean
-    or NaN is refused). When y_A lies a few ulps below 16 y_rm, samples that
-    round to the same or a smaller displacement than the next one are
-    dropped, so the curve stays strictly increasing; the last sample (p_ur)
-    is always kept. Elsewhere every sample is kept.
+    Rock inputs have the domain of ``reese_1997_weak_rock_parameters``.
+    ``points`` must be a finite real scalar with an exact whole value of
+    at least 2. It counts both endpoints of the geometric power branch.
+    When y_A is just below 16 y_rm, rounding can leave fewer distinct
+    displacements. Both endpoints are retained and interpolation is linear.
     """
-    count = validate.finite("points", points)
-    if count != int(count):
+    n = int(validate.finite("points", points))
+    # A fractional Decimal or extended-precision scalar can round to an integer.
+    if points != n:
         raise ValueError(f"points must be a whole number, got {points!r}")
-    if count < 2:
+    if n < 2:
         raise ValueError("points must be at least 2")
     par = reese_1997_weak_rock_parameters(
         depth_below_rock_m=depth_below_rock_m, initial_modulus_kpa=initial_modulus_kpa,
@@ -94,14 +90,14 @@ def reese_1997_weak_rock_py(*, depth_below_rock_m: float, initial_modulus_kpa: f
     if y_a >= y_u:
         # The linear branch reaches p_ur first; the power branch is not used.
         return Curve((0.0, p_ur / e_py), (0.0, p_ur), "kN/m", True)
-    n = int(count)
-    samples = [y_a * (y_u / y_a) ** (i / (n - 1)) for i in range(n)]
-    # Keep the last sample and each earlier one strictly below the next kept.
-    ys = [samples[-1]]
-    for y in reversed(samples[:-1]):
-        if y < ys[-1]:
+    # Reconstructing y_u as y_a * (y_u / y_a) can miss by one ulp.
+    ys = [y_a]
+    ratio = y_u / y_a
+    for i in range(1, n - 1):
+        y = y_a * ratio ** (i / (n - 1))
+        if ys[-1] < y < y_u:
             ys.append(y)
-    ys.reverse()
+    ys.append(y_u)
     ps = [p_ur / 2.0 * (y / y_rm) ** 0.25 for y in ys]
     ps[-1] = p_ur
     return Curve((0.0, *ys), (0.0, *ps), "kN/m", True)
