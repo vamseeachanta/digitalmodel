@@ -10,7 +10,8 @@ fields in flags, even when the list is empty. Omit only optional None inputs.
 Every edge midpoint and cell centre is checked by direct calculation.
 nonlinear_abs marks deviations from multilinear interpolation. max_abs_error
 rejects the build above that error within a regime. Both are absolute in the
-output unit. A flag change requires direct calculation regardless of error.
+output unit. Mixed corner flags require direct calculation. If a probe
+contradicts a uniform corner flag, the build fails regardless of error.
 Optional valid_min and valid_max bound the calculation's output domain.
 Probe errors describe sampled points only. Use direct calls for design.
 """
@@ -25,9 +26,10 @@ import json
 import math
 import re
 import sys
+from copy import deepcopy
 from dataclasses import fields, is_dataclass
 from importlib import import_module
-from numbers import Real
+from numbers import Integral, Real
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -159,11 +161,20 @@ def grid_from_config(cfg):
 
 
 def resolve(path, allowed):
-    """YAML alone may only select an existing public calculation contract."""
-    if not isinstance(path, str) or not re.fullmatch(
-        r"digitalmodel(?:\.[a-zA-Z]\w*){2,}", path
-    ):
+    """Resolve a public digitalmodel function named by a dotted path.
+
+    An exact match with the optional extra path allows a function outside
+    the public contracts. With allowed=None only the contracts apply.
+    """
+    pattern = r"digitalmodel(?:\.[a-zA-Z]\w*){2,}"
+    if not isinstance(path, str) or not re.fullmatch(pattern, path):
         raise ValueError("function must be a public digitalmodel module function")
+    if allowed is not None and (
+        not isinstance(allowed, str) or not re.fullmatch(pattern, allowed)
+    ):
+        raise ValueError(
+            "--allow-function requires a public digitalmodel function path"
+        )
     if path != allowed:
         contracts = ROOT / "tests/contracts"
         if not any(
@@ -229,7 +240,25 @@ def probe_points(axes):
 
 
 def build(cfg, allowed=None):
+    """Check a two- or three-axis configuration with an optional extra function path.
+
+    Fixed inputs, increasing axis bounds, optional output bounds and the
+    calculated output are finite real scalars. Error limits are finite and
+    nonnegative. Counts and the grid cap are plain integers, with at least
+    two nodes per axis and at most 20,000 nodes overall. Governing flags
+    are nonempty text or booleans. Function paths follow resolve().
+    """
     grid = grid_from_config(cfg)
+    # Validate before converting (NumPy timedeltas are Integral). Pass native
+    # numbers to calculations and JSON without changing the caller's config.
+    cfg = deepcopy(cfg)
+    for section in (cfg["fixed"], *cfg["axes"].values(), cfg["limits"]):
+        for key, value in section.items():
+            if type(value) not in (int, float):
+                section[key] = (
+                    int(value) if isinstance(value, Integral) else finite(key, value)
+                )
+
     func = resolve(cfg["function"], allowed)
     evaluate = calculation(cfg, func)
     limits, output = cfg["limits"], cfg["output"]
@@ -258,11 +287,17 @@ def build(cfg, allowed=None):
     for point in probe_points(table.axes):
         direct = evaluate(**table.fixed, **point)
         estimate = lookup(table, point)
-        changed = [f for f in table.flags if estimate.flags.get(f) != direct[f]]
+        # Only a boundary visible from the saved corners survives CSV readback.
+        for flag, uniform in estimate.flags.items():
+            if direct[flag] != uniform:
+                raise ValueError(
+                    f"{point}: direct {flag}={direct[flag]!r} contradicts "
+                    f"uniform corner value {uniform!r}"
+                )
         if not estimate.trusted and not estimate.flag_boundary:
             raise ValueError(f"untrusted interpolation at {point}")
-        error = number(abs(estimate.values[output] - direct[output]), "absolute error")
-        if not changed and error > limits["max_abs_error"]:
+        error = finite("absolute error", abs(estimate.values[output] - direct[output]))
+        if not estimate.flag_boundary and error > limits["max_abs_error"]:
             raise ValueError(
                 f"{point}: error {error} exceeds max_abs_error={limits['max_abs_error']}"
             )
@@ -272,7 +307,7 @@ def build(cfg, allowed=None):
                 direct=direct,
                 abs_error=error,
                 nonlinear=error > limits["nonlinear_abs"],
-                flag_boundary=changed,
+                flag_boundary=estimate.flag_boundary,
             )
         )
     within = [p["abs_error"] for p in probes if not p["flag_boundary"]]

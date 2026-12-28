@@ -136,6 +136,58 @@ def test_error_limit_failure_preserves_destination(tmp_path, capsys):
     assert list(out.iterdir()) == [old] and old.read_bytes() == b"original"
 
 
+@pytest.mark.parametrize("allowed", [np.ma.masked, np.timedelta64(1, "s"), "bad path"])
+def test_build_refuses_invalid_allow_function_even_for_public_case(allowed):
+    cfg = yaml.safe_load(SEISMIC.read_text(encoding="utf-8"))
+    with pytest.raises(ValueError, match="--allow-function"):
+        builder.build(cfg, allowed)
+
+
+@pytest.mark.parametrize("max_abs_error", [0.15, 100])
+def test_uniform_corner_flag_contradicted_by_probe_aborts_build(
+    tmp_path, capsys, max_abs_error
+):
+    # Bending gives 200 MPa. Both force endpoints add 100 MPa, so all
+    # corners fail. At zero force the direct stress passes even at 0.72 * 350.
+    function = "digitalmodel.installation.pipelay.stress.smys_stress_check"
+    config = tmp_path / "overbend.yaml"
+    config.write_text(
+        f"""function: {function}
+source: Synthetic overbend
+fixed:
+  outer_diameter: 400
+  bend_radius: 200000
+  youngs_modulus: 200000
+  allowable_fraction: 0.72
+  steel_area: 10000
+axes:
+  axial_force: {{min: -1000000, max: 1000000, count: 2}}
+  smys: {{min: 350, max: 360, count: 2}}
+output: longitudinal_stress
+flags: [passes]
+units:
+  outer_diameter: mm
+  bend_radius: mm
+  youngs_modulus: MPa
+  allowable_fraction: '-'
+  steel_area: mm2
+  axial_force: N
+  smys: MPa
+  longitudinal_stress: MPa
+limits: {{max_cells: 4, nonlinear_abs: 0.05, max_abs_error: {max_abs_error}}}
+""",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
+    with pytest.raises(SystemExit) as error:
+        builder.main([str(config), "--allow-function", function, "--out", str(out)])
+    assert error.value.code != 0
+    message = capsys.readouterr().err
+    assert "axial_force" in message
+    assert "direct passes=True contradicts uniform corner value False" in message
+    assert not out.exists()
+
+
 def test_scalar_return_and_explicit_fixed_inputs():
     # Hyperbolic decline, hand case in tests/contracts/mcp_ported_functions.yaml.
     cfg = {
@@ -214,3 +266,19 @@ def test_number_refuses_non_real_values(value):
 def test_number_accepts_numpy_scalars():
     assert builder.number(np.int32(10), "h_m") == 10.0
     assert builder.number(np.float32(2.5), "h_m") == 2.5
+
+
+def test_numpy_inputs_reach_calculation_and_saved_metadata(tmp_path):
+    cfg = yaml.safe_load(SEISMIC.read_text(encoding="utf-8"))
+    cfg["fixed"]["h_m"] = np.int32(10)
+    cfg["axes"]["wp_kn"]["min"] = np.int32(50)
+    cfg["limits"]["valid_min"] = np.float32(0)
+    table, probes = builder.build(cfg)
+    out = tmp_path / "lookup"
+    builder.publish(table, probes, out)
+    saved = read_csv(out / "table.csv")
+    assert saved.fixed["h_m"] == 10
+    assert saved.meta["axes"]["wp_kn"]["min"] == 50
+    assert saved.meta["limits"]["valid_min"] == 0
+    assert lookup(saved, {"wp_kn": 100, "z_m": 5}).values["fp_kn"] == 50
+    assert isinstance(cfg["fixed"]["h_m"], np.int32)
