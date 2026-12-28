@@ -299,15 +299,15 @@ def test_peak_between_knots_is_grid_resolved(cells):
     assert not result.peak_containment.is_contained
 
 
-def _closing_peak(cells):
-    """Review round 3: grids of 2, 4 and 8 cells all sample 11.126786 MPa."""
+def _closing_peak(cells, *, time_s=(0, 0.1, 0.5), openings=(1, 0.12, 0), rating=11.25e6):
+    """Lossless well with dimensionless productivity 3 and choke gain 25."""
     from digitalmodel.subsea.capping_stack.containment_flow import transient_shut_in
 
     area = math.pi * 0.1**2 / 4
     pi = 3 * area / 1e6
     return transient_shut_in(
-        time_s=[0, 0.1, 0.5], openings=[1, 0.12, 0], acoustic_speed=1000, cells=cells,
-        duration=0.5, reverse_productivity=pi, rated_working_pressure=11.25e6,
+        time_s=time_s, openings=openings, acoustic_speed=1000, cells=cells,
+        duration=time_s[-1], reverse_productivity=pi, rated_working_pressure=rating,
         reservoir_pressure=8661330, outlet_pressure=3e6, vertical_depth=200,
         bore_length=200, bore_diameter=0.1, column_density=1000, gravity=9.80665,
         friction_factor=0, inflow=lambda p: pi * max(8661330 - p, 0),
@@ -322,6 +322,55 @@ def test_coarse_grids_that_agree_cannot_pass_a_missed_peak(cells):
     assert result.peak_pressure_pa == pytest.approx(11.412149e6, rel=1e-4)
     assert 0.489 < result.peak_time_s < 0.493
     assert not result.peak_containment.is_contained
+
+
+def test_hold_and_close_withholds_unresolved_reflected_peak():
+    # At 0.4056875 s the opening is 0.0027. One round trip (0.4 s)
+    # earlier it was 0.1992. Work in MPa above the 3 MPa outlet.
+    incident = (1 + 25) * 3 * (6.7 - 3) / (3 + 25)
+    reflected = incident * (1 - 25 * 0.1992) / (1 + 25 * 0.1992)
+    returning = (2 * 3 * (6.7 - 3) + (1 - 3) * reflected) / (1 + 3)
+    assert 3 + returning / (1 + 25 * 0.0027) > 11.25
+    # The first three grids all report the same lower peak at full closure.
+    with pytest.raises(ValueError, match="not grid-resolved"):
+        _closing_peak(32, time_s=[0, 0.00625, 0.38125, 0.40625],
+                      openings=[1, 0.12, 0.12, 0])
+
+
+def test_peak_agreement_inside_tolerance_cannot_hide_a_rating_crossing():
+    # At 0.491 s the same pair of openings gives 11.412149 MPa. The
+    # 256-cell peak of 11.411958 MPa still falls below this test rating.
+    result = _closing_peak(np.int32(2), rating=11.412e6)
+    assert result.peak_pressure_pa > 11.412e6
+    assert not result.peak_containment.is_contained
+
+
+def test_transient_withholds_pass_inside_remaining_grid_change():
+    # The 512-cell grid samples 11.412144 MPa, still below the value at 0.491 s.
+    with pytest.raises(ValueError, match="not grid-resolved"):
+        _closing_peak(2, rating=11.412145e6)
+
+
+def test_transient_accepts_paired_numpy_histories():
+    result = _linear_well(1000, 37.80665e6, 18e6, 1, time_s=np.array([0, 2.25]),
+                          openings=np.array([1, 0], dtype=np.int32), cells=2, duration=3)
+    assert result.peak_pressure_pa == pytest.approx((27 + 9 - 1.6 * 9 / 17) * 1e6)
+
+
+@pytest.mark.parametrize("callback", ["inflow", "choke_capacity"])
+def test_transient_refuses_boolean_callback_rates(callback):
+    from digitalmodel.subsea.capping_stack.containment_flow import transient_shut_in
+
+    inputs = transient_case()
+    inflow = inputs["inflow"]
+    if callback == "inflow":
+        inputs[callback] = lambda p: False if p == inputs["reservoir_pressure"] else inflow(p)
+    else:
+        inputs[callback] = lambda p: np.bool_(True)
+    with pytest.raises(TypeError, match="callback_rate"):
+        transient_shut_in(time_s=[0, 0.01], openings=[1, 0], acoustic_speed=1000,
+                          cells=20, duration=2, reverse_productivity=1e-6,
+                          rated_working_pressure=20e6, **inputs)
 
 
 def test_staged_shut_in_refuses_boolean_well_input():
@@ -352,6 +401,7 @@ def test_unconverged_peak_is_withheld(monkeypatch):
     ("reverse_productivity", True), ("rated_working_pressure", np.datetime64("2026")),
     ("time_s", [0, True]), ("time_s", [0, float("nan")]), ("openings", [1, np.bool_(False)]),
     ("openings", [1.5, 0]), ("openings", [None, 0]),
+    ("openings", [np.ma.array(1, mask=True), 0]),
     ("bore_diameter", True), ("gravity", True), ("column_density", np.bool_(True)),
     ("vertical_depth", True), ("bore_length", np.timedelta64(1000)),
     ("reservoir_pressure", None), ("outlet_pressure", "1e6"), ("friction_factor", 0j),

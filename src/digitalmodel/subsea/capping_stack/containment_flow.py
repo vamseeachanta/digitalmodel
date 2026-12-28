@@ -148,10 +148,9 @@ def gas_backpressure_inflow(
 
 
 def _rate(function: Callable[[float], float], pressure: float) -> float:
-    """Reject invalid callback rates before root solving or reporting."""
-    value = function(pressure)
-    _nonnegative(callback_rate=value)
-    return value
+    """Evaluate a rate callback at finite nonnegative Pa and require finite nonnegative m³/s."""
+    pressure = validate.non_negative("pressure", pressure)
+    return validate.non_negative("callback_rate", function(pressure))
 
 
 def solve_operating_point(
@@ -281,20 +280,26 @@ def staged_shut_in(
 def _validate_stages(
     times: Sequence[float], openings: Sequence[float], allowances: Sequence[float],
 ) -> None:
-    """Require an ordered closure history with an explicit bound at every stage."""
-    if not times or len(times) != len(openings) or len(times) != len(allowances):
+    """Require finite nonnegative vectors, increasing times and fractions closing to zero."""
+    vectors = []
+    for name, values in (("time_s", times), ("openings", openings),
+                         ("transient_allowance", allowances)):
+        # Preserve individual scalar types in mixed sequences. Inferring a
+        # numeric dtype can coerce a masked integer before validation.
+        if isinstance(values, (list, tuple)):
+            values = np.asarray(values, dtype=object)
+        vectors.append(validate.non_negative_values(name, values))
+    times, openings, allowances = vectors
+    if (times.ndim != 1 or not times.size or openings.shape != times.shape
+            or allowances.shape != times.shape):
         raise ValueError("nonempty equally sized stage histories are required")
-    for time, opening, allowance in zip(times, openings, allowances):
-        validate.non_negative("time", time)
-        validate.in_range("opening", opening, 0, 1)
-        validate.non_negative("transient_allowance", allowance)
-    if any(b <= a for a, b in zip(times, times[1:])):
+    if np.any(np.diff(times) <= 0):
         raise ValueError("stage times must increase strictly")
-    if any(b > a for a, b in zip(openings, openings[1:])) or openings[-1] != 0:
-        raise ValueError("stages must close monotonically to zero")
+    if openings[0] > 1 or np.any(np.diff(openings) > 0) or openings[-1] != 0:
+        raise ValueError("opening fractions must close monotonically from at most one to zero")
 
 
-# Relative peak change allowed between successive halvings, and the most halvings.
+# Relative characteristic change allowed between halvings, and the most halvings.
 PEAK_GRID_TOLERANCE = 1e-3
 PEAK_GRID_HALVINGS = 4
 # Fewest cells before the halving test starts: dt = L/(cells*a), so the
@@ -324,15 +329,17 @@ def transient_shut_in(
     """Compute an elastic, constant-density well/choke transient natively.
 
     Args:
-        time_s: Closure-knot times [s], beginning at zero and increasing.
-        openings: Capacity fractions at knots, nonincreasing and ending at zero.
-        acoustic_speed: Qualified constant acoustic speed [m/s].
+        time_s: Finite vector of strictly increasing knot times [s] from zero.
+        openings: Paired finite fractions in [0, 1], nonincreasing to zero.
+        acoustic_speed: Positive constant acoustic speed [m/s].
         cells: Minimum equal well-reach intervals, Python or NumPy integer >= 2.
-        duration: Duration [s], including full closure and at least one grid step.
-        reverse_productivity: Explicit injection PI [m3/(s*Pa)] above reservoir
+        duration: Positive duration [s] covering closure and at least one grid step.
+        reverse_productivity: Nonnegative injection PI [m3/(s*Pa)] above reservoir
             pressure; zero models a nonreturn formation boundary.
-        rated_working_pressure: Qualified stack working pressure [Pa].
-        **well_inputs: solve_operating_point inputs, excluding opening.
+        rated_working_pressure: Positive stack working pressure [Pa].
+        **well_inputs: solve_operating_point inputs, excluding opening. Require
+            positive length and initial flow, and continuous monotone callbacks
+            returning finite nonnegative real rates.
 
     Returns:
         Native wellhead pressure/rate history on the finest grid used, and
@@ -355,10 +362,11 @@ def transient_shut_in(
         is interpolated linearly between closure knots. The grid has dt=dx/a;
         refine up to eightfold to sample every closure knot or reject the grid,
         then double cells to at least PEAK_MIN_CELLS (32, so 64 steps per 2L/a
-        round trip). dt is then halved until two successive halvings each move the sampled
-        peak by at most PEAK_GRID_TOLERANCE (0.1 %) of the finer peak, within
-        PEAK_GRID_HALVINGS (4) halvings; otherwise the result is withheld.
-        Cavitation is not modeled.
+        round trip). Two successive halvings must resolve both wellhead
+        characteristics and the peak within 0.1 % of the finer peak. A pass
+        also requires the latest change to fit inside the rating margin.
+        Withhold unresolved results after four halvings. This numerical
+        screen provides no error bound. Cavitation is not modeled.
     """
     _validate_stages(time_s, openings, [0.0]*len(time_s))
     acoustic_speed = validate.positive("acoustic_speed", acoustic_speed)
@@ -393,11 +401,8 @@ def transient_shut_in(
     # Doubling keeps every closure knot on the grid.
     while cells < PEAK_MIN_CELLS:
         cells, dt = 2 * cells, dt / 2
-    # A peak between grid samples is missed by any single grid. Halve dt (which
-    # keeps every closure knot on the grid) until two successive halvings each
-    # move the sampled peak by no more than PEAK_GRID_TOLERANCE of the finer
-    # peak; otherwise withhold the result. This is a convergence indicator,
-    # not a proven error bound.
+    area = math.pi * float(well_inputs["bore_diameter"])**2 / 4
+    impedance = float(well_inputs["column_density"]) * acoustic_speed / area
     previous = _well_march(initial, time_s, openings, acoustic_speed, cells, dt,
                            math.ceil(duration / dt), reverse_productivity,
                            rated_working_pressure, well_inputs)
@@ -407,10 +412,19 @@ def transient_shut_in(
         finer = _well_march(initial, time_s, openings, acoustic_speed, cells, dt,
                             math.ceil(duration / dt), reverse_productivity,
                             rated_working_pressure, well_inputs)
-        change = abs(finer.peak_pressure_pa - previous.peak_pressure_pa)
+        # Equal maxima can hide a steep reflection between samples. Compare
+        # both waves throughout the ramps and their returns, including new
+        # midpoints: max(|dp + Z*dq|, |dp - Z*dq|) = |dp| + Z*|dq|.
+        dp = finer.wellhead_pressure_pa - np.interp(
+            finer.time_s, previous.time_s, previous.wellhead_pressure_pa)
+        dq = finer.flow_rate_m3_s - np.interp(
+            finer.time_s, previous.time_s, previous.flow_rate_m3_s)
+        change = max(np.max(np.abs(dp) + impedance * np.abs(dq)),
+                     abs(finer.peak_pressure_pa - previous.peak_pressure_pa))
         agreed = agreed + 1 if change <= PEAK_GRID_TOLERANCE * finer.peak_pressure_pa else 0
         previous = finer
-        if agreed == 2:
+        margin = rated_working_pressure - finer.peak_pressure_pa
+        if agreed >= 2 and (not finer.peak_containment.is_contained or change <= margin):
             return finer
     raise ValueError(
         "peak wellhead pressure is not grid-resolved after "
