@@ -1,0 +1,1 @@
+- Correct floating wind response, lifting limits and monopile resonance estimates. Carry jumper dimensions, weights, crane ratings and signed bends into calculations and generated models. Reject missing sling ratings, invalid pipe and module dimensions, incomplete models and J-tube compression. Label floating wind curves with the damping and inertia used.

@@ -15,6 +15,7 @@ Sources and results are in ``docs/domains/installation/hanging-monopile-lowering
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import numpy as np
 from scipy.linalg import eigh
@@ -148,13 +149,13 @@ def beam_periods(system: System, tip_depth_m: float, *, element_m: float = 2.5,
 
 
 def swing_period_hand(pile: Pile, crane: Crane, draft_m: float, *, density_kg_m3: float = 1025.0,
-                      buoyancy: bool = True) -> float:
+                      buoyancy: bool = True, added_mass_coefficient: float = 1.0) -> float:
     """Hand formula: a hanging pile turning about a rigid gripper on a still hull.
 
     Without buoyancy this is the published stiffness ``W (a + a^2/c - a^2/2L + b^2/2L)``,
     with ``a`` and ``b`` the pile lengths above and below the gripper, ``c`` the wire
-    length and ``L`` the pile length. The inertia is that of a uniform rod plus a full
-    cylinder of water outside and the water inside.
+    length and ``L`` the pile length. The inertia is that of a uniform rod plus the external
+    added mass and the water inside.
     """
     if not (math.isfinite(draft_m) and draft_m >= 0.0):
         raise ValueError(f"draft_m must be finite and >= 0, got {draft_m}")
@@ -166,7 +167,7 @@ def swing_period_hand(pile: Pile, crane: Crane, draft_m: float, *, density_kg_m3
     hook = weight - uplift
     stiffness = (hook * (above + above**2 / wire) - weight * (above**2 - below**2) / (2.0 * length)
                  - uplift * (below - draft_m / 2.0))
-    water = density_kg_m3 * (pile.outer_area_m2 + pile.inner_area_m2)
+    water = density_kg_m3 * (added_mass_coefficient * pile.outer_area_m2 + pile.inner_area_m2)
     near = crane.gripper_elevation_m
     inertia = (pile.mass_kg * (length**2 / 12.0 + (length / 2.0 - below) ** 2)
                + water * (below**3 - near**3) / 3.0)
@@ -234,13 +235,12 @@ def run_checks(system: System, tip_depths_m: list[float]) -> list[dict]:
             add(f"beam model, real pile, mode {i + 1}", depth, modes.coupled_s[i], flexible[i], limit)
     modes = natural_modes(system, tip_depths_m[0])
     add("hand formula, jack-up alone", None, modes.jackup_alone_s, jackup_period_hand(system), 0.02)
-    stiff = System(system.pile,
-                   Crane(system.crane.tip_elevation_m, system.crane.gripper_elevation_m, 1.0e12),
-                   system.jackup, system.site, system.damping_ratio)
+    stiff = replace(system, crane=replace(system.crane, gripper_stiffness_N_m=1.0e12))
     for draft in (0.0, system.site.water_depth_m / 2.0, system.site.water_depth_m):
         add("hand formula, pile in a rigid gripper", draft, natural_modes(stiff, draft).pile_alone_s[0],
             swing_period_hand(system.pile, system.crane, draft,
-                              density_kg_m3=system.site.water_density_kg_m3), 0.01)
+                              density_kg_m3=system.site.water_density_kg_m3,
+                              added_mass_coefficient=system.added_mass_coefficient), 0.01)
     published = published_system(1.0e12)
     for draft, period in PUBLISHED_SWING_S.items():
         add("published curve, pile in a rigid gripper", draft,

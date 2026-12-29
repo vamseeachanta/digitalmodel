@@ -1,0 +1,1 @@
+- Field development: `lng_train_energy` refuses finite inputs whose LNG rate, power, fuel rate, storage time or cargo count overflows (was inf or nan) and a citation source that is not text (a null source was accepted as "None"); new module report for `lng_train_energy.py` (#7104).
