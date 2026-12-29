@@ -302,3 +302,52 @@ def test_turning_sidecar_collision_preserves_files(tmp_path):
         tc.write_turning_circle_results(r, tmp_path, ("json",), ())
     assert (tmp_path / name).read_text() == "prior"
     assert list(tmp_path.iterdir()) == [tmp_path / name]
+
+
+def test_turning_hard_link_collision_preserves_all_files(tmp_path):
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    result = tc.run_turning_circle_sweep(tc.load_packaged_turning_circle_yaml())
+    metrics = tmp_path / "turning_circle_metrics.csv"
+    manifest = tmp_path / "artifact_manifest.json"
+    metrics.write_text("prior")
+    manifest.hardlink_to(metrics)
+    assert metrics.samefile(manifest) and metrics.resolve() != manifest.resolve()
+    with pytest.raises(ValueError, match="collid"):
+        tc.write_turning_circle_results(result, tmp_path, ("csv",), ())
+    assert metrics.read_text() == manifest.read_text() == "prior"
+    assert set(tmp_path.iterdir()) == {metrics, manifest}
+
+
+@pytest.mark.parametrize(("table", "field"), [("time_history", "x_m"), ("metrics", "speed_kn")])
+def test_invalid_turning_column_is_refused_before_writing(tmp_path, table, field):
+    import numpy as np
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    result = tc.run_turning_circle_sweep(tc.load_packaged_turning_circle_yaml())
+    for value in (np.nan, np.inf, np.ma.masked, True, np.bool_(False), None, 1j,
+                  np.datetime64("2020-01-01"), np.timedelta64(1, "s"), "bad"):
+        result[table][0][field] = value
+        with pytest.raises(ValueError, match=field):
+            tc.write_turning_circle_results(result, tmp_path, ("csv",), ())
+    for row in result[table]:
+        row.pop(field)
+    with pytest.raises(ValueError, match=field):
+        tc.write_turning_circle_results(result, tmp_path, ("csv",), ())
+    assert not list(tmp_path.iterdir())
+
+
+def test_turning_writer_accepts_only_complete_missing_crossings(tmp_path):
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    raw = tc.load_packaged_turning_circle_yaml().raw
+    raw["simulation"]["duration_s"] = 5
+    result = tc.run_turning_circle_sweep(tc.validate_turning_circle_input(raw))
+    assert result["metrics"][0]["advance_m"] is None
+    result["metrics"][0]["advance_m"] = 1
+    with pytest.raises(ValueError, match="advance_transfer_time_s"):
+        tc.write_turning_circle_results(result, tmp_path, ("csv",), ())
+    assert not list(tmp_path.iterdir())
+    result["metrics"][0]["advance_m"] = None
+    tc.write_turning_circle_results(result, tmp_path, ("csv",), ())
+    assert (tmp_path / "turning_circle_metrics.csv").is_file()

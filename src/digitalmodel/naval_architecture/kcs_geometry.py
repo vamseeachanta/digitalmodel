@@ -310,7 +310,9 @@ def orient_consistently(
     Each closed component represents a separate solid. Across a shared edge
     the two faces must traverse the edge in opposite directions. The seed
     can point either way, so use each component's signed volume to choose
-    its outward direction independently.
+    its outward direction independently. An edge with more than two incident
+    faces can join separate hulls. Follow only two-face edges and require each
+    hull to contribute one opposite pair at every contact it touches.
 
     Accept an empty sequence or finite real coordinates of shape (n, 3, 3).
     ``quantise`` is the integer number of decimal places for matching vertices.
@@ -354,6 +356,7 @@ def orient_consistently(
             continue
         seen[seed] = True
         component = []
+        contacts: Dict[Tuple[int, int], List[int]] = defaultdict(list)
         stack = [seed]
         while stack:
             n = stack.pop()
@@ -363,9 +366,13 @@ def orient_consistently(
                 f = (f[2], f[1], f[0])
                 oriented[n] = oriented[n][::-1]
             directed = {(f[0], f[1]), (f[1], f[2]), (f[2], f[0])}
-            for a, b in list(directed):
+            for a, b in directed:
                 key = (a, b) if a < b else (b, a)
-                for m in edge_map.get(key, ()):
+                incident = edge_map[key]
+                if len(incident) > 2:
+                    contacts[key].append(a)
+                    continue
+                for m in incident:
                     if m == n or seen[m]:
                         continue
                     g = faces[m]
@@ -375,6 +382,9 @@ def orient_consistently(
                     seen[m] = True
                     stack.append(m)
 
+        for edge, starts in contacts.items():
+            if len(starts) != 2 or starts[0] == starts[1]:
+                raise ValueError(f"tris have an ambiguous non-manifold edge {edge}")
         if math.fsum(_flux_z(oriented[n], 0.0) for n in component) < 0.0:
             for n in component:
                 oriented[n] = oriented[n][::-1]

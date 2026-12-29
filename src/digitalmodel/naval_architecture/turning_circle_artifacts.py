@@ -10,6 +10,8 @@ import math
 from pathlib import Path
 from typing import Any, Iterable
 
+from digitalmodel.common.validate import finite_values
+
 TIME_HISTORY_HEADERS = [
     "case_id",
     "speed_m_s",
@@ -23,16 +25,16 @@ TIME_HISTORY_HEADERS = [
     "yaw_rate_deg_s",
 ]
 
+_CROSSING_90 = ("advance_transfer_time_s", "advance_m", "transfer_m")
+_CROSSING_180 = ("tactical_diameter_time_s", "tactical_diameter_m")
+
 METRICS_HEADERS = [
     "case_id",
     "speed_m_s",
     "speed_kn",
     "rudder_angle_deg",
-    "advance_transfer_time_s",
-    "advance_m",
-    "transfer_m",
-    "tactical_diameter_time_s",
-    "tactical_diameter_m",
+    *_CROSSING_90,
+    *_CROSSING_180,
     "metric_status",
 ]
 
@@ -87,10 +89,20 @@ def write_turning_circle_results(
     table_formats: Iterable[str] = ("csv", "json"),
     chart_formats: Iterable[str] = ("png",),
 ) -> dict[str, Any]:
-    """Write CSV/JSON tables, provenance, manifest, and charts."""
+    """Write a turning-circle sweep to distinct files under a directory path.
 
+    Supply a sweep dictionary with finite real table measurements. Only a
+    missed heading crossing can leave its entire group of metrics null on a
+    warning row. Table formats are csv/json and chart formats are png/html,
+    each supplied as an iterable of names. An empty iterable skips that group.
+    """
+    if not isinstance(result, dict):
+        raise ValueError("result must be a turning-circle sweep dictionary")
+    if not isinstance(output_dir, (str, Path)) or not str(output_dir).strip():
+        raise ValueError("output_dir must be a nonblank directory path")
     output_path = Path(output_dir)
-    output_path.mkdir(parents=True, exist_ok=True)
+    if isinstance(table_formats, (str, bytes)) or isinstance(chart_formats, (str, bytes)):
+        raise ValueError("supply table and chart formats as sequences of names")
     table_formats = tuple(table_formats)
     chart_formats = tuple(chart_formats)
     _validate_formats(table_formats, SUPPORTED_TABLE_FORMATS, "table")
@@ -109,7 +121,40 @@ def write_turning_circle_results(
     paths.extend(output_path / f"{chart}.{fmt}" for chart in charts for fmt in chart_formats)
     if len({path.resolve() for path in paths}) != len(paths):
         raise ValueError("turning circle output paths collide")
+    # Hard links have different resolved names but the same device and inode.
+    identities = set()
+    for path in paths:
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            continue
+        identity = (info.st_dev, info.st_ino)
+        if identity in identities:
+            raise ValueError("turning circle output paths collide")
+        identities.add(identity)
 
+    for table, columns in (
+        ("time_history", TIME_HISTORY_HEADERS[1:]),
+        ("metrics", METRICS_HEADERS[1:-1]),
+    ):
+        rows = result.get(table)
+        if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
+            raise ValueError(f"{table} must contain sweep rows")
+        for field in columns:
+            values = []
+            for row in rows:
+                if field not in row:
+                    raise ValueError(f"{table} is missing {field}")
+                if row[field] is None and row.get("metric_status") == "warning" and any(
+                    field in group and all(row.get(key) is None for key in group)
+                    for group in (_CROSSING_90, _CROSSING_180)
+                ):
+                    continue
+                values.append(row[field])
+            if finite_values(f"{table}.{field}", values).ndim != 1:
+                raise ValueError(f"{table}.{field} must contain scalar measurements")
+
+    output_path.mkdir(parents=True, exist_ok=True)
     manifest: dict[str, Any] = {"tables": {}, "charts": {}, "sidecars": {}}
     if "csv" in table_formats:
         manifest["tables"].update(_write_csv_tables(result, output_path))

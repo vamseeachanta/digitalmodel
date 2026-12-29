@@ -128,3 +128,39 @@ def test_supplied_numpy_kg_controls_gm():
 
     r = estimate_vessel_hydrostatics(dict(loa_ft=200, beam_ft=40, draft_ft=15, kg_ft=np.float32(20)))
     assert r["gm_ft"] == pytest.approx(7.95 + 9.846 - 20, abs=.001)
+
+
+def test_infinite_registry_displacement_cannot_trigger_estimates(monkeypatch):
+    from digitalmodel.naval_architecture import ship_data, ship_dimensions
+    from digitalmodel.naval_architecture.curves_of_form import displacement_at_draft
+    from digitalmodel.naval_architecture.hull_properties import hull_hydrostatics
+
+    registry = {}
+    monkeypatch.setattr(ship_data, "_SHIPS", registry)
+    monkeypatch.setattr(ship_dimensions, "_SHIPS", registry)
+    dims = dict(hull_id="example", name="example", loa_ft=200, beam_ft=40,
+                draft_ft=15, displacement_lt=float("inf"))
+    ship_dimensions.merge_template_into_registry([dims])
+    with pytest.raises(ValueError, match="displacement_lt"):
+        displacement_at_draft("example", 15)
+    with pytest.raises(ValueError, match="displacement_lt"):
+        hull_hydrostatics("example")
+
+
+@pytest.mark.parametrize("key", ["loa_ft", "beam_ft", "draft_ft", "displacement_lt", "kg_ft", "cb"])
+def test_invalid_supplied_hydrostatic_values_are_never_defaulted(key):
+    from datetime import datetime, timedelta
+
+    import numpy as np
+    from digitalmodel.naval_architecture.ship_data import estimate_vessel_hydrostatics
+
+    dims = dict(loa_ft=np.int32(200), beam_ft=np.int32(40), draft_ft=np.int32(15),
+                displacement_lt=np.int32(2000), kg_ft=np.int32(20), cb=np.float32(0.6))
+    # Displacement takes precedence over a valid supplied Cb.
+    assert estimate_vessel_hydrostatics(dims)["cb"] == pytest.approx(2000 * 35 / (200 * 40 * 15))
+    for value in (np.inf, -np.inf, np.nan, 0, -1, None, True, np.bool_(True),
+                  np.ma.masked, np.ma.array(1, mask=True), timedelta(days=1),
+                  np.timedelta64(1, "D"), datetime(2020, 1, 1), np.datetime64("2020-01-01"),
+                  1 + 0j, "1", "bad"):
+        with pytest.raises(ValueError, match=key):
+            estimate_vessel_hydrostatics({**dims, key: value})

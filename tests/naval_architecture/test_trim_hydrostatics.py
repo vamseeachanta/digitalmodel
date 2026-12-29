@@ -597,3 +597,29 @@ def test_nested_masked_vertex_cannot_supply_a_hidden_coordinate():
     hull[0] = (np.ma.array(a, mask=[False, True, False]), b, c)
     with pytest.raises(ValueError, match="tris"):
         hydrostatics_at(hull, draft_m=5)
+
+
+@pytest.mark.parametrize("start", [0, 1])
+def test_wedges_touching_along_one_edge_keep_both_volumes(start):
+    hull = [
+        tuple((x, y + offset, z) for x, y, z in tri)
+        for offset in (-5, 5)
+        for tri in _wedge(100, 10, 10)
+    ]
+    hull = hull[start:] + hull[:start]
+    # At half depth each triangular section has base 5 m and height 5 m.
+    expected = 2 * 100 * (5 * 5 / 2)
+    for flip in [None, *range(len(hull))]:
+        mesh = hull.copy()
+        if flip is not None:
+            mesh[flip] = mesh[flip][::-1]
+        result = hydrostatics_at(mesh, draft_m=np.int32(5))
+        assert result.displaced_volume_m3 == pytest.approx(expected)
+
+
+def test_unpaired_face_at_a_contact_edge_is_refused():
+    hull = _wedge(100, 10, 10)
+    a, b, _ = hull[0]
+    hull.append((a, b, (0, 10, 1)))
+    with pytest.raises(ValueError, match="non.manifold"):
+        hydrostatics_at(hull, draft_m=5)

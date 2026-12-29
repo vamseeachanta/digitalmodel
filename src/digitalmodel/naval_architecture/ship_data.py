@@ -3,8 +3,8 @@
 """
 Ship-specific hydrostatic data tables.
 
-Provides principal dimensions and cross curves of stability for USN vessel classes. Data sourced from USNA EN400 (DDG-51)
-and publicly available naval architecture references.
+Provides principal dimensions, DDG-51 cross curves of stability and discrete
+FFG-7 displacement readings from USNA EN400 and public vessel data.
 
 References:
 - USNA EN400 Chapters 3-4 (DDG-51 hydrostatics)
@@ -13,8 +13,9 @@ References:
 """
 
 import math
-from numbers import Real
 from typing import Any, Mapping, Optional
+
+from digitalmodel.common import validate
 
 # ── Ship Registry ─────────────────────────────────────────────────
 
@@ -313,6 +314,12 @@ _DEFAULT_CW = 0.72
 def estimate_vessel_hydrostatics(dims):
     """Estimate hydrostatic properties from principal dimensions.
 
+    Supply a mapping of positive finite real lengths (loa_ft, beam_ft,
+    draft_ft and optional kg_ft) and optional positive finite displacement_lt.
+    An optional cb must be in (0, 1]. Displacement takes precedence over cb.
+    Missing principal dimensions return None. Only omitted optional fields
+    permit estimates. An explicit null or invalid value raises ValueError.
+
     The result records the basis of each estimated input (NB-09):
     ``cb_source`` is ``"displacement"``, ``"supplied"`` or ``"assumed"``,
     ``kg_source`` is ``"supplied"`` or ``"assumed"`` (KG = 0.6 * draft), and
@@ -320,19 +327,27 @@ def estimate_vessel_hydrostatics(dims):
     quantities, so a GM computed from an assumed KG is identifiable.
 
     Raises:
-        ValueError: if a supplied Cb, or the Cb derived from the displacement
-            and dimensions, lies outside (0, 1].
+        ValueError: Invalid measurements or a derived Cb outside (0, 1].
     """
-    loa = dims.get("loa_ft")
-    beam = dims.get("beam_ft")
-    draft = dims.get("draft_ft")
-    if not (_is_positive(loa) and _is_positive(beam) and _is_positive(draft)):
+    if not isinstance(dims, Mapping):
+        raise ValueError("dims must be a mapping of vessel dimensions")
+    try:
+        values = {
+            key: validate.positive(key, dims[key])
+            for key in ("loa_ft", "beam_ft", "draft_ft", "displacement_lt", "kg_ft")
+            if key in dims
+        }
+        supplied_cb = (
+            validate.in_range("cb", dims["cb"], 0, 1, low_inclusive=False)
+            if "cb" in dims else None
+        )
+    except TypeError as error:
+        raise ValueError(str(error)) from error
+    if not {"loa_ft", "beam_ft", "draft_ft"} <= values.keys():
         return None
-    loa, beam, draft = float(loa), float(beam), float(draft)
-    disp_lt = dims.get("displacement_lt")
-    supplied_cb = dims.get("cb")
-    if _is_positive(disp_lt):
-        disp_lt = float(disp_lt)
+    loa, beam, draft = values["loa_ft"], values["beam_ft"], values["draft_ft"]
+    if "displacement_lt" in values:
+        disp_lt = values["displacement_lt"]
         vol_ft3 = disp_lt * _LT_TO_LB / _GAMMA_SW_LB_FT3
         cb = vol_ft3 / (loa * beam * draft)
         if not (math.isfinite(cb) and 0.0 < cb <= 1.0):
@@ -343,13 +358,7 @@ def estimate_vessel_hydrostatics(dims):
             )
         cb_source = "displacement"
     elif supplied_cb is not None:
-        if isinstance(supplied_cb, bool) or not (
-            isinstance(supplied_cb, (int, float))
-            and math.isfinite(supplied_cb)
-            and 0.0 < supplied_cb <= 1.0
-        ):
-            raise ValueError(f"cb={supplied_cb!r} must be a number in (0, 1]")
-        cb = float(supplied_cb)
+        cb = supplied_cb
         vol_ft3 = cb * loa * beam * draft
         cb_source = "supplied"
     else:
@@ -361,9 +370,8 @@ def estimate_vessel_hydrostatics(dims):
     kb = 0.53 * draft
     iwp = cw * loa * beam ** 3 / 12.0
     bm = iwp / vol_ft3 if vol_ft3 > 0 else 0.0
-    kg_val = dims.get("kg_ft")
-    if _is_positive(kg_val):
-        kg = float(kg_val)
+    if "kg_ft" in values:
+        kg = values["kg_ft"]
         kg_source = "supplied"
     else:
         kg = 0.6 * draft
@@ -380,12 +388,6 @@ def estimate_vessel_hydrostatics(dims):
         "cb_source": cb_source, "kg_source": kg_source, "cw_source": "assumed",
         "assumed_inputs": assumed,
     }
-
-
-def _is_positive(value):
-    if value is None or isinstance(value, bool):
-        return False
-    return isinstance(value, Real) and math.isfinite(value) and float(value) > 0
 
 
 def _coerce_positive_value(value: Any) -> Optional[float]:
