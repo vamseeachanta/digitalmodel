@@ -22,6 +22,7 @@ from scipy.integrate import solve_bvp
 from digitalmodel.geotechnical.lateral_pile_cases import (
     DEFAULT_NUMERICS,
     _curves,
+    _layer_at,
     expand_case_matrix,
     load_py_methods,
     run_lateral_pile_case,
@@ -194,3 +195,19 @@ def test_pisa_covered_toe_and_real_shortfall(build):
     last["bottom_m"] -= 1e-8
     with pytest.raises(ValueError, match="cover depth"):
         run_lateral_pile_case(spec)
+
+
+def test_layer_lookup_checks_depth_and_limits_roundoff_to_pisa():
+    soil = clay_case()["soil"]
+    layers = soil["layers"]
+    upper, lower = layers
+    interface = np.int32(upper["bottom_m"])
+    step = math.ulp(float(interface))
+    assert _layer_at(layers, interface, soil["method"]) is upper
+    assert _layer_at(layers, interface + 2 * step, soil["method"]) is upper
+    assert _layer_at(layers, interface + 3 * step, soil["method"]) is lower
+    assert _layer_at(layers, interface + step, "reese_1997_weak_rock") is lower
+    for bad in (True, np.bool_(False), np.ma.masked, math.nan, None, 1j, "bad",
+                np.timedelta64(1, "s"), np.datetime64("2026-01-01")):
+        with pytest.raises((TypeError, ValueError), match="depth"):
+            _layer_at(layers, bad, soil["method"])

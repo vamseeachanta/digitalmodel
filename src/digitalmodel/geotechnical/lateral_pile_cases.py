@@ -412,11 +412,20 @@ PISA_ALL_NOT_ESTABLISHED = {
 
 
 def _layer_at(ordered: Sequence[Mapping[str, Any]], depth: float, method: str) -> Mapping[str, Any]:
-    # A computed node or midpoint on an interface belongs to the upper layer.
-    # Allow only arithmetic roundoff. Profile contiguity is checked separately.
+    """Locate a finite nonnegative depth in a profile checked by _ordered_layers.
+
+    The method name selects the interface rule. Only PISA solver nodes and
+    midpoints allow two floating-point steps of roundoff at a layer bottom.
+    """
+    if not isinstance(method, str) or not method.strip():
+        raise ValueError("method must be a nonempty name")
+    depth = validate.non_negative("depth", depth)
     for item in ordered:
-        bottom = float(item["bottom_m"])
-        if float(item["top_m"]) <= depth <= bottom + 2 * math.ulp(bottom):
+        top = validate.non_negative("top_m", item["top_m"])
+        bottom = validate.positive("bottom_m", item["bottom_m"])
+        if method in _PISA_INPUTS:
+            bottom += 2 * math.ulp(bottom)
+        if top <= depth <= bottom:
             return item
     raise ValueError(f"{method} layers do not cover depth {depth:g} m")
 
