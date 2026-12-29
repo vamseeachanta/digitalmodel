@@ -49,14 +49,17 @@ from __future__ import annotations
 
 import math
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional, Sequence
 
+from numpy.ma import MaskError
+
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.pipeline.thermal_expansion import free_thermal_expansion
 
-from ._basis import _BASIS_ROOT, _isfinite, is_real, nonnegative, positive
+from ._basis import _BASIS_ROOT, nonnegative, positive
 from .pressure import PressureDesign, pressure_thickness
 
 __all__ = [
@@ -225,24 +228,19 @@ def _power(name: str, base: float, exponent: int) -> float:
 
 
 def _leg_lengths(values: object) -> tuple[float, ...]:
-    """Each leg validated as a number before conversion (#7112, F17).
-
-    A string or bytes value is refused whole: iterated, "6" was one 6 m leg and
-    "60" legs of 6 m and 0 m. A Boolean item is refused rather than read as 1 m.
-    """
+    """Accept a nonempty, one-dimensional sequence of finite positive lengths in m."""
     if isinstance(values, (str, bytes, bytearray)):
         raise ValueError(
             "leg_lengths_m must be a sequence of numbers, not a string"
         )
     try:
-        legs = tuple(values)
-    except TypeError:
-        raise ValueError("leg_lengths_m must be a sequence of numbers") from None
-    if not legs:
-        raise ValueError("leg_lengths_m must contain at least one leg length")
-    for leg in legs:
-        positive(leg_lengths_m=leg)
-    return tuple(float(leg) for leg in legs)
+        legs = validate.finite_values("leg_lengths_m", values)
+    except (ValueError, MaskError) as exc:
+        # Preserve the F17 refusal recorded in the process piping report.
+        raise ValueError("leg_lengths_m must be a finite positive number") from exc
+    if legs.ndim != 1 or not legs.size or (legs <= 0).any():
+        raise ValueError("leg_lengths_m must be a nonempty sequence of positive lengths")
+    return tuple(legs.tolist())
 
 
 def _fraction(name: str, value: float) -> None:
@@ -412,27 +410,43 @@ def mawp_from_wall(
 
 
 def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
-    """Screen one two-anchor run: wall, growth, leg utilisation and verdict."""
+    """Screen a two-anchor FlexibilityCase with finite real inputs in SI units.
+
+    Dimensions, pressure, allowables, modulus, expansion coefficient and
+    optional K1 are positive. Temperatures may have either sign. Allowances
+    and optional sustained stress are nonnegative. E and W are in (0, 1],
+    Y in [0, 1], mill tolerance in [0, 1) and f in (0, 1.2].
+    The nonempty positive legs must total less than the developed length L.
+    A supplied anchor distance U must be positive and reachable given the
+    longest leg. K1 requires U < L. None denotes an omitted optional input.
+    """
     if not isinstance(case, FlexibilityCase):
         raise ValueError("case must be a FlexibilityCase")
-    for name in ("design_temperature_c", "install_temperature_c"):
-        temperature = getattr(case, name)
-        if not is_real(temperature) or not _isfinite(name, temperature):
-            raise ValueError(f"{name} must be a finite number")
-    if case.straight_line_distance_m is not None:
-        positive(straight_line_distance_m=case.straight_line_distance_m)
-    positive(
-        outside_diameter_m=case.outside_diameter_m,
-        nominal_wall_m=case.nominal_wall_m,
-        anchor_spacing_m=case.anchor_spacing_m,
-        elastic_modulus_pa=case.elastic_modulus_pa,
-        design_pressure_pa=case.design_pressure_pa,
-        thermal_expansion_coefficient_per_c=case.thermal_expansion_coefficient_per_c,
-    )
-    nonnegative(
-        corrosion_allowance_m=case.corrosion_allowance_m,
-        mechanical_allowance_m=case.mechanical_allowance_m,
-    )
+    # Normalize before arithmetic so fixed-width NumPy scalars cannot wrap.
+    try:
+        scalars = {
+            name: validate.positive(name, getattr(case, name))
+            for name in (
+                "outside_diameter_m", "nominal_wall_m", "anchor_spacing_m",
+                "elastic_modulus_pa", "design_pressure_pa", "thermal_expansion_coefficient_per_c",
+                "allowable_stress_pa", "cold_allowable_stress_pa", "hot_allowable_stress_pa",
+                "quality_factor", "weld_strength_factor", "stress_range_factor",
+            )
+        }
+        for name in ("design_temperature_c", "install_temperature_c"):
+            scalars[name] = validate.finite(name, getattr(case, name))
+        for name in ("corrosion_allowance_m", "mechanical_allowance_m", "mill_tolerance_fraction", "y"):
+            scalars[name] = validate.non_negative(name, getattr(case, name))
+        if case.sustained_longitudinal_stress_pa is not None:
+            scalars["sustained_longitudinal_stress_pa"] = validate.non_negative(
+                "sustained_longitudinal_stress_pa", case.sustained_longitudinal_stress_pa
+            )
+        for name in ("straight_line_distance_m", "simplified_criterion_constant"):
+            if getattr(case, name) is not None:
+                scalars[name] = validate.positive(name, getattr(case, name))
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    case = replace(case, **scalars)
     legs = _leg_lengths(case.leg_lengths_m)
 
     wall = pressure_thickness(
@@ -474,7 +488,7 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
             f"{refusal}. The flexibility results below are unaffected."
         )
 
-    delta_t = float(case.design_temperature_c) - float(case.install_temperature_c)
+    delta_t = case.design_temperature_c - case.install_temperature_c
     growth = free_thermal_expansion(
         case.anchor_spacing_m,
         case.thermal_expansion_coefficient_per_c,
@@ -502,6 +516,15 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
     )
     if math.fsum(legs) >= case.anchor_spacing_m:
         raise ValueError("leg_lengths_m must total less than the developed anchor_spacing_m")
+    if case.straight_line_distance_m is not None:
+        # Even if all remaining pipe runs directly back along the longest
+        # leg, it can cancel at most L - longest metres of that leg.
+        minimum_distance = 2 * max(legs) - case.anchor_spacing_m
+        if case.straight_line_distance_m < minimum_distance:
+            raise ValueError(
+                "straight_line_distance_m is below the minimum separation "
+                f"of {minimum_distance:g} m imposed by the longest leg"
+            )
     governing = max(results, key=lambda leg: leg.utilisation)
 
     criterion_value: Optional[float] = None
@@ -516,7 +539,6 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
             "temperature and cycle count behind it are the caller's to state."
         )
     if case.simplified_criterion_constant is not None:
-        positive(simplified_criterion_constant=case.simplified_criterion_constant)
         if case.straight_line_distance_m is None:
             raise ValueError(
                 "straight_line_distance_m is required with simplified_criterion_constant"
