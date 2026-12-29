@@ -7,6 +7,7 @@ import pytest
 
 from digitalmodel.drilling_riser.operations_events import (
     G,
+    DriftTrack,
     DriftVessel,
     HungRiser,
     Weather,
@@ -140,3 +141,25 @@ def test_scenarios_in_the_generic_file_run():
     for row in cfg["station_loss"]["scenarios"].values():
         force = environmental_force_n(generic_vessel(cfg, row["heading"]), scenario_weather(row))
         assert 0 < force < 5.0e6
+
+
+def test_intervening_reverse_crossing():
+    cfg = load_generic()
+    row = cfg["station_loss"]["scenarios"]["loop_current"]
+    track = simulate_drift(generic_vessel(cfg, "beam_on"), scenario_weather(row),
+                           duration_s=180, step_s=10, fault_thrust_n=-5e6, fault_duration_s=70)
+    # Independent integration of the two constant-thrust phases gives a 25.0973 m
+    # excursion at 95.163 s. Both adjacent ten-second samples are inside 25 m.
+    circles = watch_circles(track, 25, disconnect_sequence_s=60, preparation_s=30)
+    assert circles.disconnect_time_s == pytest.approx(91.560, abs=0.01)
+    assert track.offset_at(circles.disconnect_time_s) == pytest.approx(-25)
+    assert track.offset_at(95.164) == pytest.approx(-25.0973, abs=0.001)
+    assert track.time_to(25.1) is None
+
+
+def test_intervening_tangent_contact():
+    # x(t) = -4t(1-t) m touches -1 m only at t = 0.5 s.
+    track = DriftTrack(np.array([0, 1]), np.array([0, 0]), np.array([-4, 4]))
+    assert track.time_to(1) == pytest.approx(0.5)
+    assert track.time_to(0.75) == pytest.approx(0.25)
+    assert track.time_to(1.01) is None
