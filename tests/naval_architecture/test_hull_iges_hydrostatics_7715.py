@@ -181,6 +181,21 @@ def test_dtmb5415_rerun_matches_fixture():
     integ = _fixture()["integration"]
     assert hashlib.sha256(path.read_bytes()).hexdigest() == integ["iges_sha256"]
     patches = hih.read_iges_bspline_surfaces(path)
+    # Independently locate the nose on the bow patch's u = 10 edge below the keel.
+    from scipy.interpolate import BSpline
+    from scipy.optimize import minimize_scalar
+
+    bow = patches[0]
+    weights = bow.weights[:, -1, None]
+    edge = BSpline(bow.knots_v, np.c_[bow.points[:, -1] * weights, weights], bow.degree_v)
+
+    def point(v):
+        homogeneous = edge(v)
+        return homogeneous[:3] / homogeneous[3]
+
+    nose = minimize_scalar(lambda v: point(v)[0], bounds=(0, 4), method="bounded")
+    assert nose.success
+    assert point(nose.x) == pytest.approx([0.00011881, 0, -0.0475391], abs=1e-7)
     seam = integ["reference_run"]["seam_x_m"]
     tri = {
         "bow": hih.clip_half_space(hih.oriented_patch_triangles(patches[0], 120, (0, 1, 0)), 0, seam, "below"),
@@ -190,3 +205,28 @@ def test_dtmb5415_rerun_matches_fixture():
     r = hih.hydrostatics(tri, integ["reference_run"]["draft_m"], [])
     assert r["volume"] == pytest.approx(integ["results"]["volume_m3"]["value"], rel=1e-3)
     assert r["transom_area"] == pytest.approx(integ["results"]["at_m2"]["value"], rel=1e-3)
+
+
+def test_section_centroid_below_keel():
+    # Translate the box so the wet section extends from -0.5 to +0.1 m.
+    tri = {k: v - [0, 0, 0.5] for k, v in _box().items()}
+    assert hih.transverse_section(tri, 2.0, 0.1)["zc"] == pytest.approx(-0.2)
+
+
+def test_dome_centroid_from_signed_polygon_moment():
+    record = _fixture()["integration"]
+    zc = -0.000180411623 / 0.005389275073  # m³ / m² at x = 0.010 m, grid 480
+    item = record["results"]["section_at_x0010_zc_m"]
+    assert item["value"] == pytest.approx(zc, abs=5e-7)
+    assert item["full_scale"] == pytest.approx(zc * 24.830, abs=5e-5)
+    assert all(row["section_at_x0010_zc_m"] < 0 for row in record["runs"])
+
+
+def test_dome_nose_on_patch_one_centre_plane():
+    # Independent de Boor minimum in x on the submerged u = 10 edge.
+    assert "x = 0.00011881 m at z = -0.0475391 m" in FIXTURE.read_text(encoding="utf-8")
+
+
+def test_bulb_and_transom_reference_includes_hb_page():
+    locator = _fixture()["citations"]["holtrop_mennen_1982"]["locator"]
+    assert "pp. 167-168" in locator

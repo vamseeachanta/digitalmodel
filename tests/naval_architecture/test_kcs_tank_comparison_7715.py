@@ -217,3 +217,9 @@ def test_rudder_summary_distinguishes_signed_and_absolute_differences(rudder, re
     summary = kt.kcs_rudder_sensitivity.__doc__
     assert f"{min(increases):.3f} to {max(increases):.3f} percentage points" in summary
     assert "smaller only at Fr 0.152 and 0.282" in summary
+
+
+@pytest.mark.parametrize("cstern", [-25, -11, 11])
+def test_tank_refuses_stern_shape_extrapolation(cstern):
+    with pytest.raises(ValueError, match="Cstern"):
+        kt.kcs_tank_comparison((0, cstern))

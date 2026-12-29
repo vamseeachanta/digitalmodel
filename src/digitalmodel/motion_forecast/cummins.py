@@ -23,6 +23,8 @@ fit of the kernel is not part of this module.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import numpy as np
 
 from digitalmodel.common import validate
@@ -245,7 +247,10 @@ def _excitation_force(forecast: WaveForecast, force_rao, dofs: tuple, dt: object
         proj = np.cos(brad) * (loc[0] - ref[0]) + np.sin(brad) * (loc[1] - ref[1])
         arg = omega * t + phase - wavenumber(omega, forecast.water_depth) * proj
         for j, dof in enumerate(dofs):
-            h = complex(force_rao.H(dof, omega, heading))
+            transfer = force_rao.H(dof, omega, heading)
+            if np.ma.is_masked(transfer):
+                raise ValueError(f"force RAO for {dof} is masked at omega={omega}")
+            h = complex(transfer)
             if not np.isfinite(h):
                 raise ValueError(f"force RAO for {dof} must be finite at omega={omega}")
             force[:, j] += amp * abs(h) * np.cos(arg + np.angle(h))
@@ -317,8 +322,8 @@ def cummins_forecast_coupled(
     ``a_inf``, ``stiffness`` and ``kernel`` as in
     :func:`simulate_cummins_coupled` with ``n = len(dofs)``.
     """
-    if isinstance(dofs, (str, bytes)):
-        raise TypeError("dofs must be a sequence of DOF names, not a string")
+    if isinstance(dofs, (str, bytes)) or not isinstance(dofs, Sequence):
+        raise TypeError("dofs must be an ordered sequence of DOF names")
     names = tuple(dofs)
     if not names:
         raise ValueError("dofs must name at least one DOF")

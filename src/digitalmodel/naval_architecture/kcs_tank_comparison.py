@@ -163,7 +163,10 @@ def kcs_tank_comparison(
                                      hull["cb"], hull["cm"], hull["cwp"],
                                      hull["abt"])
     cases = []
+    low, high = hm.CSTERN_RANGE
     for cstern in cstern_values:
+        if not low <= cstern <= high:
+            raise ValueError(f"Cstern must be in [{low}, {high}], got {cstern}")
         k1 = hm.form_factor_k1(hull["lwl"], hull["beam"], hull["draft"],
                                hull["cp"], hull["lcb_pct"], cstern)
         points = [_predict_point(hull, s_hm, k1, cstern, fr, ct_efd, tank)

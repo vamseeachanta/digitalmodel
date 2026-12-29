@@ -88,3 +88,17 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_half_interval_bound_requires_bracketed_gaussian():
+    import math
+
+    from digitalmodel.nde.pulse_timing import pulse_peak_time
+
+    # Symmetric pulse with sidelobes. The closest sample almost hits a zero.
+    times = [0, 2, 4, 6, 8]
+    pressure = [(1 - 2 * x**2) * math.exp(-x**2) for x in (t - 2.7 for t in times)]
+    assert pulse_peak_time(times, pressure) - 2.7 == pytest.approx(1.3)
+    report = builder().render(builder().calculate())
+    assert "bracketed Gaussian" in report
+    assert "For a pulse with one symmetric maximum" not in report

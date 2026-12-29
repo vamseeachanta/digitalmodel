@@ -284,7 +284,6 @@ def transverse_section(triangles: Dict[str, np.ndarray], x: float, draft_z: floa
         y1, z1, y2, z2 = p[1], p[2], q[1], q[2]
         area += 0.5 * (y1 + y2) * (z2 - z1)
         moment += (z2 - z1) * (2 * y1 * z1 + y1 * z2 + y2 * z1 + 2 * y2 * z2) / 6.0
-    area, moment = abs(2.0 * area), 2.0 * moment
     if area == 0.0:
         return {"area": 0.0, "zc": float("nan")}
-    return {"area": area, "zc": abs(moment) / area}
+    return {"area": 2.0 * abs(area), "zc": moment / area}

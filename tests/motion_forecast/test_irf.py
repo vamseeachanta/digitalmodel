@@ -246,3 +246,23 @@ def test_numpy_integer_transfer_tol_and_dc_component_accepted():
     mf = reconstruct_motion_irf(fc, RAO, transfer_tol=np.int64(1))
     assert mf.metadata["transfer_tol"] == 1.0
     assert mf.metadata["transfer_error"] < 0.01
+
+
+def test_each_component_uses_its_own_transfer_magnitude():
+    fc = WaveForecast([WaveComponent(0.6, 0.01, 0.0), WaveComponent(1.4, 1.0, 0.0)],
+                      horizon=600.0)
+    # |H(0.6)| = 2.5 hides a 0.008501 miss on |H(1.4)| = 0.2202.
+    with pytest.raises(ValueError, match="omega = 1.4"):
+        reconstruct_motion_irf(fc, RAO, omega_max=1.5)
+    mf = reconstruct_motion_irf(fc, RAO, omega_max=1.5, transfer_tol=0.04)
+    assert mf.metadata["transfer_error"] == pytest.approx(0.008501 / abs(_osc(1.4, 0)), rel=1e-4)
+
+
+def test_zero_transfer_requires_zero_discrete_response():
+    fc = WaveForecast([WaveComponent(0.0, 1.0, 0.0), WaveComponent(0.7, 1.0, 0.0)],
+                      horizon=200.0)
+    zero = AnalyticRAO({"heave": lambda w, b: 0.0})
+    assert reconstruct_motion_irf(fc, zero).metadata["transfer_error"] == 0.0
+    notch = AnalyticRAO({"heave": lambda w, b: w * _osc(w, b)})
+    with pytest.raises(ValueError, match="omega = 0.0"):
+        reconstruct_motion_irf(fc, notch)

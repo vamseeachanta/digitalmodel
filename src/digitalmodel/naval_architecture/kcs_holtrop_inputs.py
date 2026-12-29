@@ -13,19 +13,20 @@ waterline at Z = 0. The integrators are exact for the triangulation:
 * displaced volume and its longitudinal centre use the divergence theorem with
   the field (0, 0, x (z - z0)), which vanishes on the waterline plane.
 
-The stern-shape coefficient Cstern (H82 p. 167) is a judgement of section
+The stern-shape coefficient Cstern (H82 stern-shape table) is a judgement of section
 shape, not a quantity the grid defines, so it is reported as not established
 and left to the caller.
 
 Definitions follow J. Holtrop and G.G.J. Mennen, An approximate power
 prediction method, International Shipbuilding Progress 29 (335), 1982,
-pp. 166-167: ABT at the position where the still-water surface intersects the
+pp. 166-168: ABT at the position where the still-water surface intersects the
 stem, hB the height of its centre above the keel line, LCB forward of 0.5 L as
 a percentage of L, L the waterline length.
 """
 
 from __future__ import annotations
 
+import operator
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from digitalmodel.naval_architecture import kcs_geometry as kg
@@ -45,16 +46,17 @@ def _normal(tri: Tri) -> Vec3:
             u[0] * v[1] - u[1] * v[0])
 
 
-def _cut(tri: Tri, axis: int, value: float) -> Optional[Tuple[Vec3, Vec3]]:
+def _cut(tri: Tri, axis: int, value: float, *,
+         from_above: bool = False) -> Optional[Tuple[Vec3, Vec3]]:
     """The segment where a triangle crosses the plane coordinate[axis] = value.
 
-    Vertices are classed half-open (below: < value), so a vertex lying exactly
-    on the plane is counted once across its neighbouring triangles.
+    Take a half-open cut from below, or from above at the forward end.
     """
+    inside = operator.gt if from_above else operator.lt
     pts: List[Vec3] = []
     for i in range(3):
         a, b = tri[i], tri[(i + 1) % 3]
-        if (a[axis] < value) != (b[axis] < value):
+        if inside(a[axis], value) != inside(b[axis], value):
             t = (value - a[axis]) / (b[axis] - a[axis])
             pts.append(tuple(a[k] + t * (b[k] - a[k]) for k in range(3)))
     if len(pts) != 2:
@@ -76,8 +78,10 @@ def section(tris: Sequence[Tri], x: float, waterline_z: float = 0.0) -> Dict:
     """
     area2 = 0.0
     moment6 = 0.0
-    for tri in _below(tris, waterline_z):
-        seg = _cut(tri, 0, x)
+    wet = _below(tris, waterline_z)
+    at_front = x == min((p[0] for tri in wet for p in tri), default=None)
+    for tri in wet:
+        seg = _cut(tri, 0, x, from_above=at_front)
         if seg is None:
             continue
         n = _normal(tri)
@@ -183,7 +187,7 @@ def kcs_holtrop_inputs() -> Dict:
         },
         "not_established": {
             "stern_shape_cstern": (
-                "Cstern (H82 p. 167) is a judgement of afterbody section shape; "
+                "Cstern (H82 stern-shape table) is a judgement of afterbody section shape; "
                 "the grid does not define it, so it is a caller input"
             ),
         },
