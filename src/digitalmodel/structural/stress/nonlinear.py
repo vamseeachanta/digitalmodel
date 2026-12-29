@@ -606,7 +606,13 @@ class NonlinearStressAnalyzer:
 
     def calculate_plastic_work(self, solution: NonlinearSolution) -> float:
         """
-        Calculate total plastic work from solution
+        Calculate total plastic work from solution.
+
+        For perfect plasticity, assume a virgin state and one backward-Euler
+        return per stored step. The end stress acts on the whole plastic
+        increment, even after elastic unloading or a change of active face.
+        Unrecorded load reversals cannot be recovered from the endpoints.
+        For hardening, the stress trapezoid between samples is approximate.
 
         Args:
             solution: Nonlinear solution object
@@ -615,6 +621,19 @@ class NonlinearStressAnalyzer:
             Total plastic work (J/m³)
         """
         plastic_work = 0.0
+        model = self.hardening_model
+        if model is None or (
+            isinstance(model, (LinearHardening, IsotropicHardening))
+            and model.hardening_modulus == 0
+        ):
+            previous = np.zeros(6)
+            for stress, plastic in zip(
+                solution.stress_history, solution.plastic_strain_history, strict=True
+            ):
+                plastic = np.asarray(plastic, dtype=float)
+                plastic_work += np.dot(stress, plastic - previous)
+                previous = plastic
+            return plastic_work
 
         for i in range(1, len(solution.stress_history)):
             # Average stress in increment

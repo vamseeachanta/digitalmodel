@@ -203,10 +203,10 @@ def test_draft2_shear_resistance_uses_the_selected_coefficient():
 
 
 @pytest.fixture
-def draft2_run(monkeypatch):
-    """Run Draft2 in full with patched spans; return its namespace and stdout."""
+def draft_run(monkeypatch):
+    """Run a draft in full with patched spans; return its namespace and stdout."""
 
-    def run(s, L, LG, **overrides):
+    def run(s, L, LG, draft=DRAFTS[1], **overrides):
         monkeypatch.syspath_prepend(str(PKG))
         for mod in [m for m in sys.modules if m.split(".")[0] == "DataProvision"]:
             monkeypatch.delitem(sys.modules, mod)
@@ -215,10 +215,19 @@ def draft2_run(monkeypatch):
             monkeypatch.setattr(params, name, value)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            ns = runpy.run_path(str(PKG / DRAFTS[1]), run_name="draft2")
+            ns = runpy.run_path(str(PKG / draft))
         return ns, out.getvalue().split()
 
     return run
+
+
+@pytest.mark.parametrize("draft", DRAFTS)
+def test_stocky_stiffener_uses_yield_strength(draft_run, draft):
+    ns, _ = draft_run(700, 6000, 3500, draft=draft, Lt_G=2000, σxsd=210, τsd=0)
+    # The drafts select yield below 0.6. By hand, 34 ksi × 6.9 = 234.6 MPa.
+    assert ns["λT_G"] == pytest.approx(0.439070, abs=1e-6)
+    assert ns["fr1_G"] == pytest.approx(234.6)
+    assert ns["f2k_G"] < ns["fr1_G"]
 
 
 # Elastic plate shear buckling stress, FHWA LRFD reference manual Eq. 6.5.7.2-1:
@@ -240,8 +249,8 @@ TRDY_34KSI = 117.7794549
 
 
 @pytest.mark.parametrize("s, L, LG, kl, kg, tcdl", FULL_RUN_CASES)
-def test_draft2_full_run_consumes_the_printed_coefficient(draft2_run, s, L, LG, kl, kg, tcdl):
-    ns, _ = draft2_run(s, L, LG)
+def test_draft2_full_run_consumes_the_printed_coefficient(draft_run, s, L, LG, kl, kg, tcdl):
+    ns, _ = draft_run(s, L, LG)
     assert ns["kg_G"] == pytest.approx(kg, rel=1e-9)
     assert ns["kl_G"] == pytest.approx(kl, rel=1e-9)
     assert ns["Tcdl_G"] == pytest.approx(tcdl, rel=1e-9)
@@ -251,14 +260,14 @@ def test_draft2_full_run_consumes_the_printed_coefficient(draft2_run, s, L, LG, 
     assert ns["TRd"] == pytest.approx(TRDY_34KSI, rel=1e-9)
 
 
-def test_draft2_local_shear_buckling_governs_at_85_ksi(draft2_run):
+def test_draft2_local_shear_buckling_governs_at_85_ksi(draft_run):
     """Reviewer's case: default spans, fy 85 ksi.
 
     Yield: 85*6.9/(1.15*sqrt 3) = 294.4486 MPa. Local buckling:
     319.9985/1.15 = 278.2595 MPa, lower, so it must govern TRd. With 904 the
     script returned the yield value 294.4486.
     """
-    ns, _ = draft2_run(700.0, 2230.0, 3500.0, fy_G=85)
+    ns, _ = draft_run(700.0, 2230.0, 3500.0, fy_G=85)
     assert ns["TRdy_G"] == pytest.approx(294.4486373, rel=1e-9)
     assert ns["TRdl_G"] == pytest.approx(278.2595459, rel=1e-9)
     assert ns["TRds_G"] > ns["TRdy_G"]
@@ -266,19 +275,19 @@ def test_draft2_local_shear_buckling_governs_at_85_ksi(draft2_run):
 
 
 @pytest.mark.parametrize("dtype", [np.int32, np.int64])
-def test_draft2_full_run_with_numpy_integer_spans(draft2_run, dtype):
+def test_draft2_full_run_with_numpy_integer_spans(draft_run, dtype):
     """NumPy integer spans (int32 too) give the same stress as floats."""
-    ns, _ = draft2_run(dtype(700), dtype(2230), dtype(3500))
+    ns, _ = draft_run(dtype(700), dtype(2230), dtype(3500))
     assert ns["kl_G"] == pytest.approx(5.734136218, rel=1e-9)
     assert ns["Tcdl_G"] == pytest.approx(319.9984778, rel=1e-9)
 
 
-def test_draft2_nan_poisson_ratio_gives_nan_resistance(draft2_run):
+def test_draft2_nan_poisson_ratio_gives_nan_resistance(draft_run):
     """A NaN Poisson ratio makes Tcdl_G NaN; TRd must not drop it silently.
 
     Python's min() skips a NaN that is not first, so before the guard TRd
     came back as the yield value 117.7795 MPa.
     """
-    ns, _ = draft2_run(700.0, 2230.0, 3500.0, U_G=math.nan)
+    ns, _ = draft_run(700.0, 2230.0, 3500.0, U_G=math.nan)
     assert math.isnan(ns["Tcdl_G"])
     assert math.isnan(ns["TRd"])

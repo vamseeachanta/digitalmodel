@@ -303,12 +303,8 @@ ft1_G=(1+μ_G+λT_G**2-sqrt(((1+μ_G+λT_G**2)**2-4*λT_G**2)))/((2*λT_G**2))*f
 
 ft2_G=fy_G*Ksi_G
 
-ft3_G=ft1_G
-
-if(λT_G>0.6):
-    print(ft1_G)
-else:
-    print(ft2_G)
+ft3_G = ft2_G if λT_G <= 0.6 else ft1_G
+print(ft3_G)
 
 
             # Girder - Torsional Buckling Strength

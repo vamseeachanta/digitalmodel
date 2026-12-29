@@ -281,6 +281,33 @@ class TestNonlinearStressAnalyzer:
         # Plastic work should be positive for plastic deformation
         assert plastic_work > 0
 
+    @pytest.mark.parametrize("model", [None, LinearHardening(0), IsotropicHardening(0)])
+    def test_perfect_plastic_work_on_reload(self, model):
+        analyzer = NonlinearStressAnalyzer(200e9, .25, VonMisesYield(250e6), model)
+        axial = np.array([1., 0, 0, 0, 0, 0])
+        history = NonlinearSolution(
+            stress_history=[s * axial for s in (250e6, 0, 250e6)],
+            plastic_strain_history=[p * axial for p in (.001, .001, .002)],
+        )
+        # Each loading leg dissipates 250 MPa × 0.001. Unloading is elastic.
+        assert analyzer.calculate_plastic_work(history) == pytest.approx(500_000)
+
+    def test_perfect_plastic_work_at_tresca_corner(self):
+        analyzer = NonlinearStressAnalyzer(200e9, .25, TrescaYield(250e6))
+        # Return first to the 1-3 face, then to the 1-3 and 2-3 corner.
+        history = NonlinearSolution(
+            stress_history=[
+                np.array([252.5, 220, 2.5, 0, 0, 0]) * 1e6,
+                np.array([400, 400, 150, 0, 0, 0]) * 1e6,
+            ],
+            plastic_strain_history=[
+                np.array([15.625, 0, -15.625, 0, 0, 0]) * 1e-6,
+                np.array([687.5, 250, -937.5, 0, 0, 0]) * 1e-6,
+            ],
+        )
+        # Both active principal stress differences equal 250 MPa.
+        assert analyzer.calculate_plastic_work(history) == pytest.approx(250e6 * 937.5e-6)
+
     def test_failure_prediction(self):
         """Test failure prediction"""
         # Create solution with increasing strain
