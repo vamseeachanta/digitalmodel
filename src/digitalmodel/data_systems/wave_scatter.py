@@ -1500,8 +1500,15 @@ def expand_matrix(
 
 def write_catalogue(directory: str | Path = DEFAULT_CATALOGUE,
                     path: str | Path = NDBC_44008_2023) -> Path:
-    """Rewrite ``data.json``, using ``path`` for the NDBC 44008 2023 hourly file."""
+    """Write ``data.json`` in an existing directory using the NDBC 44008 2023 hourly file.
+
+    Both arguments accept strings or paths. The input CSV (optionally gzipped)
+    must be a different file from the output, including through links.
+    """
     target = Path(directory) / "data.json"
+    path = Path(path)
+    if target.exists() and target.samefile(path):
+        raise ValueError("catalogue output must differ from the NDBC input file")
     document = {
         "schema_version": 1,
         "database": DATABASE,

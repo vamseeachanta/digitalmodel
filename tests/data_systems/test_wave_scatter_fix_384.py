@@ -66,6 +66,23 @@ def test_catalogue_accepts_ndbc_path(tmp_path, monkeypatch):
         assert json.loads(target.read_text())["records"] == [ws.build_record(path), {"id": "other"}]
 
 
+@pytest.mark.parametrize("alias", ["direct", "symlink", "hardlink"])
+def test_catalogue_preserves_ndbc_input(tmp_path, monkeypatch, alias):
+    monkeypatch.setattr(ws, "RECORD_BUILDERS", (ws.build_record,))
+    target = tmp_path / "data.json"
+    source = target if alias == "direct" else tmp_path / "input.csv"
+    before = gzip.decompress(ws.NDBC_44008_2023.read_bytes())
+    source.write_bytes(before)
+    if alias == "hardlink":
+        target.hardlink_to(source)
+    elif alias == "symlink":
+        target.symlink_to(source)
+    with pytest.raises(ValueError, match="input"):
+        ws.write_catalogue(tmp_path, path=source)
+    assert source.read_bytes() == before
+    assert target.samefile(source)
+
+
 @pytest.mark.parametrize("pair,parts,maximum", [
     ("5.16,11.76", "5,263,1.27,226", "5.16 m"), (",", ",,,", "not established"),
 ])

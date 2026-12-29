@@ -1,6 +1,7 @@
 """Checks of the hang-off and loss-of-position screens, and of the generic inputs."""
 
 import math
+from datetime import datetime, timedelta
 
 import numpy as np
 import pytest
@@ -163,3 +164,63 @@ def test_intervening_tangent_contact():
     assert track.time_to(1) == pytest.approx(0.5)
     assert track.time_to(0.75) == pytest.approx(0.25)
     assert track.time_to(1.01) is None
+
+
+def test_watch_circles_after_offset_update():
+    cfg = load_generic()
+    row = cfg["station_loss"]["scenarios"]["fair_weather"]
+    track = simulate_drift(generic_vessel(cfg, row["heading"]), scenario_weather(row),
+                           duration_s=100)
+    timing = dict(disconnect_sequence_s=np.int32(60), preparation_s=np.int32(30))
+    assert watch_circles(track, np.int32(10), **timing).status == "limit_not_reached"
+    track.offset_m[:] += 9
+    circles = watch_circles(track, np.int32(10), **timing)
+    assert circles.status == "not_enough_time"
+    # Independent DOP853 integration from 9 m reaches 10 m before the 60 s sequence.
+    assert circles.disconnect_time_s == pytest.approx(44.824881, abs=1e-6)
+    assert track.offset_at(circles.disconnect_time_s) == pytest.approx(10)
+
+
+def test_offset_at_uses_current_speeds_and_times():
+    track = DriftTrack(np.array([0, 2], dtype=np.int32), np.zeros(2), np.zeros(2))
+    assert track.offset_at(np.int32(1)) == 0
+    # End speeds -2 and +2 give x(t) = -2t(1 - t/T) between zero offsets.
+    track.speed_m_s[:] = [-2, 2]
+    assert track.offset_at(1) == pytest.approx(-1)
+    track.time_s[-1] = 4
+    assert track.offset_at(1) == pytest.approx(-1.5)
+
+
+INVALID_DRIFT_VALUES = (
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, timedelta(seconds=1),
+    np.timedelta64(1, "s"), datetime(2023, 1, 1), np.datetime64("2023-01-01"),
+    1 + 2j, "1", "bad",
+)
+
+
+@pytest.mark.parametrize("field", ["time_s", "offset_m", "speed_m_s"])
+def test_drift_queries_recheck_samples_before_returning(field):
+    for invalid in INVALID_DRIFT_VALUES:
+        track = DriftTrack(*(np.array([0, 1], dtype=object) for _ in range(3)))
+        assert track.time_to(2) is None
+        getattr(track, field)[1] = invalid
+        with pytest.raises(ValueError, match=field):
+            track.time_to(0)  # Even an initial contact needs a valid track.
+        with pytest.raises(ValueError, match=field):
+            track.offset_at(0)
+        with pytest.raises(ValueError, match=field):
+            watch_circles(track, 2, disconnect_sequence_s=1, preparation_s=0)
+
+
+def test_drift_queries_refuse_invalid_scalars():
+    track = DriftTrack(np.array([0, 1]), np.array([0, 1]), np.ones(2))
+    for invalid in INVALID_DRIFT_VALUES:
+        with pytest.raises((TypeError, ValueError), match="time_s"):
+            track.offset_at(invalid)
+        with pytest.raises((TypeError, ValueError), match="offset_m"):
+            track.time_to(invalid)
+        for field in ("disconnect_offset_m", "disconnect_sequence_s", "preparation_s"):
+            args = dict(disconnect_offset_m=1, disconnect_sequence_s=1, preparation_s=0)
+            args[field] = invalid
+            with pytest.raises((TypeError, ValueError), match=field):
+                watch_circles(track, **args)
