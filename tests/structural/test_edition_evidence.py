@@ -115,3 +115,15 @@ def test_f101_results_name_an_evidenced_edition(edition):
 def test_codes_register_f101_names_an_evidenced_edition():
     ref = codes.DNV_ST_F101
     require_edition_evidence(ref.standard, ref.edition)
+
+
+@pytest.mark.parametrize("edition", [-2011, "20111", "2011 / 2024"])
+def test_guard_requires_a_single_edition(edition):
+    with pytest.raises(EditionNotEvidencedError):
+        require_edition_evidence("DNV-RP-C203", edition)
+
+
+@pytest.mark.parametrize("standard", [None, True, 0, float("nan")])
+def test_guard_requires_a_standard_identifier(standard):
+    with pytest.raises(EditionNotEvidencedError):
+        require_edition_evidence(standard, 2011)

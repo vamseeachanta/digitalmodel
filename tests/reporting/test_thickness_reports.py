@@ -365,3 +365,9 @@ def test_nominal_hover_rejects_unpaired_limits(limits):
     figure = {"data": [{"name": "Required", "y": [12]}]}
     with pytest.raises(ValueError):
         nominal_limit_hover(figure, limits)
+
+
+def test_missing_pressure_source():
+    with pytest.raises(ValueError, match="pressure source"):
+        tank_report(shell_result(), document("Shell"), water_unit_weight_kn_m3=9.8,
+                    pressure_source=None)

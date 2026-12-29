@@ -379,7 +379,7 @@ def appraisal_markdown(result: dict[str, Any], *, title: str | None = None) -> s
             f"utilisation {_ratio(gov['utilization'])}"
         )
     compared = [r for r in rows if r["submitted"] is not None]
-    if result["submission_agrees"] is None:
+    if not compared:
         agrees = "no submitted ratios to compare"
     elif any(_listed(r, missing) for r in compared):
         agrees = (

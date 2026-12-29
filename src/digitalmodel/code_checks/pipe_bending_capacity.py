@@ -44,19 +44,21 @@ from dataclasses import dataclass, fields
 from math import isfinite
 from typing import Literal
 
+import numpy as np
+
 from digitalmodel.code_checks.dnv_os_f101 import plastic_moment_capacity
 from digitalmodel.hydrostatics import fluid_column
 from digitalmodel.units import Q_
 
 
 def _positive(name: str, value: float) -> float:
-    if not isfinite(value) or value <= 0:
+    if isinstance(value, (bool, np.bool_)) or not isfinite(value) or value <= 0:
         raise ValueError(f"{name} must be finite and positive")
     return value
 
 
 def _nonnegative(name: str, value: float) -> float:
-    if not isfinite(value) or value < 0:
+    if isinstance(value, (bool, np.bool_)) or not isfinite(value) or value < 0:
         raise ValueError(f"{name} must be finite and nonnegative")
     return value
 

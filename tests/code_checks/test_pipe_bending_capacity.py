@@ -260,3 +260,8 @@ def test_derived_overflow(inputs, rule):
                                  wall_thickness_m=1e109), rule)
     with pytest.raises(ValueError):
         hydrostatic_pressure_pa(1e308, 10, 25)
+
+
+def test_boolean_material_factor_is_not_unity(inputs):
+    with pytest.raises(ValueError, match="material_factor"):
+        bending_capacity(replace(inputs, material_factor_fraction=True), BendingRule(60, 90))

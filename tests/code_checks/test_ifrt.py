@@ -109,7 +109,9 @@ def test_measured_seam_length_matches_density_default(case):
     length = 0.20 / 0.3048 * math.pi * 30**2 / 4
     actual = estimate_losses(replace(case, seam_length_m=length))
     assert actual.seams_kg_year == pytest.approx(805.144627482)
-    assert estimate_losses(replace(case, seam_length_m=0.0)).seams_kg_year == 0
+    assert estimate_losses(replace(case, deck_type="welded", seam_length_m=0)).seams_kg_year == 0
+    with pytest.raises(ValueError, match="seam_length"):
+        estimate_losses(replace(case, seam_length_m=0))
 
 
 def test_column_clingage_uses_fixed_columns_not_support_legs(case):
@@ -389,3 +391,28 @@ def test_reproduces_published_ap42_example_4_ifrt():
     scale = 0.178 / result.vapor_pressure_function
     assert result.rim_kg_year * scale / lb == pytest.approx(231.8, abs=0.05)
     assert result.fittings_kg_year * scale / lb == pytest.approx(3961.9, abs=0.05)
+
+
+def test_iterators_preserve_losses_across_seals(case):
+    tank = replace(case.tank, column_perimeters_m=iter(case.tank.column_perimeters_m))
+    comparison = compare_seals(replace(case, tank=tank, fittings=iter(case.fittings)),
+                               {"a": case.rim_seal, "b": case.rim_seal})
+    for result in comparison.values():
+        assert result.total_kg_year == pytest.approx(3486.563772664)
+
+
+def test_gasoline_clingage_invalid_for_crude(case):
+    with pytest.raises(ValueError, match="clingage"):
+        estimate_losses(replace(case, liquid=replace(case.liquid, product="crude")))
+
+
+@pytest.mark.parametrize("fittings", ["", None, (None,)])
+def test_malformed_fittings(case, fittings):
+    with pytest.raises(ValueError, match="fitting"):
+        estimate_losses(replace(case, fittings=fittings))
+
+
+@pytest.mark.parametrize("field", ["basis", "pressure_vent", "vacuum_vent"])
+def test_missing_vent_data(vent_inputs, field):
+    with pytest.raises(ValueError, match=field):
+        check_normal_venting(**{**vent_inputs, field: None})

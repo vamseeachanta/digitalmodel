@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
+import yaml
+
 _WIKI_PATH_PREFIX = "wikis/"
 _FORBIDDEN_SEGMENTS = ("..", "")
 
@@ -102,24 +104,38 @@ def _validate_wiki_path(wiki_path: str) -> None:
 _FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
 
+class _UniqueKeyBaseLoader(yaml.BaseLoader):
+    """BaseLoader that refuses a repeated key in any mapping.
+
+    YAML 1.2.2 section 3.2.1 requires unique mapping keys; PyYAML keeps the
+    last value, so ``revision: 2019-01`` followed by ``'revision': 2022-04``
+    would read as 2022-04. BaseLoader reads every scalar key as text, so
+    quoted and plain spellings of a key compare equal.
+    """
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if isinstance(key, str) and key in seen:
+                raise yaml.constructor.ConstructorError(
+                    "while constructing a mapping", node.start_mark,
+                    f"found duplicate key {key!r}", key_node.start_mark,
+                )
+            if isinstance(key, str):
+                seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+
 def _read_frontmatter(path: Path) -> Mapping[str, Any]:
     text = path.read_text(encoding="utf-8")
     m = _FRONTMATTER_RE.match(text)
     if not m:
         return {}
-    # Minimal YAML-frontmatter parser covering the fields this validator needs.
-    # Avoids adding a yaml dependency for the pilot; the three fields are flat scalars.
-    fm: dict[str, str] = {}
-    for line in m.group(1).splitlines():
-        if ":" not in line or line.lstrip().startswith("#"):
-            continue
-        key, _, rest = line.partition(":")
-        key = key.strip()
-        value = rest.strip()
-        if value.startswith('"') and value.endswith('"'):
-            value = value[1:-1]
-        fm[key] = value
-    return fm
+    # BaseLoader preserves revision strings (including dates) without
+    # constructing objects; the subclass refuses duplicate keys.
+    fm = yaml.load(m.group(1), Loader=_UniqueKeyBaseLoader)
+    return fm if isinstance(fm, dict) else {}
 
 
 def _join_with_layout_detection(base: Path, wiki_path: str) -> Path:
@@ -162,7 +178,12 @@ def validate_citation(citation: Citation, *, repo_root: Optional[Path] = None) -
         raise CitationResolutionError(
             code_id=citation.code_id, wiki_path=citation.wiki_path, reason="page_missing"
         )
-    fm = _read_frontmatter(path)
+    try:
+        fm = _read_frontmatter(path)
+    except yaml.YAMLError as exc:
+        raise CitationResolutionError(
+            code_id=citation.code_id, wiki_path=citation.wiki_path, reason="invalid_frontmatter"
+        ) from exc
     for field_name in ("code_id", "publisher", "revision"):
         expected = getattr(citation, field_name)
         actual = fm.get(field_name)

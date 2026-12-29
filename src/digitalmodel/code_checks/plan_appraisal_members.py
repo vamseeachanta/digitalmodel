@@ -168,9 +168,11 @@ def run_member_appraisal(packet: dict) -> dict[str, Any]:
         passes = True if len(evaluated) == len(rows) else None
     submitted = [r for r in rows if r["submitted"] is not None]
     discrepancies = sum(1 for r in submitted if r["discrepancy"])
-    # None only when nothing was submitted, as on the F101 path; the report
-    # reads a submitted ratio on an unevaluated check as "not determined".
-    agrees = (discrepancies == 0) if submitted else None
+    agrees = None
+    if discrepancies:
+        agrees = False
+    elif submitted and all(r["discrepancy"] is not None for r in submitted):
+        agrees = True
     return {
         "code": code,
         "checks": rows,

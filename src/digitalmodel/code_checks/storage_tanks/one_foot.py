@@ -130,17 +130,21 @@ def _validate(inputs: TankDesign) -> None:
     if any(a >= b for a, b in zip(inputs.plate_sizes_mm, inputs.plate_sizes_mm[1:])):
         raise ValueError("plate sizes must be strictly increasing")
     total_height = math.fsum(inputs.course_heights_m)
-    if max(inputs.design_level_m, inputs.test_level_m) > total_height:
+    if not within_limit(max(inputs.design_level_m, inputs.test_level_m), total_height):
         raise ValueError("liquid level exceeds shell height")
+    if not isinstance(inputs.material, MaterialAllowables):
+        raise ValueError("material allowables are required")
+    if not isinstance(inputs.basis, OneFootBasis):
+        raise ValueError("one-foot basis is required")
     validate_number("design allowable", inputs.material.design_mpa)
     validate_number("test allowable", inputs.material.test_mpa)
-    if not inputs.material.name.strip() or not inputs.material.source.strip():
+    if not all(isinstance(s, str) and s.strip() for s in (inputs.material.name, inputs.material.source)):
         raise ValueError("material name and source are required")
     basis = inputs.basis
     basis.validate_diameter(inputs.diameter_m)
     validate_number("coefficient", basis.coefficient)
     validate_number("head_offset_m", basis.head_offset_m, zero=True)
-    if not basis.source.strip():
+    if not isinstance(basis.source, str) or not basis.source.strip():
         raise ValueError("method source is required")
     for name in ("diameter_limit_m", "minimum_nominal_mm"):
         if getattr(basis, name) is not None:

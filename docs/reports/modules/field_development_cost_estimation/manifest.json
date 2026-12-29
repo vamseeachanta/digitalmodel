@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "2ddc47ea8e9f98e9d89199077f0dea0c79471c52721d053a06504ef24e911354",
     "changes.json": "abc54406719884f715ecfffb1c67e4a5a440b88d672f3921f633fc453db8e42c",
-    "index.html": "5f1d0ec01f05f83b5600b7183503f55ac4285ed5d81c91826f3ce8f70d425924",
+    "index.html": "1b9a4ba6fd1844ab09f41711478a5b9945debbe082d6d5538792c41523699463",
     "results.json": "b094556c94ad8f4776775defb8083f177596a69ec675f8360f2eb3eb5a0442f2"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -11,7 +11,7 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "scripts/reports/build_field_development_cost_estimation_module_report.py": "32a7e7078b71c7ae04d49a6adf324dbd3867207508d1df35fce4c400d612987e",
-    "src/digitalmodel/citations/schema.py": "fed7d3efa679545f92205ddbec4de1745c5d83ab720344216b05f78fb0438aec",
+    "src/digitalmodel/citations/schema.py": "e40a6e93c15e28ecaa52ae269e7f8bbeafac8dca4e1881d41d504af0a79facc1",
     "src/digitalmodel/field_development/cost_estimation.py": "914ef1fd66f8f2d1fee66307d6ad32e453c9d573f6f2f2650e89819168fb856b",
     "tests/field_development/test_topsides_cost.py": "df5867e8507f6327f7e86a2b086004de36468ad75c9401621eb4ca3728917b51",
     "tests/reporting/test_field_development_cost_estimation_module_report.py": "f166b3d37014d4abd70f9f76a48db806d362e66e78987dcbaf7b5788b00ff5eb"

@@ -16553,6 +16553,107 @@
         "atlases/spectral_fatigue/b2b5e917c442/surrogate.json": "39431fab06c7d0434b5b36137b320292d0828227eb8cefcca28a49a13e980e4c",
         "atlases/spectral_fatigue/b2b5e917c442/validation.json": "a0fa350a8b7379009bbc90b3944e7cb4580585d3030be8ea0b90f976f880c13b"
       }
+    },
+    {
+      "manifest": "atlases/code_check/8eddf0c678e4/manifest.yaml",
+      "workflow_id": "api-rp-2rd-riser",
+      "recorded_code_version": "85062cf600",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "8eddf0c678e4208b9ff43313ffab8d629ab34863e401eb57b9243988c3f57b5f",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "utilisation",
+          "axes": [
+            {
+              "name": "outer_diameter",
+              "scale": "linear",
+              "grid": [
+                0.2,
+                0.24,
+                0.28,
+                0.32,
+                0.36
+              ]
+            },
+            {
+              "name": "wall_thickness",
+              "scale": "linear",
+              "grid": [
+                0.015,
+                0.02,
+                0.025,
+                0.03,
+                0.035
+              ]
+            },
+            {
+              "name": "effective_tension_kN",
+              "scale": "linear",
+              "grid": [
+                0,
+                400,
+                800,
+                1200,
+                1600,
+                2000
+              ]
+            },
+            {
+              "name": "bending_moment_kNm",
+              "scale": "linear",
+              "grid": [
+                0,
+                80,
+                160,
+                240,
+                320,
+                400
+              ]
+            },
+            {
+              "name": "smys",
+              "values": [
+                359000000.0,
+                448000000.0,
+                552000000.0
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {
+          "design_factor": 0.67,
+          "smts_ratio": 1.185
+        },
+        "standards": [
+          {
+            "id": "API-STD-2RD",
+            "edition": "2013-09"
+          }
+        ],
+        "input": "examples/workflows/api-rp-2rd-riser/input.yml",
+        "response_sources": [
+          "src/digitalmodel/orcaflex/code_check_engine.py",
+          "src/digitalmodel/common/limits.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/api-rp-2rd-riser.yaml": "935a29ecdb1415712bdfbef2136267f6565ffdf7b6f3fabc73aef916363deff3",
+        "src/digitalmodel/parametric/refresh.py": "eba20fafcb58bb864c64b3ba9d226131224c5abf32dcfc0202c56c0c9919c1d5",
+        "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
+        "examples/workflows/api-rp-2rd-riser/input.yml": "8bcbf9e1f6a8bb06c79791b3184a19936c43bafd739397a262edff5469b8da38",
+        "src/digitalmodel/orcaflex/code_check_engine.py": "23101958d3d4c9197cc428329dcc279cd9ca46e3cf568841af9e8dd7b9f6d2d1",
+        "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d"
+      },
+      "artifacts": {
+        "atlases/code_check/8eddf0c678e4/manifest.yaml": "d34c9d46806e98f2a17caee81a67f57782f57f4b55dbd6d989a42b8397dfed8e",
+        "atlases/code_check/8eddf0c678e4/grid.parquet": "0d585026a0c9a8987e00945f6aaacea0aadc69f6d572a6b4d3e97402ccafb4c5",
+        "atlases/code_check/8eddf0c678e4/surrogate.json": "895c4accfedce4dc9c143f6d1510f71f1aed973a6c6f8959050f29037f498071",
+        "atlases/code_check/8eddf0c678e4/validation.json": "deb81a8fd739904c523ecdd8dc8577b626b258788e88dbba9739e0569c8da532"
+      }
     }
   ]
 }

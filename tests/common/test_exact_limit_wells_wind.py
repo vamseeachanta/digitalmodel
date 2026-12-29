@@ -1,5 +1,6 @@
 """Exact-limit verdicts of the code checks, drilling, casing and wind checks."""
 
+import math
 from types import SimpleNamespace as NS
 
 import pytest
@@ -105,9 +106,6 @@ PROBES = [
     Probe("bha_database.calcs", _wob_message, 500.0, 2000.0, "wob_message"),
     Probe("code_checks.dnv_os_f101", _lcc, 1e4, 1e7, "f101_lcc"),
     Probe("code_checks.dnv_os_f101", _propagation, 1e5, 1e8, "f101_propagation"),
-    Probe("code_checks.stored_energy",
-          lambda t: not se.stored_energy(1.0, 1e6, "gas", threshold_j=t).exceeds_threshold,
-          1e9, 1.0, "stored_energy"),
     Probe("code_checks.storage_tanks.ifrt", _capacity("vacuum_vent"), 2000.0, 100.0, "vent_in"),
     Probe("code_checks.storage_tanks.ifrt", _capacity("pressure_vent"), 2000.0, 100.0, "vent_out"),
     Probe("code_checks.storage_tanks.ifrt", _limits("pressure_margin_kpa"), 0.5, -0.5,
@@ -132,3 +130,10 @@ PROBES = [
 @pytest.mark.parametrize("probe", PROBES, ids=lambda p: p.id)
 def test_exact_limit(probe):
     assert_exact_limit(probe)
+
+
+def test_stored_energy_strict_threshold():
+    energy = se.stored_energy(1.0, 1e6, "gas").energy_j
+    for threshold in (1.0, math.nextafter(energy, 0), energy, math.nextafter(energy, math.inf), 1e9):
+        result = se.stored_energy(1.0, 1e6, "gas", threshold_j=threshold)
+        assert result.exceeds_threshold is (energy > threshold)

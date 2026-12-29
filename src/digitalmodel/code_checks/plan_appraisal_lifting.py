@@ -90,6 +90,8 @@ def _padeye(block: Any) -> tuple[Padeye, str]:
         raise ValueError("padeye.cheek_radius is required with cheek plates")
     dims = {k: _required(p, k, "padeye") for k in ("plate_thickness", "pin_diameter",
             "hole_diameter", "outer_radius", "yield_strength")}  # fmt: skip
+    if cheek_t > 0 and radius <= dims["hole_diameter"] / 2:
+        raise ValueError("padeye.cheek_radius must exceed the hole radius")
     if dims["pin_diameter"] > dims["hole_diameter"]:
         raise ValueError("padeye.pin_diameter must not exceed padeye.hole_diameter")
     use = _choice(p, "use", "padeye", N001_BETA)

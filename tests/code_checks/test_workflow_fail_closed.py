@@ -5,9 +5,12 @@ C05 (zero mooring tension), C06 (verdict from rounded utilisation) and
 C11 (API smts not used).
 """
 
+import csv
 import math
 
+import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.code_checks.workflow import router
 from digitalmodel.orcaflex.code_check_engine import APIRP2RDInput
@@ -146,8 +149,6 @@ def test_api_smts_is_labelled_unused(tmp_path):
 
 def test_base_config_does_not_fill_missing_case_fields(tmp_path):
     """C01: the module base config is merged into every case file."""
-    import yaml
-
     from digitalmodel.engine import engine
 
     inputs = {k: v for k, v in ROUTES["api-rp-2rd"].items() if k != "outer_diameter"}
@@ -161,3 +162,61 @@ def test_base_config_does_not_fill_missing_case_fields(tmp_path):
     with pytest.raises(ValueError, match="required by .*outer_diameter"):
         engine(inputfile=str(path))
     assert not list(tmp_path.rglob("*_code_check.csv"))
+
+
+def test_conflicting_tensions_are_rejected(tmp_path):
+    with pytest.raises(ValueError, match="tension"):
+        _run(tmp_path, "api-rp-2sk", dict(mbl_kN=10000, max_tension_kN=3000, tension_kN=8000))
+
+
+@pytest.mark.parametrize("loads", [
+    "effective_tension_kN: [1.0e3, 1.2e3]\nbending_moment_kNm: 50",
+    "effective_tension_kN: [1000, 1200]\nbending_moment_kNm: 5e1",
+])
+def test_yaml_exponent_riser_loads(tmp_path, loads):
+    inputs = dict(outer_diameter=0.30, wall_thickness=0.02, smys=400e6, design_factor=0.67,
+                  arc_lengths=[0, 10], **yaml.safe_load(loads))
+    result = _run(tmp_path, "api-rp-2rd", inputs)
+    # Ty = 7037.17 kN, Mp = 628.27 kN m. hypot(1200/Ty, 50/Mp) / 0.67
+    assert result["governing_utilisation"] == 0.2809
+
+
+def test_yaml_exponent_mooring_load(tmp_path):
+    inputs = yaml.safe_load("mbl_kN: 10000\nmax_tension_kN: 5.0e3\ntension_kN: 5000")
+    result = _run(tmp_path, "api-rp-2sk", inputs)
+    assert result["governing_utilisation"] == 0.835  # 5000 * 1.67 / 10000
+
+
+@pytest.mark.parametrize("field,value", [
+    ("design_factor", True), ("effective_tension_kN", False),
+    ("effective_tension_kN", ["1e3", False]),
+    ("effective_tension_kN", "1000"), ("effective_tension_kN", "1e3 kN"),
+    ("effective_tension_kN", "1e999"),
+    ("effective_tension_kN", [1000, np.bool_(False)]),
+    ("effective_tension_kN", np.ma.array([1000, 0], mask=[False, True])),
+    ("effective_tension_kN", np.array([6000j])),
+])
+def test_unusable_numeric_input_before_conversion(tmp_path, field, value):
+    with pytest.raises(ValueError, match=field):
+        _run(tmp_path, "api-rp-2rd", {**API, **LOADS, field: value})
+
+
+@pytest.mark.parametrize("code,field", [
+    ("api-rp-2rd", "pressure_diff_MPa"), ("dnv-os-f201", "external_pressure_MPa"),
+    ("dnv-os-f201", "internal_pressure_MPa"),
+])
+def test_csv_withholds_pressure_clearance(tmp_path, code, field):
+    result = _run(tmp_path, code, {**ROUTES[code], field: [12, 15]})
+    with open(result["results_csv"], encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert [float(row[field]) for row in rows] == [12, 15]
+    assert all(row["status"] == "not_evaluated" and row["pass"] == "False" for row in rows)
+
+
+@pytest.mark.parametrize("tensions", [[4714.8, 4715.0], [4714.8, 4714.85]])
+def test_governing_station_uses_full_precision(tmp_path, tensions):
+    inputs = dict(outer_diameter=0.30, wall_thickness=0.02, smys=400e6, design_factor=0.67,
+                  arc_lengths=[0, 10], effective_tension_kN=tensions, bending_moment_kNm=0)
+    summary = _run(tmp_path, "api-rp-2rd", inputs)
+    assert summary["governing_result"]["arc_length"] == 10
+    assert summary["governing_result"]["pass"] == (tensions[1] < 4714.902)

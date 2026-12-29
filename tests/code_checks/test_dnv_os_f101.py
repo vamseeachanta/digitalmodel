@@ -12,6 +12,7 @@ force in N (= MPa * mm^2), moment in N.mm (= MPa * mm^3).
 import math
 import sys
 
+import numpy as np
 import pytest
 
 from digitalmodel.code_checks.dnv_os_f101 import (
@@ -452,3 +453,62 @@ def test_external_overpressure_term_keeps_resistance_factors():
     # Unchanged by #5793: p_i 0, p_e 3 MPa, p_c 6.627 MPa gives 0.66693.
     result = _lcc(0.0, 3.0, 6.627)
     assert result.utilisation == pytest.approx(0.66693, abs=5e-6)
+
+
+def test_float32_collapse_in_pa():
+    pc = collapse_pressure(*map(np.float32, [0.3, 0.025, 450e6, 207e9]))
+    # First positive root in MPa with Pel = 263.2784, Pp = 75, f0 D/t = .06.
+    assert pc / 1e6 == pytest.approx(71.9675, abs=0.0001)
+    assert not local_buckling_lcc(0, 0, 0, 60e6, 100, 100, pc).passes
+
+
+def test_unsigned_pressures_keep_external_regime():
+    result = local_buckling_lcc(0, 0, np.uint8(0), np.uint8(220), 100, 100, 250)
+    assert result.utilisation == pytest.approx((1.311 * 220 / 250)**2)
+    assert not result.passes
+
+
+@pytest.mark.parametrize("factor", [True, np.bool_(True)])
+def test_propagation_rejects_boolean_factor(factor):
+    with pytest.raises(ValueError, match="gamma_m"):
+        propagation_check(7, 400, 20, 450, gamma_m=factor)
+
+
+def test_int32_pipe_moment_in_n_mm():
+    assert plastic_moment_capacity(*map(np.int32, [610, 25, 450])) == 450 * 585**2 * 25
+
+
+# Second reader round 2, point 1: D 500 mm, t 20 mm, fy 450 MPa, E 207000 MPa.
+# alpha_fab 85 lifted Pc from 22.9130 MPa (0.85) to 29.0819 MPa, so a 20 MPa
+# demand at gamma 1.311 read 0.901592 and passed. DNV-OS-F101 (Oct 2013)
+# Table 5-5: the largest fabrication factor is 1.
+@pytest.mark.parametrize("alpha_fab", [85, 1.0000001, np.float32(1.5), np.int32(2)])
+def test_fabrication_factor_above_one_is_rejected(alpha_fab):
+    with pytest.raises(ValueError, match="alpha_fab"):
+        collapse_pressure(500, 20, 450, 207000, alpha_fab=alpha_fab)
+    with pytest.raises(ValueError, match="alpha_fab"):
+        plastic_collapse_pressure(500, 20, 450, alpha_fab)
+    with pytest.raises(ValueError, match="alpha_fab"):
+        propagation_pressure(500, 20, 450, alpha_fab)
+    with pytest.raises(ValueError, match="alpha_fab"):
+        propagation_check(7, 500, 20, 450, alpha_fab=alpha_fab)
+
+
+@pytest.mark.parametrize(
+    "alpha_fab",
+    [True, np.bool_(True), float("nan"), None, "0.85", 0.85j, 0, -0.5,
+     np.timedelta64(1, "ns"), np.ma.masked_array(0.85, mask=True)],
+)
+def test_unusable_fabrication_factor_is_rejected(alpha_fab):
+    with pytest.raises(ValueError, match="alpha_fab"):
+        collapse_pressure(500, 20, 450, 207000, alpha_fab=alpha_fab)
+
+
+@pytest.mark.parametrize("alpha_fab", [0.85, 1, np.int32(1), np.float32(0.85)])
+def test_fabrication_factor_up_to_one_is_accepted(alpha_fab):
+    pc = collapse_pressure(500, 20, 450, 207000, alpha_fab=alpha_fab)
+    expected = 22.9130 if float(alpha_fab) < 1 else 24.5017
+    assert pc == pytest.approx(expected, abs=1e-4)
+    assert propagation_pressure(500, 20, 450, alpha_fab) == pytest.approx(
+        35 * 450 * float(alpha_fab) * (20 / 500) ** 2.5
+    )
