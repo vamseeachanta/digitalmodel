@@ -39196,7 +39196,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/fea_model/buoy_components.py
   symbol: Buoy.get_orcaflex_properties
-  line: 5
+  line: 8
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -56724,7 +56724,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/fea_model/buoy_components.py
   symbol: Buoy.get_orcaflex_properties
-  line: 5
+  line: 8
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -61519,7 +61519,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_cases.py
   symbol: evaluate_case
-  line: 1002
+  line: 1004
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

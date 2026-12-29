@@ -1,8 +1,9 @@
 """F105 (2006) span screening criteria with the Leff seabed-span frequencies (#7298).
 
 The modified in-line screen assumes Uc + Uw even below a current fraction
-of 0.6. The cross-flow onset and Leff references (Sec. 4.4.5 and Sec. 6.7.9)
-are assumed pending edition verification. The hand checks at span L use
+of 0.6. The cross-flow screen, onset and Leff references (Sec. 2.3.4,
+4.4.5 and 6.7.9) are assumed pending edition verification.
+The hand checks at span L use
     fn_IL / gamma_IL > (Uc + Uw) gamma_on_IL / (1.0 D) x (1 - (L/D)/250)
     fn_CF / gamma_CF > (Uc + Uw) / (VR_onset_CF D)
 
@@ -90,4 +91,5 @@ def test_wave_dominated_screen_reports_its_assumption():
     assert out["in_line"]["meets_screen"] is False
     source = out["source"]
     assert "modified" in source and "Uc + Uw" in source and "0.6" in source
+    assert "2.3.3 assumed" in source and "2.3.4 assumed pending edition verification" in source
     assert "4.4.5 assumed" in source and "6.7.9 assumed" in source

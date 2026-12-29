@@ -870,8 +870,14 @@ def test_all_vars_rejects_duplicate_stems_before_export(tmp_path, monkeypatch):
     assert not calls
 
 
-@pytest.mark.parametrize("mass, diameter, length", [(0.005, 0.2, 0.2), (0.020, 0.4, 0.3)])
-def test_small_buoy_moments_keep_solver_precision(mass, diameter, length):
+@pytest.mark.parametrize("mass, diameter, length, transverse, axial, drag", [
+    # Solid cylinder about its centre (Illinois Dynamics, Moments of inertia).
+    # Orcina, Spar buoy and towed fish drag, projected curved surface only.
+    (0.005, 0.2, 0.2, 0.00002916666666666667, 0.000025, 0.000010),
+    (0.020, 0.4, 0.3, 0.00035, 0.0004, 0.00010125),
+    (0.030, 0.2, 0.61, 0.00100525, 0.00015, 0.0008653650625),
+])
+def test_small_buoy_moments_keep_solver_precision(mass, diameter, length, transverse, axial, drag):
     from digitalmodel.solvers.fea_model.buoy_components import Buoy
 
     def moments(scale):
@@ -885,5 +891,73 @@ def test_small_buoy_moments_keep_solver_precision(mass, diameter, length):
     # At fixed mass diameter and length, inertia is proportional to mass
     # and Orcina's normal drag area moment to projected width.
     small = moments(1)
-    assert all(value > 0 for value in small)
+    assert small == pytest.approx([transverse, transverse, axial, drag], rel=1e-12)
     assert moments(2) == pytest.approx([2 * value for value in small])
+
+
+def test_buoy_shifts_each_inertia_to_the_mass_weighted_centre():
+    from digitalmodel.solvers.fea_model.buoy_components import Buoy
+
+    cylinders = [
+        dict(Mass=np.int32(m), CylinderMassDiameter=np.int32(2), CylinderLength=np.int32(3),
+             CentreOfMass=np.array(xyz, dtype=np.int32))
+        for m, xyz in [(1, [0, 0, 0]), (3, [4, 8, 12])]
+    ]
+    cfg = {"StackedBuoy": {"Cylinders": cylinders}}
+    # Centroid (3, 6, 9). Intrinsic totals (4, 4, 2) plus 3/4 times
+    # the squared distances between centres projected normal to each axis.
+    assert Buoy(cfg).get_inertia_MomentsOfInertia(cfg) == pytest.approx([160, 124, 62])
+
+
+def test_buoy_drag_uses_growth_once_without_rounding_the_width():
+    from digitalmodel.solvers.fea_model.buoy_components import Buoy
+
+    cylinder = dict(CylinderOuterDiameter=np.int32(2), MarineGrowthThickness=0.0002,
+                    CylinderLength=np.int32(2), DragAreaMoment="Calculated")
+    for _ in range(2):
+        data = Buoy({}).get_cylinder(cylinder)
+        assert data["DragAreaMoment"] == pytest.approx([1.0002, 0])
+        assert data["CylinderOuterDiameter"] == pytest.approx(2.0004)
+        assert type(data["CylinderLength"]) is float
+    assert cylinder["CylinderOuterDiameter"] == 2
+
+
+@pytest.mark.parametrize("field", [
+    "Mass", "CylinderMassDiameter", "CylinderLength", "CylinderOuterDiameter",
+    "MarineGrowthThickness", "CentreOfMass",
+])
+def test_buoy_rejects_invalid_calculated_moment_inputs(field):
+    from datetime import datetime, timedelta
+
+    from digitalmodel.solvers.fea_model.buoy_components import Buoy
+
+    cylinder = dict(Mass=1, CylinderMassDiameter=2, CylinderOuterDiameter=2,
+                    CylinderLength=3, CentreOfMass=[0, 0, 0], DragAreaMoment="Calculated")
+    cfg = dict(StackedBuoy=dict(Cylinders=[cylinder]), MomentsOfInertia="Calculated")
+    invalid = [True, np.bool_(True), np.ma.masked, np.nan, np.inf, None, 1j, "bad",
+               np.timedelta64(1, "s"), np.datetime64("2026-01-01"), timedelta(1),
+               datetime(2026, 1, 1)]
+    if field != "CentreOfMass":
+        invalid.append(-1)
+        if field != "MarineGrowthThickness":
+            invalid.append(0)
+    for value in invalid:
+        cylinder[field] = [0, value, 0] if field == "CentreOfMass" else value
+        with pytest.raises((TypeError, ValueError), match=field):
+            Buoy(cfg).get_orcaflex_properties()
+
+
+def test_buoy_requires_a_stack_and_three_coordinates_per_cylinder():
+    from digitalmodel.solvers.fea_model.buoy_components import Buoy
+
+    cylinders = []
+    cfg = {"StackedBuoy": {"Cylinders": cylinders}}
+    with pytest.raises(ValueError, match="Cylinders"):
+        Buoy(cfg).get_inertia_MomentsOfInertia(cfg)
+    cylinders.append(dict(Mass=1, CylinderMassDiameter=2, CylinderLength=3))
+    with pytest.raises(KeyError, match="CentreOfMass"):
+        Buoy(cfg).get_inertia_MomentsOfInertia(cfg)
+    for centre in ([0, 0], [0, 0, 0, 0], [[0, 0, 0]], np.ma.array([0, 0, 0], mask=[0, 0, 1])):
+        cylinders[0]["CentreOfMass"] = centre
+        with pytest.raises(ValueError, match="CentreOfMass"):
+            Buoy(cfg).get_inertia_MomentsOfInertia(cfg)

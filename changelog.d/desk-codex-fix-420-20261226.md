@@ -1,1 +1,1 @@
-- Qualify the seabed span screening assumptions, retain small calculated buoy moments, reject duplicate simulation labels and unverified YAML conversion reuse, and check MYSTRAN displacement grids on every extraction.
+- Qualify the seabed span screening assumptions, calculate unrounded solid-cylinder buoy inertias about the stack centroid and normal drag area moments from the projected curved surface, reject duplicate simulation labels and unverified YAML conversion reuse, and check MYSTRAN displacement grids on every extraction.

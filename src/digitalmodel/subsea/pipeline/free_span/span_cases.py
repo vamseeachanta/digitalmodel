@@ -753,8 +753,8 @@ _SEABED_SPAN_GAPS = (
     f"{NOT_ESTABLISHED}: in evaluate_case the allowable span length and the fatigue "
     "screen still use the caller boundary condition and L, not Leff "
     "(seabed_span_onset_for_case, seabed_span_screen_for_case and "
-    "seabed_span_allowable_for_case apply Leff to the onset screen, to the Sec. 2.3.3 "
-    "and 2.3.4 criteria at the case span and to the allowable span length)",
+    "seabed_span_allowable_for_case apply Leff to the onset screen, to the modified "
+    "in-line and cross-flow checks at the case span and to the allowable span length)",
     f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5",
 )
 
@@ -842,8 +842,9 @@ def seabed_span_onset_for_case(case: dict[str, Any]) -> dict[str, Any]:
 
 SEABED_SPAN_SCREEN_SOURCE = (
     f"{STANDARD} Sec. 2.3.3 assumed, modified in-line screen using Uc + Uw "
-    "even below a current fraction of 0.6. Sec. 2.3.4 cross-flow screen "
-    "(onset attribution to Sec. 4.4.5 assumed pending edition verification). "
+    "even below a current fraction of 0.6. "
+    "Cross-flow screen (Sec. 2.3.4 assumed pending edition verification) "
+    "with onset from Sec. 4.4.5 assumed. "
     f"Frequencies from {SEABED_SPAN_SOURCE}"
 )
 
@@ -854,10 +855,11 @@ def seabed_span_screen_for_case(case: dict[str, Any]) -> dict[str, Any]:
     As in :class:`SpanAllowableLength`, the modified in-line screen assumes
     Uc + Uw in place of Uc / max(Uc / (Uc + Uw), 0.6). This increases the
     velocity used for demand when the current fraction is below 0.6.
-    The cross-flow onset and Leff references (Sec. 4.4.5 and Sec. 6.7.9)
-    are assumed pending edition verification. fn,IL and fn,CF come from
-    :func:`seabed_span_frequency_for_case`, so its refusals apply. No
-    allowable length is solved here: Leff/L depends on L through beta.
+    The cross-flow screen (Sec. 2.3.4), onset (Sec. 4.4.5) and Leff
+    (Sec. 6.7.9) references are assumed pending edition verification.
+    Frequencies come from :func:`seabed_span_frequency_for_case`, so its
+    refusals apply. This screen does not solve for allowable length because
+    Leff/L depends on L through beta.
     """
     from .span_allowable_length import _LD_DIVISOR, _cross_flow_demand, _in_line_demand
 
@@ -932,7 +934,7 @@ def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
     """Allowable length of a single span on the seabed with Leff, F105 (2006).
 
     The allowable length is the shortest L at which the modified in-line or
-    Sec. 2.3.4 (cross-flow) criterion of :func:`seabed_span_screen_for_case`
+    cross-flow (Sec. 2.3.4 assumed) criterion of :func:`seabed_span_screen_for_case`
     fails, with Leff/L (Sec. 6.7.9 assumed) recomputed at each trial L (beta depends on
     L). The search runs only where beta of KV and KL lies inside Figure 6-1
     (p. 34). When the screen fails at the shortest span of that range, or
