@@ -4216,14 +4216,14 @@ families:
     body_sha256: 47ca72c61995d65c2ae0837600d317923d6406ede1c18e4f83ede29fe3e08405
   - path: &a2334d5836c src/digitalmodel/structural/fatigue_apps/integrated_processor.py
     symbol: &afe80b6deab IntegratedFatigueProcessor.process_fatigue_condition
-    line: 286
+    line: 284
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 6ba476fb0163c6b80b72056ac217ef4ea18b8e67e09cf2a6558bfabe8612c0ee
-    body_sha256: ca6e994b143b363fe05d69c8ac3a301225efc38448fc564aed7c85fee8ddabaf
+    file_sha256: fb8679709c50072835b7a6baca2511e26c79435ace6df46543a97c2c59c2391b
+    body_sha256: 5fed7cf3ee3dcc5987b4e77ec38ad5d8bdb8be5dbda34190a973b688b617a93c
   - path: &a76a9fb70ee src/digitalmodel/structural/fatigue_apps/integrated_processor_with_naming.py
     symbol: &ae2ecafcbbf IntegratedFatigueProcessorWithNaming._process_condition_base
     line: 83
@@ -19917,16 +19917,16 @@ families:
     body_sha256: 40cb1ce6443bd46ba6a1b8ea39800569a7d2bbfeee26bac2c01177ca6207d716
   - path: src/digitalmodel/structural/fatigue_apps/__main__.py
     symbol: run_analysis
-    line: 250
+    line: 268
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 44be84a9c885fbd10e353db9befa68a41435710a6703e3c3f1468737aca4db15
+    file_sha256: a5de951591bf73a2e9c000a3bea2b7198c61a18112162c491b20431a28eed9a8
     delegates_to:
     - {path: *a2334d5836c, symbol: main}
-    body_sha256: 2849344c5f78824c05cbfe27090cadc412f3808b7efa8ae14b44054f63226f1b
+    body_sha256: d2b4d75f3ae56ce46dc3ad08b3545d8f4e5097d64578165de888fdd13c858905
   - path: &a34a2998b82 src/digitalmodel/structural/fatigue_apps/fatigue_damage.py
     symbol: SNCurve._load_sn_parameters
     line: 78
@@ -20049,24 +20049,24 @@ families:
     file_sha256: ad9b39b9ecc9a6a89c593937d0ea3d63e3fde2512804e68c951250ecb89133ef
   - path: *a2334d5836c
     symbol: *afe80b6deab
-    line: 286
+    line: 284
     kind: function
     what: *a0b83b0ff16
     signals: *ae576e525ff
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 6ba476fb0163c6b80b72056ac217ef4ea18b8e67e09cf2a6558bfabe8612c0ee
-    body_sha256: ca6e994b143b363fe05d69c8ac3a301225efc38448fc564aed7c85fee8ddabaf
+    file_sha256: fb8679709c50072835b7a6baca2511e26c79435ace6df46543a97c2c59c2391b
+    body_sha256: 5fed7cf3ee3dcc5987b4e77ec38ad5d8bdb8be5dbda34190a973b688b617a93c
   - path: *a2334d5836c
     symbol: main
-    line: 377
+    line: 400
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 6ba476fb0163c6b80b72056ac217ef4ea18b8e67e09cf2a6558bfabe8612c0ee
-    body_sha256: ae5a509d2107a545e912bd4a0e9b263e63f6d7842d95aee497a920fa8c5410cd
+    file_sha256: fb8679709c50072835b7a6baca2511e26c79435ace6df46543a97c2c59c2391b
+    body_sha256: 34d473382bc0a3c28ad0fe62f9ee498368f43f14de059f347b589cc4c8d9e351
   - path: *a76a9fb70ee
     symbol: *ae2ecafcbbf
     line: 83
@@ -48632,7 +48632,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/fatigue_apps/__main__.py
   symbol: validate_inputs
-  line: 210
+  line: 211
   families:
   - *a7fa80f5c67
   disposition: needs_review
