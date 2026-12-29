@@ -25,15 +25,14 @@ from urllib3.util.retry import Retry
 from digitalmodel.common.validate import finite, finite_values
 
 
-# Any unit can follow evidence of grouping. Only normalize known length
-# suffixes, keeping them attached for VesselScraper.parse_dimension.
-_MEASUREMENT = re.compile(
-    r"([+-]?(?=[.,]?\d)[\d.,]+(?:[ \u00a0\u202f]\d[\d.,]*)*)"
-    r"(\s*([a-z]+|')\.?(?:\s*\((?:LOA|overall)\))?"
-    r"(?:\s*(?:\[\d+\]|\*))?)?",
+_NUMBER_PREFIX = re.compile(
+    r"[+-]?(?=[.,]?\d)[\d.,]+(?:[ \u00a0\u202f]\d[\d.,]*)*"
+)
+_LENGTH_SUFFIX = re.compile(
+    r"(?P<unit>\s*(?:m|metres?|meters?|ft|')\.?)?"
+    r"(?:\s*(?:\[[^\]]+\]|\([^)]+\)|[*†‡]))*",
     re.IGNORECASE,
 )
-_LENGTH_UNITS = {"m", "metre", "metres", "meter", "meters", "ft", "'"}
 _GROUPED = re.compile(r"[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
 _DECIMAL_COMMA = re.compile(r"[+-]?(?:\d*|\d{1,3}(?:[ \u00a0\u202f]\d{3})+),\d+")
 
@@ -41,36 +40,43 @@ _DECIMAL_COMMA = re.compile(r"[+-]?(?:\d*|\d{1,3}(?:[ \u00a0\u202f]\d{3})+),\d+"
 def _parse_html_column(column: pd.Series) -> pd.Series:
     """Parse one HTML Series of text, finite real scalars and missing cells.
 
-    Infer separators from signed numbers, optionally followed by a metre or
-    foot suffix and a footnote. A decimal point or repeated grouping before
-    another unit can still contradict a decimal comma. Ignore unrelated text.
-    Reject malformed comma numbers and conflicting conventions before conversion.
+    A leading signed number supplies separator evidence regardless of trailing
+    text. Normalize comma numbers, retaining metre or foot units and discarding
+    qualifiers and footnotes. Preserve other text and blanks (None, NA or float NaN).
+    Reject malformed comma numbers and conflicting conventions before export.
     """
     if not isinstance(column, pd.Series):
         raise TypeError("column must be a pandas Series")
-    cells = column.dropna()
     name = str(column.name)
-    finite_values(name, [cell for cell in cells if not isinstance(cell, str)])
+    scalars = []
     tokens = {}
     explicit_grouping_or_point = False
-    for cell in cells:
-        if isinstance(cell, str) and (match := _MEASUREMENT.fullmatch(cell.strip())):
-            number, suffix, unit = match.groups()
-            if "." in number or number.count(",") > 1:
-                explicit_grouping_or_point = True
-            if "," in number and (unit is None or unit.lower() in _LENGTH_UNITS):
-                tokens[cell] = number, suffix
-    if not tokens:
-        return column
-
-    # A leading zero or a non-grouped fraction establishes the convention
-    # for ambiguous values such as 9,750, in either row order.
-    use_comma = any(
-        _DECIMAL_COMMA.fullmatch(number) and not _GROUPED.fullmatch(number)
-        for number, _ in tokens.values()
-    )
+    use_comma = False
+    for cell in column:
+        if not isinstance(cell, str):
+            # dropna() would hide NaT and complex values with a NaN component.
+            if cell is None or cell is pd.NA or (pd.api.types.is_float(cell) and pd.isna(cell)):
+                continue
+            scalars.append(cell)
+            continue
+        text = cell.strip()
+        match = _NUMBER_PREFIX.match(text)
+        if not match:
+            continue
+        number = match.group()
+        # A footnote or an unfamiliar suffix must never hide a conflict.
+        if "." in number or number.count(",") > 1:
+            explicit_grouping_or_point = True
+        elif _DECIMAL_COMMA.fullmatch(number) and not _GROUPED.fullmatch(number):
+            use_comma = True
+        if "," in number and (suffix := _LENGTH_SUFFIX.fullmatch(text[match.end():])):
+            # The writer looks for "ft" anywhere, even inside "(draft)".
+            tokens[cell] = number, suffix.group("unit")
+    finite_values(name, scalars)
     if use_comma and explicit_grouping_or_point:
         raise ValueError(f"Conflicting decimal separators in {name}")
+    if not tokens:
+        return column
 
     pattern = _DECIMAL_COMMA if use_comma else _GROUPED
     separator = "." if use_comma else ""

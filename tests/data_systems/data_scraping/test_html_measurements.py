@@ -50,6 +50,13 @@ def test_inconsistent_draft_separators_stop_extraction(tmp_path):
         ("125,5", "1,500.0FT"),
         ("125,5", "1,500,000'"),
         ("125,5", "1,500.0 m [1]"),
+        ("125,5", "1,500.0<sup>[1]</sup>"),
+        ("125,5", "1,500.0 [1]"),
+        ("125,5", "1,500.0*"),
+        ("125,5", "1,500.0 m (max)"),
+        ("125,5", "1,500.0 m [a]"),
+        ("125,5", "1,500,000 ft †"),
+        ("125,5 [a]", "1,500.0"),
         ("125,5", "1,500.0 metres"),
         ("125,5", "1,500.0 mm"),
         ("125,5", "1,500.0 feet"),
@@ -100,6 +107,20 @@ def test_unit_evidence_ignores_missing_cells_and_preserves_numeric_values():
     assert parsed.iloc[[1, 4]].isna().all()
 
 
+def test_consistent_annotated_drafts_keep_their_units(tmp_path):
+    scraper = FPSOScraper(output_dir=tmp_path)
+    html = (
+        "<table><tr><th>Name</th><th>Draft</th></tr>"
+        "<tr><td>A</td><td>12,5<sup>[a]</sup></td></tr>"
+        "<tr><td>B</td><td>9,750 ft (max)</td></tr>"
+        "<tr><td>C</td><td>9,750 m (draft)</td></tr></table>"
+    )
+    (table,) = scraper.extract_tables(html)
+    path = scraper.save_vessel_data(table, "drafts.csv", "https://example.org", "Synthetic")
+    saved = pd.read_csv(path).set_index("vessel_name")
+    assert saved.draft_m.to_dict() == {"A": 12.5, "B": 2.97, "C": 9.75}
+
+
 @pytest.mark.parametrize(
     "invalid",
     [
@@ -108,11 +129,16 @@ def test_unit_evidence_ignores_missing_cells_and_preserves_numeric_values():
         np.ma.masked,
         np.inf,
         1 + 2j,
+        complex(np.nan, 2),
+        pd.NaT,
+        np.datetime64("NaT"),
+        np.timedelta64("NaT"),
         datetime(2026, 1, 1),
         timedelta(days=1),
         np.timedelta64(1, "D"),
         np.datetime64("2026-01-01"),
         "1,,500 m",
+        "1,,500 [a]",
         "1,500.0.0 ft",
         pytest.param("9" * 310 + ",5", id="overflow"),
     ],
