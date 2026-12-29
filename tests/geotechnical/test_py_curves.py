@@ -220,3 +220,10 @@ def test_reject_ambiguous_curve_flags(flag):
                      displacements_m=(0, 0.05), cyclic=flag)
     with pytest.raises(ValueError):
         Curve((0, 1), (0, 2), "kN/m", flag)
+
+
+def test_axial_table_refuses_extra_ordinate():
+    from digitalmodel.geotechnical.py_curves import clay_qz
+
+    with pytest.raises(ValueError, match="pairs"):
+        clay_qz(ultimate_kpa=1000, diameter_m=1, normalized_points=[(0, 0), (0.05, 1, math.nan)])
