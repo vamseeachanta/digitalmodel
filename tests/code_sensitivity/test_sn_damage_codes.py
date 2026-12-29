@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.code_sensitivity import REGISTRY, code_sensitivity
@@ -127,3 +128,38 @@ def test_input_errors():
     with pytest.raises(ValueError, match="environment"):
         code_sensitivity("sn_fatigue_knee", {"environment": "vacuum"}, DNV)
     assert math.isfinite(row(code_sensitivity("sn_fatigue_knee", {}, BS), DNV)["value"])
+
+
+def test_reported_slope_and_endurance_follow_the_continuous_curve():
+    # Table 2-1, D. 52.62 lies between the intersection and the nominal knee.
+    d = row(code_sensitivity("sn_fatigue_damage", {**CASE, "stress_range_mpa": 52.62}, DNV), DNV)
+    assert d["steps"]["slope applied"]["value"] == 3.0
+    assert d["steps"]["allowable cycles"]["value"] == pytest.approx(10**12.164 / 52.62**3)
+    # Table 2-1, F1. The second segment governs at the nominal air knee.
+    f1 = row(code_sensitivity("sn_fatigue_knee", {"dnv_class": "F1"}, DNV), DNV)
+    switch = 10 ** ((14.832 - 11.699) / 2)
+    assert f1["steps"]["slope change stress range"]["value"] == pytest.approx(switch)
+    assert f1["steps"]["endurance at the slope change"]["value"] == pytest.approx(10**11.699 / switch**3)
+    assert f1["steps"]["endurance at the knee"]["value"] == pytest.approx(10**14.832 / f1["value"]**5)
+
+
+@pytest.mark.parametrize("field", ["stress_range_mpa", "block_cycles"])
+def test_damage_rejects_boolean_demand(field):
+    with pytest.raises(ValueError, match=field):
+        code_sensitivity("sn_fatigue_damage", {**CASE, field: True}, DNV)
+
+
+@pytest.mark.parametrize("dtype", [np.int32, np.int64, np.float32])
+def test_damage_accepts_numpy_scalars_without_losing_precision(dtype):
+    inputs = {key: dtype(value) for key, value in CASE.items()}
+    result = code_sensitivity("sn_fatigue_damage", inputs, DNV)
+    assert row(result, DNV)["value"] == pytest.approx(1e6 * 50**5 / 10**15.606, rel=1e-12)
+    assert all(type(result["inputs"][key]) is float for key in CASE)
+    assert all(isinstance(value, dtype) for value in inputs.values())
+
+
+@pytest.mark.parametrize("field", ["dnv_class", "api_class", "bs_class"])
+def test_knee_refuses_missing_or_malformed_class(field):
+    for bad in (None, np.ma.masked, np.bool_(True), np.nan, "", "D:air"):
+        with pytest.raises(ValueError, match=field):
+            code_sensitivity("sn_fatigue_knee", {field: bad}, DNV)

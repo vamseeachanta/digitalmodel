@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "c46375800be64c0aaba93d30b61dd770da95c0704bf3211678de8f60451399a0",
     "changes.json": "108a1032ab9125ee81e9a41cd4111dc4d4d69a37fcf95d88b0a427c08dc85325",
-    "index.html": "b8b4fc4e0569cb8dcc98b1b9b62ec94e6a2b4c29466352d5760d53cf4939b1bf",
+    "index.html": "b4ec7107a46c964fe74879f34acf65c4d3c593f36e93f86cd4425f0aa19d3369",
     "results.json": "0b39c9e935461b59f81fd7d844fd7358c9dd951bf31749e59fd8eb25b6e6b002"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -24,8 +24,8 @@
     "src/digitalmodel/code_sensitivity/mooring_line_fatigue.py": "362852877b1d94fb73d77d8a63d0fe73ea05ec181aeba3c47dc92179911689a5",
     "src/digitalmodel/code_sensitivity/morison.py": "f9a437457122e211a7dd9e45f7cb9e177cca51e1a7f8b9a372881e36d09a40d2",
     "src/digitalmodel/code_sensitivity/plate_buckling.py": "9c2285afd6008d7375266c808b9cf89b487369a00b7bcb8d1a70b70d289d016d",
-    "src/digitalmodel/code_sensitivity/registry.py": "f88249e41e73572dd5ef6705675e8d0e3efdf800afb92d09fa204e27c77a8190",
-    "src/digitalmodel/code_sensitivity/runners.py": "62bc121621c6507a5d1700dc6f03dd39894a7bd60c05dc57ef7198694610d8dc",
+    "src/digitalmodel/code_sensitivity/registry.py": "8a54fd5a6abacb0060f56908d6ed61f3d2126e07ac327e2b290f48163176acdf",
+    "src/digitalmodel/code_sensitivity/runners.py": "00b143561c22b0758ad7f75726c65242a01ca35c8732917db5ea8e2fd1374d44",
     "src/digitalmodel/code_sensitivity/splash_allowance.py": "750e67c382e71d02dfd8b63489a6fa93588e7036939eba368d9616dc3965d2f1",
     "src/digitalmodel/code_sensitivity/towline.py": "fbc5e2553ed4e6b42a5a24b572627c4f25a97cc8671492aebf15f11bf6d97491",
     "src/digitalmodel/code_sensitivity/tubular_column.py": "e4ce46e955ce53f5cb887c283f011d83341001158dc47961ee18ff4e16017d45",

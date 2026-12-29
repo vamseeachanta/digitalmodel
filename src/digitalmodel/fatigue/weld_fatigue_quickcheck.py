@@ -8,7 +8,7 @@ A self-contained, unit-testable quick-check for welded-joint fatigue:
        (air / seawater_cp / free_corrosion).
     2. Optionally apply the DNV-RP-C203 thickness correction
            S_corr = S * (t / t_ref)^k          (only when t > t_ref).
-    3. Compute the allowable cycles for each bin from the bi-linear S-N
+    3. Compute the allowable cycles for each bin from the S-N
        curve  log10(N) = log10(a) - m * log10(S):
 
            N = a * S^(-m)        (a = 10^log_a,  m = slope)
@@ -22,15 +22,15 @@ This module is a thin orchestration layer over the already-validated
 
     * S-N class parameters  -> ``get_sn_curve`` (DNV-RP-C203 Table 2-1 /
       Table 2-2), checked for the class and environment.
-    * allowable cycles      -> the shared curve of ``fatigue.sn_library``
-      (log a1 at and above the knee stress, the tabulated log a2 below it), so
-      both segments give the table value (#5433). The one-knee pyLife curve
-      lowers its knee cycles to stay below the tabulated second segment and is
-      0.1534 % short on the first segment for D and F; it is not used here.
+    * allowable cycles      -> the shared curve of ``fatigue.sn_library``.
+      In air and seawater with cathodic protection (CP), the curve takes
+      the larger life from the two tabulated segments. The slope changes
+      where they intersect, which can differ from the nominal knee because
+      the intercepts are rounded. This choice is an assumption (#6185).
     * allowable cycles + Miner damage -> ``miner_damage``.
     * thickness correction            -> ``thickness_correction``.
 
-S-N class parameters encoded in the engine (DNV-RP-C203, in air, N <= 1e7):
+First-segment parameters for selected DNV-RP-C203 classes:
 
     Class   m (k_1)   log10(a1)   environment-CP log10(a1)
     -----   -------   ---------   ------------------------
@@ -41,10 +41,11 @@ S-N class parameters encoded in the engine (DNV-RP-C203, in air, N <= 1e7):
     F3      3.0       11.546      11.146
     G       3.0       11.398      10.998
 
-(m = 3 up to the knee, m = 5 beyond it; the knee is at 1e7 cycles in air
-and 1e6 cycles in seawater with CP. Free corrosion is single slope, m = 3.
-Values: :mod:`digitalmodel.fatigue.c203_sn_tables`, verified against
-DNV-RP-C203 (2011) Tables 2-1 to 2-3, #2165.)
+For these classes, m = 3 above the intersection stress and m = 5 below it.
+The nominal knee counts are 1e7 cycles in air and 1e6 cycles with CP.
+Free corrosion has a single slope, m = 3. The values in
+:mod:`digitalmodel.fatigue.c203_sn_tables` were verified against
+DNV-RP-C203 (2011) Tables 2-1 to 2-3 (#2165).
 
 References
 ----------

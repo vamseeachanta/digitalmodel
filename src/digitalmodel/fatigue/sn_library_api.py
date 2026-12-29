@@ -30,6 +30,7 @@ import numpy as np
 from pydantic import BaseModel, Field
 
 from .sn_library import (
+    _CONTINUOUS_STANDARDS,
     SNCurveRecord,
     _bilinear_cycles,
     _switch_stress,
@@ -248,22 +249,18 @@ def calculate_endurance(
 ) -> Union[float, np.ndarray]:
     """Calculate allowable cycles N for a given stress range.
 
-    Uses the same switch stress as the catalog record: the calculated knee
-    for DNV-RP-C203 and every BS 7608 class in air, otherwise the
-    endurance limit (#2165)::
-
-        if S >= S_s:  N = 10^(log_a1) · S^(-m1)
-        else:         N = 10^(log_a2) · S^(-m2)   (if m2 defined)
-
-    For single-slope curves, one slope is used throughout.
+    Each segment gives N = 10**log_a * S**(-m). Bilinear DNV-RP-C203
+    curves take the larger life and change slope at the intersection
+    of the two segments (#6185). Other curves follow the catalog switch
+    stress. Single-slope curves use m1 throughout.
 
     Parameters
     ----------
     curve : SNCurve
         S-N curve parameters.
     stress_range : float or np.ndarray
-        Applied stress range(s) in MPa: Python or NumPy int/float, including
-        an object-dtype array or pandas Series holding only such numbers.
+        Finite real stress range(s) in MPa, scalar or array, including
+        numeric object arrays and pandas Series without masked entries.
 
     Returns
     -------
@@ -276,12 +273,12 @@ def calculate_endurance(
         If ``curve.unconfirmed`` is set or ``curve.curve_id`` is a withdrawn
         library curve (#5886 review).
     ValueError
-        If ``stress_range`` contains NaN (#6489).
+        If ``stress_range`` contains NaN, infinity, masked or invalid entries.
     TypeError
         If ``stress_range`` is None, boolean, text, a date or timedelta
         (including ``np.timedelta64`` and NaT) or another non-numeric type.
     OverflowError
-        If ``stress_range`` holds a Python int beyond float range.
+        If stress or positive life is outside float range.
 
     Examples
     --------
@@ -300,7 +297,8 @@ def calculate_endurance(
         curve.curve_id,
     )
     return _bilinear_cycles(
-        stress_range, curve.log_a1, curve.m1, curve.m2, curve.log_a2, s_switch
+        stress_range, curve.log_a1, curve.m1, curve.m2, curve.log_a2, s_switch,
+        continuous=curve.standard in _CONTINUOUS_STANDARDS,
     )
 
 
