@@ -6,8 +6,10 @@ Examples:
   python scripts/reusable/pr_evidence.py preserve_numeric_change_trailer \
     --base origin/main --review numeric-changes.json --message merge.txt
 
-Run fast_gate.py run with the current gate before rendering. Its result must
-contain the SHA-256 digests of the selection it read and each JUnit report.
+Run fast_gate.py select and run with the current gate before rendering.
+Each selection has a fresh ID covered by the result's selection digest.
+Starting a run invalidates the old verdict. Each JUnit report is also
+checked against its SHA-256 digest in the completed result.
 Keep timestamps when copying reports (cp -p). The selection must predate
 every JUnit file and the result must be at least as new as all of them.
 
@@ -18,12 +20,11 @@ Example schema (synthetic):
 
 Changes map repository paths and check_numeric_text locations to [old, new].
 Use strings for numbers, null for absence and sorted lists for numbers in
-text. For each JSON or YAML file with a numeric change, include the full
+text. For each JSON, YAML or CSV file with a numeric change, include the full
 Git blob IDs from git diff --raw --no-abbrev --no-renames, using null for
 an absent file. These cover all record identifiers and surrounding context.
-Even reformatting a reviewed file requires a new review. A CSV file with
-a numeric change also lists each changed row as
-"row N": [old cells, new cells], so the review is bound to the rows' content.
+This includes CSV headers and row labels. Even reformatting a reviewed
+file requires a new review.
 Include added and deleted data files. Renames count as delete plus add.
 Compare the committed head to its merge base with --base. For a proposed
 merge tree use --base HEAD^1. Missing history requires a deeper checkout. No fetch,
@@ -34,9 +35,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-import csv
 import hashlib
-import io
 import json
 import math
 import os
@@ -146,7 +145,7 @@ def junit(path, selected, seen, digest):
 
 
 def render(args):
-    """Render a report directory with matching selection, result and JUnit files."""
+    """Read a report directory with an identified selection, result and JUnit XML."""
     folder = args.reports
     result = read_record(folder / "result.json")
     source = (folder / "selection.json").read_bytes()
@@ -155,6 +154,10 @@ def render(args):
         "selection digest missing or mismatched",
     )
     selection = json.loads(source.decode("utf-8"), object_pairs_hook=unique)
+    require(
+        re.fullmatch(r"[0-9a-f]{32}", selection["selection_id"]),
+        "missing or invalid selection ID",
+    )
     selected = names(selection["selected"])
     require(
         selected and selection.get("skip_tests", False) is False,
@@ -324,14 +327,6 @@ class ReviewNumbers(numeric.Numbers):
             )
 
 
-def csv_rows(ref, path):
-    """Cells of each CSV row, to bind a reviewed numeric change to its rows."""
-    if ref is None:
-        return {}
-    text = git("cat-file", "blob", f"{ref}:{path}")
-    return {f"row {r + 1}": row for r, row in enumerate(csv.reader(io.StringIO(text)))}
-
-
 def values(ref, path):
     if ref is None:
         return {}
@@ -376,23 +371,12 @@ def numeric_delta(base, head):
             for k in sorted(old.keys() | new.keys())
             if old.get(k) != new.get(k)
         }
-        if delta and path.lower().endswith(".csv"):
-            # Positions alone cannot tell a changed value from swapped rows.
-            before = csv_rows(None if status == "A" else base, path)
-            after = csv_rows(None if status == "D" else head, path)
-            delta.update(
-                (k, [before.get(k), after.get(k)])
-                for k in sorted(before.keys() | after.keys())
-                if before.get(k) != after.get(k)
-            )
-        elif delta:
-            # A positional numeric delta cannot identify a nested record, or
-            # even tell whether a sibling or parent field names the equipment.
+        if delta:
+            # Positions alone miss equipment names in headers or sibling fields.
             delta["blobs"] = [
                 None if status == "A" else old_blob,
                 None if status == "D" else new_blob,
             ]
-        if delta:
             changes[path] = delta
     return changes
 

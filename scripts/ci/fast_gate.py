@@ -84,6 +84,7 @@ import subprocess
 import sys
 import time
 import tomllib
+from uuid import uuid4
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -655,6 +656,7 @@ def unrouted(reasons: dict[str, str]) -> list[str]:
 
 
 def command_select(args: argparse.Namespace) -> int:
+    """Select from the CLI base and head Git refs and write a fresh selection."""
     domains = detector.parse_domains(ROOT / "tests/DOMAINS.md")
     changed = changed_files(args.base, args.head)
     owners, current = read_owners(ROOT, changed if args.pr else [])
@@ -712,7 +714,9 @@ def command_select(args: argparse.Namespace) -> int:
         raise ValueError("--runner requires --pr")
     # The contracts run with their slow tests: every pull request runs them (#5109).
     whole = sorted(set(read_list(args.contracts)) & set(result["selected"])) if args.pr else []
-    result.update(base=args.base, head=args.head, owners_current=current, skip_tests=not result["selected"], whole=whole,
+    # Even a different commit can select the same paths under the literal ref HEAD.
+    result.update(selection_id=uuid4().hex, base=args.base, head=args.head, owners_current=current,
+                  skip_tests=not result["selected"], whole=whole,
                   groups=run_groups(result["selected"], owners, read_list(args.serial), whole, durations))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -822,6 +826,8 @@ def page_check_command(pages: list[str], uv_with: str) -> list[str]:
 
 def command_run(args: argparse.Namespace) -> int:
     """Execute the UTF-8 selection supplied by the run CLI and bind its reports."""
+    # Retrying an existing selection must revoke its verdict even if interrupted.
+    args.out.write_text("{}\n", encoding="utf-8")
     selection_bytes = args.selection.read_bytes()
     selection = json.loads(selection_bytes.decode("utf-8"))
     files = selection["selected"]
@@ -844,6 +850,9 @@ def command_run(args: argparse.Namespace) -> int:
             note.unlink(missing_ok=True)
             command += ["-p", "scripts.ci.budget_plugin", "--budget-marker", str(args.budget_marker.resolve()),
                         "--budget-note", str(note.resolve())]
+        # A process that exits without writing XML cannot supply the previous report.
+        if junit.is_file():
+            junit.write_bytes(b"")
         code = subprocess.run(command, cwd=ROOT).returncode
         if use_budget and note.exists():
             message = "Moved to the nightly run for exceeding the test budget\n\n" + note.read_text(encoding="utf-8")

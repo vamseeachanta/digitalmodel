@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import time
 
@@ -34,7 +35,13 @@ def gate(tmp_path, monkeypatch):
     pages = ["report.html"]
     write(
         Path("selection.json"),
-        dict(selected=selected, groups=groups, shards=[], generated_pages=pages),
+        dict(
+            selection_id="e" * 32,
+            selected=selected,
+            groups=groups,
+            shards=[],
+            generated_pages=pages,
+        ),
     )
     runs = [
         dict(
@@ -96,6 +103,22 @@ def test_reports_from_an_earlier_selection_are_refused(gate, newer, capsys):
     assert "predate the selection" in capsys.readouterr().err
 
 
+GATE_RUN = [
+    "run",
+    "--selection",
+    "selection.json",
+    "--out",
+    "result.json",
+    "--junit",
+    "junit.xml",
+    "--enforce",
+    "--timeout",
+    "0",
+    "--budget-marker",
+    "unused",
+]
+
+
 def test_gate_binds_selection_before_pytest_starts(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(fast_gate, "ROOT", tmp_path)
@@ -107,9 +130,9 @@ import pytest
 
 def test_fast():
     path = Path("selection.json")
-    selection = json.loads(path.read_text())
+    selection = json.loads(path.read_text(encoding="utf-8"))
     selection["groups"][0]["whole"] = True
-    path.write_text(json.dumps(selection))
+    path.write_text(json.dumps(selection), encoding="utf-8")
 
 @pytest.mark.slow
 def test_slow():
@@ -119,24 +142,13 @@ def test_slow():
     )
     selected = [module.name]
     group = dict(tests=selected, extras=["test"], serial=False)
-    write(Path("selection.json"), dict(selected=selected, groups=[group], shards=[]))
-    args = [
-        "run",
-        "--selection",
-        "selection.json",
-        "--out",
-        "result.json",
-        "--junit",
-        "junit.xml",
-        "--enforce",
-        "--timeout",
-        "0",
-        "--budget-marker",
-        "unused",
-    ]
+    write(
+        Path("selection.json"),
+        dict(selection_id="e" * 32, selected=selected, groups=[group], shards=[]),
+    )
     render = ["render_local_gate_evidence", "--reports", "."]
     for expected in (0, 1):
-        assert fast_gate.main(args) == expected
+        assert fast_gate.main(GATE_RUN) == expected
         # Give even the stale selection the expected timestamp order.
         os.utime("selection.json", (1, 1))
         capsys.readouterr()
@@ -156,13 +168,16 @@ def test_copied_reports_require_matching_digests(gate, changed, capsys):
     path = Path(changed)
     timestamp = path.stat().st_mtime_ns
     if changed == "selection.json":
-        selection = json.loads(path.read_text())
+        selection = json.loads(path.read_text(encoding="utf-8"))
         selection["groups"][0]["whole"] = True
         write(path, selection)
     elif changed == "junit.xml":
-        path.write_text(path.read_text().replace("test_ok", "test_other"))
+        path.write_text(
+            path.read_text(encoding="utf-8").replace("test_ok", "test_other"),
+            encoding="utf-8",
+        )
     else:
-        result = json.loads(path.read_text())
+        result = json.loads(path.read_text(encoding="utf-8"))
         result.pop("selection_sha256", None)
         write(path, result)
     os.utime(path, ns=(timestamp, timestamp))
@@ -170,6 +185,69 @@ def test_copied_reports_require_matching_digests(gate, changed, capsys):
     captured = capsys.readouterr()
     assert not captured.out
     assert "digest" in captured.err
+
+
+@pytest.mark.parametrize("invalid", ["missing ID", None, np.nan, []])
+def test_selection_without_identity_is_refused(gate, capsys, invalid):
+    path = Path("selection.json")
+    selection = json.loads(path.read_bytes())
+    selection.pop("selection_id")
+    write(path, selection if invalid == "missing ID" else invalid)
+    os.utime(path, (1, 1))
+    summary = Path("result.json")
+    result = json.loads(summary.read_bytes())
+    result["selection_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    write(summary, result)
+    assert cli.main(gate) == 2
+    assert not capsys.readouterr().out
+
+
+@pytest.mark.parametrize("scenario", ["copied", "rerun", "missing XML"])
+def test_interruption_cannot_reuse_pass(tmp_path, monkeypatch, capsys, scenario):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    git("init", "-q")
+    git("commit", "-qm", "Base", "--allow-empty")
+    module = Path("test_repeat.py")
+    owners = {"shards": {"fixture": {"tests": [module.name]}}}
+    monkeypatch.setattr(fast_gate, "read_owners", lambda *_: (owners, True))
+    select = ["select", "--base", "HEAD^", "--head", "HEAD", "--out", "selection.json"]
+    render = ["render_local_gate_evidence", "--reports", "."]
+    module.write_text("def test_repeat(): assert 5 == 5\n", encoding="utf-8")
+    git("add", module.name)
+    git("commit", "-qm", "Passing")
+    assert fast_gate.main(select) == 0
+    with monkeypatch.context() as patch:
+        patch.setattr(fast_gate, "ROOT", tmp_path)
+        assert fast_gate.main(GATE_RUN) == 0
+    assert cli.main(render) == 0
+    module.write_text("def test_repeat(): assert 5 == 6\n", encoding="utf-8")
+    git("commit", "-qam", "Failing")
+    if scenario == "copied":
+        assert fast_gate.main(select) == 0
+        Path("copy").mkdir()
+        for i, name in enumerate(("selection.json", "junit.xml", "result.json")):
+            dest = shutil.copyfile(name, Path("copy") / name)
+            os.utime(dest, (i + 1, i + 1))
+        render[-1] = "copy"
+    elif scenario == "rerun":
+
+        def interrupt(*args, **kwargs):
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(fast_gate.subprocess, "run", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            fast_gate.main(GATE_RUN)
+    else:
+        monkeypatch.setattr(
+            fast_gate.subprocess,
+            "run",
+            lambda *a, **kw: subprocess.CompletedProcess(a, 0),
+        )
+        fast_gate.main(GATE_RUN)
+    capsys.readouterr()
+    assert cli.main(render) == 2
+    assert not capsys.readouterr().out
 
 
 def test_duration_domain():
@@ -296,7 +374,7 @@ def trailer(tmp_path, monkeypatch):
             },
             "data.csv": {
                 "row 1 col 2": ["1", "2"],
-                "row 1": [["count", "1"], ["count", "2"]],
+                "blobs": git("rev-parse", "HEAD^:data.csv", "HEAD:data.csv"),
             },
         },
     }
@@ -389,6 +467,31 @@ def test_precision_and_embedded_multiplicity(trailer):
     }
 
 
+def test_csv_review_is_bound_to_unchanged_header(trailer, capsys):
+    for header in ("bar,A,B", "bar,B,A"):
+        for pressure in (10, 15):
+            Path("data.csv").write_text(
+                f"{header}\nlimit,{pressure},20\n", encoding="utf-8"
+            )
+            git("commit", "-qam", "Equipment limits")
+        delta = cli.numeric_delta("HEAD^", "HEAD")
+        assert delta["data.csv"]["row 2 col 2"] == ["10", "15"]
+        if header == "bar,A,B":
+            write(
+                Path("numeric-changes.json"),
+                {
+                    "approved": True,
+                    "declaration": "Numbers-changed: Raise A from 10 to 15 bar",
+                    "changes": delta,
+                },
+            )
+            assert cli.main(trailer) == 0
+            capsys.readouterr()
+        else:
+            assert cli.main(trailer) == 2
+            assert not capsys.readouterr().out
+
+
 def test_csv_review_is_bound_to_rows(trailer, capsys):
     Path("data.csv").write_text("id,bar\nA,10\nB,20\n", encoding="utf-8")
     git("commit", "-qam", "Fixture base")
@@ -398,7 +501,7 @@ def test_csv_review_is_bound_to_rows(trailer, capsys):
     assert reviewed == {
         "data.csv": {
             "row 2 col 2": ["10", "15"],
-            "row 2": [["A", "10"], ["A", "15"]],
+            "blobs": git("rev-parse", "HEAD^:data.csv", "HEAD:data.csv"),
         }
     }
     record = {
