@@ -138,3 +138,43 @@ def test_command_reports_input_errors(tmp_path, raw, capsys):
     path.write_text(yaml.safe_dump(bad), encoding="utf-8")
     assert lay_report.main([str(path), "--out", str(tmp_path / "out")]) == 2
     assert "pipe.outer_diameter" in capsys.readouterr().err
+
+
+def test_review_density_controls_sagbend(raw):
+    data = copy.deepcopy(raw)
+    data["environment"]["water_depth"]["value"] = 1200
+    data["environment"]["seawater_density"]["value"] = 1035
+    data["vessel"]["tensioner_capacity"]["value"] = 2000
+    case = load_case(data)
+    checks, _ = lay_report.checks(case, lay_report.submerged_weight(case, "empty"), 296.02)
+    # p = 12.17986 MPa, axial plus bending = 314.686 MPa, hoop = -124.058 MPa.
+    assert checks[0].demand == pytest.approx(391.736, abs=.001)
+    assert not checks[0].passes
+
+
+def test_review_flooded_range(raw):
+    result = run_case(load_case(dict(raw, load_cases=raw["load_cases"][1:])))
+    assert "empty pipe only" in lay_report.answer(result).lower()
+    assert not result.load_cases[0][1].passes
+
+
+def test_review_empty_hand_check(raw):
+    result = run_case(load_case(dict(raw, load_cases=raw["load_cases"][:1])))
+    assert "426.1 kN" in str(lay_report.build_spec(result, CASE_PATH.read_bytes(), 0))
+
+
+@pytest.mark.parametrize("helper", ["checks", "submerged_weight"])
+def test_review_unknown_contents(raw, helper):
+    args = (972.748, 170) if helper == "checks" else ()
+    with pytest.raises(ValueError, match="contents"):
+        getattr(lay_report, helper)(load_case(raw), *args, contents="Flooded")
+
+
+def test_review_touchdown_precision(raw):
+    data = copy.deepcopy(raw)
+    data["lay_table"]["base_touchdown_distance"]["value"] = 170.06
+    data["vessel"]["tensioner_capacity"]["value"] = 347.6
+    result = run_case(load_case(data))
+    assert result.limits.far.passes
+    assert "220.06 m" in lay_report.answer(result)
+    assert "220.06" in str(lay_report.build_spec(result, CASE_PATH.read_bytes(), 0))
