@@ -1,6 +1,7 @@
 import logging
 import math
 import yaml
+from collections.abc import Mapping
 from copy import copy
 from numbers import Real
 from pathlib import Path
@@ -43,46 +44,80 @@ def _wave_type(train):
     return kind.strip().lower()
 
 
-# Orcina, Environment: Data for regular waves (direction, height, period) and
-# Data for JONSWAP and ISSC spectra (direction, Hs). Required for each train.
-_REQUIRED_WAVE_DATA = {"WaveDirection": validate.finite}
-_REGULAR_WAVE_DATA = {"WaveHeight": validate.non_negative, "WavePeriod": validate.positive}
-_SPECTRUM_WAVE_DATA = {"WaveHs": validate.non_negative}
-# Checked when supplied: heights are at least zero, periods and frequencies positive.
-_WAVE_DATA_SIGN = {
+# Orcina, Environment: Data for regular waves and Data for JONSWAP and
+# ISSC spectra, "Setting the data". Fully specified JONSWAP derives Hs and Tz.
+_WAVE_CHECKS = {
+    "WaveDirection": validate.finite,
     "WaveHeight": validate.non_negative, "WaveHs": validate.non_negative,
     "WaveHs1": validate.non_negative, "WaveHs2": validate.non_negative,
     "WavePeriod": validate.positive, "WaveTp": validate.positive,
-    "WaveTz": validate.positive, "Wavefm1": validate.positive, "Wavefm2": validate.positive,
+    "WaveTz": validate.positive, "WaveFm": validate.positive, "Wavefm": validate.positive,
+    "Wavefm1": validate.positive, "Wavefm2": validate.positive,
+    "WaveGamma": validate.positive, "WaveAlpha": validate.positive,
+    "WaveSigma1": validate.positive, "WaveSigma2": validate.positive,
+}
+_JONSWAP_REQUIRED = {
+    "": ("WaveHs",),  # Legacy trains use the default parameters.
+    "automatic": ("WaveHs", "WaveTz"),
+    "partially specified": ("WaveHs", "WaveGamma"),
+    "fully specified": ("WaveGamma", "WaveAlpha", "WaveSigma1", "WaveSigma2"),
 }
 
 
 def _wave_data(trains):
-    """Check the data of every wave train, whatever the damping setting.
+    """Validate wave train mappings independently of the damping setting.
 
-    WaveType must be text. Each train needs a finite WaveDirection; a regular
-    train a WaveHeight >= 0 and a WavePeriod > 0; a JONSWAP or ISSC train a
-    WaveHs >= 0. Every other value supplied must be text (an OrcaFlex keyword
-    such as "~" or "Specified"), a finite number or a list of finite numbers;
-    None, NaN, booleans, complex and time values are refused.
+    Every train has a text type and finite direction. Regular waves require
+    height >= 0 and period > 0. ISSC and default JONSWAP require Hs >= 0.
+    Explicit JONSWAP modes take the fields above and one linked period or
+    frequency. Periods, frequencies and shape parameters must be positive.
+    Other properties may be OrcaFlex keywords, finite scalars or finite lists.
     """
+    if not isinstance(trains, (list, tuple)) or not trains:
+        raise ValueError("WaveTrains must be a nonempty sequence of mappings")
     for index, train in enumerate(trains, 1):
+        if not isinstance(train, Mapping):
+            raise TypeError(f"Wave train {index} must be a mapping")
         kind = _wave_type(train)
         label = f"wave train {train.get('Name', index)}"
-        required = dict(_REQUIRED_WAVE_DATA)
+        required = ()
         if kind in _REGULAR_WAVES:
-            required.update(_REGULAR_WAVE_DATA)
-        elif kind in ("jonswap", "issc"):
-            required.update(_SPECTRUM_WAVE_DATA)
-        for key, check in required.items():
-            check(f"{key} of {label}", train.get(key))
+            required = ("WaveHeight", "WavePeriod")
+        elif kind == "jonswap":
+            mode = train.get("WaveJONSWAPParameters", "")
+            if not isinstance(mode, str) or mode.lower() not in _JONSWAP_REQUIRED:
+                raise ValueError(f"Invalid WaveJONSWAPParameters for {label}")
+            mode = mode.lower()
+            required = _JONSWAP_REQUIRED[mode]
+            linked = train.keys() & {"WaveTp", "WaveTz", "WaveFm", "Wavefm"}
+            if len(linked) != 1:
+                raise ValueError(f"Give one of WaveTp, WaveTz or WaveFm for {label}")
+            if mode == "fully specified" and ("WaveHs" in train or "WaveTz" in train):
+                raise ValueError(f"Fully specified {label} calculates WaveHs and WaveTz")
+            if mode != "fully specified" and train.keys() & {"WaveAlpha", "WaveSigma1", "WaveSigma2"}:
+                raise ValueError(f"WaveAlpha and widths require fully specified JONSWAP for {label}")
+        elif kind == "issc":
+            required = ("WaveHs",)
+
+        for key in ("WaveDirection", *required):
+            if key not in train:
+                raise TypeError(f"Missing {key} for {label}")
         for key, value in train.items():
-            if key in ("Name", "WaveType") or isinstance(value, str):
-                continue
-            if isinstance(value, (list, tuple)):
-                validate.finite_values(f"{key} of {label}", value)
+            field = f"{key} of {label}"
+            if (key == "WaveGamma" and isinstance(value, str) and value == "~"
+                    and key not in required):
+                continue  # Legacy default token when gamma is not a required input.
+            if key in _WAVE_CHECKS:
+                _WAVE_CHECKS[key](field, value)
+            elif isinstance(value, str):
+                if not value.strip():
+                    raise ValueError(f"{field} must not be empty")
+            elif key == "Name":
+                raise ValueError(f"{field} must be text")
+            elif isinstance(value, (list, tuple)):
+                validate.finite_values(field, value)
             else:
-                _WAVE_DATA_SIGN.get(key, validate.finite)(f"{key} of {label}", value)
+                validate.finite(field, value)
 
 
 def _check_sections(line, line_types):
@@ -98,14 +133,20 @@ def _check_sections(line, line_types):
 
 
 def _damping_period(damping, trains):
-    """Period1 of the Rayleigh damping: given, or taken from the first wave train."""
-    if not (isinstance(damping["Period1"], str) and damping["Period1"] == "WavePeriod1"):
-        return damping["Period1"]
+    """Use a positive period, the default token or WavePeriod1 from a checked train."""
+    period = damping["Period1"]
+    if isinstance(period, str) and period == "~":
+        return period
+    if not isinstance(period, str) or period != "WavePeriod1":
+        return validate.positive("Period1", period)
     first = trains[0]
     kind = _wave_type(first)
     if kind in _REGULAR_WAVES:
         return validate.positive("WavePeriod", first.get("WavePeriod"))
     if kind == "jonswap":
+        if "WaveFm" in first or "Wavefm" in first:
+            frequency = validate.positive("WaveFm", first.get("WaveFm", first.get("Wavefm")))
+            return validate.positive("Period1", 1 / frequency)
         return validate.positive("WaveTp", first.get("WaveTp"))
     if kind == "ochi-hubble":
         return 1 / validate.positive("Wavefm1", first.get("Wavefm1"))
@@ -378,19 +419,28 @@ class OrcaflexModelComponents:
         return model
 
     def wave(self):
+        """Copy the selected load's trains, using the input domains of _wave_data."""
         if not hasattr(self, "riser_model"):
             return {}
+        from digitalmodel.solvers.orcaflex.modular_generator import EnvironmentBuilder
+
         wave = self.riser_model.cfg["EnvironmentLoad"][self.fea_type][self.loading_index]["Wave"]
+        _wave_data(wave["WaveTrains"])
         trains = []
         for index, source in enumerate(wave["WaveTrains"], 1):
             train = dict(source)
-            if train["WaveType"] == "Dean Stream":
+            if _wave_type(train) == "jonswap":
+                # OrcaFlex reads in order. Changing gamma holds Tz fixed and resets Tp.
+                train["WaveType"] = "JONSWAP"
+                if "WaveJONSWAPParameters" in train:
+                    train["WaveJONSWAPParameters"] = train["WaveJONSWAPParameters"].capitalize()
+                train = EnvironmentBuilder._order_wave_train(train)
+            elif train["WaveType"] == "Dean Stream":
                 train.setdefault("Name", f"Wave{index}")
                 train.setdefault("WaveOrigin", [0, 0])
                 train.setdefault("WaveTimeOrigin", 0)
                 train.setdefault("WaveStreamFunctionOrder", 5)
             trains.append(train)
-        _wave_data(trains)
         model = {**wave, "WaveTrains": trains}
         if any(train["WaveType"] == "Dean Stream" for train in trains):
             model.setdefault("SimulationTimeOrigin", 0)

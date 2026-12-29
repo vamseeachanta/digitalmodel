@@ -512,6 +512,93 @@ BAD = [np.nan, None, np.inf, True, np.bool_(True), 10 + 0j, np.timedelta64(10, "
        np.datetime64("2026-01-01"), np.ma.masked]
 
 
+def test_jonswap_writes_gamma_before_peak_period(builder, tmp_path):
+    # Orcina, Data for JONSWAP and ISSC spectra: changing gamma holds Tz fixed.
+    builder.lines = lambda: {}
+    cases = builder.riser_model.cfg["EnvironmentLoad"]["Extreme"]
+    for case, gamma in zip(cases, [1, 5]):
+        train = case["Wave"]["WaveTrains"][0]
+        train.update(WaveHs=np.int32(4), WaveTp=np.int32(10), WaveGamma=np.int32(gamma))
+        train["WaveJONSWAPParameters"] = "Partially specified"
+        train["WaveType"] = train.pop("WaveType")
+    builder.build_model(False)
+    for name, gamma in [("Mild", 1), ("Storm", 5)]:
+        path = tmp_path / f"case_{name}_FE.yml"
+        model = yaml.safe_load(path.read_text(encoding="utf-8"))
+        train = model["Environment"]["WaveTrains"][0]
+        assert list(train)[:4] == ["Name", "WaveType", "WaveJONSWAPParameters", "WaveGamma"]
+        assert (train["WaveGamma"], train["WaveHs"], train["WaveTp"]) == (gamma, 4, 10)
+        assert model["RayleighDampingCoefficients"][0]["Period1"] == 10
+
+
+FULL = dict(WaveType="JONSWAP", Name="Sea", WaveDirection=np.int32(0),
+            WaveJONSWAPParameters="Fully specified", WaveGamma=3.3,
+            WaveAlpha=0.0081, WaveSigma1=0.07, WaveSigma2=0.09)
+
+
+@pytest.mark.parametrize("peak", [{"WaveTp": np.int32(10)}, {"WaveFm": 0.1}, {"Wavefm": 0.1}])
+def test_fully_specified_jonswap_derives_height(builder, tmp_path, peak):
+    builder.lines = lambda: {}
+    case = builder.riser_model.cfg["EnvironmentLoad"]["Extreme"][1]
+    case["Wave"]["WaveTrains"] = [{**FULL, **peak}]
+    builder.build_model(False)
+    model = yaml.safe_load((tmp_path / "case_Sea_FE.yml").read_text(encoding="utf-8"))
+    assert model["Environment"]["WaveTrains"] == [{**FULL, **peak}]
+    assert model["RayleighDampingCoefficients"][0]["Period1"] == 10
+
+
+@pytest.mark.parametrize("key", ["WaveAlpha", "WaveGamma", "WaveSigma1", "WaveSigma2",
+                                 "WaveTp", "WaveFm"])
+@pytest.mark.parametrize("value", BAD + ["bad", [1], 0, -1])
+def test_fully_specified_jonswap_rejects_bad_scalar(key, value):
+    train = dict(FULL) if key == "WaveFm" else dict(FULL, WaveTp=10)
+    train[key] = value
+    with pytest.raises((TypeError, ValueError), match=key):
+        models._wave_data([train])
+
+
+@pytest.mark.parametrize("missing", ["WaveAlpha", "WaveGamma", "WaveSigma1", "WaveSigma2"])
+def test_fully_specified_jonswap_requires_shape(missing):
+    train = dict(FULL, WaveTp=10)
+    del train[missing]
+    with pytest.raises((TypeError, ValueError), match=missing):
+        models._wave_data([train])
+
+
+@pytest.mark.parametrize("mode, data", [
+    ("Automatic", {"WaveTp": 10}),
+    ("Partially specified", {"WaveTp": 10}),
+    ("Partially specified", {"WaveGamma": 5, "WaveTp": 10, "WaveTz": 7}),
+    ("Fully specified", {"WaveTp": 10, "WaveGamma": 5}),
+    ("unknown", {"WaveTp": 10}),
+])
+def test_jonswap_mode_refuses_incompatible_inputs(mode, data):
+    train = dict(WaveType="JONSWAP", WaveDirection=0, WaveHs=4,
+                 WaveJONSWAPParameters=mode, **data)
+    with pytest.raises((TypeError, ValueError)):
+        models._wave_data([train])
+
+
+def test_automatic_jonswap_uses_hs_and_tz(builder):
+    builder.fea_type, builder.loading_index = "Extreme", 0
+    train = dict(WaveTz=8, WaveHs=4, WaveGamma=5, WaveDirection=0, Name="Sea",
+                 WaveJONSWAPParameters="Automatic", WaveType="JONSWAP")
+    builder.riser_model.cfg["EnvironmentLoad"]["Extreme"][0]["Wave"]["WaveTrains"] = [train]
+    written, = builder.wave()["WaveTrains"]
+    assert "WaveGamma" not in written
+    assert written["WaveHs"] == 4 and written["WaveTz"] == 8
+    assert train["WaveGamma"] == 5
+
+
+@pytest.mark.parametrize("period", BAD + ["bad", 0, -1])
+def test_jonswap_rejects_invalid_fixed_damping(builder, tmp_path, period):
+    builder.lines = lambda: {}
+    builder.riser_model.cfg["FEASettings"]["Damping"]["Extreme"]["Period1"] = period
+    with pytest.raises((TypeError, ValueError), match="Period1"):
+        builder.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
 @pytest.mark.parametrize("value", BAD)
 @pytest.mark.parametrize("key", ["WaveTp", "WaveHs", "WaveDirection", "WaveGamma"])
 def test_bad_jonswap_data_writes_nothing(catenary, tmp_path, key, value):
