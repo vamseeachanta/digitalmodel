@@ -8852,6 +8852,7 @@
   "tests/subsea/on_bottom_stability/test_peak_load_coefficients_7297.py": "subsea",
   "tests/subsea/on_bottom_stability/test_safety_classes_7297.py": "subsea",
   "tests/subsea/on_bottom_stability/test_seabed_roughness_7297.py": "subsea",
+  "tests/subsea/on_bottom_stability/test_seabed_wave_velocity_7297.py": "subsea",
   "tests/subsea/on_bottom_stability/test_sensitivity_limit_states_3302.py": "subsea",
   "tests/subsea/on_bottom_stability/test_soil_friction_7297.py": "subsea",
   "tests/subsea/on_bottom_stability/test_stability_cases_7297.py": "subsea",
