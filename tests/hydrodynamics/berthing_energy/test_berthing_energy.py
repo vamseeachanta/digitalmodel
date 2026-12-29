@@ -556,3 +556,21 @@ def test_select_skips_capacity_that_underflows_to_zero():
         angular_factor=math.ulp(0.0),
     )
     assert picks == []
+
+
+@pytest.mark.parametrize("row", ["F,M,cone,1000,2000,,500,1,200,80,60,cat",
+                                 "F,M,cone,1000,2000,,500,1200,80,60"])
+def test_shifted_catalogue_columns(tmp_path, row):
+    path = tmp_path / "catalogue.csv"
+    path.write_text(",".join(FENDER_CATALOGUE_COLUMNS) + "\n" + row + "\n")
+    with pytest.raises(ValueError):
+        load_fender_catalogue(path)
+
+
+def test_duplicate_fender_margin():
+    from dataclasses import replace
+
+    base = load_fender_catalogue(FIXTURE)[0]
+    rows = [replace(base, rated_energy_knm=e) for e in (80, 120)]
+    with pytest.raises(ValueError, match="duplicate"):
+        fender_size_sensitivity(rows, base.fender_id, 100)

@@ -55,16 +55,25 @@ class BucklingParametricWorkflow:
 
 def _build_sweep(sweep_cfg: dict[str, Any]) -> BucklingSweepConfig:
     """Build a sweep config from cfg, defaulting to the full ship-plate sweep."""
-    sweep = sweep_cfg.get("sweep") if sweep_cfg else None
-    if not sweep:
+    if not isinstance(sweep_cfg, dict):
+        raise ValueError("buckling_parametric must be a mapping")
+    if "sweep" not in sweep_cfg:
         return DEFAULT_SHIP_PLATE_SWEEP
+    sweep = sweep_cfg["sweep"]
+    if not isinstance(sweep, dict) or not sweep:
+        raise ValueError("sweep must be a nonempty mapping")
+    for name in ("thicknesses", "widths", "plate_lengths", "load_cases", "grades"):
+        if name not in sweep:
+            raise ValueError(f"sweep is missing {name}")
+    # Preserve scalar types for the plate and load validators. float(True)
+    # would silently reduce the material factor to 1.0.
     return BucklingSweepConfig(
-        thicknesses=[float(t) for t in sweep["thicknesses"]],
-        widths=[float(w) for w in sweep["widths"]],
-        plate_lengths=[float(L) for L in sweep["plate_lengths"]],
-        load_cases=[tuple(float(v) for v in lc) for lc in sweep["load_cases"]],
-        grades=list(sweep["grades"]),
-        gamma_m=float(sweep.get("gamma_m", 1.15)),
+        thicknesses=sweep["thicknesses"],
+        widths=sweep["widths"],
+        plate_lengths=sweep["plate_lengths"],
+        load_cases=sweep["load_cases"],
+        grades=sweep["grades"],
+        gamma_m=sweep.get("gamma_m", 1.15),
     )
 
 

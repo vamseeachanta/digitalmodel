@@ -29,6 +29,15 @@ def _id_cell(page):
     return row.split("</td>")[0]
 
 
+def test_level2_report_cites_both_screening_models_as_assumed():
+    # ASME FFS-1 (2021) contents, Parts 4 and 5, Level 2.
+    page = _report()
+    assert "Part 4 §4.4.3 (GML)" in page
+    assert "Part 5 §5.4.3 (LML)" in page
+    assert "Clause correspondence is assumed" in page
+    assert "§5.4.2.2" not in page
+
+
 def test_zero_inside_diameter_is_refused_not_replaced():
     with pytest.raises(ValueError, match="nominal_id_in"):
         _report(nominal_id_in=0.0)

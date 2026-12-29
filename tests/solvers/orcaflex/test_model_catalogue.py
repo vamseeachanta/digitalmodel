@@ -388,9 +388,10 @@ def test_committed_page_is_fresh(freeze_before_yaml_scan):
     module = load_module()
     first = module.build(ROOT).encode("utf-8")
     assert first == module.build(ROOT).encode("utf-8")
-    assert (
-        first
-        == (ROOT / "docs/domains/orcaflex/library/model_catalogue.html").read_bytes()
+    page = ROOT / "docs/domains/orcaflex/library/model_catalogue.html"
+    assert first == page.read_bytes(), (
+        f"Stale catalogue. Run python {SOURCE.relative_to(ROOT).as_posix()} "
+        f"--output {page.relative_to(ROOT).as_posix()}"
     )
 
 
