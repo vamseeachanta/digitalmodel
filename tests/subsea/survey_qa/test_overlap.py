@@ -5,7 +5,7 @@ from math import hypot, isclose, radians, tan
 import numpy as np
 import pytest
 
-from digitalmodel.subsea.survey_qa.overlap import grid_overlap
+from digitalmodel.subsea.survey_qa.overlap import _index, grid_overlap
 
 DEPTH, ROLL = 20.0, 0.5  # issue #2955 worked example: roll 0.5 deg
 Y = np.arange(-20.0, 21.0)  # beams at whole metres, one per 1 m cell
@@ -74,11 +74,25 @@ def test_result_does_not_depend_on_the_map_origin():
     assert isclose(far.max_difference_m, near.max_difference_m, rel_tol=1e-12)
 
 
+def test_zero_coordinates_preserve_strict_underflow_setting():
+    with np.errstate(under="raise"):
+        result = grid_overlap(
+            ([0.0], [0.0], [10.0]), ([0.0], [0.0], [10.4]),
+            cell_m=0.1, order="Special",
+        )
+        assert np.geterr()["under"] == "raise"
+    assert result.cells == 1
+    assert result.max_difference_m == pytest.approx(0.4)
+    assert result.margin_m == pytest.approx(hypot(0.25, 0.0075 * 10.2) - 0.4)
+    assert not result.within_limit
+
+
 @pytest.mark.parametrize("y", [4_000_000.0, 4_500_000.0])
 def test_northing_translation_preserves_special_order_failure(y):
     first = ([0, 0], [y, y + 0.1], [10, 10.4])
     second = ([0, 0], [y, y + 0.15], [10, 10])
-    result = grid_overlap(first, second, cell_m=0.1, order="Special")
+    with np.errstate(under="raise"):
+        result = grid_overlap(first, second, cell_m=0.1, order="Special")
     # IHO S-44 ed. 6.2.0 Table 1, Special, outer-cell mean depth 10.2 m.
     assert result.cells == 2
     assert result.max_difference_m == pytest.approx(0.4)
@@ -87,6 +101,16 @@ def test_northing_translation_preserves_special_order_failure(y):
     # A sounding 1 mm short of the edge still belongs to the first cell.
     inside = ([0, 0], [y, y + 0.099], [10, 10.4])
     assert grid_overlap(inside, second, cell_m=0.1, order="Special").cells == 1
+
+
+@pytest.mark.parametrize("values, origin, cell", [
+    (np.array([np.nan]), 0, 1),
+    (np.array([0]), np.bool_(False), 1),
+    (np.array([0]), 0, True),
+])
+def test_index_rejects_invalid_grid_inputs(values, origin, cell):
+    with pytest.raises(ValueError):
+        _index(values, origin, cell)
 
 
 def test_numpy_integer_inputs_are_accepted():
