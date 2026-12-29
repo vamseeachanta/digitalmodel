@@ -234,13 +234,19 @@ def _compare(
             return False, f"{value!r} is not finite"
         if unit not in MAX_ABS_UNITS:
             return False, f"max_abs check needs a unit in {MAX_ABS_UNITS}, got {unit!r}"
+        bound = check["max_abs"]
+        if isinstance(bound, bool) or not isinstance(bound, (int, float)):
+            return False, f"max_abs must be a number, got {bound!r}"
+        limit = _exact(bound)
+        if not limit.is_finite() or limit < 0:
+            return False, f"max_abs must be finite and nonnegative, got {bound!r}"
         # Shared absolute_residual of the stored value about zero: its magnitude,
         # whether the record stores a signed error or already its magnitude.
         criterion = Criterion(
             "absolute_residual",
             "<=",
             unit,
-            Quantity(_exact(check["max_abs"]), unit),
+            Quantity(limit, unit),
             MAX_ABS_SOURCE,
         )
         result = criterion.evaluate(Quantity(_exact(value), unit), Quantity("0", unit))
