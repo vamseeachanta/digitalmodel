@@ -4,6 +4,7 @@ synthetic or a format reproduction: the v261 shape fixture is classed
 full native log is not published). Nothing here establishes readiness."""
 import copy
 import math
+import os
 from pathlib import Path
 
 import numpy as np
@@ -201,3 +202,12 @@ def test_missing_or_directory_artifact_refuses(tmp_path):
     for path in (tmp_path / 'absent.txt', tmp_path):
         with pytest.raises(ValueError):
             _artifact_module().shape_settings_from_file(path)
+
+
+@pytest.mark.parametrize('directory', [str(FIXTURE.parent), os.fsencode(FIXTURE.parent)],
+                         ids=['text', 'bytes'])
+def test_direntry_preserves_the_fixture_path(directory):
+    with os.scandir(directory) as entries:
+        entry = next(e for e in entries if os.fsdecode(e.name) == FIXTURE.name)
+        artifact = _artifact_module().shape_settings_from_file(entry)['artifact']
+    assert artifact == _artifact_module().shape_settings_from_file(FIXTURE)['artifact']
