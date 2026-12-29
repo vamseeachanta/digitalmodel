@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
-ABOUTME: OCIMF wind and current loading calculations for vessels following
-Oil Companies International Marine Forum guidelines.
+ABOUTME: Screening estimates of wind and current loading on vessels.
 """
 
-import numpy as np
+import math
+from types import EllipsisType
 from typing import Dict, Tuple, Optional
-from digitalmodel.common.validate import finite, non_negative
+
+import numpy as np
+from digitalmodel.common.validate import finite, non_negative, positive
 from .models import VesselProperties, EnvironmentalConditions
 
 
@@ -31,21 +33,8 @@ def _freeboard_and_basis(vessel: VesselProperties) -> Tuple[float, str]:
     return float(freeboard), "freeboard"
 
 
-def _sign_or_zero(component: float) -> float:
-    """Sign of a direction cosine, 0 where it is zero to rounding."""
-    return 0.0 if abs(component) < 1e-12 else float(np.sign(component))
-
-
 class OCIMFLoading:
-    """
-    Calculate wind and current loads per OCIMF guidelines
-
-    Implements environmental loading calculations from:
-    - OCIMF: Mooring Equipment Guidelines (MEG4)
-    - OCIMF: Prediction of Wind and Current Loads on VLCCs
-
-    Reference: OCIMF MEG4 Chapter 3 - Environmental Forces
-    """
+    """Screen vessel loads using simplified wind and current models."""
 
     def __init__(self):
         """Initialize OCIMF loading calculator"""
@@ -143,82 +132,53 @@ class OCIMFLoading:
         vessel: VesselProperties,
         current_speed: float,
         current_direction: float = 0.0,
-        water_density: Optional[float] = None
+        water_density: float | EllipsisType = ...,
     ) -> Dict[str, float]:
+        """Screen steady current loads on a vessel with positive L, B and T (m).
+
+        All numeric inputs must be finite real scalars. Speed (m/s) is nonnegative and
+        direction is any angle in degrees from the bow, positive toward +sway.
+        Omit density (kg/m³) for self.rho_water. Density must be positive.
+
+        Return surge and sway (N), yaw (N·m), speed and the supplied heading.
+        Heading shapes follow TU Delft, Offshore Hydromechanics, §4.9.1,
+        Eqs. 4.57 and 4.59 (https://ocw.tudelft.nl/wp-content/uploads/Part_1.pdf).
+        Use the signed cosine squared factor only, without a friction fit,
+        and normalize the deep-water tanker sway series at beam current.
+        The head and beam coefficients (0.55 on B × T and 1.2 on L × T)
+        and yaw model are legacy screening assumptions. Hull-specific OCIMF
+        coefficients and shallow-water corrections are outside this model.
         """
-        Calculate current loads on vessel
-
-        F = 0.5 · ρ · V² · L · T · C
-
-        Args:
-            vessel: VesselProperties object
-            current_speed: Current speed (m/s)
-            current_direction: Current direction from bow (degrees, 0=head current)
-            water_density: Water density (kg/m³), optional
-
-        Returns:
-            Dictionary with current loads:
-            - Fx: Surge force (N)
-            - Fy: Sway force (N)
-            - Mz: Yaw moment (N·m)
-
-        Directions that differ by 360 degrees give the same loads, and a load
-        component is zero where the current has no component along it (0, 90,
-        180 and 270 degrees).
-
-        Reference: OCIMF MEG4 Section 3.2
-        """
-        if water_density is None:
-            water_density = self.rho_water
+        if not isinstance(vessel, VesselProperties):
+            raise TypeError("vessel must be a VesselProperties instance")
+        L = positive("length_overall", vessel.length_overall)
+        B = positive("beam", vessel.beam)
+        T = positive("draft", vessel.draft)
         current_speed = non_negative("current_speed", current_speed)
         current_direction = finite("current_direction", current_direction)
+        density = positive(
+            "water_density", self.rho_water if water_density is ... else water_density
+        )
 
-        # Wrap to [-180, 180): 270 degrees used to take the head-current branch (HY-16)
-        theta = np.deg2rad((current_direction + 180.0) % 360.0 - 180.0)
-        # cos(90 deg) and sin(180 deg) are about 1e-16, not 0; np.sign would
-        # turn that rounding into a full load component.
-        cos_sign = _sign_or_zero(np.cos(theta))
-        sin_sign = _sign_or_zero(np.sin(theta))
+        theta = math.radians(math.remainder(current_direction, 360.0))
+        c, s = math.cos(theta), math.sin(theta)
+        # Suppress roundoff on the axes, including after whole turns.
+        if math.isclose(c, 0.0, rel_tol=1e-9, abs_tol=1e-12):
+            c = 0.0
+        if math.isclose(s, 0.0, rel_tol=1e-9, abs_tol=1e-12):
+            s = 0.0
 
-        # Reference area (wetted surface)
-        L = vessel.length_overall
-        T = vessel.draft
+        # Delft measures from astern. The odd sine terms are unchanged
+        # under theta -> pi - theta, and this API takes head surge as positive.
+        Cx = 0.55 * c * abs(c)
+        lateral = 0.908 * s - 0.116 * math.sin(3 * theta) - 0.033 * math.sin(5 * theta)
+        Cy = 1.2 * lateral / (0.908 + 0.116 - 0.033) if s else 0.0
+        Cmz = 0.4 * s * (1 + abs(c))
 
-        # Longitudinal projected area
-        A_long = vessel.beam * T
-
-        # Lateral projected area
-        A_lat = L * T
-
-        # Current coefficients (empirical)
-        # Based on vessel L/B ratio and block coefficient
-
-        # Surge coefficient
-        Cx = 0.45 + 0.1 * np.abs(np.cos(theta))
-
-        # Sway coefficient
-        Cy = 1.2 + 0.4 * np.abs(np.cos(theta))
-
-        # Yaw moment coefficient
-        Cmz = 0.4 * np.sin(theta) * (1 + np.abs(np.cos(theta)))
-
-        # Dynamic pressure
-        q = 0.5 * water_density * current_speed**2
-
-        # Calculate forces
-        # Surge force
-        if abs(theta) < np.pi/4 or abs(theta) > 3*np.pi/4:
-            # More head/stern current
-            Fx = q * A_long * Cx * cos_sign
-        else:
-            # Beam current
-            Fx = q * A_long * Cx * 0.3 * cos_sign
-
-        # Sway force
-        Fy = q * A_lat * Cy * sin_sign
-
-        # Yaw moment
-        Mz = q * A_lat * L * Cmz
+        q = 0.5 * density * current_speed**2
+        Fx = q * (B * T) * Cx
+        Fy = q * (L * T) * Cy
+        Mz = q * (L * T) * L * Cmz
 
         return {
             'Fx_surge_N': float(Fx),
