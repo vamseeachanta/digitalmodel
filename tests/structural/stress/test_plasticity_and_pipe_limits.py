@@ -199,3 +199,51 @@ def test_increment_count_refuses_time_and_float(steps):
     with pytest.raises(ValueError, match="num_increments"):
         solve_nonlinear_stress(.005, E, FY, num_increments=steps)
     assert solve_nonlinear_stress(.005, E, FY, num_increments=np.int32(2))["final_stress"] == FY
+
+
+def test_positional_solution_preserves_convergence_and_work():
+    analyzer = NonlinearStressAnalyzer(E, .25, VonMisesYield(FY))
+    z = analyzer.solve_incremental_plasticity(np.array([.0025, 0, 0, 0, 0, 0]), np.int32(2))
+    copy = NonlinearSolution(z.load_steps, z.stress_history, z.strain_history,
+                             z.plastic_strain_history, z.convergence_history)
+    assert analyzer.calculate_plastic_work(copy) == pytest.approx(FY * (.0025 - FY/E))
+    assert copy.convergence_history is z.convergence_history
+    assert copy.equivalent_plastic_strain_history == []
+
+
+def test_tresca_work_without_equivalent_history_at_face_change():
+    analyzer = NonlinearStressAnalyzer(E, .25, TrescaYield(FY))
+    z = analyzer.solve_incremental_plasticity(np.array([.002, .0015625, -.0011875, 0, 0, 0]), 2)
+    # Both active faces shorten axis 3. At the corner, sigma3 = 150 MPa
+    # and the elastic strain is (150 - .25*(400 + 400))/200000.
+    work = FY * (.0011875 - .00025)
+    assert analyzer.calculate_plastic_work(z) == pytest.approx(work)
+    z.equivalent_plastic_strain_history = []
+    assert analyzer.calculate_plastic_work(z) == pytest.approx(work)
+
+
+@pytest.mark.parametrize("h", [0, H])
+def test_work_without_equivalent_history_on_reload(h):
+    analyzer = NonlinearStressAnalyzer(E, .25, VonMisesYield(FY), LinearHardening(h))
+    axial = np.array([1, 0, 0, 0, 0, 0], dtype=np.int32)
+    z = NonlinearSolution(
+        stress_history=[np.int32(s) * axial for s in (FY + h*.001, 0, FY + h*.002)],
+        plastic_strain_history=[p * axial for p in (.001, .001, .002)],
+    )
+    assert analyzer.calculate_plastic_work(z) == pytest.approx(FY*.002 + h*.002**2/2)
+
+
+def test_work_refuses_plastic_increment_at_elastic_endpoint():
+    analyzer = NonlinearStressAnalyzer(E, .25, VonMisesYield(FY))
+    z = NonlinearSolution(stress_history=[np.zeros(6)],
+                          plastic_strain_history=[[.001, 0, 0, 0, 0, 0]])
+    with pytest.raises(ValueError, match="yield"):
+        analyzer.calculate_plastic_work(z)
+
+
+def test_work_requires_a_vector_of_equivalent_strains():
+    analyzer = NonlinearStressAnalyzer(E, .25, VonMisesYield(FY))
+    z = NonlinearSolution(stress_history=[np.zeros(6)], plastic_strain_history=[np.zeros(6)],
+                          equivalent_plastic_strain_history=np.empty((0, 1)))
+    with pytest.raises(ValueError, match="equivalent_plastic_strain_history"):
+        analyzer.calculate_plastic_work(z)

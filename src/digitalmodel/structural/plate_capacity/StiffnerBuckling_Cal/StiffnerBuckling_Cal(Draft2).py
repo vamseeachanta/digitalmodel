@@ -10,6 +10,11 @@ python plateBuckling.py
 from DataProvision.parameters_stiffnerbuckling import *
 from math import isnan, pi, sqrt
 
+from digitalmodel.common.validate import positive
+
+# Stiffener span and lateral restraint spacing are positive lengths in mm.
+L_G = positive("L_G", L_G)
+Lt_G = positive("Lt_G", Lt_G)
 Ik1=L_G*1 # Assuming no Lateral Load
 Ik2=LG_G
 
@@ -307,12 +312,8 @@ ft1_G=(1+μ_G+λT_G**2-sqrt(((1+μ_G+λT_G**2)**2-4*λT_G**2)))/((2*λT_G**2))*f
 
 ft2_G=fy_G*Ksi_G
 
-ft3_G=ft1_G
-
-if(λT_G>0.6):
-    print(ft1_G)
-else:
-    print(ft2_G)
+ft3_G = ft1_G if λT_G > 0.6 else ft2_G
+print(ft3_G)
 
 
             # Girder - Torsional Buckling Strength

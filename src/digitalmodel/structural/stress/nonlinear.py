@@ -13,7 +13,7 @@ from abc import ABC, abstractmethod
 from enum import Enum
 import logging
 
-from digitalmodel.common.validate import finite, finite_values, non_negative, positive
+from digitalmodel.common.validate import finite, finite_values, non_negative, non_negative_values, positive
 
 # Optional scipy dependencies
 try:
@@ -73,12 +73,12 @@ class NonlinearSolution:
     stress_history: List[np.ndarray] = field(default_factory=list)
     strain_history: List[np.ndarray] = field(default_factory=list)
     plastic_strain_history: List[np.ndarray] = field(default_factory=list)
-    # Work-conjugate equivalent plastic strain after each step; filled by the solver.
-    equivalent_plastic_strain_history: List[float] = field(default_factory=list)
     convergence_history: List[float] = field(default_factory=list)
     final_stress: Optional[np.ndarray] = None
     final_strain: Optional[np.ndarray] = None
     max_iterations_reached: bool = False
+    # Work-conjugate equivalent plastic strain after each step; filled by the solver.
+    equivalent_plastic_strain_history: List[float] = field(default_factory=list)
 
 
 class YieldCriterion(ABC):
@@ -753,63 +753,66 @@ class NonlinearStressAnalyzer:
         }
 
     def calculate_plastic_work(self, solution: NonlinearSolution) -> float:
+        """Return plastic work per unit volume (J/m³), starting at zero strain.
+
+        Stress and cumulative plastic strain must be paired finite real Voigt
+        six-vectors (Pa and engineering strain). Equivalent plastic strain is
+        an optional finite, nonnegative, nondecreasing vector of the same length.
+        Its yield-stress integral is analytic for the built-in hardening laws
+        and numerical for other laws.
+
+        Without equivalent strain, each pair must represent one associated
+        von Mises or Tresca backward-Euler update. Plastic increments must
+        end at yield. Samples that omit intermediate returns cannot establish
+        the work of the intervening path.
         """
-        Calculate total plastic work from solution
-
-        Args:
-            solution: Nonlinear solution object
-
-        Returns:
-            Total plastic work (J/m³)
-
-        Accepted input: equal-length stress and plastic-strain histories of
-        six finite real Voigt components each, and an equivalent plastic
-        strain history that is either empty or of the same length with finite,
-        nonnegative, nondecreasing entries. Otherwise ValueError.
-
-        With the equivalent plastic strain history (every solver result), the
-        work is the integral of the current yield stress over the
-        work-conjugate equivalent plastic strain, exact for the hardening law
-        in use. A history supplied without it falls back to the stress-path
-        trapezoid, which is exact for linear hardening and perfect plasticity.
-        """
-        stresses = [finite_values("stress_history entry", s) for s in solution.stress_history]
-        plastics = [finite_values("plastic_strain_history entry", e)
-                    for e in solution.plastic_strain_history]
+        if not isinstance(solution, NonlinearSolution):
+            raise TypeError("solution must be a NonlinearSolution")
+        stresses = finite_values("stress_history", solution.stress_history)
+        plastics = finite_values("plastic_strain_history", solution.plastic_strain_history)
+        for history in (stresses, plastics):
+            if history.shape != (0,) and (history.ndim != 2 or history.shape[1] != 6):
+                raise ValueError("stress and plastic strain entries must be 6-component Voigt vectors")
         if len(stresses) != len(plastics):
             raise ValueError(
                 f"stress_history has {len(stresses)} entries but plastic_strain_history "
                 f"has {len(plastics)}")
-        if any(v.shape != (6,) for v in stresses + plastics):
-            raise ValueError("stress and plastic strain entries must be 6-component Voigt vectors")
-        equivalent = solution.equivalent_plastic_strain_history
+        equivalent = non_negative_values(
+            "equivalent_plastic_strain_history", solution.equivalent_plastic_strain_history)
+        if equivalent.ndim != 1 or len(equivalent) not in (0, len(stresses)):
+            raise ValueError("equivalent_plastic_strain_history must be empty or one value per step")
         if len(equivalent):
-            if len(equivalent) != len(stresses):
-                raise ValueError(
-                    f"equivalent_plastic_strain_history has {len(equivalent)} entries but "
-                    f"stress_history has {len(stresses)}")
-            path = np.concatenate([[0.0], [non_negative("equivalent plastic strain", p)
-                                           for p in equivalent]])
-            if np.any(np.diff(path) < 0):
+            if np.any(np.diff(equivalent) < 0):
                 raise ValueError("equivalent_plastic_strain_history must not decrease")
+            path = np.insert(equivalent, 0, 0.0)
             return float(sum(self._yield_stress_integral(a, b)
                              for a, b in zip(path[:-1], path[1:]) if b > a))
 
-        plastic_work = 0.0
-        previous_plastic = np.zeros(6)
-        previous_stress = np.zeros(6)
+        # For each active face, sigma_end : delta_epsilon_p = sigma_y(end) * dp.
+        # At a Tresca corner the contributions add, even if the previous step
+        # ended on a different face. Elastic unloading contributes nothing.
+        criterion = self.yield_criterion
+        previous = np.zeros(6)
+        p = 0.0
         for stress, plastic in zip(stresses, plastics):
-            increment = plastic - previous_plastic
-            if np.any(increment):
-                if not np.any(previous_plastic):
-                    # Proportional loading starts plastic work at first yield.
-                    initial = self.yield_criterion.evaluate(np.zeros(6))
-                    span = self.yield_criterion.evaluate(stress) - initial
-                    previous_stress = stress * (-initial / span) if span else np.zeros(6)
-                plastic_work += np.dot((previous_stress + stress) / 2, increment)
-            previous_stress, previous_plastic = stress, plastic
+            increment = plastic - previous
+            previous = plastic
+            if not np.any(increment):
+                continue
+            if not isinstance(criterion, (VonMisesYield, TrescaYield)):
+                raise ValueError("this yield criterion requires equivalent_plastic_strain_history")
+            initial = positive("yield_stress", criterion.yield_stress)
+            # evaluate returns the shear residual for Tresca, half the stress range.
+            scale = 2 if isinstance(criterion, TrescaYield) else 1
+            end_yield = positive("end yield stress", initial + scale * criterion.evaluate(stress))
+            p += positive("equivalent plastic increment", np.dot(stress, increment) / end_yield)
+            expected = initial
+            if self.hardening_model is not None:
+                expected += self.hardening_model.calculate_hardening_stress(p)
+            if not math.isclose(end_yield, expected, abs_tol=self.tolerance):
+                raise ValueError("plastic increment must end at the current yield stress")
 
-        return plastic_work
+        return float(self._yield_stress_integral(0.0, p)) if p else 0.0
 
     def _yield_stress_integral(self, p0: float, p1: float) -> float:
         """Integral of the current yield stress from p0 to p1 (J/m³)."""

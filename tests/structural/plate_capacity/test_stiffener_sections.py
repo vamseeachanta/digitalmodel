@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import sys
 
+import numpy as np
 import pytest
 
 ROOT = (Path(__file__).resolve().parents[3] /
@@ -91,3 +92,29 @@ def test_girder_shear(calculate, shear):
     r = calculate(σysd=0, τsd=shear)
     assert r["U12_GG"] == pytest.approx((shear / r["TRd_GG"])**2)
     assert r["TRd_GG"] == pytest.approx(.6 * 234.6 / 1.15)
+
+
+@pytest.mark.parametrize("name", DRAFTS)
+def test_short_restraint_uses_yield_before_column_reduction(calculate, name):
+    r = calculate(name, L_G=np.int32(6000), Lt_G=np.int32(2000), σxsd=210, τsd=0)
+    # Radius from the three centroidal rectangles. Use the rationalized
+    # smaller root of the draft's column curve with the yield branch.
+    radius = (1254982829 / 18400)**.5
+    slenderness = 6000 / (3.14 * radius) * (34 / 30450)**.5
+    mu = (.34 + .08 * (632 - 239.695652) / radius) * (slenderness - .2)
+    b = 1 + mu + slenderness**2
+    strength = 2 * 234.6 / (b + (b*b - 4*slenderness**2)**.5)
+    assert r["λT_G"] == pytest.approx(.439069652)
+    assert r["f3k_G"] == pytest.approx(strength)
+    assert r["ft3_G"] == pytest.approx(234.6)
+    if name == DRAFTS[1]:
+        assert r["NSd_G"] > r["NRd_G"] > r["NRd2_G"]
+        assert r["UMT1_G"] == r["UMT2_G"] == pytest.approx(210 * 1.15 / strength)
+
+
+@pytest.mark.parametrize("name", DRAFTS)
+def test_invalid_restraint_is_refused(calculate, name):
+    for bad in (np.nan, None, True, np.bool_(False), np.ma.masked, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1j, "bad", 0, -1):
+        with pytest.raises((ValueError, TypeError), match="Lt_G"):
+            calculate(name, Lt_G=bad)
