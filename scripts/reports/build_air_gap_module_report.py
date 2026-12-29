@@ -34,7 +34,8 @@ SPEC = kit.ReportSpec(
               "Initial capability page for #3443: API inventory of air_gap and air_gap_example, "
               "the sampled air gap, the wave-in-deck silhouette screen and the remediation screen "
               "worked by hand on the synthetic case of the method document and on the invented "
-              "example platform. No code change; API RP 2A-WSD C17.6.2 conformance and the "
+              "example platform. Corrects the 2015 margin in the docstring of "
+              "test_air_gap_example_platform.py (-0.3 m, not -0.8 m). No code change; API RP 2A-WSD C17.6.2 conformance and the "
               "constant-rate subsidence forecast question stay open."}],
     readme_intro=("is the capability page of the fixed-platform air-gap engine\n"
                   "(`src/digitalmodel/asset_integrity/air_gap.py`, issue #3443). It runs the public\n"
@@ -107,6 +108,7 @@ def calculate(scratch):
         "raise_sufficient_at_capacity_m": capacity,
         "example_platform": {
             "clearance_m": {str(r.date_label): r.air_gap.clearance_m for r in example["history"].samples},
+            "margin_m": {str(r.date_label): r.air_gap.margin_m for r in example["history"].samples},
             "first_sampled_breach": example["history"].first_sampled_breach,
             "required_lift_m": ex_rem.required_lift_m,
             "governing_label": ex_rem.governing_label,
@@ -211,7 +213,7 @@ def sections(data):
         "2003 it is 5 − 4 = 1 m (governing 2003); through 2004 it is 6.5 − 4 = 2.5 m (governing 2004). "
         "A 2.0 m capacity is short of 2.5 m; a 2.5 m capacity meets it.</p>"
         "<p>[H4] Invented platform: clearance = 18.0 − S − 2.5 − 12.0 = 3.5 − S and margin = 2.0 − S. "
-        "The first sample with S above 2.0 m is 2015 (S = 2.3 m, margin −0.8 m). The largest shortfall "
+        "The first sample with S above 2.0 m is 2015 (S = 2.3 m, clearance 1.2 m, margin −0.3 m). The largest shortfall "
         "is 4.2 − 2.0 = 2.2 m at 2030, within the 3.0 m capacity. At 2030 the lowered underside is "
         "18.0 − 4.2 = 13.8 m and the crest 2.5 + 12.0 = 14.5 m, so h = 0.7 m, A = 0.7 × 40 = 28 m², "
         "F = 0.5 × 1025 × 2.5 × 8² × 28 = 2 296 000 N = 2296.0 kN at 13.8 + 0.35 = 14.150 m.</p>",

@@ -12,6 +12,16 @@
     },
     "first_sampled_breach": 2015,
     "governing_label": 2030,
+    "margin_m": {
+      "1995": 2.0,
+      "2000": 1.6,
+      "2005": 1.0,
+      "2010": 0.4,
+      "2015": -0.3,
+      "2020": -0.9,
+      "2025": -1.6,
+      "2030": -2.2
+    },
     "options": {
       "continue": false,
       "decommission": null,

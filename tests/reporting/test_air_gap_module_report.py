@@ -65,6 +65,8 @@ def assert_hand_values(data):
     assert set(ex["clearance_m"]) == set(subsidence)
     for label, S in subsidence.items():
         assert ex["clearance_m"][label] == pytest.approx(3.5 - S, **EXACT), label
+        assert ex["margin_m"][label] == pytest.approx(2.0 - S, **EXACT), label
+    assert ex["margin_m"]["2015"] == pytest.approx(-0.3, **EXACT)
     assert ex["first_sampled_breach"] == 2015
     assert ex["required_lift_m"] == pytest.approx(2.2, **EXACT)
     assert ex["governing_label"] == 2030
@@ -116,8 +118,16 @@ def test_page_states_the_open_items_of_the_issue():
     assert "constant-rate subsidence forecast" in limits
 
 
+def test_page_states_the_2015_margin_by_hand():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    steps = page.split('<h2 id="s5">', 1)[1].split('<h2 id="s6">', 1)[0]
+    assert "margin −0.3 m" in steps and "−0.8" not in steps
+
+
 def test_sources_match_the_reviewed_revision():
-    # No code changed with this page: every bound source equals its bytes there.
+    # No code changed with this page; the only bound source that differs from
+    # the reviewed revision is the example-platform test, whose docstring gave
+    # the 2015 margin as -0.8 m instead of 2.0 - 2.3 = -0.3 m.
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
     revision = manifest["reviewed_source_revision"]
@@ -125,7 +135,10 @@ def test_sources_match_the_reviewed_revision():
     if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{revision}^{{commit}}"],
                       capture_output=True).returncode:
         pytest.skip(f"{revision} is not in this checkout")
+    changed = set()
     for path in module.SPEC.sources:
         shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], capture_output=True)
         assert shown.returncode == 0, path
-        assert hashlib.sha256(shown.stdout).hexdigest() == manifest["sources"][path], path
+        if hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
+            changed.add(path)
+    assert changed == {"tests/asset_integrity/test_air_gap_example_platform.py"}
