@@ -122,6 +122,47 @@ def test_unknown_lower_line_is_a_value_error():
         extract_row(STEEP, '10" upper East', lower_line_name="missing")
 
 
+def test_null_end_a_cannot_select_an_unnamed_vessel(monkeypatch):
+    original = cases._include
+    upper, lower = '10" upper East', '10" lower East'
+    expected = extract_row(STEEP, upper, lower_line_name=lower)
+    lines = original(STEEP, "07_lines.yml")
+    vessels = original(STEEP, "06_vessels.yml")
+    vessels["Vessels"].insert(0, {"InitialPosition": [150, 30, 0], "Orientation": [0, 0, 90]})
+
+    def patched(source_dir, name):
+        if name == "06_vessels.yml":
+            return vessels
+        if name == "07_lines.yml":
+            return lines
+        return original(source_dir, name)
+
+    monkeypatch.setattr(cases, "_include", patched)
+    assert extract_row(STEEP, upper, lower_line_name=lower) == expected
+    line = next(item for item in lines["Lines"] if item["Name"] == upper)
+    line[cases._CONNECTION][0][0] = None  # YAML ~
+    with pytest.raises(ValueError, match="name"):
+        extract_row(STEEP, upper, lower_line_name=lower)
+
+
+@pytest.mark.parametrize("name", BAD_TEXT + [None, "", "  ", np.int32(1),
+                                            np.datetime64("2026-01-01")], ids=repr)
+def test_invalid_reference_cannot_match_an_equally_invalid_name(name):
+    with pytest.raises(ValueError, match="name"):
+        cases._named([{"Name": name}], name)
+
+
+def test_missing_name_column_is_a_lookup_error():
+    with pytest.raises(ValueError, match="FPSO"):
+        cases._named([{}, {}], "FPSO")
+
+
+@pytest.mark.parametrize("items", [None, "FPSO", [np.ma.masked], [None], {"Name": "FPSO"}])
+def test_named_requires_a_list_of_records(items):
+    with pytest.raises(TypeError, match="items"):
+        cases._named(items, "FPSO")
+
+
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), "1:30", True, None, 1 + 2j],
                          ids=repr)
 def test_connection_point_must_be_finite(monkeypatch, bad):

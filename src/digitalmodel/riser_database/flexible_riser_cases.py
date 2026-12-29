@@ -129,7 +129,16 @@ def _include(source_dir: Path, name: str) -> Any:
 
 
 def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
-    return next(item for item in items if item.get("Name") == name)
+    """Find a nonblank text name in a list of YAML records, skipping unnamed records."""
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("extract_row requires a nonblank reference name")
+    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+        raise TypeError("extract_row items must be a list of records")
+    for item in items:
+        candidate = item.get("Name")
+        if isinstance(candidate, str) and candidate == name:
+            return item
+    raise ValueError(f"extract_row: no record named {name!r}")
 
 
 def _normal_cd(line_type: dict[str, Any], tables: dict[str, list]) -> float:
