@@ -22,9 +22,9 @@ select `structural`. A test directly under `tests/` takes the default.
 ENGINE holds the root package `digitalmodel` (exact name only) and, with their
 descendants, `__main__`, `_compat`, `citations`, `common.assumption_ledger`,
 `engine`, `infrastructure.utils.private_paths`, `reporting`, `run_contract` and
-`units`. This is the boundary proposed in #2845. Dependencies are not yet
-measured, so each application family lists every ENGINE module and an ENGINE
-change selects every family.
+`units`. The earlier proposal in [#2845](https://github.com/vamseeachanta/digitalmodel/pull/2845)
+also listed `_output_paths`. Until dependencies are measured, each application
+family lists every ENGINE module and an ENGINE change selects every family.
 
 ## Check or clean up a branch
 
@@ -35,10 +35,11 @@ for `module_prefixes` and `test_prefixes`. Each prefix and the default must
 route to a declared application family. Missing or null collections stop
 selection and cleanup.
 
-The version-two file reserves `module_to_family` and `test_file_to_family`
-for exceptions. Both are empty. Every assignment in the original file follows
-the rule. The regression test reads that file and its source paths from Git
-so adding or removing files never requires updating a second inventory.
+Keep `module_to_family` and `test_file_to_family` empty in the version-two
+repository file. Any rows must agree with the rules. To change an assignment,
+edit `config/ci/module-family-rules.json`. The regression test reads the
+original inventory, rules and source paths from the same Git revision so
+later rule changes leave the historical comparison intact.
 
 An open branch can still carry the previous generated file or individual
 matching rows. The check treats each row as a claim about a tracked path.
@@ -49,6 +50,21 @@ the repository root after staging new paths.
 ```sh
 python scripts/ci/generate_module_families.py --check  # read only
 python scripts/ci/generate_module_families.py --prune  # remove redundant rows
+```
+
+## Use custom rules
+
+Pass a separate `--out` path when `--rules` points to another file. Both
+ordinary writes and `--prune` save a complete version-one inventory there.
+The selector reads those assignments and dependencies directly. With custom
+rules, `--check` fails on a sparse or incomplete file because the selector
+uses the repository rules to expand sparse files.
+
+```sh
+python scripts/ci/generate_module_families.py --rules branch-rules.json --out branch.json
+python scripts/ci/generate_module_families.py --rules branch-rules.json --out branch.json --check
+python scripts/ci/select_family_tests.py --families-file branch.json \
+  --changed-path src/digitalmodel/fatigue/assessment.py
 ```
 
 ## Explain a selection
@@ -66,8 +82,8 @@ python scripts/ci/select_family_tests.py \
 The comparison uses `git diff --name-only --no-renames` between those endpoints,
 matching the current detector. It does not compute a merge base. Renames expose
 both paths, deletions retain their old paths, and an empty diff selects nothing.
-The inventory always reflects the current index. An untracked or deleted path
-absent from that inventory selects every family.
+The repository inventory reflects the current index. An untracked or deleted
+path absent from that inventory selects every family.
 
 An explicit `--families-file` can also supply an independent version-one
 inventory with its own `families`, module and test assignments and

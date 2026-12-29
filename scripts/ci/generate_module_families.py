@@ -4,9 +4,8 @@
 """Derive test families from Git paths and check or prune redundant assignments.
 
 Run with --check for a read-only check, or --prune to compact an old map.
-No individual path currently needs an exception to module-family-rules.json.
-The complete version-one inventory, including every ENGINE dependency, is
-built in memory for the advisory selector.
+Repository rows must agree with module-family-rules.json. A separate rules
+file requires a standalone output with every assignment and ENGINE dependency.
 """
 
 from __future__ import annotations
@@ -247,22 +246,42 @@ def load_family_map(path: Path) -> dict:
     return checked_map(record, load_rules(RULES))
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | tuple[str, ...] = ()) -> int:
+    """Accept a list or tuple of nonblank CLI strings with paths for --rules and --out."""
+    if not isinstance(argv, (list, tuple)) or any(
+        not isinstance(arg, str) or not arg.strip() or "\0" in arg for arg in argv
+    ):
+        print("arguments must be nonblank strings without NUL", file=sys.stderr)
+        return 1
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Validate without writing.")
-    mode.add_argument("--prune", action="store_true", help="Remove redundant rows from an existing map.")
-    parser.add_argument("--rules", type=Path, default=RULES)
+    mode.add_argument(
+        "--prune", action="store_true",
+        help="Validate an existing map and compact it only with repository rules.",
+    )
+    parser.add_argument(
+        "--rules", type=Path, default=RULES,
+        help="Custom rules require a separate --out and keep a full inventory.",
+    )
     parser.add_argument("--out", type=Path, default=OUTPUT)
     args = parser.parse_args(argv)
     try:
+        # The selector always expands the repository map and all sparse files
+        # with RULES. Only a standalone version-one file carries custom homes.
+        custom = args.rules.resolve() != RULES.resolve()
+        if custom and args.out.resolve() == OUTPUT.resolve():
+            raise ValueError("custom --rules require a separate --out")
         # The original no-flag invocation can also initialise a new output.
         record = read_record(args.out) if args.check or args.prune or args.out.exists() else {}
         if not record and not (args.check or args.prune):
             record = EMPTY_RECORD
-        checked_map(record, load_rules(args.rules))
-        if not args.check:
-            args.out.write_text(render(EMPTY_RECORD), encoding="utf-8")
+        inventory = checked_map(record, load_rules(args.rules))
+        if args.check:
+            if custom and record != inventory:
+                raise ValueError("custom --rules require a complete version-one inventory")
+        else:
+            args.out.write_text(render(inventory if custom else EMPTY_RECORD), encoding="utf-8")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f"{args.out}: {error}", file=sys.stderr)
         return 1
@@ -270,4 +289,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

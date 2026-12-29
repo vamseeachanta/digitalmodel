@@ -6,6 +6,7 @@ import json
 import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from scripts.ci import generate_module_families as gen
@@ -38,8 +39,14 @@ def test_committed_map_is_current():
     assert gen.main(["--check"]) == 0
 
 
-def test_every_original_assignment_and_engine_dependency_matches(rules):
+def test_every_original_assignment_and_engine_dependency_matches(tmp_path):
     original = inventory_at_commit(BEFORE_MIGRATION)
+    # Compare the classifier with the rules in force when the map was recorded.
+    path = tmp_path / "rules.json"
+    path.write_bytes(subprocess.check_output(
+        ["git", "show", f"{BEFORE_MIGRATION}:config/ci/module-family-rules.json"], cwd=ROOT,
+    ))
+    rules = gen.load_rules(path)
     # Use the original source paths, including package initializers. Three tests
     # tracked at that commit had no recorded assignment to compare.
     sources = subprocess.check_output(
@@ -187,6 +194,64 @@ def test_new_tracked_files_need_no_entry(new_files):
     assert result["test_roots"] == ["tests/fatigue/test_new.py"]
     engine = selector.select_tests(["src/digitalmodel/reporting/new.py"], inventory)
     assert engine["families"] == sorted(inventory["families"])
+    assert new_files.read_bytes() == before
+
+
+@pytest.fixture
+def custom_rules(new_files, rules):
+    path = new_files.with_name("branch-rules.json")
+    custom = dict(rules, engine_prefixes=[*rules["engine_prefixes"], "digitalmodel.fatigue"])
+    path.write_text(json.dumps(custom), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("prune", [False, True], ids=["write", "prune"])
+def test_custom_rules_preserve_selection(new_files, custom_rules, prune):
+    out = new_files.with_name("branch.json")
+    inventory = gen.build_map(gen.tracked_paths(ROOT), gen.load_rules(custom_rules))
+    args = ["--rules", str(custom_rules), "--out", str(out)]
+    if prune:
+        out.write_text(json.dumps(inventory), encoding="utf-8")
+    assert gen.main(["--prune", *args] if prune else args) == 0
+    assert gen.main(["--check", *args]) == 0
+    loaded = selector.load_family_map(out)
+    result = selector.select_tests(["src/digitalmodel/fatigue/new.py"], loaded)
+    assert result["families"] == sorted(inventory["families"])
+    assert result["test_roots"] == sorted(inventory["test_file_to_family"])
+    assert loaded == inventory
+    assert json.loads(out.read_text(encoding="utf-8")) == inventory
+
+
+@pytest.mark.parametrize("sparse", [True, False], ids=["sparse", "incomplete"])
+def test_check_requires_complete_custom_inventory(new_files, custom_rules, sparse):
+    if not sparse:
+        record = gen.build_map(gen.tracked_paths(ROOT), gen.load_rules(custom_rules))
+        del record["test_file_to_family"]["tests/new_package/test_new.py"]
+        new_files.write_text(json.dumps(record), encoding="utf-8")
+    before = new_files.read_bytes()
+    args = ["--rules", str(custom_rules), "--out", str(new_files)]
+    assert gen.main(["--check", *args]) == 1
+    assert new_files.read_bytes() == before
+    assert gen.main(["--prune", *args]) == 0
+    assert gen.main(["--check", *args]) == 0
+
+
+@pytest.mark.parametrize("mode", [[], ["--check"], ["--prune"]])
+def test_custom_rules_require_separate_output(new_files, custom_rules, monkeypatch, mode):
+    monkeypatch.setattr(gen, "OUTPUT", new_files)
+    before = new_files.read_bytes()
+    assert gen.main([*mode, "--rules", str(custom_rules)]) == 1
+    assert new_files.read_bytes() == before
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(False), np.ma.masked, float("nan"), None, np.int32(1),
+    np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, " ", "bad\0path",
+])
+def test_invalid_rules_argument_leaves_output_untouched(new_files, value, capsys):
+    before = new_files.read_bytes()
+    assert gen.main(["--rules", value, "--out", str(new_files)]) == 1
+    assert "arguments must be" in capsys.readouterr().err
     assert new_files.read_bytes() == before
 
 
