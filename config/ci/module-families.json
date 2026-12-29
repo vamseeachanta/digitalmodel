@@ -1613,6 +1613,7 @@
   "digitalmodel.hydrodynamics.utube_tank": "hydrodynamics",
   "digitalmodel.hydrodynamics.vessel_load_coefficients": "hydrodynamics",
   "digitalmodel.hydrodynamics.vessel_roll_reduction": "hydrodynamics",
+  "digitalmodel.hydrodynamics.virocon_contours": "hydrodynamics",
   "digitalmodel.hydrodynamics.wageningen": "hydrodynamics",
   "digitalmodel.hydrodynamics.wang_passing_ship": "hydrodynamics",
   "digitalmodel.hydrodynamics.wave_spectra": "hydrodynamics",

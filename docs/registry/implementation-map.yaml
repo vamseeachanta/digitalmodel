@@ -18977,14 +18977,14 @@ families:
     body_sha256: 6fa6bacf824d02cc90a04e20909d57326ef158f93fdc66328179fa6e31061042
   - path: &a863c7ab417 src/digitalmodel/signal_processing/signal_analysis/cli.py
     symbol: rainflow_cmd
-    line: 26
+    line: 70
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: fde5a944317e7ac02ec337fa266e69e256316504549873c28ea19d7d44765c1e
-    body_sha256: ef1fe359383c14063faf8bd9a2912d77c0fdbe52992f3652607d7da6e96d9ded
+    file_sha256: 7f950738a745b04ac18f7901a3a6ec66205608b590efec30c3131423fbc8e85f
+    body_sha256: 966cfbf7e801fd600a2b6f015bd26fd2e2a9d41ad21138318ca512a15d849911
   - path: &a7560d26556 src/digitalmodel/signal_processing/signal_analysis/core/rainflow.py
     symbol: &a8b42a3c232 RainflowCounter.count_cycles
     line: 41
@@ -31768,7 +31768,7 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *a863c7ab417
   symbol: rainflow_cmd
-  line: 26
+  line: 70
   reason: *a0957e52299
   families: [*a4a6997f7bf]
 - path: *a7560d26556
