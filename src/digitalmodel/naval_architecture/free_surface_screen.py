@@ -26,8 +26,10 @@ which have the same numbers.
 from __future__ import annotations
 
 import math
+from numbers import Integral
 from typing import Any, Mapping, Optional, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture._checks import finite, positive
 from digitalmodel.naval_architecture.compartment_flooding import box_body
 from digitalmodel.naval_architecture.tank_capacity import free_surface_moment_at_heel
@@ -101,16 +103,28 @@ def _loss_one_more_bulkhead(length, breadth, density_t_m3, fill_state, compartme
                             displacement_kg) -> float:
     """GM loss in m after one more lengthwise bulkhead bisects ONE compartment.
 
+    Length and breadth (m), density (t/m³) and displacement (kg) must be
+    finite and positive. The compartment count is a positive integer.
+    Fill state is slack, empty or pressed_full.
+
     The other ``compartments - 1`` parts keep breadth ``B / n``; the bisected
     one becomes two parts of ``B / (2 n)``. The loss is the undivided loss
     times ``(n - 3/4) / n**3`` (1/4 for n = 1, 5/32 for n = 2).
     """
-    n = compartments
-    rho_kg = density_t_m3 * _T_TO_KG
+    length = validate.positive("length", length)
+    breadth = validate.positive("breadth", breadth)
+    density_kg_m3 = validate.positive("density_t_m3", density_t_m3) * _T_TO_KG
+    displacement_kg = validate.positive("displacement_kg", displacement_kg)
+    validate.positive("compartments", compartments)
+    if not isinstance(compartments, Integral):
+        raise ValueError("compartments must be a positive integer")
+    if not isinstance(fill_state, str) or fill_state not in _FILL_STATES:
+        raise ValueError(f"fill_state must be one of {_FILL_STATES}")
+    n = int(compartments)
     moment = (n - 1) * rectangular_free_surface_moment_kg_m(
-        length, breadth / n, rho_kg, fill_state=fill_state)
+        length, breadth / n, density_kg_m3, fill_state=fill_state)
     moment += 2 * rectangular_free_surface_moment_kg_m(
-        length, breadth / (2 * n), rho_kg, fill_state=fill_state)
+        length, breadth / (2 * n), density_kg_m3, fill_state=fill_state)
     return gm_loss_m(moment, displacement_kg)
 
 
