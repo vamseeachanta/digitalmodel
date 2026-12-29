@@ -2,6 +2,8 @@
 
 import math
 
+from digitalmodel.common import validate as _v
+
 
 class PipeSizing:
     def __init__(self, cfg):
@@ -113,6 +115,9 @@ class PipeSizing:
 
     def system_properties(self):
         if self.cfg["Inner_Pipe"] != None:
+            bore = self.cfg["Outer_Pipe"]["Geometry"]["Nominal_ID"]
+            if self.cfg["Inner_Pipe"]["Geometry"]["Nominal_OD"] > bore:
+                raise ValueError("Inner_Pipe outside diameter exceeds Outer_Pipe bore")
             MassPerUnitLength = (
                 self.cfg["Outer_Pipe"]["section_properties"]["pipe"][
                     "MassPerUnitLength"
@@ -170,7 +175,9 @@ class PipeSizing:
     def insulationSectionProperties(self, cfg):
         OD = (
             cfg["geometry"]["NominalOD"]
-            + 2 * cfg["geometry"]["ExternalCoating"]["Thickness"]
+            + 2 * _v.non_negative(
+                "ExternalCoating.Thickness", cfg["geometry"]["ExternalCoating"]["Thickness"]
+            )
         )
         ID = cfg["geometry"]["NominalOD"]
         data = {"OD": OD, "ID": ID}
@@ -181,7 +188,9 @@ class PipeSizing:
     def buoyancySectionProperties(self, cfg):
         OD = (
             cfg["InsulationSection"]["OD"]
-            + 2 * cfg["LazyWaveCatenaryDefinition"]["UniformBuoyancy"]["Thickness"]
+            + 2 * _v.non_negative(
+                "UniformBuoyancy.Thickness", cfg["LazyWaveCatenaryDefinition"]["UniformBuoyancy"]["Thickness"]
+            )
         )
         ID = cfg["InsulationSection"]["OD"]
         data = {"OD": OD, "ID": ID}
