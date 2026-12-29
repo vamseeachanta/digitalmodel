@@ -17,7 +17,7 @@ import yaml
 
 from digitalmodel.parametric.generate import _weather_window_operability_pct
 
-ATLAS = Path(__file__).resolve().parents[2] / "atlases" / "weather_window" / "c6fe450a9411"
+ATLAS = Path(__file__).resolve().parents[2] / "atlases" / "weather_window" / "2bb26d5a9c4f"
 
 
 @pytest.fixture(scope="module")

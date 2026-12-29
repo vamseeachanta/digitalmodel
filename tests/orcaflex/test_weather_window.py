@@ -267,8 +267,8 @@ def test_weather_guidance_identity():
         assert "0027/ND" not in item.__doc__
 
 
-def test_weather_atlas_cites_the_held_h103_edition():
-    """DNV's archived RP-H103 title page reads April 2011; no 2014-04 edition is held."""
+def test_weather_atlas_cites_the_february_2014_h103_edition():
+    """The weather atlas and refresh definition cite the same DNV-RP-H103 edition."""
     from pathlib import Path
 
     import yaml
@@ -276,7 +276,7 @@ def test_weather_atlas_cites_the_held_h103_edition():
     from digitalmodel.parametric.refresh import STANDARDS
 
     cited = {s["id"]: s["edition"] for s in STANDARDS["weather_window"]}
-    assert cited == {"DNV-OS-H101": "2011-10", "DNV-RP-H103": "2011-04"}
+    assert cited == {"DNV-OS-H101": "2011-10", "DNV-RP-H103": "2014-02"}
     root = Path(__file__).resolve().parents[2] / "atlases" / "weather_window"
     live = (root / "default.txt").read_text().strip()
     manifest = yaml.safe_load((root / live / "manifest.yaml").read_text(encoding="utf-8"))
