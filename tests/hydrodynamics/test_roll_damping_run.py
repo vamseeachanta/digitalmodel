@@ -141,3 +141,14 @@ def test_refuse_to_overwrite_input(tmp_path):
     with pytest.raises(ValueError, match="paths"):
         run(source, source)
     assert source.read_text() == "hull_type: ship"
+
+
+def test_csv_cannot_overwrite_hard_linked_source(tmp_path):
+    content = (EXAMPLES / "barge_components.yaml").read_bytes()
+    source = tmp_path / "case.yaml"
+    source.write_bytes(content)
+    out = tmp_path / "case.csv"
+    out.hardlink_to(source)
+    with pytest.raises(ValueError, match="paths must differ"):
+        run(source, out)
+    assert source.read_bytes() == content

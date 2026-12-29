@@ -177,3 +177,60 @@ General risks: every candidate stays optional and none becomes a required depend
 - NEMOH v3 release and licence: https://lheea.ec-nantes.fr/lheea/news-and-events/release-of-nemoh-v3-0-0 and https://gitlab.com/lheea/Nemoh/-/blob/master/LICENSE.txt.
 - meshmagick licence: https://lheea.github.io/meshmagick. BEMRosetta: https://github.com/BEMRosetta/BEMRosetta.
 - Catenary equations: J. Jonkman, NREL/TP-500-41958 (2007), https://docs.nlr.gov/docs/fy08osti/41958.pdf.
+
+## Update, 29 December 2026 (Tuesday scout)
+
+### Answer
+
+1. **ADD virocon 2.4.0** (MIT) as an optional joint-model fit and contour adapter ([#9445](https://github.com/vamseeachanta/digitalmodel/issues/9445)). Its IFORM contour agrees with `hydrodynamics.extreme_value.iform_contour_hs_tp` to 5.8e-13 relative in Hs on the same model. It adds two things the repository lacks: a Hs–Tp joint-model fit, and ISORM and highest-density contours. virocon is already in `uv.lock` and the `test` extra through `metocean-stats==1.2.0`, so no new install is needed.
+2. **WATCH openfast-io 5.0.1** (Apache-2.0, PyPI upload 28 Dec 2026). It reads and writes OpenFAST input decks in Python. The #5780 chain already writes its own decay deck, so openfast-io is a possible round-trip check of that deck, not a replacement.
+3. **WATCH pyextremes 2.7.1** (MIT, 28 Dec 2026) and **wisdem 4.3.0** (Apache-2.0, 29 Nov 2026). pyextremes is the peaks-over-threshold engine inside metocean-stats; a direct use for MoorDyn tension maxima waits for a dynamic tension record long enough to decluster.
+4. No release since 22 Dec for moordyn 2.7.2, pyhams 1.3.1, capytaine 3.1.0, moorpy 1.3.0, openraft 2.0.4, wavespectra 4.10.1, mhkit 1.1.2 or welib 4.2.1.
+
+### 1. Candidates
+
+| Candidate | Licence (SPDX) | Latest (PyPI upload) | Fit | Plug-in route | Verdict |
+|---|---|---|---|---|---|
+| virocon | MIT | 2.4.0, 2025-04-09 | Hs–Tp joint fit; IFORM, ISORM, direct-sampling and highest-density contours | Optional adapter beside `hydrodynamics/extreme_value.py`; already locked | **ADD** (#9445) |
+| openfast-io | Apache-2.0 | 5.0.1, 2026-12-28 | OpenFAST deck reader and writer | Optional round-trip check under #5780 | WATCH |
+| pyextremes | MIT | 2.7.1, 2026-12-28 | POT and block-maxima EVA with bootstrap intervals | Already reached through metocean-stats adapters | WATCH |
+| wisdem | Apache-2.0 | 4.3.0, 2026-11-29 | Turbine and floating-platform sizing (FloatingSE) | Large framework; no worked example here | WATCH |
+| floris | BSD-3-Clause | 4.7, 2026-10-13 | Wind-farm wake steady state | Outside hydro and mooring scope | SKIP |
+| pyMAP (MAP++) | MIT | 0.36.7, 2024-04-27 | Quasi-static multi-segment mooring | Duplicates MoorPy (Table 5) | SKIP |
+| mapsys | proprietary classifier | 0.0.1, 2025-10-05 | MAP++ packaging | Licence classifier conflicts with its BSD text; not established | SKIP |
+| wecopttool | GPL-3.0 | 3.3.0, 2026-10-15 | Wave-energy control co-design | GPL; out of scope | SKIP |
+
+Table 7. Candidates screened on 29 Dec 2026. Versions, dates and licences come from the PyPI JSON API. GitHub activity is not established; this session's GitHub API reaches only this repository.
+
+### 2. Pilot: virocon contours against the repository IFORM contour
+
+Script: `scripts/oss_pilots/virocon_contour_crosscheck.py`. Test: `tests/scripts/test_oss_pilot_virocon.py`, which skips when virocon is absent; the highest-density case is marked `slow`. virocon 2.4.0 ran on Python 3.12, NumPy and SciPy from the project `test` extra. The model is the synthetic one of `tests/unit/hydrodynamics/test_extreme_value.py`: Weibull Hs with shape 1.4, scale 2.0 m and location 0.5 m; lognormal Tp with mu(h) = 0.5 + 1.2 h^0.25 and sigma(h) = 0.06 + 0.25 exp(−0.3 h). The coefficients are illustrative and represent no site. Return period 100 years, 3-hour sea states, alpha 3.4223e-6, beta 4.498464.
+
+| Check | Quantity | Repository | virocon | Difference |
+|---|---|---|---|---|
+| IFORM, 72 points, same model | Hs over all points | Hs max 12.708 m | same | 5.8e-13 relative (max over points) |
+| | Tp over all points | Tp max 16.997 s | same | 4.8e-13 relative |
+| ISORM, 180 points | Hs max (Tp there) | not available | 14.440 m (17.102 s) | +13.6 % on IFORM |
+| Highest density | Hs max (Tp there) | not available | 13.936 m (16.446 s) | +9.7 % on IFORM |
+| Fit, Weibull by moments, 58 440 sea states | Hs max on the fitted IFORM contour | 12.575 m with virocon's coefficients | fit in 0.02 s | −1.05 % on the known model |
+| | Tp max | 17.085 s | | +0.52 % |
+| Fit, all MLE | Hs max | 12.654 m | fit in 0.32 s | −0.43 % |
+| | Tp max | 17.131 s | | +0.79 % |
+
+Table 8. virocon 2.4.0 against `iform_contour_hs_tp`. Fit rows draw a seeded 20-year sample (seed 20261229) from the known model, fit it with virocon's DNV-form model (`get_DNVGL_Hs_Tz` functional forms, 0.5 m Hs intervals) and pass the fitted coefficients to the repository IFORM function. Times are wall-clock on the 4-CPU sandbox; the virocon IFORM contour took 0.7 ms and the highest-density contour 6.3 s.
+
+Findings:
+
+- The IFORM agreement checks two implementations of one Rosenblatt mapping; it does not validate the joint model.
+- ISORM and the highest-density contour enclose total probability 1 − alpha, whereas IFORM's alpha is a marginal exceedance per sea state (Mackay and Haselsteiner 2021). The 9.7 % to 13.6 % larger Hs is a definition difference. A report should name the contour method and its exceedance definition with the design sea state.
+- The fitted conditional-mean coefficients differ from the known ones (a0 0.623 against 0.5, a1 1.081 against 1.2), yet the contour extremes stay within 1.05 % in Hs and 0.79 % in Tp. The coefficients are correlated; compare contours, not coefficients.
+- virocon maps the circle through `norm.cdf`, which loses tail precision at large beta; the repository uses `norm.logsf`. Keep the repository IFORM as the reference and use virocon for fitting and for the other contour methods.
+- Direct-sampling contours ran once in a scratch run (Hs max 12.718 m, 52 s with the default sample size). They are left out of the pilot because the default sample is too slow for a test.
+
+### Sources
+
+- PyPI JSON metadata for virocon, openfast-io, pyextremes, wisdem, floris, pyMAP, mapsys, wecopttool and the packages in Table 1, read on 29 Dec 2026.
+- virocon: https://github.com/virocon-organization/virocon and https://pypi.org/project/virocon/2.4.0/.
+- A. F. Haselsteiner et al. (2021), A benchmarking exercise for environmental contours, preprint, Table 1: https://www.lancaster.ac.uk/~jonathan/CntCmp21.pdf.
+- E. Mackay and A. F. Haselsteiner (2021), Marginal and total exceedance probabilities of environmental contours, *Marine Structures* 75, https://doi.org/10.1016/j.marstruc.2020.102863.
+- openfast-io: https://pypi.org/project/openfast-io/.
