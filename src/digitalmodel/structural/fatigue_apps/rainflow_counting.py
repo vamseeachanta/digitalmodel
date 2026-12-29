@@ -39,10 +39,20 @@ logger = logging.getLogger(__name__)
 
 
 def _check_report_path(path: Path, header: str) -> None:
-    """Allow reruns over our own reports, never over an unselected load history."""
+    """Allow a report Path with its expected nonempty, single-line header."""
+    if not isinstance(path, Path) or not isinstance(header, str):
+        raise TypeError("Expected a report Path and a text header")
+    if not header.strip() or "\r" in header or "\n" in header:
+        raise ValueError("Expected a nonempty single-line report header")
     if path.exists():
+        expected = header.encode()
         with path.open("rb") as stream:
-            if stream.readline(len(header) + 2).rstrip(b"\r\n") != header.encode():
+            first = stream.readline(len(expected) + 2)
+            # An empty batch can leave only the line ending in its summary.
+            if (path.name == "rainflow_summary.csv"
+                    and first in (b"", b"\n", b"\r\n") and not stream.read(1)):
+                return
+            if first.rstrip(b"\r\n") != expected:
                 raise ValueError(f"Refusing to overwrite existing data in {path}")
 
 

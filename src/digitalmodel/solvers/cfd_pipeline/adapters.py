@@ -6,14 +6,14 @@ it validates the inputs and returns the stage arguments in metres without import
 FreeCAD or gmsh.
 
 Geometry ``inputs``: ``length_m``, ``beam_m``, ``depth_m`` (each real, finite,
-> 0, in metres). The hull is a box: two stations at x = 0 and x = length with
-half-breadth beam/2 from keel to deck, draft taken equal to depth (closed box).
-FreeCAD builds the solid in millimetres and exports it to STEP.
+> 0, in metres). FreeCAD builds a closed box in millimetres, centred on
+y = 0 and extending from the keel at z = 0 to the deck, and exports it to STEP.
 
 Mesh ``inputs``: ``geometry_file`` (relative path inside ``work_dir``, an
 existing non-empty file), ``element_size_m`` (real, finite, > 0, metres) and
 ``output_name`` (the single declared output). Meshed by
-``GMSHMeshGenerator.generate_mesh_from_step`` and saved as gmsh MSH.
+``GMSHMeshGenerator.generate_mesh_from_step`` and saved as Gmsh MSH with
+node coordinates in millimetres.
 
 Unknown or missing input keys are refused. No new engineering method.
 """

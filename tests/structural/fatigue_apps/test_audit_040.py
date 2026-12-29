@@ -15,7 +15,7 @@ from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator, SNCurveParameters, calculate_combined_damage,
 )
 from digitalmodel.structural.fatigue_apps.file_namer import FatigueFileNamer
-from digitalmodel.structural.fatigue_apps.rainflow_counting import RainflowCounter
+from digitalmodel.structural.fatigue_apps.rainflow_counting import RainflowCounter, _check_report_path
 from digitalmodel.structural.fatigue_apps.integrated_processor_with_naming import (
     IntegratedFatigueProcessorWithNaming, _strut_summary,
 )
@@ -311,6 +311,40 @@ def test_gzip_duplicate_occurrence(tmp_path):
 
 
 @pytest.mark.parametrize("reader", ["reference", "strut", "integrated"])
+def test_blank_condition_headers(tmp_path, monkeypatch, reader):
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "input/fatigue_conditions.csv"
+    path.parent.mkdir()
+    path.write_text("Row,Occurrence (%),,\n7,100,,\n")
+    if reader == "reference":
+        conditions = reference.ReferenceSeaStateProcessor(tmp_path).load_fatigue_conditions(path)
+    elif reader == "strut":
+        conditions = strut.LoadScaler(strut.ProductionDataHandler(tmp_path)).fatigue_conditions
+    else:
+        conditions = batch.IntegratedFatigueProcessor(batch.ProductionDataHandler(tmp_path)).fatigue_conditions
+    assert [(c.id, c.occurrence) for c in conditions] == [(7, 100)]
+
+
+@pytest.mark.parametrize("reader", ["reference", "strut", "integrated"])
+def test_blank_history_headers(tmp_path, reader):
+    if reader == "strut":
+        path = tmp_path / "a_mwl_wind_Strut1.csv"
+        processor = strut.ProductionDataHandler(tmp_path)
+    else:
+        path = tmp_path / "a/wind/Strut1.csv"
+        path.parent.mkdir(parents=True)
+        processor = (reference.ReferenceSeaStateProcessor(tmp_path) if reader == "reference"
+                     else batch.ProductionDataHandler(tmp_path))
+    path.write_text("time,Effective Vessel End,,\n0,0,,\n10,100,,\n20,0,,\n")
+    times, tensions = processor.load_strut_data("a", "wind", np.int32(1))
+    np.testing.assert_array_equal(times, [0, 10, 20])
+    np.testing.assert_array_equal(tensions, [0, 100, 0])
+    path.write_text("time, ,time ,,Effective Vessel End\n0,,1,,100\n")
+    with pytest.raises(ValueError, match=r"Repeated CSV columns \['time'\]"):
+        processor.load_strut_data("a", "wind", 1)
+
+
+@pytest.mark.parametrize("reader", ["reference", "strut", "integrated"])
 @pytest.mark.parametrize("column", ["occurrence_pct", "Occurrence (%)"])
 def test_blank_line_before_duplicate_occurrence(tmp_path, monkeypatch, reader, column):
     monkeypatch.chdir(tmp_path)
@@ -361,3 +395,30 @@ def test_default_batch_can_refresh_its_own_reports(tmp_path):
         counter.process_batch(tmp_path)
         summary = pd.read_csv(tmp_path / "rainflow_summary.csv")
         assert summary["max_range"].item() == peak
+
+
+@pytest.mark.parametrize("blank", [b"", b"\n", b"\r\n"])
+def test_batch_can_refresh_blank_summary(tmp_path, blank):
+    summary = tmp_path / "rainflow_summary.csv"
+    np.savez(tmp_path / "unit.npz", combined_loads=[0, 20, 0])
+    counter = RainflowCounter(output_dir=tmp_path)
+    summary.write_bytes(blank)
+    counter.process_batch(tmp_path)
+    assert pd.read_csv(summary)["max_range"].item() == 20
+
+    history = blank + b"time,load\n0,0\n1,30\n2,0\n"
+    summary.write_bytes(history)
+    with pytest.raises(ValueError, match="overwrite"):
+        counter.process_batch(tmp_path)
+    assert summary.read_bytes() == history
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1j, np.int32(1), "", "file,label\nextra",
+])
+def test_report_path_requires_path_and_single_header(tmp_path, bad):
+    with pytest.raises((TypeError, ValueError)):
+        _check_report_path(tmp_path / "rainflow_summary.csv", bad)
+    with pytest.raises(TypeError):
+        _check_report_path(bad, "file,label")
