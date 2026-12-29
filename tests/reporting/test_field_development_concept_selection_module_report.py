@@ -121,3 +121,25 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_distance_step_applies_only_to_depth_feasible_hosts():
+    probes = builder().calculate()["probes"]
+    before = probes["distance_9p99_km"]["scores"]
+    after = probes["distance_10_km"]["scores"]
+    for host in ("TLP", "FPSO", "Semi"):
+        assert after[host] - before[host] == pytest.approx(0.20 * (80 - 60))
+    assert before["Spar"] == after["Spar"] == 0
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    finding = page.split("<b>F2, open.</b>")[1].split("</li>")[0]
+    assert "TLP, FPSO and Semi each gain 4.00 points" in finding
+    assert "Spar stays at 0.00" in finding
+
+
+def test_input_basis_cites_function_example():
+    from digitalmodel.field_development.concept_selection import concept_selection
+
+    assert 'concept_selection(896, 100, 50, "oil")' in concept_selection.__doc__
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    basis = page.split('<h2 id="s3">')[1].split('<h2 id="s4">')[0]
+    assert "docstring of the <code>concept_selection</code> function" in basis
