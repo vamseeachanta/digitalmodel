@@ -1117,6 +1117,57 @@ def test_propagation_row_matches_hand_calculation_and_governs():
     assert result["code_pass"] is False
 
 
+# DNV Sesam, DNV-OS-F101 Spreadsheet v3.4 (2018), PDF pages 6-7.
+# https://sesam.dnv.com/download/userdocumentation/os-f101-user-manual.pdf#page=6
+# Compare the DNVGL-ST-F101:2017 example at the printed precision.
+def test_dnv_figure_2_containment_walls():
+    # 30 mm nominal less 10% fabrication tolerance. Only operation also
+    # deducts 2 mm corrosion and derates both strengths by 66 MPa.
+    uncorroded = 30 - 0.10 * 30
+    operation = _packet(
+        internal_pressure=23.966, external_pressure=10.055,
+        resistance_factors={"pressure_containment": 1.15 * 1.138},
+    )
+    operation["pipe"].update(diameter=600, t=uncorroded - 2, SMYS=384, Fu=469)
+    row = _row(run_appraisal(operation), "pressure_containment")
+    assert round(row["capacity"] * 10, 2) == 385.57  # MPa to barg
+    assert round(row["utilization"], 2) == 0.47
+
+    # Use the actual test pressure in the containment row. The figure
+    # supplies this load directly, independently of the assumed 1.03 factor.
+    system = _packet(
+        internal_pressure=33.165, external_pressure=10.055,
+        resistance_factors={"pressure_containment": 1.15 * 1.046},
+    )
+    system["pipe"].update(diameter=600, t=uncorroded)
+    row = _row(run_appraisal(system), "pressure_containment")
+    assert round(row["capacity"] * 10, 2) == 489.69
+    assert round(row["utilization"], 2) == 0.57
+
+
+def test_dnv_figure_3_collapse_and_propagation_walls():
+    # Both columns use uncorroded steel. Only collapse deducts tolerance.
+    packet = _prop_packet(
+        internal_pressure=0, external_pressure=10.06,
+        resistance_factors={
+            "pressure_containment": 1.3087,
+            "collapse": 1.15 * 1.14,
+            "propagation_buckling": 1.15 * 1.14,
+        },
+    )
+    packet["pipe"].update(
+        diameter=600, t=30 - 0.10 * 30, t2=30, ovality=0.01, alpha_fab=0.85
+    )
+    result = run_appraisal(packet)
+    collapse = _row(result, "collapse")
+    propagation = _row(result, "propagation_buckling")
+    assert round(collapse["capacity"] * 10, 1) == 257.7  # MPa to barg
+    assert round(collapse["utilization"], 2) == 0.51
+    assert round(propagation["utilization"], 2) == 1.76
+    assert result["governing"]["check"] == "propagation_buckling"
+    assert result["code_pass"] is False
+
+
 def test_operating_wall_erosion_changes_propagation_verdict():
     from digitalmodel.code_checks.plan_appraisal_report import appraisal_markdown
 
