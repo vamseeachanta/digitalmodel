@@ -388,25 +388,26 @@ PISA_NOT_ESTABLISHED = (
     "monopile analysis"
 )
 _PISA_ALL_COMMON = (
-    "no comparison with a published field test or 3D finite element benchmark "
-    "is made; the beam is Euler-Bernoulli (the PISA 1D model uses Timoshenko "
-    "elements), and the calibration range is not enforced")
+    "Agreement with field tests is not established. The solver uses an "
+    "Euler-Bernoulli beam and the PISA 1D model uses Timoshenko elements. "
+    "The calibration range is not enforced.")
 # Scope of a four-component run, by method: where its calibration was read and
 # which published response it has been compared with.
 PISA_ALL_NOT_ESTABLISHED = {
     "pisa_cowden_clay_py": (
-        "the four PISA components are solved together with the calibration read "
-        "first-hand from Byrne et al. (2020) Table 4; no published pile response "
-        "is compared; " + _PISA_ALL_COMMON),
+        "All four components use the calibration from Byrne et al. (2020) Table 4. "
+        "No published pile response is compared. " + _PISA_ALL_COMMON),
     "pisa_bothkennar_clay_py": (
-        "the four PISA components are solved together, but the calibration is read "
-        "through OpenPile 1.0.3 and not first-hand from Burd et al. (2020); "
-        + _PISA_ALL_COMMON),
+        "All four components use the Bothkennar calibration in Burd et al. (2020) Table 12 "
+        "(layered soils), matching OpenPile 1.0.3. No published pile response "
+        "is compared. " + _PISA_ALL_COMMON),
     "pisa_dunkirk_sand_py": (
-        "the four PISA components are solved together with the calibration read "
-        "first-hand from Burd et al. (2020) Table 6; the response matches the "
-        "published 1D model of Burd et al. (2020) Table 7 (piles C1 and C4, "
-        "DR 75 %) within 1.7 %; " + _PISA_ALL_COMMON),
+        "All four components use the calibration from Burd et al. (2020) Table 6 "
+        "(marine sand). The benchmark matches the 1D loads in Table 7 (piles C1 and C4, "
+        "DR 75 %) within 1.7 %. For C1 in homogeneous sand at DR 45% and 90%, "
+        "the 81-node benchmark gives lower H_sd and higher H_ult than the 3D finite element "
+        "loads in Burd et al. (2020) Table 2 (layered soils), both within 10%. "
+        + _PISA_ALL_COMMON),
 }
 
 
