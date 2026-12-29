@@ -46,12 +46,11 @@ and ``get`` docstring, "*GET Postprocessing Items, Entity = ELEM").
 The block does not issue SHELL or LAYER, so for shell elements the deck's own
 setting selects the layer. Whether an element type with no stress output
 stores 0 in the element table is not established by a licensed run; the deck
-should select stress-bearing elements only before the block. The block saves
-that element selection as component ``DMXESEL`` (``CM,DMXESEL,ELEM``) before
-``ALLSEL,ALL`` and restores it (``CMSEL,S,DMXESEL``) before ``ETABLE``; both
-commands are valid in any processor (PyMAPDL 0.74.1 ``cm`` and ``cmsel``
-docstrings). The behaviour of ``CM`` with no element selected is not
-established by a licensed run.
+should select stress-bearing elements only before the block. The block selects
+all nodes (NSEL,ALL) and writes element stress with the deck's element
+selection before ALLSEL,ALL widens it for the remaining tables. No temporary
+component is created. The final element selection is all elements unless
+panel export selects a component.
 
 Buckling factors: :func:`buckling_export_block` is a separate block for an
 eigenvalue buckling run. It loops every data set on the result file
@@ -334,7 +333,12 @@ def results_export_block(load_case: str, mesh_level: int, deck_hash: str,
     lines = [f"! ===== Results export (#6787), schema {SCHEMA}, units {UNITS} =====",
              "FINISH", "/POST1", "SET,LAST"]
     if "element_stress" in tables:
-        lines.append("CM,DMXESEL,ELEM")  # save the deck's element selection before ALLSEL
+        lines += ["NSEL,ALL", "ETABLE,DMXSEQV,S,EQV", "*GET,DMXEMAX,ELEM,0,NUM,MAX",
+                  "*CFOPEN,element_stress,csv", "*VWRITE",
+                  f"('{','.join(TABLES['element_stress'])}')",
+                  "*DO,DMXI,1,DMXEMAX", "*IF,ESEL(DMXI),EQ,1,THEN",
+                  f"DMXS={SENTINEL:.15E}", "*GET,DMXS,ELEM,DMXI,ETAB,DMXSEQV",
+                  "*VWRITE,DMXI,DMXS", _ROW2_FMT, "*ENDIF", "*ENDDO", "*CFCLOS"]
     lines.append("ALLSEL,ALL")
     lines += _meta_lines(load_case, mesh_level, deck_hash, extra) + ["*GET,DMXNMAX,NODE,0,NUM,MAX"]
     for table, item, comps in _BLOCK_TABLES:
@@ -343,15 +347,8 @@ def results_export_block(load_case: str, mesh_level: int, deck_hash: str,
         for p, c in zip(("DMXFX", "DMXFY", "DMXFZ"), comps):
             lines += [f"{p}={SENTINEL:.15E}", f"*GET,{p},NODE,DMXI,{item},{c}"]
         lines += ["*VWRITE,DMXI,DMXFX,DMXFY,DMXFZ", _ROW_FMT, "*ENDIF", "*ENDDO", "*CFCLOS"]
-    if paths:  # while every element is still selected, before element_stress restores DMXESEL
+    if paths:
         lines += _linearised_lines(paths, measure)
-    if "element_stress" in tables:
-        lines += ["CMSEL,S,DMXESEL", "ETABLE,DMXSEQV,S,EQV", "*GET,DMXEMAX,ELEM,0,NUM,MAX",
-                  "*CFOPEN,element_stress,csv", "*VWRITE",
-                  f"('{','.join(TABLES['element_stress'])}')",
-                  "*DO,DMXI,1,DMXEMAX", "*IF,ESEL(DMXI),EQ,1,THEN",
-                  f"DMXS={SENTINEL:.15E}", "*GET,DMXS,ELEM,DMXI,ETAB,DMXSEQV",
-                  "*VWRITE,DMXI,DMXS", _ROW2_FMT, "*ENDIF", "*ENDDO", "*CFCLOS"]
     if panels:  # last: it changes SHELL and the element selection
         lines += _panel_lines(panels)
     return "\n".join(lines + ["FINISH", ""])
