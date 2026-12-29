@@ -475,7 +475,7 @@ def _span_input(case: dict[str, Any]) -> PipeSpanInput:
         seabed_gap_m=g["seabed_gap_m"], bc=BoundaryConditionF105(g["boundary_condition"]),
         sag_m=g["sag_m"], effective_axial_force_N=load["effective_axial_force_n"],
         coating_mass_kgm=coating_mass_kg_per_m(case),
-        hydrodynamic_od_m=g.get("outer_diameter_m", g["od_m"]),
+        hydrodynamic_od_m=_outer_diameter(g),
         concrete_stiffness_factor=csf,
         **crit,
     )
@@ -520,6 +520,13 @@ def case_concrete_stiffness_factor(case: dict[str, Any]) -> float:
         except TypeError as exc:
             raise ValueError(str(exc)) from exc
     return value
+
+
+def _outer_diameter(g: dict[str, Any]) -> float:
+    """Use the same coating rings for displaced water and shoulder stiffness."""
+    if not g.get("coatings"):
+        return g.get("outer_diameter_m", g["od_m"])
+    return g["od_m"] + 2 * sum(layer["thickness_m"] for layer in g["coatings"])
 
 
 def coating_mass_kg_per_m(case: dict[str, Any]) -> float:
@@ -605,7 +612,10 @@ def specific_mass_ratio(case: dict[str, Any]) -> float:
     mass = (math.pi / 4 * (od**2 - (od - 2 * wt) ** 2) * m["steel_density_kgm3"]
             + math.pi / 4 * (od - 2 * wt) ** 2 * load["content_density_kgm3"]
             + coating_mass_kg_per_m(case))
-    diameter = g.get("outer_diameter_m", od)
+    diameter = _outer_diameter(g)
+    supplied = g.get("outer_diameter_m", diameter)
+    if supplied is None or not math.isclose(supplied, diameter, rel_tol=1e-12):
+        raise ValueError("geometry.outer_diameter_m differs from the coated diameter")
     return mass / (math.pi / 4 * diameter**2 * env["water_density_kgm3"])
 
 
@@ -631,11 +641,24 @@ def soil_stiffness_for_case(
     if strength is not None:
         soil_class = soil_class_from_strength(soil, strength)
     ratio = specific_mass_ratio(case)
-    diameter = case["geometry"].get("outer_diameter_m", case["geometry"]["od_m"])
+    diameter = _outer_diameter(case["geometry"])
     out = f105_soil_stiffness(soil, soil_class, diameter, ratio, drainage=drainage,
                               sand_lateral_as_loose=sand_lateral_as_loose)
     return {**out, "specific_mass_ratio": ratio, "outer_diameter_m": diameter,
             "drainage": drainage}
+
+
+def _checked_stiffness(stiffness: Any) -> dict[str, Any]:
+    """Require both directions before recording or using a stiffness pair."""
+    if not isinstance(stiffness, dict):
+        raise ValueError("record soil stiffness with with_soil_stiffness first")
+    checked = dict(stiffness)
+    for key in ("kv_kn_m_m", "kl_kn_m_m"):
+        try:
+            checked[key] = validate.positive(key, stiffness.get(key))
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+    return checked
 
 
 def with_soil_stiffness(case: dict[str, Any], stiffness: dict[str, Any]) -> dict[str, Any]:
@@ -645,16 +668,15 @@ def with_soil_stiffness(case: dict[str, Any], stiffness: dict[str, Any]) -> dict
     the same outer diameter and rs. The screens still use the caller boundary
     condition; the case stays ``incomplete``.
     """
-    diameter = case["geometry"].get("outer_diameter_m", case["geometry"]["od_m"])
-    if not isinstance(stiffness, dict) or "kv_kn_m_m" not in stiffness:
-        raise ValueError("stiffness must be a soil_stiffness_for_case result")
+    diameter = _outer_diameter(case["geometry"])
+    stiffness = _checked_stiffness(stiffness)
     if stiffness.get("outer_diameter_m") != diameter:
         raise ValueError(f"case {case['case_id']!r}: stiffness outer diameter "
                          f"{stiffness.get('outer_diameter_m')!r} m differs from {diameter} m")
     if not math.isclose(stiffness.get("specific_mass_ratio", math.nan),
                         specific_mass_ratio(case), rel_tol=1e-12):
         raise ValueError(f"case {case['case_id']!r}: stiffness rs differs from the case")
-    updated = {**case, "soil": {**case["soil"], "dynamic_stiffness": dict(stiffness)}}
+    updated = {**case, "soil": {**case["soil"], "dynamic_stiffness": stiffness}}
     return updated
 
 
@@ -719,10 +741,7 @@ def effective_span_for_case(case: dict[str, Any]) -> dict[str, Any]:
     EI is the steel pipe's; the case CSF (:func:`case_concrete_stiffness_factor`)
     enters beta as in Sec. 6.7.9. The screens are not changed (see ``gaps``).
     """
-    stiffness = case["soil"].get("dynamic_stiffness")
-    if not isinstance(stiffness, dict) or "kv_kn_m_m" not in stiffness:
-        raise ValueError(f"case {case['case_id']!r} has no recorded soil stiffness; "
-                         "record it with with_soil_stiffness first")
+    stiffness = _checked_stiffness(case["soil"].get("dynamic_stiffness"))
     g, m = case["geometry"], case["material"]
     od, wt, span = g["od_m"], g["wt_m"], g["span_length_m"]
     ei = m["e_modulus_pa"] * math.pi / 64.0 * (od**4 - (od - 2 * wt) ** 4)
@@ -887,10 +906,7 @@ def _seabed_span_range(case: dict[str, Any]) -> tuple[float, float]:
     ``L(beta) = ((1 + CSF) EI 10^beta / K)^(1/4)``, the inverse of the beta of
     :func:`effective_span_ratio`; the range is the overlap of the KV and KL ranges.
     """
-    stiffness = case["soil"].get("dynamic_stiffness")
-    if not isinstance(stiffness, dict) or "kv_kn_m_m" not in stiffness:
-        raise ValueError(f"case {case['case_id']!r} has no recorded soil stiffness; "
-                         "record it with with_soil_stiffness first")
+    stiffness = _checked_stiffness(case["soil"].get("dynamic_stiffness"))
     g = case["geometry"]
     od, wt = g["od_m"], g["wt_m"]
     # The EI and CSF of effective_span_for_case, which itself refuses a case span outside the figure.
@@ -1024,8 +1040,13 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
 def _case_gaps(case: dict[str, Any], inp: PipeSpanInput) -> list[str]:
     """Gaps shared by every screen of a case: soil, ULS and coating stiffness."""
     csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
-    soil = case["soil"]["dynamic_stiffness"]
-    return ([soil if isinstance(soil, str) else _SOIL_APPLIED_GAP,
+    soil = case["soil"].get("dynamic_stiffness")
+    try:
+        _checked_stiffness(soil)
+        soil_gap = _SOIL_APPLIED_GAP
+    except ValueError:
+        soil_gap = soil if isinstance(soil, str) and soil else _SOIL_GAP
+    return ([soil_gap,
              f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
             + ([csf_gap] if case["geometry"].get("coatings")
                or inp.concrete_stiffness_factor > 0 else []))
@@ -1091,7 +1112,7 @@ def fatigue_screen_case(
     freq = SpanNaturalFrequency(inp).compute()
     env = case["environment"]
     uc, uw = env["current_velocity_ms"], env["wave_velocity_ms"]
-    diameter = case["geometry"].get("outer_diameter_m", case["geometry"]["od_m"])
+    diameter = _outer_diameter(case["geometry"])
     alpha = uc / (uc + uw) if uc + uw > 0.0 else 1.0
     kc = uw * env.get("wave_period_tu_s", 0.0) / diameter
     design = FreespanVIVFatigue(
@@ -1201,7 +1222,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     if depth is None:
         raise ValueError(f"{case['case_id']}: water_depth_m is required for the spec")
     od, wt, span = g["od_m"], g["wt_m"], g["span_length_m"]
-    d_out = g.get("outer_diameter_m", od)
+    d_out = _outer_diameter(g)
     d_in = od - 2 * wt
     e = m["e_modulus_pa"]
     ea = e * math.pi / 4 * (od**2 - d_in**2)

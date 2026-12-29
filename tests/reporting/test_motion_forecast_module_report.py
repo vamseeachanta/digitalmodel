@@ -454,3 +454,19 @@ def test_kernel_dropped_fails_cummins_oracle():
     cu = dict(data["cummins"], step_peak_m=2 * 8000.0 / 6000.0)
     with pytest.raises(AssertionError):
         assert_cummins_oracle(cu)
+
+
+def test_group_arrival_spread_does_not_establish_a_prediction_horizon():
+    from digitalmodel.motion_forecast.models import WaveComponent
+    from digitalmodel.motion_forecast.wave_forecast import dpz_horizon
+
+    # At the downstream edge the fastest group crosses the observed interval first.
+    waves = [WaveComponent(w, 1.0, 0.0, 0.0) for w in (0.5, 1.25)]
+    fastest_transit = 1000 * 2 * 0.5 / 9.80665
+    assert dpz_horizon(waves, aperture=1000) == pytest.approx(1.5 * fastest_transit)
+    for name in ("index.html", "changes.json", "README.md"):
+        text = (REPORT / name).read_text(encoding="utf-8")
+        assert "group-arrival time spread" in text
+        assert "predictable-zone width" not in text
+    section = (REPORT / "index.html").read_text(encoding="utf-8").split("<h3>5.4")[1].split("</p>")[0]
+    assert "prediction horizon" in section and "NOT_EVALUATED" in section
