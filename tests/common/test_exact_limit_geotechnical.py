@@ -90,7 +90,8 @@ SPAR = wind.screen_concept(
     "spar", dict(diameter=20.0, draft=120.0, steel_mass_t=6000.0),
     sweeps=[ParameterSweep(name="draft", values=[120.0])], topside=IEA_15MW_RNA,
     load_cases=[wind.LoadCase(name="operational", hs_m=2.5, tp_s=8.0)]).variants[0]
-FLOATER = SimpleNamespace(GM_m=2.0, heave_natural_period_s=4.0, pitch_natural_period_s=4.0)
+FLOATER = SimpleNamespace(GM_m=2.0, tendon_stabilised=False,
+                          heave_natural_period_s=4.0, pitch_natural_period_s=4.0)
 LOAD = wind.LoadCase(name="l", hs_m=2.0, tp_s=8.0, steady_load_kN=1000.0)
 
 

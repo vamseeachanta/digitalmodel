@@ -130,8 +130,23 @@
     "revision": "Z"
   },
   {
-    "change": "H18 uses the 24 m straight distance for resultant movement. The criterion falls from 218.790 to 175.032 mm²/m². The 3 m leg still fails under the full 30 m run growth. The screen rejects legs that consume the developed length. B31.3-2024 clause references and applicability are assumed. Rebinds the reviewed source revision to merge commit 29e280f9. No floater_screen.py reported value changes.",
+    "change": "Adds fire_water_demand of floater_screen.py: two synthetic deluge zones and two hydrants on a symmetric two-path ring main, with the pump discharge pressure and head for a 700 kPa remote requirement, checked against hand calculation H22. The pump redundancy check, ballast_list_trim, ring_main_network and ring_main_mesh stay outside the report. floater_screen.py is unchanged since 5ade34a4. No earlier reported value changes.",
     "date": "2026-12-27",
     "revision": "AA"
+  },
+  {
+    "change": "H19 now requires formal analysis because the displacement factor is assumed. The screen caps displacement allowables, checks inverse pressure limits, preserves contraction and withholds the exemption for a straight run.",
+    "date": "2026-12-27",
+    "revision": "AB"
+  },
+  {
+    "change": "Rebinds floater_screen.py after #7720 adds service_line_pressure_drop, fitting K and service velocity checks. The ballast suction line and both fire-water paths now report K, its basis, velocity checks and warnings. Each velocity check returns 'not established' because neither duty supplies a limit. No earlier reported value changes.",
+    "date": "2026-12-28",
+    "revision": "AC"
+  },
+  {
+    "change": "H18 uses the 24 m straight distance for resultant movement. The criterion falls from 218.790 to 175.032 mm²/m². The 3 m leg still fails under the full 30 m run growth. The screen rejects legs that consume the developed length. B31.3-2024 clause references and applicability are assumed. No floater_screen.py reported value changes.",
+    "date": "2026-12-28",
+    "revision": "AD"
   }
 ]

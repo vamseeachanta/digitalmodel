@@ -77,8 +77,11 @@ def test_displaced_volume_is_the_cylinder_stack(anchor):
 
 
 def test_centre_of_volume_along_the_stack(anchor):
-    z = (CAP * 0.025 + math.pi / 4 * (25 - 4.9**2) * (0.95 * (0.05 + 0.475)
-         + sum(1.0 * (1.0 + 0.5 + k) for k in range(29)))) / VOLUME
+    # OrcaFlex lists spar cylinders top first: the 0.05 m cap (listed first)
+    # spans z = 29.95 to 30.00, where the slings attach (z = 30) and the cap
+    # child buoys sit (z = 29.975); the walls span z = 0 to 29.95 (#7514 read).
+    z = (CAP * 29.975 + WALL * 29.95 / 2) / VOLUME
+    assert z == pytest.approx(15.581786297956347, rel=1e-12)
     assert anchor["centre_of_volume_m"] == pytest.approx([0.0, 0.0, z], rel=1e-12)
 
 

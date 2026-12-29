@@ -146,6 +146,203 @@ def test_wrong_load_flow_value_fails_oracle():
         assert_load_flow_oracle(data["load_flow"])
 
 
+def assert_fault_oracle(case):
+    # H17, IAEI July/August 2018 example: 1500 kVA, 5.75 %, 480 V on 13.2 kV, 6740 A.
+    rt3 = 3 ** 0.5
+    fla = 1500e3 / (rt3 * 480.0)
+    kva_sc = rt3 * 13200.0 * 6740.0 / 1000.0
+    zs = 100.0 * 1500.0 / kva_sc
+    w, b = case["with_source"], case["infinite_bus"]
+    assert w["full_load_current_a"] == pytest.approx(fla, rel=1e-12)
+    assert w["short_circuit_kva"] == pytest.approx(kva_sc, rel=1e-12)
+    assert w["source_percent_impedance"] == pytest.approx(zs, rel=1e-12)
+    assert w["fault_current_a"] == pytest.approx(100.0 * fla / (5.75 + zs), rel=1e-12)
+    assert b["fault_current_a"] == pytest.approx(100.0 * fla / 5.75, rel=1e-12)
+    assert b["source_percent_impedance"] is None and b["short_circuit_kva"] is None
+    assert w["rating_margin_a"] == pytest.approx(30000.0 - 100.0 * fla / (5.75 + zs), rel=1e-12)
+    # FIX 028: 30,000 A lies between the estimate and the infinite-bus bound, so unresolved.
+    assert b["fault_current_a"] > 30000.0 > w["fault_current_a"]
+    assert w["rating_satisfied"] is None and w["x_over_r"] is None
+    # Published values, from the article's rounded intermediates (0.97 %, 1,804 A).
+    assert w["fault_current_a"] == pytest.approx(26845.0, rel=1e-3)
+    assert b["fault_current_a"] == pytest.approx(31374.0, rel=1e-3)
+
+
+def test_fault_oracle_on_committed_and_replayed_results():
+    assert_fault_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["fault"])
+    assert_fault_oracle(builder().calculate()["fault"])
+
+
+def test_wrong_fault_value_fails_oracle():
+    case = builder().calculate()["fault"]
+    case["with_source"]["fault_current_a"] = case["infinite_bus"]["fault_current_a"]  # source left out
+    with pytest.raises(AssertionError):
+        assert_fault_oracle(case)
+
+
+def assert_island_oracle(il):
+    """H18: least-squares ROCOF and the wrapped vector shift, by hand (revision L)."""
+    t, f = il["inputs"]["timestamps_s"], il["inputs"]["frequencies_hz"]
+    tm, fm = sum(t) / len(t), sum(f) / len(f)
+    slope = sum((a - tm) * (b - fm) for a, b in zip(t, f, strict=True)) / sum((a - tm) ** 2 for a in t)
+    assert slope == pytest.approx(-0.95, rel=1e-9)
+    assert il["rocof_hz_per_s"] == pytest.approx(slope, rel=1e-9)
+    assert il["vector_shift_deg"] == pytest.approx(20.0, abs=1e-12)
+    assert il["rocof_tripped"] is False and il["vector_shift_tripped"] is True and il["tripped"] is True
+    assert il["f15_unequal_lengths"].startswith("ValueError: timestamps and frequencies must have the same length")
+    for key in ("f16_nan_frequency", "f16_equal_times", "f16_nan_angle"):
+        assert il[key].startswith("ValueError: "), key
+
+
+def test_island_oracle_on_committed_and_replayed_results():
+    assert_island_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["island"])
+    assert_island_oracle(builder().calculate()["island"])
+
+
+def test_wrong_island_value_fails_oracle():
+    case = builder().calculate()["island"]
+    case["vector_shift_deg"] = 340.0  # the unwrapped angle
+    with pytest.raises(AssertionError):
+        assert_island_oracle(case)
+
+
+def assert_grading_oracle(gr):
+    """H19: very-inverse grading by hand on the module's equation (revision M)."""
+    t_down = 19.61 / (10.0**2 - 1.0) + 0.491
+    t_up = 2.0 * (19.61 / (5.0**2 - 1.0) + 0.491)
+    assert t_down == pytest.approx(0.689080808, rel=1e-9)
+    assert gr["downstream_time_s"] == pytest.approx(t_down, rel=1e-9)
+    assert gr["upstream_time_s"] == pytest.approx(t_up, rel=1e-9)
+    assert gr["margin_s"] == pytest.approx(t_up - t_down, rel=1e-9)
+    assert gr["pass"] is True
+    assert gr["f17_negative_margin"].startswith("ValueError: min_margin_s must not be negative")
+    for key in ("f17_nan_margin", "f18_nan_minimum_operate", "f18_negative_restraint",
+                "f18_zero_instantaneous"):
+        assert gr[key].startswith("ValueError: "), key
+
+
+def test_grading_oracle_on_committed_and_replayed_results():
+    assert_grading_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["grading"])
+    assert_grading_oracle(builder().calculate()["grading"])
+
+
+def test_wrong_grading_value_fails_oracle():
+    case = builder().calculate()["grading"]
+    case["margin_s"] = -case["margin_s"]  # downstream minus upstream
+    with pytest.raises(AssertionError):
+        assert_grading_oracle(case)
+
+
+def assert_arc_oracle(af):
+    """H20: Ralph Lee (1982) incident energy and boundary by hand (revision O)."""
+    numerator = 2.142e6 * 34.5 * 20.0 * 0.1
+    energy = numerator / 914.4**2
+    assert energy == pytest.approx(176.765, rel=1e-5)
+    assert af["lee"]["incident_energy_j_per_cm2"] == pytest.approx(energy, rel=1e-12)
+    assert af["lee"]["incident_energy_cal_per_cm2"] == pytest.approx(energy / 4.184, rel=1e-12)
+    assert af["lee"]["arc_flash_boundary_mm"] == pytest.approx((numerator / (1.2 * 4.184)) ** 0.5, rel=1e-12)
+    assert af["lee"]["within_ieee_1584_voltage_range"] is False
+    # Inshaw and Wilson (2004) eq (9), cal/cm2 constant 5.12e5: agreement to 1e-4.
+    published = 5.12e5 * 34.5 * 20.0 * 0.1 / 914.4**2
+    assert af["lee"]["incident_energy_cal_per_cm2"] == pytest.approx(published, rel=1e-4)
+    # The dispatcher above 15 kV returns the same Lee value with no arcing current.
+    assert af["dispatcher_voa"]["incident_energy_j_per_cm2"] == pytest.approx(energy, rel=1e-12)
+    assert af["dispatcher_voa"]["arcing_current_ka"] is None
+    # F19: the Lee interface takes 100 mm (energy scales with 1/D^2); the dispatcher refuses it.
+    assert af["f19_lee_100_mm_j_per_cm2"] == pytest.approx(energy * (914.4 / 100.0) ** 2, rel=1e-12)
+    assert af["f19_dispatcher_100_mm"].startswith("ValueError: working_distance_mm must be at least 305 mm")
+
+
+def test_arc_oracle_on_committed_and_replayed_results():
+    assert_arc_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["arc_flash"])
+    assert_arc_oracle(builder().calculate()["arc_flash"])
+
+
+def test_wrong_arc_value_fails_oracle():
+    case = builder().calculate()["arc_flash"]
+    case["lee"]["incident_energy_j_per_cm2"] *= 914.4 / 1000.0  # distance read in m x 1000 as 1000 mm once
+    with pytest.raises(AssertionError):
+        assert_arc_oracle(case)
+
+
+def assert_commissioning_oracle(cm):
+    """H21: commissioning sequence and resistance criterion by hand (revision P)."""
+    assert cm["fat_step_ids"] == [f"FAT-{k:03d}" for k in range(1, 7)]
+    # Each template step depends on the one before; the subsystem step on the last template step.
+    assert cm["fat_dependencies"] == [[]] + [[f"FAT-{k:03d}"] for k in range(1, 6)]
+    assert cm["fat_001_criterion"] == "R >= 100 MOhm"
+    # 0.1 GOhm = 1e8 ohm, equal to the 100 MOhm limit; the limit is inclusive, so the pass stands.
+    assert cm["at_limit"] == {"passed": 1, "failed": 0, "not_run": 5, "errors": []}
+    # 99.9 MOhm misses the limit, so a stated pass is judged a fail with a critical punch item.
+    assert cm["below_limit"] == {"passed": 0, "failed": 1, "not_run": 5, "errors": []}
+    assert cm["below_limit_punch"] == [
+        "FAT-001 critical: Insulation resistance test: 99.9 MOhm (criterion: R >= 100 MOhm)"]
+    # F20 (open): two results for one step are both counted, with no error.
+    assert cm["f20_duplicate"] == {"passed": 1, "failed": 1, "not_run": 5, "errors": []}
+    assert sum(cm["f20_duplicate"][k] for k in ("passed", "failed", "not_run")) == 7
+
+
+def test_commissioning_oracle_on_committed_and_replayed_results():
+    assert_commissioning_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["commissioning"])
+    assert_commissioning_oracle(builder().calculate()["commissioning"])
+
+
+def test_wrong_commissioning_value_fails_oracle():
+    case = builder().calculate()["commissioning"]
+    case["at_limit"] = {"passed": 0, "failed": 1, "not_run": 5, "errors": []}  # an exclusive limit
+    with pytest.raises(AssertionError):
+        assert_commissioning_oracle(case)
+
+
+def test_f20_counted_once_fails_oracle():
+    case = builder().calculate()["commissioning"]
+    case["f20_duplicate"] = {"passed": 0, "failed": 1, "not_run": 5, "errors": []}  # a retest replacing the pass
+    with pytest.raises(AssertionError):
+        assert_commissioning_oracle(case)
+
+
+def assert_ems_oracle(em):
+    """H22: merit-order dispatch and one islanded cycle by hand; F21 and F22 (revision Q)."""
+    # Order (priority, cost): pv (1, 0), bess (1, 0.05), diesel (2, 0.25). SOC 0.32, floor 0.10.
+    assert em["grid_dispatch_kw"] == {"pv": 300.0, "bess": 50.0, "diesel": 250.0}
+    # Island floor 0.10 + 0.20 = 0.30, margin 0.02: 50 x 0.02 / 0.05 = 20 kW; diesel 600 - 320.
+    isl = em["island_dispatch_kw"]
+    assert isl["pv"] == 300.0
+    assert isl["bess"] == pytest.approx(50.0 * 0.02 / 0.05, rel=1e-12)
+    assert isl["diesel"] == pytest.approx(600.0 - 300.0 - 20.0, rel=1e-12)
+    # H18 record trips; 900 kW against 300 + 20 + 400 = 720 kW leaves 180 kW unserved.
+    up = em["island_update"]
+    assert up["mode"] == "islanded" and up["frequency_hz"] == 59.7 and up["grid_import_kw"] == 0.0
+    assert up["generation_kw"] == pytest.approx(720.0, rel=1e-12)
+    assert up["unserved_kw"] == pytest.approx(180.0, rel=1e-12)
+    assert em["f21_nan_load"] == em["f21_negative_load"] == "ValueError: load_kw must be finite and >= 0"
+    assert em["f21_boolean_load"] == "ValueError: load_kw must be a real number"
+    # F22 (open): the 30 kW BESS asset rating is not used; the 50 kW controller limit governs.
+    assert em["inputs"]["f22_bess_asset_kw"] == 30.0 and em["f22_bess_dispatch_kw"] == 50.0
+
+
+def test_ems_oracle_on_committed_and_replayed_results():
+    assert_ems_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["ems"])
+    assert_ems_oracle(builder().calculate()["ems"])
+
+
+def test_wrong_ems_value_fails_oracle():
+    case = builder().calculate()["ems"]
+    case["island_dispatch_kw"]["bess"] = 50.0  # the island reserve ignored
+    with pytest.raises(AssertionError):
+        assert_ems_oracle(case)
+
+
+def test_report_records_revision_q():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    q = next(c for c in changes if c["revision"] == "Q")
+    assert "F21" in q["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F21, fixed in revision Q.</b>" in text and "<b>F22, open.</b>" in text
+    assert "[H22]" in text and "Table 5f." in text
+    assert "Revision Q reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
 def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
@@ -181,8 +378,12 @@ def test_report_has_ten_sections_and_revision_table():
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
     assert "<b>F13, fixed in revision E.</b>" in text and "<b>F13, open.</b>" not in text
-    assert "<b>F10, fixed in revision F except PV reactive limits.</b>" in text
+    assert "<b>F10, fixed in revisions F and K.</b>" in text
+    assert "F10, fixed in revision F except PV reactive limits" not in text
+    assert "<b>F7, fixed in revisions G and H.</b>" in text and "57.9 Hz" in text
     assert "<b>F10, open.</b>" not in text
+    assert "<b>F19, open.</b>" in text and "H20" in text
+    assert "<b>F14, fixed in revision J.</b>" in text and "<b>F14, open.</b>" not in text and "IAEI Magazine" in text
 
 
 def test_f10_load_flow_flags_low_voltage_and_drops_non_converged_values():
@@ -229,3 +430,91 @@ def test_zero_droop_replay_uses_two_1000_kw_units(monkeypatch):
     monkeypatch.setattr(dc, "parallel_load_sharing", record)
     builder().calculate()
     assert cases == [(1500, [1000, 1000])]
+
+
+def test_f10_pv_bus_past_q_max_is_held_at_the_limit():
+    held = builder().calculate()["load_flow"]["f10_q_limit"]
+    # By hand: 10 V2 (V2 - 1) = 0.3 - 0.5, so V2 = (1 + 0.92**0.5) / 2 = 0.979583 pu.
+    v2 = (1.0 + 0.92 ** 0.5) / 2.0
+    assert held["v_pu"] == pytest.approx(v2, abs=1e-9)
+    assert held["q_gen_pu"] == pytest.approx(0.3, abs=1e-9)
+    assert held["q_limit"] == "max"
+    assert held["slack_q_pu"] == pytest.approx(10.0 * (1.0 - v2), abs=1e-9)
+    assert held["q_limited_buses"] == [2]
+
+
+def assert_goose_oracle(go):
+    """H23: SCL structure and binding cases by hand; F23 and F24 (revision R)."""
+    ref = "IED1/LLN0$DS_GOOSE1"
+    gc = go["scl_goose_control"]
+    # hex(1) == "0x1"; times and references pass through unchanged.
+    assert gc == {"cbRef": "IED1/LLN0$GO$gcb01", "appID": "0x1", "confRev": 1, "datSet": ref,
+                  "maxTime": 1000, "minTime": 4}
+    assert go["scl_fcda"] == [{"daName": "stVal", "daType": "BOOLEAN"},
+                              {"daName": "q", "daType": "QUALITY"}]
+    assert go["bind_carried"] == {"pass": True, "issues": []}
+    missing = f"input 'mag' is not an attribute of dataset '{ref}'"
+    assert go["bind_missing"] == {"pass": False, "issues": [missing]}
+    issues = go["bind_app_id_and_missing"]["issues"]
+    assert len(issues) == 3 and issues[0].startswith("app_id mismatch")
+    assert issues[1:] == [missing, f"input 't' is not an attribute of dataset '{ref}'"]
+    assert go["app_id_above_range"] == "ValueError: app_id must be in range 0x0000–0x3FFF, got 0x4000"
+    # F23 (open): retransmission times are not checked.
+    assert go["f23_min_above_max"] == go["f23_zero_min"] == "accepted"
+
+
+def test_goose_oracle_on_committed_and_replayed_results():
+    assert_goose_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["goose"])
+    assert_goose_oracle(builder().calculate()["goose"])
+
+
+def test_f24_unchecked_input_fails_oracle():
+    case = builder().calculate()["goose"]
+    case["bind_missing"] = {"pass": True, "issues": []}  # the unfixed binding check
+    with pytest.raises(AssertionError):
+        assert_goose_oracle(case)
+
+
+def test_report_records_revision_r():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    r = next(c for c in changes if c["revision"] == "R")
+    assert "F24" in r["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F24, fixed in revision R.</b>" in text and "<b>F23, open.</b>" in text
+    assert "[H23]" in text and "Table 5g." in text
+    assert "Revision R reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def assert_datacenter_oracle(dc):
+    """H24: path capacity by hand, SPOF cases and local levels; F25 (revision S)."""
+    # 0.5 x 0.75 x 0.8 = 0.3; minimum rating 100 kVA; 100 x 0.3 = 30 kVA.
+    assert dc["cascaded_efficiency"] == pytest.approx(0.3, rel=1e-12)
+    assert dc["bottleneck_kva"] == 100.0
+    assert dc["effective_capacity_kva"] == pytest.approx(30.0, rel=1e-12)
+    assert dc["spofs_independent"] == []
+    assert dc["spofs_shared"] == ["switchgear"]
+    # F25: a breaker listed twice in path A only is not shared with path B.
+    assert dc["f25_spofs_repeated_in_one_path"] == []
+    # Two paths, STS on both and no SPOF: local 3; shared switchgear leaves UPS only: 2.
+    assert (dc["tier_independent"], dc["tier_shared"], dc["tier_empty"]) == (3, 2, 1)
+
+
+def test_datacenter_oracle_on_committed_and_replayed_results():
+    assert_datacenter_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["datacenter"])
+    assert_datacenter_oracle(builder().calculate()["datacenter"])
+
+
+def test_f25_repeated_listing_fails_oracle():
+    case = builder().calculate()["datacenter"]
+    case["f25_spofs_repeated_in_one_path"] = ["breaker"]  # the unfixed count
+    with pytest.raises(AssertionError):
+        assert_datacenter_oracle(case)
+
+
+def test_report_records_revision_s():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "S" and "F25" in changes[-1]["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F25, fixed in revision S.</b>" in text
+    assert "[H24]" in text and "Table 5h." in text
+    assert "Revision S reviews" in (REPORT / "README.md").read_text(encoding="utf-8")

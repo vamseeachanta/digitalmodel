@@ -47,6 +47,7 @@ def hand():
         "corrected_volume_m3": length * breadth * (sounding - 0.0875),
         "density_kg_m3": density,
         "mass_kg": volume * density,
+        "attitude_mass_kg": length * breadth * centre * density,
         "free_surface_moment_kg_m": fsm,
         "gm_loss_m": fsm / 20.0e6,
     }
@@ -111,3 +112,43 @@ def test_report_has_ten_sections_and_revision_table():
 
 def test_index_points_to_report():
     assert (ROOT / "docs/reports/modules/tank_gauging/index.html").is_file()
+
+
+def test_level_and_offset_gauge_masses_are_distinct():
+    module = builder()
+    data = module.calculate()
+    w = data["worked"]
+    assert w["mass_kg"] == pytest.approx(156974.46, abs=0.005)
+    assert w["attitude_mass_kg"] == pytest.approx(151144.85, abs=0.005)
+    page = module.render(data)
+    assert "Level reference mass" in page and "Offset gauge mass" in page
+
+
+def test_empty_cli_destination_writes_nothing(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", [str(SCRIPT), "--output-dir", ""])
+    with pytest.raises(SystemExit) as exc:
+        builder().main()
+    assert exc.value.code == 2
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("name", ARTIFACTS)
+def test_unrelated_artifact_blocks_all_writes(tmp_path, name):
+    path = tmp_path / name
+    path.write_bytes(b"unrelated")
+    with pytest.raises(FileExistsError):
+        builder().build(tmp_path)
+    assert list(tmp_path.iterdir()) == [path]
+    assert path.read_bytes() == b"unrelated"
+
+
+def test_rebuild_preserves_local_edits(tmp_path):
+    module = builder()
+    module.build(tmp_path)
+    module.build(tmp_path)
+    readme = tmp_path / "README.md"
+    readme.write_bytes(b"local notes")
+    with pytest.raises(FileExistsError):
+        module.build(tmp_path)
+    assert readme.read_bytes() == b"local notes"

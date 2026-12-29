@@ -4,8 +4,10 @@
 
 The model is that of :func:`digitalmodel.parametrics.case_spec.parametric_joint_sample`:
 Hs from a 3-parameter Weibull and ln Tp normal given Hs, with
-``mu(h) = a0 + a1 h**a2`` and ``sigma(h) = b0 + b1 exp(b2 h)``, the conditional
-modelling form of Bitner-Gregersen and Haver (1991).
+``mu(h) = a0 + a1 h**a2`` and ``sigma(h) = b0 + b1 exp(b2 h)`` (form attributed
+to Bitner-Gregersen and Haver (1991), Proceedings of the First International
+Offshore and Polar Engineering Conference, Edinburgh; assumed: the publisher's
+text was not seen).
 
 Method (stated so the fit can be repeated):
 
@@ -87,7 +89,8 @@ METHOD = (
     "Hs: 3-parameter Weibull, {hs} (scipy.stats.weibull_min.fit); "
     "Tp | Hs: log-normal, mu(h) = a0 + a1 h**a2 and sigma(h) = b0 + b1 exp(b2 h) "
     "fitted to binned mean and standard deviation of ln Tp, weighted by sqrt(count) "
-    "(Bitner-Gregersen and Haver (1991) conditional form)"
+    "(form attributed to Bitner-Gregersen and Haver (1991); assumed: "
+    "the publisher's text was not seen)"
 )
 MIN_BINS = 3
 MU_EXPONENT_MIN = 1e-3  # keeps h**a2 defined and monotone
@@ -106,6 +109,8 @@ def _sigma(h, b0, b1, b2):
 
 def _pairs(hs: Sequence[float], tp: Sequence[float]) -> tuple[np.ndarray, np.ndarray]:
     try:
+        if any(isinstance(v, (bool, np.bool_)) for seq in (hs, tp) for v in seq):
+            raise TypeError("boolean measurement")
         h = np.asarray(hs, dtype=float)
         t = np.asarray(tp, dtype=float)
     except (TypeError, ValueError):
@@ -145,13 +150,17 @@ def fit_hs_tp_joint_model(
                             f"[{2 * TAIL_STEP:g}, 1)")
     if hs_method not in HS_METHODS:
         raise CaseSpecError(f"hs_method must be one of {sorted(HS_METHODS)}")
-    if not (isinstance(bin_width_m, (int, float)) and math.isfinite(bin_width_m)
+    if not (isinstance(bin_width_m, (int, float)) and not isinstance(bin_width_m, bool)
+            and math.isfinite(bin_width_m)
             and bin_width_m > 0):
         raise CaseSpecError("bin_width_m must be finite and positive")
     if isinstance(min_bin_count, bool) or not isinstance(min_bin_count, int) or min_bin_count < 2:
         raise CaseSpecError("min_bin_count must be an integer of at least 2")
 
-    index = np.floor(h / bin_width_m).astype(int)
+    # Decimal boundaries such as 0.30/0.10 can land one ulp below an integer.
+    q = h / bin_width_m
+    nearest = np.rint(q)
+    index = np.floor(np.where(abs(q - nearest) <= np.spacing(q), nearest, q)).astype(int)
     bins = []
     for k in np.unique(index):
         members = index == k
@@ -422,6 +431,7 @@ HELD_SERIES = {
 # Hourly mean-wave-direction series held behind the rows with a
 # ``wave_direction`` table, by row id. Read by ``wave_scatter.read_hourly_direction``.
 HELD_DIRECTION = {
+    "ndbc-44008-2023": "NDBC_44008_2023_MWD",
     "ndbc-44008-2019-2023": "NDBC_44008_2019_2023_MWD",
     "ndbc-42002-2019-2023": "NDBC_42002_2019_2023_MWD",
     "ndbc-44008-2015-2018": "NDBC_44008_2015_2018_MWD",

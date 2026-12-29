@@ -7,7 +7,7 @@ holds the riser at the host offset at ``z_k`` above the wellhead. The bridge
 writes that support as four horizontal linear spring/damper links from the
 host, at the keel elevation, to the riser node at arc length ``L - z_k`` from
 End A, at 0, 90, 180 and 270 degrees, each of unstretched length equal to the
-link length, so the as-written guide carries no preload. Two opposed links
+link length, so a centred guide has no preload. Two opposed links
 give the caller's lateral stiffness ``K`` in each horizontal direction:
 ``sum k_i cos^2(a_i) = 2 (K / 2) = K``. Comparators use ``math`` only.
 Inputs are synthetic screening values (assumed), the generic 10.75 in casing
@@ -94,6 +94,40 @@ def test_keel_guide_spec_is_valid_and_generator_writes_the_links(tmp_path):
     guide = links[0]
     assert guide["LinkType"] == "Spring/Damper" and guide["LinearSpring"] == "Yes"
     assert guide["Stiffness"] == pytest.approx(KEEL["lateral_stiffness_kn_per_m"] / 2)
+
+
+@pytest.mark.parametrize("joint", [None, JOINT])
+def test_off_mesh_guide_is_a_section_boundary_in_the_generated_line(tmp_path, joint):
+    case = _case()
+    case["load_case"]["top_offset_m"] = 0.0
+    guide = dict(KEEL, elevation_m=796.0)
+    data = ttr_cases.to_modular_spec(case, bridge=BRIDGE, stress_joint=joint, keel_guide=guide)
+    ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
+    includes = tmp_path / "includes"
+    line, = yaml.safe_load((includes / "07_riser_lines.yml").read_text("utf-8"))["Lines"]
+    rows = line["LineType, Length, TargetSegmentLength"]
+    # Section ends are nodes regardless of rounding to whole segments.
+    assert rows[0] == ["ttr_casing", 224.0, 10.0]
+    assert sum(row[1] for row in rows) == LENGTH
+    links = yaml.safe_load((includes / "08_riser_links.yml").read_text("utf-8"))["Links"]
+    for link in links[:4]:
+        host, node = link["Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo"]
+        assert node == ["TTR", 0.0, 0.0, rows[0][1], "End A"]
+        dz = TOP_Z - node[3] - host[3]
+        assert math.hypot(host[1], host[2], dz) == link["UnstretchedLength"] == 2.0
+
+
+def test_submerged_top_bounds_the_guide_arc_length():
+    case = _case()
+    case["structure"]["top_elevation_m"] = -10.0
+    with pytest.raises(ValueError, match="elevation_m"):
+        ttr_cases.to_modular_spec(case, bridge=BRIDGE, keel_guide=dict(KEEL, elevation_m=995.0))
+    data = ttr_cases.to_modular_spec(case, bridge=BRIDGE, keel_guide=dict(KEEL, elevation_m=990.0))
+    assert _guide_links(data)[0]["connections"][1]["z"] == 0.0
+    assert [s["length"] for s in data["riser"]["lines"][0]["sections"]] == [990.0]
+    hinge = dict(KEEL, elevation_m=990.0, keel_joint_rotational_stiffness_kn_m_per_rad=0.0)
+    with pytest.raises(ValueError, match="upper span"):
+        ttr_cases.to_modular_spec(case, bridge=BRIDGE, keel_guide=hinge)
 
 
 def test_without_a_keel_guide_no_link_is_written():

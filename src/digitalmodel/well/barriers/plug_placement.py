@@ -9,9 +9,11 @@ standard value is embedded. Depths are measured depth in metres, as in
 ``permanent.py``.
 
 Required interval: base = reference + min_below;
-top = min(reference - min_above, base - min_length).
-When that top would lie above MD 0 (reference < min_above, beyond
-round-off), no interval in the well meets the rule and ValueError is raised.
+top = min(reference - min_above, base - min_length). The rule needs
+reference >= min_above (within round-off); otherwise no interval in the well
+meets it and ValueError is raised. When that top would lie above MD 0 but
+reference >= min_above, the top is set to MD 0 and the base extends to
+max(reference + min_below, min_length), which is still the shortest interval.
 A proposed plug passes when all three hold (each uses >=, inclusive within
 float round-off, see ``basis.short_of``):
 length = base - top >= min_length, reference - top >= min_above and
@@ -68,9 +70,10 @@ class PlugRule:
         python_int = isinstance(n, int) and not isinstance(n, bool)
         if not (numpy_int or python_int) or n <= 0:
             raise ValueError("required_barriers must be a positive integer")
-        positive("min_plug_length_md_m", self.min_plug_length_md_m)
-        positive("min_above_reference_md_m", self.min_above_reference_md_m)
-        non_negative("min_below_reference_md_m", self.min_below_reference_md_m)
+        for field in ("min_plug_length_md_m", "min_above_reference_md_m"):
+            object.__setattr__(self, field, positive(field, getattr(self, field)))
+        below = non_negative("min_below_reference_md_m", self.min_below_reference_md_m)
+        object.__setattr__(self, "min_below_reference_md_m", below)
         _text("basis", self.basis)
 
 
@@ -86,7 +89,8 @@ class PlugZone:
         _text("zone_id", self.zone_id)
         if not isinstance(self.kind, str) or self.kind not in ZONE_KINDS:
             raise ValueError(f"kind must be one of {ZONE_KINDS}")
-        non_negative("reference_md_m", self.reference_md_m)
+        ref = non_negative("reference_md_m", self.reference_md_m)
+        object.__setattr__(self, "reference_md_m", ref)
 
 
 @dataclass(frozen=True)
@@ -114,20 +118,23 @@ def _rule(zone: PlugZone, table: Mapping[str, PlugRule]) -> PlugRule:
 def required_plug_interval(zone: PlugZone, table: Mapping[str, PlugRule]) -> tuple[float, float]:
     """Return the shortest (top, base) MD interval that meets the zone's rule.
 
-    Raises ValueError when that interval would start above MD 0.
+    Accepted input: a ``PlugZone`` and a mapping holding a ``PlugRule`` for its
+    kind (their fields are validated on construction). The rule can be met
+    only when reference >= min_above, within round-off; otherwise ValueError.
+    When base - min_length would lie above MD 0, the top is MD 0 and the base
+    is max(reference + min_below, min_length).
     """
     rule = _rule(zone, table)
     ref = float(zone.reference_md_m)
     above = float(rule.min_above_reference_md_m)
     length = float(rule.min_plug_length_md_m)
-    base = ref + float(rule.min_below_reference_md_m)
-    top = min(ref - above, base - length)
-    if top < -round_off(ref, base, above, length):
+    if ref - above < -round_off(ref, above):
         raise ValueError(
-            f"rule for kind {zone.kind!r} cannot be met below MD 0: required top "
-            f"{top!r} m (reference {ref!r} m, min_above {above!r} m, "
-            f"min_length {length!r} m)")
-    return max(top, 0.0), base
+            f"rule for kind {zone.kind!r} cannot be met below MD 0: reference "
+            f"{ref!r} m is shallower than min_above {above!r} m")
+    base = ref + float(rule.min_below_reference_md_m)
+    top = max(min(ref - above, base - length), 0.0)
+    return top, max(base, top + length)
 
 
 def check_plug_placement(
@@ -137,7 +144,7 @@ def check_plug_placement(
 
     Accepted input: top_md_m finite and >= 0, base_md_m finite and > top_md_m.
     Raises ValueError, as ``required_plug_interval`` does, when the rule cannot
-    be met below MD 0.
+    be met below MD 0 (reference shallower than min_above).
     """
     rule = _rule(zone, table)
     top = non_negative("top_md_m", top_md_m)
