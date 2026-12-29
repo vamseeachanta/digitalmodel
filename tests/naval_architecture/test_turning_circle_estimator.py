@@ -324,6 +324,7 @@ def test_turning_hard_link_collision_preserves_all_files(tmp_path):
     "turning_circle_metrics.csv ",
     "TURNING_CIRCLE_METRICS.CSV",
     "turning_circle_metrics.csv::$DATA",
+    ".",
     "nested./manifest.json",
     "nested /manifest.json",
     r"nested.\manifest.json",

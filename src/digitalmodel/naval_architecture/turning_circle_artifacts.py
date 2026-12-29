@@ -8,10 +8,9 @@ import csv
 import json
 import math
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Iterable
 
-from digitalmodel.common.output_paths import check_distinct_outputs, output_destination
 from digitalmodel.common.validate import finite, finite_values
 
 TIME_HISTORY_HEADERS = [
@@ -102,9 +101,9 @@ def write_turning_circle_results(
     """
     if not isinstance(result, dict):
         raise ValueError("result must be a turning-circle sweep dictionary")
-    if not isinstance(output_dir, (str, Path)):
+    if not isinstance(output_dir, (str, Path)) or not str(output_dir).strip():
         raise ValueError("output_dir must be a nonblank directory path")
-    output_path = output_destination(Path(), "output_dir", str(output_dir))
+    output_path = Path(output_dir)
     table_formats = _validate_formats(table_formats, SUPPORTED_TABLE_FORMATS, "table")
 
     if not isinstance(result.get("provenance"), dict):
@@ -120,13 +119,15 @@ def write_turning_circle_results(
     sidecar_names = metadata.get("sidecars", {})
     if not isinstance(sidecar_names, dict):
         raise ValueError("sidecars must be a dictionary")
-    sidecars = {
-        key: output_destination(output_path, key, sidecar_names.get(key, default))
-        for key, default in (
-            ("provenance", "turning_circle_provenance.json"),
-            ("artifact_manifest", "artifact_manifest.json"),
-        )
-    }
+    sidecars = {}
+    for key, default in (
+        ("provenance", "turning_circle_provenance.json"),
+        ("artifact_manifest", "artifact_manifest.json"),
+    ):
+        name = sidecar_names.get(key, default)
+        if not isinstance(name, str) or PureWindowsPath(name).name in ("", ".."):
+            raise ValueError(f"{key} must name a file")
+        sidecars[key] = output_path / name
     headers = {"time_history": TIME_HISTORY_HEADERS, "metrics": METRICS_HEADERS}
     tables = {}
     if "csv" in table_formats:
@@ -137,7 +138,33 @@ def write_turning_circle_results(
     paths = [*sidecars.values(), *tables.values()]
     for files in charts.values():
         paths.extend(files.values())
-    check_distinct_outputs(output_path, paths)
+
+    # Check components before resolve or stat, even when no files exist yet.
+    # PureWindowsPath handles both separators and case on every platform.
+    targets = set()
+    identities = set()
+    for path in paths:
+        windows = PureWindowsPath(path)
+        if windows.drive.startswith(("\\\\?\\", "\\\\.\\")) or any(
+            (part != ".." and part.endswith((" ", ".")))
+            or any(ch in '<>:"|?*' or ord(ch) < 32 for ch in part)
+            for part in windows.parts[1 if windows.anchor else 0:]
+        ):
+            raise ValueError(f"ambiguous Windows output path: {path}")
+        if path.is_dir():
+            raise ValueError(f"turning circle destination must name a file: {path}")
+        target = PureWindowsPath(path.resolve())
+        if target in targets:
+            raise ValueError("turning circle output paths collide")
+        targets.add(target)
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            continue
+        identity = (info.st_dev, info.st_ino)
+        if identity in identities:
+            raise ValueError("turning circle output paths collide")
+        identities.add(identity)
 
     for table, columns in headers.items():
         rows = result.get(table)

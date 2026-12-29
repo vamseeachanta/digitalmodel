@@ -1,6 +1,5 @@
 """Validate workflow destinations before creating any output."""
 
-from collections.abc import Iterable
 from pathlib import Path, PurePath
 
 
@@ -41,56 +40,39 @@ def output_paths(cfg, outputs, default_directory, default_summary, *, html=False
     "Naming Files, Paths, and Namespaces" (section "Win32 Device Namespaces").
     https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation
     """
-    base = output_destination(Path(), "_config_dir_path", cfg.get("_config_dir_path", Path.cwd()))
-    directory = output_destination(base, "directory", outputs.get("directory", default_directory))
-    summary = output_destination(directory, "summary_json", outputs.get("summary_json", default_summary))
+    def destination(parent, key, value):
+        if key in ("_config_dir_path", "_config_file_path") and isinstance(value, PurePath):
+            value = str(value)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{key} must be a nonempty path string")
+        path = parent / value
+        prefixes = ("\\\\?\\", "\\\\.\\", "\\??\\")
+        if any(text.replace("/", "\\").startswith(prefixes) for text in (value, str(path))):
+            raise ValueError(f"{key} must not use a Windows device or extended-length prefix "
+                             "(\\\\?\\, \\\\.\\ or \\??\\); it can alias another file")
+        for part in path.parts[1 if path.anchor else 0:]:
+            if part not in (".", "..") and part != part.rstrip(" ."):
+                raise ValueError(f"{key} component {part!r} ends in a space or a period, "
+                                 "which Windows drops; it can alias another file")
+            if ":" in part or any(ord(ch) < 32 for ch in part):
+                raise ValueError(f"{key} component {part!r} holds a colon or a control character; "
+                                 "Windows reserves them, and 'name::$DATA' opens 'name'")
+        return path
+
+    base = destination(Path(), "_config_dir_path", cfg.get("_config_dir_path", Path.cwd()))
+    directory = destination(base, "directory", outputs.get("directory", default_directory))
+    summary = destination(directory, "summary_json", outputs.get("summary_json", default_summary))
     report = None
     if html and "report_html" in outputs:
-        report = output_destination(directory, "report_html", outputs["report_html"])
-    source = None
+        report = destination(directory, "report_html", outputs["report_html"])
+    paths = []
     if "_config_file_path" in cfg:
-        source = output_destination(Path(), "_config_file_path", cfg["_config_file_path"])
-    files = [summary] if report is None else [summary, report]
-    check_distinct_outputs(directory, files, source=source)
-    return summary, report
-
-
-def output_destination(parent: Path, key: str, value: str | PurePath) -> Path:
-    """Join a nonblank output name to its parent, refusing Windows aliases.
-
-    Only configuration paths also accept pathlib objects. Check each component
-    before resolving the path, including components supplied by the parent.
-    """
-    if key in ("_config_dir_path", "_config_file_path") and isinstance(value, PurePath):
-        value = str(value)
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{key} must be a nonempty path string")
-    path = parent / value
-    prefixes = ("\\\\?\\", "\\\\.\\", "\\??\\")
-    if any(text.replace("/", "\\").startswith(prefixes) for text in (value, str(path))):
-        raise ValueError(f"{key} must not use a Windows device or extended-length prefix "
-                         "(\\\\?\\, \\\\.\\ or \\??\\); it can alias another file")
-    # Treat both separators as component boundaries even on a POSIX worker.
-    portable = Path(str(path).replace("\\", "/"))
-    for part in portable.parts[1 if portable.anchor else 0:]:
-        if part not in (".", "..") and part != part.rstrip(" ."):
-            raise ValueError(f"{key} component {part!r} ends in a space or a period, "
-                             "which Windows drops; it can alias another file")
-        if ":" in part or any(ord(ch) < 32 for ch in part):
-            raise ValueError(f"{key} component {part!r} holds a colon or a control character; "
-                             "Windows reserves them, and 'name::$DATA' opens 'name'")
-    return path
-
-
-def check_distinct_outputs(
-    directory: Path, outputs: Iterable[Path], *, source: Path | None = None
-) -> None:
-    """Require distinct file paths, including hard links and Windows name aliases."""
-    root = directory.resolve()
-    paths = [] if source is None else [source.resolve()]
-    for path in outputs:
+        paths.append(destination(Path(), "_config_file_path", cfg["_config_file_path"]).resolve())
+    for path in (summary, report):
+        if path is None:
+            continue
         target = path.resolve()
-        if target.is_dir() or target == root:
+        if target.is_dir() or target == directory.resolve():
             raise ValueError(f"{path} must name a file")
         key = _windows_key(target)
         for other in paths:
@@ -98,5 +80,6 @@ def check_distinct_outputs(
             n = min(len(key), len(other_key))
             if (key[:n] == other_key[:n]
                     or (target.exists() and other.exists() and target.samefile(other))):
-                raise ValueError(f"output paths collide: {path} and {other} must be distinct")
+                raise ValueError("configuration and output paths must be distinct")
         paths.append(target)
+    return summary, report
