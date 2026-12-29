@@ -1,10 +1,13 @@
 """Golden cases for the slack-tank free-surface screen (digitalmodel #9269)."""
 
 import math
+from decimal import Decimal
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.free_surface_screen import (
+    _loss_one_more_bulkhead,
     slack_tank_free_surface_screen,
 )
 from digitalmodel.naval_architecture.semisub_stability import (
@@ -141,6 +144,26 @@ def test_one_more_bulkhead_bisects_one_existing_compartment(n, fraction):
     assert option["gm_regained_m"] == pytest.approx(
         LOSS_ONE / n**2 - LOSS_ONE * fraction, rel=1e-12)
     assert option["compartments"] == n + 1
+
+
+def test_bulkhead_density_conversion_for_both_compartment_widths():
+    # Synthetic tank, length 12 m. Widths 2, 1, 1 m give 8 + 1 + 1 m^4.
+    # 0.85 t/m³ gives 850 kg/m³, hence 8500 kg m / 10000 kg = 0.85 m.
+    loss = _loss_one_more_bulkhead(
+        12, 4, Decimal("0.85"), "slack", np.int32(2), 10_000)
+    assert loss == pytest.approx(0.85)
+
+
+def test_bulkhead_rejects_invalid_inputs_before_arithmetic():
+    inputs = dict(length=12, breadth=4, density_t_m3=0.85, fill_state="slack",
+                  compartments=2, displacement_kg=10_000)
+    for name in inputs:
+        for bad in (np.bool_(True), True, np.ma.masked, math.nan, math.inf, None,
+                    np.timedelta64(1, "D"), np.datetime64("NaT"), 1j, "bad", 0, -1):
+            with pytest.raises((TypeError, ValueError), match=name):
+                _loss_one_more_bulkhead(**{**inputs, name: bad})
+    with pytest.raises(ValueError, match="compartments"):
+        _loss_one_more_bulkhead(**{**inputs, "compartments": 1.5})
 
 
 # Large-angle mode (#9269 item "heel-dependent moment with the filling").
