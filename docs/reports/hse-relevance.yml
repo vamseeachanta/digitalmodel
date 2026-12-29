@@ -1,0 +1,736 @@
+# One row per HTML report under modules. The default page is index.html.
+# Relevant means a recorded failure could inform a check made in this report.
+# Sources and counts refer to the offshore extract in hse-incidents.json.
+# A relevant row with no held source is a gap in coverage. Zero does not mean safe.
+# Matches are candidates. Modes overlap and module counts must not be added.
+# Check with python scripts/reusable/hse_incidents.py --check
+- module: added_resistance
+  relevant: no
+  reason: Mean head-sea resistance estimates propulsion demand without a failure limit.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: air_gap
+  relevant: yes
+  reason: Wave impacts on the deck could inform the clearance check under subsidence.
+  failure_mode: wave_in_deck
+  sources_held: []
+  records_matched: 0
+- module: alt_fuel_ship_sizing
+  relevant: no
+  reason: The energy balance sizes propulsion and storage without assessing fuel release.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: aqwa
+  relevant: no
+  reason: Deck parsing and period conversion have no incident mechanism.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: assessment
+  relevant: yes
+  reason: Fracture incidents could identify crack locations for the growth-life calculation.
+  failure_mode: crack_growth
+  sources_held: []
+  records_matched: 0
+- module: bemrosetta
+  relevant: no
+  reason: Mesh and coefficient file interchange has no incident mechanism.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: bha_database
+  relevant: no
+  reason: Assembly catalogue lengths and masses are inventory arithmetic.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: capping_stack
+  relevant: yes
+  reason: Blowout records give context for the shut-in pressure boundary.
+  failure_mode: well_control
+  sources_held: [bsee_incident_investigations]
+  records_matched: 68
+- module: capytaine
+  relevant: no
+  reason: The single-degree response example checks a hydrodynamic solution only.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: catenary_riser
+  relevant: yes
+  reason: Riser and flowline events put suspended tension and hang-off angle in context.
+  failure_mode: riser_fatigue
+  sources_held: [bsee_incident_investigations]
+  records_matched: 13
+- module: cathodic_protection
+  relevant: yes
+  reason: Coded corrosion releases bear on current demand and anode life.
+  failure_mode: pipeline_corrosion
+  sources_held: [phmsa_hazardous_liquid]
+  records_matched: 6
+- module: code_checks
+  relevant: yes
+  reason: Tank leaks could inform review of the shell thickness requirement.
+  failure_mode: tank_shell_failure
+  sources_held: []
+  records_matched: 0
+- module: code_sensitivity
+  relevant: yes
+  reason: Towline failures bear on the breaking load required at the stated bollard pull.
+  failure_mode: towline_parting
+  sources_held: []
+  records_matched: 0
+- module: control_systems
+  relevant: yes
+  reason: Loss of control could expose common failures in the redundant links.
+  failure_mode: subsea_control_loss
+  sources_held: []
+  records_matched: 0
+- module: corrosion_allowance
+  relevant: yes
+  reason: Corrosion releases bear on wall loss over the design life.
+  failure_mode: pipeline_corrosion
+  sources_held: [phmsa_hazardous_liquid]
+  records_matched: 6
+- module: cross_sections
+  relevant: no
+  reason: The section calculation derives geometry and mass without a capacity check.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: current_loads
+  relevant: no
+  reason: The cylinder example integrates drag without checking an exposed asset.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: custom
+  relevant: no
+  reason: Composite section stiffness and weight are input properties.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: drilling
+  relevant: yes
+  reason: Kick records bear on shoe depth and the kick tolerance check.
+  failure_mode: well_control
+  sources_held: [bsee_incident_investigations]
+  records_matched: 68
+- module: drilling_riser
+  relevant: yes
+  reason: Riser disconnects bear on the time available before reaching the watch circle.
+  failure_mode: riser_disconnect
+  sources_held: [bsee_incident_investigations]
+  records_matched: 10
+- module: economics
+  relevant: no
+  reason: The cargo margin compares price with cost.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: fatigue
+  relevant: yes
+  reason: Fatigue fractures could identify load cycles missing from the damage calculation.
+  failure_mode: fatigue_fracture
+  sources_held: []
+  records_matched: 0
+- module: fatigue_apps
+  relevant: yes
+  reason: Repeated-load failures could inform load scaling and damage accumulation.
+  failure_mode: fatigue_fracture
+  sources_held: []
+  records_matched: 0
+- module: fender_design
+  page: fender-design-generic.html
+  relevant: yes
+  reason: Berthing contact damage bears on energy absorption and reaction limits.
+  failure_mode: berthing_impact
+  sources_held: []
+  records_matched: 0
+- module: field_development
+  relevant: no
+  reason: Production decline and discounted value do not assess barrier performance.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_architecture_patterns
+  relevant: no
+  reason: Layout and equipment statistics describe past projects without assessing failure.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_concept_screening
+  relevant: no
+  reason: Concept ranking uses field characteristics without a failure calculation.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_concept_selection
+  relevant: no
+  reason: A host selection score does not assess an incident mechanism.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_cost_estimation
+  relevant: no
+  reason: Unit cost multiplication has no incident mechanism.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_cost_estimators
+  relevant: no
+  reason: Capital cost scaling does not check physical capacity.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_depth_workability
+  relevant: no
+  reason: Depth band membership screens concept applicability only.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_economics
+  relevant: no
+  reason: Discounted cash flow has no physical failure criterion.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_facility_sizing
+  relevant: no
+  reason: Pump duty and equipment size follow the specified throughput.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_hp_modu_supply
+  relevant: no
+  reason: Fleet availability measures supply of rig days.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_lng_train_energy
+  relevant: no
+  reason: Refrigeration demand and fuel use form an energy balance.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_rig_capability
+  relevant: yes
+  reason: Hoisting failures bear on the rig hookload gate for the heaviest string.
+  failure_mode: hookload_overload
+  sources_held: []
+  records_matched: 0
+- module: field_development_screening
+  relevant: yes
+  reason: Erosion leaks could inform the velocity limit used to size a flowline.
+  failure_mode: flowline_erosion
+  sources_held: []
+  records_matched: 0
+- module: field_development_stranded_barrels
+  relevant: no
+  reason: The aggregation estimates deferred volumes and value.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_subsea_architecture
+  relevant: no
+  reason: Manifold locations are ranked solely by total straight-line flowline length.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_timeline
+  relevant: no
+  reason: Elapsed project time statistics have no equipment failure criterion.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: field_development_water_production
+  relevant: no
+  reason: Water cut and production volume describe reservoir performance.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: flange_analysis
+  relevant: yes
+  reason: Joint leaks could inform review of bolt area and gasket seating.
+  failure_mode: flange_leak
+  sources_held: []
+  records_matched: 0
+- module: flexible_pipes
+  page: cpython-3.12/index.html
+  relevant: no
+  reason: The worked example checks wall geometry and mass only.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: flexible_pipes
+  relevant: no
+  reason: The worked example checks wall geometry and mass only.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: floating_wind
+  relevant: no
+  reason: The worked project compares energy production and cost.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: foam_system
+  relevant: yes
+  reason: Recorded fires give context for the governing deck and foam demand.
+  failure_mode: fire_explosion
+  sources_held: [bsee_incident_investigations]
+  records_matched: 556
+- module: fowt_quasi_static
+  relevant: yes
+  reason: Station loss bears on fairlead pretension and restoring force.
+  failure_mode: mooring_station_keeping
+  sources_held: [bsee_incident_investigations]
+  records_matched: 6
+- module: geotechnical
+  relevant: yes
+  reason: Foundation movement could inform the axial pile capacity check.
+  failure_mode: pile_failure
+  sources_held: []
+  records_matched: 0
+- module: gis
+  page: report.html
+  relevant: no
+  reason: Coordinate transformations and layer exchange have no failure criterion.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: hipps
+  relevant: yes
+  reason: Pressure releases are candidates for review of protection on demand.
+  failure_mode: structural_overpressure
+  sources_held: [bsee_incident_investigations]
+  records_matched: 45
+- module: hull_library
+  relevant: no
+  reason: The report checks catalogue search and response lookup on synthetic hulls.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: hull_wastage_screen
+  relevant: yes
+  reason: Wastage failures could inform renewal at the measured plate thickness.
+  failure_mode: hull_corrosion
+  sources_held: []
+  records_matched: 0
+- module: installation_pamphlet
+  relevant: yes
+  reason: Lift incidents bear on the splash-zone load envelope.
+  failure_mode: lifting_rigging
+  sources_held: [bsee_incident_investigations]
+  records_matched: 341
+- module: intervention
+  relevant: no
+  reason: The intervention decision uses production shortfall and recovery economics.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: jacket_topside
+  relevant: yes
+  reason: Member failures could inform review of combined compression and bending.
+  failure_mode: member_buckling
+  sources_held: []
+  records_matched: 0
+- module: jumper_installation
+  relevant: yes
+  reason: Lifting events bear on crane utilisation and lowering wire tension.
+  failure_mode: lifting_rigging
+  sources_held: [bsee_incident_investigations]
+  records_matched: 341
+- module: jumper_tools
+  relevant: yes
+  reason: Jumper and flowline incidents give context for hang-off tension.
+  failure_mode: riser_fatigue
+  sources_held: [bsee_incident_investigations]
+  records_matched: 13
+- module: manifolds
+  relevant: yes
+  reason: Foundation movement could inform mudmat bearing and settlement checks.
+  failure_mode: mudmat_failure
+  sources_held: []
+  records_matched: 0
+- module: marine_analysis
+  relevant: yes
+  reason: Station loss bears on fairlead force and available catenary span.
+  failure_mode: mooring_station_keeping
+  sources_held: [bsee_incident_investigations]
+  records_matched: 6
+- module: marine_engineering
+  relevant: yes
+  reason: Mooring incidents bear on tension in the spread under offset.
+  failure_mode: mooring_station_keeping
+  sources_held: [bsee_incident_investigations]
+  records_matched: 6
+- module: materials
+  relevant: no
+  reason: Pipe grade lookup and section weight do not check resistance to failure.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: mooring_analysis
+  relevant: yes
+  reason: Station loss bears on the damaged-line strength check.
+  failure_mode: mooring_station_keeping
+  sources_held: [bsee_incident_investigations]
+  records_matched: 6
+- module: motion_forecast
+  relevant: yes
+  reason: Crane incidents give context for motion limits at the hook.
+  failure_mode: lifting_rigging
+  sources_held: [bsee_incident_investigations]
+  records_matched: 341
+- module: nde
+  relevant: no
+  reason: Pulse timing and signal processing do not evaluate flaw acceptance.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: offshore_container
+  relevant: yes
+  reason: Dropped loads bear on pad eye utilisation under sling load.
+  failure_mode: lifting_rigging
+  sources_held: [bsee_incident_investigations]
+  records_matched: 341
+- module: offshore_resilience
+  relevant: no
+  reason: The worked checklist compares supplied capacities and counts passed items.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: on_bottom_stability
+  relevant: yes
+  reason: Pipeline damage bears on checking lateral resistance to movement.
+  failure_mode: pipeline_damage
+  sources_held: [bsee_incident_investigations, phmsa_hazardous_liquid]
+  records_matched: 28
+- module: ovality
+  relevant: yes
+  reason: Out-of-round pipe failures could inform the initial ovality screen.
+  failure_mode: pipe_collapse
+  sources_held: []
+  records_matched: 0
+- module: parachute
+  relevant: yes
+  reason: Drag-induced frame failures could inform the load and displacement checks.
+  failure_mode: frame_overload
+  sources_held: []
+  records_matched: 0
+- module: parametric_hull_analysis
+  relevant: no
+  reason: Wave dispersion and depth corrections have no damage criterion.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: passing_ship
+  relevant: yes
+  reason: Passing loads could cause a moored vessel to move off station.
+  failure_mode: mooring_station_keeping
+  sources_held: [bsee_incident_investigations]
+  records_matched: 6
+- module: pipe_capacity
+  relevant: yes
+  reason: Pipeline releases bear on the pressure capacity check.
+  failure_mode: pipeline_damage
+  sources_held: [bsee_incident_investigations, phmsa_hazardous_liquid]
+  records_matched: 28
+- module: pipe_cross_section
+  relevant: no
+  reason: Area and second moment are geometric properties.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: pipelay
+  relevant: yes
+  reason: Installation damage could inform the bend radius and touchdown tension limits.
+  failure_mode: pipelay_overbend
+  sources_held: []
+  records_matched: 0
+- module: planing_hull
+  relevant: no
+  reason: The wedge example compares pressure integration with buoyancy.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: plate_capacity
+  relevant: yes
+  reason: Plate instability could inform the buckling screen where capacity remains open.
+  failure_mode: plate_buckling
+  sources_held: []
+  records_matched: 0
+- module: power
+  relevant: yes
+  reason: Generator trips could inform the island frequency and load sharing checks.
+  failure_mode: blackout
+  sources_held: []
+  records_matched: 0
+- module: process_diagrams
+  relevant: no
+  reason: Instrument tag extraction and diagram exchange are file operations.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: process_piping
+  relevant: yes
+  reason: Suction failures could inform the available pump suction head check.
+  failure_mode: cavitation
+  sources_held: []
+  records_matched: 0
+- module: production_engineering
+  relevant: no
+  reason: The inflow model estimates production at a specified pressure.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: pump_down
+  relevant: yes
+  reason: Cable failures could inform the surface tension margin during pump-down.
+  failure_mode: cable_parting
+  sources_held: []
+  records_matched: 0
+- module: rao_analysis
+  relevant: no
+  reason: Coefficient plausibility checks address data quality.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: rao_tabulation
+  relevant: no
+  reason: Response interpolation checks table arithmetic.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: reservoir
+  relevant: no
+  reason: Volumetric estimates quantify hydrocarbons in place.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: riser_bom
+  relevant: no
+  reason: Joint quantities and prices establish cost only.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: riser_database
+  relevant: no
+  reason: The report checks table loading and row counts.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: riser_fatigue
+  relevant: yes
+  reason: Disconnects flag records to investigate before attributing damage to cyclic loading.
+  failure_mode: riser_viv_fatigue
+  sources_held: [bsee_incident_investigations]
+  records_matched: 7
+- module: riser_results
+  relevant: yes
+  reason: Riser incidents bear on review of the station with peak stress utilisation.
+  failure_mode: riser_fatigue
+  sources_held: [bsee_incident_investigations]
+  records_matched: 13
+- module: riser_study
+  relevant: yes
+  reason: Riser events give context for the governing strength utilisation.
+  failure_mode: riser_fatigue
+  sources_held: [bsee_incident_investigations]
+  records_matched: 13
+- module: riserfatigue
+  page: report.html
+  relevant: yes
+  reason: Disconnect candidates require investigation before accepting a fatigue mechanism.
+  failure_mode: riser_viv_fatigue
+  sources_held: [bsee_incident_investigations]
+  records_matched: 7
+- module: river_currents
+  relevant: no
+  reason: Profile interpolation supplies current inputs without an asset check.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: rov
+  relevant: yes
+  reason: Loss of vehicle control could inform the launch and recovery weather limit.
+  failure_mode: rov_loss
+  sources_held: []
+  records_matched: 0
+- module: safety_case
+  relevant: yes
+  reason: Fire records can inform hazard identification without supplying a frequency.
+  failure_mode: fire_explosion
+  sources_held: [bsee_incident_investigations]
+  records_matched: 556
+- module: seismic
+  relevant: no
+  reason: The oscillator verifies time integration without a structural acceptance check.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: signal_processing
+  relevant: no
+  reason: Rainflow counting checks the signal algorithm only.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: structural_analysis
+  relevant: yes
+  reason: Pipeline leaks bear on the wall thickness and containment calculation.
+  failure_mode: pipeline_damage
+  sources_held: [bsee_incident_investigations, phmsa_hazardous_liquid]
+  records_matched: 28
+- module: structural_analysis_beams
+  relevant: no
+  reason: The elastic beam cases and section properties have no failure criterion.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: structural_analysis_buckling
+  relevant: yes
+  reason: Structural instability could inform the member capacity check.
+  failure_mode: member_buckling
+  sources_held: []
+  records_matched: 0
+- module: structural_fe
+  relevant: no
+  reason: The cantilever is a numerical benchmark without an equipment failure criterion.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: subsea_pipeline
+  relevant: yes
+  reason: Offshore releases and damage bear on the pressure containment check.
+  failure_mode: pipeline_damage
+  sources_held: [bsee_incident_investigations, phmsa_hazardous_liquid]
+  records_matched: 28
+- module: subsea_trees_connectors
+  relevant: yes
+  reason: Pressure releases bear on the tree pressure rating check.
+  failure_mode: structural_overpressure
+  sources_held: [bsee_incident_investigations]
+  records_matched: 45
+- module: survey_qa
+  relevant: no
+  reason: Patch-test residuals measure survey calibration error.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: tank_gauging
+  relevant: no
+  reason: Sounding and density corrections convert readings to inventory.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: technical_safety
+  relevant: yes
+  reason: Fire scenarios bear on blowdown and heat-up to rupture.
+  failure_mode: fire_explosion
+  sources_held: [bsee_incident_investigations]
+  records_matched: 556
+- module: thermal
+  relevant: yes
+  reason: Cooling failures could inform equipment inlet temperature limits.
+  failure_mode: cooling_loss
+  sources_held: []
+  records_matched: 0
+- module: tug
+  relevant: yes
+  reason: Towline failures bear on breaking load relative to bollard pull.
+  failure_mode: towline_parting
+  sources_held: []
+  records_matched: 0
+- module: umbilicals
+  relevant: yes
+  reason: Tube leaks could inform the differential burst pressure limit.
+  failure_mode: umbilical_leak
+  sources_held: []
+  records_matched: 0
+- module: uncertainty
+  relevant: no
+  reason: The sensitivity example illustrates statistical methods only.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: vertical_riser
+  relevant: no
+  reason: Joint mass and equivalent diameter are input properties.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: vessel_db
+  relevant: no
+  reason: Vessel particulars and inertia estimates are database outputs.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: vesselseakeeping
+  relevant: yes
+  reason: Excess motion incidents could inform the operability cutoffs.
+  failure_mode: motion_exceedance
+  sources_held: []
+  records_matched: 0
+- module: viv_analysis
+  relevant: yes
+  reason: Vibration-induced failures could inform the lock-in assessment for a generic member.
+  failure_mode: vortex_fatigue
+  sources_held: []
+  records_matched: 0
+- module: viv_screening
+  relevant: yes
+  reason: Vibration damage could inform the pipe response and lock-in limits.
+  failure_mode: vortex_fatigue
+  sources_held: []
+  records_matched: 0
+- module: w2w_gangway
+  relevant: yes
+  reason: Transfer incidents could inform the relative heave limit at landing.
+  failure_mode: gangway_disconnect
+  sources_held: []
+  records_matched: 0
+- module: wave_loads
+  relevant: no
+  reason: The example compares wave force formulations without a capacity limit.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: weather_window
+  relevant: yes
+  reason: Interrupted operations could inform the required continuous weather window.
+  failure_mode: weather_exceedance
+  sources_held: []
+  records_matched: 0
+- module: well_access
+  relevant: no
+  reason: Vessel days and queue capacity measure resource demand.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: well_barriers
+  relevant: yes
+  reason: Kicks and blowouts bear on independence of the verified barrier envelopes.
+  failure_mode: well_control
+  sources_held: [bsee_incident_investigations]
+  records_matched: 68
+- module: well_tubulars
+  relevant: yes
+  reason: Pressure releases warrant review of casing burst margins.
+  failure_mode: structural_overpressure
+  sources_held: [bsee_incident_investigations]
+  records_matched: 45
+- module: wind_energy
+  relevant: no
+  reason: The turbine power curve estimates annual energy yield.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0
+- module: wind_propulsion
+  relevant: no
+  reason: Wind thrust and aerodynamic force estimates do not assess a failure limit.
+  failure_mode: null
+  sources_held: []
+  records_matched: 0

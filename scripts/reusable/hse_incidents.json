@@ -1,0 +1,9 @@
+{
+  "name": "hse_incidents",
+  "need": "Check module report coverage and refresh public incident records from a local worldenergydata checkout.",
+  "replaces": "Counting reports, matching public event types, selecting dated examples and copying source digests by hand.",
+  "input": "The report tree and relevance table. Only --refresh needs a clean worldenergydata checkout and its Python environment.",
+  "output": "Coverage counts or a nonzero exit on missing or inconsistent rows. Refresh writes docs/reports/hse-incidents.json and updates the source lists and counts in docs/reports/hse-relevance.yml.",
+  "example": "python scripts/reusable/hse_incidents.py --check",
+  "minutes_saved_per_use": 30
+}

@@ -108,5 +108,10 @@
     "change": "Fix F11: nothing in tool_passage compared a radial clearance with a criterion, so a caller had to test the sign of annular_clearance_mm. tool_passage_check(ID, OD, required) now returns the clearance, the criterion, the margin and a verdict (passes when the margin is at or above 0). The required clearance has no default; a 450.0 mm tool in a 480.0 mm bore against 12.7 mm gives a 2.3 mm margin and passes, and a 490.0 mm tool against 0.0 mm gives -5.0 mm and fails. annular_clearance_mm is unchanged and documents its sign.",
     "date": "2026-12-27",
     "revision": "V"
+  },
+  {
+    "change": "Link public riser disconnects to the drift-off time margin. Calculation results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "W"
   }
 ]

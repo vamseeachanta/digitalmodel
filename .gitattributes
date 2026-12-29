@@ -29,6 +29,9 @@
 # Golden snapshots compared byte-for-byte (#2152): no line-ending conversion
 tests/drilling_riser/stackup_drawing/fixtures/*.svg -text
 
+# Preserve the BSEE download's original CRLF bytes for the upstream checksum.
+docs/reports/bsee-2026-10-22/mv_acc_investigations.txt -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+
 # OrcaWave solver artifacts
 *.owr binary
 

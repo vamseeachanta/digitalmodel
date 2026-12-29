@@ -13,6 +13,11 @@ from pathlib import Path
 import re
 from types import SimpleNamespace
 
+from digitalmodel.reporting.public_incidents import (
+    INPUTS as INCIDENT_INPUTS,
+    public_incident_record,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/drilling_riser"
 OUT = "docs/reports/modules/drilling_riser"
@@ -276,6 +281,9 @@ CHANGES = [{
         "passes, and a 490.0 mm tool against 0.0 mm gives -5.0 mm and fails. "
         "annular_clearance_mm is unchanged and documents its sign."
     ),
+}, {
+    "revision": "W", "date": "2026-12-28",
+    "change": "Link public riser disconnects to the drift-off time margin. Calculation results are unchanged.",
 }]
 SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + [
     "scripts/reports/build_drilling_riser_module_report.py",
@@ -308,6 +316,7 @@ SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + 
     "src/digitalmodel/subsea/mooring_analysis/designer.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
+    *INCIDENT_INPUTS,
 ]
 INVENTORY = {
     "operations_envelope.G": ("-", "9.80665 m/s^2, standard gravity."),
@@ -1237,7 +1246,7 @@ nav a {{ margin-right: 1em; }}
 <header><h1>Drilling riser module report: tension chain, heave and riser travel</h1>
 <p>Minimum slip-ring tension, minimum top tension with tensioners lost, rig tensioner capacity check and the flat-factor screen (revision A); hull heave, stroke budget, riser travel at the tensioner and deck clearance (revision B); tubular section properties (revision C); joint properties (revision D); tool passage (revision E); landing string and oilfield weight tally (revision F); drift-off screen (revision G); structural damping (revision I); flex-joint response correction (revision J); wellhead conductor moment (revision K); integrity screens (revision P); operations envelope tension budget (revision Q); draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
-<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#public-incident-record">Public incident record</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic string (W<sub>s</sub> 2,000 kN, B<sub>n</sub> 1,500 kN, 15.0 kN/m&sup3; mud over 1,500 m) the minimum slip-ring tension is {w['t_srmin_kn']:.1f} kN and the minimum top tension with one of six tensioners lost at R<sub>f</sub> 0.90 is {w['t_min_kn']:.1f} kN [H]. Five surviving 150-kip units give {w['capacity_kn']:.1f} kN, a utilization of {w['utilization']:.3f} against the limit of 1.000; the verdict is {esc(w['verdict'])} [H, S]. The flat 1.25 screen on the net submerged weight gives {w['flat_screen_kn']:.1f} kN, {100 * w['flat_screen_kn'] / w['t_min_kn']:.1f} % of the 16Q value, because it carries no mud column and no tensioner loss; it is not a minimum tension [H]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
 <p>The code review found two defects, now fixed. <code>check_rig_capability</code> with <code>n_fail=-1</code> counted 7 surviving units of 6 installed (4,670.631 kN) and read PASS; a negative demand also read PASS. <code>tensioner_system_factor</code> truncated a count of 1.5 failed units to 1. Both functions now refuse such inputs. Four further findings are recorded in section 8.</p>
@@ -1422,6 +1431,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Tool OD [mm]</th><th>Radial clearance in a 480.0 mm bore [mm]</th></tr></thead><tbody>{tool_rows}</tbody></table>
 <p class="caption">Table 7. Radial clearance of the synthetic 480.0 mm bore against tool OD.</p>
 <p>Clearance falls 0.5 mm per 1 mm of tool OD. At 480.0 mm it is zero, and a 490.0 mm tool returns -5.000 mm. Revision V: <code>tool_passage_check</code> against the required 12.7 mm gives a margin of {td['check_pass']['margin_mm']:.3f} mm for the 450.0 mm tool (passes: {td['check_pass']['passes']}); the 490.0 mm tool against 0.0 mm gives {td['check_oversize']['margin_mm']:.3f} mm (passes: {td['check_oversize']['passes']}) [H, T].</p>
+{public_incident_record("drilling_riser")}
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>check_rig_capability(2662.0, rig, n_fail=-1)</code> returned capacity 4,670.631 kN from 7 surviving units of 6 and PASS; a demand of -5.0 kN read PASS and a NaN demand read EXCEEDS with no reason. Now: <code>{esc(w['f1_negative_n_fail'])}</code>; <code>{esc(w['f1_negative_demand'])}</code> [S, T].</li>
@@ -1494,6 +1504,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare predicted disconnect margins with documented drift trajectories and disconnect times.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -1549,10 +1561,14 @@ Rebuild from the repository root:
 uv run python scripts/reports/build_drilling_riser_module_report.py --output-dir {OUT}
 ```
 
-The builder uses the standard library and the public package only. It writes
+The builder reads the offline public incident snapshot. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_drilling_riser_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare predicted disconnect margins with documented drift trajectories and disconnect times.
 """
 
 

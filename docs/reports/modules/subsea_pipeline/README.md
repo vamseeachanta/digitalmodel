@@ -2,7 +2,7 @@
 
 [index.html](index.html) inventories the pressure and local-buckling screen,
 the free-span natural frequency and free thermal growth of
-`src/digitalmodel/subsea/pipeline`, checks every reported number against an
+`src/digitalmodel/subsea/pipeline`, checks each calculated number against an
 independent hand calculation and records four review observations. All inputs
 are synthetic; standard compliance is `NOT_EVALUATED`.
 
@@ -25,3 +25,7 @@ Run `tests/reporting/test_subsea_pipeline_module_report.py`. Its expected values
 hand calculations, not builder output, so a coherently regenerated wrong value
 fails even when every digest matches. A change to a bound source file requires
 a rebuild.
+
+## Continual improvement
+
+Compare burst capacity using measured wall profiles with the uniform-wall screen.

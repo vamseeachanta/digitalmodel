@@ -44,3 +44,77 @@ A test that checks a new report is listed should check that its folder holds
 `scripts/reports/module_report_kit.py`, which every kit report test runs, no
 longer looks for a `docs/README.md` row. Rows added before #8157 stay in the
 table.
+
+## Public incident record
+
+Give each HTML page one row in [the relevance table](../hse-relevance.yml).
+Use the module folder name and, for a page other than `index.html`, its path
+within that folder. Include the failure mode only when an incident could
+inform a check on the page. Both the check and refresh require a mode from
+the snapshot or the reviewed `MODES_WITHOUT_DATA` set in the script.
+The five pilot builders call `public_incident_record` in their results
+section. Their manifests bind the renderer and [the snapshot](../hse-incidents.json).
+Run the offline check from the repository root.
+
+```sh
+python scripts/reusable/hse_incidents.py --check
+```
+
+To rebuild the snapshot and relevance counts, use a clean worldenergydata checkout at the
+snapshot's `worldenergydata_commit`. Run the following command with that
+checkout's Python environment, then use the digitalmodel environment for
+the check above and the five rebuild commands in the report folders.
+
+```sh
+python scripts/reusable/hse_incidents.py --refresh "$WORLDENERGYDATA"
+```
+
+The upstream reader checks the offshore CSV against its manifest. The read
+counts cover all rows in the source files. Each check counts a source record
+ID once across all equipment classes. The same record may inform several
+checks. Never sum counts across modules.
+
+- Drilling riser uses events mentioning “disconnect” or the code “EDS”,
+  including drift-offs. The source does not always state whether a disconnect
+  was planned. A production riser classification on any row excludes the
+  whole record from this check.
+- Mooring and well control use the loss of station and loss of well control
+  codes. Anchor contact alone gives no evidence of station loss.
+- Pipeline uses offshore PHMSA records from the curated Kaggle copy and BSEE
+  events that mention pipelines or subsea leaks. The latter can lack equipment
+  details.
+- Lifting uses lifting and dropped-object codes. The fluid spill and the deck
+  opening matched words in the classifier without identifying a lifting event.
+
+The BSEE counts use the 19 December 2026 extract recorded in the
+[equipment table manifest](https://github.com/vamseeachanta/worldenergydata/blob/13b6c3734ce6ae0c7d7c673c3597b4284b287446/data/modules/hse/equipment_failures/manifest.json).
+The case notes use the [22 October 2026 BSEE file](../bsee-2026-10-22/mv_acc_investigations.txt)
+archived here because BSEE updates its download. Its SHA-256 matches the
+[upstream manifest](https://github.com/vamseeachanta/worldenergydata/blob/13b6c3734ce6ae0c7d7c673c3597b4284b287446/reports/hse/incinv-manifest.json).
+Line numbers include the header.
+
+- [Line 522](../bsee-2026-10-22/mv_acc_investigations.txt#L522) is the only MC 252 entry, dated 15 November 2009. No row is dated 20 April 2010.
+- [Line 1769](../bsee-2026-10-22/mv_acc_investigations.txt#L1769) lists only “Required Muster” for ST 220 on 23 July 2013.
+- [Line 653](../bsee-2026-10-22/mv_acc_investigations.txt#L653) lists only “Pollution” for GC 248 on 12 May 2016, the day after the leak began.
+
+Applying the pinned upstream `classify_bsee` function and this builder’s
+`select_pilots` to the October file gives the same BSEE record IDs for
+well control and pipeline damage as the December equipment table.
+The case notes apply only to the reviewed table digest. Before updating
+`REVIEWED_TABLE`, compare each case by date, block and lease against the new
+source and selections. Keep the notes separate from the counts and ranking.
+
+A gap of three or more years between the newest match and the latest event
+in the source data triggers a note on the limits of the record.
+
+The two most severe examples exclude the newest pair, following the upstream
+grounding method. The ranking uses BSEE event text or PHMSA consequence
+fields and breaks ties by date. Only coded causes can appear for this
+snapshot. The renderer rejects unfamiliar event wording and cause details
+until reviewed. The other failure modes in the table are candidates for
+review, including riser disconnects where a fatigue mechanism is unconfirmed.
+
+## Continual improvement
+
+Reconcile equipment matches with investigated cases by date and block to
+identify generic event types that miss the equipment name.

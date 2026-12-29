@@ -18,6 +18,11 @@ import math
 from pathlib import Path
 import re
 
+from digitalmodel.reporting.public_incidents import (
+    INPUTS as INCIDENT_INPUTS,
+    public_incident_record,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/well/barriers"
 CHANGES = [{
@@ -81,6 +86,9 @@ CHANGES = [{
 }, {
     "revision": "H", "date": "2026-12-28",
     "change": "Correct the coordinate, hold-time and round-off descriptions. Protect all five files, including the manifest, during rebuilds. Calculation results are unchanged.",
+}, {
+    "revision": "I", "date": "2026-12-28",
+    "change": "Link public well-control events to the barrier independence check. Calculation results are unchanged.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "basis.py", "pressure_test.py", "cement_bond.py", "plug_placement.py",
@@ -97,6 +105,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/well/barriers/test_leak_path.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
+    *INCIDENT_INPUTS,
 ]
 LATER = "Follow-up report; not reviewed here."
 INVENTORY = {
@@ -644,7 +653,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <header><h1>Well barriers module report</h1>
 <p>Pressure-test and cement-bond acceptance of barrier records against caller criteria; draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
-<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#public-incident-record">Public incident record</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic pressure record, the public API gives an end pressure of {pw['end_pressure']:.1f} psi at the 30 min hold end, a decline of {pw['decline']:.1f} psi against an allowance of {pt['allowed_decline']:.1f} psi and a minimum of {pw['minimum_pressure']:.1f} psi against a test pressure of {pt['test_pressure']:.1f} psi; the hold passes the synthetic criteria [H, S]. For the synthetic bond log, the longest bonded run is {bw['longest_bonded_length']:.1f} m ({run(bw)} m MD) against a minimum of {cb['min_bonded_length_m']:.1f} m at a bond index of {cb['min_bond_index']:.2f}; the log passes the synthetic criteria [H, S]. Every value in section 7 agrees with an independent evaluation written in the rebuild test [T].</p>
 <p>Revision C: for the synthetic zone at {perm['inputs']['zone']['top_md_m']:.1f} m MD, <code>screen_permanent_barriers</code> qualifies two of four envelopes with base margins of {perm['cases'][0]['margins_mpa'][0]:.1f} and {perm['cases'][0]['margins_mpa'][1]:.1f} MPa, meets the synthetic count of two, and holds the screen for a shared independence group, a single envelope and an unknown gas-migration observation (Tables 11 and 12) [S, H].</p>
@@ -709,6 +718,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table><thead><tr><th>Case</th><th>Rank</th><th>Sink</th><th>Class</th><th>Weight</th><th>Minimal paths</th><th>q low</th><th>q nominal</th><th>q high</th><th>Risk nominal</th></tr></thead><tbody>{leak_rows}</tbody></table>
 <p class="caption">Table 16. Leak-path ranking of the synthetic graph (revision E) [H, S]. Low and high are the same model at all-low and all-high rates, sensitivity bounds rather than confidence limits; the rank uses the nominal risk only.</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+{public_incident_record("well_barriers")}
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, open.</b> A rising record gives a negative decline and passes the decline check. Thermal effects on a closed volume are not separated from a leak or from a supercharged start; the stabilisation trend, volume pumped and volume bled back are not assessed [S].</li>
@@ -738,6 +748,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare synchronized and independent proof-test intervals for series events.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -761,7 +773,7 @@ Rebuild from the repository root:
 uv run python scripts/reports/build_well_barriers_module_report.py --output-dir docs/reports/modules/well_barriers
 ```
 
-The builder uses the standard library and the public package only. It writes
+The builder reads the offline public incident snapshot. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_well_barriers_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.

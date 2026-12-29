@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "README.md": "1d7e8821b9e3c5b548e575d53d3586e75a250a9bda8dd9e2415c98cdd4184df1",
-    "changes.json": "dfb445efce35f8f34b18e912a1b39f8809415fd8e50bf3ca43a6464a697cd767",
-    "index.html": "a168a765cfb0cd35af13ee23adf6f2ef32022786d96afe1bdd99e4534aa77414",
+    "README.md": "d9b8be8372cadd30336f0b8477fbfad335c2ed4fcaaaaef3e40460d5affe7dd1",
+    "changes.json": "b7e4693f29fdcb3b456f607ebaad11ea9db44db2229c5691eb1a6b4521eea1a9",
+    "index.html": "34b4f0c6d38e4d65e3f8262fef8a9896d25583a8e615bfaf5c3f62fbf15d86c9",
     "results.json": "f8dc9477e230d96f3289d5e1e22c8a9645a450a5f0a1b9c0efaaf0da0455b9fa"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,12 +10,14 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_jumper_installation_module_report.py": "dd7a212903b61a49d31ba807684f7ffbb992f43579d9283bf9f1476d547640ce",
+    "docs/reports/hse-incidents.json": "c1d2f2cb92cc953a3f70be0f48f4689dc3d804a54f0a7005a0b55086b384f452",
+    "scripts/reports/build_jumper_installation_module_report.py": "2e02b9dfc870e262785ed267cf7fc54180076dde2933ded0a97559e39557cbda",
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/installation/jumper_installation/__init__.py": "439ebc86b59651ea0269694339c1e1928426f5dd3a889bb548ff982fc1a990ac",
     "src/digitalmodel/installation/jumper_installation/calculations.py": "43a040feef537d7bba2692d46dcdce29345482a870762e96f590f7d175dcf821",
     "src/digitalmodel/installation/jumper_installation/workflow.py": "5f27f6e24dbf485d0331d1b42f86697de269ac8239611ee17dcf59de043a0b25",
     "src/digitalmodel/lifting_lug/code_checks.py": "759d7bc9965af9a9841198589d4523b49f8280f8d75d6d6a654157fcfe9e70fb",
+    "src/digitalmodel/reporting/public_incidents.py": "3a1c9bb9f43a4224b71658aae879db060b9d68e176dd6f3d0bec5fb89b91d1de",
     "tests/installation/test_review_findings_8000.py": "afe2ee05626833eb0dc11bb022ea6169d34aa8de33bcfc82c4908f6f2bae3dea",
     "tests/reporting/test_jumper_installation_module_report.py": "7e57e2aad5c6710f05aef7e0fdfcd1f511922fa4f24d7869f69ff2f2b3bb216a"
   }
