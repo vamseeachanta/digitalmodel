@@ -217,7 +217,7 @@ NAFEMS benchmark results.
 
 ### Answer
 
-1. **ADD torch-fem 0.16.0 (MIT) as an optional third solver for the thick-cylinder linearization case** ([#9343](https://github.com/vamseeachanta/digitalmodel/issues/9343)). Its `Axisymmetric` model reproduces the Lame thick cylinder through `stress_linearization.linearize`: at 16 elements through the wall, the membrane intensity differs from 24.000 MPa by 1.3e-6 and the membrane plus bending intensity from 33.678 MPa by 1.6e-6. What no solver in the repository offers is exact design sensitivities: automatic differentiation through the solve gives du(a)/dnu and du(a)/db equal to the analytic Lame derivatives to a relative difference below 1e-9. The cost is an install of about 1.4 GB (PyTorch and VTK), so it stays a script-only pilot until an owner decision on an extra.
+1. **Keep torch-fem 0.16.0 (MIT) as a script-only cross-check for the thick-cylinder linearization case** ([#9343](https://github.com/vamseeachanta/digitalmodel/issues/9343)). Its `Axisymmetric` model reproduces the Lame thick cylinder through `stress_linearization.linearize`: at 16 elements through the wall, the membrane intensity differs from 24.000 MPa by 1.3e-6 and the membrane plus bending intensity from 33.678 MPa by 1.6e-6. Automatic differentiation through the solve gives du(a)/dnu and du(a)/db equal to the analytic Lame derivatives to a relative difference below 1e-9. The cost is an install of about 1.4 GB (PyTorch and VTK), so the pilot stays outside the package and its extras.
 2. **xara and the `opensees` wheel (OpenSees fork, 0.2.0, 17 and 23 Dec 2026) do not remove the OpenSees licence block.** The repository's top-level LICENSE is BSD-2-Clause, but its C++ sources keep the UC Berkeley header that prohibits commercial use without permission, and the PyPI metadata of both packages declares no licence. SKIP as a dependency; WATCH for a licence clarification.
 3. **pycba 1.1.0 is AGPL-3.0-or-later** and felupe 12.7.1 is GPL-3.0-or-later. Neither can be a dependency of this MIT package, and the in-house three-moment beam code covers pycba's scope.
 4. **Open finding from 22 Dec: the `slope-seepage` extra still asks for `gmsh>=4.15`** (`pyproject.toml`), so a fresh install of that extra resolves to the Gmsh 5.0.0 wheel, which declares AGPL-3.0-or-later. No issue or pull request covers the cap yet.
@@ -230,7 +230,7 @@ Data read on 28 Dec 2026 from the PyPI JSON API and the licence files in each pr
 
 | Package | URL | Licence (SPDX) | Latest release (PyPI upload) | What it adds | Verdict |
 |---|---|---|---|---|---|
-| torch-fem | github.com/meyer-nils/torch-fem | MIT | 0.16.0 (17 Dec 2026) | Differentiable FE on PyTorch: solids, axisymmetric, planar, shells, trusses, laminates; arc-length solver | **ADD** (#9343) |
+| torch-fem | github.com/meyer-nils/torch-fem | MIT | 0.16.0 (17 Dec 2026) | Differentiable FE on PyTorch: solids, axisymmetric, planar, shells, trusses, laminates; arc-length solver | **Script only** (#9343) |
 | xara / opensees | github.com/STAIRLab/xara | BSD-2-Clause (top level) with UC Berkeley headers in sources; no PyPI licence field | 0.2.0 (17 / 23 Dec 2026) | OpenSees fork with a Python API | SKIP as dependency; WATCH licence |
 | structuralcodes | github.com/fib-international/structuralcodes | Apache-2.0 | 0.8.0 (15 Dec 2026) | fib Model Code and Eurocode 2 materials, reinforced-concrete section integration | WATCH (no concrete module in the repository) |
 | concreteproperties | github.com/robbievanleeuwen/concrete-properties | MIT | 0.8.0 (6 Jul 2026) | Reinforced-concrete section analysis on sectionproperties | WATCH, with structuralcodes |
@@ -244,7 +244,7 @@ Table 6. FEA and structural candidates checked on 28 Dec 2026. PyNiteFEA 3.4.0 a
 
 ### 2. Pilot: torch-fem 0.16.0 on the thick-cylinder linearization case
 
-Script: `scripts/oss_pilots/torchfem_thick_cylinder.py`. Test: `tests/scripts/test_oss_pilot_torchfem.py`, which skips when torch-fem is absent. The case and the Lame comparator are those of `skfem_thick_cylinder.py`: inner radius a = 100 mm, outer radius b = 150 mm, p = 10 MPa, E = 200000 MPa, nu = 0.3, length 20 mm with both ends held axially (plane strain). The weak form is torch-fem's own `Axisymmetric` model with 8-node quadrilaterals and 2 x 2 Gauss points; the pilot only builds the mesh, the bore traction and the end restraints. Stresses at the Gauss points of the element row below mid-height are fitted per element as linear in r and sampled at 161 stations. Run on Python 3.12, torch 2.16.0 (CPU) and float64.
+Script: `scripts/oss_pilots/torchfem_thick_cylinder.py`. In `tests/scripts/test_oss_pilot_torchfem.py`, the packaging, import error and analytical checks run without torch-fem. Only the solver checks skip when it is absent. The case and the Lame comparator are those of `skfem_thick_cylinder.py`: inner radius a = 100 mm, outer radius b = 150 mm, p = 10 MPa, E = 200000 MPa, nu = 0.3, length 20 mm with both ends held axially (plane strain). The weak form is torch-fem's own `Axisymmetric` model with 8-node quadrilaterals and 2 x 2 Gauss points; the pilot only builds the mesh, the bore traction and the end restraints. Stresses at the Gauss points of the element row below mid-height are fitted per element as linear in r and sampled at 161 stations. Run on Python 3.12, torch 2.16.0 (CPU) and float64.
 
 | Elements through the wall | Membrane rel. diff. | Membrane + bending rel. diff. | Axial membrane (MPa) | Bore displacement rel. diff. | Solve and recovery (ms) |
 |---:|---:|---:|---:|---:|---:|
@@ -268,7 +268,15 @@ This is a representation check of torch-fem against a closed form. Cross-solver 
 
 ### 3. Recommendation and risks
 
-- **torch-fem, ADD (#9343).** It is the first package in this domain that returns exact derivatives of a FE result with respect to material and geometry inputs. A first use would be wall-thickness sensitivity of a nozzle or plate check, compared with finite differences. Risks: the install is about 1.4 GB (torch CPU 827 MB, VTK through pyvista 564 MB), so it shall stay out of every default extra; PyTorch defaults to float32 and every adapter has to set float64; 0.x API with a principal maintainer, so the version is pinned.
+- **Keep torch-fem script-only (#9343).** No packaged calculation uses its
+  gradients. For this cylinder the Lamé formulas already give both derivatives,
+  and the test checks them with central differences. The pilot install took
+  about 1.4 GB (torch CPU 827 MB, VTK through pyvista 564 MB). Use a separate
+  environment and the version pinned in the script's setup instructions
+  because the API is still at 0.x. The pilot sets float64 because PyTorch
+  defaults to float32. Reconsider a `torchfem` extra when a nozzle or plate
+  check needs a wall-thickness gradient that can be checked against finite
+  differences.
 - **xara / opensees.** Recheck at each release whether the source headers and the PyPI licence fields are made consistent with the BSD-2-Clause file. Until then the 22 Dec position on OpenSeesPy holds.
 - **Gmsh cap.** `slope-seepage` should cap Gmsh below 5 as the `solvers` extra does; this is a one-line change outside the scope of a scout pull request.
 
