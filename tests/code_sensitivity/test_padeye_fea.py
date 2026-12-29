@@ -553,6 +553,43 @@ def test_su_comparison_uses_only_the_470_mpa_case(include_su):
     assert all("293.8 MPa" in r.basis for r in rows)
 
 
+def two_sling_case(mass):
+    inputs = dict(PADEYE, gross_mass_t=mass, num_slings=2, skew_load_factor=1.1,
+                  most_loaded_share=0.75, sling_angle_deg=60)
+    return code_sensitivity("lifting_padeye", inputs, N001)
+
+
+def test_yield_cap_prevents_tensile_strength_crossover():
+    case = two_sling_case(30)
+    load = case["codes"][0]["steps"]["design load"]["value"]
+    assert load == pytest.approx(1195.232, abs=0.001)
+    # Saved 1 mm limit 1451.91 kN. At Su = 2.4 * 355 / 1.5, U = 1.5 * load / 1451.91.
+    limits = " ".join(report_parts(results(), case)["fea_detail"].limits)
+    assert "568 MPa" in limits and "1.235" in limits
+    assert "near Su =" not in limits and "yield cap" in limits
+
+
+def test_no_strain_trend_above_all_mesh_maxima():
+    case = two_sling_case(50)
+    assert case["codes"][0]["steps"]["design load"]["value"] == pytest.approx(1851.335, abs=0.001)
+    detail = report_parts(results(), case)["fea_detail"]
+    assert all(row[-2] == "above the largest load" for row in detail.plastic[1:4])
+    text = " ".join(detail.findings + detail.limits)
+    assert "grow" not in text and "strain trend is not established" in text
+
+
+def test_strain_growth_needs_increasing_readings():
+    data = results()
+    case = code_sensitivity("lifting_padeye", PADEYE, N001)
+    assert "it grows" in " ".join(report_parts(data, case)["fea_detail"].findings)
+    for run in data["plastic"]["runs"]:
+        run["at_load"]["max_epeq"] = 0.05
+    detail = report_parts(data, case)["fea_detail"]
+    assert "grow" not in " ".join(detail.findings + detail.limits)
+    strain = next(row for row in detail.comparison if row[0] == "Plastic strain at the design load")
+    assert "grow" not in strain[2]
+
+
 def test_findings_follow_the_load_and_pin_use():
     case = code_sensitivity("lifting_padeye", dict(PADEYE, gross_mass_t=20, padeye_use="pin_rotates"), N001)
     assert case["codes"][1]["value"] == pytest.approx(0.83383, abs=1e-5)

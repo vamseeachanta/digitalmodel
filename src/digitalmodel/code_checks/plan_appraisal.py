@@ -474,7 +474,8 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
             ("pressure_containment", net, p_b),
             ("collapse", max(p_e - p_min, Fraction(0)), p_c),
         ]
-        if safety_class == "low":
+        # Optional factors affect the case classification, not the low pair's test.
+        if all(_safety_class(c, factors.get(c)) == "low" for c in CHECKS):
             demands.append(("system_pressure_test", net, p_b))
         if "propagation_buckling" in extra:
             demands.append(

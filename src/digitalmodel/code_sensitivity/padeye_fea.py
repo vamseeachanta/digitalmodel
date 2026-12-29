@@ -930,10 +930,24 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         return (f"Pm {line['pm_mpa']:.0f}, Pm+Pb {line['pm_pb_mpa']:.0f} MPa; "
                 f"Pm/S {fr(line['pm_mpa'] / limit)}, (Pm+Pb)/1.5S {fr(line['pm_pb_mpa'] / (1.5 * limit))}")
 
+    def strain_at(run, code):
+        if solved_at(run, code):
+            return run["at_load"]["max_epeq"]
+        return at_load(run, design[code], "max_epeq")
+
+    strains = {code: [strain_at(run, code) for run in ladder] for code in codes}
+
+    def strain_grows(code):
+        readings = strains[code]
+        return (all(e is not None and math.isfinite(e) for e in readings)
+                and all(a < b for a, b in zip(readings, readings[1:])))
+
     def cell_strain(code):
-        e = at_load(fine, design[code], "max_epeq")
-        return ("above the limit load" if e is None else
-                f"largest plastic strain {100 * e:.1f} % at the contact edge (grows with mesh refinement)")
+        e = strains[code][-1]
+        if e is None:
+            return "above the limit load"
+        trend = " (grows with mesh refinement)" if strain_grows(code) else ""
+        return f"largest plastic strain {100 * e:.1f} % at the contact edge{trend}"
 
     def cell_capacity(code):
         return f"P at U = 1: {design[code] / codes[code]['value']:.0f} kN"
@@ -1000,12 +1014,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
                      else "Reaction error at the solved load")]
     shown = ladder + [r for r in (zero, su) if r]
 
-    def strain_at_n001(run):
-        # the saved reading belongs to the solved load; at another load read the curve's force step
-        return run["at_load"]["max_epeq"] if solved_at(run, n) else at_load(run, design[n], "max_epeq")
-
     def strain_text(run):
-        e = strain_at_n001(run)
+        e = strain_at(run, n)
         return "above the largest load" if e is None else f"{100 * e:.1f} %"
 
     previous = None
@@ -1037,7 +1047,22 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
     lig_share = fraction_above(lig, 0.002)
     net_max = float(np.nanmax(net[:, 2]))
     # U = 1 under proportional scaling of the largest load with 1.5S = 1.5 Su/2.4 (an estimate, not a solve)
-    su_cross = 2.4 * ASME_LOAD_FACTOR * design[n] * fy / (ASME_LOAD_FACTOR * pl)
+    su_cap = 2.4 * fy / ASME_LOAD_FACTOR
+    crossover = (
+        "Scaling the largest load in proportion to 1.5S gives an estimated N001 ratio of 1 near "
+        f"Su = {fn(su_cap * u523[n])} MPa."
+        if u523[n] <= 1 else
+        "The yield cap prevents the N001 ratio from reaching 1 by increasing Su alone."
+    )
+    strain_finding = "The N001 plastic strain trend is not established across the mesh refinements."
+    if strain_grows(n):
+        strain_finding = (
+            "At the N001 load the largest plastic strain, at the edge of the pin contact, is "
+            + ", ".join(strain_text(r) for r in ladder)
+            + " on the " + ", ".join(format(r["element_mm"], "g") for r in ladder)
+            + " mm meshes: it grows as the mesh is refined, so it is a contact-edge concentration, "
+            "not a converged strain. The limit load does not depend on it. The codes do not check local strain."
+        )
     pl_335 = pl * YIELD_50MM_MPA / fy
     headline = (
         f"FEA, conditional comparison (no code verdict): the elastic-plastic solve (MAPDL, "
@@ -1068,11 +1093,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         f"section beside the hole is {100 * net_max:.2f} %. This matches the codes' tear-out (shear-out) mode, "
         "not net-section yield and not bending of the ligament, as an interpretation of this model.",
         (f"First yield at the hole comes at about {fy_load:.0f} kN, {100 * fy_load / design[n]:.0f} % of the N001 "
-         "design load. At the N001 load the largest plastic strain, at the edge of the pin contact, is "
-         + ", ".join(strain_text(r) for r in ladder)
-         + " on the " + ", ".join(format(r["element_mm"], "g") for r in ladder) + " mm meshes: it grows as the mesh is "
-         "refined, so it is a contact-edge concentration, not a converged strain. The limit load does not "
-         "depend on it. The codes do not check local strain."
+         f"design load. {strain_finding}"
          if fy_load else "The plate yields locally at the hole below the design loads."),
         f"Pin clearance concentrates the bearing: in the linear model contact covers about "
         f"\u00b1{cn['contact_half_angle_deg']:.0f}\u00b0 of the hole crown, not the \u00b190\u00b0 of a cosine "
@@ -1100,8 +1121,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         "stress-strain curve (5.2.4) are not run.",
         f"1.5S: ASME VIII-2 Class 2 takes S = min(Su/2.4, Sy/1.5) (assumed class; Class 1 uses Su/3.0 and "
         "is not considered). Su/2.4 governs below Su = 2.4 x fy / 1.5 = "
-        f"{fn(2.4 * fy / 1.5)} MPa; at that Su the N001 ratio is already {fr(u523[n])}. Scaling the largest "
-        f"load in proportion to 1.5S gives an estimated N001 ratio of 1 near Su = {fn(su_cross)} MPa. "
+        f"{fn(su_cap)} MPa; at that Su the N001 ratio is already {fr(u523[n])}. {crossover} "
         "The tensile strength of the case steel is not established."
         + (f" At Su = {SU_MIN_MPA:g} MPa, 1.5S = {fn(YIELD_15S_SU_MPA)} MPa. "
            f"The two largest loads scale with the yield to {100 * abs(su_ratio - 1):.1f} %." if su_ratio else ""),
@@ -1112,7 +1132,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         "the sling force in both codes), no cheek plates and no welds.",
         f"The fixed base {2 * rr:g} mm (2R) below the hole centre and the straight sides are modelling choices; "
         "the codes fix only the head. Frictionless contact, an elastic steel pin and a centred load are assumed.",
-        "Plastic strains at the contact edge are local and grow with mesh refinement; the limit load does not.",
+        ("Plastic strains at the contact edge are local and grow with mesh refinement; the limit load does not."
+         if strain_grows(n) else "Plastic strain convergence at the N001 load is not established."),
         "The 5.2.2 elastic screen of r3 is kept for comparison; it is not a capacity, because the elastic peak "
         f"({cn['peak_seqv_mpa']:.0f} MPa) is above yield and the plate redistributes load.",
     )

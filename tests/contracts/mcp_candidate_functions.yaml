@@ -370,7 +370,7 @@ functions:
   - path: digitalmodel.asset_integrity.api570_piping.assess_piping
     issue: 5910
     tool: api570_piping_inspection
-    standard: API 570 (5th ed.) §7.1.2 long- and short-term rates (larger governs), §7.2 remaining life, §6.3.3 and class table for the interval (class values assumed, to be confirmed against the edition in use); ASME B31.3-2024 304.1.2(a) eq. (3a) and 304.1.1 eq. (2) for t-min; unknown material takes the lowest S x E among the stated candidates
+    standard: API 570 (5th ed.) §7.1.2 long- and short-term rates (using the larger rate is a screening assumption), §7.2 remaining life, §6.3.3 and class table for the interval (class values assumed, to be confirmed against the edition in use); ASME B31.3-2024 304.1.2(a) eq. (3a) and 304.1.1 eq. (2) for t-min; unknown material takes the lowest S x E among the stated candidates
     parameters: [readings, design_pressure_mpa, outside_diameter_mm, design_temperature_c, candidate_materials, material_known, piping_class, code_max_interval_years, y, weld_strength_factor, mechanical_allowance_mm, corrosion_allowance_mm, structural_minimum_mm, required_remaining_life_years]
     units:
       readings: list of {date ISO YYYY-MM-DD, thickness_mm mm}, at least two

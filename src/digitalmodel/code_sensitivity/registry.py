@@ -448,7 +448,8 @@ BERTH_LINE_LIMIT = ModuleEntry(
          "wire; UFC 4-159-03 asks for a factor of safety of 3.0 on new break strength for both, so 33.3 %, and takes "
          "15 % off wet nylon. The spread is one safety factor on the same breaking load, not a different physics. "
          "MEG4 and PIANC also set the winch brake at 60 % of the ship design MBL; it renders below the MEG4 line "
-         "limit when the ship design MBL is under 0.83 of the line MBL. On pretension only PIANC gives a number (5 to 10 % of MBL); MEG4 and UFC give none.",
+         "limit when the ship design MBL is under 0.83 of the line MBL. The example uses a pretension range of 5 to 10 % of MBL "
+         "for PIANC. A percentage for MEG4 or UFC is not established.",
     check_inputs=_check_berth_line,
 )
 

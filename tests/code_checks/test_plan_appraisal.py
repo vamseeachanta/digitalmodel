@@ -1240,6 +1240,18 @@ def _lb_packet(m=5e8, s=2e6, **case):
 MEDIUM_LB = {"pressure_containment": 1.3087, "collapse": 1.311, "local_buckling": 1.311}
 
 
+def test_missing_local_factor_keeps_low_class_system_test():
+    result = run_appraisal(_lb_packet(
+        internal_pressure=40.5, external_pressure=5,
+        resistance_factors={"pressure_containment": 1.2029, "collapse": 1.196},
+    ))
+    # Low pair, assumed test multiplier on the 35.5 MPa net pressure.
+    assert _row(result, "pressure_containment")["utilization"] == pytest.approx(0.98618239)
+    assert result["passes"] is False and result["code_pass"] is None
+    assert result["governing"]["check"] == "system_pressure_test"
+    assert result["governing"]["utilization"] == pytest.approx(1.03 * 1.2029 * 35.5 / PB)
+
+
 def test_local_buckling_internal_regime_matches_hand_calculation():
     result = run_appraisal(_lb_packet(resistance_factors=MEDIUM_LB))
     row = _row(result, "local_buckling")
