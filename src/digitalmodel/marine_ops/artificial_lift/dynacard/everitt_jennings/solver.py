@@ -786,7 +786,12 @@ class EverittJenningsSolver:
         dh_load[sim.n_t - 1] = dh_load[0]
         dh_position[sim.n_t - 1] = dh_position[0]
 
+        # Roundoff across the two marches can separate tied peak samples by
+        # one representable value and move the detected reversal by a step.
+        top = dh_position.max()
+        dh_position[dh_position == np.nextafter(top, -np.inf)] = top
         full_position = -u
+        full_position[-1] = dh_position
         full_load = _full_load(u, coeff.moduli, coeff.areas, sim.dx)
         full_load = full_load + sim.cumulative_buoyant.reshape(-1, 1)
         full_load[0, :] = sim.f

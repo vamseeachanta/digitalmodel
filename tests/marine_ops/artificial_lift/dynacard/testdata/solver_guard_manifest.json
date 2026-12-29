@@ -1,5 +1,5 @@
 {
-  "base_revision": "a49d54a0000b7db2b33f57ee06244c6139205050",
+  "base_revision": "eb2c830372981646ff4c1db815d0345d6a7b0a76",
   "criteria_sha256": "c63e809772284b9c01923fb7fb77fa74b4d84cde3230e76de9d1b590eaf2902f",
   "criteria_written_at": "2026-10-14T15:31:32.909890+00:00",
   "first_analytical_started_at": "2026-10-14T15:49:04.552536+00:00",
@@ -12,7 +12,7 @@
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/data_loader.py": "33ea65a431356d61ae08298d420f55d6a52ba789580b38ae3af2d46256bac5a9",
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/adapter.py": "15096636be812edfb900da4c2a37b1ba3edb6dee6f8687365f0535df8f640e72",
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/damping.py": "95b285902b1d1a844d524d83b5c9182cee9f022f9089c9defea975c994534307",
-    "src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/solver.py": "f85de6145ce4b3da00ba2c5ffb7a9533973b830e9aef285dafce9e99c67ad1dc",
+    "src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/solver.py": "a98c7827195c15850b1a0370af98d8a059408dc6f609f0076c689a43e2676f19",
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/everitt_jennings/units.py": "4902cf9cccf7171e9fc4cf5d6d37b2a0f62aafd8b688959b150e4a016119a993",
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/models.py": "b4c9c8e340d2d65ad84c9045f798288d425ac4a06a2ed55cf7dec96e757777e4",
     "src/digitalmodel/marine_ops/artificial_lift/dynacard/solver_guards.py": "53aa2fbc3fb03707d33da9a111835f1d7867631136005db068a2c1b606781a55",
