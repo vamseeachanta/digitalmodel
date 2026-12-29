@@ -48,7 +48,7 @@ from digitalmodel.data_systems.engineering_databases import (
     _unique_pairs,
     _UniqueSafeLoader,
 )
-from digitalmodel.common.validate import non_negative_values, positive
+from digitalmodel.common.validate import non_negative, non_negative_values, positive
 from digitalmodel.geotechnical._spudcan_pairs import PAIR_METHOD, PAIR_REFERENCE, evaluate_pairs
 from digitalmodel.geotechnical.spudcan import SandOverClay, punch_through_screen
 
@@ -294,23 +294,55 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
 
 
 def _profile_from_spec(spec: dict[str, Any]) -> SandOverClay:
+    """Read a two-layer SI case with an explicit clay half-space.
+
+    Sand starts at zero and ends at the positive clay top. Geometry, sand
+    density, submerged weights, interface strength and method parameters are
+    positive finite reals. The clay strength gradient may also be zero.
+    Geometry and method must agree on the cone angle. SandOverClay.validate
+    applies the geometric and calibration limits.
+    """
     sand, clay = spec["soil"]["layers"]
+    if sand.get("type") != "sand" or clay.get("type") != "clay":
+        raise ValueError("expected sand over clay")
+    thickness = positive("sand bottom_m", sand.get("bottom_m"))
+    if (non_negative("sand top_m", sand.get("top_m")) != 0
+            or positive("clay top_m", clay.get("top_m")) != thickness):
+        raise ValueError("sand and clay must be contiguous from the mudline")
+    if "bottom_m" not in clay or clay["bottom_m"] is not None:
+        raise ValueError("two-layer screen requires an explicit clay half-space (bottom_m=None)")
+
+    geometry = spec["geometry"]
+    materials = spec["materials"]
+    assumptions = spec["method"]["assumptions"]
+    cone = positive("base_cone_angle_deg", geometry["base_cone_angle_deg"])
+    if cone != positive("base_cone_angle_deg", assumptions["base_cone_angle_deg"]):
+        raise ValueError("base_cone_angle_deg differs between geometry and method")
     return SandOverClay(
-        diameter_m=spec["geometry"]["diameter_m"], area_m2=spec["geometry"]["area_m2"],
-        sand_thickness_m=sand["bottom_m"], interface_su_kpa=clay["su_top_kpa"],
-        clay_gradient_kpa_m=clay["su_gradient_kpa_m"],
-        sand_submerged_weight_kn_m3=spec["materials"]["sand"]["submerged_weight_kn_m3"],
-        clay_submerged_weight_kn_m3=spec["materials"]["clay"]["submerged_weight_kn_m3"],
-        relative_density=spec["materials"]["sand"]["relative_density"],
-        critical_state_friction_deg=spec["method"]["assumptions"]["critical_state_friction_deg"],
-        log_crushing_strength_kpa=spec["method"]["assumptions"]["log_crushing_strength_kpa"],
-        base_cone_angle_deg=spec["geometry"]["base_cone_angle_deg"],
+        diameter_m=positive("diameter_m", geometry["diameter_m"]),
+        area_m2=positive("area_m2", geometry["area_m2"]),
+        sand_thickness_m=thickness,
+        interface_su_kpa=positive("su_top_kpa", clay["su_top_kpa"]),
+        clay_gradient_kpa_m=non_negative("su_gradient_kpa_m", clay["su_gradient_kpa_m"]),
+        sand_submerged_weight_kn_m3=positive(
+            "sand submerged_weight_kn_m3", materials["sand"]["submerged_weight_kn_m3"]),
+        clay_submerged_weight_kn_m3=positive(
+            "clay submerged_weight_kn_m3", materials["clay"]["submerged_weight_kn_m3"]),
+        relative_density=positive("relative_density", materials["sand"]["relative_density"]),
+        critical_state_friction_deg=positive(
+            "critical_state_friction_deg", assumptions["critical_state_friction_deg"]),
+        log_crushing_strength_kpa=positive(
+            "log_crushing_strength_kpa", assumptions["log_crushing_strength_kpa"]),
+        base_cone_angle_deg=cone,
     )
 
 
 def evaluate_case(spec: dict[str, Any]) -> dict[str, Any]:
     """Screen one case: peak, interface load, punch-through flag, static depths.
 
+    The two-layer case requires contiguous sand over clay with an explicit
+    null clay bottom, finite non-negative water depth, and positive finite
+    preload and preload factor. Water depth is recorded only.
     ``punch_through_flag`` is True when the resistance falls after the peak and
     the preload reaches that peak. Depths are static force-equilibrium values,
     not dynamic predictions. A False flag is not an acceptance conclusion.
@@ -328,7 +360,10 @@ def evaluate_case(spec: dict[str, Any]) -> dict[str, Any]:
                          f"{spec['soil']['profile_type']} profile; not evaluated")
     profile = _profile_from_spec(spec)
     profile.validate()
-    screen = punch_through_screen(profile, spec["load_case"]["preload_kn"])
+    non_negative("water_depth_m", spec["environment"]["water_depth_m"])
+    factor = positive("preload_factor", spec["load_case"]["preload_factor"])
+    preload = positive("preload_kn", spec["load_case"]["preload_kn"])
+    screen = punch_through_screen(profile, preload)
     flag = screen.capacity_drop and screen.preload_reaches_peak
     result = {
         "case_id": spec["case_id"],
@@ -345,7 +380,7 @@ def evaluate_case(spec: dict[str, Any]) -> dict[str, Any]:
     }
     published = spec["sources"]["published"]
     observed = published["observed_punch_through"]
-    if observed is not None and spec["load_case"]["preload_factor"] == 1.0:
+    if observed is not None and factor == 1.0:
         result["published_comparison"] = {
             "observed_punch_through": observed,
             "observed_final_penetration_m": published["observed_final_penetration_m"],

@@ -201,9 +201,11 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _catalogue_number(_v.positive, f"friction coefficient {row['id']}",
                           row["friction_coefficient"])
         page = citation["page"]
-        if not isinstance(page, str) or not page.startswith(F109_FRICTION_LOCATOR):
+        if not isinstance(page, str) or not re.fullmatch(
+            re.escape(F109_FRICTION_LOCATOR) + r"(?: \([^()]+\))?", page
+        ):
             raise CatalogueValidationError(
-                f"F109 soil friction citation page must start with {F109_FRICTION_LOCATOR!r}"
+                f"F109 soil friction citation page must identify {F109_FRICTION_LOCATOR!r}"
             )
         if citation["table"] is not None:
             raise CatalogueValidationError(
@@ -455,17 +457,28 @@ def _check_scr_source_sections(row: dict[str, Any]) -> None:
 
 
 def _check_axial_drag(drag: dict[str, Any], row: dict[str, Any]) -> None:
-    """Cdz per line type: finite, the line types of normal_drag in order, straked Cdz as its section."""
-    cdz = drag["line_type_cdz"]
-    if not all(math.isfinite(item["cdz"]) for item in cdz):
-        raise CatalogueValidationError("axial drag: Cdz must be finite")
-    names = [item["line_type"] for item in cdz]
-    normal = [item["line_type"] for item in row.get("normal_drag", {}).get("line_type_cdn", [])]
-    if normal and names != normal:
-        raise CatalogueValidationError("axial drag: line types differ from normal_drag (names and order)")
+    """Check an SCR row with a validated section schedule and its axial drag table.
+
+    The required axial table and optional normal table must each list every
+    source line type once, in first-use order. Each dimensionless Cdz is a
+    finite non-negative real scalar. The straked values must match exactly.
+    """
+    expected = list(dict.fromkeys(section["line_type"] for section in row["source_sections"]))
+    entries = drag["line_type_cdz"]
+    names = [item["line_type"] for item in entries]
     straked = row["straked_section"]
-    if dict(zip(names, (item["cdz"] for item in cdz))).get(straked["line_type"], straked["cdz"]) != straked["cdz"]:
-        raise CatalogueValidationError("axial drag: Cdz differs from the straked section for its line type")
+    if names != expected or straked["line_type"] not in names:
+        raise CatalogueValidationError("axial drag: line types must match source_sections in first-use order")
+    if "normal_drag" in row:
+        normal = row["normal_drag"]["line_type_cdn"]
+        if [item["line_type"] for item in normal] != expected:
+            raise CatalogueValidationError("normal drag: line types must match source_sections in first-use order")
+
+    _catalogue_number(_v.non_negative, "straked_section.cdz", straked["cdz"])
+    for index, item in enumerate(entries):
+        _catalogue_number(_v.non_negative, f"axial_drag.line_type_cdz[{index}].cdz", item["cdz"])
+        if item["line_type"] == straked["line_type"] and item["cdz"] != straked["cdz"]:
+            raise CatalogueValidationError("axial drag: Cdz differs from the straked section for its line type")
 
 
 def _check_normal_drag(drag: dict[str, Any]) -> None:
@@ -766,6 +779,13 @@ def _check_scr_field_installation(row: dict[str, Any]) -> None:
     if not math.isclose(row["water_depth_m"], row["water_depth_ft"] * FOOT_M,
                         rel_tol=CONSISTENCY_REL_TOL, abs_tol=0.0):
         raise CatalogueValidationError("water_depth_m must equal water_depth_ft times the foot")
+    for field, gap in (
+        ("service_fluid", "export_product"), ("nominal_size_in", "nominal_size"),
+        ("riser_count", "riser_count"), ("top_termination", "top_termination"),
+        ("first_installed_year", "installation_year"),
+    ):
+        if row[field] is None and gap not in row["gaps"]:
+            raise CatalogueValidationError(f"null {field} requires a {gap} gap")
 
 
 def _validate(schema: dict[str, Any], document: Any) -> None:

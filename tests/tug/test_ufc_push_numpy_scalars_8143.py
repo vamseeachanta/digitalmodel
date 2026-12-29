@@ -2,7 +2,7 @@
 and the Figure 5.05 thrust reader (issue 8143).
 
 Comparators: the same call with Python floats gives the same result; the
-Eq. 4-3 shape function is (sin 90 - 0.05 sin 450)/0.95 = 1 at 90 deg; Eq. 4-10
+Figure 4-4 assumption gives (sin 90 - 0.05 sin 450)/0.95 = 1 at 90 deg. Eq. 4-10
 gives Cyc = C1 = 3.2 at T/d = 1 for any chi.
 """
 

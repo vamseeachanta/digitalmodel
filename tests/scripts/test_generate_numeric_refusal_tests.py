@@ -43,6 +43,37 @@ def test_real_contracts_dry_repeat_and_pytest(tmp_path):
     assert "70 passed" in result.stdout
 
 
+def test_reject_scientific_probability_exposes_false_pass(tmp_path):
+    source = EXAMPLE.read_text(encoding="utf-8").replace(
+        "[-1, 1.5, null]", """[-1, 1.5, null, 1e-3, '1e-3', "0o5"]"""
+    )
+    output = tmp_path / "test_probability.py"
+    output.write_text(generator.generate(source), encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", str(output)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    # The function accepts 0.001, but refuses both quoted strings.
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "1 failed, 72 passed" in result.stdout
+    assert "args[1][1]-reject-0.001" in result.stdout
+
+
+def test_scientific_decimals_in_examples_and_boundaries():
+    source = EXAMPLE.read_text(encoding="utf-8")
+    scientific = (
+        source.replace("design_it_load_kw: 1350.0", "design_it_load_kw: +1.35E3")
+        .replace("accept: [0.0, 15.0]", "accept: [-0e0, .15e+2]")
+        .replace("[-1.0]", "[-1.e0]")
+    )
+    assert generator.generate(scientific) == generator.generate(
+        source.replace("accept: [0.0, 15.0]", "accept: [-0.0, 15.0]")
+    )
+
+
 def test_nullable_boundary_and_independent_mutations(tmp_path, monkeypatch):
     monkeypatch.setattr(generator, "ROOT", tmp_path)
     src = tmp_path / "src"
@@ -117,6 +148,14 @@ contracts:
         ("accept: [1]", "accept: [1:00]", "ambiguous"),
         ("n_plus_k: 1", "n_plus_k: !!int 0o1", "ambiguous"),
         ("topology: N+1", "topology: on", "ambiguous"),
+        ("[-1, 1.5, null]", "[0o5]", "ambiguous"),
+        ("[-1, 1.5, null]", "[08]", "ambiguous"),
+        ("[-1, 1.5, null]", "[01e2]", "ambiguous"),
+        ("[-1, 1.5, null]", "[1_0e-3]", "ambiguous"),
+        ("[-1, 1.5, null]", "[08:05]", "ambiguous"),
+        ("[-1, 1.5, null]", "[1e309]", "finite"),
+        ("[-1, 1.5, null]", "[1e-400]", "underflow"),
+        ("[-1, 1.5, null]", "[1e-3, 0.001]", "conflicting"),
     ],
 )
 def test_bad_contract_fails_before_writing(tmp_path, old, new, message):

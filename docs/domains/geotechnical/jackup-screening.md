@@ -157,6 +157,14 @@ clay branch, including a sand-plug contribution. Conical-base calculations requi
 sand thickness divided by equivalent diameter between 0.16 and 1.0, and a base
 angle greater than 7.0 degrees. Inputs outside these bounds are rejected.
 
+For the two-layer method, `spudcan_cases.evaluate_case` requires sand
+from the mudline to the clay top. The clay layer must include `bottom_m: null`
+to state the half-space assumption. A missing field or a finite bottom cannot
+establish that assumption. The cone angle must agree in the geometry and
+method assumptions. Water depth is non-negative. Both the preload and its
+factor must be positive. The separate successive-pair method uses finite
+layer extents.
+
 Clay strength is evaluated as interface strength plus gradient times depth below
 the interface, following equation 1's definition in Hossain. The collection warns
 that depth origins must be reconciled rather than inferred from column labels.
@@ -493,7 +501,7 @@ Run `python -m pytest tests/geotechnical/test_spudcan_layered_cases_7321.py`
 to reproduce the cases and the separate local check against the published
 Site 3 peak of 46.6 MN (Hossain et al. 2019, §4.1(c), p. 16, 1% tolerance).
 
-## Remaining work
+## Continual improvement
 
 Supply qualified ERA5 snapshots and numerical GEBCO depth under suitable reuse
 terms, qualify the illustrative extreme-value fit and supply a joint-loading analysis. Audit observation

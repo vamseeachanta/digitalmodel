@@ -5,6 +5,7 @@
 
 import json
 import math
+from pathlib import Path
 
 import pytest
 import pandas as pd
@@ -166,6 +167,30 @@ class TestParseConvergenceHistory:
     def test_empty_text_returns_empty(self):
         records = _ext().parse_convergence_history("")
         assert records == []
+
+    @pytest.mark.parametrize("force", ["0.2000E+00", "0.2000d+00"])
+    def test_force_check_reads_full_fortran_exponents(self, force):
+        line = f"FORCE CONVERGENCE VALUE = {force} CRITERION=0.5000D-01"
+        record, = _ext().parse_convergence_history(line)
+        assert record.force_convergence == 0.2
+        assert float(record.force_check["criterion"]["limit"]["value"]) == 0.05
+        assert record.force_check["status"] == "FAIL" and not record.converged
+
+    @pytest.mark.parametrize("bad", ["12:34:56", "50D-", "50junk"])
+    def test_force_check_never_uses_a_numeric_prefix(self, bad):
+        line = f"FORCE CONVERGENCE VALUE = 0.2 CRITERION={bad}"
+        assert _ext().parse_convergence_history(line) == []
+
+    def test_decimal_boundary_changes_the_float_verdict_as_documented(self):
+        value = "50.000000000000001"
+        assert float(value) == 50
+        line = f"FORCE CONVERGENCE VALUE = {value} CRITERION=50"
+        record, = _ext().parse_convergence_history(line)
+        assert not record.converged
+        root = Path(__file__).resolve().parents[2]
+        note = root / "changelog.d/6999-results-extractor-shared-residual.md"
+        log = note if note.exists() else root / "CHANGELOG.md"
+        assert "float rounding boundaries" in log.read_text(encoding="utf-8")
 
     def test_force_check_uses_the_shared_absolute_residual_operator(self):
         """#6999: the verdict and its provenance come from analysis_criteria absolute_residual.

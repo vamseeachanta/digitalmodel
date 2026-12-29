@@ -47,7 +47,9 @@ CHANGES = [{"revision": "A", "date": "2026-10-21", "change":
             "The wave-spectrum module source digest is refreshed after the spectra refuse a non-finite height or period and a JONSWAP peakedness outside 1 to 7; the example inputs are within these ranges, so calculation inputs and results are unchanged."},
            {"revision": "M", "date": "2026-12-27", "change":
             "The overall disposition now uses joint operability: a sea state counts only when every component meets its criterion in it. In the example only roll fails, in the two higher sea states, so the joint operability equals the roll operability and the disposition is unchanged. The limitations now distinguish this sea-state joint screening from instantaneous joint exceedance probability, which is not calculated."},
-           {"revision": "N", "date": "2026-12-27", "change":
+           {"revision": "N", "date": "2026-12-28", "change":
+            "The response calculation promotes integer amplitudes before squaring and checks spectral samples, occurrence probabilities and peak periods. The example results are unchanged."},
+           {"revision": "O", "date": "2026-12-29", "change":
             "Refine the spectrum until successive motion variances converge, with up to eleven doublings, and keep an unconverged result only when its last change cannot move the verdict. The nine illustrative amplitudes change and the operability percentages stay the same."}]
 SOURCES = [EXAMPLE, "examples/workflows/vessel-seakeeping/README.md",
            "src/digitalmodel/vessel_seakeeping/workflow.py",
