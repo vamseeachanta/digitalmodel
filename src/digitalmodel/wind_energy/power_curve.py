@@ -17,11 +17,16 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass, field
+from math import exp
 from pathlib import Path
 
 import numpy as np
+from scipy.integrate import quad
+
+from digitalmodel.common import validate as _v
 
 from .atmosphere import RHO_STANDARD
+from .resource import Weibull
 
 HOURS_PER_YEAR = 8760.0
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -144,18 +149,40 @@ class PowerCurve:
         """Annual energy, MWh, scaling the series mean to a full year."""
         return self.mean_power_kw(u_series) * HOURS_PER_YEAR / 1000.0
 
-    def aep_mwh_from_weibull(self, weibull, du: float = 0.05) -> float:
-        """Annual energy, MWh, by two-point Gauss quadrature on each power segment."""
-        if not np.isfinite(du) or du <= 0:
-            raise ValueError("du must be finite and positive")
-        # Include every knot and integrate strictly inside each interval.
-        # The Weibull density can be infinite at zero for k < 1.
-        grid = np.arange(self.wind_speed[0], self.cut_out, du)
-        edges = np.union1d(self.wind_speed, grid[grid < self.cut_out])
-        half = np.diff(edges) / 2
-        mid = edges[:-1] + half
-        u = mid + np.array([[-1.0], [1.0]]) * half / np.sqrt(3)
-        mean_kw = np.sum(half * self.power(u) * weibull.pdf(u))
+    def aep_mwh_from_weibull(self, weibull: Weibull, du: float = 0.05) -> float:
+        """Annual energy in MWh for a Weibull with finite positive k and A (m/s).
+
+        The former speed step ``du`` must be a finite positive real. It is
+        retained for compatibility. Integration now adapts to the distribution.
+        """
+        if not isinstance(weibull, Weibull):
+            raise TypeError("weibull must be a Weibull distribution")
+        k = _v.positive("k", weibull.k)
+        log_scale = np.log(_v.positive("A", weibull.A))
+        _v.positive("du", du)
+
+        # z = k log(u/A) has density exp(z - exp(z)) for every shape.
+        # Split at the table knots. Outside [-40, 4] the omitted probability
+        # is at most exp(-40) + exp(-exp(4)), less than 5e-18.
+        with np.errstate(divide="ignore", over="ignore"):
+            log_ratio = np.log(np.maximum(self.wind_speed, 0.0)) - log_scale
+            # A ramp from zero spans an infinite log-speed interval. Resolve
+            # its rise even when small k compresses it against the next knot.
+            if self.wind_speed[0] == 0 and log_ratio.size > 1:
+                log_ratio = np.append(log_ratio, log_ratio[1] - 40)
+            z = k * log_ratio
+        knots = np.unique(np.clip(z, -40, 4))
+        if knots.size == 1:
+            return 0.0
+
+        def weighted_power(z):
+            speed = exp(log_scale + z / k)
+            return np.interp(speed, self.wind_speed, self.power_kw) * exp(z - exp(z))
+
+        mean_kw, _ = quad(weighted_power, knots[0], knots[-1], points=knots[1:-1],
+                          limit=knots.size + 50, epsabs=0, epsrel=1e-11)
+        # Guard against roundoff when the entire distribution is at rated power.
+        mean_kw = min(mean_kw, self.rated_kw)
         return float(mean_kw * HOURS_PER_YEAR / 1000.0)
 
     # --- construction -----------------------------------------------------

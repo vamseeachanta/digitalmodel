@@ -1,6 +1,7 @@
 """Synthetic wind farm checks against hand balances and the packaged reference year."""
 
 import json
+from math import expm1, gamma
 
 import numpy as np
 import pytest
@@ -8,7 +9,7 @@ import pytest
 from digitalmodel.wind_energy import monopile_checks as mc, wake, waves, workflow
 from digitalmodel.wind_energy.monopile import SupportInputs
 from digitalmodel.wind_energy.power_curve import PowerCurve
-from digitalmodel.wind_energy.resource import fit_weibull_mle, fit_weibull_moments
+from digitalmodel.wind_energy.resource import Weibull, fit_weibull_mle, fit_weibull_moments
 from digitalmodel.wind_energy.wake_validation import binned_turbine_power
 
 
@@ -80,6 +81,52 @@ def test_narrow_weibull():
     # Gamma moment ratio minus one = (0.2 / 10)².
     fit = fit_weibull_moments([9.8, 10.2])
     assert (fit.k, fit.A) == pytest.approx((63.40858, 10.08940))
+
+
+@pytest.mark.parametrize("n", [30, 60])
+def test_concentrated_moments_energy_at_rated_power(n):
+    curve = PowerCurve.generic(3000, 100, 90)
+    fit = fit_weibull_moments([15.0] * (n - 1) + [14.9])
+    # The fitted probability outside the 11.25 to 25 m/s plateau is negligible.
+    assert fit.k > 1000
+    energy = curve.aep_mwh_from_weibull(fit)
+    rated_mwh = 3 * 8760
+    assert energy <= rated_mwh
+    assert energy == pytest.approx(rated_mwh, rel=1e-12)
+
+
+def test_concentrated_energy_on_linear_ramp():
+    curve = PowerCurve([0, 25], [0, 3000], [0.8, 0.8], 100, 90)
+    # E[U] = A Gamma(1 + 1/k). The tail beyond 25 m/s is below float precision.
+    fit = Weibull(np.int32(1500), np.int32(10))
+    expected = 3 * 8760 * 10 * gamma(1 + 1 / 1500) / 25
+    with np.errstate(over="raise", invalid="raise"):
+        energy = curve.aep_mwh_from_weibull(fit, du=np.int32(1))
+    assert energy == pytest.approx(expected, rel=1e-10)
+
+
+def test_concentrated_energy_at_cut_out():
+    curve = PowerCurve.generic(3000, 100, 90)
+    # At the scale speed F(A) = 1 - exp(-1). Winds above it produce no power.
+    fit = Weibull(1500, curve.cut_out)
+    assert curve.aep_mwh_from_weibull(fit) == pytest.approx(3 * 8760 * -expm1(-1), rel=1e-12)
+
+
+def test_broad_weibull_energy_on_ramp_from_zero():
+    curve = PowerCurve([0, 25], [0, 3000], [0.8, 0.8], 100, 90)
+    # With x = u / 25, integrate 3 * 8760 * k * x**k * exp(-x**k) over [0, 1].
+    energy = curve.aep_mwh_from_weibull(Weibull(0.0001, 25))
+    assert energy == pytest.approx(0.966787161732, rel=1e-10)
+
+
+def test_weibull_energy_input_domain():
+    curve = PowerCurve.generic(3000, 100, 90)
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None, 1 + 0j,
+                np.timedelta64(1, "h"), np.datetime64("2026-01-01"), "bad", np.full((2, 1), np.nan)):
+        with pytest.raises((TypeError, ValueError), match="weibull"):
+            curve.aep_mwh_from_weibull(bad)
+        with pytest.raises((TypeError, ValueError), match="du"):
+            curve.aep_mwh_from_weibull(Weibull(2, 8), du=bad)
 
 
 def test_weibull_mle_with_gust():
