@@ -1,0 +1,1 @@
+- Reject unsupported RC layouts, incomplete displacement blocks, unsupported midbody sections and nonpositive wave periods. Protect wind archives and separate stations. Clarify the mesh dependence of RC couples and the drag assumption in free-span stress calculations.

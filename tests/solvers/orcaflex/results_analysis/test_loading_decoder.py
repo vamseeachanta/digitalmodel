@@ -325,6 +325,14 @@ class TestCombineConditions:
 class TestValidateConditions:
     """Test validation logic for loading conditions."""
 
+    def test_zero_period_without_height_is_invalid(self, decoder):
+        case = decoder.decode_from_filename(Path("hwl_180km3_pb_Tp0s.csv"))
+        assert case.environmental.wave_height is None
+        assert case.environmental.wave_period == 0
+        result = decoder.validate_conditions(case)
+        assert not result["is_valid"]
+        assert any("period" in issue.lower() for issue in result["issues"])
+
     def test_fully_specified_is_valid(self, decoder):
         cond = LoadingConditions(
             water_level=WaterLevel.HWL,

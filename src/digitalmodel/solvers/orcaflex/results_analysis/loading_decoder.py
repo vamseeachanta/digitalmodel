@@ -570,6 +570,10 @@ class LoadingDecoder:
         # Check environmental consistency
         if conditions.environmental:
             env = conditions.environmental
+            if env.wave_period is not None and env.wave_period <= 0:
+                validation['issues'].append("Wave period must be positive")
+                validation['is_valid'] = False
+
             if env.wave_height and env.wave_height > 10:
                 validation['warnings'].append(f"Very high wave height: {env.wave_height}m")
             
