@@ -174,37 +174,37 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/benchmark/solvers.py
   calls:
-  - 364
-  - 413
+  - 367
+  - 416
   C1: present
   C1_note: 'opt-in (#7049): run_mapdl records the deck, executable and argv before launch and, with approved_launch_packet from mapdl_launch_packet, refuses a differing launch (failure_kind launch_packet); a deck changed during the run fails either way; the pack runner passes no approved packet; OpenFOAM utilities are not bound'
   C1_evidence:
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 356
+    line: 357
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 358
+    line: 359
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 367
+    line: 370
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found (MAPDL -smp benchmark and OpenFOAM utilities)
   evidence:
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 364
+    line: 367
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 413
+    line: 416
   C3: absent
   C3_note: 'no licence check before the MAPDL launch; a licence denial in bench.out, stdout or stderr is classed as failure_kind license ahead of the exit code (#7392); any other return code than 0 or 8, or a missing fingerprint, fails as solver_error with the log tail'
   C3_evidence:
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 364
+    line: 367
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 374
+    line: 377
   - file: src/digitalmodel/solvers/benchmark/solvers.py
-    line: 379
+    line: 382
   C4: present
   C4_note: 'missing MAPDL elapsed time fails the case; the core count is None without the exact line; parsers in cases.py and the AQWA extractor were not assessed in this row'
-  C4_evidence: [{file: src/digitalmodel/solvers/benchmark/solvers.py, line: 384}]
+  C4_evidence: [{file: src/digitalmodel/solvers/benchmark/solvers.py, line: 387}]
   C5: present
   C5_note: 'native output reaches the results only as allow-listed keys; error text from native logs is passed through sanitise, which removes host names, licence servers and directories (user names are not matched)'
   C5_evidence: [{file: src/digitalmodel/solvers/benchmark/runner.py, line: 64}, {file: src/digitalmodel/solvers/benchmark/runner.py, line: 97}]
@@ -299,7 +299,7 @@ rows:
   C1: not-assessed
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
-    or job containment found (ElmerGrid and ElmerSolver)
+    or job containment found for the ElmerGrid and ElmerSolver launches
   evidence:
   - file: src/digitalmodel/solvers/elmer/coaxial.py
     line: 235
@@ -309,11 +309,11 @@ rows:
     line: 241
   C3: not-assessed
   C4: present
-  C4_note: 'SaveData tables are read by the column names in their .names file; an empty table, an invalid
-    column number, nonfinite values, a scalars.dat without exactly one row or a line.dat with the wrong
-    sample count are refused'
-  C4_evidence: [{file: src/digitalmodel/solvers/elmer/coaxial.py, line: 259}, {file: src/digitalmodel/solvers/elmer/coaxial.py,
-      line: 244}]
+  C4_note: 'SaveData reads columns by label from the .names file and raises if a label is missing.
+    It refuses empty tables, invalid column numbers, nonfinite values, a line.dat sample count
+    other than divisions + 1 or a scalars.dat table without exactly one row.'
+  C4_evidence: [{file: src/digitalmodel/solvers/elmer/coaxial.py, line: 271}, {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 248},
+    {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 259}, {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 244}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/ghs/_sentinel.py
@@ -533,9 +533,9 @@ rows:
   C3_note: 'the installation check looks for the executable at fixed paths only; the launched batch script runs orcawave.exe -check-license but offers "Continue anyway? (Y/N)" when it fails, so the check does not fail closed; a licence denial in stdout or stderr is classed as its own failure kind ahead of the exit code (#7050)'
   C3_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 354
+    line: 360
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 262
+    line: 267
   - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
     line: 55
   - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
