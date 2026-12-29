@@ -15,8 +15,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
+from digitalmodel.power.datacenter import epw_weather
 from digitalmodel.power.datacenter.cooling_plant_annual import (
     cooling_plant_annual_energy,
 )
@@ -148,3 +150,83 @@ def test_bins_feed_the_screen():
     # 24 h of 8760: the screen runs and warns that the year is partial.
     assert out["annual_it_energy_mwh"] == pytest.approx(24.0)
     assert any("not a full year" in w for w in out["warnings"])
+
+
+def _hour_14():
+    lines = FIXTURE.read_text().splitlines()
+    return lines[:8], lines[8 + 13].split(",")
+
+
+@pytest.mark.parametrize("pressure", [8280, 30999, 120001, None])
+def test_epw_rejects_invalid_or_shifted_pressure(pressure):
+    header, fields = _hour_14()
+    if pressure is None:
+        del fields[9]  # Radiation is now in the pressure column.
+    else:
+        fields[9] = str(pressure)
+    with pytest.raises(ValueError, match="station pressure"):
+        read_epw("\n".join(header + [",".join(fields)]))
+
+
+@pytest.mark.parametrize("token", ["82_800", "invalid", ""])
+def test_epw_malformed_pressure_identifies_the_field(token):
+    header, fields = _hour_14()
+    fields[9] = token
+    with pytest.raises(ValueError, match="EPW line 9 field 10"):
+        read_epw("\n".join(header + [",".join(fields)]))
+
+
+def test_epw_station_pressure_endpoints():
+    header, fields = _hour_14()
+    fields[9] = "31000"
+    with pytest.raises(ValueError, match="station pressure"):
+        read_epw("\n".join(header + [",".join(fields)]))
+    for pressure in (31000.5, 120000):
+        fields[9] = str(pressure)
+        assert read_epw("\n".join(header + [",".join(fields)]))["pressure_pa"] == [pressure]
+
+
+def test_wet_bulb_requires_real_temperatures_and_pressure():
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1),
+                np.datetime64("2025"), 1 + 0j, "invalid"):
+        for index in range(3):
+            args = [np.int32(20), np.int32(0), np.int32(82800)]
+            args[index] = bad
+            with pytest.raises((TypeError, ValueError)):
+                wet_bulb_from_dew_point_c(*args)
+            with pytest.raises((TypeError, ValueError)):
+                epw_weather._w_from_wet_bulb(*args)
+
+
+def test_wet_bulb_equation_references_by_phase():
+    # ASHRAE Fundamentals (2017), SI, ch. 1 section 7.
+    assert "eqn 33 (Tw >= 0 degC)" in epw_weather.__doc__
+    assert "eqn 35 (Tw < 0 degC)" in epw_weather.__doc__
+
+
+@pytest.mark.parametrize(
+    "field, value, name",
+    [
+        (1, 13, "month"),
+        (2, 32, "day"),
+        (3, 0, "hour"),
+        (3, 25, "hour"),
+        (8, -1, "relative humidity"),
+        (8, 111, "relative humidity"),
+    ],
+)
+def test_invalid_epw_hourly_fields_are_not_returned(field, value, name):
+    header, fields = _hour_14()
+    fields[field] = str(value)
+    with pytest.raises(ValueError, match=name):
+        read_epw("\n".join(header + [",".join(fields)]))
+
+
+@pytest.mark.parametrize("humidity", [0, 110])
+def test_epw_leap_day_and_humidity_endpoints(humidity):
+    header, fields = _hour_14()
+    fields[1:4] = ["2", "29", "24"]
+    fields[8] = str(humidity)
+    assert read_epw("\n".join(header + [",".join(fields)]))[
+        "relative_humidity_pct"
+    ] == [humidity]
