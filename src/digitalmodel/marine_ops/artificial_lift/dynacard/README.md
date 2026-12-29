@@ -79,8 +79,12 @@ least 45° in those coordinates marks a sharp knee.
 
 The final transfer step must exceed twice the largest absolute change
 between adjacent samples remaining through the bottom of the stroke.
-At least one later interval is required. For example, a 140 lbf drop
-followed by four 20 lbf drops qualifies because 140 exceeds 2 × 20.
+At least one later interval is required. The branch can slope. In the
+synthetic taper, a 140 lbf drop followed by four 69 lbf drops qualifies
+because 140 > 138. The corner advances to sample 16 and fillage is 20%.
+With four 70 lbf drops, 140 = 2 × 70. The corner stays at sample 15 and
+fillage is 25%. Sample indices start at zero.
+
 A sharp knee can advance only one sample. At a rounded knee the detector
 follows consecutive drops to the first qualifying step. If none qualifies,
 an initial drop above 1% of the full load span can advance a rounded knee
@@ -277,10 +281,13 @@ the output card. A distinct last measurement stays in the calculation.
 The solver selects upstroke damping where centered surface travel is
 positive and downstroke damping elsewhere. Each solve checks the unfiltered
 load for excursions below −500 lbf. This is a screening assumption.
-The default card is unfiltered. Setting a positive integer `savgol_window`
-above the nonnegative integer `savgol_polyorder` smooths the returned load
-periodically. The filtered minimum can hide a warning or change downstream
-calculations. Noise in the raw measurements can also trigger the screen.
+`FiniteDifferenceSolver` now defaults to `savgol_window=0` (previously 21).
+Both a direct solve and the finite-difference result in `compare_solvers()`
+use the unfiltered load by default. To smooth the returned load, set a
+positive integer window above the nonnegative integer `savgol_polyorder`.
+The filter wraps across the cycle boundary. Smoothing can change downstream
+calculations but leaves the buckling verdict unchanged. Noise in the raw
+measurements can trigger a warning.
 
 The 24-sample synthetic card reaches −580.47 lbf at every starting phase,
 with or without closure. The independent undamped solution gives −582.74 lbf.
