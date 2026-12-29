@@ -119,3 +119,11 @@ def test_direct_pipe_sizes(ends):
 def test_boolean_is_not_one_inch():
     with pytest.raises(ValueError, match="size"):
         Item("valve", "HV-11", True)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), 101, b"PT-101"], ids=repr)
+def test_non_text_tag_is_reported_invalid_not_a_crash(bad):
+    # #8459: a NaN item tag raised AttributeError and a NaN index entry
+    # escaped the TagError handler; both are now invalid-tag findings.
+    assert found(items={"a": Item("instrument", bad)}) == [("invalid-tag", "a")]
+    assert found(index=[bad]) == [("invalid-tag", bad)]

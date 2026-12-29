@@ -145,3 +145,11 @@ def test_existing_continuous_soft_clay_method_keeps_exact_cube_root():
     assert result.ultimate_kn_m == pytest.approx(expected_ultimate)
     assert result.y50_m == pytest.approx(y50_m)
     assert result.curve.resistances == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("field", ["resistance_ratios", "displacement_ratios"])
+def test_mapping_is_not_an_ordered_ratio_array(field):
+    values = dict(displacement_ratios=[0, 1, 2], resistance_ratios=[0, 0.5, 0.25])
+    values[field] = dict(enumerate(values[field]))
+    with pytest.raises(ValueError, match=field):
+        TabulatedPYInputs(0.01, 100, **values)

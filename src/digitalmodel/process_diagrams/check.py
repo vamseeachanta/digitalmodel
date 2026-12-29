@@ -88,7 +88,9 @@ def _tag_findings(items: Mapping[str, Item], index: Iterable[str]):
     first_item = {}
     roles = defaultdict(set)
     for name, item in items.items():
-        if not item.tag or not item.tag.strip():
+        # A non-text tag (NaN from a spreadsheet, a number) is not missing:
+        # parse_tag refuses it below and it is reported as invalid (#8459).
+        if item.tag is None or (isinstance(item.tag, str) and not item.tag.strip()):
             yield Finding("missing-tag", name, f"The {item.kind} has no tag.")
             continue
         try:
