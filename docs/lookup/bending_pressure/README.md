@@ -26,6 +26,11 @@ Safety class, manufacturing route and load condition are categories, so they are
 
 ## Axes
 
+The report builder takes the four yield strengths from the recorded Deckhand
+cells so that the comparison can be repeated. New lookups using the default
+axes take 360, 415, 450 and 485 MPa from `MATERIAL_LIBRARY` for X52, X60,
+X65 and X70 respectively (#1147).
+
 **F101** (`F101_AXES`; the final node counts follow refinement):
 
 | axis | range | nodes |
@@ -34,7 +39,7 @@ Safety class, manufacturing route and load condition are categories, so they are
 | `p_e_mpa` | external pressure, 0 to 40 MPa | 15 |
 | `m_knm` | bending moment, 0 to 2,500 kN m | 15 |
 | `s_kn` | effective axial force, -6,000 (compression) to 6,000 kN | 13 |
-| `smys_mpa` | 358 to 482 MPa: the four grades of `MATERIAL_LIBRARY` (X52, X60, X65, X70) and refinement midpoints | 7 |
+| `smys_mpa` | 358 to 482 MPa from the recorded cells and refinement midpoints | 7 |
 
 Fixed inputs: D = 0.3239 m, internal pressure 0, f_0 = 0.005, E = 207,000 MPa and nu = 0.3 (the module's defaults).
 
@@ -46,7 +51,7 @@ Fixed inputs: D = 0.3239 m, internal pressure 0, f_0 = 0.005, E = 207,000 MPa an
 | `p_e_mpa` | 0 to 40 MPa | 15 |
 | `strain` | bending strain, 0 to 0.01 | 13 |
 | `ovality` | 0 to 0.03, as (Dmax - Dmin)/(Dmax + Dmin) | 8 |
-| `smys_mpa` | the same four grades | 4 |
+| `smys_mpa` | the same four recorded strengths | 4 |
 
 Both sweeps refined where a pass flag flipped or the utilisation, capped at 2, moved by more than 0.05. Each stopped at its cell cap (400,000 and 150,000): the F101 sweep after one pass, the API sweep after two.
 

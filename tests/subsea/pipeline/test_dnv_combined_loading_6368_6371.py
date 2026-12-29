@@ -77,15 +77,16 @@ def test_6368_all_four_terms_by_hand():
 def test_6368_issue_example_fails():
     """Issue #6368 example: D = 0.3239 m, D/t = 30, X65, p_e = 15 MPa.
 
-    p_c = 15.024 MPa; the DNV pressure term is 1.311 * 15/15.024 = 1.309, so
-    UF = 1.309^2 = 1.713 > 1. Before the fix U = 15/15.024 = 0.998 passed.
+    With f_y = 432 MPa, p_p = 28.8 MPa and p_el = 16.849817 MPa,
+    the collapse root is 15.035854 MPa. UF = (1.311 * 15/15.035854)^2
+    = 1.710534 > 1. The unfactored pressure ratio is below unity.
     """
     result = dnv_combined_loading_check(
         D=0.3239, t=0.3239 / 30.0, mat=X65, M_Sd=0.0, S_Sd=0.0, p_li=0.0, p_e=15.0,
     )
-    assert result["p_c"] == pytest.approx(15.024, rel=1e-4)
+    assert result["p_c"] == pytest.approx(15.035854, abs=5e-7)
     assert result["utilization"] == pytest.approx((G * 15.0 / result["p_c"]) ** 2, rel=1e-12)
-    assert result["utilization"] == pytest.approx(1.713, rel=1e-3)
+    assert result["utilization"] == pytest.approx(1.710534, abs=5e-7)
     assert result["pass"] is False
 
 
