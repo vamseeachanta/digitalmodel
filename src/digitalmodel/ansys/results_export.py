@@ -653,6 +653,10 @@ def equilibrium_gate(export: ResultsExport, distributed_loads=None, **tolerances
     resultant in N, such as :func:`inertia_load_n` or a pressure total; the
     resultants are added to the applied sum and echoed under
     ``"distributed_loads"`` in the result.
+
+    Omitting distributed loads can cause a force imbalance. If the omitted
+    loads cancel, the gate can pass without verifying either pressure on
+    opposing mudmat faces. Check the individual loads separately.
     """
     extra = None if distributed_loads is None else _distributed(distributed_loads)
     if not isinstance(export, ResultsExport):
