@@ -9,8 +9,8 @@ List valid boundaries (including null if allowed) in accept. Map exception
 names to additional forbidden values in reject. optional tests omission of a
 keyword separately from explicit null. No other limits are inferred.
 Cases compare values by type and text, so 4 and 4.0 are separate cases. Plain
-YAML numbers may use decimal or scientific notation. Sexagesimal (12:30), octal, hex,
-underscores and yes/no/on/off are refused, never converted.
+YAML numbers may use decimal (including +.5 and -.5) or scientific notation.
+Sexagesimal (12:30), octal, hex, underscores and yes/no/on/off are refused.
 """
 
 import argparse
@@ -82,6 +82,9 @@ PLAIN = {
 
 # PyYAML leaves some plain numbers as strings. Route them through the
 # checked constructors too. Implicit resolvers never touch quoted text.
+Loader.add_implicit_resolver(
+    "tag:yaml.org,2002:float", re.compile(r"^[-+]\.[0-9]+$"), list("+-")
+)
 Loader.add_implicit_resolver(
     "tag:yaml.org,2002:float",
     re.compile(r"^[-+]?(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9]+)[eE][-+]?[0-9_]+$"),

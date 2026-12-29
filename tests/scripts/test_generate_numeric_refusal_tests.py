@@ -148,6 +148,18 @@ def test_scientific_rejection_exercises_numeric_probability(tmp_path):
     assert result.returncode == 1 and "DID NOT RAISE" in result.stdout
 
 
+@pytest.mark.parametrize(("accepted", "rejected"), [("5e-1", "+.5"), ("-5e-1", "-.5")])
+def test_signed_decimal_conflicts_with_equivalent_probability(accepted, rejected):
+    source = EXAMPLE.read_text(encoding="utf-8").replace(
+        "accept: [0, 1]", f"accept: [0, 1, {accepted}]"
+    ).replace("[-1, 1.5, null]", f"[{rejected}]")
+    with pytest.raises(ValueError, match=r"conflicting or automatic value at args\[1\]\[1\]"):
+        generator.generate(source)
+
+    quoted = source.replace(rejected, repr(rejected))
+    assert f"{rejected!r}, ValueError" in generator.generate(quoted)
+
+
 def test_quoted_numbers_stay_text():
     source = EXAMPLE.read_text().replace("[-1, 1.5, null]", "['1e-3', '0o5']")
     code = generator.generate(source)
