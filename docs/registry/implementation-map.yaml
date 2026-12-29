@@ -16346,13 +16346,13 @@ families:
     body_sha256: 5afdc33cf4d94b11854b84a492f387e1dd0ec34dd272fbec7483dcb879456cb4
   - path: src/digitalmodel/installation/jumper_installation/calculations.py
     symbol: calc_phase_3_splash
-    line: 223
+    line: 222
     kind: function
     what: *a7ae0a82610
     signals: *a8877cfaafb
     relation: independent
     module: installation/jumper_installation
-    file_sha256: 491566a9f9d595b50f14efd93c1f0d40c3dd29a07964cf3b862381d928de6271
+    file_sha256: 27a778b1bb760b78bc83c64c815ebae1358955bb8fc216457c4ba3d8de45ac28
     body_sha256: 6469a3b87349bc79202c78a141853707489851134c3630e959d57319008e4bbe
   - path: src/digitalmodel/marine_ops/marine_analysis/__main__.py
     symbol: main
@@ -52384,7 +52384,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/jumper_installation/calculations.py
   symbol: _checked_utilisations
-  line: 120
+  line: 119
   families:
   - *a794c4a707f
   disposition: needs_review

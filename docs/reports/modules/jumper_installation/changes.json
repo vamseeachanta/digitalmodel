@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "Reject negative rigging mass in the workflow and the lowering calculation. Zero rigging mass remains valid.",
+    "change": "Require finite, nonnegative rigging mass in the workflow and lowering calculation. Check numeric inputs before conversion.",
     "date": "2026-12-29",
     "revision": "C"
   }

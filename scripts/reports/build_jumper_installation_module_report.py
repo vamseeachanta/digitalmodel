@@ -31,13 +31,14 @@ CHANGES = [{
               "utilisations for decisions and reject invalid inputs before export.",
 }, {
     "revision": "C", "date": "2026-12-29",
-    "change": "Reject negative rigging mass in the workflow and the lowering calculation. Zero rigging mass remains valid.",
+    "change": "Require finite, nonnegative rigging mass in the workflow and lowering calculation. Check numeric inputs before conversion.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "calculations.py", "workflow.py")
 ] + [
     "src/digitalmodel/lifting_lug/code_checks.py",
     "src/digitalmodel/common/limits.py",
+    "src/digitalmodel/common/validate.py",
     "scripts/reports/build_jumper_installation_module_report.py",
     "tests/reporting/test_jumper_installation_module_report.py",
     "tests/installation/test_review_findings_8000.py",
@@ -58,7 +59,7 @@ INVENTORY = {
         "Slamming and drag force [kN], wave and relative velocity [m/s], hook load [te], utilisation of the crane SWL.",
     ),
     "calc_phase_4_lowering": (
-        "Submerged weight per length [N/m]; water depth [m]; wire submerged weight [N/m]; Hs [m]; heave RAO [m/m]; wire MBL [te].",
+        "Submerged weight per length [N/m], nonnegative rigging mass [kg], water depth [m], wire submerged weight [N/m], Hs [m], heave RAO [m/m] and wire MBL [te].",
         "Static and dynamic tension [kN], maximum tension and allowable [te], utilisation.",
     ),
     "calc_phase_5_tiein": (

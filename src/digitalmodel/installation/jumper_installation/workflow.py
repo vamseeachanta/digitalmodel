@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import csv
 import json
-import math
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from digitalmodel.common import validate as _v
 from digitalmodel.installation.jumper_installation.calculations import (
     governing_phase,
     load_jumper_data,
@@ -53,6 +53,12 @@ def router(cfg: dict) -> dict:
 
 
 def _workflow_config(settings: dict[str, Any]) -> SimpleNamespace:
+    """Read finite real settings and one-dimensional nonnegative sweep values.
+
+    Optional spans and lift DAF may be absent or null, otherwise positive.
+    Rigging mass must be nonnegative, splash DAF positive and the wire
+    factor must be in (0, 1]. The self-weight switch is a boolean.
+    """
     constants = settings.get("constants") or {}
     physical = settings.get("physical_constants") or {}
     lift = settings.get("lift_span_model") or {}
@@ -67,18 +73,22 @@ def _workflow_config(settings: dict[str, Any]) -> SimpleNamespace:
     wire_factor = _float(constants, "wire_allowable_factor")
     if not 0 < wire_factor <= 1:
         raise ValueError("wire_allowable_factor must be in (0, 1]")
-    rigging_mass = _float(constants, "rigging_mass_kg")
-    if rigging_mass < 0:
-        raise ValueError("rigging_mass_kg must be non-negative")
+    rigging_mass = _v.non_negative("rigging_mass_kg", _float(constants, "rigging_mass_kg"))
     splash = _float(constants, "daf_splash")
     if splash <= 0:
         raise ValueError("daf_splash must be positive")
 
+    lengths = _v.non_negative_values("lengths_m", jumpers.get("lengths_m", []))
+    depths = _v.non_negative_values("depths_m", sweep.get("depths_m", []))
+    heights = _v.non_negative_values("hs_m", sweep.get("hs_m", []))
+    if any(values.ndim != 1 for values in (lengths, depths, heights)):
+        raise ValueError("lengths_m, depths_m and hs_m must be one-dimensional")
+
     return SimpleNamespace(
         vessels=list(vessels.get("selected", [])),
-        lengths_m=[float(value) for value in jumpers.get("lengths_m", [])],
-        depths=[int(value) for value in sweep.get("depths_m", [])],
-        hs=[float(value) for value in sweep.get("hs_m", [])],
+        lengths_m=lengths.tolist(),
+        depths=[int(value) for value in depths],
+        hs=heights.tolist(),
         # one of the two is required, see calculations.lift_factor
         daf_liftoff=_optional_float(constants, "daf_liftoff"),
         lift_location=constants.get("lift_location"),
@@ -239,23 +249,21 @@ def _input_stem(cfg: dict) -> str:
 
 
 def _float(settings: dict[str, Any], name: str) -> float:
+    """Read a required finite real scalar without converting text or time values."""
     value = settings.get(name)
     if value is None:
         raise ValueError(f"jumper_installation {name} is required")
-    value = float(_reject_boolean(value))
-    if not math.isfinite(value):
-        raise ValueError(f"jumper_installation {name} must be finite")
-    return value
+    try:
+        return _v.finite(name, _reject_boolean(value))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"jumper_installation {name} must be a finite real number: {exc}") from exc
 
 
 def _optional_float(settings: dict[str, Any], name: str) -> float | None:
-    value = settings.get(name)
-    if value is None:
+    """Read a positive real setting, allowing omission or explicit null."""
+    if settings.get(name) is None:
         return None
-    value = float(_reject_boolean(value))
-    if value <= 0.0 or not math.isfinite(value):
-        raise ValueError(f"jumper_installation {name} must be positive when set")
-    return value
+    return _v.positive(name, _float(settings, name))
 
 
 def _json_safe(value: Any) -> Any:
