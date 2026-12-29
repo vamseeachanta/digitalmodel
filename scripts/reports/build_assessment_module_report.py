@@ -44,7 +44,9 @@ SPEC = kit.ReportSpec(
               "Check the UG-27 pressure limit before calculating a vessel wall or issuing a verdict."},
              {"revision": "F", "date": "2026-12-28", "change":
               "Use the same relative tolerance for pressure and wall thickness so rounding "
-              "of the joint efficiency preserves equality at the UG-27 limit."}],
+              "of the joint efficiency preserves equality at the UG-27 limit."},
+             {"revision": "G", "date": "2026-12-28", "change":
+              "Pin the reviewed package on main and record the shared limit checks used to rebuild it. Worked values are unchanged."}],
     readme_intro=("inventories `fe_crack_growth` (exact Paris-law integration of a\n"
                   "supplied piecewise-linear ΔK(a) table, with threshold arrest) and\n"
                   "`level1_screener` (Level 1 minimum measured thickness against the B31.8, B31.4\n"

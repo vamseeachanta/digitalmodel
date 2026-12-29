@@ -52,14 +52,26 @@ jump) are that author's unchecked results and are not used as references.
 
 A change to a limit after a run is a change of acceptance criterion and must
 be recorded as such, with the run that prompted it.
+
+Verdict operator
+----------------
+Each verdict is the shared ``relative_error`` operator of
+``digitalmodel.infrastructure.analysis_criteria`` (NIST DLMF eq. 3.1.9) with the
+inclusive comparator ``<=``: ``|solved - reference| / |reference| <= tolerance``,
+the rule this module applied locally before #8266. The comparison is made in
+exact rational arithmetic on the shortest decimal text of each float, and its
+record (operator, comparator, unit, limit, source) is returned with the result.
+The signed float ``deviation`` is still reported beside it. No limit changes.
 """
 
 from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass
+from decimal import Decimal
 from typing import Optional, Sequence
 
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 from digitalmodel.verification import GridConvergenceError, grid_convergence
 
 GRAVITY = 9.81  # m/s^2, the value the other OpenFOAM validation cases use
@@ -85,6 +97,38 @@ BELANGER_SOURCE = (
 PASS = "pass"
 FAIL = "fail"
 NOT_EVALUATED = "NOT_EVALUATED"
+
+
+JUMP_CRITERION_SOURCE = (
+    "free_surface_closed_form jump verdict (#5619): solved depth after the jump "
+    "within JUMP_DEPTH_TOLERANCE of Belanger, a pre-run limit of this module"
+)
+WEIR_CRITERION_SOURCE = (
+    "free_surface_closed_form weir verdict (#5619): solved discharge per unit "
+    "width within WEIR_DISCHARGE_TOLERANCE of Rehbock, a pre-run limit of this module"
+)
+_VERDICT = {"PASS": PASS, "FAIL": FAIL, "NOT_EVALUATED": NOT_EVALUATED}
+
+
+def _exact(value: float) -> Decimal:
+    """A float as its shortest decimal text (0.02, not 0.0200...04)."""
+    return Decimal(repr(float(value)))
+
+
+def _relative_check(solved: Optional[float], reference: float, tolerance: float,
+                    unit: str, source: str) -> tuple:
+    """Shared ``relative_error`` verdict and record of ``solved`` against ``reference``.
+
+    The tolerance is the caller's (finite, >= 0); ``solved=None`` is missing
+    evidence and gives ``NOT_EVALUATED``.
+    """
+    tol = float(tolerance)
+    if not (math.isfinite(tol) and tol >= 0.0):
+        raise ValueError(f"tolerance must be finite and >= 0, got {tolerance!r}")
+    criterion = Criterion("relative_error", "<=", unit, Quantity(_exact(tol), "1"), source)
+    value = None if solved is None else Quantity(_exact(solved), unit)
+    result = criterion.evaluate(value, Quantity(_exact(reference), unit))
+    return _VERDICT[result.status], result.to_record()
 
 
 def _positive(name: str, value: float) -> float:
@@ -157,6 +201,7 @@ class JumpComparison:
     tolerance: float
     verdict: str
     source: str = BELANGER_SOURCE
+    criterion: Optional[dict] = None  # shared relative_error record (#8266)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -171,12 +216,11 @@ def compare_jump(q: float, y1: float, y2_solved: Optional[float],
     """
     fr1 = froude_number(q, y1, g)
     y2_ref = float(y1) * belanger_depth_ratio(fr1)
-    if y2_solved is None:
-        return JumpComparison(q, y1, fr1, y2_ref, None, None, tolerance, NOT_EVALUATED)
-    y2 = _positive("y2_solved", y2_solved)
-    dev = (y2 - y2_ref) / y2_ref
-    verdict = PASS if abs(dev) <= tolerance else FAIL
-    return JumpComparison(q, y1, fr1, y2_ref, y2, dev, tolerance, verdict)
+    y2 = None if y2_solved is None else _positive("y2_solved", y2_solved)
+    verdict, record = _relative_check(y2, y2_ref, tolerance, "m", JUMP_CRITERION_SOURCE)
+    dev = None if y2 is None else (y2 - y2_ref) / y2_ref
+    return JumpComparison(q, y1, fr1, y2_ref, y2, dev, tolerance, verdict,
+                          criterion=record)
 
 
 # ---------------------------------------------------------------------------
@@ -206,6 +250,7 @@ class WeirPoint:
     q_solved: float
     deviation: float
     verdict: str
+    criterion: Optional[dict] = None  # shared relative_error record (#8266)
 
 
 @dataclass(frozen=True)
@@ -243,9 +288,12 @@ def compare_weir(heads: Sequence[float], q_solved: Sequence[float],
     points = []
     for h, qs in zip(heads, q_solved):
         q_ref = weir_discharge_per_width(h, crest_height, g)
-        dev = (_positive("q_solved", qs) - q_ref) / q_ref
+        qs = _positive("q_solved", qs)
+        dev = (qs - q_ref) / q_ref
+        verdict, record = _relative_check(qs, q_ref, tolerance, "m^2/s",
+                                          WEIR_CRITERION_SOURCE)
         points.append(WeirPoint(h, h / float(crest_height), q_ref, qs, dev,
-                                PASS if abs(dev) <= tolerance else FAIL))
+                                verdict, criterion=record))
     if len(points) < min_heads:
         return WeirComparison(float(crest_height), tuple(points), tolerance, NOT_EVALUATED,
                               f"{len(points)} heads supplied, {min_heads} required")

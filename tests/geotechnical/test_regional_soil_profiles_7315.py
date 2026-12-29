@@ -197,3 +197,11 @@ def test_onsoy_strength_extends_below_unit_ii(catalogue):
     description = catalogue.profiles["ngts_onsoy_soft_clay_unit_ii"].description
     assert "below Unit II" in description
     assert "5 < z <= 20 m" in description
+
+
+def test_case_ids_preserve_distinct_water_depths():
+    depths = [1500.296, 1500.304]
+    cases = expand_soil_cases(["gom_generic_nc_clay"], water_depths_m=depths, estimates=["lower"])
+    assert [float(c["case_id"].split("-wd")[-1]) for c in cases] == depths
+    with pytest.raises(RegionalSoilError, match="case_id"):
+        expand_soil_cases(["gom_generic_nc_clay"] * 2, water_depths_m=depths)

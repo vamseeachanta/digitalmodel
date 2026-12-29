@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "e9b5d01ee4e4b1ae6bdf6c07df974c6e9ffbc2fb8caa7e722d3a3ba5bc26fec4",
-    "changes.json": "172a94d8db26f9877c493438922da12f32532b855dd39b58a6706818d81e1b67",
-    "index.html": "9922afb9c2155e0965313c08474955932abe4044a23da9b8f195625ee76280ce",
+    "changes.json": "8b80351dc3c7b4da730f956d0af44bd946f4394ee9e4929c004cca620eb55aaa",
+    "index.html": "f4d51613bd64bc1b98aa3c2a8f059b3f681ce3a663c07d01d6498116f4d996d6",
     "results.json": "6352f7af9c87198fdb9a95c5627f2ee72bd7478c7fd80ff6f0d7b4164ee1ca80"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_assessment_module_report.py",
-  "generator_sha256": "f996bcaeadabf458a4c06c539db9c8a6a4aff29355e043c5812ac858b810ea4d",
+  "generator_sha256": "df7878d96531e7aee0f5a5ac8884c8ce249423fda3aa7c28d2f01babde8f5f97",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "cd52d0c078dcc310f5770c73a5f1fc3c97875ed5",
@@ -18,7 +18,7 @@
     "src/digitalmodel/asset_integrity/assessment/__init__.py": "81722859a2fe7b7283c0bbec133883f2a2f1cbf5a4404288206145e6b4caeb9b",
     "src/digitalmodel/asset_integrity/assessment/fe_crack_growth.py": "4360890ddb7ca26dc26da594645867030cb5f6e02bf29ea18e8f03406fea4bf5",
     "src/digitalmodel/asset_integrity/assessment/level1_screener.py": "99df67e3e3f0df3b2bec4f6e8102ec9d71e8ee80a56095bb2e4f0968ad837541",
-    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "tests/asset_integrity/test_fail_open_assessment_3279.py": "179b64db43ef840138067fa63b6fb7960f35b924163d17aab141bc6f537ee7f9",
     "tests/asset_integrity/test_fe_crack_screen.py": "730de0d199f503679d627f846b8c3e43259a8e62f5a5b21cf036d2a0c1b7592e",
     "tests/reporting/test_assessment_module_report.py": "c695cf22d58165e69990e683cb009a245eec34ac63a0f40b06774f527c8ec0b4"
