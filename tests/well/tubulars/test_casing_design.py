@@ -273,6 +273,20 @@ class TestTriaxialCheck:
 # Frac surface pressure
 # ---------------------------------------------------------------------------
 class TestMaxFracSurfacePressure:
+    @pytest.mark.parametrize("factor", [0, -1, float("nan"), float("inf")])
+    def test_reject_invalid_override(self, p110_55_23, factor):
+        external = burst_external_profile(10, 4000, 8000, 10000, pore_ppg=9)
+        with pytest.raises(ValueError, match="design_factor"):
+            max_frac_surface_pressure(p110_55_23, 14, external, 10000, design_factor=factor)
+
+    @pytest.mark.parametrize("density, depth", [(-14, 10000), (14, 0), (14, float("nan"))])
+    def test_frac_column_domain(self, p110_55_23, density, depth):
+        external = burst_external_profile(10, 4000, 8000, 10000, pore_ppg=9)
+        # Report backup at TD gives 14520/1.25 - 0.052*14*10000 + 4763.2 psi.
+        assert max_frac_surface_pressure(p110_55_23, 14, external, 10000) == pytest.approx(9099.2)
+        with pytest.raises(ValueError, match="frac_fluid_ppg|td_ft"):
+            max_frac_surface_pressure(p110_55_23, density, external, depth)
+
     def test_round_trip_at_limit_df(self, p110_55_23):
         td = 10_000.0
         external = burst_external_profile(10.0, 3_000.0, 7_000.0, td)
