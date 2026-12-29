@@ -1,6 +1,6 @@
 """Single span on seabed natural frequency with Leff, DNV-RP-F105 (2006) (#7298).
 
-F105 (February 2006) Sec. 6.7.2 with the Table 6-1 row "single span on seabed":
+Assumed F105 (February 2006) Sec. 6.7.2 and Table 6-1 coefficient convention:
     f1 = C1 sqrt(1 + CSF) sqrt(EI / (me Leff^4)) sqrt(1 + Seff / Pcr + C3 (delta/D)^2)
     Pcr = (1 + CSF) C2 pi^2 EI / Leff^2,  C1 = 3.56, C2 = 4.0
 with Leff from Sec. 6.7.9 (test_free_span_effective_span_7298.py).
@@ -58,6 +58,14 @@ def test_hand_frequencies_with_leff():
     assert out["fn_IL_hz"] == out["in_line"]["fn_hz"]
     assert out["status"] == "incomplete"
     assert "Table 6-1" in out["source"] and "Sec. 6.7.9" in out["source"]
+    assert "Table 6-1 assumed" in out["source"]
+
+
+@pytest.mark.parametrize("force", [math.nan, math.inf, -math.inf, None])
+def test_original_axial_force_must_be_finite(force):
+    case = _case(load_case={"effective_axial_force_n": force})
+    with pytest.raises(ValueError, match="effective_axial_force_n"):
+        seabed_span_frequency_for_case(case)
 
 
 def test_compression_lowers_frequency_by_axial_factor():

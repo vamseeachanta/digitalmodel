@@ -18,6 +18,7 @@ from digitalmodel.field_development.rig_capability import (
     assess,
     derive_required_capability,
     resolve_rig,
+    score_rig,
 )
 
 
@@ -53,6 +54,16 @@ def test_scoring_weight_outside_finite_non_negative_is_refused(weight):
     with pytest.raises(ValueError, match="pad_mobility"):
         assess({"scoring_weights": {"pad_mobility": weight},
                 "candidate_rigs": [_flexrig()]})
+
+
+@pytest.mark.parametrize("weights", [
+    {"capability_margin": -0.5, "pad_mobility": 1.0},
+    {"pad_mobility": math.nan},
+    {"pad_mobility": math.inf},
+])
+def test_direct_score_rejects_invalid_weights(weights):
+    with pytest.raises(ValueError, match="scoring_weights"):
+        score_rig(RIG_CLASS_DEFAULTS["hp_flexrig"], derive_required_capability({}), weights)
 
 
 def test_hand_fit_score_of_default_flexrig_is_unchanged():

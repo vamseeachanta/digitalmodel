@@ -1,8 +1,8 @@
 """VIV onset screen with the Leff frequencies of a single span on seabed (#7298).
 
-DNV-RP-F105 (2006): onset reduced velocities of Sec. 4.3.5 (in-line) and
+Assumed DNV-RP-F105 (2006) mappings for simplified onset using Sec. 4.3.5 (in-line) and
 Sec. 4.4.6 (cross-flow), Ur = (Uc + Uw) / (fn D), with fn from
-``seabed_span_frequency_for_case`` (Sec. 6.7.2, Table 6-1 single span on
+``seabed_span_frequency_for_case`` (assumed Sec. 6.7.2, Table 6-1 single span on
 seabed, Leff of Sec. 6.7.9).
 
 Hand case (test_free_span_seabed_frequency_7298.py): bare pipe OD 0.3239 m,
@@ -78,6 +78,10 @@ def test_uses_the_seabed_frequencies_not_the_caller_boundary_condition():
 def test_wave_velocity_adds_to_current():
     out = seabed_span_onset_for_case(_case(0.5, environment={"wave_velocity_ms": 0.2}))
     assert out["Ur_IL"] == pytest.approx(0.927031, rel=1e-5)
+    assert out["Ur_CF"] == pytest.approx(0.884520, rel=1e-5)
+    assert "Sec. 4.3.5 assumed" in out["source"]
+    assert "Sec. 4.4.6 assumed" in out["source"]
+    assert "Uc + Uw" in out["source"]
 
 
 def test_gaps_keep_allowable_and_fatigue_open():

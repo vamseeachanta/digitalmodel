@@ -941,7 +941,7 @@ def render(data):
         f"<tr><td>{label}</td><td>{value:,.3f}</td><td>{hand}</td></tr>" for label, value, hand in (
             ("Full-load current [A]", fs["full_load_current_a"], "1,500,000 / (√3 × 480) [H17]; 1,804 published [P]"),
             ("Source short-circuit [kVA]", fs["short_circuit_kva"], "√3 × 13,200 × 6740 / 1000 [H17]; 154,097 published [P]"),
-            ("Source impedance [%]", fs["source_percent_impedance"], "100 × 1500 / 154,097.5 [H17]; 0.97 published [P]"),
+            ("Source impedance [%]", fs["source_percent_impedance"], f"100 × 1500 / {fs['short_circuit_kva']:,.1f} [H17]; 0.97 published [P]"),
             ("Fault current with source [A]", fs["fault_current_a"], "100 × 1804.220 / 6.723 [H17]; 26,845 published [P]"),
             ("Fault current, infinite bus [A]", fi["fault_current_a"], "100 × 1804.220 / 5.75 [H17]; 31,374 published [P]"),
             ("Margin to a 30,000 A rating [A]", fs["rating_margin_a"], "30,000 − 26,835 [H17]"),

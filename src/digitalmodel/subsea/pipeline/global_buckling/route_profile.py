@@ -15,7 +15,7 @@ route. Joule-Thomson cooling, phase change, frictional heating and transient
 (start-up, shut-in) states are not included. Every input is a caller input;
 no U-value, fluid property or seabed temperature is held here.
 
-``restrained_force_profile`` gives the fully restrained effective force at
+``restrained_force_profile`` gives the fully restrained compressive force at
 each point from that profile with
 :func:`~.hobbs_lateral.effective_driving_force` (temperature rise above the
 installation temperature). The internal pressure is one value for the whole
@@ -91,11 +91,12 @@ def restrained_force_profile(
     poisson_ratio: float = 0.3,
     residual_lay_tension_N: float = 0.0,
 ) -> dict[str, Any]:
-    """Fully restrained effective force [N, compression positive] at each point.
+    """Fully restrained compressive force [N] at each point.
 
-    ``temperature_profile`` is a :func:`steady_temperature_profile` result. A
-    point below the installation temperature is refused: the force there would
-    be tensile from cooling, which ``effective_driving_force`` does not model.
+    The screen returns ``max(0, EA alpha dT + p_i A_i (1 - 2 nu) - H)``.
+    ``temperature_profile`` is a :func:`steady_temperature_profile` result.
+    Cooling below installation temperature is outside the model even when
+    internal pressure would keep the net force compressive.
     ``internal_pressure_pa`` is one pressure for every point or a sequence with
     one pressure per point of the profile [Pa]; the result lists it per point.
     """
@@ -129,4 +130,4 @@ def restrained_force_profile(
             "installation_temperature_c": t_inst,
             "internal_pressure_pa": pressures,
             "basis": temperature_profile["basis"] + f"; {pressure_basis}"
-            + "; force S = EA alpha dT + p_i A_i (1 - 2 nu) - H (effective_driving_force)"}
+            + "; compression S = max(0, EA alpha dT + p_i A_i (1 - 2 nu) - H) (effective_driving_force)"}

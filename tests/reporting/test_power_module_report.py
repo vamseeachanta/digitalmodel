@@ -173,6 +173,12 @@ def test_fault_oracle_on_committed_and_replayed_results():
     assert_fault_oracle(builder().calculate()["fault"])
 
 
+def test_table_9_uses_h17_source_power():
+    kva = 3 ** 0.5 * 13_200 * 6740 / 1000
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"100 × 1500 / {kva:,.1f} [H17]" in page
+
+
 def test_wrong_fault_value_fails_oracle():
     case = builder().calculate()["fault"]
     case["with_source"]["fault_current_a"] = case["infinite_bus"]["fault_current_a"]  # source left out

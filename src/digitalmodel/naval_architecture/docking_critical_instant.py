@@ -501,10 +501,11 @@ def section_on_blocks(
     """Block reaction and effective GM of a box hull section during float-out or float-in.
 
     The section (a cut aft part or a new block, closed by bulkheads at the cuts so it
-    is watertight) sits level on the blocks. With water ``water_over_keel_m`` above
-    its keel, buoyancy is rho * L * B * h and the block reaction P = mass - buoyancy.
-    The section lifts off at the draught mass / (rho * L * B). Above that the section
-    floats and the returned upthrust is zero.
+    is watertight) sits level on the blocks. The input ``water_over_keel_m`` is
+    the water depth h above the seated keel. While supported, buoyancy is
+    rho * L * B * h and the block reaction P = mass - buoyancy. At lift-off
+    the reaction vanishes and the returned ``water_over_keel_m`` stays at the
+    floating draught mass / (rho * L * B).
 
     While on the blocks, the effective GM uses KM at the water depth (box closed form)
     and P by both methods. ``gm_afloat_m`` is the free-floating GM at the lift-off
@@ -530,7 +531,7 @@ def section_on_blocks(
         notes.append("free-floating GM at lift-off is not positive: the section "
                      "would loll or capsize when it leaves the blocks")
     if h >= t_lift:
-        return SectionOnBlocks(depth, lift, 0.0, True, None, gm_afloat, "; ".join(notes))
+        return SectionOnBlocks(lift, lift, 0.0, True, None, gm_afloat, "; ".join(notes))
     if h == 0.0:
         notes.append("no water over the keel: the section is carried wholly by the "
                      "blocks; virtual GM is not defined")
@@ -586,10 +587,10 @@ def section_float_off_sequence(
     """Float-off margin and the section's state at each ballast step of a submersible barge.
 
     A box section rests level on grillage ``grillage_height_m`` high on the barge
-    deck, ``barge_deck_height_m`` above the barge keel. At a barge draught T the water
-    over the section keel is h = max(0, T - deck - grillage), and ``section_on_blocks``
-    gives the grillage reaction and the section's effective GM at h. The section
-    floats off at h = mass / (rho * L * B). The barge needs the draught
+    deck, ``barge_deck_height_m`` above the barge keel. At barge draught T the water
+    depth over the grillage is h = max(0, T - deck - grillage). Section immersion
+    is min(h, lift-off draught), where lift-off draught = mass / (rho * L * B).
+    Any excess depth is clearance beneath the keel. The barge needs the draught
 
         T_req = deck + grillage + lift-off draught + clearance,
 

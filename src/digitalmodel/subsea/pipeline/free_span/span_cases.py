@@ -24,8 +24,7 @@ theory), with the same elevation convention as ``FreespanVIVFatigue``.
 
 :func:`effective_span_for_case` gives Leff/L of Sec. 6.7.9 from the recorded
 KV and KL (:func:`effective_span_ratio`). :func:`seabed_span_frequency_for_case`
-applies it in the Table 6-1 single span on seabed frequencies (C1 3.56, C2 4.0);
-the other screens still use L and the caller boundary condition.
+uses assumed Table 6-1 coefficients (C1 3.56, C2 4.0) for a single seabed span.
 
 Not established in this slice (see #7298): the use of the shoulder soil
 stiffness in the boundary condition, so every case is ``incomplete`` and its
@@ -741,11 +740,14 @@ def effective_span_for_case(case: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-#: F105 (2006) Table 6-1, row "single span on seabed": C1 and C2 (Sec. 6.7.2).
+#: Assumed coefficients for the single seabed span in the convention below.
 SEABED_SPAN_C1 = 3.56
 SEABED_SPAN_C2 = 4.0
-SEABED_SPAN_SOURCE = (f"{STANDARD} Sec. 6.7.2 and Table 6-1 (single span on seabed, "
-                      f"C1 3.56, C2 4.0); Leff from {EFFECTIVE_SPAN_SOURCE}")
+SEABED_SPAN_SOURCE = (
+    f"{STANDARD} Sec. 6.7.2 and Table 6-1 assumed pending edition verification "
+    f"(single span on seabed, C1 {SEABED_SPAN_C1}, C2 {SEABED_SPAN_C2} multiplying "
+    f"(1 + CSF) pi^2 EI / Leff^2). Leff from {EFFECTIVE_SPAN_SOURCE}"
+)
 _SEABED_SPAN_GAPS = (
     _EFFECTIVE_SPAN_GAPS[0],
     f"{NOT_ESTABLISHED}: Table 6-1 C3 (sag term) for a single span on seabed is not "
@@ -762,9 +764,9 @@ _SEABED_SPAN_GAPS = (
 def seabed_span_frequency_for_case(case: dict[str, Any]) -> dict[str, Any]:
     """Natural frequencies of a single span on the seabed with Leff, F105 (2006).
 
-    Sec. 6.7.2: ``f1 = C1 sqrt(1 + CSF) sqrt(EI / (me Leff^4)) sqrt(1 + Seff / Pcr)``
-    with ``Pcr = (1 + CSF) C2 pi^2 EI / Leff^2`` and the Table 6-1 single span on
-    seabed row, C1 = 3.56 and C2 = 4.0. Leff is that of
+    The assumed Sec. 6.7.2 and Table 6-1 convention uses C1 = 3.56 and C2 = 4.0
+    in ``f1 = C1 sqrt(1 + CSF) sqrt(EI / (me Leff^4)) sqrt(1 + Seff / Pcr)``
+    with ``Pcr = (1 + CSF) C2 pi^2 EI / Leff^2``. Leff is that of
     :func:`effective_span_for_case`: from KV for cross-flow and from KL for in-line.
     me is the effective mass of :class:`SpanNaturalFrequency` (Sec. 6.9.1 added mass).
     The case boundary condition is not used. A case with sag is refused, because
@@ -773,13 +775,17 @@ def seabed_span_frequency_for_case(case: dict[str, Any]) -> dict[str, Any]:
     if case["geometry"]["sag_m"] > 0:
         raise ValueError(f"case {case['case_id']!r} has sag; Table 6-1 C3 for a single "
                          f"span on seabed is {NOT_ESTABLISHED} here")
+    try:
+        s_eff = validate.finite(
+            "effective_axial_force_n", case["load_case"]["effective_axial_force_n"])
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     leff = effective_span_for_case(case)
     # me does not depend on Seff; Seff 0 keeps the caller-BC stability check out.
     unloaded = {**case, "load_case": {**case["load_case"], "effective_axial_force_n": 0.0}}
     freq = SpanNaturalFrequency(_span_input(unloaded)).compute()
     ei, me = leff["bending_stiffness_nm2"], freq.m_effective_kgm
     csf = leff["concrete_stiffness_factor"]
-    s_eff = case["load_case"]["effective_axial_force_n"]
     out: dict[str, Any] = {
         "case_id": case["case_id"], "status": "incomplete",
         "boundary_condition": "single span on seabed",
@@ -806,16 +812,21 @@ def seabed_span_frequency_for_case(case: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-SEABED_SPAN_ONSET_SOURCE = (f"{STANDARD} Sec. 4.3.5 (in-line) and Sec. 4.4.6 "
-                            f"(cross-flow) onset, fn from {SEABED_SPAN_SOURCE}")
+SEABED_SPAN_ONSET_SOURCE = (
+    f"{STANDARD} Sec. 4.3.5 assumed (in-line) and Sec. 4.4.6 assumed (cross-flow) "
+    "pending edition verification. Simplified onset uses Uc + Uw in both directions "
+    "and only proximity and gamma_on_CF for the cross-flow threshold. "
+    f"Frequencies from {SEABED_SPAN_SOURCE}"
+)
 
 
 def seabed_span_onset_for_case(case: dict[str, Any]) -> dict[str, Any]:
     """VIV onset screen of a single span on the seabed with the Leff frequencies.
 
-    The onset reduced velocities are those of :class:`SpanOnsetScreening`
-    (Sec. 4.3.5 in-line, Sec. 4.4.6 cross-flow, with the case's gamma_k,
-    gamma_on_IL and gamma_on_CF); ``Ur = (Uc + Uw) / (fn D)`` uses fn,IL and
+    The simplified :class:`SpanOnsetScreening` model assumes the Sec. 4.3.5
+    (in-line) and Sec. 4.4.6 (cross-flow) mappings pending edition verification.
+    Only proximity and gamma_on_CF modify the cross-flow threshold.
+    In both directions ``Ur = (Uc + Uw) / (fn D)`` uses fn,IL and
     fn,CF of :func:`seabed_span_frequency_for_case`, not the caller boundary
     condition. That function's refusals (sag, Seff at or beyond Pcr, beta
     outside Figure 6-1) apply here.

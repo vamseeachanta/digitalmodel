@@ -86,15 +86,27 @@ def test_profile_below_installation_temperature_is_refused():
         restrained_force_profile(pipe, temps, installation_temperature_c=40.0)
 
 
-# Internal pressure per route point (#7299, pressure profile).
-# Same pipe; EA = 3.184697e9 N, alpha 1.17e-5, A_i = 0.067012064 m2, nu 0.3:
-#   inlet (rise 86 K), 12 MPa: S = EA alpha 86 + 12e6 A_i 0.4 = 3 526 099.59 N
-#   10 km (rise 48.239932 K), 8 MPa: S = 1 797 465.7 + 214 438.6 = 2 011 904.29 N
 def _pipe():
     return PipeSection.from_dimensions(e_modulus_pa=207e9, od_m=0.3239, wt_m=0.0159,
                                        submerged_weight_N_m=900.0)
 
 
+def test_restrained_force_basis_floors_net_tension():
+    temps = steady_temperature_profile([0.0], inlet_temperature_c=5.0,
+                                       ambient_temperature_c=4.0, **FLOW)
+    # At 1 K the thermal compression is 37,260.95 N, less than the lay tension.
+    out = restrained_force_profile(_pipe(), temps, installation_temperature_c=4.0,
+                                   residual_lay_tension_N=50_000.0)
+    assert out["restrained_force_n"] == [0.0]
+    formula = "max(0, EA alpha dT + p_i A_i (1 - 2 nu) - H)"
+    assert formula in out["basis"]
+    assert formula in restrained_force_profile.__doc__
+
+
+# Internal pressure per route point (#7299, pressure profile).
+# Same pipe; EA = 3.184697e9 N, alpha 1.17e-5, A_i = 0.067012064 m2, nu 0.3:
+#   inlet (rise 86 K), 12 MPa: S = EA alpha 86 + 12e6 A_i 0.4 = 3 526 099.59 N
+#   10 km (rise 48.239932 K), 8 MPa: S = 1 797 465.7 + 214 438.6 = 2 011 904.29 N
 def test_pressure_per_point_hand_values():
     out = restrained_force_profile(_pipe(), _profile([0.0, 10000.0]),
                                    installation_temperature_c=4.0,
