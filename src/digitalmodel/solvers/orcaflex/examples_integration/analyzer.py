@@ -8,9 +8,35 @@ import json
 import logging
 from pathlib import Path
 from typing import Dict, List, Any
-import yaml
+
+from ruamel.yaml import YAML
+
+from digitalmodel.common import validate
 
 logger = logging.getLogger(__name__)
+
+
+def load_example(path: Path) -> Dict:
+    """Read the entire prefix so the document directive selects number syntax."""
+    reader = YAML(typ="safe", pure=True)
+    reader.version = (1, 1)  # Legacy default only. An explicit directive takes precedence.
+    with path.open(encoding="utf-8-sig") as stream:
+        data = reader.load(stream)
+    if not isinstance(data, dict):
+        raise ValueError("Expected an OrcaFlex mapping")
+    general = data.get("General", {})
+    if not isinstance(general, dict):
+        raise ValueError("General must be a mapping")
+    if "StageDuration" in general:
+        stages = general["StageDuration"]
+        if not isinstance(stages, list) or not stages:
+            raise ValueError("General.StageDuration requires a list of seconds")
+        for i, stage in enumerate(stages):
+            try:
+                validate.positive(f"General.StageDuration[{i}]", stage)
+            except TypeError as exc:
+                raise ValueError(str(exc)) from exc
+    return data
 
 
 class FeatureAnalyzer:
@@ -85,12 +111,16 @@ class FeatureAnalyzer:
         """
         features = self._define_feature_schema()
         
+        data = load_example(yaml_path)
+        stages = data.get("General", {}).get("StageDuration")
+        if stages:
+            features["analysis"]["time_domain_duration"] = sum(stages)
+            features["analysis"]["dynamic_analysis"] = True
+
         try:
-            with open(yaml_path, 'r') as f:
-                data = yaml.safe_load(f)
-            
             # Extract metadata
             features['metadata']['name'] = yaml_path.stem
+            features['metadata']['category'] = yaml_path.parent.name
             features['metadata']['file_size'] = yaml_path.stat().st_size
             
             # Extract components (simplified for now)

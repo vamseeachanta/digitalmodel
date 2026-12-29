@@ -12,7 +12,10 @@ with a build-up stage and one main stage. Anything else is refused.
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from typing import Any, List
+
+import yaml
 
 
 def stage_durations(general: Any) -> List[float]:
@@ -24,7 +27,26 @@ def stage_durations(general: Any) -> List[float]:
         raise ValueError("General.StageDuration is not a list of stages") from exc
 
 
-def set_main_stage_duration(general: Any, seconds: float) -> List[float]:
+def _check_restart(path: Path | None, first_stage: float) -> None:
+    """Restart defaults depend on the parent. Require an explicit build-up."""
+    if path is None or path.suffix.lower() not in {".yml", ".yaml"}:
+        return
+    with path.open(encoding="utf-8-sig") as stream:
+        for document in yaml.safe_load_all(stream):
+            if not isinstance(document, dict) or "RestartingFrom" not in document:
+                continue
+            general = document.get("General") or {}
+            times = [general.get(key) for key in ("StartTime", "RampStartTime", "RampFinishTime")]
+            if not all(type(t) in (int, float) and math.isfinite(t) for t in times):
+                raise ValueError("restart override requires explicit start and ramp times")
+            start, ramp_start, ramp_end = times
+            if max(start, ramp_start) >= min(start + first_stage, ramp_end):
+                raise ValueError("restart override requires a build-up in the first stage")
+
+
+def set_main_stage_duration(
+    general: Any, seconds: float, *, model_path: Path | None = None,
+) -> List[float]:
     """Write ``seconds`` to stage 1 and return the durations read back.
 
     Stage 0, the build-up stage, is left as it is in the model. Raises
@@ -42,6 +64,7 @@ def set_main_stage_duration(general: Any, seconds: float) -> List[float]:
             "model with a build-up stage and one main stage. Set the stage durations in "
             "the model and run without a duration"
         )
+    _check_restart(model_path, before[0])
     general.StageDuration[1] = seconds
     after = stage_durations(general)
     if not math.isclose(after[1], seconds) or not math.isclose(after[0], before[0]):

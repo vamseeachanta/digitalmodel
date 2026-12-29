@@ -240,3 +240,43 @@ def test_mock_statics_does_not_claim_convergence(tmp_path):
     assert result["mock"] is True
     assert result["converged"] is None and result["iterations"] is None
 
+
+@pytest.mark.parametrize("key, encoding", [
+    ("RestartingFrom", "utf-8-sig"),
+    ("'RestartingFrom'", "utf-8"),
+    ('"RestartingFrom"', "utf-8"),
+])
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+def test_restart_spelling_cannot_enable_a_duration_override(api, tmp_path, key, encoding, route):
+    path = tmp_path / "child.yml"
+    path.write_text(f"{key}: parent.yml\n" + MODEL_TEXT, encoding=encoding)
+    if route == "wrapper":
+        wrapper = OrcaFlexModelWrapper()
+        wrapper.load_file(path)
+        with pytest.raises(ModelError, match="restart"):
+            wrapper.run_dynamic_simulation(duration=40.0)
+    else:
+        result = solve_model(path, tmp_path, "dynamic", simulation_time=50.0)
+        assert not result["success"] and "restart" in result["error"]
+    assert api.made[-1].general.StageDuration == [10, 100]
+    assert not (tmp_path / "child.sim").exists()
+
+
+def test_nested_restart_key_does_not_block_duration_override(api, tmp_path):
+    path = tmp_path / "ordinary.yml"
+    path.write_text("Notes: {RestartingFrom: example}\n" + MODEL_TEXT, encoding="utf-8")
+    result = solve_model(path, tmp_path, "dynamic", simulation_time=50.0)
+    assert result["stage_durations"] == [10, 50]
+
+
+@pytest.mark.parametrize("finish, allowed", [(910, True), (900, False)])
+def test_restart_needs_explicit_build_up_in_first_stage(api, tmp_path, finish, allowed):
+    path = tmp_path / "child.yml"
+    path.write_text(
+        "RestartingFrom: parent.yml\nGeneral:\n  StageDuration: [10, 100]\n"
+        "  StartTime: 900\n  RampStartTime: 900\n"
+        f"  RampFinishTime: {finish}\n", encoding="utf-8",
+    )
+    result = solve_model(path, tmp_path, "dynamic", simulation_time=50.0)
+    assert result["success"] is allowed
+    assert api.made[-1].general.StageDuration == [10, 50 if allowed else 100]

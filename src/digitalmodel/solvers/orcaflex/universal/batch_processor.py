@@ -121,7 +121,7 @@ def solve_model(model_path: Path,
 
             if analysis_type in ('dynamic', 'both') and simulation_time is not None:
                 try:
-                    set_main_stage_duration(model['General'], simulation_time)
+                    set_main_stage_duration(model['General'], simulation_time, model_path=model_path)
                 except Exception as e:
                     raise ValueError(
                         f"simulation_time={simulation_time} was not applied to "

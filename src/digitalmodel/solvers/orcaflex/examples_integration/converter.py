@@ -12,6 +12,8 @@ from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import (
     OrcFxAPIUnavailableError,
 )
 
+from digitalmodel.solvers.orcaflex.examples_integration.analyzer import load_example
+
 logger = logging.getLogger(__name__)
 
 
@@ -90,17 +92,8 @@ class YamlConverter:
             True if valid, False otherwise
         """
         try:
-            import yaml
-            
-            with open(yaml_path, 'r') as f:
-                data = yaml.safe_load(f)
-            
-            # Basic validation - check for expected keys
-            if isinstance(data, dict):
-                return True
-            
-            return False
-            
+            load_example(yaml_path)
+            return True
         except Exception as e:
             logger.error(f"Validation failed for {yaml_path}: {e}")
             return False

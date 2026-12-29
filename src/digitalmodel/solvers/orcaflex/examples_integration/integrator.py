@@ -62,6 +62,10 @@ class KnowledgeIntegrator:
         # Process each analysis
         for analysis in analyses:
             example_name = analysis['metadata']['name']
+            # Stem-only records have no source folder to establish identity.
+            category = analysis['metadata'].get('category')
+            if category:
+                example_name = f"{category}/{example_name}"
             
             # Store example data
             knowledge['examples'][example_name] = {
@@ -69,6 +73,11 @@ class KnowledgeIntegrator:
                 'added': datetime.now().isoformat()
             }
             
+        # Count each stored example once, including after a repeated import.
+        knowledge['patterns'] = {}
+        knowledge['common_configurations'] = {}
+        for entry in knowledge['examples'].values():
+            analysis = entry['features']
             # Extract patterns
             self._extract_patterns(analysis, knowledge['patterns'])
             

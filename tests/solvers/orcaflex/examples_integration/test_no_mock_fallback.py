@@ -128,3 +128,53 @@ def test_download_test_mode_does_not_import_from_tests_tree(monkeypatch):
         dae.main()
     assert exc.value.code == 0
     assert calls == [("download", "u1"), ("extract", "u1"), ("catalog",)]
+
+
+@pytest.mark.parametrize("prefix", ["  # model\n", "   \n"])
+def test_yaml12_duration_after_document_prefix(tmp_path, prefix):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    header = prefix + "%YAML 1.2\n---\n"
+    converter = YamlConverter(use_mock=True)
+    path.write_text(header + "General: {StageDuration: [010, 060]}\n", encoding="utf-8")
+    # YAML 1.2.2 sections 9.1.1 and 10.3.2. Both synthetic stages are decimal seconds.
+    assert converter.validate_yaml(path)
+    analysis = FeatureAnalyzer().analyze_file(path)["analysis"]
+    assert analysis["time_domain_duration"] == 10 + 60
+
+
+@pytest.mark.parametrize("prefix", ["  # model\n", "   \n"])
+def test_yaml12_clock_is_not_a_duration_after_document_prefix(tmp_path, prefix):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    converter = YamlConverter(use_mock=True)
+    header = prefix + "%YAML 1.2\n---\n"
+    path.write_text(header + "General: {StageDuration: [10, 12:00:00.0]}\n", encoding="utf-8")
+    assert not converter.validate_yaml(path)
+    with pytest.raises(ValueError, match="StageDuration"):
+        FeatureAnalyzer().analyze_file(path)
+
+
+def test_equal_size_examples_keep_distinct_legacy_buoys(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer, KnowledgeIntegrator
+
+    def example(folder, dimension):
+        path = tmp_path / folder / "model.yml"
+        path.parent.mkdir()
+        path.write_bytes(b"Vessels: [{}]\nLines: [{}]\nBuoys: {B: {Type: " + dimension + b"DOF}}\n")
+        return FeatureAnalyzer().analyze_file(path)
+
+    legacy = example("A01", b"6")
+    legacy["metadata"]["category"] = None
+    new = example("B02", b"3")
+    assert legacy["metadata"]["file_size"] == new["metadata"]["file_size"] == 51
+    db = KnowledgeIntegrator(tmp_path / "db")
+    db.save_knowledge(db.integrate_examples([legacy]))
+    db.save_knowledge(db.integrate_examples([new]))
+    db.save_knowledge(db.integrate_examples([new]))  # Repeat the same import.
+    saved = db.load_existing_knowledge()
+    assert saved["examples"]["model"]["features"]["components"]["buoys"]["6d_buoys"] == 1
+    assert saved["examples"]["B02/model"]["features"]["components"]["buoys"]["3d_buoys"] == 1
+    assert saved["patterns"]["component_combinations"]["vessel_line_1_1"] == 2

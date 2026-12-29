@@ -1,0 +1,1 @@
+- OrcaFlex rejects ambiguous restart duration overrides, respects YAML version directives when reading example stage durations and preserves same-name legacy examples from unknown folders.

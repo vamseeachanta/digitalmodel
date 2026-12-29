@@ -497,7 +497,7 @@ class OrcaFlexModelWrapper(LoggerMixin):
                 # Real dynamic simulation
                 # Set simulation parameters
                 if duration is not None:
-                    set_main_stage_duration(self._model.general, duration)
+                    set_main_stage_duration(self._model.general, duration, model_path=self._file_path)
                 if time_step is not None:
                     self._apply_general('InnerTimeStep', time_step)
                 stages = stage_durations(self._model.general)
