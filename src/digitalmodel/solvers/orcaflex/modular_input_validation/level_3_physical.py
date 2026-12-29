@@ -3,13 +3,13 @@ ABOUTME: Level 3 physical consistency validation
 ABOUTME: Validates YAML parameters against CALM buoy reference data and project-specific values
 """
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, in_range
 
-from ..model_merge import merge_include
 from .models import (
     Level3Result,
     ValidationStatus,
@@ -217,18 +217,16 @@ class Level3PhysicalValidator:
         return result
 
     def _load_and_merge_yaml(self, file_path: Path) -> Optional[Dict]:
-        """
-        Load YAML file and merge all includefiles.
+        """Read named YAML sections or a list of them, applying includes in place.
 
-        Args:
-            file_path: Path to base YAML file
-
-        Returns:
-            Merged YAML content dictionary
+        Mappings update the current section. Sequences replace it. Level 3
+        reads the first wave train, so only unambiguous single-train edits
+        by name or one-based index can be evaluated here.
         """
         active = set()
+        wave_fields = ("WaveHs", "WaveTp", "WaveTz")
 
-        def load(path):
+        def load(path, target):
             path = path.resolve()
             if path in active:
                 raise ValueError(f"Circular include {path.name}")
@@ -236,34 +234,59 @@ class Level3PhysicalValidator:
             if not valid or not content:
                 raise ValueError(f"{path.name}: {error or 'no sections'}")
             active.add(path)
-            merged = {}
             for part in content if isinstance(content, list) else [content]:
                 if not isinstance(part, dict):
                     raise ValueError(f"{path.name}: expected named sections")
-                merged = merge_include(merged, expand(part, path))
+                expand(part, path, target)
             active.remove(path)
-            return merged
+            return target
 
-        def expand(value, path):
+        def expand(value, path, previous=None):
             if isinstance(value, list):
                 return [expand(item, path) for item in value]
             if not isinstance(value, dict):
                 return value
-            result = {}
-            for key, item in value.items():
+            result = previous if isinstance(previous, dict) else {}
+            for key, item in value.assignments:
                 if is_include(key):
-                    result = merge_include(result, load(resolve_include_path(path, item)))
-                else:
-                    # A later section adds to an included one of the same
-                    # name, key by key, as OrcaFlex reads text data in order.
-                    result = merge_include(result, {key: expand(item, path)})
+                    load(resolve_include_path(path, item), result)
+                    continue
+                if key == "WaveTrains":
+                    for field in wave_fields:
+                        result.pop(field, None)
+                if key in ("SelectedWave", "SelectedWaveIndex") or (
+                    key in wave_fields and "WaveTrains" in result
+                ):
+                    trains = result.get("WaveTrains")
+                    try:
+                        if not isinstance(trains, list) or len(trains) != 1 or not isinstance(trains[0], dict):
+                            raise ValueError("expected one wave train")
+                        if key == "SelectedWaveIndex":
+                            in_range(key, item, 1, 1)
+                        elif key == "SelectedWave":
+                            if not isinstance(item, str) or not item.strip() or item != trains[0].get("Name"):
+                                raise ValueError("unknown wave name")
+                        else:
+                            trains[0][key] = finite(key, item)
+                    except (TypeError, ValueError) as exc:
+                        self.last_not_checked.append(f"{path.name}: {key}: {exc}")
+                    continue
+                result[key] = expand(item, path, result.get(key))
             return result
 
         try:
-            return load(file_path)
+            model = load(file_path, {})
         except (OSError, ValueError) as exc:
             self.last_not_checked.append(str(exc))
             return None
+
+        # Omit unresolved wave values from both range and project comparisons.
+        # Independent evidence (including critical safety factors) still counts.
+        environment = model.get("Environment")
+        if self.last_not_checked and isinstance(environment, dict):
+            for field in ("WaveTrains", *wave_fields):
+                environment.pop(field, None)
+        return model
 
     def _validate_hull_geometry(
         self,
@@ -307,7 +330,6 @@ class Level3PhysicalValidator:
             if actual_value is None:
                 continue
 
-            # Convert to float if string
             try:
                 actual_value = _measurement(actual_value)
             except (ValueError, TypeError):
@@ -323,11 +345,13 @@ class Level3PhysicalValidator:
                 continue
 
             # Check if within range
-            within_range = is_within_range(
-                actual_value,
-                param_range.min_value,
-                param_range.max_value
-            )
+            try:
+                within_range = is_within_range(
+                    actual_value, param_range.min_value, param_range.max_value
+                )
+            except (TypeError, ValueError) as exc:
+                self.last_not_checked.append(f"{param_name}: invalid reference limits: {exc}")
+                continue
 
             # Determine severity
             if within_range:
@@ -356,7 +380,7 @@ class Level3PhysicalValidator:
         ranges: Dict[str, ParameterRange]
     ) -> List[PhysicalConsistencyCheck]:
         """
-        Validate metocean design parameters.
+        Compare finite real metocean measurements with inclusive reference bounds.
 
         Args:
             content: Merged YAML content
@@ -415,11 +439,13 @@ class Level3PhysicalValidator:
             # Use first matching range
             param_range = ranges[matching_ranges[0]]
 
-            within_range = is_within_range(
-                actual_value,
-                param_range.min_value,
-                param_range.max_value
-            )
+            try:
+                within_range = is_within_range(
+                    actual_value, param_range.min_value, param_range.max_value
+                )
+            except (TypeError, ValueError) as exc:
+                self.last_not_checked.append(f"{param_name}: invalid reference limits: {exc}")
+                continue
 
             if within_range:
                 severity = Severity.INFO
@@ -459,7 +485,7 @@ class Level3PhysicalValidator:
         ranges: Dict[str, ParameterRange]
     ) -> List[PhysicalConsistencyCheck]:
         """
-        Validate mooring component capacities and safety factors.
+        Check finite capacities and safety factors against at least one finite limit.
 
         Args:
             content: Merged YAML content
@@ -490,7 +516,9 @@ class Level3PhysicalValidator:
             if actual_value is missing:
                 continue
             param_range = ranges_by_key.get(range_key)
-            if param_range is None or (param_range.min_value is None and param_range.max_value is None):
+            if param_range is None or (
+                param_range.min_value in (None, -math.inf) and param_range.max_value in (None, math.inf)
+            ):
                 self.last_not_checked.append(f"{param_name}: no reference limits")
                 continue
 
@@ -500,11 +528,13 @@ class Level3PhysicalValidator:
                 self.last_not_checked.append(f"{param_name}: invalid measurement")
                 continue
 
-            within_range = is_within_range(
-                actual_value,
-                param_range.min_value,
-                param_range.max_value
-            )
+            try:
+                within_range = is_within_range(
+                    actual_value, param_range.min_value, param_range.max_value
+                )
+            except (TypeError, ValueError) as exc:
+                self.last_not_checked.append(f"{param_name}: invalid reference limits: {exc}")
+                continue
 
             # Safety factors outside range are critical
             if 'safety_factor' in param_name and not within_range:

@@ -172,38 +172,11 @@ class MooringTensionIterator:
         
         # Define objective function
         def objective(lengths: np.ndarray) -> np.ndarray:
-            """Calculate tension residuals for given lengths."""
+            """Compute residuals for one finite trial length in metres per line."""
             self.iteration_count += 1
             
-            # Apply length updates
-            length_dict = {}
-            for i, line_name in enumerate(line_names):
-                # Distribute length change proportionally across sections
-                current_sections = self.line_manager.current_state[line_name].sections
-                total_current = self.line_manager.current_state[line_name].total_length
-                scale = lengths[i] / total_current if total_current > 0 else 1.0
-                
-                new_sections = []
-                for section in current_sections:
-                    if section is None:
-                        new_sections.append(None)
-                    else:
-                        new_sections.append(section * scale)
-                
-                # Handle variable section
-                if None in new_sections:
-                    fixed_length = sum(s for s in new_sections if s is not None)
-                    variable_length = max(0.1, lengths[i] - fixed_length)
-                    for j, s in enumerate(new_sections):
-                        if s is None:
-                            new_sections[j] = variable_length
-                            break
-                
-                length_dict[line_name] = new_sections
-            
-            # Apply to model
-            self.line_manager.adjust_line_lengths(length_dict)
-            
+            self.line_manager.adjust_line_lengths(dict(zip(line_names, lengths, strict=True)))
+
             # Calculate tensions
             current_tensions = self.tension_analyzer.extract_mooring_tensions()
             
@@ -337,28 +310,8 @@ class MooringTensionIterator:
                 # Apply safety limits
                 new_total = max(current_total * 0.9, min(current_total * 1.1, new_total))
                 
-                # Distribute change across sections
-                current_sections = self.line_manager.current_state[line_name].sections
-                scale = new_total / current_total if current_total > 0 else 1.0
-                
-                new_sections = []
-                for section in current_sections:
-                    if section is None:
-                        new_sections.append(None)
-                    else:
-                        new_sections.append(section * scale)
-                
-                # Handle variable section
-                if None in new_sections:
-                    fixed_length = sum(s for s in new_sections if s is not None)
-                    variable_length = max(0.1, new_total - fixed_length)
-                    for j, s in enumerate(new_sections):
-                        if s is None:
-                            new_sections[j] = variable_length
-                            break
-                
-                new_length_dict[line_name] = new_sections
-            
+                new_length_dict[line_name] = new_total
+
             # Apply to model
             self.line_manager.adjust_line_lengths(new_length_dict)
         
@@ -468,26 +421,8 @@ class MooringTensionIterator:
                 current_total * self.config.jacobian.perturbation_factor
             )
             
-            # Perturb length
-            perturbed_sections = baseline_lengths[line_name].copy()
-            scale = (current_total + h) / current_total
-            
-            for k in range(len(perturbed_sections)):
-                if perturbed_sections[k] is not None:
-                    perturbed_sections[k] *= scale
-            
-            # Handle variable section
-            if None in perturbed_sections:
-                fixed_length = sum(s for s in perturbed_sections if s is not None)
-                variable_length = (current_total + h) - fixed_length
-                for k, s in enumerate(perturbed_sections):
-                    if s is None:
-                        perturbed_sections[k] = variable_length
-                        break
-            
-            # Apply perturbation
-            self.line_manager.adjust_line_lengths({line_name: perturbed_sections})
-            
+            self.line_manager.adjust_line_lengths({line_name: current_total + h})
+
             # Calculate perturbed tensions
             perturbed_tensions = self.tension_analyzer.extract_mooring_tensions()
             

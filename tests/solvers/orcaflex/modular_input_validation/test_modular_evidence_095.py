@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 from loguru import logger
 
@@ -16,7 +17,9 @@ from digitalmodel.solvers.orcaflex.modular_input_validation.models import (
 )
 from digitalmodel.solvers.orcaflex.modular_input_validation.reporters.console import ConsoleReporter
 from digitalmodel.solvers.orcaflex.modular_input_validation.reporters.html_reporter import HTMLReporter
-from digitalmodel.solvers.orcaflex.modular_input_validation.utils import is_within_range, is_within_tolerance
+from digitalmodel.solvers.orcaflex.modular_input_validation.utils import (
+    calculate_percentage_difference, is_within_range, is_within_tolerance,
+)
 from digitalmodel.solvers.orcaflex.modular_input_validation.validator import ModularInputValidator
 
 
@@ -189,3 +192,133 @@ def test_invalid_project_reference(physical, tmp_path, rows, status):
     path.write_text("Line: {MBL: 5000}\nEnvironment: {WaveHs: 2, WaveTp: 10}")
     result = validator.validate(path)
     assert result.status == status
+
+
+@pytest.mark.parametrize("update", [
+    "SelectedWave: Wave1, WaveHs: 9, WaveTp: 10",
+    "SelectedWaveIndex: 1, WaveHs: 9, WaveTp: 10",
+    "WaveTrains: [{Name: Wave1, WaveHs: 9, WaveTp: 10}]",
+])
+def test_wave_update_replaces_included_measurements(physical, tmp_path, update):
+    # Orcina, Examples of setting data, General and environment data.
+    validator, refs = physical
+    refs.environmental_conditions = {"sea": {"hs": 9, "tp": 10}}
+    (tmp_path / "part.yml").write_text(
+        "Environment:\n  WaveTrains: [{Name: Wave1, WaveType: JONSWAP, WaveHs: 2, WaveTp: 8}]"
+    )
+    path = tmp_path / "master.yml"
+    path.write_text(f"IncludeFile: part.yml\nEnvironment: {{{update}}}")
+    result = validator.validate(path)
+    assert [c.actual_value for c in result.metocean_checks] == ["9.00", "10.00"]
+    assert result.status == Status.WARN and result.warnings == 1  # 9 > 5 m
+    assert [c.difference_percent for c in result.project_comparison_checks] == [0, 0]
+
+
+def test_replacement_buoy_sequence(physical, tmp_path):
+    (tmp_path / "part.yml").write_text("6DBuoys: [{Cylinders: [{CylinderOuterDiameter: 12}]}]")
+    path = tmp_path / "master.yml"
+    path.write_text("IncludeFile: part.yml\n6DBuoys: [{Cylinders: [{CylinderOuterDiameter: 4}]}]")
+    result = physical[0].validate(path)
+    assert result.status == Status.WARN  # 4 < 8 m
+    assert result.hull_geometry_checks[0].actual_value == "4.00"
+
+
+@pytest.mark.parametrize("selector", [
+    "SelectedWave: Missing", "SelectedWaveIndex: 2", "SelectedWaveIndex: true",
+    "SelectedWaveIndex: .nan", "SelectedWaveIndex: null", "SelectedWaveIndex: bad",
+])
+def test_unresolved_wave_edit_is_incomplete(physical, tmp_path, selector):
+    (tmp_path / "part.yml").write_text("Environment: {WaveTrains: [{Name: Wave1, WaveHs: 2}]}")
+    path = tmp_path / "master.yml"
+    path.write_text(f"IncludeFile: part.yml\nEnvironment: {{{selector}, WaveHs: 9}}")
+    result = physical[0].validate(path)
+    assert result.status == Status.INCOMPLETE
+    assert result.not_checked and not result.metocean_checks
+
+
+@pytest.mark.parametrize("part,master,status,reading", [
+    ("WindSpeed: 10", "Environment:\n  WindSpeed: 5\n  IncludeFile: part.yml\n  WindSpeed: 35",
+     Status.WARN, "35.00"),
+    ("Environment: {WindSpeed: 10}",
+     "Environment: {WindSpeed: 5}\nIncludeFile: part.yml\nEnvironment: {WindSpeed: 35}",
+     Status.WARN, "35.00"),
+    ("SafetyFactor: 2", "Line:\n  SafetyFactor: 3\n  IncludeFile: part.yml\n  SafetyFactor: 1.2",
+     Status.FAIL, "1.20"),
+])
+def test_assignments_around_include(physical, tmp_path, part, master, status, reading):
+    (tmp_path / "part.yml").write_text(part)
+    path = tmp_path / "master.yml"
+    path.write_text(master)
+    result = physical[0].validate(path)
+    assert result.status == status
+    check, = result.metocean_checks + result.mooring_capacity_checks
+    assert check.actual_value == reading
+
+
+def test_repeated_section_retains_earlier_dependency(physical, tmp_path):
+    path = tmp_path / "master.yml"
+    path.write_text("Line: {IncludeFile: gone.yml}\nLine: {MBL: 5000}")
+    assert Level1YAMLValidator().validate(path).missing_includes == ["gone.yml"]
+    assert physical[0].validate(path).status == Status.FAIL
+
+
+@pytest.mark.parametrize("header,row,factor,status", [
+    ("safety_factor_min,safety_factor_max", "1.5,inf", 1.2, Status.FAIL),
+    ("safety_factor_min,safety_factor_max", "1.5,inf", 1.5, Status.PASS),
+    ("safety_factor_min,safety_factor_max", "1.5,NaN", 2, Status.INCOMPLETE),
+    ("safety_factor_min,safety_factor_max", "-inf,inf", 2, Status.INCOMPLETE),
+    ("safety_factor_max", "inf", 2, Status.INCOMPLETE),
+])
+def test_open_reference_limit(tmp_path, header, row, factor, status):
+    ranges = tmp_path / "raw" / "calm_buoy" / "generic_range"
+    ranges.mkdir(parents=True)
+    (ranges / "mooring_capacity_ranges.csv").write_text(f"component,{header}\nchain,{row}\n")
+    path = tmp_path / "master.yml"
+    path.write_text(f"Line: {{SafetyFactor: {factor}}}")
+    result = ModularInputValidator(ValidationConfig(
+        calm_buoy_data_dir=tmp_path, skip_levels=[2], generate_reports=False,
+    )).validate_file(path)
+    assert result.level_3.status == status
+    assert result.level_3.critical_issues == (status == Status.FAIL)
+    if status == Status.FAIL:
+        assert result.overall_status == Status.FAIL
+    if status == Status.INCOMPLETE:
+        assert result.level_3.not_checked
+
+
+def test_range_domain():
+    assert is_within_range(np.int32(2), np.int32(1), math.inf)
+    assert is_within_range(np.int32(2), -math.inf, np.int32(2))
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, np.timedelta64(2, "s"),
+                np.datetime64("2026-01-01"), 1j, "bad"):
+        assert not is_within_range(bad, 0, 5)
+        with pytest.raises((TypeError, ValueError)):
+            is_within_range(2, bad, 5)
+        with pytest.raises((TypeError, ValueError)):
+            is_within_range(2, 0, bad)
+
+
+def test_project_comparison_scalar_domain():
+    # Relative difference (110 - 100) / 100 = 10%, at the inclusive limit.
+    assert is_within_tolerance(np.int32(110), np.int32(100), np.int32(10))
+    assert calculate_percentage_difference(np.int32(110), np.int32(100)) == 10
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1j, "2"):
+        assert not is_within_tolerance(2, 2, bad)
+        for actual, expected in [(bad, 2), (2, bad)]:
+            assert not is_within_tolerance(actual, expected, 10)
+            with pytest.raises((TypeError, ValueError)):
+                calculate_percentage_difference(actual, expected)
+
+
+def test_ambiguous_wave_keeps_independent_failure(physical, tmp_path):
+    path = tmp_path / "master.yml"
+    path.write_text(
+        "Environment:\n"
+        "  WaveTrains: [{Name: A, WaveHs: 2}, {Name: B, WaveHs: 3}]\n"
+        "  SelectedWave: B\n  WaveHs: 9\n"
+        "Line: {SafetyFactor: 1.2}"
+    )
+    result = physical[0].validate(path)
+    assert result.status == Status.FAIL and result.critical_issues == 1
+    assert result.not_checked and not result.metocean_checks

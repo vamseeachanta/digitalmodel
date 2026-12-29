@@ -241,3 +241,42 @@ def test_ea_rejects_invalid_inputs(iterator):
         with pytest.raises((TypeError, ValueError)):
             manager.calculate_length_updates_ea({"A": 0})
         prop.EA = 100000
+
+
+@pytest.mark.parametrize("method,stretched,target,convergence", [
+    ("newton_raphson", 1005, 4500, {}),
+    ("newton_raphson", 1010, 6100, {"damping_factor": 1.0}),
+    ("scipy", 1010, 6100, {}),
+])
+def test_fixed_length_solver_trials(monkeypatch, method, stretched, target, convergence):
+    cfg = case(target, sections=[np.int32(475), None, 475])
+    section = cfg["mooring_tension_iteration"]
+    section.update(method=method, convergence=convergence)
+    section["mock_lines"]["A"].update(sections=[475, 50, 475], stretched_length=stretched)
+    trials = []
+    apply = ElasticMockAPI.set_line_length
+
+    def record(model, name, sections):
+        trials.append(list(sections))
+        apply(model, name, sections)
+
+    monkeypatch.setattr(ElasticMockAPI, "set_line_length", record)
+    result = router(cfg)["mooring_tension_iteration"]["result"]
+    assert result["converged"]
+    assert trials and all(a == b == 475 and middle > 0 for a, middle, b in trials)
+    line, = result["lines"]
+    length = line["final_length_m"]
+    # Invert T = EA (Ls / L0 - 1) at both ends of the 1% tension tolerance.
+    assert 100000 * stretched / (100000 + 1.01 * target) <= length
+    assert length <= 100000 * stretched / (100000 + 0.99 * target)
+    assert line["final_tension_kN"] == pytest.approx(100000 * (stretched / length - 1))
+
+
+def test_adjustment_rejects_invalid_sections_before_summing(iterator):
+    manager = iterator.line_manager
+    for bad in (True, np.bool_(False), np.ma.masked, np.nan, None, np.timedelta64(2, "s"),
+                np.datetime64("2026-01-01"), 1j, "2"):
+        with pytest.raises((TypeError, ValueError)):
+            manager.adjust_line_lengths({"A": [40, bad, 40]})
+    manager.adjust_line_lengths({"A": [40, np.int32(2), 40]})
+    assert manager.get_current_lengths()["A"] == [40, 2, 40]

@@ -5,6 +5,8 @@ This module handles mooring line property modifications, backup/restore,
 and stiffness calculations.
 """
 
+from math import inf, nextafter
+
 import numpy as np
 from digitalmodel.common.validate import finite, non_negative, positive
 from typing import Dict, List, Optional, Tuple
@@ -147,52 +149,57 @@ class LinePropertyManager:
             return float(prop.max_length)
         return total
 
-    def adjust_line_lengths(self, new_lengths: Dict[str, List[float]]) -> None:
-        """
-        Adjust line lengths with validation.
-        
-        Args:
-            new_lengths: Dictionary of line names to new section lengths
+    def adjust_line_lengths(
+        self, new_lengths: Dict[str, List[Optional[float]] | float]
+    ) -> None:
+        """Apply section lists or finite solver trial totals in metres.
+
+        Explicit lengths must be positive. Only a model's existing None
+        marker may be restored. Project a solver trial onto the feasible
+        interval before rebuilding sections, including for Jacobian probes.
         """
         validated_lengths = {}
-        
-        for line_name, sections in new_lengths.items():
-            # Validate against constraints if available
-            if line_name in self.line_properties:
-                prop = self.line_properties[line_name]
-                total = sum(s for s in sections if s is not None)
-                
-                # Check min/max constraints
-                if prop.min_length and total < prop.min_length:
-                    logger.warning(f"{line_name}: Length {total:.1f}m below minimum {prop.min_length:.1f}m")
-                    # Apply minimum constraint
-                    scale = prop.min_length / total
-                    sections = [s * scale if s else None for s in sections]
-                    
-                elif prop.max_length and total > prop.max_length:
-                    logger.warning(f"{line_name}: Length {total:.1f}m above maximum {prop.max_length:.1f}m")
-                    # Apply maximum constraint
-                    scale = prop.max_length / total
-                    sections = [s * scale if s else None for s in sections]
-            
-                # A list still carrying the model's own None marker (the
-                # Newton baseline restore) is passed through unchanged.
-                if None in prop.sections and len(prop.sections) > 1 and None not in sections:
-                    if len(prop.sections) != len(sections):
-                        raise ValueError(f"{line_name}: section count differs from model")
-                    sections = self._variable_sections(prop, sum(sections))
+        for name, update in new_lengths.items():
+            state = self.current_state[name]
+            prop = self.line_properties.get(name)
+            trial = not isinstance(update, list)
+            source = state.sections if trial else update
+            if not source:
+                raise ValueError(f"{name}: expected section lengths")
+            sections = [
+                None if s is None else positive(f"{name} section", s) for s in source
+            ]
+            if None in sections and not trial:
+                baseline = self.original_state[name].sections
+                if [s is None for s in sections] != [s is None for s in baseline]:
+                    raise ValueError(f"{name}: unexpected variable section marker")
 
-            validated_lengths[line_name] = sections
-            
-            # Update current state
-            if line_name in self.current_state:
-                self.current_state[line_name].sections = sections.copy()
-                self.current_state[line_name].total_length = sum(s for s in sections if s is not None)
-        
-        # Apply to model
+            length = positive(f"{name} length", sum(s for s in sections if s is not None))
+            total = finite(f"{name} trial length", update) if trial else length
+            if prop:
+                prop.validate()
+                if None in prop.sections and len(prop.sections) > 1 and (trial or None not in sections):
+                    if len(prop.sections) != len(sections):
+                        raise ValueError(f"{name}: section count differs from model")
+                    if trial:
+                        # fsolve needs the same residual for the same probe. The
+                        # smallest representable total above the fixed sum keeps
+                        # the variable section positive without changing the root.
+                        fixed = sum(float(s) for s in prop.sections if s is not None)
+                        total = max(total, nextafter(fixed, inf))
+                    sections = self._variable_sections(prop, self._bounded_total(prop, total))
+                    validated_lengths[name] = sections
+                    continue
+                total = self._bounded_total(prop, total)
+            scale = positive(f"{name} total length", total) / length
+            validated_lengths[name] = [None if s is None else s * scale for s in sections]
+
         self.model.set_line_lengths(validated_lengths)
+        for name, sections in validated_lengths.items():
+            self.current_state[name].sections = sections.copy()
+            self.current_state[name].total_length = sum(s for s in sections if s is not None)
         logger.debug(f"Adjusted lengths for {len(validated_lengths)} lines")
-    
+
     def calculate_stiffness_matrix(self, line_names: List[str]) -> np.ndarray:
         """Fixed-end elastic dT/dL0 (kN/m), without vessel motion coupling.
 
