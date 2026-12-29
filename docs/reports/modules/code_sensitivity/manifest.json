@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "c46375800be64c0aaba93d30b61dd770da95c0704bf3211678de8f60451399a0",
     "changes.json": "7bf35769e08f7ca576579fa4706f9e32fad2e2a184eb8b9c377360a9e9602e0b",
-    "index.html": "0653b458407de984787a36f9b8c7734f4bae8ede0a13317a4ccd10a1dbe7aa15",
+    "index.html": "d3797d5408437178b1a6c330cb1f8f557da51f9021090229e5fe39d8f938cb7e",
     "results.json": "3d016efbea4f7fa8251511feb615f0ceef2a35713a75e6a89879d3a09dc33947"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -37,7 +37,7 @@
     "src/digitalmodel/hydrodynamics/fender_design.py": "cab8f3642c6337d5f04cd64494f20b7c387304d07be2966dad1c4686c4ce1e73",
     "src/digitalmodel/infrastructure/calculations/plate_buckling.py": "2f03898fb4bc00d887615dfa891e0bd94ef997c204f2f4136bcf81e39b390b7e",
     "src/digitalmodel/lifting_lug/code_checks.py": "759d7bc9965af9a9841198589d4523b49f8280f8d75d6d6a654157fcfe9e70fb",
-    "src/digitalmodel/mooring_fatigue/curves.py": "ba71aa692fc9b01624f590f9c3374d46f7041591c48677fb0080a0e55533dd0e",
+    "src/digitalmodel/mooring_fatigue/curves.py": "8164aea4b2c21d37fe9b8a32693f99815ed61d0c536e94977607551599fa4b45",
     "src/digitalmodel/structural/jacket_topside/member_checks.py": "ed998e6e98ef180176285d86abcb1f63e189e58a09a66cf3f0462d32bc1fb907",
     "src/digitalmodel/structural/structural_analysis/buckling.py": "b429109ed11db6e258c70cf896bff7ed5a81b01aa91d2b754a71a7ec81a957af",
     "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "aaa87b197f3dc84be29eb3fbfcf32abee9f1099288e45b10c7379d384283dd04",
