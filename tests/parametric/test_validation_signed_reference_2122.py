@@ -370,7 +370,7 @@ def test_code_check_off_slice_error_escalates():
              bending_moment_kNm=160, smys=359e6)
     assert query._handle_utilisation(old, p)["action"] == "escalate"
 
-    a = _committed("code_check", "a79057cd64ef")
+    a = _committed("code_check", "6c3038114ac6")
     # Elastic extreme fibre. The old 160 kN m case now fails outright.
     assert query._handle_utilisation(a, p)["screening_status"] == "fail"
     p["bending_moment_kNm"] = 83
