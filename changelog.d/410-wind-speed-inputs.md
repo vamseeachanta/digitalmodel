@@ -1,1 +1,1 @@
-- Both Weibull wind fitters reject nested masked observations and timestamp rows before conversion to speeds.
+- Both Weibull wind fitters reject masked observations, timestamps and durations before fitting, even when time arrays appear alongside numeric wind speeds.

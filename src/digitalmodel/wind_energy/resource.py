@@ -43,6 +43,20 @@ class Weibull:
 
 
 def _clean(speeds) -> np.ndarray:
+    """Flatten unmasked real speeds in m/s, requiring two finite observations.
+
+    Missing records (None or NaN) and infinities do not enter the fit.
+    """
+    # NumPy can turn datetime64[ns] and timedelta64[ns] rows into integer
+    # ticks when it combines them with numeric rows, even with dtype=object.
+    pending = [speeds]
+    while pending:
+        row = pending.pop()
+        if isinstance(row, (list, tuple)):
+            pending.extend(row)
+        elif isinstance(row, np.ndarray) and row.dtype.kind in "mM":
+            _v.finite_values("speeds", row)
+
     u = _v.real_values("speeds", speeds)
     u = u[np.isfinite(u)]
     if u.size < 2:

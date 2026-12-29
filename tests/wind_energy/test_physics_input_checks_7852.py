@@ -59,6 +59,17 @@ def test_weibull_rejects_timestamp_rows(fit):
         fit([row])
 
 
+@pytest.mark.parametrize("fit", [resource.fit_weibull_mle, resource.fit_weibull_moments])
+@pytest.mark.parametrize("rows", [
+    [np.array(["2026-01-01", "2026-01-02"], dtype="datetime64[ns]"), np.array([5., 10.])],
+    [(np.array([5., 10.]), np.array([1, 2], dtype="timedelta64[ns]"))],
+], ids=["timestamps-first", "nested-durations-last"])
+def test_weibull_rejects_mixed_time_and_speed_rows(fit, rows):
+    # Coercing the rows together can turn nanosecond values into plain integers.
+    with np.errstate(all="raise"), pytest.raises(ValueError, match="speeds"):
+        fit(rows)
+
+
 @pytest.mark.parametrize("missing", [None, np.nan])
 def test_weibull_unmasked_missing_speeds(missing):
     speeds = np.ma.array([5., missing, 10.], mask=False)
