@@ -158,13 +158,16 @@ def test_screen_straight_pipe_hand_value():
         element_length_m=0.5)["peak_index"] > 0
 
 
-@pytest.mark.skipif(shutil.which("ccx") is None, reason="CalculiX (ccx) not installed")
+CCX = shutil.which("ccx")
+
+
+@pytest.mark.skipif(CCX is None, reason="CalculiX (ccx) not installed")
 def test_lay_state_matches_the_python_solver(tmp_path):
     seabed = Seabed(lateral_friction=1.0, axial_friction=0.6)
     loads = OperatingLoads(temperature_rise_K=0.0, internal_pressure_pa=0.0,
                            external_pressure_pa=1e6)
     (tmp_path / "rc.inp").write_text(calculix_deck(seabed=seabed, loads=loads, lay_only=True))
-    subprocess.run(["ccx", "-i", "rc"], cwd=tmp_path, check=True, capture_output=True,
+    subprocess.run([CCX, "-i", "rc"], cwd=tmp_path, check=True, capture_output=True,
                    env={"OMP_NUM_THREADS": "4", "PATH": "/usr/bin:/bin"}, timeout=300)
     v_ccx = last_displacements((tmp_path / "rc.dat").read_text())[0::2, 1]
     py = solve_rc_buckling(seabed=seabed, loads=loads,
