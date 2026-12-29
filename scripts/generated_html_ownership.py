@@ -88,6 +88,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_structural_analysis_buckling_module_report.py "
         "verifies byte-identical rebuilds, digest bindings and hand values"
     ),
+    "scripts/reports/build_structural_analysis_beams_module_report.py": (
+        "renders the structural_analysis beam-case and section analysis under "
+        "docs/reports/modules/structural_analysis_beams, not docs/api; "
+        "tests/reporting/test_structural_analysis_beams_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_structural_fe_module_report.py": (
         "renders the structural FE workflow analysis under "
         "docs/reports/modules/structural_fe, not docs/api; "
@@ -378,6 +384,24 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the field_development water-injection pump power analysis under "
         "docs/reports/modules/field_development_facility_sizing, not docs/api; "
         "tests/reporting/test_field_development_facility_sizing_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_water_production_module_report.py": (
+        "renders the field_development conditional water and liquid rates under "
+        "docs/reports/modules/field_development_water_production, not docs/api; "
+        "tests/reporting/test_field_development_water_production_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_stranded_barrels_module_report.py": (
+        "renders the field_development stranded and deferred barrels range under "
+        "docs/reports/modules/field_development_stranded_barrels, not docs/api; "
+        "tests/reporting/test_field_development_stranded_barrels_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_field_development_lng_train_energy_module_report.py": (
+        "renders the field_development LNG train energy and mass balance analysis under "
+        "docs/reports/modules/field_development_lng_train_energy, not docs/api; "
+        "tests/reporting/test_field_development_lng_train_energy_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_field_development_concept_selection_module_report.py": (

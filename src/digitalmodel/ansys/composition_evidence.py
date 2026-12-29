@@ -88,7 +88,8 @@ def shape_settings_from_file(path):
     """
     if isinstance(path, (bytes, bytearray)) or not isinstance(path, (str, os.PathLike)):
         raise ValueError('MAPDL log path must be str or os.PathLike')
-    if not os.fspath(path):
+    path = os.fsdecode(os.fspath(path))
+    if not path:
         raise ValueError('MAPDL log path is empty')
     try:
         raw = Path(path).read_bytes()
@@ -96,7 +97,7 @@ def shape_settings_from_file(path):
     except (OSError, UnicodeDecodeError) as error:
         raise ValueError('MAPDL log is unreadable or not UTF-8 text') from error
     result = shape_settings_history(text)
-    result['artifact'] = {'path': str(path), 'bytes': len(raw),
+    result['artifact'] = {'path': path, 'bytes': len(raw),
                           'sha256': text_sha256(raw)}
     return result
 

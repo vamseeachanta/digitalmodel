@@ -568,3 +568,71 @@ def test_duplicate_mapping_keys_are_rejected(catalogue, filename):
         path.write_text("schema_version: 1\nschema_version: 1\n", encoding="utf-8", newline="\n")
     with pytest.raises(CatalogueValidationError, match="duplicate"):
         load_database(catalogue[0], directory, allow_synthetic=True)
+
+
+@pytest.mark.parametrize("catalogue", ["line_pipe"], indirect=True)
+def test_audit_pipe_units_independent_of_supplied_schema(catalogue):
+    _, directory, data, _ = catalogue
+    path = directory / "schema.json"
+    schema = json.loads(path.read_text())
+    data["units"].update(od_m="mm", wt_m="mm")
+    data["records"][0].update(od_m=400, wt_m=20)
+    schema["properties"]["units"]["const"] = data["units"]
+    path.write_text(json.dumps(schema))
+    with pytest.raises(CatalogueValidationError, match="units"):
+        save_and_load(catalogue, allow_synthetic=True)
+
+
+def _audit_copy(tmp_path, database):
+    directory = tmp_path / database
+    shutil.copytree(ROOT / "data" / database, directory)
+    return directory, json.loads((directory / "data.json").read_text())
+
+
+def test_audit_shared_loader_checks_safety_order(tmp_path):
+    directory, data = _audit_copy(tmp_path, "on_bottom_stability")
+    for row in data["records"]:
+        if row["table"] == "3-5" and row["soil"] == "sand_rock":
+            row["value"] = {"low": 1.1, "normal": 1.5, "high": 1.2}[row["safety_class"]]
+    (directory / "data.json").write_text(json.dumps(data))
+    with pytest.raises(CatalogueValidationError, match="increase"):
+        load_database("on_bottom_stability", directory)
+
+
+@pytest.mark.parametrize("field", ["pressure", "length"])
+def test_audit_lazy_wave_dimensions(tmp_path, field):
+    directory, data = _audit_copy(tmp_path, "slwr_design_bases")
+    row = next(r for r in data["records"] if r.get("lazy_wave"))
+    if field == "pressure":
+        assert row["internal_design_pressure_printed"] == "10ksi"
+        assert row["internal_design_pressure_mpa"] == pytest.approx(68.94757)
+        row["internal_design_pressure_mpa"] = 10
+    else:
+        row["lazy_wave"]["buoyant_section_length_m"] = 3200
+    (directory / "data.json").write_text(json.dumps(data))
+    with pytest.raises(CatalogueValidationError, match=field):
+        engineering_databases.load_slwr_design_bases(directory)
+
+
+def test_audit_vapour_pressure_rises_with_temperature(tmp_path):
+    directory, data = _audit_copy(tmp_path, "seawater_properties")
+    row = next(r for r in data["records"] if r["temperature_c"] == 20)
+    assert row["vapour_pressure_mpa"] == pytest.approx(0.0022914)
+    row["vapour_pressure_mpa"] /= 10
+    (directory / "data.json").write_text(json.dumps(data))
+    with pytest.raises(CatalogueValidationError, match="vapour_pressure"):
+        engineering_databases.load_seawater_properties(directory)
+
+
+def test_audit_mixed_grid_citations(tmp_path):
+    directory, data = _audit_copy(tmp_path, "f109_peak_load_coefficients")
+    path = directory / "sources.yml"
+    sources = yaml.safe_load(path.read_text())
+    row = data["records"][1]
+    original = sources["citations"][row["citation_id"]]
+    sources["citations"]["second"] = {**original, "page": "second"}
+    row["citation_id"] = "second"
+    path.write_text(yaml.safe_dump(sources))
+    (directory / "data.json").write_text(json.dumps(data))
+    with pytest.raises(CatalogueValidationError, match="citation"):
+        engineering_databases.load_f109_peak_load_coefficients(directory)

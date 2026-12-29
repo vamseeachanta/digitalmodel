@@ -26,7 +26,10 @@ CHANGES = [{
         "three-coordinate vertices, which had been truncated by zip."
     ),
 }, {
-    "revision": "B", "date": "2026-12-26",
+    "revision": "B", "date": "2026-12-27",
+    "change": "A zero-density coating contributes neither mass nor displacement. The coated example is unchanged.",
+}, {
+    "revision": "C", "date": "2026-12-29",
     "change": "Added the MJ02 M-jumper example and its comparison tests to the API inventory. F4 now records MJ02 as the cited M example and the check of its eight corners. The Table 1 lengths are straights between bend tangents, as Figure 1 of the paper draws them, so the bent length is 41.0893801 m.",
 }]
 SOURCES = [

@@ -28,5 +28,20 @@
     "change": "Binds revision E to main commit 2a58a10a (the merge of #6324), which holds the bound bytes. Revision E named commit 2c7eaf5c, which is not on main, so the reviewed-revision test failed on main (#8905). No reported value changes.",
     "date": "2026-12-26",
     "revision": "F"
+  },
+  {
+    "change": "Distinguish HH/LL thresholds from trip logic and validate sheet dimensions and zone counts.",
+    "date": "2026-12-27",
+    "revision": "G"
+  },
+  {
+    "change": "Pin the reviewed package on main and record the shared validator used to rebuild it. Worked values are unchanged.",
+    "date": "2026-12-28",
+    "revision": "H"
+  },
+  {
+    "change": "Fix #8459: parse_tag and parse_line_number refuse a non-text input (None, NaN, bytes, numbers) with TagError instead of AttributeError, and check_sheet reports a non-text item tag or index entry as invalid-tag. Binds branch commit 4ba15edf, to be rebound to its main merge. Worked values are unchanged.",
+    "date": "2026-12-29",
+    "revision": "I"
   }
 ]
