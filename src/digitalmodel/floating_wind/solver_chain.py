@@ -358,6 +358,7 @@ def prepare_chain(inputs: ChainInput, out_dir: str | Path) -> ChainBundle:
         "mass": mass_t * KG_PER_TONNE,
         "centre_of_gravity": cog,
         "radii_of_gyration": list(inputs.hull_radii_m),
+        "inertia_tensor_origin": "centre_of_mass",
     }
     # BIPM, 3rd CGPM (1901), Declaration 2: conventional standard gravity.
     diffraction["environment"]["gravity"] = G_STANDARD

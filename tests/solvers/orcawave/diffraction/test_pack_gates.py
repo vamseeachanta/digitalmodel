@@ -10,6 +10,7 @@ import multiprocessing
 import subprocess
 import sys
 from collections import Counter
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -996,3 +997,149 @@ def test_real_pool_startup_cleanup(
         capture_output=True, text=True, timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("setting", [
+    "omitted", None, "", "   ", "missing-dir", "a-file", "${GEOMETRY_PATH}",
+    True, np.bool_(True), 0, np.int32(3), 1.5, float("nan"), 1j, ["geometry"],
+])
+def test_g0_geometry_setting_refused_before_subprocess(workflow, monkeypatch, tmp_path, setting):
+    """G0-GEOMETRY (S011, S012): an absent, malformed or nonexistent geometry
+    directory setting fails phase-1 validation instead of bypassing it."""
+    (tmp_path / "a-file").write_text("not a directory\n", encoding="utf-8")
+    vessel = {}
+    if setting in ("missing-dir", "a-file"):
+        vessel["geometry_path"] = str(tmp_path / setting)
+    elif not (isinstance(setting, str) and setting == "omitted"):
+        vessel["geometry_path"] = setting
+    workflow.config = {"analysis": {"vessel": vessel}}
+
+    def unexpected_run(*args, **kwargs):
+        pytest.fail("refused geometry setting reached the validation subprocess")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", unexpected_run)
+    assert workflow._validate_geometry_files() is False
+
+
+@pytest.mark.parametrize("relative", [False, True])
+def test_g0_geometry_existing_directory_reaches_validation(
+    workflow, monkeypatch, tmp_path, relative
+):
+    """An existing directory, absolute or repository-relative, is still validated."""
+    geometry_dir = tmp_path / "geometry"
+    geometry_dir.mkdir()
+    monkeypatch.setattr(workflow, "_find_repo_root", lambda: tmp_path)
+    setting = "geometry" if relative else str(geometry_dir)
+    workflow.config = {"analysis": {"vessel": {"geometry_path": setting}}}
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", fake_run)
+    assert workflow._validate_geometry_files() is True
+    assert calls[0][calls[0].index("--path") + 1] == str(geometry_dir)
+
+
+@pytest.mark.parametrize("prior", [False, True])
+def test_g5_dry_run_does_not_record_solver_execution(workflow, monkeypatch, prior):
+    """G5-STATE (S006): a dry run skips the solver, so phase 2 passes without
+    recording `orcawave_executed`, and clears a stale True from a prior run."""
+    workflow.dry_run = True
+    workflow.workflow_state["orcawave_executed"] = prior
+
+    def unexpected_run(*args, **kwargs):
+        pytest.fail("dry run reached the solver subprocess")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", unexpected_run)
+    assert workflow._phase2_orcawave_execution() is True
+    assert workflow.workflow_state["orcawave_executed"] is False
+    assert workflow.failure_kind is None
+
+
+def test_g5_failed_run_clears_stale_solver_execution(workflow, monkeypatch, tmp_path):
+    """G5-STATE (S006): a failed solver run after a successful one leaves
+    `orcawave_executed` False instead of keeping the earlier True."""
+    workflow.dry_run = False
+    workflow.scripts_dir = tmp_path
+    (tmp_path / "run_diffraction_analysis.bat").write_text("", encoding="utf-8")
+    workflow.workflow_state["orcawave_executed"] = True
+    monkeypatch.setattr(
+        orchestrator.subprocess, "run",
+        lambda args, **kwargs: subprocess.CompletedProcess(args, 1, "", "solver error"),
+    )
+    assert workflow._phase2_orcawave_execution() is False
+    assert workflow.workflow_state["orcawave_executed"] is False
+    assert workflow.failure_kind == "solver_error"
+
+
+def final_report(workflow, capsys):
+    """Write the final report and return its text from the results file."""
+    workflow._generate_final_report()
+    capsys.readouterr()
+    report, = workflow.results_dir.glob("final_report_*.txt")
+    return report.read_text()
+
+
+@pytest.mark.parametrize("start_time", [None, float("nan"), float("inf"), True,
+                                        "1700000000", datetime(2026, 1, 1)])
+def test_final_report_duration_not_recorded_without_start_time(
+    workflow, capsys, start_time
+):
+    """S021: an absent or unusable start time is not reported as zero minutes."""
+    workflow.start_time = start_time
+    text = final_report(workflow, capsys)
+    assert "Duration: not recorded" in text
+    assert "0.0 minutes" not in text
+
+
+@pytest.mark.parametrize("start_offset", [0, np.int64(0), np.float32(0)])
+def test_final_report_duration_from_recorded_start(workflow, capsys, monkeypatch, start_offset):
+    monkeypatch.setattr(orchestrator.time, "time", lambda: 1000.0 + 90.0)
+    workflow.start_time = 1000 + start_offset
+    assert "Duration: 1.5 minutes" in final_report(workflow, capsys)
+
+
+@pytest.mark.parametrize("grid,count", [
+    ({"start": 0, "end": 180, "increment": 15}, 13),
+    ({"start": 0, "end": 90, "increment": 30}, 4),
+    ({"start": 0, "end": 1.5, "increment": 0.1}, 16),
+    ({"start": 0, "end": 0.3, "increment": 0.1}, 4),
+    ({"start": -90, "end": 90, "increment": 45}, 5),
+    ({"start": 30, "end": 30, "increment": 15}, 1),
+    ({"start": np.int32(0), "end": np.int32(60), "increment": np.int32(20)}, 4),
+])
+def test_final_report_heading_count_from_configured_grid(workflow, capsys, grid, count):
+    """S022: the heading count is read from the configured grid, ends inclusive."""
+    workflow.config = {"wave_directions": grid}
+    assert f"Directions: {count} points" in final_report(workflow, capsys)
+
+
+@pytest.mark.parametrize("wave_directions", [
+    None, {}, [0, 15, 30], "0:180:15",
+    {"start": 0, "end": 180},
+    {"start": 0, "increment": 15},
+    {"end": 180, "increment": 15},
+    {"start": 0, "end": 180, "increment": 0},
+    {"start": 0, "end": 180, "increment": -15},
+    {"start": 180, "end": 0, "increment": 15},
+    {"start": 0, "end": 100, "increment": 15},
+    {"start": 0, "end": 180, "increment": float("nan")},
+    {"start": float("-inf"), "end": 180, "increment": 15},
+    {"start": 0, "end": 180, "increment": 1e-320},
+    {"start": 0, "end": 180, "increment": True},
+    {"start": np.bool_(False), "end": 180, "increment": 15},
+    {"start": 0, "end": "180", "increment": 15},
+    {"start": 0, "end": 180, "increment": None},
+    {"start": 0, "end": 180 + 0j, "increment": 15},
+    {"start": 0, "end": timedelta(180), "increment": 15},
+    {"start": datetime(2026, 1, 1), "end": 180, "increment": 15},
+    {"start": 0, "end": np.ma.masked, "increment": 15},
+])
+def test_final_report_heading_count_refuses_unusable_grid(workflow, capsys, wave_directions):
+    """S022: without a usable configured grid no heading count is reported."""
+    workflow.config = {} if wave_directions is None else {"wave_directions": wave_directions}
+    text = final_report(workflow, capsys)
+    assert "Directions: not established" in text
+    assert "13 points" not in text

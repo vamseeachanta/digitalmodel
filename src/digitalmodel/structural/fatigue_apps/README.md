@@ -81,11 +81,11 @@ visualizer = FatigueVisualizer("output/visualizations")
 # Generate S-N curve plot
 sn_params = {
     'name': 'ABS E in Air',
-    'log_a1': 12.018,
+    'log_a1': 12.017,
     'm1': 3.0,
-    'log_a2': 11.170,
+    'log_a2': 15.362,
     'm2': 5.0,
-    'threshold': 1e6
+    'threshold': 1e7
 }
 visualizer.plot_sn_curve(sn_params)
 
@@ -112,21 +112,24 @@ ranges, counts = counter.count_cycles(time_series_data)
 Calculates fatigue damage using S-N curves and Miner's linear damage accumulation rule.
 
 ```python
+import numpy as np
 from digitalmodel.structural.fatigue_apps import FatigueDamageCalculator, SNCurveParameters
 
 # Define S-N curve
 sn_curve = SNCurveParameters(
     name="ABS E in Air",
-    log_a1=12.018,
+    log_a1=12.017,
     m1=3.0,
-    log_a2=11.170,
+    log_a2=15.362,
     m2=5.0,
-    threshold=1e6
+    threshold=1e7
 )
 
 # Calculate damage
 calculator = FatigueDamageCalculator(sn_curve=sn_curve, scf=1.0)
-damage = calculator.calculate_damage(stress_ranges, cycle_counts)
+stress_ranges = np.array([100.0])  # MPa
+cycle_counts = np.array([1.0])
+damage = calculator.calculate_damage(stress_ranges, cycle_counts)  # about 9.62e-7
 ```
 
 ### 3. Reference Seastate Processor (`reference_seastate_processor.py`)
@@ -209,8 +212,9 @@ The module supports 4 default vessel configurations:
 
 ## S-N Curves Available
 
-- **ABS_E_AIR**: ABS E curve in air environment
-- **ABS_F_AIR**: ABS F curve in air environment
+- **ABS_E_AIR**: ABS E curve in air, ABS Guide for Fatigue Assessment of Offshore Structures (June 2020) Table 1 (A = 1.04e12, C = 2.30e15, knee at 10^7 cycles)
+- **ABS_F_AIR**: ABS F curve in air, same table (A = 6.30e11, C = 9.97e14, knee at 10^7 cycles)
+- **ABS_E_CP** and **ABS_F_CP**: ABS E and F curves in seawater with cathodic protection, same guide, Table 2 (knee at 1.01e6 cycles)
 - **DNV_D_AIR**: DNV D curve in air, DNV-RP-C203 (October 2011) Table 2-1
 - **DNV_C_SEAWATER**: DNV C curve in seawater with cathodic protection, DNV-RP-C203 (October 2011) Table 2-2 (knee at 10^6 cycles, m2 = 5 below it)
 
@@ -237,9 +241,10 @@ Effective_Tension = Scaled_Wind_Tension + Scaled_Wave_Tension
 
 ### Analysis Results
 
-- `fatigue_analysis_results.csv`: Detailed results for each strut/condition/configuration
-- `analysis_summary.json`: Configuration summaries and overall fatigue life
-- `fatigue_analysis_report.md`: Markdown-formatted report
+- `fatigue_analysis_results.csv`: Detailed results for each strut/condition/configuration (command line and Python API)
+- `analysis_summary.json`: Configuration summaries and overall fatigue life (Python API `ReferenceSeaStateProcessor.save_results` only)
+- `fatigue_analysis_report.md`: Markdown-formatted report (Python API only)
+- `configuration_summary.json`: Configuration summary from the command line or `integrated_processor.main`
 
 ### Visualizations
 
@@ -263,13 +268,13 @@ Run the test suite:
 
 ```bash
 # Run all fatigue analysis tests
-pytest tests/domains/fatigue_analysis/ -v
+pytest tests/structural/fatigue_apps/ tests/structural/fatigue_analysis/ -v
 
 # Run specific test file
 pytest tests/structural/fatigue_analysis/test_rainflow_counter.py -v
 
 # With coverage
-pytest tests/domains/fatigue_analysis/ --cov=digitalmodel.structural.fatigue_apps
+pytest tests/structural/fatigue_apps/ --cov=digitalmodel.structural.fatigue_apps
 ```
 
 ## Known Issues

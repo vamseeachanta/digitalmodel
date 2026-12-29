@@ -27,7 +27,6 @@ Failure modes (plan D3):
 
 from __future__ import annotations
 
-import math
 import re
 import warnings
 from dataclasses import dataclass
@@ -216,11 +215,10 @@ def get_riser_dff(
         f"{basis}: DFF {class_value} (Low 3.0, Normal 6.0, High 10.0)"
     )
     if override is not None:
-        if isinstance(override, bool):
-            raise ValueError("dff override must be a positive finite number")
-        value = float(override)
-        if not math.isfinite(value) or value <= 0.0:
-            raise ValueError("dff override must be a positive finite number")
+        try:
+            value = _v.positive("dff override", override)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("dff override must be a positive finite number") from exc
         note = f"user override; standard value {class_value} ({basis})"
     citation = Citation(
         section="Sec.5 (design fatigue factors)",

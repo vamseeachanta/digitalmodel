@@ -1,0 +1,1 @@
+- `field_development.estimate_opex` accepts a host-type string, as `estimate_capex` does, and adds the CAPEX and OPEX estimators module report (#7104).

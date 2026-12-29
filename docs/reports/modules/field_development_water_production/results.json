@@ -1,0 +1,69 @@
+{
+  "inputs": {
+    "falling_knots": [
+      [
+        0.0,
+        0.5
+      ],
+      [
+        1000000.0,
+        0.0
+      ]
+    ],
+    "flat_knots": [
+      [
+        0.0,
+        0.2
+      ],
+      [
+        100000.0,
+        0.2
+      ]
+    ],
+    "partial_interval_bbl": [
+      250000.0,
+      750000.0
+    ],
+    "time_days": 300.0,
+    "watercut_knots": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        1000000.0,
+        0.5
+      ]
+    ],
+    "well": {
+      "decline_rate_per_day": 0.001,
+      "plateau_duration_days": 1000.0,
+      "plateau_rate_bbl_per_day": 1000.0,
+      "ramp_duration_days": 0.0,
+      "start_day": 0.0
+    }
+  },
+  "rates": {
+    "cumulative_oil_bbl": 300000.0,
+    "liquid_rate_bbl_per_day": 1176.4705882352941,
+    "oil_rate_bbl_per_day": 1000.0,
+    "water_rate_bbl_per_day": 176.47058823529412,
+    "watercut_fraction": 0.15
+  },
+  "refusals": {
+    "boolean_knot": "ValueError: Knots must contain finite nonboolean real numbers",
+    "cumulative_beyond_curve": "ValueError: Cumulative oil is outside the supplied curve range",
+    "interval_beyond_curve": "ValueError: Oil interval must lie within the supplied curve range",
+    "interval_reversed": "ValueError: Oil interval must lie within the supplied curve range",
+    "one_knot": "ValueError: At least two watercut knots are required",
+    "volumes_not_increasing": "ValueError: Cumulative oil knots must be nonnegative and increasing",
+    "watercut_one": "ValueError: Watercut fractions must satisfy 0 <= f < 1"
+  },
+  "volumes": {
+    "empty_interval_bbl": 0.0,
+    "falling_bbl": 386294.3611198906,
+    "flat_bbl": 25000.0,
+    "partial_bbl": 172944.4732424259,
+    "whole_curve_bbl": 386294.3611198906
+  }
+}

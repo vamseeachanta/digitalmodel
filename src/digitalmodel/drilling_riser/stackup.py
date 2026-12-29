@@ -99,7 +99,9 @@ def effective_tension(
     submerged_weight_kn : float
         Total submerged weight of riser string [kN].
     depth_factor : float
-        Fraction of riser length from surface (0=top, 1=mudline) [-].
+        Fraction of riser length from surface (0=top, 1=mudline) [-],
+        in [0, 1]. A share above 1 would place the point below the
+        mudline and is refused (#7102, F3).
 
     Returns
     -------
@@ -108,7 +110,7 @@ def effective_tension(
     """
     _v.non_negative("top_tension_kn", top_tension_kn)
     _v.finite("submerged_weight_kn", submerged_weight_kn)
-    _v.non_negative("depth_factor", depth_factor)
+    _v.in_range("depth_factor", depth_factor, 0.0, 1.0)
     return top_tension_kn - submerged_weight_kn * depth_factor
 
 

@@ -67,7 +67,7 @@ def calculate_section_properties(inputs: SectionInputs) -> SectionProperties:
     d, t, c = (
         inputs.outer_diameter_m,
         inputs.wall_thickness_m,
-        inputs.coating_thickness_m,
+        inputs.coating_thickness_m if inputs.coating_density_kg_m3 else 0.0,
     )
     # Diameter/radius identity and annular integrals: calculation basis S1.
     inner, coated = d - 2 * t, d + 2 * c

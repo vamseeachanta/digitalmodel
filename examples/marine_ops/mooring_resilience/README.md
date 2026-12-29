@@ -27,7 +27,7 @@ is **ESCALATE**. Otherwise the first applicable condition governs.
 
 ## Baseline unit
 
-12-line spread, 120 mm studless chain (MBL 15000 kN, area
+8-line spread, 120 mm studless chain (MBL 15000 kN, area
 22600 mm^2), 1000 m water depth, 5 m x 20 m
 suction anchor in su=60 kPa clay, Hs=3 m / Tp=11 s.
 

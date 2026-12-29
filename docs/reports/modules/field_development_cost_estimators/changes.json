@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for field_development/capex_estimator.py and opex_estimator.py: public API review and eight synthetic cases worked by hand (host and tieback CAPEX, OPEX capacity and age factors). F1 is fixed: estimate_opex now coerces a host-type string as estimate_capex does, where it raised AttributeError (KeyError for an unknown name). No published value changes; four open findings are recorded.",
+    "date": "2026-12-27",
+    "revision": "A"
+  }
+]

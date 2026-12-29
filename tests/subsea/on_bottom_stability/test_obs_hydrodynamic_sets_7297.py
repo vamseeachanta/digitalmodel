@@ -39,6 +39,7 @@ def test_gulf_of_mexico_values_match_table_4_5_1_1a():
     assert s["hs_m"]["value"] == 13.1
     assert s["tp_s"]["value"] == 15.1
     assert s["tp_s"]["key"] == "tp_s"
+    assert s["combination"] == "independent extremes"
     assert s["surface_current_m_s"]["value"] == 2.0
     assert s["hs_m"]["locator"] == "Table 4.5.1-1A"
     assert s["hs_m"]["basis_status"] == "cited"
@@ -61,16 +62,19 @@ def test_north_sea_uses_the_associated_mean_period_and_keeps_its_basis():
     assert s["hs_m"]["value"] == 13.8
     assert s["tp_s"]["value"] == 16.5
     assert s["tp_s"]["key"] == "tp_associated_mean_s"
+    assert s["combination"] == "extreme Hs with associated mean Tp"
     assert s["hs_m"]["basis_status"].startswith("assumed")
     assert s["surface_current_m_s"]["value"] == NOT_ESTABLISHED
 
 
-def test_near_bed_kinematics_are_named_gaps():
+def test_near_bed_current_is_a_named_gap_and_seabed_velocity_keeps_its_limitation():
     s = hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
                                 water_depths_m=[1500])[0]
-    for key in ("near_bed_current_m_s", "seabed_wave_velocity_m_s"):
-        assert s[key]["value"] == NOT_ESTABLISHED
-        assert s[key]["reason"]
+    assert s["near_bed_current_m_s"]["value"] == NOT_ESTABLISHED
+    assert s["near_bed_current_m_s"]["reason"]
+    # Computed since #7297 slice 9 (see test_seabed_wave_velocity_7297.py); the
+    # reason now states why the value is still a gap of the case.
+    assert "F109 Sec. 3.4.3" in s["seabed_wave_velocity_m_s"]["reason"]
 
 
 def test_matrix_count_is_regions_x_periods_x_depths():
@@ -151,4 +155,25 @@ def test_bad_set_water_depth_is_refused(bad):
             pipes=PIPES, coating_thicknesses_m=[0.04], soils=["sand_rock"],
             peak_load_sets=LOADS, friction_coefficients={"sand_rock": 0.6}, table="3-6",
             hydrodynamic_sets=[{**sets[0], "water_depth_m": bad}], **DENSITIES,
+        )
+
+
+@pytest.mark.parametrize("key", ["near_bed_current_m_s", "seabed_wave_velocity_m_s"])
+@pytest.mark.parametrize("fault", ["missing", "null", "no reason", "blank reason"])
+def test_expansion_refuses_incomplete_hydrodynamic_gap(key, fault):
+    sets = hydrodynamic_input_sets(["gom_west"], return_periods_years=[10, 100],
+                                   water_depths_m=[1500])
+    if fault == "missing":
+        del sets[1][key]
+    elif fault == "null":
+        sets[1][key] = None
+    elif fault == "no reason":
+        del sets[1][key]["reason"]
+    else:
+        sets[1][key]["reason"] = " "
+    with pytest.raises(ValueError, match=key):
+        expand_cases(
+            pipes=PIPES, coating_thicknesses_m=[0.04], soils=["sand_rock"],
+            peak_load_sets=LOADS, friction_coefficients={"sand_rock": 0.6}, table="3-6",
+            hydrodynamic_sets=sets, **DENSITIES,
         )

@@ -182,7 +182,7 @@ def screen_ttr(
         raise ValueError(f"n_nodes must be a whole number, got {n_nodes!r}")
     n_nodes = int(n_nodes)
     pairs = validate.finite_values("inner_strings", inner_strings)
-    if pairs.size and (pairs.ndim != 2 or pairs.shape[1] != 2):
+    if pairs.shape != (0,) and (pairs.ndim != 2 or pairs.shape[1] != 2):
         raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got shape {pairs.shape}")
     if (pairs <= 0).any():
         raise ValueError("inner_strings OD and wall must be finite and positive")
@@ -254,7 +254,9 @@ TENSIONER_NOT_ESTABLISHED = (
 #: the first rigid-riser line is replaced by the limits of the stretch model.
 TENSIONER_STRETCH_NOT_ESTABLISHED = (
     "Elastic stretch counts the outer casing only; inner strings are assumed to carry no tension change. "
-    "Where they share it, the stretch is overstated and the stroke and tension are understated. "
+    "If they share it, the model overstates the magnitude of elastic length change and "
+    "understates stroke magnitude. It understates top tension during gas compression "
+    "and overstates it during expansion. "
     "Pressure and thermal stretch changes and the stretch of the bent shape beyond first order are not established.",
 ) + TENSIONER_NOT_ESTABLISHED[1:]
 
@@ -377,7 +379,7 @@ def screen_ttr_with_tensioner(
         raise ValueError(f"n_nodes must be a whole number, got {n_nodes!r}")
     n_nodes = int(n_nodes)
     pairs = validate.finite_values("inner_strings", inner_strings)
-    if pairs.size and (pairs.ndim != 2 or pairs.shape[1] != 2):
+    if pairs.shape != (0,) and (pairs.ndim != 2 or pairs.shape[1] != 2):
         raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got shape {pairs.shape}")
     if (pairs <= 0).any():
         raise ValueError("inner_strings OD and wall must be finite and positive")

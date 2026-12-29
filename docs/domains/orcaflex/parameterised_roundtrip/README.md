@@ -1,15 +1,15 @@
 # Parameterised OrcaFlex model round trip
 
-First slice of issue #2078, phases 2 and 3. The generator is
+Issue #2078, phases 2 and 3. The generator is
 `src/digitalmodel/solvers/orcaflex/parameterised_model.py`. It reads OrcaFlex
 text models (`.yml`) only and needs no OrcaFlex licence.
 
 ## What the round trip claims
 
 A model is split into a **spec** and a **base model**. The spec is a named set of
-parameters for environment (with wave trains and currents), line types, vessels
-and lines. The base model is the parsed source file. It holds everything the
-spec does not, and the keys it holds are reported as the **residual**.
+parameters for environment (with wave trains and currents), line types, vessels,
+wing types, 6D buoys, 3D buoys and lines. The base model is the parsed source file. It
+holds everything the spec does not, and the keys it holds are reported as the **residual**.
 
 For each model, four checks are recorded:
 
@@ -27,7 +27,7 @@ differ. `Yes`, `No`, `On` and `Off` stay as text, so OrcaFlex enumerations are
 unchanged. No OrcaFlex load, statics or dynamics run is part of these checks; a
 model that round-trips here is not shown to load in OrcaFlex.
 
-## Result, 2026-12-19
+## Result, 2026-12-28
 
 508 text models under `docs/domains/orcaflex/` and `docs/benchmarks/` hold
 top-level `Environment` and `Lines` sections. All 508 pass the four checks. 417
@@ -41,13 +41,38 @@ resolved, so their spec holds only the values set in the file itself.
 | Environment currents | 145 | 1,433 | 1,279 | 89.3 % |
 | Line types | 4,340 | 133,374 | 96,157 | 72.1 % |
 | Vessels | 466 | 9,622 | 3,526 | 36.6 % |
+| Wing types | 433 | 7,349 | 1,732 | 23.6 % |
+| 6D buoys | 2,656 | 79,532 | 56,609 | 71.2 % |
+| 3D buoys | 613 | 8,975 | 8,460 | 94.3 % |
 | Lines | 6,720 | 378,889 | 131,562 | 34.7 % |
 
 Key-level coverage by object type. A key is one property of one object; each
 column of a compound table counts as one key. The residual keys and their
 counts are listed under `coverage_by_type` in `summary.json`.
 
-Object types outside this slice (shapes, 6D and 3D buoys, constraints, links,
+For 6D buoys, the spec holds placement, mass, inertia, volume, damping, drag
+and added-mass properties. Wire-frame drawing tables, slam data, stacked-buoy
+cylinders, wings, supports and applied loads stay in the residual.
+
+For 3D buoys, the spec holds placement, mass, volume, contact, drag and
+added-mass properties. The older template spelling (`DragAreaX`, `DragAreaY`,
+`DragAreaZ`, `DragCoefficient`, `AddedMassCoefficient`) is read too; `Cd` and
+`DragCoefficient` share the spec name `drag_coefficient`, and `Ca` and
+`AddedMassCoefficient` share `added_mass_coefficient`, so an object that
+carries both spellings is refused. Pen, visibility, label colour, `Locked`,
+`CharacteristicLength` and `CharacteristicForce` stay in the residual.
+
+For wing types, `wing_types[name].coefficients` holds rows of finite real
+`angle`, `lift`, `drag` and `moment` values. All four columns must be present
+for extraction. Incomplete headers, extra columns, unsteady aerodynamics
+settings and drawing properties stay in the residual. Applying a saved spec
+checks every base row, including rows that a shorter spec would remove.
+Extraction and application both refuse missing or invalid coefficient values
+and cells beyond the header. Rows can be added or removed when the header
+has no residual columns. Unchanged exponent tokens retain their spelling
+when the YAML parser reads them as text.
+
+Object types outside the spec (shapes, constraints, links,
 vessel types, winches, clump types, variable data and others) are counted
 under `out_of_scope_objects` in `summary.json`. They are carried by the base
 model and are not parameterised.
@@ -61,6 +86,11 @@ and two keys or table columns that map to one spec parameter. A spec that names
 an object, key or column absent from the base, or that resizes a table holding
 residual columns, is also refused. None of the 508 models was refused.
 
+A blank or `~` object section (`6DBuoys:`, `3DBuoys:`, `Lines:`, `LineTypes:`,
+`Vessels:`, `WingTypes:`) is read as an empty section, the same as `[]`. It gives an
+empty spec entry and round-trips. A section holding a scalar (`0`, `false`,
+text) is refused.
+
 14 models carry a byte-order mark inside the text, where two files appear to
 have been joined. libyaml skips the mark; the pure-Python PyYAML parser rejects
 it. The finding is recorded in the row for each such model.
@@ -69,7 +99,8 @@ it. The finding is recorded in the row for each such model.
 
 - Adding or removing objects, and adding keys absent from the base model.
   OrcaFlex applies keys in order, and the insertion position is not established.
-- Vessel types, 6D and 3D buoys, shapes, links, winches, constraints, clump
+- 6D buoy slam data, cylinders, wings, supports and applied loads.
+- Vessel types, shapes, links, winches, constraints, clump
   types, flex joints, supports, line contact, VIV data and variable data.
 - Resolving `BaseFile` and `IncludeFile` references.
 - Binary `.dat` models. `convert_dat_to_yml` is an optional path that needs
