@@ -36,6 +36,7 @@ it does not qualify native analyses or the full helper package.</p>
   <tr><td>8</td><td>2026-12-24</td><td>The inventory counts sentence is corrected from 53 to 55 helpers without an interface import, after two helpers were added, and the inventory test now checks the sentence; one test file added after revision 7 is classified (issue #2522).</td></tr>
   <tr><td>9</td><td>2026-12-25</td><td>Four test files added after the table was last updated are classified, and the test file counts are updated from 121 to 125 files (issue #2522).</td></tr>
   <tr><td>10</td><td>2026-12-25</td><td>Six test files listed as offline are reclassified as interface-dependent, because the trace read only import statements: two load <code>OrcFxAPI</code> through <code>pytest.importorskip</code>, two load interface-dependent modules by name or with <code>-m</code>, and two load a file by path whose chain reaches the gate or <code>OrcFxAPI</code>. Literal by-name and by-path loads are now traced, and a file with an unresolvable load is marked untraced rather than offline (issue #2522).</td></tr>
+  <tr><td>11</td><td>2026-12-29</td><td>The stage reader now imports <code>digitalmodel.common.validate</code>. The helper and package tables reflect the current source tree.</td></tr>
 </table>
 
 <h2>Source basis and reading boundary</h2>
@@ -216,7 +217,7 @@ library, third-party packages and other closed helpers. The package
 <code>__init__.py</code> resolves its optional exports through
 <code>import_module</code> on attribute access; such dynamic imports, and
 third-party packages, are not traced. Closed is a source-parsing result, not a
-test run. Reach counts: 9 sibling, 15 outside, 31 closed.</p>
+test run. Reach counts: 9 sibling, 16 outside, 30 closed.</p>
 <table>
   <caption>Import-chain reach of each helper without its own interface import, from source parsing.</caption>
   <tr><th>Helper file</th><th>Reach</th></tr>
@@ -257,7 +258,7 @@ test run. Reach counts: 9 sibling, 15 outside, 31 closed.</p>
   <tr data-reach-module="run_state.py" data-reach="closed"><td><code>run_state.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="run_to_sim_cli.py" data-reach="sibling"><td><code>run_to_sim_cli.py</code></td><td>interface-dependent through another helper</td></tr>
   <tr data-reach-module="sim_retention.py" data-reach="closed"><td><code>sim_retention.py</code></td><td>no interface import in its helper chain</td></tr>
-  <tr data-reach-module="simulation_stages.py" data-reach="closed"><td><code>simulation_stages.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="simulation_stages.py" data-reach="outside"><td><code>simulation_stages.py</code></td><td>imports the shared validator outside this folder</td></tr>
   <tr data-reach-module="slay_layout_reader.py" data-reach="outside"><td><code>slay_layout_reader.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="slay_layout_campaign.py" data-reach="outside"><td><code>slay_layout_campaign.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="slay_layout_svg.py" data-reach="outside"><td><code>slay_layout_svg.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
@@ -288,7 +289,7 @@ time (the lazy attribute loaders in the <code>digitalmodel</code> and
 <code>digitalmodel.reporting</code> package files, the compatibility redirect
 finder, and the file loader in <code>model_catalogue.py</code>). Closed is a
 source-parsing result, not a test run.
-Package reach counts: 0 interface, 15 closed.</p>
+Package reach counts: 0 interface, 16 closed.</p>
 <table>
   <caption>Package-wide static import reach of each outside-reach helper, from source parsing.</caption>
   <tr><th>Helper file</th><th>Package-wide reach</th></tr>
@@ -299,6 +300,7 @@ Package reach counts: 0 interface, 15 closed.</p>
   <tr data-package-module="operability_analysis.py" data-package-reach="closed"><td><code>operability_analysis.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="orcaflex_fatigue_analysis.py" data-package-reach="closed"><td><code>orcaflex_fatigue_analysis.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="orcaflex_model_components.py" data-package-reach="closed"><td><code>orcaflex_model_components.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="simulation_stages.py" data-package-reach="closed"><td><code>simulation_stages.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="slay_layout_reader.py" data-package-reach="closed"><td><code>slay_layout_reader.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="slay_layout_campaign.py" data-package-reach="closed"><td><code>slay_layout_campaign.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="slay_layout_svg.py" data-package-reach="closed"><td><code>slay_layout_svg.py</code></td><td>no interface or gate import in its static package chain</td></tr>
@@ -483,5 +485,7 @@ Dependency-inventory revisions, deputy designation and a shared lesson-log
 reference remain unverified; source code cannot establish those assignments.
 No external service is required by the focused matrix. Separate provider review
 remains pending before merge.</p>
+<h2>Continual improvement</h2>
+<p>Generate the import tables and their totals from the same static analysis so they stay in sync as helpers change.</p>
 </body>
 </html>
