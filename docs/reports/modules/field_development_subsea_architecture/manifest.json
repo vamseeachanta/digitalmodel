@@ -1,0 +1,19 @@
+{
+  "artifacts": {
+    "README.md": "06b8610b04886b0ccfcac6a8c8e08ee94342b458735a0ff0bddee89cce660ddf",
+    "changes.json": "05f2eb9ecf481d50d5205681021730c197d77938ae1621c421018800ee4616a0",
+    "index.html": "343e982bf53eef3cd5822824b2a6d0a5b6b1d8cb67acf8567a0e6b8914ee355f",
+    "results.json": "6743eb0b8088120a1a390abf446e948dac3543638f3db122fe1dcadea8ae8460"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "examples/field_development/subsea_architecture.py": "184efff8c3160872702386be4b01e537a2e7f854f60478c0bec5ec92031bfc89",
+    "scripts/reports/build_field_development_subsea_architecture_module_report.py": "e4b1a5c43cc78fc1a0259ac4f9c3ccaad3348475c4313fb53c634358c62227a9",
+    "src/digitalmodel/field_development/subsea_architecture.py": "f42c05d74e11ba552efbe3bceed48010bfa307f7011b4f307d8d8f256d2c5ad9",
+    "tests/field_development/test_subsea_architecture.py": "4d86f7265ec4cbacc444bd50e7bb97e47ae412683a5dd7bf5b8b650c30ff67b1",
+    "tests/reporting/test_field_development_subsea_architecture_module_report.py": "c009726688327b023ed8974c860305afdff7ff140676db3d280b755d86c3770f"
+  }
+}
