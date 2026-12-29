@@ -112,8 +112,8 @@ def test_wang_reference_against_double_integral(wang_case):
 def comparison(wang_case):
     depth, _, reference = wang_case
     calculator = PassingShipCalculator(
-        VesselConfig(length=160, beam=20, draft=8, block_coefficient=0.8),
-        VesselConfig(length=120, beam=15, draft=6, block_coefficient=0.8),
+        VesselConfig(length=160, beam=20, draft=8, block_coefficient=2 * 0.8 / 3, midship_coefficient=0.8),
+        VesselConfig(length=120, beam=15, draft=6, block_coefficient=2 * 0.8 / 3, midship_coefficient=0.8),
         EnvironmentalConfig(water_depth=depth, water_density=DENSITY),
         CalculationConfig(accept_placeholder_depth_factor=True),
     )

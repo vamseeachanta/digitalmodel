@@ -25,13 +25,13 @@
     "revision": "E"
   },
   {
-    "change": "The Wang reference doubles the image count up to 2,560 pairs. Each load must change by at most 0.01% of its previous magnitude plus 1e-8 times its largest individual image magnitude, including the direct term. Images beyond twice the longer hull length use Gauss-Legendre quadrature. The 12 m abeam sway changes from 95198.67 to 95447.29 N.",
+    "change": "Use independent midship areas with volume-matched block coefficients. Require speed and complete separated hulls.",
     "date": "2026-12-27",
     "revision": "F"
   },
   {
-    "change": "Successive totals can agree through cancellation. The reference now takes ceil(64 D/h) image pairs per station, where D is the maximum horizontal distance between centreline endpoints and h is water depth. The omitted tail bound falls as the inverse fourth power of the cutoff distance. Automatic counts above 32768 pairs are refused. At 12 m depth the abeam sway changes from 95447.29 to 95447.38 N.",
-    "date": "2026-12-28",
+    "change": "The Wang reference uses ceil(64 D/h) image pairs per station, where D is the maximum horizontal distance between centreline endpoints and h is water depth. This avoids stopping early when loads cancel. The omitted tail bound falls as the inverse fourth power of the cutoff distance. Automatic counts above 32768 pairs are refused. Images beyond twice the longer hull length use Gauss-Legendre quadrature. At 12 m depth abeam sway changes from 95198.67 to 95447.38 N.",
+    "date": "2026-12-29",
     "revision": "G"
   }
 ]

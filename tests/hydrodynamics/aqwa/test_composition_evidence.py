@@ -115,3 +115,57 @@ def test_end_field_keeps_second_triangle():
     final = ' END 1TPPL DIFF   16(1)(    2)(    4)(    3)'
     domain = aqwa_panel_domain(_deck(nodes, (PANEL, final)))
     assert domain['cells'] == [[0, 1, 2], [1, 3, 2]]  # two half-square-metre panels
+
+
+def _sha(raw):
+    import hashlib
+    return hashlib.sha256(raw.replace(b'\r\n', b'\n')).hexdigest()
+
+
+def test_dat_file_extraction_binds_domain_to_original_bytes(ship):
+    from digitalmodel.hydrodynamics.aqwa.composition_evidence import aqwa_panel_domain_from_file
+    path = ROOT / '001_ship_raos.dat'
+    raw = path.read_bytes()
+    out = aqwa_panel_domain_from_file(path)
+    assert out['artifact'] == {'path': str(path), 'bytes': len(raw), 'sha256': _sha(raw)}
+    assert {k: v for k, v in out.items() if k != 'artifact'} == ship
+
+
+def test_lis_file_extraction_binds_lids_to_original_bytes():
+    from digitalmodel.hydrodynamics.aqwa.composition_evidence import aqwa_generated_lids_from_file
+    path = ROOT / '001_SHIP_RAOS.LIS'
+    raw = path.read_bytes()
+    out = aqwa_generated_lids_from_file(path)
+    assert out['lids'] == aqwa_generated_lids(raw.decode('utf-8'))
+    assert out['lids'][0]['nodes'] == [6106, 8895] and out['readiness'] == 'NOT_EVALUATED'
+    assert out['artifact'] == {'path': str(path), 'bytes': len(raw), 'sha256': _sha(raw)}
+
+
+def test_dat_digest_follows_content_not_line_endings(tmp_path):
+    from digitalmodel.hydrodynamics.aqwa.composition_evidence import aqwa_panel_domain_from_file
+    lf, crlf = tmp_path / 'lf.dat', tmp_path / 'crlf.dat'
+    lf.write_bytes(_deck().encode())
+    crlf.write_bytes(_deck().replace('\n', '\r\n').encode())
+    a, b = aqwa_panel_domain_from_file(lf), aqwa_panel_domain_from_file(crlf)
+    assert a['artifact']['sha256'] == b['artifact']['sha256']
+    assert a['artifact']['bytes'] < b['artifact']['bytes'] and a['nodes'] == b['nodes']
+
+
+@pytest.mark.parametrize('bad', [None, True, 1, b'deck.dat', ['deck.dat'], ''])
+def test_dat_file_nonpath_refuses(bad):
+    from digitalmodel.hydrodynamics.aqwa.composition_evidence import aqwa_panel_domain_from_file
+    with pytest.raises(ValueError):
+        aqwa_panel_domain_from_file(bad)
+
+
+def test_missing_undecodable_or_unaccepted_files_refuse(tmp_path):
+    from digitalmodel.hydrodynamics.aqwa import composition_evidence as ce
+    bad = tmp_path / 'bad.dat'
+    bad.write_bytes(b'\xff\xfe' + _deck().encode())
+    wrong = tmp_path / 'wrong.dat'
+    wrong.write_text(_deck(head=''))
+    for path in (tmp_path / 'absent.dat', tmp_path, bad, wrong):
+        with pytest.raises(ValueError):
+            ce.aqwa_panel_domain_from_file(path)
+    with pytest.raises(ValueError):
+        ce.aqwa_generated_lids_from_file(bad)

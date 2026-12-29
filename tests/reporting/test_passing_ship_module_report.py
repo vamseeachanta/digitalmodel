@@ -21,12 +21,12 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_passing_ship_module_report.py"
 REPORT = ROOT / "docs/reports/modules/passing_ship"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "b66d78da415d0d5af9d5822a40950e638a0b5d0d"
+REVISION = "d559d39fc6b8b848ea37769c1f29c8950f90ea02"
 TOL = 1e-6  # quadrature (about 1e-11 here) and 10-digit encoding; not a design limit
 
 # Generic cross-check hulls (docs/domains/passing_ship/wang_benchmark/REPORT.md).
 L1, L2, RHO, U, Y = 160.0, 120.0, 1025.0, 4.0, 48.0
-A1, A2 = 20 * 8 * 0.8, 15 * 6 * 0.8  # B T Cb = 128 and 72 m2
+A1, A2 = 20 * 8 * 0.8, 15 * 6 * 0.8  # B T Cm = 128 and 72 m2
 
 
 def builder():
@@ -98,6 +98,10 @@ def test_closed_form_matches_hand_arithmetic():
 
 def assert_hand_values(data):
     """Every expected number is derived here, independently of the package."""
+    for name in ("moored", "passing"):
+        hull = data["inputs"][name]
+        assert hull["midship_coefficient"] == 0.8
+        close(hull["block_coefficient"], 2 * 0.8 / 3)
     assert data["inputs"]["stagger_m"] == [0, 40]
     assert data["inputs"]["separation_sweep_m"] == [48, 96, 192, 1600]
     close(data["areas_m2"]["moored"], 128, rel=1e-12)
@@ -250,14 +254,27 @@ def test_results_replay_public_api_separately():
     )
     data = json.loads((REPORT / "results.json").read_text())
     calc = PassingShipCalculator(
-        VesselConfig(length=160, beam=20, draft=8, block_coefficient=0.8),
-        VesselConfig(length=120, beam=15, draft=6, block_coefficient=0.8),
+        VesselConfig(length=160, beam=20, draft=8, block_coefficient=2 * 0.8 / 3, midship_coefficient=0.8),
+        VesselConfig(length=120, beam=15, draft=6, block_coefficient=2 * 0.8 / 3, midship_coefficient=0.8),
         EnvironmentalConfig(water_density=1025),
     )
     for row in data["stations"]:
-        fresh = calc.calculate_forces(48, row["stagger_m"], 4, use_cache=False)
-        close(row["calculator_deep"]["sway_n"], fresh["sway"], rel=1e-9)
-        close(row["calculator_deep"]["surge_n"] + 1, fresh["surge"] + 1, rel=1e-9)
+        x = row["stagger_m"]
+        reported = row["calculator_deep"]
+        fresh = calc.calculate_forces(Y, x, U, use_cache=False)
+        assert fresh == pytest.approx(
+            {"surge": reported["surge_n"], "sway": reported["sway_n"],
+             "yaw": reported["yaw_nm"]}, rel=1e-9, abs=1e-9,
+        )
+        first = calc.calculate_forces(Y, x, U)
+        cached = calc.calculate_forces(Y, x, U)
+        assert cached == first == fresh
+    assert calc.get_cache_stats()["hits"] == 2
+
+    # Only Cm changes. A stale abeam cache entry would still use 128 m².
+    calc.moored_vessel.midship_coefficient = 0.98
+    changed = calc.calculate_forces(Y, 0, U)
+    close(changed["sway"], RHO * U**2 * 156.8 * A2 / (1875 * math.pi), rel=1e-9)
 
 
 def test_scratch_must_be_external(tmp_path):
