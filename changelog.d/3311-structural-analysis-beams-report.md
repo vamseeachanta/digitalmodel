@@ -1,0 +1,1 @@
+- structural.structural_analysis (#3311): module report for the beam-case and section routes in `docs/reports/modules/structural_analysis_beams/`, with its builder and rebuild test. `beam_cases` and `beam_sections` refuse booleans with TypeError (a boolean was taken as 1 or 0, so `Span(True, 1.0)` built a 1 m span); numeric results are unchanged.

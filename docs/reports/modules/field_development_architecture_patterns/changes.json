@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for field_development/architecture_patterns.py: public API review of layout_distribution, tieback_stats_segmented, equipment_stats_by_concept and flowline_trends_by_depth, worked by hand on four synthetic project records. Fixes F1: layout_distribution and equipment_stats_by_concept grouped the raw concept text, so 'FPSO' and 'fpso' were separate rows while benchmarks.concept_probability_matrix merges them; both now use the same concept labels. Open finding F2: a metric with no data reports count 0 with min, max and mean 0.",
+    "date": "2026-12-29",
+    "revision": "A"
+  }
+]
