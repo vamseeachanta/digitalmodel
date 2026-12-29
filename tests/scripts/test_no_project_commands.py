@@ -175,6 +175,13 @@ def test_every_known_command_is_collected():
     assert counts == EXPECTED_COUNTS
 
 
+def test_virocon_crosscheck_is_collected_once_from_its_pilot():
+    pilot = "scripts/oss_pilots/virocon_contour_crosscheck.py"
+    sources = [name.partition("#")[0] for name, command in COMMANDS
+               if shlex.split(command, comments=True)[-2:] == ["python", pilot]]
+    assert sources == [pilot]
+
+
 # Review round 3: lines that put --no-project after another option, or put an option the
 # old parser did not know before --with. Each must be collected and selected.
 REORDERED = [
