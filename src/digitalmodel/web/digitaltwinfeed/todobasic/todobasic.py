@@ -4,6 +4,8 @@ Provides a simple RESTful-style TODO list API using Flask blueprint
 routing with HTTP basic authentication for all task endpoints.
 """
 
+from itertools import count
+
 from digitalmodel.web.digitaltwinfeed.basic_auth import basic_auth_verify_password
 from flask import Blueprint, abort, jsonify, make_response, request, url_for
 from digitalmodel.web.authentication import UTF8BasicAuth
@@ -50,6 +52,7 @@ tasks = [{
     'description': u'Need to find a good Python tutorial on the web',
     'done': False
 }]
+task_ids = count(max(task['id'] for task in tasks) + 1)
 
 
 @todobasic.route('/tasks', methods=['GET'])
@@ -107,10 +110,10 @@ def create_task():
     Raises:
         400: If request body is missing or lacks a 'title' field.
     """
-    if not request.json or not 'title' in request.json:
+    if not isinstance(request.json, dict) or not isinstance(request.json.get('title'), str):
         abort(400)
     task = {
-        'id': tasks[-1]['id'] + 1,
+        'id': next(task_ids),
         'title': request.json['title'],
         'description': request.json.get('description', ""),
         'done': False
@@ -137,7 +140,7 @@ def update_task(task_id):
     task = [task for task in tasks if task['id'] == task_id]
     if len(task) == 0:
         abort(404)
-    if not request.json:
+    if not isinstance(request.json, dict) or not request.json:
         abort(400)
     if 'title' in request.json and not isinstance(request.json['title'], str):
         abort(400)

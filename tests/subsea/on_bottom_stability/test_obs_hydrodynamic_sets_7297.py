@@ -67,12 +67,14 @@ def test_north_sea_uses_the_associated_mean_period_and_keeps_its_basis():
     assert s["surface_current_m_s"]["value"] == NOT_ESTABLISHED
 
 
-def test_near_bed_kinematics_are_named_gaps():
+def test_near_bed_current_is_a_named_gap_and_seabed_velocity_keeps_its_limitation():
     s = hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
                                 water_depths_m=[1500])[0]
-    for key in ("near_bed_current_m_s", "seabed_wave_velocity_m_s"):
-        assert s[key]["value"] == NOT_ESTABLISHED
-        assert s[key]["reason"]
+    assert s["near_bed_current_m_s"]["value"] == NOT_ESTABLISHED
+    assert s["near_bed_current_m_s"]["reason"]
+    # Computed since #7297 slice 9 (see test_seabed_wave_velocity_7297.py); the
+    # reason now states why the value is still a gap of the case.
+    assert "F109 Sec. 3.4.3" in s["seabed_wave_velocity_m_s"]["reason"]
 
 
 def test_matrix_count_is_regions_x_periods_x_depths():
