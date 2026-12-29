@@ -1,5 +1,6 @@
 """Hand checks for the fatigue application calculators and both batch paths."""
 
+import gzip
 import logging
 from dataclasses import replace
 
@@ -287,6 +288,26 @@ def test_changed_sources_parse_on_python_311():
                  "integrated_processor_with_naming"):
         path = package / f"{name}.py"
         assert _same_quote_nested_fstrings(path) == [], path.name
+
+
+def test_gzip_conditions(tmp_path):
+    path = tmp_path / "conditions.csv.gz"
+    csv = ("Row,Wind Speed (m/s),Wind Dir (°),Hs (m),Tp (s),Wave Dir (°),Occurrence (%)\n"
+           "7,10,90,0.5,2.7,90,100\n")
+    path.write_bytes(gzip.compress(csv.encode()))
+    processor = reference.ReferenceSeaStateProcessor(tmp_path)
+    assert processor.load_fatigue_conditions(str(path)) == [
+        reference.FatigueCondition(7, 10, 90, 0.5, 2.7, 90, 100)
+    ]
+
+
+def test_gzip_duplicate_occurrence(tmp_path):
+    path = tmp_path / "conditions.csv.gz"
+    csv = "\nRow,Occurrence (%),Occurrence (%)\n7,0,100\n"
+    path.write_bytes(gzip.compress(csv.encode("utf-8-sig")))
+    processor = reference.ReferenceSeaStateProcessor(tmp_path)
+    with pytest.raises(ValueError, match="Repeated CSV columns.*Occurrence"):
+        processor.load_fatigue_conditions(path)
 
 
 @pytest.mark.parametrize("reader", ["reference", "strut", "integrated"])
