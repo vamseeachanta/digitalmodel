@@ -125,7 +125,9 @@ def test_cut_edge_condition(description, category):
         assert 5_000_000 / life == pytest.approx(5_000_000 * 100**3 / 10**12.592)
         assert not result.aws_category and not result.bs_class
     else:
-        assert "AWS" in result.notes and "BS" in result.notes
+        # Pin the assumed outputs separately from the edge finish assumption.
+        assert (result.aws_category, result.bs_class) == ("A", "B")
+        assert "AWS A and BS B assumed" in result.notes
 
 
 @pytest.mark.parametrize("edge", [
