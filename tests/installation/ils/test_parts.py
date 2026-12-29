@@ -233,3 +233,111 @@ def test_held_out_anchors(anchor):
     found = surrogate.Surrogate.load().predict(case)
     assert found["hog"].strain == pytest.approx(anchor["ils_hog_strain"], rel=0.12)
     assert found["sag"].strain == pytest.approx(anchor["ils_sag_strain"], rel=0.05)
+
+
+def test_review_emerged_pipe():
+    case = replace(CASE, section=ELASTIC, water_depth_m=90, firing_line_height_m=10,
+                   weight_in_air_n_per_m=2500, tension_n=350e3)
+    assert case.line().horizontal_tension_n == 235e3
+    lam = math.sqrt(ELASTIC.bending_stiffness_nm2 / 235e3)
+    strain = sagbend_end_strain(case)
+    assert strain == pytest.approx(.2 * (25 + lam) / (235 * (lam + .2)))
+    check = sagbend_check("sag", bending_strain=strain, effective_tension_n=235e3,
+                          depth_m=90, section=ELASTIC)
+    assert check.demand == pytest.approx(407.51, abs=.01)
+    assert not check.passes
+
+
+def test_review_inconsistent_grade():
+    with pytest.raises(ValueError, match="SMYS"):
+        overbend_check("hog", bending_strain=.0023, tension_n=700e3,
+                       section=replace(STEEL, smys_pa=360e6), grade="X70", analysis="static")
+
+
+def test_review_sagbend_grid():
+    with pytest.raises(ValueError, match="sagbend_points"):
+        SlayModel(replace(CASE, section=ELASTIC)).sweep(sagbend_points=0)
+
+
+@pytest.mark.parametrize("settings,angle", [
+    (dict(roller_spacing_m=12, stinger_exit_angle_deg=18), 17.4397),
+    (dict(water_depth_m=50, tension_n=150e3, stinger_radius_m=500), 20.3832),
+])
+def test_review_last_loaded_stinger(settings, angle):
+    # Final roller edge is at 61/200 rad. Continuous contact reaches
+    # atan2(174.1487, 18.6920 + 450) in the shallow case.
+    model = SlayModel(replace(CASE, section=ELASTIC, **settings))
+    assert model._lift_off_deg(model.solve()[1]) == pytest.approx(angle, abs=.01)
+
+
+@pytest.mark.parametrize("step", [0, -1, math.nan, math.inf])
+@pytest.mark.parametrize("name", ["fine_m", "coarse_m"])
+def test_review_mesh(name, step):
+    with pytest.raises(ValueError, match=name):
+        SlayModel(CASE, **{name: step})
+
+
+def test_review_compressive_strain():
+    with pytest.raises(ValueError, match="strain"):
+        replace(STEEL, hardening_exponent=20).stress(-.005)
+
+
+def test_review_missing_position():
+    model = SlayModel(replace(CASE, section=ELASTIC))
+    model.position(45)
+    with pytest.raises(ValueError, match="centre"):
+        model.position(None)
+    with pytest.raises(ValueError, match="structure"):
+        SlayModel(replace(CASE, structure=None)).position(45)
+
+
+def test_review_degenerate_fit():
+    with pytest.raises(ValueError, match="constant"):
+        surrogate.fit_target(np.ones((2, 8)), np.full(2, .002), np.full(2, .003),
+                             "hog", degree=1, ridge=1e-5, maximum_strain=.006)
+
+
+def test_review_invalid_prediction():
+    data = json.loads(surrogate.MODEL_PATH.read_text())
+    data["targets"]["hog"]["upper_factor"] = math.nan
+    with pytest.raises(ValueError, match="finite"):
+        surrogate.Surrogate(data).predict(CASE)
+
+
+def _review_row(radius):
+    case = SlayCase(PipeSection(.3239, .016, 450e6), 500, 150, 0, radius, 300e3,
+                    InLineStructure(3, 9806.65, 200e6))
+    return dict(study.sample_from_case(case), status="ok", ils_hog_strain=.002449758,
+                ils_sag_strain=.001, tension_n=case.tension_n)
+
+
+@pytest.mark.parametrize("count", [0, 1])
+def test_review_small_training_table(tmp_path, count):
+    from digitalmodel.installation.pipelay.ils.train import train
+
+    (tmp_path / "manifest.json").write_text("{}")
+    study.write_rows(tmp_path / "train.csv", [_review_row(130)] * count)
+    study.write_rows(tmp_path / "held_out.csv", [_review_row(114)])
+    with pytest.raises(ValueError, match="usable"):
+        train(tmp_path, compare_boosting=False)
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_review_held_out_static_strain(tmp_path, missing):
+    from digitalmodel.installation.pipelay.ils.train import train
+
+    rows = [dict(a["sample"], status="ok", ils_hog_strain=a["ils_hog_strain"],
+                 ils_sag_strain=a["ils_sag_strain"]) for a in ANCHORS]
+    (tmp_path / "manifest.json").write_text("{}")
+    study.write_rows(tmp_path / "train.csv", rows + [_review_row(130)])
+    held = [_review_row(114)]
+    if missing:
+        held.append(dict(held[0], ils_hog_strain=math.nan))
+    study.write_rows(tmp_path / "held_out.csv", held)
+    if missing:
+        with pytest.raises(ValueError, match="finite"):
+            train(tmp_path, compare_boosting=False)
+    else:
+        # 0.002449758 + 300000/(207e9 * .015476742) exceeds 0.0025.
+        metrics = train(tmp_path, compare_boosting=False)["targets"]["hog"]["held_out"]
+        assert (metrics["static_limit_failures"], metrics["passes"]) == (1, 0)

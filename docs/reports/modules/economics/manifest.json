@@ -7,7 +7,7 @@
   "artifacts": {
     "README.md": "bff288fdd6e60f16dcaf49ff9ace04409ffa8af4c131276d7c873ceb70577d67",
     "changes.json": "932c349948cf87b66b64e07e81696e7b1239851420433a5963935683e35e4cb0",
-    "index.html": "992235de0124e52eda909495a3f07be6dffec3de73f0dcb254c6510e2a295b4e",
+    "index.html": "2512f941a832fe5be370cad4082e0a1a8f4ac65e2c67b3950696f707db4b76bf",
     "results.json": "b7313f794641f9e4e8bb2fc5a8cd542b8603134c582b437d48ab01db11f9e0f4"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -16,7 +16,7 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "scripts/reports/build_economics_module_report.py": "a0fb8df3d0f0433e3d5efe358683b32acfc82a08490ffc94291d93e194d94cf6",
-    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/economics/energy_tech_screen.py": "08f886f8ef5437274502d10b0c638f1588bfddea2f714534e5ad1d5c018dabab",
     "src/digitalmodel/economics/interconnection_queue_screen.py": "a84922770104814767563c0bbf438fb905b20d6dadf4c5b9af5069c7f878fa4a",
     "src/digitalmodel/economics/lng_export_economics.py": "1658dbf201a97d6a48d3b86f2dcc177b69276551154e9d34dcc4820e8592d8ac",

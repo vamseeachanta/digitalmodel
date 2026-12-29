@@ -100,3 +100,37 @@ def test_foam_rebind_preserves_criteria_library_revision():
     entries = {row["revision"]: row["change"] for row in changes}
     assert "criteria_library" in entries["F"]
     assert "31423c7e" in entries["G"]
+
+
+@pytest.mark.parametrize("report", [
+    "assessment", "hipps", "jacket_topside", "on_bottom_stability", "pipelay",
+    "plate_capacity", "process_diagrams", "subsea_trees_connectors",
+])
+def test_reviewed_baseline_survives_squash(report):
+    """Check ancestry even when a build includes corrections not yet on main."""
+    git = kit()._git
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+        pytest.skip("shallow checkout cannot prove ancestry")
+    if git("rev-parse", "--verify", "--quiet", MAIN).returncode:
+        pytest.skip("origin/main is unavailable")
+    manifest = json.loads((ROOT / f"docs/reports/modules/{report}/manifest.json").read_text(encoding="utf-8"))
+    revision = manifest["reviewed_source_revision"]
+    assert git("merge-base", "--is-ancestor", revision, MAIN).returncode == 0, revision
+    sources = {**package_sources(manifest), **manifest.get("dependencies", {})}
+    # Prove both the reviewed baseline and the exact bytes used for the build.
+    if report in {"plate_capacity", "process_diagrams"}:
+        changed = "src/digitalmodel/common/validate.py"
+    elif report == "on_bottom_stability":
+        changed = "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py"
+    else:
+        changed = "src/digitalmodel/common/limits.py"
+    assert sources[changed] == hashlib.sha256((ROOT / changed).read_bytes()).hexdigest()
+    # The reviewed revision predates these three corrections. Keep the
+    # pre-correction digests independently of the rebuilt manifests.
+    sources[changed] = {
+        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+        "src/digitalmodel/common/validate.py": "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62",
+        "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py":
+            "b62485b7be6ce18673a90687f7239d50c95f235a7e5ab9ba70ff1828b2fd84b0",
+    }[changed]
+    assert holds(git, revision, sources)

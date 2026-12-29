@@ -1,8 +1,7 @@
 """#8571 item 3: reference area of the OCIMFLoading.current_load surge coefficient.
 
-The empirical surge coefficient Cx = 0.45 + 0.1 |cos theta| is applied to the
-frontal underwater area B x T; sway and yaw use the lateral area L x T. Worked
-forces below pin that basis; inputs are generic, not from any project.
+The signed surge coefficient acts on the frontal underwater area B x T.
+Sway and yaw use the lateral area L x T. All inputs are synthetic.
 """
 
 import math
@@ -17,8 +16,6 @@ from digitalmodel.hydrodynamics.ocimf_loading import OCIMFLoading
 
 # Generic vessel: L = 300 m, B = 45 m, T = 16 m
 VESSEL = VesselProperties("generic", 300.0, 45.0, 16.0, 150_000.0)
-# q = 0.5 x 1025 x 1.5^2 = 1,153.125 Pa
-Q = 1_153.125
 
 
 def _load(*args, **kwargs):
@@ -47,13 +44,11 @@ def test_result_reports_reference_areas():
     assert load["coefficient_basis"] == "Fx: B x T; Fy: L x T; Mz: L x T x L"
 
 
-@pytest.mark.parametrize("direction", [45.0, 135.0, 225.0, 315.0])
-def test_surge_band_edge_takes_the_reduced_branch(direction):
-    # |theta| = 45 deg is not < 45 deg, so the 0.3 factor applies:
-    # Cx = 0.45 + 0.1 cos 45; Fx = q x 720 x Cx x 0.3 x sign(cos)
-    cx = 0.45 + 0.1 * math.cos(math.radians(45.0))
-    sign = math.copysign(1.0, math.cos(math.radians(direction)))
-    assert _load(1.5, direction)["Fx_surge_N"] == pytest.approx(Q * 720.0 * cx * 0.3 * sign)
+@pytest.mark.parametrize("direction, sign", [(45, 1), (135, -1), (225, -1), (315, 1)])
+def test_oblique_surge_uses_signed_frontal_projection(direction, sign):
+    # TU Delft §4.9.1, Eq. 4.57 heading factor. cos²(45°) = 1/2.
+    # 1,153.125 Pa × 720 m² × 0.55 / 2 = 228,318.75 N.
+    assert _load(1.5, direction)["Fx_surge_N"] == pytest.approx(sign * 228_318.75, rel=1e-12)
 
 
 def test_numpy_scalars_and_zero_speed_are_accepted():
@@ -112,30 +107,15 @@ def test_omitted_density_uses_configured_value_but_none_is_invalid():
         model.current_load(VESSEL, 1, 0, None)
 
 
-def _sum_of_tenths(steps):
-    total = 0.0
-    for _ in range(steps):
-        total += 0.1
-    return total
-
-
-@pytest.mark.parametrize("steps", [450, 1350, 2250, 3150])
-def test_band_edge_built_from_tenths_counts_as_on_the_edge(steps):
-    # 3150 x 0.1 = 315.0000000000031 wraps to -44.999999999996874 deg;
-    # 2250 x 0.1 wraps to -135.00000000000853 deg. Both are on the edge.
-    direction = _sum_of_tenths(steps)
-    exact = round(direction)
-    assert _load(1.5, direction)["Fx_surge_N"] == pytest.approx(
-        _load(1.5, float(exact))["Fx_surge_N"], rel=1e-9)
-
-
-def test_docstring_equations_carry_both_direction_factors():
-    # Review round 2: Fx needs sign(cos theta), Fy needs sign(sin theta),
-    # with the zero-component convention stated.
+def test_docstring_identifies_signed_coefficients_and_density_default():
     doc = OCIMFLoading.current_load.__doc__
-    assert "Fx = q · (B · T) · Cx · sign(cos θ)" in doc
-    assert "Fy = q · (L · T) · Cy · sign(sin θ)" in doc
-    assert "sign(x) = 0 when |x| < 1e-12" in doc
+    assert "Fx = q · (B · T) · Cx" in doc
+    assert "Cx = 0.55 · c · |c|" in doc
+    assert "Fy = q · (L · T) · Cy" in doc
+    assert "Cy = 1.2 · (0.908 · s" in doc
+    assert "at most 1e-12" in doc
+    assert "self.rho_water" in doc
+    assert "Explicit None raises TypeError" in doc
 
 
 @pytest.mark.parametrize("direction, fx, fy", [

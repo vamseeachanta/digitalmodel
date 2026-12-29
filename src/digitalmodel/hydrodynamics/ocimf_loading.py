@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
-ABOUTME: OCIMF wind and current loading calculations for vessels following
-Oil Companies International Marine Forum guidelines.
+ABOUTME: Screening estimates of wind and current loading on vessels.
 """
 
-import numpy as np
+import math
+from types import EllipsisType
 from typing import Dict, Tuple, Optional
+
+import numpy as np
 from digitalmodel.common.validate import finite, non_negative, positive
 from .models import VesselProperties, EnvironmentalConditions
 
 
-_DEFAULT_DENSITY = object()
 _ESTIMATED_AREA_BASIS = (
     "estimated: freeboard = 0.3 x beam (no freeboard or wind area supplied)"
 )
@@ -32,21 +33,8 @@ def _freeboard_and_basis(vessel: VesselProperties) -> Tuple[float, str]:
     return float(freeboard), "freeboard"
 
 
-def _sign_or_zero(component: float) -> float:
-    """Sign of a direction cosine, 0 where it is zero to rounding."""
-    return 0.0 if abs(component) < 1e-12 else float(np.sign(component))
-
-
 class OCIMFLoading:
-    """
-    Calculate wind and current loads per OCIMF guidelines
-
-    Implements environmental loading calculations from:
-    - OCIMF: Mooring Equipment Guidelines (MEG4)
-    - OCIMF: Prediction of Wind and Current Loads on VLCCs
-
-    Reference: OCIMF MEG4 Chapter 3 - Environmental Forces
-    """
+    """Screen vessel loads using simplified wind and current models."""
 
     def __init__(self):
         """Initialize OCIMF loading calculator"""
@@ -144,112 +132,71 @@ class OCIMFLoading:
         vessel: VesselProperties,
         current_speed: float,
         current_direction: float = 0.0,
-        water_density: object = _DEFAULT_DENSITY
+        water_density: float | EllipsisType = ...,
     ) -> Dict[str, float | str | dict[str, float]]:
-        """
-        Calculate current loads on vessel
+        """Screen steady current loads on a VesselProperties instance.
 
-        With q = 0.5 · ρ · V², L = length overall, B = beam, T = draft:
+        All numeric inputs must be finite real scalars. Length overall L, beam B
+        and draft T (m) must be positive. Speed V (m/s) is nonnegative. Heading
+        θ is any angle in degrees from the bow, positive toward +sway (default 0°).
+        Density ρ (kg/m³) must be positive. Omitting water_density uses
+        self.rho_water (initially 1,025 kg/m³). Explicit None raises TypeError.
 
-        - Fx = q · (B · T) · Cx · sign(cos θ), Cx = 0.45 + 0.1 · |cos θ|,
-          times 0.3 when 45° <= |θ| <= 135° (θ wrapped to [-180°, 180°)).
-          The reduced band includes headings within 1e-9 relative of either edge.
-        - Fy = q · (L · T) · Cy · sign(sin θ), Cy = 1.2 + 0.4 · |cos θ|
-        - Mz = q · (L · T) · L · Cmz, Cmz = 0.4 · sin θ · (1 + |cos θ|)
+        With q = 0.5 · ρ · V², c = cos θ and s = sin θ, set c or s to zero
+        when its magnitude is at most 1e-12. The signed loads are
 
-        Zero-component convention: sign(x) = 0 when |x| < 1e-12, so Fy = 0
-        at 0° and 180° and Fx = 0 at 90° and 270°. Fx is positive for a head
-        current (0°) and negative for a stern current (180°); Fy is positive
-        at 90° and negative at 270°.
+        - Fx = q · (B · T) · Cx (N), Cx = 0.55 · c · |c|
+        - Fy = q · (L · T) · Cy (N), where Cy is zero for s = 0, otherwise
+          Cy = 1.2 · (0.908 · s − 0.116 · sin(3θ) − 0.033 · sin(5θ)) / 0.991
+        - Mz = q · (L · T) · L · Cmz (N·m), Cmz = 0.4 · s · (1 + |c|)
 
-        The surge coefficient is normalised on the frontal underwater area
-        B · T, not on L · T (#8571). These coefficients are uncited empirical
-        screening values, not OCIMF tabulated coefficients. OCIMF C_Xc is
-        applied to L_BP · T (OCIMF, Estimating the Environmental Loads on
-        Anchoring Systems, 2010, §4.2.1 step 5; also Oh, Ham & Ku (2020),
-        Eq. 7), so OCIMF C_Xc values must not be used with this B · T
-        basis, nor these Cx values with L · T. The
-        result reports the areas used under ``reference_areas_m2`` and
-        ``coefficient_basis``.
+        Return the loads, speed, supplied heading, projected areas under
+        ``reference_areas_m2`` and their use under ``coefficient_basis``.
 
-        Args:
-            vessel: VesselProperties with real, finite, positive length_overall,
-                beam and draft in metres
-            current_speed: Current speed (m/s), real, finite, >= 0
-            current_direction: Current direction from bow (degrees,
-                0=head current), real and finite
-            water_density: Water density (kg/m³), real, finite, > 0.
-                Omitting this argument uses ``self.rho_water``
-
-        Booleans, masked entries, None, NaN, infinity, complex values,
-        dates, durations and text raise TypeError or ValueError.
-
-        Returns:
-            Loads under Fx_surge_N, Fy_sway_N and Mz_yaw_Nm, together with
-            the input speed and direction, reference areas and coefficient basis.
-
-        Directions that differ by 360 degrees give the same loads, and a load
-        component is zero where the current has no component along it (0, 90,
-        180 and 270 degrees).
-
-        Reference: OCIMF MEG4 Section 3.2
+        Heading shapes follow TU Delft, Offshore Hydromechanics, §4.9.1,
+        Eqs. 4.57 and 4.59 (https://ocw.tudelft.nl/wp-content/uploads/Part_1.pdf).
+        Use the signed cosine squared factor only, without a friction fit,
+        and normalize the deep-water tanker sway series at beam current.
+        The head and beam coefficients (0.55 on B × T and 1.2 on L × T)
+        and yaw model are legacy screening assumptions. OCIMF applies its
+        longitudinal C_Xc to length between perpendiculars × draft (L_BP × T).
+        Do not substitute that coefficient on the B × T basis here. See OCIMF,
+        Estimating the Environmental Loads on Anchoring Systems (2010), §4.2.1
+        step 5 and Appendix A, B7, and Oh, Ham & Ku (2020), Eq. 7.
+        Shallow-water corrections are outside this model.
         """
         if not isinstance(vessel, VesselProperties):
             raise TypeError("vessel must be a VesselProperties instance")
+        L = positive("length_overall", vessel.length_overall)
+        B = positive("beam", vessel.beam)
+        T = positive("draft", vessel.draft)
         current_speed = non_negative("current_speed", current_speed)
         current_direction = finite("current_direction", current_direction)
-        if water_density is _DEFAULT_DENSITY:
-            water_density = self.rho_water
-        water_density = positive("water_density", water_density)
+        density = positive(
+            "water_density", self.rho_water if water_density is ... else water_density
+        )
 
-        # Wrap to [-180, 180): 270 degrees used to take the head-current branch (HY-16)
-        wrapped = (current_direction + 180.0) % 360.0 - 180.0
-        theta = np.deg2rad(wrapped)
-        # cos(90 deg) and sin(180 deg) are about 1e-16, not 0; np.sign would
-        # turn that rounding into a full load component.
-        cos_sign = _sign_or_zero(np.cos(theta))
-        sin_sign = _sign_or_zero(np.sin(theta))
+        theta = math.radians(math.remainder(current_direction, 360.0))
+        c, s = math.cos(theta), math.sin(theta)
+        # Suppress roundoff on the axes, including after whole turns.
+        if math.isclose(c, 0.0, rel_tol=1e-9, abs_tol=1e-12):
+            c = 0.0
+        if math.isclose(s, 0.0, rel_tol=1e-9, abs_tol=1e-12):
+            s = 0.0
 
-        # Projected underwater areas for the screening coefficients (#8571)
-        L = positive("vessel.length_overall", vessel.length_overall)
-        B = positive("vessel.beam", vessel.beam)
-        T = positive("vessel.draft", vessel.draft)
-        A_long = B * T
+        # Delft measures from astern. The odd sine terms are unchanged
+        # under theta -> pi - theta, and this API takes head surge as positive.
+        Cx = 0.55 * c * abs(c)
+        lateral = 0.908 * s - 0.116 * math.sin(3 * theta) - 0.033 * math.sin(5 * theta)
+        Cy = 1.2 * lateral / (0.908 + 0.116 - 0.033) if s else 0.0
+        Cmz = 0.4 * s * (1 + abs(c))
 
-        # Lateral projected area
-        A_lat = L * T
-
-        # Current coefficients (empirical)
-        # Surge coefficient
-        Cx = 0.45 + 0.1 * np.abs(np.cos(theta))
-
-        # Sway coefficient
-        Cy = 1.2 + 0.4 * np.abs(np.cos(theta))
-
-        # Yaw moment coefficient
-        Cmz = 0.4 * np.sin(theta) * (1 + np.abs(np.cos(theta)))
-
-        # Dynamic pressure
-        q = 0.5 * water_density * current_speed**2
-
-        # Calculate forces
-        # Surge force
-        # A heading within rounding of 45 or 135 degrees is on the band edge
-        # and takes the reduced branch, as an exact 45 or 135 does.
-        on_edge = any(np.isclose(abs(wrapped), edge, rtol=1e-9, atol=0.0)
-                      for edge in (45.0, 135.0))
-        if not on_edge and (abs(wrapped) < 45.0 or abs(wrapped) > 135.0):
-            # More head/stern current
-            Fx = q * A_long * Cx * cos_sign
-        else:
-            # Beam current
-            Fx = q * A_long * Cx * 0.3 * cos_sign
-
-        # Sway force
-        Fy = q * A_lat * Cy * sin_sign
-
-        # Yaw moment
-        Mz = q * A_lat * L * Cmz
+        q = 0.5 * density * current_speed**2
+        frontal_area = B * T
+        lateral_area = L * T
+        Fx = q * frontal_area * Cx
+        Fy = q * lateral_area * Cy
+        Mz = q * lateral_area * L * Cmz
 
         return {
             'Fx_surge_N': float(Fx),
@@ -257,7 +204,7 @@ class OCIMFLoading:
             'Mz_yaw_Nm': float(Mz),
             'current_speed_m_s': current_speed,
             'current_direction_deg': current_direction,
-            'reference_areas_m2': {'Fx_surge_N': float(A_long), 'Fy_sway_N': float(A_lat)},
+            'reference_areas_m2': {'Fx_surge_N': frontal_area, 'Fy_sway_N': lateral_area},
             'coefficient_basis': "Fx: B x T; Fy: L x T; Mz: L x T x L",
         }
 

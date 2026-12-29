@@ -60,3 +60,18 @@ def test_no_limit_within_the_step_budget_stops_the_run():
 def test_step_must_be_positive(step):
     with pytest.raises(ValueError):
         find_limits(fake, 20.0, step)
+
+
+@pytest.mark.parametrize("limit", [-300, 0, float("inf"), float("nan")])
+def test_review_invalid_solver_limit(limit):
+    from digitalmodel.installation.pipelay.lay_table import evaluate_row
+
+    with pytest.raises((ValueError, LayLimitError)):
+        evaluate_row(lambda x: ([Check("T", 350, limit, "kN")], {}), 170)
+
+
+def test_review_empty_row():
+    from digitalmodel.installation.pipelay.lay_table import LayRow
+
+    with pytest.raises((ValueError, LayLimitError)):
+        LayRow(170, ())
