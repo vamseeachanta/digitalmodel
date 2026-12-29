@@ -857,7 +857,10 @@ def _ring_split(ring: dict[str, Any], flow_m3_h: float) -> dict[str, Any]:
             "path_b_velocity_check": b["velocity_check"],
             "minor_loss_k_a": path_a.k, "minor_loss_k_b": path_b.k,
             "minor_loss_basis_a": path_a.k_source, "minor_loss_basis_b": path_b.k_source,
-            "warnings": _velocity_warnings([a, b], "path"),
+            # From the final balanced paths only, not from the bisection trials.
+            "warnings": _velocity_warnings([a, b], "path") + [
+                f"path {label}: transitional flow, turbulent correlation used"
+                for label, row in (("a", a), ("b", b)) if row["regime"] == "transitional"],
             "status": "computed", "path_a_flow_m3_h": qa, "path_b_flow_m3_h": flow_m3_h - qa,
             "path_a_velocity_m_s": a["velocity_m_s"], "path_b_velocity_m_s": b["velocity_m_s"],
             "head_loss_m": 0.5 * (a["head_loss_m"] + b["head_loss_m"]),
