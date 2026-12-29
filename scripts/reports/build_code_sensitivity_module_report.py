@@ -151,6 +151,12 @@ CHANGES = [{
 }, {
     "revision": "N", "date": "2026-12-29",
     "change": (
+        "Cap chi at 1.0 in Table 2, identify the shell check for the class 4 tube in section 5.3 "
+        "and correct the EN 1993-1-1 equation references. The calculated utilisations are unchanged."
+    ),
+}, {
+    "revision": "O", "date": "2026-12-29",
+    "change": (
         "Record the 3 t minimum in the offshore dynamic factor and the constant "
         "R60 design factor from 50 t. The lift calculations are unchanged."
     ),
@@ -1074,7 +1080,7 @@ nav a {{ margin-right: 1em; }}
 <tr><td>Tube case: outside diameter; wall; effective length; yield; axial force (unfactored)</td><td>{ti['outside_diameter_mm']:.1f}; {ti['wall_thickness_mm']:.3f}; {ti['effective_length_m']:.1f}; {ti['yield_strength_mpa']:.1f}; {ti['axial_force_kn']:.1f}</td><td>mm; mm; m; MPa; kN</td><td>[H]</td></tr>
 <tr><td>Tube defaults for Young's modulus, EN 1993-1-1 load factor, buckling curve and gamma_M1</td><td>210000, 1.35, auto, 1.0</td><td>MPa, -, -, -</td><td>[S] tubular_column.INPUTS</td></tr>
 <tr><td>API RP 2A-WSD (21st edition) 3.2.2, Eq. 3.2.2-1 and 3.2.2-2</td><td>Fa = [1 - (KL/r)^2 / (2 Cc^2)] Fy / FS, FS = 5/3 + 3/8 (KL/r)/Cc - (KL/r)^3 / (8 Cc^3), Cc = (2 pi^2 E / Fy)^0.5 for KL/r below Cc; 12 pi^2 E / (23 (KL/r)^2) above</td><td>MPa</td><td>[S] jacket_topside.member_checks</td></tr>
-<tr><td>EN 1993-1-1 (2005) 6.3.1.2, eq. 6.49; Table 6.1 (curve a imperfection factor); Table 5.2 (class 3 limit d/t 90 eps^2)</td><td>chi = 1 / (Phi + (Phi^2 - lambda^2)^0.5), Phi = 0.5 [1 + alpha (lambda - 0.2) + lambda^2], alpha = 0.21</td><td>-</td><td>[S] structural_analysis.buckling</td></tr>
+<tr><td>EN 1993-1-1 (2005) 6.3.1.2, eq. 6.49; Table 6.1 (curve a imperfection factor); Table 5.2 (class 3 limit d/t 90 eps^2)</td><td>chi = min(1.0, 1 / (Phi + (Phi^2 - lambda^2)^0.5)), Phi = 0.5 [1 + alpha (lambda - 0.2) + lambda^2], alpha = 0.21</td><td>-</td><td>[S] structural_analysis.buckling</td></tr>
 <tr><td>Tube sweep effective lengths</td><td>{", ".join(f"{x:g}" for x in TUBULAR['sweep_effective_length_m'])}</td><td>m</td><td>[H]</td></tr>
 <tr><td>Lift case: gross mass; net area; yield; location; operational class; lift points</td><td>{li['gross_mass_t']:.1f}; {li['net_area_mm2']:.1f}; {li['yield_strength_mpa']:.1f}; offshore; R60; 1</td><td>t; mm2; MPa; -; -; -</td><td>[H]</td></tr>
 <tr><td>DNVGL-ST-N001 (2016-06): Table 16-1 offshore dynamic factor up to 100 t (3 t minimum in the factor only); skew; Table 16-5 consequence (lift points); 16.8.2.4 load factor; 5.9.8.4 material factor</td><td>1 + 0.25 (100 / max(mass, 3))^0.5; 1.0; 1.3; 1.3; 1.15</td><td>-</td><td>[S] lifting_lug.code_checks</td></tr>
@@ -1121,7 +1127,7 @@ nav a {{ margin-right: 1em; }}
 <h3>5.3 Tubular column in axial compression</h3>
 <p>Section: A = pi / 4 x (610^2 - 570^2) = 37070.8 mm2, r = ((610^2 + 570^2) / 16)^0.5 = 208.716 mm, KL/r = 20000 / 208.716 = 95.824. Axial stress 4500 kN / A = 121.389 MPa. API RP 2A-WSD: Cc = (2 pi^2 x 210000 / 355)^0.5 = 108.06, so Eq. 3.2.2-1 applies (KL/r below Cc). With KL/r / Cc = 0.88677, the column strength over yield is 1 - 0.88677^2 / 2 = 0.60682. The safety factor is 5/3 + 3/8 x 0.88677 - 0.88677^3 / 8 = 1.91204, so Fa = 0.60682 x 355 / 1.91204 = 112.665 MPa. The unity check is 121.389 / 112.665 = 1.0774, a fail. D/t = 30.5 is below 60, so Fy is not reduced for local buckling [H].</p>
 <p>EN 1993-1-1: lambda = 95.824 / (pi x (210000 / 355)^0.5) = 95.824 / 76.409 = 1.25409. On curve a, Phi = 0.5 x [1 + 0.21 x (1.25409 - 0.2) + 1.25409^2] = 1.39705 and chi = 1 / (1.39705 + (1.39705^2 - 1.25409^2)^0.5) = 0.49685. N_b,Rd = 0.49685 x 37070.8 x 355 / 1.0 = 6538.7 kN against N_Ed = 1.35 x 4500 = 6075 kN: utilisation 0.9291, a pass. d/t = 30.5 is within the class 3 limit 90 x 235 / 355 = 59.58. With API chosen the ratio is 0.9291 / 1.0774 = 0.86232 and the spread is 1.15966 [H].</p>
-<p>Of the swept lengths only 20 m changes the verdict (Table 13): at 10 and 15 m both codes pass, and at 25 m and above both fail. From 25 m, KL/r is above Cc and API uses Eq. 3.2.2-2. An 8.000 mm wall (d/t = 76.25) is class 4, and EN 1993-1-1 is listed as not comparable: "{esc(tb['class4']['reason'][:150])}..." [S].</p>
+<p>Of the swept lengths only 20 m changes the verdict (Table 13): at 10 and 15 m both codes pass, and at 25 m and above both fail. From 25 m, KL/r is above Cc and API uses Eq. 3.2.2-2. For an 8.000 mm wall the EN 1993-1-1 comparison is unavailable. {esc(tb['class4']['reason'])} [S].</p>
 <h3>5.4 Lift-point member in axial tension</h3>
 <p>Static load 40 x 9.81 = 392.400 kN on the one lift point. DNVGL-ST-N001: dynamic factor 1 + 0.25 x (100 / 40)^0.5 = 1.395285, skew 1.0, consequence 1.3 and load factor 1.3 give 2.358031; design tension 925.291 kN, stress 925.291 kN / 4000 mm2 = 231.323 MPa against 355 / 1.15 = 308.696 MPa, utilisation 0.7494, a pass. DNV 2.7-3 R60: design factor 1.4 + 0.8 x (50 / 40)^0.5 = 2.294427 and single lift-point factor 1.4 give 3.212198; 1260.467 kN, 315.117 MPa against 0.85 x 355 = 301.750 MPa, utilisation 1.0443, a fail. API RP 2A-WSD: lift-point factor 2.0; 784.800 kN, 196.200 MPa against 0.6 x 355 = 213.000 MPa, utilisation 0.9211, a pass [H].</p>
 <p>With DNV 2.7-3 chosen the ratios are 0.7494 / 1.0443 = 0.71757 (N001) and 0.9211 / 1.0443 = 0.88205 (API); the spread is 1.0443 / 0.7494 = 1.39359. The first differing step that is not an intermediate result is the total load factor, so it is the main cause. Two codes give another verdict, so <code>verdict_changes</code> is {str(lf['verdict_changes']).lower()} [H]. The gross-mass sweep is in Table 15. The adapter refuses an unknown location ("{esc(lf['refusals']['location'][:110])}"), an unknown operational class ("{esc(lf['refusals']['operational_class'][:110])}") and a zero net area ("{esc(lf['refusals']['net_area_mm2'][:110])}") [S].</p>

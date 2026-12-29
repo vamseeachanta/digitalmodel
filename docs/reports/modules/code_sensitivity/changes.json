@@ -65,8 +65,13 @@
     "revision": "M"
   },
   {
-    "change": "Record the 3 t minimum in the offshore dynamic factor and the constant R60 design factor from 50 t. The lift calculations are unchanged.",
+    "change": "Cap chi at 1.0 in Table 2, identify the shell check for the class 4 tube in section 5.3 and correct the EN 1993-1-1 equation references. The calculated utilisations are unchanged.",
     "date": "2026-12-29",
     "revision": "N"
+  },
+  {
+    "change": "Record the 3 t minimum in the offshore dynamic factor and the constant R60 design factor from 50 t. The lift calculations are unchanged.",
+    "date": "2026-12-29",
+    "revision": "O"
   }
 ]

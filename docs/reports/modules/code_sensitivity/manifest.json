@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "c46375800be64c0aaba93d30b61dd770da95c0704bf3211678de8f60451399a0",
-    "changes.json": "3577035035c5c584d525deda496afa8a2d9761650dbe1c1ace2589f75b057b31",
-    "index.html": "8c4648c859e78c4264cd3099596e9efb603a5a3542c9c5d3a63e8e030ba811df",
-    "results.json": "3d016efbea4f7fa8251511feb615f0ceef2a35713a75e6a89879d3a09dc33947"
+    "changes.json": "e4cb41bbd27f541b9b0c173253749d4c8db215573b6957c882fd6d37f8ed5a5a",
+    "index.html": "37e3f78fcb2235502c83ce5401d39db76d5c321b0ba634e7213943a248b700e6",
+    "results.json": "0b39c9e935461b59f81fd7d844fd7358c9dd951bf31749e59fd8eb25b6e6b002"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_code_sensitivity_module_report.py": "70c5d24715540ae0cab318382e2601efb31655234cbda83de6443cfb8dc48f27",
+    "scripts/reports/build_code_sensitivity_module_report.py": "69ab9142c6aa634ab3c6935f850a7ca8cfd97979cbd9999e39e04992e6d7b52f",
     "src/digitalmodel/asset_integrity/corroded_pipe.py": "8166f0e07fcdfe6402749404b531d692ee27c651159fdff5ebe3ed50677e816b",
     "src/digitalmodel/asset_integrity/dnv_rp_f101.py": "4fdab7833afc60da2179184d04f8d2b355a0375d3973c9141cdd10a046843e26",
     "src/digitalmodel/cathodic_protection/dnv_rp_f103.py": "04160a1f9ac15763dd71be3357ab025760bc775a53f5278cba1e3c6d08fb689e",
@@ -28,7 +28,7 @@
     "src/digitalmodel/code_sensitivity/runners.py": "62bc121621c6507a5d1700dc6f03dd39894a7bd60c05dc57ef7198694610d8dc",
     "src/digitalmodel/code_sensitivity/splash_allowance.py": "750e67c382e71d02dfd8b63489a6fa93588e7036939eba368d9616dc3965d2f1",
     "src/digitalmodel/code_sensitivity/towline.py": "fbc5e2553ed4e6b42a5a24b572627c4f25a97cc8671492aebf15f11bf6d97491",
-    "src/digitalmodel/code_sensitivity/tubular_column.py": "4756ece260d911cec4b39d993eedb911c9e4b49964adac668b8e4e25a5b57691",
+    "src/digitalmodel/code_sensitivity/tubular_column.py": "e4ce46e955ce53f5cb887c283f011d83341001158dc47961ee18ff4e16017d45",
     "src/digitalmodel/code_sensitivity/viv.py": "5180c435011dd1ae019fbea95f2e058b02523b8dc335668b26388e03c83453a4",
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/corrosion_allowance/allowance.py": "861a72cf8cf353a33f16f571ca17d38e94ee5b6f1c7b485401dfd0f214d06218",
@@ -57,7 +57,7 @@
     "tests/code_sensitivity/test_tubular_column_codes.py": "dd151c17cdd242facd132709ed3d15f00745bc0d527de8ea287cd87981d25424",
     "tests/code_sensitivity/test_wind_basis.py": "e3097fbebbb25edbcfb104dfe5fe5c1de345595756e1ba138bb9b26baee41f9b",
     "tests/reporting/test_code_sensitivity_corroded_pipe_report_7108.py": "04ed8e69a6750d727d9c40ad410dd479d1f372192da74188b5835600e9832ef8",
-    "tests/reporting/test_code_sensitivity_module_report.py": "57e2de22feace8f2ed89b6e248c9d469f3df00cbc82e4405ec611a15bdbd0752",
+    "tests/reporting/test_code_sensitivity_module_report.py": "f12c453e2dc0579412d2a02c596dfd513e7d7e10bd097eaa0f4cf0b98b8b90b0",
     "tests/reporting/test_code_sensitivity_mooring_fatigue_report_7108.py": "ee56fa198bd1db03110835f8a92c02c394b09de4a41de729fd41c6d5c2cd0df1",
     "tests/reporting/test_code_sensitivity_viv_report_7108.py": "a21ca7d45b553c7e8b8ab3a058d4c28f27f3175226b00ac4e5eece1ae0a2b63a",
     "tests/wind/test_wind_mooring.py": "dd52fb42baa37b544809c890798d87ceadc267d11ef82c5f91812f8933778002"

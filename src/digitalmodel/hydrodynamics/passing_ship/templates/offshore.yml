@@ -12,6 +12,7 @@ moored_vessel:
   beam: !eval "var:fpso_length / 4.5"    # Wider beam for stability
   draft: !eval "var:fpso_length / 12.0"   # Deeper draft when loaded
   block_coefficient: 0.88         # Very high for FPSOs
+  midship_coefficient: 0.88  # Independent example area assumption
   name: "FPSO - Turret Moored"
 
 passing_vessel:
@@ -19,6 +20,7 @@ passing_vessel:
   beam: !eval "var:psv_length / 4.0"     # PSV typical ratio
   draft: !eval "var:psv_length / 15.0"    # Relatively shallow
   block_coefficient: 0.70         # Lower for service vessels
+  midship_coefficient: 0.70  # Independent example area assumption
   name: "Platform Supply Vessel"
 
 environment:
