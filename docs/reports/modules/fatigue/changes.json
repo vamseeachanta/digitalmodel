@@ -65,13 +65,18 @@
     "revision": "M"
   },
   {
-    "change": "Reviewed source revision e4b68435e6 combines the stress range checks from revision M with audit 037. S-N curves preserve unsigned slopes, validate inputs and handle the Gerber and Walker limits. The worked results are unchanged.",
+    "change": "Reviewed source revision e4b68435e6 combines the stress range checks from revision M with audit 037. S-N curves preserve unsigned slopes, validate inputs and handle the Gerber and Walker limits. The squash merge of #8747 on main (ad46127193) matches all nine source hashes for revision N. The worked results are unchanged.",
     "date": "2026-12-28",
     "revision": "N"
   },
   {
-    "change": "Reviewed source revision ad46127193 is the squash merge of #8747 on main. All nine source hashes match revision N. The worked results are unchanged.",
+    "change": "Reviewed source revision 6a3b62e635 retains revision N and adds the spectral checks from audit 035. Static spectra give zero cyclic range. Each mode needs a damping ratio and any supplied participation factors must be finite and real. The worked results are unchanged.",
     "date": "2026-12-28",
     "revision": "O"
+  },
+  {
+    "change": "Record main commit 108c064c81 for revision O after the squash merge of #8738. The bound package and worked results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "P"
   }
 ]

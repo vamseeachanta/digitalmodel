@@ -1475,8 +1475,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert row["speed_m_s"] == pytest.approx(5.0)
         assert row["rudder_angle_deg"] == pytest.approx(10.0)
         assert row["scalar_normal_force_N"] == pytest.approx(97417.402886)
-        assert row["transverse_force_N"] == pytest.approx(97417.402886)
-        assert row["yaw_moment_Nm"] == pytest.approx(-4383783.129880)
+        transverse = 97417.402886 * math.cos(math.radians(10))
+        assert row["transverse_force_N"] == pytest.approx(transverse)
+        assert row["yaw_moment_Nm"] == pytest.approx(-45 * transverse)
         assert row["sign_convention"] == "port"
     elif workflow["id"] == "naval-arch-maneuvering-envelope":
         block = cfg["naval_arch"]["maneuvering_envelope"]
@@ -1759,7 +1760,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["natural_heave_period_s"] == pytest.approx(3.617618822)
         assert result["natural_pitch_period_s"] == pytest.approx(6.142299697)
         assert result["encounter_frequency_rad_s"] == pytest.approx(1.321916412)
-        assert result["simple_heave_rao"] == pytest.approx(1.267131324)
+        # Encounter frequency / heave natural frequency, damping ratio 0.05.
+        r = 1.321916412 * 3.617618822 / (2 * math.pi)
+        assert result["simple_heave_rao"] == pytest.approx(1 / math.hypot(1 - r**2, 0.1 * r))
         assert result["motion_sickness_incidence_pct"] == pytest.approx(8.485281374)
         assert result["significant_motion_m"] == pytest.approx(2.0)
     elif workflow["id"] == "propeller-rudder-interaction":

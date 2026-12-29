@@ -83,5 +83,20 @@
     "change": "Adds microgrid/microgrid_ems: public API inventory and the merit-order dispatch worked by hand on a PV, BESS and diesel fleet at 600 kW (300, 50 and 250 kW grid-connected; 300, 20 and 280 kW islanded, where the 0.30 SOC floor leaves the BESS 20 kW at 0.32 SOC), and one islanded cycle at 900 kW with 180 kW unserved. Fixes F21: a NaN, infinite, negative, boolean or non-numeric load is refused with ValueError; a NaN load had dispatched NaN to every asset. F22 is recorded open: the BESS asset's capacity_kw is not used, so the controller's power limit governs. No published value change.",
     "date": "2026-12-28",
     "revision": "Q"
+  },
+  {
+    "change": "Adds protocols/iec61850_goose: public API inventory, the SCL structure of one publisher worked by hand (appID 0x1, two FCDA entries) and three binding cases. Fixes F24: validate_binding did not read the subscriber's inputs, so an input the dataset does not carry passed; each missing input is now listed once as an issue. F23 is recorded open: a control block with min_time_ms above max_time_ms, or with a zero or negative time, is accepted, and the module states no rule. No published value change.",
+    "date": "2026-12-28",
+    "revision": "R"
+  },
+  {
+    "change": "Adds datacenter/topology and datacenter/validator: public API inventory, the cascaded efficiency and effective capacity of a three-component path worked by hand (30 kVA against a propagated 80 kVA), SPOF cases and the local tier levels. Fixes F25: find_spofs counted every listing of a component, so one listed twice in one path of two was reported as a single point of failure shared by both paths; each path now counts a component once. No published value change.",
+    "date": "2026-12-28",
+    "revision": "S"
+  },
+  {
+    "change": "Adds datacenter/critical_power_capacity: public API inventory, an N+1 screen of four 500 kW modules derated 0.8 worked by hand (one lost leaves 1200 kW: 1200 kW carried, 1300 kW leaves 100 kW short) and the capacity-outage table of three 500 kW units at q 0.02 (binomial 0.941192, 0.057624, 0.001176, 8e-6; LOLP 0.001184 at 900 kW, 10.372 h a year). No defect found; no published value change.",
+    "date": "2026-12-29",
+    "revision": "T"
   }
 ]

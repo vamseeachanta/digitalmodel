@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "4f9705ee727b7cd6ca09548010cfe14f7f85e29118b7c63c81fa24dcea1c17c4",
-    "changes.json": "980d5a8a3c40c0142df12d4e451ab05d9e6540104dd3d22fd7bbb4637dd4b193",
-    "index.html": "9ac5b3335d0c6478c15949f7a724a1da5f8182ab4b17e2d488aed68ce7ce4414",
+    "changes.json": "6aa372a3512f174f0cca7b7a7b75af7559cf2891585b13ec83cb0c6b20507540",
+    "index.html": "d68e09a27af085c9ca534363a323e794b4e67d0db2bf4c28dcf0444dcbd9212a",
     "results.json": "374f2575568041e11f441b1814b65a6b01baaa57ab492201c554036e94b2e867"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,14 +10,14 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_signal_processing_module_report.py": "6b8c7a65350e632d60f382f529e50c6f11a05f0808bbb97451b79c5feff5a771",
+    "scripts/reports/build_signal_processing_module_report.py": "3499bada79a7c20749386334d61f1f00394107663b7234c891690a9bb5e055c9",
     "src/digitalmodel/fatigue/counting_contract.py": "74d8a2181dd4a4201cb79e15e2814c130c04065eb71b42db5cbe199ad0b7d5aa",
     "src/digitalmodel/signal_processing/signal_analysis/core/__init__.py": "6412e2726d59b599063613a4cf824fb8b7134d4027cc88e3a2abc2da4dda9048",
     "src/digitalmodel/signal_processing/signal_analysis/core/rainflow.py": "0994b96d6533b691fcce5d233ac28f5a7aa573202eb7796167aa5fc5b04e8e9f",
     "src/digitalmodel/signal_processing/signal_analysis/core/spectral.py": "2c212488c3463a829a80aee1cc8522af617ad9dca59a5a29ed24afb1bda68201",
     "src/digitalmodel/signal_processing/signal_analysis/core/timeseries.py": "543b4eb1a0aab73c45f5c434c6b35cf4c8a15109ef01146bddf1e0876258dad8",
     "src/digitalmodel/structural/rainflow_cycles.py": "c3b0443cac3a388bfdd9a31871356abfb1fbd131f8d01f3a70bc009172a0d9de",
-    "tests/reporting/test_signal_processing_module_report.py": "541a1d547975224b7c6c52060d9c2474913f21b03b68de077c31e374f20d5887",
+    "tests/reporting/test_signal_processing_module_report.py": "d912de4a0d8d7df4419136c7ab81bf68c94343d229a2cd8c38d746a27d616715",
     "tests/signal_processing/signal_analysis/core/test_fft_nyquist_bin.py": "a85a80ad1d391b1bf6a37e8a0184d3323ebae411b188f7bef422e16fa20bc6c7",
     "tests/signal_processing/signal_analysis/test_spectral_input_refusals_7847.py": "626001e4a3ae32851fe1728cd38b19199cc4b619dd3be581f4add805c18a1877"
   }
