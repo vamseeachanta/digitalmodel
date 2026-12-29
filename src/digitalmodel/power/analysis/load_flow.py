@@ -88,7 +88,7 @@ class Bus:
 
     def __post_init__(self) -> None:
         for name in ("voltage_pu", "angle_rad", "p_gen_pu", "q_gen_pu",
-                     "p_load_pu", "q_load_pu", "v_min_pu", "v_max_pu"):
+                     "p_load_pu", "q_load_pu"):
             if not math.isfinite(getattr(self, name)):
                 raise ValueError(
                     f"bus {self.bus_id}: {name} must be finite, got {getattr(self, name)}"
@@ -105,6 +105,13 @@ class Bus:
                 f"bus {self.bus_id}: q_min_pu must be <= q_max_pu, got "
                 f"{self.q_min_pu} > {self.q_max_pu}"
             )
+        self._validate_voltage_limits()
+
+    def _validate_voltage_limits(self) -> None:
+        for name in ("v_min_pu", "v_max_pu"):
+            value = getattr(self, name)
+            if value is None or not math.isfinite(value):
+                raise ValueError(f"bus {self.bus_id}: {name} must be finite, got {value}")
         if self.v_min_pu <= 0:
             raise ValueError(
                 f"v_min_pu must be positive, got {self.v_min_pu}"
@@ -517,6 +524,7 @@ def _results(network, bus_id_to_idx, v, theta, p_calc, q_calc, q_limit,
     bus_results: list[dict[str, Any]] = []
     voltage_violations: list[int] = []
     for i, bus in enumerate(network.buses):
+        bus._validate_voltage_limits()
         v_pu = float(v[i])
         if v_pu < bus.v_min_pu:
             v_status = "low"

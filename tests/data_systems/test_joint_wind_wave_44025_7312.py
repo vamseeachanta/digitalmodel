@@ -126,3 +126,61 @@ def test_constant_series_is_refused_rather_than_divided_by_zero(tmp_path):
                     "2021-01-01T01:00:00Z,2.0,8\n", encoding="utf-8")
     with pytest.raises(RegionalMetoceanError, match="pearson_r is undefined"):
         compute_joint_wind_wave(wind, wave, [0.0, 2.0, 26.0], [0.0, 0.5, 12.0])
+
+
+def _hourly_files(tmp_path, wind, wave, last="2022-09-16T21:00:00Z"):
+    times = ["2022-09-16T19:00:00Z", "2022-09-16T20:00:00Z", last]
+    wind_path, wave_path = tmp_path / "wind.csv.gz", tmp_path / "wave.csv"
+    with gzip.open(wind_path, "wt", encoding="utf-8") as handle:
+        handle.write("time_utc,wspd_ms\n")
+        handle.writelines(f"{t},{v}\n" for t, v in zip(times, wind))
+    wave_path.write_text("time_utc,hs_m\n" + "".join(
+        f"{t},{v}\n" for t, v in zip(times, wave)), encoding="utf-8")
+    return wind_path, wave_path
+
+
+@pytest.mark.parametrize("wind,wave", [
+    ([3.0, 3.6, 3.2], [0.35] * 3),  # 44025, 19–21 UTC on 16 September 2022
+    ([3.2] * 3, [1, 2, 3]),
+    ([3.2] * 3, [0.8] * 3),
+])
+def test_constant_decimals_have_no_correlation(tmp_path, wind, wave):
+    paths = _hourly_files(tmp_path, wind, wave)
+    with pytest.raises(RegionalMetoceanError, match="pearson_r is undefined"):
+        compute_joint_wind_wave(*paths, [0, 26], [0, 12])
+
+
+@pytest.mark.parametrize("edge", [float("nan"), float("inf")])
+def test_nonfinite_joint_edges(tmp_path, edge):
+    paths = _hourly_files(tmp_path, [1, 3, 5], [1, 2, 0.5])
+    with pytest.raises(RegionalMetoceanError, match="edges"):
+        compute_joint_wind_wave(*paths, [0, 2, edge], [0, 12])
+
+
+@pytest.mark.parametrize("edge", [0, 1.25])
+def test_loader_refuses_empty_or_reversed_joint_bins(tmp_path, edge):
+    for name in ("schema.json", "sources.yml"):
+        shutil.copy(DATA_DIR / name, tmp_path / name)
+    data = json.loads((DATA_DIR / "data.json").read_text(encoding="utf-8"))
+    region = next(r for r in data["regions"] if r["id"] == REGION)
+    region["joint_wind_wave"]["hs_edges_m"][1] = edge
+    (tmp_path / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(RegionalMetoceanError, match="edges"):
+        load_regional_metocean(tmp_path)
+
+
+@pytest.mark.parametrize("last", [
+    "", "2022-09-16", "21:00", "2022-09-16T21:30:00Z",
+    "2022-09-16T19:00:00Z", "2022-09-16T21:00:00+01:00",
+])
+def test_joint_keys_require_unique_utc_hours(tmp_path, last):
+    paths = _hourly_files(tmp_path, [1, 3, 5], [1, 2, 0.5], last)
+    with pytest.raises(RegionalMetoceanError, match="timestamp"):
+        compute_joint_wind_wave(*paths, [0, 26], [0, 12])
+
+
+@pytest.mark.parametrize("wind,wave", [("NaN", ""), ("", "NaN")])
+def test_unpaired_nonfinite_measurements_are_refused(tmp_path, wind, wave):
+    paths = _hourly_files(tmp_path, [1, 3, wind], [1, 2, wave])
+    with pytest.raises(RegionalMetoceanError, match="finite"):
+        compute_joint_wind_wave(*paths, [0, 26], [0, 12])

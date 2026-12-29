@@ -85,3 +85,21 @@ def test_unit_is_shown_and_mpa_accepted():
 def test_refuses_bad_input(kw):
     with pytest.raises((TypeError, ValueError)):
         _report(**kw)
+
+
+@pytest.mark.parametrize("unit,scale", [("psi", 1), ("ksi", 1000)])
+def test_low_pressure_report_preserves_stress_and_utilisation(unit, scale):
+    stress = crossing_stress_check(
+        outside_diameter=12.75, wall_thickness=0.375, pressure=38 / scale,
+        earth_load_stress=2000 / scale, cyclic_hoop_stress=7560 / scale,
+        cyclic_longitudinal_stress=4320 / scale, smys=52000 / scale, design_factor=0.72)
+    fatigue = weld_fatigue_check(
+        cyclic_hoop_stress=7560 / scale, cyclic_longitudinal_stress=4320 / scale,
+        girth_weld_endurance_limit=12000 / scale, longitudinal_weld_endurance_limit=21000 / scale,
+        design_factor=0.72)
+    rows = _rows(_report(stress=stress, fatigue=fatigue, stress_unit=unit))
+    # 38 psi × 12.75 / (2 × 0.375) = 646 psi against 0.72 × 52,000 psi.
+    assert float(rows["S_Hb"]) * scale == pytest.approx(646)
+    assert float(rows["S3"]) * scale == pytest.approx(-38)
+    assert float(rows["S_Hb / (F x E x T x SMYS)"]) == pytest.approx(646 / 37440, rel=0.001)
+    assert rows["Verdict"] == "PASS"

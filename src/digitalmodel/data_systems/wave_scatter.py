@@ -1327,6 +1327,11 @@ def _check_row(row: dict[str, Any]) -> None:
     if tp_table is not None:
         if direction is None:
             raise CatalogueValidationError("a Tp-by-direction table needs the Hs-by-direction table")
+        if tp_table["tp_edges_s"] != row["tp_edges_s"]:
+            raise CatalogueValidationError("Tp-by-direction period edges differ from the scatter")
+        for key in ("sector_centres_deg", "sector_width_deg", "missing_direction_hours"):
+            if tp_table[key] != direction[key]:
+                raise CatalogueValidationError(f"Tp-by-direction {key} differs from the Hs table")
         table = tp_table["counts"]
         if len(table) != len(tp_table["tp_edges_s"]) - 1 or any(
             len(line) != len(tp_table["sector_centres_deg"]) for line in table
@@ -1337,6 +1342,11 @@ def _check_row(row: dict[str, Any]) -> None:
         ):
             raise CatalogueValidationError(
                 "Tp-by-direction table total differs from the direction table's valid hours")
+        if any(sum(tp) != sum(hs) for tp, hs in zip(zip(*table), zip(*direction["counts"]))):
+            raise CatalogueValidationError("Tp-by-direction sector totals differ from the Hs table")
+        # With full coverage the grand totals agree, so these bounds force equality.
+        if any(sum(line) > sum(period) for line, period in zip(table, zip(*counts))):
+            raise CatalogueValidationError("Tp-by-direction period total exceeds the scatter")
 
 
 def _check_gaps(record: dict[str, Any]) -> None:
