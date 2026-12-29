@@ -31,41 +31,35 @@ class Manifest(yaml.SafeLoader):
         require(not self.check_event(yaml.AliasEvent), "YAML aliases are unsupported")
         return super().compose_node(parent, index)
 
-    # YAML 1.1 reads unquoted 12:30 as 750 and 12:30:00 as 45000. Clock times and
-    # typos are not bounds or arguments, so refuse base-60 before any value exists.
-    def construct_yaml_int(self, node):
-        """Read a signed decimal, binary or hexadecimal YAML integer scalar."""
-        self.refuse_base_60(node)
-        # PyYAML applies YAML 1.1 octal conversion even after a YAML 1.2 directive.
-        # Check the spelling while the distinction between 010 and 8 still exists.
-        token = self.construct_scalar(node)
-        require(
-            re.fullmatch(r"[-+]?(?:0|[1-9][0-9_]*|0b[01_]+|0x[0-9a-fA-F_]+)", token),
-            f"invalid or leading-zero integer {token!r} at line {node.start_mark.line + 1}. "
-            "Quote text or write a decimal integer without leading zeros.",
-        )
-        return super().construct_yaml_int(node)
-
-    def construct_yaml_float(self, node):
-        self.refuse_base_60(node)
-        return super().construct_yaml_float(node)
-
-    @staticmethod
-    def refuse_base_60(node):
-        require(
-            ":" not in node.value,
-            f"implicit base-60 number {node.value!r} at line {node.start_mark.line + 1}; "
-            "quote it for text or write the decimal value",
-        )
+    def compose_scalar_node(self, anchor):
+        """Accept SafeLoader scalars with unambiguous numeric spellings."""
+        plain = self.peek_event().implicit[0]
+        node = super().compose_scalar_node(anchor)
+        token = node.value
+        where = f"{token!r} at line {node.start_mark.line + 1}"
+        if node.tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float"):
+            require(":" not in token, f"implicit base-60 number {where}. Quote text.")
+        if node.tag == "tag:yaml.org,2002:int":
+            require(
+                re.fullmatch(r"[-+]?(?:0|[1-9][0-9_]*|0b[01_]+|0x[0-9a-fA-F_]+)", token),
+                f"invalid or leading-zero integer {where}. Quote text or omit padding.",
+            )
+        # YAML 1.2.2 §10.3.2 also recognizes numbers that PyYAML leaves as
+        # strings. A text probe could pass for the wrong reason (e.g. 1e-3).
+        if plain and node.tag == self.DEFAULT_SCALAR_TAG:
+            require(
+                not re.fullmatch(
+                    r"0o[0-7]+|[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?",
+                    token,
+                ),
+                f"ambiguous number {where}. Quote text or use decimal notation.",
+            )
+        return node
 
     def construct_mapping(self, node, deep=False):
         result = super().construct_mapping(node, deep)
         require(len(result) == len(node.value), f"duplicate key at {node.start_mark}")
         return result
-
-
-Manifest.add_constructor("tag:yaml.org,2002:int", Manifest.construct_yaml_int)
-Manifest.add_constructor("tag:yaml.org,2002:float", Manifest.construct_yaml_float)
 
 
 def mapping(value, required="", optional=None):

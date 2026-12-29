@@ -12,7 +12,9 @@ python -m pytest -q test_inputs.py test_ids.py
 
 Omit `-o` to print the result. Add `--dry` to check the destination and preview the output. Identical files stay untouched. For changed inputs, write to a new file and review the diff.
 
-Each entry under `cases` names one unambiguous, undecorated module-level function in the checkout, under `src/` or the repository root. Supply keyword arguments as plain YAML data. Quote strings that YAML might parse as dates, numbers or booleans. The loader rejects base-60 numbers such as `12:30` and leading-zero integers such as `010`, even with a `%YAML 1.2` directive. Use `10` for a decimal bound, `1025` for a decimal argument, or `"010"` for text. Zero, decimal fractions, digit separators and explicit binary and hexadecimal integers remain valid.
+Each entry under `cases` names one unambiguous, undecorated module-level function in the checkout, under `src/` or the repository root. Supply keyword arguments as plain YAML data. Quote strings that YAML might parse as dates, numbers or booleans. The same checks apply to bounds, baseline arguments and rejection values, with or without a `%YAML 1.2` directive.
+
+The loader refuses base-60 numbers (`12:30`), leading-zero integers (`010`, `08`, `01029`) and plain numbers that PyYAML would read as text (`1e-3`, `0o10`). Use unambiguous decimal values such as `8`, `1029` or `0.001`. Quote a value such as `"08"` or `"1e-3"` to test text rejection. Zero, decimal fractions, digit separators and explicit binary and hexadecimal integers remain valid.
 
 Generation reads the Python syntax tree without importing the target. Running generated tests executes the specified calls, including a baseline with unmodified arguments. Review them for side effects before running pytest.
 

@@ -328,3 +328,35 @@ def test_leading_zero_baseline_is_refused(tmp_path, directive):
     error = cli("rejections", manifest, "-o", output, success=False).stderr
     assert "leading-zero integer '01025'" in error
     assert not output.exists()
+
+
+@pytest.mark.parametrize("token", ["08", "1e-3", "+2E5", "-.5e2", "0o10"])
+def test_plain_number_cannot_become_a_text_probe(tmp_path, token):
+    source = """%YAML 1.2
+---
+cases:
+  - callable: digitalmodel.common.validate.positive
+    kwargs: {name: count, value: 1}
+    fields:
+      - paths: [value]
+        nonfinite: {raises: ValueError}
+        booleans: {raises: TypeError}
+        extra: [{values: [PROBE], raises: TypeError}]
+"""
+    manifest = tmp_path / "cases.yaml"
+    manifest.write_text(source.replace("PROBE", f'"{token}"'), encoding="utf-8")
+    assert f"({token!r}, TypeError, None)" in cli("rejections", manifest).stdout
+
+    manifest.write_text(source.replace("PROBE", token), encoding="utf-8")
+    error = cli("rejections", manifest, success=False).stderr
+    assert f"ambiguous number {token!r} at line 10" in error
+
+
+@pytest.mark.parametrize("token", ["01029", "1e-3"])
+def test_plain_number_cannot_become_baseline_text(tmp_path, token):
+    source = INPUTS["rejections"].read_text(encoding="utf-8")
+    source = source.replace("water_density_kgm3: 1025.0", f"water_density_kgm3: {token}")
+    manifest = tmp_path / "cases.yaml"
+    manifest.write_text("%YAML 1.2\n---\n" + source, encoding="utf-8")
+    error = cli("rejections", manifest, success=False).stderr
+    assert repr(token) in error
