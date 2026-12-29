@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     title="Added resistance module analysis",
     subtitle="Reflection, radiated energy in head seas, spectral mean and constant-power speed loss",
     package=PACKAGE,
-    reviewed_revision="abb64db60808bd33786cf56ef18a051955d9408d",
+    reviewed_revision="d450f24c235b0115c7bd493a2d5fe4e12f424e49",
     builder="scripts/reports/build_added_resistance_module_report.py",
     report_test="tests/reporting/test_added_resistance_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -42,7 +42,11 @@ SPEC = kit.ReportSpec(
              {"revision": "C", "date": "2026-12-26", "change":
               "F2 covers energy and example. Added a hand calculation, a public SailSim M7 "
               "comparison and both example sea states. Reject invalid wave and spectral inputs, "
-              "overflow and inconsistent example rows. H1 to H4 are unchanged."}],
+              "overflow and inconsistent example rows. H1 to H4 are unchanged."},
+             {"revision": "D", "date": "2026-12-27", "change":
+              "Rebinds the reviewed source revision to main commit d450f24c (the squash merge "
+              "of #8675), which holds the bound source bytes. The earlier revision abb64db6 is "
+              "not a commit of main (#9204). No reported value changes."}],
 
     readme_intro=("covers the screening API, including the Gerritsma-Beukelman\n"
                   "force calculation and the bundled example. Revision C compares the\n"

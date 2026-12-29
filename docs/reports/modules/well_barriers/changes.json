@@ -30,8 +30,13 @@
     "revision": "F"
   },
   {
-    "change": "Apply the inclusive bond-index tolerance to both segment endpoints and the sample table. At a minimum of 0.80, a middle reading of 0.7 + 0.1 joins two 5 m segments into a 10 m run.",
+    "change": "plug_placement now refuses a rule only when the reference is shallower than the above-minimum; a shallow but feasible reference gets a top clamped at MD 0 and a base extended to the minimum length. The plug-placement text states the feasibility check, the clamp and the extension and works a reservoir reference of 20.0 m by hand.",
     "date": "2026-12-27",
     "revision": "G"
+  },
+  {
+    "change": "Correct the coordinate, hold-time and round-off descriptions. Protect all five files, including the manifest, during rebuilds. Calculation results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "H"
   }
 ]

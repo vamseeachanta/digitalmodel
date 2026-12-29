@@ -8,7 +8,7 @@ works the plug-placement intervals of two synthetic rules by hand. Revision C
 works the permanent-barrier screen for four synthetic envelopes by hand.
 Revision D works the barrier-envelope count of six synthetic well states by
 hand. Revision E works the leak-path ranking of one synthetic well graph by
-hand. Revision G applies the bond-index tolerance at both ends of each segment.
+hand. It records no defect needing a code change and seven open findings.
 
 Rebuild from the repository root:
 
@@ -20,3 +20,10 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_well_barriers_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+A rebuild checks the four existing files and the exact manifest bytes before
+writing. For an incomplete or edited report, choose a fresh output directory.
+
+## Continual improvement
+
+Compare synchronized and independent proof-test intervals for series events.

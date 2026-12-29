@@ -1,0 +1,9 @@
+{
+  "name": "refresh_registers",
+  "need": "Use after source edits or review decisions leave evidence, inventories or atlas pins out of date.",
+  "replaces": "Relocating definitions and launch calls, counting methods, transcribing comparisons, and synchronizing gate evidence and atlas versions by hand.",
+  "input": "An agent pack, solver register with source revision, or reviewed YAML for inventory, criteria, gate or atlas.",
+  "output": "Checked Markdown, YAML, regression bindings, generated pytest assertions or rebuilt atlas and pages.",
+  "example": "python scripts/reusable/refresh_registers.py locators src/digitalmodel/tug/docs/agent-pack.md --dry",
+  "minutes_saved_per_use": 10
+}

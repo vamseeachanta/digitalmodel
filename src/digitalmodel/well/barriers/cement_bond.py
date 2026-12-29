@@ -7,9 +7,9 @@ embedded; the criteria ``basis`` names where the numbers come from. Depths
 share one length unit of the caller's choice.
 
 A segment between two consecutive samples counts as bonded only when both of
-its end samples meet the positive index minimum within float round-off.
-Bonded length is the sum of bonded segments. The longest unbroken run
-decides acceptance. A run's length is its base depth minus
+its end samples are bonded (index >= the minimum). The bonded length of an
+interval is the sum of its bonded segments; the longest unbroken run of
+bonded segments decides acceptance. A run's length is its base depth minus
 its top depth, and the minimum length is inclusive within float round-off
 (``basis.short_of``): a run spanning exactly the minimum in decimal depths
 (2040.7 to 2050.7 against 10) passes. How the bond index is derived from the
@@ -26,7 +26,7 @@ import numpy as np
 
 from digitalmodel.common.validate import in_range, non_negative_values, positive
 
-from .basis import exceeds, round_off, short_of
+from .basis import exceeds, short_of
 
 __all__ = ["CementBondCriteria", "CementBondResult", "assess_cement_bond"]
 
@@ -88,9 +88,7 @@ def assess_cement_bond(
         raise ValueError("depths_md must be strictly increasing")
     if np.any(b > 1.0):
         raise ValueError("bond_index must be in [0, 1]")
-    # Index round-off is dimensionless and independent of the depth scale.
-    minimum = criteria.min_bond_index
-    bonded = (b > 0) & (b >= minimum - round_off(minimum))
+    bonded = b >= criteria.min_bond_index
     segment = bonded[:-1] & bonded[1:]
     best, best_top, best_base = 0.0, None, None
     total, run_top = 0.0, None
