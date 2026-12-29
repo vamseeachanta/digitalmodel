@@ -1,0 +1,1 @@
+- Floating wind module report revision AJ: OC4-DeepCwind whole-system mass, centre of mass and inertia tensor aggregated by hand from the four held components (H33); no defect found, no module change (part of #7105). results.json gains the `oc4_spec_mass` block; no existing value changes.
