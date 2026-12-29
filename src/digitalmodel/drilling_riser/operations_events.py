@@ -240,7 +240,7 @@ def simulate_drift(
 
 @dataclass(frozen=True)
 class WatchCircles:
-    """Offsets and times for one scenario. Red is the last point to start the EDS."""
+    """Radii and times for one scenario. Red is the last point to start the EDS."""
 
     status: str  #: ``ok``, ``limit_not_reached`` or ``not_enough_time``
     disconnect_offset_m: float
@@ -258,10 +258,11 @@ def watch_circles(
     disconnect_sequence_s: float,
     preparation_s: float,
 ) -> WatchCircles:
-    """Step back from disconnect on a DriftTrack by the sequence and preparation times.
+    """Return watch-circle radii by stepping back from disconnect on a signed track.
 
-    The disconnect radius (m) and both durations (s) must be finite,
-    nonnegative real scalars.
+    The DriftTrack must pair finite 1-D real times, offsets and speeds with
+    strictly increasing times. The disconnect radius (m) and both durations
+    (s) must be finite, nonnegative real scalars.
     """
     disconnect_sequence_s = _v.non_negative("disconnect_sequence_s", disconnect_sequence_s)
     preparation_s = _v.non_negative("preparation_s", preparation_s)
@@ -277,5 +278,5 @@ def watch_circles(
     yellow = max(0.0, red - preparation_s)
     return WatchCircles(
         "ok", disconnect_offset_m, at,
-        track.offset_at(red), red, track.offset_at(yellow), yellow,
+        abs(track.offset_at(red)), red, abs(track.offset_at(yellow)), yellow,
     )

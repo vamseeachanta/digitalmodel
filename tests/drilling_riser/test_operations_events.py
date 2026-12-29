@@ -104,6 +104,34 @@ def test_watch_circles_step_back_in_time():
     assert watch_circles(track, 1e5, disconnect_sequence_s=60, preparation_s=0).status == "limit_not_reached"
 
 
+def test_reverse_watch_circles_match_forward_radii():
+    hull = generic_vessel(load_generic(), "bow_on")
+    forward = simulate_drift(hull, CALM, duration_s=120, fault_thrust_n=3e6)
+    reverse = simulate_drift(hull, CALM, duration_s=120, fault_thrust_n=-3e6)
+    timing = dict(disconnect_sequence_s=np.int32(60), preparation_s=np.int32(20))
+    circles = watch_circles(reverse, np.int32(100), **timing)
+    assert circles.status == "ok"
+    # Calm water with quadratic drag k gives |x| = M/k log cosh(t sqrt(Fk)/M).
+    # For this hull M = 108000000 kg and k = 78206.625 kg/m.
+    assert circles.disconnect_time_s == pytest.approx(85.880507, abs=1e-6)
+    assert (circles.red_offset_m, circles.yellow_offset_m) == pytest.approx(
+        (9.281972, 0.480227), abs=1e-6
+    )
+    assert circles == watch_circles(forward, 100, **timing)
+    for radius, time in ((circles.red_offset_m, circles.red_time_s),
+                         (circles.yellow_offset_m, circles.yellow_time_s)):
+        assert reverse.offset_at(time) == pytest.approx(-radius)
+        assert reverse.time_to(radius) == pytest.approx(time)
+
+
+def test_reverse_watch_circles_with_constant_acceleration():
+    # x = -0.005 t² m reaches -200 m at 200 s. Step back to 140 s and 100 s.
+    hull = vessel(current_area_m2=0.0, wave_drift_coefficient=0.0)
+    track = simulate_drift(hull, CALM, duration_s=300, fault_thrust_n=-1.9e6)
+    circles = watch_circles(track, 200, disconnect_sequence_s=60, preparation_s=40)
+    assert (circles.red_offset_m, circles.yellow_offset_m) == pytest.approx((98, 50))
+
+
 def test_drift_model_brackets_a_public_event():
     """BSEE Standards Workshop, 8 May 2015, emergency disconnect case study, example 2.
 
