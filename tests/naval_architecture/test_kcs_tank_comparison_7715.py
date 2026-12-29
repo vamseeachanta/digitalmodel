@@ -15,6 +15,7 @@ The Holtrop CT values themselves are pinned as derived values of this
 method, not as validation; the percentage difference is the reported result.
 """
 
+import hashlib
 import math
 from pathlib import Path
 
@@ -23,6 +24,7 @@ import yaml
 
 from digitalmodel.naval_architecture import kcs_tank_comparison as kt
 from digitalmodel.naval_architecture.holtrop_mennen import hull_resistance_holtrop
+from digitalmodel.naval_architecture.kcs_geometry import workshop_grid_dir
 from digitalmodel.naval_architecture.kcs_holtrop_inputs import kcs_holtrop_inputs
 
 FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures" / "test_vectors" /
@@ -217,3 +219,33 @@ def test_rudder_summary_distinguishes_signed_and_absolute_differences(rudder, re
     summary = kt.kcs_rudder_sensitivity.__doc__
     assert f"{min(increases):.3f} to {max(increases):.3f} percentage points" in summary
     assert "smaller only at Fr 0.152 and 0.282" in summary
+
+
+def test_workshop_grid_to_tank_at_lower_cstern_limit():
+    grid = workshop_grid_dir()
+    for name, digest in {
+        "kcs_bow2.dat": "4c667c7ed350aa81563953ee9550cc55c487c37b2b779b728a3dcab8e08f2404",
+        "kcs_stn2.dat": "93379367cd76aa655bf1a3478e24045871ef514f0230e624903e37fdd15816f0",
+    }.items():
+        assert hashlib.sha256((grid / name).read_bytes()).hexdigest() == digest, name
+
+    result = kt.kcs_tank_comparison(cstern_values=(-10,))
+    assert result["model_hull"]["lwl"] == pytest.approx(7.356632823, abs=1e-9)
+    (case,) = result["cases"]
+    (point,) = [p for p in case["points"] if p["froude_lpp"] == 0.260]
+    # Bare-hull prediction on the Case 2.1 reference area including rudder.
+    # The solver derives speed from Fr using standard gravity.
+    speed_squared = 0.260**2 * 9.80665 * 7.2786
+    resistance_n = 88.371953345
+    ct = resistance_n / (0.5 * 999.5 * speed_squared * 9.5531)
+    assert point["rt_n"] == pytest.approx(resistance_n, abs=1e-8)
+    assert point["ct_holtrop"] == pytest.approx(ct, abs=1e-12)
+    assert point["ct_efd"] == 0.003711
+    assert point["percent_difference"] == pytest.approx(
+        100 * (ct - 0.003711) / 0.003711, abs=1e-8)
+
+
+@pytest.mark.parametrize("cstern", [-25, -11, 11])
+def test_tank_refuses_stern_shape_extrapolation(cstern):
+    with pytest.raises(ValueError, match="Cstern"):
+        kt.kcs_tank_comparison((0, cstern))

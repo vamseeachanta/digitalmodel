@@ -24,9 +24,9 @@ window, sampling it at ``dt`` and summing over a finite band all change the
 transfer that the discrete convolution applies. For a component at ``w`` that
 transfer is exactly ``D(w) = dt * sum_j h_j * exp(-1j*w*tau_j)``.
 :func:`reconstruct_motion_irf` computes ``D`` at every forecast component and
-raises ``ValueError`` when ``|D - H| > transfer_tol * max|H|`` (max over that
-heading's components), so a lightly damped resonance whose ``h`` has not
-decayed within ``tau_max`` is refused, not returned too low. The band is also
+raises ``ValueError`` when ``|D - H| > transfer_tol * |H|`` at that frequency,
+so a lightly damped resonance whose ``h`` has not decayed within ``tau_max``
+is refused. The band is also
 checked up front: ``dt <= pi/omega_max`` (no aliasing), every component
 ``omega < omega_max - pi/tau_max`` (inside the band by one window
 resolution) and ``omega_max/(n_omega - 1) < pi/tau_max`` (the frequency sum
@@ -130,7 +130,7 @@ def reconstruct_motion_irf(
     - ``transfer_tol``: in (0, 1]. For every DOF and heading the discrete
       transfer ``D(w_i) = dt * sum_j h_j exp(-1j*w_i*tau_j)`` of the sampled,
       windowed IRF must satisfy ``|D(w_i) - H(w_i)| <= transfer_tol *
-      max_i |H(w_i)|`` at every component ``w_i`` of that heading, or
+      |H(w_i)|`` at every component ``w_i`` of that heading, or
       ``ValueError`` is raised (fail-closed: an IRF that has not decayed
       within ``tau_max``, as at a lightly damped resonance, would return a
       motion that is too low).
@@ -140,7 +140,8 @@ def reconstruct_motion_irf(
     ``origin_time + T`` to ``origin_time + (n-1)*dt - T`` with
     ``n = floor(horizon/dt) + 1``; a horizon too short for that raises
     ``ValueError``. ``metadata["transfer_error"]`` is the largest
-    ``|D - H| / max|H|`` found.
+    ``|D - H| / |H|`` found. A zero RAO requires an exactly zero discrete
+    transfer and contributes zero error.
     """
     dt = validate.positive("dt", dt)
     tau_max = validate.positive("tau_max", tau_max)
@@ -207,18 +208,21 @@ def reconstruct_motion_irf(
                                 omega_max=omega_max, n_omega=n_omega)
             H_i = np.array([complex(rao.H(d, float(w), heading)) for w in w_i])
             D_i = dt * (np.exp(-1j * np.outer(w_i, tau)) @ h)
-            scale = float(np.max(np.abs(H_i)))
-            err = float(np.max(np.abs(D_i - H_i)))
-            if not np.isfinite(err) or err > transfer_tol * scale:
-                j = int(np.argmax(np.abs(D_i - H_i)))
+            scale = np.abs(H_i)
+            delta = np.abs(D_i - H_i)
+            # A zero RAO permits no leakage from other frequencies.
+            relative = np.divide(delta, scale, where=scale != 0,
+                                 out=np.where(delta == 0, 0.0, np.inf))
+            j = int(np.argmax(relative))
+            err = float(relative[j])
+            if not np.isfinite(err) or err > transfer_tol:
                 raise ValueError(
                     f"IRF for {d} at heading {heading} deg misses the RAO: at "
                     f"omega = {w_i[j]} rad/s the discrete transfer is {D_i[j]:.6g} "
-                    f"against H = {H_i[j]:.6g} (error {err:.4g} > {transfer_tol} * "
-                    f"max|H| = {transfer_tol * scale:.4g}); raise tau_max (h has "
+                    f"against H = {H_i[j]:.6g} (error ratio "
+                    f"{err:.4g} exceeds {transfer_tol}); raise tau_max (h has "
                     "not decayed within the window), n_omega or omega_max, or lower dt")
-            if scale > 0:
-                worst = max(worst, err / scale)
+            worst = max(worst, err)
             out[d] += np.convolve(eta, h, mode="valid") * dt
     return MotionForecast(
         t=t[m:n - m], dof=out, origin_time=t0, horizon=horizon,

@@ -158,6 +158,7 @@ def test_dof_order_follows_the_matrices():
 
 
 @pytest.mark.parametrize("dofs, err", [
+    ({"heave", "pitch"}, TypeError),
     ("heave", TypeError), (b"heave", TypeError), ((), ValueError),
     (("heave", "bogus"), ValueError), (("heave", "heave"), ValueError),
     (("heave", 1), ValueError), (("heave", None), ValueError),
@@ -212,3 +213,14 @@ def test_rotations_returned_in_degrees():
     one = cummins_forecast(fc, _Unit(), "roll", mass=1.0, a_inf=0.0, stiffness=0.0,
                            kernel=[0.0], dt=0.1)
     assert one.dof["roll"][-1] == pytest.approx(28.6479, abs=1e-4)
+
+
+def test_masked_pitch_moment_is_missing():
+    class Force:
+        def H(self, dof, omega, heading):
+            transfers = np.ma.array([1.0, 0.1], mask=[False, True])
+            return transfers[1 if dof == "pitch" else 0]
+
+    fc = _forecast(horizon=1.0, amp=1.0, phase=0.0)
+    with pytest.raises(ValueError, match="force RAO for pitch"):
+        cummins_forecast_coupled(fc, Force(), ("heave", "pitch"), **_kw())

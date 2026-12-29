@@ -3,8 +3,8 @@
 | Header | Value |
 |---|---|
 | Package | `src/digitalmodel/nde` |
-| Code pin | Revision 3: `8a09b66fe02784410d9e5124ad3c51b662709323` (#6498 merge). Revision 4: the working tree of the follow-up to #6498. Revision 5: the working tree of #7997; locators are checked against the working tree by `check_pack` |
-| Revision / status | 5 / DRAFT; engineering qualification UNVERIFIED |
+| Code pin | Revision 3: `8a09b66fe02784410d9e5124ad3c51b662709323` (#6498 merge). Revision 4: the working tree of the follow-up to #6498. Revision 5: the working tree of #7997. Revision 6: FIX 025 working tree. The locators are checked against the working tree by `check_pack` |
+| Revision / status | 6 / DRAFT; engineering qualification UNVERIFIED |
 | Analysis family | EC (engineering calculation; proposed for these APIs) |
 
 Pinned knowledge for isolated sampled-pulse timing and the optional acoustic-scattering loader. Synthetic receiver traces test timing arithmetic; mocked dataset items establish wrapper behavior only. No ultrasonic inspection qualification or real dataset execution is claimed.
@@ -18,6 +18,7 @@ Pinned knowledge for isolated sampled-pulse timing and the optional acoustic-sca
 | 3 | 2026-12-23 | Issue #6284: loader uses the_well 1.2.0 keywords and dataset names and validates n_steps; loader locators refreshed to the working tree. |
 | 4 | 2026-12-24 | Follow-up to #6498 (after-merge read): n_steps also rejects numpy.timedelta64 (NaT read the whole split); backend-compatibility row and basic-variant description corrected; code pin and revision updated; loader locators refreshed. |
 | 5 | 2026-12-25 | Issue #7997 (module report): pulse_peak_time raises ValueError for an integer beyond the float range (was OverflowError) and TypeError for booleans and non-real samples (`[False, True]` had returned 1.0); pulse_timing locators refreshed. |
+| 6 | 2026-12-29 | Reject NumPy durations in both sample arrays to prevent unit loss during conversion. |
 
 ## 1. Purpose and scope
 
@@ -29,7 +30,7 @@ Locally defined public classes/functions/properties and literal `__all__` export
 
 | Public symbol | Inputs and defaults (omitted default means required) | Units and validation | Output contract | Code-pin evidence |
 |---|---|---|---|---|
-| `pulse_timing.pulse_peak_time` | `time_s: Sequence[float], pressure: Sequence[float]` | Seconds relative to caller emission reference; pressure in any consistent signed unit. Equal nonempty finite arrays; times strictly increasing; nonzero unique absolute maximum required, else ValueError (an integer beyond the float range included). Booleans and non-real samples raise TypeError. | float timestamp in seconds of unique absolute sample peak; sample resolution only | [src/digitalmodel/nde/pulse_timing.py:L29-L73] |
+| `pulse_timing.pulse_peak_time` | `time_s: Sequence[float], pressure: Sequence[float]` | Seconds relative to caller emission reference; pressure in any consistent signed unit. Equal nonempty finite arrays; times strictly increasing; nonzero unique absolute maximum required, else ValueError (an integer beyond the float range included). Booleans, NumPy durations and non-real samples raise TypeError. | float timestamp in seconds of unique absolute sample peak; sample resolution only | [src/digitalmodel/nde/pulse_timing.py:L29-L73] |
 | `well_acoustic.__init__.AcousticScatteringLoader` | Re-export; defining-symbol contract in this table (constants below) | No extra validation/defaults/unit conversion | Same object as imported definition | [src/digitalmodel/nde/well_acoustic/__init__.py:L31-L35] |
 | `well_acoustic.__init__.WELL_AVAILABLE` | Re-export; defining-symbol contract in this table (constants below) | No extra validation/defaults/unit conversion | Same object as imported definition | [src/digitalmodel/nde/well_acoustic/__init__.py:L31-L35] |
 | `well_acoustic.__init__.THE_WELL_ATTRIBUTION` | Re-export; defining-symbol contract in this table (constants below) | No extra validation/defaults/unit conversion | Same object as imported definition | [src/digitalmodel/nde/well_acoustic/__init__.py:L31-L35] |
@@ -108,7 +109,7 @@ Package maintainers own timing and loader contracts. A reviewer must establish d
 
 ## 8. Dependencies and boundaries
 
-pulse_timing uses the standard library only. Loader import is optional on the_well; stream_sample requires it and may access data through that backend. Tests mock the dependency; no large optional backend is installed or executed here. CC BY 4.0 attribution must accompany dataset derivatives; software licensing is separate. Do not interpret backend arrays as seconds or dimensional pressures without dataset metadata.
+pulse_timing uses NumPy to identify duration samples. Loader import is optional on the_well; stream_sample requires it and may access data through that backend. Tests mock the dependency; no large optional backend is installed or executed here. CC BY 4.0 attribution must accompany dataset derivatives; software licensing is separate. Do not interpret backend arrays as seconds or dimensional pressures without dataset metadata.
 
 ## 9. Coverage and limitations
 

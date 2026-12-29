@@ -126,3 +126,12 @@ def test_numpy_real_samples_accepted():
     pressures = np.array([0.1, -0.5, 0.2], dtype=np.float32)
     assert pulse_peak_time(times, pressures) == 1.0
     assert pulse_peak_time(np.arange(3), [np.int64(1), np.int64(4), np.int64(2)]) == 1.0
+
+
+@pytest.mark.parametrize("field", ["time_s", "pressure"])
+def test_numpy_duration_is_not_a_scalar_sample(field):
+    np = pytest.importorskip("numpy")
+    samples = {"time_s": [0.0, 1.0], "pressure": [0.0, 1.0]}
+    samples[field][1] = np.timedelta64(1000, "ns")
+    with pytest.raises(TypeError):
+        pulse_peak_time(**samples)

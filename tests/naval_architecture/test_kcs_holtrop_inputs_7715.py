@@ -124,3 +124,16 @@ def test_kcs_inputs_feed_the_tool(kcs):
         appendage_areas_m2=[], appendage_form_factors=[], speeds_knots=[24.0],
     )
     assert out["rows"][0]["status"] == "computed"
+
+
+@pytest.mark.parametrize("shape,x0,x1,area,zc", [
+    (BOX, -5.0, 5.0, 12.0, -1.5),
+    (VEE, 0.0, 8.0, 4.5, -1.0),
+])
+def test_flat_end_sections(shape, x0, x1, area, zc):
+    tris = _prism(shape, x0, x1)
+    wp = ki.waterplane(tris)
+    for x in (wp["x_min_m"], wp["x_max_m"]):
+        section = ki.section(tris, x)
+        assert section["area_m2"] == pytest.approx(area)
+        assert section["centroid_z_m"] == pytest.approx(zc)

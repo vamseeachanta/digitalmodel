@@ -20,7 +20,7 @@ citations:
     file: "5415.igs (91102 bytes): three entity 128 surfaces (bow and sonar dome, side and bottom, transom), metres"
   holtrop_mennen_1982:
     title: "J. Holtrop and G.G.J. Mennen, An approximate power prediction method, Int. Shipbuilding Progress 29 (335), 1982"
-    locator: "pp. 166-167, definitions of ABT (transverse bulb area where the still-water surface meets the stem), hB, AT (immersed transom area at rest)"
+    locator: "pp. 167-168, definitions of ABT (transverse bulb area where the still-water surface meets the stem), hB, AT (immersed transom area at rest)"
 
 # Geometry facts read from the file (checked by the run):
 # - x is positive aft with x = 0 at the FP; the keel line is z = 0 amidships
@@ -31,7 +31,7 @@ citations:
 #   volume 0.5614 m3 instead of 0.5533 m3). The run trims at a seam and
 #   records the result at both patch edges and at the midpoint.
 # - The still-water line meets the stem at x = -0.0027 m. The dome nose lies
-#   aft of it (x = 0.0001 m at z = -0.04 m), so the section at the stem has
+#   aft of it (x = 0.00011881 m at z = -0.0475391 m), so the section at the stem has
 #   no immersed area: ABT = 0 by the Holtrop-Mennen definition, and hB is not
 #   defined. The sections at x = 0 and x = 0.010 m are recorded to show how
 #   fast the area grows aft of the stem; they are not ABT.
@@ -103,11 +103,11 @@ integration:
       spread_min: 0.005371
       spread_max: 0.005389
     section_at_x0010_zc_m:
-      value: 0.033476
+      value: -0.033476
       unit: m
-      full_scale: 0.8312
-      spread_min: 0.033446
-      spread_max: 0.033476
+      full_scale: -0.8312
+      spread_min: -0.033476
+      spread_max: -0.033446
     midship_section_m2:
       value: 0.155888
       unit: m2
@@ -147,7 +147,7 @@ integration:
     section_at_x0_m2: 2.55e-05
     section_at_x0_zc_m: 0.2456538
     section_at_x0010_m2: 0.0053706
-    section_at_x0010_zc_m: 0.0334456
+    section_at_x0010_zc_m: -0.0334456
     midship_section_m2: 0.1558704
   - grid: 120
     seam_x_m: 0.739
@@ -163,7 +163,7 @@ integration:
     section_at_x0_m2: 2.55e-05
     section_at_x0_zc_m: 0.2456538
     section_at_x0010_m2: 0.0053706
-    section_at_x0010_zc_m: 0.0334456
+    section_at_x0010_zc_m: -0.0334456
     midship_section_m2: 0.1558704
   - grid: 120
     seam_x_m: 0.8238456
@@ -179,7 +179,7 @@ integration:
     section_at_x0_m2: 2.55e-05
     section_at_x0_zc_m: 0.2456538
     section_at_x0010_m2: 0.0053706
-    section_at_x0010_zc_m: 0.0334456
+    section_at_x0010_zc_m: -0.0334456
     midship_section_m2: 0.1558704
   - grid: 240
     seam_x_m: 0.654242
@@ -195,7 +195,7 @@ integration:
     section_at_x0_m2: 2.57e-05
     section_at_x0_zc_m: 0.2456506
     section_at_x0010_m2: 0.0053853
-    section_at_x0010_zc_m: 0.0334683
+    section_at_x0010_zc_m: -0.0334683
     midship_section_m2: 0.1558849
   - grid: 240
     seam_x_m: 0.739
@@ -211,7 +211,7 @@ integration:
     section_at_x0_m2: 2.57e-05
     section_at_x0_zc_m: 0.2456506
     section_at_x0010_m2: 0.0053853
-    section_at_x0010_zc_m: 0.0334683
+    section_at_x0010_zc_m: -0.0334683
     midship_section_m2: 0.1558849
   - grid: 240
     seam_x_m: 0.8238456
@@ -227,7 +227,7 @@ integration:
     section_at_x0_m2: 2.57e-05
     section_at_x0_zc_m: 0.2456506
     section_at_x0010_m2: 0.0053853
-    section_at_x0010_zc_m: 0.0334683
+    section_at_x0010_zc_m: -0.0334683
     midship_section_m2: 0.1558849
   - grid: 480
     seam_x_m: 0.654242
@@ -243,7 +243,7 @@ integration:
     section_at_x0_m2: 2.58e-05
     section_at_x0_zc_m: 0.2456468
     section_at_x0010_m2: 0.0053893
-    section_at_x0010_zc_m: 0.033476
+    section_at_x0010_zc_m: -0.033476
     midship_section_m2: 0.1558884
   - grid: 480
     seam_x_m: 0.739
@@ -259,7 +259,7 @@ integration:
     section_at_x0_m2: 2.58e-05
     section_at_x0_zc_m: 0.2456468
     section_at_x0010_m2: 0.0053893
-    section_at_x0010_zc_m: 0.033476
+    section_at_x0010_zc_m: -0.033476
     midship_section_m2: 0.1558884
   - grid: 480
     seam_x_m: 0.8238456
@@ -275,5 +275,5 @@ integration:
     section_at_x0_m2: 2.58e-05
     section_at_x0_zc_m: 0.2456468
     section_at_x0010_m2: 0.0053893
-    section_at_x0010_zc_m: 0.033476
+    section_at_x0010_zc_m: -0.033476
     midship_section_m2: 0.1558884

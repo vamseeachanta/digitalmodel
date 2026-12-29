@@ -15,7 +15,7 @@ What this module does not establish:
   CWP, sonar-dome (bulb) transverse area ABT and its centre height hB,
   immersed transom area AT, and the stern-shape coefficient Cstern
   (J. Holtrop and G.G.J. Mennen, Int. Shipbuilding Progress 29 (335), 1982,
-  pp. 166-167). The hull IGES on the same page defines the first four; the
+  pp. 166-168). The hull IGES on the same page defines the first four; the
   run recorded in ``dtmb5415_hull_integration.yaml`` integrates them
   (``integrated_hull_inputs``). Cstern is not established by it.
 
