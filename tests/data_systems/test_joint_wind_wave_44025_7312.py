@@ -18,6 +18,7 @@ import copy
 import csv
 import gzip
 import json
+import math
 import shutil
 from pathlib import Path
 
@@ -68,6 +69,27 @@ def test_counts_match_independent_histogram(joint):
     assert np.array_equal(expected.astype(int), np.array(joint["counts"]))
     r = np.corrcoef([wind[k] for k in keys], [wave[k] for k in keys])[0, 1]
     assert joint["pearson_r"] == round(float(r), 4)
+
+
+def test_44025_archived_readings_and_correlation():
+    wind, wave = _paired()
+    hours = [f"2022-09-16T{hour}:00:00Z" for hour in (19, 20, 21)]
+    assert [wind[t] for t in hours] == [3.0, 3.6, 3.2]
+    assert [wave[t] for t in hours] == [0.35, 0.35, 0.35]
+
+    # Use tenths of m/s and centimetres so the sums are exact integers.
+    # These totals also let readers check Pearson's r without the gzip file.
+    keys = sorted(wind.keys() & wave.keys())
+    x = [round(10 * wind[t]) for t in keys]
+    y = [round(100 * wave[t]) for t in keys]
+    n, sx, sy = len(keys), sum(x), sum(y)
+    sxx = sum(v * v for v in x)
+    syy = sum(v * v for v in y)
+    sxy = sum(a * b for a, b in zip(x, y))
+    assert (n, sx, sy) == (65_815, 4_382_423, 8_502_984)
+    assert (sxx, syy, sxy) == (369_071_257, 1_439_204_148, 677_577_861)
+    r = (n * sxy - sx * sy) / math.sqrt((n * sxx - sx**2) * (n * syy - sy**2))
+    assert round(r, 4) == 0.6866
 
 
 def test_largest_hs_hour_lands_in_its_cell(joint):
