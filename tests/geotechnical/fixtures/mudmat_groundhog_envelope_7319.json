@@ -117,30 +117,30 @@
         },
         {
           "horizontal_kn": 124.0,
-          "digitalmodel_vertical_kn": 2738.031397224883,
+          "digitalmodel_vertical_kn": 2650.1739523270758,
           "effective_width_m": 6.0,
-          "groundhog_vertical_capacity_kn": 2738.031397224883,
+          "groundhog_vertical_capacity_kn": 2650.1739523270753,
           "groundhog_sliding_full_area_kn": 620.0
         },
         {
           "horizontal_kn": 248.0,
-          "digitalmodel_vertical_kn": 2706.6036015472964,
+          "digitalmodel_vertical_kn": 2618.7461566494894,
           "effective_width_m": 6.0,
-          "groundhog_vertical_capacity_kn": 2706.6036015472964,
+          "groundhog_vertical_capacity_kn": 2618.74615664949,
           "groundhog_sliding_full_area_kn": 620.0
         },
         {
           "horizontal_kn": 372.0,
-          "digitalmodel_vertical_kn": 2465.3803143328287,
+          "digitalmodel_vertical_kn": 2377.522869435021,
           "effective_width_m": 6.0,
-          "groundhog_vertical_capacity_kn": 2465.3803143328287,
+          "groundhog_vertical_capacity_kn": 2377.522869435021,
           "groundhog_sliding_full_area_kn": 620.0
         },
         {
           "horizontal_kn": 496.0,
-          "digitalmodel_vertical_kn": 2151.012005914771,
+          "digitalmodel_vertical_kn": 2063.1545610169637,
           "effective_width_m": 6.0,
-          "groundhog_vertical_capacity_kn": 2151.0120059147716,
+          "groundhog_vertical_capacity_kn": 2063.1545610169637,
           "groundhog_sliding_full_area_kn": 620.0
         }
       ]

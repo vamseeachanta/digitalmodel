@@ -491,8 +491,10 @@ def _pisa_spring_case(component: str, model: str, args: dict[str, Any],
     ``model`` ``cowden_clay`` or ``dunkirk_sand``; exactly the keys that pair needs, each a
     finite real number (``validate.finite``: bool, NumPy bool, NaN, inf, None, complex,
     text and time values are refused). The digitalmodel spring then checks the calibration
-    domain (positive Su, G0, sig, D and L, finite p including zero; 0 <= X <= L for sand; Dr in [0, 100] %;
-    a positive conic). openpile instead replaces a conic below its secant by a line.
+    domain. Su, G0, sig, D and L are positive, X is nonnegative and p may be zero.
+    Sand requires X <= L, 2 <= L/D <= 6 and Dr in [45, 90] %. The deformation
+    fractions must increase strictly in (0, 1] on a nonempty one-dimensional grid.
+    The spring requires a positive conic. OpenPile replaces a conic below its secant by a line.
     """
     key = (component, model)
     if not isinstance(component, str) or not isinstance(model, str) or key not in _PISA_SPRINGS:

@@ -20,9 +20,9 @@ that check is not established here, and profiles must reach the tip. The pile is
 cut into slices of at most ``slice_m``; every slice takes the friction at its
 mid-depth, and the end bearing is evaluated separately at the tip depth L
 (sigma'v(L), Su(L)). Mid-depth friction integrates a linear friction profile
-exactly; it over-reads a concave kink (the Table 1 friction limit, the clay
-alpha law) by a slice-squared term, for the sand limit beta gamma' h^2 / 8 per
-unit perimeter. ``slice_m`` is therefore bounded by a tenth of the shortest
+exactly. Sand slices split at the Table 1 friction limit. Clay friction
+can still vary nonlinearly with depth under the alpha law.
+``slice_m`` is therefore bounded by a tenth of the shortest
 penetration (at least ten slices per pile and per penetrated clay layer); that bound is a choice of this
 module, not a clause of the standard. Water depth is carried for the solver but does not enter
 the capacity, which depends on effective stress only.
@@ -353,16 +353,30 @@ def _layers(case: dict[str, Any], directory: str | Path) -> list[dict[str, Any]]
         if bottom <= top:
             break
         sand = None
+        cap_depth = math.inf
         if stratum["type"] == "sand":
             sand = sand_parameters_from_catalogue(stratum["relative_density"], stratum["soil"],
                                                   directory)
+            if sand.beta > 0:
+                cap_stress = sand.limiting_friction_kpa / sand.beta
+                cap_depth = top + (cap_stress - _sigma_v(strata, top)) / stratum["gamma"]
         count = max(1, math.ceil((bottom - top) / slice_m - 1e-9))
         if stratum["type"] == "clay":
             count = max(10, count)
         thickness = (bottom - top) / count
         for index in range(count):
             z_mid = top + (index + 0.5) * thickness
-            layer = {"type": stratum["type"], "thickness_m": thickness,
+            dz = thickness
+            if top + index * thickness < cap_depth < top + (index + 1) * thickness:
+                start = top + index * thickness
+                end = top + (index + 1) * thickness
+                # Each side of the cap is linear, so both midpoints are exact.
+                layers.append({"type": "sand", "thickness_m": cap_depth - start,
+                               "sigma_v_kpa": _sigma_v(strata, (start + cap_depth) / 2),
+                               "sand_parameters": sand})
+                dz = end - cap_depth
+                z_mid = (cap_depth + end) / 2
+            layer = {"type": stratum["type"], "thickness_m": dz,
                      "sigma_v_kpa": _sigma_v(strata, z_mid)}
             if sand is not None:
                 layer["sand_parameters"] = sand

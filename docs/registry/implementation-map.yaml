@@ -59125,14 +59125,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/mudmat_vhm.py
   symbol: evaluate_case
-  line: 508
+  line: 535
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pile_axial_cases.py
   symbol: evaluate_case
-  line: 272
+  line: 442
   families:
   - *a07dc977c19
   disposition: needs_review
