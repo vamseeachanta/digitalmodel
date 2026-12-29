@@ -371,6 +371,8 @@ def screen_time_to_rupture(
         knot = (min if next_c > temp_c else max)(knots, default=None)
         if knot is not None:
             end = brentq(lambda at: temperature(at) - knot, t, end)
+            # A strictly interior knot can round to the left endpoint.
+            end = max(end, math.nextafter(t, math.inf))
             next_c = knot
 
         next_strength = _strength(next_c, rupture)

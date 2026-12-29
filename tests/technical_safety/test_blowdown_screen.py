@@ -262,6 +262,16 @@ def test_convective_rupture_across_collinear_strength_knot(step):
     assert result.times_s[knot] == pytest.approx(-24 * math.log(0.84), abs=1e-7)
 
 
+def test_strength_knot_at_sample_retains_increasing_times():
+    # 100000/4800 K/s gives 145 C at 6 s, just below the knot in floating
+    # point. At 250 MPa the 320 C crossing is 300 * 4800 / 100000 = 14.4 s.
+    thin = wall(wall_thickness_m=0.0012, outside_diameter_m=0.0612, density_kg_m3=8000)
+    data = rupture(curve=[(0, 10)], strength=[(20, 400), (145, 337.5), (520, 150)])
+    result = screen_time_to_rupture(thin, data, FLUX, start_delay_s=0, duration_s=20)
+    assert result.time_to_rupture_s == pytest.approx(14.4)
+    assert all(a < b for a, b in zip(result.times_s, result.times_s[1:]))
+
+
 def test_manual_delay_ruptures_at_full_pressure():
     # Pressure still 10 MPa at rupture (delay 180 s): sigma_h = 250 MPa.
     # S(T) = 250 at T = 320 degC; t = 300 K * 39,250 / 100,000 = 117.75 s.
