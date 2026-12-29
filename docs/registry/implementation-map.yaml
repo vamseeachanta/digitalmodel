@@ -38195,7 +38195,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: submerged_weight_per_length
-  line: 31
+  line: 33
   families:
   - *a60c0aff48e
   disposition: needs_review
@@ -38580,14 +38580,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: CommonBucklingCaculations.get_internal_pressure
-  line: 115
+  line: 112
   families:
   - *ad7fa84c98c
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: CommonBucklingCaculations.get_external_pressure
-  line: 134
+  line: 131
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -43557,7 +43557,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/data_systems/data_manager/configuration.py
   symbol: ConfigurationManager.validate_configuration
-  line: 318
+  line: 320
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -52783,7 +52783,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/calculations/stress_calculations.py
   symbol: calculate_utilization
-  line: 332
+  line: 341
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -61470,21 +61470,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: submerged_weight_per_length
-  line: 31
+  line: 33
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: CommonBucklingCaculations.get_friction_force
-  line: 79
+  line: 81
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: CommonBucklingCaculations.get_longitudinal_force_fully_restrained
-  line: 215
+  line: 212
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -61610,63 +61610,63 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling
-  line: 29
+  line: 28
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling.get_friction_force
-  line: 58
+  line: 57
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling.get_lateral_buckling
-  line: 80
+  line: 61
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling.calculateLateralBuckling
-  line: 104
+  line: 85
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling.get_longitudinal_force_and_stress
-  line: 342
+  line: 323
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling.save_buckling_force_plot_imp
-  line: 432
+  line: 413
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/lateral_buckling.py
   symbol: LateralBuckling.save_buckling_force_plot_met
-  line: 468
+  line: 449
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/pipe_sizing.py
   symbol: PipeSizing.buoyancySectionProperties
-  line: 181
+  line: 188
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/pipe_sizing.py
   symbol: PipeSizing.buoyancyFactorAndDiameter
-  line: 289
+  line: 298
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -62674,7 +62674,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: CommonBucklingCaculations.get_water_depth
-  line: 256
+  line: 253
   families:
   - linear-wave-kinematics
   disposition: needs_review
