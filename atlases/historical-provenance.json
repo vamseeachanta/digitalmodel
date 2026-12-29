@@ -15029,8 +15029,8 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/inspection-planning.yaml": "58b25dbbff7fc7e3ef5ad54ad3ef3e9bb3f5abac3d34c783fa3b1b9ce22baac1",
-        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
-        "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
+        "src/digitalmodel/parametric/refresh.py": "b82d537ccea413bac72de15c0f1e5012ffc1a035c5e2ed1ca6606670cbdef53a",
+        "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
         "examples/workflows/inspection-planning/input.yml": "9c12961a5c898fdcb4f9356230ee6f71d0ae04c33f9393898db2ea8e38c1e790",
         "src/digitalmodel/asset_integrity/inspection_planning.py": "79daf4d1a175000c16a74519ccdb5e20c00d66e59e54a83e98a5e1bf586092ca"
       },
@@ -15460,8 +15460,8 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/anchor-capacity.yaml": "5f0f9add0382df6e5905452c9efc6e1df1a314bb260b6d801db62d998c33c896",
-        "src/digitalmodel/parametric/refresh.py": "3d541d827fbd7140f4dc7fea03ef3eb1d6c8a64d9e34fa290bca955cbd143f02",
-        "src/digitalmodel/parametric/generate.py": "e17f3316318023457745d45cc5dfb5abb5ccbc7d24220744778e054c9f229eae",
+        "src/digitalmodel/parametric/refresh.py": "b82d537ccea413bac72de15c0f1e5012ffc1a035c5e2ed1ca6606670cbdef53a",
+        "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
         "examples/workflows/anchor-capacity/input.yml": "b9ae7c50f74007aa6f7cb4af1c7b4b772d31edaaa57f9449cabdaf89027c1704",
         "src/digitalmodel/geotechnical/anchors.py": "0cba2f29b01c77622a60102915619117b4a392b9cc14e79f95bb8f6ff1cdd009"
       },
@@ -15660,7 +15660,7 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/rao-tabulation.yaml": "a6755f1fefccbbcd480309dc11e48bc5494b352d759674b215309f03b194b2a8",
-        "src/digitalmodel/parametric/refresh.py": "3c1ba23453a49ab72887eee5e5a379b12d814ae3d6e6f51dbb0400aae3e0cc0d",
+        "src/digitalmodel/parametric/refresh.py": "b82d537ccea413bac72de15c0f1e5012ffc1a035c5e2ed1ca6606670cbdef53a",
         "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
         "examples/workflows/rao-tabulation/input.yml": "a4ef606d3cd305e0c13edeb08c385500d0e4953bfd25505371478c46c3499184",
         "src/digitalmodel/hydrodynamics/interpolator.py": "08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7",
@@ -15912,7 +15912,7 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/span-rectification.yaml": "bdbc2672e4b90f4bebd1a197ac3ef8978583125e7aebcf2820777bab4364ebee",
-        "src/digitalmodel/parametric/refresh.py": "3c1ba23453a49ab72887eee5e5a379b12d814ae3d6e6f51dbb0400aae3e0cc0d",
+        "src/digitalmodel/parametric/refresh.py": "b82d537ccea413bac72de15c0f1e5012ffc1a035c5e2ed1ca6606670cbdef53a",
         "src/digitalmodel/parametric/generate.py": "e1fdee92c034a0faaeb9d9468bc92d80191dd8e1a4af418064ca415b6619a44b",
         "examples/workflows/span-rectification/input.yml": "4539478247053a0b7b1065ba8e348c87c51f49041abeb436d3e785b04c10b770",
         "src/digitalmodel/subsea/pipeline/span_rectification.py": "b260ed1cf27402a97f1a420c01614b04baea4cb4d1869ee578cf343019d00e5f",
