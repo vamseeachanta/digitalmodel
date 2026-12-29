@@ -17,7 +17,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/installation/pipelay"
-REVIEWED_REVISION = "9a5884c4697f7dbf6a6c4bada23fc23e76f14670"
+REVIEWED_REVISION = "f9c91371aaf463b2d85d14b0747552e79b043dd2"
 REVIEWED_MODULES = ["stress", "integrity"]
 STRESS_TEST = "tests/installation/test_pipelay_stress_finite_inputs.py"
 INTEGRITY_TEST = "tests/installation/test_pipelay_integrity.py"
@@ -38,7 +38,9 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "and state the concrete strain assumption."},
            {"revision": "C", "date": "2026-12-28", "change":
             "Reject infeasible weld repairs, crushing factors below one and boolean stress "
-            "inputs. Clarify conversion from effective tension to wall force."}]
+            "inputs. Clarify conversion from effective tension to wall force."},
+           {"revision": "D", "date": "2026-12-28", "change":
+            "Pin the reviewed package on main and record the shared limit checks used to rebuild it. Worked values are unchanged."}]
 # Synthetic S-lay case in SI units (N, m, Pa reported as MPa); not a project pipe.
 INPUTS = {
     "outer_diameter_m": 0.3239,
