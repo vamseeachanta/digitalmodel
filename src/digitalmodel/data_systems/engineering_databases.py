@@ -201,9 +201,11 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
         _catalogue_number(_v.positive, f"friction coefficient {row['id']}",
                           row["friction_coefficient"])
         page = citation["page"]
-        if not isinstance(page, str) or not page.startswith(F109_FRICTION_LOCATOR):
+        if not isinstance(page, str) or not re.fullmatch(
+            re.escape(F109_FRICTION_LOCATOR) + r"(?: \([^()]+\))?", page
+        ):
             raise CatalogueValidationError(
-                f"F109 soil friction citation page must start with {F109_FRICTION_LOCATOR!r}"
+                f"F109 soil friction citation page must identify {F109_FRICTION_LOCATOR!r}"
             )
         if citation["table"] is not None:
             raise CatalogueValidationError(
