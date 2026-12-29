@@ -1,0 +1,1 @@
+- `wind_propulsion` module report revision H settles F3: the 1/9 wind-profile exponent is read in ITTC 7.5-04-01-01.1 Revision 06 (2021), Annex E, E.2, Eq. (E-8), page 38 of 77, and `REFERENCES` gains `height_power_law_exponent_ittc` (part of #7994).
