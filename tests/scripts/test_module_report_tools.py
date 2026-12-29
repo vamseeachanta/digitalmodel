@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import hashlib
 import json
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -164,6 +165,22 @@ def test_replay_requires_source_text_and_repository_paths(tmp_path, monkeypatch)
         report.replay(report.code, {"pyproject.toml": True})
 
 
+@pytest.mark.parametrize("name", tool.kit.ARTIFACTS)
+def test_append_refuses_generated_evidence(tmp_path, monkeypatch, name):
+    report = fixture_report(tmp_path, monkeypatch, "power")
+    snapshot()
+    cfg = dict(
+        module="power",
+        date=json.loads(report.files["changes.json"])[-1]["date"],
+        change="F1 checked.",
+        findings=["F1"],
+        sources=["pyproject.toml", (report.directory / name).as_posix()],
+    )
+    with pytest.raises(ValueError, match="generated"):
+        tool.append_revision(cfg, None, False)
+    assert not tool.git("diff")
+
+
 def test_append_requires_calendar_date(tmp_path, monkeypatch):
     fixture_report(tmp_path, monkeypatch, "power")
     # Invalid dates must fail before any access to a revision in Git.
@@ -215,6 +232,37 @@ def test_rebind_to_last_matching_tree(tmp_path, monkeypatch, capsys, prefix):
     assert not capsys.readouterr().out
     with pytest.raises(ValueError, match="no ancestor"):
         tool.newest_match({source: "0" * 64})
+
+
+def test_rebind_matches_document_in_kit_sources(tmp_path, monkeypatch):
+    # Add a document to a rebindable kit report. Survey QA now pins a baseline.
+    report = fixture_report(tmp_path, monkeypatch, "on_bottom_stability")
+    name = "docs/domains/example.md"
+    doc = tmp_path / name
+    doc.parent.mkdir(parents=True)
+    doc.write_bytes(b"Reviewed example\n")
+    builder = tmp_path / report.builder
+    builder.write_text(
+        report.code.replace("sources=[", f"sources=[{name!r}] + ["), encoding="utf-8"
+    )
+    path = tmp_path / report.directory / "manifest.json"
+    manifest = report.manifest
+    manifest["sources"][name] = hashlib.sha256(doc.read_bytes()).hexdigest()
+    manifest["generator_sha256"] = hashlib.sha256(builder.read_bytes()).hexdigest()
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    reviewed = snapshot()
+    doc.write_bytes(b"Later example\n")
+    snapshot()
+    doc.write_bytes(b"Reviewed example\n")
+
+    tool.main(["rebind", str(path)])
+    # The builder prepends its directory and imports the kit by short name.
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    monkeypatch.setitem(sys.modules, "module_report_kit", tool.kit)
+    spec = runpy.run_path(str(builder))["SPEC"]
+    monkeypatch.setattr(tool.kit, "ROOT", tmp_path)
+    tool.kit.check_reviewed_revision(spec, tool.read(path))
+    assert spec.reviewed_revision == reviewed
 
 
 def test_rebind_refuses_independent_provenance_statement(tmp_path, monkeypatch, capsys):
@@ -394,22 +442,16 @@ def test_ownership_example_with_windows_separators(monkeypatch, capsys):
     ],
 )
 def test_ownership_refuses_output_mutation(tmp_path, monkeypatch, mutation):
-    builder = "scripts/reports/build_power_module_report.py"
-    code = (ROOT / builder).read_text(encoding="utf-8")
+    report = fixture_report(tmp_path, monkeypatch, "power")
+    builder = report.builder.as_posix()
+    code = report.code
     loop = "    for name, text in outputs.items():"
     assert code.count(loop) == 1
-    shutil.copytree(
-        ROOT / "docs/reports/modules/power", tmp_path / "docs/reports/modules/power"
-    )
-    for name in (builder, "tests/reporting/test_power_module_report.py"):
-        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / name, tmp_path / name)
     cfg = dict(
         builder=builder,
         test="tests/reporting/test_power_module_report.py",
         output_dir="docs/reports/modules/power",
     )
-    monkeypatch.setattr(tool, "ROOT", tmp_path)
     assert tool.owner(cfg, tmp_path / "report.yaml")[0] == builder
     (tmp_path / builder).write_text(
         code.replace(loop, f"    {mutation}\n{loop}"), encoding="utf-8"
@@ -442,6 +484,16 @@ def test_ownership_refuses_output_mutation(tmp_path, monkeypatch, mutation):
             "    manifest = {",
             '    save = (output_dir / "summary.html").write_text\n    save(render(data))\n    manifest = {',
         ),
+        (
+            "    manifest = {",
+            '    import shutil\n    shutil.copy2(output_dir / "index.html", '
+            'output_dir / "summary.html")\n    manifest = {',
+        ),
+        (
+            "    manifest = {",
+            '    from shutil import copy2 as duplicate\n    duplicate(output_dir / "index.html", '
+            'output_dir / "summary.html")\n    manifest = {',
+        ),
     ],
     ids=[
         "alias",
@@ -450,6 +502,8 @@ def test_ownership_refuses_output_mutation(tmp_path, monkeypatch, mutation):
         "reassigned",
         "outside-loop",
         "indirect-write",
+        "copy",
+        "aliased-copy",
     ],
 )
 def test_ownership_requires_direct_output_loop(tmp_path, monkeypatch, old, new):
@@ -562,6 +616,25 @@ def test_chart(slug, series, x, y, scale, xlim, ylim, capsys):
         cfg["x"]["limits"] = limits
         with pytest.raises(ValueError):
             tool.svg(cfg, None, False)
+
+
+@pytest.mark.parametrize("value", ["1:30", "1:30.5"])
+def test_svg_rejects_yaml_time_before_conversion(tmp_path, capsys, value):
+    path = tmp_path / "chart.yml"
+    path.write_text(
+        """module: thermal
+title: Rack air load
+x: {limits: [0, 1], scale: linear, label: Liquid fraction, unit: "1"}
+y: {limits: [0, 100], scale: linear, label: Air load, unit: kW}
+series: [{path: liquid_sweep, x: liquid_fraction, y: rack_air_kw, label: Rack}]
+references: [{axis: y, value: VALUE, label: Limit}]
+""".replace("VALUE", value),
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit):
+        tool.main(["svg", str(path)])
+    captured = capsys.readouterr()
+    assert "sexagesimal" in captured.err and not captured.out
 
 
 def test_generate_and_execute_wind_regressions(tmp_path, capsys):

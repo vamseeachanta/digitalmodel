@@ -56,6 +56,13 @@ def unique(pairs):
 
 
 class Loader(yaml.SafeLoader):
+    def construct_scalar(self, node):
+        """Read YAML scalars without treating clock notation as a number."""
+        value = super().construct_scalar(node)
+        if node.tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float"):
+            require(":" not in value, "sexagesimal numbers are not supported")
+        return value
+
     def construct_mapping(self, node, deep=False):
         return unique(self.construct_pairs(node, deep=True))
 
@@ -344,7 +351,7 @@ def letter(index):
 
 
 def append_revision(cfg, path, dry):
-    """Accept a revision mapping with a calendar date, text and source paths."""
+    """Accept a calendar date, change text, finding IDs and independent files."""
     fields(cfg, "module date change findings sources")
     report = Report(module_dir(cfg["module"]))
     when = cfg["date"]
@@ -360,6 +367,11 @@ def append_revision(cfg, path, dry):
     for finding in findings:
         require(re.fullmatch(r"[\w-]+", label(finding)), f"invalid finding {finding}")
     support = [posix(local(p)) for p in rows(cfg["sources"])]
+    destinations = {posix(report.directory / name) for name in report.files}
+    require(
+        destinations.isdisjoint(report.bound) and destinations.isdisjoint(support),
+        "generated report files cannot serve as their own source evidence",
+    )
     merged = json.loads(
         git("show", f"origin/main:{posix(report.directory)}/changes.json")
     )
@@ -476,20 +488,24 @@ def pinned(report, old):
 
 
 def rebind(cfg, path, dry):
+    """Rebind a current module manifest with a full reviewed Git commit ID."""
     report = from_manifest(path)
+    require(cfg == report.manifest, "expected the current report manifest")
     old = cfg["reviewed_source_revision"]
     require(kit.FULL_SHA.fullmatch(old), "invalid reviewed revision")
-    bindings = {
-        p: v
-        for p, v in report.bound.items()
-        if p.startswith("src/")
-        or (
-            "kit" in cfg
-            and p.startswith("tests/")
-            and not p.startswith("tests/reporting/")
-        )
-    }
     pinned(report, old)
+    if "kit" in cfg:
+        # Invert kit.all_sources. Only the reporting test and style inputs
+        # are added separately from the revision-bound spec.sources.
+        tests = [p for p in report.bound if p.startswith("tests/reporting/")]
+        require(len(tests) == 1, "expected exactly one reporting test")
+        bindings = {
+            p: v
+            for p, v in report.bound.items()
+            if p != tests[0] and p not in kit.STYLE
+        }
+    else:
+        bindings = {p: v for p, v in report.bound.items() if p.startswith("src/")}
     new = newest_match(bindings)
     git("merge-base", "--is-ancestor", new, "origin/main")
     code, count = re.subn(
@@ -572,7 +588,7 @@ def refresh(cfg, path, dry):
 
 
 def owner(cfg, path):
-    """Check a module manifest or a YAML builder, output directory and test."""
+    """Verify a current manifest or YAML paths for a replayable module report."""
     if path.suffix == ".json":
         report = from_manifest(path)
         require(cfg == report.manifest, "expected the current report manifest")
@@ -600,8 +616,9 @@ def owner(cfg, path):
             and test.match("test_*.py"),
             "invalid builder or reporting test",
         )
-        local(directory / "index.html")
-    source = (ROOT / builder).read_text(encoding="utf-8")
+        report = Report(directory)
+        require(builder == report.builder, "builder differs from the module manifest")
+    source = report.code
     evidence = (ROOT / test).read_text(encoding="utf-8")
     require(
         posix(builder) in evidence
@@ -717,6 +734,9 @@ def owner(cfg, path):
         writes == {"output_dir / name", "output_dir / 'manifest.json'"},
         "ambiguous builder write",
     )
+    # An indirect copy can bypass the write loop. Check the entire output
+    # directory before making a claim about the number of HTML pages.
+    report.replay(source)
     return posix(builder), posix(directory), posix(test)
 
 

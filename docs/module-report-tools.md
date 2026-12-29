@@ -22,8 +22,9 @@ manifest against the replayed files.
 `append-revision revision.yml` supports builders with top-level `CHANGES`
 and `SOURCES` lists. Supply a calendar date in `YYYY-MM-DD` form, approved
 text and nonempty lists of finding identifiers and source paths. The date
-must be at least the latest merged revision date. This example illustrates
-the format only.
+must be at least the latest merged revision date. The report cannot cite
+its own generated files as evidence. The command checks both existing and
+proposed sources before replay. This example illustrates the format only.
 
 ```yaml
 module: thermal
@@ -65,7 +66,9 @@ SVG endpoints must be finite. Each series needs at least two rows with both
 coordinates present. Coordinates and reference values must be finite and
 within the inclusive limits. Python and NumPy real numbers are accepted.
 Booleans, masked values, time values, complex numbers, nulls and text are
-invalid numeric inputs.
+invalid numeric inputs. The YAML loader rejects colon-separated numbers
+such as `1:30` and `1:30.5` before conversion. Quoting them produces text,
+which also fails numeric validation.
 
 ```yaml
 module: thermal
@@ -102,8 +105,10 @@ python scripts/reusable/module_report_tools.py ownership docs/reports/modules/th
 ```
 
 Use the current module manifest or supply `report.yaml` with the builder,
-module directory and reporting test. Use exact repository spellings with
-forward slashes. This static check supports the standard builder layout.
+module directory and reporting test. Both forms require a complete report
+and execute its trusted builder in a temporary copy, even with `--dry`.
+The YAML builder must match the module manifest. Use exact repository
+spellings with forward slashes. The tool checks the standard builder layout.
 Inside a function, assign a dictionary literal to `outputs` alone, with
 one entry each for `index.html`, `results.json`, `changes.json` and `README.md`.
 Immediately follow it with the direct write loop.
@@ -116,8 +121,10 @@ for name, text in outputs.items():
 Only that loop may write to `output_dir / name`. Write `manifest.json`
 separately. Aliases, changes to the mapping, extra filenames, indirect
 writers and assignments to the filename inside the loop stop the command.
-Review other layouts manually. A successful check with no diff preserves
-an existing entry. The repository registry validator runs before writing.
+Replay must produce exactly the five files above. An extra page, including
+a copy of `index.html`, stops registration. Review other layouts manually.
+A successful check with no diff preserves an existing entry. The repository
+registry validator runs before writing.
 
 ```yaml
 builder: scripts/reports/build_power_module_report.py
@@ -129,12 +136,16 @@ test: tests/reporting/test_power_module_report.py
 
 `rebind docs/reports/modules/ovality/manifest.json --dry` searches the
 ancestors of `origin/main` newest first in topological order. The candidate
-must contain all recorded package bytes together. Kit reports also check
-bound package tests. A missing match stops the edit. A bound reporting test
-may check the reviewed commit only through the kit's
+must contain all recorded package bytes together. For kit reports the
+search matches every input in `SPEC.sources`, including documents, examples
+and package tests. The kit adds the reporting test and shared style files
+separately. Those files are checked during replay. A missing match stops
+the edit. A bound reporting test may check the reviewed commit only
+through the kit's
 `check_reviewed_revision`. A test that pins the old SHA or checks the
 revision independently stops the edit. This includes ovality's F1 source
-exceptions and the separate history check in added resistance. Use
+exceptions, the survey QA baseline and the separate history check in
+added resistance. Use
 `rebind docs/reports/modules/on_bottom_stability/manifest.json --dry`
 to try the matching-tree search on a supported report.
 
