@@ -101,3 +101,14 @@ def test_numeric_inputs_unchanged():
     beam = beam_case("simple.uniform", np.int64(6), np.float32(36000), 12)
     assert beam.at(3).moment == pytest.approx(12 * 36 / 8, rel=1e-12)
     assert tee(200, 300, np.int32(10), 20).area == pytest.approx(6800.0, rel=1e-12)
+
+
+def test_generator_loads_are_kept():
+    """Codex review of #9390: the boolean check must not exhaust a generator."""
+    span = Span(6, 36000, (PointLoad(x, 10) for x in [3]))
+    assert span.loads == (PointLoad(3.0, 10.0),)
+    beam = beam_case("simple.center", 6, 36000, 10)
+    from digitalmodel.structural.structural_analysis.beam_cases import solve_beam
+
+    assert solve_beam(span, "simple").reactions == pytest.approx(beam.reactions, rel=1e-12)
+    assert solve_beam(span, "simple").reactions == pytest.approx((5.0, 5.0), rel=1e-12)

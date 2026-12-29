@@ -71,6 +71,8 @@ class Span:
 
     def __post_init__(self):
         _positive(self.length, self.ei)
+        # Materialize once: a generator would be exhausted by the checks below.
+        object.__setattr__(self, "loads", tuple(self.loads))
         for load in self.loads:
             if isinstance(load, (PointLoad, Couple, LineLoad)):
                 _refuse_bool(*astuple(load))
