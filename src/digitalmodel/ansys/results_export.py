@@ -100,8 +100,11 @@ fails the parse. The linearised writer has not been run on a licensed host.
 
 Panel stresses (optional, ``tables=STATIC_TABLES + ("panel_stress",)`` with
 ``panels=[(component, kcn), ...]``): for each named element component the
-block selects it (``CMSEL,S,<component>``), issues ``SHELL,MID`` and
-``RSYS,<kcn>``, fills the element table with the element volume
+block resets the layer selection (``LAYER,0``) before ``SHELL,MID``, clears
+the element selection before each ``CMSEL,S,<component>``, and omits the row
+if no elements were selected. The parser rejects missing panels. For each
+nonempty selection the block issues ``RSYS,<kcn>``, fills the element table
+with the element volume
 (``ETABLE,DMXPV,VOLU``) and the centroid-averaged component stresses
 ``S,X``, ``S,Y`` and ``S,XY``, forms the volume-weighted products with
 ``SMULT``, sums them over the selected elements with ``SSUM`` and reads each
@@ -124,7 +127,7 @@ values): the PyMAPDL 0.74.1 ``sabs``, ``smult`` and ``ssum`` docstrings state
 that ``SABS,1`` makes ``SMULT`` and ``SSUM`` use absolute values, which would
 export a compressed panel as positive and stop stresses of opposite sign
 from cancelling. The block saves the active RSYS and restores it after the
-panels; it leaves ``SHELL,MID`` and ``SABS,0`` active (the deck's earlier
+panels; it leaves ``LAYER,0``, ``SHELL,MID`` and ``SABS,0`` active (the deck's earlier
 ``SABS`` key is not restored: a ``*GET`` item for it is not established) and
 the last panel component selected, and it runs last, before ``FINISH``. Whether ``VOLU`` of a shell
 element includes its thickness, and what a non-shell element in the
@@ -259,18 +262,19 @@ def _panels(panels, wanted: bool) -> tuple:
 def _panel_lines(panels) -> list[str]:
     # SABS,0: with SABS,1 left active by the deck, SMULT and SSUM use absolute values
     # (PyMAPDL 0.74.1 sabs, smult and ssum docstrings) and the signed sums are lost.
-    lines = ["*GET,DMXPRSYS,ACTIVE,0,RSYS", "SHELL,MID", "SABS,0", "*CFOPEN,panel_stress,csv",
-             "*VWRITE", f"('{','.join(TABLES['panel_stress'])}')"]
+    lines = ["*GET,DMXPRSYS,ACTIVE,0,RSYS", "LAYER,0", "SHELL,MID", "SABS,0",
+             "*CFOPEN,panel_stress,csv", "*VWRITE", f"('{','.join(TABLES['panel_stress'])}')"]
     for k, (name, kcn) in enumerate(panels, start=1):
         lines += [f"! panel {k}: component {name}, results system {kcn}",
-                  f"CMSEL,S,{name}", f"RSYS,{kcn}", "ETABLE,DMXPV,VOLU"]
+                  "ESEL,NONE", f"CMSEL,S,{name}", "*GET,DMXPN,ELEM,0,COUNT",
+                  "*IF,DMXPN,GT,0,THEN", f"RSYS,{kcn}", "ETABLE,DMXPV,VOLU"]
         lines += [f"ETABLE,{lab},S,{comp}" for lab, comp, _ in _PANEL_ITEMS]
         lines += [f"SMULT,{prod},{lab},DMXPV" for lab, _, prod in _PANEL_ITEMS]
         lines.append("SSUM")
         for par, lab in (("DMXPV0", "DMXPV"), ("DMXPX", "DMXPVX"), ("DMXPY", "DMXPVY"),
                          ("DMXPXY", "DMXPVXY")):
             lines += [f"{par}={SENTINEL:.15E}", f"*GET,{par},SSUM,0,ITEM,{lab}"]
-        lines += [f"DMXK={k}", "*VWRITE,DMXK,DMXPV0,DMXPX,DMXPY,DMXPXY", _ROW5_FMT]
+        lines += [f"DMXK={k}", "*VWRITE,DMXK,DMXPV0,DMXPX,DMXPY,DMXPXY", _ROW5_FMT, "*ENDIF"]
     return lines + ["*CFCLOS", "RSYS,DMXPRSYS"]
 
 
@@ -537,15 +541,12 @@ def panel_mean_stress(export: ResultsExport) -> tuple:
     """
     if not isinstance(export, ResultsExport):
         raise ResultsExportError(f"export must be a ResultsExport, got {type(export).__name__}")
-    rows = export.tables.get("panel_stress") if isinstance(export.tables, dict) else None
-    if not rows:
-        raise ResultsExportError("panel_mean_stress needs a non-empty 'panel_stress' table")
-    by_id = {int(row[0]): row for row in rows}
+    by_id = _validated_rows(export, "panel_stress")
     if sorted(by_id) != [k for k, _, _ in export.panels]:
         raise ResultsExportError("panel_stress rows do not match the export's panels")
     out = []
     for k, name, kcn in export.panels:
-        _, volume, vsx, vsy, vsxy = (_real(v, f"panel {k}") for v in by_id[k])
+        volume, vsx, vsy, vsxy = by_id[k]
         if not volume > 0:
             raise ResultsExportError(f"panel {k}: volume must be positive")
         out.append({"panel": k, "component": name, "rsys": kcn, "volume_mm3": volume,
@@ -620,24 +621,26 @@ def _distributed(loads) -> tuple:
     return out, sums
 
 
-def _gate_rows(export, name: str) -> dict:
-    """Validated rows of one gate table, keyed by node id; missing or empty raises."""
+def _validated_rows(export, name: str) -> dict:
+    """Validate directly constructed tables before indexing by node or panel id."""
+    width = len(TABLES[name])
+    entity = TABLES[name][0]
     rows = export.tables.get(name) if isinstance(export.tables, dict) else None
     if not isinstance(rows, (tuple, list)) or not rows:
-        raise ResultsExportError(f"equilibrium gate needs a non-empty '{name}' table")
+        raise ResultsExportError(f"expected a non-empty '{name}' table")
     out = {}
     for i, row in enumerate(rows):
-        if not isinstance(row, (tuple, list)) or len(row) != 4:
-            raise ResultsExportError(f"{name} row {i}: expected 4 cells, got {row!r}")
+        if not isinstance(row, (tuple, list)) or len(row) != width:
+            raise ResultsExportError(f"{name} row {i}: expected {width} cells, got {row!r}")
         values = tuple(_real(v, f"{name} row {i}") for v in row)
         if any(abs(v) >= 0.5 * SENTINEL for v in values):
             raise ResultsExportError(f"{name} row {i}: unretrieved value")
-        node = int(values[0])
-        if row[0] != node or node < 1:
-            raise ResultsExportError(f"{name} row {i}: node {row[0]!r} is not a positive integer")
-        if node in out:
-            raise ResultsExportError(f"{name} row {i}: duplicate node {node}")
-        out[node] = values[1:]
+        key = int(values[0])
+        if row[0] != key or key < 1:
+            raise ResultsExportError(f"{name} row {i}: {entity} {row[0]!r} is not a positive integer")
+        if key in out:
+            raise ResultsExportError(f"{name} row {i}: duplicate {entity} {key}")
+        out[key] = values[1:]
     return out
 
 
@@ -657,7 +660,7 @@ def equilibrium_gate(export: ResultsExport, distributed_loads=None, **tolerances
     if not isinstance(export.units, str) or export.units != UNITS:
         raise ResultsExportError(f"export units must be {UNITS}")
     _validate_metadata(export.load_case, export.mesh_level, export.deck_hash)
-    reactions, applied, rotations = (_gate_rows(export, t) for t in _GATE_TABLES)
+    reactions, applied, rotations = (_validated_rows(export, t) for t in _GATE_TABLES)
     for name, rows in (("reactions", reactions), ("applied_loads", applied)):
         for node, force in rows.items():
             if not any(force):
