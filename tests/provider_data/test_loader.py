@@ -130,6 +130,10 @@ assert SpecValue(1, 'count').value == 1
 
 @pytest.mark.parametrize("key, replacement", [
     ("109770.0", "0100000"),
+    ("15000.0", "12:30"),
+    ("15000.0", "12:30:00"),
+    ("15000.0", "12:30:00.5"),
+    ("15000.0", "!!float '12:30:00.5'"),
     ("  mwp_psi:", "  mwp_psi: {value: 10000, unit: psi}\n  mwp_psi:"),
 ])
 def test_ambiguous_yaml_rejected(tmp_path, parameters_payload, key, replacement):

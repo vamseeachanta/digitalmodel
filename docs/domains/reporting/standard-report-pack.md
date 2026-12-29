@@ -28,8 +28,8 @@ workflow itself, so a pack looks identical to every other engine deliverable
   methodology and assumptions (including a worked sample calculation), results
   (with stated case coverage), conclusions and limitations. Sections are
   caller-defined so domain workflows can adapt the skeleton; results tables and
-  figures declared under `results:` are injected into the first section whose
-  title contains "result".
+  figures declared under `results:` require a section whose title contains
+  "result". They appear in each matching section.
 - **Lettered appendices** — capital letters (`A`, `B`, ...; explicit or
   auto-assigned), each a titled block of content and/or a listed file set.
   Conventional roles: reference documents, calculation records,
@@ -64,7 +64,22 @@ is the whole mapping; the HTML written by the workflow is byte-for-byte
 | `appendices[]` | `Section(key="appendix-<letter>", label="Appendix <letter>")`; content and/or the `files` list as bullets |
 | `manifest.input_source_ids`, `manifest.source_artifacts`, every CSV/figure read | `Provenance` data sources (files carry a `sha256:` content digest, CRLF-normalised); the engine refuses to render with none |
 | `manifest` | `ReportSpec.manifest` (same required fields as the report-layer contract) |
-| `pdf`, table/figure identifiers, manifest source fields | `input_echo` (portable identifiers only, never host paths) |
+| `pdf`, table/figure identifiers, manifest source fields | `input_echo` uses portable table and figure identifiers and retains supplied source pointers verbatim |
+
+## Protecting report sources
+
+Use nonblank text for each name and pointer in `manifest.source_artifacts`.
+Before it creates the output directory or stages figures, the workflow checks
+the report, citation and manifest paths against local sources, including links.
+It checks relative pointers against both the configuration directory and the
+repository root. Absolute paths and local `file:` URIs also count as inputs.
+References such as `repo:` and `https:` remain in the manifest without a file
+lookup. Use portable pointers for shared reports because the manifest and
+input echo retain the original text.
+
+Reusing a directory with an existing report-layer manifest requires a matching
+generated manifest name, document number, document project and manifest project.
+A legacy manifest missing those fields cannot establish ownership.
 
 ## Outputs
 
@@ -122,3 +137,8 @@ path through the engine end to end.
 
 Config schema and field-level docs: module docstring of
 `src/digitalmodel/report_pack/workflow.py`. Tests: `tests/report_pack/`.
+
+## Continual improvement
+
+Keep the list of protected sources in step with new report inputs. Check
+future output formats for collisions before writing any files.

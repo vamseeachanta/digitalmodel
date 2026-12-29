@@ -70,7 +70,7 @@ Config schema (YAML basename ``report_pack``)::
         privacy_classification: internal
         publishability_decision: internal review only
         input_source_ids: [SRC-1]
-        source_artifacts: {}         # optional pointers (licensed material: pointer-only)
+        source_artifacts: {}         # optional text pointers, local paths protected from overwrite
         raw_output_path: repo:outputs/example
         final_output_path: repo:reports/example
         compute_environment: not-recorded   # optional; default "not-recorded"
@@ -103,7 +103,8 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional, cast
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
+from urllib.request import url2pathname
 
 from digitalmodel._report_signoff import sign_off
 from digitalmodel.citations.schema import Citation, CitationValidationError
@@ -173,8 +174,12 @@ class ReportPack:
 # ---------------------------------------------------------------------------
 
 
-def _check_outputs(cfg, pack, outputs):
-    """Protect all declared sources, including paths aliased by links."""
+def _check_outputs(cfg: dict, pack: ReportPack, outputs: list[Path]) -> None:
+    """Check proposed output paths against a validated pack's local inputs.
+
+    Relative artifacts can refer to the config directory or the repository
+    root, as in the example packs. Non-file URIs are provenance only.
+    """
     settings = cfg["report_pack"]
     inputs = []
     if cfg.get("_config_file_path"):
@@ -186,6 +191,17 @@ def _check_outputs(cfg, pack, outputs):
     results = settings.get("results") or {}
     inputs.extend(pack.config_dir / table["csv"] for table in results.get("tables") or [])
     inputs.extend(figure["path"] for figure in pack.results["figures"])
+    for pointer in pack.manifest_inputs.get("source_artifacts", {}).values():
+        path = Path(pointer)
+        if not path.drive:  # A Windows drive letter is not a URI scheme.
+            uri = urlsplit(pointer)
+            if uri.scheme == "file" and uri.hostname in (None, "localhost"):
+                path = Path(url2pathname(uri.path))
+            elif uri.scheme:
+                continue
+        inputs.append(pack.config_dir / path)
+        if not path.is_absolute():
+            inputs.append(REPO_ROOT / path)
     for output in outputs:
         for source in inputs:
             if output.resolve() == source.resolve() or (
@@ -226,7 +242,6 @@ def router(cfg: dict) -> dict:
     spec = build_report_spec(pack)
 
     out_dir = pack.output_dir
-    out_dir.mkdir(parents=True, exist_ok=True)
     stem = pack.stem
 
     md_path = out_dir / f"{stem}_report.md"
@@ -248,6 +263,7 @@ def router(cfg: dict) -> dict:
         existing = json.loads(layer_manifest_path.read_text(encoding="utf-8"))
         if not isinstance(existing, dict) or any(existing.get(k) != v for k, v in identity.items()):
             raise ReportPackConfigError("Output directory has another report's manifest")
+    out_dir.mkdir(parents=True, exist_ok=True)
     figures = _stage_figures(pack)
     markdown = render_markdown(
         pack.document, pack.sections, pack.results, pack.appendices, pack.citations,
@@ -613,6 +629,7 @@ def _validate_citations(settings: dict[str, Any]) -> list[Citation]:
 
 
 def _validate_manifest_inputs(settings: dict[str, Any]) -> dict[str, Any]:
+    """Require a manifest mapping with text source IDs and named text pointers."""
     manifest = settings.get("manifest")
     if not isinstance(manifest, dict):
         raise ReportPackManifestError(
@@ -630,10 +647,13 @@ def _validate_manifest_inputs(settings: dict[str, Any]) -> dict[str, Any]:
         raise ReportPackManifestError(
             "report_pack.manifest.input_source_ids must be a list of non-empty strings"
         )
-    source_artifacts = manifest.get("source_artifacts")
-    if source_artifacts is not None and not isinstance(source_artifacts, dict):
+    source_artifacts = manifest.get("source_artifacts", {})
+    if not isinstance(source_artifacts, dict) or not all(
+        isinstance(text, str) and text.strip() and "\0" not in text
+        for pair in source_artifacts.items() for text in pair
+    ):
         raise ReportPackManifestError(
-            "report_pack.manifest.source_artifacts must be a mapping"
+            "report_pack.manifest.source_artifacts must map nonblank names to text pointers"
         )
     return manifest
 
@@ -833,8 +853,8 @@ def _provenance(pack: ReportPack) -> Provenance:
         provenance.add(
             "input_source", source_id, description="report_pack.manifest.input_source_ids"
         )
-    for name, pointer in (pack.manifest_inputs.get("source_artifacts") or {}).items():
-        provenance.add("source_artifact", str(pointer), description=str(name))
+    for name, pointer in pack.manifest_inputs.get("source_artifacts", {}).items():
+        provenance.add("source_artifact", pointer, description=name)
     for table in pack.results["tables"]:
         provenance.add(
             "csv", table["identifier"], digest=table["digest"], description=table["title"]
@@ -850,7 +870,7 @@ def _provenance(pack: ReportPack) -> Provenance:
 
 
 def _input_echo(pack: ReportPack) -> dict[str, Any]:
-    """What the pack was built from (portable identifiers only, no host paths)."""
+    """Echo portable data identifiers and the manifest's original pointers."""
     manifest = pack.manifest_inputs
     return {
         "pdf": pack.pdf_mode,

@@ -14,6 +14,8 @@ from typing import ClassVar
 
 import yaml
 
+from digitalmodel.common.validate import non_negative, positive
+
 
 @dataclass(frozen=True)
 class ProviderDataSource:
@@ -51,7 +53,10 @@ class ProviderDataSource:
 
 @dataclass(frozen=True)
 class SpecValue:
-    """A numeric specification with units or text with unit ``categorical``."""
+    """A finite non-negative real with units or nonblank categorical text.
+
+    Units are nonblank strings and the optional note is text.
+    """
 
     value: float | str
     unit: str
@@ -62,14 +67,18 @@ class SpecValue:
             raise ValueError("SpecValue.unit must be non-empty string")
         if not isinstance(self.note, str):
             raise ValueError("SpecValue.note must be a string")
-        if isinstance(self.value, bool) or not isinstance(
-            self.value, (int, float, str)
-        ):
-            raise ValueError("SpecValue.value must be numeric or categorical text")
         if isinstance(self.value, str) != (self.unit == "categorical"):
             raise ValueError("SpecValue: string values require unit='categorical'")
-        if isinstance(self.value, str) and not self.value.strip():
-            raise ValueError("SpecValue categorical value must be non-empty")
+        if isinstance(self.value, str):
+            if not self.value.strip():
+                raise ValueError("SpecValue categorical value must be non-empty")
+            return
+        try:
+            number = non_negative("SpecValue.value", self.value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if not isinstance(self.value, int):
+            object.__setattr__(self, "value", number)
 
 
 @dataclass
@@ -127,13 +136,8 @@ class ProviderDataRecord:
                     raise ValueError(f"Spec {key!r} must contain SpecValue entries")
                 if key in units and item.unit != units[key]:
                     raise ValueError(f"Spec {key!r} requires a numeric value in {units[key]}")
-                if key == "bore_production_id_m" and item.value == 0:
-                    raise ValueError("bore_production_id_m must be positive")
-                if isinstance(item.value, (int, float)):
-                    if not math.isfinite(item.value) or item.value < 0:
-                        raise ValueError(
-                            f"Spec {key!r} must be finite non-negative numeric value"
-                        )
+                if key == "bore_production_id_m":
+                    positive(key, item.value)
         for low, high in self._pairs("design_temp_min_degF", "design_temp_max_degF"):
             if low >= high:
                 raise ValueError("design_temp_min_degF must be below design_temp_max_degF")
@@ -197,6 +201,9 @@ class _ProviderLoader(yaml.SafeLoader):
         return mapping
 
     def construct_scalar(self, node):
+        """Reject base-60 numbers and ambiguous integers before YAML conversion."""
+        if node.tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float") and ":" in node.value:
+            raise ValueError(f"Ambiguous base-60 number {node.value!r}")
         if node.tag == "tag:yaml.org,2002:int":
             digits = node.value.lstrip("+-").replace("_", "")
             if digits.startswith("0") and len(digits) > 1 and digits.isdigit():
@@ -207,9 +214,10 @@ class _ProviderLoader(yaml.SafeLoader):
 def load_provider_yaml(yaml_path: Path) -> ProviderDataRecord:
     """Read a provider YAML file and validate its structure and specifications.
 
-    Invalid records raise ValueError. Malformed YAML raises yaml.YAMLError;
-    filesystem errors propagate. Provenance dates should be quoted in YAML to
-    retain their string representation.
+    The UTF-8 file must use unique keys and finite non-negative ratings.
+    Write ratings without leading-zero integers or colon-separated numbers.
+    Quote dates and times used as text. Invalid records raise ValueError.
+    Malformed YAML raises yaml.YAMLError and filesystem errors propagate.
     """
     raw = _mapping(yaml.load(yaml_path.read_text(encoding="utf-8"), Loader=_ProviderLoader), "Record")
     try:

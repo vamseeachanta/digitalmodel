@@ -1,7 +1,9 @@
 """Provider provenance and numeric/categorical validation, independent of solvers."""
 
 from dataclasses import FrozenInstanceError, asdict
+from datetime import datetime, timedelta
 
+import numpy as np
 import pytest
 
 from digitalmodel.provider_data import ProviderDataRecord, ProviderDataSource, SpecValue
@@ -84,18 +86,19 @@ def test_provider_data_record_missing_required_spec_raises(
         record.validate()
 
 
-def test_provider_data_record_negative_value_raises(source_fields, parameters_payload):
+def test_provider_numeric_rating_domain(source_fields, parameters_payload):
     record = _record(source_fields, parameters_payload)
-    for value in (-100.0, float("nan"), float("inf"), -float("inf")):
-        for spec in (
-            SpecValue(value=value, unit="psi"),
-            [SpecValue(value=value, unit="psi")],
-        ):
-            record.specifications["mwp_psi"] = spec
-            with pytest.raises(ValueError, match="mwp_psi"):
-                record.validate()
-    record.specifications["mwp_psi"] = SpecValue(value=0.0, unit="psi")
+    for value in (
+        -100.0, float("nan"), float("inf"), -float("inf"), None, True, np.bool_(True),
+        np.ma.masked, np.ma.array(1, mask=True), datetime(2026, 1, 1), timedelta(days=1),
+        np.datetime64("2026-01-01"), np.timedelta64(1, "ns"), 1 + 0j, "12:30",
+    ):
+        with pytest.raises(ValueError, match="value"):
+            SpecValue(value=value, unit="psi")
+    ratings = [SpecValue(value=np.int32(15000), unit="psi"), SpecValue(0.0, "psi")]
+    record.specifications["mwp_psi"] = ratings
     record.validate()
+    assert [spec.value for spec in ratings] == [15000, 0]
 
 
 @pytest.mark.parametrize("key, spec", [

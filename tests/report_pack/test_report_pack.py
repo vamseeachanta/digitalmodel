@@ -603,6 +603,61 @@ def test_pack_preserves_content_source(tmp_path):
     assert source.read_text() == "Original analysis notes"
 
 
+@pytest.mark.parametrize("kind", ["relative", "absolute", "hardlink", "file_uri", "repo_root"])
+def test_pack_preserves_manifest_source(tmp_path, monkeypatch, kind):
+    monkeypatch.setattr("digitalmodel.report_pack.workflow.REPO_ROOT", tmp_path.parent)
+    settings = _base_settings(tmp_path)
+    out = tmp_path / "results"
+    out.mkdir()
+    source = out / "case_report.md"
+    original = b"Upstream calculation record"
+    source.write_bytes(original)
+    alias = tmp_path / "data/record.md"
+    alias.hardlink_to(source)
+    pointers = {
+        "relative": "results/case_report.md",
+        "absolute": str(source),
+        "hardlink": "data/record.md",
+        "file_uri": source.as_uri(),
+        "repo_root": f"{tmp_path.name}/results/case_report.md",
+    }
+    settings["manifest"]["source_artifacts"] = {"calculation_record": pointers[kind]}
+    (tmp_path / "data/plot.svg").write_text(TINY_SVG)
+    settings["results"]["figures"] = [{"path": "data/plot.svg"}]
+    with pytest.raises(ReportPackConfigError, match="overwrite an input"):
+        router(_cfg(tmp_path, settings))
+    assert source.read_bytes() == original
+    assert list(out.iterdir()) == [source]
+
+
+def test_pack_does_not_create_an_absent_manifest_source(tmp_path):
+    settings = _base_settings(tmp_path)
+    settings["manifest"]["source_artifacts"] = {"record": "results/case_manifest.json"}
+    with pytest.raises(ReportPackConfigError, match="overwrite an input"):
+        router(_cfg(tmp_path, settings))
+    assert not (tmp_path / "results").exists()
+
+
+def test_non_file_manifest_sources_remain_pointers(tmp_path):
+    settings = _base_settings(tmp_path)
+    pointers = {
+        "record": "repo:results/case_report.md",
+        "external": "https://example.org/records/../../../results/case_report.md",
+    }
+    settings["manifest"]["source_artifacts"] = pointers
+    router(_cfg(tmp_path, settings))
+    manifest = json.loads((tmp_path / "results/report-layer-manifest.json").read_text())
+    assert manifest["source_artifacts"] == pointers
+
+
+@pytest.mark.parametrize("pointer", [None, False, float("nan"), "  ", "bad\x00path"])
+def test_manifest_source_requires_a_text_pointer(tmp_path, pointer):
+    settings = _base_settings(tmp_path)
+    settings["manifest"]["source_artifacts"] = {"calculation_record": pointer}
+    with pytest.raises(ReportPackManifestError, match="source_artifacts"):
+        load_pack(_cfg(tmp_path, settings))
+
+
 def test_appendix_letter_limit(tmp_path):
     settings = _base_settings(tmp_path)
     settings["appendices"] = [{"title": "Records", "files": ["data/results.csv"]}] * 27
