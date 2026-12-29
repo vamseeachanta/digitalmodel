@@ -120,7 +120,11 @@ def test_printed_weight_gate():
     assert "w ≤ 0 fails" in page
 
 
-def test_printed_sweep_coordinates():
+def test_sweep_changes_kc_only():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for row in data["sweep"]:
+        assert row["peaks"]["current_ratio"] == 0.5
+        assert row["peaks"]["KC_extreme"] == pytest.approx(10 / row["coated_diameter_m"])
     page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "KC falls from 25 to 16.6667" in page
     assert "M = V/U stays at 0.5" in page
-    assert "KC falls from 25 to 16.67" in page
