@@ -15,3 +15,8 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_structural_fe_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Extend the mesh checks to columns with varying flexural rigidity and independent
+reference solutions.

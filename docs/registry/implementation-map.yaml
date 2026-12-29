@@ -48744,7 +48744,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/fe/elastic_buckling_workflow.py
   symbol: _validate_distinct_modes
-  line: 124
+  line: 126
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -55730,14 +55730,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py
   symbol: ElasticBucklingSolver._solve_eigenvalue_problem
-  line: 336
+  line: 365
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py
   symbol: ElasticBucklingSolver.get_solver_metadata
-  line: 428
+  line: 461
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -61057,7 +61057,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/fe/elastic_buckling_workflow.py
   symbol: _reference_axial_force
-  line: 119
+  line: 121
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

@@ -23,5 +23,10 @@
     "change": "Scale the stiffness rank check for uneven element lengths. Use the same restrained degrees of freedom for the solve and the Euler default.",
     "date": "2026-12-28",
     "revision": "E"
+  },
+  {
+    "change": "Check restraints on each beam and solve for displacement increments on graded meshes. Accept YAML scientific notation for beam quantities.",
+    "date": "2026-12-29",
+    "revision": "F"
   }
 ]

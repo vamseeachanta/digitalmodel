@@ -101,7 +101,8 @@ class ElasticBucklingSolver(StructuralSolver):
 
     def solve(self) -> Dict[str, Any]:
         """
-        Solve linear elastic buckling problem.
+        Solve a straight beam with finite real stiffness matrices and
+        supports that restrain translation and rotation on each component.
 
         Returns:
             Dictionary with buckling analysis results including:
@@ -129,14 +130,13 @@ class ElasticBucklingSolver(StructuralSolver):
 
             # Apply boundary conditions
             logger.info("Applying boundary conditions")
-            K_mod, Kg_mod, free_dofs = self._reduce_buckling_matrices(K, Kg)
+            K_mod, Kg_mod, basis = self._reduce_buckling_matrices(K, Kg)
 
             # Solve eigenvalue problem
             logger.info("Solving eigenvalue problem: (K - λKg)φ = 0")
             eigenvalues, eigenvectors = self._solve_eigenvalue_problem(K_mod, Kg_mod)
-            eigenvectors = self._expand_eigenvectors(
-                eigenvectors, free_dofs, K.shape[0]
-            )
+            eigenvectors = basis @ eigenvectors
+            eigenvectors /= np.linalg.norm(eigenvectors, axis=0)
 
             # Store results
             self._store_results(eigenvalues, eigenvectors)
@@ -267,21 +267,61 @@ class ElasticBucklingSolver(StructuralSolver):
 
     def _reduce_buckling_matrices(
         self, K: np.ndarray, Kg: np.ndarray
-    ) -> Tuple[np.ndarray, np.ndarray, List[int]]:
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
-        Reduce K and Kg to free DOFs for a generalized buckling eigenproblem.
+        Return the reduced matrix pair and the map back to nodal DOFs.
 
+        K and Kg are equally sized finite real square matrices with one
+        displacement and one rotation per node on a straight beam.
         Constrained DOFs must be removed rather than identity-stamped into both
         matrices; otherwise fixed DOFs create artificial eigenvalues of 1.0.
         """
+        from scipy.sparse.csgraph import breadth_first_order, connected_components
+
+        K = validate.finite_values("K", K)
+        Kg = validate.finite_values("Kg", Kg)
+        if K.ndim != 2 or K.shape[0] != K.shape[1] or Kg.shape != K.shape:
+            raise ValueError("K and Kg must be square matrices of the same size")
         n_dof = K.shape[0]
         constrained = self.constrained_dof_indices(self.boundary_conditions, n_dof)
         free_dofs = [index for index in range(n_dof) if index not in constrained]
         if not free_dofs:
             raise ValueError("All DOFs are constrained; buckling eigenproblem is empty")
 
-        selector = np.ix_(free_dofs, free_dofs)
-        return K[selector], Kg[selector], free_dofs
+        # Each connected straight beam has two rigid motions, v(x) = a + b*x.
+        # A pin fixes v at one x. A second distinct pin or any fixed rotation
+        # removes the remaining slope, independently of mesh conditioning.
+        basis = np.eye(n_dof)[:, free_dofs]
+        adjacency = K[::2, ::2] != 0
+        count, labels = connected_components(adjacency, directed=False)
+        for component in range(count):
+            nodes = np.flatnonzero(labels == component)
+            pins = [i for i in nodes if 2 * i in constrained]
+            positions = {validate.finite("node x", self.nodes[i][0]) for i in pins}
+            rotation_fixed = any(2 * i + 1 in constrained for i in nodes)
+            if not pins or (len(positions) == 1 and not rotation_fixed):
+                raise ValueError("Singular elastic stiffness: unrestrained rigid-body motion")
+
+            # Use displacement increments along the beam, starting at a
+            # restraint. This keeps small relative motions on short elements
+            # even when their two ends move almost identically.
+            order, parent = breadth_first_order(adjacency, pins[0], directed=False)
+            for i in order[1:]:
+                if 2 * i not in constrained:
+                    basis[2 * i] += basis[2 * parent[i]]
+
+        reduced = basis.T @ K @ basis
+        # Each beam contributes k*(v_i - v_j)^2 to the translation block.
+        # Recover k from the off-diagonal so a much stiffer neighbour
+        # cannot round away its contribution on the assembled diagonal.
+        i, j = np.nonzero(np.triu(K[::2, ::2], 1))
+        translations = np.flatnonzero(np.asarray(free_dofs) % 2 == 0)
+        v = basis[::2, translations]
+        jumps = v[i] - v[j]
+        reduced[np.ix_(translations, translations)] = (
+            jumps.T @ (-K[2 * i, 2 * j, None] * jumps)
+        )
+        return reduced, basis.T @ Kg @ basis, basis
 
     @classmethod
     def constrained_dof_indices(cls, supports: Dict[str, Any], n_dof: int) -> set[int]:
@@ -322,17 +362,6 @@ class ElasticBucklingSolver(StructuralSolver):
             return 1
         raise ValueError(f"Unsupported beam DOF name for buckling BC: {dof_name}")
 
-    def _expand_eigenvectors(
-        self,
-        eigenvectors: np.ndarray,
-        free_dofs: List[int],
-        n_dof: int,
-    ) -> np.ndarray:
-        expanded = np.zeros((n_dof, eigenvectors.shape[1]))
-        for reduced_index, dof_index in enumerate(free_dofs):
-            expanded[dof_index, :] = eigenvectors[reduced_index, :]
-        return expanded
-
     def _solve_eigenvalue_problem(
         self,
         K: np.ndarray,
@@ -356,23 +385,27 @@ class ElasticBucklingSolver(StructuralSolver):
         if K.ndim != 2 or not K.size or K.shape[0] != K.shape[1] or Kg.shape != K.shape:
             raise ValueError("K and Kg must be nonempty square matrices of the same size")
 
-        # A short element can dominate the rank cutoff in physical units.
-        # Diagonal congruence preserves rigid modes and gives unit diagonal.
-        # Use the original matrix pair for the loads and mode shapes.
+        # Test positive definiteness without a size-dependent rank cutoff
+        # that can remove a flexible mode on a graded mesh.
         diagonal = K.diagonal()
         singular = "Singular elastic stiffness: check supports for rigid-body modes"
+        if not np.allclose(K, K.T):
+            raise ValueError("The elastic stiffness must be symmetric")
         if np.any(diagonal <= 0):
             raise ValueError(singular)
         scale = np.sqrt(diagonal)
         scaled = K / scale[:, None] / scale[None, :]
-        if np.linalg.matrix_rank(scaled, hermitian=True) < K.shape[0]:
-            raise ValueError(singular)
+        try:
+            np.linalg.cholesky(scaled)
+        except np.linalg.LinAlgError as exc:
+            raise ValueError(singular) from exc
 
         try:
             # Solve generalized eigenvalue problem
             # Returns eigenvalues where λ = critical load factor
             logger.debug("Solving generalized eigenvalue problem")
-            eigenvalues, eigenvectors = eig(K, Kg)
+            eigenvalues, eigenvectors = eig(scaled, Kg / scale[:, None] / scale[None, :])
+            eigenvectors /= scale[:, None]
 
             # Filter to real positive eigenvalues
             # (complex eigenvalues indicate numerical issues)

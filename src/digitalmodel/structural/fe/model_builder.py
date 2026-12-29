@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -54,7 +56,7 @@ def build_beam_model(
     ``load_directions`` and ``boundary_condition_keys`` name what the calling
     workflow's solver reads; anything else is refused rather than ignored.
     """
-    material = _material(settings.get("material") or {}, workflow_name)
+    material = _material(settings.get("material") or {})
     nodes = _nodes(settings.get("nodes"), workflow_name)
     elements = _elements(settings.get("elements"), nodes, material, workflow_name)
     boundary_conditions = _boundary_conditions(
@@ -142,6 +144,8 @@ def _node_coords(value: Any, workflow_name: str) -> np.ndarray:
     else:
         raise TypeError(f"{workflow_name} node coordinates must be a mapping or list")
 
+    if isinstance(coords, (tuple, list)):
+        coords = [_required_float("node coordinate", v, validate.finite) for v in coords]
     coords = validate.finite_values("node coordinates", coords)
     if coords.shape != (2,):
         raise ValueError(f"{workflow_name} node coordinates must have x and y")
@@ -176,9 +180,9 @@ def _elements(
                 node2=node2,
                 coord1=nodes[node1],
                 coord2=nodes[node2],
-                E=_required_float(item if "E" in item else material, "E", workflow_name),
-                I=_required_float(item, "I", workflow_name),
-                A=_required_float(item, "A", workflow_name),
+                E=_required_float("E", item.get("E", material["E"])),
+                I=_required_float("I", item.get("I")),
+                A=_required_float("A", item.get("A")),
             )
         )
     return elements
@@ -240,34 +244,35 @@ def _loads(
             {
                 "node": node,
                 "direction": direction,
-                "magnitude": validate.finite("load magnitude", item.get("magnitude")),
+                "magnitude": _required_float("load magnitude", item.get("magnitude"), validate.finite),
             }
         )
     return loads
 
 
-def _material(raw_material: dict[str, Any], workflow_name: str) -> dict[str, Any]:
+def _material(raw_material: dict[str, Any]) -> dict[str, Any]:
     """Read finite material data with positive modulus and yield strength."""
-    material = {
-        "E": _required_float(raw_material, "E", workflow_name),
-        "nu": _required_float(raw_material, "nu", workflow_name),
-        "rho": validate.finite("rho", raw_material.get("rho", 7850.0)),
-        "sigma_y": _required_float(raw_material, "sigma_y", workflow_name),
+    return {
+        "E": _required_float("E", raw_material.get("E")),
+        "nu": _required_float("nu", raw_material.get("nu"), validate.finite),
+        "rho": _required_float("rho", raw_material.get("rho", 7850.0), validate.finite),
+        "sigma_y": _required_float("sigma_y", raw_material.get("sigma_y")),
     }
-    return material
 
 
-def _required_float(source: dict[str, Any], name: str, workflow_name: str) -> float:
-    """Read finite beam properties, including scientific notation from YAML."""
-    value = source.get(name)
+def _required_float(
+    name: str, value: object, check: Callable[[str, object], float] = validate.positive,
+) -> float:
+    """Read a finite real or YAML exponent literal, positive unless specified."""
     if value is None:
-        raise ValueError(f"{workflow_name} {name} is required")
-    # PyYAML can leave an unsigned exponent (e.g. 2.10e11) as text.
-    if isinstance(value, str) and "e" in value.lower():
+        raise ValueError(f"{name} is required")
+    # PyYAML leaves some exponents as text. Never cast other objects
+    # before validation, as that can hide booleans and time values.
+    if isinstance(value, str) and re.fullmatch(
+        r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)[eE][+-]?[0-9]+", value
+    ):
         value = float(value)
-    if name == "nu":
-        return validate.finite(name, value)
-    return validate.positive(name, value)
+    return check(name, value)
 
 
 def _require_along_x(

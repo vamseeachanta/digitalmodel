@@ -234,12 +234,15 @@ def test_fixed_free_upper_bound():
     assert 100 * (616851.5459 / 616850.2751 - 1) <= bound <= 0.00021
 
 
-def test_graded_cantilever_retains_first_mode(tmp_path):
+@pytest.mark.parametrize("clamp", [0, 100])
+def test_graded_cantilever_retains_first_mode(tmp_path, clamp, monkeypatch):
     """CSUN AM 317, experiment 5, p. 3. Fixed-free effective length is 2L."""
     from digitalmodel.structural.fe import elastic_buckling_workflow
 
-    loads = [{"node": 100, "direction": "x", "magnitude": -1.0}]
-    block = builder()._block(100, loads, {"fixed_nodes": [0]}, tmp_path)
+    solver = elastic_buckling_workflow.ElasticBucklingSolver()
+    monkeypatch.setattr(elastic_buckling_workflow, "ElasticBucklingSolver", lambda: solver)
+    loads = [{"node": 100 - clamp, "direction": "x", "magnitude": -1.0}]
+    block = builder()._block(100, loads, {"fixed_nodes": [clamp]}, tmp_path)
     for node, x in zip(block["nodes"][1:], np.linspace(0.01, 100, 100)):
         node["x"] = x
     for element in block["elements"]:
@@ -249,6 +252,17 @@ def test_graded_cantilever_retains_first_mode(tmp_path):
     euler = math.pi**2 * 200e9 * 0.001 / (2 * 100)**2
     assert result["euler_reference_load"] == pytest.approx(euler)
     assert result["first_critical_load"] == pytest.approx(euler, rel=1e-4)
+
+    # The mode returned to the caller is a nodal displacement, v ~ 1 - cos(pi*x/2L).
+    v = solver.get_mode_shape(0)[::2]
+    x = np.array([node["x"] for node in block["nodes"]])
+    distance = np.abs(x - x[clamp])
+    np.testing.assert_allclose(v / v[100 - clamp], 1 - np.cos(np.pi * distance / 200), atol=1e-4)
+
+    # Releasing only the rotation leaves a mechanism at either end.
+    block["boundary_conditions"] = {"pinned_nodes": [clamp]}
+    with pytest.raises(ValueError, match="rigid"):
+        elastic_buckling_workflow.router({"elastic_buckling": block})
 
 
 def test_equivalent_end_clamps(tmp_path):
@@ -282,6 +296,9 @@ def test_buckling_matrices_require_finite_real_entries():
         for pair in ((bad, eye), (eye, bad)):
             with pytest.raises((TypeError, ValueError)):
                 solve(*pair)
+    for unstable in ([[1, 1], [1, 1]], [[1, 2], [2, 1]], [[1, 2], [0, 1]]):
+        with pytest.raises(ValueError, match="elastic stiffness"):
+            solve(unstable, eye)
     assert solve(eye, eye)[0].tolist() == [1.0, 1.0]
 
 

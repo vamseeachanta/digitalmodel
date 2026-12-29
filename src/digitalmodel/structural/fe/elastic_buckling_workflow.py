@@ -16,6 +16,7 @@ from digitalmodel.structural.fe.model_builder import (
     BEAM_MODEL_KEYS,
     MATERIAL_NOT_USED,
     BeamModel,
+    _required_float,
     build_beam_model,
     display_path,
     results_csv_path,
@@ -26,7 +27,7 @@ def router(cfg: dict) -> dict:
     """Solve a straight beam under positive finite reference compression.
 
     Supply 1 to 100 modes and, optionally, a finite nonnegative relative
-    tolerance on the Euler load. All numeric inputs must be real.
+    tolerance on the Euler load. Finite real values may use YAML exponent notation.
     """
     settings = cfg.get("elastic_buckling") or {}
     refuse_unknown_keys(
@@ -42,7 +43,8 @@ def router(cfg: dict) -> dict:
         element.axial_force = axial_force
 
     solver = ElasticBucklingSolver()
-    modes = validate.in_range("num_modes", settings.get("num_modes", 5), 1, 100)
+    modes = _required_float("num_modes", settings.get("num_modes", 5))
+    modes = validate.in_range("num_modes", modes, 1, 100)
     if not modes.is_integer():
         raise ValueError("num_modes must be an integer")
     solver.set_num_modes(int(modes))
@@ -62,8 +64,8 @@ def router(cfg: dict) -> dict:
     euler_reference = _euler_reference_load(settings, model)
     relative_error = abs(critical_loads[0] - euler_reference) / euler_reference
     reference = settings.get("reference", {})
-    if "euler_tolerance" in reference and relative_error > validate.non_negative(
-        "euler_tolerance", reference["euler_tolerance"]
+    if "euler_tolerance" in reference and relative_error > _required_float(
+        "euler_tolerance", reference["euler_tolerance"], validate.non_negative
     ):
         raise ValueError(
             "elastic_buckling first critical load "
@@ -118,7 +120,7 @@ def _buckling_inputs_not_used(settings: dict[str, Any]) -> list[dict[str, str]]:
 
 def _reference_axial_force(settings: dict[str, Any]) -> float:
     """Return the finite positive compression magnitude in newtons."""
-    return validate.positive("elastic_buckling axial_force", settings.get("axial_force", 0.0))
+    return _required_float("elastic_buckling axial_force", settings.get("axial_force"))
 
 
 def _validate_distinct_modes(critical_loads: list[float]) -> None:
@@ -134,11 +136,11 @@ def _euler_reference_load(settings: dict[str, Any], model: BeamModel) -> float:
     if not isinstance(reference, dict):
         raise TypeError("Euler reference must be a mapping")
     if "length" in reference:
-        length = validate.positive("Euler length", reference["length"])
+        length = _required_float("Euler length", reference["length"])
     else:
         length = sum(validate.positive("element length", e.L) for e in model.elements)
     if "effective_length_factor" in reference:
-        factor = validate.positive("effective_length_factor", reference["effective_length_factor"])
+        factor = _required_float("effective_length_factor", reference["effective_length_factor"])
     else:
         factor = _default_euler_factor(model)
 
