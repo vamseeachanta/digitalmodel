@@ -15,6 +15,14 @@ Source citations, including the implementation-map evidence in section 9, resolv
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+**2026-12-26 update to the pinned review below**
+
+The repair maximum is the supplied fraction times the total length.
+When this falls below the minimum the interval is empty and the helper
+raises (R3). See `tests/installation/test_pipelay_integrity.py`. The
+crushing factor must be at least one. The longitudinal stress check requires
+wall force and compatible pressure units.
+
 ## 1. Purpose and scope
 
 The package provides S-lay screening functions for longitudinal stress, concrete-coating strain, stable route radius, weld-repair length, buoyancy and lay tension. [src/digitalmodel/installation/pipelay/__init__.py:L13-L53]

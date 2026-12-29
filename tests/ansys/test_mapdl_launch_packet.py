@@ -5,6 +5,7 @@ Offline: a stand-in shebang solver and synthetic ``lmstat`` text; no licensed so
 import math
 import os
 import sys
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -121,3 +122,69 @@ def test_queue_refuses_missing_packets_duplicate_names_and_custom_run_job(tmp_pa
         with pytest.raises(TypeError, match="approved_launch_packets"):
             _queue(tmp_path, solver, [deck], approved_launch_packets=bad)
 
+
+def test_verified_argv_survives_mutation_during_result_scan(tmp_path, deck, monkeypatch):
+    args = ["-np", "2"]
+    config = ANSYSRunConfig(output_dir=tmp_path / "out", executable_path=deck, extra_args=args)
+    runner = ANSYSRunner(config)
+    runner.prepare(deck)
+    config.approved_launch_packet = runner.launch_packet()
+
+    def scan(directory):
+        args[-1] = "8"
+        return {}
+
+    monkeypatch.setattr(runner, "_snapshot_result_files", scan)
+    launch = Mock(return_value=Mock(returncode=0, stdout="", stderr=""))
+    monkeypatch.setattr("digitalmodel.ansys.runner._run_solver_process", launch)
+    result = runner.execute()
+    assert launch.call_args.args[0] == result.launch_packet["argv"]
+    assert launch.call_args.args[0][-2:] == ["-np", "2"]
+
+
+def test_relative_launcher_is_bound_to_parent_directory(tmp_path, deck, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("ANSYS_MAPDL_PATH", "bin/ansys261.exe")
+    out = tmp_path / "out"
+    for root in (tmp_path, out):
+        (root / "bin").mkdir(parents=True)
+        (root / "bin/ansys261.exe").write_bytes(b"synthetic")
+    launcher = tmp_path / "bin/ansys261.exe"
+    config = ANSYSRunConfig(output_dir=out)
+    runner = ANSYSRunner(config)
+    runner.prepare(deck)
+    packet = config.approved_launch_packet = runner.launch_packet()
+    launcher.write_bytes(b"changed")
+    launch = Mock(return_value=Mock(returncode=0, stdout="", stderr=""))
+    monkeypatch.setattr("digitalmodel.ansys.runner._run_solver_process", launch)
+    result = runner.execute()
+    launch.assert_not_called()
+    assert result.failure_kind == "launch_packet"
+    assert packet.executable == packet.argv[0] == str(launcher.resolve())
+
+
+@pytest.mark.parametrize("source", ["env:ANSYS_MAPDL_PATH", "path"])
+def test_relative_launcher_cannot_inherit_departed_release(tmp_path, deck, monkeypatch, source):
+    work = tmp_path / "v261"
+    work.mkdir()
+    launcher = tmp_path / "shared" / "MAPDL.exe"
+    launcher.parent.mkdir()
+    launcher.write_bytes(b"synthetic")
+    launcher.chmod(0o755)
+    monkeypatch.chdir(work)
+    for name in ("ANSYS_MAPDL_PATH", "MAPDL_PATH", "ANSYS_EXECUTABLE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PATH", "../shared")
+    monkeypatch.setattr("digitalmodel.ansys.runner._standard_paths", lambda: [])
+    if source == "env:ANSYS_MAPDL_PATH":
+        monkeypatch.setenv("ANSYS_MAPDL_PATH", "../shared/MAPDL.exe")
+    launch = Mock(return_value=Mock(returncode=0, stdout="", stderr=""))
+    monkeypatch.setattr("digitalmodel.ansys.runner._run_solver_process", launch)
+
+    runner = ANSYSRunner(ANSYSRunConfig(output_dir=tmp_path / "out", require_known_release=True))
+    runner.prepare(deck)
+    result = runner.execute()
+    assert result.discovery_source == source
+    assert result.release is None
+    assert (result.status, result.failure_kind) == (ANSYSRunStatus.FAILED, "unknown_release")
+    launch.assert_not_called()
