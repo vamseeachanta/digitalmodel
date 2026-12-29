@@ -205,6 +205,75 @@ def test_repeated_conflicting_frequency_refused(unit):
         response([0.21, 0.21, 8], heave=np.array([1.0, 2.0, 1.0]), unit=unit)
 
 
+@pytest.mark.parametrize(
+    "phase, wrapped", [(180, -180), (0, 360), (30, -330), (-45, 675), (30.1, -329.9)]
+)
+def test_repeated_frequency_accepts_whole_phase_turns(phase, wrapped):
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(
+        significant_height=2, peak_period=16, spectrum_type="bretschneider"
+    )
+    amps = np.zeros((4, 1, 6), dtype=np.int32)
+    amps[:, 0, 2] = 1
+    phases = np.zeros_like(amps, dtype=float)
+    phases[:, 0, 2] = [phase, phase, wrapped, phase]
+    data = RAOData(np.array([0.02, 1, 1, 8]), np.array([0]), amps, phases)
+    args = ("synthetic_box", sea, data, (0, 0, 0), (0, 0, 0))
+
+    # Unit heave, Hs/2 = 1 m. Integrating w^4 dF / integral(dF) over
+    # [0.02, 8] for F = exp(-1.25*(2*pi/(16*w))**4) gives a_sig squared.
+    vertical = cat.compute_accelerations(*args)["vertical"]
+    assert vertical == pytest.approx(0.578460126, abs=1e-9)
+    assert data.phases[2, 0, 2] == wrapped
+    phases[1:3, 0, 2] = [wrapped, phase]
+    assert cat.compute_accelerations(*args)["vertical"] == vertical
+    phases[1, 0, 2] = phase
+    assert cat.compute_accelerations(*args)["vertical"] == vertical
+    phases[2, 0, 2] = wrapped + 1e-9
+    with pytest.raises(ValueError, match="repeat"):
+        cat.compute_accelerations(*args)
+
+
+def test_repeated_frequency_rejects_distinct_phases_at_large_turn_counts():
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(significant_height=2, peak_period=16)
+    amps = np.ones((3, 1, 6))
+    phases = np.zeros_like(amps)
+    # Subtracting one degree from this exact multiple of 360 loses the degree.
+    phases[:, 0, 2] = [360 * 2.0**60, 1, 0]
+    data = RAOData(np.array([0.02, 0.02, 8]), np.array([0]), amps, phases)
+    with pytest.raises(ValueError, match="repeat"):
+        cat.compute_accelerations("synthetic_box", sea, data, (0, 0, 0), (0, 0, 0))
+
+
+@pytest.mark.parametrize("field", ["amplitudes", "phases"])
+def test_acceleration_refuses_missing_heading_column(field):
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(significant_height=2, peak_period=16)
+    amps = np.ones((2, 2, 6))
+    data = RAOData(np.array([0.02, 8]), np.array([0, 90]), amps, np.zeros_like(amps))
+    getattr(data, field)[:, 1, 2] = np.nan
+    with pytest.raises(ValueError, match=field):
+        cat.compute_accelerations("synthetic_box", sea, data, (0, 0, 0), (0, 0, 0))
+
+
+@pytest.mark.parametrize("field", ["significant_height", "peak_period", "heading", "gamma"])
+def test_sea_state_checks_numeric_fields_before_coercion(field):
+    inputs = dict(significant_height=2, peak_period=16)
+    for bad in (
+        True, np.bool_(True), np.ma.masked, np.nan, np.inf, None, np.timedelta64(1, "s"),
+        np.datetime64("2026-01-01"), 1j, "bad", "1",
+    ):
+        inputs[field] = bad
+        with pytest.raises((ValueError, TypeError), match=field):
+            SeaStateDefinition(**inputs)
+    inputs[field] = np.int32(2)
+    assert getattr(SeaStateDefinition(**inputs), field) == 2
+
+
 @pytest.mark.parametrize("unit, expected", [(None, 0.945186), ("rad/m", 0.427690)])
 def test_response_preserves_frequency_transfer_pairs(unit, expected):
     # Integrate (1 - 0.9*(w-.02)/7.98)^2 against the normalized Bretschneider

@@ -10,12 +10,15 @@ rigid-body kinematics and spectral analysis.
 from __future__ import annotations
 
 import logging
+from copy import copy
+from decimal import Decimal
+from functools import partial
 from pathlib import Path
-from typing import Optional
+from typing import Annotated, Optional
 
 import numpy as np
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 logger = logging.getLogger(__name__)
 
@@ -64,22 +67,28 @@ def _trapz(y: np.ndarray, x: np.ndarray) -> float:
 
 
 class SeaStateDefinition(BaseModel):
-    """Sea state for motion response calculation."""
+    """Positive finite height, period and gamma, with a finite heading in degrees."""
 
-    significant_height: float = Field(
+    model_config = ConfigDict(validate_assignment=True)
+
+    significant_height: Annotated[
+        float, BeforeValidator(partial(validate.positive, "significant_height"))
+    ] = Field(
         ..., gt=0, description="Significant wave height Hs (m)"
     )
-    peak_period: float = Field(
+    peak_period: Annotated[
+        float, BeforeValidator(partial(validate.positive, "peak_period"))
+    ] = Field(
         ..., gt=0, description="Peak spectral period Tp (s)"
     )
     spectrum_type: str = Field(
         default="jonswap",
         description="Spectrum type matching WaveSpectrumType values",
     )
-    gamma: float = Field(
+    gamma: Annotated[float, BeforeValidator(partial(validate.positive, "gamma"))] = Field(
         default=3.3, gt=0, description="JONSWAP peakedness parameter"
     )
-    heading: float = Field(
+    heading: Annotated[float, BeforeValidator(partial(validate.finite, "heading"))] = Field(
         default=0.0, description="Wave heading in degrees, 0 = head seas"
     )
 
@@ -367,7 +376,8 @@ class HullCatalog:
         peak period. RAO frequencies and heading tolerance are non-negative,
         coverage is in [0, 1], and directions, amplitudes, phases (degrees)
         and both coordinate triples are finite real values. Input rows may
-        be unordered. Repeated frequencies must agree in complex transfer.
+        be unordered. Repeated frequencies must agree in complex transfer
+        after reducing phases modulo 360 degrees.
 
         Algorithm:
             1. Compute lever arms dx, dy, dz from COG to point.
@@ -401,6 +411,20 @@ class HullCatalog:
         """
         self.get_hull(hull_id)
 
+        # Use the same phase for grid selection and the complex exponential.
+        # Keep whole degrees exact even at large turn counts. For fractional
+        # wraps use the table's decimal representation: -329.9 % 360 in
+        # binary floats gives 30.100000000000023 instead of 30.1.
+        rao_data = copy(rao_data)
+        rao_data.amplitudes = validate.finite_values("RAO amplitudes", rao_data.amplitudes)
+        phases = validate.finite_values("RAO phases", rao_data.phases)
+        rao_data.phases = phases % 360.0
+        fractional_wrap = (phases != rao_data.phases) & (phases != np.trunc(phases))
+        rao_data.phases[fractional_wrap] = [
+            float((Decimal(str(angle)) % 360 + 360) % 360)
+            for angle in phases[fractional_wrap]
+        ]
+
         # 1. Generate wave spectrum
         max_uncovered_m0_fraction = validate.in_range(
             "max_uncovered_m0_fraction", max_uncovered_m0_fraction, 0, 1
@@ -431,11 +455,16 @@ class HullCatalog:
         omega, s_wave = self._covered_grid(omega, s_wave, rao_data.frequencies)
 
         # Interpolate complex transfers so relative phase survives the rigid-body sum.
-        amplitudes = validate.finite_values(
-            "RAO amplitudes", rao_data.amplitudes[:, dir_idx, :]
-        )
-        phases = validate.finite_values("RAO phases", rao_data.phases[:, dir_idx, :])
+        amplitudes = rao_data.amplitudes[:, dir_idx, :]
+        phases = rao_data.phases[:, dir_idx, :]
         transfers = amplitudes * np.exp(1j * np.deg2rad(phases))
+        frequencies = validate.non_negative_values("RAO frequencies", rao_data.frequencies)
+        if frequencies.ndim != 1:
+            raise ValueError("RAO frequencies must be a vector")
+        knots, first, inverse = np.unique(frequencies, return_index=True, return_inverse=True)
+        if not np.array_equal(transfers, transfers[first[inverse.ravel()]]):
+            raise ValueError("RAO frequencies repeat with different transfers")
+        transfers = transfers[first]
         unit = rao_data.rotation_unit
         if unit is not None:
             label = str(unit).strip().lower()
@@ -443,14 +472,10 @@ class HullCatalog:
                 transfers[:, 3:] *= np.deg2rad(1.0)
             elif label not in {"rad/m", "radian/m", "radians/m"}:
                 raise ValueError(f"Unknown rotation_unit {unit!r}")
-        rao_interp = np.empty((len(omega), 6), dtype=complex)
-        for dof_idx, transfer in enumerate(transfers.T):
-            rao_interp.real[:, dof_idx] = self._interpolate_rao(
-                rao_data.frequencies, transfer.real, omega
-            )
-            rao_interp.imag[:, dof_idx] = self._interpolate_rao(
-                rao_data.frequencies, transfer.imag, omega
-            )
+        rao_interp = np.column_stack([
+            np.interp(omega, knots, transfer, left=0.0, right=0.0)
+            for transfer in transfers.T
+        ])
 
         # Name aliases for clarity
         surge_rao = rao_interp[:, 0]  # x-translation
@@ -605,8 +630,7 @@ class HullCatalog:
 
         Source and target frequencies are finite non-negative vectors in rad/s.
         Each source frequency has one finite real value, in any row order.
-        Repeated frequencies must agree in amplitude for motions and in both
-        real and imaginary components for accelerations.
+        Repeated frequencies must agree in amplitude for motions.
         """
         frequencies = validate.non_negative_values("RAO frequencies", rao_frequencies)
         values = validate.finite_values("RAO amplitudes", rao_amplitudes)
