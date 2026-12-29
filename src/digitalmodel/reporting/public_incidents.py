@@ -26,19 +26,20 @@ SNAPSHOT = Path(__file__).resolve().parents[3] / INPUTS[1]
 REVIEWED_TABLE = "58cb0379c36017aede0b47ad3588db8c86f77eac3f7d47f3af927e7b45ee4faf"
 INVESTIGATED_GAPS = {
     "well_barriers": (
+        "<p>The well-control count uses the BSEE list retrieved on 19 December 2026.</p>",
         "<p>The BSEE list downloaded on 22 October 2026 does not contain the blowout "
         "of 20 April 2010 in block MC 252, which was investigated separately "
         '(<a href="https://www.bsee.gov/sites/bsee.gov/files/reports/safety/dwhfinal.pdf">'
         "Report Regarding the Causes of the April 20, 2010 … Well Blowout</a>, "
         "BOEMRE, 2011).</p>",
-        "<p>The count excludes the loss of well control on 23 July 2013 in block ST 220 "
-        "because the BSEE list records only “Required Muster” "
+        "<p>The count excludes the loss of well control on 23 July 2013 in block ST 220. "
+        "The October list records only “Required Muster” "
         '(<a href="https://www.bsee.gov/sites/bsee.gov/files/panel-investigation/'
         'incident-and-investigations/st-220-panel-report9-8-2015.pdf">BSEE Panel 2015-02</a>).</p>',
     ),
     "subsea_pipeline": (
-        "<p>The count excludes the subsea jumper leak of 11 May 2016 in block GC 248 "
-        "because the BSEE list records only “Pollution” on 12 May "
+        "<p>The count excludes the subsea jumper leak of 11 May 2016 in block GC 248. "
+        "The 22 October 2026 BSEE list records only “Pollution” on 12 May 2016 "
         '(<a href="https://www.bsee.gov/newsroom/latest-news/statements-and-releases/'
         'press-releases/bsee-releases-panel-investigation-2">BSEE panel findings, 2018</a>).</p>',
     ),

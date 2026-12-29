@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "0d95f65ee749113dabb54f2ae4d31e80f2f9faa689cd739e099b696dc3e753ae",
     "changes.json": "48326c31d7b221dc3cc19efb1bcd2d1cc0c373feccc41dd1a13140c9bdb59ea5",
-    "index.html": "f1d20e2d89b9c9b939232d74264268203afe93cdf5161951b2ce6255ff372d81",
+    "index.html": "1b33400e8343878f4f833043dfc4c7e483e373fc5c336b7d888178f1ace9ba3e",
     "results.json": "e743b21e478fc5385a8178ebe883adcbfa85b033cdb33e07d2472e11ac1c4269"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -13,7 +13,7 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/reports/hse-incidents.json": "c1d2f2cb92cc953a3f70be0f48f4689dc3d804a54f0a7005a0b55086b384f452",
     "scripts/reports/build_mooring_analysis_module_report.py": "e176568aa5f8497aefbf149b732ba9271cd1b392024202fd30eb3036ef52be2e",
-    "src/digitalmodel/reporting/public_incidents.py": "c7b33f70020010eed1aafacffdf8a50ae5bf8a83c58c38d5b99df8d1ae16043b",
+    "src/digitalmodel/reporting/public_incidents.py": "3a1c9bb9f43a4224b71658aae879db060b9d68e176dd6f3d0bec5fb89b91d1de",
     "src/digitalmodel/subsea/mooring_analysis/README.md": "25c9a447056e642a65e0bae733adaefc026d6dea3720bd15c125555bae959d1d",
     "src/digitalmodel/subsea/mooring_analysis/__init__.py": "d1092567effe8e0c7c0c4dda4fea2959368045cf9b45940bd0addc7a375ac3e6",
     "src/digitalmodel/subsea/mooring_analysis/catenary.py": "c390fdaf8254c7090619664150a7b55157518efd7c74f99b306a64c4ea84b3df",

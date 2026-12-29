@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "ddb97bd1a2bbd57bf43165be39beda35703ad483b74270be7b3c0739b7a5bf00",
     "changes.json": "fe81dc07249e4170598362387ff28564a84619e4e23d9a04ea9c0ee986e994e8",
-    "index.html": "24e99d63b15760e5aace18fab66e31d80ecb2a6cc439489047d3d22ba5aa07c1",
+    "index.html": "f10336117bd74abc26de7af2b18b166475d1b4f06aa7cce9cffcd7f23bb9e688",
     "results.json": "43b54fdb72c73ef8ece4ce615e2c5cb89b13db200a2fd78e0931ec27339312b9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -12,7 +12,7 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/reports/hse-incidents.json": "c1d2f2cb92cc953a3f70be0f48f4689dc3d804a54f0a7005a0b55086b384f452",
     "scripts/reports/build_well_barriers_module_report.py": "c24aa2ddb83229f56153279c7e076a0ebeb24c70e3add88477d08210932b30fb",
-    "src/digitalmodel/reporting/public_incidents.py": "c7b33f70020010eed1aafacffdf8a50ae5bf8a83c58c38d5b99df8d1ae16043b",
+    "src/digitalmodel/reporting/public_incidents.py": "3a1c9bb9f43a4224b71658aae879db060b9d68e176dd6f3d0bec5fb89b91d1de",
     "src/digitalmodel/well/barriers/__init__.py": "99b725d642e53456741123582e17cc4a2c93479dac239f3903325070b858ce58",
     "src/digitalmodel/well/barriers/basis.py": "1a2240918aca4451044c35ebf109dd98c44ef5e5eb7afdabf3923cd0d882471a",
     "src/digitalmodel/well/barriers/cement_bond.py": "b435b692295d4917211a5e2388fb31698c44487ba297165ab8b892de7357cbc1",

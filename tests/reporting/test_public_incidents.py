@@ -1,5 +1,6 @@
 """Public case boundaries and coverage for all module pages, offline."""
 
+import hashlib
 import json
 from datetime import datetime, timedelta
 from html import escape
@@ -22,6 +23,14 @@ CASES = {
     "well_barriers": ("well_control", 68, [1069, 1067, 1053, 1028]),
     "jumper_installation": ("lifting_rigging", 341, [943, 942, 778, 723]),
 }
+
+
+def test_october_case_notes_use_the_archived_bsee_file():
+    # reports/hse/incinv-manifest.json at worldenergydata 13b6c3734ce6.
+    evidence = REPORTS / "bsee-2026-10-22" / "mv_acc_investigations.txt"
+    assert hashlib.sha256(evidence.read_bytes()).hexdigest() == (
+        "d11cbe0f72b393a976c1e3d58838031c7ecb8060fff9cabd9a7b4f3d4c8e5016"
+    )
 
 
 def test_every_module_page_has_one_consistent_row():
@@ -226,6 +235,11 @@ def test_investigated_gaps_beside_count_only_for_reviewed_table(
     assert event not in tables
     for other in CASES.keys() - {module}:
         assert event not in public_incident_record(other)
+    if module == "well_barriers":
+        assert (
+            "The well-control count uses the BSEE list retrieved on 19 December 2026."
+            in intro
+        )
     if report == "dwhfinal.pdf":
         assert "BSEE list" in intro and "investigated separately" in intro
         assert "BOEMRE, 2011" in intro

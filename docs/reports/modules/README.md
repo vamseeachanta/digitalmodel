@@ -86,16 +86,21 @@ checks. Never sum counts across modules.
 - Lifting uses lifting and dropped-object codes. The fluid spill and the deck
   opening matched words in the classifier without identifying a lifting event.
 
-The case notes beside the counts compare official reports with the full
-match sets. The [BSEE archive from 22 October 2026](https://github.com/vamseeachanta/worldenergydata/blob/13b6c3734ce6ae0c7d7c673c3597b4284b287446/reports/hse/incinv-manifest.json)
-supplies the raw evidence. In `mv_acc_investigations.txt`, the only MC 252
-entry (line 522) is dated 15 November 2009. No row has the date 20 April
-2010. Line 1769 lists only “Required Muster” for ST 220. Line 653 lists
-only “Pollution” for GC 248 on the day after the leak began.
+The BSEE counts use the 19 December 2026 extract recorded in the
+[equipment table manifest](https://github.com/vamseeachanta/worldenergydata/blob/13b6c3734ce6ae0c7d7c673c3597b4284b287446/data/modules/hse/equipment_failures/manifest.json).
+The case notes use the [22 October 2026 BSEE file](../bsee-2026-10-22/mv_acc_investigations.txt)
+archived here because BSEE updates its download. Its SHA-256 matches the
+[upstream manifest](https://github.com/vamseeachanta/worldenergydata/blob/13b6c3734ce6ae0c7d7c673c3597b4284b287446/reports/hse/incinv-manifest.json).
+Line numbers include the header.
 
-The counts use the equipment table built from the 19 December 2026 extract.
-The October file reproduces the same BSEE well-control and pipeline record
-IDs. The case notes apply only to the reviewed table digest. Before updating
+- [Line 522](../bsee-2026-10-22/mv_acc_investigations.txt#L522) is the only MC 252 entry, dated 15 November 2009. No row is dated 20 April 2010.
+- [Line 1769](../bsee-2026-10-22/mv_acc_investigations.txt#L1769) lists only “Required Muster” for ST 220 on 23 July 2013.
+- [Line 653](../bsee-2026-10-22/mv_acc_investigations.txt#L653) lists only “Pollution” for GC 248 on 12 May 2016, the day after the leak began.
+
+Applying the pinned upstream `classify_bsee` function and this builder’s
+`select_pilots` to the October file gives the same BSEE record IDs for
+well control and pipeline damage as the December equipment table.
+The case notes apply only to the reviewed table digest. Before updating
 `REVIEWED_TABLE`, compare each case by date, block and lease against the new
 source and selections. Keep the notes separate from the counts and ranking.
 

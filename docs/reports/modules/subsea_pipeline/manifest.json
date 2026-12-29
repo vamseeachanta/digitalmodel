@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "323d87a3d1780538f4b4f2a32d549194e04f863d1510a1a36419ba7fcf0fe829",
     "changes.json": "3a6c0118ab173329d8f7ab18ffb5f04602f501a8bbda4a67681b21df7ebf390f",
-    "index.html": "af3bc6613c98bd2fc0864730b41f61fc6970f30d018cd6cd043ed3d1d40a5d11",
+    "index.html": "ce5b95271980630913d7fc629f745277384fb2a501c809fbc215ce0bad87ccf6",
     "results.json": "e5c179d5a94290b3068dfe0670c10c4e135562e2a9179b7fdc7beb485595c4cb"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -15,7 +15,7 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/reports/hse-incidents.json": "c1d2f2cb92cc953a3f70be0f48f4689dc3d804a54f0a7005a0b55086b384f452",
     "src/digitalmodel/common/_screening.py": "c8b36338bac313c4ceb0a373b52c00e48ff37f916e8dd9fe4e36acd60b290250",
-    "src/digitalmodel/reporting/public_incidents.py": "c7b33f70020010eed1aafacffdf8a50ae5bf8a83c58c38d5b99df8d1ae16043b",
+    "src/digitalmodel/reporting/public_incidents.py": "3a1c9bb9f43a4224b71658aae879db060b9d68e176dd6f3d0bec5fb89b91d1de",
     "src/digitalmodel/subsea/pipeline/docs/agent-pack.md": "3506a7d5d7f1f258f19ddf95bf0d018d06e4ecebb015c4a95cedb5ea05800c13",
     "src/digitalmodel/subsea/pipeline/free_span/models.py": "ca3eda607b480b0fec354bf0a704945f1dd8c8d118b2c668d9acec6b7eb83dca",
     "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "aaa87b197f3dc84be29eb3fbfcf32abee9f1099288e45b10c7379d384283dd04",
