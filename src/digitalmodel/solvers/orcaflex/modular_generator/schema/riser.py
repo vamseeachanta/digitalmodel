@@ -88,9 +88,11 @@ class RiserLineType(BaseModel):
     drag_coefficient: float | str = Field(default=1.2, description="Cd or table name")
     added_mass_coefficient: float = Field(default=1.0, ge=0, description="Ca")
     axial_drag_coefficient: float = Field(default=0.008, ge=0, description="Axial Cd")
-    axial_added_mass_coefficient: float = Field(default=0, ge=0, description="Axial Ca")
+    axial_added_mass_coefficient: float = Field(
+        default=0, ge=0, allow_inf_nan=False, description="Axial Ca"
+    )
     drag_diameter: float | None = Field(
-        default=None, gt=0,
+        default=None, gt=0, allow_inf_nan=False,
         description="Normal and axial drag diameter (m); None: OrcaFlex default, the OD",
     )
 
@@ -110,6 +112,24 @@ class RiserLineType(BaseModel):
     # Stress calculation diameters (if different from geometry)
     stress_od: float | None = Field(default=None, gt=0, description="Stress calc OD (m)")
     stress_id: float | None = Field(default=None, ge=0, description="Stress calc ID (m)")
+
+    @field_validator("drag_diameter", "axial_added_mass_coefficient", mode="before")
+    @classmethod
+    def _check_hydrodynamic_domain(cls, value, info):
+        """drag_diameter: finite > 0 or None; axial Ca: finite >= 0.
+
+        Numeric text (native PyYAML 1.1 reads '4e-1' as text) is left to the
+        float field, which refuses malformed, NaN and infinite text. Every other
+        value goes through digitalmodel.common.validate, which refuses booleans,
+        NumPy booleans, timedelta64, masked, complex and date-time values.
+        """
+        if isinstance(value, str) or (value is None and info.field_name == "drag_diameter"):
+            return value
+        check = _v.positive if info.field_name == "drag_diameter" else _v.non_negative
+        try:
+            return check(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     @model_validator(mode="after")
     def validate_diameters(self) -> "RiserLineType":

@@ -1,8 +1,7 @@
 """Fix F4 of the wind_propulsion module report (#7994): the side force keeps its side.
 
-On the reviewed revision ``fold_angle`` maps a port wind (negative angle, or
-180 to 360 deg) onto the starboard angle, so the side force and the heel
-moment came back with the same sign for a wind from either side.
+Before F4, folding mirrored winds onto one angle gave both winds the
+same side force and heel moment.
 
 Hand values: CL = 1.0, CD = 0.1, A = 100 m^2, rho = 1.225 kg/m^3,
 AWS = 10 m/s, |AWA| = 60 deg: q = 61.25 Pa, L = 6125 N, D = 612.5 N,
@@ -12,10 +11,11 @@ M = 15 m * Y = 53894.108397 N m.
 """
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.wind_propulsion.aero import (
-    AngleCoefficients, Rig, heel_angle_deg, sail_forces, sail_forces_true_wind,
+    AngleCoefficients, Rig, heel_angle_deg, sail_forces, sail_forces_true_wind, side_sign,
 )
 from digitalmodel.wind_propulsion.sources import Source
 
@@ -45,7 +45,7 @@ def test_port_wind_reverses_side_force_and_heel_moment(port_awa):
 
 
 @pytest.mark.parametrize("awa", [0.0, 180.0])
-def test_head_and_stern_winds_keep_the_positive_sign(awa):
+def test_head_and_stern_winds_keep_the_same_projection(awa):
     f = sail_forces(RIG, 10.0, awa)
     assert f.side_force_n == pytest.approx(sail_forces(RIG, 10.0, -awa).side_force_n, rel=1e-12)
 
@@ -73,3 +73,26 @@ def test_unit_coefficient_table_rebuilds_the_signed_side_force(awa):
     row = unit_coefficient_table([10.0], [awa])[0]
     y = 100.0 * (1.0 * row["side_per_cl_n_m2"] + 0.1 * row["side_per_cd_n_m2"])
     assert y == pytest.approx(sail_forces(RIG, 10.0, awa).side_force_n, rel=1e-12)
+
+
+@pytest.mark.parametrize("dtype", [int, np.float32])
+def test_unit_coefficient_table_accepts_numpy_angles(dtype):
+    from digitalmodel.wind_propulsion.performance import unit_coefficient_table
+
+    rows = unit_coefficient_table([10.0], np.arange(0, 181, 90, dtype=dtype))
+    # Y/A per unit CL = q cos(AWA), with q = 0.5 * 1.225 * 10² Pa.
+    assert [row["side_per_cl_n_m2"] for row in rows] == pytest.approx([61.25, 0.0, -61.25])
+
+
+@pytest.mark.parametrize("angle", [math.nan, math.inf, -math.inf, True, np.bool_(True), "90"])
+def test_side_sign_requires_a_finite_direction(angle):
+    with pytest.raises(ValueError, match="angle_deg"):
+        side_sign(angle)
+
+
+def test_projection_can_reverse_aft_of_the_beam():
+    y = -6125.0 / 2 + 612.5 * math.sqrt(3) / 2
+    for angle, expected in [(120, y), (-120, -y), (-300, Y_HAND)]:
+        forces = sail_forces(RIG, 10.0, angle)
+        assert forces.side_force_n == pytest.approx(expected, rel=1e-12)
+        assert forces.heel_moment_nm == pytest.approx(15 * expected, rel=1e-12)

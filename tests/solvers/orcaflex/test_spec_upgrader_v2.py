@@ -542,3 +542,84 @@ def test_zone_split_preserves_independent_end_override(single_riser, tmp_path, o
     line = objects["Lines"][0]
     assert len(line[SECTIONS]) == 4
     assert line[override] == 3
+
+
+DRAG_KEYS = ("NormalDragLiftDiameter", "AxialDragLiftDiameter")
+
+
+def _feet_riser(single_riser, units):
+    """Synthetic feet line type: OD 1 ft, ID 0.75 ft, native drag diameters 1.04 ft."""
+    single_riser["generic"]["general_properties"].update(units)
+    line_type = single_riser["generic"]["line_types"][0]
+    line_type.update(outer_diameter=1.0, inner_diameter=0.75)
+    line_type["properties"].update(dict.fromkeys(DRAG_KEYS, 1.04))
+    return upgrade_spec(single_riser, DetectedModelType.RISER)
+
+
+def _drag_diameters(spec, output):
+    objects = generated_mapping(spec, output)["includes/20_generic_objects.yml"]
+    return tuple(objects["LineTypes"][0][key] for key in DRAG_KEYS)
+
+
+@pytest.mark.parametrize("units", [
+    {"UnitsSystem": "User", "LengthUnits": "ft"}, {"UnitsSystem": "User"}, {"UnitsSystem": "US"},
+])
+def test_explicit_drag_diameter_requires_metre_units(single_riser, tmp_path, units):
+    upgraded = _feet_riser(single_riser, units)
+    line_type = upgraded["riser"]["line_types"][0]
+    assert _drag_diameters(upgraded, tmp_path / "omitted") == (1.04, 1.04)
+    line_type["drag_diameter"] = None
+    assert _drag_diameters(upgraded, tmp_path / "null") == (None, None)
+    line_type["drag_diameter"] = 1.04 * 0.3048  # 0.316992 m; ft output would read 0.316992 ft
+    with pytest.raises(ValueError, match="drag_diameter.*metres"):
+        generated_mapping(upgraded, tmp_path / "edited")
+
+
+@pytest.mark.parametrize("units", [{}, {"UnitsSystem": "SI"}, {"UnitsSystem": "User", "LengthUnits": "m"}])
+def test_explicit_drag_diameter_written_in_metre_units(single_riser, tmp_path, units):
+    upgraded = _feet_riser(single_riser, units)
+    upgraded["riser"]["line_types"][0]["drag_diameter"] = 0.316992
+    assert _drag_diameters(upgraded, tmp_path / "edited") == (0.316992, 0.316992)
+
+
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+@pytest.mark.parametrize("diameters", [(0.4, 0.3), (0.3, 0.4)])
+def test_duplicate_typed_line_types_are_refused(single_riser, tmp_path, method, diameters):
+    native = single_riser["generic"]["line_types"][0]["properties"]
+    native.update(NormalDragLiftDiameter=0.4, AxialDragLiftDiameter=0.4)
+    upgraded = upgrade_spec(single_riser, DetectedModelType.RISER)
+    line_type = upgraded["riser"]["line_types"][0]
+    upgraded["riser"]["line_types"] = [
+        dict(line_type, drag_diameter=diameter) for diameter in diameters
+    ]
+    path = tmp_path / "spec.yml"
+    path.write_text(yaml.safe_dump(upgraded), encoding="utf-8")
+    generator = ModularModelGenerator(path)
+    output = tmp_path / "out"
+    with pytest.raises(ValueError, match="line type.*unique"):
+        getattr(generator, method)(output)
+    assert not (output / "includes/20_generic_objects.yml").exists()
+
+
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -0.25, True, "nan", "", [0.3]])
+def test_in_place_drag_diameter_edit_is_revalidated(single_riser, tmp_path, method, bad):
+    """Attribute assignment skips the schema; generation must check it again."""
+    spec = ProjectInputSpec(**upgrade_spec(single_riser, DetectedModelType.RISER))
+    generator = ModularModelGenerator.from_spec(spec)
+    spec.riser.line_types[0].drag_diameter = bad
+    output = tmp_path / "out"
+    with pytest.raises(ValueError, match="drag_diameter"):
+        getattr(generator, method)(output)
+    assert not (output / "includes/20_generic_objects.yml").exists()
+
+
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+@pytest.mark.parametrize(("value", "expected"), [(0.316992, (0.316992, 0.316992)), (None, (None, None))])
+def test_in_place_valid_drag_diameter_and_null_are_written(single_riser, tmp_path, method, value, expected):
+    spec = ProjectInputSpec(**upgrade_spec(single_riser, DetectedModelType.RISER))
+    generator = ModularModelGenerator.from_spec(spec)
+    spec.riser.line_types[0].drag_diameter = value
+    getattr(generator, method)(tmp_path)
+    objects = yaml.safe_load((tmp_path / "includes/20_generic_objects.yml").read_text())
+    assert tuple(objects["LineTypes"][0][key] for key in DRAG_KEYS) == expected

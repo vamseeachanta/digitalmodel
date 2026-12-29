@@ -17,7 +17,7 @@ from typing import Any
 from ..yaml_utils import read_compound_table
 from .builders.riser_lines_builder import RiserLinesBuilder
 from .schema.generic import GenericModel, TYPED_FIELD_MAP
-from .schema.riser import EndConnection, Riser
+from .schema.riser import EndConnection, Riser, RiserLineType
 
 # Native property names from the existing riser and generic schema/builders.
 _LINE_TYPE_FIELDS = {
@@ -221,11 +221,25 @@ def _restore_scalars(obj: dict, typed: Any, fields: dict[str, str]) -> None:
                 obj.pop(generic_field, None)
 
 
+def _require_metre_lengths(fallback: GenericModel, what: str) -> None:
+    """Refuse a metre-valued typed edit when the fallback lengths are not metres.
+
+    SI implies metres; User needs LengthUnits m; any other system is refused.
+    """
+    units = fallback.general_properties
+    system = units.get("UnitsSystem", "SI")
+    length_unit = units.get("LengthUnits", "m" if system == "SI" else None)
+    if system not in ("SI", "User") or length_unit != "m":
+        raise ValueError(f"{what} requires fallback lengths in metres")
+
+
 def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
     """Rebuild one generic rendering view with authoritative typed values.
 
     Native tables supply layout and unmapped values only. Section counts and
     line-type identities must remain compatible with the retained templates.
+    Typed names must be unique. An explicit numeric drag diameter requires
+    positive metres and axial added mass must be finite and nonnegative.
     Buoyancy splits copy each template row, retaining unmapped cells and column
     order. The supplied validated objects are not mutated.
     """
@@ -244,13 +258,30 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
         # No generic template carries a typed buoy here; emitting the line
         # without it would drop the buoy silently (#3974).
         raise ValueError("Typed buoys are not supported by riser fallback")
-    type_templates = {obj["name"]: obj for obj in generic.get("line_types", [])}
-    if len(type_templates) != len(generic.get("line_types", [])) or not {
-        obj.name for obj in riser.line_types
-    }.issubset(type_templates):
+    # In-place edits bypass schema validation. Check the complete list before
+    # applying any edits, keeping omitted fields distinct from explicit nulls.
+    line_types = [
+        RiserLineType.model_validate(edited.model_dump(exclude_unset=True))
+        for edited in riser.line_types
+    ]
+    names = {line_type.name for line_type in line_types}
+    if len(names) != len(line_types):
+        raise ValueError("Typed riser line type names must be unique")
+    templates = generic.get("line_types", [])
+    type_templates = {obj["name"]: obj for obj in templates}
+    if len(type_templates) != len(templates) or not names.issubset(type_templates):
         raise ValueError("Riser line types must match the generic fallback")
-    for line_type in riser.line_types:
-        _restore_scalars(type_templates[line_type.name], line_type, _LINE_TYPE_FIELDS)
+    for line_type in line_types:
+        template = type_templates[line_type.name]
+        _restore_scalars(template, line_type, _LINE_TYPE_FIELDS)
+        # Native diameters can differ. Only an authored common value replaces both.
+        if "drag_diameter" in line_type.model_fields_set:
+            # The typed value is in metres; the fallback is written in its own
+            # length units. Explicit null (OrcaFlex default '~') has no unit.
+            if line_type.drag_diameter is not None:
+                _require_metre_lengths(fallback, f"An explicit drag_diameter ({line_type.name})")
+            template["properties"]["NormalDragLiftDiameter"] = line_type.drag_diameter
+            template["properties"]["AxialDragLiftDiameter"] = line_type.drag_diameter
     _restore_scalars(vessels[0], riser.vessel, _VESSEL_FIELDS)
     line = lines[0]
     typed_line = riser.lines[0]
@@ -263,11 +294,7 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
         for field, native in _SECTION_FIELDS.items():
             row[columns.index(native)] = getattr(section, field)
     if typed_line.buoyancy_zone is not None:
-        units = fallback.general_properties
-        system = units.get("UnitsSystem", "SI")
-        length_unit = units.get("LengthUnits", "m" if system == "SI" else None)
-        if system not in ("SI", "User") or length_unit != "m":
-            raise ValueError("An explicit buoyancy_zone requires fallback lengths in metres")
+        _require_metre_lengths(fallback, "An explicit buoyancy_zone")
     split_rows = RiserLinesBuilder._apply_buoyancy_zone(
         rows, typed_line.buoyancy_zone,
         line_type_column=columns.index("LineType"),

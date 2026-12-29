@@ -109,3 +109,18 @@ def test_negative_axial_drag_is_refused(tmp_path):
     (target / "data.json").write_text(json.dumps(data))
     with pytest.raises(CatalogueValidationError):
         load_slwr_rows(target)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("drag_diameter", True), ("drag_diameter", float("inf")),
+    ("axial_added_mass_coefficient", True), ("axial_added_mass_coefficient", False),
+    ("axial_added_mass_coefficient", float("inf")),
+])
+def test_invalid_buoyed_hydrodynamics_rejected_from_yaml(case, tmp_path, field, value):
+    spec = to_modular_spec(case)
+    buoyed = next(lt for lt in spec["riser"]["line_types"] if lt["name"] == "buoyed")
+    buoyed[field] = value
+    path = tmp_path / "spec.yml"
+    path.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    with pytest.raises(ValueError, match=field):
+        ModularModelGenerator(path).generate(tmp_path / "output")
