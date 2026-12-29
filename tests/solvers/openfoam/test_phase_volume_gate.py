@@ -211,6 +211,8 @@ def test_tolerance_source_is_recorded_and_required(tmp_path):
     assert res.criterion["criterion"]["source"] == "case-class table, row 3"
     with pytest.raises(ValueError):
         evaluate_phase_volume(samples, 0.1, tolerance_source="  ")
+    with pytest.raises(ValueError):
+        evaluate_phase_volume(samples, 0.1, tolerance_source=None)
     log = tmp_path / "log.interFoam"
     log.write_text(_log(HELD), encoding="utf-8")
     out = tmp_path / "out.json"

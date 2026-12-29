@@ -493,7 +493,7 @@ rows:
       limit tolerance_pct / 100; the record is returned as volume_criterion (#8980)
     class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/phase_volume_gate.py
-    line: 295
+    line: 297
     operator: >-
       Criterion(operator=relative_error, comparator=<=).evaluate(f, f_ref) per step in unit 1,
       limit tolerance_pct / 100; the record at the step of maximum drift is returned as

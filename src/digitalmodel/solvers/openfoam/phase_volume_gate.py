@@ -241,7 +241,9 @@ def evaluate_phase_volume(
     from and is kept in the criterion record.
     """
     tol = _validate_tolerance(tolerance_pct)
-    criterion = _drift_criterion(tol, str(tolerance_source).strip())
+    if not isinstance(tolerance_source, str):
+        raise ValueError(f"tolerance_source must be text, got {tolerance_source!r}")
+    criterion = _drift_criterion(tol, tolerance_source.strip())
     if start_time is not None and not math.isfinite(float(start_time)):
         raise ValueError(f"start_time must be finite, got {start_time!r}")
     window = [s for s in samples if start_time is None or s.time >= start_time]
