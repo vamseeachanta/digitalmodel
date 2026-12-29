@@ -1,0 +1,140 @@
+{
+  "example_platform": {
+    "clearance_m": {
+      "1995": 3.5,
+      "2000": 3.1,
+      "2005": 2.5,
+      "2010": 1.9,
+      "2015": 1.2,
+      "2020": 0.6,
+      "2025": -0.1,
+      "2030": -0.7
+    },
+    "first_sampled_breach": 2015,
+    "governing_label": 2030,
+    "options": {
+      "continue": false,
+      "decommission": null,
+      "raise_topside": true
+    },
+    "required_lift_m": 2.2,
+    "wave_in_deck": {
+      "area_m2": 28.0,
+      "force_elevation_m": 14.15,
+      "force_kN": 2296.0,
+      "inundation_m": 0.7
+    }
+  },
+  "first_sampled_breach": 2003,
+  "inputs": {
+    "basis": {
+      "crest_height_m": 3.0,
+      "datum": "synthetic datum",
+      "deck_underside_m": 10.0,
+      "required_clearance_m": 1.0,
+      "still_water_m": 2.0
+    },
+    "lift_capacities_m": [
+      2.0,
+      2.5
+    ],
+    "remediation_through": [
+      2002,
+      2003,
+      2004
+    ],
+    "samples": {
+      "2000": 0.0,
+      "2001": 2.0,
+      "2002": 4.0,
+      "2003": 5.0,
+      "2004": 6.5
+    },
+    "wave_in_deck": {
+      "capped_height_m": 1.5,
+      "drag_coefficient": 2.0,
+      "height_m": 5.0,
+      "subsidence_m": 7.0,
+      "velocity_m_s": 4.0,
+      "water_density_kg_m3": 1025.0,
+      "width_m": 30.0
+    }
+  },
+  "raise_sufficient_at_capacity_m": {
+    "2": false,
+    "2.5": true
+  },
+  "remediation": {
+    "2002": {
+      "decision": "not established: the choice between the options is an economic and operational decision outside this screen",
+      "first_sampled_breach": null,
+      "governing_label": null,
+      "options": {
+        "continue": true,
+        "decommission": null,
+        "raise_topside": true
+      },
+      "required_lift_m": 0.0
+    },
+    "2003": {
+      "decision": "not established: the choice between the options is an economic and operational decision outside this screen",
+      "first_sampled_breach": 2003,
+      "governing_label": 2003,
+      "options": {
+        "continue": false,
+        "decommission": null,
+        "raise_topside": null
+      },
+      "required_lift_m": 1.0
+    },
+    "2004": {
+      "decision": "not established: the choice between the options is an economic and operational decision outside this screen",
+      "first_sampled_breach": 2003,
+      "governing_label": 2004,
+      "options": {
+        "continue": false,
+        "decommission": null,
+        "raise_topside": null
+      },
+      "required_lift_m": 2.5
+    }
+  },
+  "sampled": {
+    "2000": {
+      "clearance_m": 5.0,
+      "margin_m": 4.0,
+      "meets": true
+    },
+    "2001": {
+      "clearance_m": 3.0,
+      "margin_m": 2.0,
+      "meets": true
+    },
+    "2002": {
+      "clearance_m": 1.0,
+      "margin_m": 0.0,
+      "meets": true
+    },
+    "2003": {
+      "clearance_m": 0.0,
+      "margin_m": -1.0,
+      "meets": false
+    }
+  },
+  "wave_in_deck": {
+    "capped": {
+      "area_m2": 45.0,
+      "force_elevation_m": 3.75,
+      "force_kN": 738.0,
+      "inundation_m": 1.5,
+      "screening_only": true
+    },
+    "uncapped": {
+      "area_m2": 60.0,
+      "force_elevation_m": 4.0,
+      "force_kN": 984.0,
+      "inundation_m": 2.0,
+      "screening_only": true
+    }
+  }
+}

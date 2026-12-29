@@ -1,0 +1,28 @@
+{
+  "artifacts": {
+    "README.md": "2bfae46682a4e56356c2896340f60919ce4decde0b0feefb23d4f842760bf300",
+    "changes.json": "2c4aff3166a0244c544a2ca1c97a5f7d3b4625c588c993e548a521e20c859f8a",
+    "index.html": "cb13a835689e5ea2d6aae0d89ae6cd6a40198e90bd91661d2c224442d42d6843",
+    "results.json": "2ab998503b659e80a923b4e5e66e93b8359eed65b7d95f66be45988898397ee8"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_air_gap_module_report.py",
+  "generator_sha256": "ea2c1a2f7040cc90de0e11230bea702e9474a273059edb238203b4ccc72cae92",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "reviewed_source_revision": "2190eebe857665dbf23bf8146f18aa2aff7f86db",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "docs/domains/asset-integrity/air-gap-method.md": "756bb14aa791cab0f2239aaa4d89755ae121b2c446cebee04cf2102fdf7dbe52",
+    "src/digitalmodel/asset_integrity/air_gap.py": "b7f7794219f49e7f7e0cbe2b5ae5459c65d176a29896876200d5072c981fbbd2",
+    "src/digitalmodel/asset_integrity/air_gap_example.py": "5cb1f309a5c865c0e94beac462449255d07a3d09a5c2e551ac9da8596f937a37",
+    "src/digitalmodel/asset_integrity/data/air_gap_example_platform.yml": "9508b27c3b9c8d7bdf28f8c2a3064b03b0a2ab2d8ab4f76b133809c1da82dfec",
+    "tests/asset_integrity/test_air_gap.py": "9e9722c0d27dc0d6087d21630fb9507cc235866ecedcb4144b0d3e286fd129a6",
+    "tests/asset_integrity/test_air_gap_example_platform.py": "83e896df6d695f6d50410bad8b220f31078b11e1ebe50918cf0b5d7e9ad68472",
+    "tests/asset_integrity/test_remediation_screen.py": "abfaa53e3ef61b800f29880e1b246c5558394a3bfcffde1a6915438da57c1e76",
+    "tests/asset_integrity/test_wave_in_deck.py": "c7ba75895c7d4beb767a89454b9a1a75eb27ccb78a85da9597cdaba660bc0362",
+    "tests/reporting/test_air_gap_module_report.py": "22fa1225e9dd706fd4b02e521bef4fa89bbd7f26e5a216810171258f214dd8d4"
+  }
+}
