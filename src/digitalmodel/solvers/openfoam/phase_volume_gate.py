@@ -34,6 +34,14 @@ Verdicts: ``PASS`` (max drift <= tolerance), ``FAIL`` (max drift above
 tolerance), ``NOT_EVALUATED`` (fewer than two steps in the window, or a
 zero reference fraction). A ``NOT_EVALUATED`` result is not a pass.
 
+The drift test is the shared ``relative_error`` operator of
+:mod:`digitalmodel.infrastructure.analysis_criteria` (NIST DLMF 1.2.8, eq.
+3.1.9), comparator ``<=`` (inclusive), limit ``tolerance_pct / 100``,
+evaluated in exact arithmetic on the written decimals of each printed
+fraction (#8981). The criterion record at the step of maximum drift is
+returned as ``criterion``. A reference fraction of zero or below is still
+refused before the operator is called.
+
 CLI::
 
     python -m digitalmodel.solvers.openfoam.phase_volume_gate log.interFoam \\
@@ -50,8 +58,12 @@ import math
 import re
 import sys
 from dataclasses import asdict, dataclass
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Sequence
+
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 _NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|nan|-?inf"
 _TIME = re.compile(rf"^\s*Time\s*=\s*({_NUMBER})\s*s?\s*$")
@@ -64,6 +76,10 @@ _PHASE = re.compile(
 PASS = "PASS"
 FAIL = "FAIL"
 NOT_EVALUATED = "NOT_EVALUATED"
+
+# The volume fraction is dimensionless; the operator compares it in unit "1".
+_FRACTION_UNIT = "1"
+_TOLERANCE_SOURCE = "tolerance_pct stated by the caller (no default; see module docstring)"
 
 
 class PhaseVolumeLogError(ValueError):
@@ -100,6 +116,7 @@ class PhaseVolumeGateResult:
     max_drift_time: float | None
     alpha_min: float | None
     alpha_max: float | None
+    criterion: dict | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -194,6 +211,17 @@ def _validate_tolerance(tolerance_pct: float) -> float:
     return tol
 
 
+def _exact(value: float) -> Decimal:
+    """The shortest decimal text of a float, as the log wrote it (0.813428, not 0.81342799...)."""
+    return Decimal(repr(float(value)))
+
+
+def _drift_criterion(tol: float, source: str) -> Criterion:
+    """Shared relative_error criterion; the percent tolerance becomes a fraction limit."""
+    limit = Quantity(Fraction(_exact(tol)) / 100, "1")
+    return Criterion("relative_error", "<=", _FRACTION_UNIT, limit, source)
+
+
 def evaluate_phase_volume(
     samples: Sequence[PhaseVolumeSample],
     tolerance_pct: float,
@@ -201,15 +229,19 @@ def evaluate_phase_volume(
     start_time: float | None = None,
     label: str | None = None,
     field: str | None = None,
+    tolerance_source: str = _TOLERANCE_SOURCE,
 ) -> PhaseVolumeGateResult:
     """Gate the relative drift of the phase fraction over the window.
 
     The reference is the first step at or after ``start_time`` (the first
-    step of the log when ``start_time`` is None). Drift at each step is
-    ``|f - f_ref| / f_ref`` in percent; the gate fails when its maximum over
-    the window exceeds ``tolerance_pct``.
+    step of the log when ``start_time`` is None). Drift at each step is the
+    shared ``relative_error`` ``|f - f_ref| / |f_ref|``, reported in percent;
+    the gate fails when its maximum over the window exceeds ``tolerance_pct``
+    (inclusive pass). ``tolerance_source`` states where the tolerance comes
+    from and is kept in the criterion record.
     """
     tol = _validate_tolerance(tolerance_pct)
+    criterion = _drift_criterion(tol, str(tolerance_source).strip())
     if start_time is not None and not math.isfinite(float(start_time)):
         raise ValueError(f"start_time must be finite, got {start_time!r}")
     window = [s for s in samples if start_time is None or s.time >= start_time]
@@ -250,12 +282,17 @@ def evaluate_phase_volume(
             reference_fraction=ref.fraction,
         )
 
-    drifts = [abs(s.fraction - ref.fraction) / ref.fraction * 100.0 for s in window]
-    i_max = max(range(len(drifts)), key=drifts.__getitem__)
+    reference = Quantity(_exact(ref.fraction), _FRACTION_UNIT)
+    checks = [
+        criterion.evaluate(Quantity(_exact(s.fraction), _FRACTION_UNIT), reference)
+        for s in window
+    ]
+    i_max = max(range(len(checks)), key=lambda i: checks[i].metric)
+    drifts = [float(c.metric * 100) for c in checks]
     mins = [s.alpha_min for s in window if s.alpha_min is not None]
     maxs = [s.alpha_max for s in window if s.alpha_max is not None]
     final = window[-1]
-    passed = drifts[i_max] <= tol
+    passed = checks[i_max].status == PASS
     reason = (
         f"max phase-volume drift {drifts[i_max]:.4g} % at Time {window[i_max].time:g} "
         f"{'<=' if passed else '>'} tolerance {tol:g} %"
@@ -272,6 +309,7 @@ def evaluate_phase_volume(
         max_drift_time=window[i_max].time,
         alpha_min=min(mins) if mins else None,
         alpha_max=max(maxs) if maxs else None,
+        criterion=checks[i_max].to_record(),
     )
 
 
@@ -280,12 +318,18 @@ def check_log(
     tolerance_pct: float,
     *,
     start_time: float | None = None,
+    tolerance_source: str = _TOLERANCE_SOURCE,
 ) -> PhaseVolumeGateResult:
     """Parse a solver log file and evaluate the conservation gate."""
     text = Path(log).read_text(encoding="utf-8", errors="replace")
     samples, label, field = parse_phase_volume_history(text)
     return evaluate_phase_volume(
-        samples, tolerance_pct, start_time=start_time, label=label, field=field
+        samples,
+        tolerance_pct,
+        start_time=start_time,
+        label=label,
+        field=field,
+        tolerance_source=tolerance_source,
     )
 
 
@@ -305,11 +349,21 @@ def main(argv: list[str] | None = None) -> int:
         "--start-time", type=float, default=None, help="start of the analysis window"
     )
     parser.add_argument(
+        "--tolerance-source",
+        default=_TOLERANCE_SOURCE,
+        help="where the tolerance comes from; recorded with the criterion",
+    )
+    parser.add_argument(
         "--json", type=Path, default=None, help="write the result as JSON"
     )
     args = parser.parse_args(argv)
     try:
-        res = check_log(args.log, args.tolerance_pct, start_time=args.start_time)
+        res = check_log(
+            args.log,
+            args.tolerance_pct,
+            start_time=args.start_time,
+            tolerance_source=args.tolerance_source,
+        )
     except (OSError, ValueError) as exc:
         print(f"phase-volume gate: ERROR: {exc}", file=sys.stderr)
         return 2

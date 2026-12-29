@@ -168,3 +168,59 @@ def test_check_log_and_cli(tmp_path, capsys):
 def test_cli_requires_tolerance(tmp_path):
     with pytest.raises(SystemExit):
         main([str(tmp_path / "log")])
+
+
+# --- shared relative_error operator (#8981) ---------------------------------
+
+
+def test_drift_uses_shared_relative_error_record():
+    samples, label, field = parse_phase_volume_history(_log(FLOODING))
+    res = evaluate_phase_volume(samples, 0.1, label=label, field=field)
+    rec = res.criterion
+    assert rec["criterion"]["operator"] == "relative_error"
+    assert rec["criterion"]["comparator"] == "<="
+    assert rec["criterion"]["response_unit"] == "1"
+    assert rec["criterion"]["limit"] == {"value": "1/1000", "unit": "1"}
+    assert rec["criterion"]["source"]
+    assert rec["status"] == FAIL == res.status
+    # Exact metric on the printed decimals: (0.89796 - 0.813428) / 0.813428.
+    assert rec["value"] == {"value": "0.89796", "unit": "1"}
+    assert rec["reference"] == {"value": "0.813428", "unit": "1"}
+    assert (rec["metric"]["numerator"], rec["metric"]["denominator"]) == ("3019", "29051")
+
+
+def test_pass_is_inclusive_at_the_written_tolerance():
+    # Drift is exactly 0.1 % on the written decimals. Binary float division
+    # gives 0.09999999999998899 % for 1.0 -> 1.001 and 0.10000000000000486 %
+    # for 0.7 -> 0.7007; the second failed the former local float check. The
+    # exact operator decides the boundary as written: both pass (inclusive).
+    samples, _, _ = parse_phase_volume_history(_log([1.0, 1.001]))
+    res = evaluate_phase_volume(samples, 0.1)
+    assert res.status == PASS
+    assert res.max_drift_pct == pytest.approx(0.1)
+    samples, _, _ = parse_phase_volume_history(_log([0.7, 0.7007]))
+    res = evaluate_phase_volume(samples, 0.1)
+    assert res.status == PASS
+    samples, _, _ = parse_phase_volume_history(_log([0.7, 0.70071]))
+    assert evaluate_phase_volume(samples, 0.1).status == FAIL
+
+
+def test_tolerance_source_is_recorded_and_required(tmp_path):
+    samples, _, _ = parse_phase_volume_history(_log(HELD))
+    res = evaluate_phase_volume(samples, 0.1, tolerance_source="case-class table, row 3")
+    assert res.criterion["criterion"]["source"] == "case-class table, row 3"
+    with pytest.raises(ValueError):
+        evaluate_phase_volume(samples, 0.1, tolerance_source="  ")
+    log = tmp_path / "log.interFoam"
+    log.write_text(_log(HELD), encoding="utf-8")
+    out = tmp_path / "out.json"
+    rc = main([str(log), "--tolerance-pct", "0.1", "--tolerance-source", "run note 7",
+               "--json", str(out)])
+    assert rc == 0
+    assert json.loads(out.read_text())["criterion"]["criterion"]["source"] == "run note 7"
+
+
+def test_not_evaluated_results_carry_no_criterion_record():
+    samples, _, _ = parse_phase_volume_history(_log([0.0, 0.1]))
+    res = evaluate_phase_volume(samples, 0.1)
+    assert res.status == NOT_EVALUATED and res.criterion is None
