@@ -13,6 +13,11 @@ import math
 from pathlib import Path
 import re
 
+from digitalmodel.reporting.public_incidents import (
+    INPUTS as INCIDENT_INPUTS,
+    public_incident_record,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/mooring_analysis"
 REVIEWED_REVISION = "ae8ad2054fa38b4211fb9f009ca659abe693117a"
@@ -54,6 +59,9 @@ CHANGES = [{
         "than as a YAML anchor and alias (assetutilities#250). The worked example "
         "does not use the writer; no tension, factor or pass result changed."
     ),
+}, {
+    "revision": "F", "date": "2026-12-28",
+    "change": "Link public station-keeping events to the damaged-line strength screen. Calculation results are unchanged.",
 }]
 REVIEWED_FILES = ("catenary.py", "designer.py", "models.py", "cli.py")
 INVENTORIED_ONLY = (
@@ -69,6 +77,7 @@ SOURCES = [
     "tests/subsea/mooring_analysis/test_cli_catalog_isolation.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
+    *INCIDENT_INPUTS,
 ]
 LIBRETEXTS = "https://phys.libretexts.org/@go/page/92208"
 # Reviewed public callables: (inputs and units, outputs and evaluated scope). [S]
@@ -395,7 +404,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <header><h1>Mooring analysis module: grounded catenary and line-strength screen</h1>
 <p>Inextensible grounded catenary, stiffness, scalar line-strength screen and command line; draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
-<a href="#s5">Calculation</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<a href="#s5">Calculation</a><a href="#s7">Results</a><a href="#public-incident-record">Public incident record</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a synthetic line with w = {w:.3f} kN/m, span 100 m, length 600 m and H = 981 kN, the public catenary solver returns a fairlead tension of {c["fairlead_tension"]:.3f} kN, a suspended arc of {c["arc_length"]:.3f} m and a geometric stiffness of {k["geometric_stiffness"]:.3f} kN/m. Each value matches the closed-form hand derivation in section 5 [H, L, S]; the geometric stiffness also matches a finite difference of the solver's own reach to {abs(data["fd_geometric_stiffness_kn_m"] / k["geometric_stiffness"] - 1):.1e} relative [T].</p>
 <p>One correctness defect was fixed: the <code>design</code> command assigned its line length onto the shared material catalog record, so later in-process callers saw a length they never set (F1). One modelling finding is recorded without a change: the elastic stiffness uses the suspended length s, not the full line length (F2); for this fixture the series stiffness is {f2["ratio_reported_to_full"] - 1:.1%} above the full-length value. The module does not implement DNV-OS-E301; the scalar factors are quoted only as implemented [S], and no standards conformance is claimed. The DYNMOOR port is inventoried, not evaluated.</p>
@@ -433,6 +442,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Table 7.1 Numbers and sources. Values are rounded for display; <a href="results.json">results.json</a> holds the unrounded API outputs.</p>
 <table><thead><tr><th>MBL [kN]</th><th>Case</th><th>Lines checked</th><th>Load factor n/(n−1)</th><th>T_max [kN]</th><th>MBL/T_max</th><th>Factor as implemented</th><th>passes</th><th>Basis string returned</th></tr></thead><tbody>{screen_rows}</tbody></table>
 <p>Table 7.2 Scalar line-strength screen on the synthetic four-line system [H, S]. The pass flag is the API comparison only; it does not establish design adequacy.</p>
+{public_incident_record("mooring_analysis")}
 <h2 id="s8">8. Limits / NOT_EVALUATED</h2>
 <ul><li>F1 (fixed): <code>design</code> wrote <code>length</code> onto the shared catalog object returned by <code>get_material</code>. The command now copies the record. <code>get_material</code> itself still returns the shared object; callers that assign fields on it share the change (the README example does this) [S].</li>
 <li>F2 (finding, not changed): the elastic term EA/s ignores stretch of the grounded length, which on a frictionless bed carries tension H. The full-length series value is {f2["series_full_length_kn_m"]:.3f} kN/m against {k["horizontal_stiffness"]:.3f} kN/m reported [H]. Choosing between EA/s and EA/L depends on the seabed-friction assumption and is an owner decision; existing tests pin EA/s.</li>
@@ -451,6 +461,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li>[T] <code>tests/reporting/test_mooring_analysis_module_report.py</code> and <code>tests/subsea/mooring_analysis/test_cli_catalog_isolation.py</code>. Running the builder does not assert a passing test run.</li></ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest; digests are SHA-256 over exact UTF-8 bytes with LF line endings. No timestamps, absolute paths or environment identities enter the evidence.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare damaged-line equilibrium with measured vessel offsets after line loss.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -467,7 +479,7 @@ only. Standards conformance remains `NOT_EVALUATED`.
 Rebuild with normal source imports and caller-selected external scratch:
 
 ```sh
-PYTHONPATH=src uv run --no-project --with pytest python scripts/reports/build_mooring_analysis_module_report.py --scratch "$REPORT_SCRATCH" --output-dir docs/reports/modules/mooring_analysis
+uv run python scripts/reports/build_mooring_analysis_module_report.py --scratch "$REPORT_SCRATCH" --output-dir docs/reports/modules/mooring_analysis
 ```
 
 Set `REPORT_SCRATCH` to a writable directory outside the checkout. Both
@@ -481,6 +493,10 @@ The [change history](changes.json) matches the report revision table.
 
 `tests/reporting/test_mooring_analysis_module_report.py` holds the independent
 hand calculation, numerical cross-checks, rebuild and manifest checks.
+
+## Continual improvement
+
+Compare damaged-line equilibrium with measured vessel offsets after line loss.
 """
 
 

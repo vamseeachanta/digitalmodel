@@ -8,5 +8,10 @@
     "change": "Include submerged steel rigging in static lowering tension. Use unrounded utilisations for decisions and reject invalid inputs before export.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Link public lifting events to crane and wire load checks. Calculation results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "C"
   }
 ]

@@ -1,0 +1,281 @@
+{
+  "worldenergydata_commit": "13b6c3734ce6ae0c7d7c673c3597b4284b287446",
+  "table_sha256": "58cb0379c36017aede0b47ad3588db8c86f77eac3f7d47f3af927e7b45ee4faf",
+  "sources": {
+    "bsee_incident_investigations": {
+      "url": "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
+      "retrieved": "2026-12-19",
+      "sha256": "602349a3f74a1bdfc4167fcfbe0911cf0edc59cc79afa522407d3509f9ec8679",
+      "records_read": 2035,
+      "first_date": "1995-01-04",
+      "last_date": "2026-09-28"
+    },
+    "phmsa_hazardous_liquid": {
+      "url": "https://www.kaggle.com/datasets/usdot/pipeline-accidents",
+      "retrieved": "2026-05-05",
+      "sha256": "1d4abf457565e2661b70f735c590a793204d59b3537c1995725d376dafc52c76",
+      "records_read": 2795,
+      "first_date": "2010-01-01",
+      "last_date": "2017-01-09"
+    }
+  },
+  "modes": {
+    "mooring_station_keeping": {
+      "matched": {
+        "bsee_incident_investigations": 7
+      },
+      "first_date": "2004-08-26",
+      "last_date": "2025-03-28",
+      "newest": [
+        {
+          "line": 950,
+          "source": "bsee_incident_investigations",
+          "date": "2025-03-28",
+          "place": "MC 300",
+          "event": "Pollution - Incident >$25K - BLACK OUT– DRIFT OFF- EDS",
+          "cause": "not_stated"
+        },
+        {
+          "line": 949,
+          "source": "bsee_incident_investigations",
+          "date": "2020-01-29",
+          "place": "MC 437",
+          "event": "Incident >$25K - Mooring line",
+          "cause": "not_stated"
+        }
+      ],
+      "most_severe": [
+        {
+          "line": 945,
+          "source": "bsee_incident_investigations",
+          "date": "2005-09-23",
+          "place": "GC 237",
+          "event": "Pollution - Capsized - Mooring Failure",
+          "cause": "not_stated"
+        },
+        {
+          "line": 948,
+          "source": "bsee_incident_investigations",
+          "date": "2013-04-03",
+          "place": "GC 683",
+          "event": "Pollution - Emergency Disconnect(Drift Off",
+          "cause": "not_stated"
+        }
+      ],
+      "causes": {}
+    },
+    "riser_disconnect": {
+      "matched": {
+        "bsee_incident_investigations": 9
+      },
+      "first_date": "2000-01-19",
+      "last_date": "2007-12-02",
+      "newest": [
+        {
+          "line": 989,
+          "source": "bsee_incident_investigations",
+          "date": "2007-12-02",
+          "place": "GC 652",
+          "event": "Pollution - Riser Emergency Disconnect",
+          "cause": "not_stated"
+        },
+        {
+          "line": 988,
+          "source": "bsee_incident_investigations",
+          "date": "2006-03-20",
+          "place": "WR 544",
+          "event": "Pollution - Riser Disconnect",
+          "cause": "not_stated"
+        }
+      ],
+      "most_severe": [
+        {
+          "line": 981,
+          "source": "bsee_incident_investigations",
+          "date": "2000-02-28",
+          "place": "MC 538",
+          "event": "Blowout - Pollution - Accidental riser disconnect",
+          "cause": "not_stated"
+        },
+        {
+          "line": 986,
+          "source": "bsee_incident_investigations",
+          "date": "2005-03-11",
+          "place": "GC 157",
+          "event": "Pollution - Accidental Riser Disconnect",
+          "cause": "not_stated"
+        }
+      ],
+      "causes": {}
+    },
+    "pipeline_damage": {
+      "matched": {
+        "bsee_incident_investigations": 10,
+        "phmsa_hazardous_liquid": 18
+      },
+      "first_date": "1997-02-02",
+      "last_date": "2022-06-08",
+      "newest": [
+        {
+          "line": 978,
+          "source": "bsee_incident_investigations",
+          "date": "2022-06-08",
+          "place": "MC 778",
+          "event": "Pollution - Subsea Leak",
+          "cause": "not_stated"
+        },
+        {
+          "line": 977,
+          "source": "bsee_incident_investigations",
+          "date": "2022-06-06",
+          "place": "MC 778",
+          "event": "Pollution - Subsea Leak",
+          "cause": "not_stated"
+        }
+      ],
+      "most_severe": [
+        {
+          "line": 960,
+          "source": "phmsa_hazardous_liquid",
+          "date": "2010-09-05",
+          "place": "offshore",
+          "event": "Hazardous liquid pipeline accident report",
+          "cause": "incorrect_operation",
+          "cause_detail": "INCORRECT OPERATION / INCORRECT VALVE POSITION",
+          "fire": true
+        },
+        {
+          "line": 976,
+          "source": "bsee_incident_investigations",
+          "date": "2021-06-09",
+          "place": "MP 140",
+          "event": "Pollution - Pipeline Leak",
+          "cause": "not_stated"
+        }
+      ],
+      "causes": {
+        "corrosion_external": 5,
+        "material_weld_or_equipment_failure": 5,
+        "outside_force": 3,
+        "corrosion_internal": 1,
+        "incorrect_operation": 1,
+        "natural_force": 1,
+        "other": 1,
+        "unknown": 1
+      }
+    },
+    "pipeline_corrosion": {
+      "matched": {
+        "phmsa_hazardous_liquid": 6
+      }
+    },
+    "lifting_rigging": {
+      "matched": {
+        "bsee_incident_investigations": 343
+      },
+      "first_date": "1996-07-19",
+      "last_date": "2026-09-19",
+      "newest": [
+        {
+          "line": 943,
+          "source": "bsee_incident_investigations",
+          "date": "2026-09-19",
+          "place": "SM 69",
+          "event": "Other Injury - Required Evacuation - Crane",
+          "cause": "not_stated"
+        },
+        {
+          "line": 942,
+          "source": "bsee_incident_investigations",
+          "date": "2026-09-12",
+          "place": "GC 158",
+          "event": "RW/JT (>3 days) - Crane",
+          "cause": "not_stated"
+        }
+      ],
+      "most_severe": [
+        {
+          "line": 778,
+          "source": "bsee_incident_investigations",
+          "date": "2015-10-20",
+          "place": "KC 96",
+          "event": "Other Lifting Device - Fatality",
+          "cause": "not_stated"
+        },
+        {
+          "line": 723,
+          "source": "bsee_incident_investigations",
+          "date": "2011-08-16",
+          "place": "HI A557",
+          "event": "Fatality - Incident >$25K - Crane",
+          "cause": "not_stated"
+        }
+      ],
+      "causes": {}
+    },
+    "well_control": {
+      "matched": {
+        "bsee_incident_investigations": 68
+      },
+      "first_date": "1996-01-24",
+      "last_date": "2017-11-12",
+      "newest": [
+        {
+          "line": 1069,
+          "source": "bsee_incident_investigations",
+          "date": "2017-11-12",
+          "place": "ST 200",
+          "event": "Incident >$25K - kick occurrence",
+          "cause": "not_stated"
+        },
+        {
+          "line": 1067,
+          "source": "bsee_incident_investigations",
+          "date": "2014-10-27",
+          "place": "WR 578",
+          "event": "Well Control Event, shut-in",
+          "cause": "not_stated"
+        }
+      ],
+      "most_severe": [
+        {
+          "line": 1053,
+          "source": "bsee_incident_investigations",
+          "date": "2006-02-20",
+          "place": "HI A466",
+          "event": "Blowout - Fatality - Pollution",
+          "cause": "not_stated"
+        },
+        {
+          "line": 1028,
+          "source": "bsee_incident_investigations",
+          "date": "2001-07-13",
+          "place": "BA 417",
+          "event": "Blowout - Injury - Fatality",
+          "cause": "not_stated"
+        }
+      ],
+      "causes": {}
+    },
+    "riser_fatigue": {
+      "matched": {
+        "bsee_incident_investigations": 13
+      }
+    },
+    "riser_viv_fatigue": {
+      "matched": {
+        "bsee_incident_investigations": 7
+      }
+    },
+    "fire_explosion": {
+      "matched": {
+        "bsee_incident_investigations": 556
+      }
+    },
+    "structural_overpressure": {
+      "matched": {
+        "bsee_incident_investigations": 45
+      }
+    }
+  }
+}

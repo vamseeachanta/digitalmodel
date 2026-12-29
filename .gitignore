@@ -270,6 +270,8 @@ node_modules/
 reports/
 !docs/reports/
 docs/reports/*
+!docs/reports/hse-relevance.yml
+!docs/reports/hse-incidents.json
 !docs/reports/orcaflex-smoke-artifact-freshness.html
 !docs/reports/solver-proof-inventory.json
 !docs/reports/solver-proof-completeness.html

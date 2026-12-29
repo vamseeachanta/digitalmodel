@@ -44,3 +44,45 @@ A test that checks a new report is listed should check that its folder holds
 `scripts/reports/module_report_kit.py`, which every kit report test runs, no
 longer looks for a `docs/README.md` row. Rows added before #8157 stay in the
 table.
+
+## Public incident record
+
+Give each HTML page one row in [the relevance table](../hse-relevance.yml).
+Use the module folder name and, for a page other than `index.html`, its path
+within that folder. Include the failure mode only when an incident could
+inform a check on the page. A relevant check can have no matching data.
+The five pilot builders call `public_incident_record` in their results
+section. Their manifests bind the renderer and [the snapshot](../hse-incidents.json).
+Run the offline check from the repository root.
+
+```sh
+python scripts/reusable/hse_incidents.py --check
+```
+
+To reproduce the snapshot, use a clean worldenergydata checkout at the
+snapshot's `worldenergydata_commit`. Run the following command with that
+checkout's Python environment, then use the digitalmodel environment for
+the check above and the five rebuild commands in the report folders.
+
+```sh
+python scripts/reusable/hse_incidents.py --refresh "$WORLDENERGYDATA"
+```
+
+The upstream reader checks the offshore CSV against its manifest. The read
+counts cover all rows in the source files. The pipeline selection includes
+only offshore rows. Mooring, pipeline and lifting use the upstream equipment
+classes. Drilling riser uses the unplanned disconnect classification. Well
+control uses the grounding rule on distinct BSEE investigation identifiers.
+The same record may inform several checks. Never sum counts across modules.
+
+The two most severe examples exclude the newest pair, following the upstream
+grounding method. The ranking uses BSEE event text or PHMSA consequence
+fields and breaks ties by date. Only coded causes can appear for this
+snapshot. The renderer rejects unfamiliar event wording and cause details
+until reviewed. The other failure modes in the table are candidates for
+review, including riser disconnects where a fatigue mechanism is unconfirmed.
+
+## Continual improvement
+
+Reconcile equipment matches with investigated cases by date and block to
+identify generic event types that miss the equipment name.

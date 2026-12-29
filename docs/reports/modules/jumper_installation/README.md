@@ -12,7 +12,11 @@ Rebuild from the repository root:
 uv run python scripts/reports/build_jumper_installation_module_report.py --output-dir docs/reports/modules/jumper_installation
 ```
 
-The builder uses the standard library and the public package only. It writes
+The builder reads the offline public incident snapshot. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_jumper_installation_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare the lowering screen with measured wire tension during splash-zone crossings.

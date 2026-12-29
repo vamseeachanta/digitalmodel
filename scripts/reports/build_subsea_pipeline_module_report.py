@@ -15,6 +15,11 @@ import math
 from pathlib import Path
 import re
 
+from digitalmodel.reporting.public_incidents import (
+    INPUTS as INCIDENT_INPUTS,
+    public_incident_record,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/pipeline"
 REVIEWED_REVISION = "9a5884c4697f7dbf6a6c4bada23fc23e76f14670"
@@ -32,11 +37,14 @@ REPORT_TEST = "tests/reporting/test_subsea_pipeline_module_report.py"
 PACK = f"{PACKAGE}/docs/agent-pack.md"
 STYLE = ["docs/api/_assets/brand.css", "docs/api/cfd/turbulent-flat-plate-verification.html"]
 SOURCES = [*REVIEWED.values(), f"{PACKAGE}/free_span/models.py",
-           "src/digitalmodel/common/_screening.py", PACK, *TESTS, REPORT_TEST, *STYLE]
+           "src/digitalmodel/common/_screening.py", PACK, *TESTS, REPORT_TEST, *STYLE, *INCIDENT_INPUTS]
 CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "Initial module report for #3313: public API inventory of the pressure and "
             "local-buckling screen, the free-span natural frequency and free thermal growth, "
-            "hand-checked synthetic values; the review found no defect requiring a change."}]
+            "hand-checked synthetic values; the review found no defect requiring a change."}, {
+    "revision": "B", "date": "2026-12-28",
+    "change": "Link public pipeline damage and coded causes to the containment screen. Calculation results are unchanged.",
+}]
 # Synthetic 323.9 mm x 15.9 mm line pipe; not a project pipe. SI units.
 INPUTS = {
     "outer_diameter_m": 0.3239,
@@ -220,9 +228,9 @@ def render(data):
 <title>Subsea pipeline module analysis</title><style>{brand}\n{layout}</style></head>
 <body class="hs-doc"><main class="wrap">
 <header><h1>Subsea pipeline module analysis</h1><p>Pressure and local-buckling screening, free-span natural frequency and free thermal growth</p></header>
-<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#public-incident-record">Public incident record</a> · <a href="#changes-panel">Change history</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>The public functions in scope reproduce independent hand values for every number in this report [H1 to H6]. For the synthetic 323.9 mm × 15.9 mm pipe the simplified containment utilisation is {pr["containment_utilisation"]:.3f} and the simplified local-buckling interaction is {pr["local_buckling_utilisation"]:.3f}; both are screening numbers against 1.0, not DNV-OS-F101 (2013) or DNV-ST-F101 checks, because the package states that its expressions and default factors are not the standard's (section 8). A 30 m pinned-pinned span under 100 kN of effective compression has an in-line natural frequency of {sp["fn_inline_Hz"]:.3f} Hz and a cross-flow natural frequency of {sp["fn_crossflow_Hz"]:.3f} Hz. The review found no defect that required a code change; four observations are recorded in section 8. Standard compliance is NOT_EVALUATED.</p>
+<p>The public functions in scope reproduce independent hand values for the calculated values [H1 to H6]. For the synthetic 323.9 mm × 15.9 mm pipe the simplified containment utilisation is {pr["containment_utilisation"]:.3f} and the simplified local-buckling interaction is {pr["local_buckling_utilisation"]:.3f}; both are screening numbers against 1.0, not DNV-OS-F101 (2013) or DNV-ST-F101 checks, because the package states that its expressions and default factors are not the standard's (section 8). A 30 m pinned-pinned span under 100 kN of effective compression has an in-line natural frequency of {sp["fn_inline_Hz"]:.3f} Hz and a cross-flow natural frequency of {sp["fn_crossflow_Hz"]:.3f} Hz. The review found no defect that required a code change; four observations are recorded in section 8. Standard compliance is NOT_EVALUATED.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
 <p>Reviewed source revision: <code>{REVIEWED_REVISION}</code>. The manifest binds the exact source bytes. <code>subsea/pipeline</code> holds about thirty modules; this report covers the three public entry points named in the issue title for pressure, buckling and span checks that run without a configuration file: the simplified pressure-containment and local-buckling screen [C], the DNV-RP-F105 free-span natural frequency [F] and free thermal growth [X]. The DNV pressure workflow, lateral and upheaval buckling, Hobbs lateral buckling, the rest of the free-span chain (onset, response, fatigue, allowable length) and the legacy configuration classes are outside this revision; each carries its own tests. No licensed solver is run.</p>
@@ -246,6 +254,7 @@ def render(data):
 <table><thead><tr><th>Pressure and buckling quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody>{pressure_rows}</tbody></table>
 <table><thead><tr><th>Span and thermal quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody>{span_rows}</tbody></table>
 <details><summary>Canonical calculation data</summary><pre>{html.escape(json_text(data))}</pre></details>
+{public_incident_record("subsea_pipeline")}
 <h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
 <p>No defect requiring a code change was found in the functions in scope. Observations, without a change:</p>
 <ul><li>O1. The module docstring of [C] names its source as DNV-OS-F101 (2013) Section 5, the edition before DNV renamed the standard DNV-ST-F101; clause equivalence between the two editions is not established. Its burst and combined-loading expressions are simplified forms, not that standard's equations, and the default factors are not checked against it; the docstring states this. A utilisation below 1.0 does not show code compliance.</li>
@@ -266,6 +275,8 @@ def render(data):
 <p>Source register bound by the manifest:</p><ul>{references}</ul>
 <details id="changes-panel"><summary>Change history</summary><pre>{html.escape(json_text(CHANGES))}</pre><a href="changes.json">Machine-readable change history</a></details>
 <script id="calculation" type="application/json">{payload}</script>
+<h3>Continual improvement</h3>
+<p>Compare burst capacity using measured wall profiles with the uniform-wall screen.</p>
 </main></body></html>
 """
 
@@ -276,7 +287,7 @@ def readme():
 
 [index.html](index.html) inventories the pressure and local-buckling screen,
 the free-span natural frequency and free thermal growth of
-`src/digitalmodel/subsea/pipeline`, checks every reported number against an
+`src/digitalmodel/subsea/pipeline`, checks each calculated number against an
 independent hand calculation and records four review observations. All inputs
 are synthetic; standard compliance is `NOT_EVALUATED`.
 
@@ -299,6 +310,10 @@ Run `tests/reporting/test_subsea_pipeline_module_report.py`. Its expected values
 hand calculations, not builder output, so a coherently regenerated wrong value
 fails even when every digest matches. A change to a bound source file requires
 a rebuild.
+
+## Continual improvement
+
+Compare burst capacity using measured wall profiles with the uniform-wall screen.
 """
 
 

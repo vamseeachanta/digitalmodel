@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "README.md": "c839108465147dc16e3cdbebc5340b50f32cab57bde36e6e62831886062eff62",
-    "changes.json": "4883122a595ef248b27e2a3a2043a9645eb0874c8e3d50f584bac84897ad1568",
-    "index.html": "e8e84bfbf5442bb6b9b80a5a613a750af5e50640e21074217a0e357c1e06e747",
+    "README.md": "0d95f65ee749113dabb54f2ae4d31e80f2f9faa689cd739e099b696dc3e753ae",
+    "changes.json": "48326c31d7b221dc3cc19efb1bcd2d1cc0c373feccc41dd1a13140c9bdb59ea5",
+    "index.html": "731f3831381154b70548c7adbfed26693ae84885b95b0209d3c2a09f02431098",
     "results.json": "e743b21e478fc5385a8178ebe883adcbfa85b033cdb33e07d2472e11ac1c4269"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -11,7 +11,9 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_mooring_analysis_module_report.py": "86ed7754d8f7641a92f4ce620cd15ed4272cdcf057864110d377c8628b4778ef",
+    "docs/reports/hse-incidents.json": "38044850658fac427b83bd66ef2434f137f81205233301d389dda6636a7b7b38",
+    "scripts/reports/build_mooring_analysis_module_report.py": "e176568aa5f8497aefbf149b732ba9271cd1b392024202fd30eb3036ef52be2e",
+    "src/digitalmodel/reporting/public_incidents.py": "4514e8e032f52491438b2db76ea92a2314f4f2f8574b3aaa13665cff3504b4de",
     "src/digitalmodel/subsea/mooring_analysis/README.md": "25c9a447056e642a65e0bae733adaefc026d6dea3720bd15c125555bae959d1d",
     "src/digitalmodel/subsea/mooring_analysis/__init__.py": "d1092567effe8e0c7c0c4dda4fea2959368045cf9b45940bd0addc7a375ac3e6",
     "src/digitalmodel/subsea/mooring_analysis/catenary.py": "c390fdaf8254c7090619664150a7b55157518efd7c74f99b306a64c4ea84b3df",

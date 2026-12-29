@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "README.md": "f0fd287149e784b42163ccf30788563461da41c84b566b82581c1994121b900e",
-    "changes.json": "fb84bf484d3ee75f4b5bada775c6bd4801279c75b9b779aa1f26415fc4283d27",
-    "index.html": "04c3ff1615036c461e76ca9a4091f40c3557b2cbc93370769499f821786f536f",
+    "README.md": "ddb97bd1a2bbd57bf43165be39beda35703ad483b74270be7b3c0739b7a5bf00",
+    "changes.json": "fe81dc07249e4170598362387ff28564a84619e4e23d9a04ea9c0ee986e994e8",
+    "index.html": "2f069bb41f94f9caba70e52ae02adbadaa1f133ef7b4130bc68395619e45957b",
     "results.json": "43b54fdb72c73ef8ece4ce615e2c5cb89b13db200a2fd78e0931ec27339312b9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,9 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_well_barriers_module_report.py": "b5a456905e1abe0b3af85760e16a46816501d88031a7983c0a446e3f8891739b",
+    "docs/reports/hse-incidents.json": "38044850658fac427b83bd66ef2434f137f81205233301d389dda6636a7b7b38",
+    "scripts/reports/build_well_barriers_module_report.py": "c24aa2ddb83229f56153279c7e076a0ebeb24c70e3add88477d08210932b30fb",
+    "src/digitalmodel/reporting/public_incidents.py": "4514e8e032f52491438b2db76ea92a2314f4f2f8574b3aaa13665cff3504b4de",
     "src/digitalmodel/well/barriers/__init__.py": "99b725d642e53456741123582e17cc4a2c93479dac239f3903325070b858ce58",
     "src/digitalmodel/well/barriers/basis.py": "1a2240918aca4451044c35ebf109dd98c44ef5e5eb7afdabf3923cd0d882471a",
     "src/digitalmodel/well/barriers/cement_bond.py": "b435b692295d4917211a5e2388fb31698c44487ba297165ab8b892de7357cbc1",

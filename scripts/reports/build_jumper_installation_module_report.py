@@ -13,6 +13,11 @@ from pathlib import Path
 import re
 from types import SimpleNamespace
 
+from digitalmodel.reporting.public_incidents import (
+    INPUTS as INCIDENT_INPUTS,
+    public_incident_record,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/installation/jumper_installation"
 CHANGES = [{
@@ -29,6 +34,9 @@ CHANGES = [{
     "revision": "B", "date": "2026-12-26",
     "change": "Include submerged steel rigging in static lowering tension. Use unrounded "
               "utilisations for decisions and reject invalid inputs before export.",
+}, {
+    "revision": "C", "date": "2026-12-28",
+    "change": "Link public lifting events to crane and wire load checks. Calculation results are unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "calculations.py", "workflow.py")
@@ -40,6 +48,7 @@ SOURCES = [
     "tests/installation/test_review_findings_8000.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
+    *INCIDENT_INPUTS,
 ]
 INVENTORY = {
     "calc_phase_1_liftoff": (
@@ -225,7 +234,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <header><h1>Jumper installation module report</h1>
 <p>Five-phase installation load screen of a rigid jumper (lift-off, in-air bending, splash zone, lowering, tie-in); draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
-<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#public-incident-record">Public incident record</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic 20 m jumper at 1000 m water depth and Hs 2.0 m, the public API gives phase utilisations of {p1['utilisation']:.4f} (lift-off), {p2['utilisation']:.4f} (in-air bending), {p3['utilisation']:.4f} (splash zone), {p4['utilisation']:.4f} (lowering) and {p5['utilisation']:.4f} (tie-in). The governing phase is {esc(w['governing_phase'])} and the screen status is {esc(w['overall_status'])} against the MARGINAL threshold 0.85 and the NO_GO threshold 1.0 that the synthetic settings supply [H, S]. Every phase value agrees with the hand calculation in section 5 within the module's own display rounding [T].</p>
 <p>The code review found one defect, now fixed (F1): a negative water depth gave a negative wire self-weight, so the lowering tension fell and the phase could read GO; a zero Hs divided by a zero peak period; booleans were read as 1. Section 8 records the rigging and export corrections and five open findings. The screen is a set of closed-form estimates; it is not a dynamic lift analysis, and no code acceptance is established by it.</p>
@@ -274,6 +283,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table>{util_head}<tbody>{depth_rows}</tbody></table>
 <p class="caption">Table 6. Water-depth sweep at Hs 2.0 m. Only lowering changes, by 50 N/m of wire per metre of depth.</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps the API outputs.</p>
+{public_incident_record("jumper_installation")}
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>calc_phase_4_lowering</code> accepted a negative water depth; the wire term w<sub>wire</sub> × depth then reduced the static tension (depth −1000 m removed 50 kN in the synthetic case), so the lowering phase could read GO. Hs = 0 divided by a zero Tp in the splash phase; NaN or infinite depth and boolean depth or Hs were accepted. Depth must now be finite and non-negative, and Hs finite and positive, in <code>hs_to_tp</code>, the splash and the lowering phases; booleans are refused [S, T].</li>
@@ -298,6 +308,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </ul>
 <p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare the lowering screen with measured wire tension during splash-zone crossings.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -317,10 +329,14 @@ Rebuild from the repository root:
 uv run python scripts/reports/build_jumper_installation_module_report.py --output-dir docs/reports/modules/jumper_installation
 ```
 
-The builder uses the standard library and the public package only. It writes
+The builder reads the offline public incident snapshot. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_jumper_installation_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare the lowering screen with measured wire tension during splash-zone crossings.
 """
 
 

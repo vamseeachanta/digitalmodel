@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Check every module page offline or refresh the public incident snapshot.
+
+Run --refresh PATH with the Python environment of the worldenergydata checkout
+at PATH. Its equipment dataset reader verifies the stored CSV against the
+manifest. No live downloads or raw case narratives enter this workflow.
+"""
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT / "src"))
+
+from digitalmodel.reporting.public_incidents import (  # noqa: E402
+    BSEE,
+    PHMSA,
+    PILOTS,
+    SNAPSHOT,
+    Snapshot,
+)
+
+REPORTS = ROOT / "docs/reports"
+RELEVANCE = REPORTS / "hse-relevance.yml"
+
+
+def check_coverage(reports=REPORTS, table=RELEVANCE, snapshot=SNAPSHOT):
+    """Count pages, including non-index pages and separate runtime builds."""
+    data = Snapshot.model_validate_json(snapshot.read_bytes())
+    rows = yaml.safe_load(table.read_text(encoding="utf-8"))
+    pages = {
+        p.relative_to(reports / "modules").as_posix()
+        for p in (reports / "modules").rglob("*.html")
+    }
+    seen = set()
+    relevant = without_data = 0
+    for row in rows:
+        module = row["module"]
+        page = module + "/" + row.get("page", "index.html")
+        if page in seen:
+            raise ValueError(f"duplicate report: {page}")
+        seen.add(page)
+        reason = row["reason"]
+        if not reason.strip() or len(reason.splitlines()) != 1:
+            raise ValueError(f"{page}: give one line of reasoning")
+        mode = row["failure_mode"]
+        if type(row["relevant"]) is not bool or row["relevant"] != bool(mode):
+            raise ValueError(f"{page}: only relevant reports need a failure mode")
+        if module in PILOTS and mode != PILOTS[module].mode:
+            raise ValueError(f"{page}: pilot mode disagrees with its section")
+        counts = data.modes[mode].matched if mode in data.modes else {}
+        if (
+            row["sources_held"] != list(counts)
+            or type(row["records_matched"]) is not int
+            or row["records_matched"] != sum(counts.values())
+        ):
+            raise ValueError(f"{page}: sources or matches disagree with snapshot")
+        if row["relevant"]:
+            relevant += 1
+            without_data += not row["records_matched"]
+    if pages != seen:
+        raise ValueError(
+            f"missing rows: {sorted(pages - seen)}, stale rows: {sorted(seen - pages)}"
+        )
+    return relevant, len(rows) - relevant, without_data
+
+
+def export(checkout):
+    """Run the upstream table queries and grounding rules at the stated commit."""
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-C", checkout, *args], text=True
+        ).strip()
+
+    folder = "data/modules/hse/equipment_failures"
+    if git("status", "--porcelain", "--", "src", "packages", folder):
+        raise ValueError("worldenergydata sources and incident data must be clean")
+    commit = git("rev-parse", "HEAD")
+    sys.path[:0] = [
+        str(checkout / "src"),
+        *map(str, sorted(checkout.glob("packages/*/src"))),
+    ]
+    from worldenergydata.hse import grounding
+    from worldenergydata.safety_analysis.equipment import dataset, table
+
+    for package in (grounding, dataset, table):
+        if not Path(package.__file__).resolve().is_relative_to(checkout):
+            raise ValueError("wrong worldenergydata import path")
+    rows, sources, manifest = dataset.read_dataset(checkout / folder)
+    # Links address physical lines in the immutable CSV. Refuse multi-line records.
+    if (
+        len((checkout / folder / dataset.TABLE).read_bytes().splitlines())
+        != len(rows) + 1
+    ):
+        raise ValueError("cannot link multi-line CSV records by row number")
+    lines = {id(row): n for n, row in enumerate(rows, 2)}
+    result = {
+        "worldenergydata_commit": commit,
+        "table_sha256": manifest["table_sha256"],
+        "sources": {
+            s.source_id: {
+                k: getattr(s, k)
+                for k in (
+                    "url",
+                    "retrieved",
+                    "sha256",
+                    "records_read",
+                    "first_date",
+                    "last_date",
+                )
+            }
+            for s in sources
+        },
+        "modes": {},
+    }
+
+    def severity(row):
+        # The PHMSA event label is generic. Use only its coded consequences.
+        text = row.event_text
+        if row.source_id == PHMSA:
+            flags = [k for k in ("fatality", "injury", "pollution") if getattr(row, k)]
+            text = " ".join(flags + row.failure_modes.split(";"))
+        return grounding.severity_of(text)[0], row.date
+
+    def public(row):
+        record = dict(
+            line=lines[id(row)],
+            source=row.source_id,
+            date=row.date,
+            place=row.location,
+            event=row.event_text,
+            cause=row.mechanism,
+        )
+        if row.source_id == PHMSA:
+            record["cause_detail"] = row.mechanism_source_text
+            record["fire"] = "fire" in row.failure_modes.split(";")
+        return record
+
+    def add(mode, candidates, routed=(BSEE,)):
+        summary = table.summarise(candidates)
+        entry = {"matched": {key: summary["by_source"].get(key, 0) for key in routed}}
+        result["modes"][mode] = entry
+        if mode not in {p.mode for p in PILOTS.values()}:
+            return
+        # Same disjoint selection and tie break as hse.grounding.ground.
+        recent = sorted(candidates, key=lambda r: r.date, reverse=True)[:2]
+        remaining = [r for r in candidates if r not in recent]
+        severe = sorted(remaining, key=severity, reverse=True)[:2]
+        entry.update(
+            first_date=summary["first_date"] or None,
+            last_date=summary["last_date"] or None,
+            newest=list(map(public, recent)),
+            most_severe=list(map(public, severe)),
+            causes={c["key"]: c["records"] for c in summary["by_coded_cause"]},
+        )
+
+    risers = table.query(rows, "riser")
+    pipes = table.query(rows, "pipeline")
+    add("mooring_station_keeping", table.query(rows, "mooring_line"))
+    add(
+        "riser_disconnect",
+        [r for r in risers if "unplanned_disconnect" in r.failure_modes.split(";")],
+    )
+    add("pipeline_damage", pipes, (BSEE, PHMSA))
+    add(
+        "pipeline_corrosion",
+        [r for r in pipes if r.mechanism.startswith("corrosion_")],
+        (PHMSA,),
+    )
+    add("lifting_rigging", table.query(rows, "lifting_rigging"))
+    # A single investigation may occur in several equipment classes.
+    investigations = {r.source_record_id: r for r in rows if r.source_id == BSEE}
+    for key in (
+        "well_control",
+        "riser_fatigue",
+        "riser_viv_fatigue",
+        "fire_explosion",
+        "structural_overpressure",
+    ):
+        match = grounding.FAILURE_MODES[key].include.search
+        add(key, [r for r in investigations.values() if match(r.event_text)])
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--check", action="store_true")
+    action.add_argument("--refresh", type=Path, metavar="WORLDENERGYDATA")
+    args = parser.parse_args()
+    if args.refresh:
+        text = (
+            json.dumps(export(args.refresh.resolve()), ensure_ascii=False, indent=2)
+            + "\n"
+        )
+        Snapshot.model_validate_json(text)
+        SNAPSHOT.write_text(text, encoding="utf-8", newline="\n")
+    else:
+        yes, no, missing = check_coverage()
+        print(f"{yes} relevant, {no} not relevant, {missing} relevant without data")
+
+
+if __name__ == "__main__":
+    main()
