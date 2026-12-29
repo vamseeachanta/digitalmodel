@@ -154,6 +154,12 @@ CHANGES = [{
         "Cap chi at 1.0 in Table 2, identify the shell check for the class 4 tube in section 5.3 "
         "and correct the EN 1993-1-1 equation references. The calculated utilisations are unchanged."
     ),
+}, {
+    "revision": "O", "date": "2026-12-29",
+    "change": (
+        "Separate API tension ratios from E301 stresses when comparing fatigue results. "
+        "Record Morison shears and their ratios to 13 significant digits for reproducible reports."
+    ),
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
@@ -180,6 +186,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MOD
     "src/digitalmodel/cathodic_protection/f103_tables.py",
     "tests/code_sensitivity/test_bracelet_anode_codes.py",
     "tests/code_sensitivity/test_morison_codes.py",
+    "tests/reporting/test_code_sensitivity_morison_report_7108.py",
     "src/digitalmodel/hydrodynamics/fender_design.py",
     "src/digitalmodel/hydrodynamics/berthing_energy.py",
     "tests/code_sensitivity/test_berthing_energy_codes.py",
@@ -1188,7 +1195,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 16. Fender rated energy needed for a 50,000 t (40,000 DWT) bulk carrier at an open berth, keel clearance 0.3 of the draught, quarter-point contact, PIANC WG33 (2002) chosen.</p>
 <table><thead><tr><th>Water depth [m]</th><th>Keel clearance over draught [-]</th>{"".join(f"<th>{esc(c)} [kNm]</th>" for c in berth_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{berth_sweep}</tbody></table>
 <p class="caption">Table 17. Fender rated energy needed over water depth, draught 11 m, {bi['fender_rated_energy_knm']:.0f} kNm fender. The keel-clearance Cm of PIANC 2002, WG211, EAU and ROM falls from 1.8 to 1.5 between 0.1 and 0.5; BS 6349-4 does not depend on depth; the UFC Cm falls with (T/d)^3.5.</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>The <a href="results.json">result file</a> records Morison shears and their ratios to 13 significant digits to keep numerical integration roundoff out of the report. The calculation retains full precision.</p>
 <table><thead><tr><th>Code</th><th>u<sub>m</sub> [m/s]</th><th>F<sub>k</sub> [-]</th><th>Blockage [-]</th><th>KC [-]</th><th>Re [-]</th><th>C<sub>d</sub> [-]</th><th>C<sub>m</sub> [-]</th><th>Drag only [N]</th><th>Inertia only [N]</th><th>Maximum base shear [N]</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{morison_rows}</tbody></table>
 <p class="caption">Table 18. Morison maximum base shear on a 1.5 m vertical cylinder in 40 m, Airy wave 5 m and 9 s with 0.6 m/s current, DNV-RP-C205 chosen (revision G).</p>
 <table><thead><tr><th>Edition</th><th>i<sub>cm</sub> [A/m²]</th><th>f<sub>cm</sub> linepipe [-]</th><th>f<sub>cm</sub> field joint [-]</th><th>ε [Ah/kg]</th><th>u [-]</th><th>I<sub>cm</sub> [A]</th><th>I<sub>cf</sub> [A]</th><th>Net mass [kg]</th><th>180 kg</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{bracelet_rows}</tbody></table>
@@ -1239,7 +1246,7 @@ nav a {{ margin-right: 1em; }}
 <li>[T] The test files named in section 6.</li>
 <li>[P] <a href="https://www.steel-sci.com/assets/downloads/High-Strength-Steel-and-Execution-Guide-P432.pdf#page=38">SCI P432, Tables 3.4 and 3.5</a> gives the product strengths. <a href="https://spiral.imperial.ac.uk/server/api/core/bitstreams/9f261a97-7daf-4d7e-b9a5-47946385d64f/content#page=43">Meng and Gardner, Table 7</a> lists the EC3 curves by grade and production route.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 <h3>Continual improvement</h3>
 <p>Confirm the hot-finished product strength above 65.000 mm before extending named grade checks. Automatic selection at 430 MPa through 80.000 mm remains an assumption beyond that limit.</p>
@@ -1292,8 +1299,17 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 
 
 def build(output_dir):
-    """Write deterministic artifacts and bind their bytes in a manifest."""
+    """Write deterministic artifacts to a directory path and bind their bytes in a manifest."""
+    from digitalmodel.common import validate
+
     data = calculate()
+    # Quadrature varies by a few ulps across platforms. Round only the
+    # reported nonnegative shears and ratios, after all comparisons.
+    morison = data["morison"]
+    for row in [*morison["codes"], morison["lowest"], morison["highest"], morison]:
+        for key in ("value", "drag_only_n", "inertia_only_n", "ratio_to_chosen", "spread_ratio"):
+            if key in row:
+                row[key] = float(f"{validate.non_negative(key, row[key]):.13g}")
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
