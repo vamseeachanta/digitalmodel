@@ -65,13 +65,13 @@ Standards declared by source: API-STD-2RD (2013).
 Interpolation validation: PASS; max_rel_error = 0.06073249884098285 (threshold 0.1) (a surrogate check, not independent physical validation).
 
 - Source SHA-256 `code_check/grid.parquet`: `0d585026a0c9a8987e00945f6aaacea0aadc69f6d572a6b4d3e97402ccafb4c5`
-- Source SHA-256 `code_check/manifest.yaml`: `097edc8019fa0b301325287621454ad52a906e6ff3da3919819655f54242352f`
+- Source SHA-256 `code_check/manifest.yaml`: `b6deb8249a4a5dafbe058c80be20a855ea12b8414bf776464395af597170adec`
 
 Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only provenance; complete Citation sidecars and clause-level qualification remain required.
 
 ## Build
 
-Built from digitalmodel commit `6bfd155e0258776f0603de59ed93d0e2443bbfee` on 2026-12-27 by `scripts/hf/republish_capability_datasets.py`.
+Built from digitalmodel commit `d063a165a92054b2be13ac38f09e77656e1455be` on 2026-12-28 by `scripts/hf/republish_capability_datasets.py`.
 
 | Table | Standard | Edition |
 |---|---|---|
