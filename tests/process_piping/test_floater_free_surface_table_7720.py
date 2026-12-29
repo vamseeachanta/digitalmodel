@@ -86,6 +86,21 @@ def test_between_rows_is_linear_and_close_to_the_closed_form():
     assert (got - i_t(f)) / i_t(f) == pytest.approx(0.01545, abs=5e-5)
 
 
+def test_zero_full_row_warns_only_when_used_for_partial_fill():
+    rows = TABLE[:-1] + [dict(TABLE[-1], free_surface_inertia_m4=0.0,
+                              free_surface_inertia_long_m4=0.0)]
+    tank = dict(WEDGE, free_surface_table=rows)
+    result = run([0.9], tank)
+    correction = result["steps"][0]["free_surface_correction_m"]
+    geometric = RHO * i_t(0.9) / (DISP + 0.9 * CAPACITY * RHO)
+    assert correction / geometric == pytest.approx(0.30429, abs=1e-5)
+    assert any("full" in w and "understate" in w for w in result["warnings"])
+    exact = run([0.75, 1.0], tank)
+    assert exact["steps"][-1]["free_surface_correction_m"] == 0
+    assert not exact["warnings"]
+    assert not run([0.9])["warnings"]
+
+
 def test_empty_and_full_steps_have_no_free_surface():
     r = run([0.0, 1.0])
     for step in r["steps"]:

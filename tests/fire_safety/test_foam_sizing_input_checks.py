@@ -80,5 +80,9 @@ def test_network_items_refuse_non_finite(make):
 def test_finite_inputs_still_accepted():
     hose = HoseStream("hose", 400.0, count=2, duration_min=20.0)
     assert hose.total_flow_lpm == 800.0
-    assert HoseStream("hose", 400.0).duration_min == 0.0
+    with pytest.raises(ValueError, match="duration"):
+        HoseStream("hose", 400.0)
+    area = ProtectedArea("deck", 100, criterion(10, 20))
+    demand = foam_demand([area], [HoseStream("H", 500, duration_min=20)])
+    assert concentrate_quantity(demand, 3).total_concentrate_l == 900
     assert hazen_williams_headloss_m(0.0, 100.0, 200.0) == 0.0

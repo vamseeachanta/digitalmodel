@@ -1,0 +1,9 @@
+{
+  "name": "pr_prepare",
+  "need": "Use it when a finished branch needs checked evidence for a pull request.",
+  "replaces": "Manually finding tests, ordering record builds, writing a fragment, reviewing numeric differences and collecting gate evidence.",
+  "input": "Committed branch, local base ref and a fragment stem and sentence unless already committed.",
+  "output": "Generated records, changelog fragment and a Markdown PR draft with test selection, numeric evidence, trailer prompt and gate results.",
+  "example": "python scripts/reusable/pr_prepare.py --base 4ebf5fdf6^ --head 4ebf5fdf6 --dry",
+  "minutes_saved_per_use": 10
+}

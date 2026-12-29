@@ -64,6 +64,7 @@ INPUTS = (
     ("Pipeline on-bottom stability", "data/seabed_roughness/data.json", "records", "seabed roughness records"),
     ("Pipeline on-bottom stability", "data/f109_peak_load_coefficients/data.json", "records", "peak load coefficient rows"),
     ("Pipeline on-bottom stability", "data/f109_soil_friction/data.json", "records", "soil friction rows"),
+    ("Pipeline on-bottom stability", "data/pipeline_weight_coats/data.json", "records", "assumed weight coats"),
     ("Soil", "data/mudmat_soil/data.json", "soils", "soil profiles"),
     ("Flexible riser configurations", "data/flexible_riser_configurations/data.json", "records",
      "configuration records"),
@@ -90,6 +91,7 @@ INPUTS = (
      "structure records"),
     ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "line_types", "umbilical line types"),
     ("Umbilicals and dynamic power cables", "data/umbilicals/data.json", "configurations", "umbilical configurations"),
+    ("Umbilicals and dynamic power cables", "data/dynamic_cables/data.json", "records", "dynamic array cables"),
     ("Metocean", "data/vessels/raw/support__metocean.json", "records", "metocean records"),
     *(("Vessels", f"data/vessels/raw/{name}.json", "records", "vessel records") for name in (
         "floating__particulars", "floating__rao", "install__crane_deck", "install__particulars",
@@ -657,7 +659,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 42 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |",
              "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |",
              "| 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |",
-             "| 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |", "",
+             "| 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |",
+             "| 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

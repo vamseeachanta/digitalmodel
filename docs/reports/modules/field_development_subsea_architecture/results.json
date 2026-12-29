@@ -1,0 +1,252 @@
+{
+  "inputs": {
+    "candidates": [
+      [
+        "west",
+        [
+          0.0,
+          4.0
+        ],
+        "synthetic west option"
+      ],
+      [
+        "centre",
+        [
+          3.0,
+          4.0
+        ],
+        "synthetic centre option"
+      ],
+      [
+        "at-host",
+        [
+          3.0,
+          8.0
+        ],
+        "synthetic host option"
+      ]
+    ],
+    "host": [
+      "host",
+      [
+        3.0,
+        8.0
+      ]
+    ],
+    "tie": {
+      "candidates": [
+        [
+          "option-b",
+          [
+            1.0,
+            1.0
+          ],
+          "synthetic"
+        ],
+        [
+          "option-a",
+          [
+            1.0,
+            1.0
+          ],
+          "synthetic"
+        ]
+      ],
+      "host": [
+        "h",
+        [
+          1.0,
+          10.0
+        ]
+      ],
+      "wells": [
+        [
+          "w1",
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        [
+          "w2",
+          [
+            2.0,
+            0.0
+          ]
+        ]
+      ]
+    },
+    "wells": [
+      [
+        "well-a",
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      [
+        "well-b",
+        [
+          6.0,
+          0.0
+        ]
+      ]
+    ]
+  },
+  "refusals": {
+    "blank_provenance": "ValueError: provenance must be nonempty text without surrounding whitespace",
+    "boolean_coordinate": "ValueError: coordinates must be finite real numbers, excluding booleans",
+    "duplicate_identifier": "ValueError: duplicate identifier across wells, host or candidates",
+    "empty_candidates": "ValueError: candidates must be a finite nonempty sequence",
+    "geographic_units": "ValueError: units must be explicit planar 'm' or 'km'",
+    "host_as_tuple": "ValueError: host must be an explicit PlanarPoint record",
+    "leg_overflow": "ValueError: leg length exceeds finite numeric range",
+    "mixed_units": "ValueError: wells, host and candidates must use the same units",
+    "nan_coordinate": "ValueError: coordinates must be finite real numbers",
+    "three_coordinates": "ValueError: coordinates must be an ordered pair of finite real numbers"
+  },
+  "star": {
+    "chosen": "centre",
+    "chosen_provenance": "synthetic centre option",
+    "evaluations": [
+      [
+        "at-host",
+        17.08800749063506
+      ],
+      [
+        "centre",
+        14.0
+      ],
+      [
+        "west",
+        16.21110255092798
+      ]
+    ],
+    "host_leg": [
+      "centre",
+      "host",
+      4.0
+    ],
+    "objective": 14.0,
+    "units": "m",
+    "well_legs": [
+      [
+        "well-a",
+        "centre",
+        5.0
+      ],
+      [
+        "well-b",
+        "centre",
+        5.0
+      ]
+    ]
+  },
+  "star_km": {
+    "chosen": "centre",
+    "chosen_provenance": "synthetic centre option",
+    "evaluations": [
+      [
+        "at-host",
+        0.017088007490635063
+      ],
+      [
+        "centre",
+        0.014
+      ],
+      [
+        "west",
+        0.01621110255092798
+      ]
+    ],
+    "host_leg": [
+      "centre",
+      "host",
+      0.004
+    ],
+    "objective": 0.014,
+    "units": "km",
+    "well_legs": [
+      [
+        "well-a",
+        "centre",
+        0.005
+      ],
+      [
+        "well-b",
+        "centre",
+        0.005
+      ]
+    ]
+  },
+  "star_reversed_input": {
+    "chosen": "centre",
+    "chosen_provenance": "synthetic centre option",
+    "evaluations": [
+      [
+        "at-host",
+        17.08800749063506
+      ],
+      [
+        "centre",
+        14.0
+      ],
+      [
+        "west",
+        16.21110255092798
+      ]
+    ],
+    "host_leg": [
+      "centre",
+      "host",
+      4.0
+    ],
+    "objective": 14.0,
+    "units": "m",
+    "well_legs": [
+      [
+        "well-a",
+        "centre",
+        5.0
+      ],
+      [
+        "well-b",
+        "centre",
+        5.0
+      ]
+    ]
+  },
+  "tie": {
+    "chosen": "option-a",
+    "chosen_provenance": "synthetic",
+    "evaluations": [
+      [
+        "option-a",
+        11.82842712474619
+      ],
+      [
+        "option-b",
+        11.82842712474619
+      ]
+    ],
+    "host_leg": [
+      "option-a",
+      "h",
+      9.0
+    ],
+    "objective": 11.82842712474619,
+    "units": "m",
+    "well_legs": [
+      [
+        "w1",
+        "option-a",
+        1.4142135623730951
+      ],
+      [
+        "w2",
+        "option-a",
+        1.4142135623730951
+      ]
+    ]
+  }
+}
