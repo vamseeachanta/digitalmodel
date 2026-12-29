@@ -512,3 +512,17 @@ class TestExactTableCoordinates:
         ex = OrcaWaveDataExtractor(_build_vessel([8.0], [0.0]))
         with pytest.raises(ValueError, match="Invalid DOF"):
             ex.extract_rao_for_dof(["Sway"], [2 * np.pi / 8.0], [0.0])
+
+
+@pytest.mark.parametrize("name", ["Type2", np.str_("Type2")])
+def test_named_vessel_type_refused(name):
+    # A named vessel type needs Froude scaling to the vessel length and exact
+    # table coordinates before its tables can be published (#9221).
+    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
+        extract_all_added_mass, extract_all_damping, extract_all_rao_data,
+    )
+
+    vessel = types.SimpleNamespace(VesselType=name, Draught="Deep", Length=121.0)
+    for extract in (extract_all_rao_data, extract_all_added_mass, extract_all_damping):
+        with pytest.raises(ValueError, match="named vessel type extraction is not supported"):
+            extract(vessel)

@@ -238,3 +238,19 @@ def test_exported_flags_determine_declaration(tmp_path, monkeypatch, symmetry, f
     assert result.deck_path.exists()
     manifest = json.loads((result.deck_path.parent / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["preflight_reports"][0]["status"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("mass", [10250, None])
+def test_barge_inertia_reference_and_radii(tmp_path, mass):
+    rec = _rec("Box", "barge", 100, 20, 5, displ=mass)
+    rec.raw_fields.update(vcg_m=7, kxx_m=8, kyy_m=27, kzz_m=28)
+    deck = build_deck(rec, tmp_path)
+    inertia = DiffractionSpec.from_yaml(deck.spec_path).vessel.inertia
+    if mass:
+        native = yaml.safe_load(deck.deck_path.read_text())["Bodies"][0]
+        assert native["BodyInertiaTensorOriginType"] == "Centre of mass"
+        assert inertia.inertia_tensor_origin == "centre_of_mass"
+        assert inertia.centre_of_gravity == [50, 0, 2]
+    else:
+        assert inertia.cog_z == 2
+    assert inertia.radii_of_gyration == [8, 27, 28]

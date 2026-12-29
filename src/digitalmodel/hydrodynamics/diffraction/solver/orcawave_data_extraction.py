@@ -70,10 +70,17 @@ class OrcaWaveDataExtractor:
         Initialize extractor with vessel object
 
         Args:
-            vessel: OrcFxAPI vessel object
+            vessel: OrcFxAPI vessel object whose ``VesselType`` is a vessel
+                type object. A vessel type given by name (text) is refused:
+                its tables would need Froude scaling to the vessel length
+                and exact table coordinates (#9221).
         """
         self.vessel = vessel
         self.vessel_type = vessel.VesselType
+        if isinstance(self.vessel_type, str):
+            raise ValueError(
+                f"Vessel type {self.vessel_type!r} is given by name; named "
+                "vessel type extraction is not supported (#9221)")
 
     def extract_rao_frequencies(self) -> np.ndarray:
         """

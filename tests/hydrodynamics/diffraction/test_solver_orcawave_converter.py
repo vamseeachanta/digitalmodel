@@ -254,6 +254,8 @@ class TestBuildMatrixSets:
         model_file.touch()
         converter = OrcaWaveConverter(model_file, vessel_name="V")
 
+        converter.vessel = MagicMock()
+        converter.vessel.UnitsConversionFactor.return_value = 1.0
         am_data = _fake_matrix_data()
         am_set = converter._build_added_mass_set(am_data, 100.0)
 
@@ -269,6 +271,8 @@ class TestBuildMatrixSets:
         model_file.touch()
         converter = OrcaWaveConverter(model_file, vessel_name="V")
 
+        converter.vessel = MagicMock()
+        converter.vessel.UnitsConversionFactor.return_value = 1.0
         damp_data = _fake_matrix_data()
         damp_set = converter._build_damping_set(damp_data, 100.0)
 
@@ -280,16 +284,16 @@ class TestBuildMatrixSets:
             OrcaWaveConverter,
         )
         units = OrcaWaveConverter._get_added_mass_units()
-        assert "linear-linear" in units
-        assert units["linear-linear"] == "kg"
+        assert "linear" in units
+        assert units["linear"] == "kg"
 
     def test_damping_units(self, tmp_path):
         from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import (
             OrcaWaveConverter,
         )
         units = OrcaWaveConverter._get_damping_units()
-        assert "linear-linear" in units
-        assert units["linear-linear"] == "N.s/m"
+        assert "linear" in units
+        assert units["linear"] == "N.s/m"
 
 
 # ---------------------------------------------------------------------------
@@ -310,6 +314,7 @@ class TestConvertToUnifiedSchema:
         # Pre-set vessel to avoid auto-detect
         vessel_mock = MagicMock()
         vessel_mock.Name = "TestV"
+        vessel_mock.UnitsConversionFactor.return_value = 1.0
         converter.vessel = vessel_mock
 
         # Patch extraction methods
@@ -348,3 +353,84 @@ class TestAnalysisDate:
         model_file.touch()
         converter = OrcaWaveConverter(model_file)
         assert converter._get_analysis_date() is None
+
+
+@pytest.mark.parametrize("factor", [1.0, 1000.0], ids=["te-kN", "kg-N"])
+def test_model_units_to_si(tmp_path, factor):
+    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import OrcaWaveConverter
+
+    path = tmp_path / "test.sim"
+    path.touch()
+    converter = OrcaWaveConverter(path)
+    converter.vessel = MagicMock()
+    # Orcina K01 PythonController and K02 BladedControllerWrapper convert
+    # N m to kN m before applying the model factor. OrcaFlex SI uses te, kN.
+    converter.vessel.UnitsConversionFactor.side_effect = {
+        "MM": factor, "FF": factor, "LL": 1.0, "TT": 1.0,
+    }.__getitem__
+    inputs = {"frequencies": np.array([1.0]), "matrices": [100 * factor * np.eye(6)]}
+    assert converter._build_added_mass_set(inputs, 100).matrices[0].matrix[0, 0] == 100000
+    inputs["matrices"] = [10 * factor * np.eye(6)]
+    assert converter._build_damping_set(inputs, 100).matrices[0].matrix[0, 0] == 10000
+
+
+def _named_vessel(factors):
+    # Named vessel type, amplitude 5 per unit wave amplitude, period 8 s.
+    vt = types.SimpleNamespace(
+        RAODirection=[90], RAOPeriodOrFrequency=[8], AMDPeriodOrFrequency=[8],
+        WavesReferredToBy="period (s)", RAOPhaseUnitsConvention="degrees",
+    )
+    for i, axis in enumerate(("X", "Y", "Z", "Rx", "Ry", "Rz")):
+        setattr(vt, "AddedMassMatrix" + axis, np.eye(6)[:, i] * 100)
+        setattr(vt, "Damping" + axis, np.eye(6)[:, i] * 10)
+    for dof in ("Surge", "Sway", "Heave", "Roll", "Pitch", "Yaw"):
+        setattr(vt, f"RAO{dof}Amplitude", [5])
+        setattr(vt, f"RAO{dof}Phase", [30])
+    return types.SimpleNamespace(
+        VesselType="Type2", Draught="Deep", model={"Type2": vt}, Name="V",
+        UnitsConversionFactor=lambda key: factors[key])
+
+
+def test_us_unit_load_raos_refused(tmp_path):
+    # OrcaFlex US units: feet and kips. 5 kip/ft = 16.404199 kip/m
+    # = 72,969.515 N/m, so labelling 5 as force per metre would understate
+    # the load by 69.52 %. Force and moment RAOs share the one refusal.
+    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import OrcaWaveConverter
+
+    path = tmp_path / "test.sim"
+    path.touch()
+    converter = OrcaWaveConverter(path, vessel_name="V")
+    converter.vessel = _named_vessel(
+        {"LL": 1 / 0.3048, "FF": 1000 / 4448.2216152605, "MM": 1000 / 14593.903, "TT": 1.0})
+    with pytest.raises(ValueError, match="metre length units"):
+        converter.convert_to_unified_schema(100, load_model=False)
+
+
+@pytest.mark.parametrize("length_factor", [1.0, np.int32(1)])
+def test_named_vessel_type_refused_not_published(tmp_path, length_factor):
+    # The second reader's case: vessel 121 m, vessel type 100 m, R = 1.21.
+    # Froude scaling would give period 8 * 1.21**0.5 = 8.8 s and surge load
+    # 5 * 1.21**2 = 7.3205; the unscaled table gives 8 s and 5. Nothing is
+    # published until #9221 implements the scaling.
+    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import OrcaWaveConverter
+
+    path = tmp_path / "test.sim"
+    path.touch()
+    converter = OrcaWaveConverter(path, vessel_name="V")
+    converter.vessel = _named_vessel(
+        {"LL": length_factor, "FF": 1.0, "MM": 1.0, "TT": 1.0})
+    with pytest.raises(ValueError, match="named vessel type extraction is not supported"):
+        converter.convert_to_unified_schema(100, load_model=False)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -1.0, True, np.bool_(True),
+                                 None, "1", 1 + 0j, np.timedelta64(1, "s")])
+def test_length_factor_domain(tmp_path, bad):
+    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import OrcaWaveConverter
+
+    path = tmp_path / "test.sim"
+    path.touch()
+    converter = OrcaWaveConverter(path)
+    converter.vessel = types.SimpleNamespace(UnitsConversionFactor=lambda key: bad)
+    with pytest.raises((TypeError, ValueError)):
+        converter._require_metre_length()

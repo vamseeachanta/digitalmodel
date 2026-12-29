@@ -43,6 +43,8 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults,
 )
 
+from digitalmodel.hydrodynamics.diffraction.output_validator import _rao_unit_factor
+
 L00_CASE_IDS: tuple = (
     "2.1", "2.2", "2.3", "2.6", "2.7", "2.8", "2.9", "3.1", "3.2", "3.3",
 )
@@ -136,9 +138,9 @@ def _peak_deviation_pct(freq_a, a, freq_b, b, *, min_coverage=0.0, min_points=1)
         return None, int(common.size)
     a_i = np.column_stack([np.interp(common, fa, col) for col in a.T])
     b_i = np.column_stack([np.interp(common, fb, col) for col in b.T])
-    peak = float(np.max(np.abs(b_i)))
+    peak = float(np.max(np.abs(b)))
     if peak < _ZERO:
-        return 0.0, int(common.size)
+        return None, int(common.size)
     return float(np.max(np.abs(a_i - b_i)) / peak * 100.0), int(common.size)
 
 
@@ -190,7 +192,12 @@ def _rao_series(rao_set, dof):
             f"RAO magnitude shape {mag.shape} does not match "
             f"{freqs.size} frequencies and {headings.size} headings"
         )
-    return freqs, headings, mag
+    if not np.all(np.isfinite(headings)):
+        raise ValueError("RAO headings must be finite")
+    factor = _rao_unit_factor(comp)
+    if factor is None:
+        raise ValueError(f"Unsupported {dof.name} RAO unit {comp.unit!r}")
+    return freqs, headings, mag * factor
 
 
 def _at_reference_headings(calculated, headings, reference_headings):

@@ -19,15 +19,17 @@ from datetime import datetime
 # #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
 # importing this module never loads the binding before
 # orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.common.validate import positive
 from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
 # The proxy resolves on first attribute access, so a host without the binding
 # imports this module and gets ModuleNotFoundError at the call site instead.
 
+from digitalmodel.hydrodynamics.diffraction.diffraction_units import tonnes_to_kg
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults, RAOSet, AddedMassSet, DampingSet,
     RAOComponent, HydrodynamicMatrix,
-    FrequencyData, HeadingData, DOF
+    FrequencyData, HeadingData, DOF, ADDED_MASS_UNITS, DAMPING_UNITS,
 )
 
 from .orcawave_data_extraction import (
@@ -85,6 +87,11 @@ class OrcaWaveConverter:
         if load_model:
             self._load_model()
             self._find_vessel()
+
+        # Load RAOs are published per metre of wave amplitude in model force
+        # units (OrcaFlex vessel type conventions: load per unit wave
+        # amplitude). Refuse a model whose length unit is not the metre.
+        self._require_metre_length()
 
         # Extract data from model
         rao_data = self._extract_rao_data()
@@ -267,6 +274,31 @@ class OrcaWaveConverter:
 
         return rao_set
 
+    def _require_metre_length(self) -> None:
+        """Raise unless OrcFxAPI's SI-to-model length factor is exactly 1.
+
+        Accepted domain: a finite positive real scalar factor
+        (digitalmodel.common.validate.positive), equal to 1.0. Any other
+        length unit (e.g. feet, factor 1/0.3048) raises ValueError.
+        """
+        length = positive("model length conversion factor (LL)",
+                          self.vessel.UnitsConversionFactor("LL"))
+        if length != 1.0:
+            raise ValueError(
+                "OrcaWave load RAO conversion requires metre length units; "
+                f"model length factor LL = {length:g} per metre")
+
+    def _matrix_scale(self, *, damping: bool) -> np.ndarray:
+        """Invert OrcFxAPI factors to te or kN s/m, then convert to kg or N s/m."""
+        factor = self.vessel.UnitsConversionFactor
+        length = float(factor("LL"))
+        # Translation/translation has dimensions M or F T/L. Each rotation
+        # contributes a further length in both the mass and damping matrices.
+        base = (length / (float(factor("FF")) * float(factor("TT")))
+                if damping else 1 / float(factor("MM")))
+        axes = np.array([1.0] * 3 + [1.0 / length] * 3)
+        return tonnes_to_kg(base) * np.outer(axes, axes)
+
     def _build_added_mass_set(self, am_data: Dict, water_depth: float) -> AddedMassSet:
         """Build AddedMassSet from extracted data"""
 
@@ -279,9 +311,10 @@ class OrcaWaveConverter:
         )
 
         matrices = []
+        scale = self._matrix_scale(damping=False)
         for freq, matrix_data in zip(am_data['frequencies'], am_data['matrices']):
             matrix = HydrodynamicMatrix(
-                matrix=matrix_data,
+                matrix=matrix_data * scale,
                 frequency=freq,
                 matrix_type="added_mass",
                 units=self._get_added_mass_units(),
@@ -313,9 +346,10 @@ class OrcaWaveConverter:
         )
 
         matrices = []
+        scale = self._matrix_scale(damping=True)
         for freq, matrix_data in zip(damp_data['frequencies'], damp_data['matrices']):
             matrix = HydrodynamicMatrix(
-                matrix=matrix_data,
+                matrix=matrix_data * scale,
                 frequency=freq,
                 matrix_type="damping",
                 units=self._get_damping_units(),
@@ -343,23 +377,13 @@ class OrcaWaveConverter:
     @staticmethod
     def _get_added_mass_units() -> Dict[str, str]:
         """Get added mass unit dictionary"""
-        return {
-            'linear-linear': 'kg',
-            'linear-angular': 'kg.m',
-            'angular-angular': 'kg.m^2'
-        }
+        return dict(ADDED_MASS_UNITS)
 
     @staticmethod
     def _get_damping_units() -> Dict[str, str]:
         """Get damping unit dictionary"""
-        return {
-            'linear-linear': 'N.s/m',
-            'linear-angular': 'N.s or N.m.s/rad',
-            'angular-angular': 'N.m.s/rad'
-        }
+        return dict(DAMPING_UNITS)
 
-
-# Convenience function for quick conversion
 
 def convert_orcawave_results(
     model_file: str,

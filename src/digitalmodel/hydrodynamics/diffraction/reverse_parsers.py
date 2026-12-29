@@ -22,6 +22,7 @@ from typing import Any, Optional
 
 import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
     density_t_m3_to_kg_m3,
     hz_to_rad_per_s,
@@ -94,6 +95,10 @@ class AQWAInputParser:
         """
         dat_path = Path(dat_path)
         decks = self._read_decks(dat_path)
+
+        for line in decks.get(7, []):
+            if not line.lstrip().startswith("*") and re.search(r"FIDP|SSTF|FISK", line, re.I):
+                raise ValueError("Deck 7 FIDP/SSTF/FISK units and reference point are unsupported")
 
         metadata = self._parse_deck0(decks.get(0, []))
         frequencies = self._parse_frequencies(decks.get(6, []))
@@ -259,29 +264,21 @@ class AQWAInputParser:
     # -----------------------------------------------------------------
 
     def _parse_frequencies(self, lines: list[str]) -> FrequencySpec:
-        """Extract frequencies from HRTZ cards in deck 6.
+        """Extract frequencies from FREQ, HRTZ and PERD cards in deck 6.
 
-        AQWA stores frequencies in Hz. The canonical spec uses rad/s.
-        Conversion: omega = 2 * pi * f
+        FREQ is in rad/s, HRTZ in Hz (omega = 2 * pi * f) and PERD in s
+        (omega = 2 * pi / T). The canonical spec uses rad/s.
         """
-        freq_hz_list: list[float] = []
-
-        for line in lines:
-            upper = line.upper()
-            if "HRTZ" in upper:
-                floats = _FLOAT_PATTERN.findall(line)
-                if floats:
-                    freq_hz = float(floats[-1])
-                    if freq_hz > 0:
-                        freq_hz_list.append(freq_hz)
-
-        # Convert Hz to rad/s
-        freq_rad_s = [hz_to_rad_per_s(f) for f in freq_hz_list]
+        # HRTZ in Hz, FREQ in rad/s and PERD in s share one index sequence.
+        freq_rad_s = [
+            hz_to_rad_per_s(v) if key == "HRTZ" else v if key == "FREQ" else 2 * math.pi / v
+            for key, v in self._grid_values(lines, ("HRTZ", "FREQ", "PERD"))
+        ]
 
         if not freq_rad_s:
             raise ValueError(
                 "AQWA input requires at least one positive frequency "
-                "on an HRTZ card in deck 6."
+                "on a FREQ, HRTZ or PERD card in deck 6."
             )
 
         return FrequencySpec(
@@ -293,59 +290,91 @@ class AQWAInputParser:
     # Deck 6 — Headings (DIRN)
     # -----------------------------------------------------------------
 
-    def _parse_headings(self, lines: list[str]) -> WaveHeadingSpec:
-        """Extract wave headings from DIRN cards in deck 6.
+    @staticmethod
+    def _grid_values(lines: list[str], keywords: tuple[str, ...]) -> list[tuple[str, float]]:
+        """(keyword, value) pairs of deck 6 grid cards (AQWA 2025 R1 §§10.3–10.4).
 
-        AQWA stores headings in degrees and may write the full symmetric
-        expansion (e.g. -180..180 for a half-symmetry model whose spec
-        only contained 0..180).  Detect symmetric expansion and recover
-        the canonical [0, 180] range.
+        ``keywords`` share one index sequence: FREQ, HRTZ and PERD define the
+        frequency grid together; DIRN defines the directions.
+        Accepted input: fixed-format records with a keyword in columns 7–10,
+        any permitted prefix (``END``, structure number or user identifier) in
+        columns 1–6, the initial index in columns 11–15 (blank or zero
+        requests a generated grid), the terminal index in columns 16–20 and
+        F10 values from column 21; or free-format ``[n]KEY i j v...`` cards.
+        A generated grid continues from the previous terminal index: it holds
+        ``j - previous`` equidistant values from the first to the second
+        value. Explicit cards hold ``j - i + 1`` values and ``i`` must follow
+        the previous terminal index; an FDRn header restarts the sequence.
+        Values must be real and finite; FREQ, HRTZ and PERD values must be
+        positive. Anything else raises ``ValueError``.
         """
-        raw_headings: list[float] = []
-
+        result: list[tuple[str, float]] = []
+        previous = 0
+        pattern = "|".join(keywords)
         for line in lines:
-            upper = line.upper()
-            if "DIRN" in upper:
-                floats = _FLOAT_PATTERN.findall(line)
-                if floats:
-                    heading_deg = float(floats[-1])
-                    raw_headings.append(heading_deg)
+            if line.lstrip().startswith("*"):
+                continue
+            if re.match(r"\s*FDR\d", line, re.I):
+                previous = 0
+                continue
+            keyword = line[6:10].upper()
+            if keyword in keywords:
+                first, last = line[10:15].strip(), line[15:20].strip()
+                if (first == "" or first.isdigit()) and last.isdigit():
+                    fields = [first or "0", last] + [
+                        line[i:i + 10] for i in range(20, len(line), 10)
+                        if line[i:i + 10].strip()
+                    ]
+                else:
+                    fields = line[10:].split()
+            else:
+                match = re.match(rf"\s*\d*({pattern})\b\s*(.*)", line, re.I)
+                if not match:
+                    continue
+                keyword, fields = match[1].upper(), match[2].split()
+            try:
+                if len(fields) == 1:  # unindexed single-value card
+                    start = end = previous + 1
+                else:
+                    start, end = int(fields[0]), int(fields[1])
+                    fields = fields[2:]
+                values = [float(v.strip().upper().replace("D", "E")) for v in fields]
+                if not values:
+                    raise ValueError
+                check = validate.finite if keyword == "DIRN" else validate.positive
+                values = [check(f"AQWA {keyword} value", v) for v in values]
+                if start == 0:
+                    count = end - previous
+                    if count < 2 or len(values) != 2:
+                        raise ValueError
+                    lo, hi = values
+                    values = [lo + (hi - lo) * i / (count - 1) for i in range(count)]
+                elif start != previous + 1 or end < start or len(values) != end - start + 1:
+                    raise ValueError
+            except (ValueError, IndexError) as exc:
+                raise ValueError(
+                    f"AQWA requires valid continuing indices, positive frequencies and "
+                    f"finite values on {keyword} cards in deck 6: {line!r}"
+                ) from exc
+            previous = end
+            result.extend((keyword, v) for v in values)
+        return result
 
-        if not raw_headings:
+    def _parse_headings(self, lines: list[str]) -> WaveHeadingSpec:
+        """Retain all signed DIRN values. The cards alone do not prove symmetry."""
+        headings = sorted({v for _, v in self._grid_values(lines, ("DIRN",))})
+        if not headings:
             raise ValueError(
                 "AQWA input requires at least one DIRN card in deck 6; the "
                 "wave heading is not assumed."
             )
-
-        # Detect symmetric expansion: if headings span negative values,
-        # AQWA has mirrored the [0, 180] spec to [-180, 180].
-        # Recover the original by keeping only non-negative headings.
-        has_negative = any(h < 0 for h in raw_headings)
-        if has_negative:
-            heading_list = sorted(set(h for h in raw_headings if h >= 0))
-            # AQWABackend._expand_headings_for_aqwa unconditionally injects
-            # -180, 0 and 180 when it mirrors the heading range, and the
-            # DIRN cards carry no record of which headings the original
-            # spec contained.  The recovered set is AQWA-analysis
-            # equivalent (re-expansion yields the identical DIRN set), but
-            # 0 and 180 deg may not have been in the original spec.  Warn
-            # rather than guess: the ambiguity cannot be resolved from the
-            # .dat file alone.
-            if 0.0 in heading_list or 180.0 in heading_list:
-                warnings.warn(
-                    "AQWA DIRN cards contain a symmetric heading expansion; "
-                    "the recovered headings include 0/180 deg which the "
-                    "AQWA writer injects unconditionally and may not have "
-                    "been in the original spec. The recovered set is "
-                    "analysis-equivalent for AQWA but may be a superset of "
-                    "the original spec headings.",
-                    UserWarning,
-                    stacklevel=2,
-                )
-        else:
-            heading_list = sorted(set(raw_headings))
-
-        return WaveHeadingSpec(values=heading_list)
+        if any(h < 0 for h in headings) and (0 in headings or 180 in headings):
+            warnings.warn(
+                "AQWA DIRN cards may include a symmetric heading expansion. "
+                "All signed headings are retained, including possible injected endpoints.",
+                UserWarning, stacklevel=2,
+            )
+        return WaveHeadingSpec(values=headings)
 
     # -----------------------------------------------------------------
     # Deck 3 — Mass (MATE)
@@ -366,15 +395,18 @@ class AQWAInputParser:
             upper = stripped.upper()
             if "MATE" in upper or "END" in upper or "DECK" in upper:
                 continue
-            # Parse float values from mass lines
-            floats = _FLOAT_PATTERN.findall(line)
-            if len(floats) >= 1:
-                try:
-                    mass_val = float(floats[-1])
-                    if mass_val > 0:
-                        total_mass += mass_val
-                except ValueError:
-                    continue
+            fields = stripped.split()
+            if len(fields) != 3 and line[15:20].strip().isdigit() and len(line) > 20:
+                fields = [line[:6], line[15:20], line[20:]]
+            if len(fields) != 3:
+                raise ValueError("AQWA MATE requires structure, node and mass")
+            try:
+                mass_val = float(fields[2].upper().replace("D", "E"))
+            except ValueError as exc:
+                raise ValueError("Invalid AQWA MATE mass") from exc
+            if not math.isfinite(mass_val) or mass_val <= 0:
+                raise ValueError("AQWA MATE mass must be finite and positive")
+            total_mass += mass_val
 
         if total_mass <= 0:
             raise ValueError(
@@ -509,7 +541,9 @@ class OrcaWaveInputParser:
 
         bodies = data.get("Bodies", [])
 
-        if len(bodies) == 1:
+        if len(bodies) == 1 and not any(
+            any(bodies[0].get(key, [])) for key in ("BodyMeshPosition", "BodyMeshAttitude")
+        ):
             vessel = self._parse_single_body(bodies[0])
             return DiffractionSpec(
                 version="1.0",
@@ -522,9 +556,7 @@ class OrcaWaveInputParser:
                 outputs=OutputSpec(),
                 metadata=MetadataSpec(),
             )
-        elif len(bodies) > 1:
-            from digitalmodel.hydrodynamics.diffraction.input_schemas import BodySpec
-
+        elif bodies:
             body_specs = [self._parse_body_spec(b) for b in bodies]
             return DiffractionSpec(
                 version="1.0",
@@ -603,7 +635,8 @@ class OrcaWaveInputParser:
                 values=freq_rad_s,
             )
         else:
-            # Already frequencies
+            if "hz" in referred_by.lower():
+                values = [hz_to_rad_per_s(float(v)) for v in values]
             return FrequencySpec(
                 input_type=FrequencyInputType.FREQUENCY,
                 values=[float(v) for v in values],
@@ -774,16 +807,10 @@ class OrcaWaveInputParser:
             "BodyRadiiOfGyrationRz"
         )
         radii_data = body_data.get(radii_key)
-        if isinstance(radii_data, list) and len(radii_data) >= 3:
-            row0 = radii_data[0]
-            row1 = radii_data[1]
-            row2 = radii_data[2]
-            return [
-                float(row0[0]) if len(row0) > 0 else 0.0,
-                float(row1[1]) if len(row1) > 1 else 0.0,
-                float(row2[2]) if len(row2) > 2 else 0.0,
-            ]
-        return [1.0, 1.0, 1.0]
+        if (not isinstance(radii_data, list) or len(radii_data) != 3
+                or any(not isinstance(row, list) or len(row) != 3 for row in radii_data)):
+            raise ValueError("Free-floating radii of gyration require a complete 3x3 matrix")
+        return [float(radii_data[i][i]) for i in range(3)]
 
     def _parse_body_inertia(
         self, body_data: dict[str, Any], mass_tonnes: float

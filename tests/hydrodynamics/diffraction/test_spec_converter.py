@@ -388,3 +388,25 @@ def test_invalid_mesh_reports_failure_and_blocks_conversion(tmp_path):
     result = runner.invoke(cli, ["mesh-convert", str(source), str(target)])
     assert result.exit_code == 1
     assert not target.exists()
+
+
+def test_no_placeholder_aqwa_mass(ship_spec_path, tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.spec_converter import SpecConverter
+
+    converter = SpecConverter(ship_spec_path)
+    inertia = converter.spec.vessel.inertia
+    inertia.mode = "free_floating"
+    inertia.mass = 1
+    with pytest.raises(ValueError, match="explicit mass"):
+        converter.convert("aqwa", output_dir=tmp_path)
+
+
+@pytest.mark.parametrize("periods", [[], [0, 8], [-5, 8], [float("nan"), 8]])
+def test_bad_period_grid(ship_spec_path, tmp_path, periods):
+    from digitalmodel.hydrodynamics.diffraction.spec_converter import SpecConverter
+    from digitalmodel.hydrodynamics.diffraction.input_schemas import FrequencySpec
+
+    converter = SpecConverter(ship_spec_path)
+    converter.spec.frequencies = FrequencySpec(input_type="period", values=periods)
+    with pytest.raises(ValueError, match="[Ff]requenc"):
+        converter.convert("orcawave", output_dir=tmp_path)

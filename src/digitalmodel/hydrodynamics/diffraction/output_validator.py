@@ -15,9 +15,11 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DOF,
     DiffractionResults,
     RAOComponent,
-    validate_diffraction_results
+    require_water_depth,
+    validate_diffraction_results,
 )
 
+from digitalmodel.common.validate import finite_values, non_negative
 from digitalmodel.hydrodynamics.diffraction.equilibrium_checks import (
     check_cog_cob, check_mass_displacement, check_force_balance,
 )
@@ -35,6 +37,71 @@ def _rao_unit_factor(component: RAOComponent) -> Optional[float]:
     """Factor to m/m or deg/m, or None when the unit is not one for this DOF."""
     units = _TRANSLATION_UNITS if component.dof in _TRANSLATION_DOFS else _ROTATION_UNITS
     return units.get(str(component.unit).strip().lower())
+
+
+# Fail when a scaled damping coupling exceeds 1 + PASSIVITY_TOLERANCE.
+# AQWA's damping summary table prints 3 significant figures, so each entry
+# may be off by r = 0.5 % of itself, and a scaled coupling
+# |S_ij| / sqrt(S_ii S_jj) by at most (1 + r) / (1 - r) - 1 = 2r / (1 - r)
+# = 1.005 %. A rank-1 pair (coupling exactly 1) can thus print up to
+# 1.01005; 2e-2 is an assumed screening tolerance, about twice that, not
+# a derived bound. A coupling inside it may still be negative dissipation:
+# 1.015 on unit diagonals gives v.T S v = 2 - 2 * 1.015 = -0.03 for
+# v = (1, -1). The WEC-Sim WAMIT sphere fixture
+# reaches 1 + 1.3e-5 in its heave-yaw pair, where yaw damping is solver
+# noise (about 2e-13 of heave on an axisymmetric body).
+PASSIVITY_TOLERANCE = 2e-2
+
+
+def _largest_scaled_coupling(matrix: np.ndarray):
+    """Return max |S_ij| / sqrt(S_ii S_jj) over pairs i != j, or a reason string.
+
+    Accepted domain: a square real array of finite values (checked with
+    digitalmodel.common.validate.finite_values). Dissipated power v.T B v
+    depends only on the symmetric part S. The test is the 2 x 2 principal
+    minor of every pair (Cauchy-Schwarz): S_ii >= 0 and
+    S_ij**2 <= S_ii S_jj. These are necessary for v.T S v >= 0 and are
+    unchanged when the sign of one off-diagonal pair is flipped, as the
+    AQWA converter does for B24/B42 alone; the full eigenvalue test is not,
+    so it would judge the converter's convention rather than the solver's
+    data. A negative diagonal, or a zero diagonal with a nonzero entry in
+    its row (v = t e_i + e_j gives 2 t S_ij + S_jj), returns a reason
+    string. Fewer than two nonzero diagonals give 0.0.
+    """
+    values = finite_values("damping matrix", matrix)
+    if values.ndim != 2 or values.shape[0] != values.shape[1]:
+        raise ValueError(f"damping matrix must be square, got shape {values.shape}")
+    sym = values + (values.T - values) / 2  # no overflow for symmetric input
+    diag = np.diagonal(sym)
+    if np.any(diag < 0):
+        return "Negative dissipation: negative diagonal damping"
+    zero = diag == 0
+    if np.any(sym[zero] != 0):
+        return "Negative dissipation: coupling to a degree of freedom with zero damping"
+    keep = ~zero
+    if np.count_nonzero(keep) < 2:
+        return 0.0
+    scale = np.sqrt(diag[keep])
+    scaled = np.abs(sym[np.ix_(keep, keep)]) / scale[:, None] / scale[None, :]
+    np.fill_diagonal(scaled, 0.0)
+    return float(scaled.max())
+
+
+def _passivity_problem(matrix: np.ndarray, tolerance: float = PASSIVITY_TOLERANCE) -> Optional[str]:
+    """Return why a damping matrix dissipates negative power, or None.
+
+    ``matrix``: as for _largest_scaled_coupling. ``tolerance``: a finite
+    real scalar >= 0 (digitalmodel.common.validate.non_negative). The
+    matrix fails when a scaled coupling exceeds 1 + tolerance (strict).
+    """
+    limit = non_negative("passivity tolerance", tolerance)
+    largest = _largest_scaled_coupling(matrix)
+    if isinstance(largest, str):
+        return largest
+    if largest > 1.0 + limit:
+        return (f"Negative dissipation: scaled damping coupling {largest:.6g} "
+                f"exceeds 1 + {limit:g} (Cauchy-Schwarz)")
+    return None
 
 
 class OutputValidator:
@@ -88,7 +155,7 @@ class OutputValidator:
 
         # Data-integrity checks (D2-01, D2-02): non-finite values, placeholder
         # coefficients and all-zero responses are blocking errors.
-        integrity_errors, provenance = self._validate_data_integrity()
+        integrity_errors, provenance, passivity_notes = self._validate_data_integrity()
 
         equilibrium_issues, not_evaluated = self._validate_equilibrium()
         equilibrium_failed = any(equilibrium_issues.values())
@@ -112,7 +179,8 @@ class OutputValidator:
             'equilibrium_checks': equilibrium_issues,
             'equilibrium_status': equilibrium_status,
             'equilibrium_not_evaluated': not_evaluated,
-            'data_integrity': {'errors': integrity_errors},
+            'data_integrity': {'errors': integrity_errors,
+                               'passivity_notes': passivity_notes},
             'coefficient_provenance': provenance,
             'overall_status': self._determine_overall_status(
                 schema_issues, physical_issues, range_issues,
@@ -158,8 +226,8 @@ class OutputValidator:
                 issues[name] = [f"Invalid evidence: {error}"]
         return issues, not_evaluated
 
-    def _validate_data_integrity(self) -> Tuple[List[str], str]:
-        """Return blocking errors and the coefficient provenance statement.
+    def _validate_data_integrity(self) -> Tuple[List[str], str, List[str]]:
+        """Return blocking errors, the coefficient provenance statement and notes.
 
         Errors (overall FAIL):
         - any non-finite RAO magnitude/phase or coefficient value (D2-01);
@@ -168,17 +236,42 @@ class OutputValidator:
         - coefficient matrices marked ``source="placeholder"`` (D2-02);
         - all-zero diagonal added mass or damping over every frequency (D2-02);
         - all six RAO components identically zero (D2-02).
+        - a damping matrix with a negative diagonal, a coupling to a
+          zero-damping DOF, or a scaled coupling above 1 + PASSIVITY_TOLERANCE.
 
         The provenance statement is ``"solver"`` when every matrix is marked
         solver output, otherwise ``"NOT_ESTABLISHED: ..."`` naming the
         sources; it is reported without changing the overall status.
+
+        A damping matrix whose largest scaled coupling lies in
+        (1, 1 + PASSIVITY_TOLERANCE] is listed in the notes, not the errors.
+        The tolerance is an assumed screening value. Printing and
+        discretisation can contribute to small violations, but the cause of
+        a given violation is not established, and it may be negative
+        dissipation.
         """
         errors: List[str] = []
         not_established: List[str] = []
+        notes: List[str] = []
+
+        reference = self.results.raos.surge
+        for part in (self.results, self.results.raos, self.results.added_mass, self.results.damping):
+            try:
+                require_water_depth(part.water_depth)
+            except ValueError as exc:
+                errors.append(f"{type(part).__name__}: {exc}")
 
         all_zero_dofs = []
         for dof in DOF:
             comp = self.results.raos.get_component(dof)
+            frequencies = np.asarray(comp.frequencies.values)
+            headings = np.asarray(comp.headings.values)
+            if (not np.all(np.isfinite(frequencies)) or np.any(frequencies <= 0)
+                    or not np.array_equal(frequencies, reference.frequencies.values)):
+                errors.append(f"{dof.name}: invalid or inconsistent frequency grid")
+            if (not np.all(np.isfinite(headings))
+                    or not np.array_equal(headings, reference.headings.values)):
+                errors.append(f"{dof.name}: invalid or inconsistent heading grid")
             mag = np.asarray(comp.magnitude, dtype=float)
             phase = np.asarray(comp.phase, dtype=float)
             if _rao_unit_factor(comp) is None:
@@ -220,6 +313,20 @@ class OutputValidator:
             n_bad = int(np.count_nonzero(~np.isfinite(stack)))
             if n_bad:
                 errors.append(f"{label}: {n_bad} non-finite coefficient values")
+            elif label == "damping":
+                for i, matrix in enumerate(stack):
+                    problem = _passivity_problem(matrix)
+                    if problem:
+                        errors.append(f"{problem} at {matrices[i].frequency:g} rad/s")
+                        continue
+                    largest = _largest_scaled_coupling(matrix)
+                    if largest > 1:
+                        notes.append(
+                            f"Scaled damping coupling {largest:.6g} at "
+                            f"{matrices[i].frequency:g} rad/s exceeds 1 but is within "
+                            f"the assumed screening tolerance {PASSIVITY_TOLERANCE:g}; "
+                            "printing or discretisation can contribute, but the "
+                            "cause is not established")
             diag = np.diagonal(stack, axis1=-2, axis2=-1)
             if diag.size and np.all(diag == 0.0):
                 errors.append(
@@ -227,7 +334,7 @@ class OutputValidator:
                     "frequency")
         provenance = ("NOT_ESTABLISHED: " + "; ".join(not_established)
                       if not_established else "solver")
-        return errors, provenance
+        return errors, provenance, notes
 
     def _validate_physical_validity(self) -> Dict[str, List[str]]:
         """

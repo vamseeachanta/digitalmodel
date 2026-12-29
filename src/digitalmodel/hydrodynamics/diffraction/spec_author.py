@@ -37,7 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional, Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from digitalmodel.common.spec_authoring import (
     CliRunner,
@@ -129,6 +129,14 @@ class AuthoredIntent(BaseModel):
         default="",
         description="One short paragraph on why this outcome and these inputs.",
     )
+
+    @field_validator("loa", "length_bp", "beam", "draft", "displacement_t",
+                     "block_coefficient", "water_depth", mode="before")
+    @classmethod
+    def reject_boolean_quantity(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("A boolean is not an engineering quantity")
+        return value
 
 
 # ---------------------------------------------------------------------------

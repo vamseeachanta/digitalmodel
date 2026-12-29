@@ -130,11 +130,25 @@ def test_missing_value_code_rejected(tmp_path):
         read_epw(bad)
 
 
-def test_subhourly_file_rejected(tmp_path):
-    # DATA PERIODS field 3 is records per hour; two per hour would double the bin hours.
-    text = FIXTURE.read_text().replace("DATA PERIODS,1,1,", "DATA PERIODS,1,2,", 1)
+@pytest.mark.parametrize("rate", [2, 4])
+def test_subhourly_file_rejected(rate):
+    # EnergyPlus Auxiliary Programs 24.1 p. 61, DATA PERIODS field 3.
+    lines = FIXTURE.read_text().splitlines()
+    lines[7] = lines[7].replace("DATA PERIODS,1,1,", f"DATA PERIODS,1,{rate},", 1)
+    text = "\n".join(lines[:8] + [row for row in lines[8:] for _ in range(rate)])
     with pytest.raises(ValueError, match="records per hour"):
         read_epw(text)
+
+
+def test_subhourly_overcount_and_year_limit():
+    root = Path(__file__).resolve().parents[3]
+    note = root / "changelog.d/8045-epw-subhourly.md"
+    text = (note if note.exists() else root / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "bin hours were inflated by the number of records per hour" in " ".join(text.split())
+    # The old row count for a full half-hourly year cannot produce annual totals.
+    bins = [{"hours": 365 * 24 * 2, "dry_bulb_c": 20, "wet_bulb_c": 14}]
+    with pytest.raises(ValueError, match="8784"):
+        cooling_plant_annual_energy(weather_bins=bins, plant="water_cooled", **BASE)
 
 
 def test_short_header_rejected():

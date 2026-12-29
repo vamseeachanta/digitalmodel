@@ -346,7 +346,8 @@ def test_ledger_travels_through_run_entrypoints(tmp_path: Path) -> None:
     mesh = _write_open_box_mesh(tmp_path / "box.gdf")
     spec, ledger = resolve(
         Outcome.SHIP_RAOS,
-        ResolverInputs(estimate_inertia=True, mesh_file=str(mesh), water_depth=50.0),
+        ResolverInputs(estimate_inertia=True, mesh_file=str(mesh), water_depth=50.0,
+                       inertia_mode="explicit"),
         hull_lookup=FakeLookup(0.1),
     )
     assert len(ledger) > 0
