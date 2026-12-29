@@ -1,10 +1,13 @@
-# ABOUTME: CFD-validated analytical model for a prismatic U-tube anti-roll tank.
+# ABOUTME: Analytical model for a prismatic U-tube anti-roll tank.
 
 """Analytical U-tube anti-roll tank dynamics.
 
-The model is calibrated for conduit form loss and rigid-column inertia.  Its
+The model is calibrated for conduit form loss and rigid-column inertia.  The earlier
 moment correlation has 4.3 percent RMS error for forcing periods of 20 seconds
 and longer.  Below about 16 seconds it degrades, and the CAUSE IS NOT ESTABLISHED.
+That error statistic predates the common forcing for both phasor components.
+With common forcing the quadrature error exceeds 15 percent for the 22, 24,
+26 and 40 second reference cases. A new aggregate fit is not established.
 
 An earlier note here attributed the degradation to the legs' own longitudinal
 (6.25 s) sloshing mode.  That explanation is withdrawn: roll about the
@@ -38,6 +41,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 
+from digitalmodel.common import validate
+
 
 DEFAULT_EFFECTIVE_CONDUIT_LENGTH = 5.2004
 DEFAULT_LOSS_COEFFICIENT = 2.3894
@@ -50,7 +55,7 @@ DEFAULT_DENSITY = 1025.0
 
 @dataclass(frozen=True)
 class UTubeGeometry:
-    """Prismatic tank geometry, in metres.
+    """Prismatic tank geometry. All dimensions are positive finite reals in metres.
 
     ``centroid_offset`` is the transverse distance from the vessel centreline
     to either leg centroid.  Each leg has plan area
@@ -72,7 +77,7 @@ class UTubeGeometry:
             ("centroid_offset", self.centroid_offset),
             ("effective_conduit_length", self.effective_conduit_length),
         ):
-            _positive(name, value)
+            object.__setattr__(self, name, validate.positive(name, value))
 
     @property
     def leg_area(self) -> float:
@@ -229,13 +234,6 @@ def _forced_volume_response(
         * math.tan(roll_amplitude)
         / inertia_length
     )
-    quadrature_forcing = (
-        2.0
-        * gravity
-        * geometry.centroid_offset
-        * math.sin(roll_amplitude)
-        / inertia_length
-    )
     inertia_forcing = (
         2.0
         * (
@@ -289,7 +287,7 @@ def _forced_volume_response(
     denominator = detuning**2 + damping**2
     return (
         forcing * detuning / denominator,
-        -quadrature_forcing * damping / denominator,
+        -forcing * damping / denominator,
     )
 
 
@@ -322,6 +320,10 @@ def _prismatic_properties(
     return volume, vertical_centroid, frozen_volume_inertia, free_surface_inertia
 
 
+class _EmptyLegError(ValueError):
+    """The specified roll would exhaust the liquid in one leg."""
+
+
 def tank_moment(
     *,
     geometry: UTubeGeometry,
@@ -333,18 +335,21 @@ def tank_moment(
     loss_coefficient: float = DEFAULT_LOSS_COEFFICIENT,
     area_exponent: float = DEFAULT_AREA_EXPONENT,
 ) -> TankMoment:
-    """Return the tank-on-vessel moment phasor for sinusoidal roll."""
+    """Return the tank-on-vessel moment phasor for sinusoidal roll.
 
-    for name, value in (
-        ("conduit_area", conduit_area),
-        ("forcing_period", forcing_period),
-        ("density", density),
-        ("gravity", gravity),
-        ("loss_coefficient", loss_coefficient),
-        ("area_exponent", area_exponent),
-    ):
-        _positive(name, value)
-    _non_negative("roll_amplitude", roll_amplitude)
+    Use a UTubeGeometry and finite real scalars. Roll amplitude (rad) is
+    nonnegative and must leave liquid in each leg. Period (s), conduit area
+    (m²), density (kg/m³), gravity (m/s²) and loss parameters are positive.
+    """
+    if not isinstance(geometry, UTubeGeometry):
+        raise TypeError("geometry must be a UTubeGeometry")
+    conduit_area = validate.positive("conduit_area", conduit_area)
+    forcing_period = validate.positive("forcing_period", forcing_period)
+    density = validate.positive("density", density)
+    gravity = validate.positive("gravity", gravity)
+    loss_coefficient = validate.positive("loss_coefficient", loss_coefficient)
+    area_exponent = validate.positive("area_exponent", area_exponent)
+    roll_amplitude = validate.non_negative("roll_amplitude", roll_amplitude)
 
     q_s, q_c = _forced_volume_response(
         geometry=geometry,
@@ -355,6 +360,8 @@ def tank_moment(
         area_exponent=area_exponent,
         gravity=gravity,
     )
+    if math.hypot(q_s, q_c) >= geometry.leg_area * geometry.fill_depth:
+        raise _EmptyLegError("transferred volume would empty a tank leg")
     volume, z_c, frozen_volume_inertia, free_surface_inertia = _prismatic_properties(
         geometry, conduit_area
     )
@@ -397,18 +404,29 @@ def coupled_roll_response(
     loss_coefficient: float = DEFAULT_LOSS_COEFFICIENT,
     area_exponent: float = DEFAULT_AREA_EXPONENT,
 ) -> complex:
-    """Return roll per unit wave moment for the normalized coupled system."""
+    """Return roll per unit wave moment for the normalized coupled system.
 
-    for name, value in (
-        ("forcing_period", forcing_period),
-        ("vessel_roll_period", vessel_roll_period),
-        ("conduit_area", conduit_area),
-        ("density", density),
-        ("gravity", gravity),
-    ):
-        _positive(name, value)
-    _non_negative("hull_damping_ratio", hull_damping_ratio)
-    _non_negative("tank_authority", tank_authority)
+    Use a UTubeGeometry, a Python bool for tank_enabled and finite real
+    scalars. Periods (s), conduit area (m²), density (kg/m³), gravity (m/s²)
+    and loss parameters are positive. Hull damping ratio and tank authority
+    are nonnegative. Undamped bare resonance is undefined. The coupled
+    equilibrium must leave liquid in both legs.
+    """
+    if not isinstance(geometry, UTubeGeometry):
+        raise TypeError("geometry must be a UTubeGeometry")
+    forcing_period = validate.positive("forcing_period", forcing_period)
+    vessel_roll_period = validate.positive("vessel_roll_period", vessel_roll_period)
+    conduit_area = validate.positive("conduit_area", conduit_area)
+    density = validate.positive("density", density)
+    gravity = validate.positive("gravity", gravity)
+    loss_coefficient = validate.positive("loss_coefficient", loss_coefficient)
+    area_exponent = validate.positive("area_exponent", area_exponent)
+    hull_damping_ratio = validate.non_negative("hull_damping_ratio", hull_damping_ratio)
+    tank_authority = validate.non_negative("tank_authority", tank_authority)
+    if not isinstance(tank_enabled, bool):
+        raise ValueError("tank_enabled must be a boolean")
+    if hull_damping_ratio == 0 and forcing_period == vessel_roll_period:
+        raise ValueError("undamped resonance has no finite bare response")
 
     omega = 2.0 * math.pi / forcing_period
     vessel_omega = 2.0 * math.pi / vessel_roll_period
@@ -427,27 +445,46 @@ def coupled_roll_response(
         geometry, conduit_area, density, gravity
     )
     scale = tank_authority / static_moment
+    tank = dict(
+        geometry=geometry, conduit_area=conduit_area, forcing_period=forcing_period,
+        density=density, gravity=gravity, loss_coefficient=loss_coefficient,
+        area_exponent=area_exponent,
+    )
+    lower, upper = 0.0, math.inf
     for _ in range(100):
         amplitude = abs(response)
-        moment = tank_moment(
-            geometry=geometry,
-            conduit_area=conduit_area,
-            forcing_period=forcing_period,
-            roll_amplitude=amplitude,
-            density=density,
-            gravity=gravity,
-            loss_coefficient=loss_coefficient,
-            area_exponent=area_exponent,
-        )
-        impedance = (
-            scale
-            * complex(moment.in_phase, moment.quadrature)
-            / max(amplitude, 1.0e-15)
-        )
-        updated = wave_moment / (bare_denominator - impedance)
-        if abs(updated - response) <= 1.0e-9 * max(1.0, abs(updated)):
-            return updated / wave_moment
-        response = 0.5 * (response + updated)
+        try:
+            moment = tank_moment(roll_amplitude=amplitude, **tank)
+        except _EmptyLegError:
+            # The bare roll or a later iterate can exceed inventory. On the
+            # small-angle branch transfer grows with roll, so bisect below it.
+            upper = amplitude
+        else:
+            impedance = (
+                scale
+                * complex(moment.in_phase, moment.quadrature)
+                / max(amplitude, 1.0e-15)
+            )
+            updated = wave_moment / (bare_denominator - impedance)
+            if math.isinf(upper):
+                if abs(updated - response) <= 1.0e-9 * max(1.0, abs(updated)):
+                    if abs(updated) > amplitude:
+                        tank_moment(roll_amplitude=abs(updated), **tank)
+                    return updated / wave_moment
+                response = 0.5 * (response + updated)
+                continue
+
+            # Once bounded, solve |wave / impedance| - amplitude = 0.
+            # Approach from above so the returned roll also fits in the leg.
+            if abs(updated) > amplitude:
+                lower = amplitude
+            elif math.isclose(abs(updated), amplitude, rel_tol=1.0e-10):
+                return updated / wave_moment
+            else:
+                upper = amplitude
+        response = (lower + upper) / 2.0
+        if response == lower or response == upper:
+            raise _EmptyLegError("coupled roll would empty a tank leg")
     raise ValueError(
         "coupled roll-tank iteration did not converge in 100 iterations "
         f"at forcing period {forcing_period} s"
