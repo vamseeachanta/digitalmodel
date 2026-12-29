@@ -49,6 +49,8 @@ def test_governing_detail(description, joint, full, expected):
     ("load\ncarrying bracket, partial penetration tee-butt joint, cracking at the weld root", ""),
     ("bracket, partial penetration tee-butt joint, cracking at the weld root", " attachment "),
     ("load-carrying bracket, partial-penetration tee-butt joint, root-cracking", ""),
+    ("load carrying bracket, partial penetration tee-butt joint, weld root failures", ""),
+    ("load\ncarrying bracket, partial penetration tee-butt joint, check weld root for fatigue cracking", ""),
 ])
 def test_tee_root_cracking_governs_attachment(description, joint):
     from digitalmodel.structural.structural_analysis.connection_scf import assess_connection
@@ -64,6 +66,35 @@ def test_tee_root_cracking_governs_attachment(description, joint):
     assert result.bins["allowable_cycles"].item() == pytest.approx(life)
     assert result.total_damage == pytest.approx(100_000 / life)
     assert result.pass_fail == "FAIL"
+
+
+def test_root_check_withholds_unverified_cross_standard_classes():
+    detail = weld.WeldDetail(
+        description="load carrying bracket, partial penetration tee-butt joint, root cracking"
+    )
+    result = weld.classify_weld_detail(detail)
+    assert result.dnv_class == "W3"
+    assert (result.aws_category, result.bs_class) == ("", "")
+
+
+def test_root_check_validates_supplied_length_before_returning():
+    detail = weld.WeldDetail(description="partial penetration tee-butt joint, root cracking")
+    detail.attachment_length_mm = np.int32(50)
+    assert weld.classify_weld_detail(detail).dnv_class == "W3"
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, 0, -1,
+                np.timedelta64(1, "s"), np.datetime64("2020-01-01"), 1j, "bad"):
+        detail.attachment_length_mm = bad
+        with pytest.raises((TypeError, ValueError), match="attachment_length_mm"):
+            weld.classify_weld_detail(detail)
+
+
+@pytest.mark.parametrize("location", ["", ", root gap unspecified", ", check root and toe"])
+def test_partial_attachment_needs_a_separate_root_check(location):
+    from digitalmodel.structural.structural_analysis.connection_scf import assess_connection
+
+    detail = "load carrying bracket, partial penetration tee-butt joint" + location
+    with pytest.raises(ValueError, match="Manual review required"):
+        assess_connection(detail, 100, 1)
 
 
 def test_aws_source():

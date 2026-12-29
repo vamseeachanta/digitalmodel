@@ -322,9 +322,12 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     geometry conditions hold. The rule with the most evidence wins; on a tie
     the class with the lower S-N curve is returned. A permanent backing strip
     in the description always governs. "Partial penetration" overrides
-    ``full_penetration``. For partial penetration, an identified root failure
-    or root crack takes precedence over attachment keywords (DNV-RP-C203
-    2011, Table A-8, detail 2). Assess toe cracking separately.
+    ``full_penetration``. For partial penetration, a root assessment takes
+    precedence over attachment keywords (DNV-RP-C203 2011, Table A-8,
+    detail 2). AWS and BS root classes are unconfirmed and left empty.
+    Assess the toe separately. A partial-penetration attachment cannot be
+    classified from attachment keywords alone and raises ``ValueError``
+    for manual review.
 
     A specified joint takes precedence over stock preparation. For unwelded
     cut edges use DNV-RP-C203 (2011), Table A-1, details 3 and 4. Check the
@@ -361,6 +364,8 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     """
     if not isinstance(detail, WeldDetail):
         raise TypeError("detail must be a WeldDetail")
+    # Recheck mutable fields, including the optional length, before any early return.
+    detail = WeldDetail.model_validate(vars(detail), strict=True)
     description = " ".join(detail.description.lower().split())
     desc_lower = _NO_BACKING.sub(" ", description)
     desc_lower = re.sub(r"\b(?:no|without)\s+(?:machine\s+)?(?:gas[- ]cut|sheared) edges?\b",
@@ -397,20 +402,17 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     if _has(desc_lower, "partial pen") and detail.full_penetration:
         detail = detail.model_copy(update={"full_penetration": False})
 
-    # An explicit failure location settles the root check before scoring.
-    # Keep the crack and location together so a toe check mentioning root
-    # geometry does not become a root check.
+    # Identify the assessment location independently of word order and inflection.
     if not detail.full_penetration and not any(_has(desc_lower, kw) for kw in _BACKING_KEYWORDS):
-        failure = r"(?:crack(?:s|ing)?|failure)"
-        if re.search(
-            rf"\b(?:fillet weld root|root[- ]{failure}|"
-            rf"{failure} (?:at|from|in) (?:the )?(?:weld[- ])?root)\b",
-            desc_lower,
+        if (
+            re.search(r"\broot\b", desc_lower)
+            and not re.search(r"\btoes?\b", desc_lower)
+            and re.search(r"\b(?:crack|fail|fatigue|assess|check)", desc_lower)
         ):
             return ClassificationResult(
-                dnv_class="W3", aws_category="E'", bs_class="W1",
+                dnv_class="W3",
                 dnv_table="DNV-RP-C203 (2011), Table A-8, detail 2",
-                notes="Partial penetration, weld root failure",
+                notes="Partial penetration, weld root check. AWS and BS classes not established.",
             )
 
     best_match = None
@@ -439,6 +441,9 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
             dnv_table="",
             notes="Could not classify — defaulting to DNV Class D. Manual review required.",
         )
+
+    if not detail.full_penetration and "attachment" in best_match["joint_types"]:
+        raise ValueError("Manual review required. Assess weld root and toe separately.")
 
     confidence = "high" if best_score >= 5 else "medium" if best_score >= 2 else "low"
 
