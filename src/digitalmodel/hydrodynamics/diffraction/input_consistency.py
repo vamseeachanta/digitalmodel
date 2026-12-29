@@ -12,15 +12,29 @@ from typing import Any
 import numpy as np
 import yaml
 
+from digitalmodel.common import validate
+
 from .aqwa_backend import _fmt_coord
-from .aqwa_deck_basis import read_aqwa_basis
+from .aqwa_deck_basis import active_records, read_aqwa_basis
 from .diffraction_units import (
     density_t_m3_to_kg_m3,
     inertia_t_m2_to_kg_m2,
     rad_per_s_to_period_s,
     tonnes_to_kg,
 )
+from .external_matrix_contract import ORCAWAVE_ORIGINS, ORCAWAVE_PER_CANONICAL
 from .mesh_preflight import read_gdf_mesh, validate_symmetry
+
+
+# OrcaWave Help, Data: Model: the SI system fixes g, but the page states no
+# number. 9.80665 m/s2 (standard gravity) is assumed, not read from OrcaWave.
+ORCAWAVE_SI_GRAVITY_M_S2 = 9.80665
+ASSUMED_VALUES = {
+    "orcawave.gravity_m_s2": (
+        "9.80665 m/s2 assumed for OrcaWave SI units; "
+        "OrcaWave Help, Data: Model, gives no numerical value"
+    ),
+}
 
 
 def _signature(panels: list[list[tuple[float, ...]]]) -> dict[str, Any]:
@@ -43,14 +57,26 @@ def _gdf_signature(path: Path) -> dict[str, Any]:
     )
 
 
-def _aqwa_meshes(path: Path) -> dict[str, Any]:
-    """Read COOR, DIFF topology and the section 6.9 VLID group from decks 1 and 2."""
-    lines = path.read_text(encoding="utf-8").splitlines()
+def _aqwa_structure(path: Path) -> dict[str, Any]:
+    """Read one AQWA-LINE structure's meshes, lids and restraints from a DAT file.
+
+    Aqwa Reference Manual 2025 R1 §§4.1 and 6.8 put FIXD in JOB columns
+    17–20 or Deck 2 columns 7–10. Either fixes all six freedoms here.
+    Only FIDP damping is supported by the paired reader.
+    """
+    lines = active_records(path.read_text(encoding="utf-8").splitlines())
     nodes = {}
     groups: dict[int, list] = {}
     group = factor = gap = None
+    fixed = False
     for line in lines:
-        if line.startswith("     1") and line[6:11].strip().isdigit():
+        if line.startswith("JOB"):
+            fixed |= line[16:20] == "FIXD"
+        elif line[6:10] in {"FIDD", "AIDD", "AIDP"}:
+            raise ValueError(f"Unsupported AQWA damping record {line[6:10]}")
+        elif line[6:10] == "FIXD":
+            fixed = True
+        elif line.startswith("     1") and line[6:11].strip().isdigit():
             nodes[int(line[6:11])] = tuple(
                 float(line[i : i + 10]) for i in (20, 30, 40)
             )
@@ -65,6 +91,7 @@ def _aqwa_meshes(path: Path) -> dict[str, Any]:
             )
     lid_panels = groups.pop(group, []) if group is not None else []
     return {
+        "fixed_dofs": [fixed] * 6,
         "hull": _signature([panel for panels in groups.values() for panel in panels]),
         "interior_panels": any(line[6:10] == "ILID" for line in lines),
         "damping_lid": group is not None,
@@ -75,9 +102,19 @@ def _aqwa_meshes(path: Path) -> dict[str, Any]:
 
 
 def _aqwa(path: Path) -> dict[str, Any]:
+    """Read a single SI DAT file with unambiguous matrix rows about the mass centre."""
     basis = read_aqwa_basis(path)
+    if basis.fidp_error:
+        raise ValueError(basis.fidp_error)
+    # NASF disables additional structural stiffness (AQWA §§11.7.1, 29.3.3).
+    stiffness = None if "NASF" in basis.options else basis.additional_stiffness
     return {
-        **_aqwa_meshes(path),
+        **_aqwa_structure(path),
+        # Read back any extra linear forces in N and moments in N m, about
+        # the mass centre.
+        "external_stiffness": stiffness or np.zeros((6, 6)).tolist(),
+        "external_damping": basis.additional_damping or np.zeros((6, 6)).tolist(),
+        "gravity_m_s2": basis.gravity,
         "mass_kg": basis.mass,
         "centre_of_gravity_m": basis.centre_of_gravity,
         "waterline_z_m": basis.waterline_z,
@@ -93,6 +130,7 @@ def _aqwa(path: Path) -> dict[str, Any]:
 
 
 def _orcawave(path: Path) -> dict[str, Any]:
+    """Read a single SI body with three finite mass-centre coordinates in metres."""
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     (body,) = data["Bodies"]
     lid = data["HasResonanceDampingLid"]
@@ -116,7 +154,30 @@ def _orcawave(path: Path) -> dict[str, Any]:
             "Expected SI periods and full metre meshes in the global frame"
         )
     tensor = body["BodyInertiaTensorRx, BodyInertiaTensorRy, BodyInertiaTensorRz"]
-    mass = body["BodyMass"]
+    mass = body.get("BodyMass")
+    if type(mass) not in (int, float) or not math.isfinite(mass) or mass <= 0:
+        raise ValueError("BodyMass must be finite and positive")
+    centre = validate.finite_values("BodyCentreOfMass", body.get("BodyCentreOfMass"))
+    if centre.shape != (3,):
+        raise ValueError("BodyCentreOfMass must have three coordinates")
+
+    axes = ("x", "y", "z", "Rx", "Ry", "Rz")
+
+    def external(kind: str) -> list[list[float]]:
+        """Read a finite 6×6 stiffness or damping matrix at a proven common origin."""
+        prefix = f"BodyExternal{kind}Matrix"
+        key = ", ".join(prefix + axis for axis in axes)
+        matrix = validate.finite_values(prefix, body.get(key))
+        if matrix.shape != (6, 6):
+            raise ValueError(f"{prefix} must be 6×6")
+        origin = body.get(prefix + "OriginType")
+        # The mass centre uses mesh coordinates. A zero vector cannot prove
+        # that a body or user origin coincides with it (OrcaWave Data, Inertia).
+        if matrix.any() and origin != ORCAWAVE_ORIGINS["centre_of_mass"]:
+            raise ValueError(f"{prefix}OriginType must be Centre of mass")
+        with np.errstate(over="ignore"):
+            return validate.finite_values(prefix, matrix / ORCAWAVE_PER_CANONICAL).tolist()
+
     if not np.array_equal(tensor, np.transpose(tensor)):
         raise ValueError("Expected a symmetric OrcaWave inertia tensor")
     return {
@@ -127,8 +188,12 @@ def _orcawave(path: Path) -> dict[str, Any]:
         if lid
         else None,
         "damping_factor": data["DampingFactorEpsilon"] if lid else None,
+        "fixed_dofs": [body["BodyFixedDOF" + axis] for axis in axes],
+        "external_stiffness": external("Stiffness"),
+        "external_damping": external("Damping"),
+        "gravity_m_s2": ORCAWAVE_SI_GRAVITY_M_S2,
         "mass_kg": tonnes_to_kg(mass),
-        "centre_of_gravity_m": body["BodyCentreOfMass"],
+        "centre_of_gravity_m": centre.tolist(),
         "waterline_z_m": 0.0,
         "inertia_origin": body["BodyInertiaTensorOriginType"],
         "inertia_kg_m2": [
@@ -176,6 +241,7 @@ def compare_models(aqwa: Path, orcawave: Path) -> dict[str, Any]:
         "aqwa": aq,
         "orcawave": ow,
         "aqwa_gap_m": gap,
+        "assumed": dict(ASSUMED_VALUES),
         "lid_note": "AQWA tunes DAMP using GAP. OrcaWave uses constant epsilon."
         if gap
         else None,

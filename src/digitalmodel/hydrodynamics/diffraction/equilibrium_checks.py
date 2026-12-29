@@ -5,10 +5,14 @@ Tolerances are required inputs: the caller shall derive them from the model's
 coordinate precision, mass budget and force convergence criterion. No universal
 engineering tolerance or implicit unit conversion is assumed.
 """
+from collections.abc import Mapping
+from numbers import Real
 from math import hypot, isfinite
 
 
 def _number(value, name, *, positive=False):
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number")
     value = float(value)
     if not isfinite(value) or (positive and value <= 0):
         raise ValueError(f"{name} must be finite" + (" and positive" if positive else ""))
@@ -23,7 +27,7 @@ def _tolerance(value, name):
 
 
 def _vector(values, name):
-    if len(values) != 3:
+    if isinstance(values, (str, bytes, bytearray, Mapping)) or len(values) != 3:
         raise ValueError(f"{name} must contain three components")
     return [_number(v, name) for v in values]
 

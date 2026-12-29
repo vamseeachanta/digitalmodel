@@ -466,3 +466,102 @@ def test_unspecified_count_floor_is_not_a_failed_screen(checker, cube_mesh):
     limited = GeometryQualityChecker(min_panels=13).generate_report("cube", *cube_mesh)
     assert limited.panel_count_low_status == "WARNING"
     assert limited.overall_status == "WARNING"
+
+
+def test_disconnected_orientation():
+    nodes, panels = _make_cube_mesh()
+    # Signed volumes of +1 and -1 m³ cancel if the hulls are pooled.
+    report = GeometryQualityChecker().generate_report(
+        "cubes", np.vstack([nodes, nodes + [3, 0, 0]]),
+        np.vstack([panels, panels[:, ::-1] + 8]),
+    )
+    assert report.overall_status == "FAIL"
+    assert "inward" in " ".join(report.normal_issues)
+
+
+def test_inverted_bottom_open_dat(cube_mesh, tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.quality_gates import run_mesh_quality_gate
+
+    nodes, _ = cube_mesh
+    nodes = nodes * [20, 8, 3] - [0, 0, 0.5]
+    faces = np.array([[4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6],
+                      [0, 4, 7, 3], [1, 2, 6, 5]], dtype=np.int32)
+    path = tmp_path / "open.dat"
+    for inverted in (False, True):
+        with path.open("w") as stream:
+            stream.write("8 5\n")
+            np.savetxt(stream, nodes)
+            np.savetxt(stream, (faces[:, ::-1] if inverted else faces) + 1, fmt="%d")
+            stream.write("0 0 0 0\n")
+        gate = run_mesh_quality_gate(path, curvature=False)
+        if inverted:
+            # Cap at z = -2 m. Reversing the faces gives -20 x 8 x (1 + 2) m³.
+            assert gate.status == "FAIL"
+            assert any("signed enclosed volume -480 " in issue for issue in gate.blocking)
+        else:
+            assert gate.status == "WARNING" and not gate.blocking
+
+
+@pytest.mark.parametrize("suffix", [".stl", ".dat"])
+def test_triangle_mesh_gate(cube_mesh, tmp_path, suffix):
+    from digitalmodel.hydrodynamics.bemrosetta.models import PanelMesh
+    from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
+    from digitalmodel.hydrodynamics.diffraction.quality_gates import run_mesh_quality_gate
+
+    nodes, faces = cube_mesh
+    path = tmp_path / ("triangles" + suffix)
+    for inverted in (False, True):
+        panels = faces[:, ::-1] if inverted else faces
+        mesh = PanelMesh(vertices=nodes, panels=panels.astype(np.int32))
+        MeshPipeline().convert_by_name(mesh, suffix[1:], path)
+        gate = run_mesh_quality_gate(path, curvature=False)
+        assert gate.report.is_watertight
+        assert gate.report.degenerate_panel_count == 0
+        if inverted:
+            assert gate.status == "FAIL"
+            assert any("signed enclosed volume -1 " in issue for issue in gate.blocking)
+        else:
+            assert gate.status == "PASS"
+
+
+def test_symmetry_only_closure(checker):
+    nodes, panels = _make_cube_mesh()
+    nodes += [2, 0.5, 0]
+    # The missing y=0 face contributes zero to all three axis integrals.
+    panels = panels[~(nodes[panels, 1] == 0).all(axis=1)].astype(np.int32)
+    nodes = np.vstack([nodes, nodes + [3, 0, 0]])
+    panels = np.vstack([panels, panels + 8])
+    report = checker.generate_report("inverted sectors", nodes, panels[:, ::-1])
+    assert report.overall_status == "FAIL"
+    assert sum("signed enclosed volume -1 " in issue for issue in report.normal_issues) == 2
+    assert checker.check_normals(nodes, panels) == (True, [])
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_masked_geometry(checker, cube_mesh, index):
+    mesh = list(cube_mesh)
+    mesh[index] = np.ma.array(mesh[index])
+    mesh[index][0, 0] = np.ma.masked
+    with pytest.raises(ValueError):
+        checker.check_normals(*mesh)
+
+
+def test_boundary_plane_inputs(cube_mesh):
+    from digitalmodel.hydrodynamics.diffraction.geometry_quality import _boundary_planes
+
+    nodes, _ = cube_mesh
+    for invalid in (True, np.bool_(True), None, np.nan, np.ma.masked, np.timedelta64(1, "s"),
+                    np.datetime64("2025-01-01"), 1j, "bad"):
+        bad = nodes.astype(object)
+        bad[0, 0] = invalid
+        with pytest.raises(ValueError):
+            _boundary_planes(bad, [(0, 1)])
+        with pytest.raises(ValueError):
+            _boundary_planes(nodes, [(0, invalid)])
+
+
+@pytest.mark.parametrize("index", [-1, 8, 1.5])
+def test_invalid_connectivity(index):
+    nodes, panels = _make_cube_mesh()
+    with pytest.raises(ValueError, match="indices"):
+        GeometryQualityChecker().generate_report("cube", nodes, np.where(panels == 7, index, panels))

@@ -284,9 +284,10 @@ class TestFrequencyMapping:
     ):
         from digitalmodel.hydrodynamics.diffraction.aqwa_backend import AQWABackend
 
-        spec = _load_ship_spec().model_copy(
-            update={"frequencies": FrequencySpec(input_type=input_type, values=values)}
-        )
+        # Exercise the backend guard even if a caller mutates validated data.
+        frequencies = FrequencySpec(input_type=input_type, values=[1.0])
+        frequencies.values = values
+        spec = _load_ship_spec().model_copy(update={"frequencies": frequencies})
         with pytest.raises(ValueError):
             AQWABackend().build_deck6(spec)
 

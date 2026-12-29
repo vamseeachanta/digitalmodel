@@ -105,7 +105,13 @@ retain the default rounding to four decimal places.
 and `consistency.json`. The report compares the written properties in SI and
 ordered panel corners at AQWA coordinate precision. To check later edits,
 call `input_consistency.compare_models(dat_path, yml_path)` from the diffraction
-package. The CLI exits with status 1 on a mismatch.
+package. The CLI exits with status 1 on a mismatch. The AQWA reader accepts
+either case and ignores lines whose first nonblank character is `*`, `!`
+or `/`. For a single structure, `FIXD` in JOB columns 17–20 or Deck 2
+columns 7–10 fixes all six freedoms (Aqwa Reference Manual 2025 R1,
+§§3.1.4, 4.1 and 6.8). The report lists OrcaWave gravity of 9.80665 m/s²
+under `assumed`. OrcaWave Help, Data, Model says SI fixes gravity without
+giving a numerical value.
 
 The report's `buoyancy` block compares `mass_kg` with the displaced water mass
 rho*V of the wetted mesh, where V = integral(z n_z dA) over the full body
@@ -126,6 +132,75 @@ so matching inputs do not establish equal physical damping. See the
 [OrcaWave inertia](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Inertia.htm)
 and [damping lid](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Dampinglid.htm).
 The tests use the [Ansys moonpool barge principal dimensions](https://ansyshelp.ansys.com/public/Views/Secured/corp/v242/en/wb_vm/vm-aqwa-mech-004.html).
+
+### Mesh and response checks
+
+`diffraction resolve` protects the template and every body, damping lid,
+control surface and free surface zone mesh from output aliases. For this
+check it looks for relative paths in the working directory and beside both
+the template and the output, including symlink targets. Packaging still
+resolves relative paths beside the output specification.
+
+For general GDF specifications, `length_units` applies to mesh coordinates.
+The resolver and AQWA writer convert these to metres. The waterline,
+depth and centre of gravity are already in metres. In finite water,
+`validate-spec` requires positive clearance for both solver placements.
+It checks signed volume separately on each closed component, including
+components closed entirely by symmetry planes. For the orientation check
+alone, a horizontal opening can be capped at its own height, including at
+the bottom. If open edges branch at multiple vertices, as at a moonpool
+seam with mismatched panels, an independent cap is ambiguous and orientation
+remains unestablished. The quality report treats a fourth index of `-1`
+from a triangle reader as a repeated third vertex.
+
+AQWA readback treats a blank or zero second structure on an `SSTF` card
+as the current structure. It reads the row separately and sums repeated
+entries. With the `NASF` option, the paired comparison uses zero external
+stiffness. Unreadable stiffness and coupling to another structure stop the
+comparison. See [AQWA §11.7.1](https://ansyshelp.ansys.com/public/Views/Secured/corp/v251/en/aqwa_ref/aqwaref_deck7_sstf.html).
+
+For damping, the paired reader accepts only `FIDP`. Each active row needs an
+integer from 1 to 6 in columns 16–20 and six explicit finite coefficients in
+columns 21–80. Write zeros in unused fields. A blank or unreadable field
+stops the comparison, as do active `FIDD`, `AIDD` and `AIDP` records. The
+standalone AQWA reader keeps readable rows and records a warning and
+`fidp_error` for an unreadable row. See [AQWA §11.6.1](https://ansyshelp.ansys.com/public/Views/Secured/corp/v251/en/aqwa_ref/aqwaref_deck7_fiam_fidp.html)
+and [§3.3.3 on omitted fields](https://ansyshelp.ansys.com/public/Views/Secured/corp/v261/en/aqwa_ref/aqwaref_data_prep_field_omiss.html).
+
+OrcaWave external stiffness and damping must each be a finite 6 × 6 matrix.
+For each nonzero matrix, the paired reader requires an explicit
+`Centre of mass` origin. Any other or missing origin raises `ValueError`.
+The three finite mass-centre coordinates refer to the mesh. Even at
+`[0, 0, 0]` they cannot establish where the body or user origin lies.
+The reader does not shift matrices between origins. A zero matrix adds no
+load at any origin. See [OrcaWave inertia](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Inertia.htm)
+and [constraints](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Constraints.htm).
+
+The response comparison matches columns by unique heading in degrees.
+It requires positive increasing frequencies in rad/s, finite nonnegative
+magnitudes and finite phases in degrees. Both solvers must use m/m for
+translation and the same rotational unit (deg/m or rad/m). Complex relative
+RMS uses the aligned phase difference even below the response resolution.
+The existing null-response decision uses absolute magnitude error. A missing
+sample or incompatible grid or unit makes the complex error unavailable
+and prevents full consensus.
+
+In hydrodynamic YAML, use the response component's `grid` when present,
+then the solver's `grid`, then the shared `grid`. Each grid labels the
+original magnitude and phase columns in their recorded order.
+The export records separate added-mass and damping axes when they
+differ from the response grid. Each matrix axis must be in rad/s, positive,
+increasing and contain the sampled frequencies in order. For incomplete
+sets, the comparison stays refused and the export labels only the samples
+present. Convert Hz to rad/s before comparison. A non-rad/s matrix axis,
+a missing grid entry or an absent phase array returns an unsuccessful run
+with the refusal in memory, before writing any report files.
+Invalid response cells, matrix
+sample frequencies and matrices keep their positions as `null` in YAML.
+Each solver's `raw_data_refusals` lists zero-based row and column indices
+for responses and sample indices for matrix data. JSON and HTML retain
+the refusal. The runner omits plots and raw HTML tables when the input
+arrays fail validation.
 
 ### CLI Tools (Recommended)
 
@@ -707,3 +782,8 @@ validator.export_report(output_file)
 **Last Updated**: 2026-01-04
 **Version**: 3.0.0 - All Phases Complete
 **Status**: Production Ready - Tested with Real Data ✅
+
+## Continual improvement
+
+Keep deck readback tests alongside placement and response calculations
+when solver formats change.

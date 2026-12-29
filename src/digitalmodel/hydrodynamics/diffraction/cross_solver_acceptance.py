@@ -192,7 +192,7 @@ def convergence_from_self_study(
     allowance is a fraction of the tier rather than the whole of it.
     """
     for r in (residual_a, residual_b, fraction):
-        if not isinstance(r, (int, float)) or not math.isfinite(r) or r < 0:
+        if isinstance(r, bool) or not isinstance(r, (int, float)) or not math.isfinite(r) or r < 0:
             raise ValueError(f"residuals and fraction must be finite and "
                              f"non-negative, got {r!r}")
     limit = fraction * criteria[category].threshold
@@ -242,7 +242,7 @@ def evaluate(
     if irregular_frequencies_removed is not None and type(irregular_frequencies_removed) is not bool:
         raise ValueError(f"irregular_frequencies_removed must be True, False or None, "
                          f"got {irregular_frequencies_removed!r}")
-    if not isinstance(difference, (int, float)) or not math.isfinite(difference):
+    if isinstance(difference, bool) or not isinstance(difference, (int, float)) or not math.isfinite(difference):
         raise ValueError(f"difference must be finite, got {difference!r}")
     if difference < 0:
         raise ValueError(f"difference must be non-negative, got {difference!r}")

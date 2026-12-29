@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction.equilibrium_checks import (
     check_mass_displacement,
 )
@@ -217,6 +218,64 @@ def expand_sector(mesh):
     # Cut nodes were snapped by validate_symmetry before exact welding.
     vertices, inverse = np.unique(vertices, axis=0, return_inverse=True)
     return SimpleNamespace(vertices=vertices, panels=inverse[panels])
+
+
+def check_seabed_clearance(spec, spec_dir):
+    """Require positive clearance under every placed body in finite water.
+
+    The spec supplies positive finite depth (m) or "infinite" (no bed).
+    For finite depth, mesh vertices, position (m) and attitude (degrees)
+    are finite real triples and waterline_z is a finite real height (m).
+    Relative mesh paths resolve from spec_dir. The smaller clearance governs.
+
+    Aqwa Reference Manual 2025 R1 §§6.11–6.12 and 11.4.1 place the still
+    water lid at ZLWL in node axes. The analysis shift is ZCGE - CGPOS =
+    -ZLWL for every node. The writer applies no body position or attitude.
+
+    OrcaWave Help (Theory, Coordinate systems and Data, Bodies) gives the
+    mesh origin in global axes and right-handed heading, trim, heel about
+    successive rotated axes. BodyMeshAttitude stores [heel, trim, heading]
+    (Orcina R1429 §2.3 and L04 exports). The equivalent fixed-axis order
+    is x, y, z. OrcaWave ignores waterline_z.
+    """
+    from .mesh_packaging import resolve_mesh_path
+    from .mesh_pipeline import MeshPipeline
+    from .resolver import _unit_factor
+
+    depth = spec.environment.water_depth
+    if depth == "infinite":
+        return
+    depth = validate.positive("environment.water_depth", depth)
+    for body in spec.get_bodies():
+        geometry = body.vessel.geometry
+        path = resolve_mesh_path(geometry.mesh_file, spec_dir)
+        mesh = MeshPipeline().load(path)
+        xyz = validate.finite_values("mesh vertices", mesh.vertices)
+        xyz = xyz * _unit_factor(geometry.length_units)
+        # Reflect stored sectors in body coordinates before roll, pitch and yaw.
+        for axis, cut in enumerate(FLAGS[geometry.symmetry]):
+            if cut:
+                reflected = xyz.copy()
+                reflected[:, axis] *= -1
+                xyz = np.vstack((xyz, reflected))
+        position = validate.finite_values("body position", body.position)
+        attitude = validate.finite_values("body attitude", body.attitude)
+        waterline = validate.finite("vessel.geometry.waterline_z", geometry.waterline_z)
+        placed = xyz
+        if attitude.any():
+            from scipy.spatial.transform import Rotation
+
+            placed = Rotation.from_euler("xyz", attitude, degrees=True).apply(xyz)
+        placements = {
+            "OrcaWave": depth + position[2] + placed[:, 2].min(),
+            "AQWA": depth + xyz[:, 2].min() - waterline,
+        }
+        solver, clearance = min(placements.items(), key=lambda item: item[1])
+        if clearance <= 0:
+            raise ValueError(
+                f"{body.vessel.name}: seabed clearance {clearance:g} m "
+                f"under the {solver} placement must be positive"
+            )
 
 
 def buoyancy_preflight(spec, spec_dir=None):

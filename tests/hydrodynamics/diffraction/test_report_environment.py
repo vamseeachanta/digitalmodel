@@ -206,8 +206,8 @@ def test_invalid_gm_denominator_is_not_evaluated(
         hydrostatic_bundle, tmp_path, {},
         environment=EnvironmentSpec(
             water_depth=hydrostatic_bundle.water_depth,
-            water_density=1000.0, gravity=gravity,
-        ),
+            water_density=1000.0,
+        ).model_copy(update={"gravity": gravity}),
     )
     assert path is not None
     html = path.read_text()

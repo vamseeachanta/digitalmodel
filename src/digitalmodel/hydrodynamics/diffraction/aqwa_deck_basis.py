@@ -32,9 +32,12 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from digitalmodel.common import validate
+
 __all__ = [
     "AmbiguousDeck",
     "AqwaBasis",
+    "active_records",
     "read_aqwa_basis",
     "structures_in_deck",
 ]
@@ -63,6 +66,8 @@ class AqwaBasis:
     warnings: tuple[str, ...] = field(default=())
     #: The structure this basis was read from. Every field above belongs to it.
     structure: int | None = None
+    #: A partial matrix can be inspected, but cannot establish agreement.
+    fidp_error: str | None = None
 
     @property
     def radii_of_gyration(self) -> tuple[float, float, float] | None:
@@ -126,7 +131,7 @@ class AqwaBasis:
         return "\n".join(lines)
 
 
-_NUM = r"[-+]?\d*\.?\d+(?:[eEdD][-+]?\d+)?"
+_NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eEdD][-+]?\d+)?"
 
 #: An AQWA data record is column positional, not whitespace delimited: six
 #: columns of structure number, four of keyword, then seven fields of ten.
@@ -221,20 +226,20 @@ def _keyword_of(raw: str) -> str:
     return field
 
 
-def _column_fields(raw: str, count: int) -> list[float] | None:
-    """``count`` ten-column fields, read by position.
+def _column_fields(raw: str) -> list[float] | None:
+    """Read finite ten-column numbers through column 80 of an active AQWA card.
 
     Returns None when any field is not a number, which is how a record of a
     different shape is rejected instead of being partly believed.
     """
     out: list[float] = []
-    for i in range(count):
-        start = _FIRST_FIELD + i * _FIELD_WIDTH
-        chunk = raw[start:start + _FIELD_WIDTH].strip()
-        if not chunk:
+    start = _FIRST_FIELD if _keyword_of(raw) == "PMAS" else 20
+    for offset in range(start, 80, _FIELD_WIDTH):
+        chunk = raw[offset:offset + _FIELD_WIDTH].strip()
+        if not re.fullmatch(_NUM, chunk):
             return None
         try:
-            out.append(float(chunk.replace("d", "e").replace("D", "E")))
+            out.append(validate.finite("AQWA field", float(chunk.replace("D", "E"))))
         except ValueError:
             return None
     return out
@@ -248,18 +253,30 @@ def _matrix_from_cards(cards: dict[int, list[float]]) -> tuple[tuple[float, ...]
     return tuple(rows)
 
 
+def active_records(lines: list[str]) -> list[str]:
+    """Normalize AQWA text records without shifting fixed fields (§3.1.4)."""
+    return [
+        line.upper() for line in lines
+        if line.strip() and not line.lstrip().startswith(("*", "!", "/"))
+    ]
+
+
 def structures_in_deck(path: str | Path) -> tuple[int, ...]:
     """Every structure number the deck's records carry, in order.
 
     A deck with more than one entry here cannot be read without saying which
     body is wanted.
     """
+    lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    return _structure_numbers(active_records(lines))
+
+
+def _structure_numbers(lines: list[str]) -> tuple[int, ...]:
+    """Collect structure identifiers from active, uppercase deck records."""
     found: set[int] = set()
     in_mate = False
     block: int | None = None
-    for raw in Path(path).read_text(errors="replace").splitlines():
-        if raw.lstrip().startswith("*"):
-            continue
+    for raw in lines:
         header = _block_structure(raw)
         if header is not False:
             block = header
@@ -325,13 +342,16 @@ def read_aqwa_basis(
     """Read one structure's physical basis from an AQWA deck.
 
     Fields the deck does not define come back as ``None`` rather than a guess,
-    and anything ambiguous is recorded in ``warnings`` rather than resolved
-    silently.
+    with warnings for incomplete rows. Active stiffness and FIDP records require
+    an integer row from 1 to 6 and six finite coefficients. SSTF accepts a blank,
+    zero or matching second structure. Unreadable stiffness raises ValueError.
+    Unreadable damping sets ``fidp_error`` and leaves readable rows available
+    for inspection.
 
     Parameters
     ----------
     structure:
-        Which body to read. A deck defining exactly one structure needs no
+        Positive integer body number. A deck defining exactly one structure needs no
         argument. A deck defining several raises :class:`AmbiguousDeck` unless
         one is named, because every field below -- mass, inertia, mass node,
         coordinates, additional damping -- is per structure, and assembling
@@ -339,10 +359,15 @@ def read_aqwa_basis(
         Use :func:`structures_in_deck` to see what a deck offers.
     """
     path = Path(path)
-    text = path.read_text(errors="replace")
-    lines = text.splitlines()
+    raw_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    lines = active_records(raw_lines)
 
-    present = structures_in_deck(path)
+    present = _structure_numbers(lines)
+    if structure is not None:
+        number = validate.positive("structure", structure)
+        if not number.is_integer():
+            raise ValueError("structure must be a positive integer")
+        structure = int(number)
     if structure is None:
         if len(present) > 1:
             raise AmbiguousDeck(
@@ -359,11 +384,16 @@ def read_aqwa_basis(
 
     mass = inertia = cog = cog_node = None
     depth = density = gravity = waterline = None
-    unit_system = None
+    # Keep the Workbench units annotation in its original case.
+    unit_system = next((
+        line.split(":", 1)[-1].strip() for line in raw_lines
+        if line.lstrip().startswith("*") and "unit system" in line.lower()
+    ), None)
     freqs: list[float] = []
     headings: list[float] = []
     options: list[str] = []
     damping_cards: dict[int, list[float]] = {}
+    fidp_error = None
     stiffness_cards: dict[int, list[float]] = {}
     panels = 0
     notes: list[str] = []
@@ -380,19 +410,15 @@ def read_aqwa_basis(
         if _is_block_end(raw):
             block = None
             continue
-        if body.startswith("*"):
-            if "Unit System" in line:
-                unit_system = line.split(":", 1)[-1].strip()
-            continue
         if body.startswith("OPTIONS"):
             options.extend(body.split()[1:])
             continue
-        if "QPPL" in line or "TPPL" in line:
+        keyword = _keyword_of(raw)
+        if keyword in ("QPPL", "TPPL"):
             panels += 1
             continue
 
         token = body.split()[0] if body.split() else ""
-        keyword = _keyword_of(raw)
         owner = _structure_of(raw)
         # A record with a blank structure field belongs to the structure whose
         # block it sits in (WFS2, FDR1, ...), not to whichever body was asked
@@ -413,7 +439,7 @@ def read_aqwa_basis(
 
         if keyword == "PMAS" and mine and "(" not in line:
             # node, then six inertia terms, in ten-column fields.
-            fields = _column_fields(raw, 7)
+            fields = _column_fields(raw)
             if fields is not None:
                 if stray:
                     refuse()
@@ -446,33 +472,37 @@ def read_aqwa_basis(
                         freqs.append(2.0 * math.pi * value)
                     else:
                         headings.append(value)
-        # SSTF: AQWA Reference Manual 2025 R1, section 11.7.1. Retain
+        # AQWA Reference Manual 2025 R1, sections 11.6.1 and 11.7.1. Retain
         # legacy FISK readback for existing repository evidence only.
-        elif keyword in ("FIDP", "FISK", "SSTF") and mine:
+        elif keyword in ("SSTF", "FISK", "FIDP") and mine:
+            if stray:
+                refuse()
+            # FIDP and SSTF put the I5 row in columns 16–20.
+            row = raw[10:20].strip() if keyword == "FISK" else raw[15:20].strip()
             if keyword == "SSTF":
-                second_structure = int(raw[10:15].strip() or 0)
-                if second_structure not in (0, structure):
+                second = raw[10:15].strip() or "0"
+                if not second.isdecimal():
+                    raise ValueError("invalid SSTF second structure")
+                if int(second) not in (0, structure):
                     raise AmbiguousDeck("coupled SSTF readback is unsupported")
-            fields = _column_fields(raw, 7)
-            if fields is not None:
-                if stray:
-                    refuse()
-                mode = int(fields[0])
-                if 1 <= mode <= 6:
-                    target = (damping_cards if keyword == "FIDP"
-                              else stiffness_cards)
-                    if keyword == "SSTF" and mode in target:
-                        target[mode] = [a + b for a, b in zip(target[mode], fields[1:7])]
-                    else:
-                        target[mode] = fields[1:7]
-                else:
-                    notes.append(
-                        f"{keyword} record carries mode index {mode}, outside "
-                        f"1 to 6; the record was not applied")
-            elif raw[_FIRST_FIELD:].strip():
-                notes.append(
-                    f"{keyword} record could not be read and was not applied: "
-                    f"{raw.strip()!r}")
+            fields = _column_fields(raw)
+            try:
+                if not row.isdecimal() or fields is None:
+                    raise ValueError(f"unreadable {keyword} record: {raw!r}")
+                mode = int(validate.in_range(f"{keyword} row", int(row), 1, 6))
+            except ValueError:
+                if keyword != "FIDP":
+                    raise
+                fidp_error = f"FIDP record could not be read and was not applied: {raw.strip()!r}"
+                notes.append(fidp_error)
+                continue
+            if keyword == "FIDP":
+                damping_cards[mode] = fields
+                continue
+            if keyword == "SSTF" and mode in stiffness_cards:
+                fields = [validate.finite("SSTF sum", a + b)
+                          for a, b in zip(stiffness_cards[mode], fields)]
+            stiffness_cards[mode] = fields
 
     # Mass sits on a bare MATE data card: structure, node, mass. The scan stops
     # at the deck's END so it cannot run on into the next deck and take the
@@ -485,7 +515,7 @@ def read_aqwa_basis(
             continue
         if not in_mate:
             continue
-        if body in ("END", "FINI") or body.startswith("*"):
+        if body in ("END", "FINI"):
             in_mate = False
             continue
         owner = _structure_of(raw)
@@ -526,5 +556,5 @@ def read_aqwa_basis(
         additional_damping=_matrix_from_cards(damping_cards) if damping_cards else None,
         additional_stiffness=_matrix_from_cards(stiffness_cards) if stiffness_cards else None,
         unit_system=unit_system, options=tuple(options), panel_count=panels,
-        source=str(path), warnings=tuple(notes), structure=structure,
+        source=str(path), warnings=tuple(notes), structure=structure, fidp_error=fidp_error,
     )

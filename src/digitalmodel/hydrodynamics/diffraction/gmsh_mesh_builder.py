@@ -192,24 +192,24 @@ class GmshMeshSpec(BaseModel):
     )
     mesh_size: float = Field(
         default=2.0,
-        gt=0,
+        gt=0, strict=True, allow_inf_nan=False,
         description="Target element characteristic length (m)",
     )
 
     # Box barge parameters
     length: Optional[float] = Field(
-        None, gt=0, description="Barge length (m), required for box_barge"
+        None, gt=0, strict=True, allow_inf_nan=False, description="Barge length (m), required for box_barge"
     )
     beam: Optional[float] = Field(
-        None, gt=0, description="Barge beam / width (m), required for box_barge"
+        None, gt=0, strict=True, allow_inf_nan=False, description="Barge beam / width (m), required for box_barge"
     )
     draft: Optional[float] = Field(
-        None, gt=0, description="Draft depth (m), required for box_barge / cylinder"
+        None, gt=0, strict=True, allow_inf_nan=False, description="Draft depth (m), required for box_barge / cylinder"
     )
 
     # Cylinder parameters
     radius: Optional[float] = Field(
-        None, gt=0, description="Cylinder radius (m), required for cylinder"
+        None, gt=0, strict=True, allow_inf_nan=False, description="Cylinder radius (m), required for cylinder"
     )
 
     @model_validator(mode="after")

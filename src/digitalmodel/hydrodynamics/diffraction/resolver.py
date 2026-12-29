@@ -205,12 +205,25 @@ class ResolverInputs(BaseModel):
     """Inputs accepted by the inverse resolver."""
 
     dimensions: Optional[PrincipalDimensions] = None
+    # A finite positive real in tonnes, including NumPy scalars; booleans,
+    # NaN, text and timedelta values are refused by validate.positive.
+    displacement_t: Optional[float] = None
     mesh_file: Optional[str] = None
     water_depth: Optional[float | str] = None
     partial_spec: Optional[dict[str, Any]] = None
     hull_id: Optional[str] = None
     inertia_mode: str = "free_floating"
     estimate_inertia: bool = Field(default=False, strict=True)
+
+    @field_validator("displacement_t", mode="before")
+    @classmethod
+    def _positive_displacement(cls, value: Any) -> float | None:
+        if value is None:
+            return None
+        try:
+            return validate.positive("displacement_t", value)
+        except TypeError as exc:  # Report through pydantic's ValidationError.
+            raise ValueError(str(exc)) from exc
 
 
 class ResolverConfig(BaseModel):
@@ -248,7 +261,7 @@ def resolve(
     data = _deep_copy(resolver_inputs.partial_spec or {})
     ledger = AssumptionLedger()
 
-    dims = resolver_inputs.dimensions
+    dims = _with_displacement(resolver_inputs.dimensions, resolver_inputs.displacement_t)
     geometry_data = _nested(data, "vessel", "geometry")
     mesh_file = resolver_inputs.mesh_file or geometry_data.get("mesh_file")
 
@@ -268,6 +281,23 @@ def resolve(
 
     spec = DiffractionSpec.model_validate(data)
     return spec, ledger
+
+
+def _with_displacement(
+    dims: PrincipalDimensions | None, displacement_t: float | None
+) -> PrincipalDimensions | None:
+    """Carry a top-level displacement into supplied dimensions; refuse a conflict."""
+    if dims is None or displacement_t is None:
+        return dims
+    supplied = validate.positive("displacement_t", displacement_t)
+    if dims.displacement_t is None:
+        return dims.model_copy(update={"displacement_t": supplied})
+    if validate.positive("dimensions.displacement_t", dims.displacement_t) != supplied:
+        raise ValueError(
+            f"displacement_t {displacement_t} t conflicts with "
+            f"dimensions.displacement_t {dims.displacement_t} t"
+        )
+    return dims
 
 
 def _resolve_geometry(
@@ -305,6 +335,22 @@ def _resolve_geometry(
             reference="extension",
             impact=2,
         )
+    path = Path(geometry["mesh_file"])
+    if path.suffix.lower() == ".gdf" and path.is_file():
+        panel_data = _gdf_data(path)
+        if panel_data is not None:
+            from .mesh_preflight import FLAGS, validate_symmetry
+
+            flags, _ = panel_data
+            if "symmetry" in geometry:
+                validate_symmetry(flags, SymmetryType(geometry["symmetry"]))
+            else:
+                geometry["symmetry"] = next(k for k, v in FLAGS.items() if v == flags)
+                ledger.record(
+                    "vessel.geometry.symmetry", geometry["symmetry"],
+                    AssumptionSource.ESTIMATED_FROM_DATA, "GDF ISX and ISY",
+                    Confidence.HIGH, reference=str(path), impact=2,
+                )
     for field, value in (
         ("symmetry", SymmetryType.NONE.value),
         ("reference_point", [0.0, 0.0, 0.0]),
@@ -499,7 +545,9 @@ def _resolve_inertia(
             metadata["tags"] = [*tags, INERTIA_ESTIMATE_TAG]
     if missing and dims is None:
         geometry = _nested(vessel, "geometry")
-        dims = _derive_dimensions_from_mesh(geometry["mesh_file"], geometry, ledger)
+        dims = _derive_dimensions_from_mesh(
+            geometry["mesh_file"], geometry, ledger, inputs.displacement_t
+        )
 
     if "mass" not in inertia:
         # Only consult the hull lookup when mass actually needs resolving, so a
@@ -761,24 +809,31 @@ def _derive_dimensions_from_mesh(
     mesh_file: str,
     geometry: dict[str, Any],
     ledger: AssumptionLedger,
+    displacement_t: float | None = None,
 ) -> PrincipalDimensions:
+    """Derive metre dimensions from finite vertices in declared mesh units.
+
+    Waterline is a finite height in metres. Optional displacement is a
+    positive finite mass in tonnes, checked by PrincipalDimensions.
+    """
     units = geometry.get("length_units", "m")
     symmetry = SymmetryType(geometry.get("symmetry", SymmetryType.NONE.value))
-    waterline_z = geometry.get("waterline_z", 0.0)
+    waterline = validate.finite("waterline_z", geometry.get("waterline_z", 0.0))
     factor = _unit_factor(units)
     points = _read_mesh_points(Path(mesh_file))
     if not points:
         raise ValueError(f"Cannot derive dimensions: no vertices in {mesh_file}")
-    xs = [p[0] * factor for p in points]
-    ys = [p[1] * factor for p in points]
-    zs = [p[2] * factor for p in points]
-    waterline = float(waterline_z) * factor
+    coordinates = validate.finite_values("mesh vertices", points) * factor
+    xs, ys, zs = (coordinates[:, axis].tolist() for axis in range(3))
+    # Reflect the stored panels before taking the bounding box (WAMIT
+    # manual section 6.1: ISX mirrors about x = 0, ISY about y = 0), so a
+    # hull clear of the plane spans both images and the gap between them.
+    if symmetry in (SymmetryType.YZ, SymmetryType.XZ_YZ):
+        xs = xs + [-x for x in xs]
+    if symmetry in (SymmetryType.XZ, SymmetryType.XZ_YZ):
+        ys = ys + [-y for y in ys]
     loa = max(xs) - min(xs)
     beam = max(ys) - min(ys)
-    if symmetry in (SymmetryType.YZ, SymmetryType.XZ_YZ):
-        loa *= 2.0
-    if symmetry in (SymmetryType.XZ, SymmetryType.XZ_YZ):
-        beam *= 2.0
     submerged = [z for z in zs if z <= waterline + 1e-9]
     if not submerged:
         raise ValueError("Cannot derive draft: mesh has no vertices below waterline_z")
@@ -787,7 +842,7 @@ def _derive_dimensions_from_mesh(
         raise ValueError(
             "Cannot derive positive dimensions from mesh; supply dimensions"
         )
-    dims = PrincipalDimensions(loa=loa, beam=beam, draft=draft)
+    dims = PrincipalDimensions(loa=loa, beam=beam, draft=draft, displacement_t=displacement_t)
     ledger.record(
         "vessel.principal_dimensions",
         dims.model_dump(mode="json", exclude_none=True),
@@ -800,12 +855,27 @@ def _derive_dimensions_from_mesh(
     return dims
 
 
+def _gdf_data(path: Path):
+    """Keep the legacy XYZ point-list input distinct from a panel file."""
+    from .mesh_preflight import read_gdf_panels
+
+    with path.open(encoding="utf-8") as stream:
+        if all(len(line.split()) == 3 for line in stream
+               if line.strip() and not line.lstrip().startswith("#")):
+            return None
+    return read_gdf_panels(path)
+
+
 def _read_mesh_points(path: Path) -> list[tuple[float, float, float]]:
     if not path.exists():
         raise ValueError(f"Cannot derive dimensions: mesh file not found: {path}")
     suffix = path.suffix.lower()
     if suffix == ".obj":
         return _read_obj_points(path)
+    if suffix == ".gdf":
+        panel_data = _gdf_data(path)
+        if panel_data is not None:
+            return panel_data[1].reshape(-1, 3).tolist()
     if suffix in {".gdf", ".dat", ".stl", ""}:
         return _read_numeric_triplets(path)
     raise ValueError(

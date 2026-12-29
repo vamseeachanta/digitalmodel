@@ -60,7 +60,5 @@ def test_field_points_spec_emits_field_point_group(tmp_path):
 
 def test_control_surface_spec_emits_control_surface_mesh(tmp_path):
     text = _convert_offline(CONTROL_SURFACE_SPEC, tmp_path)
-    # control_surface removal turns interior panels off and references the
-    # control-surface mesh by basename.
-    assert "BodyAddInteriorSurfacePanels: No" in text
+    assert "BodyAddInteriorSurfacePanels: Yes" in text
     assert "BodyControlSurfaceMeshFileName: control_surface.gdf" in text

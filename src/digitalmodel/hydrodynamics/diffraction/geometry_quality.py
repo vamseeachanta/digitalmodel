@@ -16,10 +16,13 @@ Status: Geometry quality validation
 """
 
 import numpy as np
+from collections import Counter
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass, field
 import json
+
+from digitalmodel.common import validate
 
 
 # Historical screening values only. No engineering acceptance source is held.
@@ -72,14 +75,13 @@ class GeometryQualityReport:
 
 
 def _require_finite_nodes(nodes: np.ndarray) -> np.ndarray:
-    """Return *nodes* as a float array; raise ValueError on NaN/inf (D1-08)."""
-    arr = np.asarray(nodes, dtype=float)
-    if not np.all(np.isfinite(arr)):
-        bad = int(np.count_nonzero(~np.all(np.isfinite(arr), axis=-1)))
-        raise ValueError(
-            f"Mesh has {bad} node(s) with non-finite coordinates; "
-            "geometry quality cannot be evaluated"
-        )
+    """Require an N by 3 array of finite real coordinates (D1-08)."""
+    try:
+        arr = validate.finite_values("nodes", nodes)
+    except ValueError as exc:
+        raise ValueError("Mesh has non-finite or invalid node coordinates") from exc
+    if arr.ndim != 2 or arr.shape[1] != 3:
+        raise ValueError("Mesh nodes must be coordinate triples")
     return arr
 
 
@@ -119,24 +121,53 @@ def _boundary_planes(
     nothing to the axis volumes integral(x n_x dA), integral(y n_y dA) and
     integral((z - z0) n_z dA), so those integrals remain the enclosed volume.
 
-    Returns ``(z0, off_plane_edges)`` where *off_plane_edges* counts boundary
-    edges lying on none of these planes (holes in the surface).
+    Takes finite real node triples and pairs of their zero-based integer indices.
+    Returns ``(z0, off_plane_edges)`` with the number of edges off all planes.
+    A closed surface or one closed by symmetry alone has no waterline cap.
     """
-    if not boundary_edges:
+    nodes = _require_finite_nodes(nodes)
+    validate.non_negative_values("Boundary indices", boundary_edges)
+    edges = np.asarray(boundary_edges)
+    if edges.size == 0:
         return None, 0
-    extent = float(np.ptp(nodes, axis=0).max()) if len(nodes) else 0.0
+    if (edges.dtype.kind not in "iu" or edges.ndim != 2
+            or edges.shape[1] != 2 or np.any(edges >= len(nodes))):
+        raise ValueError("Expected pairs of zero-based node indices")
+    extent = float(np.ptp(nodes, axis=0).max())
     tol = 1e-6 * max(extent, 1.0)
-    ends = np.array([[nodes[a], nodes[b]] for a, b in boundary_edges])
+    ends = nodes[edges]
     on_x0 = np.all(np.abs(ends[:, :, 0]) <= tol, axis=1)
     on_y0 = np.all(np.abs(ends[:, :, 1]) <= tol, axis=1)
     off_sym = ~(on_x0 | on_y0)
     if not np.any(off_sym):
-        z0 = 0.0
-    else:
-        z0 = float(ends[off_sym][:, :, 2].max())
+        return None, 0
+    z0 = float(ends[off_sym][:, :, 2].max())
     on_z0 = np.all(np.abs(ends[:, :, 2] - z0) <= tol, axis=1)
     off_plane = int(np.count_nonzero(~(on_x0 | on_y0 | on_z0)))
     return z0, off_plane
+
+
+def _surfaces(panels):
+    """Group panels by shared edges. Contact at a vertex alone is insufficient."""
+    panels = np.asarray(panels)
+    owner = {}
+    adjacent = [[] for _ in panels]
+    for i, panel in enumerate(panels):
+        cycle = _panel_cycle(panel)
+        for a, b in zip(cycle, cycle[1:] + cycle[:1]):
+            j = owner.setdefault((min(a, b), max(a, b)), i)
+            if i != j:
+                adjacent[i].append(j)
+                adjacent[j].append(i)
+    remaining = set(range(len(panels)))
+    while remaining:
+        group = [remaining.pop()]
+        for i in group:
+            for j in adjacent[i]:
+                if j in remaining:
+                    remaining.remove(j)
+                    group.append(j)
+        yield panels[group]
 
 
 def _axis_volumes(nodes: np.ndarray, panels, z0: float) -> np.ndarray:
@@ -195,12 +226,21 @@ class GeometryQualityChecker:
     def check_degenerate_panels(nodes, panels) -> Tuple[int, List[str]]:
         """Vector area is half the cross product of the two quad diagonals.
 
+        Require finite coordinate triples and three or four zero-based
+        integer indices per panel, each within the node array.
         For triangles the fourth vertex coincides with the third. The existing
         1e-10 numerical zero test applies to the complete panel area.
         """
+        nodes = _require_finite_nodes(nodes)
+        validate.non_negative_values("Panel indices", panels)
         if not len(panels):
             return 0, []
-        vertices = nodes[np.asarray(panels)]
+        indices = np.asarray(panels)
+        if (indices.dtype.kind not in "iu" or indices.ndim != 2
+                or indices.shape[1] not in (3, 4)
+                or np.any(indices >= len(nodes))):
+            raise ValueError("Panel indices must be zero-based integers within the node array")
+        vertices = nodes[indices]
         diagonals = np.cross(
             vertices[:, 2] - vertices[:, 0], vertices[:, -1] - vertices[:, 1]
         )
@@ -273,15 +313,16 @@ class GeometryQualityChecker:
         Check normal orientation consistency
 
         Args:
-            nodes: Nx3 array of node coordinates
-            panels: Mx3 or Mx4 array of panel connectivity
+            nodes: Nx3 array of finite real node coordinates
+            panels: Mx3 or Mx4 array of zero-based integer node indices
 
         Returns:
             (normals_consistent, list of issues)
 
         Winding consistency is checked on every mesh. Outward orientation is
         checked through the enclosed volume when the surface closes (directly,
-        or through a cap on the waterline plane or an x=0/y=0 symmetry plane).
+        or through a horizontal cap or an x=0/y=0 symmetry plane). The cap
+        contributes zero to the axis integrals even at a bottom opening.
         A sheet that encloses no volume, such as a free-surface lid, has no
         outward direction to test and is judged on winding alone. A surface
         with holes records orientation as not established without failing
@@ -317,25 +358,38 @@ class GeometryQualityChecker:
                 "by adjacent panels: inconsistent normals (winding)"
             )
 
-        # Absolute orientation (D1-07): the enclosed volume from the
-        # divergence theorem is negative when normals point inward.
-        boundary = [e for e, count in undirected.items() if count == 1]
-        z0, off_plane = _boundary_planes(nodes, boundary)
-        if off_plane:
-            issues.append(
-                f"Normal orientation not established: {off_plane} boundary "
-                "edge(s) lie off the waterline plane and the x=0/y=0 symmetry "
-                "planes, so the enclosed volume is undefined"
-            )
-        else:
-            vols = _axis_volumes(nodes, panels, z0 if z0 is not None else 0.0)
-            extent = float(np.ptp(nodes, axis=0).max())
+        # Signed volumes from disconnected hulls must never cancel.
+        boundary_degree = Counter(
+            node for edge, count in undirected.items() if count == 1 for node in edge
+        )
+        for surface in _surfaces(panels):
+            edges = undirected if len(surface) == len(panels) else _edge_topology(surface)[0]
+            boundary = [e for e, count in edges.items() if count == 1]
+            z0, off_plane = _boundary_planes(nodes, boundary)
+            vertices = nodes[np.unique(surface)]
+            # A non-matching seam (e.g. a moonpool wall meeting the hull)
+            # can share vertices without sharing edges. Branching at multiple
+            # vertices leaves no independent cap. A single point is contact.
+            if z0 is not None and len({
+                node for edge in boundary for node in edge if boundary_degree[node] > 2
+            }) > 1:
+                issues.append("Normal orientation not established: branching boundary")
+                continue
+            if off_plane:
+                issues.append(
+                    f"Normal orientation not established: {off_plane} boundary "
+                    "edge(s) lie off the waterline plane and the x=0/y=0 symmetry "
+                    "planes, so the enclosed volume is undefined"
+                )
+                continue
+            vols = _axis_volumes(nodes, surface, z0 if z0 is not None else 0.0)
+            extent = float(np.ptp(vertices, axis=0).max())
             vol_tol = 1e-9 * max(extent, 1e-12) ** 3
             spread = float(vols.max() - vols.min())
             scale = float(np.abs(vols).max())
             if scale <= vol_tol:
-                pass  # sheet or lid: no enclosed volume, winding check only
-            elif spread > 1e-5 * scale:
+                continue  # sheet or lid: no enclosed volume, winding check only
+            if spread > 1e-5 * scale:
                 failed = True
                 issues.append(
                     "Axis volumes disagree "
@@ -497,12 +551,13 @@ class GeometryQualityChecker:
         panels: np.ndarray
     ) -> GeometryQualityReport:
         """
-        Generate complete quality report
+        Generate a quality report from finite coordinates and integer panels.
 
         Args:
             geometry_file: Path to geometry file
-            nodes: Nx3 array of node coordinates
-            panels: Mx3 or Mx4 array of panel connectivity
+            nodes: Nx3 array of finite real node coordinates
+            panels: Mx3 or Mx4 array of zero-based indices into nodes.
+                BEMRosetta pads triangles with -1 in the fourth column only.
 
         Returns:
             GeometryQualityReport object
@@ -514,6 +569,15 @@ class GeometryQualityChecker:
 
         # D1-08: NaN/inf coordinates make every check below meaningless.
         nodes = _require_finite_nodes(nodes)
+
+        # Translate the reader's padding to a collapsed edge once, before
+        # any topology, indexing or area checks. Keep the source mesh intact.
+        if (isinstance(panels, np.ndarray) and panels.dtype.kind == "i"
+                and panels.ndim == 2 and panels.shape[1] == 4):
+            triangles = panels[:, 3] == -1
+            if triangles.any():
+                panels = panels.copy()
+                panels[triangles, 3] = panels[triangles, 2]
 
         report = GeometryQualityReport(
             geometry_file=geometry_file,

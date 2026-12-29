@@ -64,11 +64,9 @@ SOLVER_RELATIVE_UNCERTAINTY = 0.01
 RESPONSE_ABSOLUTE_RESOLUTION = np.finfo(np.float64).eps
 MINIMUM_EXPLAINED_VARIANCE = (1.0 - SOLVER_RELATIVE_UNCERTAINTY) ** 2
 COMPARISON_JUSTIFICATION = (
-    "Unit Box synthetic builders bound every nonzero solver sample to one "
-    "percent by multiplicative construction. The pairwise relative-RMS budget "
-    "is twice that bound because each of two solvers contributes at most one "
-    "percent. Phase is reported as diagnostic-only because no physical phase "
-    "acceptance threshold has been derived. Absolute response resolution and "
+    "Synthetic series bound magnitude perturbations to 1 percent and phase "
+    "perturbations to 0.01 rad independently. The 2 percent complex response "
+    "RMS limit is a self-test criterion. Absolute response resolution and "
     "the correlation criterion remain provisional and are not physical claims."
 )
 UNIT_BOX_POLICY_INPUTS = {
@@ -231,11 +229,8 @@ def _unit_box_rao_component(
     # by u independently. A tangential perturbation of relative size u rotates
     # the phasor by arctan(u) ~ u radians for small u, so the phase bound is
     # degrees(u) = 0.573 deg at u = 0.01. Applying u to both components means
-    # the TOTAL complex perturbation reaches u*sqrt(2), not u — stated plainly
-    # because an earlier version of this comment claimed a single-u total,
-    # which is not what the code does. Nothing gates on phase (the policy
-    # justification declares it diagnostic-only), so the per-component reading
-    # is the honest description rather than a derivation of a bound.
+    # the complex perturbation can reach approximately u * sqrt(2).
+    # The comparison checks the RMS over the grid against the chosen budget.
     #
     # Without this the solver seed never reaches the phase: every solver
     # produced a bit-identical phase array, all 18 max_phase_diff entries were

@@ -271,7 +271,9 @@ def run_orcawave(args):
         with open(config_file, 'r') as f:
             config = yaml.safe_load(f)
 
-        vessel_name = config.get('vessel', {}).get('name', 'unknown')
+        # The OrcaWave templates name the vessel under analysis.vessel.
+        vessel = (config.get('analysis', {}) or {}).get('vessel') or config.get('vessel') or {}
+        vessel_name = vessel.get('name', 'unknown')
     else:
         vessel_name = args.vessel
         config = None
@@ -290,28 +292,28 @@ def run_orcawave(args):
     try:
         orchestrator = OrcaWaveOrchestrator(
             vessel_name=vessel_name,
-            config_path=args.config
+            config_path=args.config,
+            dry_run=args.dry_run,
         )
 
-        if args.dry_run:
-            print("Validating configuration...")
-            # Run phase 1 (setup and validation) only
-            orchestrator.run_workflow(max_phase=1)
-            print("\nConfiguration valid!")
-        elif args.phase:
-            print(f"Running phase: {args.phase}")
-            phase_map = {
-                'setup': 1,
-                'execute': 2,
-                'process': 3,
-                'qa': 4,
-                'package': 5
+        phase = "setup" if args.dry_run else args.phase
+        if phase:
+            print(f"Running phase: {phase}")
+            methods = {
+                "setup": orchestrator._phase1_setup_validation,
+                "execute": orchestrator._phase2_orcawave_execution,
+                "process": orchestrator._phase3_results_processing,
+                "qa": orchestrator._phase4_quality_assurance,
+                "package": orchestrator._phase5_packaging,
             }
-            max_phase = phase_map.get(args.phase, 5)
-            orchestrator.run_workflow(max_phase=max_phase)
+            if phase in ("process", "qa", "package"):
+                _use_vessel_results(orchestrator, phase)
+            success = methods[phase]()
         else:
             print("Running complete OrcaWave workflow...")
-            orchestrator.run_workflow()
+            success = orchestrator.run_complete_workflow()
+        if not success:
+            raise RuntimeError(f"{phase or 'workflow'} failed")
 
         print("\n" + "=" * 80)
         print("OrcaWave Analysis Complete!")
@@ -323,6 +325,27 @@ def run_orcawave(args):
             import traceback
             traceback.print_exc()
         sys.exit(1)
+
+
+# The deliverables that OrcaWaveOrchestrator._phase5_packaging copies.
+PACKAGE_PATTERNS = ("*.yml", "*.xlsx", "*.h5", "validation_report*.txt", "conversion_report.txt")
+
+
+def _use_vessel_results(orchestrator, phase):
+    """Point a standalone later phase at the vessel's own results directory.
+
+    A full workflow moves ``results_dir`` to ``results/<vessel>`` in setup; a
+    fresh orchestrator still points at the shared ``results`` root. Packaging
+    also requires at least one deliverable, so a README alone is not success.
+    """
+    results = Path(orchestrator.results_dir) / orchestrator.vessel_name
+    if not results.is_dir():
+        raise RuntimeError(f"{phase} needs the vessel results directory {results}")
+    if phase == "package" and not any(
+        any(results.glob(pattern)) for pattern in PACKAGE_PATTERNS
+    ):
+        raise RuntimeError(f"package found no deliverables in {results}")
+    orchestrator.results_dir = results
 
 
 def main():

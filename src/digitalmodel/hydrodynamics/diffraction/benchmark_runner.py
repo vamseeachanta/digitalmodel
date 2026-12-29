@@ -29,8 +29,9 @@ from typing import Any, Dict, List, Optional
 import click
 import numpy as np
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction.benchmark_plotter import (
     BenchmarkPlotter,
 )
@@ -49,6 +50,9 @@ from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import (
 )
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults,
+    RAOComponent,
+    Unit,
+    require_water_depth,
 )
 
 
@@ -122,6 +126,14 @@ class BenchmarkConfig(BaseModel):
     reference_solver: Optional[str] = None
     comparison_order: Optional[list[str]] = None
 
+    @field_validator("solver_relative_uncertainty", "response_absolute_resolution",
+                     "minimum_explained_variance", mode="before")
+    @classmethod
+    def numeric_budget(cls, value):
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError("comparison budget requires a number")
+        return value
+
     # UI / Reporting overrides
     report_title: Optional[str] = None
     report_subtitle: Optional[str] = None
@@ -184,7 +196,9 @@ class BenchmarkRunner:
                 input comparison table (geometry, mass, mesh info, etc.).
 
         Returns:
-            BenchmarkRunResult with all outputs populated.
+            BenchmarkRunResult with JSON, YAML and HTML. Invalid response
+            samples preclude plotting the raw solver arrays. Unusable grids
+            or absent arrays return an unsuccessful result with the comparison.
         """
         result = BenchmarkRunResult(
             config=self.config,
@@ -199,8 +213,26 @@ class BenchmarkRunner:
             report = self._compare(solver_results)
             result.report = report
 
-            # 2. Generate plots (skip in dry_run mode)
-            if not self.config.dry_run:
+            # Reject grids that cannot label the raw data before publishing
+            # plots or summary files. Keep the comparison for the caller.
+            try:
+                result.hydro_data_yaml_path = self._generate_hydro_data_yaml(
+                    solver_results, report,
+                )
+            except ValueError as exc:
+                result.error_message = str(exc)
+                return result
+
+            # Plotters index and format raw arrays. Keep the comparison
+            # summary when those arrays failed validation.
+            plot_inputs = solver_results
+            if "INVALID_ABSCISSA" in report.refusal_reasons or any(
+                comp.refusal_reason and comp.magnitude_stats.quality == "INSUFFICIENT_DATA"
+                for pair in report.pairwise_results.values()
+                for comp in pair.rao_comparisons.values()
+            ):
+                plot_inputs = None
+            if plot_inputs and not self.config.dry_run:
                 plot_paths = self._generate_plots(solver_results, report)
                 result.plot_paths = plot_paths
 
@@ -209,16 +241,11 @@ class BenchmarkRunner:
                 report, solver_metadata=solver_metadata,
             )
 
-            # 3b. Generate hydro data YAML
-            result.hydro_data_yaml_path = self._generate_hydro_data_yaml(
-                solver_results, report,
-            )
-
             # 4. Generate HTML report file
             result.report_html_path = self._generate_html_report(
                 report,
                 result.plot_paths,
-                solver_results=solver_results,
+                solver_results=plot_inputs,
                 solver_metadata=solver_metadata,
             )
 
@@ -239,6 +266,8 @@ class BenchmarkRunner:
         solver_results: Dict[str, DiffractionResults],
     ) -> BenchmarkReport:
         """Run multi-solver comparison and return a BenchmarkReport."""
+        for result in solver_results.values():
+            require_water_depth(result.water_depth)
         comparator = MultiSolverComparator(
             solver_results,
             policy=self._build_comparison_policy(),
@@ -342,7 +371,12 @@ class BenchmarkRunner:
         Exports per-solver RAO arrays (magnitude + phase), added mass and
         radiation damping 6x6 matrices at every frequency, plus the
         comparison correlation metrics.  This is the canonical structured
-        data file for each benchmark case.
+        data file for each benchmark case. Require nonnegative magnitudes,
+        finite phases and headings in degrees, and positive increasing
+        axes in rad/s covering the samples in order. A component grid
+        overrides the solver or shared grid when its axes differ. Keep the slots
+        of invalid RAO cells, matrix frequencies and 6x6 matrices as null
+        and record their zero-based indices in raw_data_refusals.
         """
         output_dir = Path(self.config.output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -368,18 +402,21 @@ class BenchmarkRunner:
             return [_round_list(row, decimals) for row in arr]
 
         # -- build grid section ----------------------------------------------
-        def _solver_grid(result: DiffractionResults) -> Dict[str, Any]:
-            freq_data = result.raos.surge.frequencies
-            head_data = result.raos.surge.headings
+        def _response_grid(component: RAOComponent) -> Dict[str, Any]:
+            """Read the component's rad/s axis, periods in seconds and degree headings."""
+            freq_data = component.frequencies
+            head_data = component.headings
+            if freq_data.unit != Unit.FREQUENCY.value or head_data.unit != Unit.HEADING.value:
+                raise ValueError("RAO grid requires rad/s and degrees")
             return {
-                "frequencies_rad_s": _round_list(freq_data.values, 6),
-                "periods_s": _round_list(freq_data.periods, 6),
-                "headings_deg": _round_list(head_data.values, 2),
+                "frequencies_rad_s": _round_list(validate.finite_values("frequencies", freq_data.values)),
+                "periods_s": _round_list(validate.finite_values("periods", freq_data.periods)),
+                "headings_deg": _round_list(validate.finite_values("headings", head_data.values), 2),
             }
 
         # One shared grid only when every solver has it. Otherwise the shared
         # grid is null and each solver entry carries its own (D1-21).
-        grids = {name: _solver_grid(dr) for name, dr in solver_results.items()}
+        grids = {name: _response_grid(dr.raos.surge) for name, dr in solver_results.items()}
         grid: Optional[Dict[str, Any]] = next(iter(grids.values()))
         if any(other != grid for other in grids.values()):
             grid = None
@@ -387,24 +424,40 @@ class BenchmarkRunner:
         # -- build per-solver section ----------------------------------------
         solvers_data: Dict[str, Any] = {}
         for solver_name, dr in solver_results.items():
+            raw_data_refusals = []
             raos_dict: Dict[str, Any] = {}
             for dof_name in dof_names:
                 comp = getattr(dr.raos, dof_name)
-                raos_dict[dof_name] = {
-                    "unit": comp.unit,
-                    "magnitude": _round_list(comp.magnitude, 6),
-                    "phase_deg": _round_list(comp.phase, 4),
-                }
-
-            raw_data_refusals = []
+                component_grid = _response_grid(comp)
+                raos_dict[dof_name] = {"unit": comp.unit}
+                if component_grid != grids[solver_name]:
+                    raos_dict[dof_name]["grid"] = component_grid
+                for key, samples, check, decimals in (
+                    ("magnitude", comp.magnitude, validate.non_negative, 6),
+                    ("phase_deg", comp.phase, validate.finite, 4),
+                ):
+                    if samples is None or np.ndim(samples) != 2:
+                        raise ValueError(f"{dof_name}.{key} requires a response array")
+                    # Read the original cells so masks and types survive.
+                    rows = []
+                    for i, row in enumerate(samples):
+                        cells = []
+                        for j, cell in enumerate(row):
+                            try:
+                                cells.append(round(check(key, cell), decimals))
+                            except (TypeError, ValueError):
+                                cells.append(None)
+                                raw_data_refusals.append(f"{dof_name}.{key}:{i},{j}")
+                        rows.append(cells)
+                    raos_dict[dof_name][key] = rows
 
             def matrix_arrays(matrix_set, label):
                 arrays = []
                 for index, sample in enumerate(matrix_set.matrices):
                     try:
-                        values = np.asarray(sample.matrix, dtype=float)
+                        values = validate.finite_values(label, sample.matrix)
                         # Shape follows output_schemas.HydrodynamicMatrix.
-                        if values.shape != (6, 6) or not np.all(np.isfinite(values)):
+                        if values.shape != (6, 6):
                             raise ValueError("invalid matrix array")
                         arrays.append(_round_list(values, 6))
                     except (TypeError, ValueError):
@@ -418,7 +471,7 @@ class BenchmarkRunner:
             solvers_data[solver_name] = {
                 "vessel_name": dr.vessel_name,
                 "analysis_tool": dr.analysis_tool,
-                "water_depth": _safe_float(dr.water_depth),
+                "water_depth": _safe_float(require_water_depth(dr.water_depth)),
                 "phase_convention": dr.phase_convention,
                 "unit_system": dr.unit_system,
                 "raos": raos_dict,
@@ -426,6 +479,29 @@ class BenchmarkRunner:
                 "damping": damp_matrices,
                 "raw_data_refusals": raw_data_refusals,
             }
+            for label in ("added_mass", "damping"):
+                group = getattr(dr, label)
+                if group.frequencies.unit != Unit.FREQUENCY.value:
+                    raise ValueError(f"{label} frequencies must be in rad/s")
+                frequencies = validate.finite_values(f"{label} frequencies", group.frequencies.values)
+                samples = []
+                for index, sample in enumerate(group.matrices):
+                    try:
+                        samples.append(validate.positive("sample frequency", sample.frequency))
+                    except (TypeError, ValueError):
+                        samples.append(None)
+                        raw_data_refusals.append(f"{label}.frequency:{index}")
+                # Refused comparisons can retain a subset of the declared
+                # grid. Label only the samples actually present, in order.
+                known = [value for value in samples if value is not None]
+                if (frequencies.ndim != 1 or np.any(frequencies <= 0)
+                        or np.any(np.diff(frequencies) <= 0)
+                        or not np.array_equal(frequencies[np.isin(frequencies, known)], known)):
+                    raise ValueError(f"{label} frequencies must increase and match samples")
+                if not np.array_equal(samples, dr.raos.surge.frequencies.values):
+                    solvers_data[solver_name][f"{label}_frequencies_rad_s"] = [
+                        round(value, 6) if value is not None else None for value in samples
+                    ]
             if grid is None:
                 solvers_data[solver_name]["grid"] = grids[solver_name]
 
@@ -449,15 +525,9 @@ class BenchmarkRunner:
                         comp.phase_stats.correlation, 8,
                     ),
                     "phase_quality": comp.phase_stats.quality,
-                    "magnitude_rms": round(
-                        float(comp.magnitude_stats.rms_error), 8,
-                    ),
-                    "max_magnitude_diff": round(
-                        float(comp.max_magnitude_diff), 8,
-                    ),
-                    "max_phase_diff_deg": round(
-                        float(comp.max_phase_diff), 4,
-                    ),
+                    "magnitude_rms": optional_round(comp.magnitude_rms, 8),
+                    "max_magnitude_diff": optional_round(comp.magnitude_max, 8),
+                    "max_phase_diff_deg": optional_round(comp.phase_max, 4),
                 }
 
             am_corrs = {
@@ -829,8 +899,8 @@ class BenchmarkRunner:
                 continue
             mag_r = comp.magnitude_stats.correlation
             phase_r = comp.phase_stats.correlation
-            max_mag_diff = comp.max_magnitude_diff
-            max_phase_diff = comp.max_phase_diff
+            max_mag_diff = "unavailable" if comp.magnitude_max is None else f"{comp.magnitude_max:.4g}"
+            max_phase_diff = "unavailable" if comp.phase_max is None else f"{comp.phase_max:.2f}&deg;"
             near_zero = comp.phase_stats.quality == "NULL_RESPONSE"
 
             signal_label = (
@@ -858,8 +928,8 @@ class BenchmarkRunner:
                 f"<td style='color:{_color(mag_r)};font-weight:600;'>"
                 f"{magnitude_val}</td>"
                 f"<td style='{phase_style}'>{phase_val}</td>"
-                f"<td>{max_mag_diff:.4g}</td>"
-                f"<td>{max_phase_diff:.2f}&deg;</td>"
+                f"<td>{max_mag_diff}</td>"
+                f"<td>{max_phase_diff}</td>"
                 f"<td>{signal_label}</td>"
                 f"</tr>"
             )

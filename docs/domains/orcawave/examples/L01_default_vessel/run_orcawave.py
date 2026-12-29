@@ -3,13 +3,13 @@
 Run OrcaWave diffraction analysis for L01 Default vessel
 
 ABOUTME: Default vessel (ship hull) with both potential and source formulations.
-Includes a control surface for irregular frequency removal.
+Uses interior panels for irregular frequency removal.
 
 Example features:
 - Potential and source formulations
 - 9 wave headings (0 to 360 deg), 24 periods (4 to 22 s)
 - xz-plane mesh symmetry
-- Control surface panels for irregular frequency removal
+- Control surface for quadratic loads
 - Produces: L01 Default vessel.owr
 
 Run with: uv run python run_orcawave.py

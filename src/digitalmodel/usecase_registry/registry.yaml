@@ -84,7 +84,7 @@ usecases:
     template: examples/workflows/orcawave-control-surface/spec.yml
     analysis: [diffraction]
     readiness: ready
-    notes: irregular_frequency_method=control_surface; converts offline via SpecConverter (#955).
+    notes: Interior panels remove irregular frequencies. The separate control surface supports quadratic loads (#955).
   - id: orcawave-tandem-multibody
     domain: hydrodynamics/diffraction
     solver: orcawave

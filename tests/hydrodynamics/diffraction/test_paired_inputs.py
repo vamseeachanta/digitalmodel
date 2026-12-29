@@ -299,3 +299,290 @@ def test_buoyancy_not_evaluated_for_an_open_hull(unit_box, tmp_path):
     buoyancy = json.loads(paths["report"].read_text())["buoyancy"]
     assert buoyancy["status"] == "NOT_EVALUATED"
     assert "volume_m3" not in buoyancy
+
+
+def test_exponent_card(tmp_path, unit_box):
+    unit_box.update(mass_kg=1000, water_density_kg_m3=1000, radii_of_gyration_m=[1]*3)
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    aq.write_text(aq.read_text().replace("1000", "1.e3"))
+    report = compare_models(aq, paths["orcawave"])
+    assert report["aqwa"]["radii_of_gyration_m"] == pytest.approx([1]*3)
+    assert report["consistent"], report["differences"]
+
+
+@pytest.mark.parametrize("card, key", [
+    ("QPPL", "hull"), ("ILID", "interior_panels"), ("ACCG", "gravity_m_s2"),
+])
+def test_native_cards(tmp_path, unit_box, card, key):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    lines = aq.read_text().splitlines()
+    for i, line in enumerate(lines):
+        if line[6:10] == card:
+            lines[i] = line[:10] + "         9" if card == "ACCG" else "*" + line[1:]
+    aq.write_text("\n".join(lines) + "\n")
+    report = compare_models(aq, paths["orcawave"])
+    assert key in report["differences"]
+
+
+@pytest.mark.parametrize("change", ["fixed", "stiffness", "damping"])
+def test_restraints(tmp_path, unit_box, change):
+    paths = generate(tmp_path, unit_box)
+    ow = paths["orcawave"]
+    data = yaml.safe_load(ow.read_text())
+    body = data["Bodies"][0]
+    if change == "fixed":
+        body["BodyFixedDOFz"] = True
+    else:
+        key = next(k for k in body if k.startswith("BodyExternal" + change.title() + "Matrixx"))
+        body[key][2][2] = 100
+        body["BodyExternal" + change.title() + "MatrixOriginType"] = "Centre of mass"
+    ow.write_text(yaml.safe_dump(data))
+    report = compare_models(paths["aqwa"], ow)
+    assert not report["consistent"]
+    if change != "fixed":
+        assert report["orcawave"]["external_" + change][2][2] == 100000
+
+
+def test_orcawave_gravity_assumed(tmp_path, unit_box):
+    paths = generate(tmp_path, unit_box)
+    report = compare_models(paths["aqwa"], paths["orcawave"])
+    assert report["orcawave"]["gravity_m_s2"] == 9.80665
+    assert "assumed" in report["assumed"]["orcawave.gravity_m_s2"]
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_aqwa_fixed_structure(tmp_path, unit_box, active):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    lines = aq.read_text().splitlines()
+    i = next(i for i, line in enumerate(lines) if line[6:10] == "ZLWL")
+    lines.insert(i, ("      " if active else "*     ") + "FIXD")
+    aq.write_text("\n".join(lines) + "\n")
+    report = compare_models(aq, paths["orcawave"])
+    assert report["aqwa"]["fixed_dofs"] == [active] * 6
+    assert report["consistent"] is (not active)
+    if active:
+        assert "fixed_dofs" in report["differences"]
+
+
+@pytest.mark.parametrize("record, fixed", [
+    ("      fixd", True), ("JOB AQWA  LINE  fIxD", True),
+    ("JOB FIXD  LINE", False), ("JOB AQWA  LINE        FIXD", False),
+    ("   !  FIXD", False), ("/     FIXD", False),
+])
+def test_aqwa_fixd_columns(tmp_path, unit_box, record, fixed):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    lines = aq.read_text().splitlines()
+    if record.startswith("JOB"):
+        lines[lines.index("JOB AQWA  LINE")] = record
+    else:
+        lines.insert(next(i for i, line in enumerate(lines) if line[6:10] == "ZLWL"), record)
+    aq.write_text("\n".join(lines) + "\n")
+    report = compare_models(aq, paths["orcawave"])
+    assert report["aqwa"]["fixed_dofs"] == [fixed] * 6
+    assert report["consistent"] is (not fixed)
+
+
+@pytest.mark.parametrize("marker", ["!", "/"])
+def test_aqwa_lid_comments(tmp_path, unit_box, marker):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    lines = aq.read_text().splitlines()
+    i = next(i for i, line in enumerate(lines) if line[6:10] == "ILID")
+    lines[i] = marker + lines[i][1:]
+    aq.write_text("\n".join(lines) + "\n")
+    report = compare_models(aq, paths["orcawave"])
+    assert report["differences"] == ["interior_panels"]
+    assert not report["consistent"]
+
+
+def test_aqwa_lowercase_deck(tmp_path, unit_box):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    aq.write_text(aq.read_text().lower())
+    report = compare_models(aq, paths["orcawave"])
+    assert report["consistent"], report["differences"]
+
+
+def test_aqwa_structure_number(tmp_path, unit_box):
+    aq = generate(tmp_path, unit_box)["aqwa"]
+    assert read_aqwa_basis(aq, structure=np.int32(1)).structure == 1
+    for invalid in (True, np.True_, np.timedelta64(1, "s"), 1 + 0j, np.ma.masked, 1.5):
+        with pytest.raises((TypeError, ValueError), match="structure"):
+            read_aqwa_basis(aq, structure=invalid)
+
+
+@pytest.mark.parametrize("mass", [True, 0, None, np.inf])
+def test_readback_mass(tmp_path, unit_box, mass):
+    paths = generate(tmp_path, unit_box)
+    ow = paths["orcawave"]
+    data = yaml.safe_load(ow.read_text())
+    data["Bodies"][0]["BodyMass"] = mass
+    ow.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match="BodyMass"):
+        compare_models(paths["aqwa"], ow)
+
+
+@pytest.mark.parametrize("second", ["0", "1"])
+def test_sstf_structure_and_row(tmp_path, unit_box, second):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    # AQWA §11.7.1. Row 3, column 3 adds 100 kN/m in heave.
+    card = f"      SSTF{second:>5}{3:5}" + "".join(
+        f"{v:10}" for v in (0, 0, 100_000, 0, 0, 0)
+    )
+    deck = aq.read_text(encoding="utf-8")
+    aq.write_text(deck.replace("WFS1", "WFS1\n" + card), encoding="utf-8")
+    report = compare_models(aq, paths["orcawave"])
+    assert report["aqwa"]["external_stiffness"][2][2] == 100_000
+    assert "external_stiffness" in report["differences"]
+    assert not report["consistent"]
+
+
+@pytest.mark.parametrize("mode, value", [
+    ("3", "NaN"), ("3", "bad"), ("3", ""), ("7", "1"), ("3.5", "1"),
+])
+def test_unreadable_sstf(tmp_path, unit_box, mode, value):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    card = f"      SSTF     {mode:>5}{0:10}{0:10}{value:>10}" + f"{0:10}" * 3
+    deck = aq.read_text(encoding="utf-8")
+    aq.write_text(deck.replace("WFS1", "WFS1\n" + card), encoding="utf-8")
+    with pytest.raises(ValueError, match="SSTF"):
+        compare_models(aq, paths["orcawave"])
+
+
+def test_nasf_disables_stiffness(tmp_path, unit_box):
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    data = yaml.safe_load(ow.read_text())
+    body = data["Bodies"][0]
+    key = next(k for k in body if k.startswith("BodyExternalStiffnessMatrixx"))
+    body[key][2][2] = 100  # kN/m
+    body["BodyExternalStiffnessMatrixOriginType"] = "Centre of mass"
+    ow.write_text(yaml.safe_dump(data))
+    card = "      SSTF         3" + "".join(f"{v:10}" for v in (0, 0, 100_000, 0, 0, 0))
+    deck = aq.read_text().replace("WFS1", "WFS1\n" + card)
+    aq.write_text(deck)
+    assert compare_models(aq, ow)["consistent"]
+    aq.write_text(deck.replace("OPTIONS GOON", "OPTIONS GOON nasf"))
+    report = compare_models(aq, ow)
+    assert not report["consistent"]
+    assert report["aqwa"]["external_stiffness"][2][2] == 0
+    assert report["orcawave"]["external_stiffness"][2][2] == 100_000
+
+
+@pytest.mark.parametrize("keyword", ["FIDD", "AIDD", "AIDP"])
+def test_unsupported_damping(tmp_path, unit_box, keyword):
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    row = "3" if keyword == "AIDP" else ""
+    card = f"      {keyword.lower()}{row:>10}" + "".join(
+        f"{v:10}" for v in (0, 0, 100_000, 0, 0, 0)
+    )
+    deck = aq.read_text()
+    aq.write_text(deck.replace("WFS1", "WFS1\n*" + card))
+    assert compare_models(aq, ow)["consistent"]
+    aq.write_text(deck.replace("WFS1", "WFS1\n" + card))
+    with pytest.raises(ValueError, match=keyword):
+        compare_models(aq, ow)
+
+
+@pytest.mark.parametrize("mode, fields", [
+    ("3", ("", "", 100_000, "", "", "")),
+    ("3", (0, 0, "NaN", 0, 0, 0)),
+    ("3", (0, 0, "1e999", 0, 0, 0)),
+    ("3", (0, 0, "bad", 0, 0, 0)),
+    ("3", (0, 0, "QPPL", 0, 0, 0)),
+    ("3", (0, 0, 100_000)),
+    ("3.5", (0,) * 6),
+    ("7", (0,) * 6),
+    ("", ()),
+])
+def test_unreadable_fidp(tmp_path, unit_box, mode, fields):
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    deck = aq.read_text()
+    card = f"      FIDP{mode:>10}" + "".join(f"{v:>10}" for v in fields)
+    aq.write_text(deck.replace("WFS1", "WFS1\n*" + card))
+    assert compare_models(aq, ow)["consistent"]
+    aq.write_text(deck.replace("WFS1", "WFS1\n" + card))
+    with pytest.raises(ValueError, match="FIDP"):
+        compare_models(aq, ow)
+
+
+def test_fidp_explicit_zero_fields(tmp_path, unit_box):
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    card = "      fidp         3" + "".join(
+        f"{v:>10}" for v in (0, 0, "1.d5", 0, 0, 0)
+    )
+    deck = aq.read_text().replace("WFS1", "WFS1\n" + card)
+    aq.write_text(deck)
+    report = compare_models(aq, ow)
+    assert report["aqwa"]["external_damping"][2][2] == 100_000
+    assert report["differences"] == ["external_damping"]
+    # A readable row cannot rescue another row with a missing coefficient.
+    aq.write_text(deck.replace("WFS1", "WFS1\n      FIDP         4" + f"{0:10}" * 5))
+    with pytest.raises(ValueError, match="FIDP"):
+        compare_models(aq, ow)
+
+
+@pytest.mark.parametrize("kind, card", [("Stiffness", "SSTF"), ("Damping", "FIDP")])
+@pytest.mark.parametrize("origin", ["User specified", "Body origin", "unknown", None])
+def test_external_matrix_origin(tmp_path, unit_box, kind, card, origin):
+    unit_box["centre_of_gravity_m"] = [0, 0, 0]
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    # 100 kN/m (or kN s/m) at x = 2 m also couples heave to pitch.
+    row = f"      {card}         3" + "".join(f"{v:10}" for v in (0, 0, 100_000, 0, 0, 0))
+    aq.write_text(aq.read_text().replace("WFS1", "WFS1\n" + row))
+    data = yaml.safe_load(ow.read_text())
+    body = data["Bodies"][0]
+    prefix = f"BodyExternal{kind}Matrix"
+    key = next(k for k in body if k.startswith(prefix + "x"))
+    body[key][2][2] = 100
+    body[prefix + "OriginType"] = "Centre of mass"
+    ow.write_text(yaml.safe_dump(data))
+    assert compare_models(aq, ow)["consistent"]
+    # A zero centre of mass in mesh coordinates cannot prove the body origin.
+    if origin in ("User specified", None):
+        body[prefix + "Origin"] = [2, 0, 0]
+    if origin is None:
+        del body[prefix + "OriginType"]
+    else:
+        body[prefix + "OriginType"] = origin
+    ow.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match=prefix + "OriginType"):
+        compare_models(aq, ow)
+
+
+@pytest.mark.parametrize("kind", ["Stiffness", "Damping"])
+def test_external_matrix_numeric_inputs(tmp_path, unit_box, monkeypatch, kind):
+    unit_box["centre_of_gravity_m"] = [0, 0, 0]
+    paths = generate(tmp_path, unit_box)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    data = yaml.safe_load(ow.read_text())
+    body = data["Bodies"][0]
+    prefix = f"BodyExternal{kind}Matrix"
+    key = next(k for k in body if k.startswith(prefix + "x"))
+    # Exercise scalar types that the YAML serializer cannot represent.
+    monkeypatch.setattr(yaml, "safe_load", lambda text: data)
+    for field, shape in ((key, (6, 6)), ("BodyCentreOfMass", (3,))):
+        body[field] = np.zeros(shape, dtype=np.int32)
+        assert compare_models(aq, ow)["consistent"]
+        body[field] = body[field].tolist()
+        cells = body[field][0] if field == key else body[field]
+        for bad in (False, np.bool_(False), np.ma.masked, np.nan, None, 0j,
+                    np.timedelta64(0, "s"), np.datetime64("NaT"), "0", "bad"):
+            cells[0] = bad
+            with pytest.raises(ValueError, match=prefix if field == key else field):
+                compare_models(aq, ow)
+        cells[0] = 0
+    for missing in ([[0] * 5 for _ in range(6)], [[0] * 5 + [None] for _ in range(6)]):
+        body[key] = missing
+        with pytest.raises(ValueError, match=prefix):
+            compare_models(aq, ow)

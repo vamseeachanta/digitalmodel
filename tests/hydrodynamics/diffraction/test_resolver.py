@@ -373,6 +373,7 @@ def test_ledger_travels_through_run_entrypoints(tmp_path: Path) -> None:
 
 def test_mesh_units_symmetry_and_draft_use_waterline(tmp_path: Path) -> None:
     mesh = _write_box_mesh(tmp_path / "half_box.gdf")
+    mesh.write_text(mesh.read_text().replace("\n0 0\n", "\n0 1\n"))
 
     spec, ledger = resolve(
         Outcome.SHIP_RAOS,

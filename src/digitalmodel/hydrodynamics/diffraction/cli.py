@@ -193,6 +193,7 @@ def convert_aqwa(analysis_folder, vessel_name, water_depth, output, validate, fo
                 click.echo(click.style(f"[WARNING] Validation: {status}", fg='yellow'))
             else:
                 click.echo(click.style(f"[FAIL] Validation: {status}", fg='red'))
+                sys.exit(1)
 
         # Export
         click.echo("\nExporting to OrcaFlex formats...")
@@ -489,6 +490,8 @@ def batch(config_file):
         if report.failed > 0:
             click.echo(click.style(f"Failed: {report.failed}", fg='red'))
         click.echo(f"Total duration: {report.total_duration:.2f} seconds")
+        if report.failed:
+            sys.exit(1)
 
     except Exception as e:
         click.echo(click.style(f"\n[ERROR] {str(e)}", fg='red', bold=True))
@@ -636,6 +639,8 @@ def mesh_convert(source, destination):
     try:
         target = pipeline.detect_format(destination)
         mesh = pipeline.load(source)
+        if mesh.symmetry_plane and target.value != "gdf":
+            raise ValueError("Destination does not preserve symmetry. Supply a full mesh.")
         quality = pipeline.validate(mesh)
         if not quality.is_valid:
             raise ValueError("Invalid mesh: " + ", ".join(quality.errors))
@@ -694,6 +699,9 @@ def validate_spec(spec_path):
                 ))
         if quality_failed:
             sys.exit(1)
+        from .mesh_preflight import check_seabed_clearance
+
+        check_seabed_clearance(converter.spec, Path(spec_path).parent)
         click.echo(click.style("[OK] Spec is valid.", fg="green"))
 
     except Exception as e:
@@ -813,9 +821,11 @@ def resolve_cmd(
 ):
     """Resolve a mesh into a DiffractionSpec YAML.
 
-    A mesh cannot establish mass (kg), centre of gravity (m), radii of
-    gyration (m) or water depth (m). Displacement in tonnes does not
-    replace --mass. Use --estimate-inertia only for an uncited estimate.
+    Supply positive finite dimensions (m), mass (kg), displacement (t)
+    and radii of gyration (m) when known. The centre of gravity is a
+    finite coordinate triple (m). Use a positive water depth (m) or infinite.
+    Displacement does not replace --mass. Use --estimate-inertia only
+    for an uncited estimate.
 
     Defaults are 30 frequencies from 0.2 to 2.0 rad/s and headings from 0
     to 180 degrees every 15 degrees. Override in --template using angular
@@ -823,7 +833,12 @@ def resolve_cmd(
 
     Check with diffraction validate-spec SPEC and package with
     diffraction run-orcawave SPEC --dry-run.
+
+    --out must be distinct from the template and all referenced meshes.
+    Relative meshes resolve beside the output spec. The overwrite check
+    also protects inputs relative to the template and working directory.
     """
+    from .mesh_packaging import iter_mesh_references, resolve_mesh_path
     from digitalmodel.hydrodynamics.diffraction.resolver import (
         INERTIA_ESTIMATE_TAG,
         MissingInertiaError,
@@ -863,6 +878,7 @@ def resolve_cmd(
             outcome,
             ResolverInputs(
                 dimensions=dimensions,
+                displacement_t=displacement if dimensions is None else None,
                 mesh_file=str(Path(mesh_file).resolve()),
                 partial_spec=_resolve_partial_spec(template, mass, cog, radii_of_gyration),
                 estimate_inertia=estimate_inertia,
@@ -872,6 +888,24 @@ def resolve_cmd(
             ),
         )
         out = Path(out_path)
+        # Protect both input and output locations, including the directories
+        # on either side of a symlink. Do this before creating directories.
+        target = out.resolve()
+        directories = {Path.cwd(), out.parent, target.parent}
+        if template is not None:
+            directories.update((template.parent, template.resolve().parent))
+        sources = {
+            resolve_mesh_path(ref.mesh_file, directory)
+            for ref in iter_mesh_references(spec)
+            for directory in directories
+        }
+        if template is not None:
+            sources.add(template)
+        for source in sources:
+            if target == source.resolve() or (
+                out.exists() and source.exists() and out.samefile(source)
+            ):
+                raise ValueError("--out must differ from every referenced mesh and the template")
         out.parent.mkdir(parents=True, exist_ok=True)
         spec.to_yaml(out)
         click.echo(click.style("[OK] Resolved diffraction spec.", fg="green"))
@@ -1319,6 +1353,8 @@ def batch_aqwa_cmd(config_path, output, mode, dry_run, max_workers):
         report_path = cfg.base_output_dir / "batch_report.json"
         runner.export_report(report, report_path)
         click.echo(f"Report      : {report_path}")
+        if report.failed:
+            sys.exit(1)
 
     except Exception as e:
         click.echo(click.style(f"\n[ERROR] {e}", fg="red", bold=True))
@@ -1415,6 +1451,8 @@ def batch_orcawave_cmd(config_path, output, mode, dry_run, max_workers):
         report_path = cfg.base_output_dir / "batch_report.json"
         runner.export_report(report, report_path)
         click.echo(f"Report      : {report_path}")
+        if report.failed:
+            sys.exit(1)
 
     except Exception as e:
         click.echo(click.style(f"\n[ERROR] {e}", fg="red", bold=True))

@@ -5,10 +5,12 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction.benchmark_abscissa import (
     AbscissaGapError, AbscissaOrderError, AbscissaOverlapError, InsufficientSampling,
 )
 from digitalmodel.hydrodynamics.diffraction.benchmark_matrix_alignment import align_matrix_sets
+from digitalmodel.hydrodynamics.diffraction.output_schemas import Unit
 
 
 REFUSAL_QUALITIES = frozenset({
@@ -18,7 +20,7 @@ REFUSAL_QUALITIES = frozenset({
 
 
 def matrix_diagnostic(first, second, first_axis, second_axis, config=None):
-    """Align real signed arrays and retain per-cell quality and sampling.
+    """Align finite real 6x6 samples on positive increasing rad/s axes.
 
     Pearson r = Cxy/sqrt(Cxx*Cyy), NumPy corrcoef reference (accessed 2026):
     https://numpy.org/doc/stable/reference/generated/numpy.corrcoef.html
@@ -30,14 +32,12 @@ def matrix_diagnostic(first, second, first_axis, second_axis, config=None):
     from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import MultiSolverComparator
 
     def collection(axis, values):
-        if axis is None:
-            raise AbscissaOrderError("explicit frequency axes are required")
-        axis = np.asarray(axis, dtype=float)
-        values = np.asarray(values, dtype=float)
+        axis = validate.finite_values("frequencies", axis)
+        values = validate.finite_values("matrix samples", values)
         if axis.ndim != 1 or values.shape != (axis.size, 6, 6):
             raise AbscissaOrderError("matrix samples must match a six-DOF axis")
         return SimpleNamespace(
-            frequencies=SimpleNamespace(values=axis, count=axis.size),
+            frequencies=SimpleNamespace(values=axis, count=axis.size, unit=Unit.FREQUENCY.value),
             matrices=[SimpleNamespace(frequency=f, matrix=m) for f, m in zip(axis, values)],
         )
 

@@ -188,7 +188,7 @@ def test_runner_propagates_programming_errors(
         runner.run_from_results(two_identical_results)
 
 
-def test_policy_declares_phase_is_diagnostic_only() -> None:
+def test_policy_declares_complex_phase_gate() -> None:
     policy = ComparisonPolicy.from_uncertainties(
         solver_relative_uncertainty=0.01,
         response_absolute_resolution=1e-12,
@@ -196,7 +196,7 @@ def test_policy_declares_phase_is_diagnostic_only() -> None:
         justification="Test-only policy.",
     )
 
-    assert policy.to_dict()["phase_verdict_role"] == "diagnostic_only"
+    assert policy.to_dict()["phase_verdict_role"] == "complex_response_rms"
 
 
 def test_two_solver_budget_accepts_difference_between_one_and_two_shares(

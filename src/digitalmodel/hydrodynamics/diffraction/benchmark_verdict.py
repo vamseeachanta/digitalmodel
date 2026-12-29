@@ -55,7 +55,7 @@ def derive_status(
         return BenchmarkVerdict("incomplete", "comparison has no matrix inputs")
 
     unproven_sources = sorted(
-        {matrix.source for matrix in matrix_list if matrix.source != "solver"}
+        {matrix.source or "unknown" for matrix in matrix_list if matrix.source != "solver"}
     )
     if unproven_sources:
         return BenchmarkVerdict(

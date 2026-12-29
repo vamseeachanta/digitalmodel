@@ -27,6 +27,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction.benchmark_matrix_alignment import (
     align_matrix_sets,
 )
@@ -113,7 +114,7 @@ class ComparisonPolicy:
             "absolute_rms_floor": self.absolute_rms_floor,
             "null_response_magnitude": self.null_response_magnitude,
             "correlation_minimum": self.correlation_minimum,
-            "phase_verdict_role": "diagnostic_only",
+            "phase_verdict_role": "complex_response_rms",
             "justification": self.justification,
             "abscissa": {
                 "minimum_samples": self.abscissa_config.min_samples,
@@ -135,30 +136,28 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
 )
 
 
-class _InvalidResponse(ValueError):
-    """RAO data or metadata prevent a physical comparison."""
-
-
 def _validated_heading_columns(first: RAOComponent, second: RAOComponent) -> list[int]:
-    """Index the second response in the first response's heading order."""
-    if first.unit != second.unit:
-        raise _InvalidResponse(f"RAO unit mismatch: {first.unit} vs {second.unit}")
+    """Match equal-unit rad/s responses on unique finite headings in degrees."""
+    units = ((Unit.RAO_TRANSLATION.value,) if first.dof in (DOF.SURGE, DOF.SWAY, DOF.HEAVE)
+             else (Unit.RAO_ROTATION.value, "rad/m"))
+    if first.unit not in units or first.unit != second.unit:
+        raise ValueError(f"RAO unit mismatch: {first.unit} vs {second.unit}")
+    axes = []
     for component in (first, second):
         if component.frequencies.unit != Unit.FREQUENCY.value:
-            raise _InvalidResponse(f"Expected rad/s, got {component.frequencies.unit}")
-        headings = component.headings.values
+            raise ValueError(f"Expected rad/s, got {component.frequencies.unit}")
+        headings = validate.finite_values("headings", component.headings.values)
         if (component.headings.unit != Unit.HEADING.value or headings.ndim != 1
-                or not headings.size or not np.isfinite(headings).all()
+                or not headings.size
                 or np.unique(headings).size != headings.size
-                or component.magnitude.shape != (component.frequencies.values.size, headings.size)
-                or component.phase.shape != component.magnitude.shape):
-            raise _InvalidResponse("Expected one RAO column per unique heading in degrees")
-        if np.any(component.magnitude < 0):
-            raise _InvalidResponse("RAO magnitude must be nonnegative")
-    columns = {angle: i for i, angle in enumerate(second.headings.values)}
-    if columns.keys() != set(first.headings.values):
-        raise _InvalidResponse("Incompatible RAO headings")
-    return [columns[angle] for angle in first.headings.values]
+                or np.shape(component.magnitude) != (np.size(component.frequencies.values), headings.size)
+                or np.shape(component.phase) != np.shape(component.magnitude)):
+            raise ValueError("Expected one RAO column per unique heading in degrees")
+        axes.append(headings)
+    columns = {angle: i for i, angle in enumerate(axes[1])}
+    if columns.keys() != set(axes[0]):
+        raise ValueError("Incompatible RAO headings")
+    return [columns[angle] for angle in axes[0]]
 
 
 # ---------------------------------------------------------------------------
@@ -184,6 +183,19 @@ class PairwiseRAOComparison:
     max_phase_diff_heading_idx: int = 0  # heading index where max phase diff occurs
     relative_rms_error: Optional[float] = None
     refusal_reason: Optional[str] = None
+    complex_relative_rms_error: Optional[float] = None
+
+    @property
+    def magnitude_rms(self) -> Optional[float]:
+        return None if self.magnitude_stats.quality in REFUSAL_QUALITIES else self.magnitude_stats.rms_error
+
+    @property
+    def magnitude_max(self) -> Optional[float]:
+        return None if self.magnitude_stats.quality in REFUSAL_QUALITIES else self.max_magnitude_diff
+
+    @property
+    def phase_max(self) -> Optional[float]:
+        return None if self.phase_stats.quality in REFUSAL_QUALITIES else self.max_phase_diff
 
 
 @dataclass
@@ -527,9 +539,9 @@ class MultiSolverComparator:
         absolute_floor: float,
     ) -> float:
         """Normalize RMS error without amplifying sub-resolution responses."""
-        rms_error = float(np.sqrt(np.mean((values2 - values1) ** 2)))
+        rms_error = float(np.sqrt(np.mean(np.abs(values2 - values1) ** 2)))
         scale = float(
-            np.sqrt((np.mean(values1 ** 2) + np.mean(values2 ** 2)) / 2.0)
+            np.sqrt((np.mean(np.abs(values1) ** 2) + np.mean(np.abs(values2) ** 2)) / 2.0)
         )
         denominator = max(scale, absolute_floor)
         if denominator == 0.0:
@@ -607,6 +619,11 @@ class MultiSolverComparator:
     ) -> Dict[str, Dict[str, PairwiseRAOComparison]]:
         """Compare RAOs for every solver pair and every DOF.
 
+        Require matching response units and degree headings, positive
+        increasing frequencies in rad/s, non-negative magnitudes
+        and finite phases in degrees. Validate the real arrays before any
+        sign change or interpolation so missing samples cannot disappear.
+
         Returns:
             Outer key: pair key (e.g. 'AQWA-vs-OrcaWave').
             Inner key: DOF name in lowercase (e.g. 'surge').
@@ -628,18 +645,24 @@ class MultiSolverComparator:
 
                 try:
                     columns = _validated_heading_columns(rao_a, rao_b)
-                    phase_b = rao_b.phase[:, columns]
-                    if res_a.phase_convention != res_b.phase_convention:
-                        if {res_a.phase_convention, res_b.phase_convention} != {"orcina_lag", "iso_lead"}:
-                            raise _InvalidResponse("Incompatible phase conventions")
-                        # Express B in A's convention before complex interpolation.
-                        phase_b = -np.asarray(phase_b, dtype=float)
+                    phase_a = validate.finite_values("first phase", rao_a.phase)
+                    phase_b = validate.finite_values("second phase", rao_b.phase)[:, columns]
+                    conventions = (res_a.phase_convention, res_b.phase_convention)
+                    if conventions[0] != conventions[1]:
+                        if set(conventions) != {"orcina_lag", "iso_lead"}:
+                            raise ValueError(
+                                "PHASE_CONVENTION: cannot relate "
+                                f"{conventions[0]!r} to {conventions[1]!r}"
+                            )
+                        # Orcina lag is the negated ISO lead angle.
+                        phase_b = -phase_b
+
                     alignment = align_responses(
-                        rao_a.frequencies.values,
-                        rao_a.magnitude,
-                        rao_a.phase,
-                        rao_b.frequencies.values,
-                        rao_b.magnitude[:, columns],
+                        validate.finite_values("first frequencies", rao_a.frequencies.values),
+                        validate.non_negative_values("first magnitude", rao_a.magnitude),
+                        phase_a,
+                        validate.finite_values("second frequencies", rao_b.frequencies.values),
+                        validate.non_negative_values("second magnitude", rao_b.magnitude)[:, columns],
                         phase_b,
                         config=(
                             self.policy.abscissa_config
@@ -647,24 +670,22 @@ class MultiSolverComparator:
                             else None
                         ),
                     )
-                except (
-                    AbscissaOrderError,
-                    AbscissaOverlapError,
-                    AbscissaGapError,
-                    _InvalidResponse,
-                ) as exc:
-                    refusal_stats = (self._insufficient_data_stats if isinstance(exc, _InvalidResponse)
-                                     else self._invalid_abscissa_stats)
+                except ValueError as exc:
+                    bad_axis = isinstance(
+                        exc, (AbscissaOrderError, AbscissaOverlapError, AbscissaGapError),
+                    )
+                    stats = (self._invalid_abscissa_stats if bad_axis
+                             else self._insufficient_data_stats)
                     pair_comparisons[dof_name] = PairwiseRAOComparison(
                         dof=dof,
                         solver_a=solver_a,
                         solver_b=solver_b,
-                        magnitude_stats=refusal_stats(rao_a.magnitude.shape),
-                        phase_stats=refusal_stats(rao_a.phase.shape),
+                        magnitude_stats=stats(np.shape(rao_a.magnitude)),
+                        phase_stats=stats(np.shape(rao_a.phase)),
                         max_magnitude_diff=0.0,
                         max_phase_diff=0.0,
                         relative_rms_error=None,
-                        refusal_reason=f"{type(exc).__name__}: {exc}",
+                        refusal_reason=f"{type(exc).__name__}: {exc}" if bad_axis else str(exc),
                     )
                     continue
                 if isinstance(alignment, InsufficientSampling):
@@ -717,8 +738,18 @@ class MultiSolverComparator:
                     frequencies,
                 )
 
-                # Compute peak magnitude first to decide if phase
-                # correlation is physically meaningful.
+                phase_stats = self._calculate_phase_deviation_stats(
+                    phase_a, phase_b, frequencies,
+                )
+                # Rotate to A's frame using the aligned phase difference.
+                # NULL_RESPONSE suppresses phase diagnostics only, below.
+                floor = self.policy.absolute_rms_floor if self.policy else 0.0
+                complex_error = self._symmetric_relative_rms(
+                    magnitude_a,
+                    magnitude_b * np.exp(1j * np.deg2rad(phase_stats.errors)),
+                    absolute_floor=floor,
+                )
+
                 avg_mag = 0.5 * (magnitude_a + magnitude_b)
                 peak_mag = float(np.max(avg_mag))
 
@@ -754,12 +785,6 @@ class MultiSolverComparator:
                         errors=zeros,
                         quality="NULL_RESPONSE",
                     )
-                else:
-                    phase_stats = self._calculate_phase_deviation_stats(
-                        phase_a,
-                        phase_b,
-                        frequencies,
-                    )
 
                 mag_diff = np.abs(magnitude_b - magnitude_a)
                 phase_diff = np.abs(phase_stats.errors)
@@ -787,14 +812,9 @@ class MultiSolverComparator:
                     max_phase_diff_x=freq_at_max_pd,
                     max_phase_diff_heading_idx=int(max_pd_idx[1]),
                     relative_rms_error=self._symmetric_relative_rms(
-                        magnitude_a,
-                        magnitude_b,
-                        absolute_floor=(
-                            self.policy.absolute_rms_floor
-                            if self.policy is not None
-                            else 0.0
-                        ),
+                        magnitude_a, magnitude_b, absolute_floor=floor,
                     ),
+                    complex_relative_rms_error=complex_error,
                 )
 
             # D2-03: a pair whose every DOF is a null response carries no
@@ -814,6 +834,7 @@ class MultiSolverComparator:
                             comparison.phase_stats.errors.shape,
                         ),
                         relative_rms_error=None,
+                        complex_relative_rms_error=None,
                         refusal_reason=(
                             "ALL_NULL_RESPONSE: every DOF is a null response "
                             "for both solvers; agreement is not established"
@@ -982,7 +1003,6 @@ class MultiSolverComparator:
                 pk = self._pair_key(solver_a, solver_b)
                 comp = rao_comparisons[pk][dof_name]
                 corr = comp.magnitude_stats.correlation
-                relative_rms = comp.relative_rms_error
                 pair_corrs[pk] = corr
 
                 refusal_quality = next(
@@ -1109,8 +1129,8 @@ class MultiSolverComparator:
             comparison.magnitude_stats.correlation is not None
             and comparison.magnitude_stats.correlation
             > self.policy.correlation_minimum
-            and comparison.relative_rms_error is not None
-            and comparison.relative_rms_error
+            and comparison.complex_relative_rms_error is not None
+            and comparison.complex_relative_rms_error
             < self.policy.relative_rms_tolerance
         )
 
@@ -1327,17 +1347,16 @@ class MultiSolverComparator:
                     ),
                     "magnitude_quality": comp.magnitude_stats.quality,
                     "sample_count": comp.magnitude_stats.sample_count,
-                    "magnitude_rms_error": float(
-                        comp.magnitude_stats.rms_error,
-                    ),
+                    "magnitude_rms_error": comp.magnitude_rms,
+                    "complex_relative_rms_error": comp.complex_relative_rms_error,
                     "phase_correlation": (
                         float(comp.phase_stats.correlation)
                         if comp.phase_stats.correlation is not None
                         else None
                     ),
                     "phase_quality": comp.phase_stats.quality,
-                    "max_magnitude_diff": float(comp.max_magnitude_diff),
-                    "max_phase_diff": float(comp.max_phase_diff),
+                    "max_magnitude_diff": comp.magnitude_max,
+                    "max_phase_diff": comp.phase_max,
                     "refusal_reason": comp.refusal_reason,
                 }
             am_corrs = {

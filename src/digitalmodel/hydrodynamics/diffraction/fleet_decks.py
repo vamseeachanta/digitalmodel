@@ -96,7 +96,12 @@ def generate_fleet_decks(
     out.mkdir(parents=True, exist_ok=True)
     result = FleetResult(out_dir=out)
 
-    for record in iter_fleet_records(scopes):
+    records = iter_fleet_records(scopes)
+    ids = [record.vessel_id() for record in records]
+    if len(ids) != len(set(ids)):
+        raise ValueError("duplicate fleet output directory")
+
+    for record in records:
         deck = build_deck(
             record,
             out,
