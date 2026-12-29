@@ -19,11 +19,14 @@ import numpy as np
 import pytest
 
 from digitalmodel.structural.pipe_capacity.common.PipeCapacity import (
+    CFR_30_Part_250,
     PipeCapacity as CommonPipeCapacity,
 )
 from digitalmodel.structural.pipe_capacity.custom.PipeCapacity import (
     PipeCapacity as CustomPipeCapacity,
 )
+
+from .test_pipe_capacity_common import make_cfr_30_cfg
 
 PIPE = "Outer_Pipe"
 OD = 12.0
@@ -307,6 +310,65 @@ def test_reject_malformed_persisted_cases(cls):
         result["by_load_index"] = {"0": bad_row}
         with pytest.raises((TypeError, ValueError), match="minimum_thickness"):
             engine.internal_pressure(PIPE, RISER, 1)
+
+
+@pytest.mark.parametrize("first_pressure", [500, 0])
+def test_cfr_mixed_burst_sweep(cls, first_pressure):
+    cfg = make_cfr_30_cfg(internal_pressure=np.int32(first_pressure))
+    cfg["basename"] = "Result"
+    cfg["Design"] += make_cfr_30_cfg(internal_pressure=np.int32(5000))["Design"]
+    cls(cfg).evaluate_load_conditions(PIPE)
+
+    pipe = cfg["Result"][PIPE]
+    result = pipe["internal_pressure"]["30 CFR Part 250"]
+    assert "external_pressure" not in pipe
+    # The existing differential model assumes unit weld and temperature factors.
+    # (5000 - 1000) * 10.75 / (2 * 0.60 * 65000) = 43/78 in.
+    for tag, allowance in (("Zero Corrosion Allowance", 0), ("With Corrosion Allowance", 0.05)):
+        rows = result["by_load_index"]
+        assert rows[0]["minimum_thickness"][tag] == allowance
+        assert rows[1]["minimum_thickness"][tag] == pytest.approx(43 / 78 + allowance)
+        assert result["governing_load_index"][tag] == 1
+        assert result["minimum_thickness"][tag] == rows[1]["minimum_thickness"][tag]
+
+
+def test_cfr_burst_validates_inputs_at_equal_pressure():
+    cfg = make_cfr_30_cfg(internal_pressure=np.int32(1000), external_pressure=np.int32(1000))
+    cfr = CFR_30_Part_250(cfg)
+    inverse = cfr.get_burst_minimum_thickness
+    assert inverse(PIPE, np.int32(0)) == 0
+    case = cfg["Design"][0]
+    material = cfg[PIPE]["Material"]
+    factors = cfg["DesignFactors"][cfr.specification_code]["internal_pressure"]
+    derating = case["Material"]["temperature_derating"][PIPE]
+    positive_inputs = (
+        (cfg[PIPE]["Geometry"], "Nominal_OD"), (material, "SMYS"),
+        (material["WeldFactor"], "Seamless"), (factors, "Fd"), (derating, cfr.specification_code),
+    )
+    invalid = (
+        True, np.bool_(False), np.ma.masked, np.ma.array(1, mask=True), math.nan,
+        math.inf, None, np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad",
+    )
+    for bad in invalid:
+        with pytest.raises((TypeError, ValueError)):
+            inverse(bad, 0)
+    for bad in (*invalid, -1, 0.5, 1):
+        with pytest.raises((TypeError, ValueError)):
+            inverse(PIPE, bad)
+    pressures = ((case["InternalPressure"], PIPE), (case["ExternalPressure"], PIPE))
+    for fields, values in ((pressures, invalid), (positive_inputs, (*invalid, 0, -1))):
+        for mapping, key in fields:
+            original = mapping[key]
+            for bad in values:
+                mapping[key] = bad
+                with pytest.raises((TypeError, ValueError)):
+                    inverse(PIPE, 0)
+            mapping[key] = original
+    for field in ("InternalPressure", "ExternalPressure"):
+        column = case.pop(field)
+        with pytest.raises(ValueError, match=field):
+            inverse(PIPE, 0)
+        case[field] = column
 
 
 STD_2RD = "API STD 2RD-2013 Section 5"

@@ -2,7 +2,9 @@
 
 import logging
 import math
+import operator
 
+from digitalmodel.common.validate import finite, in_range, positive
 from digitalmodel.infrastructure.utils.update_deep import (
     update_deep_dictionary as update_deep_dictionary,
 )
@@ -1052,33 +1054,41 @@ class CFR_30_Part_250:
         self.specification_code = "30 CFR Part 250"
 
     def get_burst_minimum_thickness(self, pipe_flag, load_condition_index):
-        specification_code = self.specification_code
-        load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
-            pipe_flag
-        ]
-        internal_pressure = self.cfg["Design"][load_condition_index][
-            "InternalPressure"
-        ][pipe_flag]
-        external_pressure = self.cfg["Design"][load_condition_index][
-            "ExternalPressure"
-        ][pipe_flag]
-        stress_hoop_allowable = (
-            self.cfg[pipe_flag]["Material"]["SMYS"]
-            * self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
-            * self.cfg[pipe_flag]["Material"]["WeldFactor"]["Seamless"]
-            * self.cfg["Design"][load_condition_index]["Material"][
-                "temperature_derating"
-            ][pipe_flag][specification_code]
-        )
+        """Return burst wall in OD units for a configured pipe and integer design index.
 
-        minimum_thickness = (
-            (internal_pressure - external_pressure)
-            * self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            / 2
-            / stress_hoop_allowable
-        )
+        Signed pressures must be finite in the same units as SMYS. OD, SMYS,
+        Fd, weld and temperature factors must be finite and positive. The
+        existing differential-pressure model is an assumption (#9072).
+        External collapse is assessed separately.
+        """
+        if not isinstance(pipe_flag, str) or pipe_flag not in ("Outer_Pipe", "Inner_Pipe"):
+            raise ValueError("pipe_flag must be Outer_Pipe or Inner_Pipe")
+        designs = self.cfg["Design"]
+        in_range("load_condition_index", load_condition_index, 0, len(designs) - 1)
+        design = designs[operator.index(load_condition_index)]
+        pipe = self.cfg[pipe_flag]
+        if pipe is None:
+            raise ValueError(f"{pipe_flag} must be configured")
+        code = self.specification_code
+        try:
+            internal = finite("InternalPressure", design["InternalPressure"][pipe_flag])
+            external = finite("ExternalPressure", design["ExternalPressure"][pipe_flag])
+            od = positive("Nominal_OD", pipe["Geometry"]["Nominal_OD"])
+            material = pipe["Material"]
+            smys = positive("SMYS", material["SMYS"])
+            weld = positive("Seamless", material["WeldFactor"]["Seamless"])
+            condition = design["Load Condition"][pipe_flag]
+            fd = positive("Fd", self.cfg["DesignFactors"][code][condition]["Fd"])
+            derating = positive(
+                "temperature_derating", design["Material"]["temperature_derating"][pipe_flag][code]
+            )
+        except KeyError as exc:
+            raise ValueError(f"missing {code} input {exc} for {pipe_flag}") from exc
 
-        return minimum_thickness
+        allowable = positive("allowable hoop stress", smys * fd * weld * derating)
+        if internal <= external:
+            return 0.0
+        return finite("minimum_thickness", (internal - external) * od / 2 / allowable)
 
     def get_burst_pressure(self, pipe_flag, load_condition_index):
         specification_code = self.specification_code

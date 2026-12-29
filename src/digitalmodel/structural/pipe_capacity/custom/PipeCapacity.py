@@ -19,6 +19,7 @@ from digitalmodel.structural.pipe_capacity.api_std_2rd import (
     resolve_pressure_value as _resolve_pressure_value,
 )
 from digitalmodel.structural.pipe_capacity.api_tr_5c3 import APITR5C3Citations
+from digitalmodel.structural.pipe_capacity.common.PipeCapacity import CFR_30_Part_250
 from digitalmodel.units import Q_
 from digitalmodel.well.tubulars.casing import collapse_pressure
 from assetutilities.common.update_deep import update_deep_dictionary
@@ -1396,64 +1397,3 @@ class VonMises_Pipe:
         # TODO expose these results and include them in graphs
 
         return burst_pressure_at_limit
-
-
-class CFR_30_Part_250:
-    def __init__(self, cfg):
-
-        self.cfg = cfg
-        self.specification_code = "30 CFR Part 250"
-
-    def get_burst_minimum_thickness(self, pipe_flag, load_condition_index):
-        specification_code = self.specification_code
-        load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
-            pipe_flag
-        ]
-        internal_pressure = self.cfg["Design"][load_condition_index][
-            "InternalPressure"
-        ][pipe_flag]
-        external_pressure = self.cfg["Design"][load_condition_index][
-            "ExternalPressure"
-        ][pipe_flag]
-        stress_hoop_allowable = (
-            self.cfg[pipe_flag]["Material"]["SMYS"]
-            * self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
-            * self.cfg[pipe_flag]["Material"]["WeldFactor"]["Seamless"]
-            * self.cfg["Design"][load_condition_index]["Material"][
-                "temperature_derating"
-            ][pipe_flag][specification_code]
-        )
-
-        minimum_thickness = (
-            (internal_pressure - external_pressure)
-            * self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            / 2
-            / stress_hoop_allowable
-        )
-
-        return minimum_thickness
-
-    def get_burst_pressure(self, pipe_flag, load_condition_index):
-        specification_code = self.specification_code
-        load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
-            pipe_flag
-        ]
-        thickness = self.cfg[pipe_flag]["Geometry"]["Design_WT"]
-        stress_hoop_allowable = (
-            self.cfg[pipe_flag]["Material"]["SMYS"]
-            * self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
-            * self.cfg[pipe_flag]["Material"]["WeldFactor"]["Seamless"]
-            * self.cfg["Design"][load_condition_index]["Material"][
-                "temperature_derating"
-            ][pipe_flag][specification_code]
-        )
-
-        pressure = (
-            2
-            * thickness
-            * stress_hoop_allowable
-            / self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            + self.cfg["Design"][load_condition_index]["ExternalPressure"][pipe_flag]
-        )
-
-        return pressure
