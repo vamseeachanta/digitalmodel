@@ -11,6 +11,7 @@ Provides common functionality for all web scrapers including:
 
 import time
 import logging
+import re
 from io import StringIO
 import requests
 from typing import Optional, Dict, Any, List
@@ -20,6 +21,31 @@ import pandas as pd
 from urllib.parse import urljoin, urlparse
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+
+
+def _parse_html_column(column: pd.Series) -> pd.Series:
+    """Infer decimal commas per column before pandas can strip them as grouping."""
+    cells = column.dropna().astype(str)
+    if not cells.str.contains(",", regex=False).any():
+        return column
+
+    grouped = re.compile(r"[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
+    decimal = re.compile(r"[+-]?(?:\d*|\d{1,3}(?:[ \u00a0\u202f]\d{3})+),\d+")
+    # A leading zero or a non-grouped fraction establishes the convention
+    # for ambiguous values such as 9,750, in either row order.
+    use_comma = any(decimal.fullmatch(s) and not grouped.fullmatch(s) for s in cells)
+    if use_comma:
+        if cells.str.fullmatch(r"[+-]?[\d,]*\.\d+|[+-]?\d+(?:,\d+){2,}").any():
+            raise ValueError(f"Conflicting decimal separators in {column.name}")
+    pattern = decimal if use_comma else grouped
+    separator = "." if use_comma else ""
+
+    def parse(cell):
+        if isinstance(cell, str) and pattern.fullmatch(cell):
+            return float("".join(cell.split()).replace(",", separator))
+        return cell
+
+    return column.map(parse)
 
 
 class BaseScraper:
@@ -193,11 +219,14 @@ class BaseScraper:
         """
         try:
             # Literal HTML must be wrapped: pandas 2.1 deprecated it (#4982).
-            tables = pd.read_html(StringIO(html))
+            tables = pd.read_html(StringIO(html), thousands=None)
+            for table in tables:
+                for col in table.select_dtypes(include=["object", "string"]):
+                    table[col] = _parse_html_column(table[col])
             self.logger.info(f"Extracted {len(tables)} tables from HTML")
             return tables
         except ValueError as e:
-            self.logger.warning(f"No tables found in HTML: {e}")
+            self.logger.warning(f"Cannot extract HTML tables: {e}")
             return []
 
     def save_csv(
