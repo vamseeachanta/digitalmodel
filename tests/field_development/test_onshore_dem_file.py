@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from PIL import Image, TiffImagePlugin
+from PIL import Image, TiffImagePlugin, _imaging
 
 from digitalmodel.field_development.onshore_layout import build_terrain
 
@@ -141,6 +141,9 @@ def test_geotiff_float32_nodata_tolerance(tmp_path):
     # These synthetic posts differ from the rounded tag by 0.0234375 and 0.0625.
     rows = [[-99999.875, 110], [120, 130]]
     _write_tif(tmp_path / "d.tif", rows, nodata="-99999.9")
+    with Image.open(tmp_path / "d.tif") as image:
+        assert Image.core is _imaging
+        assert image.load()[0, 0] == -99999.875
     with pytest.raises(ValueError, match=r"1 cell\(s\) hold NODATA"):
         build_terrain(_spec("d.tif"), tmp_path)
 
@@ -166,6 +169,10 @@ def test_geotiff_uint32_nodata_refused(tmp_path, explicit_format):
     with (tmp_path / "u.tif").open("wb") as stream:
         info.save(stream)
         stream.write(rows.tobytes())
+    # Check the native signed pixel before the terrain reader restores UInt32.
+    with Image.open(tmp_path / "u.tif") as image:
+        assert Image.core is _imaging
+        assert image.load()[0, 0] == -1
     with pytest.raises(ValueError, match=r"1 cell\(s\) hold NODATA"):
         build_terrain(_spec("u.tif"), tmp_path)
 
