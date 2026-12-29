@@ -33,5 +33,10 @@
     "change": "Distinguish HH/LL thresholds from trip logic and validate sheet dimensions and zone counts.",
     "date": "2026-12-27",
     "revision": "G"
+  },
+  {
+    "change": "Pin the reviewed package on main and record the shared validator used to rebuild it. Worked values are unchanged.",
+    "date": "2026-12-28",
+    "revision": "H"
   }
 ]

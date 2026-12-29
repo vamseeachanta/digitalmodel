@@ -354,8 +354,25 @@ def composite_spread_case(segments: list[dict[str, Any]], *, water_depth_m: floa
 
 
 def _with_wave(case: dict[str, Any], wave: dict[str, Any] | None) -> dict[str, Any]:
+    """Attach a wave to a spread case or leave a static case unchanged for None.
+
+    A spectral wave needs finite real Hs >= 0, Tp > 0 and heading in degrees.
+    Optional gamma and Tz must be positive and finite. Each matrix adds its
+    own ID suffix using the validated wave.
+    """
     if wave is not None:
-        case["environment"]["wave"] = dict(wave)
+        wave = _plain_value("wave", wave)
+        theory = wave.get("theory")
+        if not isinstance(theory, str) or native_wave_type(theory) not in SPECTRAL_WAVE_TYPES:
+            raise ValueError("sea state needs a recognised spectral wave theory")
+        wave["hs_m"] = validate.non_negative("hs_m", wave.get("hs_m"))
+        wave["tp_s"] = validate.positive("tp_s", wave.get("tp_s"))
+        wave["heading_deg"] = validate.finite("heading_deg", wave.get("heading_deg"))
+        for key in ("gamma", "tz_s"):
+            if key in wave:
+                wave[key] = validate.positive(key, wave[key])
+        wave = _canonical_numbers(wave)
+        case["environment"]["wave"] = wave
         case["case_id"] += f"-hs{wave['hs_m']:g}-tp{wave['tp_s']:g}"
         case["load_case"]["type"] = "dynamic"
         validate_case_spec(case)
@@ -453,17 +470,29 @@ def expand_matrix(*, components: list[tuple[str, float]], line_length_m: float,
                   **layout: Any) -> list[dict[str, Any]]:
     """Every combination of water depth, rope row and sea state, in that order.
 
-    ``sea_states`` are neutral wave mappings (``theory``, ``hs_m``, ``tp_s``,
-    ``heading_deg``) set at ``environment.wave``; ``None`` gives static cases.
+    Supply catalogue rope rows, positive finite lengths and depths, and the
+    layout accepted by ``spread_case``. Sea states are a list or tuple of
+    spectral wave dicts accepted by ``_with_wave``. None or an empty sequence
+    gives static cases.
+    The ID includes the heading and a digest of the complete wave.
     """
     if not components or not water_depths_m:
         raise ValueError("components and water_depths_m must not be empty")
-    waves = list(sea_states) if sea_states else [None]
+    if sea_states is not None and (not isinstance(sea_states, (list, tuple))
+                                   or any(not isinstance(w, dict) for w in sea_states)):
+        raise ValueError("sea_states must be a sequence of wave mappings or None")
+    waves = sea_states or [None]
     cases = []
     for depth, (material, diameter), wave in itertools.product(water_depths_m, components, waves):
         segment = rope_segment(material, diameter, length_m=line_length_m,
                                segment_length_m=segment_length_m, directory=directory)
-        cases.append(_with_wave(spread_case(segment, water_depth_m=depth, **layout), wave))
+        case = _with_wave(spread_case(segment, water_depth_m=depth, **layout), wave)
+        if wave is not None:
+            fields = case["environment"]["wave"]
+            label = f"{case['case_id']}-dir{fields['heading_deg']:g}"
+            case["case_id"] = _case_id(label, fields)
+            validate_case_spec(case)
+        cases.append(case)
     if len({c["case_id"] for c in cases}) != len(cases):
         raise ValueError("repeated inputs give duplicate cases")
     return cases
