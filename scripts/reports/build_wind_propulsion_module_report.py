@@ -10,7 +10,9 @@ estimate, route saving, Circ.896 para 2.3.1 available power) and adds fix F5;
 revision D re-reads the Appendix 2 matrix and the F2 and F3 locators in the
 IMO-hosted copy of the circular; revision E hand-checks the Appendix 2 matrix
 run [H10] and records the q-boundary tie F6. Revision F defines the module's
-order for equal forces and works a three-cell tie [H11].
+order for equal forces and works a three-cell tie [H11]. Revision H settles F3
+in ITTC 7.5-04-01-01.1 Revision 06 (2021), Annex E.2, Eq. (E-8).
+Revision J records the F1 follow-up on rig settings and NumPy inputs.
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 """
 from pathlib import Path
@@ -79,12 +81,21 @@ SPEC = kit.ReportSpec(
               "limits (n cells, u = 2^-53)."},
              {"revision": "G", "date": "2026-12-27", "change":
               "Correct the folded angle and wind-side multiplier in the force equations. "
-              "Check the H3 wing at 270 degrees true and 135 degrees apparent."}],
+              "Check the H3 wing at 270 degrees true and 135 degrees apparent."},
+             {"revision": "H", "date": "2026-12-29", "change":
+              "F3 settled at the source: ITTC 7.5-04-01-01.1 Revision 06 (2021), Annex E, E.2, "
+              "Eq. (E-8), page 38 of 77, corrects the anemometer wind to the reference height by "
+              "the exponent 1/9 (Z_ref normally 10 m). The 300 m cap is Circ.896's own. The 2017 "
+              "edition named in Circ.896 footnote 5 is not read. No computed value changes."},
+             {"revision": "J", "date": "2026-12-29", "change":
+              "F1 follow-up. Rig rejects non-finite max_aws_mps and spin_ratio settings. "
+              "The force calculations accept finite NumPy real scalars and Rig accepts "
+              "positive NumPy integer counts."}],
     readme_intro=("inventories the public API of `src/digitalmodel/wind_propulsion`,\n"
                   "checks the apparent-wind, height-correction, sail-force, rotor and heel functions of\n"
                   "`aero` and `performance` (speed, route saving, Circ.896 available power) against hand\n"
                   "calculations on synthetic polars and a synthetic resistance curve, and records fixes\n"
-                  "F1, F4, F5 and F6. F2 is settled at the source. F3 remains open. The Appendix 2\n"
+                  "F1, F4, F5 and F6. F2 and F3 are settled at the source. The Appendix 2\n"
                   "matrix gives 554.537 kW in either input order. For equal forces the assumed module order is\n"
                   "ascending wind speed, angle, probability and drive power. Real rig polars and physical validation are `NOT_EVALUATED`."),
 )
@@ -319,7 +330,7 @@ def sections(data):
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (corrected). The sign checks <code>aws_mps &lt; 0</code>, <code>rho &lt;= 0</code>, <code>area_m2 &lt;= 0</code> and <code>displacement_t &lt;= 0</code> are false for NaN, so <code>sail_forces</code> returned NaN forces for a NaN wind or angle, <code>force_from_coefficient</code> a NaN force, <code>heel_angle_deg</code> a NaN or zero heel for a NaN or infinite displacement, and <code>Rig</code> held a NaN area or heel lever. Each now raises <code>ValueError</code>; <code>Rig.count</code> refuses <code>True</code>. The F1 follow-up checks <code>max_aws_mps</code> and <code>spin_ratio</code> when supplied. Non-finite settings raise <code>ValueError</code>. Finite NumPy real scalars and integral counts are converted before arithmetic. Tests [T] cover both changes.</p>"
         "<p>F2 (settled at the source, revision D). <code>sail_forces</code> applies the stowage limit to the apparent wind at <code>z_ref</code>. Circ.896 para 2.4.4.2 (Annex page 16) sets F(V_ref)_k to zero for any (wind direction; wind force) pair outside the operational domain validated in the operations manual, and paras 2.4.4.1 and 2.4.4.4 tie that domain to the system and the ship. The circular does not state whether the domain is on apparent or true wind. The apparent-wind limit is therefore the module's own basis, recorded as <code>operational_domain_basis</code> in [R]; a caller whose operations manual states the limit on true wind at 10 m must convert it. No code change.</p>"
-        f"<p>F3 (open). The ITTC attribution is assumed. The exponent itself comes from Circ.896 para 2.4.3.1.3 [S]. <code>REFERENCES</code> entries still marked <code>to verify</code>: {to_verify}. The ITTC 7.5-04-01-01.1 clause behind the 1/9 exponent is also noted as to verify: Circ.896 footnote 5 (Annex page 15) names the procedure (2017) but no clause, and no copy of the procedure was reached. The other Circ.896 locators of [R] were read again in the same copy and match.</p>"
+        f"<p>F3 (settled at the source, revision H). Circ.896 para 2.4.3.1.3 [S] sets the exponent 1/9, and its footnote 5 (Annex page 15) names ITTC 7.5-04-01-01.1 (2017) without a clause. In ITTC 7.5-04-01-01.1 Revision 06 (2021) [I], Annex E, E.2, Eq. (E-8) (page 38 of 77) corrects the true wind at the anemometer height Z_a to the reference height Z_ref: V_WTref = V_WT (Z_ref / Z_a)^(1/9), with Z_ref normally 10 m. This is the exponent of <code>ALPHA_CIRC896</code>. The 300 m cap is Circ.896's own and is not part of Eq. (E-8). The 2017 edition named in the footnote is not read; whether its equation number differs is not established. <code>REFERENCES</code> entries still marked <code>to verify</code>: {to_verify}. The other Circ.896 locators of [R] were read again in the same copy and match.</p>"
         "<p>F4 (corrected, revision B). <code>apparent_wind</code> and <code>sail_forces</code> fold the wind angle to [0, 180] for the polar, so a port wind gave the same side force and heel moment as the starboard wind. For a mirror-symmetric rig, <code>side_sign</code> multiplies the resolved side force and hence the heel moment. Their signs also depend on lift, drag and the folded angle. Circ.896 states no side convention; this one is the module's own. <code>performance.unit_coefficient_table</code> uses the same multiplier in its side columns. Thrust and the folded angle are unchanged.</p>"
         "<p>F5 (corrected, revision C). The sign checks of <code>performance</code> are false for NaN. <code>WindBin</code> held a NaN wind speed or angle, and <code>HullResistance</code> a NaN or infinite speed or resistance; a negative resistance was also accepted. <code>route_saving</code> returned a NaN fuel mass for NaN hours or SFOC. <code>available_effective_power</code> returned NaN for a NaN reference speed or η_D, and raised ZeroDivisionError for η_D = 0. Each now raises <code>ValueError</code>.</p>"
         f"<p>The Appendix 2 matrix [D] holds {mx['cells']} cells with a total probability of {mx['probability_total']:.4f} (the printed rounding). Over it, the synthetic wing at V_ref 12 kn gives f_eff P_eff {mx['feff_peff_kw']:.3f} kW with q = {mx['q']}, and the independent recomputation [H10] reproduces it at relative 1e-12. Revision D re-reads the matrix [M]: an independent block-wise parse of Appendix 2 Table 1 (Annex page 23) in the IMO-hosted copy (SHA-256 bed74335…72754f6b6) matches the CSV in all 1872 cells, with a printed sum of 0.9960. Every entry of the open top bin (≥ 25 m/s) is 0.0000, so weighted power is unchanged if the assumed centre moves from 25.5 to 26 m/s. Zero-weight cells still enter the sorted count, so q changes from 1049 to 1047 [T].</p>"
@@ -331,12 +342,13 @@ def sections(data):
         f"Σ W then reaches {mx['tie_swapped_probability']:.4f}, giving {mx['tie_swapped_feff_peff_kw']:.3f} kW, "
         f"{mx['tie_swapped_feff_peff_kw'] - mx['feff_peff_kw']:.3f} kW higher.</p>"
         "<p>NOT_EVALUATED: real rig polars (none is built in), rig-rig and hull-rig interaction, wind gradient across the rig height, added resistance from leeway, heel and rudder (not modelled), and physical validation.</p>",
-        "<p>Verify the F3 locators against the ITTC documents. Confirm the assumed tie order with the reviewer before regulatory use.</p>",
+        "<p>Confirm the assumed tie order with the reviewer before regulatory use.</p>",
         f"<ul><li>[A] {kit.source_link(PACKAGE + '/aero.py')}: apparent wind, height correction, forces and heel.</li>"
         f"<li>[P] {kit.source_link(PACKAGE + '/performance.py')}: speed, route saving and available power.</li>"
         f"<li>[R] {kit.source_link(PACKAGE + '/sources.py')}: Source records and REFERENCES.</li>"
         f"<li>[D] {kit.source_link(PACKAGE + '/data/README.md')}: data files and their sources.</li>"
         "<li>[S] IMO MEPC.1/Circ.896 (14 December 2021), Annex part 2: paras 2.3.1, 2.4.2, 2.4.3.1.2, 2.4.3.1.3, 2.4.3.1.6, 2.4.4.1 to 2.4.4.4 and Appendix 2 Table 1, as recorded in [R]; values only.</li>"
+        "<li>[I] ITTC Recommended Procedures and Guidelines 7.5-04-01-01.1, Preparation, Conduct and Analysis of Speed/Power Trials, Revision 06 (approved by the 29th ITTC, June 2021), free copy from ittc.info: Annex E, E.2, Eq. (E-8), page 38 of 77; values only.</li>"
         f"<li>[M] {kit.source_link(PACKAGE + '/data/circ896_matrix_reread.json')}: re-read record, written by {kit.source_link('scripts/wind_propulsion/reread_circ896_matrix.py')} and checked by {kit.source_link('tests/naval_architecture/test_wind_propulsion_matrix_reread_7994.py')}.</li>"
         f"<li>[T] {kit.source_link('tests/naval_architecture/test_wind_propulsion_finite_inputs_7994.py')}: tests of fix F1; {kit.source_link('tests/naval_architecture/test_wind_propulsion_side_sign_7994.py')}: tests of fix F4; {kit.source_link('tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py')}: tests of F5 and F6.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"

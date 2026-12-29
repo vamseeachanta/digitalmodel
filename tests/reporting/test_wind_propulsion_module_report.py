@@ -290,3 +290,19 @@ def test_report_resolves_port_and_quartering_winds():
     assert f"X = {factor * (1.5 * wind - 0.3 * 6):.3f} kN" in page
     assert f"Y = {-factor * (1.5 * 6 + 0.3 * wind):.3f} kN" in page
     assert f"Y = {61.25 * (0.3 - 1.5) / math.sqrt(2):.3f} kN" in page
+
+
+def test_f3_is_settled_at_the_ittc_source():
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "F3 (settled at the source, revision H)" in html
+    assert "Annex E, E.2, Eq. (E-8) (page 38 of 77)" in html
+    assert "F3 remains open" not in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def test_f1_follow_up_is_recorded_after_f3():
+    history = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    revisions = [row["revision"] for row in history]
+    assert revisions.index("H") < revisions.index("J")
+    change = history[revisions.index("J")]["change"]
+    for term in ("F1", "max_aws_mps", "spin_ratio", "NumPy"):
+        assert term in change
