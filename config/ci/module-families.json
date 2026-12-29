@@ -8966,6 +8966,7 @@
   "tests/subsea/pipeline/test_pipe_properties.py": "subsea",
   "tests/subsea/pipeline/test_pipeline.py": "subsea",
   "tests/subsea/pipeline/test_pipeline_lateral_buckling.py": "subsea",
+  "tests/subsea/pipeline/test_pipeline_limits_429.py": "subsea",
   "tests/subsea/pipeline/test_pipeline_pressure.py": "subsea",
   "tests/subsea/pipeline/test_pipeline_pressure_import_order.py": "subsea",
   "tests/subsea/pipeline/test_pipeline_pressure_loss.py": "subsea",
