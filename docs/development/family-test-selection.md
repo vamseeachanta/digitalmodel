@@ -22,9 +22,8 @@ select `structural`. A test directly under `tests/` takes the default.
 ENGINE holds the root package `digitalmodel` (exact name only) and, with their
 descendants, `__main__`, `_compat`, `citations`, `common.assumption_ledger`,
 `engine`, `infrastructure.utils.private_paths`, `reporting`, `run_contract` and
-`units`. The earlier proposal in [#2845](https://github.com/vamseeachanta/digitalmodel/pull/2845)
-also listed `_output_paths`. Until dependencies are measured, each application
-family lists every ENGINE module and an ENGINE change selects every family.
+`units`. Until dependencies are measured, each application family lists
+every ENGINE module and an ENGINE change selects every family.
 
 ## Check or clean up a branch
 
@@ -41,8 +40,9 @@ edit `config/ci/module-family-rules.json`. The regression test reads the
 original inventory, rules and source paths from the same Git revision so
 later rule changes leave the historical comparison intact.
 
-An open branch can still carry the previous generated file or individual
-matching rows. The check treats each row as a claim about a tracked path.
+The selector expands the repository file in either schema version, even
+when it contains only some matching rows. It also expands any version-two
+file using the repository rules. The check verifies each recorded row.
 A wrong family, a stale path, a duplicate key or a damaged dependency list
 fails the check and stops cleanup before any write. Run these commands from
 the repository root after staging new paths.
@@ -52,13 +52,20 @@ python scripts/ci/generate_module_families.py --check  # read only
 python scripts/ci/generate_module_families.py --prune  # remove redundant rows
 ```
 
+## Check a standalone inventory
+
+The selector reads a separate version-one file exactly as written. Run
+`python scripts/ci/generate_module_families.py --out branch.json --check`
+before selecting from it. Even with the default rules, the check fails if
+any tracked module or test assignment is missing. Checking leaves the file
+untouched.
+
 ## Use custom rules
 
 Pass a separate `--out` path when `--rules` points to another file. Both
 ordinary writes and `--prune` save a complete version-one inventory there.
-The selector reads those assignments and dependencies directly. With custom
-rules, `--check` fails on a sparse or incomplete file because the selector
-uses the repository rules to expand sparse files.
+With custom rules, `--check` also rejects version-two files because the
+selector would expand them with the repository rules.
 
 ```sh
 python scripts/ci/generate_module_families.py --rules branch-rules.json --out branch.json

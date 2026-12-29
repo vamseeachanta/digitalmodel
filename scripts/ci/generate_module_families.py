@@ -247,7 +247,7 @@ def load_family_map(path: Path) -> dict:
 
 
 def main(argv: list[str] | tuple[str, ...] = ()) -> int:
-    """Accept a list or tuple of nonblank CLI strings with paths for --rules and --out."""
+    """Accept a list or tuple of nonblank, NUL-free CLI strings, including file paths."""
     if not isinstance(argv, (list, tuple)) or any(
         not isinstance(arg, str) or not arg.strip() or "\0" in arg for arg in argv
     ):
@@ -267,10 +267,9 @@ def main(argv: list[str] | tuple[str, ...] = ()) -> int:
     parser.add_argument("--out", type=Path, default=OUTPUT)
     args = parser.parse_args(argv)
     try:
-        # The selector always expands the repository map and all sparse files
-        # with RULES. Only a standalone version-one file carries custom homes.
         custom = args.rules.resolve() != RULES.resolve()
-        if custom and args.out.resolve() == OUTPUT.resolve():
+        repository = args.out.resolve() == OUTPUT.resolve()
+        if custom and repository:
             raise ValueError("custom --rules require a separate --out")
         # The original no-flag invocation can also initialise a new output.
         record = read_record(args.out) if args.check or args.prune or args.out.exists() else {}
@@ -278,8 +277,11 @@ def main(argv: list[str] | tuple[str, ...] = ()) -> int:
             record = EMPTY_RECORD
         inventory = checked_map(record, load_rules(args.rules))
         if args.check:
-            if custom and record != inventory:
-                raise ValueError("custom --rules require a complete version-one inventory")
+            # load_family_map reads standalone version-one files as written.
+            # Sparse files can only be expanded with the repository rules.
+            standalone = not repository and record["schema_version"] == 1
+            if (standalone or custom) and record != inventory:
+                raise ValueError("expected a complete standalone version-one inventory")
         else:
             args.out.write_text(render(inventory if custom else EMPTY_RECORD), encoding="utf-8")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:

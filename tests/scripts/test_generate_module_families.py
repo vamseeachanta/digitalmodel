@@ -236,6 +236,31 @@ def test_check_requires_complete_custom_inventory(new_files, custom_rules, spars
     assert gen.main(["--check", *args]) == 0
 
 
+@pytest.mark.parametrize(("field", "name"), [
+    ("module_to_family", "digitalmodel.fatigue.new"),
+    ("test_file_to_family", "tests/fatigue/test_new.py"),
+])
+def test_check_requires_every_standalone_assignment(new_files, rules, monkeypatch, field, name):
+    inventory = gen.build_map(gen.tracked_paths(ROOT), rules)
+    new_files.write_text(json.dumps(inventory), encoding="utf-8")
+    args = ["--check", "--out", str(new_files)]
+    assert gen.main(args) == 0
+
+    partial = gen.read_record(new_files)
+    del partial[field][name]
+    new_files.write_text(json.dumps(partial), encoding="utf-8")
+    before = new_files.read_bytes()
+    assert selector.load_family_map(new_files) == partial
+    assert gen.main(args) == 1
+    assert new_files.read_bytes() == before
+
+    # At the repository path the selector fills in the missing row.
+    monkeypatch.setattr(gen, "OUTPUT", new_files)
+    assert gen.main(args) == 0
+    assert selector.load_family_map(new_files) == inventory
+    assert new_files.read_bytes() == before
+
+
 @pytest.mark.parametrize("mode", [[], ["--check"], ["--prune"]])
 def test_custom_rules_require_separate_output(new_files, custom_rules, monkeypatch, mode):
     monkeypatch.setattr(gen, "OUTPUT", new_files)
