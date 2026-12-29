@@ -88,3 +88,38 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_worked_allocation_respects_rig_ratings():
+    data = builder().calculate()
+    eligible = data["rig_days_by_class"]["20000"][-1]
+    demand = DEMAND["20000"][-1]
+    served = min(eligible, demand)
+    remaining = data["supply_at_or_above"]["15000"][-1] - served
+    assert remaining == DEMAND["15000"][-1]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"20,000 psi wells receive {served:g} of the {demand:g} rig-days requested" in text
+    assert f"{demand - served:g} rig-days unmet" in text
+    assert f"remaining {remaining:g} rig-days cover all 15,000 psi demand" in text
+
+
+def test_scenario_source_requirements():
+    from digitalmodel.field_development.hp_modu_supply import run_scenario
+
+    scenario = dict(builder().SCENARIO, days_per_year=365, rig_days_per_well=10)
+    assert run_scenario(scenario)[20000].wells_deferred[-1] == 4
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert (
+        "requires a source for each fleet count series, utilization, "
+        "intervention share and any supplied mob/demob days"
+    ) in text
+    assert "Years, demand, days per year and rig-days per well take plain numbers" in text
+
+
+def test_equality_rule_excludes_absolute_tolerance():
+    from digitalmodel.field_development.hp_modu_supply import demand_crossover
+
+    result = demand_crossover([2027, 2028], [1, 1], [1, 1 + 1e-8])
+    assert result.year == 2028
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "np.isclose(demand, supply, rtol=1e-9, atol=0.0)" in text
