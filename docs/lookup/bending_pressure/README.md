@@ -26,10 +26,12 @@ Safety class, manufacturing route and load condition are categories, so they are
 
 ## Axes
 
-The report builder takes the four yield strengths from the recorded Deckhand
-cells so that the comparison can be repeated. New lookups using the default
+The report builder requires a positive, finite `smys_mpa` in each recorded
+Deckhand cell and the saved live check. Both tables start from the four
+recorded strengths of 358, 413, 448 and 482 MPa. New lookups using the default
 axes take 360, 415, 450 and 485 MPa from `MATERIAL_LIBRARY` for X52, X60,
-X65 and X70 respectively (#1147).
+X65 and X70 respectively (#1147). These yield strengths agree with
+[Nippon Steel's PSL2 properties](https://www.sk.nipponsteel.com/en/products/hot-rolled-steel/steel-for-welded-pipes).
 
 **F101** (`F101_AXES`; the final node counts follow refinement):
 
@@ -104,7 +106,18 @@ For example, at D/t 20 and SMYS 482 MPa, the old S_p of 7,545.924 kN gives a rat
 | | only a combination | 1,716 | 1,977 | 517 |
 | | cells | 9,326 | 11,770 | 10,772 |
 
-With all four applied, the legacy terms rebuild the stored module and reference UF to 1.4e-15 relative. The worst cell of the first build is D/t 30, 15 MPa, X65 with no moment or force. The collapse pressure there is 15.0241313 MPa, so the legacy screen gave q = 0.998394 and passed. The D607 form gives (1.15 x 1.14 x 0.998394)^2 = 1.713 (normal) and (1.15 x 1.26 x 0.998394)^2 = 2.093 (high), and fails.
+With all four applied, the legacy terms rebuild the stored module and reference
+UF to 1.4e-15 relative. The worst cell of the first build used X65 at the
+recorded 448 MPa yield strength, D/t 30 and 15 MPa with no moment or force.
+The collapse pressure there is 15.0241313 MPa, so the legacy screen gave
+q = 0.998394 and passed. The D607 form gives (1.15 × 1.14 × 0.998394)² = 1.713
+(normal) and (1.15 × 1.26 × 0.998394)² = 2.093 (high), and fails.
+
+With the current X65 yield strength of 450 MPa, the same geometry gives
+p_c = 15.035854 MPa. At 15.03 MPa the unfactored ratio is 0.999611.
+For normal safety class, Eq. 5.28 gives UF = (1.15 × 1.14 × p_e / p_c)²
+for this empty pipe with no moment or axial force. Both 15 MPa (UF 1.710534)
+and 15.03 MPa (UF 1.717383) exceed the limit of 1.
 
 ## Hand checks
 
