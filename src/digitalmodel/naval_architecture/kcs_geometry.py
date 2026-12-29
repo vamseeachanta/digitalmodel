@@ -57,8 +57,11 @@ import math
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
+from operator import index
 from pathlib import Path
 from typing import Dict, Iterable, List, Sequence, Tuple
+
+from digitalmodel.common.validate import finite, finite_values
 
 # --------------------------------------------------------------------------- #
 #  Published particulars - the independent check on the generated surface
@@ -302,15 +305,22 @@ def orient_consistently(
     reports that as "More than one normal orientation", and a mesher cannot
     decide inside from outside on such a surface.
 
-    The fix does not depend on any block's convention. On a closed manifold,
-    two triangles sharing an edge are consistently oriented exactly when they
-    traverse that shared edge in OPPOSITE directions, so orientation propagates
-    across the whole surface from a single seed. That fixes consistency; the
-    enclosed volume then fixes the global sense, since outward normals give a
-    positive volume.
+    Each closed component represents a separate solid. Across a shared edge
+    the two faces must traverse the edge in opposite directions. The seed
+    can point either way, so use each component's signed volume to choose
+    its outward direction independently.
+
+    Accept an empty sequence or finite real coordinates of shape (n, 3, 3).
+    ``quantise`` is the integer number of decimal places for matching vertices.
     """
-    if not tris:
+    finite("quantise", quantise)
+    quantise = index(quantise)
+    coords = finite_values("tris", tris)
+    if coords.shape == (0,):
         return []
+    if coords.ndim != 3 or coords.shape[1:] != (3, 3):
+        raise ValueError("tris must have shape (n, 3, 3)")
+    oriented = [(tuple(a), tuple(b), tuple(c)) for a, b, c in coords.tolist()]
 
     verts: Dict[Tuple[float, ...], int] = {}
 
@@ -320,7 +330,7 @@ def orient_consistently(
             verts[key] = len(verts)
         return verts[key]
 
-    faces = [tuple(vid(p) for p in tri) for tri in tris]
+    faces = [tuple(vid(p) for p in tri) for tri in oriented]
     edge_map: Dict[Tuple[int, int], List[int]] = defaultdict(list)
     for n, f in enumerate(faces):
         for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
@@ -332,12 +342,15 @@ def orient_consistently(
         if seen[seed]:
             continue
         seen[seed] = True
+        component = []
         stack = [seed]
         while stack:
             n = stack.pop()
+            component.append(n)
             f = faces[n]
             if flipped[n]:
                 f = (f[2], f[1], f[0])
+                oriented[n] = oriented[n][::-1]
             directed = {(f[0], f[1]), (f[1], f[2]), (f[2], f[0])}
             for a, b in list(directed):
                 key = (a, b) if a < b else (b, a)
@@ -351,12 +364,9 @@ def orient_consistently(
                     seen[m] = True
                     stack.append(m)
 
-    oriented = [
-        (tri[2], tri[1], tri[0]) if flipped[n] else tri
-        for n, tri in enumerate(tris)
-    ]
-    if sum(_flux_z(tri, 0.0) for tri in oriented) < 0.0:
-        oriented = [(c, b, a) for a, b, c in oriented]
+        if math.fsum(_flux_z(oriented[n], 0.0) for n in component) < 0.0:
+            for n in component:
+                oriented[n] = oriented[n][::-1]
     return oriented
 
 

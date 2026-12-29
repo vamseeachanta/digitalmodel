@@ -42,9 +42,11 @@ import os
 from pathlib import Path
 from typing import List, Sequence, Tuple
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.appendage_submergence import Attitude
+from digitalmodel.naval_architecture.kcs_geometry import orient_consistently
 from digitalmodel.naval_architecture.trim_hydrostatics import (
     FloatingCondition,
     HullFrame,
@@ -546,3 +548,44 @@ def test_reversed_bottom_triangle_preserves_displacement():
     r = hydrostatics_at(hull, draft_m=5)
     assert r.displaced_volume_m3 == pytest.approx(100 * 20 * 5)
     assert r.displacement_t == pytest.approx(10250)
+
+
+def test_reversed_dry_deck_seed_preserves_both_pontoons():
+    hull = _box(0, 100, -15, -5, 0, 10) + _box(0, 100, 5, 15, 0, 10)
+    # Start the two connected components with opposite winding.
+    hull.insert(0, hull.pop(2)[::-1])
+    result = hydrostatics_at(hull, draft_m=5)
+    assert result.displacement_t == pytest.approx(2 * 100 * 10 * 5 * 1.025)
+
+
+def test_orientation_checks_coordinates_and_precision_before_rounding():
+    hull = _box(0, 100, -10, 10, 0, 10)
+    for value in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None,
+                  np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError), match="quantise"):
+            orient_consistently(hull, quantise=value)
+        bad = np.array(hull, dtype=object)
+        bad[0, 0, 0] = value
+        with pytest.raises(ValueError, match="tris"):
+            orient_consistently(bad)
+    with pytest.raises(ValueError, match="tris"):
+        orient_consistently(np.asarray(hull)[:, :, :2])
+    masked = np.ma.array(hull, mask=False)
+    masked[:, :, 1] = np.ma.masked
+    with pytest.raises(ValueError, match="tris"):
+        orient_consistently(masked)
+    fixed = orient_consistently(np.array(hull, dtype=np.int32), quantise=np.int32(9))
+    assert hydrostatics_at(fixed, draft_m=np.int32(5)).displacement_t == pytest.approx(10250)
+
+
+def test_hydrostatics_checks_measurements_before_arithmetic():
+    hull = _box(0, 100, -10, 10, 0, 10)
+    for key in ("draft_m", "trim_m", "reference_length_m", "water_density_t_m3"):
+        for value in (True, np.bool_(True), np.ma.masked, np.nan, np.inf, None,
+                      np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+            if key == "reference_length_m" and value is None:
+                continue  # Use the hull length.
+            with pytest.raises((TypeError, ValueError), match=key):
+                hydrostatics_at(hull, **{"draft_m": 5, key: value})
+    with pytest.raises((TypeError, ValueError), match="x_aft"):
+        hydrostatics_at(hull, draft_m=5, frame=HullFrame(0, False, 100))
