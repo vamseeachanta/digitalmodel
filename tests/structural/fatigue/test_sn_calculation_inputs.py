@@ -5,6 +5,7 @@ import math
 import numpy as np
 import pytest
 
+from digitalmodel.structural.fatigue.analysis import MultislopeSNCurve
 from digitalmodel.structural.fatigue.sn_curves import (
     BilinearSNCurve,
     MeanStressCorrection,
@@ -14,6 +15,36 @@ from digitalmodel.structural.fatigue.sn_curves import (
     get_dnv_curve,
     plot_sn_curve,
 )
+
+
+@pytest.mark.parametrize("cycles", [1.05e6, [1.05e6, 1.1e6], np.array([1.05e6, 1.1e6])])
+def test_multislope_inverse_holds_at_life_jump(cycles):
+    # Synthetic hand check: 1.2e16 / 100**5 = 1.2e6 cycles at the knee.
+    # Every S > 100 MPa gives 1e12 / S**3 < 1e6 cycles.
+    curve = MultislopeSNCurve("gap", [3, 5], [1e12, 1.2e16], [1e6])
+    stress = curve.get_stress_range(cycles)
+    assert np.shape(stress) == np.shape(cycles)
+    np.testing.assert_allclose(stress, 100.0, rtol=1e-12)
+    assert np.all(curve.get_allowable_cycles(stress) >= cycles)
+
+
+def test_multislope_inverse_checks_rounded_roots_on_both_sides():
+    # 1e12 / 200**3 = 125,000 and 1.2e16 / 50**5 = 38,400,000 cycles.
+    curve = MultislopeSNCurve("gap", [3, 5], [1e12, 1.2e16], [1e6])
+    cycles = np.array([125_000, 1_200_000, 38_400_000])
+    stress = curve.get_stress_range(cycles)
+    np.testing.assert_allclose(stress, [200, 100, 50], rtol=1e-12)
+    assert np.all(curve.get_allowable_cycles(stress) >= cycles)
+
+
+def test_multislope_inverse_excludes_knee_when_life_drops():
+    # At 100 MPa the second law allows only 62,500 cycles. Its inverse
+    # at 1e6 cycles is 50 MPa. For shorter lives the first law can govern.
+    curve = MultislopeSNCurve("overlap", [2, 4], [1e10, 6.25e12], [1e6])
+    cycles = np.array([250_000, 1_000_000])
+    stress = curve.get_stress_range(cycles)
+    np.testing.assert_allclose(stress, [200, 50], rtol=1e-12)
+    assert np.all(curve.get_allowable_cycles(stress) >= cycles)
 
 
 def bilinear(**changes):

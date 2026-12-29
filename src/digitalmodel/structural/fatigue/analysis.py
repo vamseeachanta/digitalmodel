@@ -38,6 +38,7 @@ from datetime import datetime
 import warnings
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import real_values
 from digitalmodel.reporting.display import NOT_EVALUATED
 
 # np.trapezoid was added in NumPy 2.0; fall back to np.trapz for 1.x
@@ -252,33 +253,36 @@ class MultislopeSNCurve(SNCurveBase):
         return float(N[0]) if scalar_input else N
 
     def get_stress_range(self, cycles: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
-        """Calculate stress range for given cycles (inverse function)"""
-        N = np.asarray(cycles, dtype=float)
-        finite_mask = np.isfinite(N)
+        """Return the largest range meeting each positive life, or the limit for +inf."""
+        N = real_values("cycles", cycles)
+        if not np.all(N > 0):
+            raise ValueError("cycles must be positive or +inf")
 
-        S = np.full_like(N, self.fatigue_limit, dtype=float)
-
-        if np.any(finite_mask):
-            # Determine which slope to use based on cycle count
-            for i, transition_cycles in enumerate(self.transition_cycles):
-                if i < len(self.slopes):
-                    if i == 0:
-                        mask = finite_mask & (N <= transition_cycles)
-                    else:
-                        prev_cycles = self.transition_cycles[i-1] if i > 0 else np.inf
-                        mask = finite_mask & (N > prev_cycles) & (N <= transition_cycles)
-
-                    if np.any(mask):
-                        S[mask] = (self.constants[i] / N[mask]) ** (1/self.slopes[i])
-
-            # Handle cycles beyond last transition
-            if len(self.transition_cycles) > 0:
-                last_mask = finite_mask & (N > self.transition_cycles[-1])
-                if np.any(last_mask):
-                    last_slope_idx = len(self.slopes) - 1
-                    S[last_mask] = (self.constants[last_slope_idx] / N[last_mask]) ** (1/self.slopes[last_slope_idx])
-
-        return S if isinstance(cycles, np.ndarray) else float(S)
+        # Each law applies on (lower, upper]. A jump in life can leave no
+        # exact inverse, or give two, so consider the best range on each law.
+        knees = self.transition_stresses
+        if len(knees) < len(self.slopes) - 1 or any(a <= b for a, b in zip(knees, knees[1:])):
+            raise ValueError("inverse requires decreasing transition stresses")
+        best = np.full_like(N, self.fatigue_limit)
+        upper = np.inf
+        for i, (constant, slope) in enumerate(zip(self.constants, self.slopes)):
+            lower = knees[i] if i < len(knees) else self.fatigue_limit
+            candidate = np.minimum(upper, (constant / N) ** (1 / slope))
+            # A rounded root can fall just above the allowable range. Step
+            # down within this interval only, checking the actual forward law.
+            for _ in range(16):
+                eligible = candidate > np.maximum(lower, best)
+                if not np.any(eligible):
+                    break
+                life = self.get_allowable_cycles(candidate)
+                best = np.where(eligible & (life >= N), candidate, best)
+                if not np.any(eligible & (life < N)):
+                    break
+                candidate = np.nextafter(candidate, 0.0)
+            else:
+                raise ValueError("could not verify inverse stress against allowable cycles")
+            upper = lower
+        return float(best) if N.ndim == 0 else best
 
 
 class FatigueAnalysisEngine:
