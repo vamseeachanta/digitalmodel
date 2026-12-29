@@ -33,7 +33,7 @@ axes take 360, 415, 450 and 485 MPa from `MATERIAL_LIBRARY` for X52, X60,
 X65 and X70 respectively (#1147). These yield strengths agree with
 [Nippon Steel's PSL2 properties](https://www.sk.nipponsteel.com/en/products/hot-rolled-steel/steel-for-welded-pipes).
 
-**F101** (`F101_AXES`; the final node counts follow refinement):
+**Recorded F101 grid after refinement**
 
 | axis | range | nodes |
 |---|---|---|
@@ -45,7 +45,7 @@ X65 and X70 respectively (#1147). These yield strengths agree with
 
 Fixed inputs: D = 0.3239 m, internal pressure 0, f_0 = 0.005, E = 207,000 MPa and nu = 0.3 (the module's defaults).
 
-**API** (`API_AXES`):
+**Recorded API grid after refinement**
 
 | axis | range | nodes |
 |---|---|---|
@@ -172,3 +172,8 @@ For the original build, an independent calculation solved the dimensionless coll
 - p_li = 20 and p_e = 10 MPa (net internal) returned 0.466550, the same as p_li = 0 (#6371).
 
 These probes call the pipeline function directly. The lookup accepts only external overpressure with zero internal pressure.
+
+## Continual improvement
+
+Record the grade source alongside the strength axis in future comparison
+reports so readers can distinguish saved inputs from current defaults.
