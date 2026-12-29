@@ -300,10 +300,10 @@ def spread_case(segment: dict[str, Any], *, water_depth_m: float, n_legs: int,
     ``anchor_radius_m`` and ``fairlead_radius_m`` finite positive;
     ``fairlead_z_m`` and ``first_azimuth_deg`` finite; ``n_legs`` a positive
     Python or NumPy integer; ``vessel_name`` and ``case_id`` (when given)
-    non-empty text. Refused as impossible layouts: a fairlead at or below the
-    seabed (``fairlead_z_m <= -water_depth_m``), a fairlead radius not smaller
-    than the anchor radius, and a rope not longer than the straight
-    anchor-to-fairlead distance.
+    non-empty text. The generator requires the fairlead to be above the
+    seabed and inside the anchor radius. The unstressed rope length must
+    exceed the straight anchor-to-fairlead distance. This restriction
+    excludes pretensioned layouts that require initial elastic extension.
     """
     if not isinstance(segment, dict):
         raise TypeError(f"segment must be a rope_segment dict, got {type(segment).__name__}")
