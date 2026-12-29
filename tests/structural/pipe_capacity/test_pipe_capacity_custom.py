@@ -18,6 +18,8 @@ Engineering values use realistic pipe dimensions (e.g., 12.75" OD, X65 steel).
 """
 
 import math
+
+import numpy as np
 import pytest
 
 from digitalmodel.structural.pipe_capacity.custom.PipeCapacity import (
@@ -120,6 +122,93 @@ class TestResolvePressureValue:
     def test_dict_with_zero_column(self):
         value = {"fluid_density": 0.4433, "fluid_column": 0.0}
         assert _resolve_pressure_value(value) == 0.0
+
+    # #4349: a numeric string ("1000" gave 1,000 psi), a NumPy Boolean
+    # (np.True_ gave 1 psi), complex, timedelta and datetime values are not
+    # pressures, whether given directly or as either fluid-column field.
+    NOT_REAL = [
+        "1000", "abc", "", np.True_, np.bool_(False), 1 + 0j,
+        np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+        np.ma.masked, [1000.0],
+    ]
+
+    @pytest.mark.parametrize("value", NOT_REAL, ids=repr)
+    def test_non_real_pressure_is_rejected(self, value):
+        with pytest.raises(ValueError, match="pressure"):
+            _resolve_pressure_value(value)
+
+    @pytest.mark.parametrize("field", ["fluid_density", "fluid_column"])
+    @pytest.mark.parametrize("value", NOT_REAL + [True, None], ids=repr)
+    def test_non_real_fluid_column_field_is_rejected(self, field, value):
+        column = {"fluid_density": 0.4433, "fluid_column": 5000.0, field: value}
+        with pytest.raises(ValueError, match="fluid_"):
+            _resolve_pressure_value(column)
+
+    @pytest.mark.parametrize("field", ["fluid_density", "fluid_column"])
+    @pytest.mark.parametrize("value", [float("nan"), float("inf"), -1.0])
+    def test_nonfinite_or_negative_fluid_column_field_is_rejected(self, field, value):
+        column = {"fluid_density": 0.4433, "fluid_column": 5000.0, field: value}
+        with pytest.raises(ValueError, match="finite"):
+            _resolve_pressure_value(column)
+
+    def test_missing_fluid_column_field_is_rejected(self):
+        with pytest.raises(ValueError, match="fluid_column"):
+            _resolve_pressure_value({"fluid_density": 0.4433})
+
+    @pytest.mark.parametrize(
+        "value", [np.int32(1500), np.int64(1500), np.float32(1500.0), np.array(1500.0)],
+        ids=repr,
+    )
+    def test_numpy_real_pressure_is_accepted(self, value):
+        assert _resolve_pressure_value(value) == 1500.0
+
+    def test_numpy_fluid_column_fields_are_accepted(self):
+        # 0.5 psi/in * 100 ft * 12 in/ft = 600 psi.
+        column = {"fluid_density": np.float64(0.5), "fluid_column": np.int32(100)}
+        assert _resolve_pressure_value(column) == 600.0
+
+    def test_zero_and_negative_plain_pressure_keep_their_value(self):
+        # The resolver keeps a finite plain pressure unchanged; only the
+        # API STD 2RD collapse and API RP 1111 propagation sizings refuse a
+        # negative external pressure (TestNegativeExternalPressureCallers).
+        assert _resolve_pressure_value(0) == 0.0
+        assert _resolve_pressure_value(-14.7) == -14.7
+
+
+class TestNegativeExternalPressureCallers:
+    """API STD 2RD collapse and API RP 1111 propagation reject -1 psi external pressure."""
+
+    @pytest.mark.parametrize("engine", ["common", "custom"])
+    def test_api_std_2rd_collapse_sizing_refuses_negative(self, engine):
+        from digitalmodel.structural.pipe_capacity.common.PipeCapacity import (
+            PipeCapacity as CommonCapacity,
+        )
+        from .test_pipe_capacity_common import make_api_std_2rd_cfg
+
+        cls = CommonCapacity if engine == "common" else PipeCapacity
+        cfg = make_api_std_2rd_cfg(load_condition="external_pressure", nominal_od=12.0,
+                                   design_wt=0.7, fd=0.7)
+        cfg["Material"]["Carbon Steel"]["E"] = 30e6
+        cfg["Design"][0]["ExternalPressure"]["Outer_Pipe"] = -1.0
+        with pytest.raises(ValueError, match="nonnegative"):
+            cls(cfg).evaluate_collapse_minimum_thickness_API_STD_2RD(
+                "Outer_Pipe", "API STD 2RD-2013", 0
+            )
+
+    @pytest.mark.parametrize("engine", ["common", "custom"])
+    def test_api_rp_1111_propagation_sizing_refuses_negative(self, engine):
+        from digitalmodel.structural.pipe_capacity.common.PipeCapacity import (
+            PipeCapacity as CommonCapacity,
+        )
+        from .test_pipe_capacity_common import make_collapse_propagation_cfg
+
+        cls = CommonCapacity if engine == "common" else PipeCapacity
+        cfg = make_collapse_propagation_cfg()
+        cfg["Design"][0]["ExternalPressure"]["Outer_Pipe"] = -1.0
+        with pytest.raises(ValueError, match="nonnegative"):
+            cls(cfg).evaluate_collapse_propagation_minimum_thickness_API_RP_1111(
+                "Outer_Pipe", "API RP 1111-2009", 0
+            )
 
 
 class TestIsDnvF101:

@@ -77,7 +77,7 @@ def test_runner_uses_recorded_installation(foam_install, tmp_path):
     (foam_install / "bin").mkdir()
     for command in ("blockMesh", "interFoam", "foamToVTK"):
         exe = foam_install / "bin" / command
-        exe.write_text('#!/bin/sh\necho "$WM_PROJECT_DIR"\n')
+        exe.write_text('#!/bin/sh\necho "$WM_PROJECT_DIR"\necho End\n')
         exe.chmod(0o755)
     case = tmp_path / "case"
     for name in ("0", "system", "constant"):
@@ -91,5 +91,5 @@ def test_runner_uses_recorded_installation(foam_install, tmp_path):
     assert record["openfoam_path"] == str(foam_install)
     assert record["runtime_s"] >= 0
     assert record["logical_cpus"] == os.cpu_count()
-    assert result.metadata["openfoam_path"] == (case / "log.interFoam").read_text().strip()
+    assert result.metadata["openfoam_path"] == (case / "log.interFoam").read_text().splitlines()[0]
     assert os.environ.get("WM_PROJECT_DIR") == before
