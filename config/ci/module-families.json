@@ -8851,6 +8851,7 @@
   "tests/subsea/on_bottom_stability/test_e305_tables.py": "subsea",
   "tests/subsea/on_bottom_stability/test_e305_weight.py": "subsea",
   "tests/subsea/on_bottom_stability/test_e305_workflow.py": "subsea",
+  "tests/subsea/on_bottom_stability/test_extreme_cycle_velocity_7297.py": "subsea",
   "tests/subsea/on_bottom_stability/test_f109_absolute_clauses.py": "subsea",
   "tests/subsea/on_bottom_stability/test_f109_safety_factor_5205.py": "subsea",
   "tests/subsea/on_bottom_stability/test_f109_text_inputs_7858.py": "subsea",
