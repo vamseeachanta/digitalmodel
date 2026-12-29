@@ -164,3 +164,17 @@ def test_fourth_edition_equation_mapping_is_assumed():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "Sec. 4.3.1, Eqs. (4) and (5) is assumed pending licensed verification" in page
     assert page.count("4.3.1") == 1
+
+
+def test_pipe_report_requires_finite_worked_values():
+    import numpy as np
+
+    module = builder()
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    for value in (math.nan, math.inf, None, True, np.bool_(True), np.ma.masked,
+                  np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad"):
+        data["rp1111_burst_MPa"]["15"] = value
+        with pytest.raises((TypeError, ValueError), match="RP 1111"):
+            module.sections(data)
+    data["rp1111_burst_MPa"]["15"] = np.int32(42)
+    assert "42.000 MPa" in module.sections(data)[0]

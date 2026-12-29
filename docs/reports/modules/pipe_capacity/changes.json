@@ -38,5 +38,10 @@
     "change": "Retain signed gauge limits for external pressure and collapse propagation.",
     "date": "2026-12-28",
     "revision": "H"
+  },
+  {
+    "change": "Retain signed burst limits, document zero-wall collapse and qualify the RP 1111 attribution.",
+    "date": "2026-12-29",
+    "revision": "I"
   }
 ]
