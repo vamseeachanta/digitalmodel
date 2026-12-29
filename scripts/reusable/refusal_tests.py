@@ -34,7 +34,16 @@ class Manifest(yaml.SafeLoader):
     # YAML 1.1 reads unquoted 12:30 as 750 and 12:30:00 as 45000. Clock times and
     # typos are not bounds or arguments, so refuse base-60 before any value exists.
     def construct_yaml_int(self, node):
+        """Read a signed decimal, binary or hexadecimal YAML integer scalar."""
         self.refuse_base_60(node)
+        # PyYAML applies YAML 1.1 octal conversion even after a YAML 1.2 directive.
+        # Check the spelling while the distinction between 010 and 8 still exists.
+        token = self.construct_scalar(node)
+        require(
+            re.fullmatch(r"[-+]?(?:0|[1-9][0-9_]*|0b[01_]+|0x[0-9a-fA-F_]+)", token),
+            f"invalid or leading-zero integer {token!r} at line {node.start_mark.line + 1}. "
+            "Quote text or write a decimal integer without leading zeros.",
+        )
         return super().construct_yaml_int(node)
 
     def construct_yaml_float(self, node):

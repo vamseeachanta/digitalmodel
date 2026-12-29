@@ -299,3 +299,32 @@ def load_script():
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.mark.parametrize("low", ["010", "+010", "-010", "0_10"])
+def test_leading_zero_bound_is_refused(tmp_path, low):
+    manifest = tmp_path / "guards.yaml"
+    manifest.write_text(
+        f"""%YAML 1.2
+---
+cases:
+  - callable: digitalmodel.marine_ops.barge_environmental_loads.metacentric_radius
+    parameters:
+      displaced_volume: {{label: displaced_volume, rule: in_range, low: {low}, high: 20}}
+""",
+        encoding="utf-8",
+    )
+    error = cli("guards", manifest, "--dry", success=False).stderr
+    assert f"leading-zero integer {low!r} at line 6" in error
+
+
+@pytest.mark.parametrize("directive", ["%YAML 1.2\n---\n", ""])
+def test_leading_zero_baseline_is_refused(tmp_path, directive):
+    source = INPUTS["rejections"].read_text(encoding="utf-8")
+    source = source.replace("water_density_kgm3: 1025.0", "water_density_kgm3: 01025")
+    manifest = tmp_path / "cases.yaml"
+    manifest.write_text(directive + source, encoding="utf-8")
+    output = tmp_path / "test_cases.py"
+    error = cli("rejections", manifest, "-o", output, success=False).stderr
+    assert "leading-zero integer '01025'" in error
+    assert not output.exists()
