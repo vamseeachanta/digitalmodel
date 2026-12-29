@@ -23,6 +23,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture import kcs_holtrop_inputs as ki
+from digitalmodel.naval_architecture.hull_ingest import HullTransform
 
 
 def _quad(a, b, c, d):
@@ -96,6 +97,26 @@ def test_flat_ends_from_waterplane(polygon, x0, x1, area, z, reverse):
         assert sec["centroid_z_m"] == pytest.approx(z)
         off = ki.section(tris, np.nextafter(x, outside))
         assert off["area_m2"] == 0.0 and off["centroid_z_m"] is None
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("waterline_z", [0, -2])
+def test_flat_first_section_under_overhang_on_waterline(reverse, waterline_z):
+    # The overhang reaches X = -6, but only the box from X = -5 is immersed.
+    profile = [(5, 1), (-6, 1), (-6, 0), (-5, 0), (-5, -3), (5, -3)]
+    transform = HullTransform(1, "+y", (0, 0, waterline_z))
+    tris = transform.apply(_prism(profile, -2, 2))
+    if reverse:
+        tris = [tuple(reversed(tri)) for tri in tris]
+
+    x = ki.waterplane(tris, waterline_z)["x_min_m"]
+    assert x == -5
+    for station in (x, x + 0.01):
+        sec = ki.section(tris, station, waterline_z)
+        assert sec["area_m2"] == pytest.approx(4 * 3)
+        assert sec["centroid_z_m"] == pytest.approx(waterline_z - 3 / 2)
+    outside = ki.section(tris, np.nextafter(x, -np.inf), waterline_z)
+    assert outside["area_m2"] == 0.0 and outside["centroid_z_m"] is None
 
 
 def test_section_integer_mesh_and_raised_waterline():

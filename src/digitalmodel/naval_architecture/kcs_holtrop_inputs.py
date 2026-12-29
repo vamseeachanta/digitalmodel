@@ -78,7 +78,8 @@ def section(tris: Sequence[Tri], x: float, waterline_z: float = 0.0) -> Dict:
     for a closed, consistently oriented surface. Either winding is valid.
     ``x`` and ``waterline_z`` are finite real coordinates in metres. An empty
     mesh or a station with no immersed area gives zero area and no centroid.
-    At a flat end the section is the limit from inside the hull.
+    At a flat immersed end the section is the limit from inside the hull,
+    even when a dry overhang touches the waterline.
     """
     x = v.finite("x", x)
     waterline_z = v.finite("waterline_z", waterline_z)
@@ -88,11 +89,12 @@ def section(tris: Sequence[Tri], x: float, waterline_z: float = 0.0) -> Dict:
     if faces.ndim != 3 or faces.shape[1:] != (3, 3):
         raise ValueError("tris must have shape (N, 3, 3)")
 
-    # Clip only triangles that reach the station. Check the immersed surface
-    # for a first station, since a dry overhang may project farther forward.
+    # A face that only touches the waterline can project past the first
+    # immersed station. Keep faces with at least one vertex strictly below it.
     xs = faces[:, :, 0]
     reaches = (xs.min(axis=1) <= x) & (x <= xs.max(axis=1))
-    wet = _below(faces[reaches].tolist(), waterline_z)
+    immersed = (faces[:, :, 2] < waterline_z).any(axis=1)
+    wet = _below(faces[reaches & immersed].tolist(), waterline_z)
     first = all(p[0] >= x for tri in wet for p in tri)
     area2 = 0.0
     moment6 = 0.0
