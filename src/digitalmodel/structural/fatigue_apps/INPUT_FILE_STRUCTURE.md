@@ -41,7 +41,7 @@ condition_id,wind_speed,wind_direction,hs,tp,wave_direction,occurrence_pct
 ```
 
 **Columns**:
-- `condition_id`: Unique identifier (1-81)
+- `condition_id`: Unique positive integer
 - `wind_speed`: Target wind speed in m/s
 - `wind_direction`: Wind direction in degrees
 - `hs`: Target significant wave height in meters
@@ -49,10 +49,21 @@ condition_id,wind_speed,wind_direction,hs,tp,wave_direction,occurrence_pct
 - `wave_direction`: Wave direction in degrees
 - `occurrence_pct`: Annual occurrence percentage
 
-The CLI also accepts the headings `Row`, `Wind Speed (m/s)`, `Wind Dir (°)`, `Hs (m)`, `Tp (s)`,
-`Wave Dir (°)` and `Occurrence (%)` for the same fields. A file that repeats a heading, gives one
-field under two headings, or repeats a `condition_id` is refused. `occurrence_pct` is required;
-an absent environmental column takes the CLI default (5 m/s, 0°, 0.15 m, 2.0 s, 0°).
+The integrated CLI also accepts `Row`, `Wind Speed (m/s)`, `Wind Dir (°)`, `Hs (m)`, `Tp (s)`,
+`Wave Dir (°)` and `Occurrence (%)`. Conditions and weights CSVs require distinct headings
+after alias mapping and the same field count in every nonblank record as in the header.
+
+Supply at least one condition with a finite occurrence percentage. Percentages must be
+nonnegative and total at most 100%. Wind speed and Hs must be nonnegative and Tp positive.
+The CLI reduces both finite directions modulo 360° before selecting references.
+An omitted environmental column takes its default (5 m/s, 0°, 0.15 m, 2.0 s, 0°).
+Blank cells in a supplied environmental column are invalid.
+
+Without IDs the CLI numbers CSV records from one. For a DataFrame without IDs,
+`process_configuration` adds one to each original index label, so index 1 still selects
+FC002 after filtering. Use explicit IDs if the index was reset or contains repeated,
+negative or noninteger labels. The DataFrame API splits exposure equally if the whole
+occurrence column is absent.
 
 #### 3. Time Series Data (Optional)
 If you have actual time series data, provide them in a directory structure:

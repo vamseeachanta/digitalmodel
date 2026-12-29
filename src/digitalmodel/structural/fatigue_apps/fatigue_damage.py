@@ -21,6 +21,7 @@ Input Files Required:
 - configuration_weights.csv: Vessel configuration operational weights
 """
 
+import csv
 import os
 import pandas as pd
 import numpy as np
@@ -204,33 +205,50 @@ _CONDITION_ALIASES = {
 
 
 def read_csv_unique_headings(path, aliases=None):
-    """Read a CSV whose headings, after alias mapping, are all distinct.
+    """Read a UTF-8 CSV path with distinct headings and equal-width records.
 
-    pandas renames a repeated heading ``x`` to ``x.1``, which hides the
-    ambiguity, so the raw heading row is checked first.
+    Optional aliases map raw headings to canonical names for duplicate checks.
+    Check before pandas can rename columns, infer an index or pad a short row.
     """
-    aliases = aliases or {}
-    raw = pd.read_csv(path, header=None, nrows=1, dtype=str, keep_default_na=False)
-    headings = [aliases.get(h, h) for h in raw.iloc[0].tolist()] if len(raw) else []
-    repeated = sorted({h for h in headings if headings.count(h) > 1})
-    if repeated:
-        raise ValueError(f"Repeated CSV headings in {path}: {repeated}")
-    return pd.read_csv(path)
+    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.reader(stream, strict=True)
+        header = next((row for row in reader if row), None)
+        if not header:
+            raise ValueError(f"{path}: missing CSV header")
+        aliases = aliases or {}
+        headings = [aliases.get(name, name) for name in header]
+        if len(set(headings)) != len(headings):
+            raise ValueError(f"Repeated CSV headings in {path}")
+        for row in reader:
+            if row and len(row) != len(header):
+                raise ValueError(
+                    f"{path} line {reader.line_num}: expected {len(header)} fields, got {len(row)}"
+                )
+        stream.seek(0)
+        return pd.read_csv(stream, engine="python")
 
 
 def _condition_columns(frame):
     """Accept the fatigue conditions CSV headings and the Python field names.
 
-    Condition IDs are unique positive integers; occurrences are non-negative
-    finite percentages totalling at most 100.
+    IDs are unique positive integers. Without IDs, unique nonnegative
+    integer index labels map to file IDs by adding one. Optional occurrence
+    percentages must be finite, nonnegative and total at most 100.
     """
     conditions = frame.rename(columns=_CONDITION_ALIASES)
     if not conditions.columns.is_unique:
         raise ValueError("Ambiguous fatigue condition columns")
     if "condition_id" in conditions:
-        ids = _check_condition_ids(conditions["condition_id"])
-        if len(np.unique(ids)) != len(ids):
-            raise ValueError("condition_id values must be unique")
+        _check_condition_ids(conditions["condition_id"])
+    else:
+        # Filtering or sorting preserves labels but changes row positions.
+        index = conditions.index
+        non_negative_values("condition_id index", index)
+        if len(index) and index.inferred_type != "integer":
+            raise ValueError("Provide condition_id for a non-integer index")
+        conditions["condition_id"] = [int(label) + 1 for label in index]
+    if not conditions["condition_id"].is_unique:
+        raise ValueError("condition_id values must be unique")
     if "occurrence_pct" in conditions:
         percentages = non_negative_values("occurrence_pct", conditions["occurrence_pct"])
         if percentages.sum() > 100 + 1e-10:
@@ -427,13 +445,16 @@ class FatigueDamageCalculator:
         
         Args:
             stress_dir: Directory containing stress files
-            fatigue_conditions: DataFrame with fatigue condition occurrences
-            config_name: Name of the configuration
-            config_weight: Operational weight percentage
+            fatigue_conditions: Conditions accepted by _condition_columns.
+                Omitted occurrences split exposure equally.
+            config_name: Nonblank configuration name
+            config_weight: Finite operational weight from 0 to 100 percent
         
         Returns:
             DataFrame with damage results for all conditions
         """
+        if not isinstance(config_name, str) or not config_name.strip():
+            raise ValueError("config_name must be a nonblank string")
         stress_dir = Path(stress_dir)
         results = []
         
@@ -441,9 +462,8 @@ class FatigueDamageCalculator:
         
         config_weight = in_range("config_weight", config_weight, 0, 100)
         conditions = _condition_columns(fatigue_conditions)
-        # Positions, not index labels, number unnamed conditions (labels may repeat).
-        for position, (_, condition) in enumerate(conditions.iterrows()):
-            condition_id = int(condition.get('condition_id', position + 1))
+        for condition in conditions.to_dict("records"):
+            condition_id = int(condition["condition_id"])
             occurrence = condition.get('occurrence_pct', 100.0 / len(conditions))
             
             # Process each strut

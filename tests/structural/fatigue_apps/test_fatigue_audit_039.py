@@ -3,13 +3,16 @@
 import json
 import sys
 from argparse import Namespace
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from digitalmodel.structural.fatigue_apps import __main__ as cli, cli_load_scaling
-from digitalmodel.structural.fatigue_apps.fatigue_damage import FatigueDamageCalculator, SNCurve
+from digitalmodel.structural.fatigue_apps.fatigue_damage import (
+    FatigueDamageCalculator, SNCurve, read_csv_unique_headings,
+)
 
 
 @pytest.fixture
@@ -297,9 +300,86 @@ def test_reject_unusual_condition_ids(calc, two_level_dir, ids):
 def test_int32_ids_and_unnamed_conditions_select_both_files(calc, two_level_dir):
     named = pd.DataFrame({"condition_id": np.array([1, 2], dtype=np.int32),
                           "occurrence_pct": np.array([50, 50], dtype=np.int32)})
-    unnamed = pd.DataFrame({"occurrence_pct": [50, 50]}, index=[0, 0])
-    for conditions in (named, unnamed):
-        rows = calc.process_configuration(two_level_dir, conditions, "A", 100)
-        assert list(rows.condition_id) == [1, 2]
-        # One cycle each: 50 MPa gives N = 1.04e12 / 50**3 = 8.32e6, 100 MPa gives 1.04e6.
-        assert rows.damage.tolist() == pytest.approx([1 / 8.32e6, 1 / 1.04e6])
+    unnamed = named.drop(columns="condition_id").iloc[::-1]
+    for conditions, ids in ((named, [1, 2]), (unnamed, [2, 1])):
+        rows = calc.process_configuration(two_level_dir, conditions, "A", np.int32(100))
+        assert list(rows.condition_id) == ids
+        # One cycle each, N = 1.04e12 / S**3 for both stress ranges.
+        damage = {1: 1 / 8_320_000, 2: 1 / 1_040_000}
+        assert rows.damage.tolist() == pytest.approx([damage[i] for i in ids])
+
+
+def test_filtered_condition_keeps_original_stress_file(calc, two_level_dir):
+    conditions = pd.DataFrame({"occurrence_pct": [0, 100]}, index=np.array([0, 1], dtype=np.int32))
+    for frame in (conditions, conditions[conditions.occurrence_pct > 0]):
+        rows = calc.process_configuration(two_level_dir, frame, "A", 100)
+        result = calc.aggregate_damage(rows)
+        strut = result["A"]["Strut1"]
+        assert strut["critical_condition"] == 2
+        assert strut["fatigue_life"] == pytest.approx(1_040_000 * 200 / 31_557_600)
+        assert "Overall Status: FAIL" in calc.generate_fatigue_report(result)
+
+
+@pytest.mark.parametrize("index", [
+    [0, 0], [-1, 0], [0, 0.5], [0, np.nan], [None, None], [False, True],
+    [np.bool_(False), np.bool_(True)], pd.Index([0, np.ma.masked], dtype=object), ["0", "bad"],
+    [0, 1 + 0j], np.arange(2).astype("timedelta64[s]"), np.arange(2).astype("datetime64[D]"),
+])
+def test_ambiguous_index_requires_condition_id(calc, two_level_dir, index):
+    conditions = pd.DataFrame({"occurrence_pct": [50, 50]}, index=index)
+    with pytest.raises(ValueError, match="condition_id"):
+        calc.process_configuration(two_level_dir, conditions, "A", 100)
+
+
+def test_signed_directions_normalized_before_selection(cli_case, tmp_path):
+    for direction, peak in ((270, 400), (315, 200)):
+        folder = tmp_path / "fsts_l015" / f"wind_{direction}deg"
+        folder.mkdir()
+        (folder / "Strut1.csv").write_text(
+            f"time,Vessel End Effective\n0,0\n0.1,{peak}\n0.2,0\n", encoding="utf-8")
+    path = tmp_path / "signed.csv"
+    path.write_text(DOCUMENTED + "1,10,-90,0.1,2,-450,0.1\n2,10,270,0.1,2,270,0.1\n",
+                    encoding="utf-8")
+    with patch.object(cli, "IntegratedFatigueCondition", wraps=cli.IntegratedFatigueCondition) as make:
+        assert cli_case("--conditions", str(path))
+    rows = pd.read_csv(tmp_path / "out/fatigue_analysis_results.csv")
+    assert rows.max_stress_range.tolist() == pytest.approx([100, 100])
+    life = 1_040_000 * 0.3 / (31_557_600 * 0.001)
+    assert rows.fatigue_life_years.tolist() == pytest.approx([life, life])
+    assert [(c.kwargs["wind_dir"], c.kwargs["wave_dir"]) for c in make.call_args_list] == [
+        (270, 270), (270, 270)]
+
+
+@pytest.mark.parametrize("csv", [
+    "condition_id,wind_speed,occurrence_pct\n1,10,5,0\n",
+    "condition_id,wind_speed,occurrence_pct\n1,10,5\n2,10\n",
+    "configuration,weight_pct\n1,fsts_l015,0\n",
+    "configuration,weight_pct\nfsts_l015\n",
+])
+def test_reader_rejects_uneven_records(tmp_path, csv):
+    path = tmp_path / "input.csv"
+    path.write_text(csv, encoding="utf-8")
+    with pytest.raises(ValueError, match="fields"):
+        read_csv_unique_headings(path)
+
+
+@pytest.mark.parametrize("field", ["timesteps", "parallel"])
+@pytest.mark.parametrize("value", [np.nan, 2.5, np.timedelta64(3, "s"), np.bool_(True), None])
+def test_invalid_run_counts(tmp_path, monkeypatch, field, value):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["prog", "-d", ".", "--dry-run"])
+    args = cli.parse_arguments()
+    setattr(args, field, value)
+    assert not cli.run_analysis(args)
+
+
+def test_missing_configuration_name(calc, two_level_dir):
+    with pytest.raises(ValueError, match="config_name"):
+        calc.process_configuration(two_level_dir, pd.DataFrame({"occurrence_pct": [100]}), None, 100)
+
+
+@pytest.mark.parametrize("values", ["", "1,\n2,\n"])
+def test_preview_refuses_missing_occurrences(cli_case, tmp_path, values):
+    path = tmp_path / "missing.csv"
+    path.write_text("condition_id,occurrence_pct\n" + values, encoding="utf-8")
+    assert not cli_case("--dry-run", "--conditions", str(path))
