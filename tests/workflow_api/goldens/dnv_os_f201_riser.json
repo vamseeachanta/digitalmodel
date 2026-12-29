@@ -4,11 +4,12 @@
     "outputs": [
       {
         "basename": "code_check_code_check.csv",
-        "sha256": "df9d1e55c3910621744c1a73c27ddf945faf170fff90dcc8f04b19ed5285cd67",
-        "size": 195
+        "relative_path": "code_check_code_check.csv",
+        "sha256": "139f0a2368d57864f13ca642efac3b347c3248f04e244879f0d91680be5455b5",
+        "size": 231
       }
     ]
   },
-  "result_hash": "5f3b9b4a4fff0141e0b8e6822aa338accb7cad630c59540685365032a7b3c7a6",
+  "result_hash": "b11c6f2b23d18c1ca228b7e702fb2f66c965f0085ff3d05e99e25c1c501e846a",
   "standard_revisions": []
 }

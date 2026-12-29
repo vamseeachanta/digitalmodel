@@ -32,6 +32,12 @@ CHANGES = [{
         "Correct sector 7 and reject speeds outside the joint table and invalid Weibull parameters. "
         "Integrate within the turbine table and count hours with positive interpolated power."
     ),
+}, {
+    "revision": "C", "date": "2026-12-29",
+    "change": (
+        "Expand the moments bracket and solve the positive likelihood root. "
+        "Integrate power in log speed so narrow wind distributions retain their probability."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", *MODULES)] + [
     f"{PACKAGE}/workflow.py",
@@ -41,6 +47,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", *MODULES)] + [
     "tests/reporting/test_wind_energy_module_report.py",
     "tests/wind_energy/test_physics_input_checks_7852.py",
     "tests/wind_energy/test_physics_layers.py",
+    "tests/wind_energy/test_operating_limits.py",
     "tests/wind_energy/test_power_curve_density_6019.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
@@ -232,7 +239,8 @@ nav a {{ margin-right: 1em; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Density &rho; = p / (R T) with T in kelvin; with height, &rho;(z) = &rho;0 (1 - L z / T0)^(g / (R L) - 1). Power law U(z) = U_ref (z / z_ref)^&alpha;; log law U(z) = U_ref ln(z / z0) / ln(z_ref / z0). The moments fit solves &Gamma;(1 + 2/k) / &Gamma;(1 + 1/k)&sup2; - 1 = cv&sup2; by bisection on k in [0.2, 20], then A = mean / &Gamma;(1 + 1/k); the likelihood fit solves &Sigma;u^k ln u / &Sigma;u^k - 1/k - mean(ln u) = 0 by Newton, then A = mean(u^k)^(1/k). Sector 0 spans &plusmn;half a sector width about north. Power is linear in the table and zero outside it; thrust = 0.5 &rho; A Ct U&sup2;; the site curve maps speed by (&rho; / &rho;_ref)^(1/3); annual energy is mean power x 8760 h, or the integral of power x pdf by two-point Gauss quadrature within each table segment (maximum step 0.05 m/s) [S].</p>
+<p>Density &rho; = p / (R T) with T in kelvin; with height, &rho;(z) = &rho;0 (1 - L z / T0)^(g / (R L) - 1). Power law U(z) = U_ref (z / z_ref)^&alpha;; log law U(z) = U_ref ln(z / z0) / ln(z_ref / z0). The moments fit solves &Gamma;(1 + 2/k) / &Gamma;(1 + 1/k)&sup2; - 1 = cv&sup2; by bisection, expanding the initial interval [0.2, 20] until it brackets the root. Then A = mean / &Gamma;(1 + 1/k). The likelihood fit solves &Sigma;u^k ln u / &Sigma;u^k - 1/k - mean(ln u) = 0 with Brent’s method and scaled weights, then A = mean(u^k)^(1/k). Sector 0 spans &plusmn;half a sector width about north. Power is linear in the table and zero outside it; thrust = 0.5 &rho; A Ct U&sup2;; the site curve maps speed by (&rho; / &rho;_ref)^(1/3). Annual energy is mean power times 8760 h [S].</p>
+<p>For a Weibull distribution, set z = k ln(u/A). Mean power is the integral of P(A exp(z/k)) exp(z &minus; exp(z)) over the transformed turbine table. Adaptive quadrature splits at the table knots and limits z to [&minus;40, 4]. The omitted tail probability is below 5 &times; 10<sup>&minus;18</sup>. The former speed step <code>du</code> remains a finite positive input for compatibility and has no effect on the result [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public top-level names of <code>atmosphere</code>, <code>resource</code> and <code>power_curve</code>.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -242,25 +250,25 @@ nav a {{ margin-right: 1em; }}
 <p>Sectors (12 sectors of 30&deg;): 0, 14.9 and 345&deg; fall in sector 0, 15&deg; opens sector 1 and 200&deg; is sector 7 [195&deg;, 225&deg;); the NaN record is dropped, so the frequencies are 3/5, 1/5 and 1/5. Joint table (4 sectors, bins 0-5-10-15 m/s): (0&deg;, 3), (90&deg;, 7), (90&deg;, 12) and (180&deg;, 7) each carry 1/4 [H]. The final bin includes 15 m/s. Speeds outside the edges are refused.</p>
 <p>Power curve: at 7.5 m/s, power 200 + 2.5 / 5 x 1300 = {c['power_kw']:.1f} kW and Ct = 0.75; rotor area &pi; x 80&sup2; / 4 = {c['rotor_area_m2']:.3f} m&sup2;, thrust 0.5 x 1.225 x 5026.548 x 0.75 x 7.5&sup2; / 1000 = {c['thrust_kn']:.3f} kN. Series energy: powers 0, 850, 1500 and 0 kW (30 m/s is beyond cut-out) average 587.5 kW, x 8760 h = {c['aep_series_mwh']:.1f} MWh. At 1.1 kg/m&sup3; the site curve at 10 m/s equals the reference curve at 10 x (1.1 / 1.225)^(1/3) = 9.6475 m/s: {c['site_power_at_10_kw']:.3f} kW [H].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/wind_energy/test_physics_layers.py</code> and <code>test_power_curve_density_6019.py</code> assert the density, profiles, fits and the density-corrected curve; <code>test_physics_input_checks_7852.py</code> asserts the two fixes. <code>tests/reporting/test_wind_energy_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, integrates the Weibull energy with an adaptive quadrature over the table segments, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic and an independent quadrature; no measured turbine output or second implementation is compared.</p>
+<p><code>tests/wind_energy/test_physics_layers.py</code> and <code>test_power_curve_density_6019.py</code> assert the density, profiles, fits and the density-corrected curve; <code>test_physics_input_checks_7852.py</code> asserts the two fixes. <code>test_operating_limits.py</code> checks the fits, the rated energy limit, a linear ramp and cut-out. <code>tests/reporting/test_wind_energy_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, integrates the Weibull energy with an adaptive quadrature over the table segments, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic and an independent quadrature; no measured turbine output or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Sector</th><th>0-5 m/s</th><th>5-10 m/s</th><th>10-15 m/s</th></tr></thead><tbody>{joint_rows}</tbody></table>
 <p class="caption">Table 4. Joint frequency table of the four paired records.</p>
 <table><thead><tr><th>Alpha [-]</th><th>Scale factor (80/10)^alpha</th><th>Hub A [m/s]</th><th>Annual energy [MWh]</th><th>Change from alpha 0.14 [%]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 5. Shear-exponent sweep: the 10 m Weibull scaled to the 80 m hub, shape kept.</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps API outputs to 12 significant digits.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>air_density</code> compared NaN with zero, which is false, so a NaN temperature or pressure returned NaN, an infinite pressure returned an infinite density and True was read as 1 &deg;C (1.2876 kg/m&sup3;). Both inputs now pass the shared finite-scalar check [S, T].</li>
 <li><b>F2, fixed.</b> <code>sector_index</code> checked a scalar direction only; a NaN in an array cast to a large negative integer and landed in sector 4 of 12 with a RuntimeWarning. Directions now pass the shared finite-values check; <code>sector_frequencies</code> and <code>joint_frequency</code> still drop missing records before the call [S, T].</li>
 <li><b>F3, running hours corrected.</b> <code>PowerCurve.cut_in</code> is the first table speed with positive power, not where power starts: for this table it is {c['cut_in_ms']:.1f} m/s while <code>power(4.0)</code> is {c['power_below_listed_cut_in_kw']:.1f} kW. The foundation check counts positive interpolated power, so two hours at 4 m/s give two running hours before availability losses. The thrust grid still starts at the first positive table point [S].</li>
-<li><b>F4, open.</b> <code>fit_weibull_moments</code> returns the bracket end k = 20 for a constant series (cv = 0) and accepts negative speeds; the bracket is not reported [S].</li>
-<li><b>F5, fixed.</b> <code>aep_mwh_from_weibull</code> samples inside each interval, avoiding the singular density at zero when k is below one. At k = 0.8 and A = 8 m/s the example gives 5060.338 MWh [T]. At k = 2, against adaptive quadrature the error is {abs(data.get('aep_quadrature_relative_error', 0.0)):.1e} for this table [S, T].</li>
+<li><b>F4, fixed.</b> Both fits require finite nonnegative real speeds. The moments fit requires nonzero variance and can return k above 20. The likelihood fit requires two distinct positive speeds after dropping zeros [S, T].</li>
+<li><b>F5, fixed.</b> <code>aep_mwh_from_weibull</code> avoids sampling the speed density directly. For 30 and 60 readings at 15 m/s with one reading reduced to 14.9 m/s, the generic 3 MW turbine gives 3 &times; 8760 = 26,280 MWh in both cases to the displayed precision. At k = 0.8 and A = 8 m/s the example gives 5060.338 MWh [T]. At k = 2, the stored result differs from direct integration in speed by a relative {abs(data.get('aep_quadrature_relative_error', 0.0)):.1e} for this table [S, T].</li>
 <li><b>F6, partly fixed.</b> <code>Weibull</code> requires finite positive k and A. The remaining gap is that <code>extrapolate</code> raises KeyError rather than ValueError when alpha or z0 is missing [S].</li>
 <li>NOT_EVALUATED: a site shear exponent or roughness length, stability correction of the profiles, humidity in the density, turbulence and power-curve uncertainty, wake losses and availability; those belong to the site and to the later layers.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>Review the thrust grid for F3 and the remaining input checks in F4 and F6. Follow-up reports are recommended for the other modules of the package: <code>wake</code> with <code>wake_validation</code>, <code>waves</code>, <code>monopile</code> with <code>monopile_checks</code> and <code>fixed_support_cases</code>, <code>jacket_frames</code>, <code>installation</code>, <code>costing</code> with <code>evidence</code>, and <code>workflow</code>.</p>
+<p>Review the thrust grid for F3 and the remaining input check in F6. Follow-up reports are recommended for the other modules of the package: <code>wake</code> with <code>wake_validation</code>, <code>waves</code>, <code>monopile</code> with <code>monopile_checks</code> and <code>fixed_support_cases</code>, <code>jacket_frames</code>, <code>installation</code>, <code>costing</code> with <code>evidence</code>, and <code>workflow</code>.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -298,7 +306,8 @@ The [module report](index.html) reviews the three physics layers of
 example by hand (density, shear profiles, Weibull fits, sectors, power,
 thrust and annual energy) and sweeps the shear exponent. Revision B corrects the sector limits,
 Weibull integration and running hours and checks the speed range and
-Weibull parameters. Section 8 records the remaining limits.
+Weibull parameters. Revision C updates both fits and integrates energy in log speed.
+Section 8 records the remaining limits.
 
 Rebuild from the repository root:
 

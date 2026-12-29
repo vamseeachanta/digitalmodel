@@ -117,14 +117,13 @@ def test_code_check_straddle_escalates():
     from digitalmodel.parametric.query import _handle_utilisation
 
     atlas = _code_check_atlas()
-    # weak section + load that drives utilisation to ~1.0: band must straddle 1.0.
-    # u = 1.1052520, e = 0.1528285: truth in u / (1 +/- e) = [0.959, 1.305]
-    # (#2122 r4; at 1600 kN, u = 1.1778 gives [1.022, 1.390], a decidable FAIL)
-    result = _handle_utilisation(
-        atlas,
-        {"outer_diameter": 0.20, "wall_thickness": 0.015,
-         "effective_tension_kN": 1400, "bending_moment_kNm": 80, "smys": 359e6},
-    )
+    point = dict(outer_diameter=0.20, wall_thickness=0.015,
+                 effective_tension_kN=1400, bending_moment_kNm=80, smys=359e6)
+    assert _handle_utilisation(atlas, point)["screening_status"] == "fail"
+    # (T/A + M/Z) / (0.67 SMYS) = 0.9998763 at 30 kN m.
+    point["bending_moment_kNm"] = 30
+    assert atlas.predict(point).value == pytest.approx(0.9998763)
+    result = _handle_utilisation(atlas, point)
     assert result["in_range"] is False
     assert "straddles" in result["reason"]
 

@@ -446,7 +446,7 @@ _TYPICAL: dict[str, float] = {
     "top_tension_n": 2.0e6,
     "env_force_n": 6.699e6,
     "thrust_n": 8.0e5,
-    "mooring_mbl_kn": 6978.0,
+    "mooring_mbl_kn": 7208.0,
     "sling_tension_kn": 1894.5,
     "von_mises_util": 0.1646,
 }
@@ -652,7 +652,7 @@ def test_telemetry_kn_to_n_parse_seam():
 
 def test_mooring_check_mbl_plausibility_seam():
     """``mooring_design.MooringLineDesign.check_mbl`` divides a kN tension by a
-    kN MBL. Hand-calc: 3000 kN / 6978 kN (R4 84 mm chain) = 0.4299."""
+    kN MBL. Hand-calc: 3000 kN / 7208 kN (R4 84 mm chain) = 0.4162."""
     from digitalmodel.orcaflex.mooring_design import (
         MOORING_MATERIAL_LIBRARY,
         MooringLineDesign,
@@ -669,9 +669,9 @@ def test_mooring_check_mbl_plausibility_seam():
     # Pin the library constant so the hand-calc is genuinely independent — a
     # silent library-value change within the window would otherwise pass
     # (r2 finding 1).
-    assert mbl == 6978.0
+    assert mbl == 7208.0
     assert _in_window("mooring_mbl_kn", mbl)
-    expected = round(max_tension_kn / mbl, 4)  # 0.4299
+    expected = round(max_tension_kn / mbl, 4)  # 0.4162
     assert util["R4_84mm_chain"] == expected
     # if MBL were read in N (x1000) the util would be ~4.3e-4 (false huge margin);
     # a div-1000 MBL -> util ~430 (absurd). Both MBL corruptions leave the window.

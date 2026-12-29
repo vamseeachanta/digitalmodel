@@ -128,7 +128,9 @@ class TestRiserChecksFailClosed:
     def test_verdict_uses_the_unrounded_utilisation(self, code, true_value, reported, passes):
         model, check = RISER_CHECKS[code]
         result = check(model(), [0.0], [_limit_tension_kN(code, true_value)], [0.0])[0]
-        assert result.utilisation == pytest.approx(reported, abs=1e-9)
+        assert result.utilisation == pytest.approx(true_value, abs=1e-9)
+        assert round(result.utilisation, 4) == reported
+        assert UtilisationEnvelope(arc_lengths=[0], utilisations=[result.utilisation]).passes() is passes
         assert result.pass_ is passes
 
     @pytest.mark.parametrize("changes, message", [
@@ -277,13 +279,13 @@ class TestUtilisationEnvelope:
 
     def test_passes(self):
         """Should pass if all utilisations below limit."""
-        env = UtilisationEnvelope(utilisations=[0.5, 0.7, 0.9])
+        env = UtilisationEnvelope(arc_lengths=[0, 1, 2], utilisations=[0.5, 0.7, 0.9])
         assert env.passes(limit=1.0) is True
         assert env.passes(limit=0.8) is False
 
     @pytest.mark.parametrize("utilisations", [[], [0.5, math.nan]])
     def test_unestablished_envelope_does_not_pass(self, utilisations):
-        assert UtilisationEnvelope(utilisations=utilisations).passes() is False
+        assert UtilisationEnvelope(arc_lengths=list(range(len(utilisations))), utilisations=utilisations).passes() is False
 
     def test_to_dict(self):
         """Dict export should contain required keys."""

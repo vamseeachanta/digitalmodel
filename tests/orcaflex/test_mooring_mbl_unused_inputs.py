@@ -28,8 +28,8 @@ def _cfg(**block):
 
 def test_unused_design_inputs_are_named_beside_the_result():
     out = MooringMBLWorkflow().router(_cfg())["mooring_mbl"]
-    # 3000 kN x 1.67 / 6978 kN (R4 84 mm chain MBL) = 5010 / 6978 = 0.718.
-    assert out["results"]["R4_84mm_chain"]["utilisation_with_sf"] == pytest.approx(0.718)
+    # 3000 kN x 1.67 / 7208 kN (R4 84 mm chain MBL) = 5010 / 7208 = 0.6951.
+    assert out["results"]["R4_84mm_chain"]["utilisation_with_sf"] == pytest.approx(0.6951)
     assert [row["input"] for row in out["inputs_not_used"]] == [
         "design.water_depth",
         "design.fairlead_depth",

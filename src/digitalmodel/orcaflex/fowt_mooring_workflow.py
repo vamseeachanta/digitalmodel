@@ -27,7 +27,7 @@ class FOWTMooringWorkflow:
 
     def router(self, cfg: dict) -> dict:
         fowt = cfg.get("fowt_mooring") or {}
-        watch_circle_radius = float(fowt["watch_circle_radius"])
+        watch_circle_radius = fowt["watch_circle_radius"]
 
         cable_cfg = self._build_cable(fowt)
         result = check_watch_circle_vs_cable(watch_circle_radius, cable_cfg)

@@ -25,6 +25,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from digitalmodel.common._screening import require_positive
 from digitalmodel.common.limits import within_limit
 
 
@@ -109,6 +110,11 @@ class APIRP2RDInput(_PipeInput):
     design_factor: float = Field(0.67, gt=0.0, le=1.0, description="Design factor (0.67 for operating)")
     temperature_derating: float = Field(1.0, gt=0.0, le=1.0, description="Temperature derating factor")
 
+    @field_validator("design_factor", mode="before")
+    @classmethod
+    def _numeric_design_factor(cls, value):
+        return require_positive("design_factor", value)
+
     @property
     def inner_diameter(self) -> float:
         return self.outer_diameter - 2 * self.wall_thickness
@@ -158,7 +164,7 @@ def check_api_rp_2rd(
     Von Mises equivalent stress check:
     sigma_vm / (design_factor * SMYS) <= 1.0
 
-    Combined tension + bending: (T/Ty)^2 + (M/Mp)^2 <= design_factor^2
+    Extreme fibre without pressure: max |T/A ± M/Z| = |T|/A + |M|/Z.
 
     Args:
         pipe: Pipe properties and design factors.
@@ -169,9 +175,7 @@ def check_api_rp_2rd(
             give zeros: pressure is not part of this check.
 
     Returns:
-        List of APIRP2RDResult for each position. ``utilisation`` is rounded to
-        4 decimals for reporting; ``pass`` uses the unrounded value, so a
-        reported 1.0 can fail.
+        One APIRP2RDResult per station with full precision utilisation.
 
     Raises:
         ValueError: for non-finite or mismatched arrays, nonzero pressure, or a
@@ -186,23 +190,22 @@ def check_api_rp_2rd(
 
     results = []
     Ty = pipe.yield_tension / 1000.0  # kN
-    # Mp approximation: SMYS * Z_plastic
-    Z_p = (pipe.outer_diameter**3 - pipe.inner_diameter**3) / 6.0
-    Mp = pipe.smys * pipe.temperature_derating * Z_p / 1000.0  # kN.m
-    _require_capacity(yield_tension_kN=Ty, plastic_moment_kNm=Mp)
+    D, d = pipe.outer_diameter, pipe.inner_diameter
+    Z = math.pi * (D**4 - d**4) / (32.0 * D)
+    My = pipe.smys * pipe.temperature_derating * Z / 1000.0  # kN.m
+    _require_capacity(yield_tension_kN=Ty, yield_moment_kNm=My)
 
     for i in range(len(arc_lengths)):
         T = tensions_kN[i]
         M = bending_moments_kNm[i]
 
-        # Combined utilisation: sqrt((T/Ty)^2 + (M/Mp)^2) / design_factor
-        util = math.sqrt((T / Ty) ** 2 + (M / Mp) ** 2) / pipe.design_factor
+        util = (abs(T) / Ty + abs(M) / My) / pipe.design_factor
         results.append(APIRP2RDResult(
             arc_length=float(arc_lengths[i]),
             tension_kN=float(T),
             bending_moment_kNm=float(M),
             pressure_diff_MPa=0.0,
-            utilisation=round(util, 4),
+            utilisation=util,
             **{"pass": within_limit(util, 1.0)},
         ))
 
@@ -292,8 +295,7 @@ def check_dnv_os_f201(
         internal_pressure_MPa: Internal pressure (MPa), same limit.
 
     Returns:
-        List of DNVOSF201Result. ``utilisation`` is rounded to 4 decimals for
-        reporting; ``pass`` uses the unrounded value, so a reported 1.0 can fail.
+        One DNVOSF201Result per station with full precision utilisation.
 
     Raises:
         ValueError: for non-finite or mismatched arrays, nonzero pressure, a
@@ -331,7 +333,7 @@ def check_dnv_os_f201(
             arc_length=float(arc_lengths[i]),
             tension_kN=float(T),
             bending_moment_kNm=float(M),
-            utilisation=round(util, 4),
+            utilisation=util,
             **{"pass": within_limit(util, 1.0)},
         ))
 
@@ -458,7 +460,7 @@ class UtilisationEnvelope(BaseModel):
     @property
     def max_utilisation_location(self) -> float:
         """Arc length of maximum utilisation (m)."""
-        if not self.utilisations:
+        if not self.utilisations or len(self.arc_lengths) != len(self.utilisations):
             return 0.0
         idx = int(np.argmax(self.utilisations))
         return self.arc_lengths[idx]
@@ -468,7 +470,12 @@ class UtilisationEnvelope(BaseModel):
 
         An empty envelope or a NaN utilisation does not pass.
         """
-        return bool(self.utilisations) and all(within_limit(u, limit) for u in self.utilisations)
+        return (
+            bool(self.utilisations)
+            and len(self.arc_lengths) == len(self.utilisations)
+            and all(math.isfinite(x) for x in self.arc_lengths)
+            and all(math.isfinite(u) and u >= 0 and within_limit(u, limit) for u in self.utilisations)
+        )
 
     def to_dict(self) -> Dict:
         """Export as dict for plotting or further processing."""

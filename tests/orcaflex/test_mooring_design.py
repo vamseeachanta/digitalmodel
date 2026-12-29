@@ -95,9 +95,7 @@ class TestMooringLineDesign:
 
     def test_estimate_catenary(self):
         """Catenary estimate should return valid result."""
-        # Average w = 0.248 kN/m, rise h = 1490 m, L = 2250 m: the grounded
-        # model holds up to T = w (h + (L^2 - h^2)/(2h)) = 606.07 kN. The former
-        # 1500 kN gave a 3975 m suspended arc on a 2250 m line (#4278 item 5).
+        # The ordered chain, polyester and chain sections ground at 500 kN.
         design = MooringLineDesign(
             water_depth=1500.0,
             target_pretension=500.0,
@@ -119,8 +117,7 @@ class TestMooringLineDesign:
             assert 0 < val < 1.0  # should not exceed MBL at 3000 kN
 
 
-# Default segments with a pretension inside the grounded model's 606.07 kN
-# lift-off limit (see test_estimate_catenary).
+# Default segments with 146.28 m of grounded chain at 500 kN.
 FEASIBLE = MooringLineDesign(target_pretension=500.0)
 
 

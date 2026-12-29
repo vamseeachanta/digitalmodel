@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from math import gamma
 
 import numpy as np
+from scipy.optimize import brentq
+
 from digitalmodel.common import validate as _v
 
 
@@ -43,8 +45,13 @@ class Weibull:
 
 
 def _clean(speeds) -> np.ndarray:
-    u = np.asarray(speeds, dtype=float)
-    u = u[np.isfinite(u)]
+    """Wind speeds as a flat float array: finite, non-negative, at least two.
+
+    NaN, infinity, a negative speed, a boolean, a masked entry, a time value,
+    complex input and text are refused (``validate.non_negative_values``);
+    drop missing records before the fit.
+    """
+    u = _v.non_negative_values("speeds", speeds).ravel()
     if u.size < 2:
         raise ValueError("need at least two finite wind speeds")
     return u
@@ -53,12 +60,18 @@ def _clean(speeds) -> np.ndarray:
 def fit_weibull_moments(speeds) -> Weibull:
     """Method of moments: match the mean and standard deviation exactly."""
     u = _clean(speeds)
+    if u.min() < 0 or u.std() == 0:
+        raise ValueError("wind speeds must be non-negative with nonzero variance")
     cv = u.std(ddof=0) / u.mean()
     lo, hi = 0.2, 20.0
 
     def f(k):
         return gamma(1 + 2 / k) / gamma(1 + 1 / k) ** 2 - 1.0 - cv**2
 
+    while f(hi) > 0:
+        hi *= 2
+    while f(lo) < 0:
+        lo /= 2
     for _ in range(200):  # bisection; f decreases with k
         mid = 0.5 * (lo + hi)
         if f(mid) > 0.0:
@@ -70,22 +83,34 @@ def fit_weibull_moments(speeds) -> Weibull:
 
 
 def fit_weibull_mle(speeds) -> Weibull:
-    """Maximum likelihood fit (Newton iteration on k). Zero speeds are dropped."""
+    """Fit finite, non-negative real wind speeds (m/s) by maximum likelihood.
+
+    Drop zeros after validation. At least two distinct positive speeds must
+    remain. Solve the likelihood equation on the positive shape branch.
+    """
     u = _clean(speeds)
     u = u[u > 0.0]
-    lnu = np.log(u)
-    k = fit_weibull_moments(u).k
-    for _ in range(100):
-        uk = u**k
-        s0, s1, s2 = uk.sum(), (uk * lnu).sum(), (uk * lnu**2).sum()
-        g = s1 / s0 - 1.0 / k - lnu.mean()
-        dg = (s2 * s0 - s1**2) / s0**2 + 1.0 / k**2
-        step = g / dg
-        k -= step
-        if abs(step) < 1e-10:
-            break
-    A = ((u**k).mean()) ** (1.0 / k)
-    return Weibull(k=k, A=A)
+    if u.size < 2 or u.min() == u.max():
+        raise ValueError("speeds must include at least two distinct positive wind speeds")
+
+    # Log distances from the maximum keep every weight in [0, 1]. Use
+    # log1p for close speeds and separate logs for ratios that could underflow.
+    peak = u.max()
+    log_peak = np.log(peak)
+    distance = log_peak - np.log(u)
+    close = u > peak / 2
+    distance[close] = -np.log1p((u[close] - peak) / peak)
+    mean = distance.mean()
+
+    # Multiply the score by k to remove the pole at zero. At k = n / mean
+    # the score is positive: sum(weights) >= 1 and z exp(-z) <= 1/e for
+    # each z = k * distance, so the score is at least n - 1 - (n-1)/e.
+    k = brentq(
+        lambda k: k * (mean - np.average(distance, weights=np.exp(-k * distance))) - 1,
+        0.0, u.size / mean, xtol=1e-15,
+    )
+    scale = np.exp(log_peak + np.log(np.exp(-k * distance).mean()) / k)
+    return Weibull(k=k, A=scale)
 
 
 def sector_index(direction_deg, n_sectors: int = 12) -> np.ndarray:

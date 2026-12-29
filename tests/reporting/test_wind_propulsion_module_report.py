@@ -122,7 +122,7 @@ def assert_hand_values(data):
     saving = 0.5 * x_beam * 6.0 / 0.7
     assert rs["expected_power_saving_kw"] == pytest.approx(saving, **EXACT)
     assert rs["saving_fraction"] == pytest.approx(saving / (360.0 * 6.0 / 0.7), **EXACT)
-    assert rs["drag_penalty_kw"] == pytest.approx(0.2 * d_head * 6.0 / 0.7, **EXACT)
+    assert rs["drag_penalty_kw"] == pytest.approx((0.2 * d_head + 0.3 * 0.6125 * 6**2 * 0.3) * 6.0 / 0.7, **EXACT)
     assert rs["fuel_saved_t"] == pytest.approx(saving * 1000.0 * 180.0 / 1e6, **EXACT)
     # H9: Circ.896 para 2.3.1 on three cells; q = 2.
     ae = data["available_effective_power"]
@@ -216,10 +216,8 @@ def test_rendered_hand_figures_match_the_closed_forms():
 
 
 def test_sources_match_the_reviewed_revision_except_documented_corrections():
-    # The manifest binds the corrected bytes. The reviewed main commit holds
-    # revisions A to E. F6 changes the package and performance tests; main
-    # #8840 changes the matrix re-read script and its test. Revision G
-    # changes only the module docstring in aero.py.
+    # Revision G includes the matrix tie rule and the port-wind equations.
+    # H changes only polar checks and performance in the reviewed sources.
     import hashlib
     import subprocess
 
@@ -232,18 +230,12 @@ def test_sources_match_the_reviewed_revision_except_documented_corrections():
         if subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "--is-shallow-repository"]).strip() == b"true":
             pytest.skip(f"{revision} is not in this shallow checkout")
         pytest.fail(f"Missing reviewed commit {revision}")
-    corrected = {"src/digitalmodel/wind_propulsion/performance.py",
-                 "tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py",
-                 "src/digitalmodel/wind_propulsion/sources.py",
-                 # main #8840 tightened the Appendix 2 re-read checks after revision E
-                 "scripts/wind_propulsion/reread_circ896_matrix.py",
-                 "tests/naval_architecture/test_wind_propulsion_matrix_reread_7994.py"}
+    corrected = {"src/digitalmodel/wind_propulsion/aero.py",
+                 "src/digitalmodel/wind_propulsion/performance.py"}
     changed = set()
     for path in module.SPEC.sources:
         shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], capture_output=True)
-        if path.endswith("/aero.py"):
-            assert shown.stdout.split(b'"""', 2)[2] == (ROOT / path).read_bytes().split(b'"""', 2)[2]
-        elif shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
+        if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
             changed.add(path)
     assert changed == corrected
 

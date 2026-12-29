@@ -1,0 +1,321 @@
+{
+  "metric": "max_rel_error",
+  "max_rel_error": 0.039400194884634886,
+  "threshold": 0.1,
+  "passes": true,
+  "n_holdout": 108,
+  "worst_samples": [
+    {
+      "point": {
+        "offset_pct": 5.0,
+        "current_speed_mps": 0.875,
+        "config": "rsu_a__hang_off"
+      },
+      "predicted": 0.2629609267997529,
+      "actual": 0.2529929550657237,
+      "rel_error": 0.039400194884634886,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 6.5,
+        "current_speed_mps": 1.0,
+        "config": "rsu_a__hang_off"
+      },
+      "predicted": 0.29479530944466037,
+      "actual": 0.28760697793433077,
+      "rel_error": 0.024993592165107045,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 7.5,
+        "current_speed_mps": 1.0,
+        "config": "rsu_b__hang_off"
+      },
+      "predicted": 0.38105722050752977,
+      "actual": 0.375,
+      "rel_error": 0.01615258802007939,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 5.0,
+        "current_speed_mps": 1.375,
+        "config": "rsu_b__hang_off"
+      },
+      "predicted": 0.38552681050399906,
+      "actual": 0.38067673600048607,
+      "rel_error": 0.012740664308697861,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 5.0,
+        "current_speed_mps": 1.125,
+        "config": "rsu_a__hang_off"
+      },
+      "predicted": 0.3240105030935874,
+      "actual": 0.3212770251883492,
+      "rel_error": 0.008508164888652388,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 2.5,
+        "current_speed_mps": 1.0,
+        "config": "rsu_a__hang_off"
+      },
+      "predicted": 0.25577733341023656,
+      "actual": 0.2540391042513227,
+      "rel_error": 0.006842368477233409,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 5.0,
+        "current_speed_mps": 1.375,
+        "config": "rsu_a__hang_off"
+      },
+      "predicted": 0.43341155756442495,
+      "actual": 0.43061614139787613,
+      "rel_error": 0.0064916660055386695,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 5.0,
+        "current_speed_mps": 1.625,
+        "config": "rsu_a__hang_off"
+      },
+      "predicted": 0.5648612719341821,
+      "actual": 0.562120838772905,
+      "rel_error": 0.004875167352378251,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 5.0,
+        "current_speed_mps": 1.625,
+        "config": "rsu_b__hang_off"
+      },
+      "predicted": 0.4908084299759661,
+      "actual": 0.4885608443846298,
+      "rel_error": 0.0046004210471823955,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 7.5,
+        "current_speed_mps": 1.0,
+        "config": "rsu_a__hang_off"
+      },
+      "predicted": 0.353125,
+      "actual": 0.3515625,
+      "rel_error": 0.004444444444444508,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 5.0,
+        "current_speed_mps": 1.875,
+        "config": "rsu_a__hang_off"
+      },
+      "predicted": 0.7183255289657047,
+      "actual": 0.7155850958044275,
+      "rel_error": 0.003829639797341611,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 5.0,
+        "current_speed_mps": 1.875,
+        "config": "rsu_b__hang_off"
+      },
+      "predicted": 0.6168454873988856,
+      "actual": 0.6145807575882851,
+      "rel_error": 0.0036849995425948727,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 8.5,
+        "current_speed_mps": 1.0,
+        "config": "rsu_b__hang_off"
+      },
+      "predicted": 0.4833333333333333,
+      "actual": 0.48166666666666663,
+      "rel_error": 0.0034602076124567124,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 8.5,
+        "current_speed_mps": 1.0,
+        "config": "rsu_a__hang_off"
+      },
+      "predicted": 0.453125,
+      "actual": 0.4515625000000001,
+      "rel_error": 0.00346020761245655,
+      "in_range": true
+    },
+    {
+      "point": {
+        "offset_pct": 9.5,
+        "current_speed_mps": 1.0,
+        "config": "rsu_a__hang_off"
+      },
+      "predicted": 0.565625,
+      "actual": 0.5640625,
+      "rel_error": 0.0027700831024931143,
+      "in_range": true
+    }
+  ],
+  "local_error_map": {
+    "rsu_a__drilling": {
+      "offset_pct": [
+        1.3253202155039474e-16,
+        2.1887613140406493e-16,
+        0.00856172170101459,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "current_speed_mps": [
+        0.15587276923022314,
+        0.11795826213566686,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "rsu_a__connected": {
+      "offset_pct": [
+        1.3253202155039474e-16,
+        2.1887613140406493e-16,
+        0.00856172170101459,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "current_speed_mps": [
+        0.15587276923022314,
+        0.11795826213566686,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "rsu_a__hang_off": {
+      "offset_pct": [
+        0.0,
+        1.4407291405334133e-16,
+        0.006842368477233409,
+        3.5625126399514216e-16,
+        2.788589654913411e-16,
+        1.9891175654188358e-16,
+        0.024993592165107045,
+        0.004444444444444508,
+        0.00346020761245655,
+        0.02189715423886564
+      ],
+      "current_speed_mps": [
+        0.00035015139340810827,
+        0.0009096988013979212,
+        0.0005064751272999243,
+        0.039400194884634886,
+        0.008508164888652388,
+        0.02131133543281035,
+        0.043107744686656346,
+        0.004073098124896044
+      ]
+    },
+    "rsu_b__drilling": {
+      "offset_pct": [
+        0.0,
+        2.1520004632168704e-16,
+        0.01849509094532178,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "current_speed_mps": [
+        0.15749360313586983,
+        0.13226158169997568,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "rsu_b__connected": {
+      "offset_pct": [
+        0.0,
+        2.1520004632168704e-16,
+        0.01849509094532178,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "current_speed_mps": [
+        0.15749360313586983,
+        0.13226158169997568,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "rsu_b__hang_off": {
+      "offset_pct": [
+        1.6657900235582585e-16,
+        1.6826082329760989e-16,
+        1.6648574744734116e-16,
+        2.060847077729371e-16,
+        1.659032840386257e-16,
+        2.008531356421388e-16,
+        2.6760196195446824e-06,
+        0.01615258802007939,
+        0.0034602076124567124,
+        0.033820315373098375
+      ],
+      "current_speed_mps": [
+        0.00027623526010690834,
+        0.0002527762499950268,
+        0.00025175803476391883,
+        0.0003311530812698942,
+        0.00032292578747136394,
+        0.012740664308697861,
+        0.03459609212866839,
+        0.03971542022447311
+      ]
+    }
+  },
+  "local_error_basis": "per interval: max of the median-line held-out error and the error at the interval midpoint on every knot line of the other axis where the exact utilisation is in [0.5, 2.0)"
+}

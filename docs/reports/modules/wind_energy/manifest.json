@@ -1,23 +1,24 @@
 {
   "artifacts": {
-    "README.md": "6ec0b21499b8ff56a6f8e4c24c354a8666bd173aee197dd7fd3a18dc0b4f3669",
-    "changes.json": "bc3afd78deb1247ddd6ee3c18307c28824930409cf483fda3d7755d60d0053eb",
-    "index.html": "cf0bebb3a6146049a0ff26efd04718e305275f618a9ec994edb2b2d9cad15a0f",
-    "results.json": "dc4461f069d084d4b912c3ee881846373998a093f52402a5f0ddc82f08d13732"
+    "README.md": "d6ecad824555a282921f5c7b1acbef509e59653e2b295066c778c6dffef53613",
+    "changes.json": "7b07627ddb3bf80556f2791498310ec792548be86acd90bd71e020aa641db6ae",
+    "index.html": "283b8220fa562462018078910f7c6964b2f7e6bdea7c717537bc4590bbdb4a43",
+    "results.json": "ec38f7b53c20b4fc9c8e0d9379474b4aa5623559d1df75061578ca791e99f711"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_wind_energy_module_report.py": "ed1ff510a34d6e07f3a1f631eea256c8ccc89cd191191ce1d9772051f9fa13b4",
+    "scripts/reports/build_wind_energy_module_report.py": "6c2c03b71e6d41285ffea71d33e167a18bd7423ba9279abf31bbd0eca90916d3",
     "src/digitalmodel/common/validate.py": "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835",
     "src/digitalmodel/wind_energy/__init__.py": "769b9e3f4689542c7e1d5447042942bd6065d44b5de1f82d0d15846dd5cf190c",
     "src/digitalmodel/wind_energy/atmosphere.py": "fa0f80dffd8c6e74dd0f476e0ef8e62b921c8dd6cc634d7ed9b4e0c7bda2bbf2",
-    "src/digitalmodel/wind_energy/power_curve.py": "e1026b1ea7c12a6a5b63128cc8a4036704c9a3e3d732ef87c9f59996ebb21e5d",
-    "src/digitalmodel/wind_energy/resource.py": "d1e1d39b900e632c742e1ebe765dfd99bdc603cfe685d8a7a6a0cfbd54391563",
-    "src/digitalmodel/wind_energy/workflow.py": "5e80a38172d9ca2cee4730ba9a93566dcf04757deb08c7bad41f5d400765728c",
+    "src/digitalmodel/wind_energy/power_curve.py": "ca198a19a2898bce02da6fccfb99da6d39244a279626e2a98cdfc8479d8504af",
+    "src/digitalmodel/wind_energy/resource.py": "6108072cea739b6a7f44f0c608f881984e85d62bea09903d8393aac216f003e1",
+    "src/digitalmodel/wind_energy/workflow.py": "2d9ec67ef606f8f30cb361cc8cc57459714b7de36f9628888195ffc2e554ece4",
     "tests/reporting/test_wind_energy_module_report.py": "a54edddd1360171424f8a11976e901a6a57557a47158df70560a61c1680d3a73",
+    "tests/wind_energy/test_operating_limits.py": "f5a2d7b8e9e6e4a2355e6c103d66c839fb6be1da03d88e66ac4c6f0a636ecf7b",
     "tests/wind_energy/test_physics_input_checks_7852.py": "9c9ab8d43e4cb51a8eab7e62bad8dcc0e8806f8b9286e276dc17b3bd4b93c543",
     "tests/wind_energy/test_physics_layers.py": "a3ca9fedb2d73ac397eb12f1d44e5736683b555034431181bfd304348a60f015",
     "tests/wind_energy/test_power_curve_density_6019.py": "4407cb9c496c7b68736d8209e8f1f83b70160ffe1c7262c9f96f1617d0e88abc",

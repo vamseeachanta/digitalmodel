@@ -117,11 +117,12 @@ import math
 import warnings
 from enum import Enum
 from pathlib import Path
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from digitalmodel.citations import Citation, validate_citation
+from digitalmodel.common._screening import require_positive
 from digitalmodel.common.limits import within_limit
 
 
@@ -148,6 +149,9 @@ class FloaterType(str, Enum):
     TLP = "tlp"
 
 
+_Length = Annotated[float, BeforeValidator(lambda value: require_positive("length", value))]
+
+
 class DynamicCableConfig(BaseModel):
     """Geometry of a FOWT dynamic export cable's suspended span.
 
@@ -157,20 +161,20 @@ class DynamicCableConfig(BaseModel):
     zero-offset condition).
     """
 
-    suspended_length: float = Field(
+    suspended_length: _Length = Field(
         ..., gt=0.0, description="Suspended cable length, hang-off to touchdown (m)"
     )
-    hang_off_elevation: float = Field(
+    hang_off_elevation: _Length = Field(
         ...,
         gt=0.0,
         description="Hang-off elevation above touchdown reference (m)",
     )
-    nominal_horizontal_span: float = Field(
+    nominal_horizontal_span: _Length = Field(
         ...,
         gt=0.0,
         description="Still-water horizontal span, hang-off to touchdown (m)",
     )
-    mbr_limit_m: float = Field(
+    mbr_limit_m: _Length = Field(
         ...,
         gt=0.0,
         description=(
@@ -235,7 +239,7 @@ class WatchCircleConstraint(BaseModel):
     True
     """
 
-    watch_circle_radius: float = Field(
+    watch_circle_radius: _Length = Field(
         ...,
         gt=0.0,
         description="Max horizontal platform offset under environmental loading (m)",

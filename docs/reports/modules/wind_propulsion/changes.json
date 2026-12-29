@@ -33,5 +33,10 @@
     "change": "Correct the folded angle and wind-side multiplier in the force equations. Check the H3 wing at 270 degrees true and 135 degrees apparent.",
     "date": "2026-12-27",
     "revision": "G"
+  },
+  {
+    "change": "Calm air adds 17.010 kW of drag to H8. The speed solve checks the force balance. Idle rotors use zero spin. Polar coefficients are checked before use.",
+    "date": "2026-12-28",
+    "revision": "H"
   }
 ]
