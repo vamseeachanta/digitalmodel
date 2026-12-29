@@ -532,6 +532,17 @@ def test_report_records_revision_k():
         assert marker in text
 
 
+@pytest.mark.parametrize("artifact", ["results.json", "index.html"])
+def test_revision_m_cost_confidence_description(artifact):
+    text = (REPORT / artifact).read_text(encoding="utf-8")
+    if artifact == "index.html":
+        text = text.split('<script id="calculation" type="application/json">', 1)[1]
+        text = text.split("</script>", 1)[0]
+    criteria = json.loads(text)["qualification"]["criteria"]["criteria"]
+    cost = next(c for c in criteria if c["key"] == "cost_confidence")
+    assert cost["description"] == "Confidence in the cost basis used to calculate LCOE"
+
+
 def assert_revision_n(data):
     """H21: learning factor 0.9^2 at 400 units, 10 % discount, LCOE drop by closed form."""
     sd = data["standardization"]
@@ -1160,18 +1171,63 @@ def test_report_records_revision_af_oc3_member_drag():
     for key in ("f46_nan_density", "f46_negative_cd", "f46_zero_diameter", "f47_negative_damping"):
         assert oc3[key].startswith("ValueError: "), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AG"
-    assert changes[-2]["revision"] == "AF"
-    assert changes[-2]["change"].startswith("Adds the OC3 spar builder")
+    revisions = [c["revision"] for c in changes]
+    af = changes[revisions.index("AF")]
+    assert revisions[revisions.index("AF"):revisions.index("AF") + 3] == ["AF", "AG", "AH"]
+    assert af["change"].startswith("Adds the OC3 spar builder")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AF</td>" in text
     assert "F46, fixed (revision AF)" in text and "F47, fixed (revision AF)" in text
     assert "[H31]" in text
     assert f"{k * inertia:,.4f} kN&middot;m/(rad/s)" in text
-    assert "negative water density, drag coefficient, diameter or joint elevation" not in changes[-2]["change"]
+    assert "negative water density, drag coefficient, diameter or joint elevation" not in af["change"]
     assert "Morison.f90" in text
     readme = (REPORT / "README.md").read_text(encoding="utf-8")
     assert "Revision AF adds the OC3 spar builder" in readme
+
+
+def assert_revision_ai(data):
+    """Revision AI: ITI barge and MIT/NREL TLP member drag against closed forms (H32)."""
+    # H32: one vertical cylinder from z = -h to 0 on the hull axis, so
+    # 0.5 rho Cd D h (surge, sway) and 0.5 rho Cd D h^4 / 4 (roll, pitch).
+    for key, cd, diameter, depth in (("iti_barge", 1.0, 45.1352, 4.0),
+                                     ("mit_nrel_tlp", 0.6, 18.0, 47.89)):
+        row = data["barge_tlp_specs"][key]
+        k = 0.5 * 1.025 * cd
+        surge, pitch = k * diameter * depth, k * diameter * depth**4 / 4.0
+        assert row["water_density_te_m3"] == 1.025 and row["cd"] == cd, key
+        assert row["diameter_m"] == diameter and row["draft_m"] == depth, key
+        assert row["member_drag"] == pytest.approx(
+            [surge, surge, 0.0, pitch, pitch, 0.0], rel=1e-12, abs=0.0), key
+        # AddBQuad and AddBLin are zero in the source, so the hull carries the drag alone.
+        assert row["quadratic_damping"] == pytest.approx(row["member_drag"], rel=1e-15, abs=0.0), key
+        assert row["linear_damping"] == [0.0] * 6, key
+        assert row["axial_drag_coefficient"] == 1.0, key
+        assert row["nonzero_addclin"].startswith("ValueError: non-zero AddCLin"), key
+
+
+def test_committed_revision_ai_barge_tlp_member_drag():
+    assert_revision_ai(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    assert changes[-1]["revision"] == "AI"
+    assert changes[-1]["change"].startswith("Adds the ITI barge and MIT/NREL TLP builders")
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<td>AI</td>" in text and "[H32]" in text
+    assert "1,480.4346 kN&middot;m/(rad/s)<sup>2</sup>" in text
+    assert "7,278,417.8078 kN&middot;m/(rad/s)<sup>2</sup>" in text
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "Revision AI adds the ITI barge and MIT/NREL TLP builders" in readme
+
+
+def test_api_replay_revision_ai():
+    assert_revision_ai(builder().calculate())
+
+
+def test_wrong_revision_ai_drag_fails_oracle():
+    data = builder().calculate()
+    data["barge_tlp_specs"]["mit_nrel_tlp"]["member_drag"][4] *= 1.0 + 1e-9
+    with pytest.raises(AssertionError):
+        assert_revision_ai(data)
 
 
 OPERATIONAL = {"name": "operational", "hs_m": 3.0, "tp_s": 10.0, "steady_load_kN": 1500.0}
@@ -1198,6 +1254,23 @@ def test_wrong_revision_ae_load_case_fails_oracle():
     data["tradespace"]["load_case"] = dict(OPERATIONAL, tp_s=14.0)
     with pytest.raises(AssertionError):
         assert_revision_ae(data)
+
+
+def test_f11_limits_motion_claim_to_worked_spar():
+    from digitalmodel.floating_wind.floaters import IEA_15MW_RNA
+    from digitalmodel.floating_wind.screening import LoadCase, screen_concept
+
+    # The same topside with a larger diameter clears the band but fails motion.
+    spar = {"diameter": 25.0, "draft": 110.0, "steel_mass_t": 3000.0}
+    case = LoadCase(name="severe", hs_m=5.0, tp_s=14.0)
+    result = screen_concept("spar", spar, [], IEA_15MW_RNA, [case])
+    checks = {c.name: c for c in result.variants[0].checks}
+    assert checks["modal"].passed and not checks["motion"].passed
+    # H10 proxy at Tn = 16.2998 s and 5% damping.
+    assert checks["motion"].value == pytest.approx(daf(16.2998, 14), rel=3e-5)
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    f11 = text.split("F11, open.", 1)[1].split("</li>", 1)[0]
+    assert "H10" in f11 and "0.2711" in f11
 
 
 def test_report_states_tradespace_sea_state():

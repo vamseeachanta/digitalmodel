@@ -44,17 +44,17 @@ def _run(**cycle):
 def test_cycle_block_absent_unless_requested():
     out = _run()
     assert "reeling_cycle" not in out
-    # The fixed-efficiency screen is unchanged: (1 - 0.95) / 8 = 0.00625 1/m.
-    assert out["residual_curvature_1_per_m"] == pytest.approx(0.00625, rel=1e-12)
+    # E6, (1 - 0.95) / (8 + 0.2731/2).
+    assert out["residual_curvature_1_per_m"] == pytest.approx(0.00614511, rel=1e-12)
 
 
 def test_accumulated_plastic_strain_by_hand_epp():
     ks = -0.01
     out = _run(cycle_aligner_radius_m=R_AL, cycle_straightener_curvature_1_per_m=ks)
     cyc = out["reeling_cycle"]
-    e1, ea, es = RO / R_REEL, RO / R_AL, ks * RO
+    e1, ea, es = RO / (R_REEL + RO), RO / R_AL, ks * RO
     hand = (e1 - EPS_Y) + (e1 - 2 * EPS_Y) + (ea - 2 * EPS_Y) + (ea - es - 2 * EPS_Y)
-    assert hand == pytest.approx(0.0476632, rel=1e-5)
+    assert hand == pytest.approx(0.0470903359, rel=1e-5)
     assert cyc["accumulated_plastic_strain"] == pytest.approx(hand, rel=1e-12)
     assert cyc["peak_outer_fibre_nominal_strain"] == pytest.approx(e1, rel=1e-12)
     assert cyc["peak_stage"] == "reel_on"
@@ -64,9 +64,9 @@ def test_accumulated_plastic_strain_by_hand_epp():
 
 def test_residual_matches_epp_route_and_sagitta():
     ks = -0.02
-    out = _run(cycle_aligner_radius_m=R_REEL, cycle_straightener_curvature_1_per_m=ks)
+    out = _run(cycle_aligner_radius_m=R_REEL + RO, cycle_straightener_curvature_1_per_m=ks)
     cyc = out["reeling_cycle"]
-    ref = residual_curvature_after_straightener(TubeSection(D, T, E, SY), 1.0 / R_REEL, ks)
+    ref = residual_curvature_after_straightener(TubeSection(D, T, E, SY), 1.0 / (R_REEL + RO), ks)
     assert cyc["residual_curvature_1_per_m"] == pytest.approx(ref, rel=1e-9)
     assert cyc["out_of_straightness_m"] == pytest.approx(abs(ref) * SPAN**2 / 8.0, rel=1e-9)
     assert cyc["out_of_straightness_span_m"] == SPAN
@@ -134,3 +134,53 @@ def test_router_writes_cycle_block_to_strict_json(tmp_path):
     assert written["reeling_cycle"]["aligner_radius_m"] == 10.0
     assert written["reeling_cycle"]["peak_stage"] == "reel_on"
     assert cfg["pipelay"]["reeling_cycle"] == written["reeling_cycle"]
+
+
+@pytest.mark.parametrize("coating", [0., .01])
+def test_first_wrap_uses_coated_radius(coating):
+    settings = copy.deepcopy(BASE)
+    settings["config"].update(allowable_reeling_strain=.0169, cycle_aligner_radius_m=12)
+    settings["pipe"]["coating_thickness"] = coating
+    result = run_reel_lay(settings)
+    expected = D / (2 * (8 + D / 2 + coating))
+    assert result["screening_status"] == "pass"
+    assert result["reeling_bending_strain"] == pytest.approx(expected, abs=5e-7)
+    assert result["reeling_cycle"]["peak_outer_fibre_nominal_strain"] == pytest.approx(expected)
+
+
+def test_minimum_radius_meets_strain_limit(tmp_path):
+    from digitalmodel.pipelay.workflow import router
+
+    settings = copy.deepcopy(BASE)
+    settings["pipe"]["outer_diameter"] = .2191
+    settings["config"]["allowable_overbend_strain"] = .003
+    settings["outputs"] = {"directory": str(tmp_path)}
+    result = router({"pipelay": settings})["pipelay"]
+    assert result["min_stinger_radius_m"] == pytest.approx(.2191 / .006)
+    assert .2191 / (2 * result["min_stinger_radius_m"]) <= .003
+
+
+def test_criterion_is_total_nominal_strain():
+    assert "total nominal bending strain" in run_reel_lay.__doc__
+    assert _run(allowable_reeling_strain=.016)["screening_status"] == "fail"
+
+
+def test_workflow_cites_local_derivation():
+    from digitalmodel.pipelay import workflow
+
+    assert "screening-basis.md" in workflow.__doc__
+    assert "screening-basis.md E5-E6" in run_reel_lay.__doc__
+
+
+def test_boolean_operability_and_efficiency():
+    with pytest.raises(ValueError, match="straightener_efficiency"):
+        _run(straightener_efficiency=np.bool_(True))
+    with pytest.raises(ValueError, match="lay_rate_degradation"):
+        run_reel_lay(dict(BASE, operability={"lay_rate_degradation": False}))
+
+
+def test_drive_relative_name_refused():
+    from digitalmodel.pipelay.validation import validate_outputs
+
+    with pytest.raises(ValueError, match="summary_json"):
+        validate_outputs({"summary_json": "C:report.json"})

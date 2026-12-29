@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Fix F4: sail_forces and sail_forces_true_wind gave the same side force and heel moment for a port and a starboard wind; both now carry the side of the wind angle (positive for 0 to 180 deg, negative for 180 to 360 deg or below 0 deg), and so do the side columns of performance.unit_coefficient_table. The worked example (TWA 90 deg) is unchanged. performance moves to a later revision.",
+    "change": "Fix F4: sail_forces and sail_forces_true_wind gave the same side force and heel moment for a port and a starboard wind. Both now use a wind-side multiplier, as do the side columns of performance.unit_coefficient_table. The worked example (TWA 90 deg) is unchanged. performance moves to a later revision.",
     "date": "2026-12-26",
     "revision": "B"
   },
@@ -23,5 +23,20 @@
     "change": "Hand check of the Appendix 2 matrix run [H10]: an independent closed-form recomputation from the CSV reproduces f_eff P_eff 554.537 kW, q 1049 and sum W 0.5014 at relative 1e-12, with the resistance cap R(6.1728 m/s) = 384.192 kN and the boundary cell worked by hand. Open finding F6: the 135 and 225 deg mirror cells at TWS10 5.5 m/s tie at the q boundary (equal forces; the stable sort keeps the CSV column order); the other order gives 554.696 kW. No computed value changes.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "F6 resolved by an assumed module order for equal forces. Reversing the Appendix 2 matrix now preserves 554.537 kW [H10]. All six permutations of the synthetic tie give 100.880 kW [H11]. The matrix total and the half-weight cutoff allow n u ΣW for caller rounding of the probabilities at both limits (n cells, u = 2^-53).",
+    "date": "2026-12-26",
+    "revision": "F"
+  },
+  {
+    "change": "Correct the folded angle and wind-side multiplier in the force equations. Check the H3 wing at 270 degrees true and 135 degrees apparent.",
+    "date": "2026-12-27",
+    "revision": "G"
+  },
+  {
+    "change": "F3 settled at the source: ITTC 7.5-04-01-01.1 Revision 06 (2021), Annex E, E.2, Eq. (E-8), page 38 of 77, corrects the anemometer wind to the reference height by the exponent 1/9 (Z_ref normally 10 m). The 300 m cap is Circ.896's own. The 2017 edition named in Circ.896 footnote 5 is not read. No computed value changes.",
+    "date": "2026-12-29",
+    "revision": "H"
   }
 ]
