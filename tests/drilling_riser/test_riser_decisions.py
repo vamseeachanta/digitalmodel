@@ -156,12 +156,21 @@ def test_reverse_crossing_after_off_grid_cutoff():
     row = cfg["station_loss"]["scenarios"]["loop_current"]
     # The 70 s cutoff is between step boundaries. The vessel crosses -25 m
     # and returns inside the circle between 90 and 105 s.
-    track = simulate_drift(generic.generic_vessel(cfg, row["heading"]),
-                           generic.scenario_weather(row), duration_s=np.int32(180),
-                           step_s=np.int32(15), fault_thrust_n=-5e6, fault_duration_s=np.int32(70))
+    scenario = dict(vessel=generic.generic_vessel(cfg, row["heading"]),
+                    weather=generic.scenario_weather(row), duration_s=np.int32(180),
+                    fault_thrust_n=-5e6, fault_duration_s=np.int32(70))
+    track = simulate_drift(**scenario, step_s=np.int32(15))
+    assert 70 in track.time_s
     assert np.max(np.abs(track.offset_m[track.time_s <= 105])) < 25
-    # Independent integration of each thrust phase gives first contact at 91.55997 s.
-    assert circles(track, np.int32(25)).disconnect_time_s == pytest.approx(91.56, abs=0.05)
+    first = circles(track, np.int32(25)).disconnect_time_s
+    assert first == pytest.approx(91.573571, abs=1e-6)
+    assert track.offset_at(first) == pytest.approx(-25, abs=1e-9)
+    # Independent integration of the two thrust phases gives 91.559970 s.
+    # Resolve the outbound contact and the turn separately on the finer grid.
+    fine = simulate_drift(**scenario, step_s=0.5)
+    assert circles(fine, 25).disconnect_time_s == pytest.approx(91.559970, abs=1e-6)
+    assert fine.offset_at(95.16) == pytest.approx(-25.097301, abs=1e-6)
+    assert fine.offset_at(105) > -25
 
 
 def test_drift_rejects_invalid_mass_inputs_before_arithmetic():

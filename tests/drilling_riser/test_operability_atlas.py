@@ -7,6 +7,8 @@ escalation, the all-NaN-node guard, and the screening consumer.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import platform
 from functools import cache
 from unittest import mock
@@ -47,6 +49,32 @@ def test_committed_atlas_nodes_are_exact():
                  "current_speed_mps": row["current_speed_mps"]}
         exact = oa.governing_utilisation(point, cfg=cfg)
         assert row[oa.RESPONSE] == pytest.approx(exact, abs=1e-9)
+
+
+def test_reviewed_parquet_payloads():
+    """Both published versions carry the same grid under distinct source IDs."""
+    from pyarrow.parquet import ParquetFile
+
+    baseline = (oa.REPO_ROOT / ".legal-uninspectable-baseline.txt").read_text().splitlines()
+    expected = oa.build_atlas().grid
+    digest = "233b6aa01905e686f291559e2d2d0bbd7cad5f2c8dc680c2a64daca68bfe59a1"
+    for version in ("4618396bf6d1", "facfc61a100b"):
+        path = _ATLAS_ROOT / oa.BASENAME / version / "grid.parquet"
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+        assert f"{digest}  {path.relative_to(oa.REPO_ROOT).as_posix()}" in baseline
+        with ParquetFile(path) as parquet:
+            meta = parquet.metadata
+            assert (meta.num_row_groups, meta.num_rows, meta.num_columns) == (1, 594, 4)
+            assert set(meta.metadata) == {b"ARROW:schema", b"pandas"}
+            assert meta.created_by == "parquet-cpp-arrow version 14.0.1"
+            pandas = json.loads(meta.metadata[b"pandas"])
+            assert pandas["creator"] == {"library": "pyarrow", "version": "14.0.1"}
+            assert pandas["pandas_version"] == "2.3.3"
+            assert pandas["index_columns"] == []
+            assert [c["field_name"] for c in pandas["columns"]] == list(expected.columns)
+            assert [c["numpy_type"] for c in pandas["columns"]] == ["object"] + ["float64"] * 3
+            grid = parquet.read(use_threads=False).to_pandas(use_threads=False)
+        pd.testing.assert_frame_equal(grid, expected, check_exact=False, rtol=1e-12, atol=0)
 
 
 def test_predict_returns_stored_value_at_a_node():

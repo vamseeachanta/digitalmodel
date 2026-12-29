@@ -95,9 +95,19 @@ def test_mass_warning():
 
 
 def test_unknown_origin():
-    result = build(component(length_m=0), component("lower", 5, 0))
-    lower = result["tables"]["C.5"]["rows"][1]
-    assert lower["node_arc_length_from_line_top_m"] is None
+    lower = component("lower", 5, 0)
+    tail = component("tail", 0, -5)
+    table = build(component(length_m=0), lower, tail)["tables"]["C.5"]
+    assert table["rows"][0]["status"] == "NOT_EVALUATED"
+    for row in table["rows"][1:]:
+        assert row["segment_count"] == 10
+        assert row["node_arc_length_from_line_top_m"] is None
+        assert "above" in row["node_position_reason"]
+    assert table["line_node_arc_length_from_line_top_m"] is None
+
+    # Restoring the 5 m origin gives 30 half-metre segments, shared ends once.
+    valid = build(component(), lower, tail)["tables"]["C.5"]
+    assert valid["line_node_arc_length_from_line_top_m"] == [i / 2 for i in range(31)]
 
 
 def test_flooding_selector():

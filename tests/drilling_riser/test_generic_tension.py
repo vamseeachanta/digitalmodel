@@ -443,3 +443,85 @@ def test_boolean_requirement(spec):
     with pytest.raises(ValueError, match="tension evidence"):
         tension.checks(11000, 50, False, 5000, 300, 1, basis=basis)
     assert tension.checks(11000, 50, 8700, 5000, 300, 1, basis=basis)["check_b_margin_kn"] == -500
+
+
+def test_original_campaign_margins(original_spec, case_table, generated_links):
+    """Replay the recorded hand loads through both channel paths, without a solver."""
+    import hashlib
+    import json
+    from types import SimpleNamespace
+
+    import numpy as np
+    from digitalmodel.drilling_riser.generic_tension_channels import extract
+
+    folder = ROOT / campaign.DEST
+    manifest = json.loads((folder / 'manifest.campaign.json').read_text())
+    source = (ROOT / campaign.SPEC).read_text(encoding='utf-8').encode()
+    assert hashlib.sha256(source).hexdigest() == manifest['env']['SOURCE_SHA256']
+    recorded = yaml.safe_load((folder / 'case-table.yml').read_text(encoding='utf-8'))
+    assert recorded['template_sha256'] == manifest['env']['SOURCE_SHA256']
+    basis = tension.tension_basis(original_spec)
+    assert (basis['n_units'], basis['n_fail'], basis['fwt']) == (4, 1, 1.05)
+    assert basis['tsrmin_kn'] == pytest.approx(8760.265745, abs=1e-6)
+    assert basis['carried_weight_kn'] == pytest.approx(49.404894, abs=1e-6)
+    ring = next(b for b in original_spec['generic']['buoys_6d'] if b['name'] == 'Tensioner Ring')
+
+    class Channels(dict):
+        # A constant history tests the same equilibrium in both extraction modes.
+        def StaticResult(self, variable, *end):
+            return self[variable, *end]
+
+        def TimeHistory(self, variable, period, *end):
+            return [self[variable, *end]] * 2
+
+        def RangeGraph(self, variable, *period):
+            profile = [self[variable, 'B']]
+            return SimpleNamespace(Mean=profile, Min=profile)
+
+    cases = {c['id']: c['tension_hand_estimate']['value'] for c in recorded['cases']}
+    assert set(cases) == {case['id'] for case in case_table['cases']}
+    assert len(cases) == len(case_table['cases']) == 24
+    margins = {}
+    for case in case_table['cases']:
+        key = case['id']
+        hand = cases[key]
+        model = {'Tensioner Ring': SimpleNamespace(Mass=ring['mass'])}
+        # Resolve each of the 96 prepared spring curves at its recorded length.
+        for name, length in zip(tension.LINKS, hand['link_lengths_m'], strict=True):
+            link = generated_links[key][name]
+            a, b = link['Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo']
+            spans, forces = zip(*link['SpringLength, SpringTension'])
+            model[name] = Channels({
+                ('Tension',): np.interp(length, spans, forces), ('Length',): length,
+                ('End A Z',): a[3], ('End B Z',): hand['ring_z_m'] + b[3],
+            })
+            model[name].SpringLength = spans
+
+        # Inject hand reactions only. Native histories are absent from the campaign.
+        carried = basis['carried_weight_kn']
+        model['Riser Slip Joint'] = Channels({('End GZ force', 'B'): carried - 9.81 * ring['mass']})
+        top = hand['vertical_kn'] - carried
+        mean = top - basis['effective_weight_kn'] / 2
+        for name, part in zip(tension.MEMBERS, basis['member_basis'], strict=True):
+            share = part['ea_kn'] / part['length_m'] / basis['stiffness_kn_m']
+            half_weight = (part['ws_kn'] + part['head_kn']) / 2
+            model[name] = Channels({('End GZ force', 'A'): -(share * mean + half_weight),
+                                    ('Effective tension', 'B'): share * mean - half_weight})
+
+        for static in (True, False):
+            result = extract(model, 1, 'B', end_a='A', static=static, basis=basis)
+            assert result['ring_equilibrium_max_abs_kn'] < 1e-8
+            assert result['table_clearance_min_m'] > 0
+            assert result['member_min_kn'] == pytest.approx(hand['member_min_kn'], abs=1e-8)
+            actual = (result['support_intact_min_kn'] - basis['tsrmin_kn'],
+                      result['support_loss_min_kn'] - basis['tsrmin_kn'],
+                      result['bottom_sum_min_kn'] - 0.05 * basis['ws_kn'])
+            fields = ('check_a_margin_kn', 'check_b_margin_kn', 'bottom_margin_kn')
+            for estimate in (hand, case['tension_hand_estimate']['value']):
+                assert actual == pytest.approx(tuple(estimate[f] for f in fields), abs=1e-8)
+            margins[key] = actual
+
+    # 3/4 * 11816.594884 - 49.404894 - 8760.265745 kN governs after one loss.
+    for index in range(3):
+        assert min(margins, key=lambda key: margins[key][index]) == 'o0-c0'
+    assert margins['o0-c0'] == pytest.approx((3006.924246, 52.775525, 3006.924246), abs=1e-6)
