@@ -689,6 +689,26 @@ def test_lateral_pile_methods_are_registered_with_resolved_source_ids(builder):
     assert row["provenance"] == "source_ids per row resolved in sources.yml"
 
 
+def test_lateral_pile_empty_sources_stop_generation(builder, inputs):
+    path = inputs / "data/lateral_pile/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["methods"][0]["source_ids"] = []
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="source_ids"):
+        builder.main(["--check"], inputs)
+
+
+def test_lateral_pile_null_source_stops_generation(builder, inputs):
+    path = inputs / "data/lateral_pile/sources.yml"
+    data = json.loads(path.with_name("data.json").read_text(encoding="utf-8"))
+    sid = data["methods"][0]["source_ids"][0]
+    sources = yaml.safe_load(path.read_text(encoding="utf-8"))
+    sources["sources"][sid] = None
+    path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    with pytest.raises(ValueError, match=sid):
+        builder.main(["--check"], inputs)
+
+
 def test_lateral_pile_unresolved_source_id_stops_generation(builder, inputs):
     path = inputs / "data/lateral_pile/data.json"
     data = json.loads(path.read_text(encoding="utf-8"))

@@ -2,7 +2,7 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """CPT checks; all input numbers are synthetic unless a source is stated.
 
-G22 = Guide to Cone Penetration Testing, seventh edition (2022), pp. 18,
+G22 = Guide to Cone Penetration Testing, seventh edition (2022), pp. 23, 27,
 30-32, 41, 48-49 and 53. R09 = Interpretation of cone penetration tests —
 a unified approach (2009), equations 5-7. See the documentation source links.
 Numerical comparison tolerances below concern arithmetic, not design acceptance.
@@ -50,7 +50,7 @@ def three_rows(**overrides):
 
 
 def test_three_row_corrections():
-    """G22 pp.18,31-32: qt=qc+0.2*u2 gives 1020,2040,3060 kPa.
+    """G22 pp. 23, 27 and 31: qt=qc+0.2*u2 gives 1020,2040,3060 kPa.
 
     With total stress=20,40,60 and u0=10,20,30 kPa, qn=1000,2000,3000;
     Rf=100*10/1020=50/51 percent at each row; Bq=90/1000=0.09.
@@ -680,6 +680,7 @@ def test_database_round_trip_preserves_values_units_and_provenance(tmp_path):
     bq = db.lookup("parameter", "Pore-pressure ratio Bq")[0]
     assert float(bq.value_or_range) == pytest.approx(0.09)
     assert "2022" in qt.test_or_derivation_method
+    assert "qt on p. 23, Rf on p. 27 and qn and Bq on p. 31" in qt.test_or_derivation_method
     assert "0.8" in db.lookup("parameter", "Cone area ratio a")[0].value_or_range
     assert (
         db.lookup("parameter", "Drainage regime")[0].value_or_range

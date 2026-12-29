@@ -317,9 +317,9 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
                 raise ValueError(f"{relative}: duplicate method id {mid}")
             seen.add(mid)
             if "source_ids" in row:
-                unresolved = sorted(set(row["source_ids"]) - known.keys())
+                unresolved = sorted(sid for sid in row["source_ids"] if not known.get(sid))
                 if unresolved:
-                    raise ValueError(f"{relative}: {mid} source ids {unresolved} are not in sources.yml")
+                    raise ValueError(f"{relative}: {mid} source ids {unresolved} are missing or empty in sources.yml")
                 continue
             # Anchors (#7320) have a single source and a locator keyed by method id.
             provenance = "source_id and locator per cited row resolved in sources.yml"

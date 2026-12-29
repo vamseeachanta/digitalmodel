@@ -1,6 +1,6 @@
 """CPT corrections, module report revision E (#7103): correct_cpt by hand.
 
-G22 pp. 18, 31-32 (as the module docstring cites): qt = qc + u2 (1 - a);
+G22 pp. 23, 27 and 31: qt = qc + u2 (1 - a);
 qn = qt - sigma_v; Rf = 100 fs / qt; Bq = (u2 - u0) / qn. Synthetic inputs.
 """
 

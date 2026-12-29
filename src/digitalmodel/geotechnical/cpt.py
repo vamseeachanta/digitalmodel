@@ -22,7 +22,7 @@ from .database_schema import GRADES, LICENCES, ParameterRow, Source
 
 EVALUATED = "EVALUATED"
 NOT_EVALUATED = "NOT_EVALUATED"
-# G22: Guide to Cone Penetration Testing, seventh edition (2022), pp. 18, 31-32.
+# G22: Guide to Cone Penetration Testing, seventh edition (2022).
 GUIDE_SOURCE = "Guide to Cone Penetration Testing, seventh edition (2022)"
 
 
@@ -152,7 +152,7 @@ def correct_cpt(
 ) -> tuple[CorrectedCPT, ...]:
     """Apply the area correction and stress basis without estimating stresses.
 
-    G22 pp. 18, 31-32: qt=qc+u2(1-a); qn=qt-sigma_v; Rf=100 fs/qt;
+    G22 pp. 23, 27 and 31: qt=qc+u2(1-a); qn=qt-sigma_v; Rf=100 fs/qt;
     Bq=(u2-u0)/qn. Nonpositive denominators retain measured values and a reason.
     Percent is the exact dimensionless ratio multiplied by 100.
     """
@@ -738,7 +738,10 @@ def to_database_rows(
 
         measurement = "Measured CPT input; explicit pressure units converted to Pa"
         stress = "Supplied stress basis; effective stress=total stress-u0"
-        correction = f"qt=qc+u2(1-a); qn=qt-sigma_v; Rf=100fs/qt; Bq=(u2-u0)/qn; {GUIDE_SOURCE}, pp. 18,31-32"
+        correction = (
+            f"qt=qc+u2(1-a); qn=qt-sigma_v; Rf=100fs/qt; Bq=(u2-u0)/qn; {GUIDE_SOURCE}, "
+            "qt on p. 23, Rf on p. 27 and qn and Bq on p. 31"
+        )
         normalisation = (
             f"Interpretation of cone penetration tests — a unified approach (2009), "
             f"eqs. 5-7; method={point.method}; pa={point.atmospheric_pressure_pa:g} Pa; "
