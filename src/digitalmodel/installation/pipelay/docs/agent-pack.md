@@ -104,7 +104,7 @@ Table 4. Closed-form validation cases; consistent SI assignments give Pa, m and 
 |---|---|---|
 | R1 default coefficients | `tests/installation/test_pipelay_stress.py::test_default_fractions` | Implementation-constant agreement only; PASS. [tests/installation/test_pipelay_stress.py:L125-L127] |
 | R2 inverse/check consistency | `tests/installation/test_pipelay_stress.py::test_allowable_bend_radius_consistent_with_check` | Self-consistency, utilisation approximately 1 dimensionless; PASS. [tests/installation/test_pipelay_stress.py:L140-L144] |
-| R3 weld interpretation diagnostic | `tests/installation/test_pipelay_integrity.py::test_weld_repair_minimum_fraction_interpretation_unresolved` | Existing strict expected failure; neither a passed case nor independent validation; XFAIL (governing interpretation not established). [tests/installation/test_pipelay_integrity.py:L141-L157] |
+| R3 weld repair bounds | `tests/installation/test_pipelay_integrity.py::test_review_no_feasible_repair` and `tests/installation/test_pipelay_integrity.py::test_review_repair_exact_minimum` | Since #9213 the helper rejects a fractional limit below the minimum and accepts equality. Both regression checks pass. Standards qualification remains open. |
 
 Table 5. Three regression/diagnostic examples; no snapshot is promoted to an independent engineering oracle.
 
