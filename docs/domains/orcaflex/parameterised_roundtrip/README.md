@@ -65,8 +65,11 @@ carries both spellings is refused. Pen, visibility, label colour, `Locked`,
 For wing types, `wing_types[name].coefficients` holds rows of finite real
 `angle`, `lift`, `drag` and `moment` values. All four columns must be present
 for extraction. Incomplete headers, extra columns, unsteady aerodynamics
-settings and drawing properties stay in the residual. A missing value in a
-recognised row is refused. Unchanged exponent tokens retain their spelling
+settings and drawing properties stay in the residual. Applying a saved spec
+checks every base row, including rows that a shorter spec would remove.
+Extraction and application both refuse missing or invalid coefficient values
+and cells beyond the header. Rows can be added or removed when the header
+has no residual columns. Unchanged exponent tokens retain their spelling
 when the YAML parser reads them as text.
 
 Object types outside the spec (shapes, constraints, links,
@@ -84,7 +87,7 @@ an object, key or column absent from the base, or that resizes a table holding
 residual columns, is also refused. None of the 508 models was refused.
 
 A blank or `~` object section (`6DBuoys:`, `3DBuoys:`, `Lines:`, `LineTypes:`,
-`Vessels:`) is read as an empty section, the same as `[]`; it gives an
+`Vessels:`, `WingTypes:`) is read as an empty section, the same as `[]`. It gives an
 empty spec entry and round-trips. A section holding a scalar (`0`, `false`,
 text) is refused.
 

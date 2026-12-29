@@ -585,16 +585,56 @@ def test_wing_table_without_moment_stays_residual():
     assert verify_round_trip(model).ok
 
 
+@pytest.mark.parametrize("prefix", ["", "[0, 0.1, 0.02, 0], "], ids=["edited", "removed"])
+def test_saved_wing_spec_refuses_overlong_base_row(prefix):
+    key = "Angle, Lift, Drag, Moment"
+    header = f"WingTypes:\n  Foil:\n    {key}: "
+    spec = extract(parse_model_text(header + "[[0, 0.1, 0.02, 0]]")).spec
+    spec["wing_types"]["Foil"]["coefficients"][0]["lift"] = 0.15
+
+    valid = parse_model_text(header + f"[{prefix}[0, 0.1, 0.02, 0]]")
+    assert apply_spec(valid, spec)["WingTypes"]["Foil"][key] == [[0, 0.15, 0.02, 0]]
+
+    overlong = parse_model_text(header + f"[{prefix}[0, 0.1, 0.02, 0, 0.7]]")
+    with pytest.raises(SpecApplicationError, match="longer than its header"):
+        render(overlong, spec)
+
+
+@pytest.mark.parametrize("row", ["[0, 1, 2]", "~"])
+def test_wing_resize_refuses_malformed_base_row(row):
+    header = "WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: "
+    spec = extract(parse_model_text(header + "[]")).spec
+    with pytest.raises(SpecApplicationError, match="coefficients"):
+        apply_spec(parse_model_text(header + f"[{row}]"), spec)
+
+
+INVALID_WING_CELLS = [
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, 1j,
+    np.timedelta64(1), np.datetime64("NaT"), "bad", "1e999",
+]
+
+
+@pytest.mark.parametrize("bad", INVALID_WING_CELLS)
+def test_saved_wing_spec_refuses_invalid_base_cells(bad):
+    key = "Angle, Lift, Drag, Moment"
+    model = parse_model_text(f"WingTypes:\n  Foil:\n    {key}: [[0, 1, 2, 3]]")
+    spec = extract(model).spec
+    row = model.data["WingTypes"]["Foil"][key][0]
+    for index, column in enumerate(key.split(", ")):
+        original = row[index]
+        row[index] = bad
+        with pytest.raises(SpecApplicationError, match=column):
+            apply_spec(model, spec)
+        row[index] = original
+
+
 @pytest.mark.parametrize("row", ["[0, 1, 2]", "[.nan, 1, 2, 3]", "[0, 1, ~, 3]", "[0, 1, 2, bad]"])
 def test_invalid_wing_source_row_is_refused(row):
     with pytest.raises(ModelTextError, match="WingTypes"):
         extract(parse_model_text(f"WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: [{row}]"))
 
 
-@pytest.mark.parametrize(
-    "bad", [True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, 1j,
-            np.timedelta64(1), np.datetime64("NaT"), "bad", "1e999"],
-)
+@pytest.mark.parametrize("bad", INVALID_WING_CELLS)
 def test_invalid_wing_edits_are_refused(bad):
     model = parse_model_text("WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: [[0, 1, 2, 3]]")
     spec = extract(model).spec

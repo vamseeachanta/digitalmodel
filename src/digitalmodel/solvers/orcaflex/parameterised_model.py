@@ -812,7 +812,11 @@ def _apply_object(obj: dict[str, Any], params: dict[str, Any], scope: ObjectScop
 
 
 def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: ObjectScope, where: str) -> None:
-    """Apply spec row mappings. Wing rows require all four finite real values."""
+    """Apply a list of spec mappings to a matching table of base row lists.
+
+    Each wing row needs four finite real coefficients in both inputs. Base
+    rows may also contain named residual cells and source exponent tokens.
+    """
     keys = [k for k in obj if _match_table(k, scope) is table]
     if len(keys) != 1:
         raise SpecApplicationError(f"{where}: base has {len(keys)} matching tables")
@@ -823,6 +827,24 @@ def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: Obje
             raise SpecApplicationError(f"{where}: expected a list of rows")
         if len(set(columns)) != len(columns):
             raise SpecApplicationError(f"{where}: duplicate column in {key!r}")
+        # A saved spec can outlive its base. Check even rows a resize removes.
+        for index, old in enumerate(obj[key]):
+            if not isinstance(old, list):
+                raise SpecApplicationError(f"{where}[{index}]: base row is not a list")
+            if len(old) > len(columns):
+                raise SpecApplicationError(f"{where}[{index}]: base row is longer than its header")
+            for position, column in enumerate(columns):
+                if column not in table.columns:
+                    continue
+                if position >= len(old):
+                    raise SpecApplicationError(f"{where}[{index}]: missing base {column}")
+                cell = old[position]
+                if isinstance(cell, str) and _EXPONENT.fullmatch(cell):
+                    cell = float(cell)
+                try:
+                    finite(column, cell)
+                except (TypeError, ValueError) as exc:
+                    raise SpecApplicationError(f"{where}[{index}]: {exc}") from exc
     old_rows = obj[key] or []
     residual_columns = [c for c in columns if c not in table.columns]
     if len(rows) != len(old_rows) and residual_columns:
@@ -833,9 +855,7 @@ def _apply_table(obj: dict[str, Any], table: TableScope, rows: list, scope: Obje
     new_rows = []
     for index, row in enumerate(rows):
         old = old_rows[index] if index < len(old_rows) else []
-        if table.finite_rows and (
-            not isinstance(old, list) or not isinstance(row, dict) or row.keys() != set(table.columns.values())
-        ):
+        if table.finite_rows and (not isinstance(row, dict) or row.keys() != set(table.columns.values())):
             raise SpecApplicationError(f"{where}[{index}]: expected {list(table.columns.values())}")
         unknown = set(row) - {table.columns[c] for c in columns if c in table.columns}
         if unknown:
