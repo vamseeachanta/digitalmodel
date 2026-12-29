@@ -276,6 +276,8 @@ OFFLINE = ["issue-001-hull-roll-screening", "issue-001-sloshing-frequency"]
 def test_offline_eval_passes(folder, revision, tmp_path):
     """Reproduce the publication at its pin and check the current calculation."""
     if revision == "pinned":
+        from digitalmodel import legacy_evidence
+
         record = tmp_path / "replayed.json"
         out = subprocess.run(
             [sys.executable, str(EVALS / "replay_pinned.py"), folder, "--out", str(record)],
@@ -285,6 +287,7 @@ def test_offline_eval_passes(folder, revision, tmp_path):
         replayed = json.loads(record.read_bytes())
         original = json.loads((EVALS / folder / "last-run-pinned.json").read_bytes())
         assert replayed["pinned_commit"] == original["pinned_commit"]
+        assert replayed["context"]["legacy_manifest_sha256"] == legacy_evidence.MANIFEST_SHA256
         assert replayed["artifacts"] == original["artifacts"]
         assert replayed["context"]["sha256"] == original["context"]["sha256"]
         adapter_digest = _kit().sha256_text(EVALS / "replay_pinned.py")

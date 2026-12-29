@@ -4,7 +4,7 @@
 
 Run: python scripts/capabilities/build_generic_hull_screening.py
 Check: python -m pytest tests/hydrodynamics/test_generic_hull_screening.py
-Only the standard library and the public U-tube model are required.
+The public U-tube model uses NumPy through the shared input validators.
 
 The peak search refines every sampled local maximum. Generated JSON retains
 at most 12 significant digits, rounds peak periods to 0.0001 s and reports
@@ -30,6 +30,8 @@ from typing import Any
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT / "src"))
 MODEL_PATH = "src/digitalmodel/hydrodynamics/utube_tank.py"
 PAGE = "docs/api/cfd/generic-hull-roll-screening.html"
 DATA = "docs/api/cfd/data/generic_hull_roll_screening.json"

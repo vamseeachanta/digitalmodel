@@ -2,7 +2,7 @@
 """Regenerate the connected-tank page using committed analytical sources and sanitized CFD evidence.
 
 Run: python scripts/capabilities/build_dual_tank_sloshing_study.py
-No solver, network access or third-party package is required. The model module
+The shared input validators require NumPy. No solver or network is needed. The model module
 is loaded by file so optional hydrodynamics package dependencies are unnecessary.
 """
 from __future__ import annotations
@@ -18,6 +18,8 @@ import sys
 from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[2]
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT / "src"))
 MODEL_PATH = ROOT / "src/digitalmodel/hydrodynamics/utube_tank.py"
 TEST_PATH = ROOT / "tests/hydrodynamics/test_utube_tank.py"
 REDUCTION_PATH = ROOT / "scripts/cfd/reduce_tld_two_peak.py"

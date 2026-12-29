@@ -15316,7 +15316,7 @@ families:
     signals: *ad5eef87bc0
     relation: test_helper
     module: tests
-    file_sha256: fed19fb73145ecd7f6b2cf74756b85eda11f4da2d04150c70bb4311b37aa46d5
+    file_sha256: 7617dfe01d378a07f30a14dec238cf6c861b7de68c52596b08713d865f0c231b
     defects:
     - issue: 2543
       affected: not_checked
@@ -16006,7 +16006,7 @@ families:
     signals: *ac7e985efc8
     relation: independent
     module: scripts
-    file_sha256: e311ded3ec293b6a041894e707383640ab89801c9abe8df4d4d80af0a5d9edd5
+    file_sha256: f022cb2dd5df904887e6a667faeba5c0d7f695e41e29ec4ff533fd5fe6f0f472
   - path: &ae8921bb332 scripts/python/digitalmodel/legacy/extract_ocimf_database.py
     symbol:
     line: 25
@@ -17552,7 +17552,7 @@ families:
     signals: *a3c15e3ae40
     relation: independent
     module: scripts
-    file_sha256: e311ded3ec293b6a041894e707383640ab89801c9abe8df4d4d80af0a5d9edd5
+    file_sha256: f022cb2dd5df904887e6a667faeba5c0d7f695e41e29ec4ff533fd5fe6f0f472
   - path: *a63ad6eec82
     symbol:
     line: 3
@@ -42227,7 +42227,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: scripts/reports/build_vessel_seakeeping_module_report.py
   symbol: validate_output
-  line: 58
+  line: 62
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -59440,7 +59440,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/forced_roll_damping.py
   symbol: ForcedRollCase
-  line: 212
+  line: 219
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59650,7 +59650,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/utube_tank.py
   symbol: _forced_volume_response
-  line: 209
+  line: 211
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -62331,7 +62331,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/forced_roll_damping.py
   symbol: ForcedRollCase.omega
-  line: 239
+  line: 246
   families:
   - linear-wave-kinematics
   disposition: needs_review
