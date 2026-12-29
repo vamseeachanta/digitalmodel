@@ -649,26 +649,26 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
   calls:
-  - 1138
+  - 1153
   C1: absent
   C1_note: 'argv is built from the executable, input file and extra arguments; no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1135
+    line: 1150
   C2: absent
   finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
     or job containment found
   evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1143
+    line: 1158
   C3: absent
   C3_note: 'no licence check, classification or recovery found around the launch'
   C3_evidence:
   - file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py
-    line: 1138
-  C4: absent
-  C4_note: 'OrcFxAPI attribute conventions are stated as unverified; only empty arrays are refused; no check of the stated shapes found in the read path'
-  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 843}]
+    line: 1153
+  C4: present
+  C4_note: 'Live and reloaded OrcFxAPI results must match the single-body C_GetDiffractionOutput layout before sorting. The runner checks frequency and heading vectors, both matrix stacks and displacement RAOs. A specific solver release is not established.'
+  C4_evidence: [{file: src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py, line: 877}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py
