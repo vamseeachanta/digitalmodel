@@ -1,4 +1,4 @@
-"""Native calls are replaced with model doubles. Files use real temporary directories."""
+"""Batch regressions. Only the explicit solver test runs licensed OrcaFlex."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,11 +8,15 @@ import numpy as np
 import psutil
 import pytest
 
+from digitalmodel.common import validate
+from digitalmodel.solvers.orcaflex import orcaflex_api
 from digitalmodel.solvers.orcaflex import orcaflex_optimized_parallel as first
 from digitalmodel.solvers.orcaflex import orcaflex_optimized_parallel_v2 as second
 from digitalmodel.solvers.orcaflex import orcaflex_parallel_analysis as parallel
 from digitalmodel.solvers.orcaflex import orcaflex_utilities as utilities
 from digitalmodel.solvers.orcaflex import orcaflex_yml_converter as converter
+from digitalmodel.solvers.orcaflex.orcaflex_installation import OrcInstallation
+from digitalmodel.solvers.orcaflex.orcaflex_model_components import OrcaflexModelComponents
 from digitalmodel.solvers.orcaflex.orcaflex_model_utilities import (
     OrcaflexModelUtilities,
 )
@@ -333,6 +337,97 @@ def test_window_integer_inputs_write_plain_yaml(tmp_path):
     model = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert model["BaseFile"] == "base.yml"
     assert model["Environment"]["WaveTrains"][0]["WaveDirection"] == 255
+
+
+@pytest.fixture
+def written_windows(tmp_path):
+    """Use an empty test directory for a synthetic hanging line and two Airy headings."""
+    base = tmp_path / "base.yml"
+    writer = OrcaflexModelComponents()
+    writer.riser_model = SimpleNamespace(cfg={"Analysis": {"fe_filename": str(base)}})
+    writer.WriteOrcaflexModel([
+        {"General": {"UnitsSystem": "SI", "StageDuration": [10, 10]}},
+        {"6DBuoys": [dict(Name="Support", Connection="Fixed", InitialPosition=[0, 0, -10])]},
+        {"Lines": [{
+            "Name": "Pipe", "EndAConnection": "Support", "EndAX": 0, "EndAY": 0, "EndAZ": 0,
+            "EndBConnection": "Free", "EndBX": 0, "EndBY": 0, "EndBZ": -30,
+            "Length, TargetSegmentLength": [[20, 2]],
+        }]},
+    ])
+    reference = tmp_path / "elevation.yml"
+    reference.write_text("6DBuoys: {Support: {InitialZ: -10}}\n", encoding="utf-8")
+    cfg = {
+        "Analysis": {"analysis_root_folder": str(tmp_path)},
+        "structure": {
+            "reference_model_file": str(base),
+            "reference_elevation_file": str(reference),
+            "BaseFile": base.name,
+            "delta_elevations": [-0.1],
+            "6DBuoys": ["Support"],
+        },
+    }
+    OrcInstallation().create_model_for_water_depth(cfg)
+    template = tmp_path / "wave.yml"
+    template.write_text("WaveTrains: [{Name: Sea}]\n", encoding="utf-8")
+    wave = dict(WaveType="Airy", WaveDirection=[255, 270], hs=[2.75], tp=[13],
+                template_file=str(template), peakedness=dict(by_region=False))
+    entry = dict(output_dir=".", BaseFile="el_-10.1m.yml", loads=dict(wave=wave, current=[]),
+                 general=dict(initial_tperiod_factor=1, analysis_tperiod_factor=1))
+    utilities.OrcaflexUtilities().prepare_operating_window_for_input_set(entry, cfg)
+    return sorted(tmp_path.glob("Hs*.yml"))
+
+
+def test_written_window_chain(written_windows):
+    """Check both synthetic case files. Licensed acceptance remains assumed here."""
+    import yaml
+
+    for path, heading in zip(written_windows, (255, 270), strict=True):
+        case = yaml.safe_load(path.read_text(encoding="utf-8"))
+        # gamma = 1, Tz = 9.25 s. 1.05 Tz = 9.71 s and 1.86 Hs = 5.12 m.
+        assert case["Environment"]["WaveTrains"] == [
+            dict(Name="Sea", WaveType="Airy", WaveDirection=heading,
+                 WavePeriod=9.71, WaveHeight=5.12)
+        ]
+        assert case["General"]["StageDuration[2]"] == 19
+        for parent in ("el_-10.1m.yml", "_el_-10.1m_str_orentation.yml", "_el_-10.1m.yml"):
+            assert next(iter(case)) == "BaseFile"
+            assert case["BaseFile"] == parent
+            case = yaml.safe_load((path.parent / parent).read_text(encoding="utf-8"))
+        assert case["6DBuoys"]["Support"]["InitialZ"] == -10.1
+        assert next(iter(case)) == "BaseFile"
+        assert case["BaseFile"] == "base.yml"
+        base = yaml.safe_load((path.parent / case["BaseFile"]).read_text(encoding="utf-8"))
+        assert base["Lines"][0]["EndAConnection"] == base["6DBuoys"][0]["Name"] == "Support"
+        assert base["6DBuoys"][0]["Connection"] == "Fixed"
+        assert base["Lines"][0]["EndAZ"] == 0
+
+
+@pytest.mark.solver
+def test_licensed_window_round_trip(written_windows):
+    """With run approval, load both written chains and read back the saved simulations."""
+    assert [p.name for p in written_windows] == [
+        "Hs2.75-WD255-Tp13.0.yml", "Hs2.75-WD270-Tp13.0.yml",
+    ]
+    if not orcaflex_api.available():
+        pytest.skip("OrcFxAPI is not installed. Licensed execution is unverified.")
+    api = orcaflex_api.api()
+    for path, heading in zip(written_windows, (255, 270), strict=True):
+        sim = path.with_suffix(".sim")
+        files = {"yml": str(path), "sim": str(sim)}
+        utilities.OrcaflexUtilities().file_run_and_save(None, files)
+        model = api.Model()
+        model.LoadSimulation(str(sim))
+        assert model.state == api.ModelState.SimulationStopped
+        assert model.simulationComplete is True
+        env = model.environment
+        assert validate.finite("WaveDirection", env.WaveDirection) == heading
+        assert validate.non_negative("WaveHeight", env.WaveHeight) == pytest.approx(5.12)
+        assert validate.positive("WavePeriod", env.WavePeriod) == pytest.approx(9.71)
+        # End A is at the fixed support origin, so global Z = -10 - 0.1 + 0 m throughout.
+        history = model["Pipe"].TimeHistory("Z", objectExtra=api.oeEndA)
+        z = validate.finite_values("End A Z", history)
+        assert z.ndim == 1 and z.size > 1
+        np.testing.assert_allclose(z, -10.1, rtol=0, atol=1e-8)
 
 
 @pytest.mark.parametrize("column", ["WaveDirection", "hs", "tp"])
