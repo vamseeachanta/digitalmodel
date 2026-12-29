@@ -4,10 +4,9 @@ The exact OCIMF lookup avoids interpolation at regular grid knots. The
 subsea workflows pin the OpenBLAS kernel on eligible CPUs. All nine riser
 files reproduce locally. Agreement across runner implementations is assumed.
 
-The earlier audit recorded twelve failures in #5614 from Full Matrix Sweep
-50750743067 at `24d653026`. The run log is unconfirmed here. Later merges
-covered eight failures. Two checks failed again after #5672. The remaining
-two concern query time and reproducibility.
+Issue #5614 lists twelve failures from the [21 December sweep](https://github.com/vamseeachanta/digitalmodel/actions/runs/50750743067)
+at `24d653026`. Later merges covered eight failures. Two checks failed again
+after #5672. The remaining two concern query time and reproducibility.
 
 | Failing test | Cause | Fix | PR |
 | --- | --- | --- | --- |
@@ -34,12 +33,17 @@ one or two relative differences. All stored periods, verdicts and Markdown
 matched. Haswell reproduced all nine current files byte for byte. CPUs without
 AVX2 and FMA keep their native kernel and can still show the rounding difference.
 
-The earlier audit reported a Linux x64 pass at 762 m in the 23 Dec sweep
-(run 50999179503, commit `a1b2a34c45`). The run result is unconfirmed here.
-The 762 m results JSON and YAML input have the same Git blobs at both
-revisions. The builder, hand checks and stack-up module have since changed.
-The 1,524 m and 3,048 m files (#5637) came later. Their agreement on that
-runner is assumed pending a direct subsea byte comparison.
+The [23 December subsea job](https://github.com/vamseeachanta/digitalmodel/actions/runs/50999179503/job/157968965734)
+at `a1b2a34c45` passed `test_check_mode_reproduces_and_detects_drift` on
+Linux x64, according to the `full-sweep-subsea` JUnit report. That version
+checked only the 762 m JSON and Markdown. The 762 m results JSON and YAML
+input still have the same Git blobs. The builder, hand checks and stack-up
+module have changed, and the 1,524 m and 3,048 m cases came later (#5637).
+
+Agreement across runners for all nine current files remains assumed. The
+direct check is the subsea job in a scheduled Full Matrix Sweep or a manual
+run of that workflow on `main` containing these changes. A push to `main`
+triggers neither the sweep nor Quality Gates by Domain.
 
 The static solver calls `np.exp` on contiguous float64 arrays. NumPy 1.26.4
 selects the implementation by build and runtime CPU dispatch. Its
@@ -80,9 +84,10 @@ Tp 11 s, depth 1,500 m) it returns 11,352,222.69 N, the mean of the Hs 3 m and
 4 m grid values 11,242,281.67 N and 11,462,163.70 N. The 36 grid tensions
 differ from main's by at most 5.2 × 10⁻¹³ relative. The largest validation
 error, 0.0510832 against the 0.10 limit, differs by 4.8 × 10⁻¹² relative.
-On the build host, main's own sources gave the same bytes as this branch, so
-the difference comes from the floating-point environment and not from the
-lookup. `test_exact_ocimf_lookup_preserves_the_published_atlas` compares the
+The original rebuild reported identical bytes for main and this branch in
+the same environment. The attribution of the small drift to the build
+environment remains an assumption.
+`test_exact_ocimf_lookup_preserves_the_published_atlas` compares the
 axes, counters, pass flag and sample points exactly, and the tensions, the
 predicted and actual holdout values and the largest validation error to
 within 10⁻⁹ relative. It does not compare each sample's relative error
