@@ -142,19 +142,20 @@ def _soding_increment(
     """Söding/Brix increment for validated inputs; None where C_th <= -1."""
     delta = math.radians(delta_deg)
     gamma = math.radians(rudder.gamma_deg)
+    n, diameter = float(n), float(vessel.D)
     V_A = V_s * (1.0 - vessel.w)
 
     # Engine off: no propeller-augmented force
     if abs(n) < 1e-12:
         return RudderForces(0.0, 0.0, 0.0, method="soding")
 
-    J = V_A / (n * vessel.D)
+    J = V_A / (n * diameter)
     K_T = kt_from_poly(J, vessel.kt_coeffs)
-    T = vessel.rho * n**2 * vessel.D**4 * K_T
+    T = vessel.rho * n**2 * diameter**4 * K_T
     F_prop = (1.0 - vessel.t) * T
 
     # Thrust loading coefficient
-    A_disc = math.pi / 4.0 * vessel.D**2
+    A_disc = math.pi / 4.0 * diameter**2
     V_A_sq = V_A**2 if abs(V_A) > 1e-12 else 1e-12
     C_th = F_prop / (0.5 * vessel.rho * V_A_sq * A_disc)
 
@@ -262,26 +263,27 @@ def ad_flat_plate_forces(
     _validate_ahead_inputs(V_s, n, delta_deg, vessel, rudder)
 
     gamma = math.radians(rudder.gamma_deg)
+    n, diameter = float(n), float(vessel.D)
     V_A = V_s * (1.0 - vessel.w)
-    R = vessel.D / 2.0
+    R = diameter / 2.0
     # Rudder located ~0.5D behind propeller disc (typical)
-    x_prop_rudder = 0.5 * vessel.D
+    x_prop_rudder = 0.5 * diameter
 
     if n == 0.0:
         # Engine-off: rudder sees ship-speed inflow only
         V_R = V_A
     else:
-        J = V_A / (n * vessel.D)
+        J = V_A / (n * diameter)
         K_T = kt_from_poly(J, vessel.kt_coeffs)
-        T = vessel.rho * n**2 * vessel.D**4 * K_T
+        T = vessel.rho * n**2 * diameter**4 * K_T
 
         if T <= 0.0:
             V_R = V_A
         elif V_A == 0.0:
-            V_R = _bollard_slipstream_velocity(T, vessel.rho, vessel.D, x_prop_rudder)
+            V_R = _bollard_slipstream_velocity(T, vessel.rho, diameter, x_prop_rudder)
         else:
             # Far-wake speed from momentum balance, without division by V_A^2.
-            A_disc = math.pi / 4.0 * vessel.D**2
+            A_disc = math.pi / 4.0 * diameter**2
             far_wake_speed = math.hypot(V_A, math.sqrt(2.0 * T / (vessel.rho * A_disc)))
             contraction = 1.0 + x_prop_rudder / math.hypot(x_prop_rudder, R)
             V_R = V_A + 0.5 * (far_wake_speed - V_A) * contraction
@@ -337,26 +339,27 @@ def _driveoff_point(
     vessel: VesselPropulsion, rudder: RudderGeometry,
 ) -> DriveOffPoint:
     """Compose unchanged force models and their diagnostics for one shaft speed."""
+    n, diameter = float(n), float(vessel.D)
     V_A = V_s * (1.0 - vessel.w)
     J = K_T = C_th_primary = C_T_fallback = None
     T, slipstream, regime = 0.0, V_A, "engine_off"
     if n > 0.0:
-        J = V_A / (n * vessel.D)
+        J = V_A / (n * diameter)
         K_T = kt_from_poly(J, vessel.kt_coeffs)
-        T = vessel.rho * n**2 * vessel.D**4 * K_T
+        T = vessel.rho * n**2 * diameter**4 * K_T
         if abs(V_A) < 1e-12:
             regime = "bollard"
             C_th_primary = C_T_fallback = math.inf
             slipstream = _bollard_slipstream_velocity(
-                T, vessel.rho, vessel.D, 0.5 * vessel.D,
+                T, vessel.rho, diameter, 0.5 * diameter,
             )
         else:
-            pressure_area = 0.5 * vessel.rho * V_A**2 * math.pi * vessel.D**2 / 4.0
+            pressure_area = 0.5 * vessel.rho * V_A**2 * math.pi * diameter**2 / 4.0
             C_th_primary = (1.0 - vessel.t) * T / pressure_area
             C_T_fallback = T / pressure_area
             regime = "braking" if K_T <= 0.0 else "ahead"
             slipstream = actuator_disk_velocity(
-                V_A, C_T_fallback, 0.5 * vessel.D, vessel.D / 2.0,
+                V_A, C_T_fallback, 0.5 * diameter, diameter / 2.0,
             )
     clamped = regime in ("ahead", "braking") and 1.0 + C_th_primary <= 0.0
     # A clamped point keeps zeros; primary_clamped marks them as not evaluated.

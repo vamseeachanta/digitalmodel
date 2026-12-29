@@ -183,7 +183,7 @@ def test_gap_rows_do_not_delegate_to_a_shared_operator(register):
 @pytest.mark.parametrize(
     "name, cls, marker",
     [
-        ("comprehensive_analysis/pretension.py", "gap", "converged=abs(row['tension_diff_percent']) <= self.tolerance * 100"),
+        ("comprehensive_analysis/pretension.py", "shared-operator", "def line_converged("),
         ("comprehensive_analysis/fender_forces.py", "signed-by-design", "within_limit(self.critical_utilization * 100, util)"),
         ("natural_periods.py", "signed-by-design", "validation[dof] = min_val <= period <= max_val"),
     ],
@@ -228,7 +228,7 @@ VALIDATION_VERDICT_MODULES = {
     "cylinder_stats.py": "settled = ",
     "double_body_form_factor.py": "stable = ",
     "floating_body.py": "monotone = all(p2 <= p1 * 1.05",
-    "free_surface_closed_form.py": "verdict = PASS if",
+    "free_surface_closed_form.py": "criterion.evaluate(value, Quantity(_exact(reference), unit))",
     "kcs_step1.py": '"passed": abs(actual - expected) <= bound',
     "maccamy_fuchs.py": "within_force = ",
     "referent_free_resistance.py": "if identity_residual <=",
@@ -310,6 +310,14 @@ def test_orcaflex_modular_generator_is_enumerated(register):
         line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert comparison in line, (row, line)
         assert row["class"] == cls, row
+
+
+def test_calculix_elbow_row_cites_the_drop_comparison(register):
+    """The elbow row cites the line that holds its operator, not the line above (#8230)."""
+    rows = {row["module"]: row for row in register["rows"]}
+    row = rows["src/digitalmodel/solvers/calculix/elbow_response.py"]
+    line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+    assert "drop > tol" in line, (row["line"], line)
 
 
 def test_diffraction_solver_is_enumerated_with_no_criterion_rows(register):
