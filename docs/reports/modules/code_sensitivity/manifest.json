@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "c46375800be64c0aaba93d30b61dd770da95c0704bf3211678de8f60451399a0",
     "changes.json": "7bf35769e08f7ca576579fa4706f9e32fad2e2a184eb8b9c377360a9e9602e0b",
-    "index.html": "98a3d3615937e384ebd09f49407ed360b1378af4fc3013893e07f402f868314b",
+    "index.html": "0653b458407de984787a36f9b8c7734f4bae8ede0a13317a4ccd10a1dbe7aa15",
     "results.json": "3d016efbea4f7fa8251511feb615f0ceef2a35713a75e6a89879d3a09dc33947"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -58,7 +58,7 @@
     "tests/code_sensitivity/test_wind_basis.py": "e3097fbebbb25edbcfb104dfe5fe5c1de345595756e1ba138bb9b26baee41f9b",
     "tests/reporting/test_code_sensitivity_corroded_pipe_report_7108.py": "04ed8e69a6750d727d9c40ad410dd479d1f372192da74188b5835600e9832ef8",
     "tests/reporting/test_code_sensitivity_module_report.py": "57e2de22feace8f2ed89b6e248c9d469f3df00cbc82e4405ec611a15bdbd0752",
-    "tests/reporting/test_code_sensitivity_mooring_fatigue_report_7108.py": "18b49fc516c922b3bf65bb086c76ca54088a1f93d7bb7c225b8ca964066442fb",
+    "tests/reporting/test_code_sensitivity_mooring_fatigue_report_7108.py": "ee56fa198bd1db03110835f8a92c02c394b09de4a41de729fd41c6d5c2cd0df1",
     "tests/reporting/test_code_sensitivity_viv_report_7108.py": "a21ca7d45b553c7e8b8ab3a058d4c28f27f3175226b00ac4e5eece1ae0a2b63a",
     "tests/wind/test_wind_mooring.py": "dd52fb42baa37b544809c890798d87ceadc267d11ef82c5f91812f8933778002"
   }
