@@ -205,8 +205,34 @@ def test_sea_state_errors_cannot_cancel_in_convergence(tmp_path):
     )
     assert 1 / damage == pytest.approx(19.429516, abs=1e-6)
     assert out["fatigue_life_years"] == pytest.approx(20.467660, abs=1e-6)
-    assert out["refined_subdivisions"] == 512
+    assert out["refined_subdivisions"] == 1024
     assert out["refined_life_years"] == pytest.approx(1 / damage, rel=2e-4)
+    assert cfg["screening_status"] == out["screening_status"] == "not established"
+    assert not out["passes"]
+    with open(out["summary_csv"], encoding="utf-8") as stream:
+        assert next(csv.DictReader(stream))["passes"] == "False"
+
+
+def test_low_occurrence_state_must_converge_before_a_pass(tmp_path):
+    # At 64 subdivisions the annual damage changes by only 0.053%, but the
+    # 15 s state's damage still changes by 1.93%. Integrate the band exactly
+    # for constant stress response to check which side of 20 years governs.
+    cfg = _diagonal(tmp_path, 15, [0.3, 7.96], 542.06)
+    states = [(15, 0.074), (3, 0.926)]
+    cfg["fatg_spectral_fatigue"]["sea_states"] = [
+        {"hs": 3, "tz": tz, "occurrence_fraction": occ} for tz, occ in states
+    ]
+    out = router(cfg)["fatg_spectral_fatigue"]
+    damage = math.fsum(
+        occ * 31536000 / tz
+        * (3 * 542.06 * math.sqrt(math.exp(-700 / (tz * 7.96)**4) - math.exp(-700 / (tz * 0.3)**4)))**3
+        * (1.271**3 + 0.59**3 + 0.28**3) / 10**18.2845
+        for tz, occ in states
+    )
+    assert 1 / damage == pytest.approx(19.995492, abs=1e-6)
+    assert out["fatigue_life_years"] == pytest.approx(20.061386, abs=1e-6)
+    assert out["refined_life_years"] == pytest.approx(1 / damage, rel=1e-5)
+    assert out["refined_subdivisions"] == 1024
     assert cfg["screening_status"] == out["screening_status"] == "not established"
     assert not out["passes"]
     with open(out["summary_csv"], encoding="utf-8") as stream:

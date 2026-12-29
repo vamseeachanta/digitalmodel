@@ -15,10 +15,9 @@ validated legacy tool.
 The screen requires the spectral peak inside the supplied band for each
 exposed state. A refined integration with shape-preserving cubic (PCHIP)
 RAO interpolation checks grid sensitivity: it starts at 16 subdivisions per
-interval and doubles up to 1024 until the summed absolute change of the
-sea-state damage contributions between two successive grids is within 0.1%
-of the annual damage. Summing absolute per-state changes stops errors of
-opposite sign in different sea states from cancelling in the total. The
+interval and doubles up to 1024 until each exposed state's damage changes
+by at most 0.1% of its value on the finer grid. This prevents cancellation
+and keeps a small contribution from being masked by larger ones. The
 supplied ordinates are kept exactly. A legacy pass is withheld ("not
 established") if the refinement does not converge, if the legacy annual
 damage differs from the converged one by more than 1%, or if the converged
@@ -189,20 +188,18 @@ def _refined_response(
 
 
 def _contribution_change(trial, reference) -> float:
-    """Summed absolute change of sea-state damages, relative to ``reference``.
-
-    ``sum_i |d_i(trial) - d_i(reference)| / D(reference)``. A total-only
-    comparison lets errors of opposite sign in two sea states cancel; this
-    measure bounds every state's change and is never below the relative
-    change of the total. Both results come from the same sea-state list, so
-    the contributions pair by index; ``D(reference)`` is positive because
-    ``fatg_annual_damage`` refuses a zero total.
-    """
-    change = math.fsum(
-        abs(a.damage_per_year - b.damage_per_year)
-        for a, b in zip(trial.sea_states, reference.sea_states, strict=True)
-    )
-    return change / reference.annual_damage
+    """Largest relative damage change across exposed states on successive grids."""
+    largest = 0.0
+    for a, b in zip(trial.sea_states, reference.sea_states, strict=True):
+        if not b.occurrence:
+            continue
+        if b.damage_per_year == 0:
+            return math.inf
+        change = abs(a.damage_per_year - b.damage_per_year) / b.damage_per_year
+        if not math.isfinite(change):
+            return math.inf
+        largest = max(largest, change)
+    return largest
 
 
 def _converged_refinement(integrate, omega, stress_rao):

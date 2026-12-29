@@ -1,0 +1,1 @@
+- Require spectral fatigue damage to converge within 0.1% for every exposed sea state. Check both supplied catenary angles against the force solution, including the reference axis of `q`.
