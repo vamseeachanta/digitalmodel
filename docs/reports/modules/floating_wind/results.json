@@ -879,7 +879,7 @@
           "weight": 0.2
         },
         {
-          "description": "Confidence in the cost basis (informs the LCOE engine,",
+          "description": "Confidence in the cost basis used to calculate LCOE",
           "key": "cost_confidence",
           "weight": 0.2
         }
