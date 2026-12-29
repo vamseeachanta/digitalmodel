@@ -1,5 +1,6 @@
 """Regression for the ABS Ships short-flush final resistance (audit item 10)."""
 
+import math
 from pathlib import Path
 
 import pytest
@@ -188,7 +189,16 @@ def test_depleted_volume(hull):
     inputs["anode"]["geometry"] = dict(type="long_flush", length_m=.65, width_m=.10)
     inputs["anode"]["physical_properties"].update(height=.06, core_cross_section_m2=.0004)
     result = run_cathodic_protection(hull)["results"]
-    # Remaining alloy volume = 1.5 / 2750 m3, plus the core volume.
+    # ABS Ships (Dec 2017) 2/7.5.1 excludes the steel core from the 10 kg.
+    # Recover alloy mass from the reported semi-cylinder, independently
+    # of the assumed area calculation. The printed multiplier in 2/7.5.2(a)
+    # carried into (b) would imply 1.5π kg and let 25 anodes pass at 15.3066 A.
+    geometry = result["anode_performance"]["depleted_geometry"]
+    assert geometry["length_m"] == pytest.approx(0.59475)
+    alloy_area = math.pi * geometry["radius_m"] ** 2 / 2 - 0.0004
+    recovered_kg = alloy_area * geometry["length_m"] * 2750
+    assert recovered_kg == pytest.approx(10 * (1 - 0.85))
+    assert result["current_demand_A"]["totals"]["final"] == pytest.approx(15)
     assert result["anode_performance"]["current_output_A"]["final_total"] == pytest.approx(14.559, abs=.001)
     assert result["anode_requirements"]["final_output_count"] == 26
     assert result["status"]["result"] == "FAIL"

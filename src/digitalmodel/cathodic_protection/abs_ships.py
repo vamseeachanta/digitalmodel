@@ -5,6 +5,12 @@ the coating-deterioration factor uses the arithmetic mean of the project initial
 and maximum factors; depleted long-flush resistance uses the depleted length plus
 equivalent width in the long-flush expression; and dynamic bare-steel current
 density is a required project input where the guide leaves a choice.
+
+The depleted section is a separate assumption for screening. ABS 2/7.5.1
+excludes the core from residual mass. For the semi-cylinder in 2/7.5.2(b),
+the assumed alloy area is residual volume divided by depleted length. The
+printed multiplier in 2/7.5.2(a) would recover π times the residual mass.
+Engineering acceptance of this departure for design use is not established.
 """
 
 from __future__ import annotations
