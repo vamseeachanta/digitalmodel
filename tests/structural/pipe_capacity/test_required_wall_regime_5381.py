@@ -483,3 +483,18 @@ def test_pressure_result_numeric_domain(cls, field):
     engine.update_pressure_results(**values)
     result = cfg["Result"][PIPE]["internal_pressure"][RISER]
     assert result["by_load_index"][0]["minimum_thickness"]["tag"] == 1
+
+
+@pytest.mark.parametrize("condition", ["external_pressure", "collapse_propagation"])
+def test_signed_pressure_limit_requires_finite_scalar(cls, condition):
+    cfg = {"basename": "Result"}
+    engine = cls(cfg)
+    code = "DNV-OS-F101-2013"
+    for bad in (True, np.bool_(False), np.ma.masked, math.nan, math.inf, -math.inf,
+                None, np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad"):
+        with pytest.raises((TypeError, ValueError), match="pressure"):
+            engine.update_pressure_results(0, PIPE, bad, code, 1, condition, "tag")
+    assert "Result" not in cfg
+    engine.update_pressure_results(0, PIPE, np.int32(-1), code, 1, condition, "tag")
+    result = cfg["Result"][PIPE][condition][code]
+    assert result["Design_WT_Max_Pressure"]["tag"] == -1

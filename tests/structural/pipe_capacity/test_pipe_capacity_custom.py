@@ -723,6 +723,44 @@ class TestPipeCapacityCollapsePropagationDNV:
 
 class TestPipeCapacityEvaluateLoadConditions:
 
+    @pytest.mark.parametrize(
+        "condition, allowance, differential_limits, required_walls",
+        [
+            ("collapse_propagation", 0.125, (31.71744107, 11.50985875), (0.33542583, 0.44988345)),
+            ("external_pressure", 0.1875, (102.60987057, 13.03501912), (0.23008976, 0.29440821)),
+        ],
+    )
+    def test_vacuum_sweep_preserves_pressure_reference(
+        self, condition, allowance, differential_limits, required_walls
+    ):
+        # Synthetic model checks in psi and inches. Solve for 24 and 50 psi
+        # using 35 fy (t/D)^2.5 or the lowest positive collapse cubic root,
+        # each divided by 1.15 * 1.046, with fy = 0.96 * 65000 psi.
+        tags = ("Zero Corrosion Allowance", "With Corrosion Allowance")
+        for offset in (0.0, 14.7):  # gauge, then absolute
+            cfg = _make_pipe_capacity_cfg_dnv(
+                load_condition=condition, od=30, wt=0.375, corrosion=allowance,
+                p_internal=offset, p_external=10 + offset, p_min_internal=-14 + offset,
+            )
+            cfg["Design"] += _make_pipe_capacity_cfg_dnv(
+                load_condition=condition, p_internal=offset,
+                p_external=50 + offset, p_min_internal=offset,
+            )["Design"]
+            PipeCapacity(cfg).evaluate_load_conditions("Outer_Pipe")
+            result = cfg["test_pipe"]["Outer_Pipe"][condition]["DNV-OS-F101-2013"]
+            assert result["governing_load_index"] == dict.fromkeys(tags, 1)
+            assert set(result["by_load_index"]) == {0, 1}
+            for i, minimum in enumerate((-14 + offset, offset)):
+                row = result["by_load_index"][i]
+                for tag, loss, limit in zip(tags, (0, allowance), differential_limits):
+                    assert row["thickness"][tag] == 0.375 - loss
+                    assert row["minimum_thickness"][tag] == pytest.approx(
+                        required_walls[i] + loss, abs=1e-8
+                    )
+                    assert row["Design_WT_Max_Pressure"][tag] == pytest.approx(
+                        minimum + limit, abs=1e-8
+                    )
+
     def test_evaluate_load_conditions_dispatches_internal_pressure(self):
         cfg = _make_pipe_capacity_cfg_dnv(load_condition="internal_pressure")
         pc = PipeCapacity(cfg)

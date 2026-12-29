@@ -3,7 +3,7 @@
 from collections.abc import MutableMapping
 from operator import index
 
-from digitalmodel.common.validate import non_negative
+from digitalmodel.common.validate import finite, non_negative
 from digitalmodel.infrastructure.utils.update_deep import update_deep_dictionary
 
 _UNINDEXED = object()
@@ -42,15 +42,17 @@ class PressureResults:
         custom_tag,
         load_condition_index=_UNINDEXED,
     ):
-        """Record finite nonnegative walls and pressure under nonempty text keys.
+        """Record finite nonnegative walls and a finite pressure under nonblank text keys.
 
+        External pressure and collapse propagation limits include the minimum
+        internal pressure and may be negative on a gauge basis. Other pressure
+        results must be nonnegative. Walls and pressures are real scalars.
         Supply a nonnegative integer design index for a sweep. Omit it for
         a standalone summary. A fully consumed wall can have zero capacity.
         Stored indices may also be canonical decimal strings after JSON.
         Each index must be unique. The highest index wins an equal-wall tie.
         """
         minimum_thickness = non_negative("minimum_thickness", minimum_thickness)
-        pressure = non_negative("pressure", pressure)
         thickness = non_negative("thickness", thickness)
         if load_condition_index is not _UNINDEXED:
             non_negative("load_condition_index", load_condition_index)
@@ -62,6 +64,8 @@ class PressureResults:
         path = (self._result_key, pipe_flag, load_condition, specification_code)
         if any(not isinstance(key, str) or not key.strip() for key in (*path, custom_tag)):
             raise ValueError("pressure result keys must be nonempty strings")
+        signed = load_condition in ("external_pressure", "collapse_propagation")
+        pressure = finite("pressure", pressure) if signed else non_negative("pressure", pressure)
         result = self.cfg
         for key in path:
             if result.get(key) is None:
