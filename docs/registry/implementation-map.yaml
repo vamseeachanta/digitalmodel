@@ -4589,48 +4589,48 @@ families:
     body_sha256: 7d2626d38ddc594335df5e1bd8d78d4690d248b8e7f88d00106c6a6b4e683475
   - path: &ab1c1b255e9 src/digitalmodel/subsea/viv_analysis/frequency_calculator.py
     symbol: FrequencyCalculator.calculate_natural_frequency
-    line: 88
+    line: 89
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: caller
     module: subsea/viv_analysis
-    file_sha256: 6c076d4e66103e6ffb58d08e493b64b2286258c1d90bebafe99cb13ead2bac6d
+    file_sha256: 314c259343b7cb13c27132a7ffd855f40bb81b36ea64b326a300f0c22a92712c
     delegates_to:
     - {path: *ab1c1b255e9, symbol: &adb48f26ec8 FrequencyCalculator._frequency_tension_controlled}
     body_sha256: 8db5d3bed9ed0218e549bea5b38195e01eaf212c90b7fc105523a0de45747fa0
   - path: *ab1c1b255e9
     symbol: *adb48f26ec8
-    line: 196
+    line: 197
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: subsea/viv_analysis
-    file_sha256: 6c076d4e66103e6ffb58d08e493b64b2286258c1d90bebafe99cb13ead2bac6d
+    file_sha256: 314c259343b7cb13c27132a7ffd855f40bb81b36ea64b326a300f0c22a92712c
     body_sha256: ce211c779329eac4c73045e61ab04ea90f9b9d768f022d0aff1b41cc571c916e
   - path: *ab1c1b255e9
     symbol: &a92da7c2b44 FrequencyCalculator.calculate_effective_tension
-    line: 281
+    line: 282
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: subsea/viv_analysis
-    file_sha256: 6c076d4e66103e6ffb58d08e493b64b2286258c1d90bebafe99cb13ead2bac6d
+    file_sha256: 314c259343b7cb13c27132a7ffd855f40bb81b36ea64b326a300f0c22a92712c
     body_sha256: 6a9905b58d5b2fb8a6d350f450cb9a9c0e8647042443aa07b97821e1c572b790
   - path: *ab1c1b255e9
     symbol: FrequencyCalculator.check_stability
-    line: 331
+    line: 332
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: caller
     module: subsea/viv_analysis
-    file_sha256: 6c076d4e66103e6ffb58d08e493b64b2286258c1d90bebafe99cb13ead2bac6d
+    file_sha256: 314c259343b7cb13c27132a7ffd855f40bb81b36ea64b326a300f0c22a92712c
     delegates_to:
     - {path: *ab1c1b255e9, symbol: *a92da7c2b44}
-    body_sha256: 58d2c094d698f28c5b4770a9c8af8fb2bea10aa8aef5d52555150b44904d5b33
+    body_sha256: be17fbc96170325b371c6f1d5b5d33855ef6e931446242f1688b22dfcb708bdb
   - path: &ae38664dcf2 src/digitalmodel/viv_screening/inputs.py
     symbol: _beam
     line: 64
@@ -4741,7 +4741,7 @@ families:
     signals: *ab91de4efe6
     relation: test_helper
     module: tests
-    file_sha256: 35ee15f4f94eed6434f251596a65ae8b3d1931908f278effa7ecb0f455671a12
+    file_sha256: 76c930fe57b426b8afd6a71475cb63a6b06ff325cbdb5120426198833cb90fc5
     delegates_to: *a46afe71eec
     body_sha256: cda60fdb7ce8ab849e77c389a578e9f713afa61f75c3fda292f7f0ea104064e9
   - path: &ab5d8ee4b60 tests/drilling_riser/global_model/test_open_water.py
@@ -4786,7 +4786,7 @@ families:
     signals: *ab91de4efe6
     relation: test_helper
     module: tests
-    file_sha256: 6c7714636f8bfbabe1154aee15b3faa3bc8475c6119456bce16a942896dd4d04
+    file_sha256: ad6b8a112fcf16517ff15f7173d205045fab651559ea089a863d5569ac9dd445
     delegates_to: *a46afe71eec
     body_sha256: 59e3b62ecdb0c1ff7735f337a68ed0023a6adac0d71fe551e21eecb26ad5679b
   - path: &a2964d7582a tests/drilling_riser/global_model/test_tensioner_representation.py
@@ -8946,7 +8946,7 @@ families:
     signals: *aeef24b049b
     relation: test_helper
     module: tests
-    file_sha256: 35ee15f4f94eed6434f251596a65ae8b3d1931908f278effa7ecb0f455671a12
+    file_sha256: 76c930fe57b426b8afd6a71475cb63a6b06ff325cbdb5120426198833cb90fc5
     body_sha256: 87d933c5666c7a6df28672cee8bc7b923b1ca5ea8b730c21333c92c35b6f78ab
   - path: &a11690d48c3 tests/drilling_riser/global_model/test_event_models.py
     symbol: _case
@@ -8998,7 +8998,7 @@ families:
     signals: *aeef24b049b
     relation: test_helper
     module: tests
-    file_sha256: 6c7714636f8bfbabe1154aee15b3faa3bc8475c6119456bce16a942896dd4d04
+    file_sha256: ad6b8a112fcf16517ff15f7173d205045fab651559ea089a863d5569ac9dd445
     body_sha256: 87d933c5666c7a6df28672cee8bc7b923b1ca5ea8b730c21333c92c35b6f78ab
   - path: *a2964d7582a
     symbol: _line
@@ -16859,14 +16859,14 @@ families:
     body_sha256: eb7f73a76dd55fc0f68da9b4121f3cdc9333384bdcc832878d8ca3df1389aba5
   - path: src/digitalmodel/subsea/viv_analysis/vortex_shedding.py
     symbol: VortexSheddingAnalyzer.analyze_with_profile
-    line: 203
+    line: 205
     kind: function
     what: *a7ae0a82610
     signals: *ac7e985efc8
     relation: independent
     module: subsea/viv_analysis
-    file_sha256: 5083f82338525fef965b55475577ab6eba7956f1974f94e7b4033a632977363d
-    body_sha256: 5903edc3fcae8b100fd26f8a4d3bb1e6bee6e7dc60fafe879b731b157bc46446
+    file_sha256: b77b23d550aed82ec15e2ce5e2206cdeae93f026454a56ab0f509d5876ae39b5
+    body_sha256: 33758b462002f9b39adef2486724fcd71fc8051eb5166e36176e72a13006f792
   - path: *a5f1d67e717
     symbol: create_mooring_design_template
     line: 306
@@ -28482,8 +28482,8 @@ seed_verification:
   family: *ad7fa84c98c
   symbol: *a92da7c2b44
   status: confirmed
-  evidence: 'src/digitalmodel/subsea/viv_analysis/frequency_calculator.py:L281-L329'
-  line: 281
+  evidence: 'src/digitalmodel/subsea/viv_analysis/frequency_calculator.py:L282-L330'
+  line: 282
 - {path: src/digitalmodel/workflows/, exists: 'yes', family: *ad7fa84c98c, symbol: null, status: confirmed, evidence: 'src/digitalmodel/workflows/workflow_automation/cli.py:L84-L84'}
 rejected_candidates:
 - path: docs/api/cfd/report_build/build_maccamy_fuchs.py
@@ -37740,7 +37740,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: scripts/riser_capability/fleet_brute_force/tools.py
   symbol: simple_catenary
-  line: 549
+  line: 550
   families:
   - *a60c0aff48e
   disposition: needs_review
@@ -39028,7 +39028,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/utils/visualization/visualizations.py
   symbol: Visualization.orcaflex_range_plot
-  line: 652
+  line: 639
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -50991,7 +50991,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ab1c1b255e9
   symbol: FrequencyCalculator
-  line: 50
+  line: 51
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -55828,7 +55828,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/utils/visualization/visualizations.py
   symbol: Visualization.orcaflex_range_plot
-  line: 652
+  line: 639
   families:
   - *ada1ca9f368
   disposition: needs_review
