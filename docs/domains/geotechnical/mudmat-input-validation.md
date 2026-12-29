@@ -48,6 +48,11 @@ Neither accepts `None`.
   [0, 90) deg through `bearing_capacity_factors` in the drained condition;
 - finite only (`validate.finite`): `moment_knm`, `moment_other_axis_knm`.
 
+Width must be at most the length. The calculator accepts a slightly larger
+width when `math.isclose(width_b_m, length_l_m, rel_tol=1e-9)` holds.
+For example, `3 * 0.1` m by `0.3` m passes the square check. The calculation
+uses the supplied dimensions without rounding them.
+
 A negative drained `friction_angle_deg` is refused by
 `bearing_capacity_factors`, so the message names `phi_deg`. `moment_knm`,
 `moment_other_axis_knm` and `effective_cohesion_kpa` default to 0; passing
@@ -58,7 +63,9 @@ The three optional arguments `undrained_shear_strength_kpa`, `friction_angle_deg
 and `interface_friction_angle_deg` may be `None` where the selected condition
 permits it. Undrained calculation requires shear strength; drained calculation
 requires friction angle. A missing interface angle defaults to the soil friction
-angle in the drained sliding calculation.
+angle in the drained sliding calculation. With a positive horizontal load,
+the drained calculation rejects zero friction angle and zero effective
+cohesion together.
 
 Python's [3.11 `math.isfinite` reference](https://docs.python.org/3.11/library/math.html#math.isfinite)
 defines NaN and both infinities as non-finite, and zero as finite. Each value must
@@ -67,7 +74,7 @@ accepted), as `digitalmodel.common.validate.finite` checks; Boolean rejection is
 part of that check. The existing physical range checks still
 apply after this validation. The range limits added by #5990 (negative strength,
 interface angle, drained soil angle below 90 degrees) and the overflow refusal are
-described below. No engineering coefficient or unit-weight sign limit is introduced.
+described below. The submerged unit weight must remain nonnegative.
 
 ## Worked example
 
