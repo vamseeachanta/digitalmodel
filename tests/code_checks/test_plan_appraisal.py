@@ -1103,7 +1103,9 @@ def test_propagation_is_opt_in_and_old_packets_are_unchanged():
 def test_propagation_row_matches_hand_calculation_and_governs():
     medium = {"pressure_containment": 1.3087, "collapse": 1.311,
               "propagation_buckling": 1.311}  # fmt: skip
-    result = run_appraisal(_prop_packet(resistance_factors=medium))
+    packet = _prop_packet(resistance_factors=medium)
+    packet["pipe"]["t2"] = 20.0
+    result = run_appraisal(packet)
     row = _row(result, "propagation_buckling")
     assert row["capacity"] == pytest.approx(PPR, rel=1e-12)
     assert row["demand"] == 5.0  # pe - pmin, pmin default 0
@@ -1113,6 +1115,62 @@ def test_propagation_row_matches_hand_calculation_and_governs():
     assert row["d_over_t"] == 25.0 and row["d_over_t_in_range"] is True
     assert result["governing"]["check"] == "propagation_buckling"
     assert result["code_pass"] is False
+
+
+def test_shared_wall_cannot_establish_a_propagation_code_pass():
+    # DNV OS-F101 user manual, Figs 2-3, distinguishes t1 from t2.
+    # https://sesam.dnv.com/download/userdocumentation/os-f101-user-manual.pdf#page=6
+    # Synthetic 600 mm pipe with 10% fabrication tolerance, no corrosion.
+    packet = _prop_packet(
+        internal_pressure=44, external_pressure=5,
+        resistance_factors={"pressure_containment": 1.3087, "collapse": 1.311,
+                            "propagation_buckling": 1.311},
+    )
+    pipe = packet["pipe"]
+    pipe.update(diameter=600, t=30, ovality=0.01, alpha_fab=0.85)
+    shared = run_appraisal(packet)
+    assert shared["code_pass"] is None
+    assert shared["basis"] == "unfactored screen"
+    assert "Missing pipe.t2" in _row(shared, "propagation_buckling")["reference"]
+
+    pipe.update(t=27, t2=30)
+    result = run_appraisal(packet)
+    # Pb = 54/573 x 450 x 2/sqrt(3). Pc is the first positive cubic root
+    # with Pel = 2E (27/600)^3 / 0.91 and Pp = 0.85 x 450 x 54/600.
+    containment = _row(result, "pressure_containment")
+    assert containment["capacity"] == pytest.approx(48.968976)
+    assert containment["utilization"] == pytest.approx(1.042278)
+    assert _row(result, "collapse")["capacity"] == pytest.approx(25.769902)
+    propagation = _row(result, "propagation_buckling")
+    assert propagation["d_over_t"] == 20
+    assert propagation["utilization"] == pytest.approx(0.875887)
+    assert result["governing"]["check"] == "pressure_containment"
+    assert result["passes"] is False and result["code_pass"] is False
+
+
+@pytest.mark.parametrize("t2", [None, True, float("nan"), 0, 19])
+def test_propagation_requires_valid_t2_at_least_t1(t2):
+    packet = _prop_packet()
+    packet["pipe"]["t2"] = t2
+    with pytest.raises(ValueError, match=r"pipe\.t2"):
+        run_appraisal(packet)
+
+
+@pytest.mark.parametrize("factor", [None, 1.311])
+def test_low_class_system_test_survives_incomplete_propagation_class(factor):
+    from digitalmodel.code_checks.plan_appraisal_report import appraisal_markdown
+
+    factors = {"pressure_containment": 1.2029, "collapse": 1.196}
+    if factor is not None:
+        factors["propagation_buckling"] = factor
+    packet = _prop_packet(
+        internal_pressure=36.5, external_pressure=1, resistance_factors=factors
+    )
+    result = run_appraisal(packet)
+    assert result["passes"] is False and result["code_pass"] is None
+    assert result["governing"]["check"] == "system_pressure_test"
+    assert result["governing"]["utilization"] == pytest.approx(1.2029 * 1.03 * 35.5 / PB)
+    assert "Recomputed checks within unity: no" in appraisal_markdown(result)
 
 
 def test_propagation_demand_subtracts_min_internal_pressure():
@@ -1167,7 +1225,7 @@ def test_propagation_outside_eq_5_16_range_is_a_screen(d, t, in_range):
                           resistance_factors={
         "pressure_containment": 1.3087, "collapse": 1.311,
         "propagation_buckling": 1.311})  # fmt: skip
-    packet["pipe"].update(diameter=d, t=t)
+    packet["pipe"].update(diameter=d, t=t, t2=t)
     result = run_appraisal(packet)
     row = _row(result, "propagation_buckling")
     assert row["d_over_t_in_range"] is in_range
