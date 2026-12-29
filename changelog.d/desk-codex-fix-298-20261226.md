@@ -1,0 +1,1 @@
+- Hourly current profiles now retain all 48 hours in a two-day record stored as float32 days. An observation counts toward an exact hour when both have the same float32 value.
