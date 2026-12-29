@@ -1,0 +1,1 @@
+- Add editable wing coefficient tables to the OrcaFlex model spec and report the remaining wing properties by key.

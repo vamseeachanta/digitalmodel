@@ -133,6 +133,29 @@ CHANGES = [{
     ),
 }, {
     "revision": "L", "date": "2026-12-28",
+    "change": (
+        "Correct the hot-finished S460 curve selection at 440 MPa and document the optional "
+        "product grade. The S355 example in section 5.3 still uses curve a."
+    ),
+}, {
+    "revision": "M", "date": "2026-12-29",
+    "change": (
+        "Review the mooring_line_fatigue adapter and work it by hand on one 76 mm stud-link chain, "
+        "100 kN tension range, 1e6 cycles a year for 20 years, d_F 0.5, API RP 2SK chosen: API "
+        "utilisation 0.608 (ORQ breaking strength 4621.447 kN, R 0.021638, N 9.870e7, damage 0.2026, "
+        "factor 3, pass); DNV-OS-E301 (2008/2009) 1.116 (two-bar area 9072.920 mm2, 11.022 MPa, "
+        "N 8.962e7, damage 0.2232, gamma_F 5, fail); spread 1.8355, the verdict changes. The 2018 "
+        "row needs a caller-supplied factor. At d_F 0.9 gamma_F is 6.5. A connecting link has no "
+        "DNV curve (F202). No defect found; no code change."
+    ),
+}, {
+    "revision": "N", "date": "2026-12-29",
+    "change": (
+        "Cap chi at 1.0 in Table 2, identify the shell check for the class 4 tube in section 5.3 "
+        "and correct the EN 1993-1-1 equation references. The calculated utilisations are unchanged."
+    ),
+}, {
+    "revision": "O", "date": "2026-12-29",
     "change": "Store Morison forces and ratios to 13 significant figures to keep integration round-off out of the report. Displayed values are unchanged.",
 }]
 SPLASH_MODULE = "splash_allowance.py"
@@ -144,7 +167,10 @@ BRACELET_MODULE = "bracelet_anode.py"
 PLATE_MODULE = "plate_buckling.py"
 VIV_MODULE = "viv.py"
 CORRODED_MODULE = "corroded_pipe.py"
-SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MODULE, LIFT_MODULE, BERTH_MODULE, MORISON_MODULE, BRACELET_MODULE, PLATE_MODULE, VIV_MODULE, CORRODED_MODULE, "registry.py", "runners.py")] + [
+MOORING_MODULE = "mooring_line_fatigue.py"
+SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MODULE, LIFT_MODULE, BERTH_MODULE, MORISON_MODULE, BRACELET_MODULE, PLATE_MODULE, VIV_MODULE, CORRODED_MODULE, MOORING_MODULE, "registry.py", "runners.py")] + [
+    "src/digitalmodel/mooring_fatigue/curves.py",
+    "tests/reporting/test_code_sensitivity_mooring_fatigue_report_7108.py",
     "src/digitalmodel/asset_integrity/corroded_pipe.py",
     "src/digitalmodel/asset_integrity/dnv_rp_f101.py",
     "tests/reporting/test_code_sensitivity_corroded_pipe_report_7108.py",
@@ -223,9 +249,9 @@ TUBULAR_INVENTORY = {
     "MPA_PER_KSI": ("-", "6.894757293168361 MPa per ksi (the API runner works in kips and inches)."),
     "API": ("-", "Label API RP 2A-WSD (21st edition)."),
     "EC3": ("-", "Label EN 1993-1-1 (2005)."),
-    "INPUTS": ("-", "Tube inputs: outside_diameter_mm, wall_thickness_mm, effective_length_m, yield_strength_mpa and axial_force_kn (required); youngs_modulus_mpa 210000, ec3_load_factor 1.35, manufacturing_route 'hot_finished', ec3_buckling_curve 'auto', ec3_gamma_m1 1.0."),
+    "INPUTS": ("-", "Supply outside_diameter_mm, wall_thickness_mm, effective_length_m, yield_strength_mpa and axial_force_kn. Defaults are youngs_modulus_mpa 210000, ec3_load_factor 1.35, manufacturing_route 'hot_finished', steel_grade 'auto', ec3_buckling_curve 'auto' and ec3_gamma_m1 1.0."),
     "UNITS": ("-", "Tube input units."),
-    "check_inputs": ("Tube inputs.", "Refuses a non-positive number, a manufacturing route other than hot_finished or cold_formed, a buckling curve other than auto or the Table 6.2 curve for the route and yield, and a wall of half the outside diameter or more."),
+    "check_inputs": ("Tube inputs.", "Requires positive finite real scalars and a wall below half the diameter. The route is hot_finished or cold_formed. Grade is auto, S460NH or S460NLH. An explicit curve must match Table 6.2 for the route and grade."),
     "api_2a_wsd": ("Tube inputs (mm, m, MPa, kN).", "Unity check fa / Fa of jacket_topside.member_checks.axial_compression_uc, with Fa split into column strength and safety factor."),
     "en_1993_1_1": ("Tube inputs (mm, m, MPa, kN).", "Utilisation of ColumnBucklingAnalyzer.check_column_buckling; a class 4 tube (d/t above 90 eps^2) raises NotAvailable."),
     "TUBULAR_COLUMN": ("-", "The tubular_column_compression ModuleEntry."),
@@ -318,6 +344,10 @@ CORRODED = {"inputs": {"outside_diameter_mm": 508.0, "wall_thickness_mm": 12.7, 
                        "defect_length_mm": 254.0, "smys_mpa": 358.5, "smts_mpa": 455.0, "design_factor": 0.72},
             "chosen_code": "ASME B31G (2012), modified (0.85 dL)", "maop_mpa": 11.4,
             "deep_defect_depth_mm": 10.414, "deep_maop_mpa": 5.0}
+# [H] synthetic mooring line: one 76 mm stud-link chain in a constant-amplitude block; not a line on file.
+MOORING = {"inputs": {"component": "stud_chain", "diameter_mm": 76.0, "tension_range_kn": 100.0,
+                      "cycles_per_year": 1.0e6, "service_life_years": 20.0, "adjacent_damage_ratio": 0.5},
+           "chosen_code": "API RP 2SK (2005)", "high_adjacent_damage_ratio": 0.9}
 # [H] synthetic pipeline of tests/code_sensitivity/test_bracelet_anode_codes.py; not a pipeline on file.
 BRACELET = {"inputs": {"outer_diameter_m": 0.3239, "wall_thickness_m": 0.0159, "length_m": 10000.0,
                        "field_joint_area_fraction": 0.04, "fluid_temperature_c": 60.0, "design_life_years": 25.0,
@@ -413,6 +443,7 @@ def calculate():
             "plate_buckling": calculate_plate(),
             "viv": calculate_viv(),
             "corroded_pipe": calculate_corroded_pipe(),
+            "mooring_line_fatigue": calculate_mooring_fatigue(),
             "lowest": r["lowest"], "highest": r["highest"], "spread_ratio": r["spread_ratio"],
             "most_onerous_code": r["most_onerous_code"], "verdict_changes": r["verdict_changes"],
             "codes_with_another_verdict": r["codes_with_another_verdict"], "not_comparable": r["not_comparable"],
@@ -707,6 +738,35 @@ def calculate_corroded_pipe():
     return out
 
 
+def calculate_mooring_fatigue():
+    """Revision M: call the public API on the synthetic chain, at d_F 0.9 and for a connecting link."""
+    from digitalmodel.code_sensitivity import code_sensitivity
+
+    module, c = "mooring_line_fatigue", MOORING
+    names = {"reference_breaking_strength_kn": "reference breaking strength", "nominal_area_mm2": "nominal area",
+             "load_variable": "load variable", "curve_slope": "curve slope", "curve_intercept": "curve intercept",
+             "cycles_to_failure": "cycles to failure", "miner_damage": "Miner damage over the service life",
+             "fatigue_safety_factor": "fatigue safety factor"}
+
+    def rows(result):
+        return [{k: r[k] for k in ("code", "value", "verdict", "ratio_to_chosen", "main_cause", "notes")}
+                | {k: (r["steps"] or {}).get(step, {}).get("value") for k, step in names.items()}
+                for r in result["codes"]]
+
+    def block(result):
+        return {"codes": rows(result), "verdict_changes": result["verdict_changes"],
+                "not_comparable": result["not_comparable"]}
+
+    r = code_sensitivity(module, c["inputs"], c["chosen_code"])
+    out = {"inputs": c["inputs"], "chosen_code": c["chosen_code"], **block(r),
+           "spread_ratio": r["spread_ratio"], "most_onerous_code": r["most_onerous_code"]}
+    out["adjacent_damage_0_9"] = block(code_sensitivity(
+        module, {**c["inputs"], "adjacent_damage_ratio": c["high_adjacent_damage_ratio"]}, c["chosen_code"]))
+    out["connecting_link"] = block(code_sensitivity(
+        module, {**c["inputs"], "component": "connecting_link"}, c["chosen_code"]))
+    return out
+
+
 def plate_inventory_rows():
     """Bind the plate inventory to the public top-level names of plate_buckling.py."""
     names = _public_names(PLATE_MODULE)
@@ -925,6 +985,23 @@ def render(data):
         f"<td>{r['modelling_factor']:g}</td><td>{r['value']:.4f}</td><td>{r['ratio_to_chosen']:.4f}</td>"
         f"<td>{verdict_word[cpv[r['code']]]}</td><td>{verdict_word[cpd[r['code']]['verdict']]}</td></tr>"
         for r in cp["codes"])
+    mf = data["mooring_line_fatigue"]
+    mfr = {r["code"]: r for r in mf["codes"]}
+    mfa, mfe = mfr["API RP 2SK (2005)"], mfr["DNV-OS-E301 (2008, amended 2009)"]
+    mfh = {r["code"]: r for r in mf["adjacent_damage_0_9"]["codes"]}["DNV-OS-E301 (2008, amended 2009)"]
+    mf18 = next(n["reason"] for n in mf["not_comparable"] if n["code"] == "DNVGL-OS-E301 (2018)")
+    mfl = next(n["reason"] for n in mf["connecting_link"]["not_comparable"]
+               if n["code"] == "DNV-OS-E301 (2008, amended 2009)")
+
+    def _cell(value, fmt):
+        return "&ndash;" if value is None else format(value, fmt)
+
+    mooring_rows = "".join(
+        f"<tr><td>{esc(r['code'])}</td><td>{_cell(r['load_variable'], '.6f')}</td>"
+        f"<td>{_cell(r['cycles_to_failure'], '.4e')}</td><td>{_cell(r['miner_damage'], '.4f')}</td>"
+        f"<td>{_cell(r['fatigue_safety_factor'], 'g')}</td><td>{_cell(r['value'], '.4f')}</td>"
+        f"<td>{_cell(r['ratio_to_chosen'], '.4f')}</td><td>{verdict_word[r['verdict']]}</td></tr>"
+        for r in mf["codes"])
     vil = {r["code"]: r for r in vv["in_line"]["codes"]}
     vcf = {r["code"]: r for r in vv["cross_flow"]["codes"]}
     vfi, vci = vil[vv["chosen_code"]], next(r for c, r in vil.items() if c != vv["chosen_code"])
@@ -993,7 +1070,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> registers 27 comparisons in <code>registry.py</code>. Two have no runnable codes [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and nine worked examples covering <code>towline.py</code> (revision A), <code>splash_allowance.py</code> (revision C), <code>tubular_column.py</code> (revision D), <code>lift_point.py</code> (revision E), <code>berthing.py</code> (revision F), <code>morison.py</code> (revision G), <code>bracelet_anode.py</code> (revision H), <code>plate_buckling.py</code> (revision I) and <code>viv.py</code> (revision J). The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>corroded_pipe</code>, <code>fea_capacity</code>, <code>mooring_line_fatigue</code>, <code>padeye_fea</code>, <code>tank_acceleration</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
+<p>The package <code>{PACKAGE}</code> registers 27 comparisons in <code>registry.py</code>. Two have no runnable codes [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and eleven worked examples covering <code>towline.py</code> (revision A), <code>splash_allowance.py</code> (revision C), <code>tubular_column.py</code> (revision D), <code>lift_point.py</code> (revision E), <code>berthing.py</code> (revision F), <code>morison.py</code> (revision G), <code>bracelet_anode.py</code> (revision H), <code>plate_buckling.py</code> (revision I), <code>viv.py</code> (revision J), <code>corroded_pipe.py</code> (revision K) and <code>mooring_line_fatigue.py</code> (revision M). The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>fea_capacity</code>, <code>padeye_fea</code>, <code>tank_acceleration</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The inputs are synthetic and chosen for clean hand arithmetic [H]; they are not a tug or a towline on file. The rule factors are those that <code>tug.towline</code> holds, with the rule, edition and clause it names [S]; no text of the rules is reproduced.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -1006,9 +1083,9 @@ nav a {{ margin-right: 1em; }}
 <tr><td>NORSOK M-001 Rev. 4 (2004) 4.3.4 splash allowance for structures</td><td>(design life - X) x 0.4 above 17.5 years, X = 5 (thin) or 10 (thick); thin coating at least 5</td><td>mm; yr</td><td>[S] corrosion_basis_register.yml</td></tr>
 <tr><td>DNV-OS-J101 (2007) Sec. 11 B200 splash-zone rate, North Sea</td><td>0.3 to 0.5, times the design life less coating_credit_yr (0 here)</td><td>mm/yr</td><td>[S] corrosion_basis_register.yml</td></tr>
 <tr><td>Tube case: outside diameter; wall; effective length; yield; axial force (unfactored)</td><td>{ti['outside_diameter_mm']:.1f}; {ti['wall_thickness_mm']:.3f}; {ti['effective_length_m']:.1f}; {ti['yield_strength_mpa']:.1f}; {ti['axial_force_kn']:.1f}</td><td>mm; mm; m; MPa; kN</td><td>[H]</td></tr>
-<tr><td>Tube defaults: Young's modulus; EN 1993-1-1 load factor; buckling curve; gamma_M1</td><td>210000; 1.35; a; 1.0</td><td>MPa; -; -; -</td><td>[S] tubular_column.INPUTS</td></tr>
+<tr><td>Tube defaults for Young's modulus, EN 1993-1-1 load factor, buckling curve and gamma_M1</td><td>210000, 1.35, auto, 1.0</td><td>MPa, -, -, -</td><td>[S] tubular_column.INPUTS</td></tr>
 <tr><td>API RP 2A-WSD (21st edition) 3.2.2, Eq. 3.2.2-1 and 3.2.2-2</td><td>Fa = [1 - (KL/r)^2 / (2 Cc^2)] Fy / FS, FS = 5/3 + 3/8 (KL/r)/Cc - (KL/r)^3 / (8 Cc^3), Cc = (2 pi^2 E / Fy)^0.5 for KL/r below Cc; 12 pi^2 E / (23 (KL/r)^2) above</td><td>MPa</td><td>[S] jacket_topside.member_checks</td></tr>
-<tr><td>EN 1993-1-1 (2005) 6.3.1.2, eq. 6.49; Table 6.1 (curve a imperfection factor); Table 5.2 (class 3 limit d/t 90 eps^2)</td><td>chi = 1 / (Phi + (Phi^2 - lambda^2)^0.5), Phi = 0.5 [1 + alpha (lambda - 0.2) + lambda^2], alpha = 0.21</td><td>-</td><td>[S] structural_analysis.buckling</td></tr>
+<tr><td>EN 1993-1-1 (2005) 6.3.1.2, eq. 6.49; Table 6.1 (curve a imperfection factor); Table 5.2 (class 3 limit d/t 90 eps^2)</td><td>chi = min(1.0, 1 / (Phi + (Phi^2 - lambda^2)^0.5)), Phi = 0.5 [1 + alpha (lambda - 0.2) + lambda^2], alpha = 0.21</td><td>-</td><td>[S] structural_analysis.buckling</td></tr>
 <tr><td>Tube sweep effective lengths</td><td>{", ".join(f"{x:g}" for x in TUBULAR['sweep_effective_length_m'])}</td><td>m</td><td>[H]</td></tr>
 <tr><td>Lift case: gross mass; net area; yield; location; operational class; lift points</td><td>{li['gross_mass_t']:.1f}; {li['net_area_mm2']:.1f}; {li['yield_strength_mpa']:.1f}; offshore; R60; 1</td><td>t; mm2; MPa; -; -; -</td><td>[H]</td></tr>
 <tr><td>DNVGL-ST-N001 (2016-06): Table 16-1 offshore dynamic factor up to 100 t; skew; Table 16-5 consequence (lift points); 16.8.2.4 load factor; 5.9.8.4 material factor</td><td>1 + 0.25 (100 / mass)^0.5; 1.0; 1.3; 1.3; 1.15</td><td>-</td><td>[S] lifting_lug.code_checks</td></tr>
@@ -1055,7 +1132,7 @@ nav a {{ margin-right: 1em; }}
 <h3>5.3 Tubular column in axial compression</h3>
 <p>Section: A = pi / 4 x (610^2 - 570^2) = 37070.8 mm2, r = ((610^2 + 570^2) / 16)^0.5 = 208.716 mm, KL/r = 20000 / 208.716 = 95.824. Axial stress 4500 kN / A = 121.389 MPa. API RP 2A-WSD: Cc = (2 pi^2 x 210000 / 355)^0.5 = 108.06, so Eq. 3.2.2-1 applies (KL/r below Cc). With KL/r / Cc = 0.88677, the column strength over yield is 1 - 0.88677^2 / 2 = 0.60682. The safety factor is 5/3 + 3/8 x 0.88677 - 0.88677^3 / 8 = 1.91204, so Fa = 0.60682 x 355 / 1.91204 = 112.665 MPa. The unity check is 121.389 / 112.665 = 1.0774, a fail. D/t = 30.5 is below 60, so Fy is not reduced for local buckling [H].</p>
 <p>EN 1993-1-1: lambda = 95.824 / (pi x (210000 / 355)^0.5) = 95.824 / 76.409 = 1.25409. On curve a, Phi = 0.5 x [1 + 0.21 x (1.25409 - 0.2) + 1.25409^2] = 1.39705 and chi = 1 / (1.39705 + (1.39705^2 - 1.25409^2)^0.5) = 0.49685. N_b,Rd = 0.49685 x 37070.8 x 355 / 1.0 = 6538.7 kN against N_Ed = 1.35 x 4500 = 6075 kN: utilisation 0.9291, a pass. d/t = 30.5 is within the class 3 limit 90 x 235 / 355 = 59.58. With API chosen the ratio is 0.9291 / 1.0774 = 0.86232 and the spread is 1.15966 [H].</p>
-<p>Of the swept lengths only 20 m changes the verdict (Table 13): at 10 and 15 m both codes pass, and at 25 m and above both fail. From 25 m, KL/r is above Cc and API uses Eq. 3.2.2-2. An 8.000 mm wall (d/t = 76.25) is class 4, and EN 1993-1-1 is listed as not comparable: "{esc(tb['class4']['reason'][:150])}..." [S].</p>
+<p>Of the swept lengths only 20 m changes the verdict (Table 13): at 10 and 15 m both codes pass, and at 25 m and above both fail. From 25 m, KL/r is above Cc and API uses Eq. 3.2.2-2. For an 8.000 mm wall the EN 1993-1-1 comparison is unavailable. {esc(tb['class4']['reason'])} [S].</p>
 <h3>5.4 Lift-point member in axial tension</h3>
 <p>Static load 40 x 9.81 = 392.400 kN on the one lift point. DNVGL-ST-N001: dynamic factor 1 + 0.25 x (100 / 40)^0.5 = 1.395285, skew 1.0, consequence 1.3 and load factor 1.3 give 2.358031; design tension 925.291 kN, stress 925.291 kN / 4000 mm2 = 231.323 MPa against 355 / 1.15 = 308.696 MPa, utilisation 0.7494, a pass. DNV 2.7-3 R60: design factor 1.4 + 0.8 x (50 / 40)^0.5 = 2.294427 and single lift-point factor 1.4 give 3.212198; 1260.467 kN, 315.117 MPa against 0.85 x 355 = 301.750 MPa, utilisation 1.0443, a fail. API RP 2A-WSD: lift-point factor 2.0; 784.800 kN, 196.200 MPa against 0.6 x 355 = 213.000 MPa, utilisation 0.9211, a pass [H].</p>
 <p>With DNV 2.7-3 chosen the ratios are 0.7494 / 1.0443 = 0.71757 (N001) and 0.9211 / 1.0443 = 0.88205 (API); the spread is 1.0443 / 0.7494 = 1.39359. The first differing step that is not an intermediate result is the total load factor, so it is the main cause. Two codes give another verdict, so <code>verdict_changes</code> is {str(lf['verdict_changes']).lower()} [H]. The gross-mass sweep is in Table 15. The adapter refuses an unknown location ("{esc(lf['refusals']['location'][:110])}"), an unknown operational class ("{esc(lf['refusals']['operational_class'][:110])}") and a zero net area ("{esc(lf['refusals']['net_area_mm2'][:110])}") [S].</p>
@@ -1089,8 +1166,13 @@ nav a {{ margin-right: 1em; }}
 <p>Modified B31G: flow stress 358.5 + 68.948 (10 ksi) = {cpm['flow_stress_mpa']:.3f} MPa; M = (1 + 0.6275 &times; 10 &minus; 0.003375 &times; 10²)<sup>0.5</sup> = 6.9375<sup>0.5</sup> = {cpm['bulging_factor']:.6f}; defect-free 2 &times; {cpm['flow_stress_mpa']:.3f} &times; 12.7 / 508 = {cpm['defect_free_pressure_mpa']:.4f} MPa; failure = {cpm['defect_free_pressure_mpa']:.4f} &times; (1 &minus; 0.34) / (1 &minus; 0.34 / {cpm['bulging_factor']:.6f}) = {cpm['failure_pressure_mpa']:.4f} MPa; times F, {cpm['value']:.4f} MPa [H, S].</p>
 <p>DNV-RP-F101 Part B: Q = (1 + 0.31 &times; 10)<sup>0.5</sup> = 4.1<sup>0.5</sup> = {cpf['bulging_factor']:.6f}; defect-free 2 &times; 12.7 &times; 455 / (508 &minus; 12.7) = {cpf['defect_free_pressure_mpa']:.4f} MPa; capacity = {cpf['defect_free_pressure_mpa']:.4f} &times; 0.6 / (1 &minus; 0.4 / {cpf['bulging_factor']:.6f}) = {cpf['failure_pressure_mpa']:.4f} MPa; times F1 0.9 and F2 0.72, {cpf['value']:.4f} MPa [H, S]. The spread is {cp['spread_ratio']:.4f}, and DNV-RP-F101 Part B is the most onerous. Its SMTS basis and lower bulging factor raise the capacity, and F1 = 0.9 then brings it below both B31G rows [H].</p>
 <p>At an MAOP of 11.4 MPa, between the DNV row and both B31G rows, only the DNV row fails. At d/t 0.82 (depth 10.414 mm, MAOP 5 MPa), both B31G verdicts are withheld because the depth is past their 0.80 limit (“{esc(next(n for n in cpd['ASME B31G (2012), original']['notes'] if 'validity' in n))}”); DNV-RP-F101 (limit 0.85) gives {cpd['DNV-RP-F101 (2010), Part B']['value']:.4f} MPa, a fail. Table 24 lists the rows. The flow stresses, bulging factors, F1 and the validity limits are those recorded in <code>asset_integrity.corroded_pipe</code> and <code>dnv_rp_f101</code>; the ASME B31G (2012) and DNV-RP-F101 (2010) editions were not reopened in this revision [S].</p>
+<h3>5.11 Mooring line tension fatigue (revision M)</h3>
+<p>Case: one 76 mm stud-link chain, a constant tension range of 100 kN (double amplitude), 1 &times; 10<sup>6</sup> cycles a year for 20 years (2 &times; 10<sup>7</sup> cycles), adjacent fatigue damage ratio d<sub>F</sub> = 0.5, not inspected ashore, API RP 2SK (2005) chosen [H].</p>
+<p>API RP 2SK (2005) 6.2.1, Table 3: the reference breaking strength is that of ORQ common chain of the same size, 0.0211 &times; 76² &times; (44 &minus; 0.08 &times; 76) = {mfa['reference_breaking_strength_kn']:.3f} kN (API Spec 2F); R = 100 / {mfa['reference_breaking_strength_kn']:.3f} = {mfa['load_variable']:.6f}; N = 1000 R<sup>&minus;3</sup> = {mfa['cycles_to_failure']:.4e}; damage 2 &times; 10<sup>7</sup> / N = {mfa['miner_damage']:.4f}; with the life factor 3 of 7.5, utilisation {mfa['value']:.4f} (pass) [H, S].</p>
+<p>DNV-OS-E301 (2008/2009) Ch.2 Sec.2 F102, F201 and Table F1: the nominal area of a chain is two bars, 2 &times; &pi; &times; 76² / 4 = {mfe['nominal_area_mm2']:.3f} mm²; s = 100 000 / {mfe['nominal_area_mm2']:.3f} = {mfe['load_variable']:.6f} MPa; n<sub>c</sub> = 1.2 &times; 10<sup>11</sup> s<sup>&minus;3</sup> = {mfe['cycles_to_failure']:.4e}; damage {mfe['miner_damage']:.4f}; &gamma;<sub>F</sub> = 5 at d<sub>F</sub> &le; 0.8 (F402), utilisation {mfe['value']:.4f} (fail) [H, S]. The spread is {mf['spread_ratio']:.4f} and the verdict changes. The damages differ by only {mfe['miner_damage'] / mfa['miner_damage']:.4f}; the factor on damage (5 against 3) gives most of the spread [H].</p>
+<p>The DNVGL-OS-E301 (2018) row uses the same curve but is not compared: “{esc(mf18)}”. At d<sub>F</sub> = 0.9, &gamma;<sub>F</sub> = 5 + 3 &times; (0.9 &minus; 0.8) / 0.2 = {mfh['fatigue_safety_factor']:.4g} and the 2009 utilisation is {mfh['value']:.4f}. For a connecting link API Table 3 gives a curve, while the DNV rows report “{esc(mfl)}”. Table 25 lists the rows. The curve constants and the ORQ formula are those held in <code>mooring_fatigue.curves</code>; API RP 2SK (2005), API Spec 2F and DNV-OS-E301 (2008/2009) were not reopened in this revision [S].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/code_sensitivity/</code> asserts every registered comparison against its source functions; <code>test_towline_codes.py</code> asserts the three factors, and <code>test_wind_basis.py</code> now refuses boolean, text and missing wind inputs. <code>test_berthing_energy_codes.py</code> asserts the berthing methods by hand and the F7 listing of a method outside its table; <code>tests/reporting/test_code_sensitivity_berthing_report_7108.py</code> repeats the section 5.5 arithmetic on the delivered results and on a fresh run. <code>test_morison_codes.py</code> works the Morison rows from the closed forms, and <code>tests/reporting/test_code_sensitivity_morison_report_7108.py</code> repeats section 5.6 to a relative 1e-7 on the delivered results and on a fresh run. <code>test_bracelet_anode_codes.py</code> works the bracelet masses by hand, and <code>tests/reporting/test_code_sensitivity_bracelet_report_7108.py</code> repeats section 5.7 and the Table 20 sweep on the delivered results and on a fresh run. <code>tests/reporting/test_code_sensitivity_viv_report_7108.py</code> repeats section 5.9 from the closed forms on the delivered results and on a fresh run; it failed on the revision I builder (4 failed). <code>tests/reporting/test_code_sensitivity_corroded_pipe_report_7108.py</code> repeats section 5.10 from the closed forms on the delivered results and on a fresh run; it failed on the revision J builder (4 failed). <code>tests/reporting/test_code_sensitivity_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The independent arithmetic uses the factors in <code>tug.towline</code>. Agreement with the original DNV and ABS clauses is not established because the editions were unavailable for review.</p>
+<p><code>tests/code_sensitivity/</code> asserts every registered comparison against its source functions; <code>test_towline_codes.py</code> asserts the three factors, and <code>test_wind_basis.py</code> now refuses boolean, text and missing wind inputs. <code>test_berthing_energy_codes.py</code> asserts the berthing methods by hand and the F7 listing of a method outside its table; <code>tests/reporting/test_code_sensitivity_berthing_report_7108.py</code> repeats the section 5.5 arithmetic on the delivered results and on a fresh run. <code>test_morison_codes.py</code> works the Morison rows from the closed forms, and <code>tests/reporting/test_code_sensitivity_morison_report_7108.py</code> repeats section 5.6 to a relative 1e-7 on the delivered results and on a fresh run. <code>test_bracelet_anode_codes.py</code> works the bracelet masses by hand, and <code>tests/reporting/test_code_sensitivity_bracelet_report_7108.py</code> repeats section 5.7 and the Table 20 sweep on the delivered results and on a fresh run. <code>tests/reporting/test_code_sensitivity_viv_report_7108.py</code> repeats section 5.9 from the closed forms on the delivered results and on a fresh run; it failed on the revision I builder (4 failed). <code>tests/reporting/test_code_sensitivity_corroded_pipe_report_7108.py</code> repeats section 5.10 from the closed forms on the delivered results and on a fresh run; it failed on the revision J builder (4 failed). <code>tests/reporting/test_code_sensitivity_mooring_fatigue_report_7108.py</code> repeats section 5.11 from the closed forms on the delivered results and on a fresh run; it failed on the revision L builder (4 failed). <code>tests/reporting/test_code_sensitivity_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The independent arithmetic uses the factors in <code>tug.towline</code>. Agreement with the original DNV and ABS clauses is not established because the editions were unavailable for review.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Code</th><th>Class factor [-]</th><th>Required MBL [t]</th><th>150 t line</th><th>Ratio to chosen</th><th>Main cause</th><th>Basis returned</th></tr></thead><tbody>{code_rows}</tbody></table>
 <p class="caption">Table 8. Towline comparison at a 60 t bollard pull, DNVGL-RU-SHIP 2020 chosen.</p>
@@ -1127,6 +1209,8 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 23. Free-span VIV onset, 323.9 x 15.9 mm pinned-pinned span of 25 m, 0.6 m/s current, gap 0.5 m, damping 0.01, DNV-RP-F105 chosen (revision J).</p>
 <table><thead><tr><th>Method</th><th>Flow stress [MPa]</th><th>Bulging factor [-]</th><th>Defect-free [MPa]</th><th>Failure [MPa]</th><th>Modelling factor [-]</th><th>Allowable [MPa]</th><th>Ratio to chosen</th><th>MAOP 11.4 MPa</th><th>d/t 0.82, MAOP 5 MPa</th></tr></thead><tbody>{corroded_rows}</tbody></table>
 <p class="caption">Table 24. Corroded pipe allowable pressure, 508 x 12.700 mm pipe, defect 5.08 mm deep and 254 mm long, SMYS 358.5 MPa, SMTS 455 MPa, F 0.72, modified B31G chosen (revision K).</p>
+<table><thead><tr><th>Code</th><th>Load variable</th><th>Cycles to failure</th><th>Miner damage [-]</th><th>Safety factor [-]</th><th>Utilisation [-]</th><th>Ratio to chosen</th><th>Verdict</th></tr></thead><tbody>{mooring_rows}</tbody></table>
+<p class="caption">Table 25. Mooring line tension fatigue, one 76 mm stud-link chain, 100 kN tension range, 1e6 cycles a year for 20 years, d<sub>F</sub> 0.5, API RP 2SK (2005) chosen (revision M). The API load variable is R over the ORQ breaking strength; the DNV one is the nominal stress in MPa.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> The five <code>wind_basis</code> inputs must be positive finite numbers. The wind comparison rejects an unresolved averaging conversion or a non-positive or non-finite force [S, T].</li>
@@ -1136,12 +1220,14 @@ nav a {{ margin-right: 1em; }}
 <li><b>F5, tie.</b> At 120 t, DNV 2020 and ABS both require 240 t (Table 9). The API returns the first listed code for a tied minimum or maximum, here DNV 2020 for the minimum [S, T].</li>
 <li><b>F6, open.</b> A thick coating above 17.5 years gets (life - 10) x 0.4 mm with no minimum: 4.000 mm at 20 years (Table 11), below the 5 mm thin-coating minimum. Whether NORSOK M-001 4.3.4 sets a thick-coating minimum is not established; the register holds none (to verify). The rule lives in <code>corrosion_allowance.allowance</code>, not in the adapter [S, T].</li>
 <li>The splash adapter refuses boolean, NaN and infinite inputs through the shared finite-number check, a coating other than thin or thick and a coating credit outside 0 to the design life; this revision found no defect in it [S].</li>
-<li>The tubular_column adapter refuses boolean, NaN and infinite inputs, an unknown buckling curve and a wall of half the outside diameter or more. It runs EN 1993-1-1 for class 1 to 3 tubes only, and it shares Young's modulus (210 000 MPa by default against API's own 29 000 ksi, 199 948 MPa). This revision found no defect in it [S].</li>
+<li>The tubular_column adapter runs EN 1993-1-1 for class 1 to 3 tubes only. Both checks use the same Young's modulus (210 000 MPa by default against API's own 29 000 ksi, 199 948 MPa). For hot-finished S460NH and S460NLH, 440 MPa applies above 16.000 mm through 40.000 mm. These tubes use curve a0. Cold-formed tubes use curve c. A named grade requires the product minimum for the wall thickness. Automatic selection infers the grade and labels the assumption [S, T, P].</li>
 <li>The lift_point adapter refuses an unknown location or operational class and a non-positive (or boolean, NaN or infinite) mass, net area or yield. It compares one lift point carrying the whole lift and net-section tension only. This revision found no defect in it [S].</li>
 <li><b>F8, fixed.</b> The C205 pure in-line screen in <code>viv_screening</code> withholds utilisation and verdict above K<sub>S</sub> 1.8. At damping 0.1 the shared K<sub>S</sub> is {vv['c205_il_damping_0_1']['characteristic_ks']:.4f}. The limit follows <code>viv_lock_in_bands</code>. The attribution to DNV-RP-C205 (October 2010) Sec. 9.6.3.2 is assumed [S, T].</li>
 <li><b>F7, fixed.</b> A ship outside one method's own table made the whole berthing comparison raise. A 2,400 DWT coaster is below the 5,000 DWT start of the EAU velocities. The runner now raises <code>NotAvailable</code> with the method's reason, so that method is listed and the others are compared. <code>check_inputs</code> refuses the case errors common to every method (no keel clearance, a first contact off the ship or on the far end) before any method runs, so they are never hidden as one unavailable method. A chosen method that cannot run the case still raises [S, T].</li>
 <li>The berthing adapter applies no coefficient of its own; each method keeps its own velocity, added mass and factor. The PIANC 2002 and BS 6349-4 velocities come from <code>navigation</code> and the others from <code>condition</code>, so the two inputs must describe the same approach. The UFC Cm reads the Cb in F as the berthing coefficient (the printed wording); the block-coefficient reading (F = 0.9 here) would change the UFC result and is not compared [S].</li>
 <li>The corroded_pipe adapter refuses a non-positive (or boolean, NaN or infinite) input, a defect as deep as the wall, a design factor above 1 and SMTS below SMYS. It withholds a B31G verdict past d/t 0.80. This revision found no defect in it [S].</li>
+<li>The mooring_line_fatigue adapter refuses an unknown component, a non-positive (or boolean, NaN or infinite) diameter, tension range, cycle rate or life, a mean load ratio outside [0, 1) and a d<sub>F</sub> outside [0, 1]. It applies one constant-amplitude block. This revision found no defect in it [S].</li>
+<li>NOT_EVALUATED: the API RP 2SK (2005) Table 3 constants, the ORQ breaking strength of API Spec 2F and the DNV-OS-E301 (2008/2009) Table F1 constants and F402 factor against the printed editions (held by <code>mooring_fatigue.curves</code> and the adapter; the editions were not reopened), the DNVGL-OS-E301 (2018) fatigue safety factor (not public), wire rope and connecting-link rows, fibre ropes, out-of-plane bending and variable-amplitude spectra.</li>
 <li>NOT_EVALUATED: the B31G flow stresses, bulging factors and the 0.80 limit against ASME B31G (2012), and F1 = 0.9, the 0.85 limit and the Part B equation against DNV-RP-F101 (2010) (held by <code>asset_integrity</code>; the editions were not reopened), RSTRENG, Part A partial factors, interacting or complex defects and combined loads.</li>
 <li>NOT_EVALUATED: the berthing coefficients against the PIANC WG33 (2002), WG211 (2024), BS 6349-4, EAU 2012, ROM 2.0-11, UFC 4-152-01 and IS 4651-3 texts (held by <code>hydrodynamics.fender_design</code>, partly from vendor manuals and background papers; the WG211 final guideline tables and the EAU 2012 text were not read), fender reaction, hull pressure and the catalogue fender factors.</li>
 <li>NOT_EVALUATED: the F103 current densities, coating breakdown constants, anode capacity and utilisation against the printed DNV-RP-F103 (2010), DNVGL-RP-F103 (2019) and DNV-RP-B401 tables (held in <code>cathodic_protection.f103_tables</code> with the table numbers named in section 5.7; the printed editions were not read for this revision), the final current demand check by anode resistance, other field-joint systems, concrete-coated lines and heated anodes.</li>
@@ -1157,9 +1243,12 @@ nav a {{ margin-right: 1em; }}
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[S] Module source, including the rule, edition and clause named in <code>src/digitalmodel/tug/towline.py</code>, in <code>data/corrosion_basis_register.yml</code>, in <code>src/digitalmodel/lifting_lug/code_checks.py</code>, in <code>src/digitalmodel/hydrodynamics/fender_design.py</code> and in <code>src/digitalmodel/cathodic_protection/f103_tables.py</code>; digests below.</li>
 <li>[T] The test files named in section 6.</li>
+<li>[P] <a href="https://www.steel-sci.com/assets/downloads/High-Strength-Steel-and-Execution-Guide-P432.pdf#page=38">SCI P432, Tables 3.4 and 3.5</a> gives the product strengths. <a href="https://spiral.imperial.ac.uk/server/api/core/bitstreams/9f261a97-7daf-4d7e-b9a5-47946385d64f/content#page=43">Meng and Gardner, Table 7</a> lists the EC3 curves by grade and production route.</li>
 </ul>
 <p>Delivery files: <a href="results.json">stored results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Confirm the hot-finished product strength above 65.000 mm before extending named grade checks. Automatic selection at 430 MPa through 80.000 mm remains an assumption beyond that limit.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -1168,7 +1257,7 @@ nav a {{ margin-right: 1em; }}
 README = f"""# Code sensitivity module report
 
 The [module report](index.html) reviews the entry point and the comparison
-rules of `{PACKAGE}` and works nine comparisons by hand: the towline (three
+rules of `{PACKAGE}` and works eleven comparisons by hand: the towline (three
 class rules at a 60 t bollard pull and a 150 t line, one verdict that changes),
 the splash-zone corrosion allowance (NORSOK M-001 and the DNV-OS-J101 rate
 bounds for a 25-year structure and an 8 mm allowance) and a tubular column
@@ -1189,7 +1278,9 @@ method for an 800 x 15.000 mm plate at 200 MPa, one verdict that changes; spread
 1.1 and 1.2, the onset safety factors. F8 is fixed), and the corroded pipe allowable
 pressure (original and modified B31G and DNV-RP-F101 Part B for a 508 x 12.700 mm
 pipe with a defect at d/t 0.4; spread 1.0315; at MAOP 11.4 MPa only the DNV row
-fails). The sweeps show how the results and their spread
+fails), and the mooring line tension fatigue (API RP 2SK and DNV-OS-E301 2008/2009
+for one 76 mm stud-link chain at a 100 kN range, 2e7 cycles; API 0.608 passes, DNV
+1.116 fails; spread 1.8355). The sweeps show how the results and their spread
 change with pull, design life, effective length, gross mass, water depth, fluid temperature and plate thickness.
 Section 8 covers wind and pipe input checks, comparison fixes and limits.
 

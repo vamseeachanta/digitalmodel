@@ -820,6 +820,232 @@
     "code": "ABS Steel Vessels Under 90 m (2014)",
     "value": 120.0
   },
+  "mooring_line_fatigue": {
+    "adjacent_damage_0_9": {
+      "codes": [
+        {
+          "code": "API RP 2SK (2005)",
+          "curve_intercept": 1000.0,
+          "curve_slope": 3.0,
+          "cycles_to_failure": 98703807.42517073,
+          "fatigue_safety_factor": 3.0,
+          "load_variable": 0.02163824488394339,
+          "main_cause": null,
+          "miner_damage": 0.20262642872375908,
+          "nominal_area_mm2": null,
+          "notes": [
+            "load variable: tension range / reference breaking strength; RBS is the ORQ common-link breaking strength of the same size (API Spec 2F)"
+          ],
+          "ratio_to_chosen": 1.0,
+          "reference_breaking_strength_kn": 4621.446912,
+          "value": 0.6078792861712772,
+          "verdict": true
+        },
+        {
+          "code": "DNV-OS-E301 (2008, amended 2009)",
+          "curve_intercept": 120000000000.0,
+          "curve_slope": 3.0,
+          "cycles_to_failure": 89623609.52552202,
+          "fatigue_safety_factor": 6.5,
+          "load_variable": 11.021810463427656,
+          "main_cause": "curve intercept",
+          "miner_damage": 0.22315548442963146,
+          "nominal_area_mm2": 9072.919583567322,
+          "notes": [
+            "load variable: tension range / nominal area (chain two bars, wire rope one)"
+          ],
+          "ratio_to_chosen": 2.3861820624430785,
+          "reference_breaking_strength_kn": null,
+          "value": 1.4505106487926045,
+          "verdict": false
+        },
+        {
+          "code": "DNVGL-OS-E301 (2018)",
+          "curve_intercept": null,
+          "curve_slope": null,
+          "cycles_to_failure": null,
+          "fatigue_safety_factor": null,
+          "load_variable": null,
+          "main_cause": null,
+          "miner_damage": null,
+          "nominal_area_mm2": null,
+          "notes": [],
+          "ratio_to_chosen": null,
+          "reference_breaking_strength_kn": null,
+          "value": null,
+          "verdict": null
+        }
+      ],
+      "not_comparable": [
+        {
+          "code": "DNVGL-OS-E301 (2018)",
+          "reason": "gamma_f_dnvgl_2018 is needed: the fatigue safety factor of DNVGL-OS-E301 (July 2018) Ch.2 Sec.2 is not held (the text is not public); the caller supplies it"
+        },
+        {
+          "code": "DNV-OS-E301 (2008/2009) Ch.2 Sec.2 F600-F700, fibre ropes",
+          "reason": "no function: the polyester T-N curve sits in synthetic_rope_mooring_fatigue, not in curves.py"
+        },
+        {
+          "code": "Out-of-plane bending (E301 F206-F207)",
+          "reason": "not in the tension-tension curves of either code"
+        }
+      ],
+      "verdict_changes": true
+    },
+    "chosen_code": "API RP 2SK (2005)",
+    "codes": [
+      {
+        "code": "API RP 2SK (2005)",
+        "curve_intercept": 1000.0,
+        "curve_slope": 3.0,
+        "cycles_to_failure": 98703807.42517073,
+        "fatigue_safety_factor": 3.0,
+        "load_variable": 0.02163824488394339,
+        "main_cause": null,
+        "miner_damage": 0.20262642872375908,
+        "nominal_area_mm2": null,
+        "notes": [
+          "load variable: tension range / reference breaking strength; RBS is the ORQ common-link breaking strength of the same size (API Spec 2F)"
+        ],
+        "ratio_to_chosen": 1.0,
+        "reference_breaking_strength_kn": 4621.446912,
+        "value": 0.6078792861712772,
+        "verdict": true
+      },
+      {
+        "code": "DNV-OS-E301 (2008, amended 2009)",
+        "curve_intercept": 120000000000.0,
+        "curve_slope": 3.0,
+        "cycles_to_failure": 89623609.52552202,
+        "fatigue_safety_factor": 5.0,
+        "load_variable": 11.021810463427656,
+        "main_cause": "curve intercept",
+        "miner_damage": 0.22315548442963146,
+        "nominal_area_mm2": 9072.919583567322,
+        "notes": [
+          "load variable: tension range / nominal area (chain two bars, wire rope one)"
+        ],
+        "ratio_to_chosen": 1.8355246634177527,
+        "reference_breaking_strength_kn": null,
+        "value": 1.1157774221481573,
+        "verdict": false
+      },
+      {
+        "code": "DNVGL-OS-E301 (2018)",
+        "curve_intercept": null,
+        "curve_slope": null,
+        "cycles_to_failure": null,
+        "fatigue_safety_factor": null,
+        "load_variable": null,
+        "main_cause": null,
+        "miner_damage": null,
+        "nominal_area_mm2": null,
+        "notes": [],
+        "ratio_to_chosen": null,
+        "reference_breaking_strength_kn": null,
+        "value": null,
+        "verdict": null
+      }
+    ],
+    "connecting_link": {
+      "codes": [
+        {
+          "code": "API RP 2SK (2005)",
+          "curve_intercept": 178.0,
+          "curve_slope": 3.0,
+          "cycles_to_failure": 17569277.72168039,
+          "fatigue_safety_factor": 3.0,
+          "load_variable": 0.02163824488394339,
+          "main_cause": null,
+          "miner_damage": 1.1383507231671859,
+          "nominal_area_mm2": null,
+          "notes": [
+            "load variable: tension range / reference breaking strength; RBS is the ORQ common-link breaking strength of the same size (API Spec 2F)"
+          ],
+          "ratio_to_chosen": 1.0,
+          "reference_breaking_strength_kn": 4621.446912,
+          "value": 3.415052169501558,
+          "verdict": false
+        },
+        {
+          "code": "DNV-OS-E301 (2008, amended 2009)",
+          "curve_intercept": null,
+          "curve_slope": null,
+          "cycles_to_failure": null,
+          "fatigue_safety_factor": null,
+          "load_variable": null,
+          "main_cause": null,
+          "miner_damage": null,
+          "nominal_area_mm2": null,
+          "notes": [],
+          "ratio_to_chosen": null,
+          "reference_breaking_strength_kn": null,
+          "value": null,
+          "verdict": null
+        },
+        {
+          "code": "DNVGL-OS-E301 (2018)",
+          "curve_intercept": null,
+          "curve_slope": null,
+          "cycles_to_failure": null,
+          "fatigue_safety_factor": null,
+          "load_variable": null,
+          "main_cause": null,
+          "miner_damage": null,
+          "nominal_area_mm2": null,
+          "notes": [],
+          "ratio_to_chosen": null,
+          "reference_breaking_strength_kn": null,
+          "value": null,
+          "verdict": null
+        }
+      ],
+      "not_comparable": [
+        {
+          "code": "DNV-OS-E301 (2008, amended 2009)",
+          "reason": "no S-N curve for Kenter shackles; DNV-OS-E301 (2008/2009) Ch.2 Sec.2 F202 bars them from long-term moorings"
+        },
+        {
+          "code": "DNVGL-OS-E301 (2018)",
+          "reason": "no S-N curve for Kenter shackles; DNV-OS-E301 (2008/2009) Ch.2 Sec.2 F202 bars them from long-term moorings"
+        },
+        {
+          "code": "DNV-OS-E301 (2008/2009) Ch.2 Sec.2 F600-F700, fibre ropes",
+          "reason": "no function: the polyester T-N curve sits in synthetic_rope_mooring_fatigue, not in curves.py"
+        },
+        {
+          "code": "Out-of-plane bending (E301 F206-F207)",
+          "reason": "not in the tension-tension curves of either code"
+        }
+      ],
+      "verdict_changes": false
+    },
+    "inputs": {
+      "adjacent_damage_ratio": 0.5,
+      "component": "stud_chain",
+      "cycles_per_year": 1000000.0,
+      "diameter_mm": 76.0,
+      "service_life_years": 20.0,
+      "tension_range_kn": 100.0
+    },
+    "most_onerous_code": "DNV-OS-E301 (2008, amended 2009)",
+    "not_comparable": [
+      {
+        "code": "DNVGL-OS-E301 (2018)",
+        "reason": "gamma_f_dnvgl_2018 is needed: the fatigue safety factor of DNVGL-OS-E301 (July 2018) Ch.2 Sec.2 is not held (the text is not public); the caller supplies it"
+      },
+      {
+        "code": "DNV-OS-E301 (2008/2009) Ch.2 Sec.2 F600-F700, fibre ropes",
+        "reason": "no function: the polyester T-N curve sits in synthetic_rope_mooring_fatigue, not in curves.py"
+      },
+      {
+        "code": "Out-of-plane bending (E301 F206-F207)",
+        "reason": "not in the tension-tension curves of either code"
+      }
+    ],
+    "spread_ratio": 1.8355246634177527,
+    "verdict_changes": true
+  },
   "morison": {
     "chosen_code": "DNV-RP-C205 (2010)",
     "codes": [
@@ -1282,7 +1508,7 @@
   "tubular": {
     "chosen_code": "API RP 2A-WSD (21st edition)",
     "class4": {
-      "reason": "d/t = 76.25 is above 90 eps^2 = 59.58: a class 4 tube (EN 1993-1-1 Table 5.2) needs an effective area, which check_column_buckling does not take",
+      "reason": "d/t = 76.25 is above 90 eps^2 = 59.58. A class 4 tube (EN 1993-1-1 Table 5.2) requires shell verification under EN 1993-1-6",
       "wall_thickness_mm": 8.0
     },
     "codes": [
@@ -1306,14 +1532,14 @@
       },
       {
         "allowable_mpa": 176.38144879126804,
-        "basis": "EN 1993-1-1 (2005), 6.3.1.2 (flexural buckling), eq. 6.47 to 6.49 (digitalmodel.structural.structural_analysis.buckling.ColumnBucklingAnalyzer.check_column_buckling)",
+        "basis": "EN 1993-1-1 (2005), resistance 6.3.1.1(3), eq. 6.47, reduction factor 6.3.1.2(1), eq. 6.49, slenderness 6.3.1.3(1), eq. 6.50 (digitalmodel.structural.structural_analysis.buckling.ColumnBucklingAnalyzer.check_column_buckling)",
         "chi": 0.4968491515246987,
         "code": "EN 1993-1-1 (2005)",
         "factor": 1.0,
         "load_factor": 1.35,
         "main_cause": "safety or partial resistance factor",
         "notes": [
-          "buckling curve a (Table 6.2: hot-finished a, cold-formed c, hot-finished S460 a0 assumed at 460 MPa or 430 MPa for 40 < t <= 80 mm); chi = 0.4968; d/t = 30.5 against the class 3 limit 59.58",
+          "buckling curve a (Table 6.2, hot-finished, grade unspecified); chi = 0.4968; d/t = 30.5 against the class 3 limit 59.58",
           "load factor 1.35 on the unfactored force (an input: EN 1990 Table A1.2(B) recommends 1.35 for permanent and 1.5 for variable actions; the national annex sets it)",
           "gamma_M1 = 1 (EN 1993-1-1 6.1 recommends 1.00; the national annex sets it)"
         ],
