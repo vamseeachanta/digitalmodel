@@ -1,0 +1,1 @@
+- Protect saved anchor and suction caisson cases from replacement when a batch reuses an output name (#7318).

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: conditional water and liquid rates</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: conditional water and liquid rates</h1>
+<p>Water and liquid rates and water volumes from a scheduled oil profile and a watercut table supplied by the caller, through the public API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For one synthetic well on a 1,000 bbl/day plateau and a watercut rising linearly from 0 to 0.5 over 1 MMbbl of oil, <code>water_rates_at_time</code> at 300 days returns a watercut of 0.150000, water 176.471 bbl/day and liquid 1176.471 bbl/day. <code>water_volume</code> returns 386294.361 bbl over the whole curve and 172944.473 bbl from 0.25 to 0.75 MMbbl. Each equals the closed-form hand value in Table 3 to 1e-12 relative [H, S, T].</p>
+<p>No defect was found and no code changed. The watercut table is the caller's; the module does not forecast water [S].</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-29</td><td>Initial module report for field_development/water_production.py: public API review of WaterProductionRates, water_rates_at_time and water_volume, worked by hand on one synthetic well (1,000 bbl/day plateau) and a watercut rising linearly from 0 to 0.5 over 1 MMbbl of oil: watercut 0.15, water 176.471 and liquid 1,176.471 bbl/day at 300 days; water volume 386,294.361 bbl over the curve and 172,944.473 bbl from 0.25 to 0.75 MMbbl. No defect found; no code change.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>This report covers <code>water_production.py</code> in <code>src/digitalmodel/field_development</code>, one of the modules issue #7104 lists as not yet in a report. The module turns a field oil schedule from <code>production_schedule.py</code> and a watercut table against cumulative oil into water and liquid rates, and integrates water volume over a cumulative-oil interval [S]. Oil and water volumes must share one volume basis; formation volume factors, gas and injection are outside the module.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>One well: start at day 0, no ramp, a 1,000-day plateau at 1,000 bbl/day (decline 0.001 per day after the plateau, not reached here). Watercut knots (0 bbl, 0) and (1,000,000 bbl, 0.5). A flat curve at 0.2 over 100,000 bbl and the falling mirror (0.5 to 0) check the constant and decreasing segment forms. All inputs are synthetic, chosen for arithmetic only [H]; <a href="results.json">results.json</a> holds them.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Watercut f is water over total liquid, so q<sub>w</sub> = q<sub>o</sub> f / (1 &minus; f) and q<sub>l</sub> = q<sub>o</sub> + q<sub>w</sub>. Between knots f is linear in cumulative oil N, neither clamped nor extrapolated. Water volume is the integral of f / (1 &minus; f) dN; on a segment where f runs from a to b it is (N<sub>2</sub> &minus; N<sub>1</sub>) [ln((1 &minus; min) / (1 &minus; max)) / |b &minus; a| &minus; 1], written with log1p, and (N<sub>2</sub> &minus; N<sub>1</sub>) a / (1 &minus; a) on a flat segment [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>WaterProductionRates</code></td><td>-</td><td>Frozen result: cumulative_oil_bbl [bbl], oil_rate_bbl_per_day, water_rate_bbl_per_day, liquid_rate_bbl_per_day [bbl/day] and watercut_fraction [water / liquid, 0 to &lt; 1]. [S]</td></tr><tr><td><code>water_rates_at_time</code></td><td>time_days [day]; wells (WellSchedule); watercut_knots [(cumulative oil bbl, watercut fraction)], volumes strictly increasing, 0 &lt;= f &lt; 1, at least two.</td><td>Field oil rate and cumulative oil from production_schedule; f linear in cumulative oil between knots; q_w = q_o f / (1 - f); q_l = q_o + q_w. [S]</td></tr><tr><td><code>water_volume</code></td><td>start_oil_bbl, end_oil_bbl [bbl, inside the curve, start &lt;= end]; watercut_knots.</td><td>Water volume [bbl] = integral of f / (1 - f) dN, per segment (right - left) x (log1p(|b - a| / (1 - max(a, b))) / |b - a| - 1). [S]</td></tr></tbody></table>
+<p class="caption">Table 2. Top-level public names of water_production.py.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>At 300 days on the plateau the well has produced 1,000 &times; 300 = 300,000 bbl, so f = 0.5 &times; 300,000 / 1,000,000 = 0.15. Water is 1,000 &times; 0.15 / 0.85 = 176.471 bbl/day and liquid 1,176.471 bbl/day. With f = N / 2,000,000, the water volume is 2,000,000 [&minus;f &minus; ln(1 &minus; f)] between the end fractions: from 0 to 0.5 this is 2,000,000 (ln 2 &minus; 0.5) = 386,294.361 bbl, and from 0.125 to 0.375 (0.25 to 0.75 MMbbl) it is 2,000,000 &times; 0.086472 = 172,944.473 bbl. The flat curve gives 100,000 &times; 0.2 / 0.8 = 25,000 bbl. The falling curve covers the same fractions in reverse order, so it gives the same 386,294.361 bbl [H]. The API values are in Table 3.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_water_production_module_report.py</code> writes the hand values out independently and checks them against the API replay and the committed <a href="results.json">results.json</a>. A watercut read as water over oil (0.15 / 0.85 in place of 0.15) must fail the oracle. The report must rebuild byte for byte, and the manifest digests must match [T]. The comparator is a closed-form integration of the same relation by hand; no field data are compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Quantity</th><th>API</th><th>Hand calculation</th></tr></thead><tbody><tr><td>Cumulative oil at 300 days [bbl]</td><td>300000.000</td><td>1000 x 300 = 300,000</td></tr><tr><td>Oil rate [bbl/day]</td><td>1000.000</td><td>plateau 1,000</td></tr><tr><td>Watercut [-]</td><td>0.150000</td><td>0.5 x 300,000 / 1,000,000 = 0.15</td></tr><tr><td>Water rate [bbl/day]</td><td>176.471</td><td>1000 x 0.15 / 0.85 = 176.471</td></tr><tr><td>Liquid rate [bbl/day]</td><td>1176.471</td><td>1000 + 176.471 = 1,176.471</td></tr><tr><td>Water volume, 0 to 1 MMbbl [bbl]</td><td>386294.361</td><td>2e6 (ln 2 - 0.5) = 386,294.361</td></tr><tr><td>Water volume, 0.25 to 0.75 MMbbl [bbl]</td><td>172944.473</td><td>2e6 [(-0.375 - ln 0.625) - (-0.125 - ln 0.875)] = 172,944.473</td></tr><tr><td>Water volume, flat 0.2 over 0.1 MMbbl [bbl]</td><td>25000.000</td><td>1e5 x 0.2 / 0.8 = 25,000</td></tr><tr><td>Water volume, falling 0.5 to 0 over 1 MMbbl [bbl]</td><td>386294.361</td><td>the mirror of the rising curve: 386,294.361</td></tr><tr><td>Water volume, empty interval [bbl]</td><td>0.000</td><td>0</td></tr></tbody></table>
+<p class="caption">Table 3. Synthetic well and curves through the public API against the hand calculation.</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal</th></tr></thead><tbody><tr><td>Watercut 1.0 at a knot</td><td>ValueError: Watercut fractions must satisfy 0 &lt;= f &lt; 1</td></tr><tr><td>Two knots at the same volume</td><td>ValueError: Cumulative oil knots must be nonnegative and increasing</td></tr><tr><td>One knot</td><td>ValueError: At least two watercut knots are required</td></tr><tr><td>Boolean watercut</td><td>ValueError: Knots must contain finite nonboolean real numbers</td></tr><tr><td>Cumulative oil 300,000 bbl beyond a 100,000 bbl curve</td><td>ValueError: Cumulative oil is outside the supplied curve range</td></tr><tr><td>Interval to 2 MMbbl beyond a 1 MMbbl curve</td><td>ValueError: Oil interval must lie within the supplied curve range</td></tr><tr><td>Interval start above end</td><td>ValueError: Oil interval must lie within the supplied curve range</td></tr></tbody></table>
+<p class="caption">Table 4. Refusals from the public API.</p>
+<p><a href="results.json">results.json</a> keeps the unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li>No defect was found in the reviewed paths: the rate relation, the linear interpolation, the per-segment integral for rising, falling and flat segments, and the refusals in Table 4 [S, T].</li>
+<li>The watercut is linear in cumulative oil between knots; a caller whose table is linear in time, or in water/oil ratio, gets a different curve between knots, and the module does not detect the difference [S].</li>
+<li>A watercut of 1 is refused (f &lt; 1), so a well that produces water only cannot be represented [S].</li>
+<li>NOT_EVALUATED: any field watercut table (the caller's); reservoir-condition volumes and formation volume factors; gas; water injection and handling capacity.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>A worked case on a cited public watercut history should follow once one is held. The remaining #7104 groups include the layout and schematic modules, <code>benchmarks.py</code>, <code>fdp_summary</code> and the subsea modules.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for field_development/water_production.py: public API review of WaterProductionRates, water_rates_at_time and water_volume, worked by hand on one synthetic well (1,000 bbl/day plateau) and a watercut rising linearly from 0 to 0.5 over 1 MMbbl of oil: watercut 0.15, water 176.471 and liquid 1,176.471 bbl/day at 300 days; water volume 386,294.361 bbl over the curve and 172,944.473 bbl from 0.25 to 0.75 MMbbl. No defect found; no code change.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/water_production.py</code>; SHA-256: <code>136ac53cfc90da37ef4c1753b5d392ccea0c9ae5d22cf5840bba2689bcc7b6e7</code></li><li><code>src/digitalmodel/field_development/production_schedule.py</code>; SHA-256: <code>bde5ebb4a563c80eac9380e52a94a5e7505f6133b1e53d7428676402de1013eb</code></li><li><code>tests/field_development/test_water_production.py</code>; SHA-256: <code>21569078a3554f66f2e97829d4a09ba86b7f133f479d94fa061ff190d38fb747</code></li><li><code>scripts/reports/build_field_development_water_production_module_report.py</code>; SHA-256: <code>700375f8f73ca18a323a008697bf9501510312087c09a62f20c5896252daa358</code></li><li><code>tests/reporting/test_field_development_water_production_module_report.py</code>; SHA-256: <code>28d0ade1d31d52faeeba0744b465a1f904115c12ce199194e1c1ab93b970f721</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"inputs": {"falling_knots": [[0.0, 0.5], [1000000.0, 0.0]], "flat_knots": [[0.0, 0.2], [100000.0, 0.2]], "partial_interval_bbl": [250000.0, 750000.0], "time_days": 300.0, "watercut_knots": [[0.0, 0.0], [1000000.0, 0.5]], "well": {"decline_rate_per_day": 0.001, "plateau_duration_days": 1000.0, "plateau_rate_bbl_per_day": 1000.0, "ramp_duration_days": 0.0, "start_day": 0.0}}, "rates": {"cumulative_oil_bbl": 300000.0, "liquid_rate_bbl_per_day": 1176.4705882352941, "oil_rate_bbl_per_day": 1000.0, "water_rate_bbl_per_day": 176.47058823529412, "watercut_fraction": 0.15}, "refusals": {"boolean_knot": "ValueError: Knots must contain finite nonboolean real numbers", "cumulative_beyond_curve": "ValueError: Cumulative oil is outside the supplied curve range", "interval_beyond_curve": "ValueError: Oil interval must lie within the supplied curve range", "interval_reversed": "ValueError: Oil interval must lie within the supplied curve range", "one_knot": "ValueError: At least two watercut knots are required", "volumes_not_increasing": "ValueError: Cumulative oil knots must be nonnegative and increasing", "watercut_one": "ValueError: Watercut fractions must satisfy 0 \u003c= f \u003c 1"}, "volumes": {"empty_interval_bbl": 0.0, "falling_bbl": 386294.3611198906, "flat_bbl": 25000.0, "partial_bbl": 172944.4732424259, "whole_curve_bbl": 386294.3611198906}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for field_development/water_production.py: public API review of WaterProductionRates, water_rates_at_time and water_volume, worked by hand on one synthetic well (1,000 bbl/day plateau) and a watercut rising linearly from 0 to 0.5 over 1 MMbbl of oil: watercut 0.15, water 176.471 and liquid 1,176.471 bbl/day at 300 days; water volume 386,294.361 bbl over the curve and 172,944.473 bbl from 0.25 to 0.75 MMbbl. No defect found; no code change.", "date": "2026-12-29", "revision": "A"}]</script></body></html>

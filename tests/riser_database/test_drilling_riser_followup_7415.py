@@ -101,6 +101,17 @@ def test_a_row_without_a_gap_the_functions_read_is_refused_at_load(tmp_path, key
         drs.load_stackups(directory)
 
 
+def test_catalogue_predating_the_tensioner_ring_is_refused_at_load(tmp_path):
+    directory, data = _copy(tmp_path)
+    schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"))
+    schema["$defs"]["record"]["required"].remove("tensioner_ring")
+    del data["records"][0]["tensioner_ring"]
+    (directory / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="tensioner_ring"):
+        drs.load_stackups(directory)
+
+
 def test_a_row_without_its_flex_joint_record_is_refused_at_load(tmp_path):
     directory, data = _copy(tmp_path)
     del data["records"][0]["flex_joint"]
