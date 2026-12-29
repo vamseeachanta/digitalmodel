@@ -326,6 +326,12 @@ def test_rendered_hand_steps_match_independent_values():
         assert text in section, text
 
 
+def test_f3_limits_h9_to_the_checked_rig_functions():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    finding = page.split("<p>F3 (open).", 1)[1].split("</p>", 1)[0]
+    assert "only pump_output, annular_capacity and circulation_times are checked [H9]" in finding
+
+
 def test_rendered_decisions_preserve_both_failures():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     summary = page.split('<h2 id="s1">')[1].split("<h3>Revision history")[0]
