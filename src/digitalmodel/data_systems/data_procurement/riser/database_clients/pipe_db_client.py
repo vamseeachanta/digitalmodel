@@ -38,7 +38,7 @@ import warnings
 from typing import Dict, Any, List, Optional
 import numpy as np
 
-from digitalmodel.materials import legacy_pipe_db_grades_mpa
+from digitalmodel.materials import smts_mpa, smys_mpa
 from digitalmodel.materials.line_pipe import od_for_nps, wt_for_schedule
 from digitalmodel.common.limits import within_limit
 
@@ -71,12 +71,14 @@ class PipeSpecificationClient:
     # Standard pipe diameters (inches)
     STANDARD_DIAMETERS = [2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 30, 36]
 
-    # API 5L grades (MPa) — sourced from the canonical grade matrix (issue
-    # #1089). Yields are US-customary (X42 289, X52 359 vs canonical ISO 290 /
-    # 360) and the SMTS is PSL1-ish (X65 531, X80 621); preserved verbatim
-    # pending the convergence sign-off in
-    # docs/domains/grade-table-migration-2026-06-28.md.
-    API_5L_GRADES = legacy_pipe_db_grades_mpa()
+    # Canonical yield and PSL2 tensile strengths in MPa, as in the riser table.
+    API_5L_GRADES = {
+        grade: {
+            "yield_strength": smys_mpa(grade),
+            "tensile_strength": smts_mpa(grade, psl="PSL2"),
+        }
+        for grade in ("X42", "X52", "X60", "X65", "X70", "X80")
+    }
 
     # Material properties (steel)
     STEEL_PROPERTIES = {
