@@ -25,8 +25,10 @@ from digitalmodel.signal_processing.signal_analysis.cli import (
 )
 
 
-def _arguments(command, source, output):
-    args = [str(source), "--column", "signal"]
+def _arguments(command, source, output, column="signal"):
+    args = [str(source)]
+    if column is not None:
+        args += ["--column", column]
     if command is filter_cmd:
         args.insert(1, str(output))
         args += ["--sampling-rate", "256", "--cutoff", "32"]
@@ -130,3 +132,31 @@ def test_nonnumeric_column_has_analysis_error(command, tmp_path):
     assert result.exit_code == 1
     assert "Error:" in result.output
     assert not output.exists()
+
+
+@pytest.mark.parametrize("command", [rainflow_cmd, fft_cmd, psd_cmd, filter_cmd])
+@pytest.mark.parametrize(("record", "error"), [
+    ("0\n10\n0\n", "header"),
+    ("time,1e1\n0,0\n1,10\n2,0\n", "header"),
+    ("signal\n0,1\n10,1\n0,1\n", "fields"),
+    ("signal,other\n0,1\n10\n0,1\n", "fields"),
+])
+def test_csv_rejects_numeric_headers_and_mismatched_widths(command, record, error, tmp_path):
+    """Header inference can drop the first reversal or shift the signal column."""
+    source, output = tmp_path / "input.csv", tmp_path / "output.json"
+    source.write_text(record)
+    args = _arguments(command, source, output, column=None)
+    result = CliRunner().invoke(command, args)
+    assert result.exit_code == 1, result.output
+    assert error in result.output, result.output
+    assert not output.exists()
+
+
+def test_csv_keeps_both_reversals_and_quoted_column_name(tmp_path):
+    # By hand, 0 -> 10 -> 0 gives two half cycles of range 10.
+    source = tmp_path / "input.csv"
+    source.write_text('time,"load,kN"\n0,0\n1,10\n2,0\n')
+    result = CliRunner().invoke(rainflow_cmd, [str(source), "--column", "load,kN"])
+    assert result.exit_code == 0, result.output
+    assert "Total Cycles:  1.0" in result.output
+    assert "Max Range:     10.00" in result.output

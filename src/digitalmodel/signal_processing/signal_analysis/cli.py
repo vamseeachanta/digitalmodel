@@ -5,6 +5,7 @@ FFT/spectral analysis, and signal processing utilities.
 """
 
 import click
+import csv
 import json
 import sys
 import numpy as np
@@ -14,6 +15,30 @@ from pathlib import Path
 from . import __version__, RainflowCounter, SpectralAnalyzer, TimeSeriesProcessor
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
+
+def _csv_signal(input_file, column):
+    """Require a nonnumeric header and one matching record per sample."""
+    with open(input_file, encoding="utf-8-sig", newline="") as stream:
+        rows = csv.reader(stream, strict=True)
+        header = next(rows, None)
+        if not header:
+            raise ValueError("CSV requires a header")
+        for name in header:
+            try:
+                float(name)
+            except ValueError:
+                continue
+            raise ValueError("CSV requires a nonnumeric header")
+        # Pandas can silently turn an extra leading field into the row index.
+        for row in rows:
+            if len(row) != len(header):
+                raise ValueError(
+                    f"CSV line {rows.line_num} has {len(row)} fields, expected {len(header)}"
+                )
+        stream.seek(0)
+        df = pd.read_csv(stream)
+    return df.iloc[:, int(column)].values if column.isdigit() else df[column].values
 
 
 @click.group()
@@ -35,11 +60,7 @@ def rainflow_cmd(input_file, column, method, output, bins):
     try:
         # Load data
         if input_file.endswith('.csv'):
-            df = pd.read_csv(input_file)
-            if column.isdigit():
-                signal = df.iloc[:, int(column)].values
-            else:
-                signal = df[column].values
+            signal = _csv_signal(input_file, column)
         elif input_file.endswith('.txt'):
             signal = np.loadtxt(input_file)
         else:
@@ -101,11 +122,7 @@ def fft_cmd(input_file, column, sampling_rate, method, output, n_peaks):
     try:
         # Load data
         if input_file.endswith('.csv'):
-            df = pd.read_csv(input_file)
-            if column.isdigit():
-                signal = df.iloc[:, int(column)].values
-            else:
-                signal = df[column].values
+            signal = _csv_signal(input_file, column)
         elif input_file.endswith('.txt'):
             signal = np.loadtxt(input_file)
         else:
@@ -165,11 +182,7 @@ def psd_cmd(input_file, column, sampling_rate, output):
     try:
         # Load data
         if input_file.endswith('.csv'):
-            df = pd.read_csv(input_file)
-            if column.isdigit():
-                signal = df.iloc[:, int(column)].values
-            else:
-                signal = df[column].values
+            signal = _csv_signal(input_file, column)
         elif input_file.endswith('.txt'):
             signal = np.loadtxt(input_file)
         else:
@@ -226,11 +239,7 @@ def filter_cmd(input_file, output_file, column, sampling_rate, filter_type, cuto
     try:
         # Load data
         if input_file.endswith('.csv'):
-            df = pd.read_csv(input_file)
-            if column.isdigit():
-                signal = df.iloc[:, int(column)].values
-            else:
-                signal = df[column].values
+            signal = _csv_signal(input_file, column)
         elif input_file.endswith('.txt'):
             signal = np.loadtxt(input_file)
         else:

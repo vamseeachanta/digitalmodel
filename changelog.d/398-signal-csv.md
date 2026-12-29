@@ -1,0 +1,1 @@
+- Signal analysis commands reject numeric CSV headers and rows with the wrong field count so the first sample cannot be lost or shifted into an index.
