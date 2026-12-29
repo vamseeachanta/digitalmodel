@@ -19,7 +19,7 @@
 
 The existing `well` domain has registry maturity `stable`; this is routing metadata, not an independent accuracy qualification of this subpackage. [docs/registry/module-routing.yaml:L646-L661]
 
-Scope is the router and its private helpers; the engine dispatches basename `wellpath` to this router, while the legacy graphical survey implementation is separate. [src/digitalmodel/engine.py:L801-L804] [src/digitalmodel/infrastructure/base_solvers/well/wellpath3D.py:L783-L803]
+Scope is the router and its private helpers; the engine dispatches basename `wellpath` to this router, while the legacy graphical survey implementation is separate. [src/digitalmodel/engine.py:L801-L804] [src/digitalmodel/infrastructure/base_solvers/well/wellpath3D.py:L783-L803] The legacy graphical implementation and its compatibility shim were removed from main on 2026-12-28 (#9330: outside author, no licence found); the two related-implementation rows that cite them describe the code pin only.
 
 Positions start at the first supplied station with TVD, north and east equal to zero; positive TVD follows `cos(inclination)`, north follows `sin(inclination)*cos(azimuth)`, and east follows `sin(inclination)*sin(azimuth)`. [src/digitalmodel/well/wellpath/workflow.py:L40-L85]
 

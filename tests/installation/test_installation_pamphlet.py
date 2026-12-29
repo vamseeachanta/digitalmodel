@@ -1004,3 +1004,97 @@ def test_router_wires_envelope_band_from_settings(vessel_info, lifts, tmp_path):
     assert "damping-controlled" in result["provenance"]["damping_note"]
     html = (out_dir / "case_pamphlet.html").read_text()
     assert "Roll-damping sensitivity band" in html
+
+
+@pytest.mark.parametrize("query", ["", "   ", "crane"])
+def test_monitor_requires_unique_vessel(monkeypatch, query):
+    from digitalmodel.installation.installation_pamphlet.workflow import _resolve_vessel
+    from digitalmodel.marine_ops.vessel_db import loader
+
+    from types import SimpleNamespace
+
+    def vessel(capacity):
+        return {"crane_curve": SimpleNamespace(max_hook_load_te=capacity, radii_m=[40],
+                                               capacities_te=[capacity])}
+
+    monkeypatch.setattr(loader, "installation_vessels",
+                        lambda: {"crane A": vessel(100), "crane B": vessel(50)})
+    with pytest.raises(ValueError):
+        _resolve_vessel({"vessel": query})
+
+
+@pytest.mark.parametrize("source", [None, "structure", "mudmat", "jumper"])
+def test_monitor_rejects_boolean_mass(monkeypatch, source):
+    from digitalmodel.installation.installation_pamphlet.workflow import _resolve_lifts
+
+    item = {"item": "test", "mass_air_te": True}
+    if source:
+        item = {"item": "test", "source": source, "id": "A"}
+        record = {"mass_properties": {"mass_air_te": True}, "total_mass_air_te": True}
+        monkeypatch.setattr(calc, f"load_{source}s", lambda path: {"A": record})
+    with pytest.raises(TypeError, match="mass_air_te"):
+        _resolve_lifts({}, {"lift_items": [item], "catalogs": {f"{source}s": "catalog"}})
+
+
+@pytest.fixture(scope="module")
+def monitor_data(vessel_info):
+    return _assemble(vessel_info, _lifts_with_records(), "barge")
+
+
+def test_monitor_headline_only(monitor_data):
+    vessel = dict(monitor_data["vessel"], crane_radii_m=[0], crane_caps_te=[200])
+    assert "Radius data unavailable" in render_pamphlet_html(dict(monitor_data, vessel=vessel))
+
+
+def test_monitor_single_period(monitor_data):
+    html = render_pamphlet_html(dict(monitor_data, tp_grid_s=[8]))
+    assert 'x="197.0"' in html and 'x="178.0"' in html
+
+
+def test_monitor_dp_sources(monitor_data):
+    html = render_pamphlet_html(monitor_data)
+    assert "M 166 (FMEA)" in html and "M 190 (annual DP trials)" in html
+
+
+@pytest.mark.parametrize("peak, height, structure, expected", [
+    (10, 0.7, None, "limit 0.50 m"),
+    (None, 0.7, None, "UNAVAILABLE"),
+    (8, 1.6, None, "Hs 1.60"),
+    (8, 0.7, 0.4, "limit 0.40 m"),
+    (5, 0.7, None, "UNAVAILABLE"),
+    (18, 0.7, None, "UNAVAILABLE"),
+])
+def test_monitor_forecast(monitor_data, peak, height, structure, expected):
+    """Run the emitted widget at UTC noon in a UTC-6 browser."""
+    import copy
+    import json
+    import os
+    import subprocess
+
+    data = copy.deepcopy(monitor_data)
+    data["tp_grid_s"] = [6, 8, 10, 16]
+    limits = {"6.0": .9, "8.0": .8, "10.0": .5, "16.0": .9}
+    data["envelopes"]["heavy_lift"] = {"hs_by_tp": limits, "alpha": 1.0}
+    if structure:
+        for row in data["splashzone"]:
+            row["combined_hs_by_tp"] = dict.fromkeys(limits, structure)
+    else:
+        data["splashzone"] = []
+    widget = render_pamphlet_html(data).split("<script>")[-1].split("refresh(); setInterval")[0]
+    script = f"const peak={json.dumps(peak)}, height={height};" + """
+const elements={}, document={getElementById(id){return elements[id] ||= {value:1}}};
+Date.now=()=>Date.parse("2026-12-26T12:00Z");
+async function fetch(url){
+  const unix=url.includes("timeformat=unixtime");
+  const time=unix?[Date.now()/1000-21600, Date.now()/1000]:["2026-12-26T06:00","2026-12-26T12:00"];
+  const hourly={time,wind_speed_10m:[5,5],wave_height:[.4,height],wave_period:[8,8]};
+  if(url.includes("wave_peak_period") && peak!==null) hourly.wave_peak_period=[8,peak];
+  return {json:async()=>({hourly})};
+}
+""" + widget + "refresh().then(()=>console.log(JSON.stringify(elements)));"
+    elements = json.loads(subprocess.check_output(
+        ["node", "-e", script], env={**os.environ, "TZ": "Etc/GMT+6"}, text=True))
+    lift = elements["golist"]["innerHTML"].split("DP station-keep")[0]
+    assert expected in lift
+    assert "NO-GO" in lift or "UNAVAILABLE" in lift
+    assert "No heavy-lift window" in elements["win"]["innerHTML"]

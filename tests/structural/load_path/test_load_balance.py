@@ -57,3 +57,82 @@ def test_explain_gap_ranks_single_and_pairs():
     hits = explain_gap(12.0, {"missing member": 7.0, "rounding": 0.2, "buoyancy": 5.0}, tol=0.5)
     assert hits[0][0] == "missing member + buoyancy"
     assert hits[0][1] == pytest.approx(0.0)
+
+
+def test_moments_are_computed_before_division_without_integer_wrap():
+    import numpy as np
+
+    m, x = np.int16(3000), np.int16(20)
+    assert strip_mass_summary([(m, x)]).cog == 20
+    b = reaction_balance(-3000, [m], 20, [x])
+    assert b.reaction_centroid == 20
+    assert b.moment_residual == 0  # -60000 + 60000
+
+
+@pytest.mark.parametrize("bad", [True, None, "1", float("nan"), float("inf")])
+def test_reject_unusable_load_readings(bad):
+    for call in (
+        lambda: strip_mass_summary([(100, 0), (bad, 10)]),
+        lambda: strip_mass_summary([(100, bad)]),
+        lambda: reaction_balance(-100, [99, bad]),
+        lambda: reaction_balance(-100, [100], 0, [bad]),
+        lambda: reaction_balance(-100, [99]).ok(force_tol_pct=bad),
+        lambda: vertical_component(bad, 60),
+        lambda: vertical_component(100, bad),
+        lambda: load_sharing([99, bad], [100]),
+        lambda: within_print_precision(bad, 1),
+        lambda: explain_gap(1, {"item": bad}, 0),
+    ):
+        with pytest.raises((TypeError, ValueError), match="finite|real|nonnegative"):
+            call()
+
+
+def test_negative_strip_cannot_move_centre_outside_strips():
+    with pytest.raises(ValueError, match="mass"):
+        strip_mass_summary([(100, 0), (-20, 10)])
+    with pytest.raises(ValueError, match="reference_total"):
+        strip_mass_summary([(100, 0)], reference_total=-100)
+
+
+def test_centroid_check_requires_both_positions():
+    for b in (reaction_balance(-100, [100]), reaction_balance(-100, [100], 4),
+              reaction_balance(-100, [100], reaction_x=[4])):
+        assert b.ok()
+        assert not b.ok(centroid_tol=0.1)
+    assert reaction_balance(-100, [100], 4, [4]).ok(centroid_tol=0)
+
+
+def test_invalid_reaction_evidence_cannot_pass():
+    with pytest.raises(ValueError, match="reactions"):
+        reaction_balance(-100, [])
+    with pytest.raises(TypeError, match="centroid_tol"):
+        reaction_balance(-100, [100], 0, [0.9]).ok(centroid_tol=True)
+
+
+@pytest.mark.parametrize("level", [[], [120, -20], [0, 0]])
+def test_shares_require_nonempty_magnitudes_and_positive_denominator(level):
+    with pytest.raises(ValueError):
+        load_sharing(level, [100], 100)
+    with pytest.raises(ValueError):
+        load_sharing([100], [], 100)
+
+
+def test_sling_projection_rejects_impossible_tension_and_inclination():
+    with pytest.raises(ValueError):
+        vertical_component(-100, 60)
+    with pytest.raises(ValueError):
+        vertical_component(100, 360)
+    assert vertical_component(100, -60) == pytest.approx(50)
+
+
+def test_print_precision_uses_significant_digits_of_the_reading():
+    assert not within_print_precision(96, 100, 2)
+    assert not within_print_precision(9e-6, 0)
+    assert within_print_precision(99.99, 100, 2)
+    assert not within_print_precision(-9.9996, -10, 5)
+
+
+def test_gap_ranking_cannot_hide_exact_match_behind_nan():
+    with pytest.raises(ValueError, match="candidate"):
+        explain_gap(12, {"a": 8, "b": float("nan"), "c": 12}, 5)
+    assert explain_gap(12, {"a": 8, "c": 12}, 5) == [("c", 0), ("a", 4)]

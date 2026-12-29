@@ -1,0 +1,1 @@
+- Motion forecast report revision P: `workflow` worked by hand (generic_vessel_rao at resonance: heave 1.979656 m/m, pitch 3.126409 deg/m, roll 11.910291 deg/m; one router run of 121 samples). F26 (an empty config runs a built-in sea) and F27 (the generic RAO ignores the heading) are open; no code change (part of #7107). results.json gains the `workflow` block.

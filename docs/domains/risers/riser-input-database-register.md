@@ -71,7 +71,8 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |
 | 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |
 | 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |
-| 46 | 2026-12-26 | Count the GSW-Python v3.6.23 seawater reference profiles (#7314) under Metocean. |
+| 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |
+| 47 | 2026-12-26 | Count the GSW-Python v3.6.23 seawater reference profiles (#7314) under Metocean. |
 
 Table 1. Register revision history.
 
@@ -118,6 +119,7 @@ Table 1. Register revision history.
 | Pipeline on-bottom stability | `data/seabed_roughness/data.json` | json | 8 | seabed roughness records | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline on-bottom stability | `data/f109_peak_load_coefficients/data.json` | json | 22 | peak load coefficient rows | populated | citation_id per row resolved in sources.yml | none |
 | Pipeline on-bottom stability | `data/f109_soil_friction/data.json` | json | 3 | soil friction rows | populated | citation_id per row resolved in sources.yml | none |
+| Pipeline on-bottom stability | `data/pipeline_weight_coats/data.json` | json | 2 | assumed weight coats | seeded | citation_id per row resolved in sources.yml | none |
 | Soil | `data/mudmat_soil/data.json` | json | 3 | soil profiles | populated | row_id per parameter resolved in data/geotechnical/geotech_database.yaml | none |
 | Flexible riser configurations | `data/flexible_riser_configurations/data.json` | json | 10 | configuration records | populated | citation_id per row resolved in sources.yml | none |
 | Hybrid riser towers | `data/hybrid_riser_towers/data.json` | json | 1 | riser tower records | populated | citation_id per row resolved in sources.yml | none |
@@ -143,6 +145,7 @@ Table 1. Register revision history.
 | Subsea structures for lifting and installation | `data/subsea_lift_structures/data.json` | json | 3 | structure records | populated | citation_id per row resolved in sources.yml | none |
 | Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 6 | umbilical line types | populated | citation_id per row resolved in sources.yml | none |
 | Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 7 | umbilical configurations | populated | citation_id per row resolved in sources.yml | none |
+| Umbilicals and dynamic power cables | `data/dynamic_cables/data.json` | json | 3 | dynamic array cables | populated | citation_ids per row resolved in sources.yml | none |
 | Metocean | `data/vessels/raw/support__metocean.json` | json | 7 | metocean records | populated | citations on 7 of 7 entries | none |
 | Vessels | `data/vessels/raw/floating__particulars.json` | json | 12 | vessel records | populated | citations on 12 of 12 entries | none |
 | Vessels | `data/vessels/raw/floating__rao.json` | json | 11 | vessel records | populated | citations on 11 of 11 entries | none |

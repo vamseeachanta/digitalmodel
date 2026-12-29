@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.drilling_riser.operations_envelope import CurrentProfileShape, JointType
+from digitalmodel.drilling_riser.operations_generic import generic_current
 
 ARGS = ("foam", 0.5334, 0.022225, 480.0, 1.2446, 1.0)
 FIELDS = ("outer_diameter_m", "wall_thickness_m", "dry_mass_kg_m", "drag_diameter_m",
@@ -68,6 +69,15 @@ def test_positive_fields_refuse_bad_values(field, value):
 def test_non_negative_fields_refuse_bad_values(field, value):
     with pytest.raises(ValueError, match=field):
         joint(**{field: value})
+
+
+@pytest.mark.parametrize("column, values", [
+    ("ratios", [[], []]), ("ratios", [[1.0], [0.5]]), ("depths_m", [[0.0], [10.0]]),
+])
+def test_profile_columns_are_vectors(column, values):
+    profile = {"depths_m": [0.0, 10.0], "ratios": [1.0, 0.5], column: values}
+    with pytest.raises(ValueError, match=column):
+        generic_current({"current_profiles": {"s": profile}}, "s")
 
 
 def test_valid_profile_unchanged():

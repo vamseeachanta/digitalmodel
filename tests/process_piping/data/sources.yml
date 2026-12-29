@@ -1,0 +1,20 @@
+# Floater water lines, issue 7720. All other dimensions and duties are assumed.
+fittings:
+  source: US EPA, EPANET User's Manual 2.2, EPA/600/R-20/133
+  clause: Section 3.1, Table 3.3, p. 19
+  url: https://github.com/USEPA/EPANET2.2/blob/master/User_Manual/docs/3_network_model.rst
+  scope: Selected dimensionless K values for water. Actual fitting geometry and marine applicability assumed.
+velocity:
+  source: ASHRAE Fundamentals 2017, IP
+  clause: Chapter 22, Table 22
+  url: https://handbook.ashrae.org/handbooks/f17/IP/F17_Ch22/f17_ch22_ip.aspx
+  record: src/digitalmodel/process_piping/basis/wikis/ashrae-fundamentals.md
+  scope: Existing service_velocity_limit upper bounds. Marine applicability assumed. Fire-main and class criteria not established.
+minor_head:
+  source: fluids 1.1.0
+  clause: fluids.core.head_from_K, Examples
+  url: https://github.com/CalebBell/fluids/blob/1.1.0/fluids/core.py
+  k: 10
+  velocity_m_s: 1.5
+  head_m: 1.1471807396001694
+  scope: Minor head alone. The example supplies K and velocity. The fully open globe valve and line dimensions are assumed.

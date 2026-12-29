@@ -8,6 +8,7 @@ import ast
 import hashlib
 import html
 import json
+import math
 from pathlib import Path
 import re
 
@@ -32,6 +33,9 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-26",
     "change": "Convert angle quantities to degrees and enforce the stall, open-bore, static-loss and tool geometry limits.",
+}, {
+    "revision": "D", "date": "2026-12-27",
+    "change": "Show the calculated stall boundary between the first two lateral positions in Figure 1.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -199,11 +203,24 @@ def render(data):
 
     def xy(x, y):
         return 70 + 560 * x / xmax, 170 - 140 * y / ymax
+    # Horizontal resistance grows linearly with deployed cable length.
+    first = data["table"][0]
+    slope = i["mu"] * (1 + i["eccentricity"]) * i["buoyed_cable_weight_N_m"]
+    stall = (first["static_driving_force_N"] - first["resisting_force_N"]) / slope
     lines = []
     for rate in i["rates_m3_s"]:
         pts = [xy(r["lateral_position_m"], r["line_speed_m_s"]) for r in data["table"]
                if r["rate_m3_s"] == rate]
-        poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+        curve = pts
+        if rate == first["rate_m3_s"]:
+            # Resolve the square-root speed curve before stall (section 4).
+            curve = []
+            for length in range(0, math.ceil(stall), 20):
+                load = first["resisting_force_N"] + slope * length
+                slip = math.sqrt(load / first["static_driving_force_N"])
+                curve.append(xy(length, rate / g["casing_area_m2"] * (1 - slip)))
+            curve.extend([xy(stall, 0), *pts[1:]])
+        poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in curve)
         dots = "".join(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="var(--brand)"/>' for x, y in pts)
         lines.append(f'<polyline points="{poly}" fill="none" stroke="var(--brand)" stroke-width="2"/>{dots}'
                      f'<text x="{pts[0][0] + 6:.1f}" y="{pts[0][1] - 6:.1f}">Q = {rate:.2f} m³/s</text>')
@@ -264,7 +281,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s7">7. Results</h2>
 <table>{head}<tbody>{table_rows}</tbody></table>
 <p class="caption">Table 4. Rate and lateral-position table from <code>rate_position_table</code>; other inputs as the worked example. A stalled row reports σ = 1 and zero speed.</p>
-<figure>{figure}<figcaption>Figure 1. Solved line speed against lateral cable position for the three rates of Table 4 [S]. Q = 0.04 m³/s moves only with no cable in the lateral and stalls from 500 m.</figcaption></figure>
+<figure>{figure}<figcaption>Figure 1. Solved line speed against lateral cable position for the three rates of Table 4 [S]. Q = 0.04 m³/s stalls at {stall:.2f} m where resistance reaches {first["static_driving_force_N"]:.2f} N. It moves at shorter lengths and remains stalled beyond that point.</figcaption></figure>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs in SI units.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
