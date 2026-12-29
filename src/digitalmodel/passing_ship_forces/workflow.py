@@ -21,7 +21,7 @@ Config schema (YAML basename ``passing_ship_forces``)::
       # Optional ``beam`` in both vessel mappings: the hulls are then checked
       # for overlap; without it ``hull_overlap_check`` is not_evaluated.
       water_depth: 55.0              # optional; omit for deep water
-      n_images: 10                   # optional fixed count (omit for convergence)
+      n_images: 10                   # optional fixed count (omit for a geometry-based cutoff)
       stagger:                       # either explicit values ...
         values: [-1882.2, 0.0, 1882.2]
       # ... or a generated range (normalized multiplies by moored length):

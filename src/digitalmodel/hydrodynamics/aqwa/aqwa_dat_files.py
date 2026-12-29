@@ -631,15 +631,17 @@ class AqwaDATFiles:
     def _parse_deck7(
         self, deck_lines: Iterable[str], keyword: str = "FIDP", structure: int = 1,
     ) -> Optional[DATDragMatrix]:
-        """Read six finite coefficients per matrix row for one positive structure ID.
+        """Read FIDP, FIAM or LSTF for one positive integer structure ID.
 
-        Input is a sequence of text records. Headerless rows from the single-body
-        writer belong to structure 1. A missing matrix supplies no coefficients.
+        Accept text records with six finite real coefficients per matrix row.
+        Headerless rows from the single-body writer belong to structure 1.
+        A missing matrix supplies no coefficients.
         """
         positive("Deck 7 structure", structure)
         if not isinstance(structure, (int, np.integer)):
             raise ValueError("Deck 7 structure must be an integer")
-        if not isinstance(keyword, str) or keyword not in ("FIDP", "FIAM", "LSTF"):
+        matrices = ("FIDP", "FIAM", "LSTF")
+        if not isinstance(keyword, str) or keyword not in matrices:
             raise ValueError("Expected FIDP, FIAM or LSTF")
         if isinstance(deck_lines, (str, bytes)):
             raise TypeError("Expected Deck 7 text records")
@@ -654,35 +656,47 @@ class AqwaDATFiles:
             if not isinstance(line, str):
                 raise TypeError("Expected a Deck 7 text record")
             stripped = line.strip().upper()
-            if not stripped or stripped.startswith("*"):
+            if not stripped or line.startswith("*"):
                 continue
-            # AQWA Reference Manual 2025 R1, ch. 11, p. 117: WFS1 ... WFS9, WF10.
-            if re.match(r"(?:07\s*)?WF", stripped):
-                header = re.fullmatch(r"(?:07\s*)?WFS?([1-9][0-9]*)", stripped)
-                if not header or int(header[1]) in seen:
-                    raise ValueError(f"Invalid or duplicate Deck 7 structure: {stripped}")
-                current = int(header[1])
+            # AQWA 2025 R1 §11.2: the optional A2 identifier in columns 5–6
+            # is independent of the WFSn or WFnn keyword in columns 11–14.
+            header = re.fullmatch(r"(?:\S{1,2}\s+)?WF(S[1-9]|[1-9][0-9])", stripped)
+            if header:
+                current = int(header[1].removeprefix("S"))
+                if current in seen:
+                    raise ValueError(f"Duplicate Deck 7 structure: {stripped}")
                 seen.add(current)
                 continue
-            if stripped == "END":
+
+            # END in columns 2–4 closes the block even on a different matrix.
+            if stripped in ("END", "NONE"):
                 current = None
                 continue
-            tokens = line.split()
-            if line[6:10].upper() == keyword and len(line) >= 80:
+            owner = current
+            final_row = line[1:4].upper() == "END"
+            if final_row:
+                current = None
+            card = line[6:10].upper()
+            tokens = stripped.split()
+            if card in matrices:
                 # AQWA 2025 R1, 11.3.1 and 11.6.1: columns 11-15 are unused and
                 # the row number is I5 in columns 16-20.
                 if line[10:15].strip() or not line[15:20].strip().isdigit():
                     raise ValueError(
-                        f"{keyword} row number must be in columns 16-20 with "
+                        f"{card} row number must be in columns 16-20 with "
                         f"columns 11-15 blank: {line!r}"
                     )
-                tokens = [keyword, line[15:20]] + [line[i:i+10] for i in range(20, 80, 10)]
-            if not tokens or tokens[0].upper() != keyword:
-                continue
-            if current is None:
-                raise ValueError(f"Missing Deck 7 structure for {keyword}")
-            seen.add(current)
-            if current != structure:
+                tokens = [card, line[15:20]] + [line[i:i+10] for i in range(20, 80, 10)]
+            elif tokens[0] not in matrices:
+                if stripped.startswith("*") or (
+                    (line[:4].isspace() or final_row) and re.fullmatch(r"[A-Z][A-Z0-9]{3}", card)
+                ):
+                    continue  # Other Deck 7 data cards and comments.
+                raise ValueError(f"Invalid Deck 7 record: {stripped}")
+            if owner is None:
+                raise ValueError(f"Missing Deck 7 structure for {tokens[0]}")
+            seen.add(owner)
+            if owner != structure or tokens[0] != keyword:
                 continue
             if len(tokens) != 8 or tokens[1].strip() not in ("1", "2", "3", "4", "5", "6"):
                 raise ValueError(f"Expected a row number and six coefficients for {keyword}")

@@ -207,8 +207,17 @@ def test_boolean_physical_input(tmp_path, field):
         module._process_case(dataset, config)
 
 
-@pytest.mark.parametrize("structure,blocks", [(1, [2]), (1, [1, 2]), (2, [2, 1])])
-def test_deck7_matches_lis_structure(tmp_path, structure, blocks):
+_ALL_CARDS = ("LSTF", "FIAM", "FIDP")
+_SPLIT_CARDS = {1: ("FIDP",), 2: ("LSTF",)}
+
+
+@pytest.mark.parametrize("structure,blocks,identifier", [
+    (1, {2: _ALL_CARDS}, ""),
+    (1, {1: _ALL_CARDS, 2: _ALL_CARDS}, ""),
+    (2, {2: _ALL_CARDS, 1: _ALL_CARDS}, ""),
+    (1, _SPLIT_CARDS, "AB"), (1, _SPLIT_CARDS, "01"), (1, _SPLIT_CARDS, "07"),
+])
+def test_deck7_matches_lis_structure(tmp_path, structure, blocks, identifier):
     module, dataset, config = case(tmp_path)
     parse = module.lis_parser.parse_lis_file
     module.lis_parser.parse_lis_file = lambda path: {**parse(path), "structure": np.int32(structure)}
@@ -219,15 +228,19 @@ def test_deck7_matches_lis_structure(tmp_path, structure, blocks):
         for sid in range(1, structure + 1):
             stream.write(f"FDR{sid}\n      FREQ    1    3       0.2       0.5       0.8\nEND\n")
         stream.write("DECK 7\n")
-        for sid in blocks:
-            stream.write(f"          WFS{sid}\n")
-            for card, value in zip(("LSTF", "FIAM", "FIDP"), values[sid]):
+        for sid, cards in blocks.items():
+            stream.write(f"    {identifier:2}    WFS{sid}\n")
+            coefficients = dict(zip(_ALL_CARDS, values[sid]))
+            for card in cards:
+                value = coefficients[card]
                 for row in range(1, 7):
                     fields = "".join(f"{value if i == row else 0:10.3E}" for i in range(1, 7))
-                    stream.write(f"      {card}{row:10d}{fields}\n")
-            stream.write("END\n")
+                    end = "END" if identifier and card == cards[-1] and row == 6 else "   "
+                    stream.write(f" {end}  {card}{row:10d}{fields}\n")
+            if not identifier:
+                stream.write("END\n")
 
-    if structure not in blocks:
+    if "LSTF" not in blocks.get(structure, ()):
         with pytest.raises(ValueError, match="C33"):
             module._process_case(dataset, config)
         return

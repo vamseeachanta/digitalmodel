@@ -308,7 +308,9 @@ def _sum_images(term, separation, depth, n_images, span):
 
     Integrating each hull slope by parts leaves the second derivative
     of R/r³ (surge) or 1/r³ (sway and yaw), with r² = R² + eta_n².
-    The absolute derivatives are bounded by 9|R|/r⁵ and 3/r⁵ respectively.
+    For omitted images at the automatic cutoff, |R| <= D and r >= 128 D.
+    Thus R²/r² <= 1/128² and the absolute second derivatives are bounded
+    by 9|R|/r⁵ and 3/r⁵ respectively (the latter is |15 R²/r² - 3|/r⁵).
     Yaw has the extra bounded arm x1. Thus if a weighted image is bounded
     by C/(2nh)⁵, both tails beyond N sum to at most C/(4h (2Nh)⁴)
     by the integral test. At 2Nh >= 128 D this is at most 2⁻²⁸ times

@@ -217,3 +217,29 @@ def test_deck7_missing_coefficient_column():
     rows = ["FIDP " + str(i) + " 1 2 NaN 4 5 6" for i in range(1, 7)]
     with pytest.raises(ValueError, match="finite"):
         AqwaDATFiles()._parse_deck7(rows)
+
+
+@pytest.mark.parametrize("identifier", ["AB", "01", " A", "*X"])
+def test_deck7_user_identifier_and_final_row(identifier):
+    # AQWA 2025 R1, sections 11.2 and 11.3.1. The A2 field does not select the body.
+    last = " END  LSTF         6" + "".join(f"{x:10.1f}" for x in (0, 0, 0, 0, 0, 42))
+    lines = [f"    {identifier}    WF10", last]
+    parse = AqwaDATFiles()._parse_deck7
+    assert parse(lines, "LSTF", 1) is None
+    assert parse(lines, "LSTF", np.int32(10)).matrix[5, 5] == 42
+
+
+@pytest.mark.parametrize("card", ["FIDP", "LSTF"])
+def test_deck7_end_on_data_requires_next_header(card):
+    last = f" END  {card}         6" + "       0.0" * 6
+    with pytest.raises(ValueError, match="Missing Deck 7 structure"):
+        AqwaDATFiles()._parse_deck7(["WFS1", last, "LSTF 3 0 0 500 0 0 0"], "LSTF")
+
+
+@pytest.mark.parametrize("record", [
+    "    AB    WFS?", "    01    WFS2   * body", "bad record",
+    " END  LSTF         3" + "       1.0" * 5,
+])
+def test_deck7_malformed_record_refused(record):
+    with pytest.raises(ValueError):
+        AqwaDATFiles()._parse_deck7(["WFS1", record], "LSTF")
