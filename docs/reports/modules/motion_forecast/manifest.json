@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "README.md": "05923a2fb822bfd0fb8202f24fdbd971eb4b718ac831c8db1345ad087d56777f",
-    "changes.json": "535841fe5a728b4b309c9b4a9f4528aa0895f4aeb7abfaffaf30dfdee788ae0b",
-    "index.html": "6e616aa3d131d8730436fa8a0f253d586aa548020f883369c789e0e84cfd8207",
+    "README.md": "f473f1e67c0abf355b283e99f3fdb60bd1ed5250dfa756cd6d449b215fb366cf",
+    "changes.json": "b569147e8eca830d8cbff4feddd23ababd71acab775e06a4c87ec3b628c42bf5",
+    "index.html": "7610f4e66a2559e962435bb6da178f708ebd448b422d1db2ae4c907d43cab874",
     "results.json": "4f6bb10a1337aafefee0eb93ac4a7d8c8ff91f1c2aaf356426ba580b9f2eb65c"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_motion_forecast_module_report.py": "14c837bf9fb3e845c1d6d6d0c211b8ee88be5b0eab8529deef3a5b55155d509c",
+    "scripts/reports/build_motion_forecast_module_report.py": "d232802269c5208662a7d6ba0a59fc44cc7d139bfa75371d4f521df046da62f4",
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/common/validate.py": "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835",
     "src/digitalmodel/decision_spine.py": "956e9e38d9cf72c5cb718fc71f85ef47be28c3b4c2aaf181e17bc8b6236709b2",
@@ -54,7 +54,7 @@
     "tests/motion_forecast/test_top_tension.py": "d06566fd6dd561578cd273a17dda5b1f3f7f6fafb512749605d31988c712250a",
     "tests/motion_forecast/test_wave_forecast_inputs_7107.py": "ce2a44478767042c1832856cb7543aa6251fa5ef6bf92b0d473f31d99a7daba2",
     "tests/motion_forecast/test_wave_source_inputs_7107.py": "33eb2c917637030dcf3a80d2ab008c75d3a437d7d8beef117dd70efc631944f6",
-    "tests/reporting/test_motion_forecast_module_report.py": "697dbd5117623730e96813bfa976a8e401c275da13075ba5f6f34d4ad90c6b9b",
+    "tests/reporting/test_motion_forecast_module_report.py": "42ddff8f7d22730c0efadff0b03713dbe45e62652b1f83dfee71a62ca9f09ce8",
     "tests/reporting/test_motion_forecast_workflow_report_7107.py": "05b45198cc9b107c99d116aebdd4dbbfb4d7e29552ca1c38c456de06836cc343"
   }
 }

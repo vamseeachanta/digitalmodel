@@ -24,8 +24,8 @@ def cases(root):
         raise error
 
     for current, dirs, files in os.walk(root, onerror=fail):
-        dirs.sort()
         folder = Path(current)
+        dirs[:] = sorted(d for d in dirs if not archive.is_junction(folder / d))
         system = folder / "system"
         if "system" in dirs and (
             (system.is_symlink() and "constant" in dirs)

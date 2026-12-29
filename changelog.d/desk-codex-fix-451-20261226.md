@@ -1,0 +1,1 @@
+- Preserve published jacket ratings for equivalent stand-off dimensions, check the latest OpenFOAM force and mesh records, read solver times in seconds, skip directory junctions and correct the drilling gap, motion dropout and gravity-base equations in the module reports.

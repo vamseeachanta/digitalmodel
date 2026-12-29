@@ -25,8 +25,8 @@ WINDOW = 100
 LIMIT_PCT = 1.0
 NOTICE = "Screening result. Verify with a qualified engineer before use."
 NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
-FORCE = re.compile(r"(forces?)(?:_(\d+))?\.dat(?:\.gz)?$", re.I)
-TIME = re.compile(rf"^\s*Time\s*=\s*({NUMBER})\s*$")
+FORCE = re.compile(rf"(forces?)(?:_({NUMBER}))?\.dat(?:\.gz)?$", re.I)
+TIME = re.compile(rf"^\s*Time\s*=\s*({NUMBER})\s*s?\s*$", re.M)
 RESIDUAL = re.compile(
     r"Solving for (\S+),\s*Initial residual\s*=\s*([^,]+),\s*Final residual\s*=\s*([^,\s]+)"
 )
@@ -45,6 +45,16 @@ QUALITY = {
 }
 
 
+def is_junction(path: Path):
+    if hasattr(path, "is_junction"):
+        return path.is_junction()
+    # Python 3.11 lacks Path.is_junction().
+    return (
+        os.name == "nt"
+        and path.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+    )
+
+
 def entries(root: Path):
     """Walk regular files and links without entering linked directories."""
 
@@ -52,19 +62,24 @@ def entries(root: Path):
         with os.scandir(folder) as items:
             for item in sorted(items, key=lambda x: x.name):
                 path = Path(item.path)
-                if item.is_dir(follow_symlinks=False):
+                if item.is_dir(follow_symlinks=False) and not is_junction(path):
                     yield from visit(path)
-                else:
-                    info = item.stat(follow_symlinks=False)
-                    if not (stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode)):
-                        raise ValueError(f"Unsupported file type: {path}")
-                    yield path.relative_to(root), info
+                    continue
+                info = item.stat(follow_symlinks=False)
+                # Only junctions reach this point as directories.
+                if not (
+                    stat.S_ISREG(info.st_mode)
+                    or stat.S_ISLNK(info.st_mode)
+                    or stat.S_ISDIR(info.st_mode)
+                ):
+                    raise ValueError(f"Unsupported file type: {path}")
+                yield path.relative_to(root), info
 
     yield from visit(root)
 
 
 def digest(path: Path, info: os.stat_result) -> str:
-    if stat.S_ISLNK(info.st_mode):
+    if not stat.S_ISREG(info.st_mode):
         return hashlib.sha256(os.fsencode(os.readlink(path))).hexdigest()
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -122,11 +137,7 @@ def force_screen(source, path, window, limit_pct):
                     continue
                 if line.lstrip().startswith(b"#"):
                     header = line.lstrip()[1:].split()
-                    if (
-                        not combined
-                        and header[:1] == [b"Time"]
-                        and b"total_x" in header
-                    ):
+                    if not combined and header[:1] == [b"Time"]:
                         if header[1:4] != [b"total_x", b"total_y", b"total_z"]:
                             raise ValueError("unexpected total-force columns")
                         width = len(header)
@@ -168,24 +179,42 @@ def force_screen(source, path, window, limit_pct):
         return dict(result, reason=f"invalid history: {exc}")
 
 
-def convergence(case, paths, window, limit_pct):
+def convergence(case, paths, window, limit_pct, links=()):
     """Select the newest numeric start per function object, without stitching restarts."""
     latest = {}
-    for path in paths:
+    skipped = {Path(name) for name in links if name.startswith("postProcessing/")}
+    for path in [*paths, *sorted(skipped)]:
         match = FORCE.fullmatch(path.name)
         if not match:
             continue
         folder = path.parent
         timed = re.fullmatch(NUMBER, folder.name)
         key = folder.parent if timed else folder
-        order = (float(folder.name) if timed else -math.inf, int(match[2] or -1))
+        order = (float(folder.name) if timed else -math.inf, float(match[2] or "-inf"))
         if key not in latest or order > latest[key][0]:
             latest[key] = (order, [path])
         elif order == latest[key][0]:
             latest[key][1].append(path)
     checks = []
-    for _, sources in latest.values():
-        if len(sources) == 1:
+    for key, ((start, _), sources) in latest.items():
+        # Only inspect siblings of known force histories. A newer start can
+        # contain just moments, be empty, or itself be a skipped link.
+        unavailable = next((p for p in sources if p in skipped), None)
+        for folder in (case / key).iterdir():
+            if not re.fullmatch(NUMBER, folder.name) or float(folder.name) <= start:
+                continue
+            if folder.is_symlink() or is_junction(folder) or folder.is_dir():
+                start = float(folder.name)
+                unavailable = folder.relative_to(case)
+        if unavailable is not None:
+            checks.append(
+                {
+                    "source": unavailable.as_posix(),
+                    "reason": "latest force history unavailable",
+                    "converged": None,
+                }
+            )
+        elif len(sources) == 1:
             path = sources[0]
             checks.append(force_screen(case / path, path, window, limit_pct))
         else:
@@ -214,6 +243,7 @@ def convergence(case, paths, window, limit_pct):
 
 def mesh_stats(source):
     text = source.read().decode(errors="replace")
+    text = TIME.split(text)[-1]
     stats = {}
     for key, pattern in QUALITY.items():
         if matches := re.findall(pattern, text, re.M):
@@ -367,7 +397,7 @@ def keep(
     files = {}
     links = []
     for path, info in entries(case):
-        if stat.S_ISLNK(info.st_mode):
+        if not stat.S_ISREG(info.st_mode):
             links.append(path.as_posix())
         else:
             files[path] = info.st_size
@@ -408,7 +438,7 @@ def keep(
         "could_go_bytes": dict(candidates),
         "skipped_links": links,
         **run_facts(case, files, logs),
-        **convergence(case, histories, window, limit_pct),
+        **convergence(case, histories, window, limit_pct, links),
     }
     if destination is not None:
         destination.mkdir(mode=0o700, parents=True, exist_ok=False)

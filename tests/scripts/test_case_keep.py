@@ -277,3 +277,101 @@ def test_ambiguous_restart_and_failed_mesh_are_explicit(case):
     assert row["checkMesh"]["failed_checks"] == 2
     assert row["converged"] is None
     assert row["histories"][0]["reason"] == "ambiguous latest history"
+
+
+@pytest.mark.parametrize("suffix", ["0.5", "5e-1"])
+def test_restart_suffix_selects_latest_force(case, suffix):
+    folder = "postProcessing/body/0.5"
+    put(case, f"{folder}/force.dat", "0 100 0 0\n1 100 0 0")
+    put(case, f"{folder}/force_{suffix}.dat", "0 100 0 0\n1 120 0 0")
+    result = keep(case, window=1)
+    assert result["histories"][0]["drift_pct"] == 20
+    assert result["converged"] is False
+
+
+def test_separate_force_header_requires_total_columns(case):
+    put(
+        case,
+        HISTORY,
+        "# Time pressure_x pressure_y pressure_z viscous_x viscous_y viscous_z porous_x porous_y porous_z\n"
+        "0 100 0 0 10 0 0 1 0 0\n1 100 0 0 30 0 0 1 0 0",
+    )
+    assert keep(case, window=1)["converged"] is None
+
+
+@pytest.mark.parametrize("kind", ["link", "moment", "empty", "linked_folder"])
+def test_unavailable_restart_supersedes_old_pass(case, tmp_path, kind):
+    put(case, HISTORY, "0 100 0 0\n1 100 0 0")
+    folder = case / "postProcessing/body/0.5"
+    target = put(tmp_path, "outside/force.dat", "0 100 0 0\n1 120 0 0")
+    if kind == "linked_folder":
+        folder.symlink_to(target.parent, target_is_directory=True)
+    else:
+        folder.mkdir()
+        if kind == "link":
+            (folder / "force.dat").symlink_to(target)
+        elif kind == "moment":
+            put(folder, "moment.dat", "0 1 2 3")
+    result = keep(case, window=1)
+    assert result["converged"] is None
+    assert "unavailable" in result["histories"][0]["reason"]
+
+
+def test_foamrun_seconds_suffix(case):
+    put(case, "system/controlDict", "application foamRun;")
+    put(
+        case,
+        "log.foamRun",
+        "Time = 0.1s\nTime = 0.2s\n"
+        "Solving for p, Initial residual = 0.2, Final residual = 1e-6\n",
+    )
+    row = keep(case)
+    assert (row["time_steps"], row["last_time"]) == (2, 0.2)
+    assert row["residuals"] == {"p": {"initial": 0.2, "final": 1e-6}}
+
+
+@pytest.mark.parametrize(
+    "first,last,expected",
+    [
+        ("Mesh OK.", "", {}),
+        ("Failed 2 mesh checks.", "Mesh OK.", {"failed_checks": 0}),
+    ],
+)
+def test_mesh_time_blocks_do_not_share_results(case, first, last, expected):
+    put(
+        case,
+        "log.checkMesh",
+        f"Time = 0\npoints: 40\ncells: 32\n{first}\nTime = 1\ncells: 64\n{last}\n",
+    )
+    assert keep(case)["checkMesh"] == dict(source="log.checkMesh", cells=64, **expected)
+
+
+def test_directory_junction_excludes_target(tmp_path, monkeypatch):
+    left, right = tmp_path / "a", tmp_path / "b"
+    for root in (left, right):
+        put(root, "system/controlDict", "application toyFoam;")
+    put(right, "system/link/data", "123456789")
+    link = left / "system/link"
+    if sys.platform == "win32":
+        outside = put(tmp_path, "outside/data", "123456789").parent
+        subprocess.run(["cmd", "/c", "mklink", "/J", link, outside], check=True)
+    else:
+        # Present a real directory as a junction on platforms without reparse points.
+        put(link, "data", "123456789")
+        monkeypatch.setattr(
+            Path, "is_junction", lambda path: path == link, raising=False
+        )
+    from scripts.reusable.case_keep import cases
+
+    dest = tmp_path / "copy"
+    summary = keep(left, dest)
+    assert summary["before_bytes"] == 20
+    assert summary["skipped_links"] == ["system/link"]
+    assert not (dest / "system/link").exists()
+    assert compare(left, right)["status"] == "different"
+    put(
+        outside if sys.platform == "win32" else link,
+        "system/controlDict",
+        "application toyFoam;",
+    )
+    assert list(cases(left)) == [left]

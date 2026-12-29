@@ -49,8 +49,8 @@ worked by hand.
 
 Revision L works `measured_status` by hand: helideck inclination 5 deg against
 caution 3 and limit 4 deg is NO_GO, a latest 3 deg stays GO, and heave
-0, 0, 0, 0.6, 1.4 m gives 0.9 m/s at 4 s (MARGINAL). F24 is open: an earlier
-dropout leaves the measured state GO.
+0, 0, 0, 0.6, 1.4 m gives 0.9 m/s at 4 s (MARGINAL). F24 remains open.
+In the inclination example, the roll dropout at 1 s leaves measured status GO because the latest governing value is finite and within caution (2 deg against 3 deg). A heave dropout at 3 s makes the endpoint velocity at 4 s undefined (NO_GO), even with finite heave at 4 s. Forecast mode gives NO_GO for any non-finite governing value. The heave dropout alone leaves the inclination forecast GO for zero roll and pitch.
 
 Revision M works `top_tension` by hand: m 10 000 kg on k 40 000 N/m with zeta
 0.05 gives wn 2 rad/s, transmissibility sqrt(101) at resonance and a steady

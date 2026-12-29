@@ -18,6 +18,13 @@ OUT = "docs/reports/modules/motion_forecast"
 FIXTURE = "tests/motion_forecast/fixtures/orcaflex_rao_min.yml"
 MODULES = ("conventions.py", "models.py", "rao_adapter.py", "reconstruct.py",
            "derived.py", "criteria.py", "decision.py")
+DROPOUT_SCOPE = (
+    "In the inclination example, the roll dropout at 1 s leaves measured status GO "
+    "because the latest governing value is finite and within caution (2 deg against 3 deg). "
+    "A heave dropout at 3 s makes the endpoint velocity at 4 s undefined (NO_GO), "
+    "even with finite heave at 4 s. Forecast mode gives NO_GO for any non-finite governing value. "
+    "The heave dropout alone leaves the inclination forecast GO for zero roll and pitch."
+)
 CHANGES = [{
     "revision": "A", "date": "2026-12-25",
     "change": (
@@ -146,9 +153,7 @@ CHANGES = [{
         "limit 4 deg is NO_GO now; a latest 3 deg stays GO (strict boundary) and 3.5 deg "
         "is MARGINAL. Heave 0, 0, 0, 0.6 and 1.4 m gives (3 x 1.4 - 4 x 0.6 + 0) / 2 = "
         "0.9 m/s at 4 s, MARGINAL against 0.5 and 1.0 m/s. A latest dropout is NO_GO and "
-        "one sample is refused. No defect is found. One open finding: an earlier dropout "
-        "leaves the latest state GO, while rolling_decision gives NO_GO for any "
-        "non-finite value (F24)."
+        f"one sample is refused. F24 remains open. {DROPOUT_SCOPE}"
     ),
 }, {
     "revision": "M", "date": "2026-12-28",
@@ -1044,7 +1049,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F19, fixed (revision G).</b> <code>SyntheticMMS</code> with a negative or NaN <code>noise_std</code> returned the noiseless truth and recorded the bad value in its metadata; an infinite one gave infinite motions. The noise must now be finite and 0 or above [S, T].</li>
 <li><b>F20, fixed (revision H).</b> <code>error_vs_lead</code> checked the time, reference and lead arrays but not the forecast components. A NaN phase or heading, or an infinite amplitude, returned NaN nrmse in a bin holding 40 samples, which reads like an empty bin; a boolean amplitude was read as 1 m. Each component's amplitude, phase and heading must now be a finite number [S, T].</li>
 <li><b>F22, fixed (revision J).</b> <code>overlap_residuals</code> and <code>overlap_error</code> compared <code>min_overlap_samples</code> without a check: True, 0, &minus;1, 2.5 and NaN were accepted, and None or text raised TypeError. It shall now be an integer &ge; 1, and anything else raises ValueError naming the argument [S, T].</li>
-<li><b>F24, open (revision L).</b> <code>measured_status</code> sets the state from the latest sample alone, so a dropout earlier in the record leaves it GO, while <code>rolling_decision</code> gives NO-GO for a non-finite value anywhere in the forecast. Whether a measured dropout before now blocks an operation is a method decision; no source for either rule is cited in the module [S].</li>
+<li><b>F24, open (revision L).</b> {DROPOUT_SCOPE} Whether a measured dropout before now blocks an operation is a method decision; no source for either rule is cited in the module [S].</li>
 <li><b>F23, fixed (revision K).</b> A NaN measured or forecast sample in the overlap gave NaN RMSE and bias from <code>overlap_error</code> without a warning. Such a sample is now dropped from its DOF, as <code>aggregate_skill</code> drops dropouts (F9), and counted in <code>dropped_samples</code>; a DOF with fewer than <code>min_overlap_samples</code> finite pairs gets None RMSE, bias and correlation. With the heave sample at 5 s lost, the heave bias is 33 / 6 = 5.5 m (API {rr['heave_dropout_at_5_s']['bias']:.6f} m) and the RMSE &radic;(209.5 / 6) = 5.909033 m (API {rr['heave_dropout_at_5_s']['rmse']:.6f} m), with {rr['heave_dropout_at_5_s']['dropped_samples']} sample dropped [H, T].</li>
 <li><b>F21, fixed (revision I).</b> <code>fit_correction</code> and <code>holdout_report</code> pooled the finite overlap pairs of each DOF but did not check that any were left. With every sample a dropout, the gain, bias and RMSE were NaN with only a NumPy warning. The DOF is now refused by name [T].</li>
 <li><b>F25, fixed (revision N).</b> <code>reconstruct_motion</code> and <code>reconstruct_motion_irf</code> summed each listed DOF into one output key, so <code>dofs=("heave", "heave")</code> returned twice the heave: 0.5 m for the 0.25 m case of section 5.11. A repeated DOF is now refused: <code>{esc(ir['f25_repeated_dof_refusal'])}</code> [S, T].</li>
@@ -1121,8 +1126,8 @@ worked by hand.
 
 Revision L works `measured_status` by hand: helideck inclination 5 deg against
 caution 3 and limit 4 deg is NO_GO, a latest 3 deg stays GO, and heave
-0, 0, 0, 0.6, 1.4 m gives 0.9 m/s at 4 s (MARGINAL). F24 is open: an earlier
-dropout leaves the measured state GO.
+0, 0, 0, 0.6, 1.4 m gives 0.9 m/s at 4 s (MARGINAL). F24 remains open.
+{DROPOUT_SCOPE}
 
 Revision M works `top_tension` by hand: m 10 000 kg on k 40 000 N/m with zeta
 0.05 gives wn 2 rad/s, transmissibility sqrt(101) at resonance and a steady
