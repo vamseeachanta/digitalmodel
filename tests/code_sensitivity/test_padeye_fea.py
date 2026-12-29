@@ -298,6 +298,7 @@ def test_report_parts_fill_the_fea_column_with_evidence():
     result = code_sensitivity("lifting_padeye", PADEYE, N001)
     data = results()
     parts = report_parts(data, result, b"\x89PNG")
+    assert any(fig.png for fig in parts["fea_detail"].plastic_figures)
     solved = [r for r in parts["fea"] if r.established]
     # per code: 5.2.3 at 1.5S = fy and at 1.5S = 1.5 Su/2.4, the code-factor reading, the 5.2.2 and peak screens
     assert len(solved) == 10
@@ -651,6 +652,22 @@ def test_load_specific_results_need_the_solved_load():
     assert "at the solved load" in parts["fea_detail"].plastic[0][-1]
     doc = render_report(case, **parts)
     assert "925.3 kN by force" in doc
+
+
+def test_saved_contour_and_methods_follow_the_solved_load():
+    case = code_sensitivity("lifting_padeye", dict(PADEYE, gross_mass_t=20, padeye_use="pin_rotates"), N001)
+    parts = report_parts(results(), case, (FEA_DIR / "contour.png").read_bytes())
+    # The half deck applies 462645.713 N, so the saved stress field is at
+    # 2 * 462645.713 / 1000 = 925.291426 kN, above this case's 516.936 kN.
+    detail = parts["fea_detail"]
+    assert not any(fig.png for fig in detail.plastic_figures)
+    assert "the N001 load is applied by force" not in detail.method
+    assert "925.3 kN" in detail.method and "516.9 kN" in detail.method
+    assert "pin contact at each code's load" not in detail.method
+    screens = [r for r in parts["fea"] if "5.2.2 format" in r.basis]
+    assert len(screens) == 2
+    assert all("solved load" in r.method for r in screens)
+    assert "von Mises at the N001 design load" not in render_report(case, **parts)
 
 
 def test_matching_load_keeps_the_load_specific_results():
