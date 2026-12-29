@@ -60,7 +60,7 @@
     "revision": "L"
   },
   {
-    "change": "Section 3 identifies the source and unresolved inventory discrepancy for H8 and separates the reported counts from the projection assumptions. Values are unchanged.",
+    "change": "Section 3 identifies the source and unresolved inventory discrepancy for H8 and separates the reported counts from the projection assumptions. The reviewed source is the revision L merge (#8898). Values are unchanged.",
     "date": "2026-12-29",
     "revision": "M"
   }

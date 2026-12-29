@@ -943,15 +943,44 @@ def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
     fails, with Leff/L of Sec. 6.7.9 recomputed at each trial L (beta depends on
     L). The search runs only where beta of KV and KL lies inside Figure 6-1
     (p. 34). When the screen fails at the shortest span of that range, or
-    passes at the longest, the allowable length is not established and only
-    the bound is returned. A trial span at or beyond Pcr counts as failing.
-    The search is the march and bisection of :class:`SpanAllowableLength`.
+    passes throughout the range, only the bound is returned. A trial span at
+    or beyond Pcr counts as failing. Each direction is searched independently,
+    including a minimum search inside the final step before accepting the cap.
+
+    Supply an expanded case with recorded dynamic soil stiffness. Numeric
+    inputs are finite real scalars. Span, diameters, wall and coating thickness,
+    steel, coating and water densities, modulus, safety factors and KV/KL must
+    be positive. Gap, current and wave speeds, content density and concrete
+    stiffness factor are nonnegative. Sag must be zero. Axial force is signed.
     """
     from .span_allowable_length import _first_violation
 
-    if case["geometry"]["sag_m"] > 0:
+    # Validate the supplied span before trial lengths replace it, and the
+    # stiffness inputs before deriving search bounds from them.
+    g, env = case["geometry"], case["environment"]
+    span = validate.positive("span_length_m", g["span_length_m"])
+    if validate.non_negative("sag_m", g["sag_m"]) > 0:
         raise ValueError(f"case {case['case_id']!r} has sag; Table 6-1 C3 for a single "
                          f"span on seabed is {NOT_ESTABLISHED} here")
+    for key in ("od_m", "wt_m"):
+        validate.positive(key, g[key])
+    validate.positive("outer_diameter_m", g.get("outer_diameter_m", g["od_m"]))
+    for layer in g.get("coatings", []):
+        validate.positive("thickness_m", layer["thickness_m"])
+        validate.positive("density_kgm3", layer["density_kgm3"])
+    validate.non_negative("seabed_gap_m", g["seabed_gap_m"])
+    for key in ("e_modulus_pa", "steel_density_kgm3"):
+        validate.positive(key, case["material"][key])
+    validate.positive("water_density_kgm3", env["water_density_kgm3"])
+    for key in ("current_velocity_ms", "wave_velocity_ms"):
+        validate.non_negative(key, env[key])
+    for key in FACTORS:
+        validate.positive(key, case["criteria"][key]["value"])
+    stiffness = case["soil"].get("dynamic_stiffness")
+    if isinstance(stiffness, dict):
+        for key in ("kv_kn_m_m", "kl_kn_m_m"):
+            validate.positive(key, stiffness.get(key))
+    validate.non_negative("content_density_kgm3", case["load_case"]["content_density_kgm3"])
     validate.finite("effective_axial_force_n", case["load_case"]["effective_axial_force_n"])
     low, high = _seabed_span_range(case)
 
@@ -963,7 +992,6 @@ def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
         # Buckling replaces both directional margins with a single failure.
         return _first_violation(lambda length: margins(length).get(direction, -math.inf), low, high)
 
-    span = case["geometry"]["span_length_m"]
     out: dict[str, Any] = {"case_id": case["case_id"], "status": "incomplete",
                            "boundary_condition": "single span on seabed",
                            "span_length_m": span, "span_range_m": [low, high],

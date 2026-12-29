@@ -20,7 +20,7 @@ SPEC = kit.ReportSpec(
     title="Well access module analysis",
     subtitle="Age-banded intervention demand, resource-pool loading and lifecycle uptime, dry tree against subsea",
     package=PACKAGE,
-    reviewed_revision="dd571f0c8c3386d68a14023d26873ad63cd23ceb",
+    reviewed_revision="193235fc53ac090ef311140b0e6c4e85ad412031",
     builder="scripts/reports/build_well_access_module_report.py",
     report_test="tests/reporting/test_well_access_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in CORE] + [
@@ -107,12 +107,13 @@ SPEC = kit.ReportSpec(
               "pending a new main revision."},
              {"revision": "M", "date": "2026-12-29", "change":
               "Section 3 identifies the source and unresolved inventory discrepancy for H8 "
-              "and separates the reported counts from the projection assumptions. Values are unchanged."}],
+              "and separates the reported counts from the projection assumptions. The reviewed "
+              "source is the revision L merge (#8898). Values are unchanged."}],
     readme_intro=("inventories the lifecycle core of\n"
                   "`src/digitalmodel/well_access` (age-banded intervention demand, resource-pool\n"
                   "loading and lifecycle uptime), works a synthetic 10-well field for dry-tree and\n"
                   "subsea access against hand calculations and records findings F1 to F5 (F1\n"
-                  "fixed in revision B, F2 and F3 fixed in C, F4 fixed in D, F5 open;\n"
+                  "fixed in revision B, F2 and F3 fixed in C, F4 fixed in D, F5 closed in K;\n"
                   "revision E names the revision D merge on main as the reviewed source;\n"
                   "revision F checks `project_rig_days` of the demand projection, H5;\n"
                   "revision G checks `compare_recovery` of the recovery comparison, H6;\n"
@@ -120,7 +121,8 @@ SPEC = kit.ReportSpec(
                   "the ninth revision checks `scenario_rig_days` on the shipped scenario YAML, H8;\n"
                   "revision J checks `wed_calibration` on the shipped snapshot, H9, and fixes F6\n"
                   "and F7; revision K checks `router` on the shipped example, H10, and fixes F8\n"
-                  "and F9; revision L applies the after-merge read of #8669). Calibration\n"
+                  "and F9. Revision L applies the after-merge read of #8669. Revision M names\n"
+                  "the revision L merge as the reviewed source and clarifies H8). Calibration\n"
                   "against field history is `NOT_EVALUATED`."),
 )
 CALIBRATION = {"base_rates": {
@@ -405,7 +407,7 @@ def sections(data):
         f"Uptime is {sub['uptime']['field_uptime']:.4f} subsea and {dry['uptime']['field_uptime']:.4f} "
         "dry tree [H3]. The uptime model excludes queue delays. "
         "Screening result. Verify with a qualified engineer before use.</p>",
-        f"<p>Reviewed source revision (the revision D merge on main, F1 to F4 fixed): <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below and, from revision F, <code>project_rig_days</code> of <code>demand_projection</code> and, from revision G, <code>compare_recovery</code> of <code>recovery_comparison</code> and, from revision H, its <code>field_ooip</code> and <code>recovery_table</code> and, from revision I, <code>scenario_rig_days</code> on the shipped scenario YAML and, from revision J, <code>wed_calibration</code> on the shipped worldenergydata snapshot and, from revision K, <code>router</code> on the shipped example input.</p>{inventory}",
+        f"<p>Reviewed source revision (the revision L merge on main): <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below and, from revision F, <code>project_rig_days</code> of <code>demand_projection</code> and, from revision G, <code>compare_recovery</code> of <code>recovery_comparison</code> and, from revision H, its <code>field_ooip</code> and <code>recovery_table</code> and, from revision I, <code>scenario_rig_days</code> on the shipped scenario YAML and, from revision J, <code>wed_calibration</code> on the shipped worldenergydata snapshot and, from revision K, <code>router</code> on the shipped example input.</p>{inventory}",
         "<p>Table 3.1 gives the synthetic inputs for H1 to H7.</p>"
         "<p>For H8, the scenario YAML [Y] attributes the four first-production decade counts "
         "to BSEE OGOR-A production records for wells active in 2025. H8 uses their sum of "
@@ -474,7 +476,7 @@ def sections(data):
             ("n_wells = 2.5", data["f4_refusals"]["n_wells_2p5"]),
             ("n_wells = \"4\"", data["f4_refusals"]["n_wells_string"]),
         ], "Table 8.3. F4 probes on the well program.") +
-        "<p>F5 (open, in part). Revision F reviews <code>project_rig_days</code> [H5], revision G <code>compare_recovery</code> [H6] and revision H <code>field_ooip</code> and <code>recovery_table</code> [H7]; and revision I <code>scenario_rig_days</code> on the shipped scenario YAML [H8]; none finds a defect. Revision J reviews <code>wed_calibration</code> [H9] and fixes F6 and F7. Revision K reviews <code>router</code> [H10] and fixes F8 and F9; with it every module of the package is reviewed (F5 closed).</p>"
+        "<p>F5 (closed in K). Revision F reviews <code>project_rig_days</code> [H5], revision G <code>compare_recovery</code> [H6] and revision H <code>field_ooip</code> and <code>recovery_table</code> [H7]; and revision I <code>scenario_rig_days</code> on the shipped scenario YAML [H8]; none finds a defect. Revision J reviews <code>wed_calibration</code> [H9] and fixes F6 and F7. Revision K reviews <code>router</code> [H10] and fixes F8 and F9; with it every module of the package is reviewed (F5 closed).</p>"
         "<p>F6 (fixed in J). <code>access_multiplier_from_supply_ratio</code> took the global ratio for any <code>supply_scope</code> other than <code>gom_resident</code>, so a misspelt scope returned m_access 1.0 for the 500–3,000 ft band in place of 0.6227. F7 (fixed in J). A NaN ratio passed the ≤ 0 test, and min(1, 1/NaN) returned 1.0, full access. Both are now refused:</p>"
         + kit.table(["Invalid input", "Refusal"], [
             ("supply_scope = \"gom-resident\"", data["wed_calibration"]["f6_refusal_misspelt_scope"]),
@@ -488,7 +490,7 @@ def sections(data):
             ("first_production_year = True", data["router"]["f9_refusal_year_true"]),
         ], "Table 8.5. F8 and F9 probes on the shipped example.") +
         "<p>NOT_EVALUATED: the demand rates, durations, multipliers and deferred loss of any real field (calibration is a worldenergydata input); queue dynamics beyond the deterministic excess; production or recovery effects of uptime; economics.</p>",
-        "<p>Every module of the package is now reviewed. A later revision should move the reviewed source revision to the merge that holds the revision J, K and L source bytes, so that the reviewed-revision test checks them on main.</p>",
+        "<p>Every module of the package is now reviewed. The revision L merge holds the revision J, K and L source bytes. The reviewed-revision test checks them against the manifest on main.</p>",
         f"<ul><li>[R] {kit.source_link(PACKAGE + '/intervention_rates.py')}: age-banded demand, realized and deferred events.</li>"
         f"<li>[Q] {kit.source_link(PACKAGE + '/resource_queue.py')}: pool demand days, mobilisation and utilisation.</li>"
         f"<li>[U] {kit.source_link(PACKAGE + '/uptime_rollup.py')}: lifecycle uptime fraction.</li>"

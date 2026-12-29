@@ -35,6 +35,8 @@ import math
 from dataclasses import dataclass
 from typing import Callable
 
+from digitalmodel.common import validate
+
 from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
 from .span_natural_frequency import (
     _C1,
@@ -156,13 +158,16 @@ def _bracketed_minimum(
 def _first_violation(margin: Callable[[float], float], start: float, cap: float) -> float:
     """Smallest length in (start, cap] at which ``margin`` turns negative, else inf.
 
+    Both bounds are finite positive lengths in metres. The callable supplies
+    the signed margin at each trial length, with -inf denoting buckling.
     The march samples the margin at lengths a ratio ``_STEP_RATIO`` apart. A margin
     that is not monotone (the in-line screen, whose demand falls to zero at
     L = 250 D) can dip below zero between two samples and recover. Each local
     minimum that three samples bracket is therefore searched before the march
-    goes on, so a failing window narrower than one step is not stepped over.
+    goes on. The final interval has no following sample to bracket a minimum.
     """
-    low = start
+    low = validate.positive("start", start)
+    cap = validate.positive("cap", cap)
     m_low = margin(low)
     if m_low < 0.0:
         raise ValueError("no allowable span: the screen fails at a span of one tenth of a diameter")
@@ -173,10 +178,14 @@ def _first_violation(margin: Callable[[float], float], start: float, cap: float)
         m_high = margin(high)
         if m_high < 0.0:
             return _bisect(margin, low, high)
-        if previous is not None and m_low < m_previous and m_low <= m_high:
-            length_min, m_min = _bracketed_minimum(margin, previous, high)
+        bracketed = previous is not None and m_low < m_previous and m_low <= m_high
+        if bracketed or high == cap:
+            # At the cap, both endpoints can pass even while the margin
+            # falls below zero and recovers inside the last step.
+            left = previous if bracketed else low
+            length_min, m_min = _bracketed_minimum(margin, left, high)
             if m_min < 0.0:
-                return _bisect(margin, previous, length_min)
+                return _bisect(margin, left, length_min)
         previous, m_previous = low, m_low
         low, m_low = high, m_high
     return math.inf
