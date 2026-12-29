@@ -388,25 +388,26 @@ PISA_NOT_ESTABLISHED = (
     "monopile analysis"
 )
 _PISA_ALL_COMMON = (
-    "no comparison with a published field test or 3D finite element benchmark "
-    "is made; the beam is Euler-Bernoulli (the PISA 1D model uses Timoshenko "
-    "elements), and the calibration range is not enforced")
+    "Agreement with field tests is not established. The solver uses an "
+    "Euler-Bernoulli beam and the PISA 1D model uses Timoshenko elements. "
+    "The calibration range is not enforced.")
 # Scope of a four-component run, by method: where its calibration was read and
 # which published response it has been compared with.
 PISA_ALL_NOT_ESTABLISHED = {
     "pisa_cowden_clay_py": (
-        "the four PISA components are solved together with the calibration read "
-        "first-hand from Byrne et al. (2020) Table 4; no published pile response "
-        "is compared; " + _PISA_ALL_COMMON),
+        "All four components use the calibration from Byrne et al. (2020) Table 4. "
+        "No published pile response is compared. " + _PISA_ALL_COMMON),
     "pisa_bothkennar_clay_py": (
-        "the four PISA components are solved together, but the calibration is read "
-        "through OpenPile 1.0.3 and not first-hand from Burd et al. (2020); "
-        + _PISA_ALL_COMMON),
+        "All four components use the Bothkennar calibration in Burd et al. (2020) Table 12 "
+        "(layered soils), matching OpenPile 1.0.3. No published pile response "
+        "is compared. " + _PISA_ALL_COMMON),
     "pisa_dunkirk_sand_py": (
-        "the four PISA components are solved together with the calibration read "
-        "first-hand from Burd et al. (2020) Table 6; the response matches the "
-        "published 1D model of Burd et al. (2020) Table 7 (piles C1 and C4, "
-        "DR 75 %) within 1.7 %; " + _PISA_ALL_COMMON),
+        "All four components use the calibration from Burd et al. (2020) Table 6 "
+        "(marine sand). The benchmark matches the 1D loads in Table 7 (piles C1 and C4, "
+        "DR 75 %) within 1.7 %. For C1 in homogeneous sand at DR 45% and 90%, "
+        "the 81-node benchmark gives lower H_sd and higher H_ult than the 3D finite element "
+        "loads in Burd et al. (2020) Table 2 (layered soils), both within 10%. "
+        + _PISA_ALL_COMMON),
 }
 
 
@@ -660,9 +661,10 @@ def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, 
     curve is built: ``diameter_m`` finite and positive; the layer bounds as
     in ``_ordered_layers``; in every layer ``initial_modulus_kpa`` and
     ``ucs_kpa`` finite and positive, ``rqd_percent`` in [0, 100] and ``k_rm``
-    in [0.00005, 0.0005]; ``depths`` finite and non-negative. Booleans,
-    masked values, NaN, None, time values, complex values and text (also
-    numeric text such as "5000") are refused.
+    in [0.00005, 0.0005]. ``depths`` is a possibly empty one-dimensional
+    sequence of finite, non-negative depths covered by the layers. A node
+    on an interface takes the upper layer. Booleans, masked values, NaN,
+    None, time values, complex values and text (including "5000") are refused.
     """
     method = "reese_1997_weak_rock"
     diameter = validate.positive("geometry.diameter_m", diameter_m)
@@ -681,9 +683,12 @@ def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, 
                                              0.0, 100.0),
             "k_rm": validate.in_range(f"{name}.k_rm", layer["k_rm"], *K_RM_RANGE),
         }
-    validate.non_negative_values("depths", depths)
+    # Compare nodes and layer bounds in the same precision at interfaces.
+    depths_m = validate.non_negative_values("depths", depths)
+    if depths_m.ndim != 1:
+        raise ValueError("depths must be one-dimensional")
     curves = []
-    for depth in depths:
+    for depth in depths_m:
         layer = _layer_at(ordered, depth, method)
         curves.append(reese_1997_weak_rock_py(depth_below_rock_m=depth, diameter_m=diameter,
                                               **inputs[id(layer)]))
@@ -743,12 +748,21 @@ def _reese_stiff_clay_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[
         missing = [name for name in _REESE_STIFF_CLAY_INPUTS if name not in layer]
         if missing:
             raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+        for name in ("su_kpa", "eps50", "a_s", "k_kn_m3"):
+            validate.positive(name, layer[name])
+        validate.non_negative("effective_unit_weight_kn_m3", layer["effective_unit_weight_kn_m3"])
     curves = []
     for depth in depths:
         layer = _layer_at(ordered, depth, method)
         soil = ReeseStiffClay(*(float(layer[name]) for name in _REESE_STIFF_CLAY_INPUTS))
+        # FHWA-SA-91-048 Eqs. 3.18-3.21 change branches at these displacements.
+        ay = soil.a_s * (soil.eps50 * diameter_m)
+        # Space points uniformly in sqrt(y) along the curved branches.
+        # 96 intervals resolve the layered 970 kN case to within 0.02%.
+        curved = (6 * ay * (i / 96)**2 for i in range(1, 96))
+        knots = tuple(sorted(set(grid).union((ay, 6 * ay, 18 * ay), curved)))
         curves.append(reese_1975_stiff_clay_static_py(
-            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
+            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=knots,
             average_su_kpa=_average_su_kpa(ordered, depth),
             effective_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
     return tuple(curves)
@@ -775,6 +789,10 @@ def _welch_reese_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float
         missing = [name for name in _WELCH_REESE_INPUTS if name not in layer]
         if missing:
             raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+        # Even layers between nodes contribute to integrated strength and stress.
+        validate.positive("su_kpa", layer["su_kpa"])
+        validate.positive("eps50", layer["eps50"])
+        validate.non_negative("effective_unit_weight_kn_m3", layer["effective_unit_weight_kn_m3"])
     curves = []
     for depth in depths:
         layer = _layer_at(ordered, depth, method)

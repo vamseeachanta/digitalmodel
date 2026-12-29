@@ -16,15 +16,17 @@ B36.10M NPS and schedule catalogue of ``materials.line_pipe``, each with its
 source, which the case geometry carries as ``pipe_source``.
 ``expand_cases`` turns pipe sections and parameter
 ranges into solver-neutral case specs (geometry, material, environment,
-soil, load case, criteria). ``evaluate_case`` checks one spec with the
+soil, load case, criteria). ``to_modular_spec`` writes one case as a modular-generator spec (a pipe
+resting on a flat seabed, with the case soil friction). ``evaluate_case`` checks one spec with the
 existing engine: submerged weight by
 :func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.submerged_weight_per_meter`
 and the absolute-stability weight margin, Sec. 3.6.2 Eqs. (3.38)-(3.39), by
 :func:`~digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.absolute_stability_margin`.
 
-Pipe sections (caller values or ``catalogue_pipe_sections``), densities,
-coating thicknesses and the extreme-cycle peak loads are caller inputs to
-``expand_cases``. The soil friction coefficient is either a caller input
+Pipe sections, bulk densities and extreme-cycle peak loads are caller inputs.
+The coating can be a caller layer or an explicit selection of assumed
+concrete and corrosion layers from ``data/pipeline_weight_coats``.
+The soil friction coefficient is either a caller input
 (``friction_coefficients``, kept as ``not established``) or, with
 ``pipe_coating="concrete"``, the cited Sec. 3.4.6 catalogue value with its
 source; the soil ``sand_rock`` takes the sand and rock rows, which must agree.
@@ -35,20 +37,29 @@ metocean region, return period and water depth from the cited rows of
 :func:`~digitalmodel.data_systems.regional_metocean.expand_metocean_cases`),
 keeping each region's water-depth gate: a value outside its listed depth
 range is ``not established`` with the reason. ``expand_cases`` takes these
-sets as an optional further axis. The near-bed current at the F109
-reference height and the seabed wave velocity are not computed: the
-regional tables give surface current and sea-state parameters only.
+sets as an optional further axis. Where a set has Hs and Tp as numbers, its
+seabed wave velocity is the linear-theory significant velocity ``Us`` and
+mean zero up-crossing period ``Tu`` at the seabed, from
+:func:`~digitalmodel.subsea.pipeline.free_span.wave_velocity.compute_wave_velocity`
+(JONSWAP, transfer ``G = omega / sinh(k h)``, ``Us = 2 sqrt(M0)``); the value
+is not checked against F109 Sec. 3.4.3 and does not enter the peak loads.
+The near-bed current at the F109 reference height is not computed: the
+regional tables give surface current only.
 
 Not established in this slice (see #7297): peak loads from Tables 3-9 and
 3-10 inside each case spec, since U*, V* and T* at the pipe are not derived
 (so peak loads are caller inputs and every case is ``incomplete``); the
-friction coefficient of a pipe that is not concrete-coated; passive resistance; multilayer coatings; a solver writer;
-the near-bed current and the seabed wave velocity of each hydrodynamic set.
+friction coefficient of a pipe that is not concrete-coated; passive
+resistance; qualified coating properties; a solver run of the written spec
+(no licence) and writers for other solvers; the near-bed current of each
+hydrodynamic set; the extreme-cycle velocity U* and period T* from ``Us`` and
+``Tu`` (F109 Sec. 3.4.3 Eqs. (3.15)-(3.16) not read from the standard).
 """
 
 from __future__ import annotations
 
 import itertools
+import math
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -60,10 +71,17 @@ from digitalmodel.data_systems.engineering_databases import (
     load_f109_peak_load_coefficients,
     load_f109_soil_friction,
     load_on_bottom_stability,
+    load_pipeline_weight_coats,
     load_seabed_roughness,
 )
 from digitalmodel.data_systems.regional_metocean import expand_metocean_cases
+from digitalmodel.lookup.submerged_weight import equivalent_coating_density
 from digitalmodel.materials.line_pipe import od_for_nps, wt_for_schedule
+
+from digitalmodel.subsea.pipeline.free_span.wave_velocity import (
+    compute_wave_velocity,
+    jonswap_gamma,
+)
 
 from .dnv_rp_f109 import absolute_stability_margin, submerged_weight_per_meter
 
@@ -71,6 +89,8 @@ DEFAULT_CATALOGUE = Path(__file__).resolve().parents[4] / "data" / "on_bottom_st
 DEFAULT_ROUGHNESS_CATALOGUE = DEFAULT_CATALOGUE.parent / "seabed_roughness"
 DEFAULT_PEAK_COEFFICIENT_CATALOGUE = DEFAULT_CATALOGUE.parent / "f109_peak_load_coefficients"
 DEFAULT_FRICTION_CATALOGUE = DEFAULT_CATALOGUE.parent / "f109_soil_friction"
+DEFAULT_WEIGHT_COATS = DEFAULT_CATALOGUE.parent / "pipeline_weight_coats"
+_ASSUMED_MATERIAL = "steel line pipe with assumed concrete weight coat"
 NOT_ESTABLISHED = "not established"
 STANDARD = "DNV-RP-F109 (2010)"
 SOILS = ("sand_rock", "clay")
@@ -93,9 +113,15 @@ _NEAR_BED_GAP = (
     f"{NOT_ESTABLISHED}: near-bed current at the F109 reference height; the regional "
     "tables give surface current only and no current profile to the seabed"
 )
-_SEABED_WAVE_GAP = (
-    f"{NOT_ESTABLISHED}: seabed wave velocity; not computed from Hs, Tp and water depth "
-    "in this slice (F109 Sec. 3.4.3 spectral transfer not read from the standard)"
+_SEABED_WAVE_LIMIT = (
+    "seabed wave velocity Us is linear theory (DNV-RP-F105 Sec. 3.4 procedure at the "
+    "seabed, z = 0), not checked against F109 Sec. 3.4.3 and not used in the peak "
+    "loads; U* and T* are not derived"
+)
+SEABED_WAVE_METHOD = (
+    "JONSWAP S(omega) from Hs and Tp (gamma by DNV-RP-F105 Sec. 3.4), linear dispersion, "
+    "transfer G = omega / sinh(k h) at the seabed, Us = 2 sqrt(M0), Tu = 2 pi sqrt(M0 / M2); "
+    "digitalmodel.subsea.pipeline.free_span.wave_velocity.compute_wave_velocity"
 )
 # Peak period keys in order of preference: the listed Tp, then the associated mean Tp.
 _TP_KEYS = ("tp_s", "tp_associated_mean_s")
@@ -105,6 +131,40 @@ def _component(block: dict[str, Any], key: str, missing: str) -> dict[str, Any]:
     if key not in block:
         return {"value": NOT_ESTABLISHED, "reason": missing}
     return dict(block[key], key=key)
+
+
+def seabed_wave_velocity(hs: Any, tp: Any, water_depth_m: Any) -> dict[str, Any]:
+    """Seabed wave velocity of one sea state, or ``not established`` with the reason.
+
+    ``hs`` and ``tp`` are set components (``value`` with the cited number,
+    or ``not established`` with ``reason``). With both numbers, returns
+    ``value`` (``Us`` in m/s, at the seabed), ``tu_s``, ``gamma``, ``unit``,
+    ``elevation``, ``method``, the inputs used and ``reason``, the
+    limitation that keeps the value a gap of the case. A velocity that
+    underflows to zero (deep water) gives ``Us = 0`` and ``tu_s``
+    ``not established``.
+    """
+    numbers = {"Hs": _numeric(hs), "Tp": _numeric(tp)}
+    missing = [name for name, value in numbers.items() if value is None]
+    if missing:
+        reasons = "; ".join(c["reason"] for c in (hs, tp)
+                            if isinstance(c, dict) and isinstance(c.get("reason"), str))
+        return {"value": NOT_ESTABLISHED,
+                "reason": (f"{NOT_ESTABLISHED}: seabed wave velocity; "
+                           f"{' and '.join(missing)} not established"
+                           + (f" ({reasons})" if reasons else ""))}
+    result = compute_wave_velocity(numbers["Hs"], numbers["Tp"], water_depth_m, 0.0)
+    tu: float | str = result.Tu_s
+    if result.Uw_ms == 0.0:
+        tu = f"{NOT_ESTABLISHED}: no wave velocity at the seabed at this depth"
+    return {
+        "value": result.Uw_ms, "unit": "m/s", "tu_s": tu, "gamma": result.gamma,
+        "elevation": "seabed (z = 0)",
+        "inputs": {"hs_m": numbers["Hs"], "tp_s": numbers["Tp"],
+                   "tp_key": tp.get("key") if isinstance(tp, dict) else None,
+                   "water_depth_m": float(water_depth_m)},
+        "method": SEABED_WAVE_METHOD, "reason": _SEABED_WAVE_LIMIT,
+    }
 
 
 def hydrodynamic_input_sets(
@@ -119,8 +179,9 @@ def hydrodynamic_input_sets(
     ``set_id``, ``water_depth_m``, ``hs_m``, ``tp_s`` and
     ``surface_current_m_s`` (each the cited value with unit, citation,
     locator and basis status, or ``not established`` with the reason), the
-    near-bed current and seabed wave velocity as named gaps, and ``status``
-    ``incomplete``. ``tp_s`` is the listed Tp where the source gives one,
+    near-bed current as a named gap, ``seabed_wave_velocity_m_s`` from
+    :func:`seabed_wave_velocity` (``reason`` holds its limitation), and
+    ``status`` ``incomplete``. ``tp_s`` is the listed Tp where the source gives one,
     else the associated mean Tp (``key`` names which). An unlisted return
     period is refused (no interpolation).
     """
@@ -131,17 +192,19 @@ def hydrodynamic_input_sets(
         wave, current = env["wave"], env["current"]
         tp_key = next((key for key in _TP_KEYS if key in wave), _TP_KEYS[0])
         region = load["region"]
+        hs = _component(wave, "hs_m", f"region {region} lists no Hs")
+        tp = _component(wave, tp_key, f"region {region} lists no peak period")
         sets.append({
             "set_id": case["case_id"],
             "region": region,
             "return_period_years": load["return_period_years"],
             "water_depth_m": env["water_depth_m"],
-            "hs_m": _component(wave, "hs_m", f"region {region} lists no Hs"),
-            "tp_s": _component(wave, tp_key, f"region {region} lists no peak period"),
+            "hs_m": hs,
+            "tp_s": tp,
             "surface_current_m_s": _component(
                 current, "surface_current_m_s", f"region {region} lists no surface current"),
             "near_bed_current_m_s": {"value": NOT_ESTABLISHED, "reason": _NEAR_BED_GAP},
-            "seabed_wave_velocity_m_s": {"value": NOT_ESTABLISHED, "reason": _SEABED_WAVE_GAP},
+            "seabed_wave_velocity_m_s": seabed_wave_velocity(hs, tp, env["water_depth_m"]),
             "combination": ("extreme Hs with associated mean Tp"
                             if tp_key == "tp_associated_mean_s" else load["combination"]),
             "status": "incomplete",
@@ -387,15 +450,36 @@ def catalogue_pipe_sections(sizes: list[dict[str, Any]]) -> list[dict[str, Any]]
     return pipes
 
 
+def _weight_coats(ids: list[str]) -> list[dict[str, Any]]:
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids):
+        raise ValueError("assumed_weight_coat_ids must be a non-empty list of row IDs")
+    if len(set(ids)) != len(ids):
+        raise ValueError("assumed_weight_coat_ids must be unique")
+    rows = load_pipeline_weight_coats(DEFAULT_WEIGHT_COATS, allow_synthetic=True)
+    by_id = {row["id"]: row for row in rows}
+    if any(i not in by_id for i in ids):
+        raise ValueError("assumed_weight_coat_ids contains an unknown weight coat")
+    return [by_id[i] for i in ids]
+
+
+def _layer_density(od_m: float, row: dict[str, Any]) -> float:
+    """Preserve both annular masses at the actual steel OD (P14 module 17)."""
+    return equivalent_coating_density(
+        od_m, row["corrosion_coating_m"], row["corrosion_coating_density_kg_m3"],
+        row["concrete_m"], row["concrete_density_kg_m3"],
+    )
+
+
 def expand_cases(
     *,
     pipes: list[dict[str, Any]],
-    coating_thicknesses_m: Any,
+    coating_thicknesses_m: Any = None,
     soils: Any,
     peak_load_sets: list[dict[str, Any]],
     table: str,
     steel_density_kgm3: float,
-    coating_density_kgm3: float,
+    coating_density_kgm3: float | None = None,
+    assumed_weight_coat_ids: list[str] | None = None,
     content_density_kgm3: float,
     water_density_kgm3: float,
     water_depth_m: float | None = None,
@@ -414,7 +498,11 @@ def expand_cases(
     soil, peak load set; keys as in ``CASE_SCHEMA``. Each pipe gives
     ``name``, steel ``od_m`` and ``wt_m``; each load set gives ``name``,
     ``peak_horizontal_n_per_m`` and ``peak_lift_n_per_m`` (extreme-cycle peaks,
-    Sec. 3.6.4). Densities have no defaults. Give exactly one of
+    Sec. 3.6.4). Supply coating_thicknesses_m and coating_density_kgm3,
+    or opt into synthetic examples with assumed_weight_coat_ids (h2, h3).
+    Each example pairs concrete with its own underlayer, if present.
+    The equivalent density preserves mass and the outer layer is concrete.
+    For caller coatings give exactly one of
     ``friction_coefficients`` (per soil, a caller input reported as a gap) or
     ``pipe_coating`` (the coating named in ``data/f109_soil_friction``, Sec.
     3.4.6); a catalogue coating needs every coating thickness above 0.
@@ -451,17 +539,31 @@ def expand_cases(
         _check_named("load set", load, ("peak_horizontal_n_per_m", "peak_lift_n_per_m"),
                      positive=False)
     _unique("load set name", [load["name"] for load in peak_load_sets])
-    coatings = _numbers("coating_thicknesses_m", coating_thicknesses_m, positive=False)
+    coatings: list[tuple[float, dict[str, Any] | None]]
+    if assumed_weight_coat_ids is not None:
+        if coating_thicknesses_m is not None or coating_density_kgm3 is not None:
+            raise ValueError("assumed_weight_coat_ids excludes caller thicknesses and density")
+        if pipe_coating not in (None, "concrete") or friction_coefficients is not None:
+            raise ValueError("assumed_weight_coat_ids requires concrete catalogue friction")
+        pipe_coating = "concrete"
+        coatings = [(row["concrete_m"] + row["corrosion_coating_m"], row)
+                    for row in _weight_coats(assumed_weight_coat_ids)]
+    else:
+        if coating_thicknesses_m is None:
+            raise ValueError("give coating_thicknesses_m and coating_density_kgm3")
+        thicknesses = _numbers("coating_thicknesses_m", coating_thicknesses_m, positive=False)
+        _numbers("coating_density_kgm3", [coating_density_kgm3], positive=any(thicknesses))
+        coatings = [(t, None) for t in thicknesses]
     soils = list(soils)
     if not soils or any(soil not in SOILS for soil in soils):
         raise ValueError(f"soils must be a non-empty list of {SOILS}")
     _unique("soil", soils)
-    friction = _case_friction(soils, coatings, friction_coefficients, pipe_coating,
-                              friction_catalogue)
+    friction = _case_friction(soils, [t for t, _ in coatings], friction_coefficients,
+                              pipe_coating, friction_catalogue)
     if table not in TABLES:
         raise ValueError(f"table must be one of {TABLES}")
     _numbers("densities", [steel_density_kgm3, water_density_kgm3], positive=True)
-    _numbers("densities", [coating_density_kgm3, content_density_kgm3], positive=False)
+    _numbers("content_density_kgm3", [content_density_kgm3], positive=False)
     if water_depth_m is not None:
         _numbers("water_depth_m", [water_depth_m], positive=True)
     if hydrodynamic_sets is not None:
@@ -488,10 +590,23 @@ def expand_cases(
 
     cases = []
     sea_states = hydrodynamic_sets if hydrodynamic_sets is not None else [None]
-    for pipe, coat, soil, load, hset in itertools.product(
+    for pipe, (coat, row), soil, load, hset in itertools.product(
             pipes, coatings, soils, peak_load_sets, sea_states):
         gamma = factors[soil]
-        case_id = f"{pipe['name']}-c{coat:g}-{soil}-{load['name']}"
+        coating_id = f"c{coat:g}" if row is None else f"assumed-{row['id']}"
+        case_id = f"{pipe['name']}-{coating_id}-{soil}-{load['name']}"
+        od = float(pipe["od_m"])
+        coated_od = od + 2 * coat
+        if not math.isfinite(coated_od) or (coat > 0 and coated_od <= od):
+            raise ValueError("coating thickness must give a finite, larger coated diameter")
+        material: dict[str, Any] = {"steel_density_kgm3": float(steel_density_kgm3)}
+        if row is None:
+            material["type"] = "steel line pipe with one coating layer"
+            material["coating_density_kgm3"] = float(coating_density_kgm3)
+        else:
+            material["type"] = _ASSUMED_MATERIAL
+            material["weight_coat"] = {**row, "citation": dict(row["citation"])}
+            material["coating_density_kgm3"] = _layer_density(od, row)
         environment: dict[str, Any] = {
             "water_depth_m": water_depth_m if hset is None else float(hset["water_depth_m"]),
             "water_density_kgm3": float(water_density_kgm3),
@@ -504,14 +619,12 @@ def expand_cases(
             "case_id": case_id,
             "status": "incomplete",
             "geometry": {
-                "pipe": pipe["name"], "od_m": float(pipe["od_m"]), "wt_m": float(pipe["wt_m"]),
+                "pipe": pipe["name"], "od_m": od, "wt_m": float(pipe["wt_m"]),
                 "coating_thickness_m": coat,
-                "coated_od_m": float(pipe["od_m"]) + 2 * coat,
+                "coated_od_m": coated_od,
                 **({"pipe_source": pipe["source"]} if "source" in pipe else {}),
             },
-            "material": {"type": "steel line pipe with one coating layer",
-                         "steel_density_kgm3": float(steel_density_kgm3),
-                         "coating_density_kgm3": float(coating_density_kgm3)},
+            "material": material,
             "environment": environment,
             "soil": {"type": soil, **friction[soil]},
             "load_case": {"type": "on_bottom_absolute_stability", "name": load["name"],
@@ -533,16 +646,29 @@ def expand_cases(
 def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     """Check one case: submerged weight and the absolute-stability weight margin.
 
-    The status stays ``incomplete``: the peak loads and the friction
-    coefficient are caller inputs, not values read from the standard.
+    Peak loads are caller inputs, so status stays ``incomplete``. With
+    assumed coatings a failed check returns False and a nonnegative
+    screening margin leaves is_stable undecided (None).
     """
     g, m, env, soil, load = (case["geometry"], case["material"], case["environment"],
                              case["soil"], case["load_case"])
+    gaps = [load["load_basis"]]
+    assumed = "weight_coat" in m or m.get("type") == _ASSUMED_MATERIAL
+    if assumed:
+        row = m.get("weight_coat")
+        if not isinstance(row, dict) or row != _weight_coats([row.get("id")])[0]:
+            raise ValueError("weight_coat must match its catalogue row")
+        thickness = row["concrete_m"] + row["corrosion_coating_m"]
+        if (g["coating_thickness_m"] != thickness
+                or isinstance(g["coated_od_m"], bool)
+                or g["coated_od_m"] != g["od_m"] + 2 * thickness
+                or m["coating_density_kgm3"] != _layer_density(g["od_m"], row)):
+            raise ValueError("weight_coat geometry or equivalent density is inconsistent")
+        gaps.append(f"{NOT_ESTABLISHED}: assumed weight coat {row['id']}, no supplier qualification")
     weight = submerged_weight_per_meter(
         g["od_m"], g["wt_m"], m["steel_density_kgm3"], m["coating_density_kgm3"],
         g["coating_thickness_m"], load["content_density_kgm3"], env["water_density_kgm3"],
     )
-    gaps = [load["load_basis"]]
     if soil["friction_basis"].startswith(NOT_ESTABLISHED):
         gaps.append(soil["friction_basis"])
     if isinstance(env["seabed_roughness"], str):
@@ -555,6 +681,8 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         weight, load["peak_horizontal_n_per_m"], load["peak_lift_n_per_m"],
         soil["friction_coefficient"], case["criteria"]["gamma_SC"]["value"],
     )
+    # A tolerance on utilisation must never mask a negative reported margin.
+    stable = margin.is_stable and margin.weight_margin_N_m >= 0
     return {
         "case_id": case["case_id"],
         "status": "incomplete",
@@ -564,7 +692,187 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "lateral_utilisation": margin.lateral_utilisation,
         "vertical_utilisation": margin.vertical_utilisation,
         "governing_check": margin.governing_check,
-        "is_stable": margin.is_stable,
+        "is_stable": None if assumed and stable else stable,
         "gaps": gaps,
         "method": case["method"],
+    }
+
+
+# Bridge inputs of ``to_modular_spec``: none is defaulted.
+BRIDGE_KEYS = ("steel_youngs_modulus_pa", "torsional_stiffness_kn_m2", "poisson_ratio",
+               "drag_coefficient", "added_mass_coefficient", "line_length_m",
+               "segment_length_m", "seabed_normal_stiffness_kn_m_m2",
+               "seabed_shear_stiffness_kn_m_m2", "seabed_axial_friction")
+# F109 Sec. 1.5 gravity, used by submerged_weight_per_meter.
+_F109_GRAVITY_M_S2 = 9.81
+
+MODULAR_BRIDGE_GAPS = (
+    "static equilibrium and the dynamic run are not performed (no OrcaFlex licence); "
+    "the spec is checked by the schema and written to include files only",
+    "the line mass is the physical mass of steel, coating and contents (no bore); the "
+    "solver applies its own gravity, so its submerged weight differs from the case "
+    "value (F109 Sec. 1.5, g = 9.81 m/s2) by the gravity ratio",
+    "bending and axial stiffness are the steel pipe's (concrete stiffening is "
+    f"{NOT_ESTABLISHED})",
+    f"{NOT_ESTABLISHED}: near-bed current; zero current is written, since the regional "
+    "tables give surface current only and no profile to the seabed",
+    "the seabed wave velocity in the model is the solver's wave kinematics, not compared "
+    "with the case's linear-theory Us and not checked against F109 Sec. 3.4.3",
+    f"{NOT_ESTABLISHED}: passive soil resistance and pipe embedment; the seabed is flat "
+    "and linear with Coulomb friction",
+    "the pipe ends are pinned anchors on the seabed; end effects over the line length "
+    "are not removed",
+    "Datum is a placeholder vessel that the riser schema requires; no line connects to it",
+)
+
+
+def _bridge(bridge: Any) -> dict[str, float]:
+    if not isinstance(bridge, dict):
+        raise ValueError("bridge must be a mapping")
+    missing = [k for k in BRIDGE_KEYS if k not in bridge]
+    extra = sorted(set(bridge) - set(BRIDGE_KEYS))
+    if missing or extra:
+        raise ValueError(f"bridge: missing {missing}, unknown {extra}; no value is defaulted")
+    for key in BRIDGE_KEYS:
+        value = bridge[key]
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{key} must be a finite non-negative number")
+    for key in ("steel_youngs_modulus_pa", "line_length_m", "segment_length_m"):
+        if bridge[key] <= 0:
+            raise ValueError(f"{key} must be positive")
+    if bridge["poisson_ratio"] > 0.5:
+        raise ValueError("poisson_ratio must not exceed 0.5")
+    return {k: float(bridge[k]) for k in BRIDGE_KEYS}
+
+
+def _numeric(component: Any) -> float | None:
+    value = component.get("value") if isinstance(component, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str, Any]:
+    """Write one on-bottom stability case as a modular-generator spec dict.
+
+    The pipe is a line along global x, ``line_length_m`` long, between two
+    pinned anchors with the centreline at ``D/2`` above a flat seabed (``D``
+    the coated outer diameter), so the pipe rests on the seabed. The line
+    type carries the coated diameter, the steel ``EI`` and ``EA`` and the
+    mass of steel, coating and contents with no bore, so its submerged
+    weight at ``g = 9.81 m/s2`` equals the case's
+    (:func:`evaluate_case`). The seabed lateral friction is the case soil
+    friction coefficient. A case with a hydrodynamic set whose Hs and Tp are
+    numbers gets a JONSWAP train travelling cross-flow (towards +y, 90 deg),
+    with gamma from
+    :func:`~digitalmodel.subsea.pipeline.free_span.wave_velocity.jonswap_gamma`;
+    a set without them, or no set, writes no waves. Current is zero (the
+    near-bed current is not established). See ``MODULAR_BRIDGE_GAPS``.
+
+    ``metadata`` also carries ``status`` ``incomplete`` and ``gaps``: the
+    case gaps of :func:`evaluate_case`, a ``not established`` line naming the
+    missing Hs or Tp when no waves are written, and ``MODULAR_BRIDGE_GAPS``.
+    A model without waves is therefore not read as an established calm case.
+    The schema ignores these two keys, so keep the returned dict (not only
+    the validated ``ProjectInputSpec``) when the gaps must travel with it.
+
+    Args:
+        case: A case from :func:`expand_cases` with a water depth.
+        bridge: Every key of ``BRIDGE_KEYS`` (steel Young's modulus Pa,
+            torsional stiffness kN.m2, Poisson ratio, drag and added-mass
+            coefficients, line and segment lengths m, seabed stiffness
+            kN/m/m2, axial friction). No value is defaulted.
+    """
+    b = _bridge(bridge)
+    g, env, soil = case["geometry"], case["environment"], case["soil"]
+    depth = env["water_depth_m"]
+    if depth is None:
+        raise ValueError(f"{case['case_id']}: water_depth_m is required for the spec")
+    checked = evaluate_case(case)
+    weight = checked["submerged_weight_n_per_m"]
+    od, wt, d_out = g["od_m"], g["wt_m"], g["coated_od_m"]
+    d_in = od - 2 * wt
+    e = b["steel_youngs_modulus_pa"]
+    ea = e * math.pi / 4 * (od**2 - d_in**2)
+    ei = e * math.pi / 64 * (od**4 - d_in**4)
+    rho_w = env["water_density_kgm3"]
+    mass = weight / _F109_GRAVITY_M_S2 + rho_w * math.pi / 4 * d_out**2
+    length = b["line_length_m"]
+    line_type = f"pipe_{g['pipe']}"
+    environment: dict[str, Any] = {
+        "water": {"depth": depth, "density": rho_w / 1000.0},
+        "seabed": {"stiffness": {"normal": b["seabed_normal_stiffness_kn_m_m2"],
+                                 "shear": b["seabed_shear_stiffness_kn_m_m2"]}},
+        "current": {"speed": 0, "direction": 90.0},
+        "wind": {"speed": 0, "direction": 0},
+    }
+    hset = env.get("hydrodynamic_set")
+    hs = tp = None
+    if hset is not None:
+        hs, tp = _numeric(hset.get("hs_m")), _numeric(hset.get("tp_s"))
+    if hset is None:
+        wave_gap = (f"{NOT_ESTABLISHED}: Hs and Tp; the case has no hydrodynamic set, "
+                    "so no waves are written (this is not a calm sea state)")
+    elif hs is None or tp is None:
+        reasons = "; ".join(hset[key]["reason"] for key, value in
+                            (("hs_m", hs), ("tp_s", tp))
+                            if value is None and "reason" in hset.get(key, {}))
+        missing = " and ".join(name for name, value in (("Hs", hs), ("Tp", tp))
+                               if value is None)
+        wave_gap = (f"{NOT_ESTABLISHED}: {missing} of set {hset.get('set_id')} "
+                    f"({reasons or 'no number given'}), so no waves are written "
+                    "(this is not a calm sea state); Hs and Tp are both needed")
+    else:
+        wave_gap = None
+    if hs is not None and tp is not None:
+        gamma = jonswap_gamma(hs, tp)
+        environment["waves"] = {"type": "jonswap", "height": hs, "tp": tp, "direction": 90.0}
+        # Through the raw wave-train layer, so that gamma = 1.0 is kept.
+        environment["raw_properties"] = {"WaveTrains": [{
+            "Name": "Wave 1", "WaveJONSWAPParameters": "Partially specified",
+            "WaveTp": tp, "WaveGamma": gamma}]}
+
+    def end(x: float, azimuth: float) -> dict[str, Any]:
+        return {"type": "anchor", "position": [x, 0.0, d_out / 2], "declination": 90.0,
+                "azimuth": azimuth, "bending_stiffness": 0}
+
+    return {
+        "metadata": {"name": case["case_id"],
+                     "description": f"On-bottom stability, {STANDARD} screening case",
+                     "structure": "riser", "operation": "in-place",
+                     "project": "On-bottom stability cases (#7297)", "version": "1.0",
+                     "status": "incomplete",
+                     "gaps": [*checked["gaps"], *([wave_gap] if wave_gap else []),
+                              *MODULAR_BRIDGE_GAPS]},
+        "environment": environment,
+        "riser": {
+            "vessel": {"name": "Datum", "type_name": "Vessel Type1",
+                       "position": [0.0, 0.0, 0.0], "orientation": [0, 0, 0]},
+            "line_types": [{
+                "name": line_type,
+                "description": f"{g['pipe']}: steel EI and EA, coated outer diameter",
+                "outer_diameter": d_out, "inner_diameter": 0,
+                "mass_per_length": mass / 1000.0,
+                "bending_stiffness": ei / 1000.0,
+                "axial_stiffness": ea / 1000.0,
+                "torsional_stiffness": b["torsional_stiffness_kn_m2"],
+                "poisson_ratio": b["poisson_ratio"],
+                "drag_coefficient": b["drag_coefficient"],
+                "added_mass_coefficient": b["added_mass_coefficient"],
+                "seabed_lateral_friction": float(soil["friction_coefficient"]),
+                "seabed_axial_friction": b["seabed_axial_friction"],
+            }],
+            "lines": [{
+                "name": "Pipe",
+                "configuration": "catenary",
+                "end_a": end(0.0, 0.0),
+                "end_b": end(length, 180.0),
+                "sections": [{"line_type": line_type, "length": length,
+                              "segment_length": min(b["segment_length_m"], length)}],
+                "contents": {"density": 0.0},
+                "statics_method": "Catenary",
+                "statics_step2": "Full statics",
+            }],
+        },
     }

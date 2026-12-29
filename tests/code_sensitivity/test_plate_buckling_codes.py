@@ -95,3 +95,10 @@ def test_report_renders_with_tested_inputs():
     assert not any(a["unusual"] for a in input_assessments(res))
     html = render_report(res)
     assert "Sign-off" in html and "Appendix" in html and "EN 1993-1-5" in html
+
+
+def test_poisson_ratio_changes_only_one_slenderness():
+    result = run(poissons_ratio=.35)
+    assert row(result, CN301)["steps"]["reduced slenderness"]["value"] == pytest.approx(1.132498)
+    assert row(result, C201)["steps"]["reduced slenderness"]["value"] == pytest.approx(1.151231)
+    assert "Poisson" in result["note"] and "formula alone" not in result["note"]

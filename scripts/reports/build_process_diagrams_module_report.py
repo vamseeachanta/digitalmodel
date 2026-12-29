@@ -6,6 +6,7 @@
 Both --scratch (outside the checkout) and --output-dir must be explicit.
 Only public package functions run; no licensed standard text or table is used.
 """
+import dataclasses
 from pathlib import Path
 import sys
 
@@ -18,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="2a58a10a9e447627e7b59f735b401ece87850d01",
+    reviewed_revision="4ba15edffd49ce599d01f37163ac6915f6925770",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -45,10 +46,20 @@ SPEC = kit.ReportSpec(
              {"revision": "F", "date": "2026-12-26", "change":
               "Binds revision E to main commit 2a58a10a (the merge of #6324), which holds "
               "the bound bytes. Revision E named commit 2c7eaf5c, which is not on main, so the "
-              "reviewed-revision test failed on main (#8905). No reported value changes."}],
+              "reviewed-revision test failed on main (#8905). No reported value changes."},
+             {"revision": "G", "date": "2026-12-27", "change":
+              "Distinguish HH/LL thresholds from trip logic and validate sheet dimensions and zone counts."},
+             {"revision": "H", "date": "2026-12-28", "change":
+              "Pin the reviewed package on main and record the shared validator used to rebuild it. Worked values are unchanged."},
+             {"revision": "I", "date": "2026-12-29", "change":
+              "Fix #8459: parse_tag and parse_line_number refuse a non-text input (None, NaN, bytes, "
+              "numbers) with TagError instead of AttributeError, and check_sheet reports a non-text "
+              "item tag or index entry as invalid-tag. Binds branch commit 4ba15edf, to be rebound "
+              "to its main merge. Worked values are unchanged."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
-                  "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"
+                  "hand derivations and records fixes F1, F2 and F4, the refusal of non-text tags (#8459)\n"
+                  "and open findings F3 and F5. All inputs\n"
                   "are synthetic; agreement of the letter tables and symbols with ISA-5.1-2009 is `NOT_EVALUATED`."),
     inventory_modules=[],
 )
@@ -89,7 +100,7 @@ def calculate(scratch):
         tag = parse_tag(text)
         tags[text] = {"variable": tag.variable, "variable_modifier": tag.variable_modifier,
                       "functions": tag.functions, "function_modifier": tag.function_modifier,
-                      "loop": tag.loop, "safety": tag.is_safety_function, "trip": tag.is_trip,
+                      "loop": tag.loop, "safety": tag.is_safety_function, "hh_ll": tag.has_hh_ll,
                       "describe": tag.describe()}
     lines = {}
     for text in INPUTS["line_numbers"]:
@@ -133,7 +144,7 @@ def sections(data):
     t, ln, runs = data["tags"], data["line_numbers"], data["runs"]
     tag_rows = [(f"<code>{kit.html.escape(k)}</code>", v["variable"], v["variable_modifier"] or "–",
                  v["functions"] or "–", v["function_modifier"] or "–",
-                 "yes" if v["safety"] else "no", "yes" if v["trip"] else "no",
+                 "yes" if v["safety"] else "no", "yes" if v["hh_ll"] else "no",
                  kit.html.escape(v["describe"])) for k, v in t.items()]
     line_rows = [(f"<code>{kit.html.escape(k)}</code>", f'{v["size_in"]:.3f}', v["service"],
                   v["sequence"], v["piping_class"], v["insulation"] or "–") for k, v in ln.items()]
@@ -149,7 +160,7 @@ def sections(data):
         ("Sheet lint problems", len(data["sheet"]["lint"]), "count", "[S, H6]"),
     ])
     inventory = kit.inventory(PACKAGE, [
-        ("tags", "tag text → Tag (letters, loop, safety, trip); line-number text → LineNumber (size in inches)"),
+        ("tags", "tag text → Tag (letters, loop, safety, HH/LL); line-number text → LineNumber (size in inches)"),
         ("geometry", "SVG user units, y down → SVG path data; run length in user units"),
         ("check", "line numbers, items (size in inches), connections, index → Finding list"),
         ("sheet", "sheet size in user units, title block, fragments → SVG text and lint strings"),
@@ -157,7 +168,7 @@ def sections(data):
     ])
     return [
         "<p>The public functions of <code>process_diagrams</code> reproduce the hand derivation of every value in this report: five instrument tags split into letters and loop [H1], three line numbers with sizes 12.000, 1.500 and 0.750 in [H2], six pipe runs with line-crossing hops [H3], a polyline length of 120.000 user units [H4], six connected-sheet findings [H5] and the sheet lint [H6]. Three defects are fixed: F1, <code>parse_tag</code> read <code>LSHH-102</code> as level, safety, high-high with no switch; F2, <code>parse_line_number</code> accepted a zero size and raised <code>ZeroDivisionError</code> on a zero denominator; F4, <code>Sheet.lint</code> missed a repeated tag that differed by case or the (SIS) suffix. Findings F3 and F5 are open. Agreement of the letter tables and symbols with ISA-5.1-2009 is NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package builds P&amp;ID sheets as inline SVG fragments with the standard library only. Report scope is the tag and line-number grammar, the pipe-run geometry, the connected-sheet check and the sheet scaffold. The symbol primitives in <code>symbols.py</code> are inventoried but their drawn geometry is not compared with the standard's figures.</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package builds P&amp;ID sheets as inline SVG fragments. The shared validators require positive finite sheet dimensions and nonnegative integer zone counts, with at most eight rows. Report scope is the tag and line-number grammar, the pipe-run geometry, the connected-sheet check and the sheet scaffold. The symbol primitives in <code>symbols.py</code> are inventoried but their drawn geometry is not compared with the standard's figures.</p>{inventory}",
         "<p>All inputs are synthetic. Tags and line numbers follow the formats in the package docstrings; the connected sheet has four lines, two valves and two instruments chosen so each check rule fires once or not at all.</p>"
         + kit.table(["Input", "Value", "Basis"], [
             ("Instrument tags", "PDIC-1204, LSHH-102, PSV-101, PZHH-401, FQI-416", "Synthetic"),
@@ -169,8 +180,8 @@ def sections(data):
             ("Sheet", "bubbles LIC-101, lic-101, PZHH-102 (SIS), PZHH-102; control valve LV-101 with no fail action", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
         "<p>[T] A tag is a first letter, an optional variable modifier, succeeding letters, an optional function modifier (HH, LL, H or L, longest first) and the loop number. Z in second position is the safety-system modifier. Another modifier letter is a modifier only when letters follow it; after F1 a letter that is also a succeeding letter (S, Q, X) and is followed only by a function modifier is the function. A line number is size\"-service-sequence-class[-insulation]; the size is whole, a fraction or whole-fraction, and must be positive after F2. [G] A run jumps each crossing strictly inside it with a semicircle of radius 7 (from x − 7 to x + 7 in the direction of travel); a crossing at an endpoint is a connection. The run length is the sum of segment lengths. [C] The check compares tags (letters and loop) with the index, groups loops by role, compares a line's size with each valve or inline item it joins, and compares service and class across direct joins and across the unmarked ports of one device. [S] The sheet lint reports control valves with no fail action and a tag (letters and loop, as in the check) used more than once.</p>",
-        "<p>[H1] PDIC-1204: P first, D is a modifier (IC follows), functions IC, no function modifier. LSHH-102: S followed only by HH, so S is the function (F1). PSV-101: S followed by V is the safety modifier, function V. PZHH-401: Z second is the safety-system modifier, function modifier HH, so both safety and trip. FQI-416: Q followed by I is the modifier.</p>"
-        + kit.table(["Tag", "First", "Modifier", "Functions", "Function modifier", "Safety", "Trip", "Description"],
+        "<p>[H1] HH and LL mark thresholds. Automatic trip action is not established without documented control logic. PDIC-1204: P first, D is a modifier (IC follows), functions IC, no function modifier. LSHH-102: S followed only by HH, so S is the function (F1). PSV-101: S followed by V is the safety modifier, function V. PZHH-401 identifies a safety-system high-high threshold (Z and HH). Automatic trip action remains unknown until the control logic is checked. FQI-416: Q followed by I is the modifier.</p>"
+        + kit.table(["Tag", "First", "Modifier", "Functions", "Function modifier", "Safety", "HH/LL", "Description"],
                     tag_rows, "Table 5.1. Parsed tags.")
         + "<p>[H2] 1-1/2 = 1 + 1/2 = 1.500 in; 3/4 = 0.750 in; 12 = 12.000 in. Zero size and the denominator 0 are refused with TagError (F2).</p>"
         + kit.table(["Line number", "Size (in)", "Service", "Sequence", "Class", "Insulation"],
@@ -198,14 +209,17 @@ def sections(data):
         f"<li>[Y] {kit.source_link(PACKAGE + '/symbols.py')}: symbol primitives (inventory only).</li>"
         "<li>ANSI/ISA-5.1-2009, Instrumentation Symbols and Identification: named by the package; not read for this report.</li>"
         f"<li>[Q] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
-        "<li>[H1] to [H6]: hand derivations in section 5.</li></ul>",
+        "<li>[H1] to [H6]: hand derivations in section 5.</li></ul>"
+        "<h3>Continual improvement</h3><p>Check trip actions against approved cause-and-effect charts when they become available.</p>",
     ]
 
 
 def build(scratch, output_dir):
     """Write the five deliverables."""
     data = calculate(scratch)
-    kit.build(SPEC, data, sections(data), output_dir)
+    # The shared validator is a build dependency outside the reviewed package.
+    build_spec = dataclasses.replace(SPEC, sources=[*SPEC.sources, "src/digitalmodel/common/validate.py"])
+    kit.build(build_spec, data, sections(data), output_dir)
 
 
 if __name__ == "__main__":

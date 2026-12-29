@@ -140,3 +140,56 @@ def test_default_sweep_case_count():
     rows = run_sweep(DEFAULT_SHIP_PLATE_SWEEP)
     assert len(rows) == DEFAULT_SHIP_PLATE_SWEEP.n_cases() == 972
     assert {r["grade"] for r in rows} == {"Grade A", "AH36", "EH40"}
+
+
+def test_boolean_is_not_plate_thickness():
+    with pytest.raises((ValueError, TypeError), match="thickness"):
+        slenderness_beta(800, True, 355, 206000)
+
+
+@pytest.mark.parametrize("override", [
+    {"gamma_m": True}, {"load_cases": [[False, 0, 0]]},
+    {"widths": ["800"]}, {"widths": []}, {"grades": [""]},
+])
+def test_workflow_rejects_invalid_sweep(tiny_cfg, override):
+    from digitalmodel.structural.buckling_workflow import _build_sweep
+
+    with pytest.raises((ValueError, TypeError)):
+        run_sweep(_build_sweep({"sweep": vars(tiny_cfg) | override}))
+
+
+@pytest.mark.parametrize("bad", [[], None, {}, {"widths": [800]}])
+def test_default_only_for_omitted_sweep(bad):
+    from digitalmodel.structural.buckling_workflow import _build_sweep
+
+    assert _build_sweep({}).n_cases() == 972
+    with pytest.raises(ValueError):
+        _build_sweep({"sweep": bad})
+
+
+def test_near_limit_cases_remain_distinct(tmp_path):
+    # Simply supported plate, k = 4, E = 206000 MPa, nu = 0.3.
+    # 4 pi^2 E (10/800)^2 / (12 (1-nu^2)) = 116.365528 MPa < Fy/2.
+    # At 10.004 mm the elastic capacity increases by (10.004/10)^2.
+    load = (101.19, 0, 0)
+    cfg = BucklingSweepConfig([10, 10.004], [800], [2400], [load], ["AH36"])
+    rows = run_sweep(cfg)
+    curves = utility_curves(cfg, ref_load=load)
+    path = write_outputs(rows, curves, tmp_path)["results_json"]
+    statuses = json.loads(path.read_text())["index_status"]
+    assert statuses[_index_key(rows[0])] == "FAIL"
+    assert statuses[_index_key(rows[1])] == "PASS"
+
+
+def test_curve_and_safety_factor_show_overload():
+    # 101.19 * 1.15 / 116.365528 = 1.00002554, safety factor = 0.99997446.
+    load = (101.19, 0, 0)
+    cfg = BucklingSweepConfig([10], [800], [2400], [load], ["AH36"])
+    assert utility_curves(cfg, ref_load=load)["grades"]["AH36"]["utilization"][0] > 1
+    assert run_sweep(cfg)[0]["safety_factor"] < 1
+
+
+def test_missing_load_case(tiny_cfg):
+    tiny_cfg.load_cases = [None]
+    with pytest.raises(ValueError, match="load_cases"):
+        run_sweep(tiny_cfg)

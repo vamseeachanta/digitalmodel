@@ -10,6 +10,7 @@ branch reaches p_ur at the end of the power branch.
 """
 
 import datetime
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -47,6 +48,19 @@ def test_y_a_a_few_ulps_below_y_u_gives_a_curve(factor):
     e_py = 100 * E_ON_THRESHOLD * factor
     for y, p in zip(ys[1:], ps[1:]):
         assert p == pytest.approx(min(e_py * y, 5000.0), rel=1e-12)
+
+
+@pytest.mark.parametrize("factor, points", [(1 + 1e-15, np.uint64(40)), (2.0, np.int32(2))])
+def test_power_branch_keeps_both_endpoints_exactly(factor, points):
+    inputs = dict(initial_modulus_kpa=E_ON_THRESHOLD * factor, **THRESHOLD)
+    y_a = reese_1997_weak_rock_parameters(**inputs)["y_a_m"]
+    curve = reese_1997_weak_rock_py(points=points, **inputs)
+    ys = curve.displacements_m
+    assert ys[:2] == (0.0, y_a)
+    assert all(a < b for a, b in zip(ys, ys[1:]))
+    # The power law reaches p_ur when (y / y_rm)**0.25 = 2.
+    assert ys[-1] == 16 * 5e-5 * 1.0
+    assert curve.resistances[-1] == 5000.0
 
 
 @pytest.mark.parametrize("factor", [1.0, 1 + 2e-16, 1 + 1e-14, 1 + 1e-9, 2.0])
@@ -93,6 +107,12 @@ def test_refuses_non_finite_values_for_every_input(name, bad):
 @pytest.mark.parametrize("points", [2.9, 1, 0, -3, float("nan")])
 def test_refuses_points_outside_whole_numbers_from_2(points):
     with pytest.raises(ValueError):
+        reese_1997_weak_rock_py(points=points, **ROCK)
+
+
+@pytest.mark.parametrize("points", [Decimal("1.99999999999999999"), Decimal("2.00000000000000001")])
+def test_refuses_fractional_points_that_round_to_two(points):
+    with pytest.raises(ValueError, match="points"):
         reese_1997_weak_rock_py(points=points, **ROCK)
 
 
@@ -153,3 +173,29 @@ def test_case_numbers_unchanged_and_numpy_layer_values_accepted():
 
 def test_case_empty_depths_give_no_curves():
     assert _curves(_spec(), (), DEFAULT_NUMERICS) == ()
+
+
+def test_case_uses_the_upper_layer_at_a_decimal_interface():
+    interface = Decimal("1.4")
+    spec = _spec(bottom_m=interface)
+    upper = spec["soil"]["layers"][0]
+    spec["soil"]["layers"].append(
+        upper | {"top_m": interface, "bottom_m": 30.0, "ucs_kpa": 1.0e4}
+    )
+    depths = (interface, np.nextafter(float(interface), np.inf))
+    at, below = _curves(spec, depths, DEFAULT_NUMERICS)
+    # (2/3) * 5000 * 2 * (1 + 1.4 * 1.4 / 2) = 13200 kN/m. UCS doubles below.
+    assert at.resistances[-1] == pytest.approx(13200.0, rel=1e-12)
+    assert below.resistances[-1] == pytest.approx(26400.0, rel=1e-12)
+
+
+@pytest.mark.parametrize("depths", [np.array(2), np.array([[2, 3]]), np.empty((0, 1))])
+def test_case_refuses_non_vector_depths(depths):
+    with pytest.raises(ValueError, match="depths"):
+        _curves(_spec(), depths, DEFAULT_NUMERICS)
+
+
+@pytest.mark.parametrize("depths", [np.full(2, np.nan), np.ma.array([1, 2], mask=True)])
+def test_case_refuses_a_fully_missing_depth_column(depths):
+    with pytest.raises(ValueError, match="depths"):
+        _curves(_spec(), depths, DEFAULT_NUMERICS)
