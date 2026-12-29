@@ -21,13 +21,14 @@ from __future__ import annotations
 from bisect import bisect_right
 from dataclasses import dataclass
 import math
+import numbers
 from typing import Any, Mapping, Sequence
 
 from digitalmodel.geotechnical.database_schema import Quantity
 
 
 def _number(value: float, name: str, *, positive: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):  # NumPy scalars too (#5987)
         raise ValueError(f"{name} must be a finite number")
     try:
         value = float(value)
@@ -40,7 +41,7 @@ def _number(value: float, name: str, *, positive: bool = False) -> float:
 
 
 def _signed(value: float, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):  # NumPy scalars too (#5987)
         raise ValueError(f"{name} must be a finite number")
     try:
         value = float(value)
@@ -232,7 +233,7 @@ def soft_clay_py(
 
 def _normalized_points(points: Sequence[tuple[float, float]]) -> tuple[tuple[float, ...], tuple[float, ...]]:
     try:
-        x, p = zip(*points)
+        x, p = zip(*points, strict=True)
     except (ValueError, TypeError) as error:
         raise ValueError("normalized table needs pairs") from error
     checked = Curve(tuple(x), tuple(p), "kPa", True)
@@ -487,6 +488,13 @@ class LateralPileResult:
     distributed_moment_kn_m_per_m: tuple[float, ...] = ()
 
 
+def _check_spring(spring: Any, component: str, deformation: str, resistance: str) -> None:
+    if (getattr(spring, "component", None) != component
+            or getattr(spring, "deformation_unit", None) != deformation
+            or getattr(spring, "resistance_unit", None) != resistance):
+        raise ValueError(f"{component} spring requires {deformation} and {resistance}")
+
+
 def _initial_slope(spring: Any) -> float:
     """Origin slope of a backbone spring (Curve or any deformations/resistances pair)."""
     xs = getattr(spring, "deformations", None) or spring.displacements_m
@@ -595,6 +603,12 @@ def solve_lateral_pile(
     moment_springs = tuple(moment_springs) if moment_springs is not None else ()
     if moment_springs and len(moment_springs) != n - 1:
         raise ValueError("moment_springs needs one moment spring per element (nodes - 1)")
+    for spring in moment_springs:
+        _check_spring(spring, "distributed_moment", "rad", "kN*m/m")
+    if base_shear_spring is not None:
+        _check_spring(base_shear_spring, "base_shear", "m", "kN")
+    if base_moment_spring is not None:
+        _check_spring(base_moment_spring, "base_moment", "rad", "kN*m")
     if not isinstance(moment_scales_with_reaction, bool):
         raise ValueError("moment_scales_with_reaction must be a boolean")
     weights = [h] * n
