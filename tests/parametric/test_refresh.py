@@ -695,3 +695,12 @@ def test_mudmat_atlas_distinguishes_the_c212_edition_and_amendment():
     assert refresh.STANDARDS["mudmat_bearing_capacity"] == expected
     atlas = Atlas.load(refresh.DEFAULT_ATLAS_ROOT, "mudmat_bearing_capacity")
     assert atlas.provenance["standards"] == expected
+
+
+def test_weather_window_edition_matches_h103_title_page():
+    from digitalmodel.parametric.atlas import Atlas
+
+    expected = {"id": "DNV-RP-H103", "edition": "2014-02"}
+    assert expected in refresh.STANDARDS["weather_window"]
+    atlas = Atlas.load(refresh.DEFAULT_ATLAS_ROOT, "weather_window")
+    assert expected in atlas.provenance["standards"]
