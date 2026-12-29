@@ -650,6 +650,21 @@ def test_environmental_load_case_rules_are_registered_with_resolved_citations(bu
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
 
+@pytest.mark.parametrize("invalid", [None, {}, {"clause": "6.4.2.2.1"}, "scalar"])
+def test_environmental_load_case_invalid_citation(builder, inputs, invalid):
+    folder = inputs / "data/environmental_load_cases"
+    path = folder / "sources.yml"
+    sources = yaml.safe_load(path.read_text(encoding="utf-8"))
+    key = "iso19901-7-dis-2004-6.4.2.2.1"
+    if invalid == "scalar":
+        sources["citations"] = " ".join(sources["citations"])
+    else:
+        sources["citations"][key] = invalid
+    path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    with pytest.raises(ValueError, match="citation"):
+        builder.count_input(inputs, "data/environmental_load_cases/data.json", "rules")
+
+
 def test_environmental_load_case_unresolved_citation_stops_generation(builder, inputs):
     path = inputs / "data/environmental_load_cases/data.json"
     data = json.loads(path.read_text(encoding="utf-8"))
