@@ -7604,6 +7604,7 @@
   "tests/scripts/test_oss_pilot_skfem.py": "platform",
   "tests/scripts/test_oss_pilot_testmon.py": "platform",
   "tests/scripts/test_oss_pilot_torchfem.py": "platform",
+  "tests/scripts/test_oss_pilot_virocon.py": "platform",
   "tests/scripts/test_oss_time_packages.py": "platform",
   "tests/scripts/test_output_path_collisions_2315.py": "platform",
   "tests/scripts/test_package_openfoam_case.py": "platform",
