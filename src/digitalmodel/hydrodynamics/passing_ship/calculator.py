@@ -180,6 +180,8 @@ class PassingShipCalculator:
         passing_cb: float,
         water_depth_ft: Optional[float] = None,
         water_density_slug_ft3: float = 1.9905,
+        moored_cm: Optional[float] = None,
+        passing_cm: Optional[float] = None,
         **kwargs,
     ) -> 'PassingShipCalculator':
         """Create calculator from Imperial units with automatic SI conversion.
@@ -198,6 +200,7 @@ class PassingShipCalculator:
             passing_cb: Passing vessel block coefficient [-]
             water_depth_ft: Water depth [ft] (None for infinite)
             water_density_slug_ft3: Water density [slug/ft³]
+            moored_cm, passing_cm: Independent midship coefficients [-].
             **kwargs: Passed through to CalculationConfig (SI units expected)
         """
         from assetutilities.units import TrackedQuantity
@@ -211,13 +214,13 @@ class PassingShipCalculator:
             length=_ft_to_m(moored_length_ft),
             beam=_ft_to_m(moored_beam_ft),
             draft=_ft_to_m(moored_draft_ft),
-            block_coefficient=moored_cb,
+            block_coefficient=moored_cb, midship_coefficient=moored_cm,
         )
         passing = VesselConfig(
             length=_ft_to_m(passing_length_ft),
             beam=_ft_to_m(passing_beam_ft),
             draft=_ft_to_m(passing_draft_ft),
-            block_coefficient=passing_cb,
+            block_coefficient=passing_cb, midship_coefficient=passing_cm,
         )
 
         depth_m = _ft_to_m(water_depth_ft) if water_depth_ft is not None else None
