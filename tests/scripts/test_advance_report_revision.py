@@ -60,6 +60,7 @@ def run(root, *args):
 def report(tmp_path, request):
     for name in (
         SCRIPT,
+        "scripts/reusable/_guarded_replace.py",
         "scripts/reports/module_report_kit.py",
         "docs/api/_assets/brand.css",
         "docs/api/cfd/turbulent-flat-plate-verification.html",
@@ -274,3 +275,85 @@ def test_publication_keeps_a_report_file_edited_during_the_build(report):
     assert readme.read_text(encoding="utf-8").endswith("saved note")
     assert (report / BUNDLE / "changes.json").read_bytes() == before
     assert (report / BUILDER).read_text(encoding="utf-8") == original
+
+
+@pytest.mark.parametrize("rollback", [False, True])
+def test_save_immediately_before_swap(report, monkeypatch, rollback):
+    monkeypatch.setattr(tool, "ROOT", report)
+    path = report / BUNDLE / "results.json"
+    original = path.read_bytes()
+    replacement = b'{"capacity": 77}'
+    saved = b'{"capacity": 84}'
+    replace = Path.replace
+
+    def edit_at_rename(src, dest):
+        if src == path or dest == path:
+            path.write_bytes(saved)
+        return replace(src, dest)
+
+    monkeypatch.setattr(Path, "replace", edit_at_rename)
+    if rollback:
+        conflicts = []
+        tool.restore(path, original, replacement, conflicts)
+        assert conflicts
+    else:
+        with pytest.raises(tool.Conflict):
+            tool.swap(path, original, replacement)
+    assert path.read_bytes() == saved
+
+
+@pytest.mark.parametrize("target", [BUNDLE / "results.json", BUILDER])
+def test_verify_publication_before_success(report, monkeypatch, target):
+    monkeypatch.setattr(tool, "ROOT", report)
+    swap = tool.swap
+    saved = b'{"capacity": 84}'
+    before = (report / BUNDLE / "changes.json").read_bytes()
+
+    def edit_before_manifest(path, old, new):
+        if path.name == "manifest.json":
+            (report / target).write_bytes(saved)
+        swap(path, old, new)
+
+    monkeypatch.setattr(tool, "swap", edit_before_manifest)
+    with pytest.raises(tool.Conflict):
+        tool.advance(report / "revision.yaml", False)
+    assert (report / target).read_bytes() == saved
+    assert (report / BUNDLE / "changes.json").read_bytes() == before
+
+
+def test_source_changes_after_calculation(report):
+    builder = report / BUILDER
+    builder.write_text(SOURCE.replace(
+        "    kit.build(SPEC, calc.results(),",
+        f"    result = calc.results()\n    Path(calc.__file__).write_text({CAPACITY.format(80)!r})\n"
+        "    kit.build(SPEC, result,",
+    ), encoding="utf-8")
+    before = snapshot(report)
+    result = run(report)
+    assert result.returncode == 2 and "src/calc.py" in result.stderr
+    assert (report / CALC).read_text() == CAPACITY.format(80)
+    assert all(path.read_bytes() == data for path, data in before.items() if path != report / CALC)
+
+
+@pytest.mark.parametrize("fault", ["sources", "empty", "kit", "both", "conflict"])
+def test_repeat_requires_source_and_kit_bindings(report, fault):
+    assert run(report).returncode == 0
+    path = report / BUNDLE / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    if fault in ("sources", "empty"):
+        (report / CALC).write_text(CAPACITY.format(80))
+        if fault == "empty":
+            manifest["sources"] = {}
+        else:
+            del manifest["sources"]
+    elif fault == "conflict":
+        manifest["sources_at_build"] = dict(manifest["sources"])
+        manifest["sources"][CALC.as_posix()] = "0" * 64
+    else:
+        kit = report / manifest.pop("kit")
+        kit.write_bytes(kit.read_bytes() + b"\n")
+        if fault == "both":
+            del manifest["kit_sha256"]
+    path.write_text(json.dumps(manifest))
+    result = run(report)
+    assert result.returncode == 2 and "manifest" in result.stderr

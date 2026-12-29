@@ -366,3 +366,70 @@ def test_file_created_after_check_is_not_replaced(repo, tmp_path):
     finally:
         replay_module.state = original
     assert out.read_text(encoding="utf-8") == "late notes\n"
+
+
+@pytest.mark.parametrize("stop", ['pytest.exit("stop", returncode=0)', 'raise KeyError("x")'])
+def test_duplicate_ids_are_ambiguous(repo, stop):
+    root, _, _ = repo
+    commit_test(root, "tests/test_pair.py", f"""import pytest
+
+@pytest.mark.parametrize("x", ["b-c", "c"])
+@pytest.mark.parametrize("y", ["a", "a-b"])
+def test_pair(x, y):
+    if y == "a-b" and x == "c":
+        {stop}
+""")
+    result = invoke(root, "base: HEAD\ntests: [tests/test_pair.py]", "-o", "proof.md")
+    assert result.returncode == 2 and "duplicate" in result.stderr
+    assert not (root / "proof.md").exists()
+
+
+def test_save_while_staging_replay(tmp_path, monkeypatch):
+    out = tmp_path / "proof.md"
+    out.write_bytes((replay_module.marker("old") + "old").encode())
+    before = replay_module.state(out)
+    for method in ("write_text", "write_bytes"):
+        def save(path, *args, write=getattr(Path, method), **kwargs):
+            result = write(path, *args, **kwargs)
+            if path != out:
+                out.write_bytes(b"editor notes")
+            return result
+
+        monkeypatch.setattr(Path, method, save)
+    with pytest.raises(ValueError):
+        replay_module.write(out, replay_module.marker("new") + "new", before)
+    assert out.read_bytes() == b"editor notes"
+
+
+def test_replay_digest_uses_delivered_bytes(tmp_path, monkeypatch):
+    out = tmp_path / "proof.md"
+    write_text = Path.write_text
+
+    def windows_write(path, text, **kwargs):
+        kwargs.setdefault("newline", "\r\n")
+        return write_text(path, text, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", windows_write)
+    text = replay_module.marker("body\n") + "body\n"
+    replay_module.write(out, text, None)
+    assert replay_module.generated(out.read_bytes().decode())
+
+
+def test_second_save_blocks_restoration_without_losing_either_edit(tmp_path, monkeypatch):
+    out = tmp_path / "proof.md"
+    out.write_bytes((replay_module.marker("old") + "old").encode())
+    before = replay_module.state(out)
+    replace = Path.replace
+
+    def save(src, dest):
+        out.write_bytes(b"first save")
+        result = replace(src, dest)
+        if src == out:
+            out.write_bytes(b"second save")
+        return result
+
+    monkeypatch.setattr(Path, "replace", save)
+    with pytest.raises(ValueError, match="retained at"):
+        replay_module.write(out, replay_module.marker("new") + "new", before)
+    assert out.read_bytes() == b"second save"
+    assert [p.read_bytes() for p in tmp_path.glob(".recovery-*/proof.md")] == [b"first save"]

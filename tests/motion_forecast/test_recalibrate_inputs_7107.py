@@ -56,3 +56,18 @@ def test_holdout_refuses_a_test_split_with_no_finite_overlap():
     dropout = _record(np.full_like(T, np.nan), offset=100.0)
     with pytest.raises(ValueError, match="heave"):
         holdout_report([good, dropout], test_fraction=0.5)
+
+
+def test_report_explains_correlation_for_nonpositive_gain():
+    from pathlib import Path
+
+    reversed_case = holdout_report([_record(-X), _record(-X, offset=100.0)])["heave"]
+    assert reversed_case.correlation_before == pytest.approx(-1)
+    assert reversed_case.correlation_after == pytest.approx(1)
+    flat = holdout_report([_record(np.zeros_like(X)), _record(X, offset=100.0)])["heave"]
+    assert flat.correlation_before == pytest.approx(1)
+    assert flat.correlation_after is None
+    report = Path(__file__).resolve().parents[2] / "docs/reports/modules/motion_forecast/index.html"
+    section = report.read_text(encoding="utf-8").split("5.8 Output-space")[1].split("<h3>")[0]
+    assert "positive gain" in section and "negative gain reverses" in section
+    assert "zero gain" in section and "undefined" in section

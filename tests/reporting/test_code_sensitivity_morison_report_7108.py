@@ -110,3 +110,24 @@ def test_wrong_morison_value_fails_oracle():
 def test_report_shows_revision_g():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "5.6 Morison base shear" in text and "Table 18." in text
+
+
+def test_drag_expansion_is_limited_to_positive_velocity():
+    # At theta = pi the orbital velocity opposes the current. Integrate signed drag.
+    dz = DEPTH / 10000
+    velocities = (U - OMEGA * A_W * math.cosh(K * (i + 0.5) * dz) / math.sinh(K * DEPTH)
+                  for i in range(10000))
+    force = 0.5 * RHO * CD_DNV * D * dz * sum(v * abs(v) for v in velocities)
+    assert force == pytest.approx(-8768.8, abs=0.05)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "v|v|" in page and "For 0 ≤ θ ≤ π/2" in page
+    assert "base shear over the cycle is" not in page
+
+
+def test_storm_comparison_labels_assumptions():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    section = page.split("5.6 Morison")[1].split("</h3>", 1)[-1].split("<h3>")[0]
+    assert f"KC = {0.95 * KC:.3f}" in section
+    assert "assumes the unadjusted" in section and "assumed for ISO" in section
+    assert "ISO 19902 holds the API values" not in page
+    assert "holds no Table A.2 values" in section

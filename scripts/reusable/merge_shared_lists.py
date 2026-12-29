@@ -19,6 +19,10 @@ from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.reusable._guarded_replace import Conflict, guarded_replace  # noqa: E402
+
 INVENTORY = "docs/audits/capability-report-inventory"
 REGISTER = "docs/domains/risers/riser-input-database-register"
 REPORT_TABLE = "| Report | Contents |\n|---|---|\n"
@@ -154,11 +158,12 @@ def inventory_html(root, inputs, source):
         require(sections and len(sections) == data.count(b"<section"), "invalid inventory sections")
         history = re.findall(rb"<tr><td>.*?</tr>", data, re.S)
         # Schema 1 rendered a discovery-only coverage count alongside reviewed gaps.
+        items = re.findall(rb"<li>Priority .*?</li>", data, re.S)
+        require(len(items) == data.count(b"<li>Priority "), "invalid inventory actions")
         gaps = [
             line
-            for line in data.splitlines()
-            if line.startswith(b"<li>Priority ")
-            and not re.match(
+            for line in items
+            if not re.match(
                 rb"<li>Priority \d+; coverage; coverage: Review \d+ additional tracked HTML pages ", line
             )
         ]
@@ -274,16 +279,17 @@ def stage(root, name, stages, original, data):
     path = regular(root, name)
     require(path.read_bytes() == original, "file changed during resolution")
     oid = git(root, "hash-object", "-w", "--stdin", data=data).decode().strip()
-    with tempfile.TemporaryDirectory(dir=path.parent) as directory:
-        temp = Path(directory) / path.name
-        temp.write_bytes(data)
-        temp.chmod(path.stat().st_mode)
-        temp.replace(path)
+    guarded_replace(path, original, data, "resolution")
+    try:
+        git(root, "update-index", "--cacheinfo", f"100644,{oid},{name}")
+    except (OSError, ValueError) as exc:
         try:
-            git(root, "update-index", "--cacheinfo", f"100644,{oid},{name}")
-        except (OSError, ValueError):
-            path.write_bytes(original)
-            raise
+            guarded_replace(path, data, original, "rollback")
+        except (OSError, ValueError) as conflict:
+            backup = Path(tempfile.mkdtemp(prefix=".recovery-", dir=path.parent)) / path.name
+            backup.write_bytes(original)
+            raise Conflict(f"{exc}. {conflict}. Original conflict retained at {backup}") from exc
+        raise
 
 
 def resolve(root, dry):
@@ -328,7 +334,8 @@ def resolve(root, dry):
             results[name] = data
             print(f"{'would stage' if dry else 'staged'} {name}: {action}, {proof}")
         except Exception as exc:  # A builder failure must leave this path open and report the rest.
-            print(f"untouched {name!r}: {exc}", file=sys.stderr)
+            status = "unresolved" if isinstance(exc, Conflict) else "untouched"
+            print(f"{status} {name!r}: {exc}", file=sys.stderr)
             failed = True
     return int(failed)
 
@@ -342,7 +349,6 @@ def main():
     parser.add_argument("--dry", action="store_true", help="verify without writing or staging results")
     args = parser.parse_args()
     sys.dont_write_bytecode = True
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     try:
         root = args.repo.resolve()
         require(root.is_dir(), "missing repository directory")
