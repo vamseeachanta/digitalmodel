@@ -11,13 +11,25 @@ import csv
 from datetime import date
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Annotated, Optional
 
+import numpy as np
 import yaml
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, model_validator
 
 from .curvature_screen import CurvatureSignature
 from .profile_schema import HullType
+
+
+def _reject_boolean(value):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("measurements and counts cannot be boolean")
+    return value
+
+
+_Measurement = Annotated[float, Field(gt=0, allow_inf_nan=False), BeforeValidator(_reject_boolean)]
+_Count = Annotated[int, Field(ge=0), BeforeValidator(_reject_boolean)]
+_Heading = Annotated[float, Field(allow_inf_nan=False), BeforeValidator(_reject_boolean)]
 
 
 class PanelFormat(str, Enum):
@@ -36,14 +48,14 @@ class RaoReference(BaseModel):
     """Reference to an RAO dataset linked to a hull panel."""
 
     solver: str = Field(..., description="Solver name, e.g. orcawave, aqwa")
-    draft_m: float = Field(..., description="Analysis draft in metres")
+    draft_m: _Measurement = Field(..., description="Analysis draft in metres")
     loading_condition: Optional[str] = Field(
         None, description="Loading condition, e.g. ballast, full_load"
     )
-    headings_deg: Optional[list[float]] = Field(
+    headings_deg: Optional[list[_Heading]] = Field(
         None, description="Wave headings analysed (degrees)"
     )
-    n_frequencies: Optional[int] = Field(
+    n_frequencies: Optional[_Count] = Field(
         None, description="Number of frequency bins"
     )
     date: Optional[str] = Field(None, description="ISO 8601 date string")
@@ -67,13 +79,13 @@ class PanelCatalogEntry(BaseModel):
     panel_format: PanelFormat = Field(..., description="Panel mesh file format")
     file_path: str = Field(..., description="Path relative to workspace root")
 
-    panel_count: Optional[int] = Field(None, description="Number of panels")
-    vertex_count: Optional[int] = Field(None, description="Number of vertices")
+    panel_count: Optional[_Count] = Field(None, description="Number of panels")
+    vertex_count: Optional[_Count] = Field(None, description="Number of vertices")
     symmetry: Optional[str] = Field(None, description="Symmetry plane (e.g. 'y')")
-    length_m: Optional[float] = Field(None, description="Overall length in meters")
-    beam_m: Optional[float] = Field(None, description="Beam/breadth in meters")
-    draft_m: Optional[float] = Field(None, description="Draft in meters")
-    displacement_t: Optional[float] = Field(None, description="Displacement in tonnes")
+    length_m: Optional[_Measurement] = Field(None, description="Overall length in meters")
+    beam_m: Optional[_Measurement] = Field(None, description="Beam/breadth in meters")
+    draft_m: Optional[_Measurement] = Field(None, description="Draft in meters")
+    displacement_t: Optional[_Measurement] = Field(None, description="Displacement in tonnes")
     description: Optional[str] = Field(None, description="Free-text description")
     loading_condition: Optional[str] = Field(None, description="Loading condition label")
     tags: list[str] = Field(default_factory=list, description="Searchable tags")

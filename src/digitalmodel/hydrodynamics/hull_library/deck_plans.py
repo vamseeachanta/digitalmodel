@@ -93,6 +93,8 @@ def build_deck_plans(
             or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", name)
         ):
             raise ValueError("each deck needs a name containing valid XML characters")
+    if any(isinstance(v, (bool, np.bool_)) for v in (*heights, *bulkheads, frame_spacing)):
+        raise ValueError("deck elevation, bulkheads and frame spacing cannot be boolean")
     heights = np.asarray(heights, dtype=float)
     if not np.isfinite(profile.depth) or not np.all(
         (0 <= heights) & (heights <= profile.depth)

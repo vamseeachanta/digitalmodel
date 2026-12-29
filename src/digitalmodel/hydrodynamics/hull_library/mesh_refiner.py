@@ -23,6 +23,8 @@ import numpy as np
 
 from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import PanelMesh
 
+from ._panel_geometry import aspect_ratios as _compute_aspect_ratios, corners
+
 logger = logging.getLogger(__name__)
 
 # Explicit panel keys written by mesh_cutouts._assemble; ordinary lists are
@@ -58,7 +60,7 @@ class MeshFamilyMember:
 
 
 def refine_mesh(mesh: PanelMesh, levels: int = 1) -> PanelMesh:
-    """Subdivide each quad panel into 4 sub-quads by inserting midpoints.
+    """Split each triangle or quad into four children using edge midpoints.
 
     Apply ``levels`` times, welding vertices and removing collapsed children.
     The panel-aligned ``moonpool_wall`` and ``moonpool_index`` lists defined by
@@ -94,7 +96,7 @@ def refine_mesh(mesh: PanelMesh, levels: int = 1) -> PanelMesh:
 
 
 def _subdivide_once(mesh: PanelMesh) -> PanelMesh:
-    """Single level of quad subdivision."""
+    """Single level of triangle and quad subdivision."""
     classifications = {}
     for key in _PANEL_CLASSIFICATION_KEYS:
         if key not in mesh.metadata:
@@ -127,7 +129,15 @@ def _subdivide_once(mesh: PanelMesh) -> PanelMesh:
         return idx
 
     for parent, panel in enumerate(mesh.panels):
-        v0, v1, v2, v3 = int(panel[0]), int(panel[1]), int(panel[2]), int(panel[3])
+        indices = corners(panel)
+        if len(indices) == 3:
+            a, b, c = indices
+            ab, bc, ca = get_midpoint(a, b), get_midpoint(b, c), get_midpoint(c, a)
+            new_panels.extend([[a, ab, ca, -1], [ab, b, bc, -1],
+                               [ca, bc, c, -1], [ab, bc, ca, -1]])
+            parents.extend([parent] * 4)
+            continue
+        v0, v1, v2, v3 = map(int, panel)
 
         # Edge midpoints
         m01 = get_midpoint(v0, v1)
@@ -159,13 +169,13 @@ def _subdivide_once(mesh: PanelMesh) -> PanelMesh:
     unique_verts, inverse = np.unique(
         np.round(vertices, decimals=10), axis=0, return_inverse=True
     )
-    remapped_panels = inverse[panels_arr]
+    remapped_panels = np.where(panels_arr < 0, -1, inverse.reshape(-1)[panels_arr])
 
     # Remove degenerate panels (fewer than 3 unique vertices)
     valid: list[np.ndarray] = []
     retained_parents: list[int] = []
     for parent, p in zip(parents, remapped_panels):
-        if len(set(int(x) for x in p)) >= 3:
+        if len(corners(p)) >= 3:
             valid.append(p)
             retained_parents.append(parent)
 
@@ -230,23 +240,6 @@ def compute_quality_metrics(mesh: PanelMesh) -> MeshQualityMetrics:
     )
 
 
-def _compute_aspect_ratios(mesh: PanelMesh) -> np.ndarray:
-    """Compute max_edge / min_edge for each panel."""
-    ratios = np.zeros(mesh.n_panels, dtype=np.float64)
-    for i in range(mesh.n_panels):
-        verts = mesh.vertices[mesh.panels[i]]
-        edges: list[float] = []
-        for j in range(4):
-            edge_len = float(np.linalg.norm(verts[(j + 1) % 4] - verts[j]))
-            if edge_len > 1e-12:
-                edges.append(edge_len)
-        if len(edges) >= 2:
-            ratios[i] = max(edges) / min(edges)
-        else:
-            ratios[i] = float("inf")
-    return ratios
-
-
 def generate_mesh_family(
     source_mesh: PanelMesh,
     factors: list[float] | None = None,
@@ -293,6 +286,8 @@ def generate_mesh_family(
 
     family: list[MeshFamilyMember] = []
     base_panels = source_mesh.n_panels
+    if not base_panels:
+        raise ValueError("mesh family requires at least one source panel")
 
     for factor in sorted(factors):
         if abs(factor - 1.0) < 1e-6:

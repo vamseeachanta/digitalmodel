@@ -19,6 +19,8 @@ from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import (
     PanelMesh,
 )
 
+from ._panel_geometry import aspect_ratios as _compute_aspect_ratios, symmetry_reference
+
 logger = logging.getLogger(__name__)
 
 
@@ -33,7 +35,7 @@ class ScaleDimensions:
     def __post_init__(self) -> None:
         # HL-07: NaN fails every comparison, so finiteness is checked first.
         for label in ("length_m", "beam_m", "draft_m"):
-            value = getattr(self, label)
+            value = validate.real(label, getattr(self, label))
             if not np.isfinite(value) or value <= 0:
                 raise ValueError(f"{label} must be finite and positive, got {value}")
 
@@ -65,6 +67,7 @@ def scale_mesh_uniform(mesh: PanelMesh, factor: float) -> PanelMesh:
     Raises:
         ValueError: If *factor* is not positive.
     """
+    factor = validate.real("factor", factor)
     if not np.isfinite(factor) or factor <= 0:
         raise ValueError(
             f"Uniform scale factor must be finite and positive, got {factor}"
@@ -106,6 +109,7 @@ def scale_mesh_parametric(
         ValueError: If any scale factor is not positive.
     """
     for label, val in [("sx", sx), ("sy", sy), ("sz", sz)]:
+        val = validate.real(label, val)
         if not np.isfinite(val) or val <= 0:
             raise ValueError(
                 f"Scale factor {label} must be finite and positive, got {val}"
@@ -189,15 +193,15 @@ def validate_scaled_mesh(
     Checks performed:
 
     * **bounding_box_ok** -- actual length, beam and draft each within 1%
-      of target (relative difference below 0.01). Length is the X extent.
-      Beam is the Y extent, or twice the largest Y for a mesh with a Y
-      symmetry plane. Draft is ``waterline_z - z_min``, the depth of the
+      of target (relative difference below 0.01). Length and beam use the X and
+      Y extents, doubling the maximum absolute coordinate on mirrored axes.
+      Draft is ``waterline_z - z_min``, the depth of the
       lowest vertex below the waterline; a mesh whose lowest vertex is at
       or above the waterline gives a draft <= 0 and fails. The default
       ``waterline_z = 0.0`` assumes the waterline is the plane z = 0.
     * **no_degenerate_panels** -- all panel areas exceed 1e-4 m^2.
     * **normals_consistent** -- every normal points outward: the dot product
-      of the normal with the vector from the mesh centroid to the panel
+      of the normal with the vector from the symmetry-expanded centroid to the panel
       center exceeds -1e-6. A dot product of zero (normal in the plane
       normal to that vector) therefore passes.
     * **max_aspect_ratio** -- worst panel aspect ratio.
@@ -230,16 +234,19 @@ def validate_scaled_mesh(
     }
     waterline = validate.finite("waterline_z", waterline_z)
 
-    bb_min, bb_max = mesh.bounding_box
-
-    actual_length = float(bb_max[0] - bb_min[0])
-    actual_draft = float(waterline - bb_min[2])
-
-    # Beam: if symmetric about Y, actual beam = 2 * max_y
-    if mesh.symmetry_plane and "y" in (mesh.symmetry_plane or "").lower():
-        actual_beam = 2.0 * float(bb_max[1])
+    if mesh.n_vertices:
+        bb_min, bb_max = mesh.bounding_box
     else:
-        actual_beam = float(bb_max[1] - bb_min[1])
+        bb_min = bb_max = np.full(3, np.nan)
+
+    def extent(i, axis):
+        if axis in (mesh.symmetry_plane or "").lower():
+            return 2.0 * max(abs(float(bb_min[i])), abs(float(bb_max[i])))
+        return float(bb_max[i] - bb_min[i])
+
+    actual_length = extent(0, "x")
+    actual_beam = extent(1, "y")
+    actual_draft = float(waterline - bb_min[2])
 
     tol = 0.01
 
@@ -267,10 +274,12 @@ def validate_scaled_mesh(
     high_aspect = int(np.sum(aspect_ratios > 10.0))
 
     # Normal consistency: dot(normal, center - centroid) should be > 0
-    centroid = np.mean(mesh.panel_centers, axis=0)
-    radial = mesh.panel_centers - centroid
-    dots = np.sum(mesh.normals * radial, axis=1)
-    normals_ok = has_panels and bool(np.all(dots > -1e-6))
+    normals_ok = False
+    if has_panels:
+        centroid = symmetry_reference(np.mean(mesh.panel_centers, axis=0), mesh.symmetry_plane)
+        radial = mesh.panel_centers - centroid
+        dots = np.sum(mesh.normals * radial, axis=1)
+        normals_ok = bool(np.all(dots > -1e-6))
 
     return {
         "bounding_box_ok": length_ok and beam_ok and draft_ok,
@@ -285,34 +294,6 @@ def validate_scaled_mesh(
         "max_aspect_ratio": max_aspect,
         "high_aspect_panels": high_aspect,
     }
-
-
-def _compute_aspect_ratios(mesh: PanelMesh) -> np.ndarray:
-    """Compute aspect ratio for each panel (max_edge / min_edge).
-
-    For quad panels the four edge lengths are measured; for triangles
-    (indicated by a repeated vertex index) only three edges are used.
-    """
-    n = mesh.n_panels
-    ratios = np.zeros(n, dtype=np.float64)
-    n_verts_per_panel = mesh.panels.shape[1]
-
-    for i in range(n):
-        panel = mesh.panels[i]
-        verts = mesh.vertices[panel]
-        edges = []
-        for j in range(n_verts_per_panel):
-            edge_len = float(
-                np.linalg.norm(verts[(j + 1) % n_verts_per_panel] - verts[j])
-            )
-            if edge_len > 1e-12:
-                edges.append(edge_len)
-        if len(edges) >= 2:
-            ratios[i] = max(edges) / min(edges)
-        else:
-            ratios[i] = float("inf")
-
-    return ratios
 
 
 def export_scaled_gdf(mesh: PanelMesh, output_path: Path) -> Path:

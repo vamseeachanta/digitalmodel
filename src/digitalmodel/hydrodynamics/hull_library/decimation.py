@@ -27,6 +27,8 @@ from typing import Optional
 import numpy as np
 from numpy.typing import NDArray
 
+from digitalmodel.common import validate
+
 from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import (
     MeshFormat,
     PanelMesh,
@@ -42,6 +44,56 @@ from digitalmodel.hydrodynamics.hull_library._decimation_helpers import (
 
 # Penalty cost assigned to boundary edges so they are collapsed last.
 _BOUNDARY_COST_PENALTY = 1.0e8
+
+
+def _ring_area(tris, vertices) -> float:
+    """Return the summed unsigned area of triangles given as vertex triples."""
+    if not tris:
+        return 0.0
+    p = vertices[np.array(tris)]
+    return float(0.5 * np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1).sum())
+
+
+def _ring_area_kept(live_tris, ring, find, vertices, va, vb, v_opt) -> bool:
+    """Return True when collapsing ``vb`` into ``va`` at ``v_opt`` keeps area."""
+    before = [tuple(find(v) for v in live_tris[ti]) for ti in ring if live_tris[ti] is not None]
+    moved = vertices.copy()
+    moved[va] = v_opt
+    after = [t for t in (tuple(va if v == vb else v for v in tri) for tri in before)
+             if len(set(t)) == 3]
+    area = _ring_area(before, vertices)
+    return abs(_ring_area(after, moved) - area) <= 1e-9 * max(area, 1.0)
+
+
+def _ring_folds(live_tris, ring, find, vertices, va, vb, v_opt) -> bool:
+    """Return True when collapsing ``vb`` into ``va`` at ``v_opt`` would
+    reverse or flatten a surviving triangle of the one-ring.
+
+    A triangle that keeps three distinct corners must keep the direction of
+    its normal and a nonzero area. A reversed triangle folds the surface
+    over its neighbour (area counted twice); a flattened one is later
+    dropped as degenerate and leaves its edges unpaired.
+    """
+    moved = vertices.copy()
+    moved[va] = v_opt
+    for ti in ring:
+        tri = live_tris[ti]
+        if tri is None:
+            continue
+        old = [find(v) for v in tri]
+        new = [va if v == vb else v for v in old]
+        if len(set(new)) < 3:
+            continue
+        p, q = vertices[old], moved[new]
+        n_old = np.cross(p[1] - p[0], p[2] - p[0])
+        n_new = np.cross(q[1] - q[0], q[2] - q[0])
+        size = np.linalg.norm(n_old)
+        span = max(np.ptp(p, axis=0).max(), np.ptp(q, axis=0).max())
+        if size <= 1e-12 * span * span:
+            continue  # already zero-area: it has no orientation to keep
+        if np.dot(n_old, n_new) <= 1e-9 * size * size:
+            return True
+    return False
 
 
 def decimate_mesh(
@@ -75,21 +127,31 @@ def decimate_mesh(
           constraints prevent further reduction.
         - No external dependencies beyond numpy.
 
+    Accepted inputs: ``target_panels`` is a whole real number >= 1 (int32
+    and other NumPy integers included); booleans, NaN, None, time values,
+    complex values and text are refused through ``digitalmodel.common.validate``.
+    Vertex coordinates must be finite real numbers (``validate.finite_values``).
+
     Raises:
-        ValueError: If target_panels is below 1.
+        ValueError: If target_panels is below 1 or not whole, or a vertex
+            is not finite.
+        TypeError: If target_panels is not a real scalar.
         RuntimeError: If the mesh collapses to nothing. No zero-area stub is
             returned (HL-18).
     """
-    if not target_panels >= 1:
-        raise ValueError(f"target_panels must be >= 1, got {target_panels!r}")
+    target = validate.finite("target_panels", target_panels)
+    if target < 1 or target != int(target):
+        raise ValueError(f"target_panels must be a whole number >= 1, got {target_panels!r}")
+    target_panels = int(target)
+    validate.finite_values("mesh vertices", mesh.vertices)
     if target_panels >= mesh.n_panels:
         return mesh
 
-    is_quad = mesh.panels.shape[1] == 4
     tris = quads_to_tris(mesh.panels)
-    target_tris = target_panels * 2 if is_quad else target_panels
+    is_quad = len(tris) > mesh.n_panels
+    target_tris = round(target_panels * len(tris) / mesh.n_panels)
 
-    vertices = mesh.vertices.copy()
+    vertices = mesh.vertices.astype(np.float64)
     n_verts = len(vertices)
 
     quadrics = compute_vertex_quadrics(vertices, tris)
@@ -145,7 +207,15 @@ def decimate_mesh(
                 seen_edges.add(key)
                 push_edge(va, vb)
 
-    while n_live > target_tris and heap:
+    while n_live > target_panels and heap:
+        if n_live <= target_tris:
+            # Curved patches may have few coplanar pairs. Reassess the
+            # remaining budget using the actual number of eligible merges.
+            current = np.array([t for t in live_tris if t is not None])
+            count = len(merge_tris_to_quads(current, vertices))
+            if count <= target_panels:
+                break
+            target_tris = max(target_panels, n_live - (count - target_panels))
         cost, ver_a, ver_b, va, vb, ox, oy, oz = heapq.heappop(heap)
 
         va_c, vb_c = find(va), find(vb)
@@ -185,6 +255,23 @@ def decimate_mesh(
             continue
 
         v_opt = np.array([ox, oy, oz], dtype=np.float64)
+        # No fold: every surviving one-ring triangle keeps its orientation.
+        if _ring_folds(
+            live_tris, vertex_to_tris[va_c] | vertex_to_tris[vb_c],
+            find, vertices, va_c, vb_c, v_opt,
+        ):
+            continue
+        # Keep the perimeter: a boundary collapse
+        # that changes the one-ring area would remove (or fold) surface.
+        if (
+            preserve_boundary
+            and (va_c in boundary_verts or vb_c in boundary_verts)
+            and not _ring_area_kept(
+                live_tris, vertex_to_tris[va_c] | vertex_to_tris[vb_c],
+                find, vertices, va_c, vb_c, v_opt,
+            )
+        ):
+            continue
         vertices[va_c] = v_opt
         parent[vb_c] = va_c
         edge_version[va_c] += 1
@@ -243,9 +330,11 @@ def decimate_mesh(
     new_vertices = vertices[used_verts]
     tri_arr = remap[tri_arr]
 
-    out_panels = merge_tris_to_quads(tri_arr, len(new_vertices)) if is_quad else tri_arr
+    out_panels = merge_tris_to_quads(tri_arr, new_vertices) if is_quad else tri_arr
     out_panels, new_vertices = filter_degenerate_panels(out_panels, new_vertices)
 
+    if is_quad and np.all(out_panels[:, 3] == -1):
+        out_panels = out_panels[:, :3]
     if len(out_panels) == 0:
         raise _collapsed(mesh, target_panels)
 

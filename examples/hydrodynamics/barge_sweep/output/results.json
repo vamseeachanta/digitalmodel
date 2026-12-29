@@ -1,5 +1,5 @@
 {
-  "answer": "Indicative estimate, not verified rule minima: total lightship (steel plus 5 % outfit) rises from 206 t at 40 m to 384 t at 70 m (steel alone 196-366 t; B 15 m, D 3.5 m, T 2.5 m); GM at the stated loading is 3.77-3.81 m. The estimate is below all four public lightship weights (published/estimate 1.063-1.359). B/D = 4.29 exceeds the approximately 4 of ABS 3-2-1/1, so this hull form would be specially considered.",
+  "answer": "Indicative estimate, not verified rule minima: total lightship (steel plus 5 % outfit) rises from 206 t at 40 m to 384 t at 70 m (steel alone 196-366 t; B 15 m, D 3.5 m, T 2.5 m); GM at the stated loading is 3.77-3.81 m. The estimate is below all four public lightship weights (published/estimate 1.053-1.359). B/D = 4.29 exceeds the approximately 4 of ABS 3-2-1/1, so this hull form would be specially considered.",
   "assumptions": {
     "block_coefficient": "Cb = box displacement / (L B d) = box length / L = 1/0.96 (3-1-1/31).",
     "collision_bulkhead": "One internal transverse bulkhead is the collision bulkhead of 3-2-6/3.1 (c = 254 plating, +25 % stiffener modulus, 3-2-6/5.1 and 5.3); its location is not modelled.",
@@ -446,7 +446,7 @@
           6.503,
           10.3366,
           24.3143,
-          60.7934,
+          60.7931,
           12.9427,
           6.8849,
           4.4695,
@@ -490,14 +490,14 @@
       "masked_points": 0,
       "panels": 736,
       "parts": 804,
-      "rao_s": 37.2,
+      "rao_s": 55.6,
       "roll_peak_deg_per_m": 60.79,
       "roll_peak_omega_rad_s": 0.9,
       "side_mm": 8.0,
       "solver_version": "3.1.0",
       "steel_t": 196.39,
-      "structure_s": 0.001,
-      "wall_s": 37.2
+      "structure_s": 0.002,
+      "wall_s": 55.6
     },
     {
       "_roll_curve": {
@@ -554,8 +554,8 @@
           4.645,
           6.4986,
           10.3418,
-          24.4518,
-          58.8835,
+          24.4519,
+          58.8833,
           12.8156,
           6.8341,
           4.4392,
@@ -599,14 +599,14 @@
       "masked_points": 0,
       "panels": 816,
       "parts": 872,
-      "rao_s": 31.9,
+      "rao_s": 50.0,
       "roll_peak_deg_per_m": 58.88,
       "roll_peak_omega_rad_s": 0.9,
       "side_mm": 8.0,
       "solver_version": "3.1.0",
       "steel_t": 222.42,
-      "structure_s": 0.001,
-      "wall_s": 31.9
+      "structure_s": 0.002,
+      "wall_s": 50.0
     },
     {
       "_roll_curve": {
@@ -663,11 +663,11 @@
           4.6475,
           6.5095,
           10.3892,
-          24.8484,
-          55.7189,
+          24.8485,
+          55.7187,
           12.6103,
           6.7566,
-          4.3945,
+          4.3944,
           3.0982,
           2.2702,
           1.693,
@@ -708,14 +708,14 @@
       "masked_points": 0,
       "panels": 896,
       "parts": 992,
-      "rao_s": 35.6,
+      "rao_s": 40.9,
       "roll_peak_deg_per_m": 55.72,
       "roll_peak_omega_rad_s": 0.9,
       "side_mm": 8.0,
       "solver_version": "3.1.0",
       "steel_t": 247.25,
-      "structure_s": 0.001,
-      "wall_s": 35.6
+      "structure_s": 0.002,
+      "wall_s": 40.9
     },
     {
       "_roll_curve": {
@@ -773,7 +773,7 @@
           6.5218,
           10.4381,
           25.2448,
-          53.08,
+          53.0799,
           12.4285,
           6.6872,
           4.3533,
@@ -817,14 +817,14 @@
       "masked_points": 0,
       "panels": 976,
       "parts": 1060,
-      "rao_s": 31.8,
+      "rao_s": 43.8,
       "roll_peak_deg_per_m": 53.08,
       "roll_peak_omega_rad_s": 0.9,
       "side_mm": 8.5,
       "solver_version": "3.1.0",
       "steel_t": 272.36,
-      "structure_s": 0.001,
-      "wall_s": 31.8
+      "structure_s": 0.002,
+      "wall_s": 43.8
     },
     {
       "_roll_curve": {
@@ -882,7 +882,7 @@
           6.4947,
           10.3655,
           24.7849,
-          55.2984,
+          55.2983,
           12.576,
           6.7364,
           4.3757,
@@ -896,7 +896,7 @@
           0.3143,
           0.1914,
           0.1115,
-          0.1003,
+          0.1004,
           0.1463,
           0.2015,
           0.2475,
@@ -926,14 +926,14 @@
       "masked_points": 0,
       "panels": 1056,
       "parts": 1112,
-      "rao_s": 39.2,
+      "rao_s": 55.1,
       "roll_peak_deg_per_m": 55.3,
       "roll_peak_omega_rad_s": 0.9,
       "side_mm": 8.5,
       "solver_version": "3.1.0",
       "steel_t": 301.16,
-      "structure_s": 0.001,
-      "wall_s": 39.2
+      "structure_s": 0.002,
+      "wall_s": 55.2
     },
     {
       "_roll_curve": {
@@ -991,7 +991,7 @@
           6.4851,
           10.3438,
           24.6679,
-          55.7175,
+          55.7174,
           12.5993,
           6.7396,
           4.3728,
@@ -1035,14 +1035,14 @@
       "masked_points": 0,
       "panels": 1136,
       "parts": 1272,
-      "rao_s": 41.1,
+      "rao_s": 69.2,
       "roll_peak_deg_per_m": 55.72,
       "roll_peak_omega_rad_s": 0.9,
       "side_mm": 9.0,
       "solver_version": "3.1.0",
       "steel_t": 329.0,
-      "structure_s": 0.001,
-      "wall_s": 41.1
+      "structure_s": 0.002,
+      "wall_s": 69.2
     },
     {
       "_roll_curve": {
@@ -1099,10 +1099,10 @@
           4.6023,
           6.4199,
           10.1549,
-          23.4461,
-          64.2628,
+          23.4462,
+          64.2627,
           13.1018,
-          6.9123,
+          6.9122,
           4.461,
           3.1268,
           2.2811,
@@ -1144,55 +1144,55 @@
       "masked_points": 0,
       "panels": 1216,
       "parts": 1320,
-      "rao_s": 42.4,
+      "rao_s": 100.5,
       "roll_peak_deg_per_m": 64.26,
       "roll_peak_omega_rad_s": 0.9,
       "side_mm": 9.0,
       "solver_version": "3.1.0",
       "steel_t": 366.01,
-      "structure_s": 0.001,
-      "wall_s": 42.4
+      "structure_s": 0.003,
+      "wall_s": 100.5
     }
   ],
   "weight_check": [
     {
-      "band_high_t": 5544.0,
-      "band_low_t": 3564.0,
+      "band_high_t": 5626.7,
+      "band_low_t": 3617.2,
       "beam_m": 36.5,
       "depth_m": 7.62,
-      "estimated_lightship_t": 3960.0,
+      "estimated_lightship_t": 4019.07,
       "length_m": 121.92,
       "name": "Crowley HDB 400 x 120 x 25 ft deck barge",
       "published_lightship_t": 4256.0,
-      "ratio_published_to_estimate": 1.075,
+      "ratio_published_to_estimate": 1.059,
       "source": "https://www.crowley.com/wp-content/uploads/2020/11/CM_Solutions_HDBBarges_SpecSheet.pdf",
       "type": "ocean deck barge",
       "within_band": true
     },
     {
-      "band_high_t": 4617.4,
-      "band_low_t": 2968.4,
+      "band_high_t": 4659.6,
+      "band_low_t": 2995.5,
       "beam_m": 30.48,
       "depth_m": 7.62,
-      "estimated_lightship_t": 3298.18,
+      "estimated_lightship_t": 3328.3,
       "length_m": 121.92,
       "name": "Crowley 400-L launch barge",
       "published_lightship_t": 3505.4,
-      "ratio_published_to_estimate": 1.063,
+      "ratio_published_to_estimate": 1.053,
       "source": "https://www.crowley.com/wp-content/uploads/2020/11/CM_Solutions_400LSeriesBarge_SpecSheet.pdf",
       "type": "launch barge (launch ways fitted)",
       "within_band": true
     },
     {
-      "band_high_t": 1550.9,
-      "band_low_t": 997.0,
+      "band_high_t": 1565.3,
+      "band_low_t": 1006.3,
       "beam_m": 24.4,
       "depth_m": 5.5,
-      "estimated_lightship_t": 1107.78,
+      "estimated_lightship_t": 1118.1,
       "length_m": 87.86,
       "name": "Barcaza LM 3004",
       "published_lightship_t": 1450.0,
-      "ratio_published_to_estimate": 1.309,
+      "ratio_published_to_estimate": 1.297,
       "source": "https://www.gob.mx/cms/uploads/attachment/file/730399/Informaci_n_T_cnica_Barcaza_LM_3004.pdf",
       "type": "deck barge with ramp (length overall)",
       "within_band": true
@@ -1215,10 +1215,10 @@
   "weight_check_summary": {
     "all_within_band": true,
     "max_ratio": 1.359,
-    "mean_error_pct": -15.7,
-    "mean_ratio": 1.201,
-    "min_ratio": 1.063,
+    "mean_error_pct": -15.0,
+    "mean_ratio": 1.192,
+    "min_ratio": 1.053,
     "n": 4,
-    "rms_error_pct": 18.3
+    "rms_error_pct": 17.9
   }
 }

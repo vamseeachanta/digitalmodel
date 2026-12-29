@@ -18,6 +18,8 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import NDArray
 
+from ._panel_geometry import corners
+
 
 def quads_to_tris(
     panels: NDArray[np.int32],
@@ -33,13 +35,14 @@ def quads_to_tris(
     Returns:
         Triangle array of shape (n_tris, 3).
     """
-    if panels.shape[1] == 3:
-        return panels.copy()
     tris = []
-    for p in panels:
-        tris.append([p[0], p[1], p[2]])
-        tris.append([p[0], p[2], p[3]])
-    return np.array(tris, dtype=np.int32)
+    for panel in panels:
+        indices = corners(panel)
+        if len(indices) >= 3:
+            tris.append(indices[:3])
+        if len(indices) == 4:
+            tris.append([indices[0], indices[2], indices[3]])
+    return np.array(tris, dtype=np.int32).reshape(-1, 3)
 
 
 def compute_plane_quadric(
@@ -193,16 +196,16 @@ def filter_degenerate_panels(
 
 def merge_tris_to_quads(
     tris: NDArray[np.int32],
-    n_verts: int,
+    vertices: NDArray[np.float64],
 ) -> NDArray[np.int32]:
     """Greedily merge adjacent triangle pairs into quads.
 
     Two triangles sharing an edge [v0, v1] are merged into a quad
-    [v_a, v0, v_b, v1]. Unmerged triangles become [v0, v1, v2, v2].
+    [v_a, v0, v_b, v1]. Unmerged triangles use -1 padding.
 
     Args:
         tris: Triangle index array (n_tris, 3).
-        n_verts: Number of vertices (unused, kept for signature).
+        vertices: Coordinates for the planarity and convexity checks.
 
     Returns:
         Panel array with shape (n_panels, 4).
@@ -234,7 +237,19 @@ def merge_tris_to_quads(
                 opp_i = [v for v in tri if v not in shared]
                 opp_j = [v for v in other if v not in shared]
                 if len(opp_i) == 1 and len(opp_j) == 1:
-                    panels.append([opp_i[0], e[0], opp_j[0], e[1]])
+                    if other[(other.tolist().index(e[1]) + 1) % 3] != e[0]:
+                        continue
+                    quad = [opp_i[0], e[0], opp_j[0], e[1]]
+                    points = vertices[quad]
+                    edges = np.roll(points, -1, axis=0) - points
+                    turns = np.cross(edges, np.roll(edges, -1, axis=0))
+                    norms = np.linalg.norm(turns, axis=1)
+                    # All four corners must turn strictly in the same plane.
+                    if np.any(norms <= 1e-12) or not np.allclose(
+                        turns / norms[:, None], turns[0] / norms[0], rtol=0, atol=1e-9
+                    ):
+                        continue
+                    panels.append(quad)
                     used[ti] = True
                     used[tj] = True
                     merged = True
@@ -242,7 +257,7 @@ def merge_tris_to_quads(
             if merged:
                 break
         if not merged:
-            panels.append([int(tri[0]), int(tri[1]), int(tri[2]), int(tri[2])])
+            panels.append([int(tri[0]), int(tri[1]), int(tri[2]), -1])
 
     if len(panels) == 0:
         return np.empty((0, 4), dtype=np.int32)

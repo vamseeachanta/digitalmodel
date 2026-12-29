@@ -1,101 +1,101 @@
 {
-  "basis_sha256": "ccb077ab1ebfb59e0c9031cbb11b5e31b6dd86d431759c50c0212ae837d81c6c",
+  "basis_sha256": "2456c4bcc0e76a934bf9c1fa79a77cc3838ec64b37b4ea3af56dc8447c977389",
   "criteria_receipt": {
     "criteria_sha256": "283f494cc5a0d8c645463c7a422863c287f22ee36b59b0834e785ec5b9c06d28",
-    "recorded_at": "2026-12-21T23:57:16.377675+00:00"
+    "recorded_at": "2026-12-26T22:11:37.510774+00:00"
   },
   "criteria_sha256": "283f494cc5a0d8c645463c7a422863c287f22ee36b59b0834e785ec5b9c06d28",
-  "first_run_started_at": "2026-12-21T23:57:17.687001+00:00",
+  "first_run_started_at": "2026-12-26T22:11:39.413952+00:00",
   "input_url_base": "examples/hydrodynamics/parametric_rao/ in the same repository revision",
   "inputs": {
     "basis.json": {
       "record_count": 16,
-      "retrieved_on": "2026-12-22",
-      "sha256": "ccb077ab1ebfb59e0c9031cbb11b5e31b6dd86d431759c50c0212ae837d81c6c",
+      "retrieved_on": "2026-12-26",
+      "sha256": "2456c4bcc0e76a934bf9c1fa79a77cc3838ec64b37b4ea3af56dc8447c977389",
       "source_url": "basis.json"
     },
     "criteria.json": {
       "record_count": 1,
-      "retrieved_on": "2026-12-22",
+      "retrieved_on": "2026-12-26",
       "sha256": "283f494cc5a0d8c645463c7a422863c287f22ee36b59b0834e785ec5b9c06d28",
       "source_url": "criteria.json"
     },
     "revisions.json": {
-      "record_count": 4,
-      "retrieved_on": "2026-12-22",
-      "sha256": "73a381508b16ce682aa613c38e89e3fbceacdf9beae30fd47606d463608a01a2",
+      "record_count": 5,
+      "retrieved_on": "2026-12-26",
+      "sha256": "2ea79a58a15b8a801bbda2482ae9876031099b947b3bf41248c0a018f02de79c",
       "source_url": "revisions.json"
     }
   },
   "native_evidence": "results.json retains hydrodynamic coefficients, complex excitation, inertia, stiffness and complex RAOs read from solver arrays; meshes remain execution scratch",
   "outputs": {
     "convergence-native.json": {
-      "bytes": 48797,
-      "sha256": "1ccf0fe91d3c19316085ff2e304de67489b309f60fca0df8cb64bd0f68eeaed2"
+      "bytes": 48795,
+      "sha256": "f8e112373afc694e93926b8613f03e2b3d2a54eca983374fd0b636beff420a1d"
     },
     "lookup.html": {
-      "bytes": 91484,
-      "sha256": "92a34bc3d6df728c6d07bdb6f2abe04a2435d3d652116bca282635fcd4582c59"
+      "bytes": 91873,
+      "sha256": "ea02c2d2201be2288e0c642fa18663d8d051d22f9134a52412517b9ed21f101c"
     },
     "pilot.parquet": {
-      "bytes": 39124,
-      "sha256": "73228470d48ee3c844387aa311b1fba9d1f2f70260200e3e104e5bf1d2202116"
+      "bytes": 45088,
+      "sha256": "09d06a59dd5ea6ff278c3c66e157786fbc10deafced49632c304c8aa634c4dba"
     },
     "results.json": {
-      "bytes": 503945,
-      "sha256": "8c0d7073f8d90eb77d73674f171f4f81a4065b18055323bb098033374232401b"
+      "bytes": 502960,
+      "sha256": "2faac6e2e4fc0de6871885ee77ed4bfc06396b52ee3ff9fe352246e766cddf57"
     }
   },
   "qualification": "Open-source reproduction and head-sea heave panel sensitivity only",
   "record_count": 16,
-  "revisions_sha256": "73a381508b16ce682aa613c38e89e3fbceacdf9beae30fd47606d463608a01a2",
+  "revisions_sha256": "2ea79a58a15b8a801bbda2482ae9876031099b947b3bf41248c0a018f02de79c",
   "schema_version": 1,
-  "solver_version": "3.0.0",
+  "solver_version": "3.1.0",
   "sources": [
     {
       "record_count": 20,
       "repository_path": "docs/reports/2026-10-09-compute-program/barge-capytaine.json",
-      "retrieved_on": "2026-10-15",
+      "retrieved_on": "2026-12-26",
       "rights": "Existing public repository source under its repository license",
       "sha256": "72de177cd9ea6a945ebdeccfd6f4fc1550d1bc6c031f170df0ddbea30eee4d40",
       "source_id": "public-benchmark-hulls",
-      "source_url": "../../../../../../blob/9eb8fd630d7297d8b0d082c4be9a3d425f84f957/docs/reports/2026-10-09-compute-program/barge-capytaine.json"
+      "source_url": "../../../../../../blob/6784ff8ce5caa9ac2592bf84d86e553b6eee9442/docs/reports/2026-10-09-compute-program/barge-capytaine.json"
     },
     {
       "record_count": 1,
       "repository_path": "docs/reports/2026-10-09-compute-program/capytaine_barge.py",
-      "retrieved_on": "2026-10-15",
+      "retrieved_on": "2026-12-26",
       "rights": "Existing public repository source under its repository license",
       "sha256": "15fa466cb0adc4dd962aaf5dd12046dc74e58133aeac8a0d81ce8c667f495f08",
       "source_id": "public-benchmark-hulls",
-      "source_url": "../../../../../../blob/9eb8fd630d7297d8b0d082c4be9a3d425f84f957/docs/reports/2026-10-09-compute-program/capytaine_barge.py"
+      "source_url": "../../../../../../blob/6784ff8ce5caa9ac2592bf84d86e553b6eee9442/docs/reports/2026-10-09-compute-program/capytaine_barge.py"
     },
     {
       "record_count": 1,
       "repository_path": "src/digitalmodel/solvers/benchmark/cases.py",
-      "retrieved_on": "2026-12-21",
+      "retrieved_on": "2026-12-26",
       "rights": "Existing public repository source under its repository license",
       "sha256": "6d3c36b61ee83e7220d560553ab441d05cb3ead22002860e77fc88a3e0cd8802",
       "source_id": "public-benchmark-hulls",
-      "source_url": "../../../../../../blob/9eb8fd630d7297d8b0d082c4be9a3d425f84f957/src/digitalmodel/solvers/benchmark/cases.py"
+      "source_url": "../../../../../../blob/6784ff8ce5caa9ac2592bf84d86e553b6eee9442/src/digitalmodel/solvers/benchmark/cases.py"
     },
     {
       "record_count": 1,
       "repository_path": "src/digitalmodel/hydrodynamics/hull_library/parametric_form.py",
-      "retrieved_on": "2026-10-15",
+      "retrieved_on": "2026-12-26",
       "rights": "Existing public repository source under its repository license",
       "sha256": "524ac040ed2bf927040e98cd5d8a3c30a2db0406b992582f12c0219799c3cbcd",
       "source_id": "public-benchmark-hulls",
-      "source_url": "../../../../../../blob/9eb8fd630d7297d8b0d082c4be9a3d425f84f957/src/digitalmodel/hydrodynamics/hull_library/parametric_form.py"
+      "source_url": "../../../../../../blob/6784ff8ce5caa9ac2592bf84d86e553b6eee9442/src/digitalmodel/hydrodynamics/hull_library/parametric_form.py"
     },
     {
       "record_count": 1,
       "repository_path": "src/digitalmodel/hydrodynamics/hull_library/mesh_generator.py",
-      "retrieved_on": "2026-10-15",
+      "retrieved_on": "2026-12-26",
       "rights": "Existing public repository source under its repository license",
-      "sha256": "dd62cbc0d2509ba39d5afa730b699455bdd1059c9ddc7b48245b4971fc3221ea",
+      "sha256": "104d19e03bba24d0e687befd859e4032d30206b2168aef5c8e4a7cb30b8e6bfc",
       "source_id": "public-benchmark-hulls",
-      "source_url": "../../../../../../blob/9eb8fd630d7297d8b0d082c4be9a3d425f84f957/src/digitalmodel/hydrodynamics/hull_library/mesh_generator.py"
+      "source_url": "../../../../../../blob/6784ff8ce5caa9ac2592bf84d86e553b6eee9442/src/digitalmodel/hydrodynamics/hull_library/mesh_generator.py"
     },
     {
       "http_status": 200,

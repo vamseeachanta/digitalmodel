@@ -43,6 +43,8 @@ class MoonpoolFootprint:
     segments: int = 64
 
     def __post_init__(self) -> None:
+        if any(isinstance(v, (bool, np.bool_)) for v in (*self.center, self.length, self.width, self.radius)):
+            raise ValueError("footprint coordinates and dimensions cannot be boolean")
         if len(self.center) != 2 or not np.isfinite(self.center).all():
             raise ValueError("center must contain two finite coordinates")
         if self.shape not in ("rectangle", "circle"):
@@ -113,6 +115,10 @@ def _source_faces(mesh: PanelMesh) -> Faces:
         raise ValueError("only full meshes or y-symmetric half-hulls are supported")
     if not np.isfinite(mesh.vertices).all():
         raise ValueError("mesh vertices must be finite")
+    if mesh.symmetry_plane == "y":
+        y = mesh.vertices[:, 1]
+        if y.min() < -_TOL and y.max() > _TOL:
+            raise ValueError("y-symmetric half-hull spans both sides of the symmetry plane")
     flags = mesh.metadata.get("moonpool_wall", [False] * mesh.n_panels)
     if len(flags) != mesh.n_panels:
         raise ValueError("moonpool_wall flags must align with panels")
@@ -264,7 +270,7 @@ def _wall_faces(
         if any(boundary.distance(Point(p[:2])) > 10 * _TOL for p in (a, b)):
             continue
         for z0, z1 in zip(levels, levels[1:]):
-            points = np.array([b, a, a, b])
+            points = np.array([b, a, a, b], dtype=float)
             points[:, 2] = [z0, z0, z1, z1]
             walls.append((points, index))
     return walls
@@ -321,6 +327,8 @@ def cut_moonpool(
     alignment and ordinary transverse crossings are supported. New bottom
     triangles have longest-edge/altitude aspect ratio <= 50 or are rejected.
     """
+    if any(isinstance(v, (bool, np.bool_)) for v in (wall_layers, waterline, clearance_tolerance)):
+        raise ValueError("wall layers, waterline and clearance cannot be boolean")
     if not isinstance(wall_layers, int) or wall_layers < 1:
         raise ValueError("wall_layers must be a positive integer")
     if not math.isfinite(clearance_tolerance) or clearance_tolerance <= 0:
@@ -333,6 +341,8 @@ def cut_moonpool(
         raise ValueError("waterline is below the existing wetted surface")
     points = footprint.polygon()
     _validate_shaft(faces, points, keel, waterline)
+    if max(p[:, 2].max() for p, _ in faces) < waterline - _TOL:
+        raise ValueError("waterline is above the existing wetted rim")
     faces = _bottom_cut(faces, points, keel, clearance_tolerance)
     bottom_mesh = _assemble(faces, mesh)
     index = len(mesh.metadata.get("cutouts", []))

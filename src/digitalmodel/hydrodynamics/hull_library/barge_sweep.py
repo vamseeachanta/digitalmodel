@@ -51,6 +51,7 @@ def weight_check(references, **overrides):
         if isinstance(light, bool) or not isinstance(light, (int, float, np.integer, np.floating)) \
                 or not math.isfinite(light) or light <= 0:
             raise ValueError(f"reference {ref['name']!r}: lightship_t must be a finite positive number")
+        light = float(light)
         inp = bs.BargeInput(ref["length_m"], ref["beam_m"], ref["depth_m"], ref["draft_m"], **overrides)
         est = bs.estimate(inp)
         estimate = est.weights_t["lightship"]  # displayed

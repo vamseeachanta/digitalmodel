@@ -28,7 +28,10 @@ def station_sections(profile, elevations, *, linear=False):
 
 def reference_section(profile, x, z):
     """Evaluate the existing between-offset reference, including endpoint fills."""
-    station_x, values = station_sections(profile, np.asarray(z) + profile.draft)
+    z = np.atleast_1d(np.asarray(z, dtype=float))
+    if not np.isfinite(x) or z.ndim != 1 or not np.isfinite(z).all():
+        raise ValueError("section coordinates must be finite, with scalar or 1-D elevations")
+    station_x, values = station_sections(profile, z + profile.draft)
     return np.maximum(
         [
             _shape_preserving_interp(station_x, column, [x], (0, 0))[0]

@@ -13,5 +13,10 @@
     "change": "Main f111c88ff uses signed draft (#7220) and resolves F2 (#6747) with stated screening coefficients (#6853). Recalculated displacement ratios and checked a dry mesh.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Rechecked mirrored dimensions and the motion screen with refined spectral sampling and integration at the RAO band edges.",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]

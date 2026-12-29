@@ -24,6 +24,8 @@ subdivided so that geometric detail is retained even at lower panel counts.
 from __future__ import annotations
 
 import time
+from collections import Counter
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Optional
 
@@ -35,6 +37,9 @@ from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import (
     MeshQualityReport,
     PanelMesh,
 )
+
+from ._panel_geometry import corners
+from .mesh_refiner import _PANEL_CLASSIFICATION_KEYS
 
 # Threshold above which vertex clustering is preferred over QEM in "auto" mode
 _QEM_PANEL_LIMIT = 50_000
@@ -294,54 +299,51 @@ def _vertex_clustering_coarsen(
         counts[new_idx] += 1.0
     new_vertices /= counts[:, None]
 
-    # Remap panels
-    new_panels_list = []
-    for pi in range(len(panels)):
-        panel = panels[pi]
-        mapped = [int(inverse_map[v]) for v in panel]
-
-        if mapped[0] == mapped[1] == mapped[2] == mapped[3]:
+    # Preserve the cyclic perimeter after adjacent corners coalesce.
+    retained = []
+    parents = []
+    seen = set()
+    for pi, panel in enumerate(panels):
+        mapped = corners(inverse_map[corners(panel)])
+        key = tuple(sorted(mapped))
+        if len(mapped) < 3 or key in seen:
             continue
+        seen.add(key)
+        retained.append(mapped if len(mapped) == 4 else mapped + [-1])
+        parents.append(pi)
 
-        has_collapsed_edge = False
-        for ei in range(4):
-            if mapped[ei] == mapped[(ei + 1) % 4]:
-                has_collapsed_edge = True
-                break
-        if has_collapsed_edge:
-            continue
-
-        if len(set(mapped)) < 3:
-            continue
-
-        new_panels_list.append(mapped)
-
-    if len(new_panels_list) == 0:
-        new_panels_arr = np.empty((0, 4), dtype=np.int32)
-    else:
-        new_panels_arr = np.array(new_panels_list, dtype=np.int32)
-
-    if len(new_panels_arr) > 0:
-        sorted_per_panel = np.sort(new_panels_arr, axis=1)
-        _, unique_panel_idx = np.unique(
-            sorted_per_panel, axis=0, return_index=True
-        )
-        new_panels_arr = new_panels_arr[np.sort(unique_panel_idx)]
-
-    if len(new_panels_arr) > 0:
-        used_verts = np.unique(new_panels_arr)
-        vert_remap = np.full(n_new_verts, -1, dtype=np.int32)
-        vert_remap[used_verts] = np.arange(len(used_verts), dtype=np.int32)
-        new_vertices = new_vertices[used_verts]
-        new_panels_arr = vert_remap[new_panels_arr]
+    if not retained:
+        raise ValueError("vertex clustering removed every panel")
+    new_panels = np.array(retained, dtype=np.int32)
+    if _closed(panels) and not _closed(new_panels):
+        raise ValueError("vertex clustering would break closed mesh topology")
+    used, inverse = np.unique(new_panels[new_panels >= 0], return_inverse=True)
+    new_panels[new_panels >= 0] = inverse
+    metadata = deepcopy(mesh.metadata)
+    for key in _PANEL_CLASSIFICATION_KEYS:
+        if key in metadata:
+            if len(metadata[key]) != mesh.n_panels:
+                raise ValueError(f"{key} must have one entry per source panel")
+            metadata[key] = [metadata[key][i] for i in parents]
 
     return PanelMesh(
-        vertices=new_vertices.astype(np.float64),
-        panels=new_panels_arr.astype(np.int32),
+        vertices=new_vertices[used],
+        panels=new_panels,
         name=mesh.name,
         format_origin=mesh.format_origin,
         symmetry_plane=mesh.symmetry_plane,
+        metadata=metadata,
+        reference_point=list(mesh.reference_point),
     )
+
+
+def _closed(panels):
+    """Check two incident panels per undirected edge."""
+    edges = Counter()
+    for panel in panels:
+        p = corners(panel)
+        edges.update(tuple(sorted(edge)) for edge in zip(p, p[1:] + p[:1]))
+    return bool(edges) and all(n == 2 for n in edges.values())
 
 
 def _compute_feature_subdivision(
@@ -360,7 +362,7 @@ def _compute_feature_subdivision(
     Returns:
         Dict mapping cell index (cx, cy, cz) to subdivision factor (1, 2, or 3).
     """
-    centers = np.mean(vertices[panels], axis=1)
+    centers = np.array([vertices[corners(p)].mean(axis=0) for p in panels])
     norm_pos = (centers - bb_min) / (bb_size + 1e-12)
     cell_idx = np.floor(norm_pos * n_cells).astype(int)
     cell_idx = np.clip(cell_idx, 0, n_cells - 1)

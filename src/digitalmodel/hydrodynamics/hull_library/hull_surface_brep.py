@@ -18,6 +18,8 @@ _OCP_LOCK = RLock()
 
 def profile_point_grid(profile: HullProfile, n_x=None, n_z=None) -> np.ndarray:
     """Resample starboard offsets in marine coordinates (metres), keel first."""
+    if any(z != 0 for _, z in profile.keel_profile or []):
+        raise ValueError("surface grid requires a flat keel at baseline")
     stations = sorted(profile.stations, key=lambda station: station.x_position)
     n_x = max(41, len(stations)) if n_x is None else n_x
     n_z = (

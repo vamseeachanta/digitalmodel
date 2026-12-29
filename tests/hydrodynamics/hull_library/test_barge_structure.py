@@ -531,8 +531,8 @@ def test_hull_girder_handles_missing_bulkheads_and_numpy_counts():
 
 
 @pytest.mark.parametrize("dims, plates, lightship", [
-    ((121.92, 30.48, 7.62, 5.97), (22.5, 20.0, 20.0), 3298.18),  # Crowley 400-L
-    ((121.92, 36.5, 7.62, 5.8), (23.0, 20.5, 20.5), 3960.00),  # Crowley HDB, loaded draft proxy
+    ((121.92, 30.48, 7.62, 5.97), (22.5, 20.0, 20.0), 3328.30),
+    ((121.92, 36.5, 7.62, 5.8), (23.0, 20.5, 20.5), 4019.07),
 ])
 def test_side_follows_deck_thickened_for_the_hull_girder(dims, plates, lightship):
     # Round 6. 3-2-2/3.3 compares the sheer strake with the required deck at the same section; the girder
@@ -542,8 +542,9 @@ def test_side_follows_deck_thickened_for_the_hull_girder(dims, plates, lightship
     # 7.62 sides and 2 x 30.48 x 7.62 ends, -0.5 mm on 2 x 121.92 x 30.48 bottom and deck:
     # (13.935456 + 3.483864 - 3.7161216) m^3 x 7.85 = 107.57010744 t structural, x 1.134 = 121.98450184 t.
     # HDB +8 mm sides and ends, -0.5 mm bottom and deck: 116.68621824 t structural, x 1.134 = 132.32217148 t.
-    # Differences of the displayed totals (3298.18 - 3176.19 = 121.99 t; 3960.00 - 3827.68 = 132.32 t) are
-    # subtractions of rounded endpoints only.
+    # Add 40 rings of 100 x 10 mm flat bars to the previous lightships.
+    # Length per ring is 48*1.275+24*.975 m and 57*(1.525+.975)+24*.975 m,
+    # respectively. Multiply by .001*7.85*1.134 for outfitted tonnes.
     est = bs.estimate(bs.BargeInput(*dims))
     p = est.plates_mm
     assert (p["bottom"], p["deck"], p["side"]) == plates
@@ -615,13 +616,13 @@ def test_loading_rejects_missing_unrounded_values(field):
 
 
 def test_weight_check_mean_uses_unrounded_ratios():
-    # Round 7 point 2: mean of full-precision ratios 1.201406179 (1.201); the displayed ratios 1.075, 1.063,
-    # 1.309 and 1.359 average 1.2015, which round 6 published as 1.202. Errors -15.72275 % and RMS 18.29293 %.
+    # With aligned web bars the four unrounded estimates are 4019.071498,
+    # 3328.301365, 1118.096364 and 414.901054 t. Compare before rounding.
     path = Path(__file__).resolve().parents[3] / "examples/hydrodynamics/barge_sweep/weight_references.json"
     rows, summary = sw.weight_check(json.loads(path.read_text())["references"])
-    assert [r["ratio_published_to_estimate"] for r in rows] == [1.075, 1.063, 1.309, 1.359]
-    assert summary["mean_ratio"] == 1.201
-    assert (summary["mean_error_pct"], summary["rms_error_pct"]) == (-15.7, 18.3)
+    assert [r["ratio_published_to_estimate"] for r in rows] == [1.059, 1.053, 1.297, 1.359]
+    assert summary["mean_ratio"] == 1.192
+    assert (summary["mean_error_pct"], summary["rms_error_pct"]) == (-15.0, 17.9)
     assert all(not k.startswith("_") for r in rows for k in r)
 
 

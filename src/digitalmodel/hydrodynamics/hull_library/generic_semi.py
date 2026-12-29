@@ -5,6 +5,8 @@
 
 from math import isfinite
 
+import numpy as np
+
 from .column_pontoon_form import ColumnPontoonParameters
 
 
@@ -31,7 +33,7 @@ def generic_semi_parameters(
     Raises:
         ValueError: If dimensions are nonpositive, nonfinite or incompatible.
     """
-    if any(not isfinite(value) or value <= 0
+    if any(isinstance(value, (bool, np.bool_)) or not isfinite(value) or value <= 0
            for value in (loa, beam, draft, panel_target_size)):
         raise ValueError("principal dimensions and panel size must be finite and positive")
     # All proportions below: assumed, based on previous experience.

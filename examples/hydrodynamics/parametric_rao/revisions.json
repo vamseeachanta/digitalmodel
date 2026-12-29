@@ -54,5 +54,31 @@
       "utc_date": "2026-12-21"
     },
     "revision": 3
+  },
+  {
+    "change": "Rechecked the mesh generator after the half-hull winding correction. All 19 pilot meshes matched the prior input bytes. Recomputed the pilot and convergence cases with Capytaine 3.1.0. The masks were unchanged. The largest unmasked heave change across the 16 variants was 0.2541 %. The finest-pair change at 1.32 rad/s is now calculated from the retained records.",
+    "date": "2026-12-26",
+    "rebuild_environment": {
+      "build_install_source": "Public package index, isolated uv environment; full re-solve of all cases and convergence sets.",
+      "builder_revision": "8fa9f3f2fecdf4952ffda5dcd8f7a2c54c18421d",
+      "builder_sha256": {
+        "examples/hydrodynamics/parametric_rao/run.py": "619d2d5d8f78597f988fa8ce6e0531c21a05b9721c70c70161e0a80e350c056e",
+        "src/digitalmodel/hydrodynamics/hull_library/parametric_rao_report.py": "57b082f67298a25856f7822108763bc1e0671487b6adf345821a362395e0949a"
+      },
+      "host_class": "Linux",
+      "packages": {
+        "capytaine": "3.1.0",
+        "numpy": "1.26.4",
+        "pandas": "2.3.3",
+        "pyarrow": "14.0.1",
+        "scipy": "1.15.3",
+        "xarray": "2025.12.0"
+      },
+      "platform": "Linux x86_64",
+      "python": "3.12.14",
+      "solver_environment": "OpenBLAS used one thread and OpenMP used two threads.",
+      "utc_date": "2026-12-26"
+    },
+    "revision": 4
   }
 ]

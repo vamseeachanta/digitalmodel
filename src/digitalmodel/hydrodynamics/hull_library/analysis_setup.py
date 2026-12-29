@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from digitalmodel.common import validate
+
 from .lookup import HullLookup, HullLookupTarget, HullMatch
 
 logger = logging.getLogger(__name__)
@@ -106,12 +108,13 @@ DEFAULT_MAX_RAO_SCALE_DEVIATION = 0.05
 
 def _validate_input(inp: HullAnalysisInput) -> None:
     """Raise ValueError for invalid HullAnalysisInput fields."""
-    if inp.loa_m is None or inp.loa_m <= 0:
-        raise ValueError(f"loa_m must be a positive number, got {inp.loa_m!r}")
-    if inp.beam_m is None or inp.beam_m <= 0:
-        raise ValueError(f"beam_m must be a positive number, got {inp.beam_m!r}")
-    if inp.draft_m is None or inp.draft_m <= 0:
-        raise ValueError(f"draft_m must be a positive number, got {inp.draft_m!r}")
+    for name in ("loa_m", "beam_m", "draft_m"):
+        try:
+            validate.positive(name, getattr(inp, name))
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+    if not isinstance(inp.include_rao, bool):
+        raise ValueError("include_rao must be a boolean")
     levels = inp.mesh_refinement_levels
     # A NaN or negative count silently skipped refinement (#5364).
     if (
@@ -279,7 +282,7 @@ def _attempt_mesh_pipeline(
 def _attempt_rao_lookup(
     hull_id: str,
     draft_m: float,
-    raos_dir: Optional[Path] = None,
+    raos_dir: Path | str | None = None,
 ) -> tuple[bool, Optional[dict], Optional[str]]:
     """Try to fetch RAO data for the hull.
 
@@ -298,6 +301,10 @@ def _attempt_rao_lookup(
         logger.debug("No raos_dir provided — RAO lookup skipped for hull %s", hull_id)
         return False, None, None
 
+    if isinstance(raos_dir, str):
+        if not raos_dir.strip():
+            raise ValueError("raos_dir must not be empty")
+        raos_dir = Path(raos_dir)
     if not raos_dir.exists():
         logger.debug(
             "raos_dir %s does not exist — RAO lookup skipped for hull %s",
@@ -313,8 +320,8 @@ def _attempt_rao_lookup(
             logger.debug("No RAO data found for hull %s at draft %.2fm", hull_id, draft_m)
             return False, None, None
 
-        # Load the first matching dataset
-        data = registry.load_rao_data(refs[0])
+        nearest = min(refs, key=lambda ref: abs(float(draft_m) / ref.draft_m - 1))
+        data = registry.load_rao_data(nearest)
         if data is None:
             logger.warning(
                 "RAO reference found for %s but file is missing — returning no data",
@@ -335,7 +342,7 @@ def _attempt_rao_lookup(
 
 def setup_hull_analysis(
     inp: HullAnalysisInput,
-    raos_dir: Optional[Path] = None,
+    raos_dir: Path | str | None = None,
     *,
     max_rao_scale_deviation: float = DEFAULT_MAX_RAO_SCALE_DEVIATION,
 ) -> HullAnalysisResult:
@@ -429,7 +436,8 @@ def setup_hull_analysis(
                 axis: abs(float(factor) - 1.0)
                 for axis, factor in match.scaling_factors.items()
             }
-            worst = max(deviations.values(), default=float("inf"))
+            deviations["rao_draft"] = abs(float(inp.draft_m) / rao_data["draft_m"] - 1)
+            worst = max(deviations.values())
             if not worst <= max_rao_scale_deviation:
                 rao_available = False
                 rao_data = None

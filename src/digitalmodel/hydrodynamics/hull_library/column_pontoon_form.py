@@ -13,7 +13,7 @@ from typing import Any, Literal, cast
 
 import numpy as np
 from numpy.typing import NDArray
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import PanelMesh
 from digitalmodel.hydrodynamics.diffraction.mesh_orientation import (
@@ -64,6 +64,13 @@ class ColumnPontoonParameters(BaseModel):
     lid: bool = False
     bracing: bool = False
     comparator_class: Literal["analytic-control", "published-geometry"] = "analytic-control"
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_boolean_measurements(cls, value, info):
+        if info.field_name not in {"lid", "bracing"} and isinstance(value, (bool, np.bool_)):
+            raise ValueError("dimensions and counts cannot be boolean")
+        return value
 
     @model_validator(mode="after")
     def validate_geometry(self) -> "ColumnPontoonParameters":

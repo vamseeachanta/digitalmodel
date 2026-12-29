@@ -33,6 +33,8 @@ from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import (
     PanelMesh,
 )
 
+from ._decimation_helpers import quads_to_tris as _quads_to_tris
+
 try:
     import gmsh
     GMSH_AVAILABLE = True
@@ -130,28 +132,12 @@ def _deduplicate_vertices(
     # Round to tolerance grid and find unique
     scale = 1.0 / tol
     keys = np.round(vertices * scale).astype(np.int64)
-    _, inverse, unique_idx = np.unique(
+    _, unique_idx, inverse = np.unique(
         keys, axis=0, return_inverse=True, return_index=True
     )
     new_vertices = vertices[unique_idx]
-    new_panels = inverse[panels]
+    new_panels = inverse.reshape(-1)[panels]
     return new_vertices, new_panels.astype(np.int32)
-
-
-# ---------------------------------------------------------------------------
-# Quads to triangles helper
-# ---------------------------------------------------------------------------
-
-
-def _quads_to_tris(panels: NDArray[np.int32]) -> NDArray[np.int32]:
-    """Split quad panels into pairs of triangles."""
-    if panels.shape[1] == 3:
-        return panels
-    tris = []
-    for p in panels:
-        tris.append([p[0], p[1], p[2]])
-        tris.append([p[0], p[2], p[3]])
-    return np.array(tris, dtype=np.int32) if tris else np.empty((0, 3), dtype=np.int32)
 
 
 # ---------------------------------------------------------------------------
