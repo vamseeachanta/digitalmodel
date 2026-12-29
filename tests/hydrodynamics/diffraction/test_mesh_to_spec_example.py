@@ -30,10 +30,19 @@ def documented_example(tmp_path, monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("The example must not use network or solver discovery")
 
+    # A lazy import (e.g. trimesh.util) can cache which beyond this fixture.
+    # Keep such aliases usable once monkeypatch restores shutil.which.
+    original_which = shutil.which
+
+    def guarded_which(*args, **kwargs):
+        if shutil.which is guarded_which:
+            forbidden()
+        return original_which(*args, **kwargs)
+
     monkeypatch.setattr(socket, "create_connection", forbidden)
     monkeypatch.setattr(socket.socket, "connect", forbidden)
     monkeypatch.setattr(subprocess, "Popen", forbidden)
-    monkeypatch.setattr(shutil, "which", forbidden)
+    monkeypatch.setattr(shutil, "which", guarded_which)
     output_dir = tmp_path / "caller output"
     text = EXAMPLE.read_text(encoding="utf-8")
     snippet = re.search(r"<<'PY'\n(.*?)\nPY", text, re.DOTALL)
