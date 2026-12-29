@@ -1117,10 +1117,40 @@ def test_propagation_row_matches_hand_calculation_and_governs():
     assert result["code_pass"] is False
 
 
+def test_operating_wall_erosion_changes_propagation_verdict():
+    from digitalmodel.code_checks.plan_appraisal_report import appraisal_markdown
+
+    packet = _prop_packet(
+        internal_pressure=10, external_pressure=3.6,
+        resistance_factors={"pressure_containment": 1.3087, "collapse": 1.311,
+                            "propagation_buckling": 1.311},
+    )
+    nominal, fabrication, corrosion, erosion = 22, 2.2, 2, 1
+    pipe = packet["pipe"]
+    pipe["t"] = nominal - fabrication - corrosion - erosion
+    pipe["t2"] = nominal - corrosion
+    omitted = run_appraisal(packet)
+    row = _row(omitted, "propagation_buckling")
+    assert row["capacity"] == pytest.approx(5.04)
+    assert row["utilization"] == pytest.approx(0.936429, abs=5e-7)
+    assert omitted["code_pass"] is True
+
+    # Karamanos (2023), Table 8.1, operation. Ppr = 35 x 450 x (19/500)^2.5.
+    pipe["t2"] = np.int32(nominal - corrosion - erosion)
+    result = run_appraisal(packet)
+    row = _row(result, "propagation_buckling")
+    assert row["capacity"] == pytest.approx(4.433427, abs=5e-7)
+    assert row["utilization"] == pytest.approx(1.064549, abs=5e-7)
+    assert result["governing"]["check"] == "propagation_buckling"
+    assert result["code_pass"] is False
+    report = appraisal_markdown(result)
+    assert "Code pass: no" in report
+    assert "propagation_buckling | 3.600 | 4.433 | 1.3110 | 1.0645 | FAIL" in report
+
+
 def test_shared_wall_cannot_establish_a_propagation_code_pass():
-    # DNV OS-F101 user manual, Figs 2-3, distinguishes t1 from t2.
-    # https://sesam.dnv.com/download/userdocumentation/os-f101-user-manual.pdf#page=6
-    # Synthetic 600 mm pipe with 10% fabrication tolerance, no corrosion.
+    # Karamanos (2023), §8.3.1, Table 8.1. Only t1 loses fabrication tolerance.
+    # Synthetic 600 mm pipe with 10% tolerance and no corrosion or erosion.
     packet = _prop_packet(
         internal_pressure=44, external_pressure=5,
         resistance_factors={"pressure_containment": 1.3087, "collapse": 1.311,

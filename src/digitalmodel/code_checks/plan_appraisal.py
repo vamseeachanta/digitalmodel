@@ -44,10 +44,16 @@ collapse (gamma_SC for "other checks"). Once opted in, every case needs its
 factor for a factored check. Outside 15 < D/t2 < 45 (a ratio within 1e-9 of
 an edge counts as on it, so out) Ppr is extrapolated and the row is a
 screen. Its unity check counts a ratio within 1e-9 of 1 as passing, as
-:func:`dnv_os_f101.propagation_check` does. Supply ``pipe.t`` as t1 for containment
-and collapse and ``pipe.t2`` as nominal wall less corrosion allowance for
-propagation. Specify both even when equal. If t2 is absent, the propagation
-screen uses t1 and the packet cannot establish a code verdict.
+:func:`dnv_os_f101.propagation_check` does.
+
+Supply ``pipe.t`` as t1 for containment and collapse and ``pipe.t2`` as t2
+for propagation. For operation, subtract both the applicable corrosion and
+erosion allowances from the nominal wall to obtain t2. Subtract fabrication
+tolerance from t2 to obtain t1 (Karamanos, 2023, §8.3.1, Table 8.1).
+The caller supplies these finite real thicknesses in the same units as the
+diameter, with 0 < t1 <= t2 < D/2. Specify both even when equal. If t2 is
+absent, the propagation screen uses t1 and the packet cannot establish a
+code verdict.
 
 Input check names are ``pressure_containment`` and ``collapse``. A matched
 low-class pair also produces a ``system_pressure_test`` row for the assumed
