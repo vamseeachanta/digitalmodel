@@ -295,7 +295,7 @@ def test_original_json_export_command_includes_new_tables(tmp_path, monkeypatch)
         )
         == 330
     )
-    assert len(list(tmp_path.rglob("*.json"))) == 15  # 12 + two sloshing + dynacard
+    assert len(list(tmp_path.rglob("*.json"))) == 16  # includes the CFD convergence sweeps
 
 
 def _casing_doc():
@@ -728,3 +728,77 @@ def test_committed_dynacard_sidecar_projects_eight_cases():
     normal = next(r for r in rows if r["mode"] == "NORMAL")
     assert normal["area_vs_healthy_pct"] == 100.0
     assert normal["card_area_inlb"] == 1130246.0
+
+
+def test_sloshing_convergence_bundle_preserves_both_sweeps():
+    import json
+
+    from scripts.hf import capability_bundle
+
+    files = capability_bundle.bundle_files("digitalmodel-hydro", license_id="mit")
+    table = json.loads(files["manifest.json"])["tables"]["sloshing_convergence"]
+    assert table["source"] == "docs/api/cfd/sloshing-convergence.json"
+    assert table["generator"] == "scripts/cfd/run_sloshing_convergence.py"
+    source = json.loads(files["sources/sloshing_convergence.json"])
+    rows = [json.loads(line) for line in files["sloshing_convergence/train.jsonl"].splitlines()]
+    assert len(rows) == 5 + 3
+    assert rows == [
+        {"sweep": sweep, "analytical_freq_hz": 0.758054,
+         "cells_per_breadth": p["cells_per_breadth"], "dt_s": p["dt"],
+         "freq_meas_hz": p["freq_meas_hz"], "rel_error_pct": p["rel_error_pct"],
+         "runtime_s": p["runtime_s"], "predicted_runtime_s": p.get("predicted_runtime_s"),
+         "cells": p.get("cells"), "timesteps": p.get("timesteps")}
+        for sweep in ("mesh", "dt") for p in source[f"{sweep}_sweep"]
+    ]
+    # The generator reuses the 80-cell, 0.002 s run in both sweeps.
+    assert rows[2]["freq_meas_hz"] == rows[6]["freq_meas_hz"] == 0.755701
+
+
+def test_sloshing_convergence_numeric_edges():
+    doc = builder._load("cfd/sloshing-convergence.json")
+    doc["mesh_sweep"][0].update(cells_per_breadth=np.int32(1), cells=np.int32(1),
+                                runtime_s=0, predicted_runtime_s=0, rel_error_pct=0)
+    doc["dt_sweep"][-1]["timesteps"] = np.int32(1)
+    rows = builder.sloshing_convergence_rows(doc)
+    assert rows[0]["rel_error_pct"] == rows[0]["runtime_s"] == rows[0]["predicted_runtime_s"] == 0
+    for value in (rows[0]["cells_per_breadth"], rows[0]["cells"], rows[-1]["timesteps"]):
+        assert type(value) is int and value == 1
+
+
+def test_sloshing_convergence_refuses_invalid_or_missing_numbers():
+    project = builder.sloshing_convergence_rows
+    common = ("analytical_freq_hz", "cells_per_breadth", "dt", "freq_meas_hz", "rel_error_pct", "runtime_s")
+    for sweep, extra in (("mesh_sweep", ("cells", "predicted_runtime_s")), ("dt_sweep", ("timesteps",))):
+        for key in common + extra:
+            doc = builder._load("cfd/sloshing-convergence.json")
+            records = [doc] if key == "analytical_freq_hz" else doc[sweep]
+            lower = -1 if key in ("runtime_s", "predicted_runtime_s", "rel_error_pct") else 0
+            for bad in (lower, True, np.bool_(False), np.ma.masked, np.nan, np.inf, None,
+                        np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j, "bad"):
+                records[-1][key] = bad
+                with pytest.raises((TypeError, ValueError), match=key):
+                    project(doc)
+            for record in records:
+                record.pop(key)
+            with pytest.raises((TypeError, ValueError), match=key):
+                project(doc)
+
+
+def test_sloshing_convergence_refuses_malformed_or_conflicting_sweeps():
+    project = builder.sloshing_convergence_rows
+    with pytest.raises(ValueError, match="document"):
+        project(None)
+    for sweep in ("mesh_sweep", "dt_sweep"):
+        doc = builder._load("cfd/sloshing-convergence.json")
+        for invalid in ([], None, "bad", [None], [doc[sweep][0]] * 2):
+            with pytest.raises(ValueError, match=sweep):
+                project({**doc, sweep: invalid})
+    for key, value in (("cells_per_breadth", 7.5), ("cells", 3.5), ("dt", 0.003)):
+        doc = builder._load("cfd/sloshing-convergence.json")
+        doc["mesh_sweep"][-1][key] = value
+        with pytest.raises(ValueError, match=key):
+            project(doc)
+    doc = builder._load("cfd/sloshing-convergence.json")
+    doc["dt_sweep"][1]["freq_meas_hz"] = 1
+    with pytest.raises(ValueError, match="shared"):
+        project(doc)

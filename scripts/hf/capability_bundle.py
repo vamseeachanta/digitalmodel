@@ -88,6 +88,14 @@ SOURCES = {
         "fill_pct rounded to a whole percent; periods rounded to 0.01 s; "
         "flags use unrounded periods.",
     ),
+    "sloshing_convergence": (
+        "cfd/sloshing-convergence.json",
+        "scripts/cfd/run_sloshing_convergence.py",
+        "One rectangular free-decay case (L = 1 m, h/L = 0.30). The mesh and dt "
+        "sweeps share one run. Frequencies and errors retain source rounding. "
+        "Runtimes depend on execution conditions. Cells and predicted runtime "
+        "apply only to the mesh sweep, timestep counts only to the dt sweep.",
+    ),
     "pore_pressure": (
         "structural/pore-pressure-explorer.json",
         "scripts/capabilities/build_pore_pressure_explorer.py",

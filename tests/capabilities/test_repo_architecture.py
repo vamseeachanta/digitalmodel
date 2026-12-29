@@ -260,6 +260,20 @@ def test_drawing_preserves_sibling_outputs_and_generated_prerequisite(inventory)
                 assert (f"{node} --> {row['node']}\n" in drawing) == fetched_sidecar
 
 
+def _dataset_sources(inventory):
+    """A projection can read a page output or a registered input shared with the page."""
+    artifacts = {
+        artifact["path"]: f"a{row['node']}_{index}"
+        for row in inventory["pages"]
+        for index, artifact in enumerate(row["artifacts"])
+    }
+    for row in inventory["pages"]:
+        for index, path in enumerate(row["inputs"]):
+            if path.startswith("docs/api/") and path.endswith(".json"):
+                artifacts.setdefault(path, f"i{row['node']}_{index}")
+    return artifacts
+
+
 def test_every_implemented_dataset_projection_has_a_source_edge(inventory):
     """The independent expected inputs are literal _load arguments in each
     dataset row function, including the generated full-resolution study.
@@ -275,11 +289,7 @@ def test_every_implemented_dataset_projection_has_a_source_edge(inventory):
         and call.args
         and isinstance(call.args[0], ast.Constant)
     }
-    artifacts = {
-        artifact["path"]: f"a{row['node']}_{index}"
-        for row in inventory["pages"]
-        for index, artifact in enumerate(row["artifacts"])
-    }
+    artifacts = _dataset_sources(inventory)
     assert inputs <= artifacts.keys()
     drawing = (ARTIFACTS / "repo-architecture.mmd").read_text(encoding="utf-8")
     for path in inputs:
@@ -326,11 +336,7 @@ def test_dataset_dispatch_includes_parameterized_projection_sources(
         raise SourceRead("docs/api/" + path)
 
     monkeypatch.setattr(datasets, "_load", record_read)
-    artifacts = {
-        artifact["path"]: f"a{row['node']}_{index}"
-        for row in inventory["pages"]
-        for index, artifact in enumerate(row["artifacts"])
-    }
+    artifacts = _dataset_sources(inventory)
     drawing = (ARTIFACTS / "repo-architecture.mmd").read_text(encoding="utf-8")
     for tables in datasets.DATASETS.values():
         for builder in tables.values():

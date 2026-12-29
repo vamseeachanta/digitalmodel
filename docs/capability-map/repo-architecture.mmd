@@ -74,6 +74,9 @@ flowchart LR
     p13 --> pages
     sp13["scripts/capabilities/build_sloshing_cfd_showcase.py<br/>direct calculation import not established"]
     sp13 --> p13
+    ip13_0["docs/api/cfd/sloshing-convergence.json<br/>registered input"]
+    ip13_0 --> sp13
+    ip13_0 --> tidy
     p14["docs/api/cfd/tank-sloshing-verification.html<br/>inline, no generator"]
     p14 --> pages
     p15["docs/api/cfd/turbulent-flat-plate-verification.html<br/>external input or non-reproducible copy"]
