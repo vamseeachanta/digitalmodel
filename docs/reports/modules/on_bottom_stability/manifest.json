@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "ffd692ee1774737f6040c43a5dfd6ef3261c8e727f85eb7a1b829773e0b11c15",
-    "changes.json": "6491ff221c836dd2798cd47f4148489f7a5c9eaa20e24e9a952d6420bc7c4b8f",
-    "index.html": "179e828436cb98f0d3cc26bb40a1741062e682a8ef3e51687f9c99189dffbbd2",
+    "changes.json": "75533dea601f4590bb51dd5857e8341e5d93e0b5e49464b08ec14d29ebd00100",
+    "index.html": "91705d793295583b82765da486af2ae3f97aaf05f6709a162597998135ea2742",
     "results.json": "4ccc63776acd2e917957c894076c7a715b4e8e33209ab04756b5621b18c0b06a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_on_bottom_stability_module_report.py",
-  "generator_sha256": "74b9eef41b72b7d4e89d7b3fc4f33cc26c1b20865c700819271f61ef1b27834b",
+  "generator_sha256": "adf0dca198a4271bf682ea82d9219874024559eaa76bca1f119de6149f220a4a",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "3bf22882c8eca0153300680b09f1d3da557e6412",
@@ -18,7 +18,7 @@
     "src/digitalmodel/subsea/on_bottom_stability/__init__.py": "42ab6093c70d7d8a4b3791f74f1530d278c3822c9cb66ec77d17241be6f943ff",
     "src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py": "9c3abb0d0ceeacaa20b48fc3ae8b73297b134d39230ab72ce9862d98a1b63a89",
     "src/digitalmodel/subsea/on_bottom_stability/simplified.py": "b540e83a8d2de82e86837ef5ed42833305403eb1b16f1e01b4817fd07a7d6da7",
-    "tests/reporting/test_on_bottom_stability_module_report.py": "a22722aa7da1cb9b205bdcd3c350de07470e47cd27914b0d4080657fd120d197",
+    "tests/reporting/test_on_bottom_stability_module_report.py": "13a814c8a3fdfaeaa7dfcec2ea0ad1ed586e12d4b98738ceb539f2ebd9eaed3a",
     "tests/subsea/on_bottom_stability/test_dnv_rp_f109.py": "4456e58be4cda5ee1cf01aedaddc1571de8792b2a4383fa3ef186e82fd2163f0",
     "tests/subsea/on_bottom_stability/test_f109_text_inputs_7858.py": "8da8a43105e8f1224a4e67665c02d64fd1a43f0a9b6443f3d0a039458304d7bc"
   }
