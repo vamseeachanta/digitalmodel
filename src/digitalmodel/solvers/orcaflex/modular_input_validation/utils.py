@@ -12,7 +12,8 @@ from digitalmodel.common.validate import finite, non_negative, real
 
 
 def is_include(key):
-    return key in ("IncludeFile", "includefile")
+    """Only a text key spelling IncludeFile, in any case, is a directive."""
+    return isinstance(key, str) and key.casefold() == "includefile"
 
 
 class _ModelMapping(dict):

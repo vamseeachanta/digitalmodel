@@ -79,6 +79,7 @@ def test_project_mismatches(physical, tmp_path):
 
 @pytest.mark.parametrize("directive,count", [
     ("IncludeFile: gone.yml", 1), ("IncludeFile: null", 0),
+    ("INCLUDEFILE: gone.yml", 1),
     ("includefile: gone.yml\nincludefile: good.yml", 2),
 ])
 def test_missing_dependency(physical, tmp_path, directive, count):
@@ -198,6 +199,8 @@ def test_invalid_project_reference(physical, tmp_path, rows, status):
     "SelectedWave: Wave1, WaveHs: 9, WaveTp: 10",
     "SelectedWaveIndex: 1, WaveHs: 9, WaveTp: 10",
     "WaveTrains: [{Name: Wave1, WaveHs: 9, WaveTp: 10}]",
+    "selectedwave: Wave1, waveHS: 9, WAVETP: 10",
+    "wavetrains: [{name: Wave1, wavehs: 9, wavetp: 10}], selectedwave: Wave1",
 ])
 def test_wave_update_replaces_included_measurements(physical, tmp_path, update):
     # Orcina, Examples of setting data, General and environment data.
@@ -226,6 +229,7 @@ def test_replacement_buoy_sequence(physical, tmp_path):
 @pytest.mark.parametrize("selector", [
     "SelectedWave: Missing", "SelectedWaveIndex: 2", "SelectedWaveIndex: true",
     "SelectedWaveIndex: .nan", "SelectedWaveIndex: null", "SelectedWaveIndex: bad",
+    "selectedwave: Missing", "selectedwaveindex: 2", "WaVeHs: .nan", "wavetZ: bad",
 ])
 def test_unresolved_wave_edit_is_incomplete(physical, tmp_path, selector):
     (tmp_path / "part.yml").write_text("Environment: {WaveTrains: [{Name: Wave1, WaveHs: 2}]}")
@@ -259,10 +263,59 @@ def test_added_train_does_not_overwrite_first_wave(physical, tmp_path, directive
     assert not result.project_comparison_checks
 
 
+@pytest.mark.parametrize("directive", [None, "IncludeFile", "INCLUDEFILE"])
+def test_lowercase_train_count_cannot_hide_high_wave(physical, tmp_path, directive):
+    validator, refs = physical
+    refs.environmental_conditions = {"swell": {"hs": 3, "tp": 10}}
+    edits = "numberofwavetrains: 2\nWaveHs: 3\nWaveTp: 10"
+    if directive:
+        (tmp_path / "edit.yml").write_text(edits)
+        edits = f"{directive}: edit.yml"
+    path = tmp_path / "model.yml"
+    path.write_text(
+        "Environment:\n  WindSpeed: 10\n"
+        "  WaveTrains: [{Name: Wave1, WaveType: JONSWAP, WaveHs: 9, WaveTp: 10}]\n"
+        "  " + edits.replace("\n", "\n  ")
+    )
+    result = validator.validate(path)
+    assert result.status == Status.INCOMPLETE
+    assert any("numberofwavetrains" in reason for reason in result.not_checked)
+    assert [(c.parameter, c.actual_value) for c in result.metocean_checks] == [
+        ("operating_wind_speed", "10.00"),
+    ]
+    assert not result.project_comparison_checks
+
+
+@pytest.mark.parametrize("data,checked", [
+    ("wavehs: null, WindSpeed: 10", "operating_wind_speed"),
+    ("wavetrains: [{waveTp: null}], WindSpeed: 10", "operating_wind_speed"),
+    ("wavetrains: [{waveTz: bad, waveTp: 10}], WindSpeed: 10", "operating_wind_speed"),
+    ("windspeed: null, WaveHs: 2", "operating_hs"),
+])
+def test_invalid_measurement_keeps_independent_checks(physical, tmp_path, data, checked):
+    path = tmp_path / "model.yml"
+    path.write_text(f"Environment: {{{data}}}")
+    result = physical[0].validate(path)
+    assert result.status == Status.INCOMPLETE and result.not_checked
+    assert [c.parameter for c in result.metocean_checks] == [checked]
+
+
+def test_wave_data_names_are_scoped_to_environment(physical, tmp_path):
+    path = tmp_path / "model.yml"
+    path.write_text(
+        "Vessels: [{WaveTrains: [{WaveHs: null}]}]\n"
+        "Environment: {WaveTrains: [{WaveHs: 9}]}\n"
+    )
+    result = physical[0].validate(path)
+    assert result.status == Status.WARN and not result.not_checked
+    assert [c.actual_value for c in result.metocean_checks] == ["9.00"]
+
+
 @pytest.mark.parametrize("edit", [
     "NumberOfWaveTrains: 2", "NumberOfWaveTrains: .nan",
     "WaveName[2]: Swell", "WaveHs[1]: 9", "WaveDirection[2]: 180",
     "SelectedWave[2]: Swell", "WaveTrains: {Wave1: {WaveHs: 9}}",
+    "wavename[2]: Swell", "selectedWAVEindex[1]: 1", "wavetrains: {Wave1: {WaveHs: 9}}",
 ])
 def test_unsupported_wave_edits_withhold_only_wave_checks(physical, tmp_path, edit):
     validator, refs = physical
@@ -293,6 +346,8 @@ def test_unsupported_wave_edits_withhold_only_wave_checks(physical, tmp_path, ed
     ("Environment: {WindSpeed: 10}",
      "Environment: {WindSpeed: 5}\nIncludeFile: part.yml\nEnvironment: {WindSpeed: 35}",
      Status.WARN, "35.00"),
+    ("environment: {windspeed: 35}",
+     "Environment: {WindSpeed: 5}\nIncludeFile: part.yml", Status.WARN, "35.00"),
     ("SafetyFactor: 2", "Line:\n  SafetyFactor: 3\n  IncludeFile: part.yml\n  SafetyFactor: 1.2",
      Status.FAIL, "1.20"),
 ])

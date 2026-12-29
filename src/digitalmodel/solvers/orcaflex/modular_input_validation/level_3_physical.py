@@ -217,17 +217,26 @@ class Level3PhysicalValidator:
         return result
 
     def _load_and_merge_yaml(self, file_path: Path) -> Optional[Dict]:
-        """Read named YAML sections or a list of them, applying includes in place.
+        """Read a YAML path containing named sections or an ordered list of them.
 
-        Mappings update the current section. Sequences replace it. Only a
-        single train can receive finite real Hs, Tp or Tz edits by matching
-        name or index 1. Train counts, indexed fields and named mappings
-        leave the wave checks incomplete.
+        Includes apply in place. Mappings update the section and sequences
+        replace it. Match data names below without regard to case, preserving
+        train names and paths. Wind speed, Hs, Tp and Tz must be finite reals.
+        Only a single train can receive edits by matching nonempty name or
+        numeric index 1. Counts, indexed fields and named mappings remain unchecked.
         """
         active = set()
+        wave_errors = []
         wave_fields = ("WaveHs", "WaveTp", "WaveTz")
+        selectors = ("SelectedWave", "SelectedWaveIndex")
+        edits = ("WindSpeed", *selectors, *wave_fields)
+        data_names = {
+            "model": {"environment": "Environment"},
+            "Environment": {name.casefold(): name for name in ("WaveTrains", *edits)},
+            "WaveTrains": {name.casefold(): name for name in ("Name", *wave_fields)},
+        }
 
-        def load(path, target, section=None):
+        def load(path, target, section):
             path = path.resolve()
             if path in active:
                 raise ValueError(f"Circular include {path.name}")
@@ -242,52 +251,58 @@ class Level3PhysicalValidator:
             active.remove(path)
             return target
 
-        def expand(value, path, previous=None, section=None):
+        def expand(value, path, previous, section):
             if isinstance(value, list):
-                return [expand(item, path) for item in value]
+                return [expand(item, path, None, section) for item in value]
             if not isinstance(value, dict):
                 return value
             result = previous if isinstance(previous, dict) else {}
-            for key, item in value.assignments:
-                if is_include(key):
+            names = data_names.get(section, {})
+            for original, item in value.assignments:
+                if is_include(original):
                     load(resolve_include_path(path, item), result, section)
                     continue
+                folded = original.casefold() if isinstance(original, str) else ""
+                key = names.get(folded)
                 # Adding a train selects it automatically. The old list no
                 # longer identifies the target of subsequent wave fields.
-                if section == "Environment" and isinstance(key, str) and (
-                    key == "NumberOfWaveTrains"
-                    or (key.startswith(("Wave", "SelectedWave")) and "[" in key)
+                if section == "Environment" and (
+                    folded == "numberofwavetrains"
+                    or (folded.startswith(("wave", "selectedwave")) and "[" in folded)
                     or (key == "WaveTrains" and not isinstance(item, list))
                 ):
-                    self.last_not_checked.append(f"{path.name}: {key}: unresolved wave train edit")
+                    wave_errors.append(f"{path.name}: {original}: unresolved wave train edit")
                 if key == "WaveTrains":
                     for field in wave_fields:
                         result.pop(field, None)
-                if section == "Environment" and (
-                    key in ("SelectedWave", "SelectedWaveIndex")
-                    or (key in wave_fields and "WaveTrains" in result)
-                ):
-                    if self.last_not_checked:
-                        continue
-                    trains = result.get("WaveTrains")
-                    try:
+                if key not in edits:
+                    field = key or original
+                    result[field] = expand(item, path, result.get(field), key)
+                    continue
+                try:
+                    target = result
+                    if key in selectors or (key in wave_fields and "WaveTrains" in result):
+                        if wave_errors:
+                            continue
+                        trains = result.get("WaveTrains")
                         if not isinstance(trains, list) or len(trains) != 1 or not isinstance(trains[0], dict):
                             raise ValueError("expected one wave train")
-                        if key == "SelectedWaveIndex":
-                            in_range(key, item, 1, 1)
-                        elif key == "SelectedWave":
-                            if not isinstance(item, str) or not item.strip() or item != trains[0].get("Name"):
-                                raise ValueError("unknown wave name")
-                        else:
-                            trains[0][key] = finite(key, item)
-                    except (TypeError, ValueError) as exc:
-                        self.last_not_checked.append(f"{path.name}: {key}: {exc}")
-                    continue
-                result[key] = expand(item, path, result.get(key), key)
+                        target = trains[0]
+                    if key == "SelectedWaveIndex":
+                        in_range(key, item, 1, 1)
+                    elif key == "SelectedWave":
+                        if not isinstance(item, str) or not item.strip() or item != target.get("Name"):
+                            raise ValueError("unknown wave name")
+                    else:
+                        target[key] = finite(key, item)
+                except (TypeError, ValueError) as exc:
+                    errors = self.last_not_checked if key == "WindSpeed" else wave_errors
+                    errors.append(f"{path.name}: {original}: {exc}")
+                    result.pop(key, None)
             return result
 
         try:
-            model = load(file_path, {})
+            model = load(file_path, {}, "model")
         except (OSError, ValueError) as exc:
             self.last_not_checked.append(str(exc))
             return None
@@ -295,7 +310,8 @@ class Level3PhysicalValidator:
         # Omit unresolved wave values from both range and project comparisons.
         # Independent evidence (including critical safety factors) still counts.
         environment = model.get("Environment")
-        if self.last_not_checked and isinstance(environment, dict):
+        self.last_not_checked.extend(wave_errors)
+        if wave_errors and isinstance(environment, dict):
             for field in ("WaveTrains", *wave_fields):
                 environment.pop(field, None)
         return model
