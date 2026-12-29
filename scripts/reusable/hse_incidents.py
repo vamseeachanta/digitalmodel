@@ -8,6 +8,7 @@ manifest. No live downloads or raw case narratives enter this workflow.
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -69,6 +70,62 @@ def check_coverage(reports=REPORTS, table=RELEVANCE, snapshot=SNAPSHOT):
             f"missing rows: {sorted(pages - seen)}, stale rows: {sorted(seen - pages)}"
         )
     return relevant, len(rows) - relevant, without_data
+
+
+def refresh_counts(text, data):
+    """Update the two derived fields, preserving reviewed prose and comments."""
+    rows = yaml.safe_load(text)
+    lines = text.splitlines(keepends=True)
+    # Use the YAML nodes' line numbers so that only the reviewed fields change.
+    for row, node in zip(rows, yaml.compose(text).value, strict=True):
+        group = data.modes.get(row["failure_mode"])
+        counts = group.matched if group else {}
+        fields = {k.value: v.start_mark.line for k, v in node.value}
+        lines[fields["sources_held"]] = f"  sources_held: [{', '.join(counts)}]\n"
+        lines[fields["records_matched"]] = (
+            f"  records_matched: {sum(counts.values())}\n"
+        )
+    return "".join(lines)
+
+
+def select_pilots(rows):
+    """Select each event once per check, retaining the first matching CSV line."""
+    groups = {p.mode: {} for p in PILOTS.values()}
+    production = {
+        r.source_record_id
+        for r in rows
+        if r.source_id == BSEE and r.equipment_subclass == "production_riser"
+    }
+    for row in rows:
+        key = row.source_id, row.source_record_id
+        if row.source_id == PHMSA:
+            if (
+                row.equipment_class == "pipeline"
+                and row.equipment_subclass == "offshore"
+            ):
+                groups["pipeline_damage"].setdefault(key, row)
+            continue
+        if row.source_id != BSEE:
+            continue
+
+        modes = set(row.failure_modes.split(";"))
+        if "unplanned_disconnect" in modes and row.source_record_id not in production:
+            groups["riser_disconnect"].setdefault(key, row)
+        if "loss_of_station" in modes:
+            groups["mooring_station_keeping"].setdefault(key, row)
+        if "loss_of_well_control" in modes:
+            groups["well_control"].setdefault(key, row)
+        # A release alone does not identify a pipeline. Keep the upstream
+        # subsea leak candidates and disclose their uncertain equipment.
+        if re.search(r"\bpipelines?\b|\bsubsea leak\b", row.event_text, re.I):
+            groups["pipeline_damage"].setdefault(key, row)
+        # The upstream rules also match a fluid spill as a dropped object
+        # and a deck opening as a crane event.
+        if modes & {"lifting_event", "dropped_object"} and not re.search(
+            r"\bSBM lost overboard\b|\bopen hole on crane deck\b", row.event_text, re.I
+        ):
+            groups["lifting_rigging"].setdefault(key, row)
+    return {mode: list(matches.values()) for mode, matches in groups.items()}
 
 
 def export(checkout):
@@ -161,24 +218,21 @@ def export(checkout):
             causes={c["key"]: c["records"] for c in summary["by_coded_cause"]},
         )
 
-    risers = table.query(rows, "riser")
-    pipes = table.query(rows, "pipeline")
-    add("mooring_station_keeping", table.query(rows, "mooring_line"))
-    add(
-        "riser_disconnect",
-        [r for r in risers if "unplanned_disconnect" in r.failure_modes.split(";")],
-    )
+    pilots = select_pilots(rows)
+    add("mooring_station_keeping", pilots["mooring_station_keeping"])
+    add("riser_disconnect", pilots["riser_disconnect"])
+    pipes = pilots["pipeline_damage"]
     add("pipeline_damage", pipes, (BSEE, PHMSA))
     add(
         "pipeline_corrosion",
         [r for r in pipes if r.mechanism.startswith("corrosion_")],
         (PHMSA,),
     )
-    add("lifting_rigging", table.query(rows, "lifting_rigging"))
+    add("lifting_rigging", pilots["lifting_rigging"])
+    add("well_control", pilots["well_control"])
     # A single investigation may occur in several equipment classes.
     investigations = {r.source_record_id: r for r in rows if r.source_id == BSEE}
     for key in (
-        "well_control",
         "riser_fatigue",
         "riser_viv_fatigue",
         "fire_explosion",
@@ -200,7 +254,9 @@ def main():
             json.dumps(export(args.refresh.resolve()), ensure_ascii=False, indent=2)
             + "\n"
         )
-        Snapshot.model_validate_json(text)
+        data = Snapshot.model_validate_json(text)
+        table = refresh_counts(RELEVANCE.read_text(encoding="utf-8"), data)
+        RELEVANCE.write_text(table, encoding="utf-8", newline="\n")
         SNAPSHOT.write_text(text, encoding="utf-8", newline="\n")
     else:
         yes, no, missing = check_coverage()

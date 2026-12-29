@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "e26097c9fd07aa6896920bc6cf954f1de8fed7b37ede79d8327cae8486790c69",
     "changes.json": "0495270bfba13471d859cb4b04e6b64ec0fa3cb4c3b69fa3930321ea665b40a7",
-    "index.html": "05f8a70372bd730de92629e70333e03856b87315da851ea76dd4202b21abbc9a",
+    "index.html": "8bbf967c8adfde2a979207b16496707611f5f79c16b6c4114402ee98d749306e",
     "results.json": "dd2e2d8b4e3a0b088d28b310d772b00363914625e9b6d370155ea65711ddd2fd"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "docs/reports/hse-incidents.json": "38044850658fac427b83bd66ef2434f137f81205233301d389dda6636a7b7b38",
+    "docs/reports/hse-incidents.json": "c1d2f2cb92cc953a3f70be0f48f4689dc3d804a54f0a7005a0b55086b384f452",
     "scripts/reports/build_drilling_riser_module_report.py": "2633404a97df4f2eb753ffd5500fb388d6eb253fa502f58deb1a5d8513400a06",
     "src/digitalmodel/drilling_riser/__init__.py": "cf7fb9df87bf9c1d826a58d36f3ada95ed19d45756426b9695c5ec8a30c3355e",
     "src/digitalmodel/drilling_riser/assembly.py": "e536ae7b0e2ad0d0ac46e841efe6864b78e0e59cf7992a574149ebd471fbaf47",
@@ -32,7 +32,7 @@
     "src/digitalmodel/drilling_riser/section.py": "784ff212158306e766ce006327b0571568148b8fa993605e65942fbeb53f0c86",
     "src/digitalmodel/drilling_riser/stackup.py": "1846acc1957a876755ae3bc302be2646346f27d8a70f463322616da75bfe9482",
     "src/digitalmodel/drilling_riser/tool_passage.py": "b0d3a100400f77afda458c6d20f43e1a6b7657a21c8ee86b3517e174db45e5f4",
-    "src/digitalmodel/reporting/public_incidents.py": "4514e8e032f52491438b2db76ea92a2314f4f2f8574b3aaa13665cff3504b4de",
+    "src/digitalmodel/reporting/public_incidents.py": "08489a8bc191ef67fe0f114768b515db54fc0e24e0684aa2be284f303f1d02f6",
     "src/digitalmodel/residual/model.py": "72a90edff0105970c359b4dac9f7ce3813c25a412aa12d91e1a1af4fa7e3ddd2",
     "src/digitalmodel/subsea/mooring_analysis/designer.py": "67fe3e1c2bb0841b450320bee553c5573049ea888a9c075758567b15c1762ff4",
     "tests/drilling_riser/test_conductor_capacity_report_7102.py": "1c375d3f0015a8e75107f524943a14b310592b74068421e17eb91edba04ef767",

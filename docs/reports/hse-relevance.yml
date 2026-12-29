@@ -117,7 +117,7 @@
   reason: Riser disconnects bear on the time available before reaching the watch circle.
   failure_mode: riser_disconnect
   sources_held: [bsee_incident_investigations]
-  records_matched: 9
+  records_matched: 10
 - module: economics
   relevant: no
   reason: The cargo margin compares price with cost.
@@ -269,7 +269,7 @@
   reason: Station loss bears on fairlead pretension and restoring force.
   failure_mode: mooring_station_keeping
   sources_held: [bsee_incident_investigations]
-  records_matched: 7
+  records_matched: 6
 - module: geotechnical
   relevant: yes
   reason: Foundation movement could inform the axial pile capacity check.
@@ -306,7 +306,7 @@
   reason: Lift incidents bear on the splash-zone load envelope.
   failure_mode: lifting_rigging
   sources_held: [bsee_incident_investigations]
-  records_matched: 343
+  records_matched: 341
 - module: intervention
   relevant: no
   reason: The intervention decision uses production shortfall and recovery economics.
@@ -324,7 +324,7 @@
   reason: Lifting events bear on crane utilisation and lowering wire tension.
   failure_mode: lifting_rigging
   sources_held: [bsee_incident_investigations]
-  records_matched: 343
+  records_matched: 341
 - module: jumper_tools
   relevant: yes
   reason: Jumper and flowline incidents give context for hang-off tension.
@@ -342,13 +342,13 @@
   reason: Station loss bears on fairlead force and available catenary span.
   failure_mode: mooring_station_keeping
   sources_held: [bsee_incident_investigations]
-  records_matched: 7
+  records_matched: 6
 - module: marine_engineering
   relevant: yes
   reason: Mooring incidents bear on tension in the spread under offset.
   failure_mode: mooring_station_keeping
   sources_held: [bsee_incident_investigations]
-  records_matched: 7
+  records_matched: 6
 - module: materials
   relevant: no
   reason: Pipe grade lookup and section weight do not check resistance to failure.
@@ -360,13 +360,13 @@
   reason: Station loss bears on the damaged-line strength check.
   failure_mode: mooring_station_keeping
   sources_held: [bsee_incident_investigations]
-  records_matched: 7
+  records_matched: 6
 - module: motion_forecast
   relevant: yes
   reason: Crane incidents give context for motion limits at the hook.
   failure_mode: lifting_rigging
   sources_held: [bsee_incident_investigations]
-  records_matched: 343
+  records_matched: 341
 - module: nde
   relevant: no
   reason: Pulse timing and signal processing do not evaluate flaw acceptance.
@@ -378,7 +378,7 @@
   reason: Dropped loads bear on pad eye utilisation under sling load.
   failure_mode: lifting_rigging
   sources_held: [bsee_incident_investigations]
-  records_matched: 343
+  records_matched: 341
 - module: offshore_resilience
   relevant: no
   reason: The worked checklist compares supplied capacities and counts passed items.
@@ -414,7 +414,7 @@
   reason: Passing loads could cause a moored vessel to move off station.
   failure_mode: mooring_station_keeping
   sources_held: [bsee_incident_investigations]
-  records_matched: 7
+  records_matched: 6
 - module: pipe_capacity
   relevant: yes
   reason: Pipeline releases bear on the pressure capacity check.

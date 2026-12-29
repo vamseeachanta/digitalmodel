@@ -84,7 +84,7 @@ class Pilot(NamedTuple):
 PILOTS = {
     "mooring_analysis": Pilot(
         "mooring_station_keeping",
-        "mooring, anchor and station-keeping events",
+        "events coded as loss of station or mooring failure",
         "Table 7.2 compares minimum breaking load with peak line tension before and "
         "after line loss. The damaged case scales tension without solving for the "
         "new vessel position. A drift-off record alone cannot establish line fatigue.",
@@ -92,7 +92,8 @@ PILOTS = {
     ),
     "drilling_riser": Pilot(
         "riser_disconnect",
-        "unplanned riser disconnects across riser types",
+        "unplanned disconnects",
+        "The selection excludes production risers and includes disconnects where the riser type is unknown. "
         "The drift-off check subtracts elapsed time and the emergency disconnect duration "
         "from the time to the watch circle. A negative margin leaves too little time to "
         "disconnect under the assumed drift. These events do not establish fatigue.",
@@ -101,6 +102,7 @@ PILOTS = {
     "subsea_pipeline": Pilot(
         "pipeline_damage",
         "offshore pipeline incidents and subsea leaks",
+        "A subsea leak entry alone does not identify the leaking equipment. "
         "The pressure containment check uses wall thickness to calculate burst capacity. "
         "For corrosion, repeat the check with measured remaining wall. The calculation "
         "cannot detect a leak or verify valve position.",
@@ -249,6 +251,16 @@ def public_incident_record(module: str, snapshot: Path = SNAPSHOT) -> str:
         "in each source. The retrieval date identifies the copy used.</p>"
     )
     if total:
+        end = max(data.sources[key].last_date for key in group.matched)
+        latest = group.last_date
+        years = (
+            end.year - latest.year - ((end.month, end.day) < (latest.month, latest.day))
+        )
+        if years >= 3:
+            parts.append(
+                f"<p>The source has no matching entry after {latest}, "
+                "but this does not show that no further events occurred.</p>"
+            )
         parts.append(
             "<table><thead><tr><th>Selection</th><th>Date</th><th>Block or place</th>"
             "<th>Event type as recorded</th><th>Recorded cause</th><th>Record</th></tr></thead><tbody>"
@@ -291,8 +303,7 @@ def public_incident_record(module: str, snapshot: Path = SNAPSHOT) -> str:
         [
             f'<p><strong>Check in this module.</strong> {pilot.check} <a href="#s5">Worked calculation</a></p>',
             "<p><strong>Limits.</strong> Rules match recorded event types and equipment fields. "
-            "Generic injury or cost entries can omit the equipment. The count is a lower bound, "
-            "not a rate. No exposure denominator is available here.</p>",
+            "Counts cover distinct source records. Generic injury or cost entries can omit the equipment.</p>",
             f"<p><strong>Sources not held.</strong> {pilot.gap} "
             f'<a href="{base}/docs/hse/source-inventory.md">Source inventory</a></p>',
             f"<p>Data and matching code from worldenergydata at <code>{data.worldenergydata_commit[:12]}</code>. "

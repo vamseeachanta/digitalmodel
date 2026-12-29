@@ -59,7 +59,7 @@ Run the offline check from the repository root.
 python scripts/reusable/hse_incidents.py --check
 ```
 
-To reproduce the snapshot, use a clean worldenergydata checkout at the
+To rebuild the snapshot and relevance counts, use a clean worldenergydata checkout at the
 snapshot's `worldenergydata_commit`. Run the following command with that
 checkout's Python environment, then use the digitalmodel environment for
 the check above and the five rebuild commands in the report folders.
@@ -69,11 +69,21 @@ python scripts/reusable/hse_incidents.py --refresh "$WORLDENERGYDATA"
 ```
 
 The upstream reader checks the offshore CSV against its manifest. The read
-counts cover all rows in the source files. The pipeline selection includes
-only offshore rows. Mooring, pipeline and lifting use the upstream equipment
-classes. Drilling riser uses the unplanned disconnect classification. Well
-control uses the grounding rule on distinct BSEE investigation identifiers.
-The same record may inform several checks. Never sum counts across modules.
+counts cover all rows in the source files. Each check counts a source record
+ID once across all equipment classes. The same record may inform several
+checks. Never sum counts across modules.
+
+- Drilling riser uses unplanned disconnects, including drift-offs. A production
+  riser classification on any row excludes the whole record from this check.
+- Mooring and well control use the loss of station and loss of well control
+  codes. Anchor contact alone gives no evidence of station loss.
+- Pipeline uses offshore PHMSA pipeline records and BSEE events that mention
+  pipelines or subsea leaks. The latter can lack equipment details.
+- Lifting uses lifting and dropped-object codes. The fluid spill and the deck
+  opening matched words in the classifier without identifying a lifting event.
+
+A gap of three or more years between the newest match and the latest event
+in the source data triggers a note on the limits of the record.
 
 The two most severe examples exclude the newest pair, following the upstream
 grounding method. The ranking uses BSEE event text or PHMSA consequence

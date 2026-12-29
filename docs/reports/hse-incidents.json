@@ -22,9 +22,9 @@
   "modes": {
     "mooring_station_keeping": {
       "matched": {
-        "bsee_incident_investigations": 7
+        "bsee_incident_investigations": 6
       },
-      "first_date": "2004-08-26",
+      "first_date": "2005-09-23",
       "last_date": "2025-03-28",
       "newest": [
         {
@@ -66,25 +66,25 @@
     },
     "riser_disconnect": {
       "matched": {
-        "bsee_incident_investigations": 9
+        "bsee_incident_investigations": 10
       },
       "first_date": "2000-01-19",
-      "last_date": "2007-12-02",
+      "last_date": "2025-03-28",
       "newest": [
         {
-          "line": 989,
+          "line": 950,
           "source": "bsee_incident_investigations",
-          "date": "2007-12-02",
-          "place": "GC 652",
-          "event": "Pollution - Riser Emergency Disconnect",
+          "date": "2025-03-28",
+          "place": "MC 300",
+          "event": "Pollution - Incident >$25K - BLACK OUT– DRIFT OFF- EDS",
           "cause": "not_stated"
         },
         {
-          "line": 988,
+          "line": 948,
           "source": "bsee_incident_investigations",
-          "date": "2006-03-20",
-          "place": "WR 544",
-          "event": "Pollution - Riser Disconnect",
+          "date": "2013-04-03",
+          "place": "GC 683",
+          "event": "Pollution - Emergency Disconnect(Drift Off",
           "cause": "not_stated"
         }
       ],
@@ -98,11 +98,11 @@
           "cause": "not_stated"
         },
         {
-          "line": 986,
+          "line": 989,
           "source": "bsee_incident_investigations",
-          "date": "2005-03-11",
-          "place": "GC 157",
-          "event": "Pollution - Accidental Riser Disconnect",
+          "date": "2007-12-02",
+          "place": "GC 652",
+          "event": "Pollution - Riser Emergency Disconnect",
           "cause": "not_stated"
         }
       ],
@@ -171,7 +171,7 @@
     },
     "lifting_rigging": {
       "matched": {
-        "bsee_incident_investigations": 343
+        "bsee_incident_investigations": 341
       },
       "first_date": "1996-07-19",
       "last_date": "2026-09-19",

@@ -2,20 +2,22 @@
 
 import json
 from html import escape
+from types import SimpleNamespace
 
 import pytest
 
 from digitalmodel.reporting.public_incidents import SNAPSHOT, public_incident_record
-from scripts.reusable.hse_incidents import REPORTS, check_coverage
+from scripts.reusable import hse_incidents
+from scripts.reusable.hse_incidents import BSEE, PHMSA, REPORTS, check_coverage
 
 # Independent selections from the public equipment CSV at 13b6c3734ce6.
 # The first two lines are newest, the last two highest-ranked among the rest.
 CASES = {
-    "mooring_analysis": ("mooring_station_keeping", 7, [950, 949, 945, 948]),
-    "drilling_riser": ("riser_disconnect", 9, [989, 988, 981, 986]),
+    "mooring_analysis": ("mooring_station_keeping", 6, [950, 949, 945, 948]),
+    "drilling_riser": ("riser_disconnect", 10, [950, 948, 981, 989]),
     "subsea_pipeline": ("pipeline_damage", 28, [978, 977, 960, 976]),
     "well_barriers": ("well_control", 68, [1069, 1067, 1053, 1028]),
-    "jumper_installation": ("lifting_rigging", 343, [943, 942, 778, 723]),
+    "jumper_installation": ("lifting_rigging", 341, [943, 942, 778, 723]),
 }
 
 
@@ -38,6 +40,7 @@ def test_published_records_match_snapshot(module):
     assert public_incident_record(module) in html
     assert sum(group["matched"].values()) == total
     assert f"{total} records matched" in section
+    assert "%" not in section and " per " not in section.lower()
     assert f"{group['first_date']} to {group['last_date']}" in section
     for key, matched in group["matched"].items():
         src = data["sources"][key]
@@ -58,8 +61,7 @@ def test_published_records_match_snapshot(module):
             assert f'#L{r["line"]}"' in section
     for phrase in (
         "Public incident record",
-        "lower bound",
-        "not a rate",
+        "distinct source records",
         "Sources not held",
         "Check in this module",
         "without a cause field",
@@ -72,7 +74,9 @@ def test_published_records_match_snapshot(module):
         )
 
 
-@pytest.mark.parametrize("field", ["event", "place", "cause", "operator"])
+@pytest.mark.parametrize(
+    "field", ["event", "place", "cause", "company", "operator", "contractor", "vessel"]
+)
 def test_forbidden_name_fails_before_rendering(tmp_path, field):
     data = json.loads(SNAPSHOT.read_bytes())
     row = data["modes"]["lifting_rigging"]["most_severe"][0]
@@ -91,3 +95,95 @@ def test_empty_selection_shows_the_gap(tmp_path):
     section = public_incident_record("well_barriers", path)
     assert "No records matched" in section
     assert "Most severe" not in section
+
+
+def _row(key, equipment, modes, subclass="not_stated", text="", source=BSEE):
+    return SimpleNamespace(
+        source_id=source,
+        source_record_id=key,
+        equipment_class=equipment,
+        equipment_subclass=subclass,
+        failure_modes=modes,
+        event_text=text,
+    )
+
+
+def test_disconnects_cross_classes_and_count_each_investigation_once():
+    rows = [
+        _row("GC 683", "mooring_line", "loss_of_station;unplanned_disconnect"),
+        _row("MC 300", "mooring_line", "unplanned_disconnect;loss_of_station"),
+        _row("MC 538", "riser", "loss_of_well_control;unplanned_disconnect"),
+        _row("MC 538", "wellhead_conductor", "unplanned_disconnect"),
+        _row("MC 471", "riser", "not_classified"),
+    ]
+    matches = hse_incidents.select_pilots(rows)["riser_disconnect"]
+    assert matches == [rows[0], rows[1], rows[2]]
+
+
+def test_production_riser_exclusion_applies_to_the_whole_record():
+    rows = [
+        _row("GC 202", "mooring_line", "unplanned_disconnect"),
+        _row("GC 202", "riser", "unplanned_disconnect", "production_riser"),
+        _row("MC 822", "riser", "unplanned_disconnect", "drilling_riser"),
+    ]
+    assert hse_incidents.select_pilots(rows)["riser_disconnect"] == [rows[2]]
+    section = public_incident_record("drilling_riser")
+    assert "excludes production risers" in section
+    assert "2025-03-28</td><td>MC 300" in section
+    assert "2013-04-03</td><td>GC 683" in section
+
+
+def test_other_modes_require_evidence_and_deduplicate_across_classes():
+    rows = [
+        _row(
+            "GC 248", "mooring_line", "collision", text="Anchor Contact with Wellhead"
+        ),
+        _row("drift", "riser", "loss_of_station"),
+        _row("HI 110", "jack_up", "not_classified", text="lift boat damages pipeline"),
+        _row("HI 110", "pipeline", "not_classified", text="lift boat damages pipeline"),
+        _row("PL 23", "riser", "loss_of_containment", "flowline_jumper"),
+        _row("HI 110", "pipeline", "loss_of_containment", "offshore", source=PHMSA),
+        _row("land", "pipeline", "fire", "onshore", source=PHMSA),
+        _row("kick", "fpso_topsides", "fire;loss_of_well_control"),
+        _row("casing", "wellhead_conductor", "structural_damage"),
+        _row("load", "riser", "dropped_object"),
+        _row("load", "lifting_rigging", "dropped_object;lifting_event"),
+        _row(
+            "GB 667",
+            "lifting_rigging",
+            "dropped_object;loss_of_containment",
+            text="Pollution - 80 bbls SBM lost overboard",
+        ),
+        _row(
+            "GB 72", "lifting_rigging", "lifting_event", text="Open hole on crane deck."
+        ),
+    ]
+    groups = hse_incidents.select_pilots(rows)
+    assert groups["mooring_station_keeping"] == [rows[1]]
+    assert groups["pipeline_damage"] == [rows[2], rows[5]]
+    assert groups["well_control"] == [rows[7]]
+    assert groups["lifting_rigging"] == [rows[9]]
+
+
+@pytest.mark.parametrize(
+    "module, latest",
+    [
+        ("well_barriers", "2017-11-12"),
+        ("subsea_pipeline", "2022-06-08"),
+    ],
+)
+def test_old_matches_explain_the_gap(module, latest):
+    sentence = (
+        f"The source has no matching entry after {latest}, "
+        "but this does not show that no further events occurred."
+    )
+    assert sentence in public_incident_record(module)
+    assert "no matching entry after" not in public_incident_record("drilling_riser")
+
+
+def test_refresh_updates_the_reviewed_table_without_changing_reasons():
+    data = hse_incidents.Snapshot.model_validate_json(SNAPSHOT.read_bytes())
+    table = hse_incidents.RELEVANCE.read_text(encoding="utf-8")
+    stale = table.replace("records_matched: 10\n", "records_matched: 999\n")
+    assert stale != table
+    assert hse_incidents.refresh_counts(stale, data) == table

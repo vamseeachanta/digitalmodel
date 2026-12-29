@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "323d87a3d1780538f4b4f2a32d549194e04f863d1510a1a36419ba7fcf0fe829",
     "changes.json": "3a6c0118ab173329d8f7ab18ffb5f04602f501a8bbda4a67681b21df7ebf390f",
-    "index.html": "f4665ca7585d3061adf5854ba2fa6e2b38d2f1004c8525ec23dd816c5784de3c",
+    "index.html": "6060301431516c2f77493bc5d7239b1a330bb3a9df60caed05b176cddcd9cc6a",
     "results.json": "e5c179d5a94290b3068dfe0670c10c4e135562e2a9179b7fdc7beb485595c4cb"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -13,9 +13,9 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "docs/reports/hse-incidents.json": "38044850658fac427b83bd66ef2434f137f81205233301d389dda6636a7b7b38",
+    "docs/reports/hse-incidents.json": "c1d2f2cb92cc953a3f70be0f48f4689dc3d804a54f0a7005a0b55086b384f452",
     "src/digitalmodel/common/_screening.py": "c8b36338bac313c4ceb0a373b52c00e48ff37f916e8dd9fe4e36acd60b290250",
-    "src/digitalmodel/reporting/public_incidents.py": "4514e8e032f52491438b2db76ea92a2314f4f2f8574b3aaa13665cff3504b4de",
+    "src/digitalmodel/reporting/public_incidents.py": "08489a8bc191ef67fe0f114768b515db54fc0e24e0684aa2be284f303f1d02f6",
     "src/digitalmodel/subsea/pipeline/docs/agent-pack.md": "3506a7d5d7f1f258f19ddf95bf0d018d06e4ecebb015c4a95cedb5ea05800c13",
     "src/digitalmodel/subsea/pipeline/free_span/models.py": "ca3eda607b480b0fec354bf0a704945f1dd8c8d118b2c668d9acec6b7eb83dca",
     "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "aaa87b197f3dc84be29eb3fbfcf32abee9f1099288e45b10c7379d384283dd04",
