@@ -350,11 +350,11 @@ rows:
     class: gap
     follow_up: 2122
   - module: src/digitalmodel/solvers/openfoam/validation/free_surface_closed_form.py
-    line: 178
+    line: 130
     operator: >-
-      abs(dev) <= tolerance, dev = (y2 - y2_ref) / y2_ref (local relative error; also line 248)
-    class: gap
-    follow_up: 8266
+      Criterion(operator=relative_error, comparator=<=).evaluate(solved, reference) in _relative_check,
+      for the jump depth (m, compare_jump) and each weir discharge (m^2/s, compare_weir) (#8266)
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/validation/kcs_step1.py
     line: 248
     operator: >-
