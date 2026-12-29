@@ -14,7 +14,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/capping_stack"
-REVIEWED_REVISION = "2d9b50d1725d7b0b1d6f5247bb06a787b9f60eb8"
+REVIEWED_REVISION = "a38c3a3933eee65a6cd04cb68cc4b12c62e6afdf"
 CHANGES = [{
     "revision": "A", "date": "2026-10-28",
     "change": "Initial scalar module report added to expose the input, method and answer chain and its limits.",
@@ -22,7 +22,9 @@ CHANGES = [{
     "revision": "B", "date": "2026-12-26",
     "change": "Rebinds the reviewed source revision to main commit f81c9b52 (the merge of #5344), which holds the bound package bytes. The earlier revision 09089a12 is not a commit of main (#8557). No reported value changes.",
 }, {"revision": "C", "date": "2026-12-27", "change":
-    "State the shared comparison tolerance for containment, lift and wave height and bind the comparison source."}]
+    "State the shared comparison tolerance for containment, lift and wave height and bind the comparison source."},
+    {"revision": "D", "date": "2026-12-29", "change":
+     "Bind the shared limit checks to main commit a38c3a39. Worked values are unchanged."}]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
         "__init__.py", "containment_capacity.py", "interface_check.py",

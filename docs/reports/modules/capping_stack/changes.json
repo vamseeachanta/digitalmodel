@@ -13,5 +13,10 @@
     "change": "State the shared comparison tolerance for containment, lift and wave height and bind the comparison source.",
     "date": "2026-12-27",
     "revision": "C"
+  },
+  {
+    "change": "Bind the shared limit checks to main commit a38c3a39. Worked values are unchanged.",
+    "date": "2026-12-29",
+    "revision": "D"
   }
 ]

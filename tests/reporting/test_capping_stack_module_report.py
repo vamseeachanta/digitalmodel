@@ -153,7 +153,7 @@ def test_report_values_have_independent_oracles(tmp_path):
 def assert_manifest(directory):
     manifest = json.loads((directory / "manifest.json").read_text())
     assert set(manifest["artifacts"]) == ARTIFACTS - {"manifest.json"}
-    assert manifest["reviewed_source_revision"] == "2d9b50d1725d7b0b1d6f5247bb06a787b9f60eb8"
+    assert manifest["reviewed_source_revision"] == "a38c3a3933eee65a6cd04cb68cc4b12c62e6afdf"
     assert manifest["sources"]
     for name, digest in manifest["artifacts"].items():
         assert hashlib.sha256((directory / name).read_bytes()).hexdigest() == digest
@@ -233,7 +233,7 @@ def test_report_links_and_required_sections():
         elif anchor:
             assert anchor in parsed.ids, target
     for term in ("NOT_EVALUATED", "synthetic", "gauge", "absolute", "datum",
-                 "default", "density", "2d9b50d1725d7b0b1d6f5247bb06a787b9f60eb8",
+                 "default", "density", "a38c3a3933eee65a6cd04cb68cc4b12c62e6afdf",
                  "changes-panel", 'class="hs-doc"'):
         assert term in page
     embedded = re.search(r'<script id="calculation" type="application/json">(.*?)</script>', page, re.S)
