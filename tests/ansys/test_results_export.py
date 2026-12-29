@@ -426,10 +426,26 @@ def test_element_stress_and_buckling_snapshots():
 def test_element_stress_preserves_existing_deck_component():
     # DMXESEL holds element 1 while the deck requests stress for element 2.
     deck = "ESEL,S,ELEM,,1\nCM,DMXESEL,ELEM\nESEL,S,ELEM,,2\n"
-    full = rx.append_results_export(deck, "LC1", 2, tables=rx.STATIC_TABLES + ("element_stress",))
-    block = full[len(deck):].splitlines()
-    assert not any(line.startswith(("CM,", "CMDELE,", "CMSEL,")) for line in block)
-    assert block.index("*IF,ESEL(DMXI),EQ,1,THEN") < block.index("ALLSEL,ALL")
+    # Check emitted commands only. A licensed run would need to check the CSV
+    # and independently reselect DMXESEL to verify its membership.
+    for extra in ((), ("linearised_stress",), ("panel_stress",),
+                  ("linearised_stress", "panel_stress")):
+        full = rx.append_results_export(
+            deck, "LC1", 2, tables=rx.STATIC_TABLES + ("element_stress",) + extra,
+            paths=[(1, 2)] if "linearised_stress" in extra else None,
+            panels=[("P1", 0)] if "panel_stress" in extra else None,
+        )
+        assert full.startswith(deck)
+        block = full[len(deck):].splitlines()
+        assert not any(line.startswith(("CM,", "CMDELE,")) or "DMXESEL" in line for line in block)
+        panel_selections = ["CMSEL,S,P1"] if "panel_stress" in extra else []
+        assert [line for line in block if line.startswith("CMSEL,")] == panel_selections
+        close = block.index("*CFCLOS")
+        assert not any(line.startswith(("ESEL,", "ALLSEL,", "CMSEL,")) for line in block[:close])
+        guard = block.index("*IF,ESEL(DMXI),EQ,1,THEN")
+        read = block.index("*GET,DMXS,ELEM,DMXI,ETAB,DMXSEQV")
+        write = block.index("*VWRITE,DMXI,DMXS")
+        assert guard < read < write < block.index("*ENDIF") < close < block.index("ALLSEL,ALL")
 
 
 def test_element_stress_keeps_the_deck_element_selection():

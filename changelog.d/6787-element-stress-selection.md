@@ -1,1 +1,3 @@
-- The ANSYS `element_stress` table reports only elements selected by the deck (#6787).
+- The generated ANSYS `element_stress` block checks each element's selection
+  before writing its row (#6787). Retention of the deck selection through
+  result loading is assumed pending a licensed MAPDL run.

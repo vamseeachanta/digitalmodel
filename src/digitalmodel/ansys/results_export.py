@@ -46,11 +46,14 @@ and ``get`` docstring, "*GET Postprocessing Items, Entity = ELEM").
 The block does not issue SHELL or LAYER, so for shell elements the deck's own
 setting selects the layer. Whether an element type with no stress output
 stores 0 in the element table is not established by a licensed run; the deck
-should select stress-bearing elements only before the block. The block selects
-all nodes (NSEL,ALL) and writes element stress with the deck's element
-selection before ALLSEL,ALL widens it for the remaining tables. No temporary
-component is created. The final element selection is all elements unless
-panel export selects a component.
+should select stress-bearing elements only before the block. The generated
+APDL places the stress read and write inside the ``ESEL(DMXI) = 1`` guard
+and closes the file before ``ALLSEL,ALL``. It defines no temporary component.
+The deck's element selection is assumed to survive entry into /POST1,
+``SET,LAST`` and ``NSEL,ALL``. A licensed MAPDL run has not confirmed the
+exported rows or the retained membership of an existing ``DMXESEL`` component.
+The last element selection command selects all elements unless panel export
+selects a component.
 
 Buckling factors: :func:`buckling_export_block` is a separate block for an
 eigenvalue buckling run. It loops every data set on the result file
