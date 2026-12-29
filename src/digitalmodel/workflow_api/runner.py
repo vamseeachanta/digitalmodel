@@ -29,8 +29,9 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-import tempfile
 import shutil
+import tempfile
+from functools import partial
 from pathlib import Path, PureWindowsPath
 
 import yaml
@@ -49,6 +50,7 @@ from assetutilities.workflow_api.envelope import (
     utc_now_iso,
 )
 
+from digitalmodel.common.validate import positive
 from digitalmodel.workflow_registry import load_registry, registry_path
 
 PACKAGE_NAME = "digitalmodel"
@@ -169,17 +171,19 @@ def _retain_failure(
 def _confine_outputs(value, root: Path) -> None:
     """Walk a copied configuration under the resolved embed root.
 
-    Summary and tension files require relative text paths without parent
-    traversal. Leave them relative so the engine puts them in its results
-    folder. Directory and generic output paths resolve under the run root.
+    Summary files, tension files and diffraction directories require nonblank
+    relative text paths without parent traversal. Their routers resolve them
+    under the results folder. Generic output paths resolve under the run root.
     """
     if isinstance(value, dict):
         for key, child in value.items():
-            if key in {"summary_json", "line_tensions_csv"}:
+            if key in {"summary_json", "line_tensions_csv", "output_directory"}:
                 if not isinstance(child, str) or not child.strip() or "\x00" in child:
-                    raise ValueError(f"{key} requires a relative file name")
+                    raise ValueError(f"{key} requires a relative path")
                 path = PureWindowsPath(child)
-                if path.anchor or ".." in path.parts or not path.name.strip():
+                if path.anchor or ".." in path.parts or (
+                    key != "output_directory" and not path.name.strip()
+                ):
                     raise ValueError(f"{key} must stay inside the workflow directory")
             elif key in {"output_dir", "output_path", "output_file", "result_folder"}:
                 if not isinstance(child, (str, Path)) or not str(child).strip():
@@ -197,10 +201,13 @@ def _confine_outputs(value, root: Path) -> None:
 
 def _run_once(
     cfg: dict, locator: ResultLocator, *, snapshot: tuple[bytes, str] | None = None,
+    diffraction_file: str | None = None,
 ):
     """Run a configuration mapping with a file or in-memory result locator.
 
     Require emitted files or a non-null declared value before hashing.
+    A registered diffraction file is a basename in the requested directory
+    with a positive byte count. Solves also require a completed run.
     An optional snapshot holds the original input bytes and their digest.
     """
     # Imported lazily -- the digitalmodel engine import is heavy.
@@ -225,6 +232,19 @@ def _run_once(
             raise ValueError(f"Missing declared workflow result {locator.key!r}")
         if locator.kind == "files" and not payload.get("outputs"):
             raise ValueError("Missing workflow file results in the run directory")
+        if diffraction_file is not None:
+            settings = cfg["diffraction"]
+            expected = (Path(settings.get("output_directory", ".")) / diffraction_file).as_posix()
+            if (settings.get("operation", "convert_spec").startswith("run_")
+                    and cfg_base["diffraction"].get("run_status") != "completed"):
+                raise ValueError(f"No completed solve for {expected}")
+            output = next(
+                (item for item in payload["outputs"] if item.get("relative_path") == expected),
+                None,
+            )
+            if output is None:
+                raise ValueError(f"Missing declared diffraction result {expected}")
+            positive(f"{expected} size in bytes", output.get("size"))
         phase = "hashing"
         rhash = result_hash(payload)
     except BaseException as exc:
@@ -243,32 +263,61 @@ def run_workflow(
 ) -> ResultEnvelope:
     """Run a digitalmodel registry workflow in-process; return a typed ResultEnvelope.
 
+    Supply a registered ID or an inline configuration mapping, optional
+    parameter overrides and a boolean reproducibility flag. A named diffraction
+    workflow requires its example's operation and solver, even with overrides.
+
     Fail-closed: an unknown id or a router exception is returned as a
     ``status="error"`` envelope, never raised.
     """
     wid = workflow_id or "(inline-cfg)"
     ihash = None
     try:
-        if cfg is None:
+        if workflow_id is not None or cfg is None:
             row = resolve_registry_row(workflow_id)
-            cfg = build_cfg(row, params)
         else:
-            row = resolve_registry_row(workflow_id) if workflow_id is not None else lookup_row_for_cfg(cfg)
-            cfg = copy.deepcopy(cfg)
-            if params:
-                if params.get("basename", cfg.get("basename")) != cfg.get("basename"):
-                    raise ValueError("params cannot change the workflow basename")
-                cfg = update_deep_dictionary(cfg, copy.deepcopy(params))
+            row = lookup_row_for_cfg(cfg)
+        named_diffraction = workflow_id is not None and row["basename"] == "diffraction"
+        if cfg is None or named_diffraction:
+            example = build_cfg(row, None)
+        if named_diffraction:
+            registered = example["diffraction"].copy()
+        cfg = copy.deepcopy(cfg) if cfg is not None else example
+        if params:
+            if params.get("basename", cfg.get("basename")) != cfg.get("basename"):
+                raise ValueError("params cannot change the workflow basename")
+            cfg = update_deep_dictionary(cfg, copy.deepcopy(params))
         if row and cfg.get("basename") != row["basename"]:
             raise ValueError(f"Workflow {row['id']} requires basename {row['basename']!r}")
         locator = ResultLocator.from_row(row) if row else ResultLocator.default_for(cfg)
 
+        diffraction_file = None
+        if named_diffraction:
+            # The shared basename cannot distinguish preparation from a solve.
+            settings = cfg.get("diffraction")
+            if not isinstance(settings, dict):
+                raise ValueError(f"{wid} requires diffraction settings")
+            operation = settings.get("operation", "convert_spec")
+            if not isinstance(operation, str) or operation != registered["operation"]:
+                raise ValueError(f"{wid} requires operation {registered['operation']!r}")
+            solving = operation.startswith("run_")
+            expected_solver = operation.removeprefix("run_") if solving else registered["solver"]
+            solver = settings.get("solver", expected_solver if solving else "all")
+            if not isinstance(solver, str) or solver.lower() != expected_solver:
+                raise ValueError(f"{wid} requires solver {expected_solver!r}")
+            if solving and settings.get("dry_run", False) is not False:
+                raise ValueError(f"{wid} requires a real solve")
+            # The CLI also lists its input dump, which embed extraction excludes.
+            (diffraction_file,) = (
+                Path(path).name for path in row["outputs"]
+                if Path(path).name != Path(row["input"]).name
+            )
+
         snapshot = _snapshot_input(cfg)
         ihash = snapshot[1]
-        payload, warns, rhash = _run_once(cfg, locator, snapshot=snapshot)
-        repro = compute_reproducible(
-            lambda: _run_once(cfg, locator, snapshot=snapshot)[2], rhash, verify_reproducible
-        )
+        run = partial(_run_once, cfg, locator, snapshot=snapshot, diffraction_file=diffraction_file)
+        payload, warns, rhash = run()
+        repro = compute_reproducible(lambda: run()[2], rhash, verify_reproducible)
         return ResultEnvelope(
             workflow_id=wid,
             status="ok",
