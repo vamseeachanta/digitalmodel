@@ -1,0 +1,1 @@
+- Search for buoy equilibrium beyond the initial span when the buoy moves away from the host, and preserve survey cell edges at large map coordinates.
