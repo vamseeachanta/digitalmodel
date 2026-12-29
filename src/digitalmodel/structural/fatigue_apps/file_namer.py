@@ -6,8 +6,11 @@ Implements the agreed naming convention:
 {config}_FC{###}_Strut{#}_{type}.csv
 """
 
+from decimal import Decimal
 from pathlib import Path
 from typing import Optional, Union
+
+from digitalmodel.common.validate import non_negative
 
 
 class FatigueFileNamer:
@@ -53,7 +56,9 @@ class FatigueFileNamer:
         Returns:
             Path to scaled reference file
         """
-        scale_str = f"s{int(scale_factor*100):03d}"  # e.g., 0.25 -> s025
+        # Truncate decimal hundredths without losing a digit to binary rounding.
+        scale = non_negative("scale_factor", scale_factor)
+        scale_str = f"s{int(Decimal(str(scale)) * 100):03d}"
         
         # Support both legacy FC### and new SS### formats
         if isinstance(condition_id, int):

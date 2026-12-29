@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -94,3 +95,51 @@ def test_case_block_stays_free_text(name, block, tmp_path):
     cfg = _example(name)
     cfg[block]["case"]["analyst_note"] = "screen only"
     assert _run(cfg, tmp_path)[block]["screening_status"]
+
+
+# The passing-ship config classes are Pydantic models without ``extra="forbid"``,
+# so they drop a key they do not know: the nested keys are declared here.
+PASSING_SHIP_NESTED = ["moored_vessel", "passing_vessel", "environment", "calculation"]
+
+
+@pytest.mark.parametrize("nested", PASSING_SHIP_NESTED)
+def test_passing_ship_nested_misspelled_key_is_refused(nested, tmp_path):
+    cfg = _example("passing-ship")
+    cfg["passing_ship"][nested]["zz_misspelled_key"] = 1.0
+    with pytest.raises(ValueError,
+                       match=rf"passing_ship.{nested}: unknown key\(s\) \['zz_misspelled_key'\]"):
+        _run(cfg, tmp_path)
+
+
+def test_misspelled_water_depth_no_longer_falls_back_to_infinite_depth(tmp_path):
+    # ``water_dept: 20`` used to run with water_depth None (infinite depth);
+    # ``water_depth: 20`` is refused as an unqualified finite depth (PS-04).
+    cfg = _example("passing-ship")
+    environment = cfg["passing_ship"]["environment"]
+    environment.pop("water_depth")
+    environment["water_dept"] = 20.0
+    with pytest.raises(ValueError,
+                       match=r"passing_ship.environment: unknown key\(s\) \['water_dept'\]"):
+        _run(cfg, tmp_path)
+
+
+def test_passing_ship_declared_keys_match_the_config_models():
+    # The declared keys must follow the models, or a real field is refused.
+    from digitalmodel.common.block_keys import BLOCK_KEYS
+    from digitalmodel.hydrodynamics.passing_ship.configuration import (
+        CalculationConfig, EnvironmentalConfig, VesselConfig)
+
+    spec = BLOCK_KEYS["passing_ship"]
+    models = {"moored_vessel": VesselConfig, "passing_vessel": VesselConfig,
+              "environment": EnvironmentalConfig, "calculation": CalculationConfig}
+    for block, model in models.items():
+        assert set(spec[block]) == set(model.model_fields), block
+
+
+@pytest.mark.parametrize("key", [float("nan"), None, True, 1, np.int64(1), ""],
+                         ids=["nan", "none", "bool", "int", "np_int64", "empty"])
+def test_passing_ship_environment_odd_key_is_refused(key, tmp_path):
+    cfg = _example("passing-ship")
+    cfg["passing_ship"]["environment"][key] = 20.0
+    with pytest.raises(ValueError, match=r"passing_ship.environment: unknown key"):
+        _run(cfg, tmp_path)

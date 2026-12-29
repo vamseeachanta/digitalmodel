@@ -152,7 +152,7 @@ def test_solver_mass_estimate_against_implied_displacement(case):
     ]
     assert min(masses_t) == pytest.approx(rec["min_t"], rel=rec["rel_tol"])
     assert max(masses_t) == pytest.approx(rec["max_t"], rel=rec["rel_tol"])
-    assert min(masses_t) / implied_t >= rec["min_ratio_to_implied_displacement"]
+    assert min(masses_t) / implied_t == pytest.approx(rec["min_ratio_to_implied_displacement"], rel=rec["rel_tol"])
 
 
 def test_strip_planing_lift_at_published_trim(case):

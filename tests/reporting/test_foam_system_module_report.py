@@ -102,10 +102,17 @@ def assert_hand_values(data):
     assert lib["duplicate_key_refused_F8"] is True
     assert lib["boolean_rate_refused_F9"] is True and lib["quoted_rate_refused_F9"] is True
     assert lib["null_notes_F10"] == ["[VERIFY AGAINST SOURCE before use in a deliverable]", ""]
+    assert lib["coinciding_area_names_refused_F11"] is True
 
 
 def test_public_functions_match_hand_values(tmp_path):
     assert_hand_values(builder().calculate(tmp_path / "calc"))
+
+
+def test_h6_extra_space_does_not_create_a_third_generator(tmp_path):
+    module = builder()
+    module.INPUTS["pump_redundancy"]["systems"][2][3] = "Gen- 1"
+    assert_hand_values(module.calculate(tmp_path / "calc"))
 
 
 def test_delivered_results_match_hand_values():
@@ -144,3 +151,19 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
         module.kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_report_includes_turbulent_boundary():
+    assert "turbulent for Re ≥ 4000" in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
+def test_darcy_revision_preserves_foam_report_history():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    letters = [entry["revision"] for entry in changes]
+    assert letters == sorted(set(letters))
+    assert letters[7:11] == ["H", "I", "J", "K"]
+    by_letter = {entry["revision"]: entry["change"] for entry in changes}
+    assert by_letter["H"].startswith("Binds the report to main commit d2d91cec (#8824)")
+    assert by_letter["I"].startswith("Fixes F11")
+    assert by_letter["J"].startswith("FIX 081 applies the monitor minimum")
+    assert by_letter["K"].startswith("Corrects both Darcy regime boundaries")

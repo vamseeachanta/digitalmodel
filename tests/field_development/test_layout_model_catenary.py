@@ -87,7 +87,6 @@ class TestCatenaryRiser:
 
     @pytest.mark.parametrize("changes", [
         {"span": 100.0}, {"z": -100.0}, {"z": -110.0},
-        {"angle": 0.0}, {"angle": 90.0}, {"angle": float("nan")},
     ])
     def test_degenerate_geometry_keeps_straight_path(self, changes):
         curved = build_layout_model(self.config(**changes)).connections[0]
@@ -303,3 +302,34 @@ class TestRiserShapeValidation:
         model = build_layout_model(self.config(shape, on_surface))
         assert len(model.connections) == 1
         assert model.connections[0].route_length_m >= model.connections[0].plan_length_m
+
+
+def test_exact_touchdown():
+    span = 131.6957896924817  # 100 asinh(sqrt(3))
+    config = TestCatenaryRiser.config(span=span)
+    route = build_layout_model(config).connections[0]
+    # Seven chords at equal horizontal intervals on z = 100(cosh(x/100) - 1).
+    assert route.route_length_m == pytest.approx(173.051, abs=0.001)
+    assert len(route.path_xyz_m) == 8
+    assert route.path_xyz_m[0].tolist() == [0, 0, -100]
+
+
+def test_riser_round_trip():
+    from digitalmodel.field_development.layout_model import layout_model_to_config
+
+    model = build_layout_model(TestCatenaryRiser.config(angle=35))
+    exported = layout_model_to_config(model)
+    rebuilt = build_layout_model(exported)
+    np.testing.assert_allclose(rebuilt.connections[0].path_xyz_m, model.connections[0].path_xyz_m)
+
+
+@pytest.mark.parametrize("spacing", [0, -25, True, math.inf])
+def test_invalid_sample_spacing(spacing):
+    with pytest.raises((ValueError, TypeError), match="sample_spacing_m"):
+        build_layout_model(TestCatenaryRiser.config(shape="straight", spacing=spacing))
+
+
+@pytest.mark.parametrize("angle", [0, 90, 91, math.nan, True, "bad"])
+def test_invalid_hangoff(angle):
+    with pytest.raises((ValueError, TypeError), match="riser_hangoff_deg"):
+        build_layout_model(TestCatenaryRiser.config(angle=angle))

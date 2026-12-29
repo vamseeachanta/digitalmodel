@@ -293,7 +293,7 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(f"{case['sources']['row_id']}: no OrcaFlex builder for this platform yet")
     # Any other name used to fall through to the OC4 builder (F44, #7105).
     if not isinstance(builder, str) or builder not in BUILDERS:
-        raise ValueError(f"case builder must be one of {sorted(BUILDERS)} or None, got {builder!r}")
+        raise ValueError(f"case builder must be one of {sorted(BUILDERS)}, got {builder!r}")
     basis, data = _basis({"builder": builder, "basis_file": case["sources"]["basis_file"]})
     waves, wind = case["environment"]["waves"], case["environment"]["wind"]
     state = _sea_state_values({
@@ -312,6 +312,8 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
         kwargs["wind_speed"] = state["wind_speed_m_s"]
     build = build_spec if builder == "iea15" else build_oc4_spec
     spec = build(basis, data, **kwargs)
+    if "thrust_kN" in kwargs:
+        spec["fowt"]["rotor_thrust"]["heading_deg"] = heading
     spec["environment"].update(_sea_state(state["hs_m"], state["tp_s"], state["gamma"],
                                           heading))
     spec["environment"]["wind"] = {"speed": state["wind_speed_m_s"], "direction": heading}

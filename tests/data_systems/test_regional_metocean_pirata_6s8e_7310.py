@@ -91,14 +91,15 @@ def test_summary_refuses_a_depth_without_data():
         summarise_daily_current_file(SERIES, depth_m=50.0)
 
 
-def test_region_holds_no_extremes_scatter_or_wind_and_says_why(catalogue):
+def test_region_holds_no_extremes_or_scatter_and_says_why(catalogue):
     region = catalogue.regions[REGION]
     with pytest.raises(RegionalMetoceanError, match=NOT_ESTABLISHED):
         extreme_values(catalogue, REGION, 100)
     with pytest.raises(RegionalMetoceanError, match="no scatter diagram listed"):
         operational_cases(REGION, catalogue=catalogue)
-    assert "wind_resource" not in region
-    for gap in ("waves", "wind", "daily means", "Angola"):
+    # daily 4 m wind means are held since the wind slice; see the _wind_7310 test module
+    assert region["wind_resource"]["series_format"] == "gtmba_erddap_daily_wind"
+    for gap in ("waves", "hourly winds", "daily means", "Angola"):
         assert gap in region["not_established"]
     assert "west_africa" in catalogue.not_established
 
@@ -113,3 +114,51 @@ def test_cases_carry_the_daily_averaging_and_gebco_depth(catalogue):
     for profile in _profiles(catalogue).values():
         assert "daily means" in profile["averaging"]
         assert "GEBCO" in profile["not_established"]
+
+
+def test_audit_current_units(tmp_path):
+    path = tmp_path / "current.csv"
+    path.write_text("time,depth,U_320,V_321,QCS_5300\nUTC,m,m/s,m/s,\n"
+                    "2020-01-01T12:00:00Z,10,0.3,0.4,1\n")
+    with pytest.raises(RegionalMetoceanError, match="units"):
+        summarise_daily_current_file(path, depth_m=10)
+
+
+def test_audit_duplicate_daily_current(tmp_path):
+    path = tmp_path / "current.csv"
+    path.write_text("time,depth,U_320,V_321,QCS_5300\nUTC,m,cm s-1,cm s-1,\n"
+                    "2020-01-01T12:00:00Z,10,30,40,1\n"
+                    "2020-01-02T12:00:00Z,10,60,80,1\n"
+                    "2020-01-01T12:00:00Z,10,30,40,1\n")
+    with pytest.raises(RegionalMetoceanError, match="duplicate"):
+        summarise_daily_current_file(path, depth_m=10)
+
+
+_HEADER = "time,depth,U_320,V_321,QCS_5300\nUTC,m,cm s-1,cm s-1,\n"
+_TWO_DAYS = "2020-01-01T12:00:00Z,10,30,40,1\n2020-01-02T12:00:00Z,10,60,80,1\n"
+
+
+def test_audit_r2_two_days_mean(tmp_path):
+    path = tmp_path / "current.csv"
+    path.write_text(_HEADER + _TWO_DAYS)
+    bins, days = summarise_daily_current_file(path, depth_m=10)
+    # speeds 0.5 and 1.0 m/s: mean 0.75 m/s over 2 days
+    assert days == 2 and bins[0]["mean_m_s"] == 0.75
+
+
+@pytest.mark.parametrize("repeat", ["2020-01-01T12:00:00", "2020-01-01T12:00:00+00:00",
+                                    "2020-01-01T13:00:00+01:00"])
+def test_audit_r2_duplicate_after_utc_normalisation(tmp_path, repeat):
+    path = tmp_path / "current.csv"
+    path.write_text(_HEADER + _TWO_DAYS + f"{repeat},10,30,40,1\n")
+    with pytest.raises(RegionalMetoceanError, match="duplicate"):
+        summarise_daily_current_file(path, depth_m=10)
+
+
+@pytest.mark.parametrize("stamp", ["2020-01-03", "12:00:00", "2020-01-03T", "garbage",
+                                   "2020-02-30T12:00:00Z"])
+def test_audit_r2_incomplete_daily_timestamp(tmp_path, stamp):
+    path = tmp_path / "current.csv"
+    path.write_text(_HEADER + _TWO_DAYS + f"{stamp},10,30,40,1\n")
+    with pytest.raises(RegionalMetoceanError, match="timestamp"):
+        summarise_daily_current_file(path, depth_m=10)

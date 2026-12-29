@@ -1,0 +1,21 @@
+{
+  "angle_arc_length_m": 173.2050807569,
+  "angle_bend_radius_m": 100.0,
+  "angle_horizontal_distance_m": 131.6957896925,
+  "f1_missing_w": "KeyError: 'w'",
+  "fairlead_horizontal_N": 50000.0,
+  "fairlead_total_N": 100000.0,
+  "fairlead_vertical_N": 86602.54037844,
+  "force_arc_length_m": 173.2050807569,
+  "force_catenary_parameter_m": 100.0,
+  "force_horizontal_distance_m": 131.6957896925,
+  "force_horizontal_tension_N": 50000.0,
+  "force_shape_parameter_per_m": 0.01,
+  "force_weight_suspended_N": 86602.54037844,
+  "inputs": {
+    "angle_from_vertical_deg": 30.0,
+    "fairlead_force_N": 100000.0,
+    "vertical_distance_m": 100.0,
+    "weight_per_length_N_per_m": 500.0
+  }
+}

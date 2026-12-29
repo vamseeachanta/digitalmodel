@@ -1,6 +1,9 @@
 """Pipe flexibility and wall-thickness screen: ASME B31.3 plus guided cantilever.
 
-One screening pass over a straight run between two anchors: required wall and
+The B31.3-2024 clause references and their applicability are assumed pending
+edition verification. The local record corroborates (3a) for 2008 only.
+
+One screening pass over a run between two anchors: required wall and
 MAWP under ASME B31.3-2024 304.1.2(a) eq. (3a), free thermal growth, the
 allowable displacement stress range of 302.3.5(d) eq. (1a)/(1b), and the
 guided-cantilever leg length, bending stress range and anchor force for each
@@ -26,29 +29,33 @@ Scope and conservatism, stated because the verdict depends on them:
 * the guided-cantilever method assumes legs parallel to the coordinate axes,
   no end rotation, a two-anchor layout with no intermediate restraint, and no
   fitting flexibility or stress intensification;
-* a utilisation at or below 1 is not a code exemption. ASME B31.3 319.4.1
-  exempts a layout from formal analysis only on its own criterion, whose
-  constant K1 is not built in: supply ``simplified_criterion_constant`` and
-  ``straight_line_distance_m`` from the governing edition, or the screen
-  returns ``formal_analysis_required`` True.
+* the assumed 319.4.1 screen uses the resultant movement of the two ends
+  under uniform heating or cooling with fixed anchors. Its flag
+  ``formal_analysis_required`` stays True unless the caller supplies K1
+  (``simplified_criterion_constant``) and ``straight_line_distance_m`` and
+  the criterion passes. Check leg adequacy separately. A code exemption
+  is not established by this calculation.
 
 No material allowables, stress tables, moduli, expansion coefficients or
 criterion constants are supplied by this module. Every one is caller input.
 
-Import path: ``digitalmodel.process_piping.pipe_flexibility``. The screen is
-not re-exported from the package ``__init__`` yet, because that file's bytes
-are bound by the process_piping module report manifest; the export belongs
-with the next revision of that report.
+Import path: ``digitalmodel.process_piping.pipe_flexibility``; every name in
+``__all__`` is also re-exported from ``digitalmodel.process_piping`` (report
+revision V, #7112). The package-level ``pipe_flexibility_screen`` is this
+module's function, not the one of the same name in ``flexibility_screen``.
 """
 
 from __future__ import annotations
 
 import math
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional, Sequence
 
+from numpy.ma import MaskError
+
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.pipeline.thermal_expansion import free_thermal_expansion
 
@@ -76,7 +83,7 @@ _RECORDS = {
         "asme-b31-3",
         "ASME",
         "2024",
-        "302.3.5(d), eq. (1a) and (1b); 319.2.3; 319.4.1 (criterion constant is caller input)",
+        "302.3.5(d), eq. (1a) and (1b); 319.2.3; 319.4.1 (assumed, K1 supplied by caller)",
     ),
     "guided_cantilever": (
         "guided-cantilever",
@@ -107,8 +114,10 @@ def _citations(*keys: str) -> tuple[Citation, ...]:
 
 
 EDITION_BASIS = (
-    "ASME B31.3-2024 304.1.2(a) eq. (3a), 302.3.5(d) eq. (1a)/(1b), 319.4.1; "
-    "guided cantilever from beam theory (no edition)."
+    "ASME B31.3-2024 304.1.2(a) eq. (3a), 302.3.5(d) eq. (1a)/(1b), "
+    "319.2.3 and 319.4.1. Clause references and applicability assumed pending "
+    "edition verification. Code exemption is not established. The "
+    "guided cantilever follows beam theory."
 )
 
 
@@ -201,7 +210,7 @@ _NORMAL_MIN = sys.float_info.min
 
 
 def _normal(name: str, value: float) -> float:
-    """Refuse a positive power that overflowed or underflowed a float (#7112, F15, F16)."""
+    """Refuse a positive result outside the normal float range."""
     if not math.isfinite(value):
         raise ValueError(f"{name} overflows a float")
     if value < _NORMAL_MIN:
@@ -212,28 +221,26 @@ def _normal(name: str, value: float) -> float:
 def _power(name: str, base: float, exponent: int) -> float:
     """base**exponent, refused with ValueError when it leaves the normal float range."""
     try:
-        value = base**exponent
+        value = float(base)**exponent
     except OverflowError:
         raise ValueError(f"{name} overflows a float") from None
     return _normal(name, value)
 
 
 def _leg_lengths(values: object) -> tuple[float, ...]:
-    """Each leg validated as a number before conversion (#7112, F17).
-
-    A string or bytes value is refused whole: iterated, "6" was one 6 m leg and
-    "60" legs of 6 m and 0 m. A Boolean item is refused rather than read as 1 m.
-    """
+    """Accept a nonempty, one-dimensional sequence of finite positive lengths in m."""
     if isinstance(values, (str, bytes, bytearray)):
         raise ValueError(
             "leg_lengths_m must be a sequence of numbers, not a string"
         )
-    legs = tuple(values)
-    if not legs:
-        raise ValueError("leg_lengths_m must contain at least one leg length")
-    for leg in legs:
-        positive(leg_lengths_m=leg)
-    return tuple(float(leg) for leg in legs)
+    try:
+        legs = validate.finite_values("leg_lengths_m", values)
+    except (ValueError, MaskError) as exc:
+        # Preserve the F17 refusal recorded in the process piping report.
+        raise ValueError("leg_lengths_m must be a finite positive number") from exc
+    if legs.ndim != 1 or not legs.size or (legs <= 0).any():
+        raise ValueError("leg_lengths_m must be a nonempty sequence of positive lengths")
+    return tuple(legs.tolist())
 
 
 def _fraction(name: str, value: float) -> None:
@@ -266,7 +273,7 @@ def allowable_displacement_stress_range(
     stress_range_factor: float,
     sustained_longitudinal_stress_pa: Optional[float] = None,
 ) -> DisplacementStressRange:
-    """S_A by ASME B31.3-2024 302.3.5(d).
+    """S_A with assumed ASME B31.3-2024 302.3.5(d) attribution and applicability.
 
     Eq. (1a): S_A = f (1.25 Sc + 0.25 Sh). When the sustained longitudinal
     stress S_L is supplied, the liberal allowance of eq. (1b),
@@ -296,6 +303,7 @@ def allowable_displacement_stress_range(
         if liberal > base:
             value = liberal
             liberal_applied = True
+    _normal("stress_range_pa", value)
     return DisplacementStressRange(value, liberal_applied, _citations("flexibility"))
 
 
@@ -325,16 +333,19 @@ def guided_cantilever_leg(
     if 2 * nominal_wall_m >= outside_diameter_m:
         raise ValueError("nominal_wall_m must be less than half the outside diameter")
     inner = outside_diameter_m - 2 * nominal_wall_m
-    inertia = math.pi * (outside_diameter_m**4 - inner**4) / 64
+    outer_fourth = _power("outside_diameter_m to the fourth", outside_diameter_m, 4)
+    inertia = _normal("second_moment_of_area_m4", math.pi * (outer_fourth - inner**4) / 64)
     # #7112 F15 and F16: a leg of 1e-200 m underflowed L^2 to 0.0 and raised
     # ZeroDivisionError, and a leg of 1e300 m raised OverflowError in L^3.
     square = _power("leg_length_m squared", leg_length_m, 2)
     cube = _power("leg_length_m cubed", leg_length_m, 3)
-    numerator = 3 * elastic_modulus_pa * outside_diameter_m * absorbed_growth_m
-    stress = numerator / square
-    required = math.sqrt(numerator / allowable_stress_range_pa)
-    force = 12 * elastic_modulus_pa * inertia * absorbed_growth_m / cube
-    utilisation = stress / allowable_stress_range_pa
+    stress = required = force = utilisation = 0.0
+    if absorbed_growth_m:
+        numerator = 3 * elastic_modulus_pa * outside_diameter_m * absorbed_growth_m
+        stress = _normal("bending_stress_range_pa", numerator / square)
+        required = _normal("required_leg_length_m", math.sqrt(numerator / allowable_stress_range_pa))
+        force = _normal("anchor_force_n", 12 * elastic_modulus_pa * inertia * absorbed_growth_m / cube)
+        utilisation = _normal("utilisation", stress / allowable_stress_range_pa)
     return GuidedCantileverLeg(
         leg_length_m=leg_length_m,
         required_leg_length_m=required,
@@ -355,7 +366,7 @@ def mawp_from_wall(
     weld_strength_factor: float,
     y: float,
 ) -> float:
-    """Inverse of ASME B31.3 eq. (3a) at the available wall, Pa gauge.
+    """Inverse of assumed ASME B31.3 eq. (3a) at the available wall, Pa gauge.
 
     t = P D / [2 (S E W + P Y)] rearranges to
     P = 2 S E W t / (D - 2 Y t). Pressure design only: no sustained,
@@ -373,6 +384,11 @@ def mawp_from_wall(
         outside_diameter_m=outside_diameter_m,
         allowable_stress_pa=allowable_stress_pa,
     )
+    _fraction("quality_factor", quality_factor)
+    _fraction("weld_strength_factor", weld_strength_factor)
+    nonnegative(y=y)
+    if y > 1:
+        raise ValueError("y must be <= 1")
     denominator = outside_diameter_m - 2 * y * available_wall_m
     if denominator <= 0:
         raise ValueError("available_wall_m: D - 2 Y t must be positive")
@@ -384,6 +400,7 @@ def mawp_from_wall(
     pressure = (
         2 * allowable_stress_pa * quality_factor * weld_strength_factor * available_wall_m
     ) / denominator
+    _normal("mawp_pa", pressure)
     if not within_limit(pressure / (allowable_stress_pa * quality_factor), 0.385):
         raise ValueError(
             "P/(S E) > 0.385 at this wall: B31.3 304.1.2(b) special "
@@ -393,19 +410,43 @@ def mawp_from_wall(
 
 
 def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
-    """Screen one two-anchor run: wall, growth, leg utilisation and verdict."""
-    positive(
-        outside_diameter_m=case.outside_diameter_m,
-        nominal_wall_m=case.nominal_wall_m,
-        anchor_spacing_m=case.anchor_spacing_m,
-        elastic_modulus_pa=case.elastic_modulus_pa,
-        design_pressure_pa=case.design_pressure_pa,
-        thermal_expansion_coefficient_per_c=case.thermal_expansion_coefficient_per_c,
-    )
-    nonnegative(
-        corrosion_allowance_m=case.corrosion_allowance_m,
-        mechanical_allowance_m=case.mechanical_allowance_m,
-    )
+    """Screen a two-anchor FlexibilityCase with finite real inputs in SI units.
+
+    Dimensions, pressure, allowables, modulus, expansion coefficient and
+    optional K1 are positive. Temperatures may have either sign. Allowances
+    and optional sustained stress are nonnegative. E and W are in (0, 1],
+    Y in [0, 1], mill tolerance in [0, 1) and f in (0, 1.2].
+    The nonempty positive legs must total less than the developed length L.
+    A supplied anchor distance U must be positive and reachable given the
+    longest leg. K1 requires U < L. None denotes an omitted optional input.
+    """
+    if not isinstance(case, FlexibilityCase):
+        raise ValueError("case must be a FlexibilityCase")
+    # Normalize before arithmetic so fixed-width NumPy scalars cannot wrap.
+    try:
+        scalars = {
+            name: validate.positive(name, getattr(case, name))
+            for name in (
+                "outside_diameter_m", "nominal_wall_m", "anchor_spacing_m",
+                "elastic_modulus_pa", "design_pressure_pa", "thermal_expansion_coefficient_per_c",
+                "allowable_stress_pa", "cold_allowable_stress_pa", "hot_allowable_stress_pa",
+                "quality_factor", "weld_strength_factor", "stress_range_factor",
+            )
+        }
+        for name in ("design_temperature_c", "install_temperature_c"):
+            scalars[name] = validate.finite(name, getattr(case, name))
+        for name in ("corrosion_allowance_m", "mechanical_allowance_m", "mill_tolerance_fraction", "y"):
+            scalars[name] = validate.non_negative(name, getattr(case, name))
+        if case.sustained_longitudinal_stress_pa is not None:
+            scalars["sustained_longitudinal_stress_pa"] = validate.non_negative(
+                "sustained_longitudinal_stress_pa", case.sustained_longitudinal_stress_pa
+            )
+        for name in ("straight_line_distance_m", "simplified_criterion_constant"):
+            if getattr(case, name) is not None:
+                scalars[name] = validate.positive(name, getattr(case, name))
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    case = replace(case, **scalars)
     legs = _leg_lengths(case.leg_lengths_m)
 
     wall = pressure_thickness(
@@ -447,10 +488,11 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
             f"{refusal}. The flexibility results below are unaffected."
         )
 
+    delta_t = case.design_temperature_c - case.install_temperature_c
     growth = free_thermal_expansion(
         case.anchor_spacing_m,
         case.thermal_expansion_coefficient_per_c,
-        case.design_temperature_c - case.install_temperature_c,
+        delta_t,
     )
     absorbed = abs(growth)
 
@@ -472,6 +514,17 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         )
         for leg in legs
     )
+    if math.fsum(legs) >= case.anchor_spacing_m:
+        raise ValueError("leg_lengths_m must total less than the developed anchor_spacing_m")
+    if case.straight_line_distance_m is not None:
+        # Even if all remaining pipe runs directly back along the longest
+        # leg, it can cancel at most L - longest metres of that leg.
+        minimum_distance = 2 * max(legs) - case.anchor_spacing_m
+        if case.straight_line_distance_m < minimum_distance:
+            raise ValueError(
+                "straight_line_distance_m is below the minimum separation "
+                f"of {minimum_distance:g} m imposed by the longest leg"
+            )
     governing = max(results, key=lambda leg: leg.utilisation)
 
     criterion_value: Optional[float] = None
@@ -481,34 +534,39 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         notes.append(mawp_note)
     if case.stress_range_factor > 1:
         notes.append(
-            "Stress-range factor f above 1 is permitted by B31.3 302.3.5 only "
+            "The screen assumes B31.3 302.3.5 permits stress-range factor f above 1 only "
             "for qualifying low-cycle ferrous piping; the material, "
             "temperature and cycle count behind it are the caller's to state."
         )
     if case.simplified_criterion_constant is not None:
-        positive(simplified_criterion_constant=case.simplified_criterion_constant)
         if case.straight_line_distance_m is None:
             raise ValueError(
                 "straight_line_distance_m is required with simplified_criterion_constant"
             )
-        positive(straight_line_distance_m=case.straight_line_distance_m)
         span = case.anchor_spacing_m - case.straight_line_distance_m
         if span <= 0:
             raise ValueError(
                 "straight_line_distance_m must be less than anchor_spacing_m "
                 "(L - U = 0 leaves the 319.4.1 criterion indeterminate)"
             )
-        # D in mm and the resultant movement y in mm, (L - U) in m, as the
-        # criterion is written; the constant K1 carries those units.
-        criterion_value = (
-            case.outside_diameter_m * 1000.0 * absorbed * 1000.0 / span**2
-        )
+        # Uniform strain scales the end-to-end vector, so opposing legs
+        # cancel. The guided legs above still take the full developed growth.
+        movement = abs(free_thermal_expansion(
+            case.straight_line_distance_m, case.thermal_expansion_coefficient_per_c, delta_t
+        ))
+        # D and movement in mm, L - U in m.
+        span_squared = _power("span squared", span, 2)
+        criterion_value = case.outside_diameter_m * 1000.0 * movement * 1000.0 / span_squared
+        if absorbed:
+            _normal("simplified_criterion_value", criterion_value)
         criterion_satisfied = within_limit(
             criterion_value, case.simplified_criterion_constant
         )
         notes.append(
-            "ASME B31.3 319.4.1 criterion screened with the caller's constant "
-            f"K1 = {case.simplified_criterion_constant:g}; it applies only to a "
+            "Assumed ASME B31.3 319.4.1 criterion with the caller's constant "
+            f"K1 = {case.simplified_criterion_constant:g} and resultant movement "
+            f"{movement * 1000:g} mm under uniform temperature change between "
+            "fixed anchors. The screen assumes a "
             "two-anchor layout with no intermediate restraint."
         )
     else:
@@ -594,6 +652,20 @@ def pipe_flexibility_screen(
     empty review block when nothing needs an engineer's attention beyond the
     stated notes.
     """
+    # Check the raw inputs before arithmetic turns a Boolean into a number.
+    positive(
+        outside_diameter_mm=outside_diameter_mm,
+        wall_thickness_mm=wall_thickness_mm,
+        design_pressure_barg=design_pressure_barg,
+        elastic_modulus_gpa=elastic_modulus_gpa,
+        allowable_stress_mpa=allowable_stress_mpa,
+        cold_allowable_stress_mpa=cold_allowable_stress_mpa,
+        hot_allowable_stress_mpa=hot_allowable_stress_mpa,
+    )
+    nonnegative(corrosion_allowance_mm=corrosion_allowance_mm,
+                mechanical_allowance_mm=mechanical_allowance_mm)
+    if sustained_longitudinal_stress_mpa is not None:
+        nonnegative(sustained_longitudinal_stress_mpa=sustained_longitudinal_stress_mpa)
     case = FlexibilityCase(
         outside_diameter_m=outside_diameter_mm / 1000.0,
         nominal_wall_m=wall_thickness_mm / 1000.0,

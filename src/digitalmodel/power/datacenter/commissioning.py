@@ -17,9 +17,8 @@ Process sources, cited by document and section name:
 * NETA Acceptance Testing Specifications (ATS): the two test categories for
   each electrical device, visual and mechanical inspection and electrical
   tests, named by category.
-* NFPA 70E, Standard for Electrical Safety in the Workplace: establishing an
-  electrically safe work condition and the approach boundaries, for the gate
-  before any energized work.
+* NFPA 70E, Standard for Electrical Safety in the Workplace, informs the
+  assumed project screening rule for enclosure work.
 
 Locators are given to document and section-name level. Section, clause and
 table numbers were not checked against the standards in this run, so they are
@@ -37,7 +36,10 @@ from digitalmodel.common import validate
 ASHRAE_0 = "ASHRAE Guideline 0, The Commissioning Process (phase structure and construction checklists)"
 ASHRAE_11 = "ASHRAE Guideline 1.1, HVAC&R Technical Requirements for the Commissioning Process"
 NETA_ATS = "NETA Acceptance Testing Specifications (ATS), visual and mechanical inspection and electrical test categories"
-NFPA_70E = "NFPA 70E, Standard for Electrical Safety in the Workplace (electrically safe work condition, approach boundaries)"
+NFPA_70E = (
+    "assumed project screening rule informed by NFPA 70E, Standard for Electrical "
+    "Safety in the Workplace (electrically safe work condition, approach boundaries)"
+)
 
 SCREENING_NOTICE = (
     "Generated checklist for screening and planning. It is not a sign-off, not a "
@@ -140,7 +142,7 @@ _EQUIPMENT: dict[str, dict] = {
             ("visual and mechanical inspection of the lineup: anchorage, bus bracing, torque records and labelling",
              "inspection complete; torque records present for every connection in the scope"),
             ("insulation-resistance and contact-resistance tests on the bus and each device",
-             "measured values recorded against the device manufacturer's published limits"),
+             "each measurement is recorded and meets the device manufacturer's published limits"),
             ("protective-device settings applied from the approved coordination study",
              "each applied setting matches the stamped study"),
         ],
@@ -161,7 +163,7 @@ _EQUIPMENT: dict[str, dict] = {
             ("visual and mechanical inspection: anchorage, grounding, tap position and liquid level or dry-type cleanliness",
              "tap position set to the design value and recorded"),
             ("insulation-resistance, turns-ratio and, where applicable, insulating-liquid tests",
-             "measured values recorded against the manufacturer's published limits"),
+             "each measurement is recorded and meets the manufacturer's published limits"),
         ],
         "functional": [
             ("energization at no load, then staged load with temperature and sound observation",
@@ -178,7 +180,7 @@ _EQUIPMENT: dict[str, dict] = {
             ("visual and mechanical inspection of the module, cabinet and battery string; torque and ventilation records",
              "inspection complete; battery room ventilation and spill provisions in place"),
             ("battery acceptance: terminal-connection resistance and open-circuit cell voltages recorded",
-             "every cell recorded against the battery manufacturer's published limits"),
+             "each measurement is recorded and meets the battery manufacturer's published limits"),
         ],
         "functional": [
             ("transfer to battery, return to normal, and bypass transfer in both directions",
@@ -216,7 +218,8 @@ _EQUIPMENT: dict[str, dict] = {
             ("visual and mechanical inspection: anchorage, torque records, labelling and control wiring",
              "inspection complete and the labels match the one-line diagram"),
             ("insulation-resistance and contact-resistance tests, and the time-delay settings applied",
-             "measured values and applied delays recorded against the approved settings"),
+             "each measurement is recorded and meets its applicable limit, "
+             "and each applied delay matches its approved setting and is recorded"),
         ],
         "functional": [
             ("transfer and re-transfer on simulated source failure, with the time delays observed",
@@ -304,7 +307,7 @@ _PREDESIGN_DELIVERABLES = [
 #: Equipment type -> the acceptance records the energization gate requires.
 _REQUIRED_RECORDS: dict[str, tuple[str, ...]] = {
     "switchgear": ("visual_and_mechanical_inspection", "insulation_resistance",
-                   "protective_device_test", "ground_resistance"),
+                   "contact_resistance", "protective_device_test", "ground_resistance"),
     "transformer": ("visual_and_mechanical_inspection", "insulation_resistance",
                     "turns_ratio", "ground_resistance"),
     "ups": ("visual_and_mechanical_inspection", "insulation_resistance",
@@ -325,15 +328,8 @@ _REQUIRED_RECORDS: dict[str, tuple[str, ...]] = {
 
 _KNOWN_RECORDS = frozenset(r for rs in _REQUIRED_RECORDS.values() for r in rs)
 
-#: Grounding resistance the gate screens against, in ohms. IEEE 142 reports 5 ohm
-#: as a commonly used value for industrial and commercial systems; the project
-#: specification and the authority having jurisdiction govern.
+#: Assumed screening limit pending confirmation of the governing project limit.
 GROUND_RESISTANCE_THRESHOLD_OHM = 5.0
-
-_GROUND_SOURCE = (
-    "IEEE 142 (Green Book), grounding resistance practice for industrial and "
-    "commercial power systems"
-)
 
 
 def _tags(entry: Mapping, index: int) -> list[str]:
@@ -493,7 +489,7 @@ def commissioning_script_generator(
 
     trend_logs = [
         {"point": point, "minimum_duration_hours": 24,
-         "source": ASHRAE_11 if system["discipline"] == "mechanical" else ASHRAE_0}
+         "source": "assumed planning duration pending project confirmation"}
         for point in system["trend_logs"]
     ]
     for t in trend_logs:
@@ -548,7 +544,7 @@ def energization_readiness_check(
     equipment_type:
         One of the module's equipment types.
     test_records_present:
-        Acceptance records on hand, by name. Unknown names are refused so a
+        Records of passed acceptance tests, by name. Unknown names are refused so a
         misspelled record cannot pass as present.
     grounding_resistance_ohm:
         Measured ground-electrode resistance [ohm], or ``None`` when no
@@ -570,7 +566,7 @@ def energization_readiness_check(
         result names that default as its basis. A reading equal to the limit
         (within a relative 1e-9) passes.
     safe_work_condition_confirmed:
-        Electrical equipment only: the caller confirms the NFPA 70E gate
+        Electrical equipment only: the caller confirms the assumed project rule
         returned as ``energized_work_gate`` (an electrically safe work
         condition established and the approach boundaries posted before any
         work inside the enclosure). The default ``False`` is not confirmed,
@@ -586,6 +582,8 @@ def energization_readiness_check(
         test_records_present, Sequence
     ):
         raise ValueError("test_records_present must be a sequence of record names")
+    if any(not isinstance(record, str) for record in test_records_present):
+        raise ValueError("test_records_present must contain only record names")
     unknown = sorted(set(test_records_present) - _KNOWN_RECORDS)
     if unknown:
         raise ValueError(
@@ -601,7 +599,7 @@ def energization_readiness_check(
                     validate.non_negative("grounding_resistance_ohm", grounding_resistance_ohm))
         if ground_resistance_limit_ohm is None:
             limit = GROUND_RESISTANCE_THRESHOLD_OHM
-            limit_basis = "screening default: IEEE 142 commonly used value"
+            limit_basis = "screening default: assumed pending project confirmation"
         else:
             limit = validate.positive("ground_resistance_limit_ohm", ground_resistance_limit_ohm)
             limit_basis = "caller: project specification"
@@ -621,9 +619,9 @@ def energization_readiness_check(
         if record == "ground_resistance":
             gaps.append({
                 "gap": "ground_resistance: no ground resistance measurement record for this equipment",
-                "source": _GROUND_SOURCE,
+                "source": limit_basis,
             })
-            sources.add(_GROUND_SOURCE)
+            sources.add(limit_basis)
         else:
             gaps.append({
                 "gap": f"{record}: acceptance record not present",
@@ -639,9 +637,9 @@ def energization_readiness_check(
                 "ground_resistance: no measured ground resistance value given, so the "
                 f"{limit:g} ohm screen cannot be evaluated"
             ),
-            "source": _GROUND_SOURCE,
+            "source": limit_basis,
         })
-        sources.add(_GROUND_SOURCE)
+        sources.add(limit_basis)
     elif (r_ground is not None and r_ground > limit
           and not math.isclose(r_ground, limit, rel_tol=1e-9)):
         gaps.append({
@@ -649,9 +647,9 @@ def energization_readiness_check(
                 f"measured ground resistance {r_ground:g} ohm exceeds the screening "
                 f"limit of {limit:g} ohm ({limit_basis})"
             ),
-            "source": _GROUND_SOURCE,
+            "source": limit_basis,
         })
-        sources.add(_GROUND_SOURCE)
+        sources.add(limit_basis)
 
     if not protection_settings_set:
         gaps.append({
@@ -669,8 +667,8 @@ def energization_readiness_check(
         })
 
     energized_work_gate = (
-        "an electrically safe work condition shall be established, and the "
-        "approach boundaries posted, before any work inside the enclosure"
+        "assumed project screening rule: establish an electrically safe work "
+        "condition and post the approach boundaries before any work inside the enclosure"
         if electrical else
         "stored energy shall be isolated and the equipment locked out before any "
         "work inside the enclosure"
@@ -685,17 +683,17 @@ def energization_readiness_check(
         sources.add(NFPA_70E)
 
     not_established = []
-    if "ground_resistance" in required and r_ground is None:
+    if r_ground is None:
         not_established.append(
             "measured ground resistance value: not given, so the resistance screen "
-            "is not evaluated"
+            "was not performed"
         )
     if ground_resistance_limit_ohm is None:
         not_established.append(
-            "project ground-resistance limit: not established here; screened against "
-            f"{GROUND_RESISTANCE_THRESHOLD_OHM:g} ohm, a commonly used industrial and "
-            "commercial value, and the specification and the authority having "
-            "jurisdiction govern"
+            "project ground-resistance limit: not established. The assumed "
+            f"{limit:g} ohm default needs confirmation against the project specification "
+            "and the requirements of the authority having jurisdiction. A supporting "
+            "standard edition and clause are not established."
         )
     not_established += [
         "section, clause and table numbers of the cited standards: not checked in "

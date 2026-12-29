@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import json
 import math
+from copy import deepcopy
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -195,7 +196,11 @@ def source_value(source_dir: str | Path, field: str) -> float:
             value = next(item for item in value if item.get(key) == wanted)
         else:
             value = value[part]
-    return float(value) * factor
+    # PyYAML reads some source exponents (e.g. 15e-6) as strings.
+    if isinstance(value, str):
+        value = float(value)
+    check = _v.positive if field == "water_depth_m" else _v.finite
+    return check(field, value) * factor
 
 
 def source_flex_joint_stiffness(source_dir: str | Path) -> tuple[list[float], list[float]]:
@@ -231,7 +236,6 @@ def source_drag_table(source_dir: str | Path, name: str) -> tuple[list[float], l
 
 def _check_drag_tables(row: dict[str, Any]) -> None:
     tables = row["drag_reynolds_tables"]
-    named: list[str] = []
     for kind in ("bare", "buoyed"):
         table = tables[kind]
         reynolds, cdn = table["reynolds_number"], table["cdn"]
@@ -242,10 +246,9 @@ def _check_drag_tables(row: dict[str, Any]) -> None:
             raise CatalogueValidationError(
                 f"{kind} drag table starts at Cd {cdn[0]}, not drag_subcritical "
                 f"{row['drag_subcritical'][kind]}")
-        named.extend(table["line_types"])
-    if sorted(named) != ["bare", "buoyed", "flex_joint"]:
-        raise CatalogueValidationError(
-            "drag tables shall name flex_joint, bare and buoyed once each")
+        expected = ["bare", "flex_joint"] if kind == "bare" else ["buoyed"]
+        if sorted(table["line_types"]) != expected:
+            raise CatalogueValidationError(f"{kind} drag table must serve {expected}")
     if tables["bare"]["source_name"] == tables["buoyed"]["source_name"]:
         raise CatalogueValidationError("drag table names shall differ")
 
@@ -377,7 +380,7 @@ def _positive(values: Iterable[float], name: str) -> list[float]:
 
 
 def _tag(value: float) -> str:
-    return f"{value:g}".replace(".", "p")
+    return repr(value).removesuffix(".0").replace(".", "p")
 
 
 def _drag_table_names(row: dict[str, Any]) -> dict[str, str | None]:
@@ -442,6 +445,7 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
         _positive([wave["height_m"]], "wave height_m")
         _positive([wave["period_s"]], "wave period_s")
     cases = []
+    identifiers = set()
     for row in rows:
         env = row["source_environment"]
         for depth in depths:
@@ -451,9 +455,14 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                 factor = 1.0 if index == 0 and section["line_type"] == "flex_joint" else scale
                 sections.append({"line_type": section["line_type"],
                                  "length_m": section["length_m"] * factor})
-            host_x = row["hang_off"]["host_position_m"][0] + row["hang_off"]["position_on_host_m"][0]
+            hang = row["hang_off"]
+            x, y = hang["position_on_host_m"][:2]
+            heading = math.radians(hang["host_heading_deg"])
+            c, s = math.cos(heading), math.sin(heading)
             anchor = list(row["touchdown_anchor_m"])
-            anchor[0] = host_x + (anchor[0] - host_x) * scale
+            for axis, offset in enumerate((x * c - y * s, x * s + y * c)):
+                origin = hang["host_position_m"][axis] + offset
+                anchor[axis] += (anchor[axis] - origin) * (scale - 1)
             for wave in waves:
                 for condition in contents:
                     density = condition["density_kg_m3"]
@@ -465,15 +474,18 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                         density = _positive([density], "contents density_kg_m3")[0]
                     cited_wave = (wave["height_m"] == env["wave"]["height_m"]
                                   and wave["period_s"] == env["wave"]["period_s"])
+                    case_id = f"{row['id']}_d{_tag(depth)}_{wave['name']}_{condition['name']}"
+                    if case_id in identifiers:
+                        raise ValueError(f"duplicate case_id {case_id}")
+                    identifiers.add(case_id)
                     cases.append({
-                        "case_id": (f"{row['id']}_d{_tag(depth)}_{wave['name']}"
-                                    f"_{condition['name']}"),
+                        "case_id": case_id,
                         "geometry": {
                             "type": "steel_lazy_wave_riser",
                             "host_type": row["host_type"],
-                            "hang_off": dict(row["hang_off"]),
-                            "touchdown_anchor_m": anchor,
-                            "sections": sections,
+                            "hang_off": deepcopy(hang),
+                            "touchdown_anchor_m": anchor.copy(),
+                            "sections": deepcopy(sections),
                             "total_length_m": sum(s["length_m"] for s in sections),
                             "end_a_bending_stiffness": {
                                 "angle_deg": list(row["flex_joint_stiffness"]["angle_deg"]),

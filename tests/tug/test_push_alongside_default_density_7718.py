@@ -3,8 +3,8 @@
 The tests in test_push_alongside_units_7718.py pass both densities explicitly;
 these check the defaults a Deckhand caller gets when it leaves them out.
 
-The comparators are ``digitalmodel.tug.bollard_pull.required_bollard_pull``
-and ``digitalmodel.tug.fendering.berthing_energy``. Both take their densities
+The force comparison pairs ``tug_push_alongside`` with
+``digitalmodel.tug.bollard_pull.required_bollard_pull``. Both take their densities
 and gravity from ``digitalmodel.tug.constants``. ``required_bollard_pull``
 documents air at 1.222 kg/m^3 (DNV-OS-C301, April 2011, Ch. 2 Sec. 1 B101).
 The same wind or current on the same area and coefficient must then give the
@@ -97,3 +97,20 @@ def test_assumptions_name_the_toolkit_air_density():
     r = pa.tug_push_alongside(**BASE)
     text = " ".join(r["assumptions"])
     assert "1.222" in text and "DNV-OS-C301" in text
+
+
+def test_density_overrides_preserve_the_fleet_verdict_on_replay():
+    case = {**BASE, "wind_speed_m_s": 19.554069691769477, "tugs_forward": 1, "tugs_aft": 1}
+    assert pa.tug_push_alongside(**case)["positions"]["forward"]["status"] == "pass"
+    r = pa.tug_push_alongside(**case, air_density_kg_per_m3=1.222004)
+    # (630.78406475 + 153.75) kN shared equally between two 40 tf stations.
+    assert r["positions"]["forward"]["push_required_tf"] == pytest.approx(40.00010527, abs=1e-8)
+    assert r["positions"]["forward"]["status"] == "fail"
+    assert "air density 1.222004 kg/m^3" in " ".join(r["assumptions"])
+    water = pa.tug_push_alongside(**case, water_density_kg_per_m3=1025.004)
+    assert "water density 1025.004 kg/m^3" in " ".join(water["assumptions"])
+
+
+def test_force_comparison_names_only_the_two_force_methods():
+    assert "tug_push_alongside" in __doc__ and "required_bollard_pull" in __doc__
+    assert "berthing_energy" not in __doc__

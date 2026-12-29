@@ -120,7 +120,7 @@ def test_mooring_strength_matches_the_study():
     # The 2021 function takes a characteristic capacity, not a breaking strength.
     e2021 = row(res, "DNV-OS-E301 (2021)")
     assert not e2021["available"] and "characteristic_capacity_kn" in e2021["reason"]
-    given = code_sensitivity("mooring_strength", {**case, "characteristic_capacity_kn": 0.95 * 6000.0},
+    given = code_sensitivity("mooring_strength", {**case, "pretension_kn": 1500., "characteristic_capacity_kn": 0.95 * 6000.0},
                              "DNV-OS-E301 (2021)")
     # Study row 16: 4184 kN at 0.95 MBS. With a capacity given, the E301 rows state a characteristic capacity.
     e2021 = row(given, "DNV-OS-E301 (2021)")["steps"]
@@ -199,3 +199,188 @@ def test_the_worked_example_table_is_current():
     readme = example.README.read_text(encoding="utf-8")
     assert f"{example.START}\n{example.table(example.run())}\n{example.END}" in readme
     assert example.FIGURE.is_file()
+
+
+def test_comparable_pass_and_fail_are_reported_even_if_chosen_has_no_verdict():
+    from dataclasses import replace
+    from digitalmodel.code_sensitivity import CodeEntry, CodeRun
+    from digitalmodel.code_sensitivity.core import run_module
+
+    def entry(label, verdict):
+        return CodeEntry(label, "synthetic", lambda _: CodeRun(1.0, verdict, {}, "synthetic"), "test")
+
+    module = replace(REGISTRY["towline_mbl"], codes=(
+        entry("chosen", None), entry("passes", True), entry("fails", False),
+    ))
+    result = run_module(module, {"bollard_pull_t": 60}, "chosen")
+    assert result["verdict_changes"]
+    assert result["codes_with_another_verdict"] == []  # no pairwise verdict against the chosen code
+
+
+@pytest.mark.parametrize("mean,pre,dynamic,capacity", [(400, 200, 250, 1000), (500, 300, 200, 1020)])
+def test_e301_2021_splits_the_mean(mean, pre, dynamic, capacity):
+    case = dict(mean_tension_kn=mean, dynamic_tension_kn=dynamic, mbs_kn=1100,
+                characteristic_capacity_kn=capacity, consequence_class=2)
+    code = "DNV-OS-E301 (2021)"
+    missing = code_sensitivity("mooring_strength", case, "API RP 2SK (2005)")
+    assert not row(missing, code)["available"]
+    result = code_sensitivity("mooring_strength", dict(case, pretension_kn=pre), code)
+    assert row(result, code)["value"] == pytest.approx((1.2 * pre + 1.9 * (mean - pre + dynamic)) / capacity)
+    assert row(result, code)["verdict"] is False
+
+
+@pytest.mark.parametrize("pre", [500, 650, 700])
+def test_leeward_pretension_preserves_independent_checks(pre):
+    case = dict(mean_tension_kn=450, dynamic_tension_kn=200, pretension_kn=pre,
+                mbs_kn=1200, characteristic_capacity_kn=1000)
+    result = code_sensitivity("mooring_strength", case, "API RP 2SK (2005)")
+    # API 2SK Table 5, E301 (2010) D202 and E301 (2021) Ch.2 Sec.2 Table 1, CC1.
+    assert row(result, "API RP 2SK (2005)")["value"] == pytest.approx(650 / (0.60 * 1200))
+    assert row(result, "DNV-OS-E301 (2010)")["value"] == pytest.approx(1.3 * 650 / 1000)
+    latest = row(result, "DNV-OS-E301 (2021)")
+    if pre > 650:
+        assert not latest["available"] and latest["verdict"] is None
+    else:
+        assert latest["value"] == pytest.approx((1.2 * pre + 1.45 * (650 - pre)) / 1000)
+
+
+@pytest.mark.parametrize("module,count", [("sn_fatigue", "design_cycles"), ("sn_fatigue_damage", "block_cycles")])
+@pytest.mark.parametrize("field,bad", [("stress_range_mpa", True), ("stress_range_mpa", 0),
+                                       ("cycles", True), ("cycles", float("inf")), ("thickness_mm", True)])
+def test_invalid_fatigue_block(module, count, field, bad):
+    case = {"stress_range_mpa": 100, "thickness_mm": 25, count: 1e7}
+    case[count if field == "cycles" else field] = bad
+    if module == "sn_fatigue_damage" and field == "stress_range_mpa" and bad == 0:
+        result = code_sensitivity(module, case, "DNV-RP-C203")
+        assert row(result, "DNV-RP-C203")["value"] == 0
+    else:
+        with pytest.raises(ValueError):
+            code_sensitivity(module, case, "DNV-RP-C203")
+
+
+@pytest.mark.parametrize("change", [dict(coating_breakdown_factor=False), dict(surface_area_m2=True),
+                                    dict(design_life_years=True), dict(coating_breakdown_factor=1.1)])
+def test_anode_demand_inputs(change):
+    case = dict(surface_area_m2=100, design_life_years=20)
+    code = "DNV-RP-B401 (2021)"
+    with pytest.raises(ValueError):
+        code_sensitivity("cathodic_protection", {**case, **change}, code)
+    assert row(code_sensitivity("cathodic_protection", case, code), code)["value"] == pytest.approx(973.33333)
+
+
+def _output_case(tmp_path, **outputs):
+    return {"_config_dir_path": str(tmp_path), "_config_file_path": str(tmp_path / "input.json"),
+            "code_sensitivity": {"module": "cathodic_protection", "code": "DNV-RP-B401 (2021)",
+                                 "inputs": {"surface_area_m2": 100, "design_life_years": 20},
+                                 "outputs": {"directory": ".", **outputs}}}
+
+
+@pytest.mark.parametrize("outputs", [dict(summary_json="case.json", report_html="./case.json"),
+                                     dict(summary_json="input.json"), dict(report_html="input.json")])
+def test_output_collisions_are_refused_before_writes(tmp_path, outputs):
+    from digitalmodel.code_sensitivity.workflow import router
+
+    source = tmp_path / "input.json"
+    source.write_text("original")
+    with pytest.raises(ValueError):
+        router(_output_case(tmp_path, **outputs))
+    assert source.read_text() == "original"
+    assert list(tmp_path.iterdir()) == [source]
+
+
+@pytest.mark.parametrize("outputs", [
+    dict(summary_json="case.json", report_html="case.json "), dict(summary_json="case.json", report_html="case.json."),
+    dict(summary_json="case.json", report_html="CASE.JSON"), dict(summary_json="input.json "),
+    dict(report_html="input.json.."), dict(directory="out ", summary_json="a.json"),
+    dict(summary_json="out./case.json"), dict(summary_json="case.json", report_html="sub/../case.json. "),
+    dict(summary_json="case.json", report_html="case.json::$DATA"),
+    dict(summary_json="case.json::$DATA", report_html="case.json"),
+    dict(summary_json="case.json", report_html="case.json:s"), dict(directory="out:s", summary_json="a.json"),
+    dict(summary_json="case.json", report_html="case.json\t")])
+def test_windows_aliases_are_refused_before_writes(tmp_path, outputs):
+    # second reader, round 2, point 2: Windows drops a trailing space or period from each path
+    # component and compares names without case, so these names reach one file there.
+    # Round 3, point 1: "case.json::$DATA" is the default data stream of case.json (Microsoft,
+    # "File Streams (Local File Systems)"), so a colon in a component is refused; so are control
+    # characters, which Windows reserves in names and which would fail only after the JSON write.
+    from digitalmodel.code_sensitivity.workflow import router
+
+    source = tmp_path / "input.json"
+    source.write_text("original")
+    with pytest.raises(ValueError):
+        router(_output_case(tmp_path, **outputs))
+    assert source.read_text() == "original"
+    assert list(tmp_path.iterdir()) == [source]
+
+
+@pytest.mark.parametrize("prefix", ["\\\\?\\", "//?/", "\\\\.\\", "\\??\\", "\\\\?\\UNC\\"])
+@pytest.mark.parametrize("prefixed", ["report_html", "summary_json"])
+def test_extended_length_and_device_prefixes_are_refused_before_writes(tmp_path, prefix, prefixed):
+    # second reader, round 4, point 1: Path.resolve keeps "\\?\", so "\\?\<dir>\case.json"
+    # and "case.json" compared as two names on Windows and the HTML overwrote the JSON.
+    from digitalmodel.code_sensitivity.workflow import router
+
+    source = tmp_path / "input.json"
+    source.write_text("original")
+    names = {"summary_json": "case.json", "report_html": "case.json"}
+    names[prefixed] = prefix + str(tmp_path.resolve() / "case.json")
+    with pytest.raises(ValueError, match="prefix"):
+        router(_output_case(tmp_path, **names))
+    assert source.read_text() == "original"
+    assert list(tmp_path.iterdir()) == [source]
+
+
+@pytest.mark.parametrize("relative", ["summary_json", "report_html"])
+def test_config_directory_prefix_is_refused_before_writes(tmp_path, monkeypatch, relative):
+    from digitalmodel.code_sensitivity.workflow import router
+
+    # A backslash prefix is relative on POSIX. Keep even a failed run in the fixture.
+    monkeypatch.chdir(tmp_path)
+    source = tmp_path / "input.json"
+    source.write_text("original")
+    target = str(tmp_path.resolve() / "case.json")
+    names = {"summary_json": target, "report_html": target}
+    names[relative] = "case.json"
+    cfg = _output_case(tmp_path, **names)
+    cfg["_config_dir_path"] = "\\\\?\\" + str(tmp_path.resolve())
+    with pytest.raises(ValueError, match="prefix"):
+        router(cfg)
+    assert source.read_text() == "original"
+    assert list(tmp_path.iterdir()) == [source]
+
+
+@pytest.mark.parametrize("key, value", [("_config_dir_path", ""), ("_config_file_path", False),
+                                       ("_config_file_path", None), ("_config_file_path", "")])
+def test_invalid_configuration_paths_are_refused(tmp_path, monkeypatch, key, value):
+    from digitalmodel.code_sensitivity.workflow import router
+
+    monkeypatch.chdir(tmp_path)
+    cfg = _output_case(tmp_path, summary_json="case.json")
+    cfg[key] = value
+    with pytest.raises(ValueError, match=key):
+        router(cfg)
+    assert not list(tmp_path.iterdir())
+
+
+def test_dot_components_are_not_windows_aliases(tmp_path):
+    from digitalmodel.code_sensitivity.workflow import router
+
+    router(_output_case(tmp_path, directory="./sub/..", summary_json="./nested/../case.json", report_html="case.html"))
+    assert json.loads((tmp_path / "case.json").read_text())["result"]["module"] == "cathodic_protection"
+    assert (tmp_path / "case.html").read_text().lstrip().startswith("<")
+
+
+@pytest.mark.parametrize("outputs", [dict(summary_json=None), dict(report_html=True), dict(summary_json="")])
+def test_invalid_filenames_are_refused_before_writes(tmp_path, outputs):
+    from digitalmodel.code_sensitivity.workflow import router
+
+    with pytest.raises(ValueError):
+        router(_output_case(tmp_path, **outputs))
+    assert not list(tmp_path.iterdir())
+
+
+def test_nested_summary(tmp_path):
+    from digitalmodel.code_sensitivity.workflow import router
+
+    router(_output_case(tmp_path, summary_json="nested/case.json"))
+    assert json.loads((tmp_path / "nested/case.json").read_text())["result"]["module"] == "cathodic_protection"

@@ -280,6 +280,23 @@ class TestScatterOccurrenceValidation:
         with pytest.raises(ValueError):
             self._sd([[bad, 0.5], [0.0, 0.5]])
 
+    def test_structured_time_fields_are_not_occurrence_rows(self):
+        # .tolist() turns each record into a pair of integer ticks.
+        records = np.array([(1, 2), (3, 4)], dtype=[("a", "m8[ns]"), ("b", "M8[ns]")])
+        with pytest.raises(ValueError, match="real numbers"):
+            self._sd(records)
+        sd = ScatterDiagram.model_construct(hs_bins=self.HS, tp_bins=self.TP, occurrences=records)
+        with pytest.raises(ValueError, match="real numbers"):
+            sd.get_occurrences()
+
+    def test_object_array_preserves_cell_types(self):
+        # A numeric object array is valid, but a numeric string is not a count.
+        counts = np.array([[np.int32(1), 2], [3, 4]], dtype=object)
+        assert self._sd(counts).total_probability_below(1.0) == 0.3
+        counts[1, 1] = "4"
+        with pytest.raises(ValueError, match="real numbers"):
+            self._sd(counts)
+
     def test_numpy_scalars_and_array_accepted(self):
         sd = self._sd(np.array([[np.int32(1), 0], [0, 3]], dtype=np.int32))
         assert sd.get_occurrences().tolist() == [[1.0, 0.0], [0.0, 3.0]]

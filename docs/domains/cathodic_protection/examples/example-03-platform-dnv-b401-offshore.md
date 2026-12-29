@@ -13,12 +13,12 @@ gravity-based structures, subsea equipment. The `DNV_RP_B401_offshore` route imp
 Sec. 7 galvanic design loop for one or more zones:
 
 - initial / mean / final design current densities for bare steel by climatic region and depth
-  band (Tables 10-1 and 10-2); buried surfaces at 0.020 A/m² (Sec. 6.3)
-- coating breakdown f_c(t) = a + b × t by paint category and depth band (Table 10-4), clamped
+  band (Tables 8-1 and 8-2); buried surfaces at 0.020 A/m² ([3.3.8])
+- coating breakdown f_c(t) = a + b × t by paint category and depth band (Table 8-4), clamped
   at 1.0
 - initial, mean and final current demand per zone, I = A × i × f_c
-- anode mass M = I_mean × t_f × 8760 / (ε × u) and count N = ceil(M / m_a) (Table 10-6
-  capacity, Table 10-8 utilisation)
+- anode mass M = I_mean × t_f × 8760 / (ε × u) and count N = ceil(M / m_a) (Table 8-6
+  capacity, Table 8-8 utilisation)
 - mounting-specific anode resistance and current-output checks using fresh geometry at installation
   and depleted geometry at end of life (May 2021 §4.9.2 and Table 8-7)
 
@@ -48,7 +48,7 @@ requires #2207 or later). The result carries `standard`, `edition`, `provenance`
 
 ## Calculation Steps (as the route computes them on this branch)
 
-### Step 1: Current densities (Tables 10-1 / 10-2, temperate, 0–30 m)
+### Step 1: Current densities (Tables 8-1 / 8-2, temperate, 0–30 m)
 
 ```
 i_initial = 0.200 A/m²
@@ -56,7 +56,7 @@ i_mean    = 0.100 A/m²
 i_final   = 0.130 A/m²
 ```
 
-### Step 2: Coating breakdown (Table 10-4, Category III, 0–30 m: a = 0.02, b = 0.012 per year)
+### Step 2: Coating breakdown (Table 8-4, Category III, 0–30 m: a = 0.02, b = 0.012 per year)
 
 ```
 f_ci = 0.02

@@ -319,11 +319,13 @@ def _first_speed_interval(table: Table, point: dict, result: LookupResult) -> No
         else:
             continue
         # The replaced value comes from V1 alone, so the V = 0 corner (0 or
-        # NaN) no longer enters it; its NaN status is that of the V1 lookup.
-        if c in result.nan_outputs and c not in at_v1.nan_outputs:
-            result.nan_outputs.remove(c)
-        elif c in at_v1.nan_outputs and c not in result.nan_outputs:
-            result.nan_outputs.append(c)
+        # NaN) no longer enters it. Both diagnostics follow the V1 lookup.
+        for current, replacement in ((result.nan_outputs, at_v1.nan_outputs),
+                                     (result.nonfinite_mix, at_v1.nonfinite_mix)):
+            if c in current and c not in replacement:
+                current.remove(c)
+            elif c in replacement and c not in current:
+                current.append(c)
     for f in at_v1.flag_boundary:
         if f not in result.flag_boundary:
             result.flag_boundary.append(f)

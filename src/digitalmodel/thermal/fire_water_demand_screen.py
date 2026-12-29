@@ -14,15 +14,14 @@ Method (area/density, one design area, one feed path):
   annex note, 2016 A.11.1.5.2 / 2022 A.19.1.5.2).
 * Remote sprinkler pressure ``p = (q / K)^2`` with ``q = density x coverage``.
   Base of riser ``p_base = p_end + f (L + L_eq) + 0.433 dz``, with the whole
-  design-area flow carried over the full path (an upper bound of a branch
-  line calculation) and Hazen-Williams friction
+  flow carried over the full path. This bounds friction only for fixed inlet
+  flow, bore and C. It does not bound riser pressure. Hazen-Williams friction is
   ``f = 4.52 Q^1.85 / (C^1.85 d^4.87)`` psi/ft (Q gpm, d in).
 
 Values are held as numbers with table locators only; no standard text.
-Each value carries a status: ``confirmed`` where two free public sources
-agree, ``assumed`` where only one was found. Hazard classification of a data
-hall, pre-action requirements and clean-agent systems are set by NFPA 75 /
-NFPA 76 or the insurer; they are flagged, not computed.
+Two agreeing public sources support a ``confirmed`` input. Single-source
+inputs and values derived from them are ``assumed``. Hazard classification,
+pre-action and clean-agent requirements are not established here.
 
 Not established in this slice: a full sprinkler-by-sprinkler hydraulic
 calculation, quick-response and high-temperature area adjustments, storage
@@ -33,6 +32,8 @@ from __future__ import annotations
 
 import math
 from typing import Any
+
+from digitalmodel.common import validate
 
 GAL_TO_M3 = 3.785411784e-3
 PSI_PER_FT_WATER = 0.433
@@ -87,6 +88,13 @@ UFC_TABLE_9_3: dict[str, dict[str, tuple[tuple[float, float], ...]]] = {
     "extra": {"wet": ((0.3, 2500.0), (0.3, 3600.0), (0.5, 3000.0)),
               "dry": ((0.3, 3500.0), (0.3, 4600.0), (0.5, 4000.0))},
 }
+# Change 6, Table 9-3 "Minimum K-Factor" rows (gpm/psi^0.5), by the same
+# ceiling bands. Wet and dry columns give the same K in every band.
+UFC_MIN_K: dict[str, tuple[float, float, float]] = {
+    "light": (5.6, 11.2, 11.2),
+    "ordinary": (8.0, 11.2, 11.2),
+    "extra": (11.2, 11.2, 11.2),
+}
 # UFC 3-600-01 Table 9-4: hose gpm (ceilings <= 60 ft) and duration min.
 UFC_TABLE_9_4: dict[str, tuple[float, float]] = {
     "light": (250.0, 60.0), "ordinary": (250.0, 60.0), "extra": (500.0, 90.0),
@@ -95,31 +103,35 @@ UFC_TABLE_9_4: dict[str, tuple[float, float]] = {
 NFPA13_DRY_AREA_FACTOR = 1.30  # dry pipe and double-interlock preaction
 
 REQUIREMENTS_SET_ELSEWHERE = (
-    "Hazard class of a data hall or electronic equipment area: set by NFPA 75 "
-    "(information technology equipment) or the insurer; not established here, "
-    "the class is an input",
-    "Telecommunications facilities: NFPA 76 in lieu of NFPA 75 "
-    f"({_UFC} para 4-15)",
-    "Pre-action (single or double interlock) and clean-agent systems: set by "
-    "NFPA 75/76, the owner or the insurer (for example FM Global data sheets); "
-    "reference only",
-    "Electronic equipment areas in DoD facilities: wet pipe sprinklers "
-    f"throughout and very early warning smoke detection ({_UFC} para 4-15)",
+    "Hazard class of a data hall or electronic equipment area is an input. "
+    "Applicable NFPA 75 and insurer criteria are not established here.",
+    "Telecommunications facilities require a separate applicability review. "
+    "The choice of NFPA 76 or NFPA 75 is not established here "
+    f"({_UFC} para 4-15).",
+    "Pre-action and clean-agent requirements are not established here. "
+    "Check NFPA 75/76 and owner and insurer criteria.",
+    "Wet pipe protection and smoke detection requirements for electronic "
+    "equipment areas in DoD facilities are not established here "
+    f"({_UFC} para 4-15).",
 )
 
 
 def _number(name: str, value: object, *, allow_zero: bool = False,
             allow_negative: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    x = float(value)
-    if not math.isfinite(x):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    if allow_negative:
-        return x
-    if x < 0 or (x == 0 and not allow_zero):
-        raise ValueError(f"{name} must be {'>= 0' if allow_zero else '> 0'}, got {value!r}")
-    return x
+    """Real finite scalar via ``digitalmodel.common.validate``; > 0 by default.
+
+    Python and NumPy real scalars (including int32 and 0-d arrays) are
+    accepted. Booleans, None, NaN, inf, complex, text, timedelta/datetime
+    and arrays are refused. Every refusal is raised as ValueError.
+    """
+    try:
+        if allow_negative:
+            return validate.finite(name, value)
+        if allow_zero:
+            return validate.non_negative(name, value)
+        return validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def hazen_williams_psi_per_ft(flow_gpm: float, c_factor: float, diameter_in: float) -> float:
@@ -148,6 +160,7 @@ def _nfpa13_point(hazard: str, system_type: str, design_area_ft2: float | None,
                   f"({_STUDY})")
     if system_type in ("dry", "preaction_double"):
         area *= NFPA13_DRY_AREA_FACTOR
+        status = f"assumed ({NFPA13_DRY_AREA_FACTOR:.2f} area factor from {_STUDY}). Base point {status}"
         warnings.append(
             "Design area increased 30 % for a dry or double-interlock system "
             f"(NFPA 13-2019 Ch. 19); assumed, one free source ({_STUDY})")
@@ -170,15 +183,15 @@ def fire_water_demand_screen(
 ) -> dict[str, Any]:
     """Fire-protection water demand of one sprinklered data-center hall or plant room.
 
-    hazard_class: light, ordinary_1, ordinary_2, extra_1 or extra_2 (an input;
-    NFPA 75 or the insurer sets it for IT spaces).
+    hazard_class: light, ordinary_1, ordinary_2, extra_1 or extra_2.
+    The caller supplies the classification for the space.
     criteria: ``nfpa13_2019`` (design point, hose, duration range) or
     ``ufc_3_600_01`` (Tables 9-3 and 9-4; needs ``ceiling_height_ft`` <= 60).
     system_type: wet, dry, preaction_single, preaction_double or deluge.
-    supervised_monitored: NFPA 13 lower duration where waterflow and
-    supervisory devices are monitored at a constantly attended location.
+    supervised_monitored: assume the lower duration only with waterflow and
+    supervisory monitoring at a continuously attended location.
     sprinkler_flow_gpm: flow from a full hydraulic calculation, replacing
-    density x area x overage.
+    density x area x overage. Required for deluge to cover all open heads.
     sprinkler_k, sprinkler_coverage_ft2: remote sprinkler K-factor
     (gpm/psi^0.5) and coverage, both or neither.
     path: feed path to the base of riser with ``length_ft``,
@@ -191,6 +204,12 @@ def fire_water_demand_screen(
         raise ValueError(f"system_type must be one of {SYSTEM_TYPES}, got {system_type!r}")
     if criteria not in ("nfpa13_2019", "ufc_3_600_01"):
         raise ValueError(f"criteria must be nfpa13_2019 or ufc_3_600_01, got {criteria!r}")
+    if not isinstance(supervised_monitored, bool):
+        raise ValueError("supervised_monitored must be a boolean")
+    if not isinstance(hose_from_tank, bool):
+        raise ValueError("hose_from_tank must be a boolean")
+    if system_type == "deluge" and sprinkler_flow_gpm is None:
+        raise ValueError("deluge requires sprinkler_flow_gpm for all simultaneous heads")
     overage = _number("overage_factor", overage_factor)
     if overage < 1.0:
         raise ValueError(f"overage_factor must be >= 1, got {overage_factor!r}")
@@ -229,14 +248,16 @@ def fire_water_demand_screen(
         column = "wet" if system_type in ("wet", "preaction_single") else "dry"
         density, area = UFC_TABLE_9_3[group][column][band]
         hose, duration = UFC_TABLE_9_4[group]
-        value_status["density_area"] = f"confirmed: {_UFC} Table 9-3 (primary source)"
-        value_status["hose_duration"] = f"confirmed: {_UFC} Table 9-4 (primary source)"
+        value_status["density_area"] = f"assumed (one source) {_UFC} Table 9-3"
+        value_status["hose_duration"] = f"assumed (one source) {_UFC} Table 9-4"
         references += [f"{_UFC} Table 9-3, Table 9-4, para 4-15"]
         if group != "light":
-            warnings.append(f"UFC maps NFPA 13 groups 1 and 2 to one {group} class")
+            warnings.append(f"Assumed UFC mapping of groups 1 and 2 to one {group} class")
 
     if sprinkler_flow_gpm is not None:
         q_s = _number("sprinkler_flow_gpm", sprinkler_flow_gpm)
+        if q_s < density * area and not math.isclose(q_s, density * area, rel_tol=1e-12):
+            raise ValueError("sprinkler_flow_gpm is below the selected density times design area")
         warnings.append("Sprinkler flow taken from the user's hydraulic calculation")
     else:
         q_s = density * area * overage
@@ -270,9 +291,16 @@ def fire_water_demand_screen(
         raise ValueError("give sprinkler_k and sprinkler_coverage_ft2 together")
     if sprinkler_k is not None:
         k = _number("sprinkler_k", sprinkler_k)
+        if criteria == "ufc_3_600_01":
+            minimum = UFC_MIN_K[group][band]
+            if k < minimum:
+                raise ValueError(f"sprinkler_k must be at least {minimum} for this UFC band")
         cov = _number("sprinkler_coverage_ft2", sprinkler_coverage_ft2)
-        p_end = (density * cov / k) ** 2
-        result["end_sprinkler_flow_gpm"] = density * cov
+        q_end = density * cov
+        if sprinkler_flow_gpm is not None and q_s < q_end:
+            raise ValueError("sprinkler_flow_gpm cannot be below the remote sprinkler flow")
+        p_end = (q_end / k) ** 2
+        result["end_sprinkler_flow_gpm"] = q_end
         result["end_sprinkler_pressure_psi"] = p_end
         warnings.append(
             "Minimum operating pressure and maximum coverage come from the sprinkler "
@@ -282,10 +310,10 @@ def fire_water_demand_screen(
             if not isinstance(path, dict):
                 raise ValueError("path must be a dict")
             length = _number("length_ft", path.get("length_ft"))
-            l_eq = _number("equivalent_length_ft", path.get("equivalent_length_ft", 0.0),
+            l_eq = _number("equivalent_length_ft", path.get("equivalent_length_ft"),
                            allow_zero=True)
             f = hazen_williams_psi_per_ft(q_s, path.get("c_factor"), path.get("diameter_in"))
-            dz = _number("elevation_ft", path.get("elevation_ft", 0.0), allow_negative=True)
+            dz = _number("elevation_ft", path.get("elevation_ft"), allow_negative=True)
             friction = f * (length + l_eq)
             elev = PSI_PER_FT_WATER * dz
             result.update({
@@ -294,8 +322,8 @@ def fire_water_demand_screen(
                 "base_of_riser_pressure_psi": p_end + friction + elev,
             })
             warnings.append(
-                "Whole design-area flow carried over the full path: an upper bound of "
-                "the branch-line calculation")
+                "Full-path flow bounds friction only at fixed inlet flow, bore and C. "
+                "Riser pressure can be higher in a hydraulic calculation.")
             references.append("Hazen-Williams, US form 4.52 Q^1.85/(C^1.85 d^4.87) psi/ft")
     elif path is not None:
         raise ValueError("path needs sprinkler_k and sprinkler_coverage_ft2")

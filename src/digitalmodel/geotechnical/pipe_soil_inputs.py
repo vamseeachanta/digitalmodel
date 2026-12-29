@@ -12,8 +12,9 @@ and the friction equations were not read either (the embedment equations are
 in ``pipe_embedment``). Every case the matrix generates is therefore
 ``incomplete`` and lists its gaps. The SCR touchdown stiffness row names the
 per-mode equations in ``seabed_nonlinear_soil`` (Randolph and Quiggin 2009)
-and stays ``not established`` until the case matrix and the OrcaFlex seabed
-use them.
+and stays ``not established`` for uncalibrated profiles. A pipe can supply
+a ``touchdown`` history and model parameters for a separate vertical response
+and :func:`nonlinear_seabed_spec_from_case`. Neither is a design check.
 
 ``case_embedment`` computes the static as-laid embedment of a case
 (``pipe_embedment.static_embedment``) from the case's own soil values and a
@@ -40,6 +41,7 @@ from typing import Any, Iterable, Mapping, Sequence
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.common import validate
 from digitalmodel.units import ureg
@@ -173,16 +175,53 @@ def _positive_finite(name: str, value: Any) -> float:
         raise PipeSoilInputError(str(exc)) from None
 
 
+# Characters Windows refuses in a file name, besides the path separators.
+_WINDOWS_RESERVED_CHARS = frozenset('<>:"|?*')
+# Windows device names; one stays a device when an extension follows it
+# ("NUL.txt"). Microsoft, "Naming Files, Paths, and Namespaces"; the set matches
+# Python 3.12 ``PureWindowsPath.is_reserved`` (superscript digits included).
+_WINDOWS_DEVICE_NAMES = frozenset(
+    {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    | {f"{p}{d}" for p in ("COM", "LPT") for d in "123456789\u00b9\u00b2\u00b3"})
+
+
 def _plain_name(what: str, value: Any) -> str:
-    """Return ``value`` when it can be one part of a ``<case_id>.yml`` file name."""
+    """Return ``value`` when it can be one part of a ``<case_id>.yml`` file name.
+
+    Accepted domain: a ``str`` that is non-empty and printable, with no
+    surrounding space, no ``/`` or ``\\``, no ``..``, and none of the Windows
+    reserved characters ``< > : " | ? *``. Anything else (None, bytes, numbers,
+    booleans) raises ``PipeSoilInputError``.
+    """
     if not isinstance(value, str):
         raise PipeSoilInputError(f"{what} must be text, got {value!r}")
     if (not value or value != value.strip() or not value.isprintable()
-            or "/" in value or "\\" in value or ".." in value or value == "."):
+            or "/" in value or "\\" in value or ".." in value or value == "."
+            or _WINDOWS_RESERVED_CHARS.intersection(value)):
         raise PipeSoilInputError(
             f"{what} {value!r} must be a plain file name: non-empty printable text "
-            "with no surrounding space, no path separator and no '..'")
+            "with no surrounding space, no path separator, no '..' and none of "
+            "the characters < > : \" | ? *")
     return value
+
+
+def _case_file_name(case_id: Any) -> str:
+    """Return ``<case_id>.yml`` when Windows would keep it as an ordinary file.
+
+    Accepted domain: a ``case_id`` that ``_plain_name`` accepts and whose
+    complete file name does not start with a Windows device name (the part
+    before the first dot, without trailing spaces, in any letter case, e.g.
+    ``NUL.pipe-...yml`` or ``com1.yml``). Anything else raises
+    ``PipeSoilInputError``.
+    """
+    file_name = f"{_plain_name('case id', case_id)}.yml"
+    stem = file_name.partition(".")[0].rstrip(" ").upper()
+    if stem in _WINDOWS_DEVICE_NAMES:
+        raise PipeSoilInputError(
+            f"case id {case_id!r} gives the file name {file_name!r}, which Windows "
+            f"opens as the {stem} device (a Windows device name stays reserved "
+            "when an extension follows it)")
+    return file_name
 
 
 def _names(what: str, values: Any) -> list[str]:
@@ -218,12 +257,19 @@ def pipe_soil_case_matrix(
     when ``embedment_methods`` names them. A pipe may give
     ``bending_stiffness_n_m2`` and ``lay_tension_n`` (caller inputs, kept in the
     case geometry) for the touchdown method.
+    Optional ``touchdown`` on a pipe is a :class:`TouchdownHistory` mapping.
+    The same prescribed displacement applies to every load case for that pipe.
+    Outer diameter is assumed to be the contact diameter. The response is
+    independent of lay embedment and is not a weight-equilibrium solution.
 
     Accepted domain. ``pipes``: a sequence (not text, not a mapping) of
     mappings. A pipe id, a seabed id and a load-case name: text usable as part
     of a file name (non-empty, printable, no surrounding space, no ``/``,
-    ``\\`` or ``..``), unique within its list. Every resulting ``case_id`` is
-    unique too. ``outer_diameter_m``, each weight, ``bending_stiffness_n_m2``,
+    ``\\``, ``..`` or any of ``< > : " | ? *``), unique within its list. Every
+    resulting ``case_id`` is unique too, ignoring letter case, and its file
+    name ``<case_id>.yml`` does not start with a Windows device name (``CON``,
+    ``PRN``, ``AUX``, ``NUL``, ``COM1``-``COM9``, ``LPT1``-``LPT9``, ``CONIN$``,
+    ``CONOUT$``, in any letter case, before the first dot). ``outer_diameter_m``, each weight, ``bending_stiffness_n_m2``,
     ``lay_tension_n`` and ``water_unit_weight_kn_m3``: a real, finite scalar
     greater than zero (``digitalmodel.common.validate.positive``: Python or
     NumPy integers and floats; booleans, NaN, None, complex, text, time and
@@ -272,6 +318,7 @@ def pipe_soil_case_matrix(
     if any(pipe.get("id") is None for pipe in pipes):
         raise PipeSoilInputError("each pipe needs a non-empty pipe id")
     _names("pipe id", [pipe["id"] for pipe in pipes])
+    histories: dict[str, TouchdownHistory] = {}
     checked = []
     for pipe in pipes:
         pid = pipe["id"]
@@ -285,8 +332,15 @@ def pipe_soil_case_matrix(
              for lc in load_cases}
         lay = {k: _positive_finite(f"{pid}.{k}", pipe[k])
                for k in _LAY_KEYS if pipe.get(k) is not None}
+        if "touchdown" in pipe:
+            try:
+                histories[pid] = TouchdownHistory.model_validate(pipe["touchdown"])
+            except ValueError as exc:
+                raise PipeSoilInputError(f"{pid}.touchdown: {exc}") from exc
         checked.append((pid, od, w, lay))
     case_ids = [f"{pid}-{sid}-{lc}" for (pid, *_), sid, lc in product(checked, ids, load_cases)]
+    for cid in case_ids:
+        _case_file_name(cid)
     _unique_case_ids(case_ids)
     cases = []
     for (pid, od, w, lay), sid, lc in product(checked, ids, load_cases):
@@ -294,7 +348,7 @@ def pipe_soil_case_matrix(
         methods = {mid: dict(m) for mid, m in inputs.methods.items()}
         gaps = sorted(set(seabed.gaps) | {mid for mid, m in methods.items()
                                           if m["status"] == NOT_ESTABLISHED})
-        cases.append({
+        case = {
             "case_id": f"{pid}-{sid}-{lc}",
             "geometry": {"pipe_id": pid, "outer_diameter_m": od, **lay},
             "materials": {},
@@ -309,7 +363,14 @@ def pipe_soil_case_matrix(
             "pipe_soil": methods,
             "status": "incomplete" if gaps else "complete",
             "gaps": gaps,
-        })
+        }
+        if pid in histories:
+            response = _touchdown_response(case, histories[pid])
+            methods["touchdown_response"] = response
+            if response["status"] == NOT_ESTABLISHED and "touchdown_stiffness" not in gaps:
+                gaps.append("touchdown_stiffness")
+                case["status"] = "incomplete"
+        cases.append(case)
     if wire:
         for case in cases:
             for m in methods_asked:
@@ -479,8 +540,11 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) 
 
     Accepted domain: ``directory`` is a non-empty ``str`` or ``os.PathLike``;
     ``cases`` is a sequence of mappings, each with a ``case_id`` that is a
-    plain file name (as in ``pipe_soil_case_matrix``) and unique, ignoring
-    letter case. Every case is checked before any file is written; anything
+    plain file name (as in ``pipe_soil_case_matrix``), unique ignoring
+    letter case, and whose ``<case_id>.yml`` does not start with a Windows
+    device name (such as ``NUL.pipe-...yml``), and every case can be written
+    as plain YAML (``yaml.safe_dump``). Every case is checked before any file
+    is written; anything
     else raises ``PipeSoilInputError``.
     """
     if isinstance(directory, bool) or not isinstance(directory, (str, os.PathLike)) or (
@@ -492,15 +556,21 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) 
     for case in cases:
         if not isinstance(case, Mapping) or "case_id" not in case:
             raise PipeSoilInputError(f"each case must be a mapping with a case id, got {case!r}")
-        _plain_name("case id", case["case_id"])
+        _case_file_name(case["case_id"])
     _unique_case_ids([case["case_id"] for case in cases])
+    texts = []
+    for case in cases:
+        try:
+            texts.append(yaml.safe_dump(dict(case), sort_keys=False, allow_unicode=True))
+        except yaml.YAMLError as exc:
+            raise PipeSoilInputError(
+                f"case {case['case_id']!r} cannot be written as YAML: {exc}") from None
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     paths = []
-    for case in cases:
-        path = directory / f"{case['case_id']}.yml"
-        path.write_text(yaml.safe_dump(dict(case), sort_keys=False, allow_unicode=True),
-                        encoding="utf-8")
+    for case, text in zip(cases, texts):
+        path = directory / _case_file_name(case["case_id"])
+        path.write_text(text, encoding="utf-8")
         paths.append(path)
     return paths
 
@@ -573,4 +643,153 @@ def seabed_spec_from_case(
         },
         "status": "incomplete" if gaps else "complete",
         "gaps": sorted(gaps),
+    }
+
+
+class TouchdownHistory(BaseModel):
+    """Caller inputs for Randolph and Quiggin (2009), OMAE2009-79259, Eqs (1)-(15).
+
+    Supply a source for the entire set, marking assumed values. Positive
+    penetration is down. Resolve reversals with steps small against D/Kmax.
+    The model coefficients are dimensionless. No calibration defaults apply.
+    """
+
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False,
+                              str_strip_whitespace=True, frozen=True)
+    source: str = Field(min_length=1)
+    penetrations_m: tuple[float, ...] = Field(min_length=1)
+    a: float = Field(gt=0)
+    b: float = Field(gt=0)
+    k_max: float = Field(gt=0)
+    f_suc: float = Field(ge=0, le=1)
+    lambda_suc: float = Field(gt=0)
+    lambda_rep: float = Field(ge=0)
+    f_b: float = Field(ge=1)
+    soil_saturated_density_kg_m3: float = Field(gt=0)
+    seawater_density_kg_m3: float = Field(gt=0)
+
+    @field_validator("a", "b", "k_max", "f_suc", "lambda_suc", "lambda_rep", "f_b",
+                     "soil_saturated_density_kg_m3", "seawater_density_kg_m3", mode="before")
+    @classmethod
+    def _scalar(cls, value: Any) -> float:
+        try:
+            return validate.finite("touchdown parameter", value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+    @field_validator("penetrations_m", mode="before")
+    @classmethod
+    def _history(cls, value: Any) -> tuple[float, ...]:
+        try:
+            z = validate.finite_values("penetrations_m", value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("penetrations_m requires finite real values") from exc
+        if z.ndim != 1:
+            raise ValueError("penetrations_m must be one ordered history")
+        return tuple(z.tolist())
+
+    @model_validator(mode="after")
+    def _density(self) -> TouchdownHistory:
+        if self.soil_saturated_density_kg_m3 <= self.seawater_density_kg_m3:
+            raise ValueError("soil_saturated_density_kg_m3 must exceed seawater_density_kg_m3")
+        return self
+
+
+def _touchdown_response(case: Mapping[str, Any], history: TouchdownHistory) -> dict[str, Any]:
+    from . import seabed_nonlinear_soil as model
+
+    soil = case["soil"]
+    result: dict[str, Any] = {
+        "reference": model.HISTORY_REFERENCE + ", Eq (15) for extra buoyancy, pp. 4-5",
+        "inputs": history.model_dump(mode="json"),
+        "assumption": "Contact diameter assumed equal to outer diameter",
+        "status": NOT_ESTABLISHED,
+    }
+    if soil["soil_type"] != "clay":
+        return {**result, "reason": "requires undrained clay"}
+    strength: dict[str, float] = {}
+    missing = []
+    for key, unit in (("su_mudline_pa", "Pa"), ("su_gradient_pa_per_m", "Pa/m")):
+        row = soil["values"].get(key)
+        if row is None or row.get("value") == NOT_ESTABLISHED or key in soil["not_established"]:
+            missing.append(key)
+            continue
+        if row.get("unit") != unit:
+            raise PipeSoilInputError(f"{key} requires {unit}")
+        try:
+            strength[key.replace("_pa", "_kpa")] = validate.non_negative(key, row["value"]) / 1000
+        except (KeyError, TypeError, ValueError) as exc:
+            raise PipeSoilInputError(f"invalid {key}") from exc
+    if missing:
+        return {**result, "missing": missing}
+    diameter = _positive_finite("outer_diameter_m", case["geometry"]["outer_diameter_m"])
+    parameters = history.model_dump(include={"a", "b", "k_max", "f_suc", "lambda_suc", "lambda_rep"})
+    try:
+        response = model.penetration_history_response(
+            penetrations_m=history.penetrations_m, contact_diameter_m=diameter,
+            **strength, **parameters)
+        buoyancy = [model.soil_extra_buoyancy_kn_per_m(
+            penetration_m=max(z, 0.0), contact_diameter_m=diameter,
+            soil_saturated_density_kg_m3=history.soil_saturated_density_kg_m3,
+            seawater_density_kg_m3=history.seawater_density_kg_m3, f_b=history.f_b)
+            for z in history.penetrations_m]
+    except (ArithmeticError, model.SeabedSoilModelError) as exc:
+        raise PipeSoilInputError(f"touchdown response cannot be evaluated: {exc}") from exc
+    # zP=0 has no value before suction. Never write the engine's NaN sentinel to YAML.
+    onset = [NOT_ESTABLISHED if math.isnan(z) else validate.finite("suction start", z)
+             for z in response["suction_start_penetration_m"]]
+    return {
+        **result, "status": "computed", "contact_diameter_m": diameter, **strength,
+        "mode": response["mode"],
+        "resistance_kn_per_m": validate.finite_values(
+            "resistance_kn_per_m", response["resistance_kn_per_m"]).tolist(),
+        "extra_buoyancy_kn_per_m": validate.finite_values("extra_buoyancy_kn_per_m", buoyancy).tolist(),
+        "max_penetration_m": response["max_penetration_m"].tolist(),
+        "suction_start_penetration_m": onset,
+        "note": "Resistance excludes extra buoyancy. Both are positive upwards.",
+    }
+
+
+def nonlinear_seabed_spec_from_case(
+    case: Mapping[str, Any], *, shear_stiffness_kn_per_m_per_m2: float, shear_source: str,
+) -> dict[str, Any]:
+    """Map a computed clay history to the OrcaFlex 11.6b SI seabed, flat bed assumed.
+
+    Pass the result to ``soil_seabed_writer.apply_seabed_to_spec``. The history
+    is a reference calculation only. The solver supplies its own displacements.
+    """
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import Seabed
+
+    shear_from = _source("shear_source", shear_source)
+    try:
+        shear = validate.non_negative("shear_stiffness_kn_per_m_per_m2", shear_stiffness_kn_per_m_per_m2)
+    except (TypeError, ValueError) as exc:
+        raise PipeSoilInputError(str(exc)) from exc
+    try:
+        response = case["pipe_soil"]["touchdown_response"]
+        if response["status"] != "computed":
+            raise PipeSoilInputError("touchdown response is not established")
+        history = TouchdownHistory.model_validate(response["inputs"])
+        checked = _touchdown_response(case, history)
+        if checked != response or checked["status"] != "computed":
+            raise PipeSoilInputError("touchdown response does not match the case")
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise PipeSoilInputError("requires a pipe-soil case with a touchdown response") from exc
+    soil = history.model_dump(exclude={"source", "penetrations_m", "soil_saturated_density_kg_m3",
+                                       "seawater_density_kg_m3"})
+    soil.update(su_mudline_kpa=checked["su_mudline_kpa"],
+                su_gradient_kpa_per_m=checked["su_gradient_kpa_per_m"],
+                density_te_m3=history.soil_saturated_density_kg_m3 / 1000)
+    seabed = Seabed(stiffness={"shear": shear}, nonlinear_soil=soil)
+    return {
+        "case_id": case["case_id"], "case_kind": "pipe_soil",
+        "seabed": seabed.model_dump(exclude_unset=True),
+        "water_density_te_m3": history.seawater_density_kg_m3 / 1000,
+        "provenance": {
+            "soil": case["soil"], "source": history.source, "shear_source": shear_from,
+            "reference": checked["reference"],
+            "mapping": "OrcaFlex 11.6b SI, scr.yml Environment lines 156-167. "
+                       "Flat bed and parameter correspondence assumed.",
+        },
+        "status": "incomplete", "gaps": sorted(set(case["gaps"]) | {"solver_validation"}),
     }

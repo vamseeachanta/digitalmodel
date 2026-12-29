@@ -1,0 +1,1 @@
+- Asset integrity uses measured wall for pressure rerating, preserves pipe and plate limits and short remaining lives, and prevents integer overflow in DNV defect geometry. Invalid assessment inputs and unknown campaign repair keys now raise an error.

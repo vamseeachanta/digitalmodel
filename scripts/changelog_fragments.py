@@ -61,10 +61,15 @@ def fragment_paths(directory: Path) -> list[Path]:
 
 def read_fragment(path: Path) -> Fragment:
     """Read and validate one fragment; raise FragmentError naming the file."""
+    return validate_fragment(path, path.read_bytes())
+
+
+def validate_fragment(path: Path, data: bytes) -> Fragment:
+    """Check a fragment's name and contents before publication or folding."""
     if not NAME.match(path.name):
         raise FragmentError(f"{path.name}: name a fragment <issue>-<short-name>.md (letters, digits, '.', '_', '-')")
     try:
-        raw = path.read_bytes().decode("utf-8")
+        raw = data.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise FragmentError(f"{path.name}: not UTF-8 ({exc.reason})") from exc
     text = raw.replace("\r\n", "\n").strip("\n")

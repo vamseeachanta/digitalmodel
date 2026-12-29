@@ -1,0 +1,1 @@
+- Free-span cases: `seabed_span_onset_for_case` screens VIV onset (DNV-RP-F105 (2006) Sec. 4.3.5 and 4.4.6) with the single-span-on-seabed Leff frequencies instead of the caller boundary condition (#7298).

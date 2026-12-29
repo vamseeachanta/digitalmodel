@@ -25,9 +25,13 @@ multiplier is an ENGINEERING ASSUMPTION supplied as input, never a result.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
+from dataclasses import replace
 from numbers import Real
-from typing import Optional
 
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
+
+from .demand_projection import _checked_curve
 from .models import (
     AccessClass,
     AgeBandRate,
@@ -37,40 +41,30 @@ from .models import (
 )
 
 
-def _years_in_band(band: AgeBandRate, life_years: float) -> float:
-    """Overlap (years) between an age band and the field life window [0, life]."""
-    lo = max(0.0, band.age_min_yr)
-    hi = min(float(life_years), band.age_max_yr)
-    return max(0.0, hi - lo)
-
-
 def expected_demand_per_well(itype: InterventionType, life_years: float) -> float:
     """NHPP integral: expected demand events for ONE well over field life.
 
     :math:`\\int_0^L \\lambda(a)\\,da` evaluated as a sum over age bands.
 
-    Raises ``ValueError`` for a non-finite or negative ``life_years`` and for a
-    non-finite band rate or bound: the integral is undefined there, and
-    ``max(0.0, nan)`` would otherwise return 0 events silently (#6020).
+    Life and rates must be nonnegative. Supply at least one age band with
+    0 <= lower < upper. Bands may touch but may not overlap. Non-real inputs
+    raise ``TypeError``. Invalid ranges, non-finite values and demand overflow
+    raise ``ValueError``.
+
+    Finite band bounds and rates are an input requirement (#6020). A finite
+    life clips a +inf upper bound, so a band starting at zero with rate 0.1
+    over 10 years used to give 10 * 0.1 = 1.0 event. A NaN life used to give
+    0 events because ``min(nan, x)`` keeps the NaN and ``max(0.0, nan)`` is
+    0.0. A -inf life also gave 0 and a +inf life summed every finite band.
     """
-    life = float(life_years)
-    if not math.isfinite(life) or life < 0.0:
-        raise ValueError(
-            f"life_years must be finite and >= 0, got {life_years!r}"
-        )
-    for band in itype.age_curve:
-        values = (band.age_min_yr, band.age_max_yr, band.rate_per_well_year)
-        if not all(math.isfinite(float(v)) for v in values):
-            raise ValueError(
-                f"{itype.name!r} age band has a non-finite rate or bound: {band!r}"
-            )
-    return round(
-        sum(
-            band.rate_per_well_year * _years_in_band(band, life)
-            for band in itype.age_curve
-        ),
-        6,
-    )
+    life = non_negative("life_years", life_years)
+    try:
+        bands = _checked_curve(itype.age_curve)
+    except ValueError as exc:
+        raise ValueError(f"{itype.name!r} age band error: {exc}") from exc
+
+    demand = sum(rate * max(0.0, min(life, hi) - lo) for lo, hi, rate in bands)
+    return round(finite("demand", demand), 6)
 
 
 def expected_events(
@@ -134,6 +128,46 @@ def expected_events(
     return results
 
 
+def unrounded_realized_events(
+    well_program: WellProgram,
+    base_rates: list[InterventionType],
+    access_multiplier: dict[str, float],
+) -> list[EventExpectation]:
+    """Demand / realized / deferred counts without the display rounding.
+
+    ``expected_events`` rounds per-well demand to 6 places and counts to 4
+    places for reporting. The resource queue uses these unrounded counts so
+    that rounding cannot hide an overload: one well, 3 years at 0.027 per
+    well-year and m = 0.84 realize 0.06804 events, which ``expected_events``
+    reports as 0.068 (#8669 after-merge read, point 2).
+
+    Accepted domain: that of ``expected_events``, which this function calls
+    first, and in addition ``n_wells`` > 0, ``field_life_years`` > 0 and each
+    multiplier in [0, 1], all checked with ``digitalmodel.common.validate``.
+    So NumPy timedelta and boolean values, which pass the ``numbers`` checks of
+    ``WellProgram`` and ``expected_events``, raise ``TypeError`` here.
+    """
+    positive("n_wells", well_program.n_wells)
+    life = positive("field_life_years", well_program.field_life_years)
+    multipliers = {
+        name: in_range(f"access_multiplier[{name!r}]", value, 0.0, 1.0)
+        for name, value in access_multiplier.items()
+    }
+    reported = expected_events(well_program, base_rates, access_multiplier)
+    by_name = {itype.name: itype for itype in base_rates}
+    results: list[EventExpectation] = []
+    for event in reported:
+        itype = by_name[event.intervention_type]
+        bands = _checked_curve(itype.age_curve)
+        per_well = sum(rate * max(0.0, min(life, hi) - lo) for lo, hi, rate in bands)
+        demand = finite("demand", per_well * well_program.n_wells)
+        realized = demand * multipliers.get(itype.name, 1.0)
+        results.append(
+            replace(event, demand=demand, realized=realized, deferred=demand - realized)
+        )
+    return results
+
+
 def resolve_access_multiplier(
     access_class: AccessClass,
     multiplier_table: dict[str, dict[str, float]],
@@ -173,24 +207,69 @@ def build_intervention_types(calibration: dict) -> list[InterventionType]:
             age_curve:
               - {age_min_yr: 0, age_max_yr: 5, rate_per_well_year: 0.04}
               - ...
+
+    Accepted domain. ``calibration`` is a mapping whose ``base_rates`` is a
+    nonempty mapping of nonempty text names to mappings. Each type has
+    ``duration_days`` > 0 and a nonempty ``age_curve`` of bands with
+    0 <= age_min_yr < age_max_yr, both finite, and a finite rate >= 0. Bands
+    may touch but not overlap. ``resource_class`` is nonempty text (default
+    ``modu``) and ``low_confidence`` is a Python bool (default False). Numbers
+    are checked with ``digitalmodel.common.validate``, so booleans, None, NaN,
+    text, complex, datetime and timedelta values raise ``TypeError`` or
+    ``ValueError``. A missing or empty calibration raises ``ValueError``:
+    without base rates the demand is not established, so a zero-demand
+    capacity verdict would be unfounded (#8669 after-merge read, point 1).
     """
+    if not isinstance(calibration, Mapping):
+        raise ValueError(f"calibration must be a mapping, got {calibration!r}")
+    base_rates = calibration.get("base_rates")
+    if not isinstance(base_rates, Mapping) or not base_rates:
+        raise ValueError(
+            "calibration base_rates must be a nonempty mapping of intervention "
+            "types; demand is not established without them"
+        )
     types: list[InterventionType] = []
-    for name, spec in (calibration.get("base_rates") or {}).items():
-        curve = [
-            AgeBandRate(
-                age_min_yr=float(b["age_min_yr"]),
-                age_max_yr=float(b["age_max_yr"]),
-                rate_per_well_year=float(b["rate_per_well_year"]),
+    for name, spec in base_rates.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"intervention type name must be nonempty text, got {name!r}")
+        if not isinstance(spec, Mapping):
+            raise ValueError(f"base_rates[{name!r}] must be a mapping, got {spec!r}")
+        bands = spec.get("age_curve")
+        if not isinstance(bands, list) or not bands:
+            raise ValueError(f"{name!r} age_curve must be a nonempty list of age bands")
+        curve = []
+        for i, b in enumerate(bands):
+            if not isinstance(b, Mapping):
+                raise ValueError(f"{name!r} age_curve[{i}] must be a mapping, got {b!r}")
+            field = f"{name!r} age_curve[{i}]"
+            curve.append(
+                AgeBandRate(
+                    age_min_yr=non_negative(f"{field}.age_min_yr", b.get("age_min_yr")),
+                    age_max_yr=finite(f"{field}.age_max_yr", b.get("age_max_yr")),
+                    rate_per_well_year=non_negative(
+                        f"{field}.rate_per_well_year", b.get("rate_per_well_year")
+                    ),
+                )
             )
-            for b in spec.get("age_curve", [])
-        ]
+        try:
+            _checked_curve(curve)
+        except ValueError as exc:
+            raise ValueError(f"{name!r} age band error: {exc}") from exc
+        resource_class = spec.get("resource_class", "modu")
+        if not isinstance(resource_class, str) or not resource_class.strip():
+            raise ValueError(
+                f"resource_class of {name!r} must be nonempty text, got {resource_class!r}"
+            )
+        low_confidence = spec.get("low_confidence", False)
+        if not isinstance(low_confidence, bool):
+            raise ValueError(f"low_confidence of {name!r} must be boolean, got {low_confidence!r}")
         types.append(
             InterventionType(
-                name=str(name),
+                name=name,
                 age_curve=curve,
-                duration_days=float(spec.get("duration_days", 0.0)),
-                resource_class=str(spec.get("resource_class", "modu")),
-                low_confidence=bool(spec.get("low_confidence", False)),
+                duration_days=positive(f"duration_days of {name}", spec.get("duration_days")),
+                resource_class=resource_class,
+                low_confidence=low_confidence,
             )
         )
     return types

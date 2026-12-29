@@ -17,13 +17,13 @@ def engine(inputfile=None):
     inputfile = validate_arguments_run_methods(inputfile)
 
     cfg = ymlInput(inputfile, updateYml=None)
+    basename = cfg.get("basename") if isinstance(cfg, dict) else None
+    if not isinstance(basename, str) or not basename.strip():
+        raise ValueError("Input must be a mapping with a non-empty analysis basename")
     cfg = AttributeDict(cfg)
 
-    basename = cfg['basename']
     application_manager = ConfigureApplicationInputs(basename)
     application_manager.configure(cfg)
-    if cfg is None:
-        raise ValueError("cfg is None")
 
     try:
         if basename == 'fracture_mechanics':
@@ -64,6 +64,8 @@ def validate_arguments_run_methods(inputfile):
             inputfile = sys.argv[1]
 
     if len(sys.argv) <= 1:
+        if not isinstance(inputfile, (str, bytes, os.PathLike)):
+            raise ValueError("inputfile must be a file path")
         if not os.path.isfile(inputfile):
             raise (
                 FileNotFoundError(f'Input file {inputfile} not found ... FAIL'))

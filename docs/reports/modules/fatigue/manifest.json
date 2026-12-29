@@ -1,26 +1,26 @@
 {
   "artifacts": {
-    "README.md": "b5321b85e480a57415c34a95ab2d32cc272fea2ef8bbfaa4c9f6c9ab67b77313",
-    "changes.json": "a75d5df9fe413b0eb5b1e449f6261d59354000fc0e7db4990573628ef2877f97",
-    "index.html": "4744e78a5f2c5964d5f434f68abf6419d85b4cb1b7194a1f01e00e7aff0c7ad5",
+    "README.md": "cc307f27929b9b16d285c684cea2061071977cede447d1977a565d63ede6cbff",
+    "changes.json": "c8cff6e6b63cf9d00b16ccb501b408808a1ae98a3d292d6ba63185813d17815a",
+    "index.html": "0c011f38cb39348c8429776f18176de0039d3dfd00083ea69e14578e54c90848",
     "results.json": "c0bbcf11c0186d7f51cf2fce07a6d70e6b4c86cf4bfb1726a0c3254f4327a4e4"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_fatigue_module_report.py",
-  "generator_sha256": "16a615220041a6423fd166994b92113b423ea81c17f01378dbeab67b04e5821b",
+  "generator_sha256": "4dc7c5b2e8bfd37c429b3d2f76e5b33336cd725e7d049447043ed1864cae37a7",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "d967a4c5da20a163a94898486d9d4d32fed41d19",
+  "reviewed_source_revision": "108c064c818538f1f1b58039bbef8a23506174de",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/structural/fatigue/__init__.py": "15337d0f7106f84018a5420b914274bad3eb41f55b4892818b0855c636602ad2",
-    "src/digitalmodel/structural/fatigue/damage_accumulation.py": "e918b67c07fd26ce297185910d9b6799e055b1f8a9deb402529fe4df0659ab99",
+    "src/digitalmodel/structural/fatigue/damage_accumulation.py": "5837b31490a296469c0bbccc86934eef44fa7e7fbe5406c0c4569839e55a7ac5",
     "src/digitalmodel/structural/fatigue/docs/agent-pack.md": "c9227983e92534e908a5dc49ed01c3c5e459c59eb52634f3a2942384695c3716",
-    "src/digitalmodel/structural/fatigue/frequency_domain.py": "b62b490963ccfb6f8bcb109104563b46832967eb9fb0cd873c72593543188447",
+    "src/digitalmodel/structural/fatigue/frequency_domain.py": "c70e50915062b69b05c75072e183e25099817b2c5900245ab94e112ac5f12178",
     "src/digitalmodel/structural/fatigue/rainflow.py": "348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed",
-    "src/digitalmodel/structural/fatigue/sn_curves.py": "00fa3c53a16687dc69a8f0bb6e8b1bdfc87b00097cbcf4b159cfa2cc42c3ce69",
-    "tests/reporting/test_fatigue_module_report.py": "27743be9cc6ebac324da0a36bdb4267b569bc3adc6b0935009f37bba004e655b"
+    "src/digitalmodel/structural/fatigue/sn_curves.py": "56398df94cebcbe9d1611db48226eb6e12c46481d49fc683306b1557b20fdc37",
+    "tests/reporting/test_fatigue_module_report.py": "90aeeb03896f0a00c32339b02f745a91451d5debafc24fcd6145e61fcf45bf41"
   }
 }

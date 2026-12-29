@@ -129,6 +129,7 @@ class TestInputValidation:
         args.conditions = None
         args.weights = None
         args.stress_table = None
+        args.dry_run = True
         args.struts = "1,2,3"
         args.sample = False
         
@@ -144,6 +145,7 @@ class TestInputValidation:
         args.conditions = None
         args.weights = None
         args.stress_table = None
+        args.dry_run = True
         args.struts = "1,2,3"
         args.sample = False
         
@@ -220,9 +222,12 @@ class TestAnalysisExecution:
             folder = tmp_path / "fsts_l015" / ref
             folder.mkdir(parents=True)
             (folder / "Strut1.csv").write_text(f"time,Vessel End Effective\n0,0\n1,{peak}\n2,0\n")
+        # Synthetic stress = tension / 4 table wide enough for every scaled condition (#6749).
+        (tmp_path / "table.csv").write_text("Tension Range (kN),Stress Range (Mpa)\n0,0\n100000,25000\n")
         monkeypatch.setattr(sys, "argv", [
             "prog", "-d", str(tmp_path), "-o", "results", "--configs", "fsts_l015",
             "--struts", "1", "--sn-curve", curve_key, "--scf", "2", "--parallel", str(workers),
+            "--stress-table", str(tmp_path / "table.csv"),
         ])
         assert run_analysis(parse_arguments())
         results = pd.read_csv("results/fatigue_analysis_results.csv")
@@ -256,7 +261,7 @@ class TestAnalysisExecution:
                 (folder / f"Strut{strut}.csv").write_text("time,Vessel End Effective\n" + "".join(
                     f"{i},{value}\n" for i, value in enumerate(rows)), encoding="utf-8")
         (tmp_path / "input").mkdir()
-        # Stress = tension / 2 instead of the default tension / 4.
+        # Synthetic stress = tension / 2.
         (tmp_path / "input/tension_range_to_stress_range_function.csv").write_text(
             "Tension Range (kN),Stress Range (Mpa)\n0,0\n2000,1000\n", encoding="utf-8")
         (tmp_path / "conditions.csv").write_text("Row,Wind Speed (m/s),Occurrence (%)\n" + "".join(
@@ -268,7 +273,7 @@ class TestAnalysisExecution:
             monkeypatch.setattr(sys, "argv", [
                 "prog", "-d", str(tmp_path), "-o", str(out), "--configs", "fsts_l015",
                 "--struts", "2,7", "--conditions", "conditions.csv", "--timesteps", "3",
-                "--parallel", str(workers),
+                "--parallel", str(workers), "--stress-table", "input/tension_range_to_stress_range_function.csv",
             ])
             assert run_analysis(parse_arguments())
             rows = pd.read_csv(out / "fatigue_analysis_results.csv")
@@ -295,7 +300,7 @@ class TestAnalysisExecution:
         args.struts = "1,2"
         args.conditions = None
         args.weights = None
-        args.stress_table = None
+        args.stress_table = 'table.csv'
         args.sn_curve = 'ABS_E_AIR'
         args.scf = 1.0
         args.design_life = 20.0
@@ -330,7 +335,7 @@ class TestAnalysisExecution:
         args.struts = "1"
         args.conditions = None
         args.weights = None
-        args.stress_table = None
+        args.stress_table = 'table.csv'
         args.sn_curve = 'DNV_D_AIR'
         args.scf = 1.2
         args.design_life = 25.0
@@ -428,7 +433,7 @@ class TestAnalysisExecution:
         args.struts = "1"
         args.conditions = str(conditions_file)
         args.weights = None
-        args.stress_table = None
+        args.stress_table = 'table.csv'
         args.sn_curve = 'ABS_E_AIR'
         args.scf = 1.0
         args.design_life = 20.0
@@ -498,6 +503,25 @@ class TestEndToEnd:
                 
                 assert exc_info.value.code == 0
                 mock_run.assert_called_once()
+
+
+@pytest.mark.parametrize("options", [[], ["--stress-table", ""]])
+def test_analysis_refuses_implicit_table(tmp_path, monkeypatch, options):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "input").mkdir()
+    (tmp_path / "input/tension_range_to_stress_range_function.csv").write_text(
+        "Tension Range (kN),Stress Range (Mpa)\n0,0\n2000,500\n")
+    monkeypatch.setattr(sys, "argv", ["prog", "-d", ".", *options])
+    assert not validate_inputs(parse_arguments())
+    with patch("digitalmodel.structural.fatigue_apps.__main__.run_integrated_analysis") as run:
+        assert not run_analysis(parse_arguments())
+        run.assert_not_called()
+
+
+def test_preview_without_table(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["prog", "-d", ".", "--dry-run"])
+    assert run_analysis(parse_arguments())
 
 
 if __name__ == "__main__":

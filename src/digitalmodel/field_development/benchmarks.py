@@ -32,6 +32,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
+from digitalmodel.common import validate
+
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -83,6 +85,17 @@ class SubseaProject:
     year_feed: Optional[int] = None
     year_fid: Optional[int] = None
     year_first_oil: Optional[int] = None
+
+    def __post_init__(self) -> None:
+        """Exclude invalid observations as missing, keeping other fields usable."""
+        self.water_depth_m = _opt_float(self.water_depth_m)
+        self.tieback_distance_km = _opt_float(self.tieback_distance_km)
+        self.flowline_diameter_in = _opt_float(self.flowline_diameter_in) or None
+        self.num_trees = _opt_int(self.num_trees)
+        self.num_manifolds = _opt_int(self.num_manifolds)
+        self.num_wells = _opt_int(self.num_wells)
+        if self.concept_type == "Subsea_Tieback":
+            self.concept_type = "Subsea Tieback"
 
 
 @dataclass
@@ -139,15 +152,15 @@ def load_projects(records: list[dict]) -> list[SubseaProject]:
             SubseaProject(
                 name=str(rec["name"]),
                 operator=rec.get("operator"),
-                water_depth_m=_opt_float(rec.get("water_depth_m")),
+                water_depth_m=rec.get("water_depth_m"),
                 concept_type=rec.get("concept_type"),
-                tieback_distance_km=_opt_float(rec.get("tieback_distance_km")),
-                num_wells=_opt_int(rec.get("num_wells")),
-                num_trees=_opt_int(rec.get("num_trees")),
-                num_manifolds=_opt_int(rec.get("num_manifolds")),
+                tieback_distance_km=rec.get("tieback_distance_km"),
+                num_wells=rec.get("num_wells"),
+                num_trees=rec.get("num_trees"),
+                num_manifolds=rec.get("num_manifolds"),
                 fluid_type=rec.get("fluid_type"),
                 region=rec.get("region"),
-                flowline_diameter_in=_opt_float(rec.get("flowline_diameter_in")),
+                flowline_diameter_in=rec.get("flowline_diameter_in"),
                 flowline_material=rec.get("flowline_material"),
                 layout_type=rec.get("layout_type"),
                 year_concept=_opt_int(rec.get("year_concept")),
@@ -169,6 +182,12 @@ def concept_benchmark_bands(
     """Aggregate concept type counts by water-depth band.
 
     Projects missing ``water_depth_m`` or ``concept_type`` are excluded.
+    A ``concept_type`` that is not text, or that is empty once case and the
+    separators ``_`` and ``-`` are ignored (``""``, ``"-"``, NaN), counts as
+    missing. Spellings that differ only in case and separator count as one
+    concept: ``"subsea-tieback"`` and ``"Subsea_Tieback"`` count as
+    ``"Subsea Tieback"``, and ``"tlp"`` as ``"TLP"``. Other labels keep the
+    first spelling seen.
 
     Parameters
     ----------
@@ -181,15 +200,17 @@ def concept_benchmark_bands(
         Inner dict maps concept type → count.
     """
     result: dict[str, dict[str, int]] = {band: {} for band in DEPTH_BANDS}
+    spellings = dict(_CANONICAL_CONCEPTS)
 
     for p in projects:
-        if p.water_depth_m is None or p.concept_type is None:
+        concept = _concept_label(p.concept_type, spellings)
+        if p.water_depth_m is None or concept is None:
             continue
         band_label = _classify_depth(p.water_depth_m)
         if band_label is None:
             continue
         bucket = result[band_label]
-        bucket[p.concept_type] = bucket.get(p.concept_type, 0) + 1
+        bucket[concept] = bucket.get(concept, 0) + 1
 
     return result
 
@@ -346,14 +367,10 @@ def predict_concept_type(
             "projects list must not be empty — need benchmark data "
             "to derive probabilities."
         )
-    if water_depth <= 0:
-        raise ValueError(
-            f"water_depth must be positive, got {water_depth!r}."
-        )
-    if reservoir_size_mmbbl <= 0:
-        raise ValueError(
-            f"reservoir_size_mmbbl must be positive, got {reservoir_size_mmbbl!r}."
-        )
+    water_depth = validate.positive("water_depth", water_depth)
+    reservoir_size_mmbbl = validate.positive("reservoir_size_mmbbl", reservoir_size_mmbbl)
+    if distance_to_infra_km is not None:
+        distance_to_infra_km = validate.non_negative("distance_to_infra_km", distance_to_infra_km)
 
     # --- Step 1: Classify depth band ---
     depth_band = _classify_depth(water_depth)
@@ -468,8 +485,15 @@ def validate_against_cases(
         - ``reservoir_size_mmbbl`` (float): Reserves in MMbbl.
         - ``distance_to_infra_km`` (float or None): Distance to infra.
         - ``expected_concept`` (str or list[str]): Correct concept type(s).
-          Pass a list to accept multiple valid answers (e.g.
-          ``["Spar", "Semi"]``).
+          Pass a list or tuple to accept multiple valid answers (e.g.
+          ``["Spar", "Semi"]``). Labels match ignoring case and the
+          separator (``"Subsea_Tieback"`` matches ``"Subsea Tieback"``).
+          Each label must be text that is nonempty ignoring case and
+          separators (``"-"`` is refused).
+
+        ``water_depth`` and ``reservoir_size_mmbbl`` must be finite real
+        numbers > 0 and ``distance_to_infra_km`` None or a finite real
+        number >= 0, checked by :func:`predict_concept_type`.
 
     Returns
     -------
@@ -509,12 +533,11 @@ def validate_against_cases(
             distance_to_infra_km=case.get("distance_to_infra_km"),
         )
 
-        expected = case["expected_concept"]
-        if isinstance(expected, str):
-            match = prediction.predicted_concept == expected
-        else:
-            # Accept any of the listed concepts as correct
-            match = prediction.predicted_concept in expected
+        expected = case.get("expected_concept")
+        # Compare ignoring case and separators: "Subsea_Tieback" and
+        # "Subsea Tieback" name one concept.
+        accepted = {_label_key(c) for c in _expected_labels(expected)}
+        match = _label_key(prediction.predicted_concept) in accepted
 
         if match:
             correct += 1
@@ -549,6 +572,47 @@ def validate_against_cases(
 # Internal helpers
 # ---------------------------------------------------------------------------
 
+def _label_key(label: str) -> str:
+    """Case- and separator-insensitive form of a concept label."""
+    return " ".join(label.replace("_", " ").replace("-", " ").split()).casefold()
+
+
+# One spelling per concept the predictor and the ranker know by name.
+_CANONICAL_CONCEPTS = {
+    _label_key(c): c for c in ("TLP", "Spar", "Semi", "FPSO", "Subsea Tieback")
+}
+
+
+def _concept_label(value: object, spellings: dict[str, str]) -> Optional[str]:
+    """Return one spelling of a benchmark concept label, or None when missing.
+
+    Text that is empty ignoring case and separators, and anything that is not
+    text (None, NaN, numbers), is missing. ``spellings`` maps each label key
+    to its spelling and gains the first spelling of any new key.
+    """
+    if not isinstance(value, str):
+        return None
+    key = _label_key(value)
+    if not key:
+        return None
+    return spellings.setdefault(key, " ".join(value.split()))
+
+
+def _expected_labels(expected: object) -> tuple[str, ...]:
+    """Return the accepted labels of a case: nonempty text, or a list or tuple of it.
+
+    A label that is empty ignoring case and separators (``"-"``) is refused.
+    """
+    labels = (expected,) if isinstance(expected, str) else expected
+    if not isinstance(labels, (list, tuple)) or not labels or not all(
+        isinstance(label, str) and _label_key(label) for label in labels
+    ):
+        raise ValueError(
+            f"expected_concept must be nonempty text or a list of it, got {expected!r}"
+        )
+    return tuple(labels)
+
+
 def _classify_depth(depth_m: float) -> Optional[str]:
     """Return the DEPTH_BANDS label for a given water depth."""
     for label, (lo, hi) in zip(DEPTH_BANDS, _DEPTH_THRESHOLDS):
@@ -574,16 +638,13 @@ def _opt_float(val) -> Optional[float]:
     if val is None:
         return None
     try:
-        return float(val)
+        number = float(val) if isinstance(val, str) else val
+        return validate.non_negative("observation", number)
     except (TypeError, ValueError):
         return None
 
 
 def _opt_int(val) -> Optional[int]:
     """Convert to int if not None.  Returns None for unparseable values."""
-    if val is None:
-        return None
-    try:
-        return int(float(val))
-    except (TypeError, ValueError):
-        return None
+    number = _opt_float(val)
+    return int(number) if number is not None and number.is_integer() else None

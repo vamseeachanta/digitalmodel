@@ -1,6 +1,8 @@
 """Placement of a riser end on another line (follow-up to #7696, part of #7296).
 
-OrcaFlex 11.6 help, "Object connections": for a connection to a line, z is
+Orcina OrcaFlex help, "Object connections" (current web edition,
+https://www.orcina.com/webhelp/OrcaFlex/Content/html/Objectconnections.htm;
+that the 11.6 text says the same is assumed, not checked): for a connection to a line, z is
 the arc length along the parent line, measured from the parent's End A or
 End B that ``z relative to`` names; the child connects at the parent node
 with the nearest arc length, offset by (x, y, 0) in that node's axes, and
@@ -21,7 +23,11 @@ import pytest
 from pydantic import ValidationError
 
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
-from digitalmodel.solvers.orcaflex.modular_generator.schema.riser import EndConnection
+from digitalmodel.solvers.orcaflex.modular_generator.schema.riser import (
+    EndConnection,
+    RiserLine,
+    _check_line_end_placement,
+)
 
 from .test_riser_line_connection_7296 import _bridle_end_b, _spec
 
@@ -93,3 +99,66 @@ def test_docstring_states_arc_length_not_end_axes():
     assert "end axes" not in doc
     assert "arc length" in doc
     assert "arc length" in EndConnection.model_fields["position"].description
+
+
+# After-merge read of #8522: the parent length is a binary floating-point sum
+# of its sections, so 10.1 + 20.2 = 30.299999999999997, 0.1 + 0.7 =
+# 0.7999999999999999 and 0.2 + 0.7 = 0.8999999999999999; the decimal total
+# (30.3, 0.8, 0.9 m) is the end of the parent and must be accepted.
+_FREE = {"type": "free", "position": [0, 0, 0]}
+
+
+def _parent(lengths, torsion=False) -> RiserLine:
+    return RiserLine(
+        name="parent", end_a=_FREE, end_b=_FREE, include_torsion=torsion,
+        sections=[{"line_type": "chain", "length": length, "segment_length": 0.1}
+                  for length in lengths])
+
+
+def _end(z, relative_to="End A") -> EndConnection:
+    return EndConnection(type="line", name="parent", position=[0, 0, z],
+                         z_relative_to=relative_to)
+
+
+@pytest.mark.parametrize("lengths, total", [
+    ([10.1, 20.2], 30.3), ([0.1, 0.7], 0.8), ([0.2, 0.7], 0.9),
+    ([0.1, 0.1, 0.1], 0.3), ([32.0], 32.0),
+])
+@pytest.mark.parametrize("relative_to", ["End A", "End B"])
+def test_decimal_section_total_endpoint_is_accepted(lengths, total, relative_to):
+    _check_line_end_placement("child", _end(total, relative_to), _parent(lengths))
+    _check_line_end_placement("child", _end(np.float64(total), relative_to), _parent(lengths))
+
+
+@pytest.mark.parametrize("lengths, z", [
+    ([10.1, 20.2], 30.3 + 0.01),   # 1 cm beyond the 30.3 m end
+    ([10.1, 20.2], 30.3 + 1e-6),   # 1 um beyond: above the 3.03e-8 m slack
+    ([0.1, 0.7], 0.8 + 1e-6),
+    ([10.1, 20.2], 31.0), ([10.1, 20.2], np.int64(31)), ([0.2, 0.7], 1e6),
+    ([10.1, 20.2], -1e-6),
+])
+@pytest.mark.parametrize("relative_to", ["End A", "End B"])
+def test_materially_excessive_arc_length_is_refused(lengths, z, relative_to):
+    with pytest.raises(ValueError, match="arc length"):
+        _check_line_end_placement("child", _end(z, relative_to), _parent(lengths))
+
+
+def test_endpoint_roundoff_through_the_full_spec():
+    """The same endpoint through ProjectInputSpec, parent 10.1 + 20.2 m."""
+    data = _with(position=[0, 0, 30.3])
+    tether = data["riser"]["lines"][0]
+    section = tether["sections"][0]
+    tether["sections"] = [{**section, "length": 10.1}, {**section, "length": 20.2}]
+    ProjectInputSpec(**data)
+    data["riser"]["lines"][1]["end_b"]["position"] = [0, 0, 30.31]
+    with pytest.raises(ValidationError, match="arc length"):
+        ProjectInputSpec(**data)
+
+
+def test_edition_attribution_is_marked_assumed():
+    """The 11.6 text was not inspected; only the current web help was (after-merge read)."""
+    for doc in (EndConnection.__doc__, _check_line_end_placement.__doc__):
+        flat = " ".join(doc.split())
+        assert "current web edition" in flat
+        assert "OrcaFlex 11.6 help" not in flat
+        assert "11.6" not in flat or "assumed, not checked" in flat

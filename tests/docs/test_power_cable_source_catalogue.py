@@ -162,6 +162,7 @@ JANOCHA_66KV = {
     "conductor_plastic_limit_curvature": (0.5, "1/m"),
     "minimum_bend_radius": (2.0, "m"),
     "conductor_plastic_limit_tension": (600.0, "kN"),
+    "axial_stiffness": (658.0, "MN"),
 }
 
 

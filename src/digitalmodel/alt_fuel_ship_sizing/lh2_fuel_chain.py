@@ -96,8 +96,11 @@ class FuelProperties:
     lhv_mj_per_kg: float = H2_LOWER_HEATING_VALUE_MJ_PER_KG
     heat_of_vaporization_kj_per_kg: float = LH2_HEAT_OF_VAPORIZATION_KJ_PER_KG
     storage_temperature_k: float = LH2_NBP_K
+    ambient_liquid: bool = False
 
     def __post_init__(self) -> None:
+        if not isinstance(self.ambient_liquid, bool):
+            raise ValueError("FuelProperties.ambient_liquid must be boolean")
         for name in (
             "density_kg_per_m3",
             "lhv_mj_per_kg",
@@ -162,6 +165,7 @@ def methanol_fuel_properties() -> FuelProperties:
         lhv_mj_per_kg=METHANOL_LOWER_HEATING_VALUE_MJ_PER_KG,
         heat_of_vaporization_kj_per_kg=METHANOL_HEAT_OF_VAPORIZATION_KJ_PER_KG,
         storage_temperature_k=AMBIENT_TEMPERATURE_K,
+        ambient_liquid=True,
     )
 
 
@@ -426,7 +430,11 @@ def boil_off(
     """
     q = tank.heat_flux_w_per_m2(fuel.storage_temperature_k)
     heat_leak_w = q * tank_geometry.surface_area_m2
-    bog_kg_per_s = heat_leak_w / (fuel.heat_of_vaporization_kj_per_kg * 1000.0)
+    # An ambient liquid below its boiling point does not turn heat into BOG.
+    bog_kg_per_s = (
+        0.0 if fuel.ambient_liquid
+        else heat_leak_w / (fuel.heat_of_vaporization_kj_per_kg * 1000.0)
+    )
     bog_kg_per_day = bog_kg_per_s * SECONDS_PER_DAY
     full_load_mass = (
         fuel.density_kg_per_m3
@@ -475,6 +483,11 @@ def size_fuel_chain_voyage(
     fuel, which grows the tank, which grows the heat leak.
     """
     _require_finite("fuel_margin_fraction", fuel_margin_fraction, allow_zero=True)
+    if (isinstance(max_iterations, bool) or not isinstance(max_iterations, int)
+            or max_iterations < 1):
+        raise ValueError(f"max_iterations must be a positive integer, got {max_iterations!r}")
+    if not (math.isfinite(tolerance_kg) and tolerance_kg > 0.0):
+        raise ValueError(f"tolerance_kg must be positive and finite, got {tolerance_kg!r}")
     if not legs:
         raise ValueError("voyage profile needs at least one leg")
     if not any(isinstance(leg, SeaLeg) for leg in legs):

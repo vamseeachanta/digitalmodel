@@ -70,3 +70,18 @@ def test_api579_design_apib314_2():
         run_api579(input_file, expected_result)
     except Exception as e:
         assert str(e) == "LML Level 1 and 2 are failed."
+
+
+@pytest.mark.parametrize("contents", ["", "{}", "false", "basename: null", "basename: ''"])
+def test_engine_requires_analysis_basename(tmp_path, monkeypatch, contents):
+    monkeypatch.setattr(sys, "argv", ["engine"])
+    path = tmp_path / "input.yml"
+    path.write_text(contents, encoding="utf-8")
+    with pytest.raises(ValueError, match="basename"):
+        engine(str(path))
+
+
+def test_engine_requires_input_file(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["engine"])
+    with pytest.raises(ValueError, match="inputfile"):
+        engine()

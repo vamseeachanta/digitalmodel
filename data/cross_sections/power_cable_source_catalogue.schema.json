@@ -38,14 +38,15 @@
         "armour_wire_diameter_mm": {"$ref": "#/$defs/positive"},
         "properties": {
           "type": "object", "additionalProperties": false,
-          "required": ["outer_diameter", "weight_in_air", "torsional_stiffness", "conductor_plastic_limit_curvature", "minimum_bend_radius", "conductor_plastic_limit_tension"],
+          "required": ["outer_diameter", "weight_in_air", "torsional_stiffness", "conductor_plastic_limit_curvature", "minimum_bend_radius", "conductor_plastic_limit_tension", "axial_stiffness"],
           "properties": {
             "outer_diameter": {"$ref": "#/$defs/ref_value"},
             "weight_in_air": {"$ref": "#/$defs/ref_value"},
             "torsional_stiffness": {"$ref": "#/$defs/ref_value"},
             "conductor_plastic_limit_curvature": {"$ref": "#/$defs/ref_value"},
             "minimum_bend_radius": {"$ref": "#/$defs/ref_value"},
-            "conductor_plastic_limit_tension": {"$ref": "#/$defs/ref_value"}
+            "conductor_plastic_limit_tension": {"$ref": "#/$defs/ref_value"},
+            "axial_stiffness": {"$ref": "#/$defs/ref_value"}
           }
         },
         "with_buoyancy_modules": {
@@ -77,7 +78,7 @@
       "required": ["value", "unit", "source_id", "locator", "basis"],
       "properties": {
         "value": {"$ref": "#/$defs/positive"},
-        "unit": {"enum": ["mm", "N/m", "kN.m2", "1/m", "m", "kN"]},
+        "unit": {"enum": ["mm", "N/m", "kN.m2", "1/m", "m", "kN", "MN"]},
         "source_id": {"$ref": "#/$defs/source_id"},
         "locator": {"$ref": "#/$defs/text"},
         "basis": {"$ref": "#/$defs/text"}

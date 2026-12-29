@@ -151,21 +151,42 @@ jobs:
           import os, subprocess
           import xml.etree.ElementTree as ET
           from pathlib import Path
+          from scripts.ci.main_red_issue import bullets
 
           sha = os.environ["MERGE_SHA"]
           subject = subprocess.run(["git", "log", "-1", "--format=%s", sha],
                                    capture_output=True, text=True).stdout.strip() or "(subject not read)"
-          failed = []
+          failed, unreadable, read = [], [], 0
           for report in sorted(Path("reports/fast-gate").glob("junit*.xml")):
-              for case in ET.parse(report).iter("testcase"):
+              # An empty or cut-off file must not stop the report (as fast_gate.junit_counts).
+              try:
+                  cases = ET.parse(report).iter("testcase")
+              except (OSError, ET.ParseError, LookupError, ValueError):
+                  unreadable.append(report.name)
+                  continue
+              read += 1
+              for case in cases:
                   if case.find("failure") is not None or case.find("error") is not None:
-                      failed.append(f"{case.get('classname', '')}::{case.get('name', '')}")
-          tests = "\n".join(f"- `{test}`" for test in failed) or "- no test report; see the run log"
+                      test = f"{case.get('classname', '')}::{case.get('name', '')}"
+                      failed.append(" ".join(test.splitlines()).strip())
+          tests = bullets(failed)
+          if not failed:
+              tests = ("- no failing test in the reports; see the run log\n" if read
+                       else "- no test report; see the run log\n")
+          # Keep warnings in the header when the issue router regroups failures.
+          # Reserve room for 51,000 characters of bullets and the router's headings.
+          header = (f"Main is red after merge {sha[:7]}: {subject[:250]}\n\n"
+                    f"Commit: {sha}\nRun: {os.environ['RUN_URL']}\n\n")
+          for name in unreadable:
+              warning = f"- unreadable report {name}; see the main-after-merge artifact\n"
+              if len(header) + len(warning) > 12000:
+                  header += "- more unreadable reports; see the main-after-merge artifact\n"
+                  break
+              header += warning
           Path(os.environ["RUNNER_TEMP"], "main-red-tests.txt").write_text(
               "".join(f"{test}\n" for test in failed), encoding="utf-8")
           Path(os.environ["RUNNER_TEMP"], "main-red.md").write_text(
-              f"Main is red after merge {sha[:7]}: {subject}\n\nCommit: {sha}\nRun: {os.environ['RUN_URL']}\n\n"
-              f"Failing tests ({len(failed)}):\n{tests}\n", encoding="utf-8")
+              f"{header}Failing tests ({len(failed)}):\n{tests}", encoding="utf-8")
           PY
 
       - name: Open or update the main-red issue
@@ -174,12 +195,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           MERGE_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          body="$RUNNER_TEMP/main-red.md"
+          # If the report step failed, still file the issue with a short body.
+          if [ ! -s "$body" ]; then
+            printf 'Main is red after merge %s\n\nCommit: %s\nRun: %s\n\nThe report step wrote no report; see the run log.\n' \
+              "${MERGE_SHA:0:7}" "$MERGE_SHA" "$RUN_URL" > "$body"
+          fi
+          # Checkout can fail before the routing script or test list exists.
+          if [ ! -f scripts/ci/main_red_issue.py ]; then
+            title="main red after ${MERGE_SHA:0:7}"
+            number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+              --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+            if [ -n "$number" ]; then
+              gh issue comment "$number" --body-file - < "$body"
+            else
+              gh issue create --title "$title" --body-file - < "$body"
+            fi
+            exit 0
+          fi
+          touch "$RUNNER_TEMP/main-red-tests.txt"
           gh issue list --state open --limit 200 --search 'in:title "main red"' \
             --json number,title,body,labels > "$RUNNER_TEMP/main-red-open.json"
           gh issue list --state open --limit 200 --label main-red \
             --json number,title,body,labels > "$RUNNER_TEMP/main-red-labelled.json" \
             || echo '[]' > "$RUNNER_TEMP/main-red-labelled.json"
           python scripts/ci/main_red_issue.py --sha "$MERGE_SHA" \
-            --report "$RUNNER_TEMP/main-red.md" --failed "$RUNNER_TEMP/main-red-tests.txt" \
+            --report "$body" --failed "$RUNNER_TEMP/main-red-tests.txt" \
             --issues "$RUNNER_TEMP/main-red-open.json" --issues "$RUNNER_TEMP/main-red-labelled.json"

@@ -22,11 +22,15 @@ CHANGES = [{
         "and by concept type, with the exclusive percentile rule written out. No "
         "correctness defect was found, so no code is changed; four open findings are recorded."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Exclude nonpositive calendar years before computing phase durations.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     f"{PACKAGE}/benchmarks.py",
     "scripts/reports/build_field_development_timeline_module_report.py",
     "tests/reporting/test_field_development_timeline_module_report.py",
+    "tests/field_development/test_field_input_domains.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -148,7 +152,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For six synthetic project timelines, the FID to first-oil duration has {a['fid_to_first_oil']['count']} observations with a mean of {num(a['fid_to_first_oil']['mean'])} years and P10, P50 and P90 of {num(a['fid_to_first_oil']['p10'])}, {num(a['fid_to_first_oil']['p50'])} and {num(a['fid_to_first_oil']['p90'])} years [H, S]. The concept to FEED duration has a P10 of {num(a['concept_to_feed']['p10'])} years: the module's exclusive percentile rule extrapolates past the smallest of four observations. That value is a convention of the statistic, not a negative duration (F2). Every value agrees with the hand calculation in section 5 to a relative 1e-12 [T].</p>
-<p>The review found no correctness defect in <code>timeline.py</code>, and no code is changed. Four open findings are recorded in section 8.</p>
+<p>Exclude nonpositive calendar years before computing phase durations. Four open findings are recorded in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -158,7 +162,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Record</th><th>Concept type</th><th>Concept</th><th>FEED</th><th>FID</th><th>First oil</th></tr></thead><tbody>{input_rows}</tbody></table>
 <p class="caption">Table 2. Synthetic project years (calendar year), with sources [H].</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>A phase duration is the difference of two whole calendar years. It is kept when both years are present and the later year is not earlier than the first, so a same-year transition counts as 0 years and a reversed pair is dropped [S]. For each phase the module returns the count, the mean and the P10, P50 and P90 from <code>statistics.quantiles(values, n=10)</code> with the default exclusive method [S, R1]. The value at probability p sits at position (n + 1) p of the sorted sample. The bracketing pair is clamped to the first or last pair, so the straight line through that pair extrapolates beyond the observed ends for small samples [R1]. An empty phase gives count 0 and None; a single value is returned for every percentile [S].</p>
+<p>A phase duration is the difference of two whole calendar years. It is kept when both years are present and positive and the later year is not earlier than the first, so a same-year transition counts as 0 years and a reversed pair is dropped [S]. For each phase the module returns the count, the mean and the P10, P50 and P90 from <code>statistics.quantiles(values, n=10)</code> with the default exclusive method [S, R1]. The value at probability p sits at position (n + 1) p of the sorted sample. The bracketing pair is clamped to the first or last pair, so the straight line through that pair extrapolates beyond the observed ends for small samples [R1]. An empty phase gives count 0 and None; a single value is returned for every percentile [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Top-level public names of timeline.py.</p>
 <h2 id="s5">5. Worked example</h2>

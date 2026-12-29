@@ -1,0 +1,1 @@
+- `lifting_lug.padeye_design_space.governing_table` compares five nominal padeye failure mechanisms and identifies which governs each design under assumed allowable stresses (#7174).

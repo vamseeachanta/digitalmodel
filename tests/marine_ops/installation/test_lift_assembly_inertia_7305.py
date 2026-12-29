@@ -12,6 +12,11 @@ The comparator below is written with numpy from the example's own inputs and
 does not import the code under test's helpers. The Processor is the only
 turned part: (90, 0, 0) deg, a right-hand turn about x, which swaps its local
 y and z inertias: (129.432, 129.432, 24) te.m2 becomes (129.432, 24, 129.432).
+
+The 30 framework lines with both ends on the Main Buoy are parts too
+(#7665 after-merge read). Each is one segment, so OrcaFlex lumps half its
+mass at each end node (Orcina, "Line theory: Overview"); the comparator adds
+those end nodes as point masses.
 """
 
 from __future__ import annotations
@@ -47,6 +52,21 @@ def _hand_inertia_kg_m2() -> np.ndarray:
         masses.append(float(b["Mass"]) * 1000.0)
         centres.append(origin + rotation @ local_com)
         tensors.append(rotation @ own @ rotation.T)
+    inc = MANIFOLD / "includes"
+    types = {t["Name"]: t for t in yaml.safe_load((inc / "05_line_types.yml").read_text())["LineTypes"]}
+    key = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
+           "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, ConnectionzRelativeTo")
+    for line in yaml.safe_load((inc / "07_lines.yml").read_text())["Lines"]:
+        if line[key][0][0] != "Main Buoy":
+            continue
+        (section,) = line["Sections"]
+        t = types[section["LineType"]]
+        kg = 1000.0 * np.pi / 4 * (t["MaterialDensity"] * (t["OD"] ** 2 - t["ID"] ** 2)
+                                   + line["ContentsDensity"] * t["ID"] ** 2) * section["Length"]
+        for end in line[key]:
+            masses.append(kg / 2)
+            centres.append(np.array(end[1:4], dtype=float))
+            tensors.append(np.zeros((3, 3)))
     masses = np.array(masses)
     centre = (masses[:, None] * np.array(centres)).sum(axis=0) / masses.sum()
     total = np.zeros((3, 3))

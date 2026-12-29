@@ -151,7 +151,10 @@ def collapse_document_from_csv(source: str | PathLike[str]) -> dict[str, object]
     and is checked further by ``read_collapse_result``.
     """
     with Path(source).open(encoding="utf-8", newline="") as handle:
-        rows = list(csv.reader(handle))
+        try:
+            rows = list(csv.reader(handle, strict=True))
+        except csv.Error as exc:
+            raise ValueError(f"malformed CSV: {exc}") from exc
     if not rows or tuple(c.strip() for c in rows[0]) != CSV_HEADER:
         raise ValueError(f"the CSV header must be {','.join(CSV_HEADER)}")
     doc: dict[str, object] = {}
@@ -161,11 +164,13 @@ def collapse_document_from_csv(source: str | PathLike[str]) -> dict[str, object]
     sections: dict[str, dict[str, float]] = {}
     count = 0
     for line, row in enumerate(rows[1:], start=2):
-        if not any(c.strip() for c in row):
+        if not row:
             continue
         if len(row) != 3:
             raise ValueError(f"line {line}: expected 3 fields, got {len(row)}")
-        section, key, text = (c.strip() for c in row)
+        section, key, text = row[0].strip(), row[1], row[2].strip()
+        if section not in CSV_ID_SECTIONS:
+            key = key.strip()
         where = f"line {line} ({section})"
         count += 1
         if section == "schema":
@@ -191,7 +196,7 @@ def collapse_document_from_csv(source: str | PathLike[str]) -> dict[str, object]
             curve_steps.append(step)
             curve_factors.append(_csv_number(text, where))
         elif section in CSV_ID_SECTIONS:
-            if not key:
+            if not key.strip():
                 raise ValueError(f"{where}: a {section} row needs an id")
             entries = sections.setdefault(section, {})
             if key in entries:

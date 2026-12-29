@@ -102,6 +102,16 @@ def test_depth_average_rejects_bad_profiles(depths, rhos):
         depth_averaged_density(depths, rhos)
 
 
+def test_empty_depths_with_valid_grid():
+    assert density_profile([], [40.0], [35.0]) == ([], [], [])
+
+
+@pytest.mark.parametrize("t, s", [(41, 35), (math.nan, 35), (10, math.inf), (10, -1)])
+def test_empty_depths_still_validate_grid(t, s):
+    with pytest.raises(ValueError, match="temperature_c|salinity_g_per_l"):
+        density_profile([], [t], [s])
+
+
 def test_profile_rejects_empty_ranges():
     with pytest.raises(ValueError):
         density_profile([0.0], (), (35.0,))

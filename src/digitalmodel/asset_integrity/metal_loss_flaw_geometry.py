@@ -56,6 +56,8 @@ class FlawExtents:
 
 def project_flaw_extents(inputs: FlawFootprint) -> FlawExtents:
     """Compute geometric projections; the source labels Eqn 5.1 and Eqn 5.2."""
+    if not isinstance(inputs, FlawFootprint):
+        raise ValueError("inputs must be a FlawFootprint")
     sine = math.sin(inputs.orientation_rad)
     cosine = math.cos(inputs.orientation_rad)
     return FlawExtents(

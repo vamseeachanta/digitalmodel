@@ -74,6 +74,7 @@ from __future__ import annotations
 import argparse
 import ast
 from functools import lru_cache
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -83,6 +84,7 @@ import subprocess
 import sys
 import time
 import tomllib
+from uuid import uuid4
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -92,6 +94,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts/ci"))
 
 from digitalmodel.workflow_registry import REGISTRY as ATLAS_REGISTRY, load_registry  # noqa: E402
+import aggregate_verdict  # noqa: E402
 import detect_touched_domains as detector  # noqa: E402
 from generate_owners import OUTPUT as OWNERS_PATH, expand, unit_of  # noqa: E402
 
@@ -299,6 +302,8 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
 
     ``pr`` is the pull request gate: whole-domain fallbacks are deferred to the
     nightly full run, and a new test file selects itself."""
+    if pr:
+        aggregate_verdict.validate_paths(changed)
     shards = {name: set(entry["tests"]) for name, entry in owners["shards"].items()}
     universe = set().union(*shards.values()) if shards else set()
     sources = owners.get("sources", {})
@@ -309,7 +314,7 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
     def domain_fallback(path: str, why: str) -> None:
         names = [domain.name for domain in detector.touched_domains([path], domains)]
         if not names:
-            reasons[path] = "no domain owns this path"
+            reasons[path] = UNROUTED
             return
         if pr:
             reasons[path] = f"{why}: smoke set only; the nightly full run covers it"
@@ -637,7 +642,21 @@ def publication_tests(changed: list[str], pages: list[str]) -> set[str]:
             if any(path.startswith(prefixes) for path in changed + pages)}
 
 
+UNROUTED = "no domain owns this path"
+
+
+def unrouted(reasons: dict[str, str]) -> list[str]:
+    """Test-relevant changed paths that select no test (issue #3346).
+
+    A path keeps the bare reason ``UNROUTED`` only when nothing else (a test
+    that names it, a recorded run, a pinned record) selected tests for it.
+    The required "Domain test aggregate" check fails on any such path."""
+    return sorted(path for path, reason in reasons.items()
+                  if reason == UNROUTED and aggregate_verdict.test_relevant([path]))
+
+
 def command_select(args: argparse.Namespace) -> int:
+    """Select from the CLI base and head Git refs and write a fresh selection."""
     domains = detector.parse_domains(ROOT / "tests/DOMAINS.md")
     changed = changed_files(args.base, args.head)
     owners, current = read_owners(ROOT, changed if args.pr else [])
@@ -655,15 +674,19 @@ def command_select(args: argparse.Namespace) -> int:
                 always += ATLAS_TESTS
                 result["reasons"][path] = f"{result['reasons'][path]}; atlas basis: {len(ATLAS_TESTS)} atlas tests"
         named = named_tests(changed)
-        for path, tests in named.items():
-            result["selected"] = sorted(set(result["selected"]) | set(tests))
-            reason = f"named by {len(tests)} test files"
-            result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
-                                       if path in result["reasons"] else reason)
+        result["selected"] = sorted(set(result["selected"]).union(*named.values()))
         runs = recorded_runs(changed)
         publications = publication_tests(changed, runs["pages"])
         always.extend(sorted(publications))
         result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
+        # A reader deferred to nightly cannot cover a path on this pull request.
+        selected = set(result["selected"])
+        for path, tests in named.items():
+            readers = selected.intersection(tests)
+            if readers:
+                reason = f"named by {len(readers)} test files"
+                result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
+                                           if path in result["reasons"] else reason)
         pinned = pinned_nodes(changed)
         nodes = [node for node in [*runs["nodes"], *pinned["nodes"]]
                  if node.partition("::")[0] not in result["selected"]]
@@ -672,7 +695,7 @@ def command_select(args: argparse.Namespace) -> int:
                                        if path in result["reasons"] else reason)
         result = {**result, **needs(set(result["selected"]) | set(nodes), owners),
                   "workflow_nodes": nodes, "workflow_sample": runs["sampled"],
-                  "generated_pages": runs["pages"]}
+                  "generated_pages": runs["pages"], "unrouted": unrouted(result["reasons"])}
         # Supplemental PR timings affect scheduling only. Keep the nightly data
         # as the sole input to the slow-file cutoffs above.
         priority = DURATIONS.with_name("pr_durations.json")
@@ -691,7 +714,9 @@ def command_select(args: argparse.Namespace) -> int:
         raise ValueError("--runner requires --pr")
     # The contracts run with their slow tests: every pull request runs them (#5109).
     whole = sorted(set(read_list(args.contracts)) & set(result["selected"])) if args.pr else []
-    result.update(base=args.base, head=args.head, owners_current=current, skip_tests=not result["selected"], whole=whole,
+    # Even a different commit can select the same paths under the literal ref HEAD.
+    result.update(selection_id=uuid4().hex, base=args.base, head=args.head, owners_current=current,
+                  skip_tests=not result["selected"], whole=whole,
                   groups=run_groups(result["selected"], owners, read_list(args.serial), whole, durations))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -721,19 +746,24 @@ def command_select(args: argparse.Namespace) -> int:
         print(f"{len(result['deferred_slow'])} slow unchanged test files left to the nightly run")
     if not current:
         print("tests/OWNERS.toml is stale; selected from a fresh generation")
+    for path in result.get("unrouted", []):
+        print(f"::error::{path} is test-relevant but selects no test; the Domain test "
+              f"aggregate fails until tests/DOMAINS.md or DOMAIN_PATHS routes it")
     return 0
 
 
-def junit_counts(path: Path) -> dict:
+def junit_counts(path: Path) -> tuple[dict, str | None]:
+    """Count and fingerprint the same JUnit XML bytes at a pytest output path."""
     counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     try:
-        tree = ET.parse(path)
+        report = path.read_bytes()
+        tree = ET.fromstring(report)
     except (OSError, ET.ParseError):
-        return counts
+        return counts, None
     for suite in tree.iter("testsuite"):
         for key in counts:
             counts[key] += int(suite.get(key, 0))
-    return counts
+    return counts, hashlib.sha256(report).hexdigest()
 
 
 def verdict_of(exit_code: int | None, selected: int) -> str:
@@ -795,7 +825,12 @@ def page_check_command(pages: list[str], uv_with: str) -> list[str]:
 
 
 def command_run(args: argparse.Namespace) -> int:
-    selection = json.loads(args.selection.read_text(encoding="utf-8"))
+    """Run a UTF-8 JSON selection with CLI paths for writable JSON and JUnit reports."""
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    # Retrying an existing selection must revoke its verdict even if interrupted.
+    args.out.write_text("{}\n", encoding="utf-8")
+    selection_bytes = args.selection.read_bytes()
+    selection = json.loads(selection_bytes.decode("utf-8"))
     files = selection["selected"]
     groups = selection.get("groups") or ([{"extras": ["test"], "serial": False, "tests": files}] if files else [])
     if sorted(path for group in groups for path in group["tests"]) != sorted(files):
@@ -816,6 +851,9 @@ def command_run(args: argparse.Namespace) -> int:
             note.unlink(missing_ok=True)
             command += ["-p", "scripts.ci.budget_plugin", "--budget-marker", str(args.budget_marker.resolve()),
                         "--budget-note", str(note.resolve())]
+        # A process that exits without writing XML cannot supply the previous report.
+        if junit.is_file():
+            junit.write_bytes(b"")
         code = subprocess.run(command, cwd=ROOT).returncode
         if use_budget and note.exists():
             message = "Moved to the nightly run for exceeding the test budget\n\n" + note.read_text(encoding="utf-8")
@@ -823,9 +861,11 @@ def command_run(args: argparse.Namespace) -> int:
             if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
                 with open(summary, "a", encoding="utf-8") as stream:
                     stream.write(message + "\n")
+        totals, digest = junit_counts(junit)
         runs.append({"extras": group["extras"], "serial": group["serial"], "selected_count": len(group["tests"]),
+                     "junit_sha256": digest,
                      "exit_code": code, "duration_seconds": round(time.monotonic() - began, 1)})
-        for key, value in junit_counts(junit).items():
+        for key, value in totals.items():
             counts[key] += value
     pages = selection.get("generated_pages") or []
     if pages:
@@ -841,6 +881,7 @@ def command_run(args: argparse.Namespace) -> int:
     code = next((c for c in codes if verdict_of(c, 1) != "pass"), codes[0] if codes else None)
     seconds = round(time.monotonic() - started, 1)
     result = {
+        "selection_sha256": hashlib.sha256(selection_bytes).hexdigest(),
         "selected_count": len(files),
         "shards": selection["shards"],
         "exit_code": code,

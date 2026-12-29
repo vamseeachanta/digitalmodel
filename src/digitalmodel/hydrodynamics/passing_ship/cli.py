@@ -6,6 +6,7 @@ calculating hydrodynamic forces between passing vessels.
 """
 
 import argparse
+from decimal import Decimal
 import json
 import csv
 import sys
@@ -179,6 +180,8 @@ Examples:
         if args.parallel < 1:
             parser.error("--parallel must be >= 1")
         
+        if args.batch and args.stagger_range is not None:
+            parser.error("--stagger-range requires a single configuration")
         if args.batch and not args.input_directory:
             parser.error("--batch requires --input-directory")
         
@@ -240,13 +243,16 @@ def process_single(
         calculator = PassingShipCalculator.from_config_file(config_path)
         
         # Parse stagger range if provided
-        if stagger_range:
+        if stagger_range is not None:
             parts = stagger_range.split(',')
             if len(parts) != 3:
                 raise ValueError("Stagger range must be 'min,max,step'")
             
-            min_s, max_s, step = map(float, parts)
-            stagger_distances = list(range(int(min_s), int(max_s) + 1, int(step)))
+            start, stop, step = map(Decimal, parts)
+            if not all(v.is_finite() for v in (start, stop, step)) or not step or (stop-start)*step < 0:
+                raise ValueError("Stagger range needs a finite nonzero step toward the endpoint")
+            count = int((stop - start) // step) + 1
+            stagger_distances = (float(start + i * step) for i in range(count))
             
             # Calculate for multiple stagger distances
             results = []

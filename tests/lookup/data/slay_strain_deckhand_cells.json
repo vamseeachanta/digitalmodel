@@ -1,0 +1,517 @@
+{
+ "note": "Deckhand MCP tool slay_strain, called by JSON-RPC tools/call at https://www.aceengineer.com/api/mcp",
+ "server_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "retrieved_utc": "2026-12-23T22:59:48Z",
+ "cells": [
+  {
+   "inputs": {
+    "R": 150.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 500.0
+   },
+   "grade": "X65",
+   "tool_args": {
+    "outside_diameter_m": 0.3239,
+    "sagbend_radius_m": 1326.434787466825,
+    "overbend_radius_m": 150.0,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 450.0,
+    "sagbend_water_depth_m": 300.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 0.00012209420435156562,
+    "overbend_strain": 0.0010796666666666667,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.009837140727530983,
+    "overbend_allowable_strain": 0.011363636363636364,
+    "sagbend_utilisation": 0.1450759059602113,
+    "overbend_utilisation": 0.09501066666666666,
+    "governing_region": "sagbend",
+    "sagbend_external_pressure_mpa": 3.016575,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 100.0,
+    "depth": 1000.0,
+    "OD": 0.508,
+    "H_kN": 1000.0
+   },
+   "grade": "X70",
+   "tool_args": {
+    "outside_diameter_m": 0.508,
+    "sagbend_radius_m": 1078.4757156305175,
+    "overbend_radius_m": 100.0,
+    "wall_thickness_m": 0.0254,
+    "smys_mpa": 485.0,
+    "sagbend_water_depth_m": 1000.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 0.00023551758868441656,
+    "overbend_strain": 0.00254,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.006497842306334506,
+    "overbend_allowable_strain": 0.011363636363636362,
+    "sagbend_utilisation": 0.4489154248467922,
+    "overbend_utilisation": 0.22352000000000002,
+    "governing_region": "sagbend",
+    "sagbend_external_pressure_mpa": 10.05525,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 75.0,
+    "depth": 50.0,
+    "OD": 0.2191,
+    "H_kN": 100.0
+   },
+   "grade": "X52",
+   "tool_args": {
+    "outside_diameter_m": 0.2191,
+    "sagbend_radius_m": 579.7663964891711,
+    "overbend_radius_m": 75.0,
+    "wall_thickness_m": 0.010955,
+    "smys_mpa": 360.0,
+    "sagbend_water_depth_m": 50.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 0.000188955414910885,
+    "overbend_strain": 0.0014606666666666665,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.011068480278196997,
+    "overbend_allowable_strain": 0.011363636363636364,
+    "sagbend_utilisation": 0.04260181203082226,
+    "overbend_utilisation": 0.12853866666666666,
+    "governing_region": "overbend",
+    "sagbend_external_pressure_mpa": 0.5027625,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 300.0,
+    "depth": 2000.0,
+    "OD": 0.762,
+    "H_kN": 3000.0
+   },
+   "grade": "X65",
+   "tool_args": {
+    "outside_diameter_m": 0.762,
+    "sagbend_radius_m": 1437.9676208406863,
+    "overbend_radius_m": 300.0,
+    "wall_thickness_m": 0.0381,
+    "smys_mpa": 450.0,
+    "sagbend_water_depth_m": 2000.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 0.0002649572872699693,
+    "overbend_strain": 0.00127,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.0011869987896004895,
+    "overbend_allowable_strain": 0.011363636363636364,
+    "sagbend_utilisation": 0.9188603477949142,
+    "overbend_utilisation": 0.11176,
+    "governing_region": "sagbend",
+    "sagbend_external_pressure_mpa": 20.1105,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 200.0,
+    "depth": 3000.0,
+    "OD": 0.4064,
+    "H_kN": 2000.0
+   },
+   "grade": "X70",
+   "tool_args": {
+    "outside_diameter_m": 0.4064,
+    "sagbend_radius_m": 3370.236611345362,
+    "overbend_radius_m": 200.0,
+    "wall_thickness_m": 0.020319999999999998,
+    "smys_mpa": 485.0,
+    "sagbend_water_depth_m": 3000.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 6.029250270321073e-05,
+    "overbend_strain": 0.001016,
+    "pass_fail": "FAIL",
+    "sagbend_allowable_strain": 0,
+    "overbend_allowable_strain": 0.011363636363636362,
+    "sagbend_utilisation": 1.2898753713655733,
+    "overbend_utilisation": 0.08940800000000002,
+    "governing_region": "sagbend",
+    "sagbend_external_pressure_mpa": 30.16575,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 50.0,
+    "depth": 20.0,
+    "OD": 0.1143,
+    "H_kN": 30.0
+   },
+   "grade": "X60",
+   "tool_args": {
+    "outside_diameter_m": 0.1143,
+    "sagbend_radius_m": 639.0967203736406,
+    "overbend_radius_m": 50.0,
+    "wall_thickness_m": 0.005715,
+    "smys_mpa": 415.0,
+    "sagbend_water_depth_m": 20.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 8.942308445361432e-05,
+    "overbend_strain": 0.001143,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.011256510656249876,
+    "overbend_allowable_strain": 0.011363636363636362,
+    "sagbend_utilisation": 0.01729629368192872,
+    "overbend_utilisation": 0.100584,
+    "governing_region": "overbend",
+    "sagbend_external_pressure_mpa": 0.201105,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 1000.0,
+    "depth": 1500.0,
+    "OD": 1.0668,
+    "H_kN": 7500.0
+   },
+   "grade": "X65",
+   "tool_args": {
+    "outside_diameter_m": 1.0668,
+    "sagbend_radius_m": 1834.1423735212875,
+    "overbend_radius_m": 1000.0,
+    "wall_thickness_m": 0.05334,
+    "smys_mpa": 450.0,
+    "sagbend_water_depth_m": 1500.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 0.0002908171185075177,
+    "overbend_strain": 0.0005334,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.003731158183109458,
+    "overbend_allowable_strain": 0.011363636363636364,
+    "sagbend_utilisation": 0.6972499863150293,
+    "overbend_utilisation": 0.04693919999999999,
+    "governing_region": "sagbend",
+    "sagbend_external_pressure_mpa": 15.082875,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 120.0,
+    "depth": 500.0,
+    "OD": 0.6096,
+    "H_kN": 750.0
+   },
+   "grade": "X52",
+   "tool_args": {
+    "outside_diameter_m": 0.6096,
+    "sagbend_radius_m": 561.7061018908955,
+    "overbend_radius_m": 120.0,
+    "wall_thickness_m": 0.03048,
+    "smys_mpa": 360.0,
+    "sagbend_water_depth_m": 500.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 0.0005426325243288948,
+    "overbend_strain": 0.00254,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.008412075509242684,
+    "overbend_allowable_strain": 0.011363636363636362,
+    "sagbend_utilisation": 0.30748901732758643,
+    "overbend_utilisation": 0.22352000000000002,
+    "governing_region": "sagbend",
+    "sagbend_external_pressure_mpa": 5.027625,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 40.0,
+    "depth": 10.0,
+    "OD": 0.0603,
+    "H_kN": 5.0
+   },
+   "grade": "X52",
+   "tool_args": {
+    "outside_diameter_m": 0.0603,
+    "sagbend_radius_m": 382.712965133528,
+    "overbend_radius_m": 40.0,
+    "wall_thickness_m": 0.003015,
+    "smys_mpa": 360.0,
+    "sagbend_water_depth_m": 10.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 7.877966713116372e-05,
+    "overbend_strain": 0.00075375,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.01130460514654849,
+    "overbend_allowable_strain": 0.011363636363636362,
+    "sagbend_utilisation": 0.012127357811275281,
+    "overbend_utilisation": 0.06633,
+    "governing_region": "overbend",
+    "sagbend_external_pressure_mpa": 0.1005525,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 250.0,
+    "depth": 750.0,
+    "OD": 0.9144,
+    "H_kN": 5000.0
+   },
+   "grade": "X60",
+   "tool_args": {
+    "outside_diameter_m": 0.9144,
+    "sagbend_radius_m": 1664.3143759730222,
+    "overbend_radius_m": 250.0,
+    "wall_thickness_m": 0.04572,
+    "smys_mpa": 415.0,
+    "sagbend_water_depth_m": 750.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 0.00027470771544150325,
+    "overbend_strain": 0.0018288,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.007346422336643185,
+    "overbend_allowable_strain": 0.011363636363636362,
+    "sagbend_utilisation": 0.377689113334252,
+    "overbend_utilisation": 0.16093440000000003,
+    "governing_region": "sagbend",
+    "sagbend_external_pressure_mpa": 7.5414375,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 90.0,
+    "depth": 100.0,
+    "OD": 0.2731,
+    "H_kN": 150.0
+   },
+   "grade": "X70",
+   "tool_args": {
+    "outside_diameter_m": 0.2731,
+    "sagbend_radius_m": 559.7391110697253,
+    "overbend_radius_m": 90.0,
+    "wall_thickness_m": 0.013655,
+    "smys_mpa": 485.0,
+    "sagbend_water_depth_m": 100.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 0.00024395293682272334,
+    "overbend_strain": 0.0015172222222222223,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.010877056957906178,
+    "overbend_allowable_strain": 0.011363636363636364,
+    "sagbend_utilisation": 0.064286846144656,
+    "overbend_utilisation": 0.13351555555555555,
+    "governing_region": "overbend",
+    "sagbend_external_pressure_mpa": 1.005525,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 500.0,
+    "depth": 200.0,
+    "OD": 1.524,
+    "H_kN": 10000.0
+   },
+   "grade": "X65",
+   "tool_args": {
+    "outside_diameter_m": 1.524,
+    "sagbend_radius_m": 1198.306350700572,
+    "overbend_radius_m": 500.0,
+    "wall_thickness_m": 0.0762,
+    "smys_mpa": 450.0,
+    "sagbend_water_depth_m": 200.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 0.0006358974894479263,
+    "overbend_strain": 0.001524,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.010345972606232776,
+    "overbend_allowable_strain": 0.011363636363636364,
+    "sagbend_utilisation": 0.1455133897229332,
+    "overbend_utilisation": 0.13411199999999998,
+    "governing_region": "sagbend",
+    "sagbend_external_pressure_mpa": 2.01105,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 60.0,
+    "depth": 1000.0,
+    "OD": 0.1683,
+    "H_kN": 300.0
+   },
+   "grade": "X60",
+   "tool_args": {
+    "outside_diameter_m": 0.1683,
+    "sagbend_radius_m": 2947.7511518506194,
+    "overbend_radius_m": 60.0,
+    "wall_thickness_m": 0.008415,
+    "smys_mpa": 415.0,
+    "sagbend_water_depth_m": 1000.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 2.8547185859691728e-05,
+    "overbend_strain": 0.0014025,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.006007350994312126,
+    "overbend_allowable_strain": 0.011363636363636364,
+    "sagbend_utilisation": 0.4738652648561858,
+    "overbend_utilisation": 0.12342000000000002,
+    "governing_region": "sagbend",
+    "sagbend_external_pressure_mpa": 10.05525,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 175.0,
+    "depth": 2000.0,
+    "OD": 1.2192,
+    "H_kN": 1500.0
+   },
+   "grade": "X70",
+   "tool_args": {
+    "outside_diameter_m": 1.2192,
+    "sagbend_radius_m": 280.85305094544776,
+    "overbend_radius_m": 175.0,
+    "wall_thickness_m": 0.06096,
+    "smys_mpa": 485.0,
+    "sagbend_water_depth_m": 2000.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 0.002170530097315579,
+    "overbend_strain": 0.0034834285714285718,
+    "pass_fail": "FAIL",
+    "sagbend_allowable_strain": 0.001632048249032647,
+    "overbend_allowable_strain": 0.011363636363636362,
+    "sagbend_utilisation": 1.047386402648898,
+    "overbend_utilisation": 0.30654171428571436,
+    "governing_region": "sagbend",
+    "sagbend_external_pressure_mpa": 20.1105,
+    "overbend_external_pressure_mpa": 0
+   }
+  },
+  {
+   "inputs": {
+    "R": 20.0,
+    "depth": 300.0,
+    "OD": 0.3239,
+    "H_kN": 200.0
+   },
+   "grade": "X65",
+   "tool_args": {
+    "outside_diameter_m": 0.3239,
+    "sagbend_radius_m": 530.57391498673,
+    "overbend_radius_m": 20.0,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 450.0,
+    "sagbend_water_depth_m": 300.0,
+    "overbend_water_depth_m": 0.0,
+    "ovality_percent": 0.5,
+    "manufacturing": "seamless",
+    "strain_amplification_factor": 1.0,
+    "bending_safety_factor": 2.0
+   },
+   "result": {
+    "sagbend_strain": 0.000305235510878914,
+    "overbend_strain": 0.0080975,
+    "pass_fail": "PASS",
+    "sagbend_allowable_strain": 0.009837140727530983,
+    "overbend_allowable_strain": 0.011363636363636364,
+    "sagbend_utilisation": 0.16119234093461798,
+    "overbend_utilisation": 0.7125800000000001,
+    "governing_region": "overbend",
+    "sagbend_external_pressure_mpa": 3.016575,
+    "overbend_external_pressure_mpa": 0
+   }
+  }
+ ]
+}

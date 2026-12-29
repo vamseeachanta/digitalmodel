@@ -98,6 +98,8 @@ def test_wheeler_stretching_uses_the_stretched_elevation():
     kin = assembly_wave_kinematics(_hydro(wave, 5.0), wave)
     part = kin["by_part"]["Block B"]
     eta = part["surface_elevation_m"]
+    assert "Wheeler stretching Section 3.3.3.1" in kin["method"]
+    assert "linear elevation" in kin["method"] and "assumption" in kin["method"]
     z_stretched = 100.0 * (-6.0 - eta) / (100.0 + eta)
     _, vel, acc = _hand(2.0, 8.0, 100.0, 1.7, -1.8, z_stretched, 0.0, 0.0)
     assert part["velocity_m_s"] == pytest.approx(vel, rel=1e-9, abs=1e-12)

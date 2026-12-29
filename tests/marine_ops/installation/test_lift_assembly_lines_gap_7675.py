@@ -1,10 +1,13 @@
-"""F01 Manifold block: the frame lines on the assembly are a named gap (#7675 read).
+"""F01 Manifold block: lines on the assembly are summed or named (#7675 read).
 
-``assembly_totals`` sums the buoys in ``08_buoys.yml`` only. The block's 30
-framework tubes (``07_lines.yml``, Frame 1 to Frame 30, both ends on Main
-Buoy) are not summed, so the totals must say so in ``not_established``
-rather than read as the whole block's. The comparator below reads the line
-ends from the YAML directly, without the code under test.
+``assembly_totals`` sums the buoys in ``08_buoys.yml`` and the lines with
+both ends on the parent: the block's 30 framework tubes (``07_lines.yml``,
+Frame 1 to Frame 30, both ends on Main Buoy) are summed since the #7665
+after-merge read (``test_lift_assembly_frame_lines_7665.py``). A line with
+an end on the assembly and an end elsewhere or on a child is not summed;
+it is named in ``lines_not_summed`` and in ``not_established``, so the
+totals do not read as the whole block's. The comparator below reads the
+line ends from the YAML directly, without the code under test.
 
 The input checks follow ``digitalmodel.common.validate``: booleans, None,
 NaN, text, complex and time values are refused; NumPy integers are accepted.
@@ -27,12 +30,16 @@ MANIFOLD = ROOT / "docs/domains/orcaflex/examples/modular/F01/F01 Manifold block
 KEY = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
        "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, ConnectionzRelativeTo")
 BUOY_ONLY_COM_M = (-0.0018444, -0.1602938, -1.1278578)
+# Buoys 119 281.0 kg plus frames 5 905.4636 kg (1 420.494 steel + 4 484.969
+# contents; test_lift_assembly_frame_lines_7665.py).
+WITH_FRAMES_KG = 125186.46360057799
 
 
-def _hand_lines_on_main_buoy() -> list[str]:
+def _hand_lines_on_main_buoy(both_ends: bool) -> list[str]:
     data = yaml.safe_load((MANIFOLD / "includes" / "07_lines.yml").read_text(encoding="utf-8"))
+    test = all if both_ends else any
     return [line["Name"] for line in data["Lines"]
-            if any(end[0] == "Main Buoy" for end in line[KEY])]
+            if test(end[0] == "Main Buoy" for end in line[KEY])]
 
 
 def _edited(tmp_path: Path, name: str, edit) -> Path:
@@ -49,16 +56,17 @@ def _buoy(d, name):
     return next(b for b in d["6DBuoys"] if b["Name"] == name)
 
 
-def test_frame_lines_are_named_as_not_summed():
+def test_frame_lines_are_summed_not_named():
     totals = assembly_totals(MANIFOLD, "Main Buoy")
-    hand = _hand_lines_on_main_buoy()
+    hand = _hand_lines_on_main_buoy(both_ends=True)
     assert hand == [f"Frame {i}" for i in range(1, 31)]
-    assert totals["lines_not_summed"] == hand
-    first = totals["not_established"][0]
-    assert "30 lines" in first and "centre of mass" in first and "Frame 30" in first
+    assert _hand_lines_on_main_buoy(both_ends=False) == hand
+    assert [line["name"] for line in totals["lines"]] == hand
+    assert totals["lines_not_summed"] == []
+    assert not any("not summed" in gap for gap in totals["not_established"])
     # The buoy sums themselves are unchanged.
-    assert totals["mass_kg"] == pytest.approx(119281.0, rel=1e-12)
-    assert totals["centre_of_mass_m"] == pytest.approx(BUOY_ONLY_COM_M, abs=5e-7)
+    assert totals["buoy_totals"]["mass_kg"] == pytest.approx(119281.0, rel=1e-12)
+    assert totals["mass_kg"] == pytest.approx(WITH_FRAMES_KG, rel=1e-12)
 
 
 def test_child_as_parent_does_not_claim_the_main_buoy_lines():
@@ -82,8 +90,8 @@ def test_line_on_another_object_is_not_named(tmp_path):
         for end in d["Lines"][0][KEY]:
             end[0] = "Fixed"
     totals = assembly_totals(_edited(tmp_path, "07_lines.yml", edit), "Main Buoy")
-    assert "Frame 1" not in totals["lines_not_summed"]
-    assert len(totals["lines_not_summed"]) == 29
+    assert totals["lines_not_summed"] == []
+    assert [line["name"] for line in totals["lines"]] == [f"Frame {i}" for i in range(2, 31)]
 
 
 @pytest.mark.parametrize("edit", [
@@ -139,8 +147,11 @@ def test_massless_assembly_is_refused(tmp_path):
     def edit(d):
         for b in d["6DBuoys"]:
             b["Mass"] = 0
+    copy = _edited(tmp_path, "08_buoys.yml", edit)
+    # Without the frame lines, which weigh 5 905 kg.
+    (copy / "includes" / "07_lines.yml").unlink()
     with pytest.raises(ValueError, match="assembly mass_kg"):
-        assembly_totals(_edited(tmp_path, "08_buoys.yml", edit), "Main Buoy")
+        assembly_totals(copy, "Main Buoy")
 
 
 def _patched_mass(monkeypatch, value):
@@ -155,9 +166,10 @@ def _patched_mass(monkeypatch, value):
 
 
 def test_numpy_integer_mass_is_accepted(monkeypatch):
-    # 31.4 te -> 31 te: the total drops by 0.4 te to 118.881 te.
+    # 31.4 te -> 31 te: the total drops by 0.4 te, 125 186.464 - 400 = 124 786.464 kg.
     _patched_mass(monkeypatch, np.int64(31))
-    assert assembly_totals(MANIFOLD, "Main Buoy")["mass_kg"] == pytest.approx(118881.0, rel=1e-12)
+    assert assembly_totals(MANIFOLD, "Main Buoy")["mass_kg"] == pytest.approx(
+        WITH_FRAMES_KG - 400.0, rel=1e-12)
 
 
 @pytest.mark.parametrize("value", [np.timedelta64(31, "s"), np.datetime64("2026-01-01"),

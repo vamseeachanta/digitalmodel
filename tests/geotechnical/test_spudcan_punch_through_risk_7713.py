@@ -51,6 +51,21 @@ def test_table_1_zones_and_boundaries(q_max, q_min, v_lo, zone, risk):
     assert out["strong_over_weak"] is True
 
 
+@pytest.mark.parametrize("peak, preload, fs, zone", [
+    (75000.3, 50000.2, 1.50, 3),
+    (65540.07, 48548.2, 1.35, 2),
+])
+def test_decimal_loads_at_inclusive_zone_limits(peak, preload, fs, zone):
+    out = punch_through_risk_zone(q_max_kn=peak, q_min_kn=preload, preload_kn=preload)
+    assert (out["zone"], out["fs"], out["rp"]) == (zone, fs, 1.0)
+
+
+def test_decimal_loads_at_warning_limits():
+    out = punch_through_risk_zone(q_max_kn=20000.12, q_min_kn=10000.06, preload_kn=50000.3)
+    assert out["notes"] == []
+    assert (out["fs"], out["rp"]) == (0.4, 0.2)
+
+
 def test_weak_layer_stronger_than_strong_layer_is_outside_the_chart():
     # Fig. 5h: Fs 1.00, Rp 1.2 violates strong over weak; the paper excludes it.
     out = punch_through_risk_zone(q_max_kn=100.0, q_min_kn=120.0, preload_kn=100.0)

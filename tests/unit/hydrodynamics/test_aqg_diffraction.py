@@ -631,3 +631,30 @@ def test_axis_volume_spread_criterion_is_dimensionless():
     assert (
         next(row for row in assess([]).checks if row.check_id == "G4.2b").units == "1"
     )
+
+
+@pytest.mark.parametrize("ratios,flags", [
+    ({1: 6.5, 2: 4.5}, [False, False]), ("12", [False, False]),
+    (bytes([1, 2]), [False, False]), ({1, 2}, [False, False]),
+    ([1, 2], {True, False}), ([1, 2], {True: False, False: True}),
+])
+def test_panel_evidence_requires_ordered_values(ratios, flags, artifact):
+    with pytest.raises(ValueError):
+        check_panels(ratios, flags, 1, 6, artifact)
+
+
+def test_boolean_displacement_refused(artifact):
+    import numpy as np
+
+    with pytest.raises(ValueError):
+        check_mass(1025, np.bool_(True), 1025, artifact)
+
+
+def test_complex_frequency_refused(artifact):
+    import numpy as np
+
+    with pytest.raises(ValueError):
+        check_irregular_frequencies(
+            np.complex128(complex(1, math.nan)), 1.5, artifact,
+            bodies=[BodySurface("hull", False)],
+        )

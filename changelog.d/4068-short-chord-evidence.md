@@ -1,0 +1,1 @@
+- Fatigue SCFs now attribute the equations to the October 2011 edition and flag both that attribution and 2021 equivalence as assumed. Tubular geometry rejects boolean and text inputs, and direct F1/F2/F3 calls enforce the T/Y ratio limits. Worked checks cover a governing OPB brace saddle and a governing general-fixity chord crown (#4068).

@@ -291,6 +291,14 @@ def test_anode_bed_mmo_fewer_anodes():
         100.0, 50.0, anode_material=AnodeMaterial.MIXED_METAL_OXIDE, anode_spacing_m=5.0
     )
     assert mmo.number_of_anodes <= hsci.number_of_anodes
+    # Hand count, N = ceil(I / (pi d L J_max)). Area = pi * 0.075 * 1.5
+    # = 0.353429 m2. HSCI: ceil(100 / (0.353429 * 10)) = ceil(28.29) = 29.
+    # MMO: ceil(100 / (0.353429 * 50)) = ceil(5.659) = 6. (J_max 10 and 50 A/m2
+    # are the module's provisional records, taken as assumed here.) The old
+    # "<=" also held when MMO fell back to the HSCI limit (29 <= 29).
+    assert hsci.number_of_anodes == 29
+    assert mmo.number_of_anodes == 6
+    assert mmo.max_current_density_A_m2 == 50.0
 
 
 def test_anode_bed_geometry_independent_of_experimental_flag():

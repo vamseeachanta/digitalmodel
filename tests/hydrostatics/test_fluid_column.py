@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.hydrostatics.fluid_column import (
+    PPG_TO_KG_M3,
     ppg_to_kg_m3,
     ft_to_m,
     psi_to_pa,
@@ -41,6 +42,39 @@ def _nested_object(value):
 class TestUnitConversions:
     def test_ppg_to_kg_m3(self):
         assert ppg_to_kg_m3(18.0) == pytest.approx(2156.875679, rel=1e-6)
+
+    def test_ppg_factor_exact_definition(self):
+        # #6147: 1 lb = 0.45359237 kg, 1 US gal = 231 in^3, 1 in = 0.0254 m (exact)
+        exact = 0.45359237 / (231 * 0.0254**3)
+        assert PPG_TO_KG_M3 == pytest.approx(exact, rel=1e-12)
+        assert ppg_to_kg_m3(12.5) == pytest.approx(1497.830341461, rel=1e-12)
+
+    def test_ppg_to_kg_m3_numpy_inputs(self):
+        exact = 0.45359237 / (231 * 0.0254**3)
+        assert ppg_to_kg_m3(np.int32(10)) == pytest.approx(10 * exact, rel=1e-12)
+        arr = ppg_to_kg_m3(np.array([0, 8, 18], dtype=np.int32))
+        np.testing.assert_allclose(arr, np.array([0, 8, 18]) * exact, rtol=1e-12)
+
+    def test_ppg_to_kg_m3_refuses_nan(self):
+        with pytest.raises(ValueError, match="density_ppg"):
+            ppg_to_kg_m3(float("nan"))
+        with pytest.raises(ValueError, match="density_ppg"):
+            ppg_to_kg_m3(np.array([8.0, np.nan]))
+
+    @pytest.mark.parametrize("empty", [[], np.empty((2, 0))])
+    def test_ppg_refuses_empty_density(self, empty):
+        with pytest.raises(ValueError, match="density_ppg"):
+            ppg_to_kg_m3(empty)
+
+    @pytest.mark.parametrize("large", [1e308, np.array([8.0, 1e308])])
+    def test_ppg_refuses_overflow(self, large):
+        with pytest.raises(ValueError, match="density_ppg"):
+            ppg_to_kg_m3(large)
+
+    def test_ppg_widens_before_multiplication(self):
+        # 600 lb / 3.785411784 L exceeds the float16 output range in kg/m^3.
+        got = ppg_to_kg_m3(np.array([600], dtype=np.float16))
+        np.testing.assert_allclose(got, [71895.856390138], rtol=1e-12)
 
     def test_ft_to_m(self):
         assert ft_to_m(10000.0) == pytest.approx(3048.0, rel=1e-9)

@@ -1,0 +1,1 @@
+- The opt-in ANSYS results export writes nodal reactions, applied nodal forces and rotations to CSV. The equilibrium gate checks each global force component within 0.1 % of the applied total (1 N floor). Missing or malformed tables, unretrieved values and rotated nodes carrying forces fail the check. Pressure and inertia loads are outside this check (#6787).

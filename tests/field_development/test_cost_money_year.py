@@ -171,10 +171,25 @@ def test_without_worldenergydata_amounts_are_not_escalated(import_attempts):
     assert import_attempts
 
 
-def test_without_worldenergydata_any_integer_year_is_echoed(import_attempts):
-    est = _capex(money_year=2100)
+@pytest.mark.parametrize("year", [1969, 2041, 2100])
+def test_out_of_range_year_refused_even_without_index(year, import_attempts):
+    with pytest.raises(ValueError, match="money_year"):
+        _capex(money_year=year)
+    assert import_attempts == []
+
+
+@pytest.mark.parametrize("year", [1970, 2040])
+def test_without_index_boundary_year_is_echoed(year, import_attempts):
+    est = _capex(money_year=year)
     assert _capex_amounts(est) == (2.0, 4.0, 6.0)
-    assert "money_year=2100 requested" in est.basis
+    assert f"money_year={year} requested" in est.basis
+
+
+@pytest.mark.parametrize("factor", [None, True, "1", float("nan"), float("inf"), -1, 0])
+def test_unusable_index_factor_refused(stub, factor):
+    stub.factor_value = factor
+    with pytest.raises(ValueError, match="index factor"):
+        _capex(money_year=2026)
 
 
 @pytest.mark.parametrize("host", HOSTS)
