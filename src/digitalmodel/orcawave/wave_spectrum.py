@@ -9,16 +9,17 @@ period relationships (Tp, Tz, T01, T02).
 Focused on OrcaWave workflows: spectrum discretisation for RAO-based
 response computation and short-term statistics.
 
-Normalisation (#9110): every spectrum here keeps its analytic amplitude, and
-the sampled grid is not rescaled. Energy outside the grid is lost, so the
-trapezoidal m0 is below Hs^2/16 on a truncated band. ``hydrodynamics.wave_spectra``
+Normalisation (#9110): the analytic models keep their amplitude on the
+sampled grid. Missing energy outside the grid can reduce the trapezoidal
+m0 below Hs^2/16 on a truncated band. ``hydrodynamics.wave_spectra``
 instead scales the band to Hs^2/16 (basis statement in ``WaveSpectra``). On a
 shared grid the band form equals this form times k = (Hs^2/16) / m0, so m0, m2
 and m4 all differ by k, and Tz, T01 and the bandwidth agree. For Hs 4 m, Tp
 10 s, gamma 3.3 on 21 points from 0.2 to 1.2 rad/s, JONSWAP m0 is 0.94209 m^2
 here and 1.0000 m^2 there (k = 1.0615); on 400 points from 0.05 to 4.0 rad/s
-k = 0.9981 (tests/orcawave/test_spectral_conventions.py). The heuristic
-two-peak spectrum is the exception: it is scaled to Hs^2/16 on the grid.
+k = 0.9981 (tests/orcawave/test_spectral_conventions.py).
+``heuristic_two_peak`` and its deprecated alias ``torsethaugen`` scale the
+combined spectrum to m0 = Hs^2/16 on the sampled grid.
 """
 
 from typing import Dict, List, Optional
@@ -29,9 +30,9 @@ import warnings
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
-# Band convention of this library (#9110): "analytic" keeps the published
-# amplitude; ``hydrodynamics.wave_spectra`` is "band" (m0 = Hs^2/16 on the grid).
+# Default convention and exceptions for individual generators (#9110).
 SPECTRUM_NORMALIZATION = "analytic"
+BAND_NORMALIZED_GENERATORS = frozenset({"heuristic_two_peak", "torsethaugen"})
 
 
 # ---------------------------------------------------------------------------

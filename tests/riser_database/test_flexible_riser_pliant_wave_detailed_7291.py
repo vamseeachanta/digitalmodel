@@ -10,6 +10,7 @@ docs/domains/orcaflex/examples/modular/A01/A01 Pliant wave riser/includes/:
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -54,6 +55,23 @@ def test_row_equals_its_example_extraction(row):
         if key == "seabed":
             got = {name: got[name] for name in value}
         assert _same(got, value), key
+
+
+@pytest.mark.parametrize("name, old, new", [
+    ("08_buoys.yml", "CylinderLength: 1", "CylinderLength: Yes"),
+    ("08_buoys.yml", "Mass: 0.470203849", "Mass: .nan"),
+    ("07_lines.yml", "- 9.7", "- 1:00"),
+    ("07_lines.yml", "- 9.7", "- Yes"),
+    ("07_lines.yml", "- 9.7", "- .nan"),
+])
+def test_invalid_detailed_numbers_are_refused(tmp_path, name, old, new):
+    includes = shutil.copytree(SOURCE / "includes", tmp_path / "includes")
+    path = includes / name
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) == 1
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    with pytest.raises((TypeError, ValueError)):
+        extract_row(tmp_path, '10" Pliant Detailed Up', lower_line_name='10" Pliant Detailed Dn')
 
 
 def test_clamp_buoy_and_tether_line_are_read_from_the_example():

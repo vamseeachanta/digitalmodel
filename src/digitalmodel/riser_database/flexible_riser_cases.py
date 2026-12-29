@@ -482,6 +482,10 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
     }
 
 
+def _include_finite(name: str, value: object) -> float:
+    return validate.finite(name, _yaml12(value))
+
+
 def _spar_clamp(buoy: dict[str, Any]) -> dict[str, Any]:
     """A 6D spar buoy used as a line clamp (A01 Pliant wave riser, 'Clamp').
 
@@ -490,28 +494,31 @@ def _spar_clamp(buoy: dict[str, Any]) -> dict[str, Any]:
     the example gives them (te and te.m2 converted to kg and kg.m2). The
     buoy volume follows from the cylinders; it is not a field of the example.
     """
+    def vector(item: dict[str, Any], key: str, scale: float = 1.0) -> list[float]:
+        return [_include_finite(key, v) * scale for v in item[key]]
+
     cylinders = []
     for cyl in buoy["Cylinders"]:
         if cyl.get("InertiaForceCoefficient", [None, None]) != [None, None]:
             raise ValueError("extract_row reads spar cylinders with default inertia "
                              "coefficients only")
         cylinders.append({
-            "outer_diameter_m": float(cyl["CylinderOuterDiameter"]),
-            "inner_diameter_m": float(cyl["CylinderInnerDiameter"]),
-            "length_m": float(cyl["CylinderLength"]),
-            "drag_area_m2": [float(v) for v in cyl["DragArea"]],
-            "drag_coefficient": [float(v) for v in cyl["DragForceCoefficient"]],
-            "added_mass_coefficient": [float(v) for v in cyl["AddedMassForceCoefficient"]],
+            "outer_diameter_m": _include_finite("CylinderOuterDiameter", cyl["CylinderOuterDiameter"]),
+            "inner_diameter_m": _include_finite("CylinderInnerDiameter", cyl["CylinderInnerDiameter"]),
+            "length_m": _include_finite("CylinderLength", cyl["CylinderLength"]),
+            "drag_area_m2": vector(cyl, "DragArea"),
+            "drag_coefficient": vector(cyl, "DragForceCoefficient"),
+            "added_mass_coefficient": vector(cyl, "AddedMassForceCoefficient"),
         })
     return {
         "buoy": buoy["Name"],
         "buoy_type": "spar",
-        "mass_kg": float(buoy["Mass"]) * 1000.0,
-        "moments_of_inertia_kg_m2": [float(v) * 1000.0 for v in buoy["MomentsOfInertia"]],
-        "centre_of_mass_m": [float(v) for v in buoy["CentreOfMass"]],
-        "stack_base_centre_m": [float(v) for v in buoy["StackBaseCentre"]],
-        "initial_position_m": [float(v) for v in buoy["InitialPosition"]],
-        "initial_attitude_deg": [float(v) for v in buoy["InitialAttitude"]],
+        "mass_kg": _include_finite("clamp Mass", buoy["Mass"]) * 1000.0,
+        "moments_of_inertia_kg_m2": vector(buoy, "MomentsOfInertia", 1000.0),
+        "centre_of_mass_m": vector(buoy, "CentreOfMass"),
+        "stack_base_centre_m": vector(buoy, "StackBaseCentre"),
+        "initial_position_m": vector(buoy, "InitialPosition"),
+        "initial_attitude_deg": vector(buoy, "InitialAttitude"),
         "cylinders": cylinders,
     }
 
@@ -533,22 +540,21 @@ def _tether_line(lines: list[dict[str, Any]], types: list[dict[str, Any]], buoy:
         raise ValueError("extract_row reads a tether line of one section only")
     ((type_name, length, _segment),) = sections
     lt = _named(types, type_name)
-    if isinstance(lt["Cd"][0], str):
-        raise ValueError("extract_row reads a tether line type with a numeric Cd only")
     return {
         "line_name": tether["Name"],
         "line_type": {
             "name": type_name,
-            "outer_diameter_m": float(lt["OD"]),
-            "mass_per_length_kg_m": float(lt["MassPerUnitLength"]) * 1000.0,
-            "axial_stiffness_n": float(lt["EA"]) * 1000.0,
-            "bending_stiffness_nm2": float(lt["EI"][0]) * 1000.0,
-            "normal_drag_coefficient": float(lt["Cd"][0]),
-            "normal_added_mass_coefficient": float(lt["Ca"][0]),
+            "outer_diameter_m": _include_finite("tether OD", lt["OD"]),
+            "mass_per_length_kg_m": _include_finite("tether mass", lt["MassPerUnitLength"]) * 1000.0,
+            "axial_stiffness_n": _include_finite("tether EA", lt["EA"]) * 1000.0,
+            "bending_stiffness_nm2": _include_finite("tether EI", lt["EI"][0]) * 1000.0,
+            "normal_drag_coefficient": _include_finite("tether Cd", lt["Cd"][0]),
+            "normal_added_mass_coefficient": _include_finite("tether Ca", lt["Ca"][0]),
         },
-        "length_m": float(length),
-        "end_a": {"position_m": [float(v) for v in end_a[1:4]]},
-        "end_b": {"buoy": buoy, "position_on_buoy_m": [float(v) for v in end_b[1:4]]},
+        "length_m": _include_finite("tether length", length),
+        "end_a": {"position_m": [_include_finite("tether End A", v) for v in end_a[1:4]]},
+        "end_b": {"buoy": buoy, "position_on_buoy_m": [
+            _include_finite("tether End B", v) for v in end_b[1:4]]},
     }
 
 
@@ -571,19 +577,29 @@ def _lower_line_tether(source_dir: Path, lower: dict[str, Any]) -> dict[str, Any
         raise ValueError("extract_row reads one tether per lower line only")
     (link,) = links
     ends = {c[0]: c for c in link[_LINK_CONNECTION]}
-    if set(ends) != {"Anchored", lower["Name"]} or link["LinkType"] != "Tether":
+    if (len(link[_LINK_CONNECTION]) != 2 or set(ends) != {"Anchored", lower["Name"]}
+            or link["LinkType"] != "Tether"):
         raise ValueError("extract_row reads a tether from Anchored to the lower line only")
+    if link.get("ReleaseStage") is not None:
+        raise ValueError("extract_row reads a tether with a blank ReleaseStage only")
     anchor, on_line = ends["Anchored"], ends[lower["Name"]]
-    if len(on_line) < 5 or on_line[4] not in ("End A", "End B") or on_line[1:3] != [0, 0]:
+    if len(anchor) not in (4, 5) or (len(anchor) == 5 and anchor[4] is not None):
+        raise ValueError("tether anchor needs three coordinates and a blank zRelativeTo")
+    if (len(on_line) != 5 or on_line[4] not in ("End A", "End B")
+            or any(_include_finite("tether offset", v) != 0 for v in on_line[1:3])):
         raise ValueError("extract_row reads a tether on the line axis from End A or End B only")
+    length = math.fsum(validate.positive("lower section length", _yaml12(s[1]))
+                       for s in lower[_SECTIONS])
     return {
         "link": link["Name"],
         "link_type": "tether",
-        "anchor_position_m": [float(v) for v in anchor[1:4]],
-        "line_arclength_m": float(on_line[3]),
+        "anchor_position_m": [_include_finite("tether anchor", v) for v in anchor[1:4]],
+        "line_arclength_m": validate.in_range("tether arclength", _yaml12(on_line[3]), 0, length),
         "arclength_from": on_line[4],
-        "unstretched_length_m": float(link["UnstretchedLength"]),
-        "axial_stiffness_n": float(link["Stiffness"]) * 1000.0,
+        "unstretched_length_m": validate.positive(
+            "tether length", _yaml12(link.get("UnstretchedLength"))),
+        "axial_stiffness_n": validate.positive(
+            "tether stiffness", _yaml12(link.get("Stiffness"))) * 1000.0,
     }
 
 
@@ -825,7 +841,12 @@ def load_flexible_rows(directory: str | Path = DATABASE_DIR, *,
             raise CatalogueValidationError("synthetic row and citation status disagree")
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
-        for section in row["sections"] + row.get("lower_line", {}).get("sections", []):
+        lower = row.get("lower_line", {})
+        if "tether" in lower:
+            length = math.fsum(s["length_m"] for s in lower["sections"])
+            if lower["tether"]["line_arclength_m"] > length:
+                raise CatalogueValidationError("tether arclength exceeds lower line length")
+        for section in row["sections"] + lower.get("sections", []):
             if section["line_type"] not in row["line_types"]:
                 raise CatalogueValidationError("section names an undefined line type")
         for props in row["line_types"].values():
