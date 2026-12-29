@@ -386,6 +386,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_field_development_facility_sizing_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_field_development_architecture_patterns_module_report.py": (
+        "renders the field_development subsea architecture pattern statistics under "
+        "docs/reports/modules/field_development_architecture_patterns, not docs/api; "
+        "tests/reporting/test_field_development_architecture_patterns_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_field_development_subsea_architecture_module_report.py": (
         "renders the field_development manifold selection over supplied candidates under "
         "docs/reports/modules/field_development_subsea_architecture, not docs/api; "
