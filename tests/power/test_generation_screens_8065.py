@@ -342,6 +342,48 @@ def test_fractional_outages_share_one_row_before_accumulating():
     assert row["cumulative_probability"] == pytest.approx(tail)
 
 
+def test_four_unit_outages_combine_with_the_fourth_unit_up_or_down():
+    ratings = [10 / 3, 20 / 3, 10, 3.2]
+    rates = [0.1] * 4
+    table = capacity_outage_table(ratings, rates)
+    # Among the first three units, losing the 10 MW unit alone or losing
+    # both fractional units removes 10 MW. Losing it with either removes more.
+    ten = 0.1 * 0.9**2 + 0.1**2 * 0.9
+    larger = 0.1 * (1 - 0.9**2)
+    # Losing the fourth unit moves one tenth of these 10 MW outages to
+    # 13.2 MW. Losing it with just one smaller unit still loses < 10 MW.
+    ten_rows = [row for row in table if row["capacity_out_mw"] == 10]
+    assert len(ten_rows) == 1
+    assert ten_rows[0]["capacity_available_mw"] == 13.2
+    assert ten_rows[0]["probability"] == pytest.approx(ten * 0.9)
+    assert ten_rows[0]["cumulative_probability"] == pytest.approx(ten + larger)
+    (other,) = [row for row in table if row["capacity_available_mw"] == 10]
+    assert other["capacity_out_mw"] == 13.2
+    assert other["probability"] == pytest.approx(ten * 0.1)
+    assert other["cumulative_probability"] == pytest.approx(ten * 0.1 + larger)
+    assert table[0]["cumulative_probability"] == 1
+    result = generation_capacity_reliability(ratings, rates, load_mw=12)
+    assert result["loss_of_load_probability"] == pytest.approx(ten * 0.1 + larger)
+
+
+def test_outage_table_refuses_unreportable_installed_capacity():
+    with pytest.raises(ValueError, match="unit_ratings_mw"):
+        capacity_outage_table([1e308, 1e308], [0.1, 0.2])
+
+
+@pytest.mark.parametrize("large", [1e16, 1e30])
+def test_load_is_checked_before_rounding_outages_for_display(large):
+    # The two largest outage totals round to the same float. The smaller
+    # unit can still serve 1 MW, so only losing both units loses the load.
+    result = generation_capacity_reliability([large, 1], [0.1, 0.2], load_mw=1)
+    table = result["capacity_outage_table"]
+    assert [row["capacity_out_mw"] for row in table] == [0, 1, large]
+    assert table[-1]["probability"] == pytest.approx(0.1)
+    assert result["n_plus_k"]["capacity_after_outage_mw"] == 1
+    assert result["n_plus_k"]["passes"] is True
+    assert result["loss_of_load_probability"] == pytest.approx(0.1 * 0.2)
+
+
 def test_reliability_accepts_numpy_integers_and_checks_all_inputs():
     ratings = np.array([10, 20], dtype=np.int32)
     rates = np.array([1, 0], dtype=np.int32)

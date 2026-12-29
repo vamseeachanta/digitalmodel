@@ -165,8 +165,8 @@ def read_epw(source: Union[str, PathLike]) -> dict:
     Supply hourly EPW text or a path with finite numerical fields, a valid
     month and day, hour 1-24 and relative humidity in [0, 110] percent.
     Station pressure must satisfy 31000 < p <= 120000 Pa, following the
-    EnergyPlus 26.2 reader (WeatherManager.cc, lines 2728-2731). The EPW
-    data dictionary specifies a stricter upper limit of p < 120000 Pa.
+    EnergyPlus 26.2 reader (WeatherManager.cc, ReadEPlusWeatherForDay).
+    The EPW data dictionary specifies a stricter upper limit of p < 120000 Pa.
 
     Returns ``{"location": {...}, "month", "day", "hour", "dry_bulb_c",
     "dew_point_c", "relative_humidity_pct", "pressure_pa", "wet_bulb_c"}``,
