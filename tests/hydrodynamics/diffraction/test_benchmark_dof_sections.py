@@ -455,3 +455,20 @@ class TestBuildDofReportSections:
         # Should contain solver names somewhere in the output
         for name in names:
             assert name in html
+
+
+@pytest.mark.parametrize("other", [[0, 45], [0]])
+def test_refused_heading_comparison_keeps_native_labels(other):
+    results = _two_solver_dict()
+    for result, headings in zip(results.values(), [[0, 90], other]):
+        for dof in DOF_ORDER:
+            component = getattr(result.raos, dof.name.lower())
+            component.headings.values = np.array(headings)
+            component.headings.count = len(headings)
+            component.magnitude = component.magnitude[:, :len(headings)]
+            component.phase = component.phase[:, :len(headings)]
+    report = _make_benchmark_report(results)
+    html = build_dof_report_sections(report, results, list(results), "period", False)
+    assert "REFUSED" in html and "SolverA H90" in html
+    assert "SolverB H90" not in html
+    assert all(f"SolverB H{heading}" in html for heading in other)

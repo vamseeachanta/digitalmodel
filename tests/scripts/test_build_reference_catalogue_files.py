@@ -229,3 +229,37 @@ def test_failed_restore_keeps_previous_copies(tmp_path, monkeypatch):
     assert (kept / "data.json.previous").read_bytes() == before["data.json"][0]
     assert snapshot(output)["schema.json"] == before["schema.json"]
     assert snapshot(output)["sources.yml"] == before["sources.yml"]
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_overlapping_generation_cannot_publish_during_rollback(tmp_path, monkeypatch, existing):
+    output = tmp_path / "result"
+    if existing:
+        builder.generate(EXAMPLE, output, dry=False)
+    before = snapshot(output) if existing else {}
+    first = changed_example(tmp_path)
+    second = tmp_path / "second.yml"
+    spec = read_yaml(first)
+    spec["records"][0]["water_depth_m"] = 600
+    for citation in spec["citations"].values():
+        citation["title"] = "Second title"
+    second.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    replace = Path.replace
+
+    def overlap(path, target):
+        if path.name == "sources.yml":
+            with monkeypatch.context() as patch:
+                patch.setattr(Path, "replace", replace)
+                with pytest.raises(FileExistsError, match="catalogue"):
+                    builder.generate(second, output, dry=False)
+            raise PermissionError("publication blocked")
+        return replace(path, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", overlap)
+        with pytest.raises(OSError, match="previous files restored"):
+            builder.generate(first, output, dry=False)
+    assert snapshot(output) == before
+    builder.generate(second, output, dry=False)
+    assert read_json(output / "data.json")["records"][0]["water_depth_m"] == 600
+    assert "Second title" in (output / "sources.yml").read_text()

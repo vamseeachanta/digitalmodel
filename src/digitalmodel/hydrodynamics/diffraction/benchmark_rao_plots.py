@@ -206,6 +206,8 @@ def plot_difference(
             comp: RAOComponent = getattr(
                 solver_results[solver].raos, dof_name,
             )
+            if any(c.frequencies.unit != "rad/s" for c in (ref_comp, comp)):
+                raise ValueError("RAO difference requires frequencies in rad/s")
             for hi in h_indices:
                 heading_label = f"{ref_comp.headings.values[hi]:.0f}"
                 diff = comp.magnitude[:, hi] - ref_comp.magnitude[:, hi]

@@ -166,14 +166,11 @@ def test_parse_all_refuses_incomplete_or_surplus_grid_membership(
     tmp_path, monkeypatch, defect, diagnostic,
 ):
     expected = _expected()
+    # Substitute the entire 0.356 rad/s row so its period stays consistent.
     damping_text = _coefficients(
-        DAMPING_MARKER, omit=255 if defect == "missing-damping" else None,
-        extra=defect == "surplus-damping",
+        DAMPING_MARKER, omit=255 if defect in ("missing-damping", "substituted-damping") else None,
+        extra=defect in ("surplus-damping", "substituted-damping"),
     )
-    if defect == "substituted-damping":
-        # Same cardinality, different membership: the next ordinal frequency
-        # is 356/1000 by the independent frequency rule in the module docstring.
-        damping_text = damping_text.replace(" 0.355 ", " 0.356 ")
     text = "\n".join([
         _coefficients(MASS_MARKER),
         damping_text,

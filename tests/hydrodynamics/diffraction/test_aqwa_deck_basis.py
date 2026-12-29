@@ -199,3 +199,36 @@ def test_describe_runs_on_a_sparse_deck(tmp_path):
     text = read_aqwa_basis(deck).describe()
     assert "AQWA basis" in text
 
+
+
+def test_multiple_generated_point_masses_are_unsupported(tmp_path):
+    # AQWA Reference Manual 2025 R2, section 6.3. Two elements share a material.
+    deck = tmp_path / "mass.dat"
+    deck.write_text("          ELM1\n     1PMAS        19(2)(98000)(10)(20)\n END\n"
+                    "          MATE\n     1            10 8200\n END\n")
+    with pytest.raises(ValueError, match="PMAS"):
+        read_aqwa_basis(deck)
+
+
+@pytest.mark.parametrize("card", ["HRTZ", "FREQ", "PERD"])
+@pytest.mark.parametrize("value", [0, -1])
+def test_nonpositive_frequency_or_period(tmp_path, card, value):
+    deck = tmp_path / "grid.dat"
+    deck.write_text(f"          FDR1\n     1{card}    1    1{value:10}\n END\n")
+    with pytest.raises(ValueError, match=card):
+        read_aqwa_basis(deck)
+
+
+def test_zero_second_period_is_refused(tmp_path):
+    deck = tmp_path / "grid.dat"
+    deck.write_text("          FDR1\n     1PERD    1    2        10         0\n END\n")
+    with pytest.raises(ValueError, match="PERD"):
+        read_aqwa_basis(deck)
+
+
+@pytest.mark.parametrize("card, value", [("PERD", 10), ("HRTZ", 0.1), ("FREQ", 0.62831853)])
+def test_ten_second_frequency_cards(tmp_path, card, value):
+    # omega = 2*pi/T = 2*pi*f for T = 10 s.
+    deck = tmp_path / "grid.dat"
+    deck.write_text(f"          FDR1\n     1{card}    1    1{value:10}\n END\n")
+    assert read_aqwa_basis(deck).frequencies_rad_s == pytest.approx([math.pi / 5])

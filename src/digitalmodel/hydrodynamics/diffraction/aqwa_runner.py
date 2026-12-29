@@ -28,6 +28,7 @@ checks, and environments without an AQWA license.
 
 from __future__ import annotations
 
+import filecmp
 import logging
 import os
 import platform
@@ -766,7 +767,12 @@ class AQWARunner:
         ):
             if mesh_source.exists():
                 if not dest.exists() or not dest.samefile(mesh_source):
-                    shutil.copy2(mesh_source, dest)
+                    try:
+                        with mesh_source.open("rb") as source, dest.open("xb") as target:
+                            shutil.copyfileobj(source, target)
+                    except FileExistsError:
+                        if not filecmp.cmp(mesh_source, dest, shallow=False):
+                            raise
                 if dest.name != mesh_source.name:
                     logger.info(
                         "Mesh '%s' for body '%s' packaged as '%s' "

@@ -18,6 +18,7 @@ import json
 import re
 import shutil
 import sys
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from tempfile import mkdtemp
 
@@ -323,6 +324,18 @@ def replace_together(changes, output):
             shutil.rmtree(stage, ignore_errors=True)
 
 
+@contextmanager
+def _writer_lock(output):
+    """Claim the directory before reading targets and until rollback finishes."""
+    output.mkdir(parents=True, exist_ok=True)
+    lock = output / ".catalogue-writer"
+    lock.mkdir()  # Atomic across processes. A competing writer must retry.
+    try:
+        yield
+    finally:
+        lock.rmdir()
+
+
 def generate(source: Path, output: Path, dry: bool):
     if not source.is_file():
         raise ValueError(f"missing catalogue file: {source}")
@@ -332,19 +345,19 @@ def generate(source: Path, output: Path, dry: bool):
         for p in (output, *output.parents)
     ):
         raise ValueError(f"unsafe output directory: {output}")
-    changes = {}
-    for name, content in files.items():
-        target = output / name
-        if target.is_symlink() or (
-            target.exists() and (not target.is_file() or target.samefile(source))
-        ):
-            raise ValueError(f"unsafe output file: {target}")
-        encoded = content.encode("utf-8")
-        if not target.exists() or target.read_bytes() != encoded:
-            changes[target] = encoded
-    if changes and not dry:
-        output.mkdir(parents=True, exist_ok=True)
-        replace_together(changes, output)
+    with nullcontext() if dry else _writer_lock(output):
+        changes = {}
+        for name, content in files.items():
+            target = output / name
+            if target.is_symlink() or (
+                target.exists() and (not target.is_file() or target.samefile(source))
+            ):
+                raise ValueError(f"unsafe output file: {target}")
+            encoded = content.encode("utf-8")
+            if not target.exists() or target.read_bytes() != encoded:
+                changes[target] = encoded
+        if changes and not dry:
+            replace_together(changes, output)
     print("Would update" if dry else "Updated", len(changes), "files in", output)
 
 

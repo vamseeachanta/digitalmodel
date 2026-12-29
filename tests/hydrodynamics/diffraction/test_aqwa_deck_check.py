@@ -413,3 +413,19 @@ def test_shipped_example_finds_its_deck_and_checks():
     check = parse_listing_with_deck(SHIP_LIS, deck)["deck_check"]
     assert check["status"] == CHECKED
     assert (check["listed_frequency_count"], check["listed_heading_count"]) == (8, 9)
+
+
+@pytest.mark.parametrize("table", ["ADDED MASS", "DAMPING", "R.A.O.S", "continuation"])
+def test_every_table_checks_period_against_frequency(tmp_path, table):
+    listing = _listing(tmp_path, frequencies=(0.3,))
+    marker = ("R.A.O.S" if table == "continuation" else table) + "-VARIATION"
+    prefix, rows = listing.read_text().split(marker)
+    # T = 2*pi/0.3 = 20.943951 s. Corrupt only the last row of this table.
+    lines = rows.splitlines()
+    if table == "continuation":
+        lines.append(lines[2].replace(" 90.00 ", " "))
+    index = -1 if marker.startswith("R.A.O.S") else 1
+    lines[index] = lines[index].replace("20.943951", "10.000000")
+    listing.write_text(prefix + marker + "\n".join(lines))
+    with pytest.raises(ValueError, match="period"):
+        parse_listing_with_deck(listing, _deck(tmp_path, frequencies=(0.3,)))

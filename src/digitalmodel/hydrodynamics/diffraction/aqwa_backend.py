@@ -986,6 +986,9 @@ class AQWABackend:
             body.vessel.geometry.symmetry == "xz" for body in bodies
         )
         aqwa_headings = self._expand_headings_for_aqwa(headings, symmetry=symmetry)
+        # AQWA Reference Manual 2025 R1, section 10.4 (one symmetry plane).
+        if symmetry and len(aqwa_headings) > 21:
+            raise ValueError("AQWA supports at most 21 headings with one symmetry plane")
         heading_strings = [f"{heading:g}" for heading in aqwa_headings]
         if any(len(value) > 10 for value in heading_strings):
             raise ValueError("AQWA DIRN value exceeds ten columns")

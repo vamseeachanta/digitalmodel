@@ -16,7 +16,7 @@ Deck 3 ``MATE``    structure mass
 Deck 4 ``GEOM PMAS``  the six inertia values, ordered Ixx Ixy Ixz Iyy Iyz Izz
 Deck 1 ``COOR``    the coordinates of the node the mass is attached to
 Deck 5 ``GLOB``    water depth, density, gravitational acceleration
-Deck 6 ``FDR1``    frequencies, as ``HRTZ`` cards in Hz, and headings
+Deck 6 ``FDR1``    frequencies (HRTZ, FREQ or PERD) and headings
 Deck 2 ``ELM1``    the waterline z from ``ZLWL``
 Deck 7 ``WFS1``    additional damping and stiffness, if any
 
@@ -206,7 +206,7 @@ _BODY_KEYWORDS = frozenset({"PMAS", "FIDP", "FISK", "SSTF"})
 
 #: Records read per structure. A blank-owner one of these that no block
 #: assigns cannot be credited to a body in a multi-structure deck.
-_PER_STRUCTURE = _BODY_KEYWORDS | {"HRTZ", "DIRN"}
+_PER_STRUCTURE = _BODY_KEYWORDS | {"HRTZ", "FREQ", "PERD", "DIRN"}
 
 
 def _keyword_of(raw: str) -> str:
@@ -360,7 +360,7 @@ def read_aqwa_basis(
     mass = inertia = cog = cog_node = None
     depth = density = gravity = waterline = None
     unit_system = None
-    freqs: list[float] = []
+    frequency_cards: list[str] = []
     headings: list[float] = []
     options: list[str] = []
     damping_cards: dict[int, list[float]] = {}
@@ -411,7 +411,12 @@ def read_aqwa_basis(
                 f"structure and sits in no numbered block, in a deck defining "
                 f"structures {present}; it cannot be assigned to a body")
 
-        if keyword == "PMAS" and mine and "(" not in line:
+        if keyword == "PMAS" and mine and "(" in line:
+            # AQWA Reference Manual 2025 R2, section 6.3. Only one mass is read.
+            count = re.match(r"\s*(\d+)\s*\)", line.split("(", 1)[1])
+            if count is None or int(count[1]) != 1:
+                raise AmbiguousDeck("PMAS requires a single point mass")
+        elif keyword == "PMAS" and mine:
             # node, then six inertia terms, in ten-column fields.
             fields = _column_fields(raw, 7)
             if fields is not None:
@@ -431,7 +436,11 @@ def read_aqwa_basis(
         elif token == "ZLWL":  # nosec B105 # Input-deck grammar keyword, not authentication data.
             v = _floats(body)
             waterline = v[0] if v else None
-        elif keyword in ("HRTZ", "DIRN") and mine:
+        elif keyword in ("HRTZ", "FREQ", "PERD") and mine and raw[20:].strip():
+            if stray:
+                refuse()
+            frequency_cards.append(raw)
+        elif keyword == "DIRN" and mine:
             # Two five-column index fields, then the value in columns 21-30.
             chunk = raw[20:30].strip()
             if chunk:
@@ -442,10 +451,7 @@ def read_aqwa_basis(
                 if value is not None:
                     if stray:
                         refuse()
-                    if keyword == "HRTZ":
-                        freqs.append(2.0 * math.pi * value)
-                    else:
-                        headings.append(value)
+                    headings.append(value)
         # SSTF: AQWA Reference Manual 2025 R1, section 11.7.1. Retain
         # legacy FISK readback for existing repository evidence only.
         elif keyword in ("FIDP", "FISK", "SSTF") and mine:
@@ -517,6 +523,10 @@ def read_aqwa_basis(
                 f"the deck has no {label} record for mode(s) {', '.join(absent)}; "
                 "those matrix rows read as zero")
 
+    # Share Deck 6 validation, including every value on generated cards.
+    from digitalmodel.hydrodynamics.aqwa.dat_frequency import parse_frequency_records
+
+    freqs, _ = parse_frequency_records(frequency_cards)
     return AqwaBasis(
         mass=mass, inertia=inertia, centre_of_gravity=cog, cog_node=cog_node,
         water_depth=depth, water_density=density, gravity=gravity,

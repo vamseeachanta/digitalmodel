@@ -358,3 +358,12 @@ class TestPlotPerDof:
         assert len(paths) == 6
         for path in paths.values():
             assert path.exists()
+
+
+@pytest.mark.parametrize("solver", ["SolverA", "SolverB"])
+def test_difference_requires_angular_frequency(tmp_path, solver):
+    results = _two_solvers()
+    # The same numerical frequency in Hz changes the period by a factor of 2*pi.
+    results[solver].raos.surge.frequencies.unit = "Hz"
+    with pytest.raises(ValueError, match="rad/s"):
+        plot_difference("SolverA", results, list(results), tmp_path, "period", False)

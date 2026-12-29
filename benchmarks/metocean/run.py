@@ -48,6 +48,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -286,6 +287,8 @@ def _metocean_statistics(inp: dict) -> Callable[[], Any]:
         return lambda: func(records, **kwargs)
     periods = _build(inp["return_periods"])
     if kind == "annual_maxima_return_levels":
+        if not all(isinstance(inp[key], (list, tuple)) for key in ("years", "maxima")):
+            raise ValueError("years and maxima must be positional sequences")
         if len(inp["years"]) != len(inp["maxima"]):
             raise ValueError("years and maxima must have equal lengths")
         index = pd.DatetimeIndex([pd.Timestamp(year, 7, 1) for year in inp["years"]])
@@ -296,6 +299,9 @@ def _metocean_statistics(inp: dict) -> Callable[[], Any]:
     seen = set()
     for day, value in inp["peaks"]:
         try:
+            # fromisoformat defaults an omitted ISO weekday to Monday.
+            if re.fullmatch(r"\d{4}-?W\d{2}", str(day)):
+                raise ValueError("missing weekday")
             stamp = pd.Timestamp(date.fromisoformat(str(day)))
         except ValueError as exc:
             raise ValueError(f"expected a complete peak date, got {day!r}") from exc

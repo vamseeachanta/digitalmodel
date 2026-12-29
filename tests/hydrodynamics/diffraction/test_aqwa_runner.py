@@ -923,3 +923,19 @@ class TestAQWAMeshCopyCollisions5004:
         assert len(warnings) == 1
         assert "mesh_2.gdf" in warnings[0]
         assert "Turret" in warnings[0]
+
+
+def test_mesh_copy_preserves_existing_suffixed_deck(tmp_path, ship_raos_spec_path):
+    spec = _load_spec(ship_raos_spec_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    mesh = tmp_path / "aqwa_analysis_2.dat"
+    mesh.write_bytes(b"external mesh")
+    spec.vessel.geometry.mesh_file = str(mesh)
+    spec.vessel.geometry.mesh_format = "aqwa_dat"
+    previous = out / mesh.name
+    previous.write_bytes(b"other deck")
+    runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
+    with pytest.raises(FileExistsError):
+        runner.prepare(spec)
+    assert previous.read_bytes() == b"other deck"
