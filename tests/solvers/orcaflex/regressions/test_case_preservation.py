@@ -178,3 +178,62 @@ def test_installation_depths_must_be_finite(monkeypatch, tmp_path, initial, delt
 def test_installation_depths_numpy_integers():
     cases = installation._depths(np.int32(-10), [np.int32(-1), np.int64(2)], True)
     assert cases == [(-1, "-0011"), (2, "-008")]
+
+
+@pytest.mark.parametrize("source", ["reference_model_file", "reference_elevation_file", "BaseFile"])
+@pytest.mark.parametrize("target", ["_el_-10.1m.yml", "_el_-10.1m_str_orentation.yml", "el_-10.1m.yml"])
+def test_installation_preserves_every_input(tmp_path, monkeypatch, source, target):
+    # The second elevation (-10.1 + 0) must block even the first set of writes.
+    monkeypatch.chdir(tmp_path)
+    cases = tmp_path / "models"
+    cases.mkdir()
+    reference = "6DBuoys: {unit: {InitialZ: -10.1}}\n"
+    (cases / target).write_text(reference, encoding="utf-8")
+    (tmp_path / "ref.yml").write_text(reference, encoding="utf-8")
+    structure = {
+        "reference_model_file": "ref.yml",
+        "reference_elevation_file": "ref.yml",
+        "BaseFile": "../ref.yml",
+        "delta_elevations": [1, 0],
+        "6DBuoys": ["unit"],
+    }
+    structure[source] = f"../models/{target}" if source == "BaseFile" else f"models/{target}"
+    cfg = {"Analysis": {"analysis_root_folder": str(cases)}, "structure": structure}
+    with pytest.raises(ValueError, match="overwrite"):
+        installation.OrcInstallation().create_model_for_water_depth(cfg)
+    assert (cases / target).read_text(encoding="utf-8") == reference
+    assert list(cases.iterdir()) == [cases / target]
+
+
+def test_installation_numpy_delta_keeps_yaml_links(tmp_path):
+    import yaml
+
+    reference = tmp_path / "ref.yml"
+    reference.write_text("6DBuoys: {unit: {InitialZ: -10.1}}\n", encoding="utf-8")
+    cfg = {
+        "Analysis": {"analysis_root_folder": str(tmp_path)},
+        "structure": {
+            "reference_model_file": str(reference),
+            "reference_elevation_file": str(reference),
+            "BaseFile": "ref.yml",
+            "delta_elevations": [np.int32(0)],
+            "6DBuoys": ["unit"],
+        },
+    }
+    installation.OrcInstallation().create_model_for_water_depth(cfg)
+    name = "el_-10.1m.yml"
+    for base in ("_el_-10.1m_str_orentation.yml", "_el_-10.1m.yml", "ref.yml"):
+        data = yaml.safe_load((tmp_path / name).read_text(encoding="utf-8"))
+        assert data["BaseFile"] == base
+        name = base
+    assert data["6DBuoys"]["unit"]["InitialZ"] == -10.1
+
+
+def test_installation_refuses_overflowing_elevation():
+    with pytest.raises(ValueError, match="installation elevation"):
+        installation._depths(1e308, [1e308], True)
+
+
+def test_installation_requires_a_boolean_mode():
+    with pytest.raises(TypeError, match="elevation"):
+        installation._depths(-10, [np.int32(0)], "false")

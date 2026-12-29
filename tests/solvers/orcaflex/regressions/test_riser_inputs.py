@@ -580,3 +580,88 @@ def test_vertical_keeps_vessel_fragment(builder, tmp_path):
     with pytest.raises(ValueError, match="overwrite"):
         builder.build_model(False)
     assert fragment.read_text(encoding="utf-8") == "VesselTypes: []"
+
+
+def test_shear7_preserves_ordinary_meshes(builder, tmp_path):
+    from digitalmodel.subsea.vertical_riser.vertical_riser_components import VerticalRiser
+
+    riser = builder.riser_model
+    riser.cfg["default"]["analysis"]["loading_type"]["VIV"] = True
+    riser.stack_up_table = pd.DataFrame({
+        "Component": ["Top", "Middle", "Bottom"],
+        "No. Of. Joints": [1, 1, 1],
+        "Component Length": [50, 50, 50],
+        "FEA Segment Length": [4, 2, 1],
+    })
+    key = "LineType, Length, TargetSegmentLength"
+    builder.lines = lambda: {key: builder.get_line_items_vertical()}
+    builder.build_model(False)
+    VerticalRiser.alter_properties_for_Shear7_software(riser)
+    builder.build_model(True)
+
+    for load in ("Mild", "Storm"):
+        for suffix, lengths in [("", [4, 2, 1]), ("_shear7", [1, 1, 1])]:
+            path = tmp_path / f"case_{load}{suffix}_FE.yml"
+            model = yaml.safe_load(path.read_text(encoding="utf-8"))
+            assert [row[2] for row in model["Lines"][0][key]] == lengths
+
+
+def test_shear7_checks_both_builds_before_first_write(builder, tmp_path):
+    builder.lines = lambda: {}
+    builder.riser_model.cfg["default"]["analysis"]["loading_type"]["VIV"] = True
+    rename(builder.riser_model, ["Mild", "Mild_shear7"])
+    with pytest.raises(ValueError, match="overwrite"):
+        builder.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+def test_single_shear7_keeps_vessel_fragment(builder, tmp_path):
+    builder.lines = lambda: {}
+    cfg = builder.riser_model.cfg
+    cfg["EnvironmentLoad"]["Extreme"].pop()
+    fragment = tmp_path / "case_shear7_FE.yml"
+    fragment.write_text("VesselTypes: []", encoding="utf-8")
+    cfg["default"]["analysis"]["host"]["raos"]["Extreme"] = str(fragment)
+    with pytest.raises(ValueError, match="overwrite"):
+        builder.build_model(True)
+    assert fragment.read_text(encoding="utf-8") == "VesselTypes: []"
+
+
+def test_configuration_keeps_vessel_fragment(catenary, tmp_path, monkeypatch):
+    monkeypatch.undo()  # Use the real configuration writer, including its .yml suffix.
+    fragment = tmp_path / "case.yml"
+    fragment.write_text("VesselTypes: []", encoding="utf-8")
+    catenary.riser_model.cfg["default"]["analysis"]["host"]["raos"]["Extreme"] = str(fragment)
+    with pytest.raises(ValueError, match="overwrite"):
+        catenary.build_model(False)
+    assert fragment.read_text(encoding="utf-8") == "VesselTypes: []"
+    assert list(tmp_path.glob("case*.yml")) == [fragment]
+
+
+def test_one_configuration_per_campaign(catenary, monkeypatch):
+    saved = []
+
+    def record(_, cfg, *args):
+        saved.append(cfg["Analysis"]["fe_filename"])
+
+    monkeypatch.setattr(models.SaveData, "saveDataYaml", record)
+    catenary.build_model(False)
+    assert len(saved) == 1
+    assert "Storm" in saved[0]
+
+
+@pytest.mark.parametrize("flag", [None, np.bool_(True), np.int32(1), "false"])
+def test_shear7_requires_a_boolean_flag(builder, tmp_path, flag):
+    builder.lines = lambda: {}
+    with pytest.raises(TypeError, match="shear7_flag"):
+        builder.build_model(flag)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+@pytest.mark.parametrize("name", ["", " ", "a/b", None, True, np.nan])
+def test_invalid_case_name_writes_nothing(builder, tmp_path, name):
+    builder.lines = lambda: {}
+    rename(builder.riser_model, ["Mild", name])
+    with pytest.raises(ValueError, match="Name"):
+        builder.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))

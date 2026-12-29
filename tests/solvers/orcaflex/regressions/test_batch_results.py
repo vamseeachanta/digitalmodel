@@ -275,3 +275,90 @@ def test_empty_output_dir(monkeypatch, tmp_path, runner, folder):
     )
     assert [(tmp_path / n / "storm.sim").read_text() for n in "ab"] == ["a", "b"]
     assert not list(work.glob("*.sim"))
+
+
+@pytest.mark.parametrize("source", ["BaseFile", "includefile", "IncludeFile", "wave", "current"])
+def test_window_protects_all_inputs(tmp_path, source):
+    # The first case must never replace a file used by a later input set.
+    case = "Hs2.75-WD255-Tp13.0.yml"
+    template = tmp_path / "template.yml"
+    template.write_text("WaveTrains: [{}]\n", encoding="utf-8")
+    original = "WaveTrains: [{}]\n" if source == "wave" else "General: {}\n"
+    (tmp_path / case).write_text(original, encoding="utf-8")
+    wave = dict(WaveType="Airy", WaveDirection=[np.int32(255)], hs=[2.75], tp=[13],
+                template_file=str(template), peakedness=dict(by_region=True, region="Gayana"))
+    entry = dict(output_dir=".", BaseFile="base.yml", loads=dict(wave=wave, current=[]),
+                 general=dict(initial_tperiod_factor=2, analysis_tperiod_factor=5))
+    later = dict(entry, output_dir="next", loads=dict(wave=wave.copy(), current=[]))
+    if source == "wave":
+        later["loads"]["wave"]["template_file"] = str(tmp_path / case)
+    elif source == "current":
+        later["loads"]["current"] = dict(
+            template_file=str(tmp_path / case), ActiveCurrent=["A"], current_type=["A"],
+            RefCurrentDirection=[0], SurfaceCurrentFactor=[1.0],
+        )
+    else:
+        later[source] = f"../{case}"
+    cfg = dict(Analysis=dict(analysis_root_folder=str(tmp_path)), inputs=[entry, later])
+    with pytest.raises(ValueError, match="overwrite"):
+        utilities.OrcaflexUtilities().prepare_operating_window_definition(cfg)
+    assert (tmp_path / case).read_text(encoding="utf-8") == original
+    assert not (tmp_path / "next").exists()
+
+
+@pytest.mark.parametrize("field", ["WaveDirection", "RefCurrentDirection", "SurfaceCurrentFactor"])
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.nan, None, np.ma.masked, "bad",
+                                 np.timedelta64(1, "s"), np.datetime64("2026-01-01"), 1j])
+def test_window_refuses_invalid_filename_inputs(window, field, bad):
+    _, loads, saved, run = window
+    data = loads["wave" if field == "WaveDirection" else "current"]
+    data[field] = [0, bad]
+    with pytest.raises((TypeError, ValueError), match=field):
+        run()
+    assert not saved
+
+
+def test_window_integer_inputs_write_plain_yaml(tmp_path):
+    import yaml
+
+    template = tmp_path / "wave.yml"
+    template.write_text("WaveTrains: [{}]\n", encoding="utf-8")
+    wave = dict(WaveType="Airy", WaveDirection=[np.int32(255)], hs=[2.75], tp=[np.int32(13)],
+                template_file=str(template), peakedness=dict(by_region=True, region="Gayana"))
+    entry = dict(output_dir=".", BaseFile="base.yml", loads=dict(wave=wave, current=[]),
+                 general=dict(initial_tperiod_factor=2, analysis_tperiod_factor=5))
+    cfg = dict(Analysis=dict(analysis_root_folder=str(tmp_path)))
+    utilities.OrcaflexUtilities().prepare_operating_window_for_input_set(entry, cfg)
+    path = tmp_path / "Hs2.75-WD255-Tp13.0.yml"
+    model = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert model["BaseFile"] == "base.yml"
+    assert model["Environment"]["WaveTrains"][0]["WaveDirection"] == 255
+
+
+@pytest.mark.parametrize("column", ["WaveDirection", "hs", "tp"])
+def test_window_refuses_missing_column(window, column):
+    _, loads, saved, run = window
+    del loads["wave"][column]
+    with pytest.raises((TypeError, ValueError), match=column):
+        run()
+    assert not saved
+
+
+@pytest.mark.parametrize("column", ["ActiveCurrent", "current_type"])
+@pytest.mark.parametrize("bad", ["", None, True, np.nan, "a/b"])
+def test_window_refuses_invalid_current_names(window, column, bad):
+    _, loads, saved, run = window
+    loads["current"][column] = [bad]
+    with pytest.raises(ValueError, match=column):
+        run()
+    assert not saved
+
+
+@pytest.mark.parametrize("column", ["hs", "tp", "WaveDirection"])
+@pytest.mark.parametrize("values", [[], [[1]], 1])
+def test_window_requires_vectors(window, column, values):
+    _, loads, saved, run = window
+    loads["wave"][column] = values
+    with pytest.raises(ValueError, match=column):
+        run()
+    assert not saved

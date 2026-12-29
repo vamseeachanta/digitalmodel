@@ -14,6 +14,7 @@ OrcFxAPI = _lazy_orcaflex_api() if ORCAFLEX_API_AVAILABLE else None
 # Standard library imports
 import copy
 import glob
+from itertools import product
 from loguru import logger
 import math
 import os
@@ -381,86 +382,104 @@ class OrcaflexUtilities:
         self._write_operating_windows([input_set], cfg)
 
     def _write_operating_windows(self, inputs, cfg):
+        """Check all input sets together before writing any operating case.
+
+        Each output_dir is relative to the analysis root. Model references
+        are relative to that output directory, but the template loader reads
+        template_file paths from the working directory.
+        """
         from digitalmodel.common.batch_paths import check_outputs
 
-        jobs = [job for entry in inputs for job in self._operating_windows(entry)]
         root = Path(cfg.get("Analysis", {}).get("analysis_root_folder", "."))
-        check_outputs([], (root / entry["output_dir"] / (name + ".yml")
-                           for entry, _, _, name in jobs))
+        sources, outputs, jobs = [], [], []
+        for entry in inputs:
+            folder = root / entry["output_dir"]
+            if "BaseFile" in entry:
+                sources.append(folder / entry["BaseFile"])
+            for key in ("includefile", "IncludeFile"):
+                if key in entry:
+                    refs = entry[key]
+                    for ref in refs if isinstance(refs, list) else [refs]:
+                        sources.append(folder / ref)
+            for load in entry["loads"].values():
+                if isinstance(load, dict) and "template_file" in load:
+                    sources.append(load["template_file"])
+            for job in self._operating_windows(entry):
+                outputs.append(folder / (job[3] + ".yml"))
+                jobs.append(job)
+        check_outputs(sources, outputs)
         for job in jobs:
             self.get_full_yaml_file_and_save(*job, cfg)
 
     def _operating_windows(self, input_set):
+        """Yield Airy cases for nonnegative Hs, positive Tp and integer headings.
+
+        Wave and current columns are nonempty finite real vectors. Active
+        currents and types are paired names. Current factors keep their
+        supplied precision in the filename.
+        """
         wave = input_set["loads"]["wave"]
-        wave_yaml_file = omu.get_wave_template(wave.get("template_file"))
-        hs = wave["hs"]
-        tp = wave["tp"]
-        WaveDirection = wave["WaveDirection"]
-
+        template = omu.get_wave_template(wave.get("template_file"))
+        if wave["WaveType"] != "Airy":
+            return
         current = input_set["loads"]["current"]
+        columns = {
+            "hs": validate.non_negative_values("hs", wave.get("hs")),
+            "tp": validate.finite_values("tp", wave.get("tp")),
+            "WaveDirection": validate.finite_values("WaveDirection", wave.get("WaveDirection")),
+        }
         if current:
-            ActiveCurrent = current["ActiveCurrent"]
-            RefCurrentDirection = current["RefCurrentDirection"]
-            SurfaceCurrentFactor = current["SurfaceCurrentFactor"]
+            for key in ("RefCurrentDirection", "SurfaceCurrentFactor"):
+                columns[key] = validate.finite_values(key, current.get(key))
+        for key, values in columns.items():
+            if values.ndim != 1 or not values.size:
+                raise ValueError(f"{key} must be a nonempty vector")
+            if key.endswith("Direction") and not all(x.is_integer() for x in values):
+                raise ValueError(f"{key} must contain integer degrees")
+        for period in columns["tp"]:
+            validate.positive("tp", period)
 
-        if wave["WaveType"] == "Airy":
-            for hs_item in hs:
-                for tp_item in tp:
-                    # Both peakedness branches need a real wave: Hs >= 0, Tp > 0.
-                    validate.non_negative("hs", hs_item)
-                    validate.positive("tp", tp_item)
-                    if input_set["loads"]["wave"]["peakedness"]["by_region"]:
-                        cfg_peakedness = {
-                            "region": wave["peakedness"]["region"],
-                            "hs": hs_item,
-                            "tp": tp_item,
-                        }
-                        peakedness = self.get_wave_peak_enhancement_factor_by_region(
-                            cfg_peakedness
-                        )
-                    else:
-                        peakedness = self.get_theoretical_wave_peak_enhancement_factor(
-                            {"hs": hs_item, "tp": tp_item}
-                        )
-                    hmax = self.get_theoretical_hmax(
-                        {"hs": hs_item, "tp": tp_item, "peakedness": peakedness}
-                    )
-                    tassociated = self.get_theoretical_tassociated(
-                        {"tp": tp_item, "peakedness": peakedness}
-                    )
+        currents = []
+        if current:
+            for key in ("ActiveCurrent", "current_type"):
+                for name in current[key]:
+                    if not isinstance(name, str) or not name.strip() or "/" in name or "\\" in name:
+                        raise ValueError(f"{key} must contain nonempty names without separators")
+            names = zip(current["ActiveCurrent"], current["current_type"], strict=True)
+            factors = zip(current["SurfaceCurrentFactor"], columns["SurfaceCurrentFactor"].tolist())
+            for (active, kind), heading, (label, factor) in product(
+                names, columns["RefCurrentDirection"], factors
+            ):
+                data = {
+                    "ActiveCurrent": active,
+                    "Currents": {active: {
+                        "RefCurrentDirection": int(heading),
+                        "CurrentFactor[1]": factor,
+                    }},
+                }
+                currents.append((f"-AC{kind}-CD{int(heading):03d}-CF{label}", data))
+        else:
+            currents.append(("", {}))
 
-                    for WaveDirection_item in WaveDirection:
-                        wave_yaml_variation = {
-                            "WaveType": wave["WaveType"],
-                            "WaveDirection": WaveDirection_item,
-                            "WaveHeight": hmax,
-                            "WavePeriod": tassociated,
-                        }
-                        wave_yaml_file["WaveTrains"][0].update(wave_yaml_variation)
-
-                        wave_file_name = f"Hs{hs_item:.2f}-WD{WaveDirection_item:03d}-Tp{tp_item:04.1f}"
-                        if not current:
-                            yield input_set, copy.deepcopy(wave_yaml_file), {}, wave_file_name
-                            continue
-                        for ActiveCurrent_index in range(0, len(ActiveCurrent)):
-                            ActiveCurrent_item = ActiveCurrent[ActiveCurrent_index]
-                            current_type = current["current_type"][ActiveCurrent_index]
-                            for RefCurrentDirection_item in RefCurrentDirection:
-                                for SurfaceCurrentFactor_item in SurfaceCurrentFactor:
-
-                                    current_yaml_file = {
-                                        "ActiveCurrent": ActiveCurrent_item,
-                                        "Currents": {
-                                            ActiveCurrent_item: {
-                                                "RefCurrentDirection": RefCurrentDirection_item,
-                                                "CurrentFactor[1]": SurfaceCurrentFactor_item,
-                                            }
-                                        },
-                                    }
-
-                                    suffix = f"-AC{current_type}-CD{RefCurrentDirection_item:03d}-CF{SurfaceCurrentFactor_item}"
-                                    yield (input_set, copy.deepcopy(wave_yaml_file),
-                                           current_yaml_file, wave_file_name + suffix)
+        for hs, tp in product(columns["hs"].tolist(), columns["tp"].tolist()):
+            params = {"hs": hs, "tp": tp}
+            if wave["peakedness"]["by_region"]:
+                peakedness = self.get_wave_peak_enhancement_factor_by_region(
+                    {**params, "region": wave["peakedness"]["region"]}
+                )
+            else:
+                peakedness = self.get_theoretical_wave_peak_enhancement_factor(params)
+            params["peakedness"] = peakedness
+            height = self.get_theoretical_hmax(params)
+            period = self.get_theoretical_tassociated(params)
+            for direction, (suffix, current_data) in product(columns["WaveDirection"], currents):
+                data = copy.deepcopy(template)
+                data["WaveTrains"][0].update(
+                    WaveType="Airy", WaveDirection=int(direction),
+                    WaveHeight=height, WavePeriod=period,
+                )
+                name = f"Hs{hs:.2f}-WD{int(direction):03d}-Tp{tp:04.1f}"
+                yield input_set, data, current_data, name + suffix
 
     def get_full_yaml_file_and_save(
         self, input_set, wave_yaml_file, current_yaml_file, yml_file_name, cfg

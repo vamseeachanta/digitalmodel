@@ -1304,110 +1304,86 @@ class OrcaflexModelComponents:
             _damping_period(damping, trains)
 
     def build_model(self, shear7_flag):
-        save_data = SaveData()
-        cfg = self.riser_model.cfg
-        FEAType = self.riser_model.fea_type
+        """Build enabled riser loads with distinct model and configuration paths.
 
-        if self.riser_model.riser_shape == "catenary":
+        shear7_flag is a Python bool. Each load needs a first wave train with a
+        nonempty filename component as Name and wave data accepted by _check_loads.
+        The vessel fragment may be a mapping or a file.
+        """
+        if not isinstance(shear7_flag, bool):
+            raise TypeError("shear7_flag must be a boolean")
+        original = self.riser_model
+        cfg = original.cfg
+        fea_type = original.fea_type
+        catenary = original.riser_shape == "catenary"
+        if catenary:
             flags = cfg["default"]["Analysis"]
-            if not flags[FEAType]:
+        elif original.riser_shape == "vertical":
+            flags = cfg["default"]["analysis"]["loading_type"]
+        else:
+            return
+        if not flags[fea_type]:
+            return
+
+        self._check_loads(cfg, fea_type)
+        names = []
+        for load in cfg["EnvironmentLoad"][fea_type]:
+            name = load["Wave"]["WaveTrains"][0].get("Name")
+            if not isinstance(name, str) or not name.strip() or "/" in name or "\\" in name:
+                raise ValueError("Wave train Name must be a nonempty filename component")
+            names.append(name)
+
+        analysis = cfg["Analysis"]
+        prefix = Path(analysis["fe_folder"]) / analysis["file_name"]
+        result = str(Path(analysis["result_folder"]) / analysis["file_name"])
+        raos = cfg["default"].get("analysis", {}).get("host", {}).get("raos", {})
+        if catenary:
+            fragment = raos.get(
+                fea_type, f"src/digitalmodel/tests/test_data/catenary_riser/VesselTypes_{fea_type}.yml"
+            )
+            cases = [
+                (kind, index, f"{prefix}_{kind}_FE_{name}{suffix}.yml")
+                for kind, suffix in (("SLWR", ""), ("SCR", "_FE")) if flags[kind]
+                for index, name in enumerate(names)
+            ]
+            if not cases:
                 return
-            raos = cfg["default"].get("analysis", {}).get("host", {}).get("raos", {})
-            fragment = raos.get(FEAType, f"src/digitalmodel/tests/test_data/catenary_riser/VesselTypes_{FEAType}.yml")
-            # Each case is named by its first wave train; two loads that share
-            # a name would write one file, so every destination is checked first.
-            self._check_loads(cfg, FEAType)
-            # The vessel fragment is read for every case, so no case may replace it.
-            check_outputs(_fragment_paths([fragment]), (
-                cfg["Analysis"]["fe_folder"] + cfg["Analysis"]["file_name"]
-                + f"_{kind}_FE_{load['Wave']['WaveTrains'][0]['Name']}"
-                + ("_FE" if kind == "SCR" else "") + ".yml"
-                for kind in ("SLWR", "SCR") if flags[kind]
-                for load in cfg["EnvironmentLoad"][FEAType]
-            ))
-            # Every case is built and checked before the first file is written.
+            check_outputs(_fragment_paths([fragment]), [result + ".yml"] + [
+                filename for _, _, filename in cases
+            ])
+            # Build every requested shape before writing the first case.
             built = []
-            original = self.riser_model
             try:
-                for kind in ("SLWR", "SCR"):
-                    if not flags[kind]:
-                        continue
-                    for index, load in enumerate(cfg["EnvironmentLoad"][FEAType]):
-                        suffix = "_FE" if kind == "SCR" else ""
-                        name = load["Wave"]["WaveTrains"][0]["Name"]
-                        filename = (
-                            cfg["Analysis"]["fe_folder"] + cfg["Analysis"]["file_name"]
-                            + f"_{kind}_FE_{name}{suffix}.yml"
-                        )
-                        # A campaign can request both shapes. Build only the named one.
-                        case = copy(self.riser_model)
-                        case.loading_index = index
-                        settings = {**flags, "SCR": kind == "SCR", "SLWR": kind == "SLWR"}
-                        case.cfg = {**cfg, "default": {**cfg["default"], "Analysis": settings}}
-                        self.orcaflex_model(case)
-                        built.append((filename, self.model1, self.model2))
-                        self.riser_model = original
+                for kind, index, filename in cases:
+                    case = copy(original)
+                    case.loading_index = index
+                    settings = {**flags, "SCR": kind == "SCR", "SLWR": kind == "SLWR"}
+                    case.cfg = {**cfg, "default": {**cfg["default"], "Analysis": settings}}
+                    self.orcaflex_model(case)
+                    built.append((filename, self.model1, self.model2))
             finally:
                 self.riser_model = original
             for filename, model1, model2 in built:
-                cfg["Analysis"]["fe_filename"] = filename
+                analysis["fe_filename"] = filename
                 self.WriteOrcaflexModel([model1, fragment, model2])
-                save_data.saveDataYaml(
-                    cfg, cfg["Analysis"]["result_folder"] + cfg["Analysis"]["file_name"], False
-                )
-        if self.riser_model.riser_shape == "vertical":
-            loads = cfg["EnvironmentLoad"][FEAType]
-            if cfg["default"]["analysis"]["loading_type"][FEAType]:
-                self._check_loads(cfg, FEAType)
-            if cfg["default"]["analysis"]["loading_type"][FEAType] and not (
-                    shear7_flag and len(loads) == 1):
-                check_outputs(_fragment_paths([cfg["default"]["analysis"]["host"]["raos"][FEAType]]), (
-                    cfg["Analysis"]["fe_folder"] + cfg["Analysis"]["file_name"] + "_"
-                    + load["Wave"]["WaveTrains"][0]["Name"] + "_FE.yml"
-                    for load in loads
-                ))
-            for LoadingIndex in range(0, len(cfg["EnvironmentLoad"][FEAType])):
-                if shear7_flag and len(cfg["EnvironmentLoad"][FEAType]) == 1:
-                    cfg["Analysis"]["fe_filename"] = (
-                        cfg["Analysis"]["fe_folder"]
-                        + cfg["Analysis"]["file_name"]
-                        + "_shear7"
-                        + "_FE.yml"
-                    )
-                else:
-                    cfg["Analysis"]["fe_filename"] = (
-                        cfg["Analysis"]["fe_folder"]
-                        + cfg["Analysis"]["file_name"]
-                        + "_"
-                        + cfg["EnvironmentLoad"][FEAType][LoadingIndex]["Wave"][
-                            "WaveTrains"
-                        ][0]["Name"]
-                        + "_FE.yml"
-                    )
+        else:
+            fragment = raos[fea_type]
+            ordinary = [f"{prefix}_{name}_FE.yml" for name in names]
+            shear7 = []
+            # VIV runs both builds. Reserve both sets before either mesh is written.
+            if shear7_flag or flags.get("VIV"):
+                shear7 = [f"{prefix}_{name}_shear7_FE.yml" for name in names]
+                if len(names) == 1:
+                    shear7 = [f"{prefix}_shear7_FE.yml"]
+            check_outputs(_fragment_paths([fragment]), [result + ".yml", *ordinary, *shear7])
+            for index, filename in enumerate(shear7 if shear7_flag else ordinary):
+                analysis["fe_filename"] = filename
+                original.loading_index = index
+                self.orcaflex_model(original)
+                self.WriteOrcaflexModel([self.model1, fragment, self.model2])
 
-                if cfg["default"]["analysis"]["loading_type"][FEAType]:
-                    self.riser_model.loading_index = LoadingIndex
-                    self.orcaflex_model(self.riser_model)
-                    self.WriteOrcaflexModel(
-                        [
-                            self.model1,
-                            self.riser_model.cfg["default"]["analysis"]["host"]["raos"][
-                                FEAType
-                            ],
-                            self.model2,
-                        ]
-                    )
-
-            save_data.saveDataYaml(
-                cfg,
-                cfg["Analysis"]["result_folder"] + cfg["Analysis"]["file_name"],
-                False,
-            )
-            logging.info(
-                "Writing file successfully: {0}".format(
-                    cfg["Analysis"]["result_folder"] + cfg["Analysis"]["file_name"]
-                )
-            )
+        SaveData().saveDataYaml(cfg, result, False)
+        logging.info("Wrote riser configuration %s.yml", result)
 
     def line_items_catenary(self, FEAType, LoadingIndex, data, model):
         vessel = data["EnvironmentLoad"][FEAType][LoadingIndex]["Vessel"]
