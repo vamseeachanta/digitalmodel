@@ -7,6 +7,8 @@ from typing import Any
 
 from pydantic import AliasChoices, BaseModel, Field, model_validator
 
+from digitalmodel.cathodic_protection._physical_input import PhysicalInput
+
 
 class PhaseValues(BaseModel):
     initial: float
@@ -14,7 +16,7 @@ class PhaseValues(BaseModel):
     final: float
 
 
-class StructureDemandInput(BaseModel):
+class StructureDemandInput(PhysicalInput):
     area_m2: float = Field(ge=0)
     initial_current_density_A_m2: float = Field(ge=0)
     mean_current_density_A_m2: float = Field(ge=0)
@@ -24,7 +26,7 @@ class StructureDemandInput(BaseModel):
     final_breakdown_factor: float = Field(ge=0, le=1)
 
 
-class BankAnodeInput(BaseModel):
+class BankAnodeInput(PhysicalInput):
     material: str
     net_mass_kg: float = Field(gt=0)
     length_m: float = Field(gt=0)
@@ -36,7 +38,7 @@ class BankAnodeInput(BaseModel):
     cable_resistance_ohm: float = Field(default=0.0, ge=0)
 
 
-class PipelineSideInput(BaseModel):
+class PipelineSideInput(PhysicalInput):
     side_id: str = Field(min_length=1)
     outer_diameter_m: float = Field(gt=0)
     wall_thickness_m: float = Field(gt=0)
@@ -69,7 +71,7 @@ class PipelineSideInput(BaseModel):
         return self
 
 
-class BankInput(BaseModel):
+class BankInput(PhysicalInput):
     bank_id: str = Field(min_length=1)
     installed_anode_count: int = Field(gt=0)
     structure: StructureDemandInput
@@ -77,7 +79,7 @@ class BankInput(BaseModel):
     sides: list[PipelineSideInput] = Field(min_length=1)
 
 
-class AnodeBankDesignInput(BaseModel):
+class AnodeBankDesignInput(PhysicalInput):
     design_life_years: float = Field(gt=0)
     banks: list[BankInput] = Field(min_length=1)
     edition: str = "2019"

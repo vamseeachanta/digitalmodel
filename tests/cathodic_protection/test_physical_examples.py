@@ -77,7 +77,8 @@ def test_hull_passes_once_the_required_count_is_fitted():
         assert result["current_demand_A"]["totals"]["final"] == pytest.approx(62.0928)
     each = stated["anode_performance"]["current_output_A"]["final_total"] / 48
     required = math.ceil(62.0928 / each)
-    assert stated["anode_requirements"]["recommended_anode_count"] == required == 50
+    assert stated["anode_requirements"]["recommended_anode_count"] == required == 53
     assert stated["status"]["result"] == "FAIL"
-    assert revised["anode_requirements"]["selected_anode_count"] == 50
+    # Two per location require 27 pairs for the final current check.
+    assert revised["anode_requirements"]["selected_anode_count"] == 54
     assert revised["status"]["result"] == "PASS"

@@ -1,52 +1,54 @@
 # ABOUTME: Production tubing design checks — shut-in burst, evacuated collapse,
-# ABOUTME: buoyed weight + packer piston tension, composing casing_design.
+# ABOUTME: air weight + packer piston tension, composing casing_design.
 """Production tubing design-check layer, composing the casing primitives.
 
 The tubing counterpart of
 :mod:`~digitalmodel.well.tubulars.casing_design`: the same
 :class:`~digitalmodel.well.tubulars.casing_design.PressureProfile` /
 :class:`~digitalmodel.well.tubulars.casing_design.DesignFactors` /
-``check_*`` machinery, applied to the production tubing load cases from the
-source deck:
+``check_*`` machinery, applied to the production tubing load cases below:
 
 * **Burst** — shut-in tubing: SITP at surface plus the produced-gas gradient
   down the string (internal), backed up by the packer-fluid column in the
   tubing-casing annulus (external; no credit taken for annulus surface
   pressure — conservative).
-* **Collapse** — evacuated tubing (zero pressure inside, e.g. blown down or
-  gas-lifted dry) against the packer-fluid annulus, optionally with a
-  surface casing pressure applied on top of the annulus (conservative).
-* **Tension** — buoyed string weight in the packer fluid plus the shut-in
-  piston force the pressures exert on the tubing at the packer bore
-  (``F = (Ap - Ai)*P_tbg - (Ap - Ao)*P_ann``); compression relief from a
-  negative piston force is not credited.
+* **Collapse** — evacuated tubing against the full annulus pressure.
+  Derate the rating for air weight below each depth plus the greatest
+  evacuated end force. Below tubing OD, use hydrostatic pressure alone
+  for that force because the extra lift disappears on bleed-off.
+  API TR 5C3 Addendum §8.4.6 requires at least 24,000 psi equivalent yield.
+* **Tension** — air weight plus the largest signed end force at freely
+  moving seals. Consider shut-in and evacuation with surface casing
+  pressure applied or bled off. Below the tubing OD, the seal bore gives
+  an upward annulus force, so only the hydrostatic column remains.
 
 ``check_production_tubing`` orchestrates the three modes and returns
 ``dict[str, ModeCheckResult]`` exactly like
 :func:`~digitalmodel.well.tubulars.casing_design.check_production_casing`.
 
-Source: B. Hansen (Devon Energy), *Production Casing Design Considerations*,
-EPA Hydraulic Fracturing Technical Workshop — Session 2: Well Design, 2011
-(the deck covers casing *and* tubing design).  Rating formulas per API 5C3 /
-API TR 5C3; piston force per the classic tubing-packer force analysis
-(Lubinski et al.).
+Casing design background: EPA Hydraulic Fracturing Technical Workshop,
+Session 2, 2011, p. 8. The casing pressure exception does not apply to
+SITP. Ratings use API 5C3. Free seal forces follow Southwestern Petroleum
+Short Course (1975), paper 008, pp. 46–47, Table 1.
 
 Worked golden example preserved in the tests: 2-7/8" 6.5# N80 — burst
 ``0.875 * 2 * 80,000 * 0.217 / 2.875 = 10,567 -> 10,570 psi`` (API rounding),
-body yield ``80,000 * 1.812 in^2 = 144,962 -> 145,000 lbf``, collapse
-``11,160 psi``.
+body yield ``80,000 * 1.812027 in^2 = 144,962 -> 145,000 lbf``, uniaxial
+collapse ``11,165.007 psi`` before API rounding.
 """
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import dataclass, replace
+from types import EllipsisType
 
+from digitalmodel.common import validate as _v
 from digitalmodel.well.tubulars.casing import Casing
 from digitalmodel.well.tubulars.casing_design import (
     DEFAULT_GAS_GRADIENT_PSI_FT,
     DesignFactors,
     ModeCheckResult,
+    STEEL_DENSITY_PPG,
     PressureProfile,
     check_burst,
     check_collapse,
@@ -54,11 +56,10 @@ from digitalmodel.well.tubulars.casing_design import (
     fluid_column_profile,
     shut_in_tubing_pressure,
 )
-from digitalmodel.common import validate as _v
 
 SOURCE_REFERENCE = (
-    "Hansen (Devon Energy), EPA Hydraulic Fracturing Technical Workshop, "
-    "Session 2: Well Design, 2011; API 5C3"
+    "EPA Hydraulic Fracturing Technical Workshop, Session 2, 2011, p. 8, "
+    "API 5C3 and Southwestern Petroleum Short Course (1975), paper 008, pp. 46–47, Table 1"
 )
 
 
@@ -116,23 +117,17 @@ def shut_in_piston_force_lbf(
 ) -> float:
     """Shut-in piston force on the tubing at the packer bore, lbf.
 
-    Classic tubing-packer piston (Lubinski F1) term — the pressure-area
-    force at the packer, positive = added tension at surface::
-
-        F = (Ap - Ai) * P_tbg - (Ap - Ao) * P_ann
-
-    where ``Ap = pi/4 * d_bore^2`` is the packer seal-bore area, ``Ai`` /
-    ``Ao`` the tubing ID / OD areas, and the pressures are evaluated at the
-    packer depth.  With the seal bore equal to the tubing OD this reduces to
-    the shut-in ``dP * A`` term on the tubing wall annulus,
-    ``(Ao - Ai) * P_tbg``.
+    For free seals, positive force adds to surface tension. Annulus pressure
+    acts down on the seal area outside the OD and tubing pressure acts up
+    on the seal area outside the ID. Use both pressures at packer depth.
     """
-    if packer_bore_in <= 0.0:
-        raise ValueError("packer_bore_in must be positive")
+    _v.positive("packer_bore_in", packer_bore_in)
+    _v.non_negative("tubing_pressure_psi", tubing_pressure_psi)
+    _v.non_negative("annulus_pressure_psi", annulus_pressure_psi)
     ap = math.pi / 4.0 * packer_bore_in ** 2
     ai = math.pi / 4.0 * tubing_product.id_in ** 2
     ao = math.pi / 4.0 * tubing_product.od_in ** 2
-    return (ap - ai) * tubing_pressure_psi - (ap - ao) * annulus_pressure_psi
+    return (ap - ao) * annulus_pressure_psi - (ap - ai) * tubing_pressure_psi
 
 
 # ---------------------------------------------------------------------------
@@ -143,16 +138,16 @@ class TubingWell:
     """The well-side inputs for a production tubing design check.
 
     ``td_ft`` is the tubing setting / packer depth (assumed at the reservoir
-    for the gas-column translation).  ``packer_bore_in`` defaults to the
-    tubing OD when not given, reducing the piston force to the shut-in
-    ``dP * A`` term on the tubing wall.
+    for the gas-column translation). Omit ``packer_bore_in`` to use the tubing
+    OD, where annulus pressure has no effect on the hook load. A supplied
+    bore must be a positive finite real in inches. Explicit ``None`` is invalid.
     """
 
     td_ft: float
     packer_fluid_ppg: float
     reservoir_pressure_psi: float
     surface_casing_pressure_psi: float = 0.0
-    packer_bore_in: Optional[float] = None
+    packer_bore_in: float | EllipsisType = Ellipsis
     gas_gradient_psi_ft: float = DEFAULT_GAS_GRADIENT_PSI_FT
 
 
@@ -164,37 +159,72 @@ def check_production_tubing(
 ) -> dict[str, ModeCheckResult]:
     """Run the standard production-tubing design checks for one product.
 
-    Returns the shut-in burst check (SITP + gas gradient inside vs the
-    packer-fluid annulus outside; the SITP is also used for the low-SICP
-    burst-DF relaxation), the evacuated-tubing collapse check (packer fluid
-    plus any surface casing pressure outside, zero inside), and the tension
-    check (buoyed weight in packer fluid plus the shut-in packer piston
-    force; compression relief is not credited).
-    """
-    sitp = shut_in_tubing_pressure(well.reservoir_pressure_psi, well.td_ft,
-                                   well.gas_gradient_psi_ft)
-    internal = shut_in_tubing_profile(sitp, well.td_ft,
-                                      well.gas_gradient_psi_ft)
-    burst_backup = packer_fluid_annulus_profile(well.packer_fluid_ppg,
-                                                well.td_ft)
-    collapse_external = packer_fluid_annulus_profile(
-        well.packer_fluid_ppg, well.td_ft,
-        surface_pressure_psi=well.surface_casing_pressure_psi)
+    Check shut-in burst, evacuated collapse and the greatest free-seal
+    hook load across shut-in and evacuation. Collapse combines maximum
+    external pressure with maximum evacuated tension across applied and
+    bled-off casing pressure. Use the tubing burst factor at any SITP.
 
-    bore = (well.packer_bore_in if well.packer_bore_in is not None
-            else tubing_product.od_in)
-    piston = shut_in_piston_force_lbf(
-        bore, tubing_product,
-        tubing_pressure_psi=float(internal.at(well.td_ft)),
-        annulus_pressure_psi=float(collapse_external.at(well.td_ft)))
+    Supply a Casing product, a TubingWell and DesignFactors. All numeric
+    inputs must be finite real scalars. Weight, depth, seal bore (default
+    OD) and the three mode factors must be positive. Packer fluid must be
+    in [0, 65.4) ppg. Pressures, gas gradient and SITP must be nonnegative.
+
+    Below 24,000 psi surface equivalent yield, including exhausted tensile
+    yield, collapse is not established. Its rating and design factor are
+    NaN and it fails. Burst and tension remain independently assessed.
+    """
+    if not isinstance(tubing_product, Casing):
+        raise TypeError("tubing_product must be a Casing")
+    if not isinstance(well, TubingWell):
+        raise TypeError("well must be a TubingWell")
+    if not isinstance(factors, DesignFactors):
+        raise TypeError("factors must be DesignFactors")
+    weight_ppf = _v.positive("weight_ppf", weight_ppf)
+    td_ft = _v.positive("td_ft", well.td_ft)
+    # Packer fluid at or above steel density is outside the domain
+    # (0 <= ppg < 65.4); the air-weight basis no longer calls buoyancy_factor.
+    fluid_ppg = _v.in_range("mud_ppg (packer_fluid_ppg)", well.packer_fluid_ppg,
+                            0.0, STEEL_DENSITY_PPG, high_inclusive=False)
+    bore = (tubing_product.od_in if well.packer_bore_in is Ellipsis
+            else _v.positive("packer_bore_in", well.packer_bore_in))
+    for mode in ("burst", "collapse", "tension"):
+        _v.positive(mode, getattr(factors, mode))
+    sitp = shut_in_tubing_pressure(well.reservoir_pressure_psi, td_ft,
+                                   well.gas_gradient_psi_ft)
+    internal = shut_in_tubing_profile(sitp, td_ft,
+                                      well.gas_gradient_psi_ft)
+    hydrostatic_annulus = packer_fluid_annulus_profile(fluid_ppg, td_ft)
+    collapse_external = packer_fluid_annulus_profile(
+        fluid_ppg, td_ft, surface_pressure_psi=well.surface_casing_pressure_psi)
+
+    # Maximize the two independent terms in (Ap - Ao) * Po + (Ai - Ap) * Pi.
+    # Applied casing pressure adds load above OD, tubing pressure below ID.
+    force_annulus = (hydrostatic_annulus if bore < tubing_product.od_in
+                     else collapse_external)
+    packer_pressure = float(force_annulus.at(td_ft))
+    evacuated_end_force = shut_in_piston_force_lbf(
+        bore, tubing_product, tubing_pressure_psi=0.0,
+        annulus_pressure_psi=packer_pressure)
+    # Keep full pressure demand even when bleed-off governs the axial load.
+    collapse = check_collapse(
+        tubing_product, collapse_external, td_ft, factors=factors,
+        weight_ppf=weight_ppf, axial_end_force_lbf=evacuated_end_force)
+
+    shut_in = bore < tubing_product.id_in
+    tension_end_force = evacuated_end_force
+    if shut_in:
+        tension_end_force = shut_in_piston_force_lbf(
+            bore, tubing_product, tubing_pressure_psi=float(internal.at(td_ft)),
+            annulus_pressure_psi=packer_pressure)
+    state = "shut-in" if shut_in else "evacuated"
+    tension = check_tension(
+        tubing_product, weight_ppf, td_ft, mud_ppg=0.0,
+        extra_tension_lbf=tension_end_force, factors=factors)
 
     return {
-        "burst": check_burst(tubing_product, internal, burst_backup,
-                             well.td_ft, factors, sicp_psi=sitp),
-        "collapse": check_collapse(tubing_product, collapse_external,
-                                   well.td_ft, factors=factors),
-        "tension": check_tension(tubing_product, weight_ppf, well.td_ft,
-                                 well.packer_fluid_ppg,
-                                 extra_tension_lbf=max(piston, 0.0),
-                                 factors=factors),
+        "burst": check_burst(tubing_product, internal, hydrostatic_annulus, td_ft, factors),
+        "collapse": replace(
+            collapse, load_case=f"{collapse.load_case}; air weight + maximum evacuated free-seal end force"),
+        "tension": replace(
+            tension, load_case=f"air weight + {state} free-seal end force"),
     }

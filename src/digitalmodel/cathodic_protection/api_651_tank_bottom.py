@@ -28,12 +28,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from digitalmodel.reporting.spec import PublicWebCitation
 
 from digitalmodel.cathodic_protection._kernels import (
-    _require_non_negative, _require_positive, current_demand,
+    _ceil_count, _require_non_negative, _require_positive, current_demand,
 )
 from digitalmodel.cathodic_protection.reference_electrodes import (
     ReferenceElectrode, convert_potential,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
 
 
 class _FiniteModel(BaseModel):
@@ -66,7 +67,7 @@ def ribbon_grid(diameter_m: float, spacing_m: float, *, directions: Literal[1, 2
     ratio = diameter_m / spacing_m
     if not math.isfinite(ratio) or ratio == 0:
         raise ValueError("grid dimensions are not numerically representable")
-    count = math.ceil(ratio)
+    count = _ceil_count(ratio)
     if count > 100_000:
         raise ValueError("grid exceeds 100000 rows; check metre units")
     pitch = diameter_m / count
@@ -249,8 +250,8 @@ def check_center_edge_polarization(
         temperature_c=temperature_c,
     )
     for value in (center_potential_V, edge_potential_V):
-        if value is not None and not math.isfinite(value):
-            raise ValueError("local potentials must be finite volts or None")
+        if value is not None:
+            finite("local potentials", value)
     center_ok = None if center_potential_V is None else within_limit(center_potential_V, criterion)
     edge_ok = None if edge_potential_V is None else within_limit(edge_potential_V, criterion)
     return CenterEdgeResult(

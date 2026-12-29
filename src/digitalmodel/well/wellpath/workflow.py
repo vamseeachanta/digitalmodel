@@ -7,13 +7,21 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.validate import finite, positive
+
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
 def router(cfg: dict) -> dict:
+    """Read finite real station columns and a positive DLS course length.
+
+    Supply two or more stations with increasing nonnegative measured depths,
+    inclination in [0, 180] degrees and finite azimuth. Opposite tangents
+    need an intermediate station to determine the plane of curvature.
+    """
     settings = cfg.get("wellpath") or {}
-    stations = _stations(settings)
+    stations = _checked_stations(settings.get("stations"))
     dls_normalization = _positive_float(settings, "dls_normalization", 30.0)
 
     rows = _minimum_curvature_survey(stations, dls_normalization)
@@ -301,21 +309,19 @@ def _write_results_csv(path: Path, rows: list[dict[str, float]]) -> None:
 
 
 def _required_float(source: dict[str, Any], name: str, context: str) -> float:
-    value = source.get(name)
-    if value is None:
-        raise ValueError(f"wellpath {context}.{name} is required")
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"wellpath {context}.{name} must be finite")
-    return value
+    """Require a finite real station coordinate or angle."""
+    try:
+        return finite(f"wellpath {context}.{name}", source.get(name))
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _positive_float(settings: dict[str, Any], name: str, default: float) -> float:
-    value = settings.get(name, default)
-    value = float(value)
-    if value <= 0.0 or not math.isfinite(value):
-        raise ValueError(f"wellpath {name} must be positive")
-    return value
+    """Read a finite positive real setting, defaulting only when omitted."""
+    try:
+        return positive(f"wellpath {name}", settings.get(name, default))
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _display_path(path: Path) -> str:

@@ -19,9 +19,10 @@ from __future__ import annotations
 import math
 import warnings
 from enum import Enum
+from types import EllipsisType
 from typing import Any, Final, NamedTuple
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import (
@@ -132,14 +133,55 @@ def resolve_anode_utilization(
     return AnodeUtilization(cited.value, f"{cited.citation.section} ({shape.value})", cited)
 
 
+def _stand_off_factor(
+    kind: AnodeType, edition: Edition, factor: float | None, clearance: float | None,
+) -> float | None:
+    """For 2005 stand-offs accept 1.0 or 1.3 and clearance at least 0.15 m.
+
+    Supplied quantities must be positive finite reals. Omit both to skip
+    correction for any anode type and edition.
+    """
+    if factor is None and clearance is None:
+        return None
+    if kind is not AnodeType.STAND_OFF or edition != "2005":
+        raise ValueError("stand-off proximity correction requires a 2005 edition stand-off anode")
+    if factor is not None:
+        factor = _v.positive("stand_off_resistance_factor", factor)
+    if clearance is not None:
+        clearance = _v.positive("stand_off_clearance_m", clearance)
+        expected = kernel.resistance_proximity_factor(clearance)
+        if factor is not None and factor != expected:
+            raise ValueError("stand_off_resistance_factor conflicts with stand_off_clearance_m")
+        return expected
+    if factor not in (1.0, kernel.PROXIMITY_FACTOR_CLOSE):
+        raise ValueError(
+            f"stand_off_resistance_factor must be 1.0 or {kernel.PROXIMITY_FACTOR_CLOSE}"
+        )
+    return factor
+
+
 class AnodeSizingInput(BaseModel):
     """Input parameters for CP system anode sizing.
 
     The mean current density and breakdown factor size the anode mass; the
     optional initial and final values drive the B401 Sec. 7.8 current-output
-    checks and default to the mean values when omitted.
+    checks and default to the mean values when omitted. Supply finite
+    real measurements within the field limits. Omit unused fields.
     """
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def _measurement(cls, value: Any, info: ValidationInfo) -> Any:
+        """Only the anode type is categorical. Check reals before float coercion."""
+        if info.field_name == "anode_type":
+            return value
+        try:
+            return _v.finite(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
+    stand_off_clearance_m: float | None = Field(default=None, gt=0)
+    stand_off_resistance_factor: float | None = Field(default=None, gt=0)
     surface_area_m2: float = Field(
         ..., gt=0, description="Total surface area to protect [m²]"
     )
@@ -496,6 +538,17 @@ class FinalAnodeGeometry(NamedTuple):
     basis: str
     warning: str | None
 
+    def check_bracelet_area(self, fresh_area_m2: float) -> None:
+        """The exposed area used for resistance must be in (0, fresh area] in m²."""
+        fresh = _v.positive("exposed_area_m2", fresh_area_m2)
+        area = self.exposed_area_m2
+        if area is None:
+            radius = _v.positive("final_radius_m", self.radius_m)
+            length = _v.positive("final_length_m", self.length_m)
+            area = 2 * math.pi * radius * length
+        _v.in_range("final_exposed_area_m2 (limited by fresh exposed_area_m2)",
+                    area, 0, fresh, low_inclusive=False)
+
     def resistance(self, kind: AnodeType, rho: float) -> float:
         return calculate_anode_resistance(
             kind, self.length_m, self.radius_m, rho,
@@ -609,7 +662,7 @@ def final_anode_geometry(
         return FinalAnodeGeometry(
             length_m, radius_m, None, None, final_exposed_area_m2, basis, None
         )
-    if final_length_m is not None or final_radius_m is not None:
+    if final_radius_m is not None or (final_length_m is not None and inner_radius_m is None):
         length = final_length_m or length_m
         radius = final_radius_m or math.sqrt(volume / (math.pi * length))
         basis = "supplied final bracelet dimensions, area 2 pi r L"
@@ -620,9 +673,10 @@ def final_anode_geometry(
                 "bracelet inner_radius_m must be positive and below the outer radius, "
                 f"got {inner_radius_m!r} (outer {radius_m!r})"
             )
-        area = 2.0 * math.pi * inner_radius_m * length_m
+        length = final_length_m or length_m
+        area = 2.0 * math.pi * inner_radius_m * length
         basis = f"{_CLAUSE}.6: inner face 2 pi r_i L facing the pipe"
-        return FinalAnodeGeometry(length_m, inner_radius_m, None, None, area, basis, None)
+        return FinalAnodeGeometry(length, inner_radius_m, None, None, area, basis, None)
     radius = math.sqrt(volume / (math.pi * length_m))
     warnings.warn(_BRACELET_WARNING, UserWarning, stacklevel=3)
     return FinalAnodeGeometry(
@@ -656,7 +710,7 @@ def governing_case(n_mass: int, n_initial: int, n_final: int) -> str:
 
 def design_cp_system(
     input_params: AnodeSizingInput,
-    edition: Edition | None = None,
+    edition: Edition | EllipsisType = Ellipsis,
 ) -> AnodeSizingResult:
     """Design a complete sacrificial anode CP system (DNV-RP-B401 Sec. 7).
 
@@ -670,14 +724,21 @@ def design_cp_system(
     Parameters
     ----------
     input_params : AnodeSizingInput
-        Full design input parameters.
+        Finite real quantities within the model limits. The resolved final
+        bracelet area must not exceed the fresh area.
+    edition : str, optional
+        Supported B401 edition token. Omit to use the default with a warning.
 
     Returns
     -------
     AnodeSizingResult
         Complete CP system design result.
     """
-    ed = normalize_edition(edition, stacklevel=3)
+    if not isinstance(input_params, AnodeSizingInput):
+        raise TypeError("input_params must be AnodeSizingInput")
+    if edition is not Ellipsis and not isinstance(edition, str):
+        raise TypeError("edition must be a supported B401 edition string")
+    ed = normalize_edition(None if edition is Ellipsis else edition, stacklevel=3)
     p = input_params
 
     # Step 1: current demands (mean sizes the mass; initial/final the output)
@@ -726,7 +787,10 @@ def design_cp_system(
         width = p.anode_width_m if p.anode_width_m is not None else 2.0 * p.anode_radius_m
         if not _long_flush(p.anode_length_m, width, p.anode_thickness_m):
             exposed_area = fresh_short_flush_area(p.anode_length_m, width, p.anode_thickness_m)
-    R_a = calculate_anode_resistance(
+    factor = _stand_off_factor(
+        p.anode_type, ed, p.stand_off_resistance_factor, p.stand_off_clearance_m
+    ) or 1.0
+    R_a = factor * calculate_anode_resistance(
         p.anode_type,
         p.anode_length_m,
         p.anode_radius_m,
@@ -748,7 +812,10 @@ def design_cp_system(
         insert_volume_m3=p.anode_insert_volume_m3,
         final_exposed_area_m2=p.anode_final_exposed_area_m2,
     )
-    R_final = final.resistance(p.anode_type, p.resistivity_ohm_m)
+    if p.anode_type is AnodeType.BRACELET:
+        fresh_area = exposed_area or 2 * math.pi * p.anode_radius_m * p.anode_length_m
+        final.check_bracelet_area(fresh_area)
+    R_final = factor * final.resistance(p.anode_type, p.resistivity_ohm_m)
     i_anode_final = kernel.anode_current_output(p.driving_voltage_V, R_final)
     n_final = kernel.anodes_for_current(i_final, i_anode_final)
 

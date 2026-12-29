@@ -10,8 +10,8 @@ Cross-repo calibration bridge for the W7 well-access model.
 BSEE intervention access-gap figures are carried in as a **committed, dated
 snapshot** (``base_configs/modules/well_access/wed_intervention_snapshot.yml``).
 This module loads that snapshot and exposes it as structured calibration so the
-well-access model (``intervention_rates`` / ``resource_queue``) can be calibrated
-to REAL figures instead of bare engineering assumptions.
+well-access model can estimate planning capacity from roster counts and
+assumed utilisation. Actual availability is not established.
 
 It is purely **additive** — nothing here changes default ``well_access`` behavior.
 Callers opt in by loading a :class:`WedCalibration` and passing its derived inputs.
@@ -43,6 +43,8 @@ from typing import Any, Optional
 
 import yaml
 
+from digitalmodel.common.validate import non_negative
+
 # Snapshot lives in the shipped base_configs tree (sibling to well_access.yml).
 _DEFAULT_SNAPSHOT = (
     Path(__file__).resolve().parents[1]
@@ -51,6 +53,31 @@ _DEFAULT_SNAPSHOT = (
     / "well_access"
     / "wed_intervention_snapshot.yml"
 )
+
+
+def _count(value: Any) -> int:
+    number = non_negative("count", value)
+    if not number.is_integer():
+        raise ValueError("count must be integral")
+    return int(number)
+
+
+def _flag(name: str, value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise ValueError(f"{name} must be boolean")
+    return value
+
+
+def _central(record: dict, key: str) -> float | None:
+    values = record.get(key)
+    if values is None:
+        return None
+    if not isinstance(values, dict):
+        raise ValueError(f"{key} must be a mapping")
+    value = values.get("central")
+    if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+        raise ValueError(f"{key} must be numeric")
+    return value
 
 
 def _triple(d: Optional[dict], *keys: str) -> Optional[float]:
@@ -79,7 +106,7 @@ class BandDemand:
     interventions_per_well_floor: Optional[float]
     interventions_floor: Optional[int]
     distinct_wells_floor: Optional[int]
-    total_rig_days_floor: Optional[int]
+    total_rig_days_floor: Optional[float]
     heavy_duration_days_median: Optional[float]
     demand_rig_days_per_yr_central: Optional[float]
     interventions_per_yr_central: Optional[float]
@@ -136,41 +163,53 @@ class WedCalibration:
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any], source_path: str = "") -> "WedCalibration":
+        if not isinstance(raw, dict) or not isinstance(raw.get("bands"), dict) or not raw["bands"]:
+            raise ValueError("snapshot requires a nonempty bands mapping")
+        fs = raw.get("fleet_supply")
+        if not isinstance(fs, dict):
+            raise ValueError("snapshot requires fleet_supply")
         bands: list[BandDemand] = []
-        for key, b in (raw.get("bands") or {}).items():
+        names = set()
+        for key, b in raw["bands"].items():
+            if not isinstance(b, dict):
+                raise ValueError(f"band {key} must be a mapping")
+            name = str(b.get("band", key))
+            if name in names:
+                raise ValueError(f"duplicate band {name}")
+            names.add(name)
             emp = b.get("empirical") or {}
+            if not isinstance(emp, dict):
+                raise ValueError(f"band {key} empirical data must be a mapping")
             bands.append(
                 BandDemand(
-                    band=str(b.get("band", key)),
+                    band=name,
                     label=str(b.get("label", key)),
-                    modu_servicing=bool(b.get("modu_servicing", False)),
-                    subsea_wells=int(b.get("subsea_wells", 0)),
+                    modu_servicing=_flag("modu_servicing", b.get("modu_servicing", False)),
+                    subsea_wells=_count(b.get("subsea_wells", 0)),
                     interventions_per_well_floor=(
                         float(emp["interventions_per_well"])
                         if emp.get("interventions_per_well") is not None
                         else None
                     ),
                     interventions_floor=(
-                        int(emp["interventions"])
+                        _count(emp["interventions"])
                         if emp.get("interventions") is not None
                         else None
                     ),
                     distinct_wells_floor=(
-                        int(emp["distinct_wells"])
+                        _count(emp["distinct_wells"])
                         if emp.get("distinct_wells") is not None
                         else None
                     ),
                     total_rig_days_floor=(
-                        int(emp["total_rig_days_floor"])
+                        non_negative("total_rig_days_floor", emp["total_rig_days_floor"])
                         if emp.get("total_rig_days_floor") is not None
                         else None
                     ),
                     heavy_duration_days_median=_triple(
                         b.get("heavy_duration_days"), "median", "central"
                     ),
-                    demand_rig_days_per_yr_central=_triple(
-                        b.get("demand_rig_days_per_yr"), "central"
-                    ),
+                    demand_rig_days_per_yr_central=_central(b, "demand_rig_days_per_yr"),
                     interventions_per_yr_central=_triple(
                         b.get("interventions_per_yr"), "central"
                     ),
@@ -180,12 +219,8 @@ class WedCalibration:
                     gap_vs_gom_resident_rig_days_per_yr_central=_triple(
                         b.get("gap_vs_gom_resident_rig_days_per_yr"), "central"
                     ),
-                    utilization_ratio_global_central=_triple(
-                        b.get("utilization_ratio_global"), "central"
-                    ),
-                    utilization_ratio_gom_resident_central=_triple(
-                        b.get("utilization_ratio_gom_resident"), "central"
-                    ),
+                    utilization_ratio_global_central=_central(b, "utilization_ratio_global"),
+                    utilization_ratio_gom_resident_central=_central(b, "utilization_ratio_gom_resident"),
                     exposure_usd_per_yr_central=_triple(
                         b.get("exposure_usd_per_yr"), "central"
                     ),
@@ -196,25 +231,24 @@ class WedCalibration:
                 )
             )
 
-        fs = raw.get("fleet_supply") or {}
         params = raw.get("parameters") or {}
         fleet = FleetSupply(
-            global_eligible_fleet_count=int(fs.get("global_eligible_fleet_count", 0)),
+            global_eligible_fleet_count=_count(fs.get("global_eligible_fleet_count", 0)),
             eligible_classes=dict(fs.get("eligible_classes") or {}),
-            rig_days_per_yr_global_central=float(
-                _triple(fs.get("rig_days_per_yr_global"), "central") or 0.0
+            rig_days_per_yr_global_central=non_negative(
+                "rig_days_per_yr_global", _central(fs, "rig_days_per_yr_global")
             ),
-            gom_resident_dedicated_total=int(fs.get("gom_resident_dedicated_total", 0)),
-            gom_resident_eligible_heavy_count=int(
+            gom_resident_dedicated_total=_count(fs.get("gom_resident_dedicated_total", 0)),
+            gom_resident_eligible_heavy_count=_count(
                 fs.get("gom_resident_eligible_heavy_count", 0)
             ),
             gom_resident_eligible_heavy_units=list(
                 fs.get("gom_resident_eligible_heavy_units") or []
             ),
-            rig_days_per_yr_gom_resident_central=float(
-                _triple(fs.get("rig_days_per_yr_gom_resident"), "central") or 0.0
+            rig_days_per_yr_gom_resident_central=non_negative(
+                "rig_days_per_yr_gom_resident", _central(fs, "rig_days_per_yr_gom_resident")
             ),
-            gom_resident_light_intervention_count=int(
+            gom_resident_light_intervention_count=_count(
                 fs.get("gom_resident_light_intervention_count", 0)
             ),
             fleet_utilization_central=float(
@@ -311,13 +345,9 @@ class WedCalibration:
         mobilisation_lead_days: float = 45.0,
         batch_campaign: bool = True,
     ) -> list[dict]:
-        """Resource-pool config calibrated to the empirical fleet supply.
-
-        Returns a ``resources_cfg``-shaped list (consumable by
-        ``lifecycle_summary._build_pools`` / ``resource_queue``) whose
-        ``available_days_per_year`` is the real fleet supply for ``supply_scope``
-        rather than an assumed capacity. Additive — callers choose to use it.
-        """
+        """Estimate planning capacity from roster counts and assumed utilisation."""
+        mobilisation_lead_days = non_negative("mobilisation_lead_days", mobilisation_lead_days)
+        _flag("batch_campaign", batch_campaign)
         return [
             {
                 "resource_class": resource_class,
@@ -341,24 +371,33 @@ class WedCalibration:
         indicator, NOT a measured crossover — the result carries
         ``confidence='forward_looking_risk'``.
         """
-        if supply_scope not in ("gom_resident", "global"):
-            raise ValueError(
-                f"supply_scope must be 'gom_resident' or 'global', got {supply_scope!r}"
-            )
+        supply = self.heavy_pool_available_days_per_year(supply_scope)
         b = self.band(band)
         ratio = (
             b.utilization_ratio_gom_resident_central
             if supply_scope == "gom_resident"
             else b.utilization_ratio_global_central
         )
+        demand = non_negative("demand_rig_days_per_yr", b.demand_rig_days_per_yr_central)
         if ratio is not None and math.isnan(ratio):
             raise ValueError(
                 f"utilization_ratio for {band!r} ({supply_scope}) is NaN; "
                 "an undefined ratio must be null in the snapshot"
             )
-        if ratio is None or ratio <= 0:
-            m = 1.0  # no demand (or undefined) -> no access suppression signal
+        if ratio is not None:
+            ratio = non_negative("utilization_ratio", ratio)
+        if demand == 0:
+            if ratio not in (None, 0):
+                raise ValueError("utilization_ratio conflicts with zero demand")
+            m = 1.0
+        elif supply == 0:
+            if ratio is not None:
+                raise ValueError("utilization_ratio must be null at zero supply")
+            m = 0.0
         else:
+            # The snapshot publishes ratios to three decimal places.
+            if not ratio or not math.isclose(ratio, demand / supply, abs_tol=0.0005):
+                raise ValueError("utilization_ratio conflicts with demand and supply")
             m = min(1.0, 1.0 / ratio)
         return {
             "band": band,

@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.cathodic_protection.anode_sizing import (
@@ -26,6 +27,57 @@ def config(kind="stand_off", edition="2021", rho=0.30, **anode):
 
 def verification(cfg):
     return run_cathodic_protection(cfg)["results"]["current_output_verification"]
+
+
+def test_resolved_bracelet_area_cannot_exceed_fresh_area():
+    cfg = config("bracelet", edition="2010", length_m=0.30, radius_m=0.25,
+                 inner_radius_m=0.20, final_length_m=0.29, exposed_area_m2=0.30,
+                 individual_anode_mass_kg=50, count=np.int32(10))
+    inputs = cfg["inputs"]
+    inputs["design_data"]["design_life"] = 5
+    inputs["environment"]["seawater_temperature_C"] = 12
+    inputs["structure"]["zones"] = [
+        {"zone": "submerged", "area_m2": 1727, "coating_category": "III"}]
+    # The final inner face alone exceeds the fresh exposed area.
+    area = 2 * math.pi * 0.20 * 0.29
+    assert area == pytest.approx(0.364425, abs=5e-7)
+    with pytest.raises(ValueError, match="final_exposed_area_m2"):
+        verification(cfg)
+
+    # An explicit area equal to the fresh area is valid. Ten fall short.
+    anode = inputs["anode"]
+    del anode["final_length_m"]
+    anode["final_exposed_area_m2"] = 0.30
+    result = verification(cfg)
+    resistance = 0.315 * 0.30 / math.sqrt(0.30)
+    demand = 1727 * 0.11 * 0.08
+    assert result["total_anode_current_output_final_A"] == round(10 * 0.25 / resistance, 3)
+    assert result["recommended_anode_count"] == math.ceil(demand * resistance / 0.25) == 11
+    assert cfg["results"]["status"]["result"] == "FAIL"
+
+
+def test_bracelet_area_limits_include_cylindrical_defaults():
+    # When either area is omitted, compare the same 2 pi r L used for resistance.
+    for fields in (dict(exposed_area_m2=0.30, final_radius_m=0.20),
+                   dict(final_exposed_area_m2=0.48)):
+        with pytest.raises(ValueError, match="final_exposed_area_m2"):
+            verification(config("bracelet", length_m=0.30, radius_m=0.25, **fields))
+
+
+def test_bracelet_geometry_requires_real_measurements():
+    cfg = config("bracelet", inner_radius_m=0.08, exposed_area_m2=0.60)
+    anode = cfg["inputs"]["anode"]
+    for key in ("radius_m", "inner_radius_m", "exposed_area_m2", "final_exposed_area_m2",
+                "final_length_m", "length_final", "final_radius_m", "insert_volume_m3"):
+        for bad in (None, True, np.bool_(True), np.ma.masked, math.nan, math.inf, 1j,
+                    np.datetime64("2026-01-01"), np.timedelta64(1, "s"), "bad",
+                    np.full((3, 1), np.nan)):
+            cfg["inputs"]["anode"] = {**anode, key: bad}
+            with pytest.raises((TypeError, ValueError), match=key):
+                verification(cfg)
+    cfg["inputs"]["anode"] = {**anode, "insert_volume_m3": np.int32(0)}
+    assert verification(cfg)["anode_resistance_final_ohm"] == round(
+        0.315 * 0.30 / math.sqrt(2 * math.pi * 0.08), 6)
 
 
 def test_explicit_final_bracelet_area_fails_installed_count():

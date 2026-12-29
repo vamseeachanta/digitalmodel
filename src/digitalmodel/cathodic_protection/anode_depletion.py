@@ -28,6 +28,7 @@ from numbers import Real
 from pydantic import BaseModel, Field, field_serializer
 
 from digitalmodel.cathodic_protection import _kernels as kernel
+from digitalmodel.common import validate as _v
 from digitalmodel.cathodic_protection._edition import DEFAULT_EDITION, Edition
 from digitalmodel.cathodic_protection.b401_tables import (
     AnodeEnvironment,
@@ -191,7 +192,11 @@ def calculate_remaining_life(
         # Compare the reported decimal masses at the reserve boundary exactly.
         reserve = Fraction(str(original)) * (1 - Fraction(str(u_f)))
         measured_depleted = Fraction(str(measured)) <= reserve
-    is_depleted = mass_consumed >= usable_mass or measured_depleted
+    # Compare decimal charge before dividing by capacity at the utilisation limit.
+    charge = (Fraction(str(anode_status.mean_current_A))
+              * Fraction(str(anode_status.elapsed_years)) * int(kernel.HOURS_PER_YEAR))
+    available = Fraction(str(original)) * Fraction(str(u_f)) * Fraction(str(capacity))
+    is_depleted = charge >= available or measured_depleted
     mass_consumed = min(max(mass_consumed, actual_loss), original)
 
     remaining = max(0.0, original - mass_consumed)
@@ -330,6 +335,7 @@ def recommend_inspection_interval(
     """Recommend inspection interval based on anode depletion status.
 
     Follows general industry guidelines:
+    - Projected life shortfall: urgent review unless already critical
     - <50% depleted: routine inspection every 5 years
     - 50-75% depleted: priority inspection every 2-3 years
     - 75-90% depleted: urgent inspection every 1 year
@@ -344,6 +350,12 @@ def recommend_inspection_interval(
     elapsed_years : float
         Years since installation.
 
+    Input domain: when the assessment is not already critical (depleted or
+    at least 90% depleted), ``design_life_years`` must be finite and
+    positive and ``elapsed_years`` finite and non-negative; booleans, NaN,
+    None, complex, timedelta and text are refused. A critical assessment is
+    returned without reading the lifetime inputs.
+
     Returns
     -------
     InspectionRecommendation
@@ -351,8 +363,9 @@ def recommend_inspection_interval(
     """
     pct = depletion_result.depletion_percentage
     remaining_life = depletion_result.remaining_life_years
-    del design_life_years, elapsed_years  # thresholds depend on depletion only
 
+    # Depletion evidence alone establishes the critical case, so it is
+    # returned before the lifetime inputs are read.
     if depletion_result.is_depleted or pct >= 90.0:
         return InspectionRecommendation(
             next_inspection_years=0.0,
@@ -362,6 +375,17 @@ def recommend_inspection_interval(
                 f"Anode {depletion_result.anode_id} is {pct:.0f}% depleted. "
                 "Immediate retrofit or replacement required."
             ),
+        )
+    design_life_years = _v.positive("design_life_years", design_life_years)
+    elapsed_years = _v.non_negative("elapsed_years", elapsed_years)
+    required_life = design_life_years - elapsed_years
+    if remaining_life < required_life:
+        return InspectionRecommendation(
+            next_inspection_years=round(min(1.0, remaining_life / 3.0), 1),
+            inspection_type="detailed_underwater_inspection",
+            urgency="urgent",
+            notes=(f"Estimated remaining life {remaining_life:g} years falls short of "
+                   f"{required_life:g} years required. Plan for retrofit."),
         )
     elif pct >= 75.0:
         interval = min(1.0, remaining_life / 2.0)

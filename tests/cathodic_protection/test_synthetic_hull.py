@@ -76,7 +76,7 @@ def test_independent_depleted_output_and_governing_count():
     initial_r = 0.25 / (1 + 0.2)
     remaining_mass = 48.6 * (1 - 0.85)
     depleted_length = 1 * (1 - 0.1 * 0.85)
-    section = math.pi * remaining_mass / (depleted_length * 2700) + 0.002
+    section = remaining_mass / (depleted_length * 2700) + 0.002
     radius = math.sqrt(2 * section / math.pi)
     final_r = 0.25 / (depleted_length + 2 * radius)
     driving = -0.80 - (-1.09)  # ASSUMED V against Ag/AgCl seawater.

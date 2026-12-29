@@ -199,8 +199,7 @@ def router(cfg: dict[str, Any]) -> dict[str, Any]:
     # Optional, additive: calibrate to the committed worldenergydata access-gap
     # snapshot (digitalmodel#890). Default OFF — only engages when a `wed_calibration`
     # block is present. When `use_wed_supply` is set and no resources are supplied,
-    # the heavy pool's available-days are taken from the REAL (binding GoM-resident
-    # or global) fleet supply instead of an assumed capacity. A provenance/empirical
+    # the heavy pool uses the roster and assumed utilisation. A provenance/empirical
     # block is attached to the payload either way. FORWARD-LOOKING RISK, not measured.
     wed_cfg = params.get("wed_calibration")
     wed_block: dict[str, Any] | None = None
@@ -258,6 +257,15 @@ def router(cfg: dict[str, Any]) -> dict[str, Any]:
     directory.mkdir(parents=True, exist_ok=True)
     summary_path = directory / output_cfg.get("summary_json", "well_access_summary.json")
     note_path = directory / output_cfg.get("note_md", "well_access_lifecycle_note.md")
+    inputs = []
+    if params.get("calibration_path"):
+        inputs.append(_resolve(cfg, params["calibration_path"]))
+    if wed_block is not None:
+        inputs.append(Path(wed.source_path))
+    for output in (summary_path, note_path):
+        for source in inputs:
+            if output.resolve() == source.resolve() or (output.exists() and output.samefile(source)):
+                raise ValueError("output would overwrite a calibration input")
     summary_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     note_path.write_text(note_md, encoding="utf-8")
 

@@ -80,7 +80,7 @@ INVENTORY = {
         "check_burst": "Rounded burst rating over the maximum net internal pressure on a depth grid. Evaluated.",
         "reduced_yield_under_tension": "Axial-stress-reduced yield [psi]. NOT_EVALUATED.",
         "collapse_pressure_under_tension": "Collapse at the reduced yield [psi]. NOT_EVALUATED.",
-        "check_collapse": "Rounded collapse rating over the maximum net external pressure when there is no weight and no internal-pressure derating (edition bulletin_1994, or zero internal pressure); otherwise a full-precision rating derated per depth (edition tr5c3_2015 with internal pressure, or weight). Evaluated (uniaxial only).",
+        "check_collapse": "Rounded rating over maximum net external pressure without weight or internal-pressure derating. With weight or internal-pressure derating, use full precision at each depth. Both editions fail the combined check below 24,000 psi equivalent yield. Evaluated (uniaxial only).",
         "buoyancy_factor": "1 - mud density / 65.4 [-] for 0 ≤ mud density < 65.4 ppg. Evaluated.",
         "axial_load_profile": "Buoyed hanging weight plus adders [lbf] against depth. Evaluated.",
         "ballooning_tension_delta_lbf": "2 nu dP_i A_i [lbf]. NOT_EVALUATED.",
@@ -111,7 +111,7 @@ INVENTORY = {
         "packer_fluid_annulus_profile": "Annulus packer-fluid profile. NOT_EVALUATED.",
         "shut_in_piston_force_lbf": "Packer piston force at shut-in. NOT_EVALUATED.",
         "TubingWell": "Well-side inputs for the tubing check. NOT_EVALUATED.",
-        "check_production_tubing": "Tubing burst, collapse and tension checks. NOT_EVALUATED.",
+        "check_production_tubing": "Shut-in burst and maximum free-seal hook load over shut-in and evacuation. Evacuated collapse combines full external pressure with maximum evacuated tension. Below tubing OD, only hydrostatic annulus pressure contributes to end force because surface pressure can bleed off. NOT_EVALUATED.",
     },
     "sucker_rod.py": {
         "RodGrade": "Rod grade record. NOT_EVALUATED.",

@@ -1,0 +1,1 @@
+- Correct tubing end loads, combined collapse and burst limits, reject ambiguous surveys and invalid well-access inputs, and protect calibration files. Correct ship, tank and anode sizing, depletion, verification and report units.

@@ -14,6 +14,7 @@ from digitalmodel.cathodic_protection.anode_sizing import (
     AnodeType,
     calculate_anode_resistance,
     final_anode_geometry,
+    fresh_short_flush_area,
 )
 from digitalmodel.cathodic_protection.b401_tables import (
     AMBIENT_ANODE_TEMPERATURE_C,
@@ -28,6 +29,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     utilisation_factor,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
 
 CASE_ORDER = ("mass", "initial", "final")
 
@@ -57,6 +59,9 @@ class AnodeFamily(BaseModel):
 
     @model_validator(mode="after")
     def _explicit_final_geometry(self) -> "AnodeFamily":
+        # RSC periodic table, element 30. Explicit alloy density takes precedence.
+        if self.material is AnodeMaterial.ZINC and "density_kg_m3" not in self.model_fields_set:
+            self.density_kg_m3 = 7134.0
         if self.anode_type is AnodeType.FLUSH_MOUNT:
             fields = (
                 self.width_m,
@@ -165,11 +170,15 @@ def _resistances(
         initial_radius,
         family.electrolyte_resistivity_ohm_m,
     )
+    fresh_area = family.exposed_area_m2
+    if (fresh_area is None and family.anode_type is AnodeType.FLUSH_MOUNT
+            and _fresh_shape(family) is AnodeShape.SHORT_FLUSH_BRACELET):
+        fresh_area = fresh_short_flush_area(family.length_m, family.width_m, family.thickness_m)
     initial = calculate_anode_resistance(
         *common,
         width_m=family.width_m,
         thickness_m=family.thickness_m,
-        exposed_area_m2=family.exposed_area_m2,
+        exposed_area_m2=fresh_area,
     )
     final = calculate_anode_resistance(
         family.anode_type,
@@ -201,10 +210,11 @@ def _verification(
     utilization: float,
     mean_current_years_A_year: float | None = None,
 ) -> dict[str, Any]:
+    design_life_years = positive("design_life_years", design_life_years)
     current_years = (
         demand.mean * design_life_years
         if mean_current_years_A_year is None
-        else mean_current_years_A_year
+        else positive("mean_current_years_A_year", mean_current_years_A_year)
     )
     required_mass = kernel.anode_mass_from_current_years(
         current_years, capacity_ah_kg, utilization
@@ -304,15 +314,43 @@ def design_anode_family(
 
 
 def overall_family_status(results: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """Return the dimensionless worst-margin family/case and conjunction status."""
-    name = max(sorted(results), key=lambda key: results[key]["governing_ratio"])
+    """Combine a nonempty mapping of named families and their check mappings.
+
+    Each row needs a governing case and a finite nonnegative dimensionless
+    ratio. Invalid ratios fail verification and cannot be ranked. A pass
+    requires mass, initial and final checks, literal True for every supplied
+    check, and every ratio within unity.
+    """
+    if not isinstance(results, Mapping) or not results:
+        raise ValueError("results must be a nonempty family mapping")
+    ratios = {}
+    for family, row in results.items():
+        if not isinstance(family, str) or not family or not isinstance(row, Mapping):
+            raise ValueError("each family needs a name and a result mapping")
+        if not isinstance(row.get("checks"), Mapping):
+            raise ValueError(f"{family} needs a checks mapping")
+        if not isinstance(row.get("governing_case"), str) or not row["governing_case"]:
+            raise ValueError(f"{family} needs a governing_case")
+        try:
+            ratios[family] = non_negative("governing_ratio", row.get("governing_ratio"))
+        except (TypeError, ValueError):
+            ratios[family] = None
+
+    # Report missing evidence ahead of any numeric margin, with stable ties.
+    name = max(sorted(results), key=lambda key: (ratios[key] is None, ratios[key]))
     result = results[name]
-    passed = all(all(row["checks"].values()) for row in results.values())
+    passed = all(
+        all(case in row["checks"] for case in CASE_ORDER)
+        and all(value is True for value in row["checks"].values())
+        and ratios[family] is not None
+        and within_limit(ratios[family], 1.0)
+        for family, row in results.items()
+    )
     return {
         "result": "PASS" if passed else "FAIL",
         "governing_family": name,
         "governing_case": result["governing_case"],
-        "governing_ratio": result["governing_ratio"],
+        "governing_ratio": ratios[name],
         "checks": {family: dict(row["checks"]) for family, row in results.items()},
     }
 
