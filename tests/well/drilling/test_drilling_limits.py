@@ -77,13 +77,13 @@ def test_seawater_exceeds_shallow_fracture_ceiling(tmp_path):
 
 def test_zero_ceiling_cannot_supply_positive_mud():
     # 7.6 * 5625 = 8.55 * 5000. Even the lightest positive mud adds head.
-    s = screen([5625, 6000], [7, 7], [7.6, 8], margin=0)
+    s = screen([5000, 5625, 6000], [7, 7, 7], [9, 7.6, 8], margin=0)
     assert s.casing_design("dual_gradient", step_ft=1000).window_violated
     assert not s._interval_feasible("dual_gradient", [5625])[0]
 
 
 def test_band_straddling_zero_supplies_usable_mud():
-    s = screen([5250, 5500], [7, 7], [9, 9], margin=0)
+    s = screen([5000, 5250, 5500], [7, 7, 7], [9, 9, 9], margin=0)
     # At TD the limit is (9 * 5500 - 8.55 * 5000) / 500 = 13.5 ppg.
     design = s.casing_design("dual_gradient")
     assert not design.window_violated
@@ -179,7 +179,7 @@ def test_mud_line_between_knots_matches_explicit_knot(tmp_path):
 
 def test_mud_line_check_respects_profile_coverage():
     # At 5075 ft the interpolated pore is 8.0, so the 8.3 ppg lower
-    # bound fits. Clamping to the deeper knot would incorrectly fail.
+    # bound fits. Starting at 5500 ft leaves the mud line unverified.
     for top in (5000, 5500):
         window = dg.DrillingWindow(
             depths_ft=[top, 6000, 10000],
@@ -187,7 +187,68 @@ def test_mud_line_check_respects_profile_coverage():
             fracture_emw_ppg=[10, 10, 14],
         )
         s = dg.DualGradientScreen(water_depth_ft=np.int32(5000), window=window)
-        assert not s.casing_design("dual_gradient").window_violated
+        assert s.casing_design("dual_gradient").window_violated == (top > 5075)
+
+
+def test_dual_gradient_requires_mud_line_coverage(tmp_path):
+    # At 5075 ft seawater falls short by 0.052 * (8.75 * 5075 - 42750)
+    # = 86.125 psi. Moving the first sample deeper cannot prove coverage.
+    for top in (5075, 5075.001, 5076, 5100):
+        geometry = {"water_depth_ft": np.int32(5000)}
+        profile = {"depths_ft": [top, 10000], "pore_emw_ppg": [8.45, 11],
+                   "fracture_emw_ppg": [9.5, 14]}
+        s = dg.DualGradientScreen(**geometry, window=dg.DrillingWindow(**profile))
+        design = s.casing_design("dual_gradient")
+        assert design.window_violated, top
+        assert design.n_strings == 0
+        assert design.seat_depths_ft == design.section_mud_weights_ppg == []
+        cfg = {"_config_dir_path": tmp_path, "dual_gradient": {
+            "geometry": geometry, "window": profile,
+        }}
+        casing = dg.router(cfg)["dual_gradient"]["result"]["casing_design"]
+        assert casing["dual_gradient"] == design.as_dict()
+        assert casing["strings_saved_by_dgd"] is None
+        assert not casing["conventional"]["window_violated"]
+
+
+@pytest.mark.parametrize("step", [250, 2000])
+def test_dual_gradient_mud_line_fracture_limit(step, tmp_path):
+    geometry = {"water_depth_ft": 5000, "air_gap_ft": 0}
+    margins = {"kick_margin_ppg": .25, "fracture_margin_ppg": 0}
+    profile = {"depths_ft": [5000, 9000, 10000], "pore_emw_ppg": [8, 9.3, 10.65],
+               "fracture_emw_ppg": [8.55, 10.95, 12.8]}
+    s = dg.DualGradientScreen(**geometry, **margins, window=dg.DrillingWindow(**profile))
+    design = s.casing_design("dual_gradient", step_ft=np.int32(step))
+    # At x ft below the mud line, FG = 8.55 + .0006*x, so the deep
+    # mud ceiling is 8.55 + .0006*(5000 + x). At TD the floor is
+    # (10.9 * 10000 - 42750) / 5000. Both limits bind.
+    assert not design.window_violated
+    assert design.section_mud_weights_ppg == pytest.approx([11.55, 13.25])
+    # At y ft below 9000, pore + kick meets 11.55 ppg deep mud when
+    # .00135*y**2 + 10.15*y - 3000 = 0.
+    assert design.seat_depths_ft == pytest.approx([9284.7798603, 10000])
+    mud = design.section_mud_weights_ppg[0]
+    assert s.bhp_dual_gradient(6000, mud) == pytest.approx(2823.6)
+    assert s.bhp_dual_gradient(5100, mud) <= .052 * 8.61 * 5100
+    cfg = {"_config_dir_path": tmp_path, "dual_gradient": {
+        "geometry": geometry, "window": profile, "margins": margins, "step_ft": step,
+    }}
+    casing = dg.router(cfg)["dual_gradient"]["result"]["casing_design"]
+    assert casing["dual_gradient"] == design.as_dict()
+
+
+def test_dual_gradient_interpolated_mud_line_pore_limit():
+    # At 5625 ft, pore plus kick equals 8.55 * 5000 / 5625 = 7.6 ppg.
+    # The slope is -.5 / 1250. The limiting deep mud floor is
+    # 7.6 - .0004 * 5625 = 5.35 ppg, higher than 5.1 ppg at TD.
+    s = dg.DualGradientScreen(
+        water_depth_ft=5000, air_gap_ft=625, kick_margin_ppg=.25,
+        window=dg.DrillingWindow(depths_ft=[5000, 6250], pore_emw_ppg=[7.6, 7.1],
+                                 fracture_emw_ppg=[10, 10]),
+    )
+    design = s.casing_design("dual_gradient", step_ft=1000)
+    assert not design.window_violated
+    assert design.section_mud_weights_ppg == pytest.approx([5.35])
 
 
 def test_mud_line_workflow_checks_inputs_before_conversion(tmp_path):

@@ -479,10 +479,11 @@ class DualGradientScreen:
     def casing_design(self, mode: str, step_ft: float = 250.0) -> CasingDesign:
         """Greedy casing seats for conventional or dual_gradient drilling.
 
-        Use a finite positive step in ft. Start at the mud line when the
-        profile covers it, otherwise at the first supplied depth. Each
-        shared shoe must admit both sections' positive mud weights.
-        A violated window returns no seats or mud recommendations.
+        Use a finite positive step in ft that advances at TD. Conventional
+        drilling starts at the first covered depth at or below the mud line.
+        DGD requires coverage at the mud line to check the fixed head and
+        the limits immediately below it. Both weights must fit each shared
+        shoe. Missing coverage or a violated window yields no recommendations.
         """
         grid = self._open_hole_grid(step_ft, mode)
         failed = CasingDesign(
@@ -493,6 +494,22 @@ class DualGradientScreen:
         muds: list[float] = []
         top = last = grid[0]
         lower, upper = 0.0, math.inf
+        if mode == "dual_gradient":
+            if top > self.mud_line_depth_ft:
+                return failed
+            # At the mud line only seawater contributes pressure. When a
+            # boundary E equals that head in EMW, the deep mud limit as
+            # x -> 0+ is ((E + slope*x)*(top + x) - E*top)/x -> E + slope*top.
+            fixed = self.seawater_emw_ppg * self.water_depth_ft / top
+            floor, ceiling = self.mud_weight_bounds("conventional", top)
+            end = next(d for d in self.window.depths_ft if d > top)
+            end_floor, end_ceiling = self.mud_weight_bounds("conventional", end)
+            if math.isclose(floor, fixed):
+                lower = max(0.0, floor + top * (end_floor - floor) / (end - top))
+            if math.isclose(ceiling, fixed):
+                upper = ceiling + top * (end_ceiling - ceiling) / (end - top)
+                if upper <= 0:
+                    return failed
         for depth in grid:
             lo, hi = self.mud_weight_bounds(mode, depth)
             if hi <= 0 or not within_limit(lo, hi):
