@@ -176,8 +176,12 @@ def test_hydraulic_flow_must_supply_at_least_the_remote_head():
     head = dict(sprinkler_k=5.6, sprinkler_coverage_ft2=130)
     with pytest.raises(ValueError, match="sprinkler_flow_gpm"):
         fire_water_demand_screen("ordinary_1", sprinkler_flow_gpm=15, **head)
-    r = fire_water_demand_screen("ordinary_1", sprinkler_flow_gpm=19.5, **head)
-    assert r["tank_volume_gal"] == (19.5 + 250) * 90
+    # One remote head needs 0.15 x 130 = 19.5 gpm, but the design area needs
+    # 0.15 x 1500 = 225 gpm, so a 19.5 gpm system flow is refused too.
+    with pytest.raises(ValueError, match="sprinkler_flow_gpm"):
+        fire_water_demand_screen("ordinary_1", sprinkler_flow_gpm=19.5, **head)
+    r = fire_water_demand_screen("ordinary_1", sprinkler_flow_gpm=225, **head)
+    assert r["tank_volume_gal"] == (225 + 250) * 90
 
 
 @pytest.mark.parametrize("system", ["dry", "preaction_double"])

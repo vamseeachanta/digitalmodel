@@ -560,6 +560,7 @@
             "buoy_mass_kg",
             "buoy_volume_m3",
             "buoy_initial_position_m",
+            "buoy_initial_attitude_deg",
             "height_m",
             "centre_of_mass_m",
             "centre_of_volume_m",
@@ -582,6 +583,14 @@
               "exclusiveMinimum": 0
             },
             "buoy_initial_position_m": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "buoy_initial_attitude_deg": {
               "type": "array",
               "minItems": 3,
               "maxItems": 3,

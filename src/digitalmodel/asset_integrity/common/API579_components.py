@@ -1215,8 +1215,15 @@ class API579_components():
     def getMAWP(self, measured_thickness, cfg_temp):
         import copy
 
+        # Accepted: a real, finite wall > 0 (in); PipeComponents checks t < OD / 2.
+        # Checked here, as None would let the wall fall back to (OD - ID) / 2.
+        measured_thickness = validate.positive('Design_WT', measured_thickness)
         cfg_temp = AttributeDict(copy.deepcopy(cfg_temp))
-        cfg_temp['Outer_Pipe']['Geometry']['Design_WT'] = measured_thickness
+        geometry = cfg_temp['Outer_Pipe']['Geometry']
+        geometry['Design_WT'] = measured_thickness
+        # Callers pass a wall with the assessed FCA already deducted and read
+        # the zero-allowance result, so the design allowance does not apply.
+        geometry['Corrosion_Allowance'] = 0
         pc = PipeComponents(cfg_temp)
         pc.evaluate_pipe_capacity()
         design_code = cfg_temp['Design'][0]['Code'][0]['Outer_Pipe']

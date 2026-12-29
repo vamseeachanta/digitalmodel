@@ -49,6 +49,50 @@ def _base(**kw):
     return fatigue_margin_screen(**args)
 
 
+@pytest.mark.parametrize("amplitude, mean, kt", [(350, 350, 1), (300, 300, 1), (300, 300, 3)])
+def test_tensile_peak_reaches_ultimate_strength(amplitude, mean, kt):
+    with pytest.raises(ValueError, match="Sut"):
+        _base(stress_amplitude_mpa=amplitude, mean_stress_mpa=mean, kt=kt, notch_sensitivity=0)
+    # Reversing the mean puts the large peak in compression.
+    _base(stress_amplitude_mpa=amplitude, mean_stress_mpa=-mean, kt=kt)
+
+
+def test_notched_peak_warns_of_local_yield_and_keeps_goodman_margin():
+    # Shigley Ch. 6: Kf = 1 + 0.6 (3 - 1) = 2.2. The nominal peak is 145 MPa.
+    result = fatigue_margin_screen(
+        stress_amplitude_mpa=25, mean_stress_mpa=120, ultimate_strength_mpa=430,
+        yield_strength_mpa=275, endurance_limit_mpa=172, kt=3, notch_sensitivity=0.6,
+    )
+    assert result["factor_of_safety"]["goodman"] == pytest.approx(1 / (55 / 172 + 264 / 430))
+    assert result["factor_of_safety"]["goodman"] == pytest.approx(1.070984, abs=1e-6)
+    # The 435 MPa elastic peak exceeds Sut 430 MPa but is checked only against
+    # Sy; the nominal 145 MPa peak and the 264 MPa Kf mean are below Sut.
+    assert result["elastic_peak_stress_mpa"] == 435
+    assert result["infinite_life"] and result["life_cycles"] is None
+    assert any("local yielding" in warning for warning in result["warnings"])
+
+
+def test_notched_mean_reaching_sut_invalidates_goodman_correction():
+    # The nominal peak is 300 MPa, but Kf x mean = 3 x 200 = Sut.
+    with pytest.raises(ValueError, match="Sut"):
+        _base(mean_stress_mpa=200, kt=3)
+
+
+@pytest.mark.parametrize("history", [[0, 700, 0], [600, 600], [600]])
+@pytest.mark.parametrize("correction", ["goodman", "gerber", "none"])
+def test_history_peak_reaches_ultimate_strength(history, correction):
+    with pytest.raises(ValueError, match="Sut"):
+        rainflow_miner_damage(history, 3, 10000, ultimate_strength_mpa=600,
+                              mean_stress_correction=correction)
+
+
+def test_exact_goodman_endurance_boundary():
+    # Se (1 - Sm / Sut) = 240 (1 - 65 / 600) = 214 MPa.
+    at = _base(stress_amplitude_mpa=214, mean_stress_mpa=65)
+    assert at["infinite_life"] and at["life_cycles"] is None
+    assert not _base(stress_amplitude_mpa=214.001, mean_stress_mpa=65)["infinite_life"]
+
+
 def test_mean_stress_factors_of_safety_match_hand_values():
     r = _base()
     assert r["corrected_endurance_limit_mpa"] == pytest.approx(240.0, rel=REL)
