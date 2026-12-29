@@ -219,7 +219,7 @@ def test_sources_match_the_reviewed_revision_except_documented_corrections():
     # The manifest binds the corrected bytes. The reviewed main commit holds
     # revisions A to E. F6 changes the package and performance tests; main
     # #8840 changes the matrix re-read script and its test. Revision G
-    # changes only the module docstring in aero.py. Revision H adds the
+    # changes only the module docstring in aero.py. Revision I adds the
     # side_sign input check to aero.py and its F4 tests.
     import hashlib
     import subprocess
@@ -239,7 +239,7 @@ def test_sources_match_the_reviewed_revision_except_documented_corrections():
                  # main #8840 tightened the Appendix 2 re-read checks after revision E
                  "scripts/wind_propulsion/reread_circ896_matrix.py",
                  "tests/naval_architecture/test_wind_propulsion_matrix_reread_7994.py",
-                 # revision H: side_sign rejects nonfinite and non-numeric angles
+                 # revision I: side_sign rejects nonfinite and non-numeric angles
                  "src/digitalmodel/wind_propulsion/aero.py",
                  "tests/naval_architecture/test_wind_propulsion_side_sign_7994.py"}
     changed = set()
@@ -303,3 +303,10 @@ def test_f4_identifies_the_imo_bearings():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "2.5.2.1" in page and "90° starboard" in page and "270° port" in page
     assert "no side convention" not in page
+
+
+def test_f3_is_settled_at_the_ittc_source():
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "F3 (settled at the source, revision H)" in html
+    assert "Annex E, E.2, Eq. (E-8) (page 38 of 77)" in html
+    assert "F3 remains open" not in (REPORT / "README.md").read_text(encoding="utf-8")

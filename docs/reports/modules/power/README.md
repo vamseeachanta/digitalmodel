@@ -73,6 +73,29 @@ hand; 0.1 GOhm passes at the limit and a stated pass at 99.9 MOhm becomes a
 fail with a critical punch item. F20 is open: two results for one step are
 both counted with no error.
 
+Revision Q reviews `microgrid/microgrid_ems`: the merit-order dispatch of a PV, BESS and
+diesel fleet is worked by hand (600 kW as 300, 50 and 250 kW grid-connected;
+300, 20 and 280 kW islanded) and one islanded cycle at 900 kW leaves 180 kW
+unserved. It fixes F21 (a NaN, infinite, negative or boolean load was taken;
+NaN was dispatched to every asset). F22 is open: the BESS asset's
+`capacity_kw` is not used in dispatch.
+
+Revision R reviews `protocols/iec61850_goose`: the SCL structure of one publisher is
+worked by hand (appID 0x1, two FCDA entries) with three binding cases. It
+fixes F24 (a subscriber input the dataset does not carry passed
+`validate_binding`). F23 is open: retransmission times are not checked.
+
+Revision S reviews `datacenter/topology` and `datacenter/validator`: a three-component path
+is worked by hand (cascaded efficiency 0.3, effective capacity 30 kVA
+against a propagated 80 kVA), with SPOF cases and local tier levels. It
+fixes F25 (a component listed twice in one path was reported as shared by
+two paths).
+
+Revision T reviews `datacenter/critical_power_capacity`: an N+1 screen of four 500 kW modules
+derated 0.8 at and over its limit, and the capacity-outage table of three
+500 kW units at q 0.02 (LOLP 0.001184 at 900 kW), both worked by hand. No
+defect found.
+
 Rebuild from the repository root:
 
 ```sh

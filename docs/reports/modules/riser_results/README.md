@@ -13,7 +13,11 @@ Rebuild from the repository root:
 uv run python scripts/reports/build_riser_results_module_report.py --output-dir docs/reports/modules/riser_results
 ```
 
-The builder uses the standard library and the public package only. It writes
+The builder uses the public package and its NumPy dependency. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_riser_results_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare the synthetic examples with licensed readback across mesh refinements.
