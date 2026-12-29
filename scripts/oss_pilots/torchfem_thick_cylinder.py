@@ -12,6 +12,10 @@ a test environment only:
     pip install --index-url https://download.pytorch.org/whl/cpu torch
     pip install torch-fem==0.16.0
 
+From the repository root, run the pilot against the local source tree:
+
+    PYTHONPATH=src python scripts/oss_pilots/torchfem_thick_cylinder.py
+
 Model: the cylinder of ``skfem_thick_cylinder.py`` (inner radius a = 100 mm,
 outer radius b = 150 mm, p = 10 MPa, E = 200000 MPa, nu = 0.3), axisymmetric
 in (r, z) with 8-node quadrilaterals (torch-fem ``Quad2``, 2 x 2 Gauss points).
@@ -216,11 +220,20 @@ def autograd_sensitivities(
 
 
 def main() -> int:
+    """Run the fixed pilot without arguments. Return 2 on a solver import error."""
     try:
         import torchfem  # noqa: F401
         from importlib.metadata import version
-    except ImportError:
-        print("torch-fem is not installed; this pilot is optional.", file=sys.stderr)
+    except ImportError as exc:
+        if isinstance(exc, ModuleNotFoundError) and exc.name == "torchfem":
+            print(
+                "torch-fem is not installed. "
+                f"Install PyTorch and torch-fem=={TORCHFEM_VERSION_TESTED} "
+                "in a separate environment as described in the script.",
+                file=sys.stderr,
+            )
+        else:
+            print(f"Could not import torch-fem ({exc}).", file=sys.stderr)
         return 2
     cyl = Cylinder()
     ref, rungs = mesh_ladder(cyl)

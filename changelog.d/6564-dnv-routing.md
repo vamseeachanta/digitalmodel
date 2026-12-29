@@ -1,0 +1,1 @@
+- Pipe capacity now rejects DNV codes before changing pipe properties, including codes mixed with a supported family. The router cannot apply a DNV temperature correction.

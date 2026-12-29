@@ -336,7 +336,7 @@ def test_report_records_revision_q():
     q = next(c for c in changes if c["revision"] == "Q")
     assert "F21" in q["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
-    assert "<b>F21, fixed in revision Q.</b>" in text and "<b>F22, fixed in revision T.</b>" in text
+    assert "<b>F21, fixed in revision Q.</b>" in text and "<b>F22, fixed in revision U.</b>" in text
     assert "[H22]" in text and "Table 5f." in text
     assert "Revision Q reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
 
@@ -511,9 +511,60 @@ def test_f25_repeated_listing_fails_oracle():
 
 def test_report_records_revision_s():
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-2]["revision"] == "S" and "F25" in changes[-2]["change"]
-    assert changes[-1]["revision"] == "T" and "F20" in changes[-1]["change"]
+    (rev_s,) = [c for c in changes if c["revision"] == "S"]
+    assert "F25" in rev_s["change"]
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<b>F25, fixed in revision S.</b>" in text
     assert "[H24]" in text and "Table 5h." in text
     assert "Revision S reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
+
+
+def assert_capacity_oracle(cp):
+    """H25: N+1 screen and the capacity-outage table of three units by hand (revision T)."""
+    # Four 500 kW modules derated 0.8: 400 kW each, 1600 kW; one lost leaves 1200 kW.
+    at, over = cp["screen_at_limit"], cp["screen_over_limit"]
+    assert at["usable_kw"] == pytest.approx(4 * 500 * 0.8, rel=1e-12)
+    assert at["path_load_kw"] == pytest.approx([300.0] * 4, rel=1e-12)
+    assert at["worst_single_failure"]["remaining_kw"] == pytest.approx(1200.0, rel=1e-12)
+    assert at["worst_single_failure"]["shortfall_kw"] == 0.0
+    assert at["concurrently_maintainable"] is True and at["fault_tolerant"] is False
+    assert over["worst_single_failure"]["shortfall_kw"] == pytest.approx(1300.0 - 1200.0, rel=1e-12)
+    assert over["concurrently_maintainable"] is False
+    # Three 500 kW units, q = 0.02, binomial: P(k out) = C(3, k) q^k (1 - q)^(3 - k).
+    q = 0.02
+    expected = [(0.0, (1 - q) ** 3), (500.0, 3 * q * (1 - q) ** 2), (1000.0, 3 * q**2 * (1 - q)), (1500.0, q**3)]
+    av = cp["availability"]
+    rows = av["capacity_outage_table"]
+    assert [r["capacity_out"] for r in rows] == [c for c, _ in expected]
+    for row, (_, prob) in zip(rows, expected):
+        assert row["probability"] == pytest.approx(prob, rel=1e-12)
+    # 900 kW is carried with one unit out (1000 kW left), not with two out (500 kW).
+    lolp = 3 * q**2 * (1 - q) + q**3
+    assert lolp == pytest.approx(0.001184, rel=1e-12)
+    assert av["loss_of_load_probability"] == pytest.approx(lolp, rel=1e-12)
+    assert av["availability"] == pytest.approx(1 - lolp, rel=1e-12)
+    assert av["loss_of_load_h_per_yr"] == pytest.approx(lolp * 8760.0, rel=1e-12)
+    assert av["units_required_n"] == 2 and av["meets_n_plus_k"] is True
+
+
+def test_capacity_oracle_on_committed_and_replayed_results():
+    assert_capacity_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["critical_power"])
+    assert_capacity_oracle(builder().calculate()["critical_power"])
+
+
+def test_lolp_counting_one_unit_out_fails_oracle():
+    case = builder().calculate()["critical_power"]
+    case["availability"]["loss_of_load_probability"] = 1 - 0.98**3  # counts the one-out state as a loss
+    with pytest.raises(AssertionError):
+        assert_capacity_oracle(case)
+
+
+def test_report_records_revision_t():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    (rev_t,) = [c for c in changes if c["revision"] == "T"]
+    assert "critical_power_capacity" in rev_t["change"]
+    (rev_u,) = [c for c in changes if c["revision"] == "U"]
+    assert "F20" in rev_u["change"] and "F22" in rev_u["change"]
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "[H25]" in text and "Table 5i." in text
+    assert "Revision T reviews" in (REPORT / "README.md").read_text(encoding="utf-8")
