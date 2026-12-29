@@ -75,6 +75,72 @@ def test_seawater_exceeds_shallow_fracture_ceiling(tmp_path):
     assert result["min_window_ppg"]["dual_gradient"] == pytest.approx(-6.6)
 
 
+@pytest.mark.parametrize("shallow", [True, False], ids=["unattainable", "ordinary"])
+def test_dgd_usable_mud_range(shallow, tmp_path):
+    geometry = {"water_depth_ft": np.int32(5000), "air_gap_ft": 0}
+    if shallow:
+        profile = {"depths_ft": [5000, 5025, 10000], "pore_emw_ppg": [8.2, 8.5, 11],
+                   "fracture_emw_ppg": [9, 9.5, 14]}
+        # SLB hydrostatic pressure. The 25 ft column must supply 76.44 psi.
+        assert .052 * (8.8 * 5025 - 8.55 * 5000) == pytest.approx(76.44)
+        assert 76.44 / (.052 * 25) == pytest.approx(58.8)
+        expected, saved = [], None
+    else:
+        profile = {"depths_ft": [5000, 5050], "pore_emw_ppg": [8.05, 8.05],
+                   "fracture_emw_ppg": [9.5, 9.5]}
+        # The 74.2 ppg pressure ceiling is not a mud recommendation.
+        assert (9.2 * 5050 - 8.55 * 5000) / 50 == pytest.approx(74.2)
+        assert 8.35 < (8.55 * 5000 + 8.33 * 50) / 5050 < 9.2
+        expected, saved = [8.33], 0
+    s = dg.DualGradientScreen(**geometry, window=dg.DrillingWindow(**profile))
+    design = s.casing_design("dual_gradient")
+    cfg = {"_config_dir_path": tmp_path, "dual_gradient": {
+        "geometry": geometry, "window": profile,
+    }}
+    casing = dg.router(cfg)["dual_gradient"]["result"]["casing_design"]
+    assert casing["dual_gradient"] == design.as_dict()
+    assert design.section_mud_weights_ppg == expected
+    assert design.window_violated is shallow
+    assert design.n_strings == len(expected)
+    assert design.seat_depths_ft == ([] if shallow else [5050])
+    assert casing["strings_saved_by_dgd"] == saved
+    assert s._interval_feasible("dual_gradient", [5000, profile["depths_ft"][1]]) == (
+        (False, 0.0) if shallow else (True, 8.33)
+    )
+
+
+@pytest.mark.parametrize("step", [250, np.int32(1000), 6000])
+def test_dgd_minimum_includes_mud_line_limit(step, tmp_path):
+    geometry = {"water_depth_ft": 5000, "air_gap_ft": 0}
+    profile = {"depths_ft": [5000, 6000, 10000], "pore_emw_ppg": [8.25, 8.25, 10],
+               "fracture_emw_ppg": [8.85, 9.33, 14]}
+    s = dg.DualGradientScreen(**geometry, window=dg.DrillingWindow(**profile))
+    # Both bounds start at 8.55. Width at x ft below is .00048 * (5000 + x).
+    assert s.available_window_ppg("dual_gradient", 5050) == pytest.approx(2.424)
+    cfg = {"_config_dir_path": tmp_path, "dual_gradient": {
+        "geometry": geometry, "window": profile, "step_ft": step,
+    }}
+    result = dg.router(cfg)["dual_gradient"]["result"]
+    assert s.min_available_window_ppg("dual_gradient", step) == pytest.approx(2.4)
+    assert result["min_window_ppg"]["dual_gradient"] == pytest.approx(2.4)
+
+
+@pytest.mark.parametrize("edge, outside", [(8.33, 8.32), (18.99, 19.0)])
+def test_dgd_weight_endpoints(edge, outside):
+    # At 10000 ft the two columns have equal length. Make the TD ceiling
+    # or floor bind exactly at the assumed endpoint, then move it outside.
+    for weight in (edge, outside):
+        emw = (8.55 + weight) / 2
+        pore, frac = ([7, 7], [9, emw]) if edge == 8.33 else ([8, emw], [16, 16])
+        s = screen([5000, 10000], pore, frac, margin=0)
+        design = s.casing_design("dual_gradient")
+        if weight == edge:
+            assert design.section_mud_weights_ppg == pytest.approx([edge])
+        else:
+            assert design.window_violated
+        assert s._interval_feasible("dual_gradient", [5000, 10000])[0] == (weight == edge)
+
+
 def test_zero_ceiling_cannot_supply_positive_mud():
     # 7.6 * 5625 = 8.55 * 5000. Even the lightest positive mud adds head.
     s = screen([5000, 5625, 6000], [7, 7, 7], [9, 7.6, 8], margin=0)
@@ -248,7 +314,8 @@ def test_dual_gradient_interpolated_mud_line_pore_limit():
     )
     design = s.casing_design("dual_gradient", step_ft=1000)
     assert not design.window_violated
-    assert design.section_mud_weights_ppg == pytest.approx([5.35])
+    assert design.section_mud_weights_ppg == pytest.approx([8.33])
+    assert s._mud_line_limits()[0] == pytest.approx(5.35)
 
 
 def test_mud_line_workflow_checks_inputs_before_conversion(tmp_path):

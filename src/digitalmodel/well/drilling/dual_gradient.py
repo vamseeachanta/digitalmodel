@@ -52,9 +52,14 @@ pressure-derived band has width scaled by ``D / (D - Dml) > 1``::
 
     window_dgd(D) = window_conv(D) * D / (D - Dml)
 
-Only positive mud weights are admissible. If seawater alone reaches the
-fracture ceiling below the mud line, adding mud would exceed it. A wider
-pressure-derived band therefore need not yield a feasible casing design.
+Window widths describe pressure limits for positive mud weights. Casing
+selection additionally assumes water-based mud from 8.33 to 18.99 ppg.
+The upper end assumes at most 40% barite by volume and additive volumes:
+8.33 * (0.60 + 0.40 * 4.20) = 18.9924 ppg, rounded down to hundredths.
+Water density, barite specific gravity and the mixing rule follow the SLB
+Energy Glossary entries "ppg", "high-specific-gravity solids" and "mass
+balance". The solids cap is a screening assumption. Check the actual
+formulation and rheology before using a design.
 
 Riser margin
 ------------
@@ -95,6 +100,7 @@ __all__ = [
 ]
 
 _PSI_PER_PPG_FT = 0.052
+_CASING_MUD_PPG = (8.33, 18.99)  # assumed water/barite range, inclusive
 SEAWATER_EMW_PPG = 8.55  # typical drilling-fluid seawater EMW, ppg
 
 
@@ -397,19 +403,39 @@ class DualGradientScreen:
         lo, hi = self.mud_weight_bounds(mode, depth_ft)
         return hi - lo
 
+    def _mud_line_limits(self) -> tuple[float, float]:
+        """Right-hand DGD pressure bounds at a covered mud line, in ppg."""
+        top = self.mud_line_depth_ft
+        fixed = self.seawater_emw_ppg * self.water_depth_ft / top
+        floor, ceiling = self.mud_weight_bounds("conventional", top)
+        end = next(d for d in self.window.depths_ft if d > top)
+        end_floor, end_ceiling = self.mud_weight_bounds("conventional", end)
+        # When E equals the fixed head in EMW, the transformed limit is
+        # ((E + slope*x)*(top + x) - E*top)/x -> E + slope*top.
+        lower, upper = 0.0, math.inf
+        if math.isclose(floor, fixed):
+            lower = max(0.0, floor + top * (end_floor - floor) / (end - top))
+        if math.isclose(ceiling, fixed):
+            upper = ceiling + top * (end_ceiling - ceiling) / (end - top)
+        return lower, upper
+
     def min_available_window_ppg(
         self, mode: str, step_ft: float = 250.0
     ) -> float:
-        """Minimum mud band (ppg) for conventional or dual_gradient drilling.
+        """Minimum pressure band for conventional or dual_gradient drilling.
 
-        Supply a finite positive step in ft. At the mud line DGD has no
-        mud column. Its fixed seawater head is checked in casing_design.
+        Use a positive finite step in ft that advances at TD. Include the
+        one-sided DGD limit where the profile covers the mud line. The
+        fixed head and assumed fluid range are separate casing checks.
         """
-        return min(
-            self.available_window_ppg(mode, d)
-            for d in self._open_hole_grid(step_ft, mode)
-            if mode == "conventional" or d > self.mud_line_depth_ft
-        )
+        minimum = math.inf
+        for depth in self._open_hole_grid(step_ft, mode):
+            if mode == "dual_gradient" and depth == self.mud_line_depth_ft:
+                lo, hi = self._mud_line_limits()
+            else:
+                lo, hi = self.mud_weight_bounds(mode, depth)
+            minimum = min(minimum, hi - lo)
+        return minimum
 
     # -- casing-string estimate -------------------------------------------
 
@@ -453,6 +479,14 @@ class DualGradientScreen:
                                 grid.append(point)
         return sorted(set(grid))
 
+    def _casing_bounds(self, mode: str, depth_ft: float) -> tuple[float, float]:
+        """Bound conventional or dual_gradient mud at finite nonnegative ft RKB."""
+        lo, hi = self.mud_weight_bounds(mode, depth_ft)
+        if mode == "dual_gradient" and depth_ft == self.mud_line_depth_ft and lo <= hi:
+            lo, hi = self._mud_line_limits()
+        light, heavy = _CASING_MUD_PPG
+        return max(light, lo), min(heavy, hi)
+
     def _interval_feasible(
         self, mode: str, depths: list[float]
     ) -> tuple[bool, float]:
@@ -464,17 +498,13 @@ class DualGradientScreen:
         depths = non_negative_values("depths", depths)
         if depths.ndim != 1 or not depths.size:
             raise ValueError("depths must be a nonempty vector")
-        lower, upper = 0.0, math.inf
+        lower, upper = _CASING_MUD_PPG
         for d in depths:
-            lo, hi = self.mud_weight_bounds(mode, d)
+            lo, hi = self._casing_bounds(mode, d)
             lower, upper = max(lower, lo), min(upper, hi)
-        if upper <= 0 or not within_limit(lower, upper):
+        if not within_limit(lower, upper):
             return False, 0.0
-        # Zero is an open endpoint. Use the ceiling when pore pressure
-        # needs no added head, or seawater if the head is entirely fixed.
-        if not math.isfinite(upper):
-            return True, self.seawater_emw_ppg
-        return True, lower if lower > 0 else upper
+        return True, lower
 
     def casing_design(self, mode: str, step_ft: float = 250.0) -> CasingDesign:
         """Greedy casing seats for conventional or dual_gradient drilling.
@@ -493,26 +523,12 @@ class DualGradientScreen:
         seats: list[float] = []
         muds: list[float] = []
         top = last = grid[0]
-        lower, upper = 0.0, math.inf
-        if mode == "dual_gradient":
-            if top > self.mud_line_depth_ft:
-                return failed
-            # At the mud line only seawater contributes pressure. When a
-            # boundary E equals that head in EMW, the deep mud limit as
-            # x -> 0+ is ((E + slope*x)*(top + x) - E*top)/x -> E + slope*top.
-            fixed = self.seawater_emw_ppg * self.water_depth_ft / top
-            floor, ceiling = self.mud_weight_bounds("conventional", top)
-            end = next(d for d in self.window.depths_ft if d > top)
-            end_floor, end_ceiling = self.mud_weight_bounds("conventional", end)
-            if math.isclose(floor, fixed):
-                lower = max(0.0, floor + top * (end_floor - floor) / (end - top))
-            if math.isclose(ceiling, fixed):
-                upper = ceiling + top * (end_ceiling - ceiling) / (end - top)
-                if upper <= 0:
-                    return failed
+        if mode == "dual_gradient" and top > self.mud_line_depth_ft:
+            return failed
+        lower, upper = _CASING_MUD_PPG
         for depth in grid:
-            lo, hi = self.mud_weight_bounds(mode, depth)
-            if hi <= 0 or not within_limit(lo, hi):
+            lo, hi = self._casing_bounds(mode, depth)
+            if not within_limit(lo, hi):
                 return failed
             while not within_limit(max(lower, lo), min(upper, hi)):
                 # Both limits are monotone between successive grid points.
@@ -520,7 +536,7 @@ class DualGradientScreen:
                 left, right = last, depth
                 for _ in range(50):
                     mid = (left + right) / 2
-                    a, b = self.mud_weight_bounds(mode, mid)
+                    a, b = self._casing_bounds(mode, mid)
                     if max(lower, a) <= min(upper, b):
                         left = mid
                     else:
@@ -529,7 +545,7 @@ class DualGradientScreen:
                     left = last
                 if left - top < 1e-6:
                     return failed
-                a, b = self.mud_weight_bounds(mode, left)
+                a, b = self._casing_bounds(mode, left)
                 seats.append(left)
                 # At the last feasible depth the two limits meet.
                 muds.append(min(upper, b))
@@ -538,7 +554,7 @@ class DualGradientScreen:
             lower, upper = max(lower, lo), min(upper, hi)
             last = depth
         seats.append(last)
-        muds.append(lower if lower > 0 else upper)
+        muds.append(lower)
         return CasingDesign(
             mode=mode,
             n_strings=len(seats),
