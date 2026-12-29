@@ -38,17 +38,20 @@ SPECTRUM_STEP_PER_PEAK = 0.01
 
 
 def _rao_values(values) -> np.ndarray:
-    """Preserve phase and promote integer samples before taking powers."""
+    """Accept unmasked, finite real or complex RAOs and preserve phase."""
+    name = "rao_amplitudes for response moment"
+    if isinstance(values, Sequence):
+        # Complex dtype inference can turn a masked sample into zero. Check
+        # the original non-complex cells before NumPy combines the samples.
+        validate.finite_values(name, [
+            x for x in values if not isinstance(x, (complex, np.complexfloating))
+        ])
     if not np.iscomplexobj(values):
-        return validate.finite_values("rao_amplitudes for response moment", values)
-    if np.ma.is_masked(values) or (not hasattr(values, "dtype") and any(
-        isinstance(x, (bool, np.bool_)) for x in np.asarray(values, dtype=object).flat
-    )):
-        raise ValueError("RAO samples must be numeric and unmasked")
-    samples = np.asarray(values, dtype=complex)
-    if not np.all(np.isfinite(samples)):
-        raise ValueError("rao_amplitudes for response moment must be finite")
-    return samples
+        return validate.finite_values(name, values)
+    samples = np.asanyarray(values)
+    validate.finite_values(name, samples.real)
+    validate.finite_values(name, samples.imag)
+    return np.asarray(samples, dtype=complex)
 
 
 def compute_response_spectrum(

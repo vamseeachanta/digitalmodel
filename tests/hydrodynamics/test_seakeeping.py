@@ -251,6 +251,24 @@ def test_invalid_motion_samples(rao, tp):
         operability_analysis([.1, 3], rao, [dict(hs=4, tp=tp, probability=1)], {"heave": 1.1})
 
 
+@pytest.mark.parametrize("missing", [0, 1, 2])
+def test_missing_complex_rao_cannot_pass_operability(missing):
+    frequencies = [0.1, 0.63, 3.0]
+    states = [dict(hs=4, tp=10, probability=1)]
+    limit = {"heave": 1.1}
+    samples = np.ma.array([1j, 1j, 1j])
+    # Unit gain gives m0 = Hs²/16 = 1 m², hence 2 m significant amplitude.
+    complete = operability_analysis(frequencies, list(samples), states, limit)
+    assert complete["sea_state_results"][0]["significant_amplitude"] == pytest.approx(2)
+    assert complete["operability_pct"] == 0
+
+    samples[missing] = np.ma.masked
+    with pytest.raises(ValueError):
+        operability_analysis(frequencies, list(samples), states, limit)
+    with pytest.raises(ValueError):
+        compute_response_spectrum(list(samples), [1, 1, 1])
+
+
 @pytest.mark.parametrize("freq,density", [
     ([1, 3, 2], [1, 3, 2]), ([1, 2, 3], [1, -1, 1]), ([], []),
     ([1, 2], [1]), ([1, 2], [1, np.nan]), ([[1, 2]], [[1, 2]]),

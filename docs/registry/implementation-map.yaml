@@ -14258,17 +14258,17 @@ families:
     body_sha256: 3c5049caedb7fb0c8496b92c9b041f9d7d70f610a59d47258edae533d9c8433a
   - path: &a7b30e287e8 src/digitalmodel/hydrodynamics/seakeeping.py
     symbol: operability_analysis
-    line: 163
+    line: 166
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: hydrodynamics/seakeeping.py
-    file_sha256: ee880f38d01835340c7e957d6136b0161df67c73fe4a41ae4cdcde2ac69c9fea
+    file_sha256: 07f8cd3b49ed958ae565bf632826c7207ff1d29bd5714381e2426c2601fc0b80
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/seakeeping.py:L163-L346'
+      evidence: 'src/digitalmodel/hydrodynamics/seakeeping.py:L166-L349'
     body_sha256: 029ee2e8d328df27dc0093b6811a31abe5d9ca5c2bd450cb5359f0e63c79262f
   - path: &a504f56c9e4 src/digitalmodel/hydrodynamics/wave_spectra.py
     symbol: &a42f397b3f1 WaveSpectra._normalize_to_significant_height
@@ -15316,7 +15316,7 @@ families:
     signals: *ad5eef87bc0
     relation: test_helper
     module: tests
-    file_sha256: 7617dfe01d378a07f30a14dec238cf6c861b7de68c52596b08713d865f0c231b
+    file_sha256: e0ac1d526a627cff5bbf91714a280f093bb9bd99f9bee08a02bd769c7d8d789b
     defects:
     - issue: 2543
       affected: not_checked
@@ -30864,7 +30864,7 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *a7b30e287e8
   symbol: *a21b1699fe9
-  line: 54
+  line: 57
   reason: *a0957e52299
   families: [wave-spectra]
 - path: *a504f56c9e4
@@ -49787,7 +49787,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a7b30e287e8
   symbol: spectral_moments
-  line: 83
+  line: 86
   families:
   - wave-spectra
   disposition: needs_review
