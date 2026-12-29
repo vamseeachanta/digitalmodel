@@ -16,7 +16,18 @@ Table 1. Grid basis of the three response callers.
 
 The 8 rad/s grid keeps the legacy spacing of 0.02 rad/s. Each location reports `quadrature_damage_changes` and the largest change across all checks in `grid_doubling_damage_changes` for each sea state. A constant gain has no quadrature change. Every state must meet its limits for `grid_qualified` to be true.
 
-For the two 20 s JONSWAP cases with gamma 7 and a 20 MPa/m plateau, independent adaptive integration at fixed wave normalisation gives annual damage of 0.0505009593 and 0.0503043758. The reciprocals give the lives above. The largest changes are 0.5681% and 0.3413%. Both qualify numerically and fail the design criterion. The test `test_rao_wide_plateau_does_not_hide_the_wave_peak` checks the reported damage, life and CSV verdict.
+## Why the two plateaus fail
+
+Both synthetic cases use a 20 s JONSWAP spectrum with gamma 7 and a 20 MPa/m plateau. The peak at 1/20 = 0.05 Hz lies inside both plateaus. Two coarse subdivisions can miss the same part of that peak. Their agreement gave false passes in both cases. The workflow now splits the integration panel at the peak even where gain is flat.
+
+Independent adaptive integration split only at the RAO knots and peak gives the following angular moments. It uses the same 400-point wave normalisation. The narrow-band life is the reciprocal of annual damage.
+
+| S–N slope | m₀ (MPa²) | m₂ (MPa² (rad/s)²) | Damage (1/yr) | Life (yr) | Largest damage change |
+|---:|---:|---:|---:|---:|---:|
+| 5 | 128.161270358 | 16.8702489945 | 0.0505009593 | 19.801604 | 0.5681% |
+| 3 | 92.431105909 | 12.9773098092 | 0.0503043758 | 19.878986 | 0.3413% |
+
+Halving the wave spacing gives the largest change in each case. Both results meet the numerical limits and fail the design criterion. The regression `test_rao_wide_plateau_does_not_hide_the_wave_peak` checks both moments, damage, life and the CSV verdict.
 
 ## Old and new results
 
@@ -44,7 +55,7 @@ The #4045 table reported −95 % for the fixed-gain caller at Tp = 5 s. That cha
 
 The difference comes from the spectrum above 2.0 rad/s, which is 1.59 ωp at Tp = 5 s. With m0 fixed at Hs²/16, extending the band to 18.8 rad/s raises m2 by 39 % and m4 by a factor of 5.4. Dirlik damage depends on the peak rate √(m4/m2)/(2π) and the bandwidth. With a constant gain, the stress PSD keeps the ω⁻⁵ wave tail, so m4 grows with ln(cutoff). A small damage change on one doubling cannot establish convergence of m4.
 
-Neither value is established as the physical response. A constant gain of 20 MPa/m at wave periods below 3 s is not physical: a structure's stress transfer rolls off there. A physical answer needs a stress RAO. With the example RAO, which falls to 0.2 MPa/m at 0.4 Hz, the converged damage at Tp = 5 s is 5.996e-04 /yr. The legacy grid gives 7.12e-04 /yr, which is 19 % above it. The fixed-gain atlas therefore keeps its 2.0 rad/s truncation, now stated as such; its grid is unchanged (largest difference 0.0 after `refresh --apply`).
+Neither value is established as the physical response. A constant gain of 20 MPa/m at wave periods below 3 s is not physical: a structure's stress transfer rolls off there. A physical answer needs a stress RAO. With the example RAO, which falls to 0.2 MPa/m at 0.4 Hz, the damage on the 8 rad/s grid at Tp = 5 s is 5.996e-04 /yr. The legacy grid gives 7.12e-04 /yr, which is 19 % above it. The fixed-gain atlas therefore keeps its 2.0 rad/s truncation, now stated as such; its grid is unchanged (largest difference 0.0 after `refresh --apply`).
 
 ## Not established
 

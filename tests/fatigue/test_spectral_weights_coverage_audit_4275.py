@@ -464,6 +464,8 @@ def test_rao_moments_use_continuous_spectrum_between_knots(kind, gamma):
 ])
 def test_rao_wide_plateau_does_not_hide_the_wave_peak(
         tmp_path, freq, hs, slope, intercept, m0, m2, life):
+    from digitalmodel.rao_spectral_fatigue.workflow import _stress_psd_from_rao
+
     # Independent adaptive integration of H² S and omega² H² S split at
     # the knots and 2*pi/Tp, with the 400-point trapezoidal wave normalisation.
     settings = _pm_screen(tmp_path)
@@ -476,6 +478,12 @@ def test_rao_wide_plateau_does_not_hide_the_wave_peak(
     result = rao_router({RAO: settings})[RAO]
     (summary,) = result["locations"]
     assert summary["fatigue_life_years"] == pytest.approx(life, abs=1e-8)
+    # A correct damage value alone could hide compensating moment errors.
+    moments, _ = _stress_psd_from_rao(
+        freq, loc["rao_stress_MPa_per_m"], loc["sea_states"][0]["wave_spectrum"], "plateau",
+    )
+    assert moments.m0 == pytest.approx(m0, rel=1e-10)
+    assert moments.m2 == pytest.approx(m2, rel=1e-10)
     rate = math.sqrt(m2 / m0) / (2 * math.pi)
     damage = rate * (8 * m0)**(slope / 2) * math.gamma(1 + slope / 2) * 31557600 / 10**intercept
     assert summary["annual_damage"] == pytest.approx(damage, rel=1e-10)
