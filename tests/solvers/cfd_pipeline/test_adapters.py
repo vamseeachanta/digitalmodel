@@ -2,6 +2,8 @@
 
 import builtins
 import math
+import sys
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
@@ -124,11 +126,65 @@ def test_missing_geometry_file_refused(tmp_path):
         adapters.mesh_stage(MESH, tmp_path, [], dry_run=True)
 
 
+@pytest.mark.parametrize("closed,volume", [(True, 80e9), (False, 80e9), (True, 40e9)])
+def test_box_solid_in_millimetres(tmp_path, monkeypatch, closed, volume):
+    cad, part = MagicMock(), MagicMock()
+    monkeypatch.setitem(sys.modules, "FreeCAD", cad)
+    monkeypatch.setitem(sys.modules, "Part", part)
+    solid = part.makeBox.return_value
+    solid.isClosed.return_value = closed
+    solid.isValid.return_value = True
+    solid.Volume = volume
+    # Hand check: 10 x 4 x 2 m = 80 m³, or 80 billion mm³.
+    if closed and volume == 80e9:
+        adapters.geometry_stage(GEOMETRY, tmp_path, [])
+        cad.Vector.assert_called_with(0, -2000, 0)
+        part.makeBox.assert_called_once_with(10000, 4000, 2000, cad.Vector.return_value)
+        solid.exportStep.assert_called_once_with(str(tmp_path / "hull.step"))
+    else:
+        with pytest.raises(RuntimeError, match="solid"):
+            adapters.geometry_stage(GEOMETRY, tmp_path, [])
+        solid.exportStep.assert_not_called()
+
+
+@pytest.mark.parametrize("dimension,rows", [(2, [[0, 1, 2]]), (3, []), (3, [[0, 1, 2, 3]])])
+def test_mesh_requires_volume_connectivity(tmp_path, monkeypatch, dimension, rows):
+    from digitalmodel.solvers.gmsh_meshing import mesh_generator
+
+    step = tmp_path / "hull.step"
+    step.write_text("solid")
+    generator = MagicMock()
+    monkeypatch.setattr(mesh_generator, "GMSHMeshGenerator", generator)
+    mesh = generator.return_value.__enter__.return_value
+    mesh.generate_mesh_from_step.return_value = {
+        "dimension": 3, "elements": {"cell": {"dimension": dimension, "connectivity": np.array(rows)}}
+    }
+    if dimension == 3 and rows:
+        adapters.mesh_stage(MESH, tmp_path, [])
+        mesh.save_mesh_msh.assert_called_once_with(str(tmp_path / "hull.msh"))
+    else:
+        with pytest.raises(RuntimeError, match="volume"):
+            adapters.mesh_stage(MESH, tmp_path, [])
+        mesh.save_mesh_msh.assert_not_called()
+    mesh.generate_mesh_from_step.assert_called_once_with(str(step), element_size=500)
+
+
+@pytest.mark.parametrize("name", ["hull.step", "hull.vtk", "alias.msh"])
+def test_mesh_requires_distinct_msh(tmp_path, name):
+    step = tmp_path / "hull.step"
+    step.write_text("geometry")
+    if name == "alias.msh":
+        (tmp_path / name).hardlink_to(step)
+    spec = {**_spec(MESH, output_name=name), "outputs": [name]}
+    with pytest.raises(ValueError, match="MSH"):
+        adapters.mesh_stage(spec, tmp_path, [], dry_run=True)
+
+
 def test_real_mesh_of_box_step(tmp_path):
     pytest.importorskip("gmsh")
     from digitalmodel.solvers.gmsh_meshing.mesh_generator import GMSHMeshGenerator
     with GMSHMeshGenerator() as gen:
-        gen.create_step_geometry("box", str(tmp_path / "hull.step"), dimensions=(10, 4, 2))
+        gen.create_step_geometry("box", str(tmp_path / "hull.step"), dimensions=(10000, 4000, 2000))
     adapters.mesh_stage(_spec(MESH, element_size_m=2.0), tmp_path, [])
     assert (tmp_path / "hull.msh").stat().st_size > 0
 
@@ -136,4 +192,7 @@ def test_real_mesh_of_box_step(tmp_path):
 def test_real_geometry_export(tmp_path):
     pytest.importorskip("FreeCAD")
     adapters.geometry_stage(GEOMETRY, tmp_path, [])
-    assert (tmp_path / "hull.step").stat().st_size > 0
+    import Part
+    shape = Part.read(str(tmp_path / "hull.step"))
+    assert shape.isValid() and len(shape.Solids) == 1 and shape.Solids[0].isClosed()
+    assert shape.Volume == pytest.approx(80e9)

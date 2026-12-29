@@ -1099,9 +1099,10 @@ input faults are fixed (F17: an infinite time stamp; F18: a NaN or boolean
 window length; F19: a negative, NaN or infinite `noise_std`).
 
 Revision H reviews `reference_compare`: a 1 m, 10 s cosine against s times
-itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
-fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
-refused instead of returning NaN in a bin with samples).
+itself gives nrmse = |1 - s| in each 20 s bin. Before F20, a NaN phase or
+heading or an infinite amplitude returned NaN in populated bins.
+`amplitude=True` was read as 1 m and could give zero error against the
+matching cosine. The comparator now rejects all these inputs.
 
 Revision `I` reviews `recalibrate`: a measured heave of 2 x + 0.5 against the
 forecast x gives gain 2 and bias 0.5, worked by hand, and F21 is fixed (a DOF

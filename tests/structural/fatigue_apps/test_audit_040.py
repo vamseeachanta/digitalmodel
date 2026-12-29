@@ -8,10 +8,13 @@ import pandas as pd
 import pytest
 
 from digitalmodel.structural.fatigue_apps import integrated_processor as batch
+from digitalmodel.structural.fatigue_apps import reference_seastate_processor as reference
+from digitalmodel.structural.fatigue_apps import strut_foundation_processor as strut
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator, SNCurveParameters, calculate_combined_damage,
 )
 from digitalmodel.structural.fatigue_apps.file_namer import FatigueFileNamer
+from digitalmodel.structural.fatigue_apps.rainflow_counting import RainflowCounter
 from digitalmodel.structural.fatigue_apps.integrated_processor_with_naming import (
     IntegratedFatigueProcessorWithNaming, _strut_summary,
 )
@@ -284,3 +287,56 @@ def test_changed_sources_parse_on_python_311():
                  "integrated_processor_with_naming"):
         path = package / f"{name}.py"
         assert _same_quote_nested_fstrings(path) == [], path.name
+
+
+@pytest.mark.parametrize("reader", ["reference", "strut", "integrated"])
+@pytest.mark.parametrize("column", ["occurrence_pct", "Occurrence (%)"])
+def test_blank_line_before_duplicate_occurrence(tmp_path, monkeypatch, reader, column):
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "input/fatigue_conditions.csv"
+    path.parent.mkdir()
+    path.write_text("\ncondition_id,wind_speed,wind_direction,hs,tp,wave_direction,"
+                    f"{column},{column}\n7,10,90,0.5,2.7,90,0,100\n")
+    with pytest.raises(ValueError, match="Repeated"):
+        if reader == "reference":
+            reference.ReferenceSeaStateProcessor(tmp_path).load_fatigue_conditions(path)
+        elif reader == "strut":
+            strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+        else:
+            batch.IntegratedFatigueProcessor(batch.ProductionDataHandler(tmp_path))
+
+
+@pytest.mark.parametrize("reader", ["reference", "strut", "integrated"])
+def test_blank_line_before_duplicate_time(tmp_path, reader):
+    if reader != "strut":
+        path = tmp_path / "a/wind/Strut1.csv"
+        path.parent.mkdir(parents=True)
+        processor = (reference.ReferenceSeaStateProcessor(tmp_path) if reader == "reference"
+                     else batch.ProductionDataHandler(tmp_path))
+    else:
+        path = tmp_path / "a_mwl_wind_Strut1.csv"
+        processor = strut.ProductionDataHandler(tmp_path)
+    path.write_text("\ntime,time,Effective Vessel End\n0,0,0\n10,1,100\n20,2,0\n")
+    with pytest.raises(ValueError, match="Repeated"):
+        processor.load_strut_data("a", "wind", 1)
+
+
+@pytest.mark.parametrize("filename", ["unit_cycles.csv", "rainflow_summary.csv"])
+def test_default_batch_preserves_excluded_history(tmp_path, filename):
+    # Without metadata the cycle report takes the archive stem.
+    np.savez(tmp_path / "unit.npz", combined_loads=[0, 20, 0])
+    history = tmp_path / filename
+    original = b"time,load\n0,0\n1,30\n2,0\n"
+    history.write_bytes(original)
+    with pytest.raises(ValueError, match="overwrite"):
+        RainflowCounter(output_dir=tmp_path).process_batch(tmp_path)
+    assert history.read_bytes() == original
+
+
+def test_default_batch_can_refresh_its_own_reports(tmp_path):
+    counter = RainflowCounter(output_dir=tmp_path)
+    for peak in (20, 30):
+        np.savez(tmp_path / "unit.npz", combined_loads=[0, peak, 0])
+        counter.process_batch(tmp_path)
+        summary = pd.read_csv(tmp_path / "rainflow_summary.csv")
+        assert summary["max_range"].item() == peak

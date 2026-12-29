@@ -2,13 +2,13 @@
 
 Each adapter has the slice 1 stage signature ``stage(spec, work_dir, upstream)``
 and writes its one declared output inside ``work_dir``. With ``dry_run=True``
-it validates the inputs and returns the exact call arguments without importing
+it validates the inputs and returns the stage arguments in metres without importing
 FreeCAD or gmsh.
 
 Geometry ``inputs``: ``length_m``, ``beam_m``, ``depth_m`` (each real, finite,
 > 0, in metres). The hull is a box: two stations at x = 0 and x = length with
 half-breadth beam/2 from keel to deck, draft taken equal to depth (closed box).
-It is exported to STEP by ``FreeCADHullGenerator.export_step``.
+FreeCAD builds the solid in millimetres and exports it to STEP.
 
 Mesh ``inputs``: ``geometry_file`` (relative path inside ``work_dir``, an
 existing non-empty file), ``element_size_m`` (real, finite, > 0, metres) and
@@ -20,6 +20,7 @@ Unknown or missing input keys are refused. No new engineering method.
 
 from __future__ import annotations
 
+from math import isclose
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,7 @@ from digitalmodel.common.validate import positive
 
 from .pipeline import _check_keys, _output_path
 
+MM_PER_M = 1000.0  # FreeCAD internal units and Gmsh default STEP import units
 GEOMETRY_INPUTS = {"length_m", "beam_m", "depth_m"}
 MESH_INPUTS = {"geometry_file", "element_size_m", "output_name"}
 
@@ -65,7 +67,7 @@ def geometry_stage(spec: dict, work_dir: Path, upstream: list, *, dry_run: bool 
     call = {"length_bp": length, "beam": beam, "depth": depth, "draft": depth, "path": path}
     if dry_run:
         return call
-    _run_hull_export(box_profile(length, beam, depth), path)
+    _run_hull_export(length, beam, depth, path)
     return call
 
 
@@ -82,6 +84,8 @@ def mesh_stage(spec: dict, work_dir: Path, upstream: list, *, dry_run: bool = Fa
     step = Path(work_dir) / _output_path("mesh", inputs["geometry_file"])
     if not step.is_file():
         raise FileNotFoundError(f"mesh: geometry file {inputs['geometry_file']} not found")
+    if path.suffix.lower() != ".msh" or (path.exists() and path.samefile(step)):
+        raise ValueError("mesh: declare an MSH output distinct from the geometry file")
     if step.stat().st_size == 0:
         raise ValueError(f"mesh: geometry file {inputs['geometry_file']} is empty")
     call = {"step_file": step, "element_size": size, "path": path}
@@ -91,18 +95,29 @@ def mesh_stage(spec: dict, work_dir: Path, upstream: list, *, dry_run: bool = Fa
     return call
 
 
-def _run_hull_export(profile, path: Path) -> None:  # pragma: no cover - FreeCAD
-    from digitalmodel.visualization.design_tools.freecad_hull import FreeCADHullGenerator
+def _run_hull_export(length: float, beam: float, depth: float, path: Path) -> None:
+    try:
+        import FreeCAD
+        import Part
+    except ImportError as exc:
+        raise RuntimeError("FreeCAD is not available; STEP export not written") from exc
 
+    # Keep the profile centreline at y = 0 and the keel at z = 0.
+    x, y, z = (dimension * MM_PER_M for dimension in (length, beam, depth))
+    solid = Part.makeBox(x, y, z, FreeCAD.Vector(0, -y / 2, 0))
+    if not solid.isValid() or not solid.isClosed() or not isclose(solid.Volume, x * y * z):
+        raise RuntimeError("FreeCAD did not build a closed solid of the requested volume")
     path.parent.mkdir(parents=True, exist_ok=True)
-    if FreeCADHullGenerator(profile).export_step(path) is None:
-        raise RuntimeError("FreeCAD is not available; STEP export not written")
+    solid.exportStep(str(path))
 
 
-def _run_mesher(step: Path, size: float, path: Path) -> None:  # pragma: no cover - gmsh
+def _run_mesher(step: Path, size: float, path: Path) -> None:
     from digitalmodel.solvers.gmsh_meshing.mesh_generator import GMSHMeshGenerator
 
     path.parent.mkdir(parents=True, exist_ok=True)
     with GMSHMeshGenerator() as gen:
-        gen.generate_mesh_from_step(str(step), element_size=size)
+        mesh = gen.generate_mesh_from_step(str(step), element_size=size * MM_PER_M)
+        if not any(group["dimension"] == 3 and group["connectivity"].size
+                   for group in mesh["elements"].values()):
+            raise RuntimeError("mesh: no volume elements generated")
         gen.save_mesh_msh(str(path))
