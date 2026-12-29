@@ -11,7 +11,6 @@ The values here are written out from that form; no module output is the oracle.
 import json
 import math
 from pathlib import Path
-from statistics import pstdev
 
 import pytest
 
@@ -82,13 +81,12 @@ def test_resonance_amplitudes_use_reproducible_report_precision():
 
 
 def test_reported_significant_motion_uses_twice_population_std_at_report_precision():
-    from digitalmodel.motion_forecast.workflow import router
-
-    report = builder()
-    cfg = {key: dict(report.WORKFLOW[key]) for key in ("sea", "rao", "asset")}
-    samples = router({"motion_forecast": cfg})["motion_forecast"]["results"]["dof"]
-    expected = {dof: round(2 * pstdev(values), 12) for dof, values in samples.items()}
-    assert report.calculate_workflow()["router_run"]["significant"] == expected
+    # Seed 1, 0 to 60 s at 0.5 s. For each record x, independently sum
+    # 2 * sqrt(sum((x - mean(x))**2) / 121) and round once at 12 places.
+    assert builder().calculate_workflow()["router_run"]["significant"] == {
+        "heave": 1.585050632771, "pitch": 1.734454611245, "roll": 3.659884509969,
+        "surge": 0.0, "sway": 0.0, "yaw": 0.0,
+    }
 
 
 def test_boolean_is_not_a_resonance_period():
