@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle="Ship impact energy, emergency move-off, fire heat load, blowdown need, "
              "wall heat-up to rupture, tubular denting and fender energy",
     package=PACKAGE,
-    reviewed_revision="de8f948566502c4a9afefc58286de215e67647c8",
+    reviewed_revision="f0d3ac28dbe1818398f41c3a190698d48a48d3a8",
     builder="scripts/reports/build_technical_safety_module_report.py",
     report_test="tests/reporting/test_technical_safety_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -48,7 +48,10 @@ SPEC = kit.ReportSpec(
               "failed on main (#8783). No reported value changes."},
              {"revision": "E", "date": "2026-12-27", "change":
               "Check the pressure and strength breakpoints during heat-up, bound the "
-              "thermal step and validate the quantities used for impact and move-off."}],
+              "thermal step and validate the quantities used for impact and move-off."},
+             {"revision": "F", "date": "2026-12-29", "change":
+              "Locate each strength breakpoint by bisection on the integrated wall "
+              "temperature during heating or cooling. The linear example is unchanged."}],
     readme_intro=("inventories the public screening API of\n"
                   "`src/digitalmodel/technical_safety`, works one synthetic example of each\n"
                   "screen against independent hand calculations and records fixes F1 and F2.\n"
