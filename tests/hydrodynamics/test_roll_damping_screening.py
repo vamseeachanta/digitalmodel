@@ -239,6 +239,28 @@ def test_direct_screening_rejects_misplaced_amplitude():
         rs.screening(dict(data, roll_amplitude_deg=2), CITATION_ROOT)
 
 
+def test_direct_screening_default_and_nested_amplitude():
+    """Synthetic sharp-bilge box without keels, separate from the 100 m example."""
+    data = {
+        "schema": rs.SCHEMA,
+        "environment": {"rho": 1025.0, "nu": 1.19e-6, "g": 9.80665},
+        "hull": {"length": 80, "beam": 20, "draft": 4, "block_coefficient": 1},
+        "mass": {"kg": 4, "gm": "box", "kxx": 7, "added_inertia_fraction": 0.2},
+    }
+    default = rs.screening(data, CITATION_ROOT)["base"]
+    with pytest.raises(rs.ScreeningInputError, match="roll_amplitude_deg"):
+        rs.screening(dict(data, roll_amplitude_deg=2), CITATION_ROOT)
+    nested = rs.screening(dict(data, base={"roll_amplitude_deg": 2}), CITATION_ROOT)["base"]
+
+    # GM = 2 + 20²/(12 × 4) − 4 = 19/3 m. In MN·m·s/rad, eddy + friction
+    # is 126.001341591 + 0.477117756 at 10° and 25.200268318 + 0.243176842 at 2°.
+    assert default["critical_MNms"] == pytest.approx(792.864565638, rel=1e-10)
+    assert default["inputs"]["roll_amplitude_deg"] == 10
+    assert nested["inputs"]["roll_amplitude_deg"] == 2
+    assert default["pct_critical"] == pytest.approx(15.952088771425, rel=1e-10)
+    assert nested["pct_critical"] == pytest.approx(3.209053130050, rel=1e-10)
+
+
 def test_boolean_deviation_is_ungraded():
     assert "not evaluated" in rr.deviation_chart([("A", False, "green")], "X", 10, 20)
 
