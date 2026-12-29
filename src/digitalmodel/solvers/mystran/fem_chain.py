@@ -336,6 +336,9 @@ class MystranChain:
         parser = MystranResultParser(self.JOB_NAME, self.work_dir)
         summary = parser.parse_f06()
         disp = summary["displacements"]
+        # DISP = ALL. Check each read, including results replaced after solve().
+        if self._nodes is not None and disp.keys() != set(range(1, len(self._nodes) + 1)):
+            raise ValueError("F06 displacement grids differ from the requested mesh")
         tip = None
         if "TIP_CENTER" in self._node_sets:
             gid = self._node_sets["TIP_CENTER"][0] + 1

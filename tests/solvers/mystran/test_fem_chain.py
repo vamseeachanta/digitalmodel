@@ -229,3 +229,20 @@ class TestIntegration:
         assert errs[0] > errs[1] > errs[2], errs
         assert study.is_monotone()
         assert errs[-1] < 0.05, study.summary_table("tip deflection")
+
+
+def test_extract_checks_displacement_grids_on_every_read(tmp_path):
+    chain = MystranChain(tmp_path)
+    chain.create_cantilever_hex_mesh(1.0, 0.1, 0.1, 1, 1, 1)
+    path = tmp_path / f"{chain.JOB_NAME}.F06"
+    rows = " D I S P L A C E M E N T S\n" + "".join(
+        f" {gid} 0 0.0 0.0 1.0 0.0 0.0 0.0\n" for gid in range(1, 8)
+    )
+    path.write_text(rows + " 8 0 0.0 0.0 9.0 0.0 0.0 0.0\n")
+    result = chain.extract_results()
+    assert result["max_displacement"]["t3"] == 9
+    assert result["tip_displacement_mean"] == 3  # (1 + 1 + 1 + 9) / 4
+
+    path.write_text(rows)
+    with pytest.raises(ValueError, match="displacement grids"):
+        chain.extract_results()

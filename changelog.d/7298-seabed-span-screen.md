@@ -1,1 +1,1 @@
-- Free-span cases: `seabed_span_screen_for_case` evaluates the DNV-RP-F105 (2006) Sec. 2.3.3 and 2.3.4 screening criteria at the case span with the single-span-on-seabed Leff frequencies (#7298).
+- Free-span cases: `seabed_span_screen_for_case` uses a modified DNV-RP-F105 (2006) screen at the case span with Leff frequencies. In-line demand assumes Uc + Uw even below a current fraction of 0.6. The cross-flow onset and Leff references to Sec. 4.4.5 and Sec. 6.7.9 are assumed pending edition verification (#7298).

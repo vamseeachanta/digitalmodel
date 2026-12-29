@@ -7655,25 +7655,25 @@ families:
     body_sha256: a042725eb09336256a049b82ab44bef261b8c10cb74def531e944c7ad2e99b65
   - path: &a642b839bd4 src/digitalmodel/solvers/orcaflex/orcaflex_converter_enhanced.py
     symbol: OrcaFlexConverterEnhanced._real_convert
-    line: 306
+    line: 313
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: wrapper
     module: solvers/orcaflex
-    file_sha256: 144657068bee7bef499b283d6df9171639924c0090dd3b0f6dc4ce441e9e39a4
+    file_sha256: b87a5105b62839293682016142baf9f6d9accd5f1a173a47e6dbf62755b45c5d
     delegates_to:
     - {path: *a642b839bd4, symbol: &a057e8137e3 OrcaFlexConverterEnhanced._mock_convert}
     body_sha256: b5a7b155d8e927a5d3490a050af49fd201ee4fb22da3eaa036216675b575e45c
   - path: *a642b839bd4
     symbol: *a057e8137e3
-    line: 349
+    line: 356
     kind: writer
     what: *ae08252f3a6
     signals: *a6cb00a24cb
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 144657068bee7bef499b283d6df9171639924c0090dd3b0f6dc4ce441e9e39a4
+    file_sha256: b87a5105b62839293682016142baf9f6d9accd5f1a173a47e6dbf62755b45c5d
     body_sha256: a4e9530e1155fe47d11b77b00581641ee354f964a15949c03a3a753bc54ad6cb
   - path: &ad29f394870 src/digitalmodel/solvers/orcaflex/orcaflex_custom_analysis.py
     symbol: &a10ea3d97f3 OrcaFlexCustomAnalysis.process_fea
@@ -32411,27 +32411,27 @@ rejected_candidates:
   families: *abfd1fc8fc7
 - path: *a642b839bd4
   symbol: *a057e8137e3
-  line: 349
+  line: 356
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *a642b839bd4
   symbol: &a9819806c94 OrcaFlexConverterEnhanced._validate_file
-  line: 385
+  line: 392
   reason: *a0957e52299
   families: [*ada1ca9f368, *a7fa80f5c67]
 - path: *a642b839bd4
   symbol: *a9819806c94
-  line: 385
+  line: 392
   families: [*a4a6997f7bf]
   reason: *aa4e066eaf8
 - path: *a642b839bd4
   symbol: OrcaFlexConverterEnhanced._convert_parallel
-  line: 582
+  line: 589
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: *a642b839bd4
   symbol: OrcaFlexConverterEnhanced._generate_reports
-  line: 635
+  line: 642
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *ad29f394870
@@ -46770,14 +46770,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/mystran/fem_chain.py
   symbol: MystranChain.run_cantilever_bar_validation
-  line: 377
+  line: 380
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/mystran/fem_chain.py
   symbol: MystranChain.run_cantilever_hex_validation
-  line: 429
+  line: 432
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -61512,14 +61512,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_cases.py
   symbol: submerged_weight_n_per_m
-  line: 500
+  line: 536
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_cases.py
   symbol: evaluate_case
-  line: 959
+  line: 1002
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

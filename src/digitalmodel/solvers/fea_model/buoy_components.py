@@ -138,7 +138,7 @@ class Buoy:
         b = cfg["CylinderOuterDiameter"]
         Ixx = b * (l**3) / 12
         Iyy = 0  # Assume symmetric
-        return [Ixx.__round__(3), Iyy.__round__(3)]
+        return [Ixx, Iyy]
 
     def get_inertia_MomentsOfInertia(self, cfg):
         Mass = [
@@ -166,11 +166,7 @@ class Buoy:
             * (abs(CentreOfMassEquivalent[2]) - sum(CylinderLength) / 2) ** 2
         )
         Inertia_Y = Inertia_X
-        return [
-            float(Inertia_X).__round__(3),
-            float(Inertia_Y).__round__(3),
-            float(Inertia_Z).__round__(3),
-        ]
+        return [float(Inertia_X), float(Inertia_Y), float(Inertia_Z)]
 
     def get_inertia_Mass(self, cfg):
         Mass = [

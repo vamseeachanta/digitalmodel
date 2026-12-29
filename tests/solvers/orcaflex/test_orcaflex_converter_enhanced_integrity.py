@@ -184,3 +184,28 @@ class TestParallelStats:
         assert stats["failed"] == 1
         assert len(stats["errors"]) == 1
         assert stats["status"] == "partial"
+
+
+@pytest.mark.parametrize("directive", ["IncludeFile", "BaseFile"])
+def test_changed_dependency_cannot_reuse_dat(tmp_path, standin_api, directive):
+    source = _touch(tmp_path / "variation.yml", f"{directive}: loads.yml\n")
+    loads = _touch(tmp_path / "loads.yml", "WaterDepth: 120\n")
+
+    class Model:
+        def LoadData(self, path):
+            self.data = loads.read_text()
+
+        def SaveData(self, path):
+            Path(path).write_text(self.data + "#" * 150)
+
+    standin_api.Model = Model
+    converter = OrcaFlexConverterEnhanced(output_format="dat", validate=False)
+    ok, output, error = converter.convert_file(source)
+    assert ok, error
+    original = output.read_bytes()
+    assert b"WaterDepth: 120" in original
+    loads.write_text("WaterDepth: 60\n")
+    ok, _, error = converter.convert_file(source)
+    assert not ok and "dependenc" in error
+    assert converter.stats["skipped"] == 0
+    assert output.read_bytes() == original

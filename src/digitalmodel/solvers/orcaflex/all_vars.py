@@ -38,6 +38,15 @@ class AllVars:
             return cfg
 
         sim_files = cfg["file_management"]["input_files"]["sim"]
+        # Output labels discard directory names. Refuse a collision before
+        # the first export, including case-only differences on Windows.
+        labels = set()
+        for path in sim_files:
+            label = os.path.splitext(os.path.basename(path))[0]
+            if label.casefold() in labels:
+                raise ValueError(f"Duplicate simulation label {label!r} for variable export")
+            labels.add(label.casefold())
+
         var_data_all_files = []
         for fileIndex in range(0, len(sim_files)):
             file_name = sim_files[fileIndex]

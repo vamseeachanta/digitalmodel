@@ -851,3 +851,39 @@ def test_thread_choice_ignores_small_inputs_and_is_never_zero(monkeypatch):
         performance_monitor.psutil, "virtual_memory", lambda: SimpleNamespace(available=0.3e9, total=8e9)
     )
     assert performance_monitor.ResourceManager().calculate_optimal_threads([__file__]) == 1
+
+
+def test_all_vars_rejects_duplicate_stems_before_export(tmp_path, monkeypatch):
+    from digitalmodel.solvers.orcaflex import all_vars
+
+    monkeypatch.setattr(all_vars.ou, "is_orcaflex_available", lambda: True)
+    calls = []
+    router = all_vars.AllVars()
+    monkeypatch.setattr(router, "get_var_data_by_model", lambda cfg, path: calls.append(path))
+    cfg = {
+        "Analysis": {"result_folder": tmp_path, "file_name_for_overwrite": "job"},
+        "orcaflex": {"postprocess": {"all_vars": {"flag": True}}},
+        "file_management": {"input_files": {"sim": ["storm/case.sim", "calm/case.sim"]}},
+    }
+    with pytest.raises(ValueError, match="case"):
+        router.router(cfg)
+    assert not calls
+
+
+@pytest.mark.parametrize("mass, diameter, length", [(0.005, 0.2, 0.2), (0.020, 0.4, 0.3)])
+def test_small_buoy_moments_keep_solver_precision(mass, diameter, length):
+    from digitalmodel.solvers.fea_model.buoy_components import Buoy
+
+    def moments(scale):
+        cylinder = dict(Mass=mass * scale, CylinderMassDiameter=diameter,
+                        CylinderLength=length, CentreOfMass=[0, 0, length / 2],
+                        CylinderOuterDiameter=diameter * scale, DragAreaMoment="Calculated")
+        buoy = Buoy(dict(StackedBuoy=dict(Cylinders=[cylinder]), MomentsOfInertia="Calculated"))
+        data = buoy.get_orcaflex_properties()
+        return [*data["MomentsOfInertia"], data["Cylinders"][0]["DragAreaMoment"][0]]
+
+    # At fixed mass diameter and length, inertia is proportional to mass
+    # and Orcina's normal drag area moment to projected width.
+    small = moments(1)
+    assert all(value > 0 for value in small)
+    assert moments(2) == pytest.approx([2 * value for value in small])
