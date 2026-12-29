@@ -163,6 +163,11 @@ def load_umbilicals(
                 raise CatalogueValidationError(
                     "configuration section takes a line type from another source")
     for config in result["configurations"].values():
+        if "tether" in config:
+            length = sum(s["length_m"] for s in config["sections"])
+            if config["tether"]["line_arclength_m"] > length:
+                raise CatalogueValidationError(
+                    f"{config['id']} tether line_arclength_m exceeds line length {length} m")
         arch = config.get("arch_buoy")
         if arch is not None:
             end = config["end_a"] if arch["line_end"] == "End A" else config["end_b"]

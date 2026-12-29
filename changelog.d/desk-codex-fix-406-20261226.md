@@ -1,0 +1,1 @@
+- Reject time-form cable quantities, missing reference stiffness and tether attachments beyond the line. Resolve rupture across strength knots and require a rising righting-arm crossing for girting equilibrium.

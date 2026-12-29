@@ -109,10 +109,13 @@ def _equilibrium_heel(
     The stable equilibrium is the first heel where the righting arm rises to
     meet the heeling arm (GZ - HA crosses from negative to positive). Returns
     None if that equilibrium lies above the deck-edge / down-flooding angle, or
-    never occurs (capsize). Zero towline load gives an upright equilibrium at 0.
+    never occurs (capsize). Upright equilibrium requires a restoring arm
+    immediately above zero heel.
     """
-    if towline_force_t == 0:
-        return 0.0
+    if not gz_curve:
+        return None
+    if towline_force_t == 0 and gz_curve[0][0] < 0:
+        gz_curve = [(0.0, _interp(gz_curve, 0.0))] + [p for p in gz_curve if p[0] > 0]
     angles = [h for h, _ in gz_curve]
     ha = heeling_arm_curve(towline_force_t, tow_point_lever_m, displacement_t, angles)
     diff_prev = gz_curve[0][1] - ha[0][1]
@@ -120,6 +123,12 @@ def _equilibrium_heel(
         h0 = gz_curve[i - 1][0]
         h1 = gz_curve[i][0]
         diff = gz_curve[i][1] - ha[i][1]
+        if h0 == 0 and diff_prev == 0 and diff > 0:
+            return 0.0
+        # An interior contact needs restoring moment on the far side.
+        if diff == 0 and i + 1 < len(gz_curve) and gz_curve[i + 1][1] <= ha[i + 1][1]:
+            diff_prev = diff
+            continue
         if diff_prev < 0 <= diff:
             t = -diff_prev / (diff - diff_prev) if diff != diff_prev else 0.0
             cross = h0 + t * (h1 - h0)

@@ -91,3 +91,13 @@ def test_deck_edge_equilibrium_has_zero_margin(scale):
     assert result.critical_towline_t == pytest.approx(100.0 * scale)
     assert result.margin_deg == pytest.approx(0.0)
     assert result.girting_safe is False
+
+
+def test_interior_contact_without_restoring_arm_is_unstable():
+    # GZ touches zero at 10 degrees but stays negative on either side.
+    # The first rising zero lies halfway from -0.01 to +0.01 m.
+    curve = [(0, 0), (5, -0.02), (10, 0), (15, -0.01), (20, 0.01)]
+    result = assess_girting(curve, 0, 4, 400, 20)
+    assert result.equilibrium_heel_deg == pytest.approx(17.5)
+    assert result.margin_deg == pytest.approx(2.5)
+    assert not assess_girting(curve, 0, 4, 400, 15).girting_safe
