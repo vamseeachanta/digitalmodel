@@ -82,6 +82,28 @@ def test_sag_is_refused_as_in_the_frequency_function():
         seabed_span_screen_for_case(_case(geometry={"sag_m": 0.05}))
 
 
+def test_firm_clay_stiffness_reaches_both_wave_dominated_screens():
+    case = _case(0.2, environment={"wave_velocity_ms": 0.6})
+    stiffness = case["soil"]["dynamic_stiffness"]
+    # Undrained firm clay in data/pipe_soil_dynamic_stiffness/data.json.
+    # With rs = steel mass / displaced water mass, (2 rs + 1) sqrt(D) / 3
+    # gives 0.732265091. KL uses 2600 x 1.5 and KV uses 3000 / 0.5.
+    assert stiffness["kl_kn_m_m"] == pytest.approx(2855.833854, abs=1e-6)
+    assert stiffness["kv_kn_m_m"] == pytest.approx(4393.590545, abs=1e-6)
+
+    out = seabed_span_screen_for_case(case)
+    il, cf = out["in_line"], out["cross_flow"]
+    assert il["leff_m"] == pytest.approx(25.611064, abs=1e-6)
+    assert cf["leff_m"] == pytest.approx(25.016944, abs=1e-6)
+    assert il["factored_frequency_hz"] == pytest.approx(1.665194, abs=1e-6)
+    assert cf["factored_frequency_hz"] == pytest.approx(1.745225, abs=1e-6)
+    assert il["demand_hz"] == pytest.approx(2.045844, abs=1e-6)
+    assert cf["demand_hz"] == pytest.approx(0.987959, abs=1e-6)
+    assert il["meets_screen"] is False
+    assert cf["meets_screen"] is True
+    assert out["span_within_screen"] is False
+
+
 def test_wave_dominated_screen_reports_its_assumption():
     case = _case(0.2, environment={"wave_velocity_ms": 0.6})
     out = seabed_span_screen_for_case(case)

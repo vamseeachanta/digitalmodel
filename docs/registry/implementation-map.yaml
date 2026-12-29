@@ -61512,14 +61512,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_cases.py
   symbol: submerged_weight_n_per_m
-  line: 536
+  line: 543
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_cases.py
   symbol: evaluate_case
-  line: 1004
+  line: 1011
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
