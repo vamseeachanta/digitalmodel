@@ -357,13 +357,10 @@ CHANGES = [{
 }, {
     "revision": "AF", "date": "2026-12-27",
     "change": (
-        "After-merge read of revision Z. F3: a layer given as a dict or set of three "
-        "numbers passed the length check and its keys or arbitrary order were read as "
-        "thickness, Su and sigma_v'; only an ordered list, tuple or 1-D array is now a "
-        "layer, and every layer value is checked with digitalmodel.common.validate. F8: "
-        "a sand layer without usable relative_density or sand_parameters raised an "
-        "unnumbered ValueError or a bare TypeError; each now names the 1-based layer. "
-        "No computed value changes."
+        "F3 now requires an ordered sequence or a 1-D array of thickness, Su and "
+        "effective vertical stress. This prevents a dict's keys or a set's iteration "
+        "order from supplying soil values. F8 now names the 1-based layer when "
+        "sand parameters are missing or incomplete. Computed capacities are unchanged."
     ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
@@ -2516,7 +2513,7 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li><b>F1, fixed.</b> <code>alpha_method_capacity(-1.0, 20, 50, 100, tip_condition="closed")</code> returned -1,868.012 kN. Now: <code>{esc(w['f1_negative_diameter'])}</code> [S, T].</li>
 <li><b>F2, fixed.</b> <code>alpha_method_capacity_multilayer</code> with layers (20, 50, 100) and (-10, 80, 200) returned 800.010 kN. Now: <code>{esc(w['f2_negative_layer'])}</code> [S, T].</li>
-<li><b>F3, fixed (revision Z).</b> A layer tuple of the wrong length raised Python's unpacking error (<code>too many values to unpack</code>) without naming the layer. Now, for a 4-item second layer: <code>{esc(w['f3_long_tuple'])}</code> [S, T]. Revision AF: a dict or set of three numbers also has three items; the revision Z check read the dict keys (10, 50, 100) as the layer and returned 1,464.150 kN, the value of the tuple (10, 50, 100). Only an ordered list, tuple or 1-D array is now a layer, and each value is checked with <code>digitalmodel.common.validate</code>: <code>{esc(w['f3_dict_layer'])}</code> [S, T].</li>
+<li><b>F3, fixed (revision Z).</b> A layer tuple of the wrong length raised Python's unpacking error (<code>too many values to unpack</code>) without naming the layer. Now, for a 4-item second layer: <code>{esc(w['f3_long_tuple'])}</code> [S, T]. Revision AF: a dict or set of three numbers also has three items; the revision Z check read the dict keys (10, 50, 100) as the layer and returned 1,464.150 kN, the value of the tuple (10, 50, 100). Each layer must now be an ordered sequence or a 1-D array of three numbers. <code>digitalmodel.common.validate</code> checks each value. The dict now gives <code>{esc(w['f3_dict_layer'])}</code> [S, T].</li>
 <li><b>F4, open.</b> The single-layer form applies one &psi; to the whole length; for clay whose S<sub>u</sub> and &sigma;'<sub>v</sub> rise with depth it is a uniform-soil idealization, and the caller should use the multilayer form [S].</li>
 <li><b>F5, fixed (revision AA).</b> The result reported &alpha; and f of the tip layer only. It now carries <code>layers</code>, one <code>LayerFriction</code> per layer; for the synthetic {len(m["layers"])}-layer case the layer shafts are {', '.join(f"{x['skin_friction_kn']:.3f}" for x in m['layers'])} kN (&alpha; {', '.join(f"{x['alpha']:.4f}" for x in m['layers'])}), summing to {m['skin_friction_kn']:.3f} kN. <code>alpha</code> and <code>unit_skin_friction_kpa</code> keep the tip-layer values [S, T].</li>
 <li><b>F6, open.</b> The API RP 2GEO clause numbers are stated as the module docstrings give them; they are not checked against a publisher copy here [S].</li>
@@ -2646,8 +2643,9 @@ Revision AD works `gravity_base` by hand (rectangle, circle, outside load and th
 width grid) and records F53 as open. Revision AE qualifies the hard
 group in Table 4ah and corrects complex anchor inputs, unsigned spring
 reflection and zero layer values. Revision AF refuses an F3 layer
-given as a dict or set and numbers the F8 sand-parameter errors; no computed
-value changes. The other geotechnical modules are not worked yet.
+given as a dict or set and names the F8 layer when sand parameters are missing
+or incomplete. Computed capacities are unchanged. The other geotechnical
+modules are not worked yet.
 
 Rebuild from the repository root:
 

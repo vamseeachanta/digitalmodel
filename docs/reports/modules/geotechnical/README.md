@@ -55,8 +55,9 @@ Revision AD works `gravity_base` by hand (rectangle, circle, outside load and th
 width grid) and records F53 as open. Revision AE qualifies the hard
 group in Table 4ah and corrects complex anchor inputs, unsigned spring
 reflection and zero layer values. Revision AF refuses an F3 layer
-given as a dict or set and numbers the F8 sand-parameter errors; no computed
-value changes. The other geotechnical modules are not worked yet.
+given as a dict or set and names the F8 layer when sand parameters are missing
+or incomplete. Computed capacities are unchanged. The other geotechnical
+modules are not worked yet.
 
 Rebuild from the repository root:
 

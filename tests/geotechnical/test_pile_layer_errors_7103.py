@@ -66,7 +66,7 @@ CLAY_10M_KN = math.pi * (250.0 * math.sqrt(2.0) + 112.5)  # 1464.149908... kN
 
 @pytest.mark.parametrize("layer", [
     {10.0: None, 50.0: None, 100.0: None},  # the read's repro: 1464.149908 kN on main
-    {10.0, 50.0, 100.0},                    # the read's repro: 3212.278488 kN on main
+    {10.0, 50.0, 100.0},                    # set iteration order cannot identify the soil values
     frozenset({10.0, 50.0, 100.0}),
     {10.0: 1, 50.0: 2, 100.0: 3}.keys(),
     np.array(1.0),                          # 0-d array: len() raised TypeError on main
