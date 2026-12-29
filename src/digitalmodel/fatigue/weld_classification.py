@@ -112,6 +112,7 @@ class ClassificationResult(BaseModel):
 # ---------------------------------------------------------------------------
 
 _NON_LOAD_CARRYING_NOTE = "Non-load-carrying attachment fillet weld"
+_ROOT_KEYWORDS = ("fillet weld root", "root failure", "root crack")
 
 # Words that show the detail is not plain base material.
 _JOINT_WORDS = (
@@ -144,7 +145,6 @@ def _is_plated_joint(d: "WeldDetail") -> bool:
     )
 
 
-# Each rule: (keywords, joint_types, conditions) -> (dnv, aws, bs, table, note).
 # Keywords are lower case. "requires_keyword" rules never match on joint type
 # alone; an "overrides" rule wins whenever one of its keywords is present.
 _RULES: List[dict] = [
@@ -233,11 +233,11 @@ _RULES: List[dict] = [
         "table": _APPENDIX_A, "note": "Fillet weld, toe failure",
     },
     {
-        "keywords": ["fillet weld root", "root failure", "partial penetration"],
+        "keywords": [*_ROOT_KEYWORDS, "partial penetration"],
         "joint_types": ["fillet"],
         "conditions": lambda d: not d.full_penetration,
         "dnv": "W3", "aws": "E'", "bs": "W1",
-        "table": _APPENDIX_A, "note": "Fillet weld, root failure (partial pen)",
+        "table": _APPENDIX_A, "note": "Partial penetration, weld root failure",
     },
     # Cruciform joints
     {
@@ -321,8 +321,10 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     Keywords in the description and the joint type select the rules whose
     geometry conditions hold. The rule with the most evidence wins; on a tie
     the class with the lower S-N curve is returned. A permanent backing strip
-    in the description always governs, and "partial penetration" in the
-    description overrides ``full_penetration``.
+    in the description always governs. "Partial penetration" overrides
+    ``full_penetration``. For partial penetration, an identified root failure
+    or root crack takes precedence over attachment keywords (DNV-RP-C203
+    2011, Table A-8, detail 2). Assess toe cracking separately.
 
     A specified joint takes precedence over stock preparation. For unwelded
     cut edges use DNV-RP-C203 (2011), Table A-1, details 3 and 4. Check the
@@ -338,6 +340,8 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     Parameters
     ----------
     detail : WeldDetail
+        A weld description with optional joint hint, Boolean geometry flags
+        and an optional positive finite real attachment length in mm.
 
     Returns
     -------
@@ -393,6 +397,9 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     if _has(desc_lower, "partial pen") and detail.full_penetration:
         detail = detail.model_copy(update={"full_penetration": False})
 
+    root_assessment = not detail.full_penetration and any(
+        _has(desc_lower, keyword) for keyword in _ROOT_KEYWORDS
+    )
     best_match = None
     best_rank = None
     best_score = 0
@@ -406,8 +413,7 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
         score = 2 * hits + (3 if joint_match else 0) + 1
         # The T-curve has the class D coefficients.
         curve = BILINEAR["D" if rule["dnv"] == "T" else rule["dnv"]]
-        root = (rule["dnv"] == "W3" and "fillet" in rule["joint_types"]
-                and (_has(desc_lower, "root failure") or _has(desc_lower, "fillet weld root")))
+        root = root_assessment and rule["dnv"] == "W3"
         rank = (bool(rule.get("overrides")), root, score, -curve.log_a1_air)
         if best_rank is None or rank > best_rank:
             best_match, best_rank, best_score = rule, rank, score

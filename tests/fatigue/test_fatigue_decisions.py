@@ -42,6 +42,27 @@ def test_governing_detail(description, joint, full, expected):
     assert sn.calculate_endurance(curve, stress) == pytest.approx(10**log_a / stress**m)
 
 
+@pytest.mark.parametrize("description,joint", [
+    ("load\ncarrying bracket, partial penetration tee-butt joint, root cracking", ""),
+    ("load carrying bracket attachment, partial-penetration tee-butt joint, root\ncracking", " butt "),
+    ("load carrying bracket, partial penetration tee-butt joint, root cracking", " fillet "),
+])
+def test_tee_root_cracking_governs_attachment(description, joint):
+    from digitalmodel.structural.structural_analysis.connection_scf import assess_connection
+
+    # DNV-RP-C203 (2011), Table A-8 detail 2 (root) and Table 2-1 (air).
+    connection = assess_connection(description, 100, 1, joint_type=joint)
+    assert connection.sn_class == "W3"
+    result = quick.weld_fatigue_quickcheck(
+        [quick.StressBin(np.int32(100), np.int32(100_000))],
+        connection.sn_class, design_life_years=1,
+    )
+    life = 10**10.970 / 100**3
+    assert result.bins["allowable_cycles"].item() == pytest.approx(life)
+    assert result.total_damage == pytest.approx(100_000 / life)
+    assert result.pass_fail == "FAIL"
+
+
 def test_aws_source():
     # AWS D1.1/D1.1M:2020 preview, contents p. 13.
     citations = [s for s in weld.__doc__.splitlines() if "AWS" in s]
