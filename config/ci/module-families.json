@@ -3222,6 +3222,7 @@
   "digitalmodel.structural.fatigue.worked_examples": "structural",
   "digitalmodel.structural.fatigue_apps": "structural",
   "digitalmodel.structural.fatigue_apps.__main__": "structural",
+  "digitalmodel.structural.fatigue_apps._reference_csv": "structural",
   "digitalmodel.structural.fatigue_apps.cli_load_scaling": "structural",
   "digitalmodel.structural.fatigue_apps.examples.load_scaling_runner": "structural",
   "digitalmodel.structural.fatigue_apps.fatigue_damage": "structural",
