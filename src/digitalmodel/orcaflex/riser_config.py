@@ -20,9 +20,9 @@ from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
-from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.materials import get as get_grade, smts_mpa, smys_mpa
 
 
@@ -258,7 +258,19 @@ class LazyWaveDesignInput(BaseModel):
     buoyancy_density: float = Field(450.0, gt=0.0, description="Buoyancy module effective density (kg/m^3)")
     hog_bend_depth: float = Field(800.0, gt=0.0, description="Hog-bend target depth below MSL (m)")
     sag_bend_clearance: float = Field(50.0, ge=0.0, description="Min clearance above seabed at sag-bend (m)")
-    hang_off_angle_deg: float = Field(8.0, ge=0.0, description="Hang-off angle from vertical (deg)")
+    hang_off_elevation: float = Field(0.0, description="Hang-off elevation relative to MSL (m)")
+    hang_off_angle_deg: float = Field(8.0, ge=0.0, lt=90.0, description="Hang-off angle from vertical (deg)")
+
+    @field_validator("hang_off_elevation", mode="before")
+    @classmethod
+    def _finite_elevation(cls, value: object) -> float:
+        """Accepted domain: any finite real scalar in m, positive above MSL.
+
+        Python and NumPy integers and floats (including a 0-d array) pass.
+        NaN, infinities, booleans, None, text, complex, timedelta and datetime
+        values are refused before pydantic's lax coercion can read them.
+        """
+        return finite("hang_off_elevation", value)
 
     @property
     def buoyancy_volume_per_m(self) -> float:
@@ -268,7 +280,9 @@ class LazyWaveDesignInput(BaseModel):
     @property
     def buoyancy_mass_per_m(self) -> float:
         """Mass of buoyancy module per unit length (kg/m)."""
-        buoy_area = math.pi / 4.0 * (self.buoyancy_od**2 - self.pipe.outer_diameter**2)
+        if self.buoyancy_od <= self.pipe.total_od:
+            raise ValueError("Buoyancy module OD must exceed coated pipe OD")
+        buoy_area = self.buoyancy_volume_per_m - self.pipe.displaced_volume_per_m
         return self.buoyancy_density * buoy_area
 
     @property
@@ -280,7 +294,7 @@ class LazyWaveDesignInput(BaseModel):
         g = 9.80665
         rho_sw = self.pipe.seawater_density
 
-        total_mass = self.pipe.steel_mass_per_m + self.buoyancy_mass_per_m + self.pipe.contents_mass_per_m
+        total_mass = self.pipe.total_mass_per_m + self.buoyancy_mass_per_m
         buoyancy = rho_sw * g * self.buoyancy_volume_per_m
 
         return buoyancy - total_mass * g
@@ -289,37 +303,29 @@ class LazyWaveDesignInput(BaseModel):
         """Estimate buoyancy section length for lazy-wave configuration.
 
         The buoyancy section must provide enough uplift to support the
-        weight of the riser between the hog-bend and the sag-bend,
-        ensuring sag-bend clearance from seabed.
+        lower catenary from hog-bend to seabed and span the rise from
+        sag to hog. This geometry screen does not solve static equilibrium.
 
         Returns:
             Dict with buoyancy section sizing results.
         """
-        g = 9.80665
-        w_bare = self.pipe.submerged_weight_per_m  # N/m (bare pipe, positive = heavy)
-        w_buoy = -self.net_uplift_per_m  # N/m (buoyant section, negative = light)
-
-        sag_bend_depth = self.water_depth - self.sag_bend_clearance
-        lower_catenary_span = sag_bend_depth - self.hog_bend_depth
-
-        if lower_catenary_span <= 0:
-            raise ValueError("Hog-bend depth must be less than seabed minus clearance")
-
-        # Weight of lower catenary (approximate as vertical span * w_bare)
-        lower_weight = w_bare * lower_catenary_span * 1.2  # 20% extra for catenary shape
-
-        # Buoyancy section length to support lower catenary weight
-        if self.net_uplift_per_m <= 0:
+        w_bare = self.pipe.submerged_weight_per_m
+        if w_bare <= 0:
+            raise ValueError("Pipe must have positive submerged weight for lazy-wave sizing")
+        uplift = self.net_uplift_per_m
+        if uplift <= 0:
             raise ValueError("Buoyancy section must have positive net uplift")
 
-        buoyancy_length = lower_weight / self.net_uplift_per_m
+        sag_bend_depth = self.water_depth - self.sag_bend_clearance
+        upper_drop = sag_bend_depth + self.hang_off_elevation
+        rise = sag_bend_depth - self.hog_bend_depth
+        if upper_drop <= 0 or rise <= 0:
+            raise ValueError("Sag bend must be below both hang-off and hog bend")
 
-        # Upper catenary from hang-off to hog-bend
-        upper_span = self.hog_bend_depth + (-self.pipe.outer_diameter)  # simplified
-        upper_length = upper_span / math.cos(math.radians(self.hang_off_angle_deg)) * 1.1
-
-        # Lower catenary from sag-bend to seabed
-        lower_length = lower_catenary_span * 1.3
+        # Follow the line from hang-off to sag, up to hog, then to touchdown.
+        upper_length = upper_drop / math.cos(math.radians(self.hang_off_angle_deg)) * 1.1
+        lower_length = (self.water_depth - self.hog_bend_depth) * 1.3
+        buoyancy_length = max(rise, w_bare * lower_length / uplift)
 
         total_length = upper_length + buoyancy_length + lower_length
 
@@ -328,7 +334,7 @@ class LazyWaveDesignInput(BaseModel):
             "upper_catenary_length_m": round(upper_length, 1),
             "lower_catenary_length_m": round(lower_length, 1),
             "total_riser_length_m": round(total_length, 1),
-            "net_uplift_per_m_N": round(self.net_uplift_per_m, 1),
+            "net_uplift_per_m_N": round(uplift, 1),
             "hog_bend_depth_m": self.hog_bend_depth,
             "sag_bend_depth_m": sag_bend_depth,
         }
@@ -362,15 +368,15 @@ class TTRDesignInput(BaseModel):
         Returns:
             Dict with stroke components and total.
         """
-        # Heave component
-        stroke_heave = self.vessel_heave_amplitude
+        # Full travel between opposite heave and pitch extrema.
+        stroke_heave = 2 * self.vessel_heave_amplitude
 
         # Pitch/Roll component at tensioner offset
         pitch_rad = math.radians(self.vessel_pitch_amplitude_deg)
-        stroke_pitch = self.tensioner_offset * math.sin(pitch_rad)
+        stroke_pitch = 2 * self.tensioner_offset * math.sin(pitch_rad)
 
         # Setdown (simplified: for semi-sub, ~0.1 * heave; for TLP, ~0)
-        stroke_setdown = 0.1 * stroke_heave
+        stroke_setdown = 0.1 * self.vessel_heave_amplitude
 
         # Thermal expansion (rough: 12e-6 /°C * 50°C * water_depth)
         stroke_thermal = 12e-6 * 50.0 * self.water_depth
@@ -396,8 +402,9 @@ class TTRDesignInput(BaseModel):
         Returns:
             Dict with tension components.
         """
-        g = 9.80665
         w_riser = self.pipe.submerged_weight_per_m * self.water_depth  # N
+        if w_riser <= 0:
+            raise ValueError("Pipe must have positive submerged weight for TTR sizing")
         weight_kN = w_riser / 1000.0
         overpull_factor = 1.0 + self.overpull_pct / 100.0
         top_tension = weight_kN * overpull_factor

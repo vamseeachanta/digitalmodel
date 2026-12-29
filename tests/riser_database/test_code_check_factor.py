@@ -155,3 +155,10 @@ assert callable(get_dnv_safety_class_factor)
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
+
+
+def test_numpy_boolean_cannot_lower_high_class_factor():
+    import numpy as np
+
+    with pytest.raises(ValueError, match="override"):
+        get_dnv_safety_class_factor("high", override=np.bool_(True), repo_root=FIXTURE_ROOT)

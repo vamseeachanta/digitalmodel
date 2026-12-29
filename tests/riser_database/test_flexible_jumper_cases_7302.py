@@ -352,3 +352,36 @@ def test_bad_drag_table_fails_closed(tmp_path, mutate):
     (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError):
         load_jumper_rows(target)
+
+
+@pytest.mark.parametrize("change", ["heel", "trim", "stiffness"])
+def test_unsupported_jumper_axes(rows, monkeypatch, change):
+    from digitalmodel.riser_database import flexible_jumper_cases as jumper
+
+    row = rows[0]
+    read = jumper._include
+
+    def altered(path, name):
+        data = read(path, name)
+        if change == "stiffness" and name == "07_lines.yml":
+            line = jumper._named(data["Lines"], row["line_name"])
+            line["IncludeTorsion"] = True
+            line[jumper._STIFFNESS][0] = [0, "Infinity"]
+        if change != "stiffness" and name == "06_vessels.yml":
+            data["Vessels"][0]["Orientation"][int(change == "trim")] = 10
+        return data
+
+    monkeypatch.setattr(jumper, "_include", altered)
+    with pytest.raises(ValueError, match="heel|trim|stiffness"):
+        extract_row(ROOT / row["source_dir"], row["line_name"])
+
+
+@pytest.mark.parametrize("field", ["host", "period"])
+def test_source_case_validated_before_offset(rows, field):
+    row = json.loads(json.dumps(rows[0]))
+    if field == "host":
+        row["end_a"]["host_position_m"][0] = True
+    else:
+        row["source_environment"]["wave_trains"][0]["period_s"] = 0
+    with pytest.raises((ValueError, TypeError), match="host_position|period"):
+        expand_cases([row], sea_states=[{"name": "source"}], vessel_offsets_m=[0])

@@ -191,3 +191,24 @@ class TestResponseAmplitude:
         a_d_low = estimate_response_amplitude(6.0, 0.3, stability_parameter=0.1)
         a_d_high = estimate_response_amplitude(6.0, 0.3, stability_parameter=20.0)
         assert a_d_high < a_d_low
+
+
+def test_boolean_damping_cannot_suppress_lock_in():
+    with pytest.raises(ValueError, match="damping_ratio"):
+        VIVScreeningInput(damping_ratio=True)
+
+
+def test_inclusive_inline_velocity_limit():
+    vin = VIVScreeningInput(outer_diameter=.2, current_speed=.3, mass_ratio=3.1)
+    assert vin.check_reduced_velocity(1.5)["in_line_lock_in"]  # Vr = 1
+
+
+def test_near_edge_proxy_uses_unrounded_response():
+    from digitalmodel.orcaflex.viv_screening_workflow import screening_response
+
+    beam = BeamProperties(length=30, outer_diameter=.2, inner_diameter=.18,
+                          mass_per_length=100)
+    vin = VIVScreeningInput(outer_diameter=.2, current_speed=.3315, mass_ratio=3.1)
+    _, proxy = screening_response(viv_screening(vin, beam, n_modes=3))
+    # Pinned f1 = 0.41269 Hz, A/D from the parabolic response at Vr = 4.016.
+    assert proxy == pytest.approx(.3315 * .0155388891**3, rel=1e-6)

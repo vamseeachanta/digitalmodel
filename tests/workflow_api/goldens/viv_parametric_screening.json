@@ -4,16 +4,18 @@
     "outputs": [
       {
         "basename": "cases.csv",
-        "sha256": "0562e2f72b82a7db34f4acfbf9f8e968511b8d56b5f454de7996b2f020ca49d1",
-        "size": 735
+        "relative_path": "cases.csv",
+        "sha256": "41a2e859369f9754d05e4dd16831d596b4e92d81de63119292f19d6225515e72",
+        "size": 867
       },
       {
         "basename": "results.json",
-        "sha256": "64e8aa43b523e4dff03f7a3a0d657abab64d600a5092736149db3b714f63c121",
-        "size": 4635
+        "relative_path": "results.json",
+        "sha256": "c1395c2d7b6569864f42737b61552d413b4eb37d9b86949e3011e9a6477b386a",
+        "size": 4802
       }
     ]
   },
-  "result_hash": "884dba02a534e8f01539618f0642799eb5d3b61a8e7353797999f3e5f589c197",
+  "result_hash": "3c6254ced11f1e57e95fe82a52e1b283bdd73cc4a91acd0aac76a73854e80cd7",
   "standard_revisions": []
 }

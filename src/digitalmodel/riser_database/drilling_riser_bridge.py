@@ -226,6 +226,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     Args:
         case: A case from ``base_case_spec`` or ``expand_matrix``. Dimensions,
             water depth, seawater density and wave period must be positive.
+            Each choke and kill line must span the full riser length.
             Contents density and wave height must be non-negative. Counts
             must be finite whole numbers (including 2.0), non-negative for
             choke and kill lines and positive for tensioners. The B01 ring
@@ -284,6 +285,8 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                   validate.non_negative)
     sea = _number("seawater_density_kg_per_m3", env["seawater_density_kg_per_m3"], validate.positive)
     ck = s["choke_and_kill"]
+    if _number("choke_and_kill.length_m", ck.get("length_m")) != length:
+        raise ValueError("choke_and_kill length must equal the riser length for distributed mass")
     ck_od, ck_bore = _diameters("choke_and_kill", ck)
     _number("choke_and_kill count", ck.get("count"), validate.non_negative)
     # Compare with the original value so float rounding cannot hide a fraction.

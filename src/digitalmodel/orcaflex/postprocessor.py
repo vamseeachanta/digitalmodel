@@ -20,6 +20,8 @@ import pandas as pd
 from pydantic import BaseModel, Field
 from scipy import stats as sp_stats
 
+from digitalmodel.common.validate import finite_values
+
 
 # ---------------------------------------------------------------------------
 # Time series statistics
@@ -125,36 +127,29 @@ def generate_range_graph(
     """Generate range graph data from time histories at multiple positions.
 
     Args:
-        arc_lengths: 1D array of arc length positions (m), shape (n_positions,).
-        time_histories: 2D array, shape (n_timesteps, n_positions).
-        variable_name: Name of the variable.
+        arc_lengths: Nonempty 1D array of finite real positions in metres.
+        time_histories: Finite real readings, one column per position and
+            at least one time step. A single position also accepts a 1D series.
+        variable_name: Text label for the plotted variable.
 
     Returns:
         RangeGraphData with statistics at each position.
     """
-    n_pos = len(arc_lengths)
-    if time_histories.ndim == 1:
-        time_histories = time_histories.reshape(-1, 1)
-
-    means = []
-    maxs = []
-    mins = []
-    stds = []
-
-    for j in range(n_pos):
-        col = time_histories[:, j] if j < time_histories.shape[1] else np.zeros(time_histories.shape[0])
-        means.append(round(float(np.mean(col)), 4))
-        maxs.append(round(float(np.max(col)), 4))
-        mins.append(round(float(np.min(col)), 4))
-        stds.append(round(float(np.std(col, ddof=1)) if len(col) > 1 else 0.0, 4))
+    positions = finite_values("arc_lengths", arc_lengths)
+    histories = finite_values("time_histories", time_histories)
+    if histories.ndim == 1:
+        histories = histories[:, None]
+    if (positions.ndim != 1 or histories.ndim != 2 or not histories.size
+            or histories.shape[1] != len(positions)):
+        raise ValueError("Expected one nonempty history per arc length")
 
     return RangeGraphData(
         variable_name=variable_name,
-        arc_lengths=[round(float(a), 2) for a in arc_lengths],
-        mean_values=means,
-        max_values=maxs,
-        min_values=mins,
-        std_values=stds,
+        arc_lengths=positions.tolist(),
+        mean_values=histories.mean(axis=0).tolist(),
+        max_values=histories.max(axis=0).tolist(),
+        min_values=histories.min(axis=0).tolist(),
+        std_values=histories.std(axis=0, ddof=int(len(histories) > 1)).tolist(),
     )
 
 
@@ -382,7 +377,7 @@ def process_multi_seed(
     Calculates MPME (Most Probable Maximum Extreme) and characteristic
     extreme values from seed maxima.
 
-    MPME = mean + 0.5772 * std * sqrt(6) / pi  (Gumbel mode)
+    MPME = mean - 0.5772 * std * sqrt(6) / pi  (Gumbel mode)
 
     Args:
         seed_maxima: Array of maximum values, one per seed.
@@ -412,9 +407,9 @@ def process_multi_seed(
 
     return MultiSeedSummary(
         n_seeds=n,
-        max_of_max=round(float(np.max(seed_maxima)), 4),
-        mean_of_max=round(mean_max, 4),
-        std_of_max=round(std_max, 4),
-        mpme=round(mpme, 4),
-        characteristic=round(characteristic, 4),
+        max_of_max=float(np.max(seed_maxima)),
+        mean_of_max=mean_max,
+        std_of_max=std_max,
+        mpme=mpme,
+        characteristic=characteristic,
     )

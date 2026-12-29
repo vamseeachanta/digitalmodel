@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.orcaflex.postprocessor import (
@@ -127,6 +128,39 @@ class TestTimeSeriesStats:
 
 class TestRangeGraph:
     """Tests for range graph generation."""
+
+    @pytest.mark.parametrize("field", ["arc_lengths", "time_histories"])
+    @pytest.mark.parametrize("column", [
+        pytest.param(np.array(["2026-01-01", "2026-01-02"], dtype="datetime64[D]"), id="dates"),
+        pytest.param(np.full(2, "NaT", dtype="datetime64[ns]"), id="all-NaT"),
+        pytest.param(pd.to_datetime(["2026-01-01", "2026-01-02"]).to_numpy(), id="pandas-dates"),
+        pytest.param(np.array([100, 200], dtype="timedelta64[s]"), id="durations"),
+        pytest.param(np.array(["1.5", "2"]), id="numeric-text"),
+        pytest.param(np.array(["bad", "2"]), id="malformed-text"),
+        pytest.param(np.array([True, False]), id="bool"),
+        pytest.param(np.array([1, np.bool_(False)], dtype=object), id="numpy-bool"),
+        pytest.param(np.array([1, 2j]), id="complex"),
+        pytest.param(np.ma.array([1, 2], mask=[False, True]), id="masked"),
+        pytest.param(np.array([1, None]), id="none"),
+        pytest.param(np.full(2, np.nan), id="all-NaN"),
+        pytest.param(np.array([1, np.inf]), id="infinity"),
+    ])
+    def test_reject_invalid_column_before_conversion(self, field, column):
+        with pytest.raises(ValueError, match=field):
+            if field == "arc_lengths":
+                generate_range_graph(column, [[1, 2]])
+            else:
+                generate_range_graph([0], column[:, None])
+
+    def test_integer_positions_and_signed_histories(self):
+        graph = generate_range_graph(
+            np.array([0, 10], dtype=np.int32),
+            np.array([[-3, 4], [1, 6]], dtype=np.int32),
+        )
+        assert graph.arc_lengths == [0, 10]
+        assert graph.mean_values == [-1, 5]
+        assert graph.max_values == [1, 6]
+        assert graph.std_values == pytest.approx([math.sqrt(8), math.sqrt(2)])
 
     def test_basic_range_graph(self):
         """Should compute stats at each arc length position."""
@@ -271,3 +305,25 @@ class TestMultiSeed:
         """Empty array should return default values."""
         result = process_multi_seed(np.array([]))
         assert result.n_seeds == 0
+
+
+@pytest.mark.parametrize("history", [[[100, np.nan], [110, 950]], [[100], [110]]])
+def test_incomplete_range_graph(history):
+    with pytest.raises(ValueError):
+        generate_range_graph([0, 10], np.array(history))
+
+
+def test_curvature_statistics_keep_small_values():
+    values = np.array([.000210, .000249])
+    graph = generate_range_graph([0], values)
+    seeds = process_multi_seed(values)
+    for peak, sd in [(graph.max_of_max, graph.std_values[0]),
+                     (seeds.max_of_max, seeds.std_of_max)]:
+        assert peak == values[1]
+        assert sd == pytest.approx(.000039 / math.sqrt(2))
+
+
+def test_gumbel_maximum_mode_documented_sign():
+    # NIST e-Handbook 1.3.6.6.16, maximum form.
+    assert "MPME = mean - 0.5772" in process_multi_seed.__doc__
+    assert process_multi_seed([80, 100, 120]).mpme == pytest.approx(90.9992)

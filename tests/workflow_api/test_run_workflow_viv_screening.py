@@ -139,3 +139,22 @@ def test_exact_replay_same_run_id_and_equality():
         replay_proj.output_equality_digest["digest"]
         == base_proj.output_equality_digest["digest"]
     )
+
+
+def test_viv_golden_result_hash_follows_from_its_file_hashes():
+    # Closing round #8860: the aggregate hash replayed without assetutilities.
+    # kind "files" canon = sorted (relative_path, sha256) pairs, JSON with sorted
+    # keys, then SHA-256 (assetutilities.workflow_api.envelope.result_hash).
+    import hashlib
+    import json
+
+    golden = load_golden("viv_parametric_screening.json")
+    files = sorted((f["relative_path"], f["sha256"]) for f in golden["result"]["outputs"])
+    assert files == [
+        ("cases.csv", "41a2e859369f9754d05e4dd16831d596b4e92d81de63119292f19d6225515e72"),
+        ("results.json", "c1395c2d7b6569864f42737b61552d413b4eb37d9b86949e3011e9a6477b386a"),
+    ]
+    canon = json.dumps({"kind": "files", "files": files}, sort_keys=True, default=str)
+    assert hashlib.sha256(canon.encode("utf-8")).hexdigest() == golden["result_hash"]
+    assert golden["result_hash"] == (
+        "3c6254ced11f1e57e95fe82a52e1b283bdd73cc4a91acd0aac76a73854e80cd7")

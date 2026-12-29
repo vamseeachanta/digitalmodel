@@ -1,0 +1,2 @@
+- Correct tensioner travel, coated lazy-wave sizing, VIV and weather statistics, and reject invalid pipelay, rope, drilling, jumper and flexible riser inputs.
+- Refuse a NaN, infinite, Boolean or text lazy-wave hang-off elevation, and cite DNV-RP-H103 February 2014 for the weather-window atlas.

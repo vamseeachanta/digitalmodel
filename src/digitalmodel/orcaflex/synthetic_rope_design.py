@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+from numbers import Integral
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from digitalmodel.common import validate
 from digitalmodel.citations import Citation, CitedValue, validate_citation
 from digitalmodel.orcaflex.mooring_design import (
     MOORING_MATERIAL_LIBRARY,
@@ -76,6 +78,8 @@ class LoadHistory(BaseModel):
                 raise ValueError(
                     f"load-history CSV row {row_number} contains non-numeric load data"
                 ) from exc
+            validate.finite("mean_load_pct_mbl", mean_load)
+            validate.finite("dynamic_tension_range_pct_mbl", dynamic_range)
             if mean_load < 0.0:
                 raise ValueError("mean_load_pct_mbl must be non-negative")
             if mean_load > 100.0:
@@ -317,10 +321,8 @@ def creep_elongation(
     The local coefficient is a per-10-calendar-year screening rate, calibrated
     to the issue #584 polyester example rather than a licensed standard table.
     """
-    if mean_load_pct_mbl < 0.0:
-        raise ValueError("mean_load_pct_mbl must be non-negative")
-    if service_years <= 0.0:
-        raise ValueError("service_years must be positive")
+    mean_load_pct_mbl = validate.in_range("mean_load_pct_mbl", mean_load_pct_mbl, 0, 100)
+    service_years = validate.positive("service_years", service_years)
     _, properties = _synthetic_profile(material)
     value = (
         properties.creep_rate_pct_per_decade
@@ -341,8 +343,9 @@ def axial_compression_fatigue_check(
     """Flag API RP 2SM §5.6 low-tension axial-compression fatigue risk."""
     props = _synthetic_profile_entry(material)
     mat = props.material
-    if low_tension_events < 0:
-        raise ValueError("low_tension_events must be non-negative")
+    if (isinstance(low_tension_events, bool) or not isinstance(low_tension_events, Integral)
+            or low_tension_events < 0):
+        raise ValueError("low_tension_events must be a non-negative integer")
     resistance = props.synthetic_properties.axial_compression_fatigue_resistance
     if resistance not in _FATIGUE_EVENT_THRESHOLDS:
         raise ValueError(f"unknown axial compression fatigue resistance: {resistance}")

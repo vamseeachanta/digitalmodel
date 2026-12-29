@@ -169,7 +169,7 @@
   "screen": {
     "calm_hours_pct": 75.0,
     "longest_window_hours": 12.0,
-    "mean_window_hours": 6.8,
+    "mean_window_hours": 6.75,
     "num_viable_windows": 1,
     "num_windows": 4,
     "record_hours": 36.0,

@@ -219,3 +219,18 @@ def test_slay_accepts_numpy_numbers_6423():
                                    departure_angle=np.float32(10.0))
     assert numpy_cfg.calculate_overbend_stress() == plain.calculate_overbend_stress()
     assert numpy_cfg.calculate_sagbend_stress() == plain.calculate_sagbend_stress()
+
+
+@pytest.mark.parametrize("limit", [.01, .2])
+def test_sagbend_fraction_bound(limit):
+    # pipelay/docs/screening-basis.md V2
+    with pytest.raises(ValueError, match="strain_limit_sagbend"):
+        SLayConfig(lay_tension=200, strain_limit_sagbend=limit)
+    result = SLayConfig(lay_tension=200, strain_limit_sagbend=.002).calculate_sagbend_stress()
+    assert result["sagbend_strain_utilisation"] == pytest.approx(1.34242, rel=1e-5)
+
+
+@pytest.mark.parametrize("hs", [-1, True, math.nan, math.inf])
+def test_invalid_lay_wave_height(hs):
+    with pytest.raises((TypeError, ValueError), match="hs"):
+        LayOperability().lay_rate_at_hs(hs)

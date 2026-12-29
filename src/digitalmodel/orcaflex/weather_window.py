@@ -10,7 +10,8 @@ References:
     - DNV-RP-H103: Modelling and Analysis of Marine Operations (weather criteria)
     - DNV-OS-H101 / DNV-ST-N001: Marine Operations, General
     - API RP 2MET: Metocean Design and Operating Conditions
-    - Noble Denton 0027/ND: General Guidelines for Marine Operations
+    - Noble Denton 0001/ND (general marine project guidance). Edition and
+      section applicability are not established.
 """
 
 import math
@@ -19,6 +20,7 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -43,6 +45,14 @@ class ScatterDiagram(BaseModel):
         None,
         description="2D array [n_hs x n_tp] of occurrence counts or probabilities",
     )
+
+    @field_validator("hs_bins", "tp_bins", mode="before")
+    @classmethod
+    def _check_edges(cls, value, info):
+        edges = validate.non_negative_values(info.field_name, value)
+        if edges.ndim != 1 or not edges.size or edges[0] <= 0 or (np.diff(edges) <= 0).any():
+            raise ValueError(f"{info.field_name} must be positive and strictly increasing")
+        return edges.tolist()
 
     @field_validator("occurrences", mode="before")
     @classmethod
@@ -215,7 +225,7 @@ class OperabilityInput(BaseModel):
 class OperabilityTable(BaseModel):
     """Generate operability for a range of Hs limits.
 
-    Reference: Noble Denton 0027/ND Section 4.
+    The table uses the cumulative occurrence share for each limit.
     """
     hs_limits: List[float] = Field(
         default=[1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0],
@@ -275,7 +285,7 @@ def analyse_persistence(
         ValueError: if ``time_step_hours`` is not finite and positive, or
             ``hs_limit`` is not finite. A NaN Hs value stays a gap.
 
-    Reference: DNV-OS-H101 Section 3, Noble Denton 0027/ND.
+    Each observation contributes one full time step.
     """
     # Window hours are steps x step length, so a zero, negative or NaN step
     # would go straight into the result; a NaN limit fails every comparison
@@ -284,7 +294,10 @@ def analyse_persistence(
         raise ValueError("time_step_hours must be finite and positive")
     if not math.isfinite(hs_limit):
         raise ValueError("hs_limit must be finite")
-    below = np.array([within_limit(hs, hs_limit) for hs in hs_timeseries], dtype=bool)
+    heights = [validate.real("Hs", hs) for hs in hs_timeseries]
+    if any(hs < 0 or math.isinf(hs) for hs in heights):
+        raise ValueError("Hs must be nonnegative and finite or NaN")
+    below = np.array([within_limit(hs, hs_limit) for hs in heights], dtype=bool)
     total_below = float(np.sum(below)) * time_step_hours
 
     # Find consecutive windows
@@ -315,13 +328,13 @@ def analyse_persistence(
     arr = np.array(windows)
     return PersistenceResult(
         hs_limit=hs_limit,
-        mean_window_hours=round(float(np.mean(arr)), 1),
-        median_window_hours=round(float(np.median(arr)), 1),
-        p10_window_hours=round(float(np.percentile(arr, 10)), 1),
-        p90_window_hours=round(float(np.percentile(arr, 90)), 1),
-        max_window_hours=round(float(np.max(arr)), 1),
+        mean_window_hours=float(np.mean(arr)),
+        median_window_hours=float(np.median(arr)),
+        p10_window_hours=float(np.percentile(arr, 10)),
+        p90_window_hours=float(np.percentile(arr, 90)),
+        max_window_hours=float(np.max(arr)),
         num_windows=len(windows),
-        total_hours_below=round(total_below, 1),
+        total_hours_below=total_below,
     )
 
 
@@ -343,6 +356,14 @@ class SeasonalOperability(BaseModel):
         description="Monthly operability percentages (example for North Sea)",
     )
     hs_limit: float = Field(2.5, gt=0.0, description="Hs limit used (m)")
+
+    @model_validator(mode="after")
+    def _check_months(self):
+        if not self.month_names or len(self.month_names) != len(self.operability_pct):
+            raise ValueError("Supply one operability percentage per month and at least one month")
+        if any(not 0 <= value <= 100 for value in self.operability_pct):
+            raise ValueError("operability_pct must be between 0 and 100")
+        return self
 
     def best_months(self, min_operability: float = 70.0) -> List[str]:
         """Return months with operability above threshold.
@@ -373,7 +394,7 @@ class WoWEstimate(BaseModel):
     Use estimate_wow_hours for operability screening or replay_wow_hours
     for a fixed-duration operation in a regularly sampled Hs record.
 
-    References: Noble Denton 0027/ND Section 4, DNV-OS-H101.
+    The screening estimate uses the ratio of unavailable to available time.
     """
     operation_duration_hours: float = Field(72.0, gt=0.0, description="Reference operation duration (hours)")
     operability_pct: float = Field(70.0, gt=0.0, le=100.0, description="Operability (%)")

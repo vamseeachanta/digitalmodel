@@ -248,6 +248,7 @@ class _LazyWaveLikeInput(_RiserInputBase):
             pipe=self.material.to_pipe_properties(),
             buoyancy_od=self.buoyancy_od,
             buoyancy_density=self.buoyancy_density,
+            hang_off_elevation=self.geometry.hang_off_elevation,
             hog_bend_depth=self.hog_bend_depth,
             sag_bend_clearance=self.sag_bend_clearance,
             hang_off_angle_deg=self.hang_off_angle_deg,

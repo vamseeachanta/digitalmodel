@@ -115,11 +115,11 @@ def test_lazy_wave_angle_non_real_is_refused(riser_type, angle):
 
 
 def test_lazy_wave_angle_below_90_runs():
-    # upper span 800 - 0.2731 = 799.7269 m; / cos 89 deg (0.0174524) = 45823.3; * 1.1 = 50405.6 m
+    # Hang-off to sag drop = 1450 - 10 m, length = 1.1 * drop / cos(89 deg).
     report = run_riser_input(
         validate_riser_input({"riser_type": "SLWR", "hang_off_angle_deg": np.int32(89)})
     )
-    assert report["results"]["upper_catenary_length_m"] == 50405.6
+    assert report["results"]["upper_catenary_length_m"] == 90761.1
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), None, True, "1500"])
@@ -134,3 +134,52 @@ def test_model_changed_after_validation_is_refused(bad):
 def test_non_model_is_refused(bad):
     with pytest.raises(TypeError):
         run_riser_input(bad)
+
+
+def test_slwr_minimum_vertical_travel():
+    model = validate_riser_input({"riser_type": "SLWR", "buoyancy_od": 1,
+                                  "geometry": {"water_depth": 500, "hang_off_elevation": 0},
+                                  "hog_bend_depth": 300, "sag_bend_clearance": 150})
+    result = run_riser_input(model)["results"]
+    assert result["total_riser_length_m"] >= 350 + 50 + 200
+
+
+@pytest.mark.parametrize("kind", ["TTR", "SLWR"])
+def test_buoyant_pipe_outside_sizing_domain(kind):
+    pipe = {"outer_diameter": .4064, "wall_thickness": .0127,
+            "contents_density": 0, "coating_thickness": 0}
+    model = validate_riser_input({"riser_type": kind, "material": pipe,
+                                  "geometry": {"water_depth": 200},
+                                  **({"hog_bend_depth": 100} if kind == "SLWR" else {})})
+    assert model.to_legacy().pipe.submerged_weight_per_m == pytest.approx(-94.66, abs=.01)
+    with pytest.raises(ValueError, match="submerged weight"):
+        run_riser_input(model)
+
+
+def test_flexible_example_yaml_module_floats_the_coated_pipe():
+    # Closing round #8860: the complete example file, not a synthetic input.
+    from pathlib import Path
+    import math
+
+    from digitalmodel.orcaflex.riser_input_schema import load_riser_input
+
+    path = Path(__file__).resolve().parents[2] / "examples" / "riser_input" / "riser_flexible.yml"
+    model = load_riser_input(path)
+    design = model.to_legacy()
+    pipe = design.pipe
+    coated_od = pipe.outer_diameter + 2 * pipe.coating_thickness  # 0.30 + 2 x 0.04 = 0.38 m
+    assert coated_od == pytest.approx(0.38)
+
+    def uplift(module_od):
+        # (rho_sw - rho_module) g A_annulus - submerged pipe weight, N/m
+        area = math.pi / 4 * (module_od ** 2 - coated_od ** 2)
+        return ((pipe.seawater_density - design.buoyancy_density) * 9.80665 * area
+                - pipe.submerged_weight_per_m)
+
+    # 575 x 9.80665 x 0.218419 = 1231.63 N/m; minus 1007.98 N/m = +223.65 N/m
+    assert design.buoyancy_od == 0.65
+    assert design.net_uplift_per_m == pytest.approx(uplift(0.65), rel=1e-12)
+    assert design.net_uplift_per_m == pytest.approx(223.65, abs=0.01)
+    # The former 0.60 m module: 575 x 9.80665 x 0.169332 = 954.84; minus 1007.98 = -53.14 N/m
+    assert uplift(0.60) == pytest.approx(-53.14, abs=0.01)
+    assert run_riser_input(model)["results"]["net_uplift_per_m_N"] == 223.7

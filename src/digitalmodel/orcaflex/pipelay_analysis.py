@@ -131,7 +131,7 @@ class SLayConfig(BaseModel):
     departure_angle: float = Field(60.0, gt=0.0, lt=90.0, description="Departure angle from horizontal (deg)")
     lay_tension: float = Field(500.0, gt=0.0, description="Lay tension at tensioner (kN)")
     strain_limit_overbend: float = Field(0.002, gt=0.0, description="Allowable overbend strain")
-    strain_limit_sagbend: float = Field(0.002, gt=0.0, description="Allowable sagbend strain")
+    strain_limit_sagbend: float = Field(0.002, gt=0.0, lt=0.01, description="Allowable sagbend strain")
 
     @field_validator("*", mode="before")
     @classmethod
@@ -364,6 +364,7 @@ class LayOperability(BaseModel):
             Lay rate (km/day). Zero if above operational limit.
         """
         # screening-basis.md E7: J-lay requires both joining and laying.
+        hs = validate.non_negative("hs", hs)
         limit = min(self.max_hs_lay, self.max_hs_welding) if welding_required else self.max_hs_lay
         if hs > limit:
             return 0.0

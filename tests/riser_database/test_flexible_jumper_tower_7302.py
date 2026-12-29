@@ -113,6 +113,26 @@ def test_refuses_a_buoy_that_is_not_a_spar_buoy(tmp_path):
         extract_tower(copy, "Top Can")
 
 
+@pytest.mark.parametrize("field", ["bore", "length"])
+def test_tower_weight_requires_physical_pipe(tower, field):
+    from copy import deepcopy
+
+    model = deepcopy(tower)
+    line = model["lines"][0]
+    if field == "bore":
+        line["pipe"].update(outer_diameter_m=.25, inner_diameter_m=.30)
+    else:
+        line["length_m"] = 0
+    with pytest.raises(ValueError):
+        tower_lines_submerged_weight_n(model, water_density_kg_m3=1025)
+
+
+@pytest.mark.parametrize("check", [can_net_buoyancy_n, tower_lines_submerged_weight_n])
+def test_water_density_is_numeric(tower, check):
+    with pytest.raises((TypeError, ValueError), match="water density"):
+        check(tower, water_density_kg_m3=True)
+
+
 def _alter_include(tmp_path, filename, key, name, change):
     folder = tmp_path / "includes"
     shutil.copytree(A03 / "includes", folder)

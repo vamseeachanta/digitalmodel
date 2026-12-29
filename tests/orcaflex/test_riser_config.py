@@ -1,6 +1,7 @@
 """Tests for digitalmodel.orcaflex.riser_config module."""
 
 import math
+import numpy as np
 
 import pytest
 
@@ -110,7 +111,8 @@ class TestTTRDesign:
         """TTR stroke should have valid components."""
         ttr = TTRDesignInput(water_depth=1500.0, vessel_heave_amplitude=3.0)
         stroke = ttr.calculate_stroke()
-        assert stroke["stroke_heave_m"] == 3.0
+        assert stroke["stroke_heave_m"] == 6.0
+        assert stroke["stroke_pitch_m"] == pytest.approx(40 * math.sin(math.radians(5)), abs=.0005)
         assert stroke["design_stroke_m"] > stroke["total_stroke_m"]
 
     def test_top_tension(self):
@@ -161,6 +163,48 @@ class TestUtilityFunctions:
         angle = estimate_scr_hang_off_angle(water_depth=1000.0, horizontal_offset=500.0)
         assert angle > 0
         assert angle < 90
+
+
+def test_full_tensioner_travel():
+    stroke = TTRDesignInput(water_depth=1000, vessel_pitch_amplitude_deg=0).calculate_stroke()
+    assert stroke["design_stroke_m"] == pytest.approx((6 + .3 + .6) * 1.2)
+
+
+def test_coated_pipe_in_module():
+    design = LazyWaveDesignInput(buoyancy_od=.61)
+    # Archimedes with the coating retained inside the module bore.
+    assert design.net_uplift_per_m == pytest.approx(-93.29, abs=.01)
+    with pytest.raises(ValueError, match="uplift"):
+        design.size_buoyancy_section()
+
+
+def test_sag_to_hog_and_seabed_spans():
+    design = LazyWaveDesignInput(water_depth=500, hog_bend_depth=360,
+                                 sag_bend_clearance=120, buoyancy_od=.8,
+                                 pipe=RiserPipeProperties(coating_thickness=0))
+    result = design.size_buoyancy_section()
+    assert result["upper_catenary_length_m"] >= 380
+    assert result["buoyancy_section_length_m"] >= 20
+    assert result["lower_catenary_length_m"] == pytest.approx(140 * 1.3)
+    assert result["total_riser_length_m"] >= 380 + 20 + 140
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf"), True, np.bool_(False),
+                                 None, "1.5", 1 + 0j, np.timedelta64(1, "s"),
+                                 np.datetime64("2026-01-01"), np.float64("nan")])
+def test_lazy_wave_hang_off_elevation_must_be_finite_real(bad):
+    # A NaN elevation gave NaN lengths; True was read as +1 m (10,850.5 m total).
+    with pytest.raises((TypeError, ValueError), match="hang_off_elevation"):
+        LazyWaveDesignInput(hang_off_elevation=bad)
+
+
+@pytest.mark.parametrize("elevation", [np.int32(20), np.float32(-5.0), 0, 12.5])
+def test_lazy_wave_hang_off_elevation_accepts_real_scalars(elevation):
+    design = LazyWaveDesignInput(hang_off_elevation=elevation)
+    assert design.hang_off_elevation == float(elevation)
+    # upper drop = 1500 - 50 + elevation; length = 1.1 * drop / cos(8 deg)
+    expected = 1.1 * (1450 + float(elevation)) / math.cos(math.radians(8))
+    assert design.size_buoyancy_section()["upper_catenary_length_m"] == round(expected, 1)
 
 
 # Issue #1147: the riser grade table takes the canonical ISO 3183 strengths.

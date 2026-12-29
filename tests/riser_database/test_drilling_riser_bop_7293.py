@@ -91,3 +91,12 @@ def test_loader_refuses_a_cylinder_bore_not_below_its_diameter(tmp_path):
     (copy / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError, match="cylinder inner diameter"):
         stackups.load_bop_stacks(copy)
+
+
+@pytest.mark.parametrize("cylinders", [[], [{"outer_diameter_m": 1,
+                                           "inner_diameter_m": 0, "length_m": 0}]])
+def test_bop_displacement_requires_geometry(cylinders):
+    stack = stackups.bop_stack("orcina-b06-running-bop")
+    stack["cylinders"] = cylinders
+    with pytest.raises(ValueError):
+        stackups.bop_apparent_mass(stack)

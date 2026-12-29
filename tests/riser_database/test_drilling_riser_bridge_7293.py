@@ -516,3 +516,36 @@ def test_generated_ring_accepts_numpy_integer_height(tmp_path):
     ModularModelGenerator.from_spec(ProjectInputSpec(**spec)).generate(tmp_path)
     ring, = yaml.safe_load((tmp_path / "includes" / "06_riser_buoys.yml").read_text())["6DBuoys"]
     assert ring["Height"] == 6 and ring["Mass"] == 0.001 and ring["Volume"] == 0
+
+
+def test_shorter_riser_cannot_absorb_full_length_auxiliaries():
+    case = drs.base_case_spec(ROW)
+    case["structure"]["riser_length_m"] = 500
+    case["environment"]["water_depth_m"] = 500
+    assert case["structure"]["choke_and_kill"]["length_m"] == 1020
+    with pytest.raises(ValueError, match="choke_and_kill"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+    case["structure"]["choke_and_kill"]["length_m"] = np.int32(500)
+    spec = bridge_mod.to_modular_spec(case, bridge=_bridge())
+    line, = spec["riser"]["lines"]
+    assert sum(section["length"] for section in line["sections"]) == 500
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), np.ma.masked, np.ma.array(1020, mask=True), math.nan,
+    math.inf, None, np.timedelta64(1020, "s"), np.datetime64("2025-08-20"),
+    1020 + 0j, "1020", "unknown",
+])
+def test_choke_and_kill_length_requires_a_finite_real(bad):
+    case = drs.base_case_spec(ROW)
+    case["structure"]["choke_and_kill"]["length_m"] = bad
+    with pytest.raises(ValueError, match=r"choke_and_kill\.length_m"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())
+
+
+def test_missing_choke_and_kill_length_is_refused():
+    case = drs.base_case_spec(ROW)
+    del case["structure"]["choke_and_kill"]["length_m"]
+    with pytest.raises(ValueError, match=r"choke_and_kill\.length_m"):
+        bridge_mod.to_modular_spec(case, bridge=_bridge())

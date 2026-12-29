@@ -6997,6 +6997,7 @@
   "tests/parametric/test_staleness_fail_closed_2746.py": "platform",
   "tests/parametric/test_validation_availability.py": "platform",
   "tests/parametric/test_validation_signed_reference_2122.py": "platform",
+  "tests/parametric/test_weather_window_atlas_grid_8860.py": "platform",
   "tests/parametrics/__init__.py": "platform",
   "tests/parametrics/conftest.py": "platform",
   "tests/parametrics/test_atlas_bridge.py": "platform",
