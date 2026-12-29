@@ -95,7 +95,11 @@ def test_adapter_contour_against_pilot(method, peak):
         limits = [(0, x.max()) for x in pilot.iform_contour_hs_tp(
             radius, pilot.HS_WEIBULL, pilot.TP_LOGNORMAL)]
         hdc = pilot._virocon().HighestDensityContour(pilot.known_model(), pilot.alpha(), limits)
-        assert set(zip(result.hs, result.tp)) == set(map(tuple, hdc.coordinates))
+        # Boundary order differs and grid spacing can vary by round-off.
+        # Sort whole pairs so a missing, repeated or misplaced cell still fails.
+        actual = sorted(zip(result.hs, result.tp, strict=True))
+        expected = sorted(map(tuple, hdc.coordinates))
+        np.testing.assert_allclose(actual, expected, rtol=1e-12, equal_nan=False)
     else:
         cls = getattr(pilot._virocon(), method + "Contour")
         xy = cls(pilot.known_model(), pilot.alpha(), n_points=72).coordinates
