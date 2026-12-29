@@ -129,3 +129,68 @@ def test_mesh_study_keeps_a_failed_gci_as_not_evaluated():
     assert out["gci_reason"]
     with pytest.raises(ValueError):
         fs.mesh_study([0.01, 0.02, 0.04], [1.0, 1.1, 1.3], toe_positions=[1.0, math.nan, 1.0])
+
+
+# --- shared relative_error operator (#8266) --------------------------------
+
+SHARED_IMPORT = "digitalmodel.infrastructure.analysis_criteria"
+
+
+def _criterion_rule(record):
+    rule = record["criterion"]
+    return rule["operator"], rule["comparator"], rule["response_unit"], rule["limit"]
+
+
+def test_jump_verdict_comes_from_the_shared_relative_error_operator():
+    q, y1 = 1.0, 0.2
+    ref = fs.belanger_sequent_depth(q, y1)
+    ok = fs.compare_jump(q, y1, ref * 1.015)
+    assert ok.criterion["status"] == "PASS" and ok.verdict == fs.PASS
+    assert _criterion_rule(ok.criterion) == (
+        "relative_error", "<=", "m", {"value": "0.02", "unit": "1"})
+    assert ok.to_dict()["criterion"] == ok.criterion
+    miss = fs.compare_jump(q, y1, ref * 1.025)
+    assert miss.criterion["status"] == "FAIL" and miss.verdict == fs.FAIL
+    # The signed local deviation is still reported beside the shared record.
+    assert miss.deviation == pytest.approx(0.025)
+    absent = fs.compare_jump(q, y1, None)
+    assert absent.verdict == fs.NOT_EVALUATED
+    assert absent.criterion["status"] == "NOT_EVALUATED"
+    assert absent.criterion["reason"] == "Missing evidence"
+
+
+def test_jump_caller_tolerance_is_the_recorded_limit():
+    q, y1 = 1.0, 0.2
+    ref = fs.belanger_sequent_depth(q, y1)
+    out = fs.compare_jump(q, y1, ref * 1.04, tolerance=0.05)
+    assert out.verdict == fs.PASS
+    assert out.criterion["criterion"]["limit"] == {"value": "0.05", "unit": "1"}
+
+
+def test_weir_point_verdicts_come_from_the_shared_relative_error_operator():
+    p, heads = 0.5, [0.05, 0.1, 0.15, 0.2]
+    solved = _rehbock(heads, p, 1.02)
+    solved[2] = fs.weir_discharge_per_width(0.15, p) * 0.96
+    out = fs.compare_weir(heads, solved, p)
+    statuses = [pt.criterion["status"] for pt in out.points]
+    assert statuses == ["PASS", "PASS", "FAIL", "PASS"]
+    assert [pt.verdict for pt in out.points] == [fs.PASS, fs.PASS, fs.FAIL, fs.PASS]
+    for pt in out.points:
+        assert _criterion_rule(pt.criterion) == (
+            "relative_error", "<=", "m^2/s", {"value": "0.03", "unit": "1"})
+    assert out.to_dict()["points"][2]["criterion"]["status"] == "FAIL"
+
+
+def test_coverage_register_lists_the_module_as_shared_operator():
+    import yaml
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    module = "src/digitalmodel/solvers/openfoam/validation/free_surface_closed_form.py"
+    register = yaml.safe_load(
+        (root / "docs/standards/analysis-criteria-operator-coverage.yml").read_text(encoding="utf-8"))
+    row = {r["module"]: r for r in register["rows"]}[module]
+    assert row["class"] == "shared-operator", row
+    text = (root / module).read_text(encoding="utf-8")
+    assert SHARED_IMPORT in text
+    assert ".evaluate(" in text.splitlines()[row["line"] - 1]

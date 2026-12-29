@@ -92,8 +92,15 @@ _CROSS_CURVES: dict[str, dict] = {
     "DDG-51": _DDG51_CROSS_CURVES,
 }
 
-# EN400 Exercise 3.5 concerns FFG-7. No verified DDG-51 draft table is available.
-_CURVES_OF_FORM: dict[str, dict] = {}
+# No verified DDG-51 draft table is available.
+_CURVES_OF_FORM: dict[str, dict] = {
+    "FFG-7": {
+        "drafts_ft": [16.0, 16.25],
+        "displacement_lt": [3992, 4092],
+        "interpolate": False,
+        "source": "USNA EN400 Course Notes (Summer 2020), Exercise 3.5, p. 3-34",
+    },
+}
 
 
 # ── Public API ────────────────────────────────────────────────────

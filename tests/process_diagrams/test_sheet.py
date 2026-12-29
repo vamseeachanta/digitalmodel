@@ -294,3 +294,12 @@ def test_review_282_sheet_numeric_domain(sheet):
         setattr(sheet, field, np.int32(original))
     sheet.zone_rows = np.int32(8)
     assert ">H</text>" in sheet.render()
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, b"PT-101", 101], ids=repr)
+def test_sheet_refuses_non_text_tags_with_tag_error(sheet, bad):
+    # #8459: these raised AttributeError from inside parse_tag.
+    with pytest.raises(TagError, match="must be text"):
+        sheet.add_instrument(100, 100, bad, kind="bpcs")
+    with pytest.raises(TagError, match="must be text"):
+        sheet.add_control_valve(100, 100, bad)
