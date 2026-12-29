@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="a6bc338f4ff61d15e9df569c12f0dd19148b6d93",
+    reviewed_revision="4ba15edffd49ce599d01f37163ac6915f6925770",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -50,7 +50,12 @@ SPEC = kit.ReportSpec(
              {"revision": "G", "date": "2026-12-27", "change":
               "Distinguish HH/LL thresholds from trip logic and validate sheet dimensions and zone counts."},
              {"revision": "H", "date": "2026-12-28", "change":
-              "Pin the reviewed package on main and record the shared validator used to rebuild it. Worked values are unchanged."}],
+              "Pin the reviewed package on main and record the shared validator used to rebuild it. Worked values are unchanged."},
+             {"revision": "I", "date": "2026-12-29", "change":
+              "Fix #8459: parse_tag and parse_line_number refuse a non-text input (None, NaN, bytes, "
+              "numbers) with TagError instead of AttributeError, and check_sheet reports a non-text "
+              "item tag or index entry as invalid-tag. Binds branch commit 4ba15edf, to be rebound "
+              "to its main merge. Worked values are unchanged."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"
