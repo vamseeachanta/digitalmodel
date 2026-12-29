@@ -247,7 +247,7 @@ class GridParser:
     def from_csv(
         source: Union[str, IO],
         *,
-        header: Optional[int] = None,
+        header: int | list[int] | tuple[int, ...] | None = None,
         data_correction_factor: float = 1.0,
         input_units: str = "in",
         skip_rows: int = 0,
@@ -258,16 +258,16 @@ class GridParser:
 
         Blank lines surrounding the CSV are padding. Interior blank lines
         represent unmeasured stations, as do explicit empty fields anywhere.
-        Retained CSV records must be free of NUL characters. Row counts and
-        positions must be nonnegative integers. Multiple header rows may be
-        given as a nonempty list or tuple of positions.
+        Retained CSV records must be free of NUL characters and yield a
+        nonempty grid of finite, nonnegative readings or missing cells.
+        Counts and positions must be nonnegative Python or NumPy integers.
 
         Args:
             source: File path string or file-like object.
-            header: Row number(s) to use as column names.  None means no
-                header row (default for raw thickness grids).
-            data_correction_factor: Passed to :meth:`from_dataframe`.
-            input_units: Passed to :meth:`from_dataframe`.
+            header: A row position, a nonempty list or tuple of positions,
+                or None for a grid without column names.
+            data_correction_factor: Finite, positive multiplier.
+            input_units: Inch or millimeter unit name as in :meth:`from_dataframe`.
             skip_rows: Number of leading data rows to skip.
             skip_footer: Number of trailing data rows to skip.
             index_col: Column to use as row labels, or None.  A column is
@@ -291,6 +291,9 @@ class GridParser:
                     non_negative(key, position)
                 except TypeError as exc:
                     raise ValueError(str(exc)) from exc
+        # The pandas C reader expects a list for multiple header rows.
+        if isinstance(header, tuple):
+            header = list(header)
         csv = _grid_csv(source, skip_rows, skip_footer)
         # The CSV reader can discard a suffix before _values sees the cell.
         if "\x00" in csv.getvalue():

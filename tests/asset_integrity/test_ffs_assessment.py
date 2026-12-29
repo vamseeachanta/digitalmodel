@@ -147,6 +147,17 @@ class TestGridParserFromCSV:
         result = GridParser.from_csv(f, header=0)
         assert result.shape == (2, 3)
 
+    @pytest.mark.parametrize("header", [(0, 1), (np.int32(0), np.int32(1))])
+    def test_tuple_header_preserves_columns_and_readings(self, header):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        csv_text = "UT,UT\nA,B\n0.30,0.40\n0.35,0.45\n"
+        grid = GridParser.from_csv(io.StringIO(csv_text), header=header)
+
+        assert grid.columns.tolist() == [("UT", "A"), ("UT", "B")]
+        np.testing.assert_allclose(grid.to_numpy(), [[0.30, 0.40], [0.35, 0.45]])
+        assert GridParser.mean_thickness(grid) == pytest.approx(0.375)
+
 
 class TestGridParserFromNumpy:
     """GridParser.from_numpy — 2-D array input."""
