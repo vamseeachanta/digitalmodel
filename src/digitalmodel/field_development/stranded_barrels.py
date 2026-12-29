@@ -40,11 +40,15 @@ quoted in oil equivalent (MMboe); the share treats 1 bbl as 1 boe, so it is a
 screening check, not a like-for-like ratio. Resource bounds must be finite and
 > 0 (MMboe) with low <= high.
 
+A result that overflows a float from finite inputs (a volume, value or share
+of inf) raises ValueError.
+
 Inputs are the caller's; this module holds no field data.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from fractions import Fraction
@@ -101,6 +105,13 @@ _DecimalSafeLoader.add_constructor(_FLOAT_TAG, _construct_decimal)
 def _load_yaml_text(stream):
     """Parse one YAML document with safe tags and YAML 1.2 core numbers."""
     return yaml.load(stream, Loader=_DecimalSafeLoader)  # noqa: S506
+
+
+def _finite_result(name, value):
+    """Refuse a result that overflowed from finite inputs (F1 of the #7104 report)."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} is not finite ({value}); the inputs overflow a float")
+    return value
 
 
 _REQUIRED = ("name", "ooip_mmbbl", "observed_recovery",
@@ -168,15 +179,17 @@ def aggregate_stranded_barrels(
         if f.name in per_field:
             raise ValueError(f"duplicate field name {f.name!r}")
         per_field[f.name] = f.stranded_range_mmbbl()
-    low = sum(v[0] for v in per_field.values())
-    high = sum(v[1] for v in per_field.values())
+    for name, (f_low, f_high) in per_field.items():
+        _finite_result(f"{name} stranded_high_mmbbl", f_high)
+    low = _finite_result("stranded_low_mmbbl", sum(v[0] for v in per_field.values()))
+    high = _finite_result("stranded_high_mmbbl", sum(v[1] for v in per_field.values()))
     # MMbbl * USD/bbl = 1e6 USD; / 1e3 gives billion USD.
     return StrandedBarrels(
         stranded_low_mmbbl=low,
         stranded_high_mmbbl=high,
-        deferred_mmbbl=sum(f.deferred_mmbbl for f in fields),
-        value_low_busd=low * p_low / 1e3,
-        value_high_busd=high * p_high / 1e3,
+        deferred_mmbbl=_finite_result("deferred_mmbbl", sum(f.deferred_mmbbl for f in fields)),
+        value_low_busd=_finite_result("value_low_busd", low * p_low / 1e3),
+        value_high_busd=_finite_result("value_high_busd", high * p_high / 1e3),
         per_field=per_field,
     )
 
@@ -244,7 +257,7 @@ def reconcile_with_resource(
     if low_key > _volume_key(resource_high_mmboe):
         raise ValueError(f"resource_low_mmboe {r_low} exceeds resource_high_mmboe {r_high}")
     return ResourceCheck(
-        share_low=s_low / r_high,
-        share_high=s_high / r_low,
+        share_low=_finite_result("share_low", s_low / r_high),
+        share_high=_finite_result("share_high", s_high / r_low),
         exceeds_resource=high_key > low_key,
     )

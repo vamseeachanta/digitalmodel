@@ -41,6 +41,9 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-26",
     "change": "Round both linearly detrended amplitudes to 14 decimal places for reproducible builds (#6324).",
+}, {
+    "revision": "D", "date": "2026-12-26",
+    "change": "Describe grouped cycles, phase availability and the frequency limits of the FFT examples.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -59,13 +62,17 @@ SOURCES = [
 INVENTORY = {
     "RainflowCounter": (
         "Signal [any unit]; method name; bin count.",
-        "Cycle table (range and mean in signal units, count 0.5 or 1.0 per row, "
-        "reversal indices), histogram, statistics and the ASTM E1049-85 self-check.",
+        "Cycle table grouped by equal range and mean (signal units) by default. "
+        "Counts sum and can exceed one. Indices identify the first reversal pair. "
+        "The half_cycle method reports separate half cycles. Histogram, statistics "
+        "and the ASTM E1049-85 self-check.",
     ),
     "SpectralAnalyzer": (
         "Signal [unit]; sampling rate [Hz]; method fft, welch or periodogram; detrend.",
         "One-sided spectrum: frequency [Hz]; fft amplitude [unit] or Welch and "
-        "periodogram √PSD [unit/√Hz]; PSD [unit²/Hz]; phase [rad]; peaks, band filter, inverse.",
+        "periodogram √PSD [unit/√Hz]; PSD [unit²/Hz]; FFT phase [rad]. "
+        "Welch and periodogram report zero placeholders because phase is unavailable. "
+        "Peaks, band filter, inverse.",
     ),
     "TimeSeriesProcessor": (
         "Signal [unit]; window and method options.",
@@ -252,8 +259,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
 <p>Rainflow: the three-point rule of ASTM E1049-85 §5.4.4 with the residual retained; each range Y is counted as a half cycle when it holds the starting point and as a full cycle otherwise, and every range left in the residual is a half cycle [A, S]. Range is peak minus valley; mean is their average.</p>
-<p>FFT: for a record x<sub>k</sub>, k = 0 … N − 1, X<sub>m</sub> = Σ x<sub>k</sub> e<sup>−2πimk/N</sup>. The one-sided amplitude is 2|X<sub>m</sub>|/N for paired bins and |X<sub>m</sub>|/N at DC and at the even-length Nyquist bin, so a tone A sin(2πf t) on bin m returns A. The one-sided PSD is 2|X<sub>m</sub>|²/(N f<sub>s</sub>), not doubled at DC and Nyquist, so Σ PSD × f<sub>s</sub>/N equals the mean square of the record (Parseval) [S, H]. Welch and periodogram call <code>scipy.signal</code> [S].</p>
-<p>A tone between bins leaks into its neighbours. For a rectangular window the peak amplitude falls to about 2/π = 0.6366 of the tone amplitude at a half-bin offset, for large N; the PSD still integrates to the mean square [H].</p>
+<p>FFT: for a record x<sub>k</sub>, k = 0 … N − 1, X<sub>m</sub> = Σ x<sub>k</sub> e<sup>−2πimk/N</sup>. The one-sided amplitude is 2|X<sub>m</sub>|/N for paired bins and |X<sub>m</sub>|/N at DC and at the even-length Nyquist bin, so an undetrended rectangular record of A sin(2πf t + φ) returns A on a paired bin. At DC and Nyquist the sampled amplitude is A|sin(φ)|, zero for φ = 0. The one-sided PSD is 2|X<sub>m</sub>|²/(N f<sub>s</sub>), not doubled at DC and Nyquist, so Σ PSD × f<sub>s</sub>/N equals the mean square of the record (Parseval) [S, H]. Welch and periodogram call <code>scipy.signal</code> [S].</p>
+<p>A tone between bins leaks into its neighbours. For a rectangular window the large-N half-bin peak ratio approaches 2/π ≈ 0.6366 for an isolated tone far from DC and Nyquist in bin units. At a fixed 5.5 cycles the negative-frequency component still contributes as N grows. The PSD still integrates to the mean square [H].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the core sub-package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
@@ -277,7 +284,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p class="caption">Table 7. Record statistics of the worked record from <code>TimeSeriesProcessor.calculate_statistics</code>.</p>
 <table><thead><tr><th>Offset [bins]</th><th>Tone [Hz]</th><th>Peak bin</th><th>Peak amplitude</th><th>Ratio to 2.0</th><th>Σ PSD f<sub>s</sub>/N</th><th>Mean square in time</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 8. Off-bin leakage sweep of the 5 Hz sine, rectangular window, <code>detrend='none'</code>; other tones as the worked record.</p>
-<figure>{figure}<figcaption>Figure 1. Peak FFT amplitude over the tone amplitude against the tone's offset from bin 5, from the public API; dashed lines at 1.0 and at the large-N half-bin value 2/π [H, S].</figcaption></figure>
+<figure>{figure}<figcaption>Figure 1. Peak FFT amplitude over the tone amplitude against the tone's offset from bin 5, from the public API; dashed lines at 1.0 and at the isolated-tone approximation 2/π for a half-bin offset [H, S].</figcaption></figure>
 <p>The tables use rounded values. In <a href="results.json">results.json</a>, only the two linearly detrended FFT amplitudes are rounded to 14 decimal places to account for differences between least-squares implementations. The fitted intercept removes the mean, so the DC residual is zero in exact arithmetic.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>

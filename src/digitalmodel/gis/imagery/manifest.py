@@ -14,11 +14,25 @@ developed for workspace-hub issue #2538 (see
 from __future__ import annotations
 
 import json
+import unicodedata
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+RadiusMiles = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+
+# Characters Windows refuses in a file name, plus both path separators.
+_SLUG_FORBIDDEN = set('<>:"|?*/\\')
+_WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
+                     *(f"LPT{i}" for i in range(1, 10))}
+
+
+def slug_key(slug: str) -> str:
+    """Destination key of a slug on a case-insensitive, Unicode-normalising file system."""
+    return unicodedata.normalize("NFC", slug).casefold()
+
 
 DEFAULT_PROPERTY_RADIUS_MILES = 0.20
 DEFAULT_NEIGHBORHOOD_RADIUS_MILES = 1.50
@@ -27,8 +41,8 @@ DEFAULT_NEIGHBORHOOD_RADIUS_MILES = 1.50
 class ManifestDefaults(BaseModel):
     """Pipeline defaults applied to addresses that do not override them."""
 
-    property_radius_miles: float = DEFAULT_PROPERTY_RADIUS_MILES
-    neighborhood_radius_miles: float = DEFAULT_NEIGHBORHOOD_RADIUS_MILES
+    property_radius_miles: RadiusMiles = DEFAULT_PROPERTY_RADIUS_MILES
+    neighborhood_radius_miles: RadiusMiles = DEFAULT_NEIGHBORHOOD_RADIUS_MILES
     requested_outputs: list[str] = Field(default_factory=list)
     sources_to_evaluate: list[str] = Field(default_factory=list)
 
@@ -42,10 +56,30 @@ class AddressRecord(BaseModel):
     latitude: float
     longitude: float
     geocode_source: str = "unknown"
-    property_radius_miles: float | None = None
-    neighborhood_radius_miles: float | None = None
+    property_radius_miles: RadiusMiles | None = None
+    neighborhood_radius_miles: RadiusMiles | None = None
     requested_outputs: list[str] = Field(default_factory=list)
     notes: str | None = None
+
+    @field_validator("slug")
+    @classmethod
+    def single_path_component(cls, slug: str) -> str:
+        """A slug names one directory and file stem under output_root.
+
+        Refused: empty text, "." and "..", any separator or character Windows
+        forbids in a file name, control characters, leading or trailing spaces,
+        a trailing dot (Windows drops it) and Windows device names.
+        """
+        if (
+            not slug
+            or slug != slug.strip()
+            or slug in {".", ".."}
+            or slug.endswith(".")
+            or any(ch in _SLUG_FORBIDDEN or unicodedata.category(ch) == "Cc" for ch in slug)
+            or slug.split(".")[0].upper() in _WINDOWS_RESERVED
+        ):
+            raise ValueError(f"slug must be a single file-name component, got {slug!r}")
+        return slug
 
 
 class ImageryManifest(BaseModel):
@@ -53,12 +87,27 @@ class ImageryManifest(BaseModel):
 
     version: int = 1
     created_for_issue: int | None = None
-    coordinate_crs: str = "EPSG:4326"
+    coordinate_crs: Literal["EPSG:4326"] = "EPSG:4326"
     output_root: Path
     cache_root: Path
     log_root: Path
     defaults: ManifestDefaults = Field(default_factory=ManifestDefaults)
     addresses: list[AddressRecord] = Field(default_factory=list)
+
+    @field_validator("addresses")
+    @classmethod
+    def unique_slugs(cls, addresses: list[AddressRecord]) -> list[AddressRecord]:
+        # Dock and dock name one folder on Windows and macOS.
+        seen: dict[str, str] = {}
+        for address in addresses:
+            key = slug_key(address.slug)
+            if key in seen:
+                raise ValueError(
+                    f"address slugs must be unique: {seen[key]!r} and {address.slug!r} "
+                    "write to the same output path"
+                )
+            seen[key] = address.slug
+        return addresses
 
     @classmethod
     def from_file(cls, path: str | Path) -> "ImageryManifest":

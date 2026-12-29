@@ -1,5 +1,6 @@
 """Previously published atlas versions stay loadable by explicit ID (PR #2164 r1)."""
 
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -36,3 +37,13 @@ def test_riser_atlas_cites_api_standard_2rd_second_edition():
     live = (root / "default.txt").read_text().strip()
     manifest = yaml.safe_load((root / live / "manifest.yaml").read_text())
     assert manifest["provenance"]["standards"] == cited
+
+
+def test_riser_fatigue_grid_bytes_unchanged():
+    """Compare both published payloads independently of the provenance index."""
+    directory = ROOT / "riser_fatigue"
+    previous = (directory / "691ba19d5142/grid.parquet").read_bytes()
+    rebuilt = (directory / "8c59f41db2ce/grid.parquet").read_bytes()
+    assert rebuilt == previous
+    assert sha256(rebuilt).hexdigest() == "c96e6cc7c319e772f3625636a484f9eb092231d269affb6b26ac9319b1d28438"
+    assert len(Atlas.load(ROOT, "riser_fatigue", "8c59f41db2ce").grid) == 25

@@ -151,3 +151,19 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
         module.kit.check_reviewed_revision(module.SPEC, manifest)
     except LookupError as error:
         pytest.skip(str(error))
+
+
+def test_report_includes_turbulent_boundary():
+    assert "turbulent for Re ≥ 4000" in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
+def test_darcy_revision_preserves_foam_report_history():
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    letters = [entry["revision"] for entry in changes]
+    assert letters == sorted(set(letters))
+    assert letters[7:11] == ["H", "I", "J", "K"]
+    by_letter = {entry["revision"]: entry["change"] for entry in changes}
+    assert by_letter["H"].startswith("Binds the report to main commit d2d91cec (#8824)")
+    assert by_letter["I"].startswith("Fixes F11")
+    assert by_letter["J"].startswith("FIX 081 applies the monitor minimum")
+    assert by_letter["K"].startswith("Corrects both Darcy regime boundaries")

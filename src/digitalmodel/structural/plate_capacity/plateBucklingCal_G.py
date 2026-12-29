@@ -27,10 +27,10 @@ x5=l_G/t_G
 σ_e1=sqrt(σG_xx**2+σG_yy**2-(σG_yy*σG_xx)+(3*τ_G**2))  # Vonmises Stress (σe)
 
 # Characteristic Material Resistance, σk
-σ_kx=f_I
-σ_ky=f_I
-τ_k=f_I/sqrt(3)
-σ_e=f_I
+σ_kx=f_G
+σ_ky=f_G
+τ_k=f_G/sqrt(3)
+σ_e=f_G
 
 
 # Edges Simply supported - Uniform Loading
@@ -40,7 +40,7 @@ c_τ=(5.34+4*x1**2)
 
 
 # Elastic Buckling Resistance for each stress direction
-x6=3.14159**2*E_I/12/(1-p_I**2) # PI()^2*G38/12/(1-G37^2)
+x6=3.14159**2*E_G/12/(1-p_G**2) # PI()^2*G38/12/(1-G37^2)
 σExx_Simp=x6*c_xx*x3**2
 σEyy_Simp=x6*c_yy*x3**2
 τE_simp=x6*c_τ*x3**2
@@ -50,14 +50,14 @@ x6=3.14159**2*E_I/12/(1-p_I**2) # PI()^2*G38/12/(1-G37^2)
 λx_simp=round(sqrt(σ_kx/σExx_Simp),2)
 λy_simp=sqrt(σ_ky/σEyy_Simp)
 λτ_simp=sqrt(τ_k/τE_simp)
-λe_simp=sqrt(f_I/σ_e1*((σG_xx/σExx_Simp)**c+(σG_yy/σEyy_Simp)**c+(τ_G/τE_simp)**c)**(1/c))
+λe_simp=sqrt(f_G/σ_e1*((σG_xx/σExx_Simp)**c+(σG_yy/σEyy_Simp)**c+(τ_G/τE_simp)**c)**(1/c))
 
 
 # Characteristic Buckling Resistance for serviceability
 σscrx_simp=σ_kx/sqrt(1+λx_simp**4)
 σscry_simp=σ_ky/sqrt(1+λy_simp**4)
 σscrz_simp=τ_k/sqrt(1+λτ_simp**4)
-σescr_simp=f_I/sqrt(1+λe_simp**4)
+σescr_simp=f_G/sqrt(1+λe_simp**4)
 
 
 # Usage factor for serviceability check, Simply Supported
@@ -117,14 +117,14 @@ cτ=(9+5.6*x1**2)
 λx_side=sqrt(σ_kx/σExx_Simp)
 λy_side=sqrt(σ_ky/σEyy_Simp)
 λτ_side=sqrt(τ_k/τE_Simp)
-λe_side=sqrt(f_I/σ_e1*((σG_xx/σExx_Simp)**c+(σG_yy/σEyy_Simp)**c+(τ_G/τE_Simp)**c)**(1/c))
+λe_side=sqrt(f_G/σ_e1*((σG_xx/σExx_Simp)**c+(σG_yy/σEyy_Simp)**c+(τ_G/τE_Simp)**c)**(1/c))
 
 
 # Characteristic Buckling Resistance for serviceability
 σscrx_side=σ_kx/sqrt(1+λx_side**4)
 σscry_side=σ_ky/sqrt(1+λy_side**4)
 σscrz_side=τ_k/sqrt(1+λτ_side**4)
-σescr_side=f_I/sqrt(1+λe_side**4)
+σescr_side=f_G/sqrt(1+λe_side**4)
 
 
 # Usage factor for serviceability check, Sides Clamped
@@ -169,26 +169,26 @@ else:
 
 
 # Buckling resistance stress in longitudinal direction
-λ_p=0.525*x4*sqrt(f_I/E_I)
+λ_p=0.525*x4*sqrt(f_G/E_G)
 Cx=(λ_p-0.22)/λ_p**2
 if(λ_p>0.673):
     print("The value for slendrness grater than equal to (0.673)",Cx)
 else:
     print("The value is",1)
 
-σxrd=Cx*f_I/ϒ_M
+σxrd=Cx*f_G/ϒ_M
 
 
 # Buckling resistance stress in Transverse direction
 
-λ_c=1.1*x4*sqrt(f_I/E_I)
+λ_c=1.1*x4*sqrt(f_G/E_G)
 µ=0.21*(λ_c-0.2)
 k1=1 # if(l_c<=0.2): print("the value of k",k) 
 k2=1/(2*λ_c**2)*((1+µ+λ_c**2)-sqrt((1+µ+λ_c**2)**2-4*λ_c**2))
 k3=1/(2*λ_c**2)+0.07
 p_Sd_pa=101325+1025*D_G*x9
 p_Sd_ksi=p_Sd_pa*x10*x11
-x12= 2*(x3**2)*f_I       #x7=2*(t_G/s_G)^2*f_y
+x12= 2*(x3**2)*f_G       #x7=2*(t_G/s_G)^2*f_y
 #IF(0.05*G43-0.75<0,0,0.05*G43-0.75)
 h_α1=0.05*x4-0.75
 h_α2=0.05*x4-0.75
@@ -197,13 +197,13 @@ if(h_α1<0):
 else:
     print(" The value of h_α is",h_α2)
 Kp1=1
-Kp2=1-h_α2*((p_Sd_ksi/f_I)-2*x3**2)
+Kp2=1-h_α2*((p_Sd_ksi/f_G)-2*x3**2)
 if(p_Sd_ksi<=p_Sd_pa):
     print(" The value of Kp is",Kp1)
 else:
     print(" The value of Kp is",Kp2)
 
-σy_R=(1.3*t_G/l_G*sqrt(E_I/f_I)+k4_G*(1-1.3*t_G/l_G*sqrt(E_I/f_I)))*f_I*Kp1
+σy_R=(1.3*t_G/l_G*sqrt(E_G/f_G)+k4_G*(1-1.3*t_G/l_G*sqrt(E_G/f_G)))*f_G*Kp1
 σy_rd=σy_R/ϒ_M
 
 
@@ -215,7 +215,7 @@ if(x1<1):
 else:
     print("The value of kl_2  is",kl_2)
 
-λ_w=0.795*x4*sqrt(f_I/(E_I*kl_1))
+λ_w=0.795*x4*sqrt(f_G/(E_G*kl_1))
 
 
 
@@ -228,7 +228,7 @@ else:
 
 
 
-τ_rd=C_τ/ϒ_M*f_I/sqrt(3)
+τ_rd=C_τ/ϒ_M*f_G/sqrt(3)
 
 
 
@@ -256,7 +256,7 @@ else:
 
 
       
-τrd=C_τe2/ϒ_M*f_I/sqrt(3)
+τrd=C_τe2/ϒ_M*f_G/sqrt(3)
 
 
 σ_xrd=σxrd

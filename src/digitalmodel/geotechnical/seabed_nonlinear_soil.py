@@ -247,6 +247,8 @@ def uplift_resistance_kn_per_m(
     pu_z0 = ultimate_penetration_resistance_kn_per_m(penetration_m=z0, **soil)
     if pu_z0 == 0.0 or not math.isfinite(pu_z0):
         raise SeabedSoilModelError("undefined A_UL denominator Pu(z0)")
+    if p0 > pu_z0 and not math.isclose(p0, pu_z0, rel_tol=1e-12):
+        raise SeabedSoilModelError("start_resistance_kn_per_m exceeds Pu(z0)")
     span = p0 - pu_suc
     a_ul = span / pu_z0
     dzeta = (z0 - z) * k_max / d
@@ -312,7 +314,6 @@ def repenetration_resistance_kn_per_m(
         raise SeabedSoilModelError(
             f"repenetration needs penetration_m {z!r} at or below the start {z0!r} (z >= z0)")
     z = max(z, z0)
-    z_max = max(z_max, z)
     z_star = _checked(validate.non_negative, "uplift_start_penetration_m",
                       uplift_start_penetration_m)
     p0 = _checked(validate.finite, "start_resistance_kn_per_m", start_resistance_kn_per_m)
@@ -325,6 +326,9 @@ def repenetration_resistance_kn_per_m(
         if z_star == 0.0:
             raise SeabedSoilModelError(
                 "uplift_start_penetration_m must be above 0 when start_resistance_kn_per_m > 0")
+        if not z0 <= z_star <= z_max:
+            raise SeabedSoilModelError(
+                "uplift_start_penetration_m must lie between start and maximum penetration")
         pu_star = ultimate_penetration_resistance_kn_per_m(penetration_m=z_star, **soil)
     else:
         pu_star = pu
@@ -337,6 +341,7 @@ def repenetration_resistance_kn_per_m(
     dzeta = (z - z0) * k_max / d
     unbounded = p0 + dzeta / (a_rp + dzeta) * span
     p_ip = initial_penetration_resistance_kn_per_m(penetration_m=z, k_max=k_max, **soil)
+    z_max = max(z_max, z)
     bound = math.exp(min(0.0, (z - z_p0) / (lam_suc * z_max) - lam_rep)) * p_ip
     limited = unbounded > bound
     return {

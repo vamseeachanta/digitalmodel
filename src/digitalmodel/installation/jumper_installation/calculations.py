@@ -24,6 +24,7 @@ HS_VALUES = [1.0, 1.5, 2.0, 2.5, 3.0]
 REFERENCE_HS = 2.0
 DAF_SPLASH = 1.30
 RIGGING_MASS_KG = 5000.0
+RIGGING_STEEL_DENSITY_KG_M3 = 7850.0  # Solid steel for the displaced volume.
 CS_PIPE = math.pi
 CD_CYLINDER = 1.2
 CA_CYLINDER = 1.0
@@ -161,7 +162,7 @@ def calc_phase_1_liftoff(
 ) -> Dict[str, Any]:
     daf_lift, daf_basis, mass_total = lift_factor(jumper, common, config)
     hook_load_te = mass_total * daf_lift / 1000.0
-    crane_swl_te = vessel["crane_main"]["swl_max_te"]
+    crane_swl_te = _checked_real(vessel["crane_main"]["swl_max_te"], "crane SWL", positive=True)
     utilisation = hook_load_te / crane_swl_te
 
     return {
@@ -171,7 +172,7 @@ def calc_phase_1_liftoff(
         "crane_swl_te": crane_swl_te,
         "daf": round(daf_lift, 4),
         "daf_basis": daf_basis,
-        "utilisation": round(utilisation, 4),
+        "utilisation": utilisation,
         "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
@@ -214,7 +215,7 @@ def calc_phase_2_inair_bending(
         "bending_moment_knm": round(m_max / 1000.0, 2),
         "bending_stress_mpa": round(sigma / 1e6, 2),
         "allowable_stress_mpa": round(allowable / 1e6, 2),
-        "utilisation": round(utilisation, 4),
+        "utilisation": utilisation,
         "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
@@ -231,7 +232,9 @@ def calc_phase_3_splash(
     cs = _cfg(config, "cs_slamming", CS_PIPE)
     cd = _cfg(config, "cd_cylinder", CD_CYLINDER)
     v_low = _cfg(config, "v_lowering", V_LOWERING)
-    daf_splash = _cfg(config, "daf_splash", DAF_SPLASH)
+    daf_splash = _checked_real(
+        _cfg(config, "daf_splash", DAF_SPLASH), "daf_splash", positive=True
+    )
     rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
     splash_sub = _cfg(config, "splash_submerged_length_m", SPLASH_SUBMERGED_LENGTH)
     hs = _checked_real(hs, "significant wave height hs_m", positive=True)
@@ -248,7 +251,7 @@ def calc_phase_3_splash(
     f_slam = 0.5 * rho * cs * projected_area * v_rel**2
     f_drag = 0.5 * rho * cd * projected_area * v_low**2
     hook_splash_te = (w_air + f_slam + f_drag) * daf_splash / (g * 1000.0)
-    crane_swl_te = vessel["crane_main"]["swl_max_te"]
+    crane_swl_te = _checked_real(vessel["crane_main"]["swl_max_te"], "crane SWL", positive=True)
     utilisation = hook_splash_te / crane_swl_te
 
     return {
@@ -260,7 +263,7 @@ def calc_phase_3_splash(
         "daf": daf_splash,
         "v_wave_ms": round(v_wave, 3),
         "v_rel_ms": round(v_rel, 3),
-        "utilisation": round(utilisation, 4),
+        "utilisation": utilisation,
         "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
@@ -277,7 +280,12 @@ def calc_phase_4_lowering(
     rho = _cfg(config, "seawater_density_kg_m3", SEAWATER_DENSITY)
     ca = _cfg(config, "ca_cylinder", CA_CYLINDER)
     cable_w = _cfg(config, "cable_unit_weight_sub_n_per_m", CABLE_UNIT_WEIGHT_SUB)
-    wire_factor = _cfg(config, "wire_allowable_factor", WIRE_ALLOWABLE_FACTOR)
+    wire_factor = _checked_real(
+        _cfg(config, "wire_allowable_factor", WIRE_ALLOWABLE_FACTOR),
+        "wire_allowable_factor", positive=True,
+    )
+    if wire_factor > 1:
+        raise ValueError("wire_allowable_factor cannot exceed 1")
     rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
     depth = _checked_real(depth, "water depth depth_m", positive=False)
     hs = _checked_real(hs, "significant wave height hs_m", positive=True)
@@ -286,6 +294,7 @@ def calc_phase_4_lowering(
     length = jumper["length_m"]
     static_tension = common["weight_per_meter"]["submerged_n_per_m"] * length
     static_tension += cable_w * depth
+    static_tension += rigging_kg * g * (1 - rho / RIGGING_STEEL_DENSITY_KG_M3)
     mass_total = common["mass_per_meter"]["total_air_kg_per_m"] * length + rigging_kg
     added_mass = rho * math.pi / 4.0 * od**2 * length * ca
     omega = 2.0 * math.pi / hs_to_tp(hs, config=config)
@@ -303,7 +312,7 @@ def calc_phase_4_lowering(
         "max_tension_te": round(max_tension_te, 2),
         "wire_mbl_te": wire_mbl_te,
         "allowable_te": round(allowable_te, 2),
-        "utilisation": round(utilisation, 4),
+        "utilisation": utilisation,
         "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
@@ -348,7 +357,7 @@ def calc_phase_5_tiein(
         "resultant_load_n_per_m": round(w_res, 2),
         "deflection_mm": round(delta_mm, 4),
         "tolerance_mm": tolerance_mm,
-        "utilisation": round(utilisation, 4),
+        "utilisation": utilisation,
         "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
@@ -393,7 +402,7 @@ def run_single_case(
         "phase_utilisations": phase_utils,
         "overall_status": status_from_utils(phase_utils, config=config),
         "governing_phase": governing_phase(phase_utils),
-        "max_utilisation": round(max_util, 4),
+        "max_utilisation": max_util,
     }
 
 
@@ -406,8 +415,12 @@ def run_parametric_sweep(
     if config is not None:
         by_vessel = {v["name"]: v for v in vessels}
         swept_vessels = [by_vessel[name] for name in config.vessels]
-        by_length = {j["length_m"]: j for j in jumpers}
-        swept_jumpers = [by_length[float(length)] for length in config.lengths_m]
+        swept_jumpers = []
+        for length in config.lengths_m:
+            matches = [j for j in jumpers if j["length_m"] == float(length)]
+            if len(matches) != 1:
+                raise ValueError(f"Missing or ambiguous jumper length {length} m")
+            swept_jumpers.append(matches[0])
         depths = list(config.depths)
         hs_values = list(config.hs)
     else:

@@ -94,6 +94,8 @@ def simulate(system: System, time_s: np.ndarray, tip_depth_m: np.ndarray, *, hs_
 
     if not len(seeds):
         raise ValueError("at least one seed is needed")
+    if not math.isfinite(tp_s) or tp_s <= 0:
+        raise ValueError("tp_s must be finite and positive")
     peak = 2.0 * math.pi / tp_s
     edges = np.linspace(0.45 * peak, 4.0 * peak, components + 1)
     omega = edges[:-1] + np.random.default_rng(0).uniform(0.0, 1.0, components) * np.diff(edges)
@@ -106,8 +108,6 @@ def simulate(system: System, time_s: np.ndarray, tip_depth_m: np.ndarray, *, hs_
     # The first metres of soil change the periods quickly, so the grid is finer there.
     seabed = system.site.water_depth_m
     grid.update(value for value in seabed + np.linspace(0.0, 2.0, 41) if low < value < high)
-    if len(grid) == 1:
-        grid.add(low + grid_m)
     nodes = np.array(sorted(grid))
     places = [position(system, value) for value in nodes]
     mass = np.array([mass_matrix(system, place) for place in places])
@@ -117,14 +117,18 @@ def simulate(system: System, time_s: np.ndarray, tip_depth_m: np.ndarray, *, hs_
     load = np.array([wave_load(system, place, waves) for place in places])
     load = (load[:, :, :, None] * amplitude[None, :, None, :]).reshape(nodes.size, components, -1)
     closing = np.array([gripper_vector(system, place) for place in places])
-    periods = np.array([natural_modes(system, value).coupled_s for value in nodes])
+    # Periods vary sharply on soil entry. Solve once per requested depth,
+    # including repeated samples of a stationary hold.
+    levels, indices = np.unique(depth, return_inverse=True)
+    periods = np.array([natural_modes(system, value).coupled_s for value in levels])[indices]
 
-    left = np.clip(np.searchsorted(nodes, depth, side="right") - 1, 0, nodes.size - 2)
-    part = (depth - nodes[left]) / (nodes[left + 1] - nodes[left])
+    left = np.clip(np.searchsorted(nodes, depth, side="right") - 1, 0, max(0, nodes.size - 2))
+    right_node = np.minimum(left + 1, nodes.size - 1)
+    part = (depth - nodes[left]) / (nodes[right_node] - nodes[left]) if nodes.size > 1 else np.zeros_like(depth)
 
     def blend(values: np.ndarray, index: slice = slice(None)) -> np.ndarray:
         ratio = part[index].reshape(-1, *([1] * (values.ndim - 1)))
-        return (1.0 - ratio) * values[left[index]] + ratio * values[left[index] + 1]
+        return (1.0 - ratio) * values[left[index]] + ratio * values[right_node[index]]
 
     count = len(seeds)
     force = np.empty((time.size, 3 * count))
@@ -138,7 +142,7 @@ def simulate(system: System, time_s: np.ndarray, tip_depth_m: np.ndarray, *, hs_
             here = np.flatnonzero(rows == node)
             ratio = part[chunk][here][:, None]
             force[start + here] = ((1.0 - ratio) * (wave[here] @ load[node]).real
-                                   + ratio * (wave[here] @ load[node + 1]).real)
+                                   + ratio * (wave[here] @ load[min(node + 1, nodes.size - 1)]).real)
 
     force = force.reshape(time.size, 3, count)
 
@@ -157,15 +161,18 @@ def simulate(system: System, time_s: np.ndarray, tip_depth_m: np.ndarray, *, hs_
         acceleration = 4.0 / step**2 * change - 4.0 / step * velocity - acceleration
         velocity = new_velocity
     gripper = system.crane.gripper_stiffness_N_m * np.einsum("ijk,ij->ik", motion, blend(closing))
-    return Lowering(time, depth, elevation, motion, gripper, blend(periods))
+    return Lowering(time, depth, elevation, motion, gripper, periods)
 
 
 def time_near_resonance(run: Lowering, tp_s: float, band: float) -> dict[str, float]:
     """Seconds that each coupled period stays within ``band`` of the peak wave period."""
     if not 0.0 < band < 1.0:
         raise ValueError("band must be between zero and one")
-    step = float(run.time_s[1] - run.time_s[0])
-    near = np.abs(run.coupled_periods_s / tp_s - 1.0) <= band
-    result = {f"mode_{i + 1}_s": float(near[:, i].sum() * step) for i in range(near.shape[1])}
-    result["any_mode_s"] = float(near.any(axis=1).sum() * step)
+    if not math.isfinite(tp_s) or tp_s <= 0:
+        raise ValueError("tp_s must be finite and positive")
+    # Each sample represents the following interval. The last has no duration.
+    intervals = np.diff(run.time_s)
+    near = np.abs(run.coupled_periods_s[:-1] / tp_s - 1.0) <= band
+    result = {f"mode_{i + 1}_s": float(intervals[near[:, i]].sum()) for i in range(near.shape[1])}
+    result["any_mode_s"] = float(intervals[near.any(axis=1)].sum())
     return result
