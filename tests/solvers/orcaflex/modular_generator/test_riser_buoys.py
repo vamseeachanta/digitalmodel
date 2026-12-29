@@ -375,15 +375,23 @@ def test_hand_checks_follow_spec_inputs(example, path, factor, changed):
         assert mutated[key] != pytest.approx(base[key], rel=1e-4), key
 
 
-@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+@pytest.mark.parametrize("bad", [
+    float("nan"), float("inf"), float("-inf"), *yaml.safe_load("[yes, no]"),
+    np.bool_(True), np.timedelta64(1), np.datetime64("2026-01-01"),
+    datetime.timedelta(days=1), datetime.datetime(2026, 1, 1), np.ma.masked,
+    None, np.complex128(1), "1", "bad",
+], ids=repr)
 @pytest.mark.parametrize(
     "field",
     ["position", "attitude", "moments_of_inertia", "centre_of_mass", "centre_of_volume",
      "drag_area", "drag_coefficient", "added_mass_coefficient"],
 )
-def test_buoy_vector_inputs_must_be_finite(example, field, bad):
+def test_buoy_vector_inputs_must_be_finite_reals(example, field, bad):
     data = copy.deepcopy(example)
-    data["riser"]["buoys"][0][field] = [bad, 1.0, 1.0]
+    buoy = data["riser"]["buoys"][0]
+    buoy[field] = [np.int32(1), np.int64(2), 0.0]
+    assert getattr(ProjectInputSpec(**data).riser.buoys[0], field) == [1, 2, 0]
+    buoy[field][1] = bad
     with pytest.raises(ValidationError, match=field):
         ProjectInputSpec(**data)
 
@@ -439,7 +447,8 @@ def test_buoy_moment_hydrodynamics_omitted_when_not_given(example, tmp_path):
 
 
 @pytest.mark.parametrize("field", sorted(MOMENT_FIELDS))
-@pytest.mark.parametrize("value", ([-1, 0, 0], [1, 1], [1, 1, float("inf")]))
+@pytest.mark.parametrize("value", ([-1, 0, 0], [1, 1], [1, 1, float("inf")],
+                                   [1622, False, 1938], [1, 0, np.timedelta64(1)]))
 def test_buoy_moment_hydrodynamics_validated(example, field, value):
     data = copy.deepcopy(example)
     data["riser"]["buoys"][0][field] = value
@@ -578,7 +587,8 @@ def test_buoy_blanks_and_applied_loads_omitted_when_not_given(example, tmp_path)
 
 
 @pytest.mark.parametrize("field", ("hydrodynamic_mass", "fluid_acceleration_force_coefficient"))
-@pytest.mark.parametrize("value", ([-1, None, None], [1, 1], [None, float("nan"), 1]))
+@pytest.mark.parametrize("value", ([-1, None, None], [1, 1], [None, float("nan"), 1],
+                                   [True, 0, None], [None, np.timedelta64(1), None]))
 def test_buoy_blank_vectors_validated(example, field, value):
     data = copy.deepcopy(example)
     data["riser"]["buoys"][0][field] = value
@@ -586,7 +596,7 @@ def test_buoy_blank_vectors_validated(example, field, value):
         ProjectInputSpec(**data)
 
 
-@pytest.mark.parametrize("value", (-0.1, float("inf")))
+@pytest.mark.parametrize("value", (-0.1, float("inf"), False, np.bool_(True), np.timedelta64(1)))
 def test_buoy_total_contact_area_validated(example, value):
     data = copy.deepcopy(example)
     data["riser"]["buoys"][0]["total_contact_area"] = value
@@ -603,6 +613,18 @@ def test_buoy_applied_loads_validated(example, load):
     data = copy.deepcopy(example)
     data["riser"]["buoys"][0]["global_applied_loads"] = [load]
     with pytest.raises(ValidationError, match="global_applied_loads"):
+        ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize("table", sorted(LOADS))
+@pytest.mark.parametrize("component", ["origin", "force", "moment"])
+@pytest.mark.parametrize("bad", [True, np.bool_(False), np.timedelta64(1)])
+def test_buoy_load_refuses_non_real_components(example, table, component, bad):
+    data = copy.deepcopy(example)
+    rows = copy.deepcopy(LOADS[table][1])
+    rows[-1][component][0] = bad
+    data["riser"]["buoys"][0][table] = rows
+    with pytest.raises(ValidationError, match=component):
         ProjectInputSpec(**data)
 
 
