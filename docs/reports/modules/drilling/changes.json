@@ -8,5 +8,40 @@
     "change": "Fix F1: MaspScreen.shoe_broken_down flags a shoe-limited case below zero (mud weight above FG + dFG); the signed value is kept. Fix F2: bottom_hole_pressure, and every case that uses it, refuses an overbalance dMW_ob of MW or more with ValueError. F3 stays open.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Correct F1 for nonzero dFG. The breakdown flag compares MW with FG. The signed shoe pressure retains the workbook offset.",
+    "date": "2026-12-26",
+    "revision": "B.1"
+  },
+  {
+    "change": "F3 adds casing_seats. Compare bottom-up and top-down seats and check kick tolerance against public issue #3842. Fix F4 (invalid or unmet fracture requirement) and F5 (numeric wraparound and unrepresentable inputs). Ten modules remain.",
+    "date": "2026-12-26",
+    "revision": "C"
+  },
+  {
+    "change": "F3 adds hydraulics. WellboreHydraulics annular velocity, laminar Bingham slot-flow loss, ECD and cuttings transport ratio are checked by hand [H8] from exact SI unit factors; no defect is found. F6 (open) records that the loss is laminar only, with no flow-regime check. Nine modules remain.",
+    "date": "2026-12-27",
+    "revision": "D"
+  },
+  {
+    "change": "F3 adds rig_calcs. Triplex pump_output delivered volume and flow, annular_capacity and circulation_times bottoms-up for the H8 annulus are checked by hand [H9] from 231 in³/US gal and 42 US gal/bbl; no defect is found. Eight modules remain.",
+    "date": "2026-12-28",
+    "revision": "E"
+  },
+  {
+    "change": "Separate shoe capacity from MASP and mud balance from applied pressure. Check shoe and influx geometry and account for rig-floor air gap.",
+    "date": "2026-12-28",
+    "revision": "F"
+  },
+  {
+    "change": "F3 adds swab_surge, reviewed at main 739ec646. Closed- and open-pipe effective velocity, Bingham swab and surge pressure, the swab and surge equivalent mud weights and the safe trip speeds in the pore-to-fracture window are checked by hand [H10]. Fix F7: transient_pressure accepted a boolean trip speed (True gave 1.475 psi); it now refuses it with TypeError, as evaluate does. Seven modules remain.",
+    "date": "2026-12-28",
+    "revision": "G"
+  },
+  {
+    "change": "Hand check H11 of the Joukowsky transient_pressure for the H10 closed string over the TD column at an assumed wave speed of 4 400 ft/s: stopping from 90 ft/min gives 146.071 psi, a 20 s ramp 66.396 psi (attenuation 2L/a over the ramp time) and a reversal to −90 ft/min 292.141 psi, from exact SI unit factors. No defect is found. The wave speed is assumed; reflections and mud compressibility stay excluded.",
+    "date": "2026-12-28",
+    "revision": "H"
   }
 ]

@@ -659,7 +659,7 @@ Numbers and causes: [Table 13](#table-13). The percentage in Table 13:
 <!-- /generated:formula-spread -->
 
 <!-- generated:spread -->
-| Basis | Force on 1 m2 (N) | Against OCIMF MEG4 | Cause of the difference |
+| Basis | Force (N) | Against OCIMF MEG4 | Cause of the difference |
 | --- | ---: | ---: | --- |
 | BS 6349-1 (2000) | 504.8 | -13.5 % | 0.85 factor on the 3 s gust (convention) |
 | API RP 2SK (2005) Method 1 | 550.9 | -5.6 % | One-minute mean instead of 30 s (convention) |

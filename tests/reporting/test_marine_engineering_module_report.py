@@ -101,6 +101,10 @@ def assert_calm_hand_values(calm):
     mooring_fatigue.curves), two-bar area 2 pi d**2 / 4, the history repeated
     for 20 years of 365.25 days.
     """
+    inputs = calm["inputs"]
+    assert inputs["minimum_tension_kN"] == 1000.0
+    assert inputs["tension_ranges_kN"] == {"L1": 200.0, "L2": 100.0}
+    assert "mean_tension_kN" not in inputs
     area = 2.0 * math.pi * 84.0**2 / 4.0
     assert calm["nominal_area_mm2"] == pytest.approx(area, rel=1e-12)
     design_life_s = 20.0 * 365.25 * 24.0 * 3600.0

@@ -91,10 +91,12 @@ def factor_range_table(results: dict[str, sp.SpreadResult]) -> str:
 
 def lookup_rows(reg: Register) -> list[dict[str, object]]:
     q = 0.5 * sp.RHO0 * REFERENCE_SPEED**2 / 1e3
+    reference = sp.lookup_table(reg, speeds=(REFERENCE_SPEED,))
     return [{"code": row.code, "setting": row.setting, "stated_period": row.stated,
              "K_min": row.k_min, "K_max": row.k_max,
-             f"F_min_kN_at_{REFERENCE_SPEED:g}_m_s": row.k_min * q, f"F_max_kN_at_{REFERENCE_SPEED:g}_m_s": row.k_max * q,
-             "models": "; ".join(row.models), "basis": row.note} for row in sp.lookup_table(reg)]
+             f"F_min_kN_at_{REFERENCE_SPEED:g}_m_s": ref.k_min * q,
+             f"F_max_kN_at_{REFERENCE_SPEED:g}_m_s": ref.k_max * q,
+             "models": "; ".join(row.models), "basis": row.note} for row, ref in zip(sp.lookup_table(reg), reference, strict=True)]
 
 
 def expanded_lookup_rows(reg: Register) -> list[dict[str, object]]:

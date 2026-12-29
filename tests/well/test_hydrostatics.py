@@ -289,3 +289,12 @@ def test_field_conversion_requires_handbook_44(tmp_path, monkeypatch, defect):
     monkeypatch.setattr(hydrostatics, "PACKAGED_CITATION_ROOT", tmp_path)
     with pytest.raises(CitationResolutionError, match="NIST-HB-44"):
         FluidLayer.from_oilfield(10, 770)
+
+
+def test_equal_heads_still_require_two_gauge_readings():
+    column = [FluidLayer(1000, 100)]
+    assert stack_pressure_pa(column) == pytest.approx(980665)
+    tube = UTube(column, column)
+    for readings in [(False, 0), (0, False)]:
+        with pytest.raises((TypeError, ValueError)):
+            tube.lines_agree(*readings, tolerance_pa=100)

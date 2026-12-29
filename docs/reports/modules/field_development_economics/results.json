@@ -1,0 +1,79 @@
+{
+  "assumed_inputs": {
+    "abex_usd_mm": 1,
+    "capex_usd_mm": 10,
+    "decline_rate": 1,
+    "decline_type": "harmonic",
+    "discount_rate": 0.1,
+    "field_name": "Synthetic",
+    "fiscal_regime": "US",
+    "host_type": "TLP",
+    "oil_price_usd_per_bbl": 12,
+    "opex_usd_per_bbl": 2,
+    "production_capacity_bopd": 2739.72602739726,
+    "water_depth_m": 1000
+  },
+  "cases": [
+    {
+      "cashflows_usd_mm": [
+        -3.0,
+        2.0
+      ],
+      "decision": "Below limit",
+      "irr": -0.333333333333,
+      "life_years": 1,
+      "npv_usd_mm": -1.1818181818181819,
+      "source": "H, S"
+    },
+    {
+      "cashflows_usd_mm": [
+        -3.0,
+        5.0,
+        2.0
+      ],
+      "decision": "At or above limit",
+      "irr": 1.0,
+      "life_years": 2,
+      "npv_usd_mm": 3.198347107438016,
+      "source": "H, S"
+    }
+  ],
+  "limit_usd_mm": 0,
+  "money_year": {
+    "basis": 2024,
+    "factor": 1.0,
+    "index_adjustment": "NOT_EVALUATED",
+    "source": "S"
+  },
+  "published": {
+    "irr": {
+      "computed": 0.28094842116,
+      "flows": [
+        -100,
+        39,
+        59,
+        55,
+        20
+      ],
+      "reference": 0.28095
+    },
+    "npv": {
+      "computed": 3065.2226681795255,
+      "flows": [
+        -40000,
+        5000,
+        8000,
+        12000,
+        30000
+      ],
+      "rate": 0.08,
+      "reference": 3065.22267
+    }
+  },
+  "references": {
+    "H": "Synthetic assumptions and hand calculation in section 5, revision A.",
+    "P": "NumPy Financial 1.0.0, npv and irr, Notes and Examples. https://github.com/numpy/numpy-financial/blob/v1.0.0/numpy_financial/_financial.py",
+    "S": "economics.py and _money_year.py at the source digests in the manifest.",
+    "T": "Hand calculations and regression tests listed in the manifest."
+  }
+}

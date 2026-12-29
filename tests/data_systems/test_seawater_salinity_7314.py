@@ -104,6 +104,26 @@ def test_table_4_rows_share_one_temperature(tmp_path):
         load_seawater_properties(directory, table="Table 4")
 
 
+@pytest.mark.parametrize("original, salinity", [(10, 9), (10, 10.5), (40, 41)])
+def test_table_4_refuses_relabelled_salinity(tmp_path, original, salinity):
+    directory = _copy(tmp_path)
+    _edit_table_4(directory, original, "absolute_salinity_g_kg", salinity)
+    with pytest.raises(CatalogueValidationError, match="Table 4"):
+        seawater_at_salinity(salinity, directory)
+
+
+def test_table_4_refuses_a_uniform_wrong_temperature(tmp_path):
+    directory = _copy(tmp_path)
+    path = directory / "data.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    for row in document["records"]:
+        if row["citation_id"].endswith("table-4"):
+            row["temperature_c"] = 25
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="Table 4"):
+        seawater_at_salinity(35, directory)
+
+
 def test_kinematic_viscosity_rule_applies_to_table_4(tmp_path):
     directory = _copy(tmp_path)
     # 30 g/kg: nu = 1.1807e-6; 1.1900e-6 x 1022.0628 differs from mu by 9.3e-6 Pa s.

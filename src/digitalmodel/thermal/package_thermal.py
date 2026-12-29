@@ -42,7 +42,7 @@ Warpage (thin-layer beam theory):
 * The warpage over a span is the sagitta of a circular arc of that curvature,
   R - sqrt(R^2 - (L/2)^2), over the die diagonal and the substrate diagonal.
   By default every layer covers the span. With ``die_layers=n`` the top n
-  layers cover only the die: the full stack bends under the die diagonal, and
+  layers cover only the die. The full stack bends inside the footprint and
   beyond it only the lower layers remain, with their own stack curvature (zero
   for one layer, which then runs straight along the tangent at the die edge).
   Deflection and slope are continuous at the edge. It is a strip along the
@@ -57,7 +57,6 @@ Warpage (thin-layer beam theory):
 from __future__ import annotations
 
 import math
-from numbers import Real
 from typing import Any, Mapping, Sequence
 
 from digitalmodel.common import validate as _v
@@ -72,18 +71,17 @@ SCREENING_NOTICE = (
 SEGMENTS = ("junction_to_case", "case_to_sink")
 MM = 1e-3
 MM2 = 1e-6
+# Die-edge screen: largest |perfect-bond curvature x die half diagonal| (inclusive)
+# and the relative allowance for float roundoff at that bound.
+SMALL_SLOPE_BOUND = 0.1
+SMALL_SLOPE_RTOL = 1e-12
 
 
 def _real(name: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a real number, got {value!r}")
     try:
-        x = float(value)
-    except OverflowError:
-        raise ValueError(f"{name} must be finite, got an integer too large for a float") from None
-    if not math.isfinite(x):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    return x
+        return _v.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _positive(name: str, value: Any) -> float:
@@ -133,6 +131,8 @@ def package_thermal_resistance_stack(
     power = _positive("die_power_w", die_power_w)
     t_amb = _real("ambient_temp_c", ambient_temp_c)
     t_lim = _real("tj_limit_c", tj_limit_c)
+    if min(t_amb, t_lim) < -273.15:
+        raise ValueError("ambient_temp_c and tj_limit_c cannot be below absolute zero")
     if not isinstance(layer_stack, (list, tuple)) or not layer_stack:
         raise ValueError("layer_stack must be a non-empty list of layers")
     layers: list[dict[str, Any]] = []
@@ -356,7 +356,11 @@ def package_warpage_screen(
         outside = 0.0 if lower == 1 else stack_curvature(
             layer_cte_ppm_per_k[:lower], layer_moduli_gpa[:lower], layer_thicknesses_mm[:lower],
             reflow_delta_t_c)["curvature_1_m"]
-        w_sub = _stepped_warpage_um(kappa, outside, d_die * MM, d_sub * MM)
+        # A centered die clips the substrate diagonal at the first edge.
+        # Align corresponding sides, rotating only if needed for the die to fit.
+        sides = die if all(d <= s for d, s in zip(die, sub)) else die[::-1]
+        inner = d_sub * min(d / s for d, s in zip(sides, sub))
+        w_sub = _stepped_warpage_um(kappa, outside, inner * MM, d_sub * MM)
         footprint = {"die_layers": int(count), "curvature_outside_die_1_m": outside}
     else:
         w_sub = _sagitta_um(kappa, d_sub * MM)
@@ -441,6 +445,16 @@ def package_die_edge_screen(
     shear or the larger of the compliant and perfect-bond substrate bows
     can exceed a caller limit. Otherwise the status is "not established"
     because the strip cannot bound peak die shear.
+
+    Accepted domain: dimensions as two-value lists or tuples, finite and
+    positive, die within substrate; ``layer_*`` as two-value lists or tuples
+    (substrate, die), CTEs finite, moduli and thicknesses finite and positive;
+    ``reflow_delta_t_c`` finite; stiffness and both limits finite and positive.
+    Each scalar is a Python or NumPy real (booleans, None, text, complex,
+    datetime, timedelta, masked and NaN values are refused). Each layer's free
+    strain is at most 1%, and |perfect-bond curvature| x die half diagonal is
+    at most 0.1, inclusive, with a 1e-12 relative allowance for roundoff.
+    Other types raise TypeError and other values ValueError.
     """
     die = _dims("die_dims_mm", die_dims_mm)
     sub = _dims("substrate_dims_mm", substrate_dims_mm)
@@ -477,8 +491,15 @@ def package_die_edge_screen(
     centre, slope, rise = _transfer_factors(z)
     force = mismatch / compliance
     curvature = force * d / bending
-    if abs(curvature * a) > 0.1:
-        raise ValueError("die_dims_mm and curvature exceed assumed small-slope bound of 0.1")
+    try:
+        # The bound is inclusive. The allowance covers float roundoff in the
+        # solve: 0.135 mm equal layers at 110 GPa reach 0.10000000000000002
+        # where hand arithmetic gives exactly 20/m x 0.005 m = 0.1.
+        _v.in_range("die edge rotation", abs(curvature * a), 0.0,
+                    SMALL_SLOPE_BOUND * (1 + SMALL_SLOPE_RTOL))
+    except ValueError as exc:
+        raise ValueError("die_dims_mm and curvature exceed assumed small-slope bound "
+                         f"of {SMALL_SLOPE_BOUND}") from exc
 
     shear = abs(force) * beta * math.tanh(z) / 1e6
     die_um = abs(curvature) * a * a * rise * 1e6
@@ -516,7 +537,7 @@ def package_die_edge_screen(
                  "Assumed linear shear spring and small rotations along the diagonal.",
         "references": [
             "thermal/README.md, die-edge screen v1 §1 (assumed shear transfer model)",
-            "NIST DLMF, online edition §§4.28(i), 4.33 (hyperbolic functions and series)",
+            "NIST DLMF, online edition §§4.28, 4.33 (hyperbolic functions and series)",
             "Timoshenko (1925), JOSA 11, 233–255, doi:10.1364/JOSA.11.000233 "
             "(perfect-bond curvature only)",
         ],

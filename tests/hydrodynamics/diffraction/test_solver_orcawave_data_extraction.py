@@ -378,3 +378,137 @@ class TestConvenienceFunctions:
         assert "matrices" in data
         assert len(data["matrices"]) == 1
         assert data["matrices"][0].shape == (6, 6)
+
+
+# ---------------------------------------------------------------------------
+# Tests: exact table coordinates (#9221 item 2)
+# ---------------------------------------------------------------------------
+
+
+def _table(entries):
+    table = MagicMock()
+    table.Size = len(entries)
+    table.__getitem__ = lambda self, idx: entries[idx]
+    return table
+
+
+def _sway_vessel(periods, headings):
+    """Sway load RAO = 100 sin(heading) + period, one row per cell."""
+    entries = []
+    for p in periods:
+        for h in headings:
+            entry = _make_rao_entry(p, h)
+            entry.LoadRAOSway = complex(100 * np.sin(np.radians(h)) + p)
+            entries.append(entry)
+    vessel = MagicMock()
+    vessel.VesselType.LoadRAOs = _table(entries)
+    return vessel
+
+
+class TestExactTableCoordinates:
+
+    def test_close_headings_keep_their_own_values(self):
+        from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
+            OrcaWaveDataExtractor,
+        )
+        vessel = _sway_vessel([8.0, 2 * np.pi], [0.0, 0.05, 90.0])
+        ex = OrcaWaveDataExtractor(vessel)
+        mag, _ = ex.extract_rao_for_dof(
+            "Sway", np.array([2 * np.pi / 8.0]), ex.extract_rao_headings())
+        # 100 sin(0.05 deg) = 0.08726645; plus the 8 s period offset.
+        np.testing.assert_allclose(mag[0], [8.0, 8.08726645, 108.0], rtol=1e-8)
+        # NumPy int32 coordinates: 1 rad/s is the 2 pi s row, 90 deg.
+        mag, _ = ex.extract_rao_for_dof(
+            "Sway", np.array([1], dtype=np.int32), np.array([90], dtype=np.int32))
+        assert mag[0, 0] == pytest.approx(100 + 2 * np.pi)
+
+    def test_close_periods_keep_their_own_values(self):
+        from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
+            OrcaWaveDataExtractor,
+        )
+        vessel = _sway_vessel([8.0, 8.0009], [0.0])
+        ex = OrcaWaveDataExtractor(vessel)
+        freqs = ex.extract_rao_frequencies()  # ascending: 8.0009 s first
+        mag, _ = ex.extract_rao_for_dof("Sway", freqs, ex.extract_rao_headings())
+        np.testing.assert_allclose(mag[:, 0], [8.0009, 8.0], rtol=1e-12)
+
+    def test_heading_listed_first_does_not_shadow_closer_one(self):
+        from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
+            OrcaWaveDataExtractor,
+        )
+        # Table order 0.05 then 0: a request for 0 must not take 0.05.
+        vessel = _sway_vessel([8.0], [0.05, 0.0])
+        ex = OrcaWaveDataExtractor(vessel)
+        mag, _ = ex.extract_rao_for_dof("Sway", np.array([2 * np.pi / 8.0]), np.array([0.0]))
+        assert mag[0, 0] == pytest.approx(8.0, rel=1e-12)
+
+    def test_equidistant_coordinates_are_refused(self):
+        from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
+            OrcaWaveDataExtractor,
+        )
+        vessel = _sway_vessel([8.0], [0.0, 0.08])
+        ex = OrcaWaveDataExtractor(vessel)
+        with pytest.raises(ValueError, match="ambiguous"):
+            ex.extract_rao_for_dof("Sway", np.array([2 * np.pi / 8.0]), np.array([0.04]))
+
+    def test_heading_on_window_edge_counts_as_inside(self):
+        from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
+            OrcaWaveDataExtractor,
+        )
+        vessel = _sway_vessel([8.0], [0.0])
+        ex = OrcaWaveDataExtractor(vessel)
+        mag, _ = ex.extract_rao_for_dof(
+            "Sway", np.array([2 * np.pi / 8.0]), np.array([1.1 - 1.0]))  # 0.1 deg, 1e-16 over
+        assert mag[0, 0] == pytest.approx(8.0)
+        with pytest.raises(ValueError, match="no entry"):
+            ex.extract_rao_for_dof("Sway", np.array([2 * np.pi / 8.0]), np.array([0.1001]))
+
+    def test_close_periods_keep_their_own_matrices(self):
+        from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
+            OrcaWaveDataExtractor,
+        )
+        vessel = MagicMock()
+        vessel.VesselType.AddedMassAndDamping = _table(
+            [_make_am_entry(8.0, 100.0), _make_am_entry(8.0009, 200.0),
+             _make_am_entry(2 * np.pi, 300.0)])
+        ex = OrcaWaveDataExtractor(vessel)
+        f = 2 * np.pi / 8.0009
+        assert ex.extract_added_mass_at_frequency(f)[0, 0] == 200.0
+        assert ex.extract_damping_at_frequency(f)[0, 0] == 20.0
+        assert ex.extract_added_mass_at_frequency(np.float64(2 * np.pi / 8.0))[0, 0] == 100.0
+        # A NumPy int32 frequency: 1 rad/s is the 2 pi s row.
+        assert ex.extract_damping_at_frequency(np.int32(1))[0, 0] == 30.0
+
+    @pytest.mark.parametrize(
+        "bad", [float("nan"), 0.0, -1.0, True, np.bool_(True), None, 1 + 0j, "0.785",
+                np.timedelta64(1, "s")])
+    def test_bad_frequency_refused(self, bad):
+        from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
+            OrcaWaveDataExtractor,
+        )
+        vessel = _build_vessel([8.0], [0.0])
+        ex = OrcaWaveDataExtractor(vessel)
+        for method in (ex.extract_added_mass_at_frequency, ex.extract_damping_at_frequency):
+            with pytest.raises((TypeError, ValueError), match="frequency must be"):
+                method(bad)
+        with pytest.raises((TypeError, ValueError), match="frequencies must be"):
+            ex.extract_rao_for_dof("Sway", [bad], [0.0])
+
+    @pytest.mark.parametrize(
+        "bad", [[float("nan")], [True], np.ma.masked_array([0.0], mask=[True]), [None],
+                [1j], ["0"]])
+    def test_bad_heading_refused(self, bad):
+        from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
+            OrcaWaveDataExtractor,
+        )
+        ex = OrcaWaveDataExtractor(_build_vessel([8.0], [0.0]))
+        with pytest.raises((TypeError, ValueError), match="headings must be"):
+            ex.extract_rao_for_dof("Sway", [2 * np.pi / 8.0], bad)
+
+    def test_non_text_dof_refused(self):
+        from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
+            OrcaWaveDataExtractor,
+        )
+        ex = OrcaWaveDataExtractor(_build_vessel([8.0], [0.0]))
+        with pytest.raises(ValueError, match="Invalid DOF"):
+            ex.extract_rao_for_dof(["Sway"], [2 * np.pi / 8.0], [0.0])

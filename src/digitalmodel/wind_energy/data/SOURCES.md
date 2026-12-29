@@ -48,7 +48,8 @@ Installation in the same basis (all read 19 Dec 2026):
 - Missing value codes (99, 999, 9999) removed; missing fields stay empty.
 - One record per hour: for each field, the valid record nearest the top of the
   hour within 30 minutes. Wind uses the :00 record; waves in 2023 were reported
-  at :10 and :40, so wave values come from :10.
+  at :10 and :40, so wave values come from :10, else from the :40 record of
+  the previous hour.
 - Columns: `time_utc, wspd_ms, wdir_deg, wvht_m, dpd_s` (wind at anemometer
   height, direction the wind comes from, significant wave height, dominant
   period).
@@ -63,8 +64,8 @@ repository (`worldenergydata.metocean.ndbc`) or directly from the URL above.
 
 ## Multi-year wind record of buoy 44008 (`isd_992790_44008_hourly.csv.gz`)
 
-- Source: NOAA Integrated Surface Database (ISD), station 992790-99999,
-  "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (the WMO number of NDBC 44008;
+- NOAA Integrated Surface Database (ISD), USAF/WBAN 992790-99999,
+  "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (WMO 44008,
   `isd-history.csv` position 40.500 N 69.430 W), yearly files
   `https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz`
   (NOAA Open Data Dissemination on AWS). Read 19 Dec 2026. United States

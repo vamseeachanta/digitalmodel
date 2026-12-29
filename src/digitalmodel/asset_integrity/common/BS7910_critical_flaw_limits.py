@@ -7,14 +7,14 @@ The allowable Kr comes from the repo's single Option 1 curve,
 
 import logging
 import math
-import numbers
 import numpy as np
 import pandas as pd
 from multiprocessing import Pool
 
 from digitalmodel.units import Q_
-from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import positive
+from digitalmodel.common.limits import within_limit, within_limit_each
+from digitalmodel.common.validate import (finite, in_range, non_negative,
+                                          non_negative_values, positive)
 from .data import AttributeDict
 from .data import ReadData
 from .math_solvers import Scipy_Interpolation
@@ -48,6 +48,10 @@ def _finite_width_secant(a, c, W, thickness):
 
 class FlawApplicabilityError(ValueError):
     """Flaw dimensions outside the solution's code limits (#3279 A72)."""
+
+
+class _WallReached(FlawApplicabilityError):
+    """The part-wall solution ends here, even if earlier depths fit."""
 
 
 def _not_assessed(stage, flaw, flaw_length, error):
@@ -125,7 +129,8 @@ def _growth_seed_depth(initial_depths, flaw_length):
     if len(depths) != 1:
         raise FlawApplicabilityError(
             "no single approximate {}: got {}".format(where, sorted(depths)))
-    seed = round(depths.pop() * 0.75, 1)
+    # Preserve the approximate solver's NumPy rounding at half steps.
+    seed = float(np.round(depths.pop() * 0.75, 1))
     if seed <= 0:
         raise FlawApplicabilityError(
             "approximate {} gives a zero seed after rounding".format(where))
@@ -140,11 +145,41 @@ def _require_assessed_length(stage, assessed_count, entries):
                 stage, "; ".join(entry['reason'] for entry in entries)))
 
 
+def _depth_grid(settings):
+    """Count inclusive depth increments without losing a decimal endpoint."""
+    grid = settings['a_array']
+    start = positive('a_array.start', grid['start'])
+    end = positive('a_array.end', grid['end'])
+    step = positive('a_array.step', grid['step'])
+    if end < start:
+        raise ValueError("a_array.end must be at least a_array.start")
+    intervals = (end - start) / step
+    if math.isclose(intervals, round(intervals), rel_tol=1e-12):
+        intervals = round(intervals)
+    return int(intervals) + 1, start, step
+
+
+def _fad_row_fails(K_r, K_r_allowable):
+    """True when a FAD row ends a depth sweep (#8721 after-merge read).
+
+    A row ends the sweep when it fails (K_r above K_r_allowable, or a zero
+    allowance at plastic collapse) or cannot be compared (non-finite).
+    Deeper depths are then not evaluated: their geometry can leave the
+    solution's limits, and that must not discard the limit already found.
+    """
+    K_r = float(K_r)
+    K_r_allowable = float(K_r_allowable)
+    if not (math.isfinite(K_r) and math.isfinite(K_r_allowable)):
+        return True
+    return K_r_allowable == 0 or not within_limit(K_r, K_r_allowable)
+
+
 def _last_passing_fad_row(fad_df, depth_column):
     """Index of the last row before the first FAD failure (#3279 A76).
 
-    Rows are in increasing flaw depth. A row passes when K_r <= K_r_allowable,
-    both finite. A non-finite comparison before the first failure raises, as
+    Rows are in increasing flaw depth. A row passes when K_r <= K_r_allowable
+    with a positive allowance (zero denotes plastic collapse).
+    A non-finite comparison before the first failure raises, as
     does a failing first row: no swept depth is allowable then. Returns
     ``(last_passing_index, first_failing_index_or_None)``.
     """
@@ -161,10 +196,10 @@ def _last_passing_fad_row(fad_df, depth_column):
                 "FAD comparison not evaluated at {}={}: non-finite K_r={} or "
                 "K_r_allowable={}".format(depth_column, depths[index],
                                           K_r[index], K_r_allowable[index]))
-        if not within_limit(K_r[index], K_r_allowable[index]):
+        if K_r_allowable[index] == 0 or not within_limit(K_r[index], K_r_allowable[index]):
             if last_passing is None:
                 raise ValueError(
-                    "Smallest swept flaw ({}={}) fails the FAD (K_r={} > "
+                    "Smallest swept flaw ({}={}) fails the FAD (K_r={}, "
                     "K_r_allowable={}); no allowable flaw in the sweep".format(
                         depth_column, depths[index], K_r[index],
                         K_r_allowable[index]))
@@ -182,27 +217,16 @@ def _validate_histogram_demand(histograms, component_index, f_o_s, duration,
     used to apply no growth. Counts must be finite and nonnegative; an
     explicit zero count stays a confirmed zero-demand bin.
     """
-    if (isinstance(f_o_s, bool) or not isinstance(f_o_s, numbers.Real)
-            or not math.isfinite(f_o_s) or f_o_s <= 0):
-        raise ValueError(
-            "Fatigue factor of safety must be a finite positive number, got "
-            "{!r}".format(f_o_s))
-    if (isinstance(duration, bool) or not isinstance(duration, numbers.Real)
-            or not math.isfinite(duration) or duration <= 0):
-        raise ValueError("Fatigue {} must be a finite positive number, got "
-                         "{!r}".format(duration_label, duration))
+    # Domain: factor of safety and duration are finite positive real
+    # scalars; counts are finite and nonnegative. Booleans, NumPy booleans,
+    # timedelta64, datetime, complex, None, NaN and text are refused
+    # (#8721 after-merge read: np.timedelta64 passed numbers.Real).
+    positive('Fatigue factor of safety', f_o_s)
+    positive('Fatigue {}'.format(duration_label), duration)
     column = histograms.columns[component_index]
-    counts = pd.to_numeric(histograms[column], errors='coerce').to_numpy(
-        dtype=float)
-    invalid = [
-        index for index, count in enumerate(counts)
-        if not math.isfinite(count) or count < 0
-    ]
-    if invalid:
-        raise ValueError(
-            "Histogram cycle counts for {} must be finite and nonnegative; "
-            "invalid rows {}: {}".format(
-                column, invalid, [histograms[column].iloc[i] for i in invalid]))
+    counts = non_negative_values(
+        'Histogram cycle counts for {}'.format(column),
+        histograms[column].to_numpy())
     # Every count explicitly zero: no growth, recorded as confirmed zero
     # demand rather than as an ordinary histogram result (#3279 A77).
     if len(counts) > 0 and all(count == 0 for count in counts):
@@ -284,10 +308,7 @@ class BS7910_2013():
 
         self.critical_allowable_flaw_df = pd.DataFrame(
             columns=self.cfg.default['settings']['fad_properties_columns'])
-        a_start = self.cfg.default['settings']['a_array']['start']
-        a_end = self.cfg.default['settings']['a_array']['end']
-        a_step = self.cfg.default['settings']['a_array']['step']
-        a_nsteps = int((a_end - a_start) / a_step + 1)
+        a_nsteps, a_start, a_step = _depth_grid(self.cfg.default['settings'])
         for flaw_orientation in self.cfg.default['settings'][
                 'orientation_array']:
             self.flaw.orientation = flaw_orientation
@@ -321,6 +342,20 @@ class BS7910_2013():
 
     def iterate_flaw_length_for_unstable_limits_for_single_c_value(
             self, a_nsteps, a_start, a_step, c):
+        """Fracture limit of one flaw length at every theta.
+
+        Domain: a_nsteps is a whole number of at least 1; a_start, a_step and
+        c are finite positive real scalars. Each theta sweep stops at its
+        first FAD failure (#8721 after-merge read).
+        """
+        a_nsteps = positive('a_nsteps', a_nsteps)
+        if not a_nsteps.is_integer():
+            raise ValueError(
+                "a_nsteps must be a whole number, got {!r}".format(a_nsteps))
+        a_nsteps = int(a_nsteps)
+        a_start = positive('a_start', a_start)
+        a_step = positive('a_step', a_step)
+        c = positive('c', c)
         self.flaw.dimensions['c'] = c
         for flaw_theta in self.cfg.default['settings']['theta_array']:
             self.flaw.theta = flaw_theta
@@ -329,20 +364,27 @@ class BS7910_2013():
             for a_index in range(0, a_nsteps):
                 a = a_start + a_index * a_step
                 self.flaw.dimensions['a'] = a
-                self.get_flaw_fad_properties()
+                try:
+                    self.get_flaw_fad_properties()
+                except _WallReached:
+                    if a_index == 0:
+                        raise
+                    # No part-wall FAD exists here. Select from earlier rows.
+                    break
                 self.get_K_r_allowable()
                 self.fad_properties_df.loc[len(self.fad_properties_df)] = [
                     self.flaw.geometry, self.flaw.orientation,
                     self.flaw.location, self.flaw.theta, a, c, self.K_r,
                     self.L_r, self.K_r_allowable
                 ]
+                # The limit is known at the first failure. A deeper flaw
+                # outside the code limits used to discard it.
+                if _fad_row_fails(self.K_r, self.K_r_allowable):
+                    break
             # The selector used to wrap to the deepest row when the first
             # row failed and skipped NaN and the last row (#3279 A76).
-            last_passing, first_failing = _last_passing_fad_row(
+            last_passing, _ = _last_passing_fad_row(
                 self.fad_properties_df, 'flaw_depth')
-            if first_failing is not None:
-                a_end = self.fad_properties_df.flaw_depth.iloc[last_passing]
-                a_nsteps = int((a_end - a_start) / a_step + 1)
 
             if self.cfg.default['settings']['save_detailed_results']:
                 file_name = self.cfg['Analysis']['result_folder'] + self.cfg[
@@ -460,6 +502,11 @@ class BS7910_2013():
                         f"{self.flaw.location}"
                     )
 
+            else:
+                raise ValueError(f"Unsupported flaw orientation: {self.flaw.orientation!r}")
+        else:
+            raise ValueError(f"Unsupported flaw geometry: {self.flaw.geometry!r}")
+
         self.stress_intensity_annex = stress_intensity_annex
         self.reference_stress_annex = reference_stress_annex
 
@@ -486,19 +533,17 @@ class BS7910_2013():
             print("No stress intensity factor solution found in program")
 
         # Calculated based on BS7910, Part 6.4 and Annex D
-        P_m = self.cfg.loading['primary_membrane_stress'][
-            'value'] * self.cfg.loading['primary_membrane_stress'][
-                'membrane_factor'] * Q_(1, 'psi').to('MPa').magnitude
-        self.P_m = P_m
-        P_b = self.cfg.loading['primary_membrane_stress'][
-            'value'] * self.cfg.loading['primary_membrane_stress'][
-                'bending_factor'] * Q_(1, 'psi').to('MPa').magnitude
-        self.P_b = P_b
+        primary = self.cfg.loading['primary_membrane_stress']
+        stress = finite('primary stress value', primary['value']) * Q_(1, 'psi').to('MPa').magnitude
+        self.P_m = P_m = stress * finite('membrane_factor', primary['membrane_factor'])
+        self.P_b = P_b = stress * finite('bending_factor', primary['bending_factor'])
 
-        Q_m = self.cfg.loading['secondary_membrane_stress']['stress_to_yield'][self.flaw.orientation] * \
-              self.material_grade_properties['SMYS'] * Q_(1, 'psi').to('MPa').magnitude
-        Q_b = Q_m * self.cfg.loading['secondary_membrane_stress'][
-            'bending_factor']
+        # init_assign_key_properties already converted SMYS to MPa.
+        secondary = self.cfg.loading['secondary_membrane_stress']
+        ratio = finite('stress_to_yield', secondary['stress_to_yield'][self.flaw.orientation])
+        Q_m = ratio * self.material_grade_properties['SMYS']
+        Q_b = Q_m * finite('secondary bending_factor', secondary['bending_factor'])
+        M_kb = positive('scf_bending', M_kb)
 
         k_tm = self.k_tm
         k_tb = self.k_tb
@@ -808,97 +853,35 @@ class BS7910_2013():
     def dataframe_manual_interpolation_using_filters(self, B_over_ri, a_over_B,
                                                      a_over_c, df, theta,
                                                      theta_location):
-        import statistics
+        """Interpolate the surrounding cell at the specified crack-front angle."""
+        from itertools import product
 
-        import numpy as np
+        axes = ['a_over_B', 'a_over_c', 'B_over_ri']
+        rows = df.loc[df['theta'] == theta].set_index(axes)
+        weights = []
+        for axis, value in zip(axes, (a_over_B, a_over_c, B_over_ri)):
+            value = finite(axis, value)
+            grid = rows.index.get_level_values(axis).unique().sort_values()
+            if grid.empty or value < grid[0] or value > grid[-1]:
+                raise FlawApplicabilityError(
+                    f"{axis}={value} outside solution table at {theta_location}")
+            i = grid.searchsorted(value)
+            if grid[i] == value:
+                weights.append([(grid[i], 1.0)])
+            else:
+                lo, hi = grid[i - 1], grid[i]
+                fraction = (value - lo) / (hi - lo)
+                weights.append([(lo, 1 - fraction), (hi, fraction)])
 
-        a_over_B_look_up = df.a_over_B.sort_values().unique()
-        a_over_c_look_up = df.a_over_c.sort_values().unique()
-        B_over_ri_look_up = df.B_over_ri.sort_values().unique()
-
-        if a_over_B < a_over_B_look_up[0]:
-            a_over_B_low = a_over_B_look_up[0]
-        else:
-            a_over_B_low = a_over_B_look_up[np.where(
-                a_over_B_look_up <= a_over_B)][-1]
-        if a_over_B > a_over_B_look_up[-1]:
-            a_over_B_high = a_over_B_look_up[-1]
-        else:
-            a_over_B_high = a_over_B_look_up[np.where(
-                a_over_B_look_up >= a_over_B)][0]
-
-        if a_over_c < a_over_c_look_up[0]:
-            a_over_c_low = a_over_c_look_up[0]
-        else:
-            a_over_c_low = a_over_c_look_up[np.where(
-                a_over_c_look_up <= a_over_c)][-1]
-        if a_over_c > a_over_c_look_up[-1]:
-            a_over_c_high = a_over_c_look_up[-1]
-        else:
-            a_over_c_high = a_over_c_look_up[np.where(
-                a_over_c_look_up >= a_over_c)][0]
-
-        if B_over_ri < B_over_ri_look_up[0]:
-            B_over_ri_low = B_over_ri_look_up[0]
-        else:
-            B_over_ri_low = B_over_ri_look_up[np.where(
-                B_over_ri_look_up <= B_over_ri)][-1]
-        if B_over_ri > B_over_ri_look_up[-1]:
-            B_over_ri_high = B_over_ri_look_up[-1]
-        else:
-            B_over_ri_high = B_over_ri_look_up[np.where(
-                B_over_ri_look_up >= B_over_ri)][0]
-
-        df_temp_low = df[(df['a_over_B'] == a_over_B_low) &
-                         (df['a_over_c'] == a_over_c_low) &
-                         (df['B_over_ri'] == B_over_ri_low) &
-                         (df['theta'] == theta)].copy()
-        df_temp_low.reset_index(inplace=True, drop=True)
-        df_temp_high = df[(df['a_over_B'] == a_over_B_high) &
-                          (df['a_over_c'] == a_over_c_high) &
-                          (df['B_over_ri'] == B_over_ri_high) &
-                          (df['theta'] == theta)].copy()
-        # Three-row frame: bracketing low row, the query point (Mm/Mb
-        # unknown), bracketing high row.  Typed NaNs keep the float columns
-        # float so pd.concat needs no dtype inference on all-NA entries.
-        query_row = pd.DataFrame(
-            [[a_over_B, a_over_c, B_over_ri, theta, theta_location,
-              np.nan, np.nan]],
-            columns=df_temp_low.columns,
-        )
-        df_temp = pd.concat([df_temp_low, query_row, df_temp_high],
-                            ignore_index=True)
-        # TODO replace below manual interpolation to scipy package in future
-
-        if a_over_B_low == a_over_B_high:
-            a_over_B_factor = 0
-        else:
-            a_over_B_factor = (
-                df_temp['a_over_B'].iloc[1] - df_temp['a_over_B'].iloc[0]) / (
-                    df_temp['a_over_B'].iloc[2] - df_temp['a_over_B'].iloc[0])
-
-        if a_over_c_low == a_over_c_high:
-            a_over_c_factor = 0
-        else:
-            a_over_c_factor = (
-                df_temp['a_over_c'].iloc[1] - df_temp['a_over_c'].iloc[0]) / (
-                    df_temp['a_over_c'].iloc[2] - df_temp['a_over_c'].iloc[0])
-
-        if B_over_ri_low == B_over_ri_high:
-            B_over_ri_factor = 0
-        else:
-            B_over_ri_factor = (
-                df_temp['B_over_ri'].iloc[1] - df_temp['B_over_ri'].iloc[0]) / (
-                    df_temp['B_over_ri'].iloc[2] - df_temp['B_over_ri'].iloc[0])
-
-        average_factor = statistics.mean(
-            [a_over_B_factor, a_over_c_factor, B_over_ri_factor])
-
-        M_m = df_temp['Mm'].iloc[0] + (df_temp['Mm'].iloc[2] -
-                                       df_temp['Mm'].iloc[0]) * average_factor
-        M_b = df_temp['Mb'].iloc[0] + (df_temp['Mb'].iloc[2] -
-                                       df_temp['Mb'].iloc[0]) * average_factor
-
+        M_m = M_b = 0.0
+        for corner in product(*weights):
+            point, factors = zip(*corner)
+            if point not in rows.index or not rows.index.is_unique:
+                raise FlawApplicabilityError(
+                    f"Missing or ambiguous solution at {point}, {theta_location}")
+            weight = math.prod(factors)
+            M_m += weight * finite('Mm', rows.at[point, 'Mm'])
+            M_b += weight * finite('Mb', rows.at[point, 'Mb'])
         return M_m, M_b
 
     def perform_flaw_dimension_acceptance_check(self):
@@ -1085,14 +1068,12 @@ class BS7910_2013():
             'Material_Grade']
         self.material = self.cfg['Outer_Pipe']['Material']['Material']
         self.material_properties = self.cfg['Material'][self.material].copy()
-        self.material_properties['E'] = self.cfg['Material'][
-            self.material]['E'] * Q_(1, 'psi').to('MPa').magnitude
-        self.material_grade_properties = self.cfg['Material'][
-            self.material]['Grades'][self.material_grade].copy()
-        self.material_grade_properties['SMYS'] = self.cfg['Material'][
-            self.material]['Grades'][self.material_grade]['SMYS'] * Q_(1, 'psi').to('MPa').magnitude
-        self.material_grade_properties['SMUS'] = self.cfg['Material'][
-            self.material]['Grades'][self.material_grade]['SMUS'] * Q_(1, 'psi').to('MPa').magnitude
+        psi_to_mpa = Q_(1, 'psi').to('MPa').magnitude
+        self.material_properties['E'] = positive('E', self.material_properties['E']) * psi_to_mpa
+        self.material_grade_properties = self.material_properties['Grades'][self.material_grade].copy()
+        for name in ('SMYS', 'SMUS'):
+            self.material_grade_properties[name] = positive(
+                name, self.material_grade_properties[name]) * psi_to_mpa
         self.pipe_properties = None
         self.delta_P_m = 0
         self.delta_P_b = 0
@@ -1106,11 +1087,11 @@ class BS7910_2013():
             m = 1.517 * (ratio_of_yield_to_tensile**-0.3188)
         else:
             m = 1.5
-        delta_mat = self.cfg.default['settings']['ctod']
-
+        delta_mat = positive('ctod', self.cfg.default['settings']['ctod'])
+        nu = in_range('Poissionsratio', self.material_properties['Poissionsratio'],
+                      -1, 0.5, low_inclusive=False, high_inclusive=False)
         K_mat = math.sqrt(m * self.material_grade_properties['SMYS'] *
-                          delta_mat * self.material_properties['E'] /
-                          (1 - self.material_properties['Poissionsratio']**2))
+                          delta_mat * self.material_properties['E'] / (1 - nu**2))
 
         return K_mat
 
@@ -1163,19 +1144,28 @@ class BS7910_2013():
                             (math.cos(theta))**2)**0.25
 
     def assign_key_flaw_dimensions_for_calculations(self):
-        self.ri = self.cfg.pipe_properties['geometry']['Nominal_ID'] / 2 * 25.4
-        self.B = self.cfg.Outer_Pipe['Geometry']['Design_WT'] * 25.4
-        self.theta = math.radians(self.flaw.theta)
-
-        self.W = 2 * self.ri
-        if self.flaw.location == 'external_surface':
-            self.radius = self.cfg.pipe_properties['geometry'][
-                'Nominal_OD'] / 2 * 25.4
-        elif self.flaw.location == 'internal_surface':
-            self.radius = self.ri
-        elif self.flaw.location == 'embedded':
-            self.p = self.flaw.dimensions['p']
-            self.B_dash = 2 * self.a + 2 * self.p
+        geometry = self.cfg.pipe_properties['geometry']
+        try:
+            self.ri = positive('Nominal_ID', geometry['Nominal_ID']) / 2 * 25.4
+            self.B = positive('Design_WT', self.cfg.Outer_Pipe['Geometry']['Design_WT']) * 25.4
+            self.a = positive('a', self.a)
+            self.c = positive('c', self.c)
+            self.theta = math.radians(finite('theta', self.flaw.theta))
+            self.W = 2 * self.ri
+            if self.flaw.location == 'external_surface':
+                self.radius = positive('Nominal_OD', geometry['Nominal_OD']) / 2 * 25.4
+            elif self.flaw.location == 'internal_surface':
+                self.radius = self.ri
+            elif self.flaw.location == 'embedded':
+                self.p = positive('p', self.flaw.dimensions['p'])
+                self.B_dash = 2 * self.a + 2 * self.p
+            extent = 2 * self.a + self.p if self.flaw.location == 'embedded' else self.a
+        except (ValueError, TypeError) as exc:
+            raise FlawApplicabilityError(f"Invalid flaw geometry: {exc}") from exc
+        if extent >= self.B:
+            raise _WallReached(
+                f"Invalid flaw geometry: extent {extent} mm reaches wall thickness {self.B} mm"
+            )
 
     # TODO combine approximate and actual flaw growth functions (get_approximate_flaw_growth_due_to_histograms, get_flaw_growth_due_to_histograms)
     def get_approximate_flaw_growth_due_to_histograms(self, histograms,
@@ -1333,6 +1323,7 @@ class BS7910_2013():
         bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         # Both solvers take (bending_factor, component_index, f_o_s,
         # histograms, ...); the component names a not-assessed record.
+        non_negative('bending_factor', args[0])
         component = args[3].columns[args[1]]
         for c in self.cfg.default['settings']['c_array']:
             self._reset_solution_basis()
@@ -1362,6 +1353,20 @@ class BS7910_2013():
         self.flaw_growth_for_single_flaw_location_df = self._sweep_flaw_lengths(
             'flaw_growth', self._flaw_growth_for_flaw_lengths, *args)
         return self.flaw_growth_for_single_flaw_location_df
+
+    def _grow_and_assess(self, counts, midpoints, duration, f_o_s,
+                         bin_unit_per_mpa, bending_factor):
+        """Assess each active bin's starting flaw and the final grown flaw."""
+        for count, midpoint in zip(counts, midpoints, strict=True):
+            number_of_cycles = (count / 2) * duration * f_o_s
+            if number_of_cycles > 0:
+                self.delta_P_m = 0
+                self.delta_P_b = midpoint / bin_unit_per_mpa * bending_factor
+                self.get_flaw_growth_from_one_cycle()
+                self.flaw.dimensions['a'] += self.delta_a_per_cycle_stress * number_of_cycles
+
+        self.get_flaw_fad_properties()
+        self.get_K_r_allowable()
 
     def _flaw_growth_for_flaw_lengths(self, bending_factor, component_index,
                                       f_o_s, histograms, location_item,
@@ -1428,24 +1433,12 @@ class BS7910_2013():
                         'service_life']['solution_step']
 
                 service_life = service_life + solution_step
-                for histogram_row_index in range(0, len(histograms)):
-                    number_of_cycles = (histograms.iloc[histogram_row_index][
-                        histograms.columns[component_index]] /
-                                        2) * solution_step * f_o_s
-                    if number_of_cycles > 0:
-                        self.delta_P_m = 0
-                        self.delta_P_b = (
-                            midpoints[histogram_row_index]
-                        ) / bin_unit_per_mpa * bending_factor
-                        self.get_flaw_growth_from_one_cycle()
-
-                        delta_a_per_bin = self.delta_a_per_cycle_stress * number_of_cycles
-                        self.flaw.dimensions[
-                            'a'] = self.flaw.dimensions['a'] + delta_a_per_bin
-                        self.flaw.dimensions['c'] = self.flaw.dimensions['c']
-
-                self.get_flaw_fad_properties()
-                self.get_K_r_allowable()
+                try:
+                    self._grow_and_assess(
+                        histograms[component_name], midpoints, solution_step, f_o_s,
+                        bin_unit_per_mpa, bending_factor)
+                except _WallReached:
+                    break
 
                 if not (math.isfinite(self.K_r) and
                         math.isfinite(self.K_r_allowable)):
@@ -1455,7 +1448,7 @@ class BS7910_2013():
                         "FAD comparison not evaluated after {} years of "
                         "growth: non-finite K_r={} or K_r_allowable={}".format(
                             service_life, self.K_r, self.K_r_allowable))
-                if self.K_r >= self.K_r_allowable:
+                if self.K_r_allowable == 0 or self.K_r >= self.K_r_allowable:
                     break
                 else:
                     self.flaw_growth_for_single_flaw_location_df.loc[len(
@@ -1543,21 +1536,21 @@ class BS7910_2013():
 
     def get_flaw_growth_from_one_cycle(self):
         self.get_flaw_fad_properties()
-        if self.delta_K_I <= self.cfg.paris_curve['transfer_delta_K']:
-            self.delta_a_per_cycle_stress = self.cfg.paris_curve['A_1'] * (
-                self.delta_K_I)**self.cfg.paris_curve['m_1']
-        else:
-            self.delta_a_per_cycle_stress = self.cfg.paris_curve['A_2'] * (
-                self.delta_K_I)**self.cfg.paris_curve['m_2']
+        curve = self.cfg.paris_curve
+        transition = positive('transfer_delta_K', curve['transfer_delta_K'])
+        branch = '1' if self.delta_K_I <= transition else '2'
+        A = positive('A_' + branch, curve['A_' + branch])
+        m = positive('m_' + branch, curve['m_' + branch])
+        self.delta_a_per_cycle_stress = A * non_negative('delta_K_I', self.delta_K_I)**m
 
         logging.info(
             "crack size_growth_ per cycle for stress range {0}  MPa is : {1} mm"
             .format(self.delta_P_b, self.delta_a_per_cycle_stress))
 
     def get_initial_allowable_flaw_for_life(self, histograms):
-        self.initial_allowable_flaw_df = pd.DataFrame(
-            columns=self.cfg.default['settings']
-            ['flaw_growth_properties_columns'])
+        self.initial_allowable_flaw_df = self.flaw_growth_df.iloc[:0].copy()
+        lives = [positive('service life', value) for value in
+                 self.cfg.default['settings']['service_life']['values']]
 
         for cfg_component_index in range(
                 0,
@@ -1578,13 +1571,12 @@ class BS7910_2013():
                                == orientation_item) &
                             (self.flaw_growth_df.final_flaw_length
                              == flaw_length)]
-                        for service_life in self.cfg.default['settings'][
-                                'service_life']['values']:
-                            if df_temp.service_life.max() >= service_life:
-                                df_temp_service_life = df_temp_service_life = df_temp[
-                                    df_temp.service_life <= (
-                                        df_temp.service_life.max() -
-                                        service_life)].tail(1).copy()
+                        end = df_temp.service_life.max()
+                        for service_life in lives:
+                            if within_limit(service_life, end):
+                                df_temp_service_life = df_temp[
+                                    within_limit_each(df_temp.service_life + service_life, end)
+                                ].tail(1).copy()
                                 df_temp_service_life.service_life = service_life
                                 self.initial_allowable_flaw_df = pd.concat(
                                     [
@@ -1615,10 +1607,13 @@ class BS7910_2013():
         print(
             "            ..... for component flaw location: {1}, flaw orientation: {2} ..."
             .format(component_name, location_item, flaw_orientation))
-        a_start = self.cfg.default['settings']['a_array']['start']
-        a_end = self.cfg.default['settings']['a_array']['end']
-        a_step = self.cfg.default['settings']['a_array']['step']
-        a_nsteps = int((a_end - a_start) / a_step + 1)
+        # Domain: bending_factor finite and nonnegative; f_o_s, service_life
+        # and each c finite and positive; histogram counts finite and
+        # nonnegative. The depth sweep of each c stops at its first FAD
+        # failure (#8721 after-merge read).
+        non_negative('bending_factor', bending_factor)
+        c_values = [positive('c', c) for c in c_values]
+        a_nsteps, a_start, a_step = _depth_grid(self.cfg.default['settings'])
         midpoints = self._histogram_bin_midpoints(histograms)
         self.demand_basis = _validate_histogram_demand(
             histograms, component_index, f_o_s, service_life, 'service life')
@@ -1630,25 +1625,14 @@ class BS7910_2013():
             for a_index in range(0, a_nsteps):
                 a = a_start + a_index * a_step
                 self.flaw.dimensions['a'] = a
-                for histogram_row_index in range(0, len(histograms)):
-                    number_of_cycles = (histograms.iloc[histogram_row_index][
-                        histograms.columns[component_index]] /
-                                        2) * service_life * f_o_s
-                    if number_of_cycles > 0:
-                        self.delta_P_m = 0
-                        self.delta_P_b = (
-                            midpoints[histogram_row_index]
-                        ) / bin_unit_per_mpa * bending_factor
-                        self.get_flaw_growth_from_one_cycle()
-
-                        delta_a_per_bin = self.delta_a_per_cycle_stress * number_of_cycles
-                        self.flaw.dimensions[
-                            'a'] = self.flaw.dimensions['a'] + delta_a_per_bin
-                        self.flaw.dimensions['c'] = self.flaw.dimensions['c']
-
-                # K_r and L_r of the grown flaw, as in the detailed growth loop.
-                self.get_flaw_fad_properties()
-                self.get_K_r_allowable()
+                try:
+                    self._grow_and_assess(
+                        histograms[component_name], midpoints, service_life, f_o_s,
+                        bin_unit_per_mpa, bending_factor)
+                except _WallReached:
+                    if a_index == 0:
+                        raise
+                    break
                 self.approximate_flaw_growth_for_single_flaw_location_and_length_df.loc[
                     len(self.
                         approximate_flaw_growth_for_single_flaw_location_and_length_df
@@ -1659,6 +1643,11 @@ class BS7910_2013():
                            self.flaw.dimensions['a'], self.flaw.dimensions['c'],
                            self.K_r, self.L_r, self.K_r_allowable
                        ]
+                # A deeper initial flaw can give a negative range or leave
+                # the code limits; that used to abort after the governing
+                # failure was already known.
+                if _fad_row_fails(self.K_r, self.K_r_allowable):
+                    break
 
             # Same selection as the unstable-limit sweep (#3279 A76): no
             # wrap to the deepest row, no unchecked or NaN row, no swallowed

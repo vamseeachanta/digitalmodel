@@ -18,11 +18,14 @@ deviation ``x = df / f0``:
   section 11.1): ``x_ss = -dPL / (D + 1 / R)``.
 - Nadir: exact step response of the second-order system
   ``2 H Tg s^2 + (2 H + D Tg) s + (D + 1/R) = 0``, under-, critically or
-  over-damped (derived here from the two equations above).
+  over-damped (derived here from the two equations above). An overdamped
+  response can have an interior nadir below the steady-state frequency.
 - Settling time: the time after which ``|x(t) - x_ss|`` stays within 2 % of
   ``|x_ss|``, from the envelope of the exact transient (amplitude
-  ``hypot(a, b) e^(-sigma t)`` when underdamped, the sum of the absolute terms
-  otherwise). The amplitude of the transient is several times the final
+  ``hypot(a, b) e^(-sigma t)`` when underdamped, ``|c1 + c2 t| exp(rr t)``
+  after the last peak for critical damping, and the sum of magnitudes
+  ``|c1| exp(r1 t) + |c2| exp(r2 t)`` when overdamped).
+  The amplitude of the transient is several times the final
   deviation in a lightly damped system, so a fixed ``4 / (zeta wn)`` would
   report settling while the response is still far outside the band.
 

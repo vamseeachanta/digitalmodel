@@ -1,0 +1,1 @@
+- Motion forecast `overlap_error`: a non-finite measured or forecast sample in the overlap is dropped from its DOF and counted in `dropped_samples`, instead of giving NaN RMSE and bias; a DOF with fewer than `min_overlap_samples` finite pairs gets None (report revision K, F23, #7107).

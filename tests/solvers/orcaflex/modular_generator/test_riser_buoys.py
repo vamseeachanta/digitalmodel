@@ -10,8 +10,11 @@ the public example "A02 Lazy S simple". No OrcaFlex licence is used.
 from __future__ import annotations
 
 import copy
+import datetime
+import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 from pydantic import ValidationError
@@ -480,7 +483,8 @@ def test_buoy_contact_data_omitted_when_not_given(example, tmp_path):
 
 
 @pytest.mark.parametrize("field", sorted(CONTACT_VECTORS))
-@pytest.mark.parametrize("value", ([-1, 0, 0], [1, 1], [1, 1, float("nan")]))
+@pytest.mark.parametrize("value", ([-1, 0, 0], [1, 1], [1, 1, float("nan")],
+                                   [False, 0, 0], [0, True, 0], [0, 0, False]))
 def test_buoy_damping_validated(example, field, value):
     data = copy.deepcopy(example)
     data["riser"]["buoys"][0][field] = value
@@ -489,7 +493,7 @@ def test_buoy_damping_validated(example, field, value):
 
 
 @pytest.mark.parametrize("field", sorted(CONTACT_SCALARS))
-@pytest.mark.parametrize("value", (-0.1, float("inf"), float("nan")))
+@pytest.mark.parametrize("value", (-0.1, float("inf"), float("nan"), False, True))
 def test_buoy_slam_and_friction_validated(example, field, value):
     data = copy.deepcopy(example)
     data["riser"]["buoys"][0][field] = value
@@ -600,3 +604,52 @@ def test_buoy_applied_loads_validated(example, load):
     data["riser"]["buoys"][0]["global_applied_loads"] = [load]
     with pytest.raises(ValidationError, match="global_applied_loads"):
         ProjectInputSpec(**data)
+
+
+def test_zero_volume_requires_explicit_non_displacing_connector(example):
+    buoy = example["riser"]["buoys"][0]
+    buoy["volume"] = 0
+    with pytest.raises(ValidationError, match="volume"):
+        ProjectInputSpec(**example)
+    buoy["non_displacing"] = True
+    assert ProjectInputSpec(**example).riser.buoys[0].volume == 0
+    for key, bad in (("volume", 1), ("volume", False), ("mass", 0), ("mass", True),
+                     ("height", "6"), ("non_displacing", "true")):
+        changed = copy.deepcopy(example)
+        changed["riser"]["buoys"][0][key] = bad
+        with pytest.raises(ValidationError):
+            ProjectInputSpec(**changed)
+
+
+_BAD_BUOY_SCALARS = [
+    np.bool_(True), np.bool_(False), True, False, None, "6", math.nan, math.inf,
+    1 + 0j, np.complex128(1), np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+    datetime.timedelta(seconds=1), datetime.datetime(2026, 1, 1),
+]
+
+
+@pytest.mark.parametrize("field", ["mass", "volume", "height"])
+@pytest.mark.parametrize("bad", _BAD_BUOY_SCALARS, ids=repr)
+def test_buoy_mass_volume_height_refuse_non_real_scalars(example, field, bad):
+    """Strict float still reads numpy.bool_ as 0.0/1.0; validate.real refuses it."""
+    for non_displacing in (False, True):
+        data = copy.deepcopy(example)
+        buoy = data["riser"]["buoys"][0]
+        if non_displacing:
+            buoy.update(non_displacing=True, volume=0)
+        buoy[field] = bad
+        with pytest.raises(ValidationError, match=field):
+            ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize("field", ["mass", "volume", "height"])
+@pytest.mark.parametrize("cast", [np.int32, np.int64, np.float32, np.float64,
+                                  lambda v: np.array(v, dtype=np.int32)])
+def test_buoy_mass_volume_height_accept_numpy_reals(example, field, cast):
+    data = copy.deepcopy(example)
+    buoy = data["riser"]["buoys"][0]
+    expected = float(buoy[field])
+    buoy[field] = cast(int(expected)) if expected.is_integer() else cast(expected)
+    value = getattr(ProjectInputSpec(**data).riser.buoys[0], field)
+    assert type(value) is float
+    assert value == pytest.approx(float(buoy[field]))

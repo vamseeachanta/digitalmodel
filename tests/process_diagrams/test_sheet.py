@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+import numpy as np
 import pytest
 
 from digitalmodel.process_diagrams import Sheet, TitleBlock, symbols
@@ -228,3 +229,68 @@ class TestAgentPackLintClaims:
                    if line.startswith("| `tests/process_diagrams/test_sheet.py` |"))
         assert "Recount: 33 at `308950485`" in row
         assert 26 + 4 + 3 == 33
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "", "1"])
+def test_invalid_control_valve_position_leaves_sheet_unchanged(sheet, bad):
+    for x, y in ((bad, 10), (10, bad)):
+        with pytest.raises((ValueError, TypeError)):
+            sheet.add_control_valve(x, y, "FV-101", fail=None)
+    assert sheet.lint() == []
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, True, "", "two words", 0, -1, 1e308])
+def test_sheet_marker_id_requires_nonempty_text_without_spaces(sheet, bad):
+    with pytest.raises((TypeError, ValueError)):
+        sheet.render(marker_id=bad)
+
+
+def test_sheet_marker_id_round_trips_xml_characters(sheet):
+    marker = 'pipe"&arrow'
+    assert ET.fromstring(sheet.render(marker)).find("defs/marker").get("id") == marker
+
+
+@pytest.mark.parametrize("option", [
+    {"actuator": "typo"}, {"actuator": None}, {"actuator": float("nan")},
+    {"vertical_run": "False"}, {"fail": False}, {"fail": 0},
+])
+def test_valve_rejects_options_that_would_draw_the_wrong_symbol(sheet, option):
+    with pytest.raises((TypeError, ValueError)):
+        sheet.add_control_valve(0, -10, "FV-101", **option)
+    assert sheet.lint() == []
+
+
+def test_blank_valve_action_is_missing(sheet):
+    sheet.add_control_valve(10, 20, "FV-101", fail="  ")
+    assert sheet.lint() == ["control valve FV-101 has no fail action annotated"]
+
+
+@pytest.mark.parametrize("coordinate", [10**400, 1e308, -1e308])
+def test_control_valve_requires_distinct_body_edges(sheet, coordinate):
+    # The 24-unit body must not collapse to a single x coordinate.
+    with pytest.raises(ValueError, match="cx"):
+        sheet.add_control_valve(coordinate, 0, "FV-101")
+    with pytest.raises(ValueError, match="cy"):
+        sheet.add_control_valve(0, coordinate, "FV-101", vertical_run=True)
+    assert not sheet.loops()
+
+
+def test_review_282_zone_row_limit(sheet):
+    sheet.zone_rows = 8
+    assert ">H</text>" in sheet.render()
+    sheet.zone_rows = 9
+    with pytest.raises(ValueError, match="zone_rows"):
+        sheet.render()
+
+
+def test_review_282_sheet_numeric_domain(sheet):
+    for field in ("zone_rows", "zone_columns", "width", "height"):
+        original = getattr(sheet, field)
+        for bad in (True, np.bool_(False), np.nan, None, np.ma.masked, np.timedelta64(1, "s"),
+                    np.datetime64("2026-01-01"), 1j, "bad", np.ma.masked_all(3)):
+            setattr(sheet, field, bad)
+            with pytest.raises((TypeError, ValueError), match=field):
+                sheet.render()
+        setattr(sheet, field, np.int32(original))
+    sheet.zone_rows = np.int32(8)
+    assert ">H</text>" in sheet.render()

@@ -67,6 +67,24 @@ class StackupItem:
         return str(self.component.get("component_id", "?"))
 
 
+def _record_count(count: object) -> object:
+    """A record's joint count as an integer when it is a whole number.
+
+    Text is parsed as a base-10 integer and a finite float with no fractional
+    part becomes that integer. Anything else is passed on unchanged, so
+    ``StackupItem`` refuses it.
+    """
+    if isinstance(count, str):
+        try:
+            return int(count.strip())
+        except ValueError:
+            raise ValueError(f"count must be a whole number, got {count!r}") from None
+    if (isinstance(count, (float, np.floating)) and math.isfinite(count)
+            and float(count).is_integer()):
+        return int(count)
+    return count
+
+
 @dataclass(frozen=True)
 class RiserStackupModel:
     """A quantity-expanded riser string with fail-closed aggregates.
@@ -109,9 +127,13 @@ class RiserStackupModel:
         rig_ref: str = "",
     ) -> "RiserStackupModel":
         """Build from caller-supplied normalized records (count defaults to 1;
-        pass an explicit ``count`` key per record to expand)."""
+        pass an explicit ``count`` key per record to expand).
+
+        A whole-number float (3.0) or digit text ("3") is read as that
+        integer; a fractional count (1.5 or "1.5") is refused rather than
+        truncated to one joint (#7102, F4)."""
         items = tuple(
-            StackupItem(component=rec, count=int(rec.get("count", 1)))
+            StackupItem(component=rec, count=_record_count(rec.get("count", 1)))
             for rec in records
         )
         return cls(items=items, rsu_id=rsu_id, rig_ref=rig_ref)

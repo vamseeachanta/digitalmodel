@@ -1,8 +1,9 @@
 """Explainable surrogate: end-equation strain times a fitted polynomial correction.
 
 ``ln(strain / end-equation strain)``, with the end equations of
-:mod:`end_strain`, is a second- or third-order polynomial in scaled
-inputs. Coefficients are plain numbers in ``data/surrogate.json``; prediction
+:mod:`end_strain`, is a polynomial of degree 1 to 4 in scaled inputs,
+chosen per target when it is fitted (shipped fits: degree 3 for the
+overbend, degree 4 for the sagbend). Coefficients are plain numbers in ``data/surrogate.json``; prediction
 needs NumPy only. The surrogate refuses any input outside the box it was
 fitted on and any result above the strain it was fitted up to.
 """
@@ -96,7 +97,10 @@ def basis(z: np.ndarray, terms: Sequence[Sequence[int]]) -> np.ndarray:
 def correction(part: Mapping, x: np.ndarray) -> np.ndarray:
     """Fitted multiplier on the end-equation strain for rows of features."""
     z = (np.atleast_2d(x) - np.array(part["mean"])) / np.array(part["scale"])
-    return np.exp(basis(z, part["terms"]) @ np.array(part["coefficients"]))
+    result = np.exp(basis(z, part["terms"]) @ np.array(part["coefficients"]))
+    if not np.all(np.isfinite(result)):
+        raise ValueError("Surrogate correction must be finite")
+    return result
 
 
 def validity_reasons(case: SlayCase) -> list[str]:
@@ -173,6 +177,8 @@ class Surrogate:
                 strain, base = self.raw(case, target)
             except NoEndSolutionError as exc:
                 raise OutsideValidityError([str(exc)]) from exc
+            if not math.isfinite(strain) or not math.isfinite(strain * part["upper_factor"]):
+                raise OutsideValidityError([f"Predicted {target} strain must be finite"])
             if strain > part["maximum_strain"]:
                 reasons.append(f"predicted {target} strain {strain:.3%} is above the fitted "
                                f"maximum {part['maximum_strain']:.2%}")
@@ -190,13 +196,19 @@ def fit_target(x: np.ndarray, base: np.ndarray, strain: np.ndarray, target: str,
     upper edge of the usable range is supported from both sides.
     """
     use = strain <= FIT_MARGIN * maximum_strain
+    if np.count_nonzero(use) < 2:
+        raise ValueError("Fit needs at least two usable rows")
     x, y = x[use], np.log(strain[use] / base[use])
     mean, scale = x.mean(0), x.std(0)
+    if np.any(np.ptp(x, axis=0) == 0) or not np.all(np.isfinite(scale)):
+        raise ValueError("Fit has a constant or nonfinite feature")
     terms = exponents(x.shape[1], degree)
     a = basis((x - mean) / scale, terms)
     penalty = ridge * len(y) * np.eye(len(terms))
     penalty[0, 0] = 0
     coefficients = np.linalg.solve(a.T @ a + penalty, a.T @ y)
+    if not np.all(np.isfinite(coefficients)):
+        raise ValueError("Fit coefficients must be finite")
     return {"features": list(FEATURES[target]), "mean": mean.tolist(), "scale": scale.tolist(),
             "terms": [list(t) for t in terms], "coefficients": coefficients.tolist(),
             "maximum_strain": maximum_strain, "upper_factor": 1.0,

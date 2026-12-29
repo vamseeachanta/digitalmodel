@@ -1,4 +1,4 @@
-"""API RP 1102 crossing stresses: stress checks and weld fatigue checks.
+"""API RP 1102 crossing stresses: load stresses, stress checks and weld fatigue checks.
 
 Basis: API RP 1102, 7th edition (December 2007), with Errata 5. Later
 reaffirmation years are not checked. Part of #4670.
@@ -12,9 +12,21 @@ endurance limits S_FG and S_FL supplied by the caller: the standard's table
 of them by grade and seam type is not included. A crossing passes these
 four checks only when both verdicts are true.
 
-It also does not compute the earth load stress S_He or the cyclic live-load
-stresses dS_H and dS_L, because those need the stiffening and geometry
-factors read from the standard's figures; the caller supplies them.
+``earth_load_stress``, ``highway_cyclic_stresses`` and
+``railroad_cyclic_stresses`` form the earth load stress S_He and the cyclic
+live-load stresses dS_H and dS_L from stiffness, burial, excavation, geometry,
+pavement, axle, double-track and impact factors that the caller supplies.
+These factors are read from the standard's figures and tables, and those
+values are not included here:
+
+* S_He = K_He B_e E_e gamma D
+* highway: dS_Hh = K_Hh G_Hh R L F_i w;  dS_Lh = K_Lh G_Lh R L F_i w
+* railroad: dS_Hr = N_H K_Hr G_Hr F_i w;  dS_Lr = N_L K_Lr G_Lr F_i w
+
+The published calc forms the same products (highway.py, lines 55, 75 and
+76; railroad.py, lines 49, 73 and 74). It takes w as the design wheel load
+divided by 144 in^2 for a highway and as the surface pressure for a
+railroad. Here w is an input. The attribution to RP 1102 is assumed.
 
 The equation forms agree with the published API-1102-Loading calculation
 (app/calculations/shared.py, revision 433a3db, lines 107 to 116).
@@ -254,3 +266,113 @@ def weld_fatigue_check(
             girth_weld_utilisation=float(ds_l / girth),
             longitudinal_weld_utilisation=float(ds_h / longitudinal),
         )
+
+
+def _product(name, factors) -> float:
+    """Multiply already-checked Decimal factors; refuse a float overflow or underflow."""
+    with localcontext(Context(prec=40)):
+        value = Decimal(1)
+        for factor in factors:
+            value *= factor
+    number = validate.finite(name, value)
+    if number == 0 and value != 0:
+        raise ValueError(f"{name} underflows to zero")
+    return number
+
+
+def _positive(name, value) -> Decimal:
+    number = validate.positive(name, value)
+    return Decimal.from_float(number)
+
+
+def earth_load_stress(
+    *, stiffness_factor, burial_factor, excavation_factor, soil_unit_weight,
+    outside_diameter,
+) -> float:
+    """Return S_He = K_He B_e E_e gamma D, the circumferential earth load stress.
+
+    The factors K_He (stiffness_factor), B_e (burial_factor) and E_e
+    (excavation_factor) are inputs read from the standard's figures.
+    gamma is the soil unit weight in force per volume of the length unit of D
+    (for psi with D in inches, lb/in^3 = lb/ft^3 / 1728).
+
+    Domain: every input > 0, and a finite result that does not underflow to zero.
+    """
+    return _product("earth_load_stress", [
+        _positive("stiffness_factor", stiffness_factor),
+        _positive("burial_factor", burial_factor),
+        _positive("excavation_factor", excavation_factor),
+        _positive("soil_unit_weight", soil_unit_weight),
+        _positive("outside_diameter", outside_diameter),
+    ])
+
+
+@dataclass(frozen=True)
+class CyclicStresses:
+    """Cyclic live-load stresses dS_H (hoop) and dS_L (longitudinal)."""
+
+    cyclic_hoop_stress: float
+    cyclic_longitudinal_stress: float
+
+    def __post_init__(self) -> None:
+        for name, value in vars(self).items():
+            validate.non_negative(name, value)
+
+
+def _cyclic(hoop, longitudinal, common) -> CyclicStresses:
+    return CyclicStresses(
+        cyclic_hoop_stress=_product("cyclic_hoop_stress", hoop + common),
+        cyclic_longitudinal_stress=_product("cyclic_longitudinal_stress",
+                                            longitudinal + common),
+    )
+
+
+def highway_cyclic_stresses(
+    *, hoop_stiffness_factor, hoop_geometry_factor, longitudinal_stiffness_factor,
+    longitudinal_geometry_factor, pavement_factor, axle_factor, impact_factor,
+    surface_pressure,
+) -> CyclicStresses:
+    """Return dS_Hh = K_Hh G_Hh R L F_i w and dS_Lh = K_Lh G_Lh R L F_i w.
+
+    The factors are inputs read from the standard's figures and tables. w
+    (surface_pressure) is the design surface pressure in the stress unit.
+
+    Domain: every factor > 0; surface_pressure >= 0; finite results, and a
+    nonzero product must not underflow to zero.
+    """
+    common = [_positive("pavement_factor", pavement_factor),
+              _positive("axle_factor", axle_factor),
+              _positive("impact_factor", impact_factor),
+              _scalar("surface_pressure", surface_pressure)]
+    return _cyclic(
+        [_positive("hoop_stiffness_factor", hoop_stiffness_factor),
+         _positive("hoop_geometry_factor", hoop_geometry_factor)],
+        [_positive("longitudinal_stiffness_factor", longitudinal_stiffness_factor),
+         _positive("longitudinal_geometry_factor", longitudinal_geometry_factor)],
+        common,
+    )
+
+
+def railroad_cyclic_stresses(
+    *, hoop_stiffness_factor, hoop_geometry_factor, longitudinal_stiffness_factor,
+    longitudinal_geometry_factor, impact_factor, surface_pressure,
+    hoop_double_track_factor=1.0, longitudinal_double_track_factor=1.0,
+) -> CyclicStresses:
+    """Return dS_Hr = N_H K_Hr G_Hr F_i w and dS_Lr = N_L K_Lr G_Lr F_i w.
+
+    The double-track factors N_H and N_L default to 1.0 (single track). The
+    factors are inputs read from the standard's figures and tables.
+
+    Domain as in ``highway_cyclic_stresses``.
+    """
+    common = [_positive("impact_factor", impact_factor),
+              _scalar("surface_pressure", surface_pressure)]
+    return _cyclic(
+        [_positive("hoop_double_track_factor", hoop_double_track_factor),
+         _positive("hoop_stiffness_factor", hoop_stiffness_factor),
+         _positive("hoop_geometry_factor", hoop_geometry_factor)],
+        [_positive("longitudinal_double_track_factor", longitudinal_double_track_factor),
+         _positive("longitudinal_stiffness_factor", longitudinal_stiffness_factor),
+         _positive("longitudinal_geometry_factor", longitudinal_geometry_factor)],
+        common,
+    )

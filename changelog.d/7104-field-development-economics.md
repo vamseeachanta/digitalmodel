@@ -1,0 +1,1 @@
+- Field development economics charges all capital through shutdown, preserves NPV when capital is never recovered and counts Norwegian tax once. Brazil results are pre-tax unless an annual USD participation schedule and fiscal calculator are available. The report checks both field lives and published NPV and IRR examples (#7104).

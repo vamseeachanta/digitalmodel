@@ -6,8 +6,8 @@ knee and 20 kN in -Y at midspan. Both codes report DX and DY at the left knee
 K1, midspan M and right knee K2.
 
 PyNite (``solve_frame``) is Euler-Bernoulli. CalculiX models each member with
-B32R beams, which it expands to C3D20R solids joined by a rigid knot at each
-knee, so its answer includes shear deformation and the knots. A hand estimate of
+B32R beams expanded to C3D20R solids. Each knee knot permits uniform expansion.
+The result includes shear deformation and the knots. A hand estimate of
 the beam shear part of the midspan deflection is P L / (4 kappa G A) = 1.11e-5 m
 (kappa = 5/6), 0.79 % of the PyNite value. ``TOLERANCE`` is the stated agreement for every quantity.
 

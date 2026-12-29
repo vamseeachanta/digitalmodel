@@ -1,0 +1,118 @@
+"""An upper line and its lower line must meet the buoy at one point (#7516 after-merge read).
+
+Source: the converted public OrcaFlex examples held in
+docs/domains/orcaflex/examples/modular/: A02 Steep S and A02 Pliant S
+(07_lines.yml: '10" upper/lower East', '10" upper/lower West',
+'Umb upper/lower' on 6D buoy 'Arch'), A01 Pliant wave riser
+('10" Pliant Detailed Up/Dn' on 'Clamp') and A02 Lazy S detailed
+('10" up N', '10" down N' on 'Arch').
+"""
+
+from __future__ import annotations
+
+import datetime
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from digitalmodel.riser_database import flexible_riser_cases as cases
+from digitalmodel.riser_database.flexible_riser_cases import extract_row
+
+ROOT = Path(__file__).resolve().parents[2]
+EXAMPLES = ROOT / "docs/domains/orcaflex/examples/modular"
+STEEP = EXAMPLES / "A02/A02 Steep S"
+PLIANT = EXAMPLES / "A02/A02 Pliant S"
+
+
+@pytest.mark.parametrize("source", [STEEP, PLIANT], ids=["steep", "pliant"])
+@pytest.mark.parametrize("upper, lower", [
+    ('10" upper East', '10" lower West'),   # (0, -2) against (0, 2): 4 m apart
+    ('10" upper West', '10" lower East'),   # (0, 2) against (0, -2)
+    ('Umb upper', '10" lower East'),        # (0, 0) against (0, -2): 2 m apart
+    ('10" upper East', 'Umb lower'),        # (0, -2) against (0, 0)
+])
+def test_lower_line_from_another_point_on_the_buoy_is_refused(source, upper, lower):
+    with pytest.raises(ValueError, match="different risers"):
+        extract_row(source, upper, lower_line_name=lower)
+
+
+@pytest.mark.parametrize("source, upper, lower, z_gap", [
+    (STEEP, '10" upper East', '10" lower East', 0.0),
+    (STEEP, '10" upper West', '10" lower West', 0.051),  # z 0.178 against 0.127
+    (STEEP, 'Umb upper', 'Umb lower', 0.051),            # z 0.127 against 0.178
+    (PLIANT, '10" upper East', '10" lower East', 0.0),
+    (PLIANT, '10" upper West', '10" lower West', 0.0),
+    (PLIANT, 'Umb upper', 'Umb lower', 0.0),
+    # x, y differ by 5.3e-17 m (export rounding); z by 1.0 m (spar top, bottom).
+    (EXAMPLES / "A01/A01 Pliant wave riser", '10" Pliant Detailed Up',
+     '10" Pliant Detailed Dn', 1.0),
+])
+def test_true_pairs_meet_at_one_buoy_frame_x_y(source, upper, lower, z_gap):
+    row = extract_row(source, upper, lower_line_name=lower)
+    up = row["end_b"]["position_m"]
+    down = row["lower_line"]["end_a"]["position_on_buoy_m"]
+    assert max(abs(up[0] - down[0]), abs(up[1] - down[1])) < 1e-15
+    assert abs(up[2] - down[2]) == pytest.approx(z_gap, abs=1e-9)
+
+
+def test_lazy_s_detailed_gutter_pair_is_refused():
+    # Up and down lines meet the arch 1 m apart in x (-0.5, +0.5): refused,
+    # as the extract_row docstring states; no such row is catalogued.
+    with pytest.raises(ValueError, match="different risers"):
+        extract_row(EXAMPLES / "A02/A02 Lazy S detailed", '10" up N',
+                    lower_line_name='10" down N')
+
+
+BAD_TEXT = [True, np.True_, 1, np.int64(1), np.timedelta64(1, "s"), float("nan"),
+            np.float64("nan"), 1 + 0j, datetime.datetime(2026, 1, 1),
+            datetime.timedelta(seconds=1), b'10" lower East', np.ma.masked,
+            ['10" lower East']]
+
+
+@pytest.mark.parametrize("value", BAD_TEXT, ids=repr)
+def test_lower_line_name_must_be_text(value):
+    with pytest.raises(TypeError, match="lower_line_name must be text"):
+        extract_row(STEEP, '10" upper East', lower_line_name=value)
+
+
+@pytest.mark.parametrize("value", BAD_TEXT + [None], ids=repr)
+def test_line_name_must_be_text(value):
+    with pytest.raises(TypeError, match="line_name must be text"):
+        extract_row(STEEP, value)
+
+
+@pytest.mark.parametrize("value", [None, True, np.int64(1), float("nan"), b"dir"], ids=repr)
+def test_source_dir_must_be_a_path(value):
+    with pytest.raises(TypeError, match="source_dir must be text"):
+        extract_row(value, '10" upper East', lower_line_name='10" lower East')
+
+
+@pytest.mark.parametrize("name", ["", "   "])
+def test_empty_names_are_refused(name):
+    with pytest.raises(ValueError, match="must not be empty"):
+        extract_row(STEEP, '10" upper East', lower_line_name=name)
+    with pytest.raises(ValueError, match="must not be empty"):
+        extract_row(STEEP, name)
+
+
+def test_unknown_lower_line_is_a_value_error():
+    with pytest.raises(ValueError, match="no line named 'missing'"):
+        extract_row(STEEP, '10" upper East', lower_line_name="missing")
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), "1:30", True, None, 1 + 2j],
+                         ids=repr)
+def test_connection_point_must_be_finite(monkeypatch, bad):
+    original = cases._include
+
+    def patched(source_dir, name):
+        data = original(source_dir, name)
+        if name == "07_lines.yml":
+            lower = next(item for item in data["Lines"] if item["Name"] == '10" lower East')
+            lower[cases._CONNECTION][0][1] = bad
+        return data
+
+    monkeypatch.setattr(cases, "_include", patched)
+    with pytest.raises((TypeError, ValueError), match="x, y of"):
+        extract_row(STEEP, '10" upper East', lower_line_name='10" lower East')

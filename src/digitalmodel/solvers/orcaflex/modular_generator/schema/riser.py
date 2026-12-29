@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import math
 from enum import Enum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import numpy as np
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 # RiserTensioner is re-exported from here for existing imports.
 from digitalmodel.common import validate as _v
@@ -169,7 +170,16 @@ class EndConnection(BaseModel):
             riser (nonlinear moment against deflection angle), emitted in
             place of the constant stiffness. Leave ``bending_stiffness`` at 0
             when it is given.
+        twisting_stiffness: End twisting stiffness (kN.m/rad), used by OrcaFlex
+            only when the line has ``include_torsion``. Default None (written
+            blank, as before); ``math.inf`` is written as ``Infinity``, as the
+            tower lines of the public Orcina example A03 "Jumper to high
+            tower" give it (#8207 after-merge read).
     """
+
+    # JSON writes an infinite stiffness as Infinity, not null, so a fixed end
+    # or an infinite twisting stiffness survives model_dump_json and reload.
+    model_config = ConfigDict(ser_json_inf_nan="constants")
 
     type: ConnectionType = Field(..., description="Connection type")
     name: str | None = Field(default=None, description="Connected object name")
@@ -191,6 +201,10 @@ class EndConnection(BaseModel):
         default=None, min_length=1,
         description="Name of a riser end_stiffness_tables entry (nonlinear end stiffness)",
     )
+    twisting_stiffness: float | None = Field(
+        default=None, ge=0,
+        description="End twisting stiffness (kN.m/rad); used only with include_torsion",
+    )
 
     @model_validator(mode="after")
     def validate_one_stiffness(self) -> "EndConnection":
@@ -202,6 +216,24 @@ class EndConnection(BaseModel):
                 f"bending_stiffness_table={self.bending_stiffness_table!r})"
             )
         return self
+
+    @field_validator("twisting_stiffness", mode="before")
+    @classmethod
+    def validate_twisting_stiffness(cls, v):
+        """None, ``math.inf`` or a real, finite value >= 0 (kN.m/rad).
+
+        Checked before pydantic's float coercion, which reads True as 1.0 and
+        False as 0.0 (a YAML ``Yes`` would become a finite restraint).
+        Booleans, NumPy booleans, masked entries, NaN, -inf, complex and time
+        values are refused; text is left to pydantic's float parsing, which
+        refuses malformed text.
+        """
+        if v is None or isinstance(v, str):
+            return v
+        number = _v.real("twisting_stiffness", v)
+        if number == math.inf:
+            return number
+        return _v.non_negative("twisting_stiffness", number)
 
     @field_validator("position", mode="before")
     @classmethod
@@ -336,6 +368,13 @@ class DragCoefficientTable(BaseModel):
     name: str = Field(..., min_length=1, description="Variable-data source name")
     reynolds_number: list[float] = Field(..., min_length=2, description="Reynolds number (-)")
     drag_coefficient: list[float] = Field(..., min_length=2, description="Normal Cd (-)")
+
+    @field_validator("reynolds_number", "drag_coefficient", mode="before")
+    @classmethod
+    def reject_booleans(cls, values):
+        if isinstance(values, (list, tuple)) and any(isinstance(v, bool) for v in values):
+            raise ValueError("drag table entries cannot be booleans")
+        return values
 
     @model_validator(mode="after")
     def validate_table(self) -> "DragCoefficientTable":
@@ -597,6 +636,36 @@ class RiserBuoyAppliedLoad(BaseModel):
         return _vector3(v)
 
 
+def _reject_buoy_boolean(value):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("Buoy contact and damping values cannot be boolean")
+    return value
+
+
+_BuoyNumber = Annotated[float, BeforeValidator(_reject_buoy_boolean)]
+
+
+def _buoy_scalar(check):
+    """Check a buoy scalar with ``digitalmodel.common.validate`` before pydantic.
+
+    Pydantic's strict float mode still turns a NumPy boolean into 0.0 or 1.0,
+    so the real-scalar check runs first. A Python or NumPy integer or float,
+    Decimal, Fraction or zero-dimensional numeric array must be finite and
+    pass ``check``. The check refuses booleans (including NumPy), masked
+    values, None, text, complex numbers, NaN, infinity, dates and time spans.
+    """
+    def _check(value, info):
+        try:
+            return check(f"buoy {info.field_name}", value)
+        except TypeError as exc:  # pydantic reports ValueError only
+            raise ValueError(str(exc)) from exc
+    return BeforeValidator(_check)
+
+
+_BuoyNonNegative = Annotated[float, _buoy_scalar(_v.non_negative)]
+_BuoyPositive = Annotated[float, _buoy_scalar(_v.positive)]
+
+
 class RiserBuoy(BaseModel):
     """Lumped 6D buoy for buoy-supported risers, hybrid towers and arches.
 
@@ -616,7 +685,9 @@ class RiserBuoy(BaseModel):
         mass: Mass (te).
         moments_of_inertia: Moments of inertia about the buoy axes (te.m2).
         centre_of_mass: Centre of mass in buoy axes (m). Default origin.
-        volume: Displaced volume (m3).
+        volume: Displaced volume (m3), positive for a buoy.
+        non_displacing: Explicitly model a zero-volume connector with positive
+            mass, e.g. OrcaFlex 11.5e example B01, 6DBuoys / Tensioner Ring.
         height: Height used for partial immersion (m).
         centre_of_volume: Centre of volume in buoy axes (m). Default origin.
         drag_area: Drag area per buoy axis [x, y, z] (m2).
@@ -662,11 +733,12 @@ class RiserBuoy(BaseModel):
     connection: str = Field(default="Free", min_length=1, description="Connection")
     position: list[float] = Field(..., description="Initial position [x, y, z] (m)")
     attitude: list[float] = Field(default=[0, 0, 0], description="Attitude [rx, ry, rz] (deg)")
-    mass: float = Field(..., ge=0, description="Mass (te)")
+    mass: _BuoyNonNegative = Field(..., strict=True, ge=0, description="Mass (te)")
     moments_of_inertia: list[float] = Field(..., description="Moments of inertia (te.m2)")
     centre_of_mass: list[float] = Field(default=[0, 0, 0], description="CoM (m)")
-    volume: float = Field(..., gt=0, description="Displaced volume (m3)")
-    height: float = Field(..., gt=0, description="Height (m)")
+    volume: _BuoyNonNegative = Field(..., strict=True, ge=0, description="Displaced volume (m3)")
+    non_displacing: bool = Field(default=False, strict=True)
+    height: _BuoyPositive = Field(..., strict=True, gt=0, description="Height (m)")
     centre_of_volume: list[float] = Field(default=[0, 0, 0], description="CoV (m)")
     drag_area: list[float] = Field(..., description="Drag area [x, y, z] (m2)")
     drag_coefficient: list[float] = Field(..., description="Cd [x, y, z]")
@@ -679,16 +751,16 @@ class RiserBuoy(BaseModel):
         default=None, description="Hydrodynamic inertia [x, y, z] (te.m2)")
     added_inertia_coefficient: list[float] | None = Field(
         default=None, description="Added inertia coefficient [x, y, z]")
-    unit_damping_force: list[float] | None = Field(
+    unit_damping_force: list[_BuoyNumber] | None = Field(
         default=None, description="Unit damping force [x, y, z] (kN per m/s)")
-    unit_damping_moment: list[float] | None = Field(
+    unit_damping_moment: list[_BuoyNumber] | None = Field(
         default=None, description="Unit damping moment [x, y, z] (kN.m per rad/s)")
-    slam_area: float | None = Field(default=None, ge=0, description="Slam area (m2)")
-    slam_force_data_entry: float | None = Field(
+    slam_area: _BuoyNumber | None = Field(default=None, ge=0, description="Slam area (m2)")
+    slam_force_data_entry: _BuoyNumber | None = Field(
         default=None, ge=0, description="Slam force data, entry")
-    slam_force_data_exit: float | None = Field(
+    slam_force_data_exit: _BuoyNumber | None = Field(
         default=None, ge=0, description="Slam force data, exit")
-    seabed_friction_coefficient: float | None = Field(
+    seabed_friction_coefficient: _BuoyNumber | None = Field(
         default=None, ge=0, description="Seabed friction coefficient")
     damping_relative_to: Literal["Earth", "Fluid"] | None = Field(
         default=None, description="Frame of the unit damping (DampingRelativeTo)")
@@ -702,6 +774,15 @@ class RiserBuoy(BaseModel):
         default=None, description="Local applied loads (kN, kN.m)")
     total_contact_area: float | None = Field(
         default=None, ge=0, description="Total contact area (m2); a given None is ~")
+
+    @model_validator(mode="after")
+    def validate_displacement(self) -> "RiserBuoy":
+        if self.non_displacing:
+            if self.volume != 0 or self.mass <= 0:
+                raise ValueError("non_displacing connector needs zero volume and positive mass")
+        elif self.volume <= 0:
+            raise ValueError("buoy volume must be positive")
+        return self
 
     @field_validator("hydrodynamic_mass", "fluid_acceleration_force_coefficient")
     @classmethod
