@@ -196,7 +196,7 @@ def test_changed_dependency_cannot_reuse_dat(tmp_path, standin_api, directive):
             self.data = loads.read_text()
 
         def SaveData(self, path):
-            Path(path).write_text(self.data + "#" * 150)
+            Path(path).write_text(self.data + "#" * 150, encoding="utf-8")
 
     standin_api.Model = Model
     converter = OrcaFlexConverterEnhanced(output_format="dat", validate=False)
