@@ -319,6 +319,103 @@ def test_turning_hard_link_collision_preserves_all_files(tmp_path):
     assert set(tmp_path.iterdir()) == {metrics, manifest}
 
 
+@pytest.mark.parametrize("name", [
+    "turning_circle_metrics.csv.",
+    "turning_circle_metrics.csv ",
+    "TURNING_CIRCLE_METRICS.CSV",
+    "turning_circle_metrics.csv::$DATA",
+    "nested./manifest.json",
+    "nested /manifest.json",
+    r"nested.\manifest.json",
+])
+def test_turning_windows_alias_refused_in_empty_directory(tmp_path, name):
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    raw = tc.load_packaged_turning_circle_yaml().raw
+    raw["outputs"]["sidecars"]["artifact_manifest"] = name
+    result = tc.run_turning_circle_sweep(tc.validate_turning_circle_input(raw))
+    with pytest.raises(ValueError):
+        tc.write_turning_circle_results(result, tmp_path, ("csv",), ())
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(("table", "field", "formats"), [
+    ("time_history", "case_id", ("csv",)),
+    ("metrics", "case_id", ("csv",)),
+    ("metrics", "metric_status", ("csv",)),
+    (None, "provenance", ("csv",)),
+    (None, "provenance", ("csv", "json")),
+    (None, "metadata", ("csv", "json")),
+    (None, "cases", ("csv", "json")),
+])
+def test_incomplete_turning_sweep_preserves_files(tmp_path, table, field, formats):
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    result = tc.run_turning_circle_sweep(tc.load_packaged_turning_circle_yaml())
+    if table:
+        for row in result[table]:
+            row.pop(field)
+    else:
+        result.pop(field)
+    prior = {
+        "turning_circle_time_history.csv": b"prior history",
+        "turning_circle_metrics.csv": b"prior metrics",
+    }
+    for name, content in prior.items():
+        (tmp_path / name).write_bytes(content)
+    with pytest.raises(ValueError, match=field):
+        tc.write_turning_circle_results(result, tmp_path, formats, ())
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == prior
+
+
+@pytest.mark.parametrize(("table", "field"), [
+    ("time_history", "case_id"), ("metrics", "case_id"), ("metrics", "metric_status"),
+])
+def test_turning_text_fields_checked_through_last_row(tmp_path, table, field):
+    import numpy as np
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    result = tc.run_turning_circle_sweep(tc.load_packaged_turning_circle_yaml())
+    invalid = ["  ", None, True, np.bool_(True), np.ma.masked, np.nan, 1j,
+               np.datetime64("2020-01-01"), np.timedelta64(1, "s"), np.int32(1)]
+    if field == "metric_status":
+        invalid.append("unknown")
+    for value in invalid:
+        result[table][-1][field] = value
+        with pytest.raises(ValueError, match=field):
+            tc.write_turning_circle_results(result, tmp_path, ("csv",), ())
+    assert not list(tmp_path.iterdir())
+
+
+def test_turning_invalid_json_preserves_csv(tmp_path):
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    result = tc.run_turning_circle_sweep(tc.load_packaged_turning_circle_yaml())
+    result["cases"][-1]["duration_s"] = math.nan
+    metrics = tmp_path / "turning_circle_metrics.csv"
+    metrics.write_bytes(b"prior")
+    with pytest.raises(ValueError):
+        tc.write_turning_circle_results(result, tmp_path, ("csv", "json"), ())
+    assert list(tmp_path.iterdir()) == [metrics]
+    assert metrics.read_bytes() == b"prior"
+
+
+def test_turning_json_accepts_numpy_measurements_and_csv_needs_no_json_keys(tmp_path):
+    import numpy as np
+    from digitalmodel.naval_architecture import turning_circle as tc
+
+    result = tc.run_turning_circle_sweep(tc.load_packaged_turning_circle_yaml())
+    result["metrics"][0]["speed_kn"] = np.int32(10)
+    manifest = tc.write_turning_circle_results(result, tmp_path, ("csv", "json"), ())
+    payload = json.loads(manifest["tables"]["json"].read_text())
+    assert payload["metrics"][0]["speed_kn"] == 10
+    assert payload["artifacts"] == json.loads(manifest["sidecars"]["artifact_manifest"].read_text())
+    result.pop("cases")
+    result.pop("metadata")
+    csv_only = tc.write_turning_circle_results(result, tmp_path, ("csv",), ())
+    assert csv_only["tables"]["metrics_csv"].is_file()
+
+
 @pytest.mark.parametrize(("table", "field"), [("time_history", "x_m"), ("metrics", "speed_kn")])
 def test_invalid_turning_column_is_refused_before_writing(tmp_path, table, field):
     import numpy as np

@@ -7,10 +7,12 @@ from __future__ import annotations
 import csv
 import json
 import math
+from functools import partial
 from pathlib import Path
 from typing import Any, Iterable
 
-from digitalmodel.common.validate import finite_values
+from digitalmodel.common.output_paths import check_distinct_outputs, output_destination
+from digitalmodel.common.validate import finite, finite_values
 
 TIME_HISTORY_HEADERS = [
     "case_id",
@@ -89,64 +91,76 @@ def write_turning_circle_results(
     table_formats: Iterable[str] = ("csv", "json"),
     chart_formats: Iterable[str] = ("png",),
 ) -> dict[str, Any]:
-    """Write a turning-circle sweep to distinct files under a directory path.
+    """Write a sweep to distinct files in a nonblank output directory.
 
-    Supply a sweep dictionary with finite real table measurements. Only a
-    missed heading crossing can leave its entire group of metrics null on a
-    warning row. Table formats are csv/json and chart formats are png/html,
-    each supplied as an iterable of names. An empty iterable skips that group.
+    Supply provenance and nonempty history and metrics tables with nonblank
+    text case IDs, finite real measurements and metric status "ok" or "warning".
+    Only a warning row may have an entire missed crossing group set to null.
+    JSON also requires metadata and a list of cases. Pass iterables of table
+    (csv/json) and chart (png/html) names, or empty iterables to skip either.
+    Sidecar names must be nonblank and unambiguous on Windows.
     """
     if not isinstance(result, dict):
         raise ValueError("result must be a turning-circle sweep dictionary")
-    if not isinstance(output_dir, (str, Path)) or not str(output_dir).strip():
+    if not isinstance(output_dir, (str, Path)):
         raise ValueError("output_dir must be a nonblank directory path")
-    output_path = Path(output_dir)
-    if isinstance(table_formats, (str, bytes)) or isinstance(chart_formats, (str, bytes)):
-        raise ValueError("supply table and chart formats as sequences of names")
-    table_formats = tuple(table_formats)
-    chart_formats = tuple(chart_formats)
-    _validate_formats(table_formats, SUPPORTED_TABLE_FORMATS, "table")
-    _validate_formats(chart_formats, SUPPORTED_CHART_FORMATS, "chart")
+    output_path = output_destination(Path(), "output_dir", str(output_dir))
+    table_formats = _validate_formats(table_formats, SUPPORTED_TABLE_FORMATS, "table")
 
-    metadata = result.get("metadata", {})
-    sidecar_names = metadata.get("sidecars", {})
-    provenance_path = output_path / sidecar_names.get("provenance", "turning_circle_provenance.json")
-    manifest_path = output_path / sidecar_names.get("artifact_manifest", "artifact_manifest.json")
-    paths = [provenance_path, manifest_path]
-    if "csv" in table_formats:
-        paths.extend(output_path / f"turning_circle_{key}.csv" for key in ("time_history", "metrics"))
+    if not isinstance(result.get("provenance"), dict):
+        raise ValueError("provenance must be a dictionary")
+    metadata = result.get("metadata", None if "json" in table_formats else {})
+    if not isinstance(metadata, dict):
+        raise ValueError("metadata must be a dictionary")
     if "json" in table_formats:
-        paths.append(output_path / "turning_circle_results.json")
-    charts = metadata.get("required_charts") or REQUIRED_CHARTS
-    paths.extend(output_path / f"{chart}.{fmt}" for chart in charts for fmt in chart_formats)
-    if len({path.resolve() for path in paths}) != len(paths):
-        raise ValueError("turning circle output paths collide")
-    # Hard links have different resolved names but the same device and inode.
-    identities = set()
-    for path in paths:
-        try:
-            info = path.stat()
-        except FileNotFoundError:
-            continue
-        identity = (info.st_dev, info.st_ino)
-        if identity in identities:
-            raise ValueError("turning circle output paths collide")
-        identities.add(identity)
+        cases = result.get("cases")
+        if not isinstance(cases, list) or not cases or not all(isinstance(c, dict) for c in cases):
+            raise ValueError("cases must contain sweep case dictionaries")
 
-    for table, columns in (
-        ("time_history", TIME_HISTORY_HEADERS[1:]),
-        ("metrics", METRICS_HEADERS[1:-1]),
-    ):
+    sidecar_names = metadata.get("sidecars", {})
+    if not isinstance(sidecar_names, dict):
+        raise ValueError("sidecars must be a dictionary")
+    sidecars = {
+        key: output_destination(output_path, key, sidecar_names.get(key, default))
+        for key, default in (
+            ("provenance", "turning_circle_provenance.json"),
+            ("artifact_manifest", "artifact_manifest.json"),
+        )
+    }
+    headers = {"time_history": TIME_HISTORY_HEADERS, "metrics": METRICS_HEADERS}
+    tables = {}
+    if "csv" in table_formats:
+        tables = {f"{key}_csv": output_path / f"turning_circle_{key}.csv" for key in headers}
+    if "json" in table_formats:
+        tables["json"] = output_path / "turning_circle_results.json"
+    charts = _chart_paths(metadata, output_path, chart_formats)
+    paths = [*sidecars.values(), *tables.values()]
+    for files in charts.values():
+        paths.extend(files.values())
+    check_distinct_outputs(output_path, paths)
+
+    for table, columns in headers.items():
         rows = result.get(table)
         if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
             raise ValueError(f"{table} must contain sweep rows")
+        required = set(columns)
+        for row in rows:
+            missing = required - row.keys()
+            if missing:
+                raise ValueError(f"{table} is missing {sorted(missing)}")
+            if not isinstance(row["case_id"], str) or not row["case_id"].strip():
+                raise ValueError(f"{table}.case_id must be nonblank text")
+            if table == "metrics":
+                status = row["metric_status"]
+                if not isinstance(status, str) or status not in ("ok", "warning"):
+                    raise ValueError("metrics.metric_status must be ok or warning")
         for field in columns:
+            if field in ("case_id", "metric_status"):
+                continue
             values = []
             for row in rows:
-                if field not in row:
-                    raise ValueError(f"{table} is missing {field}")
                 if row[field] is None and row.get("metric_status") == "warning" and any(
-                    field in group and all(row.get(key) is None for key in group)
+                    field in group and all(row[key] is None for key in group)
                     for group in (_CROSSING_90, _CROSSING_180)
                 ):
                     continue
@@ -154,35 +168,35 @@ def write_turning_circle_results(
             if finite_values(f"{table}.{field}", values).ndim != 1:
                 raise ValueError(f"{table}.{field} must contain scalar measurements")
 
+    # Encode the final payload before opening even the first CSV. NumPy real
+    # scalars that JSON cannot encode natively use the shared finite check.
+    manifest = {"tables": tables, "charts": charts, "sidecars": sidecars}
+    artifacts = _stringify(manifest)
+    encode = partial(
+        json.dumps, indent=2, allow_nan=False, default=partial(finite, "measurement")
+    )
+    provenance_json = encode(result["provenance"])
+    if "json" in tables:
+        results_json = encode({
+            "metadata": metadata,
+            "provenance": result["provenance"],
+            "warnings": result.get("warnings", []),
+            "cases": result["cases"],
+            "metrics": result["metrics"],
+            "time_history": result["time_history"],
+            "artifacts": artifacts,
+        })
+
     output_path.mkdir(parents=True, exist_ok=True)
-    manifest: dict[str, Any] = {"tables": {}, "charts": {}, "sidecars": {}}
     if "csv" in table_formats:
-        manifest["tables"].update(_write_csv_tables(result, output_path))
-    if "json" in table_formats:
-        manifest["tables"]["json"] = _write_json_table(result, output_path)
-
-    provenance_path.write_text(
-        json.dumps(result["provenance"], indent=2), encoding="utf-8"
-    )
-    manifest["sidecars"]["provenance"] = provenance_path
-
-    manifest["charts"] = write_turning_circle_charts(result, output_path, chart_formats)
-    manifest["sidecars"]["artifact_manifest"] = manifest_path
-    manifest_path.write_text(
-        json.dumps(_stringify(manifest), indent=2), encoding="utf-8"
-    )
-
-    if "json" in manifest["tables"]:
-        _attach_manifest_to_json(manifest["tables"]["json"], manifest)
+        for table, columns in headers.items():
+            _write_csv(tables[f"{table}_csv"], columns, result[table])
+    if "json" in tables:
+        tables["json"].write_text(results_json, encoding="utf-8")
+    sidecars["provenance"].write_text(provenance_json, encoding="utf-8")
+    _write_charts(result, charts)
+    sidecars["artifact_manifest"].write_text(encode(artifacts), encoding="utf-8")
     return manifest
-
-
-def _write_csv_tables(result: dict[str, Any], output_path: Path) -> dict[str, Path]:
-    time_history_path = output_path / "turning_circle_time_history.csv"
-    metrics_path = output_path / "turning_circle_metrics.csv"
-    _write_csv(time_history_path, TIME_HISTORY_HEADERS, result["time_history"])
-    _write_csv(metrics_path, METRICS_HEADERS, result["metrics"])
-    return {"time_history_csv": time_history_path, "metrics_csv": metrics_path}
 
 
 def _write_csv(path: Path, headers: list[str], rows: list[dict[str, Any]]) -> None:
@@ -193,19 +207,17 @@ def _write_csv(path: Path, headers: list[str], rows: list[dict[str, Any]]) -> No
             writer.writerow({header: row[header] for header in headers})
 
 
-def _write_json_table(result: dict[str, Any], output_path: Path) -> Path:
-    path = output_path / "turning_circle_results.json"
-    payload = {
-        "metadata": result["metadata"],
-        "provenance": result["provenance"],
-        "warnings": result.get("warnings", []),
-        "cases": result["cases"],
-        "metrics": result["metrics"],
-        "time_history": result["time_history"],
-        "artifacts": {},
-    }
-    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    return path
+def _chart_paths(
+    metadata: dict, output_dir: Path, formats: Iterable[str]
+) -> dict[str, dict[str, Path]]:
+    """Plan chart files from a sweep's chart names and requested png/html formats."""
+    formats = _validate_formats(formats, SUPPORTED_CHART_FORMATS, "chart")
+    if not formats:
+        return {}
+    names = _validate_formats(
+        metadata.get("required_charts", ()), set(REQUIRED_CHARTS), "required chart"
+    ) or REQUIRED_CHARTS
+    return {name: {fmt: output_dir / f"{name}.{fmt}" for fmt in formats} for name in names}
 
 
 def write_turning_circle_charts(
@@ -213,29 +225,20 @@ def write_turning_circle_charts(
     output_dir: Path,
     chart_formats: Iterable[str] = ("png",),
 ) -> dict[str, dict[str, Path]]:
-    """Write required PNG/HTML charts and return artifact paths."""
-
-    chart_formats = tuple(chart_formats)
-    _validate_formats(chart_formats, SUPPORTED_CHART_FORMATS, "chart")
-    if not chart_formats:
-        return {}
-
-    charts: dict[str, dict[str, Path]] = {}
-    required_charts = (
-        result.get("metadata", {}).get("required_charts") or REQUIRED_CHARTS
-    )
-    for chart_name in required_charts:
-        title = chart_name.replace("_", " ").title()
-        charts[chart_name] = {}
-        if "png" in chart_formats:
-            path = output_dir / f"{chart_name}.png"
-            _write_png_chart(result, chart_name, title, path)
-            charts[chart_name]["png"] = path
-        if "html" in chart_formats:
-            path = output_dir / f"{chart_name}.html"
-            _write_html_chart(result, chart_name, title, path)
-            charts[chart_name]["html"] = path
+    """Write sweep charts to an existing directory for the requested png/html names."""
+    charts = _chart_paths(result.get("metadata", {}), output_dir, chart_formats)
+    _write_charts(result, charts)
     return charts
+
+
+def _write_charts(result: dict, charts: dict[str, dict[str, Path]]) -> None:
+    """Render a sweep using the planned chart names, formats and paths."""
+    for chart_name, files in charts.items():
+        title = chart_name.replace("_", " ").title()
+        if "png" in files:
+            _write_png_chart(result, chart_name, title, files["png"])
+        if "html" in files:
+            _write_html_chart(result, chart_name, title, files["html"])
 
 
 def _write_png_chart(
@@ -386,16 +389,19 @@ def _chart_value(value: Any) -> float:
     return math.nan if value is None else float(value)
 
 
-def _validate_formats(values: Iterable[str], supported: set[str], label: str) -> None:
-    unsupported = sorted(set(values) - supported)
-    if unsupported:
-        raise ValueError(f"unsupported {label} formats: {unsupported}")
-
-
-def _attach_manifest_to_json(path: Path, manifest: dict[str, Any]) -> None:
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    payload["artifacts"] = _stringify(manifest)
-    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+def _validate_formats(
+    values: Iterable[str], supported: set[str], label: str
+) -> tuple[str, ...]:
+    """Materialize an iterable of distinct supported format or chart names."""
+    if isinstance(values, (str, bytes)) or not isinstance(values, Iterable):
+        raise ValueError(f"supply {label} formats as a sequence of names")
+    names = tuple(values)
+    for value in names:
+        if not isinstance(value, str) or value not in supported:
+            raise ValueError(f"unsupported {label} format: {value!r}")
+    if len(set(names)) != len(names):
+        raise ValueError(f"duplicate {label} names collide")
+    return names
 
 
 def _stringify(value: Any) -> Any:
