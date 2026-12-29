@@ -1,0 +1,1 @@
+- Geotechnical screens now detect punch-through across identical clay subdivisions, limit recovery depths to investigated soil, and check soil, spring, anchor and pile inputs. Failed sampling preserves the previous CSV.
