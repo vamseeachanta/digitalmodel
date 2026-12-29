@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "323e2246117b372b72a471a1a8b13305fe0fc7324ac682c090e872de98dd3c06",
     "changes.json": "76037894e9316c7110259f26a0f867d4cd6e04f6f6f1df1d6ca388274ff0114a",
-    "index.html": "7f14782d3936418c5adf7bbd46d335f4bbee92bc4acd25fdb840570a234edd9b",
+    "index.html": "a2743bcacc6e1a52f1a5675df4c9aa783bedb03158d7e9c7c6c6bb5af5a6aaa1",
     "results.json": "cac931fb1aa83a99df671e2599c9967fcaa8d7fc68d25ff02b92e34ce4f31297"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -13,8 +13,8 @@
     "scripts/reports/build_field_development_rig_capability_module_report.py": "114566d7230d343362cd559f429ae4026ed1c6edde2eee435775bdae2396f7ef",
     "src/digitalmodel/common/limits.py": "2d4b40151c80abda3ca0907d56643b335d1af502451a8be23ce714de09df009d",
     "src/digitalmodel/common/validate.py": "400b14efc4da912ebb465ff4c60b07bf57c6f3ea6a46240b0a5f122fb837a835",
-    "src/digitalmodel/field_development/rig_capability.py": "57b1046cc92ab6159c3bce13c8a6e63b033074d227187e4d35d70748c836bcb1",
-    "tests/field_development/test_rig_capability_inputs_7104.py": "f65438d930a2a50411da09ec8c4745c78fdb86b7cabdbecb5602f07363b43071",
+    "src/digitalmodel/field_development/rig_capability.py": "c0b28a36c5b95eadca63d70fa76f72c5df573c7f5b3721a8489503a2f4dc908f",
+    "tests/field_development/test_rig_capability_inputs_7104.py": "a4fa863a26add59703d277f7b2a712a333dd650f633d1ebb232487f4921c5bc0",
     "tests/field_development/test_rig_capability_scoring_7104.py": "ff85d5b51ab27987a9ec7e178343185743c49ba5495814de6c88c8e3d31f9bb8",
     "tests/reporting/test_field_development_rig_capability_module_report.py": "e225922ee31f51678f755b6a6b3a72c52bdc72a666dd860e72e80f7f711ddfb5"
   }
