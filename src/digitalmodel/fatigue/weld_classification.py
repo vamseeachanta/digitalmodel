@@ -327,6 +327,9 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     A specified joint takes precedence over stock preparation. For unwelded
     cut edges use DNV-RP-C203 (2011), Table A-1, details 3 and 4. Check the
     stated assumptions about finish and other standards before using the class.
+    Only complete, recognized stock descriptions qualify. A bare machine cut
+    or sheared edge assumes a sound finish. Unrecognized qualifiers, including
+    defects and ambiguous descriptions of drag marks, require manual review.
 
     Without any keyword or joint-type match the result is class D with
     ``confidence="low"`` and an empty ``dnv_table``: a placeholder that needs
@@ -354,28 +357,30 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     """
     if not isinstance(detail, WeldDetail):
         raise TypeError("detail must be a WeldDetail")
-    desc_lower = _NO_BACKING.sub(" ", " ".join(detail.description.lower().split()))
+    description = " ".join(detail.description.lower().split())
+    desc_lower = _NO_BACKING.sub(" ", description)
     desc_lower = re.sub(r"\b(?:no|without)\s+(?:machine\s+)?(?:gas[- ]cut|sheared) edges?\b",
                         " ", desc_lower)
     desc_lower = re.sub(r"\bpartial[-\s]+pen", "partial pen", desc_lower)
     jt = detail.joint_type.strip().lower()
     if _is_base_material(detail) and re.search(r"\b(?:gas[- ]cut|sheared) edges?\b", desc_lower):
-        # An ambiguous edge must not fall through to B1 on the word "rolled".
-        machine = re.search(r"\bmachine[- ]gas[- ]cut edges?\b", desc_lower)
-        manual = re.search(r"\b(?:manual(?:ly)?|hand)[- ]gas[- ]cut edges?\b", desc_lower)
-        sheared = re.search(r"\bsheared edges?\b", desc_lower)
-        finish = re.sub(r"\b(?:no|without) drag[- ]?lines?\b", " ", desc_lower)
-        drag = re.search(r"\bdrag[- ]?lines?\b", finish)
-        shallow = re.search(r"\bshallow(?: and)? regular drag[- ]?lines?\b", finish)
-        dressed = re.search(r"\bdressed\b", finish) and not re.search(
-            r"\b(?:not|never|partially|incompletely)\b[^,.;]*\bdressed\b", finish
-        )
-        if dressed and (manual or (machine and shallow)):
+        # Match the entire stock description. An unmatched qualifier can
+        # contradict the finish, even when the process itself is known.
+        edge = description.removeprefix("rolled plate with ").rstrip(".")
+        edge = re.sub(r",\s*| with ", " ", edge)
+        if re.fullmatch(
+            r"(?:(?:manual(?:ly)?|hand)[- ]gas[- ]cut edges?"
+            r"|machine[- ]gas[- ]cut edges? shallow(?: and)? regular drag[- ]?lines?)"
+            r" dressed(?: smooth)?", edge,
+        ):
             return ClassificationResult(
                 dnv_class="C", dnv_table="DNV-RP-C203 (2011), Table A-1, detail 4",
                 notes="Dressing assumed to remove edge discontinuities. AWS and BS not established.",
             )
-        if (machine or sheared) and not (manual or drag):
+        if re.fullmatch(
+            r"(?:machine[- ]gas[- ]cut|sheared) edges?(?: (?:no|without) drag[- ]?lines?)?",
+            edge,
+        ):
             return ClassificationResult(
                 dnv_class="B2", aws_category="A", bs_class="B",
                 dnv_table="DNV-RP-C203 (2011), Table A-1, detail 3",

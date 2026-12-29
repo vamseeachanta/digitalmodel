@@ -85,6 +85,43 @@ def test_boolean_bin(stress, count):
         quick.weld_fatigue_quickcheck(pd.DataFrame(rows), weld_class="D")
 
 
+@pytest.mark.parametrize("field", ["stress_range", "cycles"])
+@pytest.mark.parametrize("interface", ["config", "dataframe", "bins"])
+def test_histogram_requires_one_scalar_per_measurement(field, interface):
+    def check(value):
+        row = dict(stress_range=np.int32(100), cycles=np.int32(1_000_000))
+        row[field] = value
+        if interface == "config":
+            return quick.run_from_config(dict(weld_class="D", histogram=[row]))
+        if interface == "dataframe":
+            return quick.weld_fatigue_quickcheck(pd.DataFrame([row]), "D")
+        return quick.weld_fatigue_quickcheck([quick.StressBin(**row)], "D")
+
+    # DNV-RP-C203 (2011) Table 2-1, D in air, one million cycles per year.
+    result = check(np.int32(100) if field == "stress_range" else "1.0e6")
+    assert result.total_damage == pytest.approx(25 * 1_000_000 * 100**3 / 10**12.164)
+    assert result.pass_fail == "FAIL"
+    for bad in ([0, 1_000_000] if field == "cycles" else [100, 200],
+                [], [1], (1,), np.array([1]), [[1]], True, np.bool_(True),
+                np.ma.masked, np.ma.array(1, mask=True), np.nan, np.inf, None,
+                np.timedelta64(1, "s"), np.datetime64("2020-01-01"), 1j,
+                "1_000", "1.0e", "NaN"):
+        with pytest.raises(ValueError, match=field):
+            check(bad)
+
+
+@pytest.mark.parametrize("field", ["stress_range", "cycles"])
+def test_histogram_requires_both_measurements(field):
+    row = {"stress_range": 100, "cycles": 1}
+    del row[field]
+    with pytest.raises(ValueError, match=field):
+        quick.run_from_config(dict(weld_class="D", histogram=[row]))
+    with pytest.raises(ValueError, match=field):
+        quick.weld_fatigue_quickcheck(pd.DataFrame([row]), "D")
+    with pytest.raises(ValueError, match=field):
+        quick.weld_fatigue_quickcheck(pd.DataFrame([row, row]).assign(**{field: np.nan}), "D")
+
+
 @pytest.mark.parametrize("grid", [[False, 100], [True, 100], dict(start=True, stop=100, num=2)])
 def test_boolean_grid(grid):
     with pytest.raises(TypeError):
@@ -140,6 +177,26 @@ def test_cut_edge_condition(description, category):
 def test_uncertain_cut_edges_need_review(edge):
     result = weld.classify_weld_detail(weld.WeldDetail(description="rolled plate with " + edge))
     assert (result.confidence, result.dnv_table) == ("low", "")
+
+
+@pytest.mark.parametrize("description", [
+    "machine gas-cut edges with visible edge discontinuities",
+    "machine gas-cut edges with shallow regular drag marks, dressed smooth",
+    "sheared edges with nicks",
+    "rolled plate with machine gas-cut edges without drag lines, finish unknown",
+    "manually gas-cut edges, dressed smooth but visible defects remain",
+    "machine gas-cut edges with shallow regular drag lines, dressed, cracks remain",
+    "visible discontinuities on machine gas-cut edges",
+])
+def test_unresolved_edge_finish_requires_manual_review(description):
+    from digitalmodel.structural.structural_analysis.connection_scf import assess_connection
+
+    result = weld.classify_weld_detail(weld.WeldDetail(description=description))
+    assert (result.dnv_class, result.confidence) == ("D", "low")
+    assert not (result.dnv_table or result.aws_category or result.bs_class)
+    connection = assess_connection(description, 100, 1)
+    assert (connection.sn_class, connection.sn_table) == ("D", "")
+    assert "Manual review required" in connection.notes
 
 
 def test_attachment_length_checked_before_conversion():

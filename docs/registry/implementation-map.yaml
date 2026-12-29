@@ -18444,24 +18444,24 @@ families:
     body_sha256: a771771cde5dfdc18d43d429baae24679a005ebb23859912d172e81eb9706197
   - path: &ac6d1c5fd7c src/digitalmodel/fatigue/weld_fatigue_quickcheck.py
     symbol: weld_fatigue_quickcheck
-    line: 124
+    line: 125
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: &ae93ee4f975 fatigue/weld_fatigue_quickcheck.py
-    file_sha256: 172a6bb04168a1d8d92af9df1fb37be5e66623da957bed7e7bb620bdac22b281
+    file_sha256: 86f76956220e908484392aabc3c5e2bb3d05cededd5c0831222987fe82644d82
     delegates_to: *a7bd168c4db
-    body_sha256: e9736e11ea2ca94788836c68991d2e467083020dbb24a075c964828f6ba6a499
+    body_sha256: 335d0dc5adaf36d7c39348f93c00540b2684052be9db5151efda3ae21bdd7778
   - path: *ac6d1c5fd7c
     symbol: main
-    line: 464
+    line: 472
     kind: function
     what: *a0b83b0ff16
     signals: *a3c15e3ae40
     relation: independent
     module: *ae93ee4f975
-    file_sha256: 172a6bb04168a1d8d92af9df1fb37be5e66623da957bed7e7bb620bdac22b281
+    file_sha256: 86f76956220e908484392aabc3c5e2bb3d05cededd5c0831222987fe82644d82
     body_sha256: d38592a3dc9c534015acee0ad79e6e65edf84fbaf1f7f2b9815bcbbda92fcca7
   - path: &acd2dffa523 src/digitalmodel/fatigue/woehler_fitting.py
     symbol: generate_test_data
