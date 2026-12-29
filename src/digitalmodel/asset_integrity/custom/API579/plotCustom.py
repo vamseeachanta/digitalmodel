@@ -2,8 +2,20 @@
 
 import matplotlib.pyplot as plt
 
+from .._plot_inputs import check_limit, check_series
+
 
 def plotCustom(DF, data):
+    limits = data["Axhline"]
+    if not isinstance(limits, (list, tuple)) or not limits:
+        raise ValueError("Axhline requires a reference value")
+    limit = limits[0]
+    if isinstance(limit, dict):
+        limit = limit.get("Outer_Pipe")
+    check_limit(limit)
+    for column in data["PltColumns"]:
+        check_series(DF[column], column)
+
     # Define plot settings
     plt.suptitle(data['PltSupTitle'], fontsize=14, color='black')
     #it creates plot Sub-tittle, color and size
@@ -23,12 +35,7 @@ def plotCustom(DF, data):
     plt.legend()
     #     plt.legend(loc='best', bbox_to_anchor=(0.5, -0.05),
     #             fancybox=True, shadow=True, ncol=5)
-    try:
-        plt.axhline(y=data['Axhline'][0], color='r', dashes=[4, 2])
-    except:
-        plt.axhline(y=data['Axhline'][0]['Outer_Pipe'],
-                    color='r',
-                    dashes=[4, 2])
+    plt.axhline(y=limit, color='r', dashes=[4, 2])
 
     for TextFieldsIndex in range(0, len(data['TextFields'])):
         plt.text(data['TextFields'][TextFieldsIndex]['x'],

@@ -35,6 +35,11 @@ CHANGES = [{
     ),
 }, {
     "revision": "C", "date": "2026-12-26",
+    "change": "Use UTC peak-period forecasts and combined structure limits in the live "
+              "monitor. Reject ambiguous vessels and boolean masses, handle single points "
+              "and correct the DP references.",
+}, {
+    "revision": "D", "date": "2026-12-26",
     "change": "Rejects off-grid periods and identifies incomplete hydro records.",
 }]
 SOURCES = [

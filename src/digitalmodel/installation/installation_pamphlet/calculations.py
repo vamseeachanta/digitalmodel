@@ -279,7 +279,7 @@ def assess_lifts(
     vessel_name = vessel_info["name"]
     rows: list[dict[str, Any]] = []
     for it in items:
-        te = float(it["mass_air_te"])
+        te = _v.positive("mass_air_te", it["mass_air_te"])
         req = vs.LiftRequirement(
             weight_te=te, radius_m=float(radius_m), daf=daf, lift_location=lift_location
         )

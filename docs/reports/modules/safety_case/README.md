@@ -4,8 +4,8 @@ The [module report](index.html) reviews `src/digitalmodel/asset_integrity/safety
 (ALARP classification, gross-disproportion check, MAH register, the two
 scenario helpers and the bow-tie LOPA), works a synthetic case by hand and
 sweeps the individual risk, the measure cost and the tolerable frequency. It
-records one fixed defect (an overflowing risk product returned inf) and five
-open findings.
+records two fixed defects (risk overflow and duplicate credit for a shared
+valve) and five open findings.
 
 Rebuild from the repository root:
 

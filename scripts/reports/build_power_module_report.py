@@ -14,7 +14,9 @@ the 30,000 A rating as unresolved between the fault estimate and the
 infinite-bus bound (FIX 028); revision O reviews protection/arc_flash
 (Lee path by hand) and records F19; revision P reviews
 commissioning/test_sequence_validator and records F20; revision Q reviews
-microgrid/microgrid_ems, fixes F21 and records F22."""
+microgrid/microgrid_ems, fixes F21 and records F22; revision R reviews
+protocols/iec61850_goose, fixes F24 and records F23; revision S reviews
+datacenter/topology and datacenter/validator and fixes F25."""
 
 import argparse
 import ast
@@ -35,6 +37,9 @@ MODULE_M = "protection/relay_coordination"
 MODULE_O = "protection/arc_flash"
 MODULE_P = "commissioning/test_sequence_validator"
 MODULE_Q = "microgrid/microgrid_ems"
+MODULE_R = "protocols/iec61850_goose"
+MODULE_S = "datacenter/topology"
+MODULE_S2 = "datacenter/validator"
 FAULT_SOURCE = "https://iaeimagazine.org/magazine/topics/short-circuit-calculations"
 OUT = "docs/reports/modules/power"
 CHANGES = [{
@@ -227,6 +232,27 @@ CHANGES = [{
         "F22 is recorded open: the BESS asset's capacity_kw is not used, so the "
         "controller's power limit governs. No published value change."
     ),
+}, {
+    "revision": "R", "date": "2026-12-28",
+    "change": (
+        "Adds protocols/iec61850_goose: public API inventory, the SCL structure of one "
+        "publisher worked by hand (appID 0x1, two FCDA entries) and three binding cases. "
+        "Fixes F24: validate_binding did not read the subscriber's inputs, so an input "
+        "the dataset does not carry passed; each missing input is now listed once as an "
+        "issue. F23 is recorded open: a control block with min_time_ms above max_time_ms, "
+        "or with a zero or negative time, is accepted, and the module states no rule. "
+        "No published value change."
+    ),
+}, {
+    "revision": "S", "date": "2026-12-28",
+    "change": (
+        "Adds datacenter/topology and datacenter/validator: public API inventory, the "
+        "cascaded efficiency and effective capacity of a three-component path worked by "
+        "hand (30 kVA against a propagated 80 kVA), SPOF cases and the local tier levels. "
+        "Fixes F25: find_spofs counted every listing of a component, so one listed twice "
+        "in one path of two was reported as a single point of failure shared by both "
+        "paths; each path now counts a component once. No published value change."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/microgrid/droop_control.py",
@@ -247,6 +273,14 @@ SOURCES = [
     f"{PACKAGE}/{MODULE_Q}.py",
     "tests/power/microgrid/test_microgrid_ems.py",
     "tests/power/microgrid/test_microgrid_ems_inputs_7106.py",
+    f"{PACKAGE}/{MODULE_R}.py",
+    "tests/power/protocols/test_iec61850_goose.py",
+    "tests/power/protocols/test_goose_binding_inputs_7106.py",
+    f"{PACKAGE}/{MODULE_S}.py",
+    f"{PACKAGE}/{MODULE_S2}.py",
+    "tests/power/datacenter/test_topology.py",
+    "tests/power/datacenter/test_validator.py",
+    "tests/power/datacenter/test_validator_spof_paths_7106.py",
     "scripts/reports/build_power_module_report.py",
     "tests/reporting/test_power_module_report.py",
     "tests/power/microgrid/test_droop_control.py",
@@ -344,6 +378,39 @@ INVENTORY_Q = {
         "import or unserved load [kW]); black_start needs SOC >= 0.30; reconnect. "
         "ValueError on a non-finite, negative or boolean load."),
 }
+INVENTORY_R = {
+    "LogicalNodeType": ("-", "Seven logical node classes: XCBR, XSWI, CSWI, PTOC, PDIF, MMXU, CILO."),
+    "DAType": ("-", "BOOLEAN, INT32, FLOAT32, VISIBLE_STRING, QUALITY or TIMESTAMP."),
+    "GOOSEDataAttribute": ("Name; DAType; value.", "One dataset member."),
+    "GOOSEDataset": ("Dataset reference; attributes.", "ValueError when there is no attribute."),
+    "GOOSEControlBlock": ("Control block and dataset references; app_id; conf_rev; "
+                          "max_time_ms and min_time_ms [ms].",
+                          "ValueError when app_id is outside 0x0000 to 0x3FFF; times not checked."),
+    "GOOSEPublisher": ("IED name; access point; logical device; control block; dataset.",
+                       "Publisher record."),
+    "GOOSESubscriber": ("IED name; subscribed app_id and dataset reference; input names.",
+                        "Subscriber record."),
+    "LogicalNode": ("LogicalNodeType; instance; description.", "Logical node record."),
+    "validate_dataset": ("GOOSEDataset.", "pass and issues: duplicate attribute names."),
+    "validate_binding": ("GOOSEPublisher; GOOSESubscriber.",
+                         "pass and issues: app_id or dataset reference mismatch, and each input "
+                         "the dataset does not carry."),
+    "generate_scl_structure": ("GOOSEPublisher.",
+                               "Nested dict IED > AccessPoint > Server > LDevice > LN0 with "
+                               "GOOSEControl (appID as Python hex) and DataSet FCDA list."),
+}
+INVENTORY_S = {
+    "DataCenterPowerPath": ("Path name; components ordered source to load (rated_kva [kVA], efficiency).",
+                            "cascaded_efficiency (product of efficiencies); bottleneck_kva (minimum "
+                            "rating [kVA]); effective_capacity_kva (bottleneck times cascaded "
+                            "efficiency, a local lower bound [kVA]); has_ups; has_sts."),
+}
+INVENTORY_S2 = {
+    "TopologyValidator": ("Paths; optional declared redundancy scheme.",
+                          "find_spofs (one path: every component; several paths: each component "
+                          "instance in every path); classify_local_tier (local levels 1 to 4, not "
+                          "a certified Uptime tier)."),
+}
 INVENTORY_P = {
     "CommissioningPhase": ("-", "FAT, SAT or IST."),
     "TestStep": ("Step id; phase; description; preconditions; action; acceptance criterion; "
@@ -370,6 +437,14 @@ EMS = {"assets": [["diesel", "genset", 400.0, 0.25, 2], ["bess", "bess", 50.0, 0
        "bess": {"capacity_kwh": 100.0, "max_power_kw": 50.0, "soc": 0.32, "soc_min": 0.10,
                 "soc_max": 0.90},
        "dispatch_load_kw": 600.0, "update_load_kw": 900.0, "f22_bess_asset_kw": 30.0}
+# [H] synthetic publisher of tests/power/protocols/test_goose_binding_inputs_7106.py; not a real IED.
+GOOSE = {"ied": "IED1", "access_point": "AP1", "logical_device": "LD0", "cb_ref": "IED1/LLN0$GO$gcb01",
+         "app_id": 1, "conf_rev": 1, "dataset_ref": "IED1/LLN0$DS_GOOSE1", "max_time_ms": 1000,
+         "min_time_ms": 4, "attributes": [["stVal", "BOOLEAN", True], ["q", "QUALITY", "good"]],
+         "f23_times_ms": [2000, 0]}
+# [H] synthetic path of tests/power/datacenter/test_validator_spof_paths_7106.py; not a real site.
+DC = {"ratings_kva": [400.0, 200.0, 100.0], "efficiencies": [0.5, 0.75, 0.8], "ups_kva": 500.0,
+      "sts_kva": 500.0, "switchgear_kva": 2000.0}
 # [H] synthetic case of tests/power/protection/test_arc_flash_lee_8056.py; not a real bus.
 ARC = {"system_voltage_kv": 34.5, "bolted_fault_current_ka": 20.0, "clearing_time_s": 0.1,
        "working_distance_mm": 914.4}
@@ -470,6 +545,8 @@ def calculate():
         "arc_flash": calculate_arc_flash(),
         "commissioning": calculate_commissioning(),
         "ems": calculate_ems(),
+        "goose": calculate_goose(),
+        "datacenter": calculate_datacenter(),
     }
 
 
@@ -615,6 +692,76 @@ def calculate_ems():
         "f21_boolean_load": stem(lambda: make().merit_order_dispatch(True)),
         "f22_bess_dispatch_kw": make(e["f22_bess_asset_kw"]).merit_order_dispatch(
             e["dispatch_load_kw"])["bess"],
+    }
+
+
+def calculate_goose():
+    """Revision R: SCL structure by hand, three binding cases, F23 and F24."""
+    from digitalmodel.power.protocols import iec61850_goose as g
+
+    c = GOOSE
+
+    def block(max_ms=c["max_time_ms"], min_ms=c["min_time_ms"]):
+        return g.GOOSEControlBlock(c["cb_ref"], c["app_id"], c["conf_rev"], c["dataset_ref"],
+                                   max_ms, min_ms)
+
+    ds = g.GOOSEDataset(c["dataset_ref"], [g.GOOSEDataAttribute(n, g.DAType(t), v)
+                                           for n, t, v in c["attributes"]])
+    pub = g.GOOSEPublisher(c["ied"], c["access_point"], c["logical_device"], block(), ds)
+
+    def bind(inputs, app_id=c["app_id"]):
+        return g.validate_binding(pub, g.GOOSESubscriber("IED2", app_id, c["dataset_ref"], inputs))
+
+    ln0 = g.generate_scl_structure(pub)["IED"]["AccessPoint"]["Server"]["LDevice"]["LN0"]
+    f23_max, f23_min = c["f23_times_ms"]
+    return {
+        "inputs": c,
+        "scl_goose_control": ln0["GOOSEControl"],
+        "scl_fcda": ln0["DataSet"]["FCDA"],
+        "bind_carried": bind(["stVal", "q"]),
+        "bind_missing": bind(["stVal", "mag"]),
+        "bind_app_id_and_missing": bind(["mag", "t", "mag"], app_id=0x99),
+        "f23_min_above_max": refused(lambda: block(min_ms=f23_max)),
+        "f23_zero_min": refused(lambda: block(min_ms=f23_min)),
+        "app_id_above_range": refused(lambda: g.GOOSEControlBlock(
+            c["cb_ref"], 0x4000, 1, c["dataset_ref"], 1000, 4)),
+    }
+
+
+def calculate_datacenter():
+    """Revision S: path capacity by hand, SPOF cases with F25 and the local tier levels."""
+    from digitalmodel.power.datacenter.models import PowerComponent, STSModule, UPSModule
+    from digitalmodel.power.datacenter.topology import DataCenterPowerPath
+    from digitalmodel.power.datacenter.validator import TopologyValidator
+
+    c = DC
+    chain = DataCenterPowerPath("A", [
+        PowerComponent("x", k, e, n) for k, e, n in zip(c["ratings_kva"], c["efficiencies"], "abc")])
+
+    def side(tag, shared=None):
+        parts = [shared] if shared else []
+        return DataCenterPowerPath(tag, parts + [UPSModule(rated_kva=c["ups_kva"], name=f"ups_{tag}"),
+                                                 STSModule(rated_kva=c["sts_kva"], name=f"sts_{tag}")])
+
+    def spofs(paths):
+        return [x.name for x in TopologyValidator(paths).find_spofs()]
+
+    gear = PowerComponent("switchgear", c["switchgear_kva"], 1.0, "switchgear")
+    breaker = PowerComponent("breaker", c["switchgear_kva"], 1.0, "breaker")
+    independent = [side("A"), side("B")]
+    shared = [side("A", gear), side("B", gear)]
+    repeated = [DataCenterPowerPath("A", [breaker, breaker]), side("B")]
+    return {
+        "inputs": c,
+        "cascaded_efficiency": chain.cascaded_efficiency,
+        "bottleneck_kva": chain.bottleneck_kva,
+        "effective_capacity_kva": chain.effective_capacity_kva,
+        "spofs_independent": spofs(independent),
+        "spofs_shared": spofs(shared),
+        "f25_spofs_repeated_in_one_path": spofs(repeated),
+        "tier_independent": TopologyValidator(independent).classify_local_tier(),
+        "tier_shared": TopologyValidator(shared).classify_local_tier(),
+        "tier_empty": TopologyValidator([]).classify_local_tier(),
     }
 
 
@@ -781,6 +928,8 @@ def render(data):
     al = ar["lee"]
     cm = data["commissioning"]
     em = data["ems"]
+    go = data["goose"]
+    dc = data["datacenter"]
     bess_rows = "".join(
         f"<tr><td>{r['soc']:.2f}</td><td>{r['max_discharge_kw']:.3f}</td>"
         f"<td>{r['max_discharge_island_kw']:.3f}</td><td>{r['max_charge_kw']:.3f}</td></tr>"
@@ -851,6 +1000,12 @@ nav a {{ margin-right: 1em; }}
 <p><code>{MODULE_Q}</code> (revision Q) dispatches the available assets in (priority, marginal cost) order until the load is met; a BESS asset is limited by its controller's discharge limit, which in island mode adds a 0.20 SOC reserve to the floor. Grid-connected, the grid covers any shortfall; once the island detector trips, the shortfall is unserved load. The merit order, the 0.20 island reserve and the 0.30 black-start SOC are module choices; the docstring names IEEE 1547.4-2011 but no clause [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_Q, INVENTORY_Q)}</tbody></table>
 <p class="caption">Table 5f. Module-level public names of <code>{MODULE_Q}</code>.</p>
+<p><code>{MODULE_R}</code> (revision R) holds data classes for GOOSE publishers, subscribers, datasets and control blocks, two validators and an SCL-like dictionary. It sends and parses no frame and holds no timing model. The app_id range 0x0000 to 0x3FFF is a module choice that its docstring attributes to IEC 61850-8-1 without a clause; the clause is not checked here [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_R, INVENTORY_R)}</tbody></table>
+<p class="caption">Table 5g. Module-level public names of <code>{MODULE_R}</code>.</p>
+<p><code>{MODULE_S}</code> and <code>{MODULE_S2}</code> (revision S) model a data-centre power path as an ordered chain of components and inspect several paths for shared components. Ratings are local input-side kVA with equal power factors; the effective capacity is a local lower bound, not a design-load check, and the tier levels are local rules (issue 2749), not Uptime Institute tiers [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_S, INVENTORY_S)}{inventory_rows(MODULE_S2, INVENTORY_S2)}</tbody></table>
+<p class="caption">Table 5h. Module-level public names of <code>{MODULE_S}</code> and <code>{MODULE_S2}</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Curve: generator A at 59 Hz gives 1000 &times; 1 / (60 &times; 0.04) = {w['curve_a_kw']:.3f} kW. AVR: 600 &times; (480 - 470.4) / (480 &times; 0.04) = 600 &times; 9.6 / 19.2 = {w['reactive_kvar']:.3f} kVAR [H].</p>
 <p>Sharing: below saturation &Sigma;P = &Delta;f / f<sub>nom</sub> &times; (1000 / 0.04 + 500 / 0.05) = 35,000 &Delta;f / 60. For 900 kW: &Delta;f = 900 &times; 60 / 35,000 = 1.542857 Hz, f = 58.457143 Hz, P<sub>A</sub> = 25,000 &times; 1.542857 / 60 = 642.857 kW and P<sub>B</sub> = 257.143 kW. The API gives {d['frequency_hz']:.6f} Hz, {pa:.3f} kW and {pb:.3f} kW [H, S]. A reaches its rating at &Delta;f = 2.4 Hz, where the load is 1400 kW. Above that, B alone takes the increment, and the full 1500 kW is reached at 57.0 Hz. At 1450 kW, B carries 450 kW and the frequency is 60 &minus; 3 &times; 450 / 500 = 57.3 Hz.</p>
@@ -863,7 +1018,11 @@ nav a {{ margin-right: 1em; }}
 <p>[H20] Arc flash (revision O), Lee at 34.5 kV, 20 kA, 0.1 s and 914.4 mm: 2.142 × 10<sup>6</sup> × 34.5 × 20 × 0.1 = 1.47798 × 10<sup>8</sup>; divided by 914.4² = 836,127.36 mm² this gives 176.765 J/cm², or 176.765 / 4.184 = 42.248 cal/cm². The module gives {al['incident_energy_j_per_cm2']:.3f} J/cm² and {al['incident_energy_cal_per_cm2']:.3f} cal/cm². The boundary is √(1.47798 × 10<sup>8</sup> / 5.0208) = 5425.60 mm; the module gives {al['arc_flash_boundary_mm']:.2f} mm. The published cal/cm² constant gives 5.12 × 10<sup>5</sup> × 69 / 836,127.36 = 42.252 cal/cm², a relative difference of 9.7 × 10<sup>−5</sup> from 2.142 × 10<sup>6</sup> / 4.184. 34.5 kV lies above 15 kV, so the voltage flag is false, and the open-air dispatcher (VOA, 153 mm gap) returns {ar['dispatcher_voa']['incident_energy_j_per_cm2']:.3f} J/cm² with no arcing current [H, S, P].</p>
 <p>[H21] Commissioning (revision P), FAT with one subsystem (UPS): the five template steps are FAT-001 to FAT-005 and the subsystem step is FAT-006, each depending on the step before; the module gives {esc(", ".join(cm["fat_step_ids"]))}. FAT-001 carries {esc(cm["fat_001_criterion"])}, a limit of 100 × 10<sup>6</sup> = 1 × 10<sup>8</sup> ohm. A reading of 0.1 GOhm is 0.1 × 10<sup>9</sup> = 1 × 10<sup>8</sup> ohm, equal to the limit, so the stated pass stands (passed {cm["at_limit"]["passed"]}, failed {cm["at_limit"]["failed"]}, not run {cm["at_limit"]["not_run"]}). A stated pass at 99.9 MOhm = 9.99 × 10<sup>7</sup> ohm misses the limit and is judged a fail, with the punch item “{esc(cm["below_limit_punch"][0])}” [H, S].</p>
 <p>[H22] Microgrid dispatch (revision Q): the fleet is PV 300 kW at 0 $/kWh (priority 1), a BESS at 0.05 $/kWh (priority 1) and a diesel set 400 kW at 0.25 $/kWh (priority 2), so the order is PV, BESS, diesel. The BESS controller holds 100 kWh and 50 kW at 0.32 SOC with a 0.10 floor. Grid-connected, the margin is 0.32 − 0.10 = 0.22 &ge; 0.05, so the BESS gives 50 kW, and 600 kW is met by 300 + 50 + 250; the module gives {em['grid_dispatch_kw']['pv']:g}, {em['grid_dispatch_kw']['bess']:g} and {em['grid_dispatch_kw']['diesel']:g} kW. Islanded, the floor is 0.10 + 0.20 = 0.30, the margin 0.02, and the BESS gives 50 &times; 0.02 / 0.05 = 20 kW, so the diesel set carries 280 kW; the module gives {em['island_dispatch_kw']['bess']:.6f} and {em['island_dispatch_kw']['diesel']:.6f} kW. With the revision L record (H18), which trips, one cycle at 900 kW islands the grid and generates 300 + 20 + 400 = 720 kW, leaving 180 kW unserved; the module gives mode {esc(em['island_update']['mode'])}, {em['island_update']['generation_kw']:.6f} kW, {em['island_update']['unserved_kw']:.6f} kW unserved and {em['island_update']['grid_import_kw']:g} kW import at {em['island_update']['frequency_hz']:g} Hz [H, S].</p>
+<p>[H23] GOOSE publisher (revision R): IED1, access point AP1, logical device LD0, control block IED1/LLN0$GO$gcb01 with app_id 1, confRev 1, maxTime 1000 ms and minTime 4 ms, and a dataset of stVal (BOOLEAN) and q (QUALITY). Python's <code>hex(1)</code> is <code>0x1</code>, so the GOOSEControl entry is appID 0x1, and the FCDA list holds the two names and types in dataset order; the module gives appID {esc(go['scl_goose_control']['appID'])}, maxTime {go['scl_goose_control']['maxTime']} and minTime {go['scl_goose_control']['minTime']}, and FCDA {esc(", ".join(f"{f['daName']} ({f['daType']})" for f in go['scl_fcda']))}. A subscriber with app_id 1, the same dataset reference and inputs stVal and q passes (pass {go['bind_carried']['pass']}). Inputs stVal and mag give one issue, because mag is not in the dataset: “{esc(go['bind_missing']['issues'][0])}”. App_id 0x99 with inputs mag, t, mag gives three issues, the app_id mismatch and mag and t once each; the module gives {len(go['bind_app_id_and_missing']['issues'])}. App_id 0x4000 is outside the range: <code>{esc(go['app_id_above_range'])}</code> [H, S].</p>
+<p>[H24] Data-centre path (revision S): ratings 400, 200 and 100 kVA with efficiencies 0.5, 0.75 and 0.8 give a cascaded efficiency of 0.5 &times; 0.75 &times; 0.8 = 0.3 and an effective capacity of 100 &times; 0.3 = 30 kVA; the module gives {dc['cascaded_efficiency']:.6f}, {dc['bottleneck_kva']:g} kVA and {dc['effective_capacity_kva']:.6f} kVA. Propagating the losses downstream of each component gives min(400 &times; 0.3, 200 &times; 0.6, 100 &times; 0.8) = 80 kVA, so the local estimate is 62.5 % lower, as its docstring states. Two paths of UPS and STS with no shared component have no SPOF ({len(dc['spofs_independent'])} listed) and local level {dc['tier_independent']}; one switchgear in both paths is the SPOF ({esc(", ".join(dc['spofs_shared']))}) and the level falls to {dc['tier_shared']}, from UPS presence alone. An empty topology is level {dc['tier_empty']} [H, S].</p>
 <h2 id="s6">6. Checks</h2>
+<p>For revision S, <code>tests/power/datacenter/test_validator_spof_paths_7106.py</code> checks H24 and the SPOF cases; it failed on the unfixed module (1 failed, 3 passed: only the case with a component listed twice in one path failed). The report test repeats H24 and F25 [T].</p>
+<p>For revision R, <code>tests/power/protocols/test_goose_binding_inputs_7106.py</code> checks the binding cases of H23; it failed on the unfixed module (2 failed, 2 passed: the cases with every input carried passed, and both cases with a missing input failed). The report test repeats H23, F23 and F24 [T].</p>
 <p>For revision P, <code>tests/power/commissioning/test_commissioning_resistance_criterion.py</code> covers the inclusive limits, unit scaling and refused readings. The report test repeats H21 and F20 [T].</p>
 <p>For revision Q, <code>tests/power/microgrid/test_microgrid_ems_inputs_7106.py</code> checks H22 and the F21 refusals; it failed on the unfixed module (9 failed, 4 passed: the hand cases passed and every refusal failed). The report test repeats H22, F21 and F22 [T].</p>
 <p>For revision G, <code>tests/power/microgrid/test_droop_no_load_7106.py</code> checks the no-load setting against the hand cases of F7 and its input limits.</p>
@@ -920,7 +1079,10 @@ nav a {{ margin-right: 1em; }}
 <li><b>F20, open.</b> <code>TestResultsValidator.validate</code> counts every result row, so two rows for one step are both counted: a pass and a fail for FAT-001 give passed {cm["f20_duplicate"]["passed"]}, failed {cm["f20_duplicate"]["failed"]} and not run {cm["f20_duplicate"]["not_run"]}, seven outcomes for six steps, with no error. Whether a retest row should replace the earlier one, or a duplicate should be refused, is not established; the module states no rule [S, T].</li>
 <li><b>F21, fixed in revision Q.</b> <code>MicrogridEMS.merit_order_dispatch</code> and <code>update</code> took any load. A NaN load failed <code>remaining &lt;= 0</code> and <code>min</code> returned NaN, so every asset was dispatched NaN kW; an infinite load dispatched every asset at its limit and reported infinite unserved load; <code>True</code> was read as 1 kW. The load is now a real number, finite and &ge; 0: <code>{esc(em['f21_nan_load'])}</code>; <code>{esc(em['f21_negative_load'])}</code> [S, T].</li>
 <li><b>F22, open.</b> The dispatch of a BESS asset uses the controller's discharge limit and not the asset's <code>capacity_kw</code>: a 30 kW BESS asset with a 50 kW controller is dispatched {em['f22_bess_dispatch_kw']:g} kW at 600 kW load. Which of the two ratings governs is not stated in the module, so the change waits for a method decision [S].</li>
-<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>datacenter</code>, <code>microgrid_ems</code> and the rest of <code>microgrid</code>, and <code>protocols</code>. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, instantaneous and differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
+<li><b>F23, open.</b> <code>GOOSEControlBlock</code> checks app_id only. A block with min_time_ms {go['inputs']['f23_times_ms'][0]} above max_time_ms {go['inputs']['max_time_ms']} is {esc(go['f23_min_above_max'])}, and a min_time_ms of {go['inputs']['f23_times_ms'][1]} is {esc(go['f23_zero_min'])}. The module states no rule for the retransmission times and no published limit is held here, so the change waits for a cited basis [S, T].</li>
+<li><b>F24, fixed in revision R.</b> <code>validate_binding</code> compared app_id and the dataset reference but did not read <code>GOOSESubscriber.inputs</code>, which the module documents as the attribute names consumed from the dataset. A subscriber consuming an attribute the dataset does not carry passed. Each missing input is now listed once as an issue [S, T].</li>
+<li><b>F25, fixed in revision S.</b> <code>TopologyValidator.find_spofs</code> counted every listing of a component instance, so a breaker listed twice in path A of two paths reached the count of two and was reported as a single point of failure shared by both paths, although path B does not contain it. Each path now counts a component once; the module gives {len(dc['f25_spofs_repeated_in_one_path'])} SPOFs for that case [S, T].</li>
+<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>microgrid_ems</code> and the rest of <code>microgrid</code>. For <code>datacenter</code>: campus cost and economics, the cooling plant, critical power capacity, commissioning, the ABS checks and EPW weather; power-factor and load-dependent loss models, and any equivalence of the local levels to Uptime Institute tiers. For <code>protocols</code>: frame encoding, retransmission timing and the IEC 61850-8-1 clauses behind the app_id range. For <code>arc_flash</code>: the IEEE 1584-2018 VCB path and its coefficients, arcing-current reduction in the Lee path, and any PPE category. For <code>relay_coordination</code>: the curve constants against IEEE C37.112, the 0.3 s default margin, instantaneous and differential tripping, and relay and breaker tolerances. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>For the load flow, PV reactive limits should be applied (F10). The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
@@ -1021,6 +1183,17 @@ diesel fleet is worked by hand (600 kW as 300, 50 and 250 kW grid-connected;
 unserved. It fixes F21 (a NaN, infinite, negative or boolean load was taken;
 NaN was dispatched to every asset). F22 is open: the BESS asset's
 `capacity_kw` is not used in dispatch.
+
+Revision R reviews `{MODULE_R}`: the SCL structure of one publisher is
+worked by hand (appID 0x1, two FCDA entries) with three binding cases. It
+fixes F24 (a subscriber input the dataset does not carry passed
+`validate_binding`). F23 is open: retransmission times are not checked.
+
+Revision S reviews `{MODULE_S}` and `{MODULE_S2}`: a three-component path
+is worked by hand (cascaded efficiency 0.3, effective capacity 30 kVA
+against a propagated 80 kVA), with SPOF cases and local tier levels. It
+fixes F25 (a component listed twice in one path was reported as shared by
+two paths).
 
 Rebuild from the repository root:
 

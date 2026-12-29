@@ -61,6 +61,16 @@ def _workflow_config(settings: dict[str, Any]) -> SimpleNamespace:
     sweep = settings.get("sweep") or {}
     vessels = settings.get("vessels") or {}
 
+    include_weight = tiein.get("include_self_weight", False)
+    if not isinstance(include_weight, bool):
+        raise ValueError("include_self_weight must be boolean")
+    wire_factor = _float(constants, "wire_allowable_factor")
+    if not 0 < wire_factor <= 1:
+        raise ValueError("wire_allowable_factor must be in (0, 1]")
+    splash = _float(constants, "daf_splash")
+    if splash <= 0:
+        raise ValueError("daf_splash must be positive")
+
     return SimpleNamespace(
         vessels=list(vessels.get("selected", [])),
         lengths_m=[float(value) for value in jumpers.get("lengths_m", [])],
@@ -69,7 +79,7 @@ def _workflow_config(settings: dict[str, Any]) -> SimpleNamespace:
         # one of the two is required, see calculations.lift_factor
         daf_liftoff=_optional_float(constants, "daf_liftoff"),
         lift_location=constants.get("lift_location"),
-        daf_splash=_float(constants, "daf_splash"),
+        daf_splash=splash,
         rigging_mass_kg=_float(constants, "rigging_mass_kg"),
         cs_slamming=_float(constants, "cs_slamming"),
         cd_cylinder=_float(constants, "cd_cylinder"),
@@ -77,7 +87,7 @@ def _workflow_config(settings: dict[str, Any]) -> SimpleNamespace:
         v_lowering=_float(constants, "v_lowering"),
         v_current=_float(constants, "v_current"),
         splash_submerged_length_m=_float(constants, "splash_submerged_length_m"),
-        wire_allowable_factor=_float(constants, "wire_allowable_factor"),
+        wire_allowable_factor=wire_factor,
         bending_allowable=_float(constants, "bending_allowable"),
         cable_unit_weight_sub_n_per_m=_float(
             constants, "cable_unit_weight_sub_n_per_m"
@@ -96,7 +106,7 @@ def _workflow_config(settings: dict[str, Any]) -> SimpleNamespace:
             tiein, "tiein_unsupported_span_fraction"
         ),
         tiein_unsupported_span_m=_optional_float(tiein, "tiein_unsupported_span_m"),
-        tiein_include_self_weight=bool(tiein.get("include_self_weight", False)),
+        tiein_include_self_weight=include_weight,
         tiein_deflection_coeff=_float(tiein, "deflection_coeff"),
     )
 
@@ -131,6 +141,8 @@ def _summary(
 
 
 def _case_row(result: dict[str, Any]) -> dict[str, Any]:
+    if result["overall_status"] == "ERROR":
+        raise ValueError(f"Cannot export failed jumper case: {result['governing_phase']}")
     phase_utils = result["phase_utilisations"]
     row = {
         "vessel": result["vessel"],
@@ -237,7 +249,7 @@ def _optional_float(settings: dict[str, Any], name: str) -> float | None:
     value = settings.get(name)
     if value is None:
         return None
-    value = float(value)
+    value = float(_reject_boolean(value))
     if value <= 0.0 or not math.isfinite(value):
         raise ValueError(f"jumper_installation {name} must be positive when set")
     return value
