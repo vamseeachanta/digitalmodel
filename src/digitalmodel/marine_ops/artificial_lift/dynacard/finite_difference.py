@@ -7,10 +7,10 @@
 import numpy as np
 from scipy.signal import savgol_filter
 from typing import Optional, Tuple
+from digitalmodel.common import validate
 from .solver_guards import annotate_results, validate_stroke
 from .models import (
     DynacardAnalysisContext, CardData, AnalysisResults,
-    RodSection
 )
 
 
@@ -19,7 +19,7 @@ class FiniteDifferenceSolver:
     Time-domain finite difference solver for the sucker rod wave equation.
     Ported from the legacy implementation in an operator's well-management system.
 
-    Solves: rho * A * u_tt = E * A * u_xx - c * u_t + F_gravity + F_friction
+    Propagates rho A (u_tt + c u_t) = (EA u_x)_x after static weight removal.
 
     Uses explicit finite difference scheme marching from surface (x=0)
     to pump (x=L) at each time step.
@@ -40,47 +40,68 @@ class FiniteDifferenceSolver:
         self.fluid_damping: Optional[Tuple[float, float]] = None  # (upstroke, downstroke)
         self.remove_jumps: bool = True
         self.include_gravity: bool = True
-        self.savgol_window: int = 21
+        self.savgol_window: int = 0
         self.savgol_polyorder: int = 5
 
     def solve(self) -> AnalysisResults:
+        """Solve one uniformly sampled cycle, preserving optional closure.
+
+        Require at least three paired finite real position and load samples
+        excluding closure. Require positive SPM, rod lengths, diameters, moduli,
+        densities and dry line weights. Fluid density, section damping and the
+        optional pair of damping rates must be nonnegative. Use at least two
+        nodes, specified as an integer.
+        Window and polynomial order are nonnegative integers. A zero window
+        disables smoothing, otherwise the order must be below the window.
+        Smoothing is opt-in and affects only the returned card. Screen
+        the recovered load for compression before filtering.
         """
-        Execute the finite difference solution.
-        Returns downhole card position and load.
-        """
-        # Extract surface card data
-        u_surf = np.array(self.ctx.surface_card.position)
-        f_surf = np.array(self.ctx.surface_card.load)
+        self.results = AnalysisResults()
+        card = self.ctx.surface_card
+        u_surf = validate.finite_values("position", card.position)
+        f_surf = validate.finite_values("load", card.load)
+        if u_surf.ndim != 1 or u_surf.size < 3 or u_surf.shape != f_surf.shape:
+            raise ValueError("Surface card requires at least three paired samples")
+
+        # A repeated endpoint is a display convention, not another time step.
+        closed = u_surf[0] == u_surf[-1] and f_surf[0] == f_surf[-1]
+        if closed:
+            u_surf, f_surf = u_surf[:-1], f_surf[:-1]
         Nt = len(u_surf)
 
-        # Rod string properties
-        L_rod = self.ctx.rod_length * 12.0  # Convert feet to inches
-        Nx = self.num_nodes
+        spm = validate.positive("spm", self.ctx.spm)
+        validate.non_negative("fluid_density", self.ctx.fluid_density)
+        for section in self.ctx.rod_string:
+            for field in (
+                "length", "diameter", "modulus_of_elasticity", "density", "weight_per_foot"
+            ):
+                validate.positive(field, getattr(section, field))
+            validate.non_negative("damping_factor", section.damping_factor)
+        L_rod = validate.positive("rod_length", self.ctx.rod_length) * 12.0
+        nodes = validate.positive("num_nodes", self.num_nodes)
+        if not nodes.is_integer() or nodes < 2:
+            raise ValueError("num_nodes must be an integer of at least two")
+        Nx = int(nodes)
+        window = validate.non_negative("savgol_window", self.savgol_window)
+        order = validate.non_negative("savgol_polyorder", self.savgol_polyorder)
+        if not window.is_integer() or not order.is_integer() or (window and order >= window):
+            raise ValueError("Require integer savgol_polyorder below integer savgol_window")
 
         # Build rod property arrays at each spatial node
         x = np.linspace(0, L_rod, Nx)
         dx = x[1] - x[0]
 
         # Time discretization
-        T = 60.0 / self.ctx.spm  # Period in seconds
-        t = np.linspace(0, T, Nt)
-        dt = t[1] - t[0]
+        T = 60.0 / spm  # Period in seconds
+        dt = T / Nt
 
         # Build material property matrices (Nx,)
-        E, A, rho, c = self._build_rod_properties(x)
+        E, A, rho, _ = self._build_rod_properties(x)
+        stiffness = E * A
 
-        # Wave speed at each node
-        a = np.sqrt(E / rho)
-
-        # Buoyant weight calculation
-        rho_fluid = self.ctx.fluid_density  # lbs/ft^3
-        rho_steel = 490.0  # lbs/ft^3
-        buoyancy_factor = 1.0 - rho_fluid / rho_steel
-
-        # Calculate buoyant weight distribution
-        dV = dx * A  # Volume per segment (in^3)
-        dW = rho * dV / (12.0 ** 3)  # Weight per segment (lbs)
-        buoyant_weight_total = np.sum(dW) * buoyancy_factor * 32.174  # in lbf
+        # Remove the exact submerged weight of each section once at the
+        # surface. The recurrence then propagates only the dynamic load.
+        buoyant_weight_total = self.ctx.submerged_rod_weight if self.include_gravity else 0.0
 
         # Initialize solution matrix u(x, t)
         u = np.zeros((Nx, Nt))
@@ -91,77 +112,49 @@ class FiniteDifferenceSolver:
         # Initial condition at x=1: from load equilibrium
         # F = E*A/dx * (u[1] - u[0])
         # u[1] = u[0] + F*dx/(E*A)
-        D = f_surf - buoyant_weight_total if self.include_gravity else f_surf
-        u[1, :] = u[0, :] + D * dx / (E[0] * A[0])
+        D = f_surf - buoyant_weight_total
+        u[1, :] = u[0, :] + D * dx / ((stiffness[0] + stiffness[1]) / 2)
 
         # Damping coefficients
         if self.fluid_damping is not None:
-            c_up, c_down = self.fluid_damping
+            rates = validate.non_negative_values("fluid_damping", self.fluid_damping)
+            if rates.shape != (2,):
+                raise ValueError("fluid_damping requires two rates")
+            c_up, c_down = rates
         else:
             c_up = c_down = 0.0
 
-        # Find upstroke/downstroke transition
-        up_dn_idx = int(np.mean(np.where(u_surf == np.min(u_surf))[0]))
+        # Select the stroke from centered surface travel across the cycle seam.
+        rising = np.roll(u_surf, -1) > np.roll(u_surf, 1)
+        damping = np.where(rising, c_up, c_down)
 
         # March through space from x=1 to x=Nx-1
-        g = 32.174 * 12.0  # gravity in in/s^2
-
+        # Periodic neighbours preserve acceleration at phase zero.
         for i in range(1, Nx - 1):
-            for j in range(1, Nt - 1):
-                # Material properties at this node
-                E_plus = (E[i + 1] * A[i + 1] + E[i] * A[i]) / 2.0
-                E_mins = (E[i - 1] * A[i - 1] + E[i] * A[i]) / 2.0
-                rhoA = rho[i] * A[i]
-
-                # Damping (direction-dependent)
-                c_val = c_up if j < up_dn_idx else c_down
-                rhoAc = rhoA * c_val
-
-                # Velocity sign for friction
-                if (u[i, j + 1] - u[i, j]) > 0:
-                    sign = 1
-                elif (u[i, j + 1] - u[i, j]) < 0:
-                    sign = -1
-                else:
-                    sign = 0
-
-                # Finite difference coefficients
-                C1 = (rhoA / E_plus) * (dx / dt) ** 2
-                C2 = (rhoAc / E_plus) * (dx ** 2) / dt
-
-                # Explicit update formula
-                u[i + 1, j] = (
-                    u[i, j]
-                    + (E_mins / E_plus) * u[i, j]
-                    - (E_mins / E_plus) * u[i - 1, j]
-                    + C1 * (u[i, j + 1] - 2 * u[i, j] + u[i, j - 1])
-                    + C2 * (u[i, j + 1] - u[i, j - 1]) / 2.0
-                )
-
-            # Handle ghost points (periodic boundary in time)
-            u[i + 1, 0] = u[i + 1, 1]
-            u[i + 1, Nt - 1] = u[i + 1, 0]
+            ea_plus = (stiffness[i + 1] + stiffness[i]) / 2
+            ea_minus = (stiffness[i - 1] + stiffness[i]) / 2
+            row = u[i]
+            forward, backward = np.roll(row, -1), np.roll(row, 1)
+            acceleration = (forward - 2 * row + backward) / dt**2
+            velocity = (forward - backward) / (2 * dt)
+            u[i + 1] = (
+                row + (ea_minus / ea_plus) * (row - u[i - 1])
+                + rho[i] * A[i] * dx**2 / ea_plus * (acceleration + damping * velocity)
+            )
 
         # Extract downhole position (at x=L)
         U_dh = -u[Nx - 1, :]
 
-        # Calculate downhole load using stress-strain relation
-        # F = E*A/dx * (u[Nx-1] - u[Nx-2]) + buoyant weight
-        F_dh = np.zeros(Nt)
-        for j in range(Nt):
-            F_dh[j] = (E[Nx - 1] * A[Nx - 1] / dx) * (u[Nx - 1, j] - u[Nx - 2, j])
+        # Recover force with the same interface stiffness as the march.
+        F_dh = (stiffness[-1] + stiffness[-2]) / (2 * dx) * (u[-1] - u[-2])
 
-        # Add buoyant weight distribution
-        buoyant_at_pump = buoyant_weight_total
-        F_dh = F_dh + buoyant_at_pump
-
-        # Apply smoothing filter
-        if self.savgol_window > 0 and Nt > self.savgol_window:
-            F_dh = savgol_filter(F_dh, self.savgol_window, self.savgol_polyorder)
-
-        # Ensure continuity (periodic)
-        F_dh[Nt - 1] = F_dh[0]
-        U_dh[Nt - 1] = U_dh[0]
+        # A filter can erase a compressive excursion at any cycle length.
+        self.results.buckling_detected = bool(np.min(F_dh) < -500)
+        if window:
+            F_dh = savgol_filter(F_dh, int(window), int(order), mode="wrap")
+        if closed:
+            U_dh = np.append(U_dh, U_dh[0])
+            F_dh = np.append(F_dh, F_dh[0])
 
         # Normalize position to start at 0
         U_dh = U_dh - np.min(U_dh)
@@ -207,18 +200,13 @@ class FiniteDifferenceSolver:
 
             E[mask] = section.modulus_of_elasticity
             A[mask] = area
-            rho[mask] = section.density / (12.0 ** 3)  # Convert lbs/ft^3 to lbs/in^3
+            rho[mask] = section.density / (1728 * 386.088)  # lbf·s²/in⁴
             c[mask] = section.damping_factor
 
         return E, A, rho, c
 
     def detect_buckling(self) -> bool:
-        """Detect rod buckling from downhole card."""
-        if self.results.downhole_card is None:
-            return False
-        loads = np.array(self.results.downhole_card.load)
-        if np.min(loads) < -500:
-            self.results.buckling_detected = True
+        """Return the latest solve's unfiltered compression verdict."""
         return self.results.buckling_detected
 
 

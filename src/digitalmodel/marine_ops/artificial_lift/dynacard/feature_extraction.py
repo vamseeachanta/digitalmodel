@@ -4,6 +4,7 @@
 from typing import Optional
 import numpy as np
 
+from .comparison import canonicalize_card_direction
 from .models import CardData, AnalysisResults
 
 
@@ -58,7 +59,9 @@ class FeatureExtractor:
 
         # Split into ascending and descending halves by detecting direction change
         # Find the index of maximum position (approximate top of stroke)
-        peak_idx = np.argmax(pos)
+        # Match the bottom-of-stroke tolerance. Solver roundoff can otherwise
+        # put the second sample of a flat peak on the rising branch.
+        peak_idx = np.flatnonzero(pos_norm >= 1.0 - 1e-9)[0]
 
         # Ascending: indices 0..peak_idx, Descending: peak_idx..end
         if peak_idx < 2:
@@ -131,6 +134,7 @@ class FeatureExtractor:
 
         Returns (2 * n_bins + 3,) -- 19 at the default ``n_bins=8``.
         """
+        card = _classifier_card(card)
         return np.concatenate(
             [
                 FeatureExtractor.extract_bezerra_projections(card, n_bins=n_bins),
@@ -279,6 +283,22 @@ class FeatureExtractor:
         zero_range = (feat_max - feat_min) < 1e-10
         normalized = np.where(zero_range, 0.0, normalized)
         return np.clip(normalized, 0.0, 1.0)
+
+
+def _classifier_card(card: CardData) -> CardData:
+    """Use the training convention, clockwise from the start of the upstroke."""
+    card.validate_measurements()
+    if len(card.load) < 4:
+        raise ValueError("Classification requires at least four paired samples")
+    pos, load, _ = canonicalize_card_direction(
+        np.asarray(card.position), np.asarray(card.load), clockwise=True
+    )
+    # Count a repeated closing point just once, including after a phase shift.
+    repeat = (pos == np.roll(pos, 1)) & (load == np.roll(load, 1))
+    if np.any(repeat) and np.count_nonzero(~repeat) >= 4:
+        pos, load = pos[~repeat], load[~repeat]
+    start = _upstroke_start_index(pos, load) if np.ptp(pos) else 0
+    return CardData(position=np.roll(pos, -start), load=np.roll(load, -start))
 
 
 def _upstroke_start_index(pos: np.ndarray, load: np.ndarray) -> int:

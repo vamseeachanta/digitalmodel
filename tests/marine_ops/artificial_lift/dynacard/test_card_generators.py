@@ -250,9 +250,9 @@ class TestSurfaceCardForwardModel:
             ctx.model_copy(update={"surface_card": surface_card}), n_nodes=200
         )
 
-        original_position = np.array(pump_card.position)
+        original_position = np.append(pump_card.position, pump_card.position[0])
         recovered_position = np.array(recovered.position)
-        original_load = np.array(pump_card.load)
+        original_load = np.append(pump_card.load, pump_card.load[0])
         recovered_load = np.array(recovered.load)
 
         # Position comes back exactly, up to one rigid shift of the datum.

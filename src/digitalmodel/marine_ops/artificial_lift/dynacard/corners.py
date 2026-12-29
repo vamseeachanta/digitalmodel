@@ -4,6 +4,7 @@
 import numpy as np
 from scipy.spatial import ConvexHull
 from typing import List, Tuple
+from digitalmodel.common import validate
 from .comparison import canonicalize_card_direction
 from .models import CardData
 
@@ -13,9 +14,9 @@ class CornerDetector:
     Detects the four characteristic corners of a dynamometer card.
 
     Corner definitions:
-        0 - Bottom Left (BL): Start of upstroke, standing valve closes
+        0 - Bottom Left (BL): Start of upstroke, traveling valve closes
         1 - Top Left (TL): End of upstroke load transfer
-        2 - Top Right (TR): Maximum plunger travel, start of downstroke
+        2 - Top Right (TR): Maximum plunger travel, start of downstroke, standing valve closes
         3 - Bottom Right (BR): Traveling valve opens, effective plunger travel
 
     The corners are critical for:
@@ -27,10 +28,15 @@ class CornerDetector:
         """Initialize corner detector with card data.
 
         Args:
-            card: Dynamometer card containing position and load arrays.
+            card: Nonempty paired, one-dimensional finite real position
+                and load samples. Either axis may contain negative values.
         """
-        position = np.asarray(card.position, dtype=np.float64)
-        load = np.asarray(card.load, dtype=np.float64)
+        if not isinstance(card, CardData):
+            raise TypeError("Corner detection requires a CardData record")
+        position = validate.finite_values("position", card.position)
+        load = validate.finite_values("load", card.load)
+        if position.ndim != 1 or not position.size or position.shape != load.shape:
+            raise ValueError("Card requires nonempty paired position and load samples")
         (
             self.position,
             self.load,
@@ -44,6 +50,8 @@ class CornerDetector:
         Returns list of 4 indices: [BL, TL, TR, BR]
         """
         # Method 1: Use convex hull to find extreme points
+        if np.ptp(self.load) == 0:
+            raise ValueError("A nonzero load span is required for distinct corner phases")
         corners = self._detect_via_convex_hull()
 
         # Validate and order corners
@@ -64,6 +72,9 @@ class CornerDetector:
 
         hull_pos = self.position[hull_vertices]
         min_pos_mask = hull_pos <= np.percentile(hull_pos, 25)
+        if np.count_nonzero(min_pos_mask) == 1:
+            # A sloping transfer edge can leave only BL in the first quartile.
+            min_pos_mask = hull_pos <= np.partition(hull_pos, 1)[1]
         max_pos_mask = hull_pos >= np.percentile(hull_pos, 75)
 
         # Bottom Left: min position, min load in that region
@@ -116,27 +127,11 @@ class CornerDetector:
 
     def _find_bottom_right_corner(self) -> int:
         """
-        Find the bottom right corner (traveling valve opening point).
-        This is where the load drops sharply during downstroke.
+        Locate the end of load transfer on the validated downstroke.
 
-        The knee is scored as ``retained_stroke - transferred_load`` along the
-        downstroke: the corner is the point that still holds plunger travel but
-        has already shed its fluid load.
-
-        Load is normalised against the DOWNSTROKE's own load range, not the
-        whole card's. That distinction is load-bearing, not cosmetic. A card's
-        peak load generally sits on the upstroke near TL, while the downstroke
-        begins somewhat below it. Normalising against the whole card therefore
-        gives the first point of the downstroke a non-zero score before any load
-        has transferred at all — on a pounding card that head start was ~0.18,
-        enough to beat the genuine transfer knee once the pound became severe.
-        The detector then returned a point at the top of the downstroke, net
-        stroke collapsed onto gross stroke, and a fully pounded-off pump was
-        reported at ~100% fillage: wrong, silent, and in the healthy direction.
-
-        Normalising against the downstroke's own range makes the start of the
-        downstroke score exactly zero by construction, which is what "no load
-        has transferred yet" should score.
+        Maximise retained travel minus remaining load, each scaled by the
+        full card span. Reject a knee before the load has transferred.
+        A taper may continue beyond the knee onto a quieter unloaded branch.
         """
         top_candidates = np.flatnonzero(self.position == np.max(self.position))
         bottom_candidates = np.flatnonzero(self.position == np.min(self.position))
@@ -165,17 +160,36 @@ class CornerDetector:
 
         knee_offset = self._reject_untransferred_knee(downstroke, knee_offset)
 
-        # A discretised taper can leave the knee one material load step before
-        # transfer finishes. Include that endpoint without chasing gradual
-        # lower-branch load variation.
-        if knee_offset + 1 < len(downstroke):
-            taper_drop = (
-                self.load[downstroke[knee_offset]]
-                - self.load[downstroke[knee_offset + 1]]
-            )
-            if taper_drop > 0.01 * load_span:
-                knee_offset += 1
-        return int(downstroke[knee_offset])
+        tail = downstroke[knee_offset:]
+        if knee_offset == 0 or tail.size < 3 or self.load[tail[1]] >= self.load[tail[0]]:
+            return int(tail[0])
+
+        # In the unit position-load square a 45-degree turn is halfway
+        # from vertical transfer to horizontal travel. After a sharp bend
+        # only the next step can refine the endpoint.
+        local = slice(knee_offset - 1, knee_offset + 2)
+        incoming, outgoing = np.arctan2(
+            -np.diff(remaining_load[local]), -np.diff(retained_stroke[local])
+        )
+        sharp = abs(incoming - outgoing) >= np.pi / 4
+
+        # Compare steps at the same sampling scale. A sustained slope
+        # accumulates drift over the stroke even when every step is small.
+        changes = np.diff(self.load[tail])
+        largest = np.maximum.accumulate(np.abs(changes[::-1]))[::-1]
+        for end, change in enumerate(changes[:-1], start=1):
+            if change >= 0:
+                break
+            if -change > 2 * largest[end]:
+                return int(tail[end])
+            if sharp:
+                break
+
+        # Without a distinct final step retain the original single-sample correction
+        # for a material drop on a rounded knee.
+        if not sharp and -changes[0] > 0.01 * load_span:
+            return int(tail[1])
+        return int(tail[0])
 
     #: Fraction of the downstroke's available load drop that must have occurred
     #: at the BR corner for it to be a plausible travelling-valve opening.

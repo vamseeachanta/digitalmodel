@@ -4,6 +4,8 @@
 import json
 from pathlib import Path
 from typing import Dict, Any, Optional, Union
+
+from digitalmodel.common import validate
 from .models import (
     DynacardAnalysisContext,
     CardData,
@@ -116,6 +118,15 @@ def parse_legacy_json(data: Dict[str, Any]) -> DynacardAnalysisContext:
 
     Returns:
         DynacardAnalysisContext
+
+    Raises:
+        ValueError: If ``WellTestData`` lacks ``WaterCut`` and either rate,
+            or a rate used for the cut is negative or not finite.
+        TypeError: If a rate used for the cut is not a real number
+            (bool and text included).
+
+    Accepted domain for the water-cut derivation: ``OilRate`` and
+    ``WaterRate`` both present, each a finite real >= 0 BPD.
     """
     # Extract card details
     card_details = data.get('CardDetails', {})
@@ -125,12 +136,12 @@ def parse_legacy_json(data: Dict[str, Any]) -> DynacardAnalysisContext:
     input_params_raw = data.get('InputParameters', {})
     spm = input_params_raw.get('StrokesPerMinute', 6.0)
     runtime_raw = input_params_raw.get('RunTime')
-    runtime = 24.0 if runtime_raw is None else runtime_raw
+    runtime_fields = {} if runtime_raw is None else {"runtime": runtime_raw}
 
     input_params = InputParameters(
         strokes_per_minute=spm,
         tubing_pressure=input_params_raw.get('TubingPressure', 100.0),
-        runtime=runtime,
+        **runtime_fields,
         load_max_sp=input_params_raw.get('LoadMaxSP'),
         load_min_sp=input_params_raw.get('LoadMinSP'),
         fluid_density=input_params_raw.get('FluidDensity'),
@@ -182,7 +193,8 @@ def parse_legacy_json(data: Dict[str, Any]) -> DynacardAnalysisContext:
         manufacturer=unit_raw.get('PumpingUnitManufacturer') or 'Generic',
         unit_type=unit_raw.get('Description') or 'Conventional',
         stroke_length=unit_raw.get('StrokeLengthSetting', 0.0),
-        gear_box_rating=unit_raw.get('GearBoxRating') or 0.0,
+        # Legacy records use thousands of in·lbf.
+        gear_box_rating=float(unit_raw.get('GearBoxRating') or 0.0) * 1000,
         structural_imbalance=unit_raw.get('StructuralImbalance') or 0.0,
         counterbalance_moment=unit_raw.get('CounterbalanceMoment') or 0.0,
         geometry=unit_raw.get('Rotation', 'C. Clockwise') or 'C. Clockwise',
@@ -210,12 +222,32 @@ def parse_legacy_json(data: Dict[str, Any]) -> DynacardAnalysisContext:
     well_test_raw = data.get('WellTestData', {})
     well_test = None
     if well_test_raw:
+        test_runtime = well_test_raw.get("WellTestRuntime")
+        oil = well_test_raw.get('OilRate')
+        water = well_test_raw.get('WaterRate')
+        cut = well_test_raw.get('WaterCut')
+        if cut is None:
+            # Water cut = water rate / (oil + water rate). Both rates are
+            # needed: a missing one is not zero production.
+            if oil is None or water is None:
+                raise ValueError(
+                    "WellTestData needs WaterCut, or both OilRate and WaterRate"
+                )
+            oil = validate.non_negative("OilRate (BPD)", oil)
+            water = validate.non_negative("WaterRate (BPD)", water)
+            total = oil + water
+            # No production gives no ratio; keep the 50 % mix used when no
+            # well test is supplied (assumed, as below).
+            cut = 100 * water / total if total else 50.0
+        else:
+            oil = well_test_raw.get('OilRate', 0.0)
+            water = well_test_raw.get('WaterRate', 0.0)
         well_test = WellTestData(
-            oil_rate=well_test_raw.get('OilRate', 0.0),
-            water_rate=well_test_raw.get('WaterRate', 0.0),
+            oil_rate=oil,
+            water_rate=water,
             gas_rate=well_test_raw.get('GasRate', 0.0),
-            water_cut=well_test_raw.get('WaterCut', 0.0),
-            runtime=well_test_raw.get('WellTestRuntime', 24.0),
+            water_cut=cut,
+            **({} if test_runtime is None else {"runtime": test_runtime}),
             test_date=well_test_raw.get('WellTestDate'),
         )
 
@@ -244,7 +276,7 @@ def parse_legacy_json(data: Dict[str, Any]) -> DynacardAnalysisContext:
         motor=motor,
         spm=spm,
         fluid_density=fluid_density,
-        runtime=runtime,
+        **runtime_fields,
         well_test=well_test,
         survey=survey,
         input_params=input_params,

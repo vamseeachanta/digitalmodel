@@ -1,15 +1,18 @@
 # ABOUTME: Power consumption analysis for rod pump systems.
 # ABOUTME: Calculates polished rod HP, prime mover HP, and daily energy consumption.
 
+import re
+
 import numpy as np
-from typing import Optional
 from .models import (
     DynacardAnalysisContext,
     PowerConsumptionAnalysis,
     CardData,
 )
 from .base import BaseCalculator
-from .exceptions import DynacardException
+from digitalmodel.common import validate
+
+from .exceptions import DynacardException, ValidationError
 
 
 # Cyclic Load Factor (F_CL) lookup table per API RP 11L
@@ -40,8 +43,8 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
     """
     Calculates power consumption for rod pump systems.
 
-    Uses the polished rod horsepower method based on card area
-    and cyclic load factors per API RP 11L.
+    Card work and efficiency set average power. The cyclic load factor
+    applies only to the motor horsepower required for sizing.
 
     Raises:
         ValidationError: If surface card data is missing or invalid.
@@ -57,8 +60,12 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
         Returns:
             PowerConsumptionAnalysis with HP and energy values
 
+        Accepted domain: each efficiency is a finite real in (0, 1]; the
+        resolved runtime is a finite real in [0, 24] h/day.
+
         Raises:
-            ValidationError: If input validation fails.
+            ValidationError: If input validation fails, including an
+                efficiency or runtime outside its domain.
         """
         # Validate inputs using exception-raising validators
         self.validate_common()
@@ -107,16 +114,23 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
         # Calculate prime mover horsepower
         # P_PM = F_CL * P_PR / (efficiency_pm * efficiency_u)
         factor = f_cl if f_cl_applied else 1.0
-        if efficiency_pm * efficiency_u > 0:
-            p_pm = factor * p_pr / (efficiency_pm * efficiency_u)
-        else:
-            p_pm = factor * p_pr / 0.765  # Default 85% * 90%
+        try:
+            for name, value in (
+                ("efficiency_prime_mover", efficiency_pm),
+                ("efficiency_pumping_unit", efficiency_u),
+            ):
+                validate.in_range(name, value, 0, 1, low_inclusive=False)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(str(exc), field="efficiency") from exc
+        average_hp = p_pr / (efficiency_pm * efficiency_u)
+        p_pm = factor * average_hp  # Cyclic loading governs motor sizing only.
+        p_kw = average_hp * HP_TO_KW
 
-        # Convert to kW
-        p_kw = p_pm * HP_TO_KW
-
-        # Calculate daily consumption
         runtime, runtime_source = self._resolve_runtime()
+        try:
+            validate.in_range("runtime (h/day)", runtime, 0, 24)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(str(exc), field="runtime") from exc
         if runtime_source == 'assumed_default_24h':
             warnings.append(
                 f"Runtime was not supplied by the caller; daily_energy_consumption "
@@ -144,7 +158,7 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
 
     def _resolve_prime_mover_type(self) -> str:
         """
-        Determine what actually drives the pumping unit.
+        Determine the driver from text fields. Empty strings mean unspecified.
 
         The cyclic load factor table is only valid for electric induction
         motors, so the driver has to be stated rather than assumed. It counts
@@ -159,8 +173,12 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
         motor = self.ctx.motor
         if motor is None:
             return PRIME_MOVER_UNSPECIFIED
+        if not isinstance(motor.model, str) or not isinstance(motor.prime_mover_type, str):
+            raise ValidationError(
+                "Motor model and prime mover type must be text", field="motor"
+            )
 
-        declared = (motor.prime_mover_type or '').strip().lower()
+        declared = motor.prime_mover_type.strip().lower()
         if declared:
             if declared in _ELECTRIC_ALIASES:
                 return PRIME_MOVER_ELECTRIC
@@ -255,7 +273,9 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
 
     def _get_nema_code(self) -> str:
         """
-        Determine NEMA motor code from motor model.
+        Read vendor text with an optional B or D design declaration.
+        Empty text means unspecified. Reject incomplete NEMA declarations
+        and unsupported design letters, including frame numbers like D300.
 
         NEMA B motors are general purpose.
         NEMA D motors are high-slip for pumping applications.
@@ -273,17 +293,22 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
             # Default to NEMA B for general purpose
             return 'NEMA B'
 
-        model = motor.model.upper()
-
-        if 'NEMA D' in model or 'NEMA-D' in model or 'NEMAD' in model:
-            return 'NEMA D'
-        elif 'NEMA B' in model or 'NEMA-B' in model or 'NEMAB' in model:
-            return 'NEMA B'
-        elif 'D' in model and ('NEMA' in model or 'HIGH' in model):
-            return 'NEMA D'
-        else:
-            # Default to NEMA B
-            return 'NEMA B'
+        # Keep the design letter separate from frame numbers such as D300.
+        model = re.sub(r"[\W_]+", " ", motor.model.upper()).strip()
+        # A separated design can follow the frame. Ignore "design" in prose.
+        design = re.search(
+            r"\b(?:NEMA)?DESIGN(?: LETTER)?(?: |(?=[BD]\b))([A-Z]\d*)\b", model
+        )
+        if design and design[1] in ("B", "D"):
+            return f"NEMA {design[1]}"
+        if design or re.search(r"\b(?:NEMA ?DESIGN$|(?:NEMA)?DESIGN LETTER\b)", model):
+            raise ValidationError("Expected NEMA design B or D", field="motor.model")
+        # Insulation class can appear before or after the motor designation.
+        # Retain standalone Class B/D only as a legacy fallback.
+        match = re.search(r"\bNEMA ?(?:TYPE ?)?([BD])\b", model)
+        if not match:
+            match = re.search(r"\bNEMA ?CLASS ?([BD])\b(?! INSULATION\b)", model)
+        return f"NEMA {match[1]}" if match else "NEMA B"
 
     def _get_cyclic_load_factor(self, motor_design: str, nema_code: str) -> float:
         """

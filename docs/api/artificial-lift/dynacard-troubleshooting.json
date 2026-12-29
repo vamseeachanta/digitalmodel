@@ -315,7 +315,7 @@
     }
   ],
   "library_summary": {
-    "n_cards": 346,
+    "n_cards": 341,
     "phenomena": [
       "BENT_BARREL",
       "BUTTERFLY",
@@ -331,14 +331,12 @@
       "NORMAL",
       "PARAFFIN_RESTRICTION",
       "PLUNGER_OUT_OF_BARREL",
-      "PLUNGER_UNDERTRAVEL",
       "PUMPED_OFF",
       "PUMP_TAGGING_DOWN",
       "PUMP_TAGGING_UP",
       "ROD_PARTING",
       "SAND_ABRASION",
       "STUCK_PUMP",
-      "TUBING_MOVEMENT",
       "VALVE_LEAK_SV",
       "VALVE_LEAK_TV",
       "WORN_BARREL"

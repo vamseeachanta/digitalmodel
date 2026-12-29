@@ -376,3 +376,8 @@ def test_worked_example_has_no_field_accuracy_claim():
     assert result["summary"]["eligible_wells"] == 0
     assert result["summary"]["benchmark_status"] == "NOT_EVALUATED"
     assert result["synthetic_benchmark_rejected"] is True
+
+
+def test_reject_metric_projection():
+    with pytest.raises(ValueError):
+        batch(record(units={"position": "m", "load": "N", "time": "s"}))

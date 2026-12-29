@@ -75,9 +75,8 @@ class TestPumpEfficiencyCalculator:
         context = self._create_test_context()
         context.well_test = WellTestData(oil_rate=100.0, water_rate=50.0)
         calculator = PumpEfficiencyCalculator(context)
-        efficiency = calculator.calculate(theoretical_production=0.0)
-
-        assert efficiency == 0.0
+        with pytest.raises(ValueError, match="theoretical_production"):
+            calculator.calculate(theoretical_production=0.0)
 
     def test_calculate_oil_only(self):
         """Test efficiency with oil production only."""
@@ -201,12 +200,8 @@ class TestEfficiencyFromRates:
 
     def test_zero_theoretical(self):
         """Test handling of zero theoretical production."""
-        result = calculate_efficiency_from_rates(
-            oil_rate=100.0,
-            water_rate=50.0,
-            theoretical_production=0.0,
-        )
-        assert result == 0.0
+        with pytest.raises(ValueError, match="theoretical_production"):
+            calculate_efficiency_from_rates(100, 50, 0)
 
     def test_oil_only(self):
         """Test with oil rate only."""

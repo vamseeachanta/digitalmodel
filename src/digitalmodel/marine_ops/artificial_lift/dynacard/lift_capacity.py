@@ -64,7 +64,7 @@ class LiftCapacityCalculator(BaseCalculator[LiftCapacityAnalysis]):
 
         # Get 24-hour average SPM
         spm_24hr = self._get_spm_24hr_avg()
-        if spm_24hr is None or spm_24hr <= 0:
+        if spm_24hr is None or not np.isfinite(spm_24hr) or spm_24hr <= 0:
             raise ValidationError(
                 "SPM 24-hour average must be positive",
                 field="spm_24hr_avg",
@@ -73,15 +73,18 @@ class LiftCapacityCalculator(BaseCalculator[LiftCapacityAnalysis]):
 
         # Get downhole stroke length (inches)
         stroke_length = self._get_stroke_length(downhole_stroke, fillage_analysis)
-        if stroke_length <= 0:
+        if (isinstance(stroke_length, (bool, np.bool_)) or not np.isfinite(stroke_length)
+                or stroke_length < 0 or (stroke_length == 0 and downhole_stroke is None)):
             raise ValidationError(
-                "Stroke length must be positive",
+                "Supply finite nonnegative travel or a positive fallback stroke",
                 field="stroke_length",
                 details={"value": stroke_length}
             )
 
         # Get assumed pump efficiency
         efficiency = self._get_pump_efficiency()
+        if not 0 <= efficiency <= 1:
+            raise ValidationError("Pump efficiency must be a fraction in [0, 1]", field="efficiency")
 
         # Calculate lift capacity
         # LC = (π/4) * d² * SPM * SL * E * (1440/9702)
@@ -106,7 +109,7 @@ class LiftCapacityCalculator(BaseCalculator[LiftCapacityAnalysis]):
         1. InputParameters.spm_24hr_avg (if available)
         2. Fall back to context spm (instantaneous)
         """
-        if self.ctx.input_params and self.ctx.input_params.spm_24hr_avg:
+        if self.ctx.input_params and self.ctx.input_params.spm_24hr_avg is not None:
             return self.ctx.input_params.spm_24hr_avg
 
         # Fall back to instantaneous SPM
@@ -125,7 +128,7 @@ class LiftCapacityCalculator(BaseCalculator[LiftCapacityAnalysis]):
         2. Fillage analysis gross_stroke (maximum plunger travel)
         3. Surface unit stroke length (fallback)
         """
-        if downhole_stroke is not None and downhole_stroke > 0:
+        if downhole_stroke is not None:
             return downhole_stroke
 
         if fillage_analysis is not None and fillage_analysis.gross_stroke > 0:
@@ -146,13 +149,10 @@ class LiftCapacityCalculator(BaseCalculator[LiftCapacityAnalysis]):
         2. Pump.efficiency
         3. Default 1.0 (100%)
         """
-        if self.ctx.input_params and self.ctx.input_params.assumed_pump_efficiency:
-            return self.ctx.input_params.assumed_pump_efficiency
-
-        if self.ctx.pump and self.ctx.pump.efficiency > 0:
-            return self.ctx.pump.efficiency
-
-        return 1.0
+        params = self.ctx.input_params
+        if params and params.assumed_pump_efficiency is not None:
+            return params.assumed_pump_efficiency
+        return self.ctx.pump.efficiency
 
 
 def calculate_lift_capacity(

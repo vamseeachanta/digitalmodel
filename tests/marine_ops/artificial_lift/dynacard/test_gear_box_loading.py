@@ -156,7 +156,7 @@ class TestGearBoxLoadingCalculator:
     def test_gear_box_rating_percent_calculation(self):
         """Test that percent of rated load is calculated correctly."""
         context = self._create_test_context()
-        context.surface_unit.gear_box_rating = 500.0  # 500 M-in-lbs
+        context.surface_unit.gear_box_rating = 500_000.0  # in-lbf
         result = calculate_gear_box_loading(context)
 
         # Percent calculations should be based on gear_box_rating
@@ -190,7 +190,7 @@ class TestGearBoxLoadingCalculator:
             manufacturer="TestUnit",
             unit_type="Conventional",
             stroke_length=100.0,
-            gear_box_rating=500.0,  # M-in-lbs
+            gear_box_rating=500_000.0,  # in-lbf
             structural_imbalance=-500.0,
             counterbalance_moment=100.0,  # M-in-lbs
             geometry="C. Clockwise",
@@ -332,7 +332,7 @@ class TestAPIClassIGeometry:
                 dimensional_k=180.0,
                 dimensional_p=140.0,
                 radius=45.0,
-                gear_box_rating=500.0,
+                gear_box_rating=500_000.0,
             ),
             spm=6.0,
         )
@@ -417,7 +417,7 @@ class TestConvenienceFunction:
                 dimensional_k=180.0,
                 dimensional_p=140.0,
                 radius=45.0,
-                gear_box_rating=500.0,
+                gear_box_rating=500_000.0,
             ),
             spm=6.0,
         )

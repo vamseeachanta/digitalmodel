@@ -74,7 +74,7 @@ measured comparison. The retained run gave:
   "solver": "everitt_jennings",
   "classification": "PUMP_TAGGING_UP",
   "pump_stroke_in": 117.3,
-  "surface_stroke_in": 139.0,
+  "surface_stroke_in": 138.9,
   "recovered_stroke_in": 117.3,
   "load_nrmse_pct": 1.7
 }

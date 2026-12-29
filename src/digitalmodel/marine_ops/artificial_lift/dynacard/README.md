@@ -68,6 +68,48 @@ power = calculate_power_consumption(ctx)
 buckling = calculate_rod_buckling(ctx)
 ```
 
+### Fillage and motor sizing
+
+Corner detection takes paired, nonempty vectors of finite real positions
+and loads. A constant load cannot establish transfer. The detector scores
+each downstroke sample by remaining travel minus remaining load, each
+scaled by the full card span. The knee is the highest scoring point
+after at least 35% of the available downstroke load drop. A turn of at
+least 45° in those coordinates marks a sharp knee.
+
+The final transfer step must exceed twice the largest absolute change
+between adjacent samples remaining through the bottom of the stroke.
+At least one later interval is required. The branch can slope. In the
+synthetic taper, a 140 lbf drop followed by four 69 lbf drops qualifies
+because 140 > 138. The corner advances to sample 16 and fillage is 20%.
+With four 70 lbf drops, 140 = 2 × 70. The corner stays at sample 15 and
+fillage is 25%. Sample indices start at zero.
+
+A sharp knee can advance only one sample. At a rounded knee the detector
+follows consecutive drops to the first qualifying step. If none qualifies,
+an initial drop above 1% of the full load span can advance a rounded knee
+by one sample.
+
+These are sampling assumptions. Noise or unequal sample spacing can
+place the corner differently. In the synthetic regression cases, the
+50-inch and 20-inch effective strokes on a 100-inch card give 50% and
+20% fillage. With a 1.75-inch bore, 6 strokes per minute and 24 hours of
+operation, multiplying each effective stroke by the bore area and daily
+strokes and dividing by 9,702 cubic inches per barrel gives 107.10 and
+42.84 barrels per day.
+
+The motor model and prime mover type are text. Empty strings mean
+unspecified. For electric motors, an explicit NEMA design B or D takes
+precedence over descriptive text and frame numbers, including when the
+frame appears before the design. A direct designation such as `NEMA-D`
+or `NEMA Type D` takes precedence over `NEMA Class B insulation` in
+either order. Standalone `NEMA Class B` and `NEMA Class D` remain
+legacy fallbacks. Descriptions such as `NEMA D oilfield
+design` retain the stated letter. A lone `NEMA Design`, an incomplete
+`Design Letter` or a code such as `Design D300` raises a validation error.
+An electric motor with no designation defaults to B. The cyclic factor
+sizes the motor. Average energy uses the unfactored power.
+
 ## Reproduce the canonical generator comparison
 
 The corrected generator shapes and retrained classifier are retained. The
@@ -231,11 +273,28 @@ workflow = DynacardWorkflow(ctx, solver_method="gibbs")
 
 ### Finite Difference (legacy, unqualified)
 
-Time-domain explicit scheme on a spatial grid. No parity record against the
-stored reference cards or analytic cases is retained for this solver, so its
-results are not established; use `everitt_jennings` for reported values. The
-older claim that it gives more detailed results for complex rod configurations
-and transient analysis has no supporting evidence in the repository.
+Use `everitt_jennings` for reported values. The legacy solver has no
+field parity record. It takes uniformly timed, paired finite positions
+and loads. When both final measurements repeat the first pair, the solver
+omits that pair from the time grid and smoothing filter, then closes
+the output card. A distinct last measurement stays in the calculation.
+The solver selects upstroke damping where centered surface travel is
+positive and downstroke damping elsewhere. Each solve checks the unfiltered
+load for excursions below −500 lbf. This is a screening assumption.
+`FiniteDifferenceSolver` now defaults to `savgol_window=0` (previously 21).
+Both a direct solve and the finite-difference result in `compare_solvers()`
+use the unfiltered load by default. To smooth the returned load, set a
+positive integer window above the nonnegative integer `savgol_polyorder`.
+The filter wraps across the cycle boundary. Smoothing can change downstream
+calculations but leaves the buckling verdict unchanged. Noise in the raw
+measurements can trigger a warning.
+
+The 24-sample synthetic card reaches −580.47 lbf at every starting phase,
+with or without closure. The independent undamped solution gives −582.74 lbf.
+For the 96-sample card with an eighth harmonic, the solver reaches
+−620.72 lbf and the undamped solution gives −608.67 lbf. Even with a
+21-sample filter, which raises the displayed minimum to −356.04 lbf,
+the solver flags compression.
 
 ```python
 workflow = DynacardWorkflow(ctx, solver_method="finite_difference")
@@ -305,7 +364,7 @@ The discrete basis is the forward boundary
 in `card_generators.surface_card_from_pump_card` and the strain reconstruction
 in `everitt_jennings.solver._full_load`. Substituting the forward boundary
 `u[last-1] = u[last] - F dx/(EA)` gives `EA(F dx/(EA))/dx = F` independently
-of the classifier. The final sample duplicates the first to close the cycle.
+of the classifier. The forward model closes each cycle with a copy of the first sample.
 The historical calculation load retains its existing filtering and endpoint
 stencil. Filter behavior is documented in the
 [SciPy `savgol_filter` API, Parameters and Notes](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.savgol_filter.html).
@@ -351,11 +410,9 @@ the option enabled. The current training policy excludes `TUBING_MOVEMENT`
 and `PLUNGER_UNDERTRAVEL`: their default signatures do not distinguish them
 from `NORMAL`. Both classify as `NORMAL` with diagnostic input. All 18 eligible
 labels are retained; the excluded cases remain explicit prediction controls.
-The default smoothed-card classification retains 14 of the 20 supplied labels.
-Its six lost labels are `TUBING_MOVEMENT` (classified `PARAFFIN_RESTRICTION`),
-`PLUNGER_UNDERTRAVEL` (`NORMAL`), `VALVE_LEAK_SV` (`NORMAL`),
-`DELAYED_TV_CLOSURE` (`VALVE_LEAK_TV`), `SAND_ABRASION` (`BENT_BARREL`) and
-`EXCESSIVE_VIBRATION` (`NORMAL`); a regression test pins these predictions.
+The default smoothed-card classification retains 15 of the 20 supplied labels.
+It classifies `TUBING_MOVEMENT`, `PLUNGER_UNDERTRAVEL`, `VALVE_LEAK_SV` and
+`EXCESSIVE_VIBRATION` as `NORMAL`, and `SAND_ABRASION` as `BENT_BARREL`.
 These results use the stored 19-feature classifier, whose serialized model
 version is `1.0`, with the current `SYNTHETIC_LABEL_EXCLUSIONS` policy. The earlier
 16-of-20 filtered and 20-of-20 opt-in results used the previous training policy;
@@ -375,16 +432,11 @@ the classifier can distinguish a generator parameter rather than a physical
 card property. Severity-ordering tests therefore check failure above warning
 with controlled classifications, without qualifying that synthetic diagnosis.
 
-With the option enabled at seeds zero, seven and forty-two, 53 of 60 supplied
-labels are recovered; all 53 are eligible cases, giving 53 of 54 eligible.
-The six excluded-label
-cases classify as `NORMAL` and are not counted as recovered supplied labels.
-The one eligible miss, `DELAYED_TV_CLOSURE` at seed forty-two, becomes
-`VALVE_LEAK_TV` even when the raw generated card is merely closed, before any
-solver is run. A strict expected-failure test preserves the desired supplied
-label; another test verifies that the solver retains the equivalent closed-input
-classification. Recalibrating that classifier/generator disagreement remains
-unresolved. No alternative diagnosis is qualified by this example.
+With the option enabled at seeds zero, seven and forty-two, the round trip
+retains all 54 eligible labels out of 60 supplied cases. The six excluded
+cases classify as `NORMAL`. The forward model appends the first point when
+the last point differs on either axis. This preserves the last measured
+load even when the plunger has returned to its starting position.
 
 Classifier field accuracy is **NOT_EVALUATED**. Labelled real-card evidence is
 still required under [the field-validation issue](https://github.com/vamseeachanta/digitalmodel/issues/1864).

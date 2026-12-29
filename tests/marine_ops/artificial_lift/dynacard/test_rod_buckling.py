@@ -370,8 +370,8 @@ class TestRodBucklingCalculator:
         # Helical buckling requires higher load than sinusoidal
         assert result.helical_critical_load > result.sinusoidal_critical_load
 
-    def test_helical_approximately_283_times_sinusoidal(self):
-        """Test that helical ≈ 2.83 × sinusoidal (2*sqrt(2), Chen-Lin-Cheatham)."""
+    def test_helical_sqrt_two_times_sinusoidal(self):
+        """Test that helical ≈ 1.414 × sinusoidal (sqrt(2), Chen-Lin-Cheatham)."""
         context = self._create_test_context()
         calculator = RodBucklingCalculator(context)
         result = calculator.calculate(
@@ -381,8 +381,8 @@ class TestRodBucklingCalculator:
         )
 
         ratio = result.helical_critical_load / result.sinusoidal_critical_load
-        assert abs(ratio - 2.83) < 0.01
-        assert abs(ratio - 2.0 * math.sqrt(2.0)) < 1e-9
+        assert abs(ratio - 1.414) < 0.01
+        assert abs(ratio - math.sqrt(2.0)) < 1e-9
 
     def test_neutral_point_depth_not_derivable_from_a_card(self):
         """No neutral-point DEPTH may be invented from a card array.
@@ -802,7 +802,7 @@ class TestCalculateCriticalBucklingLoad:
         """Test that helical > sinusoidal critical load."""
         sinusoidal, helical = self._critical(rod_diameter=0.875)
         assert helical > sinusoidal
-        assert abs(helical / sinusoidal - 2.0 * math.sqrt(2.0)) < 1e-9
+        assert abs(helical / sinusoidal - math.sqrt(2.0)) < 1e-9
 
     def test_larger_diameter_higher_critical_load(self):
         """Test that larger diameter gives higher critical load."""
@@ -961,11 +961,11 @@ class TestRodBucklingWithRealData:
         assert corrected.max_compressive_load == pytest.approx(277.21176)
         # Bottom 0.75-in section at the minimum 35.94-degree inclination:
         # 2*sqrt(30.5e6*(pi*0.75^4/64)
-        #        *(1.634*(1-62.4025742248/490)/12)
+        #        *((1.634-62.4025742248*pi*0.75^2/576)/12)
         #        *sin(35.94deg)/((2.441-0.75)/2))
-        # = 395.3498 lb.
+        # = 397.6506 lb.
         assert corrected.sinusoidal_critical_load == pytest.approx(
-            395.3498,
+            397.6506,
             abs=0.0001,
         )
         assert uncorrected.sinusoidal_buckling_detected is True
