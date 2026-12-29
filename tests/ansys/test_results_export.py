@@ -550,6 +550,21 @@ def test_linearised_block_snapshot_and_unchanged_defaults():
 PAN = rx.STATIC_TABLES + ("panel_stress",)
 
 
+def test_panel_midpoint_uses_both_layers_after_layer_one():
+    # Hand check for two equal-thickness SHELL181 layers with linear SX (MPa).
+    # With KEYOPT(8)=1, SHELL,MID averages the selected bottom and top faces.
+    bottom, interface, top = -20.0, -60.0, -100.0
+    assert (bottom + interface) / 2 == -40.0
+
+    deck = "/PREP7\nET,1,SHELL181\nKEYOPT,1,8,1\nFINISH\n/POST1\nLAYER,1\n"
+    lines = rx.append_results_export(deck, "LC1", 0, tables=PAN, panels=[("P", 0)]).splitlines()
+    mid = lines.index("SHELL,MID")
+    assert mid < lines.index("ETABLE,DMXPSX,S,X")
+    layer = next(line for line in reversed(lines[:mid]) if line.startswith("LAYER,"))
+    upper_face = {"LAYER,1": interface, "LAYER,0": top}[layer]
+    assert (bottom + upper_face) / 2 == -60.0
+
+
 def test_panel_writer_sums_volume_weighted_membrane_stress_per_component():
     block = rx.results_export_block("LC1", 0, "a" * 64, tables=PAN,
                                     panels=[("DECK_A", 11), ("bhd.2", 0)])
