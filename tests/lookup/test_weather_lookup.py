@@ -143,10 +143,10 @@ def test_deckhand_tools_match_the_table():
             assert (res["pass_fail"] == "PASS") == row["fits"]
 
 
-def test_every_unexpected_probe_has_a_known_cause():
+def test_only_unexpected_probes_have_known_causes():
     for p in wl.range_probes():
-        if not p["as_expected"]:
-            assert (p["function"], p["input"], p["value"]) in wl.KNOWN_CAUSES, p
+        key = (p["function"], p["input"], p["value"])
+        assert (key in wl.KNOWN_CAUSES) == (not p["as_expected"]), p
 
 
 def test_numpy_inputs_equal_floats():

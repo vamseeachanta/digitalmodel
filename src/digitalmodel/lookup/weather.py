@@ -705,9 +705,7 @@ PROBES = (
 
 #: Issue that records why a probe gives the unexpected outcome, keyed by
 #: (function, input, repr(value)).
-KNOWN_CAUSES = {
-    ("OperabilityInput", "occurrences", "[[5.0, 0.0]]"): 6411,
-}
+KNOWN_CAUSES = {}
 
 #: Issue that records the cause of each invariant that the tables break.
 KNOWN_BREAKS = {
