@@ -12,7 +12,8 @@ from math import sqrt
 
 from digitalmodel.common.validate import positive
 
-# Stiffener span and lateral restraint spacing are positive lengths in mm.
+# Flange width, span and lateral restraint spacing are positive lengths in mm.
+B_G = positive("B_G", B_G)
 L_G = positive("L_G", L_G)
 Lt_G = positive("Lt_G", Lt_G)
 Ik1=L_G*1 # Assuming no Lateral Load
@@ -366,16 +367,14 @@ fr1_G=ft3_G #g194
 
 μ1_G=(0.34+0.08*Z_Gt/Ie_G)*(λ_Gbar1-0.2)
 
-f1k_G=fy_G*Ksi_G
+# A stocky column still has the torsional limit selected above.
+f1k_G = fr1_G
 
 f2k_G=(1+μ1_G+λ_Gbar2**2-sqrt((1+μ1_G+λ_Gbar2**2)**2-4*λ_Gbar2**2))/(2*λ_Gbar2**2)*fr1_G
 
 f3k_G=f2k_G if λ_Gbar2 > 0.2 else f1k_G
 
-if(λ_Gbar2>0.2):
-    print(f2k_G)
-else:
-    print(f1k_G)
+print(f3k_G)
 
 
 

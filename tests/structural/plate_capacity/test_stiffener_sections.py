@@ -84,7 +84,42 @@ def test_governing_interactions(calculate):
     assert r["UMT11_G"] == r["UTM1_G"] == max(r[f"UT{i}1_G"] for i in range(1, 5))
     assert r["UMT11_G"] == pytest.approx(1.8291122)
     r = calculate(σxsd=80, τsd=0)
-    assert r["UMT2_G"] == pytest.approx(80 * 1.15 / 234.6)
+    # Default flange and restraint give fE,T = 441.659432 MPa.
+    assert r["UMT2_G"] == pytest.approx(80 * 1.15 / 215.607046)
+
+
+@pytest.mark.parametrize("name", DRAFTS)
+def test_torsion_governs_stocky_column(calculate, name):
+    r = calculate(name, B_G=np.int32(120), L_G=np.int32(4000), Lt_G=np.int32(4000),
+                  σxsd=np.int32(190), σysd=np.int32(1), τsd=np.int32(0))
+    # The draft's torsional curve, using the smaller root in rationalized form.
+    # The plate interaction ratio 0.897835291 gives beta = 2.406017815.
+    area = 700 * 12 + 600 * 10 + 120 * 20
+    flange_inertia = 20 * 120**3 / 12
+    elastic = (15600 / 13200 * 2.406017815 * 11712 * 6.9 / 60**2
+               + (3.14 / 4000)**2 * 30450 * 6.9 * flange_inertia / 4400)
+    slenderness = (234.6 / elastic)**.5
+    b = 1 + .35 * (slenderness - .6) + slenderness**2
+    strength = 2 * 234.6 / (b + (b*b - 4*slenderness**2)**.5)
+    assert r["fE_GT"] == pytest.approx(elastic)
+    assert r["λ_Gbar2"] < .2 and r["λT_G"] > .6
+    assert r["f3k_G"] == r["ft3_G"] == pytest.approx(strength)
+    if name == DRAFTS[1]:
+        assert r["NSd_G"] == 190 * area
+        assert r["NRd2_G"] == pytest.approx(area * strength / 1.15)
+        assert r["UMT1_G"] == r["UMT2_G"] == pytest.approx(190 * 1.15 / strength)
+        assert r["UMT1_G"] > 1
+
+
+@pytest.mark.parametrize("name, field", [
+    (DRAFTS[0], "B_G"), (DRAFTS[1], "B_G"),
+    (DRAFTS[1], "σxsd"), (DRAFTS[1], "σysd"), (DRAFTS[1], "τsd"),
+])
+def test_invalid_flange_or_stress_is_refused(calculate, name, field):
+    for bad in (np.nan, None, True, np.bool_(False), np.ma.masked, np.timedelta64(1, "s"),
+                np.datetime64("2026-01-01"), 1j, "bad", np.ma.masked_all(3)):
+        with pytest.raises((ValueError, TypeError), match=field):
+            calculate(name, **{field: bad})
 
 
 @pytest.mark.parametrize("shear", [0, 50])
