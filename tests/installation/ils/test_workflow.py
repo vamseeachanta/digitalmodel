@@ -90,3 +90,32 @@ def test_small_study_writes_tables_and_manifest(config, tmp_path, monkeypatch):
     for name in ("train", "held_out"):
         assert manifest["sets"][name]["converged"] == 1
         assert (tmp_path / "study" / f"{name}.csv").is_file()
+
+
+def test_review_surrogate_pipe(config):
+    result = run_screen(settings(
+        config, model="surrogate",
+        pipe=dict(outer_diameter_m=.3239, wall_thickness_m=.016, submerged_weight_n_per_m=500),
+        lay=dict(tension_kn=350, water_depth_m=150, firing_line_height_m=0, stinger_radius_m=68),
+        structure=dict(length_m=2, mass_t=1, displaced_volume_m3=0,
+                       end_rotational_stiffness_mnm_per_rad=25.5)))
+    fast = result["surrogate"]
+    assert fast["status"] == "fail"
+    assert fast["governing_check"] == "overbend strain, pipe alone"
+    assert fast["maximum_utilisation"] == pytest.approx(.002529771 / .0025, rel=1e-5)
+
+
+def test_review_water_density(config):
+    with pytest.raises(ValueError, match="water_density"):
+        run_screen(settings(config, model="surrogate", structure={"water_density_kg_per_m3": 0}))
+
+
+@pytest.mark.parametrize("directory", ["", "  "])
+def test_review_study_directory(tmp_path, monkeypatch, directory):
+    from digitalmodel.installation.pipelay.ils import workflow
+
+    monkeypatch.setattr(workflow, "generate", lambda *args: pytest.fail("study would write"))
+    study = dict(directory=directory, fit=False, train=dict(count=1, seed=1),
+                 held_out=dict(count=1, seed=2))
+    with pytest.raises(ValueError, match="directory"):
+        workflow.run_study({"study": study}, tmp_path)

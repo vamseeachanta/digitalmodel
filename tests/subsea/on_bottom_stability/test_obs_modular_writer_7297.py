@@ -192,3 +192,43 @@ def test_bridge_gaps_are_named():
     gaps = " ".join(sc.MODULAR_BRIDGE_GAPS)
     assert "static equilibrium" in gaps and "gravity" in gaps
     assert "near-bed current" in gaps and "passive soil resistance" in gaps
+
+
+# Review thread r5072327292 on #9325: the spec must carry what is not
+# established, so a model written without waves is not read as a calm case.
+
+
+def test_spec_carries_the_case_gaps_and_the_bridge_gaps():
+    case = _case()
+    data = sc.to_modular_spec(case, bridge=BRIDGE)
+    meta = data["metadata"]
+    assert meta["status"] == "incomplete"
+    for gap in sc.evaluate_case(case)["gaps"]:
+        assert gap in meta["gaps"]
+    for gap in sc.MODULAR_BRIDGE_GAPS:
+        assert gap in meta["gaps"]
+    ProjectInputSpec(**data)  # the added metadata keys do not break the schema
+
+
+def test_set_without_hs_and_tp_names_the_missing_waves():
+    sets = sc.hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
+                                      water_depths_m=[200])
+    data = sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE)
+    wave_gaps = [g for g in data["metadata"]["gaps"] if "no waves are written" in g]
+    assert len(wave_gaps) == 1
+    assert wave_gaps[0].startswith(sc.NOT_ESTABLISHED)
+    assert "Hs" in wave_gaps[0] and "Tp" in wave_gaps[0]
+    assert sets[0]["hs_m"]["reason"] in wave_gaps[0]
+
+
+def test_case_without_a_set_names_the_missing_waves():
+    gaps = sc.to_modular_spec(_case(), bridge=BRIDGE)["metadata"]["gaps"]
+    wave_gaps = [g for g in gaps if "no waves are written" in g]
+    assert len(wave_gaps) == 1 and "no hydrodynamic set" in wave_gaps[0]
+
+
+def test_cited_set_names_no_missing_waves():
+    sets = sc.hydrodynamic_input_sets(["gom_west"], return_periods_years=[100],
+                                      water_depths_m=[1500])
+    gaps = sc.to_modular_spec(_case(hydrodynamic_sets=sets), bridge=BRIDGE)["metadata"]["gaps"]
+    assert not [g for g in gaps if "no waves are written" in g]

@@ -76,7 +76,7 @@ Source: [Yu and others (2013)](https://doi.org/10.2478/IJNAOE-2013-0156), Table 
 
 Both are also solved with the real steel curve, because yielding concentrates strain at the ends.
 
-**Surrogate.** The strain is the end-equation strain times `exp(polynomial)` in seven or eight dimensionless inputs. The coefficients are plain numbers in `src/digitalmodel/installation/pipelay/ils/data/surrogate.json`. Screening uses an upper estimate: the prediction times a factor that covered 99 % of cross-validated cases.
+**Surrogate.** The strain is the end-equation strain times `exp(polynomial)` in seven or eight dimensionless inputs. The coefficients are plain numbers in `src/digitalmodel/installation/pipelay/ils/data/surrogate.json`. Screening checks both the pipe alone and the estimated strains at the structure ends. The upper estimate multiplies the prediction by a factor that covered 99 % of cross-validated cases.
 
 ## Hand checks
 
@@ -141,7 +141,12 @@ uv run python -m digitalmodel examples/workflows/slay-ils-screening/study.yml
 
 Table 5. Error against the beam model on cases that no fitting choice used.
 
-**Decisions.** Of 465 held-out cases whose bending strain exceeds the static overbend limit, the surrogate accepted 1: strain 0.6 % over the limit, surrogate utilisation 0.99. No failing case had a surrogate utilisation below 0.95, so run the direct model whenever the surrogate gives 0.95 or more. The surrogate rejected or refused 25 of 527 cases that pass. The other 8 of 1,000 were refused for very flexible ends and are in none of these counts.
+**Scope of the original study.** The bundled fit compared bending strain alone
+with the static overbend limit. It accepted 1 of 465 cases above that limit,
+rejected or refused 25 of 527 below it and excluded 8 cases with very flexible
+ends. Those counts do not establish the pass rate for total strain. New training
+runs add axial strain to both solved and predicted bending strains before
+classifying the held-out cases.
 
 **Why a polynomial.** Gradient boosting is slightly better in the overbend and slightly worse in the sagbend, but the polynomial can be read, checked by hand and run without a model file format. The inputs with most influence on the correction are `end_strain_over_yield`, `lift_off_over_top_strain`, `bending_length_over_arc` in the overbend and `bending_length_over_suspended`, `lift_off_angle`, `end_strain_over_yield` in the sagbend.
 

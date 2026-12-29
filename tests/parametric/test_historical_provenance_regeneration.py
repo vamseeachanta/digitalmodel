@@ -481,3 +481,40 @@ def test_regeneration_requires_retention_on_default_branch(publication):
     case["git"]("symbolic-ref", "HEAD", "refs/heads/main")
     with pytest.raises(history.EvidenceError, match="No committed publication matches"):
         history.verify_git(case["row"], case["root"])
+
+
+def test_snapshot_shares_history_but_checks_each_publication(publication, monkeypatch):
+    """Two versions with the same sources must resolve to their own artifact commits."""
+    case = publication
+    first = case["row"]
+    second = copy.deepcopy(first)
+    second["manifest"] = "atlases/toy/second/manifest.yaml"
+    second["artifacts"] = {}
+    for path in first["artifacts"]:
+        new = path.replace("/publication/", "/second/")
+        data = (case["root"] / path).read_bytes()
+        if new.endswith("grid.parquet"):
+            data = b"second grid\n"
+        case["write"](new, data)
+        second["artifacts"][new] = history.sha256(data)
+    tip = case["publish"](second, "Second grid", case["head"])
+    case["git"]("update-ref", "refs/remotes/origin/main", tip)
+
+    logs = []
+    run = history._run_git
+
+    def counted(root, *args, **kwargs):
+        if args[0] == "log":
+            logs.append(args)
+        return run(root, *args, **kwargs)
+
+    monkeypatch.setattr(history, "_run_git", counted)
+    with history.repository_snapshot():
+        assert_publication(case, case["head"], "retained")
+        assert_publication({**case, "row": second}, tip, "retained")
+        corrupt = copy.deepcopy(second)
+        corrupt["artifacts"]["atlases/toy/second/grid.parquet"] = first["artifacts"][
+            "atlases/toy/publication/grid.parquet"]
+        with pytest.raises(history.EvidenceError, match="No committed publication matches"):
+            history.verify_git(corrupt, case["root"])
+    assert len(logs) == 1

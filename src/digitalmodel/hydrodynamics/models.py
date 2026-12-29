@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Tuple
 from enum import Enum
 
+from digitalmodel.common import validate
+
 
 def _check_number(label: str, value: float, *, positive: bool = False) -> None:
     """Refuse NaN, infinite and out-of-domain values (HY-14).
@@ -60,13 +62,13 @@ class HydrodynamicMatrix:
     matrix_type: str  # "added_mass" or "damping"
 
     def __post_init__(self):
-        """Validate matrix dimensions and properties"""
+        """Require nonnegative finite rad/s and finite real 6×6 mass or damping."""
+        self.frequency = validate.non_negative("Frequency", self.frequency)
+        self.matrix = validate.finite_values("Matrix entries", self.matrix)
         if self.matrix.shape != (6, 6):
             raise ValueError(f"Matrix must be 6×6, got {self.matrix.shape}")
-
-        _check_number("Frequency", self.frequency)
-        if not np.all(np.isfinite(self.matrix)):
-            raise ValueError("Matrix entries must be finite")
+        if not isinstance(self.matrix_type, str) or self.matrix_type not in ("added_mass", "damping"):
+            raise ValueError("matrix_type must be added_mass or damping")
 
     @property
     def is_symmetric(self) -> bool:
@@ -75,9 +77,13 @@ class HydrodynamicMatrix:
 
     @property
     def is_positive_definite(self) -> bool:
-        """Check if matrix is positive definite"""
+        """Test the quadratic form of a numerically symmetric real matrix."""
+        if not self.is_symmetric:
+            return False
         try:
-            np.linalg.cholesky(self.matrix)
+            # Cholesky reads one triangle. Only the symmetric part contributes
+            # to x.T @ A @ x, even for coupling errors within the tolerance.
+            np.linalg.cholesky(0.5 * self.matrix + 0.5 * self.matrix.T)
             return True
         except np.linalg.LinAlgError:
             return False
@@ -148,8 +154,13 @@ class VesselProperties:
     @property
     def estimated_wetted_surface(self) -> float:
         """Estimated wetted surface area (m²)"""
-        # Simplified formula
-        return 1.7 * self.length_overall * (2 * self.draft + self.beam)
+        length, beam, draft = map(float, (self.length_overall, self.beam, self.draft))
+        if self.block_coefficient == 1:
+            # Rectangular prism, excluding the waterplane.
+            return length * beam + 2 * (length + beam) * draft
+        if self.block_coefficient is not None and not 0 < self.block_coefficient < 1:
+            raise ValueError("block_coefficient must be in (0, 1]")
+        return 1.7 * length * (2 * draft + beam)
 
     def to_dict(self) -> dict:
         """Convert to dictionary"""
@@ -340,6 +351,8 @@ class RAOData:
         """Validate RAO data structure"""
         n_freq = len(self.frequencies)
         n_dir = len(self.directions)
+        if not np.isfinite(self.directions).all():
+            raise ValueError("RAO directions must be finite")
 
         expected_shape = (n_freq, n_dir, 6)
 
@@ -357,6 +370,7 @@ class RAOData:
 
     def direction_distances(self, direction: float) -> np.ndarray:
         """Return the shortest angular distance in degrees to each RAO heading."""
+        _check_finite("Direction", direction)
         delta = np.asarray(self.directions, dtype=float) - direction
         return np.abs((delta + 180.0) % 360.0 - 180.0)
 
@@ -378,7 +392,6 @@ class RAOData:
                 f"Frequency {frequency!r} rad/s is outside the tabulated RAO range "
                 f"[{low:g}, {high:g}] rad/s"
             )
-        _check_finite("Direction", direction)
 
         # Find nearest frequency
         freq_idx = np.argmin(np.abs(self.frequencies - frequency))
