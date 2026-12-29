@@ -115,6 +115,44 @@ def test_whole_start_years_calendar_rank_cost_and_censoring():
     assert report["wait_hours_by_limit"]["missing"] == 72
 
 
+@pytest.mark.parametrize(
+    "first, second, limit",
+    [
+        (2, 13, 0.45),  # (2 + 4 * 13) / 120 days.
+        (10, 13, 62 / 120),  # Multiplying this limit by 120 rounds above 62.
+    ],
+)
+def test_strict_p80_cutoff_in_fifths_of_an_hour(first, second, limit):
+    starts = pd.to_datetime(["2001-03-01", "2002-03-01"], utc=True)
+    grid = pd.date_range(starts[0], starts[1] + pd.Timedelta(hours=second), freq="h")
+    hs = pd.Series(1, index=grid)
+    hs.loc[starts + pd.to_timedelta([first, second], unit="h")] = 0
+    plan = HourlyCampaign(hs, [Activity("lift", 1, 1)])
+
+    report = plan.analyze(starts, p80_wait_limit_days=limit)
+    assert report["dates_under_limit"] == []
+    assert report["by_date"]["03-01"]["wait_days"]["p80"] == limit
+    assert report["overall"]["wait_days"]["p80"] == limit
+    higher = plan.analyze(starts, p80_wait_limit_days=limit + 1e-12)
+    lower = plan.analyze(starts, p80_wait_limit_days=limit - 1e-12)
+    assert higher["dates_under_limit"] == ["03-01"]
+    assert lower["dates_under_limit"] == []
+
+
+def test_p80_ties_keep_both_months_and_dates():
+    starts = pd.to_datetime(
+        ["2001-01-01", "2001-02-01", "2002-01-01", "2002-02-01"], utc=True
+    )
+    # January interpolates from 0 to 5 h. February always waits 4 h.
+    good = starts + pd.to_timedelta([0, 4, 5, 4], unit="h")
+    hs = pd.Series(0, index=good)
+    report = HourlyCampaign(hs, [Activity("lift", 1, 1)]).analyze(starts)
+    assert report["best_months"] == [1, 2]
+    assert report["best_dates"] == ["01-01", "02-01"]
+    for group in (*report["by_month"].values(), *report["by_date"].values()):
+        assert group["wait_days"]["p80"] == 4 / 24
+
+
 def test_wave_only_matches_original_replay_and_month_pooling():
     t = pd.date_range("2020-01-31 20:00", periods=11, freq="h", tz="UTC")
     hs = pd.Series([0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0], index=t).drop(t[5])
@@ -209,6 +247,109 @@ def test_invalid_limits_readings_and_analysis_inputs():
     ):
         with pytest.raises(ValueError, match=key):
             plan.analyze(**{key: value})
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "hours",
+        "hs_limit_m",
+        "tp_limit_s",
+        "wind_limit_m_s",
+        "current_limit_m_s",
+        "p80_wait_limit_days",
+        "day_rate",
+        "resamples",
+        "seed",
+    ],
+)
+def test_campaign_numeric_inputs_reject_non_numeric_scalars(key):
+    hs = pd.Series([0], index=pd.date_range("2024-01-01", periods=1, freq="h"))
+    lift = Activity("lift", 1, 1, wind_limit_m_s=1)
+    plan = HourlyCampaign(hs, [lift], wind_m_s=hs)
+    invalid = [
+        np.timedelta64(1, "ns"),
+        np.datetime64("2024-01-01"),
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.ma.array(1, mask=True),
+        1j,
+        "nan",
+        "invalid",
+        np.nan,
+        np.inf,
+    ]
+    if key in ("hours", "hs_limit_m", "resamples", "seed"):
+        invalid.append(None)
+    for value in invalid:
+        with pytest.raises(ValueError, match=key):
+            if key in ("p80_wait_limit_days", "day_rate", "resamples", "seed"):
+                plan.analyze(**{key: value})
+            else:
+                Activity("lift", **{"hours": 1, "hs_limit_m": 1, key: value})
+
+
+def test_invalid_weather_readings():
+    t = pd.date_range("2024-01-01", periods=2, freq="h")
+    hs = pd.Series([0, 0], index=t)
+    lift = Activity("lift", 1, 1, wind_limit_m_s=1)
+    for value in (
+        np.timedelta64(0, "h"),
+        np.datetime64("2000-01-01"),
+        np.ma.masked,
+        True,
+        np.bool_(False),
+        1j,
+        "0",
+        "nan",
+        "invalid",
+    ):
+        with pytest.raises(ValueError, match="wind_m_s"):
+            HourlyCampaign(hs, [lift], wind_m_s=pd.Series([value, value], index=t))
+
+
+def test_campaign_checks_activities_and_all_supplied_series():
+    hs = pd.Series([0], index=pd.to_datetime(["2024-01-01"]))
+    for activities in (None, [], [None], [True]):
+        with pytest.raises(ValueError, match="activities"):
+            HourlyCampaign(hs, activities)
+    lift = Activity("lift", 1, 1)
+    for key in ("tp_s", "wind_m_s", "current_m_s"):
+        with pytest.raises(ValueError, match=key):
+            HourlyCampaign(hs, [lift], **{key: hs.astype(bool)})
+
+
+def test_missing_series_and_fully_missing_readings():
+    t = pd.date_range("2024-01-01", periods=2, freq="h")
+    hs = pd.Series([0, 0], index=t, dtype=np.int32)
+    lift = Activity("lift", np.int32(1), np.int32(1), wind_limit_m_s=np.int32(1))
+    with pytest.raises(ValueError, match="Hs"):
+        HourlyCampaign(None, [lift], wind_m_s=hs)
+    options = dict(
+        p80_wait_limit_days=np.int32(1),
+        day_rate=np.int32(24),
+        resamples=np.int32(1),
+        seed=np.int32(0),
+    )
+    complete = HourlyCampaign(hs, [lift], wind_m_s=hs).analyze(t, **options)
+    assert complete["dates_under_limit"] == ["01-01"]
+    assert complete["overall"]["cost"]["p80"] == 1
+    for missing in (np.nan, None, pd.NA):
+        plan = HourlyCampaign(
+            hs, [lift], wind_m_s=pd.Series([missing, missing], index=t)
+        )
+        report = plan.analyze(t, **options)
+        assert report["overall"]["censored"] == len(t)
+        assert report["best_dates"] == report["dates_under_limit"] == []
+
+
+def test_default_starts_need_a_midnight():
+    hs = pd.Series([0], index=pd.to_datetime(["2024-01-01 01:00"]))
+    plan = HourlyCampaign(hs, [Activity("lift", 1, 1)])
+    with pytest.raises(ValueError, match="midnight"):
+        plan.analyze()
+    assert plan.analyze(hs.index)["overall"]["completed"] == 1
 
 
 @pytest.mark.slow

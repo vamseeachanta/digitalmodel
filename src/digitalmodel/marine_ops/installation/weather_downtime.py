@@ -4,30 +4,24 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from math import isfinite
-from numbers import Integral, Real
+from math import isclose, ulp
+from numbers import Integral
 
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.validate import non_negative, non_negative_values, positive
 
-def _validate_number(name, value, *, positive=False):
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, Real)
-        or not isfinite(value)
-        or value < 0
-        or (positive and value == 0)
-    ):
-        bound = "positive" if positive else "nonnegative"
-        raise ValueError(f"{name} must be finite and {bound}")
+_FIFTHS_PER_DAY = 5 * 24
 
 
 @dataclass(frozen=True)
 class Activity:
     """Strict upper limits on Hs (m), peak period (s), wind and current (m/s).
 
-    Supply assumed or externally qualified limits. Omitted limits are inactive.
+    Use a nonblank name, positive integer hours and a boolean interruptible
+    flag. Limits are finite positive numbers, assumed or externally qualified.
+    Hs is required. None disables a period, wind or current limit.
     """
 
     name: str
@@ -41,17 +35,20 @@ class Activity:
     def __post_init__(self):
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("activity name is required")
-        if (
-            isinstance(self.hours, bool)
-            or not isinstance(self.hours, Integral)
-            or self.hours < 1
-        ):
+        try:
+            positive("hours", self.hours)
+            object.__setattr__(
+                self, "hs_limit_m", positive("hs_limit_m", self.hs_limit_m)
+            )
+            for name in ("tp_limit_s", "wind_limit_m_s", "current_limit_m_s"):
+                value = getattr(self, name)
+                if value is not None:
+                    object.__setattr__(self, name, positive(name, value))
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if not isinstance(self.hours, Integral):
             raise ValueError("hours must be a positive integer")
         object.__setattr__(self, "hours", int(self.hours))
-        _validate_number("hs_limit_m", self.hs_limit_m, positive=True)
-        for name in ("tp_limit_s", "wind_limit_m_s", "current_limit_m_s"):
-            if getattr(self, name) is not None:
-                _validate_number(name, getattr(self, name), positive=True)
         if not isinstance(self.interruptible, bool):
             raise ValueError("interruptible must be a boolean")
 
@@ -78,21 +75,12 @@ def _utc_hours(index: pd.DatetimeIndex) -> pd.DatetimeIndex:
 
 
 def _measurements(name, series, grid):
+    """Align a nonnegative hourly series to the UTC grid, keeping gaps blocked."""
     if not isinstance(series, pd.Series):
         raise ValueError(f"provide an hourly {name} series for the specified limit")
-    if any(
-        isinstance(value, (bool, np.bool_, complex, np.complexfloating))
-        for value in series
-    ):
-        raise ValueError(f"{name} must contain real measurements")
-    aligned = series.set_axis(_utc_hours(series.index)).reindex(grid)
-    try:
-        values = aligned.to_numpy(dtype=float, na_value=np.nan)
-    except (ValueError, TypeError) as exc:
-        raise ValueError(f"{name} must contain real measurements") from exc
-    if np.isinf(values).any() or (values < 0).any():
-        raise ValueError(f"{name} must be nonnegative or missing")
-    return values
+    observed = series.set_axis(_utc_hours(series.index)).dropna()
+    values = non_negative_values(name, observed)
+    return pd.Series(values, index=observed.index).reindex(grid).to_numpy()
 
 
 # Bits retain simultaneous failures without storing four arrays per activity.
@@ -102,9 +90,12 @@ _CAUSE_BITS = {"hs": 1, "tp": 2, "wind": 4, "current": 8, "missing": 16}
 class HourlyCampaign:
     """Pre-index eligible hours or full window starts once for repeated replays.
 
-    A missing timestamp or NaN breaks a window. The grid spans the supplied
-    Hs endpoints. Other series align by UTC timestamp. Supply explicit NaNs
-    for any leading or trailing missing hours.
+    Supply a nonempty sequence of activities with distinct names. Hs and each
+    active limit need a series. Every supplied series must be nonempty, with
+    unique, increasing hourly timestamps. Observations must be finite and
+    nonnegative. Missing readings and absent timestamps
+    break a window. The grid spans the Hs endpoints. Other series align by UTC
+    timestamp. Supply explicit NaNs for any leading or trailing missing hours.
     Naive timestamps denote UTC. No weather beyond the last hour is assumed.
     """
 
@@ -117,9 +108,16 @@ class HourlyCampaign:
         wind_m_s: pd.Series | None = None,
         current_m_s: pd.Series | None = None,
     ):
+        if not isinstance(hs, pd.Series):
+            raise ValueError("provide an hourly Hs series")
         index = _utc_hours(hs.index)
         self._grid = pd.date_range(index[0], index[-1], freq="h")
-        if not activities or len({a.name for a in activities}) != len(activities):
+        if (
+            not isinstance(activities, Sequence)
+            or not activities
+            or not all(isinstance(a, Activity) for a in activities)
+            or len({a.name for a in activities}) != len(activities)
+        ):
             raise ValueError("provide activities with distinct names")
         channels = (
             ("hs", "hs_limit_m", "Hs", hs),
@@ -130,7 +128,8 @@ class HourlyCampaign:
         readings = [
             (field, _CAUSE_BITS[cause], _measurements(name, series, self._grid))
             for cause, field, name, series in channels
-            if any(getattr(a, field) is not None for a in activities)
+            if series is not None
+            or any(getattr(a, field) is not None for a in activities)
         ]
         self._steps = []
         for activity in activities:
@@ -186,7 +185,13 @@ class HourlyCampaign:
     ) -> dict:
         """Compare UTC starts (default every midnight) by month and MM-DD.
 
-        Rank by P80 waiting days and keep ties. The optional cutoff is strict.
+        Supply a nonempty, unique, increasing DatetimeIndex of hours in the
+        record. The optional cutoff and day rate are finite and nonnegative.
+        Use a positive integer for resamples and a nonnegative integer for seed.
+
+        Rank completed starts by P80 wait in exact fifths of an hour, keeping
+        ties. Report days. The optional cutoff is strict, allowing for rounding
+        when converting the limit from days to fifths of an hour.
         Each completed replay has equal weight. Length adds fixed work to wait.
         Cost uses the supplied currency per 24 hours, prorated through finish.
 
@@ -195,21 +200,25 @@ class HourlyCampaign:
         A range needs two years with completions. Starts can overlap and a
         partial final year can bias the completed sample toward shorter waits.
         """
-        for name, value in (
-            ("p80_wait_limit_days", p80_wait_limit_days),
-            ("day_rate", day_rate),
-        ):
-            if value is not None:
-                _validate_number(name, value)
-        for name, value, minimum in (("resamples", resamples, 1), ("seed", seed, 0)):
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, Integral)
-                or value < minimum
-            ):
-                raise ValueError(f"{name} must be an integer >= {minimum}")
+        try:
+            if p80_wait_limit_days is not None:
+                p80_wait_limit_days = non_negative(
+                    "p80_wait_limit_days", p80_wait_limit_days
+                )
+            if day_rate is not None:
+                day_rate = non_negative("day_rate", day_rate)
+            positive("resamples", resamples)
+            non_negative("seed", seed)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        for name, value in (("resamples", resamples), ("seed", seed)):
+            if not isinstance(value, Integral):
+                raise ValueError(f"{name} must be an integer")
+        resamples, seed = int(resamples), int(seed)
         if starts is None:
             starts = self._grid[self._grid.hour == 0]
+            if starts.empty:
+                raise ValueError("supply starts when the record has no UTC midnight")
         starts = _utc_hours(starts)
         rng = np.random.default_rng(seed)
         waits = np.full(len(starts), np.nan)
@@ -233,26 +242,34 @@ class HourlyCampaign:
                 resamples,
             )
 
-        overall = summarize(series)
-        months = {int(m): summarize(group) for m, group in series.groupby(starts.month)}
-        dates = {
-            d: summarize(group) for d, group in series.groupby(starts.strftime("%m-%d"))
-        }
+        def summarize_by(keys):
+            summaries, scores = {}, {}
+            for key, group in series.groupby(keys):
+                summaries[key], score = summarize(group)
+                if score is not None:
+                    scores[key] = score
+            return summaries, scores
+
+        overall, _ = summarize(series)
+        months, month_scores = summarize_by(starts.month)
+        dates, date_scores = summarize_by(starts.strftime("%m-%d"))
+        dates_under_limit = None
+        if p80_wait_limit_days is not None:
+            limit = p80_wait_limit_days * _FIFTHS_PER_DAY
+            # Scaling a rounded day limit can put equality just above an integer.
+            dates_under_limit = [
+                date
+                for date, score in date_scores.items()
+                if score < limit and not isclose(score, limit, rel_tol=ulp(1.0))
+            ]
 
         offsets = self._grid.get_indexer(starts[~np.isnan(waits)])
         by_activity, by_limit = self._attribution(offsets, np.asarray(per_activity))
         return {
-            "best_months": _best(months),
-            "best_dates": _best(dates),
+            "best_months": _best(month_scores),
+            "best_dates": _best(date_scores),
             "p80_wait_limit_days": p80_wait_limit_days,
-            "dates_under_limit": None
-            if p80_wait_limit_days is None
-            else [
-                date
-                for date, group in dates.items()
-                if group["completed"]
-                and group["wait_days"]["p80"] < p80_wait_limit_days
-            ],
+            "dates_under_limit": dates_under_limit,
             "overall": overall,
             "by_month": months,
             "by_date": dates,
@@ -264,8 +281,8 @@ class HourlyCampaign:
                 "work to the failures that end it."
             ),
             "day_rate": day_rate,
-            "resamples": int(resamples),
-            "seed": int(seed),
+            "resamples": resamples,
+            "seed": seed,
             "notice": (
                 "A hindcast models past weather. It is not a forecast. "
                 "Statistics and rankings exclude unfinished starts and may understate delays. "
@@ -307,8 +324,8 @@ class HourlyCampaign:
         return ranked(totals), ranked(causes)
 
 
-def _best(groups):
-    scores = {key: g["wait_days"]["p80"] for key, g in groups.items() if g["completed"]}
+def _best(scores):
+    """Keep all minima among completed groups' integer P80 scores."""
     lowest = min(scores.values(), default=None)
     return [key for key, value in scores.items() if value == lowest]
 
@@ -347,12 +364,26 @@ def _year_intervals(waits, years, rng, resamples):
 
 
 def _summary(waits, years, work_hours, day_rate, rng, resamples):
-    complete = np.isfinite(waits)
-    days = waits[complete] / 24
+    """Summarize whole-hour waits and return P80 in fifths of an hour.
+
+    The replay supplies one wait (NaN if unfinished) per UTC start year entry,
+    fixed work hours and the validated analysis options.
+    """
+    complete = ~np.isnan(waits)
+    hours = non_negative_values("waits", waits[complete])
+    days = hours / 24
     n_years = len(np.unique(years[complete]))
-    points = bounds = None
+    points = bounds = p80_fifths = None
     if len(days):
-        points = np.r_[days.mean(), np.quantile(days, _QUANTILES)]
+        # The linear P80 rank is 4(n - 1)/5. Interpolate whole hours with
+        # integer weights so equivalent waits have exactly the same score.
+        hours.sort()
+        k, r = divmod(4 * (len(hours) - 1), 5)
+        low = int(hours[k])
+        high = int(hours[k + 1]) if r else low
+        p80_fifths = (5 - r) * low + r * high
+        p50, p90 = np.quantile(days, (0.5, 0.9))
+        points = np.array([days.mean(), p50, p80_fifths / _FIFTHS_PER_DAY, p90])
     if n_years >= 2:
         bounds = _year_intervals(waits / 24, years, rng, resamples)
 
@@ -378,7 +409,7 @@ def _summary(waits, years, work_hours, day_rate, rng, resamples):
         "wait_days": distribution(),
         "length_days": distribution(work_hours / 24),
         "cost": None if day_rate is None else distribution(work_hours / 24, day_rate),
-    }
+    }, p80_fifths
 
 
 def find_persistence_window(hs: pd.Series, start: pd.Timestamp, window_hours: int,
