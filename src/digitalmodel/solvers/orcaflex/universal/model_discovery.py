@@ -5,6 +5,7 @@ Model Discovery System
 Discover and filter OrcaFlex models based on patterns and criteria.
 """
 
+import os
 import re
 import logging
 from pathlib import Path
@@ -12,6 +13,10 @@ from typing import List, Optional, Union, Set
 from fnmatch import fnmatch
 
 logger = logging.getLogger(__name__)
+
+# Platform filename case rule: case-insensitive on Windows, as in pathlib
+# glob matching there.  Kept as a module name so tests can set the Windows rule.
+_normcase = os.path.normcase
 
 
 class ModelDiscovery:
@@ -91,7 +96,23 @@ class ModelDiscovery:
         is_regex = self._is_regex_pattern(pattern)
         
         # Find matching files
-        if recursive:
+        # A pattern that is the exact name of a file is matched literally,
+        # so brackets or parentheses in a name are not read as glob or regex
+        # syntax.  A recursive search still looks in every subfolder, and
+        # names are compared with the platform's case rule (Windows ignores
+        # case, so a.yml and sub/A.yml are both found there).
+        literal_matches: List[Path] = []
+        if Path(pattern).name == pattern:
+            if recursive:
+                wanted = _normcase(pattern)
+                literal_matches = sorted(
+                    p for p in directory.rglob('*')
+                    if _normcase(p.name) == wanted and p.is_file())
+            elif (directory / pattern).is_file():
+                literal_matches = [directory / pattern]
+        if literal_matches:
+            models = literal_matches
+        elif recursive:
             models = self._find_recursive(directory, pattern, is_regex)
         else:
             models = self._find_non_recursive(directory, pattern, is_regex)

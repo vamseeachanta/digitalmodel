@@ -115,8 +115,9 @@ def test_varying_controls(service, method, direction):
     result = service.calculate_correlation_matrix(data, method)
     assert result["correlation_matrix"][0][1] == pytest.approx(direction)
     # Newer SciPy returns about 1e-8 here, not exactly 0, from rounding in r.
-    assert result["p_value_matrix"][0][1] == pytest.approx(0.0, abs=1e-7)
-    assert result["significance_matrix"] == [[True, True], [True, True]]
+    p = 2 / 6 if method == "spearman" else 0.0
+    assert result["p_value_matrix"][0][1] == pytest.approx(p, abs=1e-7)
+    assert result["significance_matrix"] == [[True, p < .05], [p < .05, True]]
     assert result["reason_matrix"] == [[None, None], [None, None]]
     assert_json_report(service, result, 1.0)
 
@@ -148,8 +149,9 @@ def test_mixed_matrix_preserves_metadata_and_defined_pairs(service, method, monk
     for key in ("correlation_matrix", "p_value_matrix", "significance_matrix"):
         assert result[key] == [list(row) for row in zip(*result[key])]
     assert result["correlation_matrix"][1][2] == pytest.approx(-1.0)
-    assert result["p_value_matrix"][1][2] == pytest.approx(0.0)
-    assert result["significance_matrix"][1][2] is True
+    p = 2 / 120 if method == "spearman" else 0.0
+    assert result["p_value_matrix"][1][2] == pytest.approx(p)
+    assert result["significance_matrix"][1][2] is (p < .01)
     assert result["correlation_matrix"][0] == [None, None, None]
     assert result["p_value_matrix"][0] == [None, None, None]
     assert result["significance_matrix"][0] == [False, False, False]
@@ -169,11 +171,16 @@ def test_report_filters_undefined_cells(service, matrix, expected):
     json.dumps(result, allow_nan=False)
 
 
-def test_nonfinite_policy_is_outside_finite_input_contract(service, method):
+def test_nan_is_missing_and_infinity_refused(service, method):
+    # #9060 r4 point 5: NaN marks a missing observation and is dropped
+    # pairwise; two pairs remain, too few for a defined cell.
     data = pd.DataFrame({"x": [1.0, np.nan, 3.0], "y": [2.0, 4.0, 6.0]})
     result = service.calculate_correlation_matrix(data, method)
-    assert np.isnan(result["correlation_matrix"][0][1])
-    assert np.isnan(result["p_value_matrix"][0][1])
+    assert result["n_matrix"] == [[2, 2], [2, 3]]
+    assert result["correlation_matrix"][0][1] is None
+    assert result["reason_matrix"][0][1] == "insufficient_observations"
     assert result["significance_matrix"][0][1] is False
-    with pytest.raises(ValueError, match="Out of range float"):
-        json.dumps(result, allow_nan=False)
+    json.dumps(result, allow_nan=False)
+    with pytest.raises(ValueError, match="finite"):
+        service.calculate_correlation_matrix(
+            pd.DataFrame({"x": [1.0, np.inf, 3.0], "y": [2.0, 4.0, 6.0]}), method)

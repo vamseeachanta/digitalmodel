@@ -198,8 +198,6 @@ class TestDecodeFromFilename:
         assert result.loading_phase == LoadingPhase.APPROACH
 
     def test_emergency_phase_detected(self, decoder):
-        # 'disconnect' contains 'conn' which matches CONNECTED first.
-        # Use 'emergency' alone to avoid that ordering artefact.
         result = decoder.decode_from_filename(Path("/data/emergency case.dat"))
         assert result.loading_phase == LoadingPhase.EMERGENCY
 
@@ -410,3 +408,144 @@ class TestGetConditionSummary:
         summary = decoder.get_condition_summary(cond)
         assert "Hs=3.0m" in summary
         assert "Tp=9.0s" in summary
+
+
+def test_transfer_disallowed_in_ballast(decoder):
+    case = decoder.decode_from_filename(Path("hwl ballast pb transfer.csv"))
+    assert case.loading_phase == LoadingPhase.TRANSFER
+    assert not decoder.validate_conditions(case)["is_valid"]
+    case = decoder.decode_from_filename(Path("hwl_180km3_pb_emergency_disconnect.csv"))
+    assert case.loading_phase == LoadingPhase.EMERGENCY
+
+
+@pytest.mark.parametrize("token", ["150km3", "125m3", "180m3"])
+def test_only_supported_volumes(decoder, token):
+    case = decoder.decode_from_filename(Path(f"hwl_{token}_pb_run.csv"))
+    assert case.volume_condition == VolumeCondition.UNKNOWN
+
+
+def test_scalar_units(decoder):
+    frame = pd.DataFrame({"Hs (ft)": [6], "Wind speed (km/h)": [36], "Current speed (cm/s)": [4]})
+    env = decoder.decode_from_data(frame).environmental
+    # International foot = 0.3048 m, 3600 s per hour and 100 cm per metre.
+    assert (env.wave_height, env.wind_speed, env.current_speed) == pytest.approx((1.8288, 10, .04))
+    with pytest.raises(ValueError):
+        decoder.decode_from_data(pd.DataFrame({"Hs (yards)": [2]}))
+
+
+def test_scalar_speed_precedes_components(decoder):
+    frame = pd.DataFrame({"Wind X velocity (m/s)": [3], "Wind Y velocity (m/s)": [4]})
+    assert decoder.decode_from_data(frame).environmental.wind_speed is None
+    frame["Wind speed (m/s)"] = 5
+    assert decoder.decode_from_data(frame).environmental.wind_speed == 5
+
+
+def test_signed_direction(decoder):
+    case = decoder.decode_from_filename(Path("wave_dir_-30deg.csv"))
+    assert case.environmental.wave_direction == 330
+
+
+@pytest.mark.parametrize("key, value", [("Hs (m)", -2), ("Tp (s)", -8), ("Wind Speed", True)])
+def test_invalid_scalar(decoder, key, value):
+    with pytest.raises(ValueError):
+        decoder.decode_from_data(pd.DataFrame({key: [value]}))
+
+
+@pytest.mark.parametrize("hs, tp", [(2, 0), (np.nan, 8), (-2, 8), ("bad", 8)])
+def test_invalid_sea_state(decoder, hs, tp):
+    case = decoder.decode_from_filename(Path("hwl_180km3_pb_Hs2m_Tp0s.csv"))
+    case.environmental.wave_height = hs
+    case.environmental.wave_period = tp
+    assert not decoder.validate_conditions(case)["is_valid"]
+
+
+def test_speed_unit_before_qualifier_9060():
+    # Point 5: 36 km/h = 36/3.6 = 10 m/s, the same as the m/s column.
+    from digitalmodel.solvers.orcaflex.results_analysis.loading_decoder import LoadingDecoder
+
+    df = pd.DataFrame({"Wind velocity (m/s)": [10], "Wind speed km/h Mean": [36]})
+    env = LoadingDecoder()._infer_environmental_from_data(df)
+    assert env.wind_speed == pytest.approx(10.0)
+    with pytest.raises(ValueError, match="Unsupported"):
+        LoadingDecoder()._infer_environmental_from_data(
+            pd.DataFrame({"Wind speed mi/h Mean": [10]}))
+
+
+@pytest.mark.parametrize("col, value", [
+    ("Wind speed kt", 19.43844),          # 19.43844 x 1852/3600 = 10.0000 m/s
+    ("Wind speed KT", 19.43844),
+    ("Wind speed knots", 19.43844),
+    ("Wind speed mph Mean", 22.36936),    # 22.36936 x 0.44704 = 10.0000 m/s
+])
+def test_knot_and_mph_speeds_are_converted_9060_r3(col, value):
+    # Round 3 point 5: the preferred speed column must be converted.
+    from digitalmodel.solvers.orcaflex.results_analysis.loading_decoder import LoadingDecoder
+
+    df = pd.DataFrame({"Wind velocity (m/s)": [10], col: [value]})
+    env = LoadingDecoder()._infer_environmental_from_data(df)
+    assert env.wind_speed == pytest.approx(10.0, rel=1e-6)
+
+
+@pytest.mark.parametrize("col", ["Wind speed kph", "Wind speed KPH", "Wind speed kmh", "Wind speed kmph"])
+def test_kph_speed_is_converted_9060_r4(col):
+    # Round 4 point 3: 36 km/h = 36 / 3.6 = 10 m/s.
+    from digitalmodel.solvers.orcaflex.results_analysis.loading_decoder import LoadingDecoder
+
+    df = pd.DataFrame({"Wind velocity (m/s)": [10], col: [36]})
+    assert LoadingDecoder()._infer_environmental_from_data(df).wind_speed == pytest.approx(10.0)
+
+
+def test_stated_unit_precedes_unread_unit_9060_r4():
+    # A column whose unit is not read ("kmhr") is not preferred over m/s.
+    from digitalmodel.solvers.orcaflex.results_analysis.loading_decoder import LoadingDecoder
+
+    df = pd.DataFrame({"Wind speed kmhr": [36], "Wind velocity (m/s)": [10]})
+    assert LoadingDecoder()._infer_environmental_from_data(df).wind_speed == pytest.approx(10.0)
+
+
+@pytest.mark.parametrize("stat", [
+    "Std Dev", "Standard Deviation", "Min", "Range", "Maximum", "Std_Dev", "RMS",
+])
+def test_derived_speed_does_not_supply_a_measurement(decoder, stat):
+    derived = f"Wind speed {stat} (m/s)"
+    velocity = "Wind velocity (m/s)"
+    frame = pd.DataFrame({velocity: [np.int32(10)], derived: [2]})
+    for columns in ([velocity, derived], [derived, velocity]):
+        assert decoder.decode_from_data(frame[columns]).environmental.wind_speed == 10
+    frame[velocity] = np.nan
+    assert decoder.decode_from_data(frame).environmental.wind_speed is None
+
+
+def test_scalar_speed_order_preserves_first_measurement(decoder):
+    frame = pd.DataFrame({
+        "Current velocity (m/s)": [np.int32(3)],
+        "Current speed (m/s)": [4],
+        "Current speed Range (m/s)": [2],
+    })
+    assert decoder.decode_from_data(frame).environmental.current_speed == 3
+    assert decoder.decode_from_data(frame.iloc[:, -1:]).environmental.current_speed is None
+
+
+@pytest.mark.parametrize("field, measurement, statistic", [
+    ("wave_height", "Hs", "Wave height Std Dev (m)"),
+    ("wave_period", "Tp", "Tp Min (s)"),
+    ("wind_speed", "Wind speed", "Wind speed P10 (m/s)"),
+    ("current_speed", "Current velocity", "Current speed Q95 [m/s]"),
+    ("wave_period", "Peak wave period", "P90_Tp_s"),
+    ("wave_height", "Significant wave height", "Hs (m) P99"),
+    ("wind_speed", "Wind velocity", "Wind speed (m/s) Mean"),
+])
+def test_statistics_never_supply_environmental_measurements(decoder, field, measurement, statistic):
+    frame = pd.DataFrame({measurement: [np.int32(5)], statistic: [1]})
+    for columns in ([measurement, statistic], [statistic, measurement]):
+        env = decoder.decode_from_data(frame[columns]).environmental
+        assert getattr(env, field) == 5
+    frame[measurement] = np.nan
+    assert getattr(decoder.decode_from_data(frame).environmental, field) is None
+    assert getattr(decoder.decode_from_data(frame[[statistic]]).environmental, field) is None
+
+
+@pytest.mark.parametrize("labels", [["Hs", "Hs"], ["Tp", np.int32(1)]])
+def test_environmental_labels_are_unique_text(decoder, labels):
+    with pytest.raises(ValueError, match="column labels"):
+        decoder._infer_environmental_from_data(pd.DataFrame([[1, 5]], columns=labels))

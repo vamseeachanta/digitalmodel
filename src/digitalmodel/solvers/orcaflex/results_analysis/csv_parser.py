@@ -16,7 +16,21 @@ from enum import Enum
 import math
 import warnings
 
+from digitalmodel.common.validate import finite, finite_values
+
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
+_POLAR_HEADING = re.compile(
+    r'(?<![\d.])([+−-]?\d+(?:\.\d+)?)\s*(?:deg(?:rees?)?\.?(?=[\W_]|$)|°)',
+    re.IGNORECASE,
+)
+
+_POLAR_TOKEN = re.compile(r'\([^()]*\)|\[[^\[\]]*\]|[^\s_()\[\]]+')
+
+_POLAR_STAT = re.compile(
+    r"(?:max(?:imum)?|min(?:imum)?|mean|std|standard|dev(?:iation)?|stddev|rms|range|peak)\.?",
+    re.IGNORECASE,
+)
 
 # Suppress pandas warnings for cleaner logs
 warnings.filterwarnings('ignore', category=pd.errors.ParserWarning)
@@ -123,14 +137,14 @@ class CSVParser:
             return FileType.UNKNOWN
     
     def _identify_by_structure(self, file_path: Path) -> FileType:
-        """Identify file type by examining first few rows"""
+        """Infer the file type from a readable CSV path with text headers."""
         try:
             # Read just the header
             df_sample = pd.read_csv(file_path, nrows=5)
             columns = [col.lower() for col in df_sample.columns]
             
             # Check for polar heading patterns
-            heading_count = sum(1 for col in columns if re.search(r'\b\d{1,3}\.?\d*\s*deg\b', col))
+            heading_count = sum(1 for col in columns if _POLAR_HEADING.search(col))
             if heading_count >= 20:  # Likely has polar data
                 return FileType.DM_SUMMARY
                 
@@ -188,80 +202,75 @@ class CSVParser:
         Extract polar heading data from DataFrame.
         
         Args:
-            df: DataFrame with polar columns
+            df: DataFrame with unique text labels and signed decimal headings in
+                [-360, 360) degrees. Use finite real summary values. Missing
+                cells are skipped and the last present value is used.
             
         Returns:
             Dictionary mapping parameter names to PolarData objects
         """
+        if not isinstance(df, pd.DataFrame) or not df.columns.is_unique:
+            raise ValueError("Expected a DataFrame with unique column labels")
+
+        # Compare channel names independently of the location of the unit.
+        groups = {}
+        labelled = set()
+        unlabelled = set()
+        for col in df.columns:
+            if not isinstance(col, str):
+                raise ValueError("Expected string column labels")
+            match = _POLAR_HEADING.search(col)
+            if match is None:
+                continue
+            heading = finite("heading", float(match[1].replace("−", "-")))
+            if not -360 <= heading < 360:
+                continue
+            name, info = _polar_label(col, match)
+            key = " ".join(word.casefold().rstrip(".") for word in name.split())
+            # Tokenize only for the unit check. Keep the original separators
+            # in the group key so "Line_1" and "Line 1" remain distinct.
+            words = tuple(_POLAR_TOKEN.findall(key))
+            if info.unit:
+                labelled.add(words)
+            else:
+                unlabelled.add(words)
+            groups.setdefault(key, []).append((heading % 360, col, name, info))
+
+        # An unread unit may precede or follow a qualifier. Check even a
+        # single such observation before applying the coverage threshold.
+        for words in unlabelled:
+            if any(words[:i] + words[i + 1:] in labelled for i in range(len(words))):
+                raise ValueError(f"Incompatible polar units for {' '.join(words)}")
+
         polar_data = {}
-        
-        try:
-            # Find columns with heading information
-            heading_columns = []
-            for col in df.columns:
-                # Look for degree patterns: "123 deg", "123.0°", etc.
-                match = re.search(r'(\d{1,3}(?:\.\d+)?)\s*(?:deg|°)', col, re.IGNORECASE)
-                if match:
-                    heading = float(match.group(1))
-                    if 0 <= heading < 360:
-                        heading_columns.append((col, heading))
-            
-            if not heading_columns:
-                self.logger.debug("No polar heading columns found")
-                return polar_data
-            
-            # Sort by heading
-            heading_columns.sort(key=lambda x: x[1])
-            
-            # Group columns by parameter (everything before the heading)
-            param_groups = {}
-            for col, heading in heading_columns:
-                # Extract parameter name by removing heading part
-                param_match = re.search(r'^(.+?)\s+\d{1,3}(?:\.\d+)?\s*(?:deg|°)', col, re.IGNORECASE)
-                if param_match:
-                    param_name = param_match.group(1).strip()
-                    if param_name not in param_groups:
-                        param_groups[param_name] = []
-                    param_groups[param_name].append((col, heading))
-            
-            # Process each parameter group
-            for param_name, columns in param_groups.items():
-                if len(columns) < 12:  # Need reasonable number of points
-                    continue
-                    
-                headings = []
-                values = []
-                
-                for col, heading in columns:
-                    try:
-                        # Use the last non-NaN value for summary data
-                        col_data = df[col].dropna()
-                        if len(col_data) > 0:
-                            value = col_data.iloc[-1]  # Last value for summary
-                            headings.append(heading)
-                            values.append(float(value))
-                    except (ValueError, IndexError) as e:
-                        self.logger.debug(f"Skipping column {col}: {e}")
-                        continue
-                
-                if len(headings) >= 12:  # Minimum for meaningful polar data
-                    # Parse metadata from first column
-                    parsed_col = self.parse_column_metadata(columns[0][0])
-                    
-                    polar_data[param_name] = PolarData(
-                        headings=np.array(headings),
-                        values=np.array(values),
-                        units=parsed_col.unit,
-                        parameter=parsed_col.parameter
-                    )
-                    
-                    self.logger.debug(f"Extracted polar data for {param_name}: {len(headings)} points")
-        
-        except Exception as e:
-            self.logger.error(f"Error extracting polar data: {e}")
-            
+        for columns in groups.values():
+            columns.sort(key=lambda item: item[0])
+            _, first, param_name, reference = columns[0]
+            headings, values = [], []
+            names = {}
+            for heading, col, name, info in columns:
+                if names.setdefault(heading, name) != name:
+                    raise ValueError(f"Conflicting polar labels at {heading} degrees for {name}")
+                scale = 1.0
+                if info.unit != reference.unit:
+                    if (info.quantity != reference.quantity or info.to_base is None
+                            or reference.to_base is None):
+                        raise ValueError(f"Incompatible polar units for {param_name}")
+                    scale = info.to_base / reference.to_base
+                present = finite_values(col, df[col].dropna())
+                if len(present):
+                    values.append(finite(col, float(present[-1]) * scale))
+                    headings.append(heading)
+
+            if len(set(headings)) >= 12:
+                polar_data[param_name] = PolarData(
+                    headings=np.array(headings),
+                    values=np.array(values),
+                    units=reference.unit,
+                    parameter=self.parse_column_metadata(first).parameter,
+                )
         return polar_data
-    
+
     def parse_file(self, file_path: Path, **kwargs) -> Dict:
         """
         Parse OrcaFlex CSV file with automatic type detection.
@@ -425,7 +434,10 @@ class CSVParser:
         try:
             # Check completeness
             expected_set = set(expected_headings)
-            actual_set = set(np.round(polar_data.headings))
+            if len(polar_data.headings) != len(polar_data.values):
+                validation['is_valid'] = False
+                validation['issues'].append("Heading and response counts differ")
+            actual_set = set(np.round(polar_data.headings[:len(polar_data.values)]))
             missing_headings = expected_set - actual_set
             extra_headings = actual_set - expected_set
             
@@ -464,6 +476,68 @@ class CSVParser:
         return validation
 
 
+def _polar_label(col: str, match: "re.Match") -> tuple:
+    """Return the channel and quantity for a string with one matched heading.
+
+    The match comes from _POLAR_HEADING on col. Identifiers precede the
+    quantity or name a numbered line. A force label can also carry a
+    summary qualifier and a bare channel letter with an explicit unit.
+    """
+    from .component_classifier import (
+        UNIT_QUANTITY_ONLY, UNIT_TABLE, _AMBIGUOUS_UNIT_WORDS, _NAME_QUANTITY_WORDS,
+        QuantityInfo, classify_quantity,
+    )
+    prefix, suffix = col[:match.start()].rstrip(), col[match.end():].lstrip()
+    if prefix[-1:] + suffix[:1] in ('()', '[]'):
+        prefix, suffix = prefix[:-1], suffix[1:]
+
+    # Remove only separators touching the heading or unit. In particular
+    # the underscore in Line_1 is part of the channel.
+    prefix = prefix.rstrip(" _")
+    label = (prefix + " " + suffix.lstrip(" _")).strip()
+    tokens = _POLAR_TOKEN.finditer(label)
+    next(tokens, None)  # The first word names the channel.
+    known_units = UNIT_TABLE.keys() | UNIT_QUANTITY_ONLY.keys()
+    fields = []
+    for token in tokens:
+        word = token[0].lower()
+        if any(word in words for _, words in _NAME_QUANTITY_WORDS):
+            # In "Line (N) Tension" the letter belongs to the line.
+            fields.clear()
+            continue
+        field = word.strip("()[] ")
+        if field and not re.fullmatch(r"line\s+\d+", field) and not _POLAR_STAT.fullmatch(word):
+            fields.append(token)
+
+    # Never narrow a set of bracketed fields to just the recognized units.
+    # In "(kgf) [N]" either field could be the channel identifier.
+    explicit = [t for t in fields if t[0].startswith(("(", "["))]
+    candidates = explicit or [t for t in fields if t[0].lower() in known_units]
+    if not candidates:
+        return label, QuantityInfo(None, None, None, None)
+    if len(candidates) != 1:
+        raise ValueError(f"Incompatible polar units for {col}")
+    token = candidates[0]
+    unit = token[0].strip("()[] ")
+    if unit.lower() not in known_units:
+        raise ValueError(f"Incompatible polar units for {col}")
+    if not explicit and unit.lower() in _AMBIGUOUS_UNIT_WORDS:
+        if token.end() not in (len(prefix), len(label)) and token.start() != len(prefix) + 1:
+            raise ValueError(f"Incompatible polar units for {col}")
+    left, right = label[:token.start()].rstrip(" _"), label[token.end():].lstrip(" _")
+    name = (left + " " + right).strip()
+    info = classify_quantity(f"({unit}) {name}")
+    if info.quantity is None:
+        raise ValueError(f"Incompatible polar units for {col}")
+    # With a bracketed force unit, N and S can name channels. Any other
+    # leftover field could be the actual force unit, as in "N kgf".
+    if info.quantity == "force":
+        channels = {"n", "s"} if explicit else set()
+        if any(t is not token and t[0].lower() not in channels for t in fields):
+            raise ValueError(f"Incompatible polar units for {col}")
+    return name, info
+
+
 # Utility functions for common parsing tasks
 def quick_parse(file_path: Union[str, Path], chunk_size: int = 10000) -> Dict:
     """Quick parse with default settings"""
@@ -476,8 +550,10 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
     Calculate time series statistics including RMS values.
     
     Args:
-        df: DataFrame with time series data
-        time_col: Name of time column
+        df: Finite real numeric measurements. Times may be finite reals,
+            numeric text or a datetime/timedelta Series. Missing cells
+            do not contribute to time integration.
+        time_col: String name of the time column
         
     Returns:
         Dictionary with statistical measures
@@ -493,19 +569,28 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
         else:
             return {'error': 'No time column found'}
     
-    time_data = df[time_col].dropna()
+    # The missing-timestamp mask is read from the original column: the
+    # numeric conversion turns NaT into a finite integer sentinel (#9060 r3).
+    time_present = df[time_col].notna()
+    times = df.loc[time_present, time_col]
+    try:
+        if times.dtype.kind in "Mm" or pd.api.types.is_string_dtype(times):
+            times = pd.to_numeric(times, errors="raise")
+        elif times.dtype.kind == "O":
+            # Parse only text cells. Coercing the whole column can turn True into 1.
+            times = [pd.to_numeric(v) if isinstance(v, str) else v for v in times]
+        time_data = finite_values(time_col, times)
+    except (TypeError, ValueError, OverflowError):
+        return {'error': 'Invalid timestamps'}
     if len(time_data) < 2:
         return {'error': 'Insufficient time data'}
-    
-    dt = np.mean(np.diff(time_data))  # Average time step
-    T = time_data.iloc[-1] - time_data.iloc[0]  # Total time
     
     numeric_cols = df.select_dtypes(include=[np.number]).columns
     numeric_cols = [col for col in numeric_cols if col != time_col]
     
     for col in numeric_cols:
         try:
-            data = df[col].dropna()
+            data = finite_values(col, df[col].dropna())
             if len(data) > 0:
                 # Basic statistics
                 col_stats = {
@@ -518,12 +603,20 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
                 }
                 
                 # Additional statistics for time series
-                if len(data) == len(time_data):
-                    # Can calculate proper RMS over time
-                    col_stats['time_rms'] = float(np.sqrt(_trapezoid(data**2, time_data) / T))
-                
+                # Pairs are integrated in time order; a repeated timestamp
+                # leaves the integral undefined, so no time RMS is given.
+                response = df.loc[time_present, col]
+                t = time_data[response.notna().to_numpy()]
+                y = response.dropna().to_numpy(dtype=float)
+                order = np.argsort(t, kind='stable')
+                t, y = t[order], y[order]
+                if len(t) >= 2 and np.all(np.diff(t) > 0):
+                    col_stats['time_rms'] = float(np.sqrt(_trapezoid(y**2, t) / (t[-1] - t[0])))
+
                 stats[col] = col_stats
                 
+        except ValueError as exc:
+            return {"error": str(exc)}
         except Exception as e:
             logger.warning(f"Could not calculate stats for column {col}: {e}")
     

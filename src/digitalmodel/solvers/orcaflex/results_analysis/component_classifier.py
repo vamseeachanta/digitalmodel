@@ -46,7 +46,8 @@ UNIT_QUANTITY_ONLY: Dict[str, str] = {
 }
 
 _TOKEN_SPLIT = re.compile(r'[\s_,:;|]+')
-_BRACKET_UNIT = re.compile(r'[\(\[]\s*([^\)\]]+?)\s*[\)\]]')
+# A blank bracket pair, such as "()" left by a removed heading, is no unit.
+_BRACKET_UNIT = re.compile(r'[\(\[]\s*([^\)\]\s][^\)\]]*?)\s*[\)\]]')
 
 
 def _name_tokens(column_name: str) -> List[str]:
@@ -120,6 +121,8 @@ def classify_quantity(column_name: str) -> QuantityInfo:
     name_tokens = [t for t in tokens if t != unit_l]
     if unit_l and unit_l in UNIT_TABLE:
         unit_q, factor = UNIT_TABLE[unit_l]
+        if unit.startswith('mN'):  # milli, including moments, distinct from mega
+            factor = 1e-3
     elif unit_l and unit_l in UNIT_QUANTITY_ONLY:
         unit_q, factor = UNIT_QUANTITY_ONLY[unit_l], None
     else:
@@ -261,20 +264,8 @@ class ComponentClassifier:
     
     # Component identification patterns
     COMPONENT_PATTERNS = {
-        ComponentType.FST1: [
-            r'fst1\b',
-            r'float.*1\b',
-            r'floater.*1\b',
-            r'hull.*1\b',
-            r'platform.*1\b'
-        ],
-        ComponentType.FST2: [
-            r'fst2\b',
-            r'float.*2\b', 
-            r'floater.*2\b',
-            r'hull.*2\b',
-            r'platform.*2\b'
-        ],
+        ComponentType.FST1: [r'\b(?:fst|float(?:er)?|hull|platform)[\s-]*1\b'],
+        ComponentType.FST2: [r'\b(?:fst|float(?:er)?|hull|platform)[\s-]*2\b'],
         ComponentType.STRUT: [
             r'strut\b',
             r'connector\b',
@@ -394,7 +385,7 @@ class ComponentClassifier:
             Tuple of (component_type, parameter_type, confidence_score)
         """
         # Normalize column name
-        normalized_name = column_name.lower().strip()
+        normalized_name = column_name.lower().replace('_', ' ').strip()
         
         # Classify component
         component_type, comp_confidence = self._classify_component(normalized_name)
@@ -606,6 +597,10 @@ class ComponentClassifier:
             'unexpected_components': []
         }
         
+        if not components:
+            validation_result['is_valid'] = False
+            validation_result['issues'].append("No components classified")
+
         if expected_components:
             found_components = {c.name for c in components}
             

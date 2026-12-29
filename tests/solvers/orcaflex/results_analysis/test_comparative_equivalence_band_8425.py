@@ -58,7 +58,7 @@ def test_edge_from_decimal_inputs_is_not_a_difference(service):
                    "statistical_test": {"is_significant": True},
                    "preference": "higher"}}
     out = service._generate_overall_benchmark_assessment(bench)
-    assert out["equivalent_metrics"] == 1 and out["better_metrics"] == 0
+    assert out["inconclusive_metrics"] == 1 and out["better_metrics"] == 0
 
 
 def test_exact_edge_keeps_the_strict_band(service):

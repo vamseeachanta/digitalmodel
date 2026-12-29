@@ -9,10 +9,14 @@ Provides comprehensive statistical analysis capabilities including:
 - Distribution analysis
 """
 
+from functools import lru_cache
+
 import numpy as np
 import pandas as pd
 from scipy import stats
 from scipy.stats import pearsonr, spearmanr
+
+from digitalmodel.common.validate import finite_values
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import r2_score
@@ -22,6 +26,55 @@ from dataclasses import dataclass
 from enum import Enum
 
 logger = logging.getLogger(__name__)
+
+
+def _confidence(confidence_level):
+    try:
+        confidence_level = float(confidence_level)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            "confidence_level must be finite and between 0 and 1"
+        ) from exc
+    if not np.isfinite(confidence_level) or not 0 < confidence_level < 1:
+        raise ValueError("confidence_level must be finite and between 0 and 1")
+    return confidence_level
+
+
+def _direction(slope, positive="increasing", negative="decreasing"):
+    if slope == 0:
+        return "flat"
+    return positive if slope > 0 else negative
+
+
+@lru_cache(maxsize=8)
+def _normal_null(n, test):
+    """Simulate the location-scale invariant null, refitting each normal sample.
+
+    Batch the draws to bound memory. A local seed makes the Monte Carlo
+    tail reproducible without changing the caller's random sequence.
+    """
+    rng = np.random.default_rng(42)
+    draws = min(99999, max(999, 2_000_000 // n))
+    batch = max(1, 200_000 // n)
+    null = np.empty(draws)
+    for start in range(0, draws, batch):
+        part = null[start:start + batch]
+        x = rng.standard_normal((len(part), n))
+        if test == "kstest":
+            x -= x.mean(axis=1, keepdims=True)
+            x /= x.std(axis=1, ddof=1, keepdims=True)
+            # Two-sided KS distance at both sides of each empirical jump.
+            cdf = stats.norm.cdf(np.sort(x, axis=1))
+            gap = cdf - np.arange(n) / n
+            part[:] = np.maximum(gap.max(axis=1), 1 / n - gap.min(axis=1))
+        else:
+            part[:] = stats.jarque_bera(x, axis=1).statistic
+    return null
+
+
+def _normal_tail(n, test, observed):
+    null = _normal_null(n, test)
+    return (1 + np.count_nonzero(null >= observed)) / (len(null) + 1)
 
 
 class AnalysisType(Enum):
@@ -85,48 +138,70 @@ class StatisticalAnalysisService:
             
         Returns:
             Dict containing correlation matrix, p-values, significance flags,
-            and reason_matrix. For finite inputs, fewer than three observations
-            makes every cell undefined (insufficient_observations). Otherwise,
-            exact constant columns give constant_left, constant_right or
-            both_constant reasons, including on the diagonal. Undefined cells
-            have None coefficients/p-values and False significance; defined
-            cells have None reasons. Nonfinite inputs are outside this contract.
+            reason_matrix and n_matrix. Each cell uses the rows where both
+            columns are present (NaN is missing), counted in n_matrix;
+            n_samples is the number of rows supplied. Fewer than three such
+            rows make the cell undefined (insufficient_observations), so an
+            all-NaN column has no defined cell, its diagonal included.
+            Otherwise, a column constant on those rows gives constant_left,
+            constant_right or both_constant. Undefined cells have None
+            coefficients/p-values and False significance; defined cells have
+            None reasons. Infinite, complex and masked values are refused.
         """
         try:
             # Validate input
+            confidence_level = _confidence(confidence_level)
+            if not isinstance(method, str) or method.lower() not in ("pearson", "spearman"):
+                raise ValueError("method must be pearson or spearman")
+            method = method.lower()
             if data.empty:
                 raise ValueError("Input data is empty")
             
+            # Accepted: real numeric columns, NumPy integers and floats
+            # included; a NaN marks a missing observation. Each column's
+            # present values go through finite_values, which refuses complex,
+            # infinite and masked entries before any float cast (#9060 r4).
             numeric_data = data.select_dtypes(include=[np.number])
             if numeric_data.empty:
                 raise ValueError("No numeric columns found in data")
-            
             n_samples = len(numeric_data)
             columns = numeric_data.columns.tolist()
-            
-            # Detect exact constants once; no scale-dependent tolerance is used.
-            constant_columns = [
-                bool(np.all(numeric_data[col] == numeric_data[col].iloc[0]))
-                for col in columns
-            ]
+            checked, present = {}, []
+            for col in columns:
+                series = numeric_data[col]
+                mask = series.notna().to_numpy()
+                values = np.full(n_samples, np.nan)
+                values[mask] = finite_values(str(col), series[mask].to_numpy())
+                checked[col] = pd.Series(values, index=series.index, name=col)
+                present.append(mask)
+
             shape = (len(columns), len(columns))
             correlation_matrix = np.full(shape, None, dtype=object)
             p_value_matrix = np.full(shape, None, dtype=object)
             significance_matrix = np.zeros(shape, dtype=bool)
             reason_matrix = np.full(shape, None, dtype=object)
-            
-            # Calculate correlations
-            for i, col1 in enumerate(columns):
-                for j, col2 in enumerate(columns):
+            n_matrix = np.zeros(shape, dtype=int)
+
+            # Each cell uses the rows where both columns are present
+            # (pairwise deletion); exact constants on those rows are
+            # detected without a scale-dependent tolerance.
+            for i in range(len(columns)):
+                for j in range(len(columns)):
+                    pair = present[i] & present[j]
+                    a, b = checked[columns[i]][pair], checked[columns[j]][pair]
+                    n = int(pair.sum())
+                    n_matrix[i, j] = n
                     reason = None
-                    if n_samples < 3:
+                    if n < 3:
                         reason = 'insufficient_observations'
-                    elif constant_columns[i] and constant_columns[j]:
-                        reason = 'both_constant'
-                    elif constant_columns[i]:
-                        reason = 'constant_left'
-                    elif constant_columns[j]:
-                        reason = 'constant_right'
+                    else:
+                        const_a, const_b = bool(np.all(a == a.iloc[0])), bool(np.all(b == b.iloc[0]))
+                        if const_a and const_b:
+                            reason = 'both_constant'
+                        elif const_a:
+                            reason = 'constant_left'
+                        elif const_b:
+                            reason = 'constant_right'
                     if reason is not None:
                         reason_matrix[i, j] = reason
                         continue
@@ -136,19 +211,31 @@ class StatisticalAnalysisService:
                         significance_matrix[i, j] = True
                     else:
                         if method == 'pearson':
-                            corr, p_val = pearsonr(numeric_data[col1], numeric_data[col2])
+                            corr, p_val = pearsonr(a, b)
                         else:
-                            corr, p_val = spearmanr(numeric_data[col1], numeric_data[col2])
-                        
+                            corr, p_val = spearmanr(a, b)
+                            if n <= 8 and np.isfinite(corr):
+                                # With fixed ranks the denominator is invariant.
+                                # Count both tails, including tied permutations.
+                                x = stats.rankdata(a)
+                                y = stats.rankdata(b)
+                                y -= y.mean()
+                                p_val = stats.permutation_test(
+                                    (x,), lambda v, axis: np.abs(np.sum(v * y, axis=axis)),
+                                    permutation_type="pairings", n_resamples=np.inf,
+                                    alternative="greater",
+                                ).pvalue
+
                         correlation_matrix[i, j] = float(corr)
                         p_value_matrix[i, j] = float(p_val)
                         significance_matrix[i, j] = p_val < (1 - confidence_level)
-            
+
             return {
                 'correlation_matrix': correlation_matrix.tolist(),
                 'p_value_matrix': p_value_matrix.tolist(),
                 'significance_matrix': significance_matrix.tolist(),
                 'reason_matrix': reason_matrix.tolist(),
+                'n_matrix': n_matrix.tolist(),
                 'column_names': columns,
                 'method': method,
                 'n_samples': n_samples,
@@ -199,29 +286,40 @@ class StatisticalAnalysisService:
             for equations, sources and a worked example.
         """
         try:
-            # Validate input
-            x_data = np.asarray(x_data, dtype=float)
-            y_data = np.asarray(y_data, dtype=float)
-            if x_data.ndim != 1 or y_data.ndim != 1:
-                raise ValueError("X and Y data must be one-dimensional")
+            # Accepted: real numbers, NumPy integers and floats included; a
+            # float NaN marks a missing observation and drops its pair.
+            # Complex, boolean, time, text, None and masked entries are
+            # refused by finite_values before any float cast (#9060 r3).
+            raws = []
+            for name, values in (("x_data", x_data), ("y_data", y_data)):
+                if np.ma.isMaskedArray(values) or np.iscomplexobj(values):
+                    values = finite_values(name, values)
+                if hasattr(values, "dtype"):
+                    raw = np.asarray(values)
+                else:
+                    raw = np.asarray(values, dtype=object)
+                if raw.ndim != 1:
+                    raise ValueError("X and Y data must be one-dimensional")
+                if raw.dtype.kind == "f":
+                    missing = np.isnan(raw)
+                elif raw.dtype == object:
+                    missing = np.array([isinstance(c, (float, np.floating)) and np.isnan(c)
+                                        for c in raw], dtype=bool)
+                else:
+                    missing = np.zeros(raw.shape, dtype=bool)
+                raws.append((name, raw, missing))
+            (_, x_raw, x_missing), (_, y_raw, y_missing) = raws
 
-            if len(x_data) != len(y_data):
+            if len(x_raw) != len(y_raw):
                 raise ValueError("X and Y data must have the same length")
 
             # Student quantile domain: NIST e-Handbook (2012), section 1.3.6.7.2.
-            try:
-                confidence_level = float(confidence_level)
-            except (TypeError, ValueError, OverflowError) as exc:
-                raise ValueError(
-                    "confidence_level must be finite and between 0 and 1"
-                ) from exc
-            if not np.isfinite(confidence_level) or not 0 < confidence_level < 1:
-                raise ValueError("confidence_level must be finite and between 0 and 1")
+            confidence_level = _confidence(confidence_level)
 
-            # Remove NaN values
-            valid_indices = ~(np.isnan(x_data) | np.isnan(y_data))
-            x_clean = x_data[valid_indices]
-            y_clean = y_data[valid_indices]
+            # Remove pairs with a missing value, then check what remains.
+            valid_indices = ~(x_missing | y_missing)
+            x_clean = finite_values("x_data", x_raw[valid_indices])
+            y_clean = finite_values("y_data", y_raw[valid_indices])
 
             # NIST section 4.4.3.1: n-p > 0, with p=2 fitted coefficients.
             n = len(x_clean)
@@ -323,7 +421,24 @@ class StatisticalAnalysisService:
         """
         try:
             # Remove NaN values
-            clean_data = data[~np.isnan(data)]
+            confidence_level = _confidence(confidence_level)
+            # Accepted: real numbers; NaN in a float array marks a missing
+            # value and is dropped. Complex, boolean, time, text, None and
+            # masked entries are refused by finite_values (#9060 r2).
+            # A list is read cell by cell so a boolean or time cell is not
+            # hidden by the float cast; only float NaN cells are dropped.
+            if np.ma.isMaskedArray(data):
+                data = finite_values("data", data)
+            if hasattr(data, "dtype"):
+                raw = np.asarray(data).ravel()
+            else:
+                raw = np.asarray(data, dtype=object).ravel()
+            if raw.dtype.kind == "f":
+                raw = raw[~np.isnan(raw)]
+            elif raw.dtype == object:
+                raw = raw[[not (isinstance(c, (float, np.floating)) and np.isnan(c))
+                           for c in raw]]
+            clean_data = finite_values("data", raw)
             
             if len(clean_data) == 0:
                 raise ValueError("No valid data points found")
@@ -368,47 +483,68 @@ class StatisticalAnalysisService:
         Perform trend analysis on time series data
         
         Args:
-            time_series_data: DataFrame with time and value columns
-            time_column: Name of time column
-            value_column: Name of value column
-            trend_method: 'linear', 'polynomial', or 'moving_average'
-            
+            time_series_data: DataFrame with at least three complete pairs.
+                Missing cells drop their pair. All present responses must be
+                finite reals. Times may be finite reals, numeric strings or a
+                typed datetime or timedelta series. Empty text is invalid.
+            time_column: String name of the time column
+            value_column: String name of the response column
+            trend_method: 'linear' or 'moving_average'
+
         Returns:
-            Dict with trend analysis results
+            Dict with trend analysis results. ``time_unit`` is ``'s'`` for
+            datetime and timedelta timestamps, whose slope is per second
+            whatever their stored resolution (a datetime intercept is at the
+            earliest timestamp), and None for numeric ones,
+            whose slope is per unit of the timestamp as given.
         """
         try:
-            # Validate input
-            if time_column not in time_series_data.columns:
+            if not isinstance(time_series_data, pd.DataFrame) or not time_series_data.columns.is_unique:
+                raise ValueError("Expected a DataFrame with unique column labels")
+            if not isinstance(time_column, str) or time_column not in time_series_data:
                 raise ValueError(f"Time column '{time_column}' not found")
-            
-            if value_column not in time_series_data.columns:
+            if not isinstance(value_column, str) or value_column not in time_series_data:
                 raise ValueError(f"Value column '{value_column}' not found")
-            
-            # Clean data
-            clean_data = time_series_data.dropna(subset=[time_column, value_column])
-            
-            if len(clean_data) < 3:
+            if not isinstance(trend_method, str) or trend_method not in ("linear", "moving_average"):
+                raise ValueError(f"Unknown trend method: {trend_method}")
+
+            # Validate present cells before pairing. Empty text can convert
+            # to NaN even with errors="raise" and must never enter a window.
+            times = time_series_data[time_column]
+            responses = time_series_data[value_column]
+            has_time = times.notna().to_numpy()
+            has_value = responses.notna().to_numpy()
+            if (has_time & has_value).sum() < 3:
                 raise ValueError("Need at least 3 data points for trend analysis")
-            
-            # Convert time to numeric if needed
-            if pd.api.types.is_datetime64_any_dtype(clean_data[time_column]):
-                time_numeric = pd.to_numeric(clean_data[time_column])
+
+            values = finite_values(value_column, responses[has_value])[has_time[has_value]]
+            time_unit = None
+            if times.dtype.kind in "Mm":
+                times = times[has_time & has_value]
+                if times.dtype.kind == "M":
+                    # Subtract before converting to preserve subsecond differences.
+                    times = times - times.min()
+                time_numeric = finite_values("Timestamps", times / pd.Timedelta(seconds=1))
+                time_unit = 's'
             else:
-                time_numeric = clean_data[time_column]
-            
-            values = clean_data[value_column].values
-            
+                times = times[has_time]
+                if times.dtype.kind in "OU" or pd.api.types.is_string_dtype(times):
+                    # Convert only strings. Preserve mixed cells for validation.
+                    times = [pd.to_numeric(t) if isinstance(t, str) else t for t in times]
+                time_numeric = finite_values("Timestamps", times)[has_value[has_time]]
+
             if trend_method == 'linear':
                 # Linear trend
                 regression_result = self.perform_linear_regression(
-                    time_numeric.values, values
+                    time_numeric, values
                 )
                 
                 trend_strength = abs(regression_result.slope)
-                trend_direction = 'increasing' if regression_result.slope > 0 else 'decreasing'
+                trend_direction = _direction(regression_result.slope)
                 
                 result = {
                     'method': 'linear',
+                    'time_unit': time_unit,
                     'slope': regression_result.slope,
                     'intercept': regression_result.intercept,
                     'r_squared': regression_result.r_squared,
@@ -419,30 +555,29 @@ class StatisticalAnalysisService:
                     'residuals': regression_result.residuals.tolist()
                 }
                 
-            elif trend_method == 'moving_average':
+            else:
                 # Moving average trend
                 window_size = min(10, len(values) // 3)
-                moving_avg = clean_data[value_column].rolling(
+                order = np.argsort(time_numeric, kind="stable")
+                moving_avg = pd.Series(values[order]).rolling(
                     window=window_size, center=True
                 ).mean()
                 
                 # Calculate trend from moving average
                 ma_regression = self.perform_linear_regression(
-                    time_numeric.values[~moving_avg.isna()],
+                    time_numeric[order][moving_avg.notna()],
                     moving_avg.dropna().values
                 )
                 
                 result = {
                     'method': 'moving_average',
+                    'time_unit': time_unit,
                     'window_size': window_size,
                     'slope': ma_regression.slope,
                     'r_squared': ma_regression.r_squared,
                     'moving_average': moving_avg.tolist(),
-                    'trend_direction': 'increasing' if ma_regression.slope > 0 else 'decreasing'
+                    'trend_direction': _direction(ma_regression.slope)
                 }
-            
-            else:
-                raise ValueError(f"Unknown trend method: {trend_method}")
             
             return result
             
@@ -470,7 +605,23 @@ class StatisticalAnalysisService:
                 distribution_tests = ['shapiro', 'kstest', 'jarque_bera']
             
             # Remove NaN values
-            clean_data = data[~np.isnan(data)]
+            # Accepted: real numbers; NaN in a float array marks a missing
+            # value and is dropped. Complex, boolean, time, text, None and
+            # masked entries are refused by finite_values (#9060 r2).
+            # A list is read cell by cell so a boolean or time cell is not
+            # hidden by the float cast; only float NaN cells are dropped.
+            if np.ma.isMaskedArray(data):
+                data = finite_values("data", data)
+            if hasattr(data, "dtype"):
+                raw = np.asarray(data).ravel()
+            else:
+                raw = np.asarray(data, dtype=object).ravel()
+            if raw.dtype.kind == "f":
+                raw = raw[~np.isnan(raw)]
+            elif raw.dtype == object:
+                raw = raw[[not (isinstance(c, (float, np.floating)) and np.isnan(c))
+                           for c in raw]]
+            clean_data = finite_values("data", raw)
             
             if len(clean_data) == 0:
                 raise ValueError("No valid data points found")
@@ -497,7 +648,12 @@ class StatisticalAnalysisService:
             # Distribution tests
             test_results = {}
 
-            if constant:
+            # Two distinct points always standardise to -1/sqrt(2) and
+            # +1/sqrt(2), so every fitted-normal statistic takes one value
+            # whatever the sample: the tests cannot discriminate and are
+            # reported as unevaluable (#9060 r2). Shapiro-Wilk needs 3.
+            too_few = not constant and len(clean_data) < 3
+            if constant or too_few:
                 names = {'shapiro': 'shapiro', 'kstest': 'kolmogorov_smirnov',
                          'jarque_bera': 'jarque_bera'}
                 for test in distribution_tests:
@@ -507,7 +663,7 @@ class StatisticalAnalysisService:
                             'statistic': float('nan'),
                             'p_value': float('nan'),
                             'is_normal': False,
-                            'reason': 'constant_data',
+                            'reason': 'constant_data' if constant else 'too_few_samples',
                         }
             elif 'shapiro' in distribution_tests and len(clean_data) <= 5000:
                 stat, p_val = stats.shapiro(clean_data)
@@ -517,17 +673,20 @@ class StatisticalAnalysisService:
                     'is_normal': p_val > 0.05
                 }
             
-            if 'kstest' in distribution_tests and not constant:
+            if 'kstest' in distribution_tests and not (constant or too_few):
                 stat, p_val = stats.kstest(clean_data, 'norm', 
                                          args=(basic_stats['mean'], basic_stats['std_dev']))
+                p_val = _normal_tail(len(clean_data), "kstest", stat)
                 test_results['kolmogorov_smirnov'] = {
                     'statistic': stat,
                     'p_value': p_val,
                     'is_normal': p_val > 0.05
                 }
             
-            if 'jarque_bera' in distribution_tests and not constant:
+            if 'jarque_bera' in distribution_tests and not (constant or too_few):
                 stat, p_val = stats.jarque_bera(clean_data)
+                if len(clean_data) < 2000:
+                    p_val = _normal_tail(len(clean_data), "jarque_bera", stat)
                 test_results['jarque_bera'] = {
                     'statistic': stat,
                     'p_value': p_val,
@@ -613,7 +772,8 @@ class StatisticalAnalysisService:
                 reg_data = analysis_results['regression']
                 report['summary']['r_squared'] = reg_data.get('r_squared', 0)
                 report['summary']['trend_direction'] = (
-                    'positive' if reg_data.get('slope', 0) > 0 else 'negative'
+                    _direction(reg_data['slope'], 'positive', 'negative')
+                    if reg_data.get('slope') is not None else 'not evaluated'
                 )
             
             # Generate recommendations

@@ -489,8 +489,10 @@ class TestExtractPolarData:
         data = {c: [100.0] for c in cols}
         df = pd.DataFrame(data)
         result = parser.extract_polar_data(df)
-        assert "Tension kN" in result
-        assert result["Tension kN"].units == "kN"
+        # The unit is removed from the group name wherever it stands (#9060 r2)
+        # and kept in ``units``.
+        assert list(result) == ["Tension"]
+        assert result["Tension"].units == "kN"
 
     def test_heading_out_of_range_ignored(self):
         parser = _make_parser()

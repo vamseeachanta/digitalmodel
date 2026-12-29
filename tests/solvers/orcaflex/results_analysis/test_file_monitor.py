@@ -500,3 +500,26 @@ def test_failed_rescan_exception_is_retrieved(monitor, monkeypatch):
         assert_stopped(monitor)
 
     asyncio.run(scenario(), debug=True)
+
+
+def test_truncation_invalidates_previous_result(tmp_path):
+    events = []
+
+    async def receive(event):
+        events.append(event.file_size)
+
+    async def run():
+        path = tmp_path / "case.csv"
+        monitor = fm.FileMonitor(tmp_path, fm.FileMonitorConfig(stable_time_seconds=0), receive)
+        for size in (1200, 0, 1200):
+            path.write_bytes(b"x" * size)
+            await monitor._process_single_event(fm.FileEvent(fm.EventType.MODIFIED, path, fm.datetime.now()))
+            tracked = monitor.monitored_files[path]
+            assert tracked.size == size
+            if size == 0:
+                assert tracked.status == fm.FileStatus.IGNORED and tracked.checksum is None
+            else:
+                assert tracked.status == fm.FileStatus.PROCESSED
+        assert events == [1200, 0, 1200]
+
+    asyncio.run(run())

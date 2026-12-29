@@ -13,6 +13,8 @@ from pathlib import Path
 import pandas as pd
 from enum import Enum
 
+from digitalmodel.common.validate import finite, non_negative_values
+
 logger = logging.getLogger(__name__)
 
 
@@ -98,13 +100,13 @@ class LoadingDecoder:
         },
         'volume': {
             VolumeCondition.FULL_125: [
-                r'125\s*k?m3', r'125000\s*m3', r'125\s*km3', r'125k'
+                r'(?<![a-z0-9])(?<!\d\.)125(?:\s*k(?:m3)?|000\s*m3)(?![a-z0-9])'
             ],
             VolumeCondition.FULL_180: [
-                r'180\s*k?m3', r'180000\s*m3', r'180\s*km3', r'180k'
+                r'(?<![a-z0-9])(?<!\d\.)180(?:\s*k(?:m3)?|000\s*m3)(?![a-z0-9])'
             ],
             VolumeCondition.BALLAST: [
-                r'\bballast\b', r'\bbal\b', r'empty', r'0\s*km3'
+                r'(?<![a-z0-9])(?<!\d\.)(?:ballast|bal|empty|0\s*km3)(?![a-z0-9])'
             ]
         },
         'side': {
@@ -112,10 +114,11 @@ class LoadingDecoder:
             SideConfiguration.STARBOARD: [r'\bsb\b', r'\bstbd\b', r'starboard', r'_sb_', r'_sb$']
         },
         'phase': {
-            LoadingPhase.CONNECTED: [r'connected', r'conn', r'loading', r'transfer'],
-            LoadingPhase.APPROACH: [r'approach', r'appr', r'incoming'],
-            LoadingPhase.DEPARTURE: [r'departure', r'dept', r'leaving'],
-            LoadingPhase.EMERGENCY: [r'emergency', r'emerg', r'disconnect', r'esd']
+            LoadingPhase.EMERGENCY: [r'(?<![a-z0-9])(?:emergency|emerg|disconnect(?:ed)?|esd)(?![a-z0-9])'],
+            LoadingPhase.TRANSFER: [r'(?<![a-z0-9])transfer(?![a-z0-9])'],
+            LoadingPhase.CONNECTED: [r'(?<![a-z0-9])(?:connected|conn|loading)(?![a-z0-9])'],
+            LoadingPhase.APPROACH: [r'(?<![a-z0-9])(?:approach|appr|incoming)(?![a-z0-9])'],
+            LoadingPhase.DEPARTURE: [r'(?<![a-z0-9])(?:departure|dept|leaving)(?![a-z0-9])'],
         }
     }
     
@@ -152,23 +155,20 @@ class LoadingDecoder:
     # ``unassigned_directions``; the order of headings in a file name does not
     # say which one is the wind (#4958).
     DIRECTION_PATTERN = (
-        r'(?:(?<![a-z])(?P<name>waves?|swell|wind|curr(?:ent)?)[_\s-]*)?'
-        r'(?P<dir>(?<![a-z])(?:dir(?:ection)?|heading|hdg)[_\s-]*)?'
-        r'(?<![\d.])(?P<value>\d+(?:\.\d+)?)(?![\d.]*\d)'
+        r'(?:(?<![a-z])(?P<name>waves?|swell|wind|curr(?:ent)?)(?:[_\s]|-(?!\d))*)?'
+        r'(?P<dir>(?<![a-z])(?:dir(?:ection)?|heading|hdg)[_\s]*)?'
+        r'(?<![\d.])(?P<value>[+-]?\d+(?:\.\d+)?)(?![\d.]*\d)'
         r'(?P<unit>\s*(?:deg(?![a-z])|degrees?(?![a-z])|°))?'
     )
 
-    # Whole-word names used to read environmental columns (#4958): "output"
-    # holds no "tp", and a wind direction or force is not a wind speed.
+    # Only the measurement name and an optional unit can supply a scalar.
+    # Extra words can describe a component or a derived statistic (#4958).
     COLUMN_NAMES = {
-        'wave_height': re.compile(r'(?<![a-z])(hs|(wave|sig(nificant)?)[_\s-]*(wave[_\s-]*)?(height|hs))(?![a-z])'),
-        'wave_period': re.compile(r'(?<![a-z])(tp|(wave|peak)[_\s-]*(wave[_\s-]*)?(period|tp))(?![a-z])'),
-        'wind_speed': re.compile(r'(?<![a-z])wind(?![a-z])'),
-        'current_speed': re.compile(r'(?<![a-z])(current|curr)(?![a-z])'),
+        'wave_height': re.compile(r'(?:hs|(?:wave|sig(?:nificant)?) *(?:wave *)?(?:height|hs))\b'),
+        'wave_period': re.compile(r'(?:tp|(?:wave|peak) *(?:wave *)?(?:period|tp))\b'),
+        'wind_speed': re.compile(r'wind(?: (?:speed|velocity))?\b'),
+        'current_speed': re.compile(r'curr(?:ent)?(?: (?:speed|velocity))?\b'),
     }
-    NOT_A_SPEED = re.compile(
-        r'(?<![a-z])(dir(ection)?|heading|hdg|deg(rees?)?|angle|forces?|loads?|moments?|'
-        r'tension|drag|pressure|area|coeff(icient)?|factor|height|period|gust|k?n|k?nm)(?![a-z])|°')
 
     def __init__(self):
         """Initialize loading decoder"""
@@ -321,7 +321,7 @@ class LoadingDecoder:
             for match in self.compiled_direction.finditer(text):
                 if not (match['dir'] or match['unit']):
                     continue  # a number that is not a heading
-                value = float(match['value'])
+                value = float(match['value']) % 360
                 name = (match['name'] or '').lower()
                 attr = ('wind_direction' if name == 'wind'
                         else 'current_direction' if name.startswith('curr')
@@ -403,33 +403,69 @@ class LoadingDecoder:
         
         return loading_conditions
     
-    def _infer_environmental_from_data(self, df: pd.DataFrame) -> EnvironmentalConditions:
-        """Read environmental conditions from columns that name them.
+    # Exact factors to m/s: 1 kn = 1852 m/h, 1 mph = 0.44704 m/s (NIST
+    # SP 811, appendix B.8).  Spellings are matched in lower case.
+    _SPEED_FACTORS = {'m/s': 1, 'km/h': 1 / 3.6, 'cm/s': .01, 'ft/s': .3048,
+                      'kt': 1852 / 3600, 'kts': 1852 / 3600, 'knot': 1852 / 3600,
+                      'knots': 1852 / 3600, 'mph': .44704,
+                      'kph': 1 / 3.6, 'kmh': 1 / 3.6, 'kmph': 1 / 3.6}
+    _ENV_FACTORS = {
+        'wave_height': {'m': 1, 'ft': .3048, 'cm': .01},
+        'wave_period': {'s': 1},
+        'wind_speed': _SPEED_FACTORS,
+        'current_speed': _SPEED_FACTORS,
+    }
 
-        A value is the mean of the first column whose name is a whole-word
-        match, when that mean lies in the plausible range below. Columns with
-        a direction, force or other quantity in the name are not speeds.
+    def _infer_environmental_from_data(self, df: pd.DataFrame) -> EnvironmentalConditions:
+        """Read a DataFrame with unique text labels and scalar measurements.
+
+        Accept only a measurement name with an optional unit. Prefer stated
+        units, then assume m, s or m/s for bare names, preserving input order
+        within each group. Use the first plausible mean of present finite
+        nonnegative real measurements (strictly positive for periods).
+        Missing cells supply no measurement.
         """
+        if not isinstance(df, pd.DataFrame) or not df.columns.is_unique:
+            raise ValueError("Expected a DataFrame with unique column labels")
+        if not all(isinstance(col, str) for col in df.columns):
+            raise ValueError("Expected string column labels")
+        labels = {col: re.sub(r'[\s_-]+', ' ', col.strip().lower()) for col in df.columns}
         env_conditions = EnvironmentalConditions()
-        plausible = {  # attribute: (low, high, decimals)
-            'wave_height': (0.1, 10, 1),
-            'wave_period': (3, 20, 1),
-            'wind_speed': (0, 50, 1),
-            'current_speed': (0, 5, 2),
-        }
-        for attr, (low, high, decimals) in plausible.items():
-            for col in df.columns:
-                name = str(col).lower()
-                if not self.COLUMN_NAMES[attr].search(name):
+        plausible = {'wave_height': 10, 'wave_period': 20, 'wind_speed': 50, 'current_speed': 5}
+        for attr, high in plausible.items():
+            factors = self._ENV_FACTORS[attr]
+            candidates = []
+            for col, name in labels.items():
+                match = self.COLUMN_NAMES[attr].match(name)
+                if not match:
                     continue
-                if attr.endswith('_speed') and self.NOT_A_SPEED.search(name.replace('_', ' ')):
+                suffix = name[match.end():].strip()
+                bracket = re.fullmatch(r'\(([^()]+)\)|\[([^\[\]]+)\]', suffix)
+                if bracket:
+                    unit = (bracket[1] or bracket[2]).strip()
+                    if unit not in factors:
+                        raise ValueError(f"Unsupported {attr} unit {unit}")
+                elif not suffix or suffix in factors:
+                    unit = suffix or None
+                else:
+                    # An unsupported bare rate is an error even before a
+                    # qualifier. Other extra words exclude this column.
+                    rate = re.match(r'[a-z]+/[a-z]+\b', suffix)
+                    if rate and rate[0] not in factors:
+                        raise ValueError(f"Unsupported {attr} unit {rate[0]}")
                     continue
-                data = pd.to_numeric(df[col], errors='coerce').dropna()
-                if len(data) == 0:
+                candidates.append((col, unit))
+            candidates.sort(key=lambda c: c[1] is None)
+            for col, unit in candidates:
+                data = df[col].dropna()
+                if data.empty:
                     continue
-                mean = abs(data.mean())
-                if low <= mean <= high:
-                    setattr(env_conditions, attr, round(float(mean), decimals))
+                values = non_negative_values(attr, data) * factors.get(unit, 1)
+                if attr == 'wave_period' and values.min() == 0:
+                    raise ValueError(f"Invalid {attr} measurement")
+                mean = float(np.mean(values))
+                if mean <= high:
+                    setattr(env_conditions, attr, mean)
                     break
         
         return env_conditions
@@ -531,6 +567,23 @@ class LoadingDecoder:
             'warnings': []
         }
         
+        env = conditions.environmental
+        if env:
+            for attr, value in vars(env).items():
+                if value is None or attr == 'unassigned_directions':
+                    continue
+                try:
+                    number = finite(attr, value)
+                    if number < 0 or (attr.endswith('_direction') and number >= 360):
+                        raise ValueError
+                    if attr == 'wave_period' and number == 0 and env.wave_height:
+                        raise ValueError
+                except (TypeError, ValueError):
+                    validation['issues'].append(f"Invalid {attr}")
+                    validation['is_valid'] = False
+            if not validation['is_valid']:
+                return validation
+
         # Check completeness
         completeness_factors = []
         
