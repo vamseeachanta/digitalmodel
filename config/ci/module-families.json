@@ -4972,6 +4972,7 @@
   "tests/data_systems/test_wave_scatter_direction_44008_2023_7313.py": "data",
   "tests/data_systems/test_wave_scatter_exmouth_7313.py": "data",
   "tests/data_systems/test_wave_scatter_exmouth_components_7313.py": "data",
+  "tests/data_systems/test_wave_scatter_fix_384.py": "data",
   "tests/data_systems/test_wave_scatter_followup_7451.py": "data",
   "tests/data_systems/test_wave_scatter_multiyear_7313.py": "data",
   "tests/data_systems/test_wave_scatter_ndbc_42001_7308.py": "data",
