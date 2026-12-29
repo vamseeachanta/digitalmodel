@@ -1,0 +1,9 @@
+{
+  "name": "module_report",
+  "need": "Rebuild an existing module report, or check it byte for byte against a fresh build, by its slug.",
+  "replaces": "Finding the right scripts/reports builder, its output folder and its command-line options by hand, then diffing a scratch build against docs/reports/modules.",
+  "input": "A report slug (build_<slug>_module_report.py), or --list.",
+  "output": "The rebuilt report folder, a byte-for-byte check result (exit 1 names the differing files), or the list of builders with their folders.",
+  "example": "python scripts/reusable/module_report.py field_development_water_production --check",
+  "minutes_saved_per_use": 3
+}
