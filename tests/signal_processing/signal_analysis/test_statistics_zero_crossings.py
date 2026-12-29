@@ -41,8 +41,9 @@ def test_int32_input():
     assert _zc(np.array([-1, 1, -1, 1], dtype=np.int32)) == 2
 
 
-def test_nan_samples_skipped():
-    assert _zc(np.array([-1.0, np.nan, 1.0])) == 1
+def test_statistics_refuse_a_gap_between_opposite_signs():
+    with pytest.raises(ValueError, match="signal"):
+        _zc(np.array([-1.0, np.nan, 1.0]))
 
 
 def test_sine_up_crossings_match_cycles():

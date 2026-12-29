@@ -1,1 +1,1 @@
-- Correct RAO units and heading checks, riser factor and database validation, river towing loads, single-SIF decisions and signal statistics. Clarify the associated screening limits and sources.
+- Correct RAO units and heading checks, riser factor and database validation, river towing loads, single-SIF decisions and signal statistics. Reject incomplete signals before calculating statistics. Clarify the associated screening limits and sources.

@@ -62,6 +62,35 @@ def test_int16_statistics_promote_before_squaring():
     assert stats["crest_factor"] == 1
 
 
+@pytest.mark.parametrize("samples", [
+    pytest.param(np.ma.masked_equal(np.array([-200, 0, 200, 0] * 16, dtype=np.int16), 0),
+                 id="partial-mask"),
+    pytest.param(np.ma.array([-200, 200] * 32, dtype=np.int16, mask=True),
+                 id="full-mask"),
+])
+def test_statistics_refuse_masked_integer_readings(samples):
+    with pytest.raises(ValueError, match="signal"):
+        TimeSeriesProcessor().calculate_statistics(samples)
+
+
+@pytest.mark.parametrize("samples", [
+    [1, True], [1, np.bool_(False)], [1, None], [1, np.inf], [1, 2j],
+    [1, "bad"], [1, np.timedelta64(1, "s")], np.array(["NaT"], dtype="datetime64[D]"),
+    pd.Series([np.nan, np.nan]), [], [[1, 2], [3, 4]],
+])
+def test_statistics_require_one_complete_real_signal(samples):
+    with pytest.raises(ValueError, match="signal"):
+        TimeSeriesProcessor().calculate_statistics(samples)
+
+
+def test_statistics_accept_unmasked_int32_readings():
+    samples = np.ma.array([-50000, 50000], dtype=np.int32, mask=False)
+    stats = TimeSeriesProcessor().calculate_statistics(samples)
+    assert stats["rms"] == 50000
+    assert stats["energy"] == 2 * 50000**2
+    assert stats["crest_factor"] == 1
+
+
 @pytest.mark.parametrize("sign", [-1, 1])
 def test_one_sided_fft_refuses_complex_signal(sign):
     samples = np.exp(sign * 2j * np.pi * 5 * np.arange(64) / 64)
