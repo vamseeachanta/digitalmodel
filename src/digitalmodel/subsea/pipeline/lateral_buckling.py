@@ -89,14 +89,16 @@ class LateralBuckling:
         return df
 
     def calculateLateralBuckling(self, cfg, lateral_buckling_df):
+        """Check a finite force profile with positive A, I, E and radius and nonnegative friction."""
         pipe = cfg["pipeline"]
-        pipe_properties = pipe["pipe_properties"]
-        A = pipe_properties[0]["section"]["A"]
-        E = pipe_properties[0]["material"]["E"]
-        friction = pipe["friction_force"]
+        props = pipe["pipe_properties"][0]
+        A = _v.positive("A", props["section"]["A"])
+        E = _v.positive("E", props["material"]["E"])
+        I = _v.positive("I", props["section"]["I"])
+        lateral = _v.non_negative("lateral friction", pipe["friction_force"]["lateral"])
+        x, force, start, end = self._force_profile(cfg, lateral_buckling_df)
         fully_restrained_axial_force = lateral_buckling_df["longitudinal_force_fully_restrained"].tolist()
         lateral_buckling_df["fully_restrained_axial_force"] = fully_restrained_axial_force
-        x, force, start, end = self._force_profile(cfg, lateral_buckling_df)
         lateral_buckling_df["effective_axial_force"] = np.interp(lateral_buckling_df["length"], x, force)
         anchor_length = {"start": round(float(x[start]) * 0.0254, 1),
                          "end": round(float(x[end]) * 0.0254, 1)}
@@ -106,13 +108,12 @@ class LateralBuckling:
         }
         peak_compression = max(0.0, -float(force.min()))
 
-        I = pipe_properties[0]["section"]["I"]
         critical_buckling_load = (
-            0.65 * 2.26 * (E * A) ** 0.25 * (E * I) ** 0.25 * friction["lateral"] ** 0.5
+            0.65 * 2.26 * (E * A) ** 0.25 * (E * I) ** 0.25 * lateral ** 0.5
         )
 
         route_curve_radius = _v.positive("curve_radius", pipe["route"]["curve_radius"]) / 0.0254
-        critical_buckling_load_for_route = friction["lateral"] * route_curve_radius
+        critical_buckling_load_for_route = lateral * route_curve_radius
         min_critical_buckling_load = -min(
             critical_buckling_load, critical_buckling_load_for_route
         )
@@ -145,10 +146,16 @@ class LateralBuckling:
 
         Compression is negative. Both end friction lines bound the restrained
         force from below. Where they meet above it the expansion zones overlap.
+        Stations must increase from zero. Forces and end tensions are finite
+        signed loads, and axial resistance per length is nonnegative.
         """
-        x = df["length"].to_numpy()
-        restrained = df["longitudinal_force_fully_restrained"].to_numpy()
-        friction = cfg["pipeline"]["friction_force"]["axial"]
+        x = _v.non_negative_values("length", df.get("length"))
+        key = "longitudinal_force_fully_restrained"
+        restrained = _v.finite_values(key, df.get(key))
+        if (x.ndim != 1 or restrained.shape != x.shape or x.size < 2
+                or x[0] != 0 or np.any(np.diff(x) <= 0)):
+            raise ValueError("force profile requires increasing stations starting at zero")
+        friction = _v.non_negative("axial friction", cfg["pipeline"]["friction_force"]["axial"])
         hot = get_tension(cfg, "start") - friction * x
         cold = get_tension(cfg, "end") - friction * (x[-1] - x)
         if not np.isfinite([hot, cold, restrained]).all():

@@ -9,6 +9,8 @@ from assetutilities.common.visualization.visualization_templates_matplotlib impo
 )
 from scipy import interpolate
 
+from digitalmodel.common import validate as _v
+
 viz_templates = VisualizationTemplates()
 
 # Factor from the stated unit to pressure times area (psi and inch give lbf).
@@ -30,7 +32,7 @@ SUBMERGED_LOAD_BASES = {
 
 
 def submerged_weight_per_length(cfg):
-    """Submerged weight per length in lbf/in from ``system_properties`` mass in water.
+    """Convert a finite signed submerged load to lbf/in.
 
     ``pipeline.soil.submerged_load_basis`` must say whether the entry is a weight
     per length in lbf/in (``weight_per_length``; lb/in from lb/in^3 densities) or
@@ -47,7 +49,7 @@ def submerged_weight_per_length(cfg):
             f"g = {G_STANDARD} m/s2 and converted to lbf/in); got {basis!r}"
         )
     mass_in_water = cfg["pipeline"]["system_properties"]["mass"]["water"]["with_internal_fluid"]
-    return mass_in_water * SUBMERGED_LOAD_BASES[basis]
+    return _v.finite("submerged load", mass_in_water) * SUBMERGED_LOAD_BASES[basis]
 
 
 def contact_load(cfg):
@@ -61,9 +63,11 @@ def contact_load(cfg):
 def get_tension(cfg, key):
     """``pipeline.tension[key]`` in lbf, converted from ``pipeline.tension.unit``.
 
-    ``key`` is ``lay_tension``, ``start`` or ``end``. A missing value is zero. A
-    value without a unit is taken in the force unit of pressure times area.
+    Values are finite signed forces. An absent key defaults to zero. Without
+    a unit the force is in the units of pressure times area.
     """
+    if not isinstance(key, str) or key not in ("lay_tension", "start", "end"):
+        raise ValueError("unknown tension key")
     tension_cfg = cfg["pipeline"].get("tension") or {}
     unit = tension_cfg.get("unit")
     if unit not in _TENSION_FACTORS:
@@ -71,7 +75,7 @@ def get_tension(cfg, key):
             f"pipeline.tension.unit {unit!r} is not supported; use one of "
             f"{[item for item in _TENSION_FACTORS if item]}"
         )
-    return (tension_cfg.get(key) or 0.0) * _TENSION_FACTORS[unit]
+    return _v.finite(key, tension_cfg.get(key, 0.0)) * _TENSION_FACTORS[unit]
 
 
 class CommonBucklingCaculations:
@@ -90,20 +94,16 @@ class CommonBucklingCaculations:
 
         Basis: the normal force is system_properties mass in water read on the basis
         the caller states in pipeline.soil.submerged_load_basis (PRO-139, #5467);
-        a missing basis is refused.
+        a missing basis is refused. Both breakout coefficients must be
+        finite and nonnegative and the normal load must be positive.
         """
-        mass_in_water = contact_load(cfg)
-        friction_cfg = cfg["pipeline"]["soil"]
-
-        axial_friction_force = (
-            mass_in_water * friction_cfg["axial_breakout_friction_coeff"]
-        )
-        lateral_friction_force = (
-            mass_in_water * friction_cfg["lateral_breakout_friction_coeff"]
-        )
-
-        friction = {"axial": axial_friction_force, "lateral": lateral_friction_force}
-
+        normal = contact_load(cfg)
+        soil = cfg["pipeline"]["soil"]
+        friction = {}
+        for direction in ("axial", "lateral"):
+            key = f"{direction}_breakout_friction_coeff"
+            coefficient = _v.non_negative(key, soil[key])
+            friction[direction] = _v.non_negative(direction, normal * coefficient)
         return friction
 
     def get_mesh(self, length):

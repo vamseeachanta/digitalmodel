@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -159,3 +160,39 @@ def test_trench_friction_below_vertical():
     trench["friction_angle_of_burial_material"] = 90
     with pytest.raises(ValueError):
         model({"pipeline": pipe}, None)
+
+
+@pytest.mark.parametrize("direction", ["axial", "lateral"])
+def test_breakout_direction(direction):
+    pipe = pipeline()
+    pipe["crossection"][0]["temperature"]["temperature"] = [20, 20]
+    solver = LateralBuckling()
+    for bad in (-0.4, True, np.bool_(False), np.ma.masked, None, np.nan, np.inf,
+                np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad"):
+        pipe["soil"][f"{direction}_breakout_friction_coeff"] = bad
+        with pytest.raises((TypeError, ValueError)):
+            solver.get_friction_force({"pipeline": pipe})
+    pipe["soil"][f"{direction}_breakout_friction_coeff"] = 0.4 if direction == "axial" else 0.6
+    pipe["friction_force"] = solver.get_friction_force({"pipeline": pipe})
+    result, _ = solve(pipe)
+    assert result["peak_compression_kip"] == pytest.approx(144)
+    assert result["lateral_buckling_check"] == "Fail"
+    pipe["friction_force"][direction] = -2
+    with pytest.raises(ValueError, match=direction):
+        solve(pipe)
+
+
+def test_force_profile_requires_real_columns():
+    solver = LateralBuckling()
+    cfg = {"pipeline": pipeline()}
+    for column in ("length", "longitudinal_force_fully_restrained"):
+        for values in ([np.nan, np.nan], [False, True], [0j, 1j], ["0", "1"], [None, None]):
+            df = pd.DataFrame(dict(length=[0, 10], longitudinal_force_fully_restrained=[-5, -5]))
+            df[column] = values
+            with pytest.raises((TypeError, ValueError), match=column):
+                solver._force_profile(cfg, df)
+        with pytest.raises(ValueError, match=column):
+            solver._force_profile(cfg, df.drop(columns=column))
+    df = pd.DataFrame(dict(length=[0, 10], longitudinal_force_fully_restrained=[-5, -5]), dtype=np.int32)
+    _, force, _, _ = solver._force_profile(cfg, df)
+    assert force.min() == -5

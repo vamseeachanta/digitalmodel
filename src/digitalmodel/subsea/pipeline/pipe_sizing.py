@@ -112,36 +112,21 @@ class PipeSizing:
         )
 
     def system_properties(self):
-        if self.cfg["Inner_Pipe"] != None:
-            MassPerUnitLength = (
-                self.cfg["Outer_Pipe"]["section_properties"]["pipe"][
-                    "MassPerUnitLength"
-                ]
-                + self.cfg["Inner_Pipe"]["section_properties"]["pipe"][
-                    "MassPerUnitLength"
-                ]
-            )
-            EI = (
-                self.cfg["Outer_Pipe"]["section_properties"]["pipe"]["EI"]
-                + self.cfg["Inner_Pipe"]["section_properties"]["pipe"]["EI"]
-            )
-            EA = (
-                self.cfg["Outer_Pipe"]["section_properties"]["pipe"]["EA"]
-                + self.cfg["Inner_Pipe"]["section_properties"]["pipe"]["EA"]
-            )
-            GJ = (
-                self.cfg["Outer_Pipe"]["section_properties"]["pipe"]["GJ"]
-                + self.cfg["Inner_Pipe"]["section_properties"]["pipe"]["GJ"]
-            )
+        """Sum positive mass and stiffnesses only for pipes with positive radial clearance."""
+        outer = self.cfg["Outer_Pipe"]["section_properties"]
+        if self.cfg["Inner_Pipe"] is None:
+            self.cfg["equivalent_pipe"]["section_properties"] = outer
+            return
 
-            self.cfg["equivalent_pipe"]["section_properties"]["pipe"].update(
-                {"MassPerUnitLength": MassPerUnitLength, "EI": EI, "EA": EA, "GJ": GJ}
-            )
-
-        else:
-            self.cfg["equivalent_pipe"]["section_properties"] = self.cfg["Outer_Pipe"][
-                "section_properties"
-            ]
+        inner = self.cfg["Inner_Pipe"]["section_properties"]["pipe"]
+        bore = _v.positive("outer pipe bore", outer["pipe"]["geometry"]["Nominal_ID"])
+        od = _v.positive("inner pipe OD", inner["geometry"]["Nominal_OD"])
+        if od >= bore:
+            raise ValueError("concentric pipes require positive clearance between inner OD and outer bore")
+        self.cfg["equivalent_pipe"]["section_properties"]["pipe"] = {
+            key: _v.positive(key, outer["pipe"][key]) + _v.positive(key, inner[key])
+            for key in ("MassPerUnitLength", "EI", "EA", "GJ")
+        }
 
     def get_pipe_system_properties(self):
         self.evaluate_pipe_system_properties()
@@ -168,25 +153,18 @@ class PipeSizing:
         return cfg
 
     def insulationSectionProperties(self, cfg):
-        OD = (
-            cfg["geometry"]["NominalOD"]
-            + 2 * cfg["geometry"]["ExternalCoating"]["Thickness"]
-        )
-        ID = cfg["geometry"]["NominalOD"]
-        data = {"OD": OD, "ID": ID}
-        cfg["InsulationSection"] = self.sectionProperties(data)
-
+        """Build the annulus on a positive pipe OD with finite nonnegative coating."""
+        bore = _v.positive("NominalOD", cfg["geometry"]["NominalOD"])
+        thickness = _v.non_negative("coating thickness", cfg["geometry"]["ExternalCoating"]["Thickness"])
+        cfg["InsulationSection"] = self.sectionProperties({"OD": bore + 2 * thickness, "ID": bore})
         return cfg
 
     def buoyancySectionProperties(self, cfg):
-        OD = (
-            cfg["InsulationSection"]["OD"]
-            + 2 * cfg["LazyWaveCatenaryDefinition"]["UniformBuoyancy"]["Thickness"]
-        )
-        ID = cfg["InsulationSection"]["OD"]
-        data = {"OD": OD, "ID": ID}
-        cfg["BuoyancySection"] = self.sectionProperties(data)
-
+        """Build the annulus on a positive insulated OD with finite nonnegative buoyancy thickness."""
+        bore = _v.positive("insulated OD", cfg["InsulationSection"]["OD"])
+        layer = cfg["LazyWaveCatenaryDefinition"]["UniformBuoyancy"]
+        thickness = _v.non_negative("buoyancy thickness", layer["Thickness"])
+        cfg["BuoyancySection"] = self.sectionProperties({"OD": bore + 2 * thickness, "ID": bore})
         return cfg
 
     def sectionProperties(self, data):

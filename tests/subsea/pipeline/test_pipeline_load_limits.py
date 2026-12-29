@@ -5,6 +5,7 @@ import math
 import numpy as np
 import pytest
 
+from digitalmodel.specialized.api_analysis.apistd2rd import APISTD2RDAnalyzer
 from digitalmodel.subsea.pipeline import asme_b31_pipeline_stress as b31
 from digitalmodel.subsea.pipeline import pipeline_pressure as pressure
 from digitalmodel.subsea.pipeline import pipeline_pressure_workflow as workflow
@@ -21,6 +22,8 @@ from digitalmodel.subsea.pipeline.reliability import normal_limit_state
 
 D, T = 0.3239, 0.0159
 X65 = pressure.PipeMaterial("X65", 448, 531)
+INVALID = [True, np.bool_(False), np.ma.masked, math.nan, math.inf, None,
+           np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 1j, "bad"]
 
 
 def test_b31_scalar_stresses():
@@ -71,6 +74,34 @@ def test_concentric_ea():
     assert result["section_properties"]["pipe"]["EA"] == pytest.approx(30e6 * math.pi * 38 / 4)
 
 
+def test_concentric_clearance():
+    # Infer the bore from the wall, and the inner OD from its bore and wall.
+    with pytest.raises(ValueError, match="clearance"):
+        sizing(pipe(12, None, 0.5), pipe(None, 10, 0.75)).get_pipe_system_properties()
+    with pytest.raises(ValueError, match="clearance"):
+        sizing(pipe(12, 11), pipe(11, 10)).get_pipe_system_properties()
+
+
+@pytest.mark.parametrize("coating", [True, False])
+def test_layer_dimensions(coating):
+    solver = PipeSizing({})
+    for bad in [-0.25, *INVALID]:
+        cfg = dict(geometry=dict(NominalOD=12, ExternalCoating=dict(Thickness=bad)),
+                   InsulationSection=dict(OD=13),
+                   LazyWaveCatenaryDefinition=dict(UniformBuoyancy=dict(Thickness=bad)))
+        with pytest.raises((TypeError, ValueError)):
+            if coating:
+                solver.insulationSectionProperties(cfg)
+            else:
+                solver.buoyancySectionProperties(cfg)
+    cfg = dict(geometry=dict(NominalOD=np.int32(500), ExternalCoating=dict(Thickness=np.int32(0))),
+               LazyWaveCatenaryDefinition=dict(UniformBuoyancy=dict(Thickness=np.int32(2))))
+    solver.insulationSectionProperties(cfg)
+    solver.buoyancySectionProperties(cfg)
+    assert cfg["InsulationSection"]["A"] == 0
+    assert cfg["BuoyancySection"]["I"] == pytest.approx(math.pi * (504**4 - 500**4) / 64)
+
+
 def test_annular_layers():
     cfg = dict(geometry=dict(NominalOD=12, NominalID=11, ExternalCoating=dict(Thickness=0.5)),
                LazyWaveCatenaryDefinition=dict(UniformBuoyancy=dict(Thickness=2)))
@@ -109,10 +140,13 @@ def test_plastic_moment():
     args = (0.1143, 0.00635, mat)
     api = pressure.api_combined_loading_internal_check(0, 0, 0, 40000, *args)
     dnv = dnv_combined_loading_check(*args, 40000, 0, 0, 0)
-    for out, ratio in [(api, 1.34067), (dnv, 1.57908)]:
-        assert out["M_p"] == pytest.approx(33151.03)
-        assert out["utilization"] == pytest.approx(ratio, abs=1e-5)
-        assert not out["pass"]
+    mp = 448e6 * (0.1143 - 0.00635)**2 * 0.00635
+    assert api["M_p"] == pytest.approx(mp)
+    assert api["utilization"] == pytest.approx(40000 / (0.9 * mp))
+    # Main's D607 screen uses reduced yield and squares the factored moment ratio.
+    assert dnv["M_p"] == pytest.approx(0.96 * mp)
+    assert dnv["utilization"] == pytest.approx((1.15 * 1.14 * 40000 / (0.96 * mp))**2)
+    assert not api["pass"] and not dnv["pass"]
 
 
 def test_hydrostatic_sign():
@@ -172,6 +206,66 @@ def limits(factor=0.8, **kwargs):
     return RD.calculate_method1_limits(12, 11, 0.5, 60000, 5285.94, factors, "design", **kwargs)
 
 
+def analyzer(external, corrosion=0):
+    model = APISTD2RDAnalyzer()
+    model.config = model.config_manager.config = {
+        "geometry": dict(NominalOD=np.int32(12), NominalID=11, DesignWT=0.5),
+        "material": dict(SMYS=np.int32(60000), SMUS=75000, E=30e6, Poissionsratio=0.3, alphafab=1),
+        "designFactors": {"internalPressure": {"design": 0.8}},
+        "nominalWTAPISTD2RDMethod1": {"data": [
+            dict(ExternalPressure=external, CorrosionAllowance=corrosion)]},
+    }
+    return model
+
+
+def test_corroded_external_collapse():
+    # Minimum wall 0.4 in. The yield and elastic limits combine in inverse squares.
+    elastic = 2 * 30e6 / (1 - 0.3**2) / 30**3
+    pc = 1 / math.hypot(1 / 4000, 1 / elastic)
+    assert 2000 / (0.8 * pc) == pytest.approx(1.19945365)
+    model = analyzer(1500, 0.1)
+    model.run_nominal_wt_method1_analysis()
+    assert model.results["method1_cases"][0]["collapse_data"]["combined_collapse"] == pytest.approx(pc)
+    with pytest.raises(ValueError, match="pressure"):
+        analyzer(2000, 0.1).run_nominal_wt_method1_analysis()
+    with pytest.raises(ValueError, match="pressure"):
+        model.calculate_load_utilization([dict(ExternalPressure=np.uint32(2000),
+                                               InternalPressure=np.uint32(0))])
+
+
+def test_exhausted_pressure_capacity():
+    external = 0.8 * 3451.170295375747
+    model = analyzer(external)
+    curve, = model.run_nominal_wt_method1_analysis()
+    assert (curve.to_numpy() == 0).all()
+    cases = [dict(ExternalPressure=external, **load) for load in
+             ({}, {"Tension": -1}, {"BendingMoment": 1})]
+    results = model.calculate_load_utilization(cases)
+    for method in ("method1", "method2"):
+        assert [row[f"utilization_{method}"] for row in results] == [1, math.inf, math.inf]
+    with pytest.raises(ValueError, match="pressure"):
+        analyzer(math.nextafter(external, math.inf)).run_nominal_wt_method1_analysis()
+
+
+def test_method1_scalar_domains():
+    for bad in INVALID:
+        for section, key in (("material", "SMYS"), ("material", "SMUS"), ("material", "E"),
+                             ("material", "Poissionsratio"), ("material", "alphafab"),
+                             ("geometry", "NominalOD"), ("geometry", "NominalID"),
+                             ("geometry", "DesignWT")):
+            model = analyzer(0)
+            model.config[section][key] = bad
+            with pytest.raises((TypeError, ValueError, KeyError)):
+                model.run_nominal_wt_method1_analysis()
+        for index in range(5):
+            args = [100, 100, 120, 0.8, np.int32(3)]
+            args[index] = bad
+            with pytest.raises((TypeError, ValueError)):
+                RD.generate_interaction_curves(*args)
+        with pytest.raises((TypeError, ValueError)):
+            analyzer(0, bad).run_nominal_wt_method1_analysis()
+
+
 def test_external_overpressure_needs_collapse():
     with pytest.raises(ValueError, match="collapse"):
         limits(external_pressure=4000)
@@ -207,3 +301,26 @@ def test_corrosion_allowance():
 def test_method1_negative_factor():
     with pytest.raises(ValueError):
         limits(-0.8)
+
+
+def test_case_corrosion_overrides_geometry_allowance():
+    model = analyzer(2000)
+    model.config["geometry"]["CorrosionAllowance"] = 0.1
+    case = model.config["nominalWTAPISTD2RDMethod1"]["data"][0]
+    case.pop("CorrosionAllowance")
+    with pytest.raises(ValueError, match="pressure"):
+        model.run_nominal_wt_method1_analysis()
+    case["CorrosionAllowance"] = 0
+    model.run_nominal_wt_method1_analysis()
+    assert model.results["method1_cases"][0]["collapse_data"]["combined_collapse"] == pytest.approx(3451.17)
+
+
+def test_applied_load_does_not_override_exhaustion():
+    model = analyzer(0.8 * 3451.170295375747)
+    model.run_nominal_wt_method1_analysis()
+    result, = model.calculate_load_utilization([{"Tension": 1, "utilization_method1": 0}])
+    assert result["utilization_method1"] == math.inf
+    for key in ("Tension", "BendingMoment", "InternalPressure", "ExternalPressure"):
+        for bad in INVALID:
+            with pytest.raises((TypeError, ValueError)):
+                model.calculate_load_utilization([{key: bad}])
