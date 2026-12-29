@@ -7,10 +7,10 @@
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_on_bottom_stability_module_report.py",
-  "generator_sha256": "10cb5701fe60dca577fd1c499b0b42e58c9e51545d85876b4b28ea0101b0249b",
+  "generator_sha256": "adf0dca198a4271bf682ea82d9219874024559eaa76bca1f119de6149f220a4a",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "a38c3a3933eee65a6cd04cb68cc4b12c62e6afdf",
+  "reviewed_source_revision": "3bf22882c8eca0153300680b09f1d3da557e6412",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",

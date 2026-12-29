@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Submerged weight, diameter-mean current, peak loads and the no-slip lateral and "
               "uplift checks with caller-supplied factors; draft for technical review"),
     package=PACKAGE,
-    reviewed_revision="a38c3a3933eee65a6cd04cb68cc4b12c62e6afdf",
+    reviewed_revision="3bf22882c8eca0153300680b09f1d3da557e6412",
     builder="scripts/reports/build_on_bottom_stability_module_report.py",
     report_test="tests/reporting/test_on_bottom_stability_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "dnv_rp_f109", "simplified")]
