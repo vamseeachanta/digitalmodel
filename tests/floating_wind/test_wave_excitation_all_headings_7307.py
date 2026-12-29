@@ -19,10 +19,11 @@ yaw, so phases 1, 3 and 5 at -b equal those at b and phases 2, 4 and 6 differ by
 X3(b) = X3(0), X5(b) = X5(0) cos b and X4(b) = -X5(0) sin b, so each phase at b
 equals the 0 deg phase of its reference mode, plus 180 deg where the factor is
 negative. These follow from symmetry alone; they check the file's internal
-consistency, not WAMIT against another solver. Values below 1e-3 of the mode's
-peak are skipped, because their phase is set by round-off. The 0.002 deg
-tolerance covers the printed digits of ``Spar.3`` (largest deviation found
-0.00064 deg).
+consistency, not WAMIT against another solver. The comparator skips amplitudes
+below 1e-3 of the mode's peak. This is an assumed screening threshold for
+potentially ill-conditioned phases. Smaller responses can still have coherent
+phases. The numerical symmetry tolerance is 0.002 deg (largest observed
+deviation 0.00064 deg).
 """
 from __future__ import annotations
 
@@ -107,6 +108,18 @@ def test_hull_is_mirror_symmetric_about_x(folder):
 
 PHASE_TOL_DEG = 0.002
 SMALL = 1e-3
+
+
+def test_spar_heave_phase_can_be_coherent_below_the_screening_threshold():
+    _, _, _, table = _load("fowt-oc3-hywind")
+    peak = max(row[5] for rows in table.values() for row in rows)
+    heave = [next(row for row in table[h] if row[0] == 1.87558) for h in HEADINGS]
+    assert all(0 < row[5] < SMALL * peak for row in heave)
+    # OpenFAST/r-test Spar.3, 1.87558 s, zero heading, mode 3.
+    phase = math.degrees(math.atan2(-0.002417486, 0.03082296))
+    assert heave[HEADINGS.index(0.0)][6] == pytest.approx(phase, abs=1e-6)
+    assert max(row[6] for row in heave) - min(row[6] for row in heave) < 0.0002
+    assert "assumed screening threshold" in " ".join(__doc__.split())
 
 
 def _wrap(angle):
