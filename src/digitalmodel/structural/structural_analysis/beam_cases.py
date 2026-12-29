@@ -49,7 +49,14 @@ class LineLoad:
 Load = PointLoad | Couple | LineLoad
 
 
+def _refuse_bool(*values: object) -> None:
+    """Booleans are not numbers here (True would act as 1.0)."""
+    if any(isinstance(v, (bool, np.bool_)) for v in values):
+        raise TypeError("Booleans are not accepted as lengths, rigidities or loads")
+
+
 def _positive(*values: float) -> None:
+    _refuse_bool(*values)
     if not all(isfinite(v) and v > 0 for v in values):
         raise ValueError("Lengths and flexural rigidities must be finite and positive")
 
@@ -64,6 +71,9 @@ class Span:
 
     def __post_init__(self):
         _positive(self.length, self.ei)
+        for load in self.loads:
+            if isinstance(load, (PointLoad, Couple, LineLoad)):
+                _refuse_bool(*astuple(load))
         # Powers of NumPy integers overflow silently, so work in floats.
         object.__setattr__(self, "length", float(self.length))
         object.__setattr__(self, "ei", float(self.ei))
@@ -154,6 +164,7 @@ class Beam:
         Support reactions always belong to the span boundary conditions.
         For the internal shear just before a tip force use side="left".
         """
+        _refuse_bool(x)
         if not 0 <= x <= self.span.length or side not in ("left", "right"):
             raise ValueError("Invalid station or side")
         x = float(x)
@@ -287,6 +298,7 @@ class Portal:
         Local shear is positive inward and moment negative at a hogging
         knee on either column. Slope is the derivative of displacement.
         """
+        _refuse_bool(z)
         if not 0 <= z <= self.height:
             raise ValueError("Station outside column")
         z = float(z)
