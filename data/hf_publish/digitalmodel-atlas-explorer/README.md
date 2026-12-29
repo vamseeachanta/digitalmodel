@@ -71,7 +71,7 @@ Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only prove
 
 ## Build
 
-Built from digitalmodel commit `a7c7334a3e7974993c93521e2a59880d097a6845` on 2026-12-29 by `scripts/hf/republish_capability_datasets.py`.
+Built from digitalmodel commit `b47ead4251f3c843ba9ac4e465a7cc05c91fca8b` on 2026-12-29 by `scripts/hf/republish_capability_datasets.py`.
 
 | Table | Standard | Edition |
 |---|---|---|
