@@ -37,6 +37,7 @@ from typing import Annotated, TextIO
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
@@ -44,10 +45,23 @@ from pydantic import (
     model_validator,
 )
 
+from digitalmodel.common import validate
+
+
+def _validate_number(value: object) -> float:
+    """Accept finite real scalars before Pydantic can coerce NumPy values."""
+    try:
+        return validate.finite("value", value)
+    except TypeError as exc:
+        # Pydantic collects ValueError as a field error, but propagates TypeError.
+        raise ValueError(str(exc)) from exc
+
+
+Number = Annotated[float, BeforeValidator(_validate_number)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 # IMO FSA (2018), annex section 2: frequency is non-negative; fatalities are
 # counts. Zero is permitted; there is no empirical rate or acceptance threshold.
-NonNegative = Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)]
+NonNegative = Annotated[Number, Field(strict=True, ge=0, allow_inf_nan=False)]
 TextItems = Annotated[tuple[Text, ...], Field(min_length=1)]
 
 
@@ -65,7 +79,7 @@ class MajorAccidentHazard(BaseModel):
     A basis identifies the supplied data, assumptions and control credit applied.
     """
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, revalidate_instances="always")
 
     hazard_id: Text
     description: Text
@@ -133,6 +147,8 @@ class MAHRegister(BaseModel):
         io.StringIO. Paths and streams accept a leading UTF-8 BOM. File-opening
         errors propagate as OSError; CSV errors use MAHValidationError.
         """
+        if not isinstance(source, (str, Path)) and not hasattr(source, "read"):
+            raise ValueError("source must be a CSV path or text stream")
         context = (
             Path(source).open(encoding="utf-8-sig", newline="")
             if isinstance(source, (str, Path))

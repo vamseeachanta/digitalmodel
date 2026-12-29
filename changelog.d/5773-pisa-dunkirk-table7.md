@@ -1,0 +1,1 @@
+- Compare the four-component Dunkirk sand (GDSM) pile run with Burd et al. (2020) Table 7, piles C1 and C4 at DR 75 %; the PISA case result now names each method's calibration source instead of saying all are read through OpenPile.

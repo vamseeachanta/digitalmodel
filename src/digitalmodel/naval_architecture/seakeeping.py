@@ -90,6 +90,10 @@ def natural_roll_period(
         inertia: rigid centroidal result, or an explicit effective result
             to include A44 at the supplied frequency (DNV-RP-C205, 2010,
             7.1.3.6). This holds the added moment fixed.
+
+    The period has the "dry" basis of `resonance_margin` with a rigid
+    radius or centroidal result, and the "added_inertia" basis with an
+    `EffectiveRotationalInertiaResult`.
     """
     finite(c_roll=c_roll)
     return _rotational_period("roll", gm_m, beam_m, kxx_m, inertia)
@@ -103,6 +107,7 @@ def natural_heave_period(
 
     T_heave = 2 * pi * sqrt(m / (rho * g * Awp))
     Basis: rho = 1025 kg/m3 and g = 9.81 m/s2 (module constants); no added mass.
+    The period has the "dry" basis of `resonance_margin`.
     """
     positive(
         displacement_tonnes=displacement_tonnes, waterplane_area_m2=waterplane_area_m2
@@ -177,6 +182,10 @@ def natural_pitch_period(
         inertia: rigid centroidal result, or an explicit effective result
             to include A55 at the supplied frequency (DNV-RP-C205, 2010,
             7.1.3.6). This holds the added moment fixed.
+
+    The period has the "dry" basis of `resonance_margin` with a rigid
+    radius or centroidal result, and the "added_inertia" basis with an
+    `EffectiveRotationalInertiaResult`.
     """
     finite(displacement_tonnes=displacement_tonnes)
     return _rotational_period("pitch", gml_m, lwl_m, kyy_m, inertia)

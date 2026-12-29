@@ -118,3 +118,30 @@ def test_installation_is_compared_with_the_published_breakdown(quantities):
         d["total_usd_per_kw"])
     assert inst["port_months"] == pytest.approx(sum(c["elapsed_days"] for c in inst["campaign"]) / (365 / 12), abs=1e-3)
     assert inst["not_priced"]
+
+
+def test_foundation_counts_interpolated_generation(monkeypatch):
+    import numpy as np
+    from digitalmodel.wind_energy import workflow
+
+    # Report turbine, two hours at 4 m/s. Linear interpolation gives
+    # 200 * (4 - 3) / (5 - 3) = 100 kW per hour, or 200 kWh.
+    curve = workflow.PowerCurve([3, 5, 10, 15, 25], [0, 200, 1500, 2000, 2000], [0.8] * 5, 80, 80)
+    wind = np.array([3, 4, 4, 26])
+    assert curve.power(wind).sum() == 200
+    monkeypatch.setattr(workflow.PowerCurve, "iea_15mw", lambda: curve)
+    monkeypatch.setattr(workflow, "_hourly_hub_wind", lambda *args: wind)
+    cfg = load_config()
+    cfg["losses"]["availability"] = 0.0
+    cfg["farm"].update(rows=1, columns=1)
+
+    class FoundationReached(Exception):
+        pass
+
+    def check_hours(support, checks, hs, tp, running, diameters):
+        assert running.tolist() == [0, 1, 1, 0]
+        raise FoundationReached
+
+    monkeypatch.setattr(workflow, "size_tapered_monopile", check_hours)
+    with pytest.raises(FoundationReached):
+        run(cfg, cost_basis="foundation")

@@ -98,21 +98,24 @@
       "selected": "TLP"
     },
     "water_depth_true": {
+      "refused": "ValueError: water_depth must be a real scalar, got True"
+    },
+    "weights_tieback_space": {
       "order": [
         "TLP",
-        "Spar",
-        "Semi",
+        "Subsea_Tieback",
         "FPSO",
-        "Subsea_Tieback"
+        "Semi",
+        "Spar"
       ],
       "scores": {
-        "FPSO": 0.0,
-        "Semi": 0.0,
+        "FPSO": 77.4,
+        "Semi": 74.11,
         "Spar": 0.0,
-        "Subsea_Tieback": 0.0,
-        "TLP": 0.0
+        "Subsea_Tieback": 77.65,
+        "TLP": 78.3
       },
-      "selected": null
+      "selected": "TLP"
     },
     "weights_tlp_0p5": {
       "order": [

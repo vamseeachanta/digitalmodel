@@ -94,3 +94,16 @@ def test_report_preserves_scope_and_values():
     assert "no recovery above the finite lock-in band" in html
     assert "Shear7" in html
     assert "coverage not established" in html
+
+
+@pytest.mark.parametrize("damping", [1., 1.5])
+def test_oscillatory_damping_fraction(damping):
+    with pytest.raises(ValueError, match="fraction"):
+        code_sensitivity("viv_screening", dict(CASE, structural_damping=damping), F105)
+
+
+def test_c205_inline_stability_cutoff():
+    case = dict(CASE, direction="in_line", current_velocity_ms=2., structural_damping=.05)
+    f105, c205 = code_sensitivity("viv_screening", case, F105)["codes"]
+    assert f105["steps"]["characteristic stability parameter"]["value"] == pytest.approx(2.195)
+    assert not c205["available"] and "1.8" in c205["reason"]
