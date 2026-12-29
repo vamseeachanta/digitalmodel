@@ -1,0 +1,1 @@
+- Motion forecast module report revision O works `cummins` by hand: a constant 2000 N/m kernel acts as an added stiffness (step peak 2 m at pi/2 s), a flat damping of 500 to 3 rad/s gives K(0) = 3000 / pi, and Ogilvie's relation returns A_inf = 2000 within 0.012 %; no defect is found (#7107).

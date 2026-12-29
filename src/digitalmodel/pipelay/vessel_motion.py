@@ -26,6 +26,7 @@ from typing import Any, Dict, Mapping, Optional
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.marine_ops.installation.crane_tip_motion import (
     crane_tip_raos,
     point_motion_statistics,
@@ -85,14 +86,18 @@ def vessel_from_mapping(raos: Mapping[str, Any], name: str = "vessel") -> Vessel
 
     Amplitudes are (n_freq, n_hdg) in m/m and deg/m, phases in degrees.
     """
-    omega = np.asarray(raos["frequencies_rad_s"], dtype=float)
-    headings = np.asarray(raos["headings_deg"], dtype=float)
+    omega = validate.finite_values("frequencies_rad_s", raos["frequencies_rad_s"])
+    headings = validate.finite_values("headings_deg", raos["headings_deg"])
+    if omega.ndim != 1 or headings.ndim != 1 or not headings.size:
+        raise ValueError("frequencies_rad_s and headings_deg need nonempty 1D arrays")
     data = {}
     for dof in DOFS:
         if dof not in raos:
             raise ValueError(f"vessel_motion.raos is missing the {dof} RAO")
-        amp = np.asarray(raos[dof]["amplitude"], dtype=float)
-        phase = np.asarray(raos[dof].get("phase", np.zeros_like(amp)), dtype=float)
+        amp = validate.finite_values(f"{dof} amplitude", raos[dof]["amplitude"])
+        if "phase" not in raos[dof] and np.any(amp):
+            raise ValueError(f"{dof} phase is required for nonzero amplitude")
+        phase = validate.finite_values(f"{dof} phase", raos[dof].get("phase", np.zeros_like(amp)))
         if amp.shape != (omega.size, headings.size) or phase.shape != amp.shape:
             raise ValueError(f"{dof} RAO must have shape (n_freq, n_hdg) = ({omega.size}, {headings.size})")
         if not (np.all(np.isfinite(amp)) and np.all(np.isfinite(phase)) and np.all(amp >= 0)):
@@ -145,9 +150,10 @@ def lay_point_motion_check(
     """
     if point_name == "cog":
         raise ValueError("point_name 'cog' is reserved for the centre of gravity")
-    for value, label in ((hs_m, "hs_m"), (tp_s, "tp_s"), (duration_s, "duration_s"), (gamma, "gamma")):
-        if not np.isfinite(value) or value <= 0:
-            raise ValueError(f"{label} must be finite and positive")
+    hs_m = validate.positive("hs_m", hs_m)
+    tp_s = validate.positive("tp_s", tp_s)
+    duration_s = validate.positive("duration_s", duration_s)
+    gamma = validate.positive("gamma", gamma)
     args = (hs_m, tp_s, duration_s, gamma)
     return {
         "vessel": vessel.name,
@@ -202,8 +208,8 @@ def run_vessel_motion(cfg: Mapping[str, Any]) -> Dict[str, Any]:
     unknown = set(point_cfg) - {"x_m", "y_m", "z_m"}
     if unknown or not {"x_m", "y_m", "z_m"} <= set(point_cfg):
         raise ValueError("vessel_motion.point needs x_m, y_m, z_m (and an optional name)")
-    point = CraneTipConfig(float(point_cfg["x_m"]), float(point_cfg["y_m"]), float(point_cfg["z_m"]))
+    point = CraneTipConfig(*(validate.finite(k, point_cfg[k]) for k in ("x_m", "y_m", "z_m")))
     return lay_point_motion_check(
-        vessel, point, hs_m=float(cfg["hs_m"]), tp_s=float(cfg["tp_s"]),
-        duration_s=float(cfg.get("duration_s", 10800.0)), gamma=float(cfg.get("gamma", 3.3)),
+        vessel, point, hs_m=cfg["hs_m"], tp_s=cfg["tp_s"],
+        duration_s=cfg.get("duration_s", 10800.0), gamma=cfg.get("gamma", 3.3),
         point_name=name)

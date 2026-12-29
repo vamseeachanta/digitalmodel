@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.solvers.orcaflex.parameterised_model import (
@@ -434,3 +435,219 @@ def test_blank_named_section_is_an_empty_section(tmp_path, section, value):
 def test_falsy_or_scalar_named_section_is_refused_by_extract(text):
     with pytest.raises(ModelTextError, match="neither a list nor a name-keyed mapping"):
         extract(parse_model_text(text))
+
+
+BUOY_3D_MODEL = """\
+Environment:
+  WaterDepth: 100
+3DBuoys:
+  - Name: Mid
+    Connection: L
+    InitialPosition: [0, 0, 2450]
+    ConnectionzRelativeTo: End A
+    Mass: 0.5
+    Volume: 0
+    BulkModulus: Infinity
+    Height: 1
+    SeabedFrictionCoefficient: 0
+    ContactArea: ~
+    DisturbanceVessel: (none)
+    WaveCalculationMethod: Specified by environment
+    DragArea: [0, 0, 0]
+    Cd: [1.2, 1.2, 0.8]
+    Ca: [1, 1, 0.5]
+    IncludedInStatics: Yes
+    Pen: [1, Solid, Yellow]
+Lines:
+  - Name: L
+    LineType, Length:
+      - [A, 10]
+"""
+
+
+def test_3d_buoys_are_in_the_spec():
+    model = parse_model_text(BUOY_3D_MODEL)
+    ext = extract(model)
+    buoy = ext.spec["buoys_3d"]["Mid"]
+    assert buoy["mass"] == 0.5
+    assert buoy["initial_position"] == [0, 0, 2450]
+    assert buoy["z_relative_to"] == "End A"
+    assert buoy["contact_area"] is None
+    assert buoy["drag_coefficient"] == [1.2, 1.2, 0.8]
+    assert buoy["added_mass_coefficient"] == [1, 1, 0.5]
+    assert buoy["included_in_statics"] == "Yes"
+    cov = ext.coverage["3DBuoys"]
+    assert (cov.objects, cov.keys, cov.keys_in_spec) == (1, 16, 15)
+    assert cov.residual == {"Pen": 1}
+    assert "3DBuoys" not in ext.out_of_scope_sections
+    assert verify_round_trip(model).ok
+
+
+def test_edited_3d_buoy_reaches_model_text():
+    model = parse_model_text(BUOY_3D_MODEL)
+    spec = extract(model).spec
+    spec["buoys_3d"]["Mid"]["mass"] = 0.75
+    spec["buoys_3d"]["Mid"]["drag_coefficient"] = [1, 1, 1]
+    new = parse_model_text(render(model, spec))
+    buoy = new.data["3DBuoys"][0]
+    assert (buoy["Mass"], buoy["Cd"]) == (0.75, [1, 1, 1])
+    assert list(buoy) == list(model.data["3DBuoys"][0])
+    spec["buoys_3d"]["Mid"]["diameter"] = 2
+    with pytest.raises(SpecApplicationError, match="not present in the base"):
+        apply_spec(model, spec)
+
+
+def test_legacy_3d_buoy_keys_share_spec_names():
+    # Hand-written templates spell drag and added mass the older way.
+    text = (
+        "3DBuoys:\n  - Name: C\n    BuoyType: Towed fish\n    InitialX: 30\n"
+        "    DragAreaZ: 50.3\n    DragCoefficient: 0.8\n    AddedMassCoefficient: 0.5\n"
+    )
+    model = parse_model_text(text)
+    buoy = extract(model).spec["buoys_3d"]["C"]
+    assert buoy == {
+        "buoy_type": "Towed fish", "initial_x": 30, "drag_area_z": 50.3,
+        "drag_coefficient": 0.8, "added_mass_coefficient": 0.5,
+    }
+    assert verify_round_trip(model).ok
+    both = text + "    Cd: [1, 1, 1]\n"
+    with pytest.raises(ModelTextError, match="more than one source for parameter 'drag_coefficient'"):
+        extract(parse_model_text(both))
+
+
+def test_repository_3d_buoys_round_trip():
+    path = REPO / "docs/domains/orcaflex/pipeline/installation/floating/30in_pipeline/monolithic.yml"
+    result = verify_round_trip(load_model(path))
+    assert result.ok
+    buoys = result.extraction.spec["buoys_3d"]
+    assert buoys["Mid-pipe"]["initial_position"] == [0, 0, 2450]
+    assert result.extraction.coverage["3DBuoys"].objects == len(buoys)
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        ("3DBuoys: 0\n", "neither a list nor a name-keyed mapping"),
+        ("3DBuoys: false\n", "neither a list nor a name-keyed mapping"),
+        ("3DBuoys:\n  - Mass: 1\n", "has no Name"),
+        ("3DBuoys:\n  - Name: B\n  - Name: B\n", "duplicate object name"),
+        ("3DBuoys:\n  B: 5\n", "is not a mapping"),
+    ],
+)
+def test_malformed_3d_buoys_are_refused(text, message):
+    with pytest.raises(ModelTextError, match=message):
+        extract(parse_model_text(text))
+
+
+@pytest.mark.parametrize("value", ["", " ~", " []", " {}", " ''"])
+def test_blank_3d_buoy_section_is_empty(value):
+    model = parse_model_text(f"3DBuoys:{value}\n")
+    ext = extract(model)
+    assert ext.spec["buoys_3d"] == {}
+    assert apply_spec(model, ext.spec) == model.data
+    assert verify_round_trip(model).ok
+
+
+def test_repository_wing_coefficients_round_trip():
+    model = load_model(REPO / "docs/domains/orcaflex/examples/raw/I01/I01 Streamer array.yml")
+    result = verify_round_trip(model)
+    assert result.ok
+    ext = result.extraction
+    rows = ext.spec["wing_types"]["Prandtl199"]["coefficients"]
+    assert rows[0] == {"angle": -90, "lift": 0, "drag": 1, "moment": 0}
+    assert rows[-1]["angle"] == 90
+    coverage = ext.coverage["WingTypes"]
+    assert (coverage.objects, coverage.keys_in_spec, coverage.keys) == (1, 4, 7)
+    assert coverage.residual == {"UAEnabled": 1, "PenMode": 1, "ShadedDrawingCullingMode": 1}
+    assert "WingTypes" not in ext.out_of_scope_sections
+
+
+def test_wing_edits_preserve_column_order_and_residual():
+    key = "Drag, Angle, Extra, Moment, Lift"
+    model = parse_model_text(f"WingTypes:\n  Foil:\n    {key}: [[0.1, 0, keep, -100e-6, 1]]")
+    assert verify_round_trip(model).ok
+    ext = extract(model)
+    rows = ext.spec["wing_types"]["Foil"]["coefficients"]
+    assert rows[0]["moment"] == -0.0001
+    rows[0]["lift"] = np.int32(2)
+    edited = parse_model_text(render(model, ext.spec))
+    assert edited.data["WingTypes"]["Foil"][key] == [[0.1, 0, "keep", "-100e-6", 2]]
+    assert ext.coverage["WingTypes"].residual == {f"{key} :: Extra": 1}
+    rows.append(rows[0])
+    with pytest.raises(SpecApplicationError, match="residual"):
+        apply_spec(model, ext.spec)
+
+
+def test_wing_table_without_moment_stays_residual():
+    key = "Angle, Lift, Drag"
+    model = parse_model_text(f"WingTypes:\n  Foil:\n    {key}: [[0, 1, 2]]")
+    assert extract(model).coverage["WingTypes"].residual == {key: 1}
+    assert verify_round_trip(model).ok
+
+
+@pytest.mark.parametrize("prefix", ["", "[0, 0.1, 0.02, 0], "], ids=["edited", "removed"])
+def test_saved_wing_spec_refuses_overlong_base_row(prefix):
+    key = "Angle, Lift, Drag, Moment"
+    header = f"WingTypes:\n  Foil:\n    {key}: "
+    spec = extract(parse_model_text(header + "[[0, 0.1, 0.02, 0]]")).spec
+    spec["wing_types"]["Foil"]["coefficients"][0]["lift"] = 0.15
+
+    valid = parse_model_text(header + f"[{prefix}[0, 0.1, 0.02, 0]]")
+    assert apply_spec(valid, spec)["WingTypes"]["Foil"][key] == [[0, 0.15, 0.02, 0]]
+
+    overlong = parse_model_text(header + f"[{prefix}[0, 0.1, 0.02, 0, 0.7]]")
+    with pytest.raises(SpecApplicationError, match="longer than its header"):
+        render(overlong, spec)
+
+
+@pytest.mark.parametrize("row", ["[0, 1, 2]", "~"])
+def test_wing_resize_refuses_malformed_base_row(row):
+    header = "WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: "
+    spec = extract(parse_model_text(header + "[]")).spec
+    with pytest.raises(SpecApplicationError, match="coefficients"):
+        apply_spec(parse_model_text(header + f"[{row}]"), spec)
+
+
+INVALID_WING_CELLS = [
+    True, np.bool_(False), np.ma.masked, np.nan, np.inf, None, 1j,
+    np.timedelta64(1), np.datetime64("NaT"), "bad", "1e999",
+]
+
+
+@pytest.mark.parametrize("bad", INVALID_WING_CELLS)
+def test_saved_wing_spec_refuses_invalid_base_cells(bad):
+    key = "Angle, Lift, Drag, Moment"
+    model = parse_model_text(f"WingTypes:\n  Foil:\n    {key}: [[0, 1, 2, 3]]")
+    spec = extract(model).spec
+    row = model.data["WingTypes"]["Foil"][key][0]
+    for index, column in enumerate(key.split(", ")):
+        original = row[index]
+        row[index] = bad
+        with pytest.raises(SpecApplicationError, match=column):
+            apply_spec(model, spec)
+        row[index] = original
+
+
+@pytest.mark.parametrize("row", ["[0, 1, 2]", "[.nan, 1, 2, 3]", "[0, 1, ~, 3]", "[0, 1, 2, bad]"])
+def test_invalid_wing_source_row_is_refused(row):
+    with pytest.raises(ModelTextError, match="WingTypes"):
+        extract(parse_model_text(f"WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: [{row}]"))
+
+
+@pytest.mark.parametrize("bad", INVALID_WING_CELLS)
+def test_invalid_wing_edits_are_refused(bad):
+    model = parse_model_text("WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: [[0, 1, 2, 3]]")
+    spec = extract(model).spec
+    row = spec["wing_types"]["Foil"]["coefficients"][0]
+    for column in row:
+        original = row[column]
+        row[column] = bad
+        with pytest.raises(SpecApplicationError, match=column):
+            apply_spec(model, spec)
+        row[column] = original
+
+
+@pytest.mark.parametrize("table", ["0", "{}", "~", "false"])
+def test_invalid_wing_table_is_refused(table):
+    with pytest.raises(ModelTextError, match="WingTypes"):
+        extract(parse_model_text(f"WingTypes:\n  Foil:\n    Angle, Lift, Drag, Moment: {table}"))
