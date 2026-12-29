@@ -142,3 +142,16 @@ def test_scr_rejects_inputs_without_a_catenary(change, message):
 def test_excursion_past_the_anchor_is_rejected(route):
     with pytest.raises(ValueError, match="excursion span"):
         getattr(kernel(), route)(case(), [-1.0e5])
+
+
+def test_submerged_hog_emerges_during_excursion():
+    data = dict(case(), hog_fraction=0.999)
+    baseline = kernel().lazy_wave_offsets(data, [0])[0]
+    assert baseline["hog_clearance_m"] == pytest.approx(1498.5)
+    with pytest.raises(ValueError, match="excursion hog"):
+        kernel().lazy_wave_offsets(data, [-10])
+
+
+def test_static_boolean_weight():
+    with pytest.raises(ValueError, match="submerged_weight_n_m"):
+        kernel().scr_offsets(dict(case(), submerged_weight_n_m=True), [0])

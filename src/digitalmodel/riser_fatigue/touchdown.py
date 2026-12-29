@@ -185,6 +185,8 @@ def assess_touchdown_fatigue(
         raise ValueError("inp must be a TouchdownFatigueInput")
     if not isinstance(inp.section, RiserSection):
         raise ValueError("section must be a RiserSection")
+    if np.ma.is_masked(inp.stress_ranges_mpa) or np.ma.is_masked(inp.cycles):
+        raise ValueError("histogram entries cannot be masked")
     stress, cycles = validate_histogram(inp.stress_ranges_mpa, inp.cycles)
     for values in (inp.stress_ranges_mpa, inp.cycles):
         if any(isinstance(v, (str, bytes, np.datetime64, np.timedelta64)) for v in values):
@@ -324,7 +326,7 @@ def report_markdown(
         f"| Thickness correction | t_ref={inp.thickness_ref_mm:.0f} mm, "
         f"k={result.thickness_exponent:.2f} |"
     )
-    lines.append(f"| Histogram period | {inp.histogram_period_years:.2f} yr |")
+    lines.append(f"| Histogram period | {inp.histogram_period_years:.8g} yr |")
     lines.append(f"| Design life | {result.design_life_years:.0f} yr |")
     lines.append(f"| Design Fatigue Factor (DFF) | {result.dff:.1f} |")
     lines.append("")
@@ -338,7 +340,7 @@ def report_markdown(
     for b in result.bins:
         lines.append(
             f"| {b.stress_range_mpa:.1f} | {b.stress_corrected_mpa:.1f} | "
-            f"{b.cycles:,.0f} | {b.allowable_cycles:,.3g} | {b.damage:.4e} |"
+            f"{b.cycles:,.12g} | {b.allowable_cycles:,.3g} | {b.damage:.4e} |"
         )
     lines.append("")
     lines.append("## Results")
