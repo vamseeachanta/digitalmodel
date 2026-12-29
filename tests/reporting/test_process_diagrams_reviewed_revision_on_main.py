@@ -87,6 +87,23 @@ def test_reviewed_revision_is_an_ancestor_of_main():
     kit.check_reviewed_revision(module.SPEC, manifest)
 
 
+def test_reviewed_revision_includes_the_bound_report_test():
+    """The kit checks package sources, but the report test can change later in a PR."""
+    module = builder()
+    kit = module.kit
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    revision = manifest["reviewed_source_revision"]
+    path = module.SPEC.report_test
+    try:
+        kit.check_reviewed_revision(module.SPEC, manifest)
+    except LookupError as error:
+        pytest.skip(str(error))
+    shown = kit._git("show", f"{revision}:{path}")
+    assert shown.returncode == 0, f"{path} unavailable at {revision}"
+    assert hashlib.sha256(shown.stdout).hexdigest() == manifest["sources"][path], \
+        f"{revision} lacks the reviewed report test"
+
+
 @pytest.mark.parametrize("value", [None, float("nan"), 0, True, "", "HEAD", "0a046a9",
                                    "B50BAC21BAD8353805D587417A5EA1AC9F4DB44E", "b50bac21 "])
 def test_malformed_revision_is_refused(value):
