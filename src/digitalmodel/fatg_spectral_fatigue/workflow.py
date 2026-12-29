@@ -17,12 +17,13 @@ exposed state. A refined integration with shape-preserving cubic (PCHIP)
 RAO interpolation checks grid sensitivity: it starts at 16 subdivisions per
 interval and doubles up to 1024. For each exposed state, the previous grid
 and a logarithmically spaced grid must both agree with the finer linear
-grid to within 0.1% of its damage. The linear and logarithmic grids must
-also agree on whether life meets the requirement. Both keep the supplied
-ordinates exactly. A legacy pass becomes "not established" if refinement
-does not converge, if legacy annual damage differs from the converged one
-by more than 1%, or if converged life falls below the requirement. The
-screen does not establish response outside the supplied band.
+grid to within 0.1% of its damage. Both grids keep the supplied ordinates
+exactly. Refinement continues if the estimated uncertainty in annual
+damage could change whether life meets the requirement. A legacy pass
+becomes "not established" if refinement does not converge, if legacy
+annual damage differs from the converged one by more than 1%, or if
+converged life falls below the requirement. The screen does not establish
+response outside the supplied band.
 
 All numeric inputs must be finite real values without masked entries.
 Design life, Hs, Tz and custom S-N parameters must be positive, with DFF
@@ -220,31 +221,49 @@ def _contribution_change(trial, reference) -> float:
 
 
 def _converged_refinement(integrate, omega, stress_rao, required_years):
-    """Check a FATG integrator on the RAO domain of ``_refined_response``.
+    """Refine until both the exposed states and the life decision settle.
 
-    The required life is finite and positive. Return the finest linear-grid
-    result and its subdivision count, or zero for the count if unconfirmed.
+    The callable integrates matching vectors of increasing positive frequencies
+    and non-negative stresses (at least two finite real pairs) for a fixed
+    scatter table. Required life must be finite and positive. Return the finest
+    linear result and its subdivision count, or zero for an unresolved count.
     """
     required_years = _v.positive("required_years", required_years)
     subdivisions = MIN_SUBDIVISIONS
-    previous = integrate(*_refined_response(omega, stress_rao, subdivisions))
+    current = integrate(*_refined_response(omega, stress_rao, subdivisions))
     while subdivisions < MAX_SUBDIVISIONS:
+        previous = current
         subdivisions *= 2
         current = integrate(*_refined_response(omega, stress_rao, subdivisions))
-        if _contribution_change(previous, current) <= CONVERGENCE_TOLERANCE:
-            # Nested grids can miss the same narrow peak. Geometric spacing
-            # samples the low-frequency end of wide intervals more densely.
-            check = integrate(
-                *_refined_response(omega, stress_rao, subdivisions, spacing="logarithmic")
+        if _contribution_change(previous, current) > CONVERGENCE_TOLERANCE:
+            continue
+        # Nested grids can miss the same narrow peak. Geometric spacing
+        # samples the low-frequency end of wide intervals more densely.
+        check = integrate(
+            *_refined_response(omega, stress_rao, subdivisions, spacing="logarithmic")
+        )
+        if _contribution_change(check, current) > CONVERGENCE_TOLERANCE:
+            continue
+
+        # Both grids can overestimate life. Allow the larger observed change
+        # in either direction for each state, without cancellation across states.
+        uncertainty = math.fsum(
+            max(
+                abs(fine.damage_per_year - coarse.damage_per_year),
+                abs(fine.damage_per_year - geometric.damage_per_year),
             )
-            if (
-                _contribution_change(check, current) <= CONVERGENCE_TOLERANCE
-                and within_limit(required_years, check.fatigue_life_years)
-                == within_limit(required_years, current.fatigue_life_years)
-            ):
-                return current, subdivisions
-        previous = current
-    return previous, 0
+            for coarse, fine, geometric in zip(
+                previous.sea_states, current.sea_states, check.sea_states, strict=True
+            )
+            if fine.occurrence
+        )
+        # Each change is at most 0.1% of its contribution, so D - U > 0.
+        damage = current.annual_damage
+        shortest = 1 / (damage + uncertainty)
+        longest = 1 / (damage - uncertainty)
+        if within_limit(required_years, shortest) == within_limit(required_years, longest):
+            return current, subdivisions
+    return current, 0
 
 
 def _sn_curve(settings: dict[str, Any]) -> tuple[str | None, float | None, float]:

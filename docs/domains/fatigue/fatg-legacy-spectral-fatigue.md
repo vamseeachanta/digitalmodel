@@ -73,8 +73,23 @@ interval and doubles the count up to 1,024.
 For each exposed state, both the preceding linear grid and a logarithmic
 grid with the current step count must agree with the current linear grid
 within 0.1% of that state's current damage. Logarithmic spacing samples
-the low-frequency end of wide intervals more densely. The current grids
-must also agree on whether life reaches design life times DFF.
+the low-frequency end of wide intervals more densely.
+
+Both grids can overestimate life near the limit. For each exposed state,
+take the larger absolute difference between its current linear damage and
+the two comparison values. Sum these differences across states to estimate
+the uncertainty `U` in annual damage `D`. This keeps opposite changes from
+cancelling. The estimate measures observed grid sensitivity and cannot
+guarantee the exact integration error.
+
+Refinement continues if the shortest and longest estimated lives,
+`1/(D + U)` and `1/(D − U)`, disagree on whether life reaches design life
+times DFF. For example, the two-state case with constant response 711.52
+in `test_apparent_grid_agreement_cannot_grant_a_pass` gives 20.000151 years
+on the linear grid and 20.005067 years on the logarithmic grid at 64 steps.
+The estimated range includes the 20-year requirement. At 1,024 steps the
+range is 19.999803 to 19.999896 years. The exact band integral gives
+19.999848 years, so the workflow withholds the legacy pass.
 
 If these checks remain unresolved at the cap, `refined_subdivisions` is
 blank in the summary CSV. The last linear estimate remains visible as

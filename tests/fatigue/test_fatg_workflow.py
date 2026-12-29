@@ -240,17 +240,22 @@ def test_low_occurrence_state_must_converge_before_a_pass(tmp_path):
 
 
 @pytest.mark.parametrize("band, rao, states, required, exact, subdivisions", [
-    ((0.318, 7.283), 715.52, ((15, 0.03384), (7.215, 0.96616)), 20, 19.999765399, 512),
+    ((0.318, 7.283), 715.52, ((15, 0.03384), (7.215, 0.96616)), 20, 19.999765399, 1024),
     ((0.26, 8.29), np.int32(506), ((15, 0.2085), (2.1, 0.7915)), 20, 19.851286298, None),
     # At the cap the two grids agree on damage but straddle this requirement.
     ((0.318, 7.283), 715.52, ((15, 0.03384), (7.215, 0.96616)), 19.99977, 19.999765399, None),
+    # Both grids initially give a pass within the per-state tolerance.
+    ((0.21, 2.48, 3.15), 711.52, ((11, 0.718), (2, 0.282)), 20, 19.999848161, 1024),
+    ((0.34, 1.12, 1.28), 773.93, ((5, 1),), np.int32(20), 19.996611884, 128),
+    # Both grids still give a pass at the cap, but their uncertainty spans the limit.
+    ((0.21, 2.48, 3.15), 711.52, ((11, 0.718), (2, 0.282)), 19.999849, 19.999848161, None),
 ])
 def test_apparent_grid_agreement_cannot_grant_a_pass(
     tmp_path, band, rao, states, required, exact, subdivisions
 ):
     # Uniform diagonal F curve. Integrate the normalized spectrum exactly
     # between the band edges, then apply the three legacy stress blocks.
-    low, high = band
+    low, high = band[0], band[-1]
     damage = math.fsum(
         fraction * (365 * 24 * 3600) / tz
         * (3 * float(rao))**3
@@ -272,7 +277,21 @@ def test_apparent_grid_agreement_cannot_grant_a_pass(
     assert out["refined_subdivisions"] == subdivisions
     assert out["refined_life_years"] == pytest.approx(exact, rel=2e-5)
     with open(out["summary_csv"], encoding="utf-8") as stream:
-        assert next(csv.DictReader(stream))["passes"] == "False"
+        row = next(csv.DictReader(stream))
+    assert row["passes"] == "False"
+    assert row["refined_subdivisions"] == str(subdivisions or "")
+
+
+def test_near_limit_pass_once_integration_uncertainty_clears(tmp_path):
+    # Same single-state integral as above. The exact life exceeds this
+    # requirement, but the estimated damage range straddles it through 256 steps.
+    cfg = _diagonal(tmp_path, np.int32(5), [0.34, 1.12, 1.28], 773.93)
+    cfg["fatg_spectral_fatigue"]["design_life_years"] = 19.9965
+    out = router(cfg)["fatg_spectral_fatigue"]
+    assert out["refined_subdivisions"] == 512
+    assert out["refined_life_years"] == pytest.approx(19.996611884, abs=0.00003)
+    assert out["screening_status"] == "pass"
+    assert out["passes"]
 
 
 @pytest.mark.parametrize("omega, stress, count", [
