@@ -176,11 +176,7 @@ class TestResolvePressureValue:
 
 
 class TestNegativeExternalPressureCallers:
-    """The callers named in the resolver docstring refuse -1 psi external.
-
-    The DNV-OS-F101-2013 collapse and propagation routes still return a wall
-    for a negative external pressure; that is tracked under #4349, not here.
-    """
+    """API STD 2RD collapse and API RP 1111 propagation reject -1 psi external pressure."""
 
     @pytest.mark.parametrize("engine", ["common", "custom"])
     def test_api_std_2rd_collapse_sizing_refuses_negative(self, engine):
