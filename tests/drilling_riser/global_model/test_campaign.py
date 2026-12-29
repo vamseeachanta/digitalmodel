@@ -328,3 +328,54 @@ def test_open_water_invalid_step(tmp_path):
     spec = cp.case_spec(_ow_case(tmp_path))
     with pytest.raises(ValueError, match="statics_step_pct"):
         cp.open_water_statics(None, spec, {"statics": "seeded", "statics_step_pct": -.5})
+
+
+@pytest.mark.parametrize("design", ["running", "open_water"])
+def test_refined_riser_in_orcaflex_files(base_spec, tmp_path, design):
+    """Read the section table passed to OrcaFlex after trimming and refinement."""
+    from .test_open_water import _ow_case
+
+    if design == "running":
+        running = {"deployed_pct_wd": 25, "payload": "LMRP only"}
+        case = _case(base_spec, running=running, coupling_segment_m=.1)
+    else:
+        case = _ow_case(tmp_path, coupling_segment_m=.1)
+    master = cp.RiserCampaignAdapter().build(case, tmp_path / design)
+    objects = yaml.safe_load((master.parent / "includes/20_generic_objects.yml").read_text(encoding="utf-8"))
+    riser = next(line for line in objects["Lines"] if line["Name"] == "Riser")
+    sections = riser["LineType, Length, TargetSegmentLength"]
+    assert sections[0][1:] == [.1, .1]
+    if design == "running":
+        # Outer barrel, one quarter of the joints, lower flex joint body.
+        assert math.fsum(row[1] for row in sections) == pytest.approx(18 + .25 * (80 + 150 + 50) + 1.5)
+    else:
+        # A single 3 m EDP starts immediately below the four stress-joint sections.
+        assert sections[-1][:2] == ["EDP", 3.0]
+        assert math.fsum(row[1] for row in sections[:-1]) == pytest.approx(6 + 280 + 4 * 1.5)
+
+
+def test_recoil_and_cross_current_in_orcaflex_files(base_spec, tmp_path):
+    """Check the inputs used by the calibration and heading tests against the generated model."""
+    case = _case(
+        base_spec, "dynamics", heading_deg=0, offset_pct_wd=5,
+        current={"depth_speed_m_s": [[0, .6], [300, .1]]}, current_direction_deg=90,
+        dynamics={"time_step_s": .05, "build_up_s": 10, "duration_s": 20},
+        recoil={"closure_s": 2.5, "step_s": .5},
+    )
+    master = cp.RiserCampaignAdapter().build(case, tmp_path / "recoil")
+    includes = master.parent / "includes"
+    objects = yaml.safe_load((includes / "20_generic_objects.yml").read_text(encoding="utf-8"))
+    env = yaml.safe_load((includes / "03_environment.yml").read_text(encoding="utf-8"))["Environment"]
+    general = yaml.safe_load((includes / "01_general.yml").read_text(encoding="utf-8"))["General"]
+    assert objects["Vessels"][0]["InitialPosition"][:2] == pytest.approx([.05 * 309.5, 0])
+    assert (env["RefCurrentSpeed"], env["RefCurrentDirection"]) == (.6, 90)
+    assert general["StageDuration"] == [10, .5, .5, .5, .5, .5, 17.5]
+    # Each line supports 500 kN vertically over a 13.8 m rise and a 1.95 m radial offset.
+    static_kn = 500 * math.hypot(13.8, 1.95) / 13.8
+    assert len(objects["Winches"]) == 6
+    for winch in objects["Winches"]:
+        rows = winch["StageMode, StageValue"]
+        assert len(rows) == 1 + len(general["StageDuration"])
+        assert all(mode == "Specified tension" for mode, _ in rows)
+        assert [rows[0][1], rows[1][1]] == pytest.approx([static_kn, static_kn])
+        assert rows[-1][1] == pytest.approx(382.196, abs=.0005)

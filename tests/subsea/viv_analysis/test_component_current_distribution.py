@@ -386,3 +386,40 @@ def test_missing_probabilities_skip_wave_output(wave_case, missing):
     wave_case.component.plot_wave_exceedance()
     assert not list(wave_case.output.glob("*.csv"))
     assert not wave_case.plotted and not wave_case.saved
+
+
+def test_wave_render_matches_export_and_survives_missing_data(component_class, tmp_path):
+    """Exercise the real Matplotlib renderer, including its save and close calls."""
+    import matplotlib.pyplot as plt
+    from PIL import Image
+
+    plot = dict(x=["Hs"], xlabel="Hs (m)", y=["non_exceedance"],
+                file_suffix="exceedance", grid=True, legend=True)
+    component = component_class(Config(
+        wave_data={"plot": {"exceedance": [plot]}, "from_xlsx": [{"label": "synthetic"}]},
+        Analysis={"result_folder": str(tmp_path) + "/", "file_name": "case"},
+    ))
+    component.wave_data = [pd.DataFrame({"Hs": [1, 2, 2], "probability": [.6, .1, .3]})]
+    fig = plt.figure(figsize=(4, 3), layout="constrained")
+    try:
+        component.plot_wave_exceedance()
+        assert not plt.fignum_exists(fig.number)
+        # An extra opaque axes can hide the curve even when the line data are correct.
+        assert len(fig.axes) == 1
+        line, = fig.axes[0].lines
+        assert fig.axes[0].get_legend().get_texts()[0].get_text() == "synthetic"
+        assert fig.axes[0].get_ylabel() == "Exceedance probability P(Hs >= h)"
+        assert list(line.get_xdata()) == [2, 2, 1]
+        assert list(line.get_ydata()) == pytest.approx([.4, .4, 1])
+        csv = tmp_path / "case_wave_exceedance_0.csv"
+        assert pd.read_csv(csv).exceedance.tolist() == pytest.approx(line.get_ydata())
+        png = tmp_path / "case_wave_exceedance.png"
+        with Image.open(png) as image:
+            assert image.format == "PNG"
+            image.verify()
+        saved = png.read_bytes(), csv.read_bytes()
+        component.wave_data[0]["probability"] = float("nan")
+        component.plot_wave_exceedance()
+        assert (png.read_bytes(), csv.read_bytes()) == saved
+    finally:
+        plt.close(fig)

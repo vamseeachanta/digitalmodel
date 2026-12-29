@@ -64,6 +64,24 @@ def test_miner_cycle_product():
     assert damage == pytest.approx(72000 / (10**12.164 / 100**3))
 
 
+def test_damage_rejects_wrong_checkout_revision_then_retries(tmp_path, monkeypatch):
+    """The same calculator must retry validation after the checkout metadata is corrected."""
+    from digitalmodel.citations import CitationResolutionError
+    from digitalmodel.subsea.viv_analysis.sn_parameters import SN_CITATION
+
+    checkout = tmp_path / "checkout"
+    page = checkout / "knowledge" / SN_CITATION.wiki_path
+    page.parent.mkdir(parents=True)
+    metadata = (tmp_path / SN_CITATION.wiki_path).read_text(encoding="utf-8")
+    page.write_text(metadata.replace("2011-10", "wrong-edition"), encoding="utf-8")
+    monkeypatch.setenv("LLM_WIKI_PATH", str(checkout))
+    calc = VIVFatigueCalculator()
+    with pytest.raises(CitationResolutionError, match="frontmatter_mismatch:revision"):
+        calc.calculate_damage(100, np.uint16(2), np.uint16(36000))
+    page.write_text(metadata, encoding="utf-8")
+    assert calc.calculate_damage(100, np.uint16(2), np.uint16(36000)) == pytest.approx(72000 / 10**6.164)
+
+
 @pytest.mark.parametrize("diameter,wall,modulus", [(0,.015,207000), (.3,.15,207000),
                                                  (.3,0,207000), (.3,.015,0)])
 def test_stress_requires_section(tube, diameter, wall, modulus):
