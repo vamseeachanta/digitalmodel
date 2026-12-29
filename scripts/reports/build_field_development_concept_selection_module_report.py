@@ -24,8 +24,18 @@ CHANGES = [{
         "(TLP 87.00, FPSO 86.00, Semi 82.34, Subsea_Tieback 75.17, Spar 0.00). No code change "
         "and no published value change; five open findings are recorded."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": (
+        "PR #8964 closes F3 and narrows F4. water_depth=True is now refused with a ValueError. "
+        "Weight keys match a host ignoring case and separator, so {'Subsea Tieback': 1.0} now "
+        "weights Subsea_Tieback (0.90 x 75.167 + 10 = 77.65, TLP 78.30, FPSO 77.40, "
+        "Semi 74.11); a key naming no host, such as ETLP, is still ignored without a warning. "
+        "Base-case scores are unchanged."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
+    f"{PACKAGE}/benchmarks.py",
     f"{PACKAGE}/capex_estimator.py",
     "tests/field_development/test_concept_selection.py",
     "scripts/reports/build_field_development_concept_selection_module_report.py",
@@ -40,15 +50,21 @@ INVENTORY = {
                            "capex_estimate_usd_bn (low, high; USD bn, unsourced screening range) and rationale."),
     "ConceptSelectionResult": ("-", "ranked_options (score descending), selected_host (None when every "
                                     "score is 0) and a summary sentence."),
-    "concept_selection": ("water_depth [m, > 0]; reservoir_size_mmbbl [MMbbl, > 0]; distance_to_infra_km "
-                          "[km, >= 0, or None]; fluid_type (oil, gas or condensate); empirical_weights "
-                          "(optional dict of host name to probability 0 to 1).",
+    "concept_selection": ("water_depth [m, finite real > 0]; reservoir_size_mmbbl [MMbbl, finite real > 0]; "
+                          "distance_to_infra_km [km, finite nonnegative real, positive infinity, or None]; booleans, text and "
+                          "NaN refused; fluid_type (oil, gas or condensate); empirical_weights (optional "
+                          "dict of host name to probability 0 to 1; keys match a host ignoring case and "
+                          "separator, keys naming no host are ignored).",
                           "Weighted score 0.40 depth + 0.30 reservoir + 0.20 distance + 0.10 fluid per host; "
                           "optional 0.90 score + 0.10 x 100 x weight blend."),
     "vessel_type_to_host_type": ("vessel_type, vessel_subtype (strings or None).",
                                  "HostType from a fixed lookup, subtype first; None when unmapped."),
-    "concept_selection_with_benchmarks": ("As concept_selection, plus benchmark_projects (SubseaProject list).",
-                                          "concept_selection with weights from benchmarks.predict_concept_type."),
+    "concept_selection_with_benchmarks": (
+        "water_depth, reservoir_size_mmbbl and fluid_type as in concept_selection. "
+        "distance_to_infra_km [km, finite nonnegative real or None]. "
+        "benchmark_projects (nonempty list of SubseaProject objects).",
+        "concept_selection with weights from benchmarks.predict_concept_type.",
+    ),
 }
 # [H] invented field inputs; no real field, operator or prospect is implied.
 CASE = {"water_depth": 896.0, "reservoir_size_mmbbl": 100.0, "distance_to_infra_km": 50.0,
@@ -83,7 +99,10 @@ def calculate():
     from digitalmodel.field_development.concept_selection import concept_selection
 
     def ranking(*args, **kwargs):
-        result = concept_selection(*args, **kwargs)
+        try:
+            result = concept_selection(*args, **kwargs)
+        except ValueError as exc:
+            return {"refused": f"ValueError: {exc}"}
         return {"order": [o.host_type.value for o in result.ranked_options],
                 "scores": {o.host_type.value: o.score for o in result.ranked_options},
                 "selected": None if result.selected_host is None else result.selected_host.value}
@@ -105,7 +124,8 @@ def calculate():
             "distance_none": ranking(c["water_depth"], c["reservoir_size_mmbbl"], None, "oil"),
             "water_depth_true": ranking(True, c["reservoir_size_mmbbl"], 50.0, "oil"),
             "weights_tlp_0p5": ranking(**CASE, empirical_weights={"TLP": 0.5}),
-            "weights_unknown_key": ranking(**CASE, empirical_weights={"Subsea Tieback": 1.0}),
+            "weights_tieback_space": ranking(**CASE, empirical_weights={"Subsea Tieback": 1.0}),
+            "weights_unknown_key": ranking(**CASE, empirical_weights={"ETLP": 1.0}),
         },
     }
 
@@ -155,6 +175,8 @@ def render(data):
 
     def probe(key):
         r = p[key]
+        if "refused" in r:
+            return f"refused ({r['refused']})"
         return ", ".join(f"{h} {r['scores'][h]:.2f}" for h in r["order"]) + f"; selected {r['selected']}"
 
     probe_rows = "".join(f"<tr><td>{esc(label)}</td><td>{esc(probe(key))}</td></tr>" for label, key in (
@@ -163,7 +185,8 @@ def render(data):
         ("Distance None (no infrastructure)", "distance_none"),
         ("water_depth=True", "water_depth_true"),
         ("empirical_weights {TLP: 0.5}", "weights_tlp_0p5"),
-        ("empirical_weights {'Subsea Tieback': 1.0}", "weights_unknown_key")))
+        ("empirical_weights {'Subsea Tieback': 1.0}", "weights_tieback_space"),
+        ("empirical_weights {ETLP: 1.0}", "weights_unknown_key")))
     page = f"""<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -177,7 +200,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For an invented field at 896 m water depth with 100 MMbbl of oil and existing infrastructure 50 km away, <code>concept_selection</code> ranks TLP {s['TLP']:.2f}, FPSO {s['FPSO']:.2f}, Semi {s['Semi']:.2f}, Subsea_Tieback {s['Subsea_Tieback']:.2f} and Spar {s['Spar']:.2f}, and selects {esc(b['selected'])}. Each score equals the hand-weighted sum in Table 3 to 0.01 [H, S, T].</p>
-<p>The scores rank options against the module's own thresholds and weights. Those values are not established against a published source (finding F1), so a ranking is a screening aid and not a concept decision. No defect needed a code change; five open findings are recorded in section 8.</p>
+<p>The scores rank options against the module's own thresholds and weights. Those values are not established against a published source (finding F1), so a ranking is a screening aid and not a concept decision. Revision B records that PR #8964 closed F3 and narrowed F4; three findings stay open and F4 is open in part (section 8).</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -204,13 +227,13 @@ nav a {{ margin-right: 1em; }}
 <ul>
 <li><b>F1, open.</b> The depth limits and bands, reservoir and distance thresholds, fluid weights and the 0.40/0.30/0.20/0.10 weighting are not established against a published source. The module docstring names a SubseaIQ scan file that is not in this repository, and the summary's analogue depths (for example Mars, TLP, 896 m) carry no locator [S].</li>
 <li><b>F2, open.</b> The standalone distance part steps from 60 to 80 at 10 km, so 9.99 km and 10 km move every standalone score by 4.00 points ({esc(probe('distance_9p99_km'))} against {esc(probe('distance_10_km'))}) [S, T].</li>
-<li><b>F3, open.</b> <code>water_depth=True</code> is accepted as 1 m and returns "no feasible host" instead of a refusal [T].</li>
-<li><b>F4, open.</b> An empirical weight under a key that is not a <code>HostType</code> value, such as "Subsea Tieback" with a space, is ignored without a warning; every feasible host then scores 0.90 × its score ({esc(probe('weights_unknown_key'))}) [T].</li>
-<li><b>F5, open.</b> An infinite distance is accepted as "no infrastructure", but the rationale prints "inf km" and the standalone distance part is 80, not the 70 given for None [S].</li>
+<li><b>F3, closed (revision B).</b> <code>water_depth=True</code> was accepted as 1 m and returned "no feasible host"; it is now {esc(probe('water_depth_true'))} [T].</li>
+<li><b>F4, open in part.</b> Weight keys now match a host ignoring case and separator, so "Subsea Tieback" with a space weights Subsea_Tieback ({esc(probe('weights_tieback_space'))}). A key naming no host, such as ETLP, is still ignored without a warning; every feasible host then scores 0.90 × its score ({esc(probe('weights_unknown_key'))}) [T].</li>
+<li><b>F5, open.</b> <code>concept_selection</code> accepts positive infinity as "no infrastructure". The rationale prints "inf km" and the standalone distance part is 80 for positive infinity and 70 for None. <code>concept_selection_with_benchmarks</code> rejects infinite distances before ranking. Pass None for no nearby infrastructure [S].</li>
 <li>NOT_EVALUATED: Dry_Tree_Unit (not ranked by this API); <code>concept_selection_with_benchmarks</code> on real SubseaIQ data (none bundled); CAPEX ranges (unsourced by their own docstring).</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>Cited depth ranges per host type, with a locator for each limit, should replace the GoM defaults before a ranking is quoted. F2 to F5 are small code changes, each with a test. The remaining #7104 groups include <code>concept_screening.py</code>, <code>screening.py</code>, the layout and schematic modules, <code>benchmarks.py</code> and the subsea modules.</p>
+<p>Cited depth ranges per host type, with a locator for each limit, should replace the GoM defaults before a ranking is quoted. F2, F4 (the warning for a key naming no host) and F5 are small code changes, each with a test. The remaining #7104 groups include <code>concept_screening.py</code>, <code>screening.py</code>, the layout and schematic modules, <code>benchmarks.py</code> and the subsea modules.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -220,6 +243,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Keep the distance rules in Table 2 aligned with both entry points as the benchmark model evolves.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>"""
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -231,7 +256,7 @@ The [module report](index.html) reviews
 `src/digitalmodel/field_development/concept_selection.py`: weighted screening
 scores for five offshore host types from water depth, reserves, distance to
 infrastructure and fluid. It works an invented case by hand and through the
-public API. No code change; five open findings are recorded. The thresholds
+public API. Revision B records that PR #8964 closed F3 and narrowed F4. The thresholds
 and weights are not established against a published source.
 
 Rebuild from the repository root:
