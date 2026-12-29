@@ -150,7 +150,7 @@ def assert_loop_oracle(data):
     assert s["heave"]["n_samples"] == 22
     assert s["heave"]["bias_m"] == pytest.approx(0.125, rel=1e-12)
     assert s["heave"]["rmse_m"] == pytest.approx(math.sqrt(0.15625), rel=1e-12)
-    assert s["heave"]["correlation_median"] is None  # constant residual series
+    assert s["heave"]["correlation_median"] is None  # both series are constant within each record
     assert s["yaw"] == {"n_samples": 0, "rmse": None, "bias": None,
                         "correlation_median": None}
     assert s["states"] == ["GO", "GO", "MARGINAL", "NO_GO", "GO", "GO", "GO", "MARGINAL"]
@@ -158,6 +158,22 @@ def assert_loop_oracle(data):
     assert (s["with_marginal"]["operable_fraction"], s["with_marginal"]["longest_operable_run"]) == (0.875, 4)
     assert "DecisionState" in s["text_state_refusal"]
     assert "n_bins" in s["zero_bins_refusal"]
+
+
+def test_loop_correlation_depends_on_the_two_series():
+    import numpy as np
+
+    from digitalmodel.motion_forecast.measured import MeasuredMotion
+    from digitalmodel.motion_forecast.models import DOF_NAMES, MotionForecast
+    from digitalmodel.motion_forecast.skill import SkillRecord, aggregate_skill
+
+    t = np.arange(3.0)
+    forecast = MotionForecast(t=t, dof={k: t for k in DOF_NAMES}, origin_time=0.0, horizon=2.0)
+    measured = MeasuredMotion(t=t, dof={k: t + 1 for k in DOF_NAMES})
+    skill = aggregate_skill([SkillRecord(forecast, measured)])["heave"]
+    assert skill.correlation_median == pytest.approx(1.0)  # constant residual of 1
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "forecast and measured heave are both constant within each record" in page
 
 
 def test_committed_loop_results_match_hand_calculation():

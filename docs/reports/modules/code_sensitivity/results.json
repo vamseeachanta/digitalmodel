@@ -1259,13 +1259,13 @@
     "chosen_code": "NORSOK M-001 Rev. 4 (2004)",
     "codes": [
       {
-        "basis": "NORSOK M-001 Materials selection (Rev. 4 (2004)), 4.3.4: splash-zone corrosion allowance for structures, (design life - X) x 0.4 mm above 17.5 years [confirmed]; structure, thin coating, X = 5 yr",
+        "basis": "Assumed for this example from corrosion_basis_register.yml. The register records NORSOK M-001 Materials selection (Rev. 4 (2004)), 4.3.4: splash-zone corrosion allowance for structures, (design life - X) x 0.4 mm above 17.5 years [confirmed]; structure, thin coating, X = 5 yr",
         "coating_credit_yr": 5.0,
         "code": "NORSOK M-001 Rev. 4 (2004)",
         "main_cause": null,
         "notes": [
           "governed by the rate",
-          "clause status: confirmed"
+          "Register clause status: confirmed"
         ],
         "rate_mm_per_yr": 0.4,
         "ratio_to_chosen": 1.0,
@@ -1273,13 +1273,13 @@
         "verdict": true
       },
       {
-        "basis": "DNV-OS-J101 Design of offshore wind turbine structures (2007), Sec. 11 B200: splash-zone corrosion rate, North Sea, lower bound of 0.3 to 0.5 mm/yr [confirmed]; North Sea, lower bound; wind support structures",
+        "basis": "Assumed for this example from corrosion_basis_register.yml. The register records DNV-OS-J101 Design of offshore wind turbine structures (2007), Sec. 11 B200: splash-zone corrosion rate, North Sea, lower bound of 0.3 to 0.5 mm/yr [confirmed]; North Sea, lower bound; wind support structures",
         "coating_credit_yr": 0.0,
         "code": "DNV-OS-J101 (2007), lower bound 0.3 mm/yr",
         "main_cause": "splash-zone corrosion rate",
         "notes": [
           "governed by the rate",
-          "clause status: confirmed"
+          "Register clause status: confirmed"
         ],
         "rate_mm_per_yr": 0.3,
         "ratio_to_chosen": 0.9375,
@@ -1287,13 +1287,13 @@
         "verdict": true
       },
       {
-        "basis": "DNV-OS-J101 Design of offshore wind turbine structures (2007), Sec. 11 B200: splash-zone corrosion rate, North Sea, upper bound of 0.3 to 0.5 mm/yr [confirmed]; North Sea, upper bound; wind support structures",
+        "basis": "Assumed for this example from corrosion_basis_register.yml. The register records DNV-OS-J101 Design of offshore wind turbine structures (2007), Sec. 11 B200: splash-zone corrosion rate, North Sea, upper bound of 0.3 to 0.5 mm/yr [confirmed]; North Sea, upper bound; wind support structures",
         "coating_credit_yr": 0.0,
         "code": "DNV-OS-J101 (2007), upper bound 0.5 mm/yr",
         "main_cause": "splash-zone corrosion rate",
         "notes": [
           "governed by the rate",
-          "clause status: confirmed"
+          "Register clause status: confirmed"
         ],
         "rate_mm_per_yr": 0.5,
         "ratio_to_chosen": 1.5625,
