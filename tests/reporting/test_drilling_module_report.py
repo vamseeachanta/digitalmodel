@@ -210,14 +210,16 @@ def assert_seat_values(case):
                           margin_bbl=-10, status="no tolerance", passes=False)
     assert design["passes"] is False
 
-    # H7: the next mud must also fit at the shared 7750 ft shoe.
-    limit = 14.6 + (7750 - 6000) / 2000 - 0.5
+    # H7: the mud line limits section one and its shoe limits section two.
+    first_limit = 11.6 - 0.5
+    first_shoe = 6000 + (first_limit - 9.5) * 1000
+    limit = 14.6 + (first_shoe - 6000) / 2000 - 0.5
     crossing = 6000 + (limit - 9.5) * 1000
     rows = ("1", "2", "3")
     assert case["seat_step_ft"] == 250
-    assert [case[f"top_down_{r}_ft"] for r in rows] == [7750, crossing, 12000]
+    assert [case[f"top_down_{r}_ft"] for r in rows] == pytest.approx([first_shoe, crossing, 12000], **EXACT)
     assert [case[f"top_down_{r}_criterion"] for r in rows] == ["pore_side", "pore_side", "td"]
-    assert [case[f"top_down_{r}_mw_ppg"] for r in rows] == pytest.approx([11.25, limit, 15.5], **EXACT)
+    assert [case[f"top_down_{r}_mw_ppg"] for r in rows] == pytest.approx([first_limit, limit, 15.5], **EXACT)
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -284,7 +286,8 @@ def test_rendered_hand_steps_match_independent_values():
         "= 0.116972 bbl", "= 491.282 gal/min", "= 917.998 bbl", "= 7 848 strokes",
         "= 78.480 min",
         "= 88.119 ft/min", "= 476.648 psi", "= 13.542 ppg", "is 457.654 psi",
-        "= 171.157 ft/min", "gives 586.382 ft/min", "= 11 475 ft", "= 14.975 ppg",
+        "= 171.157 ft/min", "gives 586.382 ft/min",
+        "= 7 600 ft", "= 11 400 ft", "= 14.900 ppg",
         "= 146.071 psi", "= 66.396 psi", "= 292.141 psi",
     ):
         assert text in section, text

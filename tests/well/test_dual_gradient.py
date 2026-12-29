@@ -565,7 +565,12 @@ def test_router_runs_with_window_starting_at_rig_floor(tmp_path):
     win["fracture_emw_ppg"] = [8.6] + win["fracture_emw_ppg"]
     out = router(cfg)
     result = out["dual_gradient"]["result"]
-    assert result["casing_design"]["dual_gradient"]["n_strings"] == 2
+    # At 6636.7 ft, pore plus margin requires 0.052 * 6636.7 *
+    # (8.9 + 0.6 * 25 / 1950) = 3074.11944 psi vs 2917.33182 psi of water.
+    design = result["casing_design"]["dual_gradient"]
+    assert design["window_violated"]
+    assert design["n_strings"] == 0
+    assert result["casing_design"]["strings_saved_by_dgd"] is None
     first = result["pressure_profile"][0]
     assert first["depth_ft"] == 0.0
     assert first["emw_dual_gradient_ppg"] == 0.0

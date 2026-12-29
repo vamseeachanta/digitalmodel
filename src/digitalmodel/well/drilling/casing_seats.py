@@ -555,15 +555,18 @@ def _differences(
     td_ft: float,
     step_ft: float,
 ) -> tuple[str, ...]:
+    """Compare seat rows from both methods at finite positive TD and step in ft."""
+    td_ft = positive("td_ft", td_ft)
+    step_ft = positive("step_ft", step_ft)
     bu = [r.seat_ft for r in bottom_up if r.criterion == "fracture_gradient"]
     td_seats = [r for r in top_down if r.criterion != "td"]
     notes: list[str] = []
     if len(bu) != len(td_seats):
         notes.append(
             f"seat count above TD differs: top-down {len(td_seats)}, bottom-up "
-            f"{len(bu)}; top-down counts every section from the first grid depth "
-            f"below the mud line, bottom-up stops where the profile above holds "
-            f"the requirement and leaves shallower strings to other criteria"
+            f"{len(bu)}. Top-down starts from the mud line. Bottom-up stops where "
+            "the profile above holds the requirement and leaves shallower strings "
+            "to other criteria"
         )
     for row in td_seats:
         near = [d for d in bu if abs(d - row.seat_ft) <= step_ft]

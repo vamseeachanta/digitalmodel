@@ -421,25 +421,33 @@ def test_methods_differ_with_governing_criteria_hand_check():
         [1000.0, 3000.0, 8800.0])
     assert [r.criterion for r in result.bottom_up] == [
         "profile_top", "fracture_gradient", "fracture_gradient"]
-    # Top-down, grid from 1,250 ft in 250 ft steps, bounds pore+0.5, FG-0.5:
-    # section 1: FG limit at 1,250 ft = 11.0 + 0.75 - 0.5 = 11.25 ppg;
-    #   pore + 0.5 = 9.5 + (D - 6,000)/1,000 <= 11.25 gives D <= 7,750 ft.
-    # At the shared shoe, FG limit = 14.6 + 1.75/2 - .5 = 14.975.
-    # The next crossing is 6000 + 1000 * (14.975 - 9.5) = 11,475 ft.
-    assert [r.seat_ft for r in result.top_down] == pytest.approx([7750, 11475, 12000])
-    assert [r.section_top_ft for r in result.top_down] == pytest.approx([1250, 7750, 11475])
+    # Top-down from the mud line, FG minus margin is 11.6 - .5 = 11.1.
+    # Pore plus margin reaches 11.1 at 6000 + 1000 * (11.1 - 9.5) = 7600.
+    # There FG minus margin is 14.6 + 1600/2000 - .5 = 14.9.
+    # The next crossing is 6000 + 1000 * (14.9 - 9.5) = 11400 ft.
+    assert [r.seat_ft for r in result.top_down] == pytest.approx([7600, 11400, 12000])
+    assert [r.section_top_ft for r in result.top_down] == pytest.approx([1000, 7600, 11400])
     assert [r.mud_weight_ppg for r in result.top_down] == pytest.approx(
-        [11.25, 14.975, 15.5])
+        [11.1, 14.9, 15.5])
     assert [r.criterion for r in result.top_down] == [
         "pore_side", "pore_side", "td"]
-    assert "11.50 ppg" in result.top_down[0].reason
-    assert "11.25 ppg at 1,250 ft" in result.top_down[0].reason
-    assert "14.97 ppg at 7,750 ft" in result.top_down[1].reason
+    assert "11.25 ppg" in result.top_down[0].reason
+    assert "11.10 ppg at 1,000 ft" in result.top_down[0].reason
+    assert "14.90 ppg at 7,600 ft" in result.top_down[1].reason
     assert len(result.differences) == 4
-    assert result.differences[0].startswith("top-down seat 7,750 ft")
+    assert result.differences[0].startswith("top-down seat 7,600 ft")
     assert "nearest bottom-up seat is 8,800 ft" in result.differences[0]
     assert any(d.startswith("bottom-up seat 3,000 ft") for d in result.differences)
     assert result.screening_basis == SCREENING_BASIS
+
+
+def test_seat_count_difference_describes_mud_line_start():
+    from digitalmodel.well.drilling.casing_seats import _differences
+
+    sel, screen = comparison_inputs()
+    result = compare_seat_methods(sel, screen, step_ft=250)
+    notes = _differences(result.bottom_up, result.top_down[:1], np.int32(12000), 250)
+    assert "from the mud line" in notes[0]
 
 
 def test_methods_agree_when_single_section_reaches_td():
@@ -493,7 +501,7 @@ def test_committed_synthetic_example_reports_both_methods():
     example = runpy.run_path(str(root / "examples/well/casing_seats.py"))
     out = example["worked_example"]()
     assert [r["seat_ft"] for r in out["bottom_up"]] == [1000.0, 3000.0, 8800.0]
-    assert [r["seat_ft"] for r in out["top_down"]] == pytest.approx([7750, 11475, 12000])
+    assert [r["seat_ft"] for r in out["top_down"]] == pytest.approx([7600, 11400, 12000])
     # 3,000 to 8,800 ft, KI 0: H = 3,000 x 0.5 / 10.3 = 145.6 ft;
     # capacity (12.25^2 - 5^2) / 1029.4 = 0.12149 bbl/ft, volume 17.7 bbl.
     rows = {(r["shoe_ft"], r["design_kick_intensity_ppg"]): r

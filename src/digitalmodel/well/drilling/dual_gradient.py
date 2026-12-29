@@ -48,13 +48,13 @@ The drillable window transform
 ------------------------------
 Requiring ``pore + kick_margin <= EMW <= frac - frac_margin`` at every depth
 maps to bounds on the deep mud weight ``MW``. For DGD the admissible
-mud-weight band is the conventional band scaled by ``D / (D - Dml) > 1``::
+pressure-derived band has width scaled by ``D / (D - Dml) > 1``::
 
     window_dgd(D) = window_conv(D) * D / (D - Dml)
 
-so the effective window is always wider, and dramatically so just below the
-mud line (where ``D`` is close to ``Dml``) — exactly where the deepwater
-problem bites. A wider local window can reduce the casing count, depending on the profile.
+Only positive mud weights are admissible. If seawater alone reaches the
+fracture ceiling below the mud line, adding mud would exceed it. A wider
+pressure-derived band therefore need not yield a feasible casing design.
 
 Riser margin
 ------------
@@ -80,7 +80,9 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite, finite_values, non_negative, positive
+from digitalmodel.common.validate import (
+    finite_values, non_negative, non_negative_values, positive,
+)
 
 __all__ = [
     "SEAWATER_EMW_PPG",
@@ -362,12 +364,15 @@ class DualGradientScreen:
     ) -> tuple[float, float]:
         """Admissible deep mud-weight band ``(lo, hi)`` at a depth, ppg.
 
-        ``lo`` keeps EMW above pore + kick margin; ``hi`` keeps EMW below
-        fracture - fracture margin. For DGD the conventional band is scaled
-        by D / (D - Dml). At and above the mud line, lo > hi indicates
-        that the fixed seawater head violates the supplied bounds.
+        Use "conventional" or "dual_gradient" and finite nonnegative ft RKB.
+        Below the mud line, intersect the pressure limits with MW > 0.
+        A zero lower endpoint is open, so a nonpositive ceiling excludes
+        every mud. At and above the mud line the fixed DGD head either
+        satisfies both pressure limits or gives an empty band (lo > hi).
         """
-        depth_ft = finite("depth_ft", depth_ft)
+        depth_ft = non_negative("depth_ft", depth_ft)
+        if not isinstance(mode, str):
+            raise ValueError("mode must be 'conventional' or 'dual_gradient'")
         lo_emw = self.window.pore_at(depth_ft) + self.kick_margin_ppg
         hi_emw = self.window.fracture_at(depth_ft) - self.fracture_margin_ppg
         if mode == "conventional":
@@ -384,7 +389,7 @@ class DualGradientScreen:
             seawater = self.seawater_emw_ppg * self.water_depth_ft
             lo = (lo_emw * depth_ft - seawater) / denom
             hi = (hi_emw * depth_ft - seawater) / denom
-            return lo, hi
+            return max(0.0, lo), hi
         raise ValueError("mode must be 'conventional' or 'dual_gradient'")
 
     def available_window_ppg(self, mode: str, depth_ft: float) -> float:
@@ -395,38 +400,44 @@ class DualGradientScreen:
     def min_available_window_ppg(
         self, mode: str, step_ft: float = 250.0
     ) -> float:
-        """Narrowest mud-weight band over the open hole (mud line -> TD), ppg."""
-        worst = float("inf")
-        for d in self._open_hole_grid(step_ft, mode):
-            worst = min(worst, self.available_window_ppg(mode, d))
-        return worst
+        """Minimum mud band (ppg) for conventional or dual_gradient drilling.
+
+        Supply a finite positive step in ft. At the mud line DGD has no
+        mud column. Its fixed seawater head is checked in casing_design.
+        """
+        return min(
+            self.available_window_ppg(mode, d)
+            for d in self._open_hole_grid(step_ft, mode)
+            if mode == "conventional" or d > self.mud_line_depth_ft
+        )
 
     # -- casing-string estimate -------------------------------------------
 
     def _open_hole_grid(self, step_ft: float, mode: str = "conventional") -> list[float]:
-        """Sampling grid from just below the mud line to TD (inclusive)."""
-        # A NaN step left ``d < td`` False, collapsing the grid to TD alone
-        # and giving a clean one-string design (issue #6346).
+        """Use a positive finite step (ft) and conventional or dual_gradient mode.
+
+        Cover the supplied open hole from the mud line or first deeper
+        profile depth through TD, including knots and DGD extrema.
+        """
+        if not isinstance(mode, str) or mode not in ("conventional", "dual_gradient"):
+            raise ValueError("mode must be 'conventional' or 'dual_gradient'")
         step_ft = positive("step_ft", step_ft)
-        start = self.mud_line_depth_ft + step_ft
+        ml = self.mud_line_depth_ft
         td = self.window.td_ft
-        grid: list[float] = []
-        d = start
+        if step_ft < math.ulp(td):
+            raise ValueError("step_ft is too small to advance to TD")
+        start = max(ml, self.window.depths_ft[0])
+        knots = [start] + [d for d in self.window.depths_ft if d > start]
+        grid = knots.copy()
+        d = start + step_ft
         while d < td:
             grid.append(d)
             d += step_ft
-        grid.append(td)
-        # merge in the supplied profile depths that fall inside the open hole
-        for dp in self.window.depths_ft:
-            if self.mud_line_depth_ft < dp <= td:
-                grid.append(dp)
         if mode == "dual_gradient":
             # For x below mud line a linear EMW m*x+b transforms to
             # m*x + b + m*Dml + (b*Dml - SW*WD)/x. Include stationary
             # points of both limits and of their difference.
-            ml = self.mud_line_depth_ft
             head = self.seawater_emw_ppg * self.water_depth_ft
-            knots = [ml] + [d for d in self.window.depths_ft if d > ml]
             for left, right in zip(knots, knots[1:]):
                 lo, hi = self.mud_weight_bounds("conventional", left)
                 end_lo, end_hi = self.mud_weight_bounds("conventional", right)
@@ -445,75 +456,78 @@ class DualGradientScreen:
     def _interval_feasible(
         self, mode: str, depths: list[float]
     ) -> tuple[bool, float]:
-        """Is one mud weight admissible across ``depths``? Return (ok, chosen MW)."""
-        max_lo = float("-inf")
-        min_hi = float("inf")
+        """Check a nonempty vector of finite nonnegative depths in ft RKB.
+
+        Use "conventional" or "dual_gradient". Only a feasible interval
+        supplies a usable mud weight.
+        """
+        depths = non_negative_values("depths", depths)
+        if depths.ndim != 1 or not depths.size:
+            raise ValueError("depths must be a nonempty vector")
+        lower, upper = 0.0, math.inf
         for d in depths:
             lo, hi = self.mud_weight_bounds(mode, d)
-            max_lo = max(max_lo, lo)
-            min_hi = min(min_hi, hi)
-        return (within_limit(max_lo, min_hi), max_lo)
+            lower, upper = max(lower, lo), min(upper, hi)
+        if upper <= 0 or not within_limit(lower, upper):
+            return False, 0.0
+        # Zero is an open endpoint. Use the ceiling when pore pressure
+        # needs no added head, or seawater if the head is entirely fixed.
+        if not math.isfinite(upper):
+            return True, self.seawater_emw_ppg
+        return True, lower if lower > 0 else upper
 
     def casing_design(self, mode: str, step_ft: float = 250.0) -> CasingDesign:
-        """Greedy casing-seat count keeping EMW inside the window per section.
+        """Greedy casing seats for conventional or dual_gradient drilling.
 
-        Use "conventional" or "dual_gradient" and a finite positive step in ft.
-        Start at the shallowest open-hole sample. For dual-gradient drilling,
-        check the fixed head wherever the profile covers the mud line, including
-        between knots. Discard designs flagged window_violated.
+        Use a finite positive step in ft. Start at the mud line when the
+        profile covers it, otherwise at the first supplied depth. Each
+        shared shoe must admit both sections' positive mud weights.
+        A violated window returns no seats or mud recommendations.
         """
-        if not isinstance(mode, str) or mode not in ("conventional", "dual_gradient"):
-            raise ValueError("mode must be 'conventional' or 'dual_gradient'")
         grid = self._open_hole_grid(step_ft, mode)
+        failed = CasingDesign(
+            mode=mode, n_strings=0, seat_depths_ft=[],
+            section_mud_weights_ppg=[], window_violated=True,
+        )
         seats: list[float] = []
         muds: list[float] = []
-        window_violated = False
-        # The constructor requires TD below the mud line. Do not extrapolate
-        # from a profile that starts deeper than the mud line.
-        if mode == "dual_gradient" and self.window.depths_ft[0] <= self.mud_line_depth_ft:
-            lo, hi = self.mud_weight_bounds(mode, self.mud_line_depth_ft)
-            window_violated = lo > hi
-
         top = last = grid[0]
-        lower, upper = self.mud_weight_bounds(mode, top)
-        for depth in grid[1:]:
+        lower, upper = 0.0, math.inf
+        for depth in grid:
             lo, hi = self.mud_weight_bounds(mode, depth)
-            if not within_limit(lo, hi) or not within_limit(lower, upper):
-                window_violated = True
-            else:
-                while not within_limit(max(lower, lo), min(upper, hi)):
-                    # Bounds are monotone between successive grid points.
-                    # Find the last feasible shoe and include that same
-                    # depth in the next section before advancing.
-                    left, right = last, depth
-                    for _ in range(50):
-                        mid = (left + right) / 2
-                        a, b = self.mud_weight_bounds(mode, mid)
-                        if max(lower, a) <= min(upper, b):
-                            left = mid
-                        else:
-                            right = mid
-                    if math.isclose(left, last, rel_tol=0, abs_tol=1e-8):
-                        left = last
-                    if left - top < 1e-6:
-                        window_violated = True
-                        break
-                    a, b = self.mud_weight_bounds(mode, left)
-                    seats.append(left)
-                    muds.append(max(lower, a))
-                    top = last = left
-                    lower, upper = a, b
+            if hi <= 0 or not within_limit(lo, hi):
+                return failed
+            while not within_limit(max(lower, lo), min(upper, hi)):
+                # Both limits are monotone between successive grid points.
+                # Keep the last feasible shoe in both adjacent sections.
+                left, right = last, depth
+                for _ in range(50):
+                    mid = (left + right) / 2
+                    a, b = self.mud_weight_bounds(mode, mid)
+                    if max(lower, a) <= min(upper, b):
+                        left = mid
+                    else:
+                        right = mid
+                if math.isclose(left, last, rel_tol=0, abs_tol=1e-8):
+                    left = last
+                if left - top < 1e-6:
+                    return failed
+                a, b = self.mud_weight_bounds(mode, left)
+                seats.append(left)
+                # At the last feasible depth the two limits meet.
+                muds.append(min(upper, b))
+                top = last = left
+                lower, upper = a, b
             lower, upper = max(lower, lo), min(upper, hi)
             last = depth
         seats.append(last)
-        muds.append(lower)
-        window_violated |= not within_limit(lower, upper)
+        muds.append(lower if lower > 0 else upper)
         return CasingDesign(
             mode=mode,
             n_strings=len(seats),
             seat_depths_ft=seats,
             section_mud_weights_ppg=muds,
-            window_violated=window_violated,
+            window_violated=False,
         )
 
     # -- riser margin ------------------------------------------------------
@@ -579,7 +593,9 @@ def router(cfg: dict) -> dict:
     """Run a finite drilling profile with TD below the mud line.
 
     Water depth, seawater EMW, mud weight and step must be positive finite
-    reals. Air gap and margins must be nonnegative finite reals.
+    reals. Air gap and margins must be nonnegative finite reals. Supply
+    the equal-length vectors or gradient endpoints of a DrillingWindow.
+    String savings are undefined when either design violates the window.
     """
     settings = cfg.get("dual_gradient") or {}
     geom = settings["geometry"]
@@ -619,7 +635,10 @@ def router(cfg: dict) -> dict:
         "casing_design": {
             "conventional": conv.as_dict(),
             "dual_gradient": dgd.as_dict(),
-            "strings_saved_by_dgd": conv.n_strings - dgd.n_strings,
+            "strings_saved_by_dgd": (
+                None if conv.window_violated or dgd.window_violated
+                else conv.n_strings - dgd.n_strings
+            ),
         },
         "min_window_ppg": {
             "conventional": screen.min_available_window_ppg(
