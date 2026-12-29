@@ -24,6 +24,8 @@ from digitalmodel.well.tubulars.casing import (
 from digitalmodel.well.tubulars.casing_design import (
     DesignFactors,
     PPG_TO_PSI_PER_FT,
+    PressureProfile,
+    check_collapse,
     api_round_force_lbf,
     api_round_pressure_psi,
     shut_in_tubing_pressure,
@@ -233,10 +235,9 @@ class TestCheckProductionTubing:
         assert res.rating == 145_000.0
         assert res.governing_depth_ft == 0.0
         air_weight = 6.5 * 8_000.0
-        # Default bore = tubing OD -> piston = -(Ao - Ai) * P_tbg at packer;
-        # shut-in tubing pressure at the packer equals reservoir pressure.
-        piston = -n80_278_65.metal_area_in2 * 4_000.0
-        assert res.max_load == pytest.approx(air_weight + piston)
+        # At OD the annulus term vanishes. Evacuation removes shut-in relief.
+        assert res.max_load == pytest.approx(air_weight)
+        assert "evacuated" in res.load_case
         assert res.passes
 
     def test_explicit_packer_bore_changes_tension_load(self, n80_278_65,
@@ -254,13 +255,10 @@ class TestCheckProductionTubing:
                           reservoir_pressure_psi=1_500.0,
                           surface_casing_pressure_psi=2_000.0,
                           packer_bore_in=4.0)
-        sitp = shut_in_tubing_pressure(1_500.0, 8_000.0)
-        p_tbg = sitp + 0.1 * 8_000.0
         p_ann = 2_000.0 + PPG_TO_PSI_PER_FT * 15.0 * 8_000.0
-        piston = shut_in_piston_force_lbf(4.0, n80_278_65, p_tbg, p_ann)
-        assert piston > 0.0
+        end = math.pi / 4 * (4**2 - 2.875**2) * p_ann
         res = check_production_tubing(n80_278_65, 6.5, well)["tension"]
-        assert res.max_load == pytest.approx(6.5 * 8_000.0 + piston)
+        assert res.max_load == pytest.approx(6.5 * 8_000.0 + end)
 
     def test_undersized_string_fails_burst(self):
         weak = build_tubing("J55", od_in=2.375, weight_ppf=4.7)
@@ -284,7 +282,7 @@ class TestCheckProductionTubing:
 def test_free_seal_hook_load(n80_278_65):
     # Southwestern Petroleum Short Course (1975), paper 008, p. 46.
     result = check_production_tubing(n80_278_65, 6.5, TubingWell(15000, 9, 4000, 0, 4))
-    force = math.pi / 4 * ((16 - 2.875**2) * 7020 - (16 - 2.441**2) * 4000)
+    force = math.pi / 4 * (16 - 2.875**2) * 7020
     assert result["tension"].max_load == pytest.approx(97500 + force)
     assert not result["tension"].passes
     # Evacuated collapse: 97,500 + 6.0745 in2 * 7,020 psi = 140,143 lbf on
@@ -329,7 +327,6 @@ def test_evacuated_end_force_adds_to_collapse_tension(n80_278_65):
     end = math.pi / 4 * (16 - 2.875**2) * PPG_TO_PSI_PER_FT * 9 * 8000
     assert end == pytest.approx(22_743.2, abs=0.1)  # 6.0745 in2 * 3,744 psi
     with_end = check_production_tubing(n80_278_65, 6.5, well)["collapse"]
-    from digitalmodel.well.tubulars.casing_design import check_collapse
     expected = check_collapse(
         n80_278_65, packer_fluid_annulus_profile(9, 8000), 8000,
         weight_ppf=6.5, axial_end_force_lbf=end)
@@ -341,14 +338,12 @@ def test_evacuated_end_force_adds_to_collapse_tension(n80_278_65):
 
 @pytest.mark.parametrize("end", [math.nan, math.inf, None, True, 1j, "1", np.bool_(True), np.timedelta64(1, "s"), np.float64("nan")])
 def test_collapse_end_force_domain(n80_278_65, end):
-    from digitalmodel.well.tubulars.casing_design import check_collapse
     with pytest.raises((TypeError, ValueError)):
         check_collapse(n80_278_65, packer_fluid_annulus_profile(9, 8000), 8000,
                        weight_ppf=6.5, axial_end_force_lbf=end)
 
 
 def test_collapse_end_force_needs_weight(n80_278_65):
-    from digitalmodel.well.tubulars.casing_design import check_collapse
     with pytest.raises(ValueError):
         check_collapse(n80_278_65, packer_fluid_annulus_profile(9, 8000), 8000,
                        axial_end_force_lbf=1000.0)
@@ -373,7 +368,8 @@ def test_j55_below_combined_yield_limit(well):
     assert collapse.max_load == pytest.approx(
         well.surface_casing_pressure_psi + .052 * well.packer_fluid_ppg * 12000)
     if well.surface_casing_pressure_psi == 3400:
-        assert result["burst"].passes and result["tension"].passes
+        assert result["burst"].passes and not result["tension"].passes
+        assert result["tension"].max_load == pytest.approx(155_400)
 
 
 def test_combined_yield_limit_is_inclusive():
@@ -399,9 +395,8 @@ def test_exhausted_surface_yield_preserves_other_modes(n80_278_65):
     assert collapse.max_load == pytest.approx(pressure)
     assert result["burst"].passes
     assert result["burst"].min_design_factor == pytest.approx(10_570 / 2500)
-    hook_load = evacuated - math.pi / 4 * (4**2 - 2.441**2) * 4000
     assert not result["tension"].passes
-    assert result["tension"].min_design_factor == pytest.approx(145_000 / hook_load)
+    assert result["tension"].min_design_factor == pytest.approx(145_000 / evacuated)
 
 
 def test_j55_burst_limit():
@@ -428,10 +423,74 @@ def test_invalid_piston_inputs(n80_278_65, bore, inside, outside):
 
 
 def test_collapse_end_force_accepts_numpy_integer(n80_278_65):
-    from digitalmodel.well.tubulars.casing_design import check_collapse
     profile = packer_fluid_annulus_profile(9, 8000)
     a = check_collapse(n80_278_65, profile, 8000, weight_ppf=6.5,
                        axial_end_force_lbf=np.int32(5000))
     b = check_collapse(n80_278_65, profile, 8000, weight_ppf=6.5,
                        axial_end_force_lbf=5000.0)
     assert a.min_design_factor == b.min_design_factor
+
+
+def test_evacuation_can_fail_tension_alone(n80_278_65):
+    # King (1975), p. 46. Annulus pressure acts on the bore less the OD.
+    well = TubingWell(np.int32(12000), 9, 9300, 0, np.int32(4))
+    result = check_production_tubing(n80_278_65, 6.5, well)
+    evacuated = 6.5 * 12000 + math.pi / 4 * (4**2 - 2.875**2) * (.052 * 9 * 12000)
+    assert result["burst"].passes and result["collapse"].passes
+    tension = result["tension"]
+    assert tension.max_load == pytest.approx(evacuated)
+    assert tension.min_design_factor == pytest.approx(145_000 / evacuated)
+    assert not tension.passes and "evacuated" in tension.load_case
+
+
+def test_shut_in_governs_below_tubing_id(n80_278_65):
+    well = TubingWell(8000, 9, 4000, 0, 2)
+    tension = check_production_tubing(n80_278_65, 6.5, well)["tension"]
+    end = math.pi / 4 * ((2**2 - 2.875**2) * 3744 - (2**2 - 2.441**2) * 4000)
+    assert tension.max_load == pytest.approx(52_000 + end)
+    assert "shut-in" in tension.load_case
+
+
+def test_direct_collapse_below_combined_yield_limit():
+    # API TR 5C3 Addendum §8.4.6, Eq. 42. Air weight plus free-seal load.
+    product = build_tubing("J55", od_in=3.5, weight_ppf=12.95)
+    profile = packer_fluid_annulus_profile(8, 10000, 3400)
+    end = math.pi / 4 * (4**2 - 3.5**2) * 7560
+    stress = (129500 + end) / (math.pi * .375 * (3.5 - .375))
+    equivalent = math.sqrt(55000**2 - .75 * stress**2) - .5 * stress
+    assert equivalent == pytest.approx(21227.00, abs=.01)
+    result = check_collapse(product, profile, 10000, weight_ppf=12.95,
+                            axial_end_force_lbf=end)
+    assert not result.passes and math.isnan(result.rating)
+    assert math.isnan(result.min_design_factor) and result.max_load == 7560
+    assert "21,227.00" in result.load_case and "not established" in result.load_case
+
+
+def test_direct_collapse_exhausted_before_regime_search(n80_278_65):
+    profile = packer_fluid_annulus_profile(10.5, 15000)
+    end = math.pi / 4 * (4**2 - 2.875**2) * 8190
+    result = check_collapse(n80_278_65, profile, 15000, weight_ppf=6.5,
+                            axial_end_force_lbf=end)
+    assert not result.passes and math.isnan(result.rating)
+    assert "exhausted" in result.load_case
+
+
+def test_internal_pressure_peak_can_limit_combined_yield(n80_278_65):
+    # Eq. 42 gives 22,973.21 psi at the peak, between regular grid points.
+    inside = PressureProfile((0, 1234, 8000), (0, 66000, 0))
+    outside = PressureProfile((0, 8000), (70000, 70000))
+    result = check_collapse(n80_278_65, outside, 8000, internal=inside)
+    assert not result.passes and math.isnan(result.rating)
+    assert result.governing_depth_ft == 1234
+    assert result.governing_load == 4000 and result.max_load == 70000
+
+
+def test_direct_collapse_rejects_invalid_pressures_and_factors(n80_278_65):
+    profile = packer_fluid_annulus_profile(9, 8000)
+    for bad in (True, np.bool_(True), np.ma.masked, math.nan, None, 1j,
+                np.datetime64("2026-01-01"), np.timedelta64(1, "s"), "bad"):
+        invalid = PressureProfile((0, 8000), (bad, bad))
+        for values in (dict(external=invalid), dict(external=profile, internal=invalid),
+                       dict(external=profile, factors=DesignFactors(collapse=bad))):
+            with pytest.raises((TypeError, ValueError)):
+                check_collapse(n80_278_65, td_ft=8000, **values)

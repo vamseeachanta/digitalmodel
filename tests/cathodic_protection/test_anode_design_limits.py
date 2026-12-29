@@ -42,6 +42,20 @@ def test_proximity():
         1.3 * sizing.design_cp_system(sizing_input(), "2005").anode_resistance_ohm, abs=.000002)
 
 
+def test_unsupported_proximity_factor_lists_supported_values():
+    with pytest.raises(ValueError, match=r"^stand_off_resistance_factor must be 1\.0 or 1\.3$"):
+        sizing.design_cp_system(sizing_input(stand_off_resistance_factor=1.2), "2005")
+
+
+def test_proximity_inputs_are_real_before_conversion():
+    for name in ("stand_off_resistance_factor", "stand_off_clearance_m"):
+        for bad in (None, np.bool_(True), True, np.ma.masked, math.nan, math.inf, 1j,
+                    np.timedelta64(1, "s"), np.datetime64("2026-01-01"), "bad"):
+            with pytest.raises((TypeError, ValueError)):
+                sizing_input(**{name: bad})
+        assert getattr(sizing_input(**{name: np.int32(1)}), name) == 1.0
+
+
 def test_bracelet_growth():
     with pytest.raises(ValueError):
         sizing.design_cp_system(sizing_input(

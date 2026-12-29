@@ -15,8 +15,8 @@ module's own results:
   = 975 psi; Sa + Pi = -9935 + 1105 = -8830 psi keeps the table rating
   1130 psi, so SFc = 1130/975 = 1.158974 -> 1.16, above 1.15.
 
-Module results for modified cases (not published): ``check_collapse`` has no
-axial-stress input beyond string weight, so with no weight Sa = 0.
+Module results for modified cases (not published): ``check_collapse`` uses Sa = 0
+when neither weight nor end force is supplied.
 * Example 1 with Sa = 0: (Sa + Pi)/Yp = 3000/80000, Ypa = 78457.80 psi,
   plastic rating 6935.54 psi (unrounded), DF = 6935.54/7020 = 0.98797.
 * Example 3 with Sa = 0: Sa + Pi = +1105 psi, transition rating 1128.78 psi,
@@ -302,23 +302,15 @@ def test_unknown_edition_rejected(l80_7_29):
 @pytest.mark.parametrize("depths", [(0.0, 14_000.0), (0.0, 35.0, 14_000.0)],
                          ids=["two-anchor", "redundant-35ft-anchor"])
 def test_low_ypa_refused_with_or_without_redundant_anchor(depths):
-    """Review round 3, point 1: 7 in 29 lb/ft J55, Po 3580, Pi 2800 psi,
-    net 780 psi everywhere, weight 29 lb/ft to 14000 ft.
-
-    Area = pi x 0.408 x (7 - 0.408) = 8.449427 in2. At the surface
-    Sa + Pi = 29 x 14000/8.449427 + 2800 = 50850.60 psi and Ypa = 7524.094
-    psi, below the 17302.214 psi where the regime limits are ordered. Main
-    (Sa alone, Pi not in Ypa) passes both at the surface: Ypa = 11937.946
-    psi, rating 1310 psi, DF 1310/780 = 1.679487. Round 2 of this PR added
-    Pi at full precision and split the verdict by anchor (1.114728 pass at
-    70 ft, 1.086897 fail at 35 ft); round 3 gave yield collapse (1.058939),
-    which round 4 found unjustified. Both profiles now raise.
+    """Surface Sa + Pi = 50,850.60 psi gives 7,524.09 psi equivalent yield.
+    An extra interpolation anchor cannot restore a valid rating.
     """
     pipe = build_casing("J55", od_in=7.0, weight_ppf=29.0)
     po = PressureProfile((0.0, 14_000.0), (3_580.0, 3_580.0))
     pi = PressureProfile(depths, (2_800.0,) * len(depths))
-    with pytest.raises(ValueError, match="regime limits"):
-        check_collapse(pipe, po, 14_000.0, internal=pi, weight_ppf=29.0)
+    result = check_collapse(pipe, po, 14_000.0, internal=pi, weight_ppf=29.0)
+    assert not result.passes and math.isnan(result.rating)
+    assert "24,000" in result.load_case
 
 
 @pytest.mark.parametrize("pi", [0.0, 50_850.0])
@@ -329,7 +321,7 @@ def test_high_internal_pressure_cannot_pass_above_elastic_collapse(pi):
     140/160 = 0.875 fails. Pi = 50850 psi: Ypa = sqrt(55000^2 - 0.75 x
     50850^2) - 50850/2 = 7525.085 psi. Round 3 forced yield collapse,
     2 x 7525.085 x 69/70^2 = 211.931 psi, DF 1.324569, a pass above the
-    elastic limit (DF 0.880480). The check now raises instead.
+    elastic limit (DF 0.880480). Collapse is not established.
     """
     pipe = build_casing("J55", od_in=28.0, wt_in=0.4)
     inside = PressureProfile((0.0, TD), (pi, pi))
@@ -340,26 +332,28 @@ def test_high_internal_pressure_cannot_pass_above_elastic_collapse(pi):
         assert res.min_design_factor == pytest.approx(0.875)
         assert not res.passes
     else:
-        with pytest.raises(ValueError, match="regime limits"):
-            check_collapse(pipe, outside, TD, internal=inside)
+        result = check_collapse(pipe, outside, TD, internal=inside)
+        assert not result.passes and math.isnan(result.rating)
+        assert "24,000" in result.load_case
 
 
 def test_weight_alone_reaching_low_ypa_is_refused():
-    """Review round 4, point 2: 7 in 29 lb/ft J55, Po 780 psi, Pi 0, weight
-    to 14800 ft. Surface Sa = 29 x 14800/8.449427 = 50796.347 psi, Ypa =
-    7613.921 psi. Main gave 880/780 = 1.128205 (pass at 74 ft); round 3 gave
-    835.833245/780 = 1.071581 (fail at 0 ft). Ypa reaches 17302.214 psi at
-    Sa = 44268.408 psi, a hanging length of 12898.02 ft, so a 12000 ft
-    string keeps ordered limits and is still evaluated.
+    """J55 at 12,000 ft has ordered regimes but only 21,273 psi
+    equivalent yield. At 11,000 ft the yield is above the API limit.
     """
     pipe = build_casing("J55", od_in=7.0, weight_ppf=29.0)
-    with pytest.raises(ValueError, match="regime limits"):
-        check_collapse(pipe, PressureProfile((0.0, 14_800.0), (780.0, 780.0)),
-                       14_800.0, weight_ppf=29.0)
-    ok = check_collapse(pipe, PressureProfile((0.0, 12_000.0), (780.0, 780.0)),
-                        12_000.0, weight_ppf=29.0)
+    outside = PressureProfile((0.0, 14_800.0), (780.0, 780.0))
+    for depth in (12_000.0, 14_800.0):
+        result = check_collapse(pipe, outside, depth, weight_ppf=29.0)
+        assert not result.passes and math.isnan(result.rating)
+        assert "24,000" in result.load_case
+
+    ok = check_collapse(pipe, outside, 11_000.0, weight_ppf=29.0)
+    stress = 29 * 11_000 / (math.pi * .408 * (7 - .408))
+    equivalent = math.sqrt(55_000**2 - .75 * stress**2) - .5 * stress
+    dt = 7 / .408
     assert ok.governing_depth_ft == 0.0
-    assert ok.rating == pytest.approx(2_335.285114, rel=1e-8)
+    assert ok.rating == pytest.approx(2 * equivalent * (dt - 1) / dt**2)
     assert ok.passes
 
 

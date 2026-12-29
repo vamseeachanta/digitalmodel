@@ -20,7 +20,8 @@ The tubing counterpart of
   force (zero tubing pressure, collapse annulus pressure at the packer).
   API TR 5C3 Addendum §8.4.6 requires at least 24,000 psi equivalent yield.
 * **Tension** — air weight plus signed end forces at freely moving seals.
-  These forces already include the pressure effect of the fluid column.
+  The greater hook load from shut-in and evacuation governs. Both end
+  forces already include the pressure effect of the fluid column.
 
 ``check_production_tubing`` orchestrates the three modes and returns
 ``dict[str, ModeCheckResult]`` exactly like
@@ -54,7 +55,6 @@ from digitalmodel.well.tubulars.casing_design import (
     check_collapse,
     check_tension,
     fluid_column_profile,
-    reduced_yield_under_tension,
     shut_in_tubing_pressure,
 )
 
@@ -62,10 +62,6 @@ SOURCE_REFERENCE = (
     "EPA Hydraulic Fracturing Technical Workshop, Session 2, 2011, p. 8, "
     "API 5C3 and Southwestern Petroleum Short Course (1975), paper 008, p. 46"
 )
-
-
-# API TR 5C3 Addendum (2015), §8.4.6, Eq. 42, p. 3.
-_MIN_COMBINED_YIELD_PSI = 24_000.0
 
 
 # ---------------------------------------------------------------------------
@@ -165,7 +161,8 @@ def check_production_tubing(
     """Run the standard production-tubing design checks for one product.
 
     Check shut-in burst, evacuated collapse under axial tension and
-    free-seal hook load. Use the specified tubing burst factor at any SITP.
+    the greater free-seal hook load from shut-in and evacuation. Use the
+    specified tubing burst factor at any SITP.
 
     Supply a Casing product, a TubingWell and DesignFactors. All numeric
     inputs must be finite real scalars. Weight, depth, seal bore (default
@@ -203,7 +200,7 @@ def check_production_tubing(
     bore = (well.packer_bore_in if well.packer_bore_in is not None
             else tubing_product.od_in)
     annulus_at_packer = float(collapse_external.at(td_ft))
-    piston = shut_in_piston_force_lbf(
+    shut_in_end_force = shut_in_piston_force_lbf(
         bore, tubing_product,
         tubing_pressure_psi=float(internal.at(td_ft)),
         annulus_pressure_psi=annulus_at_packer)
@@ -213,37 +210,19 @@ def check_production_tubing(
         bore, tubing_product, tubing_pressure_psi=0.0,
         annulus_pressure_psi=annulus_at_packer)
 
-    tension = check_tension(tubing_product, weight_ppf, td_ft, mud_ppg=0.0,
-                            extra_tension_lbf=piston, factors=factors)
-    collapse_case = "air weight + evacuated free-seal end force"
-    # The evacuated end force is constant. Hanging weight is greatest at
-    # surface, so Eq. 42 gives its minimum equivalent yield there.
-    surface_stress = ((weight_ppf * td_ft + evacuated_end_force)
-                      / tubing_product.metal_area_in2)
-    yield_psi = tubing_product.grade.min_yield_psi
-    equivalent = reduced_yield_under_tension(yield_psi, surface_stress)
-    if equivalent < _MIN_COMBINED_YIELD_PSI:
-        if surface_stress >= yield_psi:
-            reason = (f"tensile yield exhausted at surface "
-                      f"({surface_stress:,.2f} >= {yield_psi:,.2f} psi)")
-        else:
-            reason = (f"surface equivalent yield {equivalent:,.2f} psi below "
-                      f"API TR 5C3 §8.4.6 minimum {_MIN_COMBINED_YIELD_PSI:,.0f} psi")
-        collapse = ModeCheckResult(
-            mode="collapse", rating=math.nan,
-            max_load=annulus_at_packer,
-            min_design_factor=math.nan, governing_depth_ft=0.0,
-            required_design_factor=factors.collapse, passes=False,
-            load_case=(f"{collapse_external.label}; {collapse_case}; "
-                       f"collapse resistance not established: {reason}"))
-    else:
-        collapse = check_collapse(
-            tubing_product, collapse_external, td_ft, factors=factors,
-            weight_ppf=weight_ppf, axial_end_force_lbf=evacuated_end_force)
-        collapse = replace(
-            collapse, load_case=f"{collapse.load_case}; {collapse_case}")
+    # Both states have the same hanging weight and tensile rating. The
+    # larger signed end force therefore governs at every depth.
+    state = "shut-in" if shut_in_end_force > evacuated_end_force else "evacuated"
+    tension = check_tension(
+        tubing_product, weight_ppf, td_ft, mud_ppg=0.0,
+        extra_tension_lbf=max(shut_in_end_force, evacuated_end_force), factors=factors)
+    collapse = check_collapse(
+        tubing_product, collapse_external, td_ft, factors=factors,
+        weight_ppf=weight_ppf, axial_end_force_lbf=evacuated_end_force)
     return {
         "burst": check_burst(tubing_product, internal, burst_backup, td_ft, factors),
-        "collapse": collapse,
-        "tension": replace(tension, load_case="air weight + free-seal pressure forces"),
+        "collapse": replace(
+            collapse, load_case=f"{collapse.load_case}; air weight + evacuated free-seal end force"),
+        "tension": replace(
+            tension, load_case=f"air weight + {state} free-seal end force"),
     }

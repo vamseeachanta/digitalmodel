@@ -19,9 +19,10 @@ from __future__ import annotations
 import math
 import warnings
 from enum import Enum
-from typing import Any, Final, NamedTuple
+from functools import partial
+from typing import Annotated, Any, Final, NamedTuple
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, model_validator
 
 from digitalmodel.cathodic_protection._physical_input import PhysicalInput
 
@@ -137,17 +138,27 @@ def resolve_anode_utilization(
 def _stand_off_factor(
     kind: AnodeType, edition: Edition, factor: float | None, clearance: float | None,
 ) -> float | None:
+    """For 2005 stand-offs accept 1.0 or 1.3 and clearance at least 0.15 m.
+
+    Supplied quantities must be positive finite reals. Omit both to skip
+    correction for any anode type and edition.
+    """
     if factor is None and clearance is None:
         return None
     if kind is not AnodeType.STAND_OFF or edition != "2005":
         raise ValueError("stand-off proximity correction requires a 2005 edition stand-off anode")
+    if factor is not None:
+        factor = _v.positive("stand_off_resistance_factor", factor)
     if clearance is not None:
+        clearance = _v.positive("stand_off_clearance_m", clearance)
         expected = kernel.resistance_proximity_factor(clearance)
         if factor is not None and factor != expected:
             raise ValueError("stand_off_resistance_factor conflicts with stand_off_clearance_m")
         return expected
     if factor not in (1.0, kernel.PROXIMITY_FACTOR_CLOSE):
-        raise ValueError("stand_off_resistance_factor is outside Table 10-7 note 1")
+        raise ValueError(
+            f"stand_off_resistance_factor must be 1.0 or {kernel.PROXIMITY_FACTOR_CLOSE}"
+        )
     return factor
 
 
@@ -159,8 +170,12 @@ class AnodeSizingInput(PhysicalInput):
     checks and default to the mean values when omitted.
     """
 
-    stand_off_clearance_m: float | None = Field(default=None, gt=0, allow_inf_nan=False)
-    stand_off_resistance_factor: float | None = Field(default=None, gt=0)
+    stand_off_clearance_m: Annotated[
+        float | None, BeforeValidator(partial(_v.positive, "stand_off_clearance_m"))
+    ] = Field(default=None, gt=0)
+    stand_off_resistance_factor: Annotated[
+        float | None, BeforeValidator(partial(_v.positive, "stand_off_resistance_factor"))
+    ] = Field(default=None, gt=0)
     surface_area_m2: float = Field(
         ..., gt=0, description="Total surface area to protect [m²]"
     )

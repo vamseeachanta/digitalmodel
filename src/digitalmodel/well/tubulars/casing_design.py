@@ -366,6 +366,8 @@ def collapse_pressure_under_tension(od_in: float, wt_in: float,
     return collapse_pressure(od_in, wt_in, ypa)
 
 
+# API TR 5C3 Addendum (2015), §8.4.6, Eq. 42.
+_MIN_COMBINED_YIELD_PSI = 24_000.0
 COLLAPSE_EDITIONS = ("tr5c3_2015", "bulletin_1994")
 
 
@@ -381,7 +383,9 @@ def check_collapse(casing_product: Casing,
                    ) -> ModeCheckResult:
     """Collapse design-factor check: rating vs net external pressure.
 
-    ``td_ft`` must be positive and ``weight_ppf`` nonnegative if supplied.
+    Supply a Casing, PressureProfile inputs and DesignFactors. All numeric
+    inputs and profile anchors must be finite real values. Depth and the
+    collapse factor must be positive, and weight nonnegative if supplied.
     ``internal`` defaults to full evacuation (zero pressure inside).  When
     ``weight_ppf`` is given, the collapse rating is derated for the buoyed
     string tension at each depth per API 5C3 combined loading
@@ -397,8 +401,8 @@ def check_collapse(casing_product: Casing,
 
     * ``"tr5c3_2015"`` (default, API TR 5C3 2015 Addendum): load ``Po - Pi``;
       the rating is evaluated at the equivalent yield ``Ypa`` with
-      ``(Sa + Pi)`` as the axial stress.  ``Sa`` is the buoyed-weight stress
-      when ``weight_ppf`` is given, else 0.
+      ``(Sa + Pi)`` as the axial stress. ``Sa`` includes the signed end force
+      and hanging weight when ``weight_ppf`` is given, else 0.
     * ``"bulletin_1994"`` (API Bulletin 5C3, 1994, Formula 9): load
       ``Pe = Po - (1 - 2/(D/t)) Pi``; ``Ypa`` uses ``Sa`` only.
 
@@ -412,12 +416,19 @@ def check_collapse(casing_product: Casing,
     ``rating``.  The minimum is sought on the depth grid, the profile
     anchors and the depths where the regime differs between neighbouring
     grid points (a regime window inside one interval only raises the
-    rating, so it is not bisected).  A derated ``Ypa`` below about 17,302 psi at any sampled depth
-    raises ``ValueError`` (see :func:`collapse_pressure`).  ``max_load`` is the largest net load
-    over the string; ``governing_load`` is the load at the governing depth,
-    where the minimum design factor occurs.
+    rating, so it is not bisected). Both editions use the same collapse
+    equations. Below 24,000 psi equivalent yield anywhere in the string,
+    resistance is not established. The result fails with NaN rating and
+    design factor at the depth of peak effective stress. ``max_load`` is the
+    largest net load over the string and ``governing_load`` is the load at
+    the governing depth.
     """
-    if edition not in COLLAPSE_EDITIONS:
+    if not isinstance(casing_product, Casing):
+        raise TypeError("casing_product must be a Casing")
+    if not isinstance(factors, DesignFactors):
+        raise TypeError("factors must be DesignFactors")
+    _v.positive("collapse", factors.collapse)
+    if not isinstance(edition, str) or edition not in COLLAPSE_EDITIONS:
         raise ValueError(f"edition must be one of {COLLAPSE_EDITIONS}, "
                          f"got {edition!r}")
     td_ft = _v.positive("td_ft", td_ft)
@@ -428,9 +439,12 @@ def check_collapse(casing_product: Casing,
         raise ValueError("axial_end_force_lbf needs weight_ppf")
     bf = (buoyancy_factor(mud_ppg_for_buoyancy)
           if mud_ppg_for_buoyancy is not None else 1.0)
-    rating = api_round_pressure_psi(casing_product.collapse_psi)
     if internal is None:
         internal = full_evacuation_internal_profile(td_ft)
+    for profile in (internal, external):
+        if not isinstance(profile, PressureProfile):
+            raise TypeError("internal and external must be PressureProfile instances")
+        _v.finite_values("pressures_psi", profile.pressures_psi)
     z = _depth_grid(td_ft, (internal, external))
     pi_factor = 0.0 if edition == "bulletin_1994" else 1.0
 
@@ -447,24 +461,41 @@ def check_collapse(casing_product: Casing,
     net = net_load(z)
     if weight_ppf is None and not (
             pi_factor > 0.0 and np.any(internal.at(z) > 0.0)):
+        rating = api_round_pressure_psi(casing_product.collapse_psi)
         return _pressure_mode_result("collapse", rating, net, z,
                                      factors.collapse, external.label)
 
-    sa_end = axial_end_force_lbf / casing_product.metal_area_in2
-    if weight_ppf is None:
-        sa_per_ft = 0.0
-        tag = "internal-pressure-derated"
-    else:
-        sa_per_ft = weight_ppf * bf / casing_product.metal_area_in2
-        tag = "tension-derated"
+    tag = "internal-pressure-derated" if weight_ppf is None else "tension-derated"
+    weight_per_ft = (weight_ppf or 0.0) * bf
+    area = casing_product.metal_area_in2
     yp = casing_product.grade.min_yield_psi
+
+    def effective_stress(depth):
+        force = weight_per_ft * (td_ft - depth) + axial_end_force_lbf
+        return force / area + pi_factor * internal.at(depth)
+
+    # Stress is linear between profile anchors, all of which are in z.
+    # Check its maximum before evaluating any derated regime equations.
+    stresses = effective_stress(z)
+    peak = int(np.argmax(stresses))
+    stress = float(stresses[peak])
+    equivalent = reduced_yield_under_tension(yp, stress)
+    if equivalent < _MIN_COMBINED_YIELD_PSI:
+        reason = ("tensile yield exhausted" if stress >= yp else
+                  f"equivalent yield {equivalent:,.2f} psi below API TR 5C3 "
+                  f"§8.4.6 minimum {_MIN_COMBINED_YIELD_PSI:,.0f} psi")
+        return ModeCheckResult(
+            mode="collapse", rating=math.nan, max_load=float(np.max(net)),
+            min_design_factor=math.nan, governing_depth_ft=float(z[peak]),
+            governing_load=float(net[peak]), required_design_factor=factors.collapse,
+            passes=False, load_case=f"{external.label} ({tag}); "
+            f"collapse resistance not established: {reason}")
 
     def rate(depth: float) -> tuple[float, str]:
         # Full precision: a rating rounded to 10 psi is a step function of
         # depth, so a grid can miss a step and a redundant profile anchor can
         # flip the verdict (PR #6075 review).  Round for display only.
-        s = (sa_per_ft * (td_ft - depth) + sa_end
-             + pi_factor * float(internal.at(depth)))
+        s = float(effective_stress(depth))
         return collapse_pressure_under_tension(
             casing_product.od_in, casing_product.wt_in, yp, s)
 
