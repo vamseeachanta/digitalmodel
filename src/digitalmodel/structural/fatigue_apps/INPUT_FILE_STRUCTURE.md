@@ -53,9 +53,12 @@ The integrated CLI also accepts `Row`, `Wind Speed (m/s)`, `Wind Dir (°)`, `Hs 
 `Wave Dir (°)` and `Occurrence (%)`. Conditions and weights CSVs require distinct headings
 after alias mapping and the same field count in every nonblank record as in the header.
 
-Supply at least one condition with a finite occurrence percentage. Percentages must be
-nonnegative and total at most 100%. Wind speed and Hs must be nonnegative and Tp positive.
-The CLI reduces both finite directions modulo 360° before selecting references.
+Supply at least one condition. Every record must have a finite, nonnegative occurrence
+percentage, and the total must be at most 100%. A quoted empty field (`""`) is a missing
+value even in a single-column file. Only empty lines are skipped.
+Wind speed and Hs must be nonnegative and Tp positive.
+The CLI accepts finite wind and wave directions. The selector compares bearings modulo
+360°, so a request for 270° matches a signed reference directory such as `wind_-90deg`.
 An omitted environmental column takes its default (5 m/s, 0°, 0.15 m, 2.0 s, 0°).
 Blank cells in a supplied environmental column are invalid.
 

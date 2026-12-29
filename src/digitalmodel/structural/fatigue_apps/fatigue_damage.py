@@ -205,27 +205,34 @@ _CONDITION_ALIASES = {
 
 
 def read_csv_unique_headings(path, aliases=None):
-    """Read a UTF-8 CSV path with distinct headings and equal-width records.
+    """Read a UTF-8 conditions or weights CSV with equal-width records.
 
-    Optional aliases map raw headings to canonical names for duplicate checks.
-    Check before pandas can rename columns, infer an index or pad a short row.
+    Optional heading aliases must map distinct columns to distinct names.
+    Parse numeric fields once and preserve missing cells for domain validation.
     """
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
         header = next((row for row in reader if row), None)
         if not header:
             raise ValueError(f"{path}: missing CSV header")
-        aliases = aliases or {}
-        headings = [aliases.get(name, name) for name in header]
+        headings = [aliases.get(name, name) for name in header] if aliases is not None else header
         if len(set(headings)) != len(headings):
             raise ValueError(f"Repeated CSV headings in {path}")
+        records = []
         for row in reader:
-            if row and len(row) != len(header):
+            if not row:  # An empty line is [], a quoted empty field is [''].
+                continue
+            if len(row) != len(header):
                 raise ValueError(
                     f"{path} line {reader.line_num}: expected {len(header)} fields, got {len(row)}"
                 )
-        stream.seek(0)
-        return pd.read_csv(stream, engine="python")
+            records.append(row)
+
+    frame = pd.DataFrame(records, columns=header)
+    numeric = {*_CONDITION_ALIASES, *_CONDITION_ALIASES.values(), "weight_pct"}
+    for column in frame.columns.intersection(numeric):
+        frame[column] = pd.to_numeric(frame[column])
+    return frame
 
 
 def _condition_columns(frame):
@@ -238,6 +245,10 @@ def _condition_columns(frame):
     conditions = frame.rename(columns=_CONDITION_ALIASES)
     if not conditions.columns.is_unique:
         raise ValueError("Ambiguous fatigue condition columns")
+    if "occurrence_pct" in conditions:
+        percentages = non_negative_values("occurrence_pct", conditions["occurrence_pct"].to_numpy())
+        if percentages.sum() > 100 + 1e-10:
+            raise ValueError("Total occurrence_pct exceeds 100%")
     if "condition_id" in conditions:
         _check_condition_ids(conditions["condition_id"])
     else:
@@ -249,10 +260,6 @@ def _condition_columns(frame):
         conditions["condition_id"] = [int(label) + 1 for label in index]
     if not conditions["condition_id"].is_unique:
         raise ValueError("condition_id values must be unique")
-    if "occurrence_pct" in conditions:
-        percentages = non_negative_values("occurrence_pct", conditions["occurrence_pct"])
-        if percentages.sum() > 100 + 1e-10:
-            raise ValueError("Total occurrence_pct exceeds 100%")
     return conditions
 
 

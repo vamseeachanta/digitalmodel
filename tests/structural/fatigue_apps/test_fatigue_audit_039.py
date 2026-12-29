@@ -383,3 +383,38 @@ def test_preview_refuses_missing_occurrences(cli_case, tmp_path, values):
     path = tmp_path / "missing.csv"
     path.write_text("condition_id,occurrence_pct\n" + values, encoding="utf-8")
     assert not cli_case("--dry-run", "--conditions", str(path))
+
+
+@pytest.mark.parametrize("source", ["wind", "wave"])
+def test_signed_reference_directories(cli_case, tmp_path, source):
+    suffix = "_Tp193cs" if source == "wave" else ""
+    for direction, peak in ((0, 400), (-90, 400), (-135, 200)):
+        folder = tmp_path / "fsts_l015" / f"{source}_{direction:03d}deg{suffix}"
+        folder.mkdir(exist_ok=True)
+        (folder / "Strut1.csv").write_text(
+            f"time,Vessel End Effective\n0,0\n0.1,{peak}\n0.2,0\n", encoding="utf-8")
+    path = tmp_path / "signed.csv"
+    condition = "10,-90,0.1,2,0" if source == "wind" else "0,0,0.5,1.93,-90"
+    path.write_text(
+        "Row,Wind Speed (m/s),Wind Dir (°),Hs (m),Tp (s),Wave Dir (°),Occurrence (%)\n"
+        f"1,{condition},0.1\n", encoding="utf-8")
+    assert cli_case("--conditions", str(path))
+    row = pd.read_csv(tmp_path / "out/fatigue_analysis_results.csv").iloc[0]
+    # At unit scaling, the exact bearing gives one 100 MPa cycle in three samples.
+    annual = 31_557_600 / (3 * 0.1) * 0.001 / 1_040_000
+    assert row.max_stress_range == pytest.approx(100)
+    assert row.annual_damage == pytest.approx(annual)
+    assert row.fatigue_life_years == pytest.approx(1 / annual)
+    assert row.fatigue_life_years < 25
+
+
+@pytest.mark.parametrize("heading", ["occurrence_pct", "Occurrence (%)"])
+@pytest.mark.parametrize("values", [[0.0, None], [0.1, None, 0.05]], ids=["last", "middle"])
+@pytest.mark.parametrize("options", [("--dry-run",), ()], ids=["preview", "analysis"])
+def test_quoted_missing_occurrence(cli_case, tmp_path, heading, values, options):
+    path = tmp_path / "occurrences.csv"
+    pd.DataFrame({heading: values}).to_csv(path, index=False)
+    assert not cli_case("--conditions", str(path), *options)
+    assert not (tmp_path / "out").exists()
+    column = read_csv_unique_headings(path)[heading]
+    assert column.isna().tolist() == [value is None for value in values]
