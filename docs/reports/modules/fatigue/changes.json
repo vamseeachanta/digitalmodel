@@ -70,8 +70,13 @@
     "revision": "N"
   },
   {
-    "change": "Reviewed source revision 108c064c81 (#8738) retains revision N and adds the spectral checks from audit 035. Static spectra give zero cyclic range. Each mode needs a damping ratio and any supplied participation factors must be finite and real. The worked results are unchanged.",
+    "change": "Reviewed source revision 6a3b62e635 retains revision N and adds the spectral checks from audit 035. Static spectra give zero cyclic range. Each mode needs a damping ratio and any supplied participation factors must be finite and real. The worked results are unchanged.",
     "date": "2026-12-28",
     "revision": "O"
+  },
+  {
+    "change": "Record main commit 108c064c81 for revision O after the squash merge of #8738. The bound package and worked results are unchanged.",
+    "date": "2026-12-28",
+    "revision": "P"
   }
 ]
