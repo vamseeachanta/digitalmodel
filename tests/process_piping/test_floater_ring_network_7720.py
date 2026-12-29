@@ -284,3 +284,26 @@ def test_cross_connection_with_real_flow_keeps_its_velocity_verdict():
     cross = mesh["pipes"][4]
     assert abs(cross["flow_m3_h"]) > 1
     assert cross["velocity_check"]["status"] == "within"
+
+
+def test_two_path_split_warns_of_transitional_flow_in_a_balanced_path():
+    # 10 m2 at 8.5 L/min/m2 = 85 L/min = 5.1 m3/h, split equally over two 120 m paths.
+    # Each path: v = 2.55 / 3600 / (pi 0.3^2 / 4) = 0.010021 m/s, Re = v D / nu = 3006.
+    ring = dict(PIPE, kinematic_viscosity_m2_s=1.0e-6, path_a_length_m=120.0,
+                path_b_length_m=120.0)
+    zones = [{"name": "z", "area_m2": 10.0, "application_rate_lpm_m2": 8.5}]
+    r = fire_water_demand(deluge_zones=zones, rate_basis=BASIS, ring_main=ring,
+                          remote_pressure_required_kpa=700.0)
+    v = 2.55 / 3600 / (math.pi * 0.3**2 / 4)
+    assert 2300 <= v * 0.3 / 1.0e-6 < 4000
+    assert r["ring_main"]["path_a_flow_m3_h"] == pytest.approx(2.55, rel=1e-9)
+    transitional = [w for w in r["warnings"] if "transitional" in w]
+    assert transitional == ["path a: transitional flow, turbulent correlation used",
+                            "path b: transitional flow, turbulent correlation used"]
+
+
+def test_two_path_split_gives_no_transitional_warning_in_turbulent_paths():
+    ring = dict(PIPE, path_a_length_m=120.0, path_b_length_m=360.0)
+    zones = [{"name": "z", "area_m2": 400.0, "application_rate_lpm_m2": 10.0}]
+    r = fire_water_demand(deluge_zones=zones, rate_basis=BASIS, ring_main=ring)
+    assert not any("transitional" in w for w in r["warnings"])
