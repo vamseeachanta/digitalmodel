@@ -81,13 +81,14 @@ PLAIN = {
 
 
 # PyYAML leaves some plain numbers as strings. Route them through the
-# checked constructors too. Implicit resolvers never touch quoted text.
+# checked constructors too. Match underscores here so PLAIN can reject
+# them before a numeric rejection case silently becomes a string test.
 Loader.add_implicit_resolver(
-    "tag:yaml.org,2002:float", re.compile(r"^[-+]\.[0-9]+$"), list("+-")
+    "tag:yaml.org,2002:float", re.compile(r"^[-+]\.[0-9][0-9_]*$"), list("+-")
 )
 Loader.add_implicit_resolver(
     "tag:yaml.org,2002:float",
-    re.compile(r"^[-+]?(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9]+)[eE][-+]?[0-9_]+$"),
+    re.compile(r"^[-+]?(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9][0-9_]*)[eE][-+]?[0-9_]+$"),
     list("+-0123456789."),
 )
 Loader.add_implicit_resolver(

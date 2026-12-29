@@ -160,6 +160,20 @@ def test_signed_decimal_conflicts_with_equivalent_probability(accepted, rejected
     assert f"{rejected!r}, ValueError" in generator.generate(quoted)
 
 
+@pytest.mark.parametrize(
+    "rejected", ["+.000_001", "-.000_001", "+.1_0e-5", "-.1_0E+3", ".1_0e3"]
+)
+def test_underscored_leading_dot_rejection_requires_quotes(rejected):
+    source = EXAMPLE.read_text(encoding="utf-8").replace(
+        "accept: [0, 1]", "accept: [0, 1, 1e-6]"
+    ).replace("[-1, 1.5, null]", f"[{rejected}]")
+    with pytest.raises(ValueError, match="ambiguous float"):
+        generator.generate(source)
+
+    quoted = source.replace(rejected, repr(rejected))
+    assert f"{rejected!r}, ValueError" in generator.generate(quoted)
+
+
 def test_quoted_numbers_stay_text():
     source = EXAMPLE.read_text().replace("[-1, 1.5, null]", "['1e-3', '0o5']")
     code = generator.generate(source)
