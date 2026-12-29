@@ -7564,6 +7564,7 @@
   "tests/scripts/test_mcp_bindings.py": "platform",
   "tests/scripts/test_merge_shared_lists.py": "platform",
   "tests/scripts/test_model_inventory.py": "platform",
+  "tests/scripts/test_module_report.py": "platform",
   "tests/scripts/test_module_report_ignore_rules.py": "platform",
   "tests/scripts/test_no_conflict_markers.py": "platform",
   "tests/scripts/test_no_project_commands.py": "platform",
