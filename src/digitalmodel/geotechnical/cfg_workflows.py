@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict
-from math import isfinite
+from math import fsum, isclose, isfinite
 from pathlib import Path
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
 
 
 def _resolve_dir(cfg: dict[str, Any], value: str | Path) -> Path:
@@ -65,11 +66,11 @@ class AnchorCapacityWorkflow:
                 soil_type=str(drag["soil_type"]),
                 anchor_type=str(drag["anchor_type"]),
             )
-            fos = float(drag.get("design", {}).get("factor_of_safety", 1.5))
+            fos = positive("factor_of_safety", drag.get("design", {}).get("factor_of_safety", 1.5))
             required = drag.get("design", {}).get("required_holding_kn")
             results["drag_anchor"] = asdict(result)
             drag_design = _design_status(
-                None if required is None else float(required),
+                None if required is None else non_negative("required_holding_kn", required),
                 result.holding_capacity_kn / fos,
             )
             drag_design["factor_of_safety"] = fos
@@ -87,11 +88,11 @@ class AnchorCapacityWorkflow:
                 nc=float(soil.get("Nc", 9.0)),
                 wall_thickness_m=float(caisson.get("wall_thickness_m", 0.04)),
             )
-            fos = float(suction.get("design", {}).get("factor_of_safety", 1.5))
+            fos = positive("factor_of_safety", suction.get("design", {}).get("factor_of_safety", 1.5))
             required = suction.get("design", {}).get("required_capacity_kn")
             results["suction_anchor"] = asdict(result)
             suction_design = _design_status(
-                None if required is None else float(required),
+                None if required is None else non_negative("required_capacity_kn", required),
                 result.total_capacity_kn / fos,
             )
             suction_design["factor_of_safety"] = fos
@@ -147,6 +148,10 @@ class PileCapacityWorkflow:
                 )
                 for layer in workflow_cfg["soil_layers"]
             ]
+            if "embedded_length_m" in pile:
+                length = positive("embedded_length_m", pile["embedded_length_m"])
+                if not isclose(fsum(t for t, _, _ in layers), length, rel_tol=1e-12):
+                    raise ValueError("soil layer thicknesses must sum to embedded_length_m")
             result = alpha_method_capacity_multilayer(
                 D=float(pile["diameter_m"]), layers=layers, Nc=nc, **tip
             )

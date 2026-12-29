@@ -146,6 +146,7 @@ def anchor_case_matrix(
     weights_kn = [float(w) for w in weights]
     cases = []
     for anchor, weight, soil in product(anchor_types, weights_kn, soil_types):
+        anchor, soil = str(anchor), str(soil)
         group = DRAG_ANCHOR_SOIL_GROUP[soil]
         if DRAG_ANCHOR_POWER_LAW[anchor][group] is None:
             result = {"holding_capacity_kn": NOT_ESTABLISHED, "status": "no published value",
@@ -205,6 +206,7 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) 
             raise AnchorCaseError(f"duplicate case_id {case_id}: one spec would overwrite another")
         seen.add(case_id.casefold())
         names.append(case_id)
+    documents = [yaml.safe_dump(dict(case), sort_keys=False) for case in cases]
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     paths = [directory / f"{name}.yml" for name in names]
@@ -212,8 +214,7 @@ def write_case_specs(cases: Sequence[Mapping[str, Any]], directory: str | Path) 
     for path in paths:
         if path.name.casefold() in existing:
             raise AnchorCaseError(f"{path} already exists")
-    for case, path in zip(cases, paths):
-        content = yaml.safe_dump(dict(case), sort_keys=False)
+    for content, path in zip(documents, paths):
         with path.open("x", encoding="utf-8") as stream:
             stream.write(content)
     return paths
@@ -285,6 +286,12 @@ def anchor_tension_check(case: Mapping[str, Any], *, anchor_tension_kn: float,
     }
     if capacity == NOT_ESTABLISHED:
         return check
+    geometry = case["geometry"]
+    expected = drag_anchor_capacity(geometry["weight_in_air_kn"], case["soil"]["soil_type"],
+                                    geometry["anchor_model"]).holding_capacity_kn
+    capacity = _finite_number("holding_capacity_kn", capacity, 0, math.inf)
+    if not math.isclose(capacity, expected, rel_tol=1e-12):
+        raise AnchorCaseError("holding_capacity_kn does not match anchor geometry and soil")
     if uplift > 0:
         check["status"] = "outside handbook condition"
         check["notes"].append(

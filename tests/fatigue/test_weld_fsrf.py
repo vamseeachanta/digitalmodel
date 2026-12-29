@@ -116,6 +116,14 @@ def test_unknown_curve_id_string_is_refused():
         _life(100.0, 2.0, notch=False, curve="TEST:smooth-bar:m3.5")
 
 
+@pytest.mark.parametrize("field,bad", [("m1", -3), ("m1", math.nan), ("m2", math.inf)])
+def test_smooth_bar_slopes(field, bad):
+    curve = CURVE.model_copy(update={"m1": 3, "log_a1": 12})
+    with pytest.raises(WeldFactorInputError, match=field):
+        _life(100, 2, False, curve.model_copy(update={field: bad}))
+    assert _life(100, 2, False, curve).allowable_cycles == pytest.approx(125000)
+
+
 def test_method_alone_cannot_imply_full_coverage():
     with pytest.raises(TypeError, match="inspection_extent_percent"):
         WeldQuality("fillet", "as-welded", "visual")

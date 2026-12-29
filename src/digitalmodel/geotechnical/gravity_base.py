@@ -8,8 +8,9 @@ horizontal load H and moment M, in drained or undrained soil, at any embedment u
 the base width. ``size_gravity_base`` repeats the check over a list of widths.
 
 Method:
-* Bearing and sliding capacities come from ``mudmat.mudmat_bearing_capacity`` (Brinch
-  Hansen 1970 factors); no second bearing equation is introduced.
+* Bearing and sliding capacities come from ``mudmat.mudmat_bearing_capacity``.
+  The mixed formulation uses Brinch Hansen (1970) factors with Vesic (1973)
+  drained sq = 1 + (B'/L') tan(phi) for positive phi (Lyamin et al., Table 1).
 * M at the base is the given moment plus H times its height above the base, and the
   load eccentricity is e = M / V.
 * A circular base of radius R is replaced by its effective area: the part of the
@@ -78,7 +79,9 @@ class BaseLoads:
 
     def __post_init__(self) -> None:
         for item in fields(self):
-            _number(item.name, getattr(self, item.name), positive=item.name == "vertical_kn")
+            value = getattr(self, item.name)
+            _number(item.name, value, positive=item.name == "vertical_kn")
+            object.__setattr__(self, item.name, float(value))
 
     @property
     def base_moment_knm(self) -> float:
@@ -211,7 +214,7 @@ def check_gravity_base(
                else capacity.sliding_capacity_kn / loads.horizontal_kn)
     notes = list(capacity.notes)
     if base.embedment_m > short:
-        notes.append("embedment exceeds the effective width: the depth factor is capped")
+        notes.append("embedment exceeds the effective width: depth factors use atan(embedment / effective width)")
     return GravityBaseResult(
         base=base,
         eccentricity_m=e,

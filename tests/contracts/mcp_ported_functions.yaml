@@ -482,7 +482,7 @@ functions:
     parameters: [spec]
     output: max_moment_kn_m
     expected: 276.2803928966495
-    source: website parity, lateral_pile_response "Soft clay, 1 m pile, 30 m, 100 kN at the mudline (the tool example)" (aceengineer-website tests/parity/mcp-parity/lateral_pile_response.json first case, generated from digitalmodel a815437f; scripts/mcp-parity/adapters/lateral_pile_response.py builds the spec). Engine output of the Matlock (1970) soft-clay p-y solution at the default numerics; a closed form is not established for this case, and the reference call also checks head displacement 0.005521512 m and the force and moment balances below 1e-3
+    source: website parity, lateral_pile_response "Soft clay, 1 m pile, 30 m, 100 kN at the mudline (the tool example)" (aceengineer-website tests/parity/mcp-parity/lateral_pile_response.json first case, generated from digitalmodel a815437f; scripts/mcp-parity/adapters/lateral_pile_response.py builds the spec). Engine output of the Matlock (1970) soft-clay p-y solution on the original website grid (100 positive knots from 1e-5 m at ratio 1.15); a closed form is not established for this case, and the reference call also checks head displacement 0.005521512 m and the force and moment balances below 1e-3
 
   - path: digitalmodel.geotechnical.spudcan_tool.spudcan_punch_through
     tool: spudcan_punch_through

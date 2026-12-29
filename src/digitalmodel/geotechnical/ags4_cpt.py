@@ -117,6 +117,8 @@ def _cell(heading: str, value: Any) -> float | None:
         if not text:
             return None
         try:
+            if "_" in text:
+                raise ValueError
             number = float(text)
         except ValueError as error:
             raise AGS4CPTError(f"{heading}: {value!r} is not a number") from error
@@ -161,6 +163,11 @@ def _group(tables: Mapping[str, Any], name: str) -> tuple[dict, list[dict]]:
     if name not in tables:
         raise AGS4CPTError(f"group {name} is not in the AGS4 tables")
     records = _records(tables[name], name)
+    for row in records:
+        marker = _key(row.get("HEADING"))
+        if marker not in ("UNIT", "TYPE", "DATA") and any(_key(v) for v in row.values()):
+            raise AGS4CPTError(f"{name} invalid HEADING {marker!r} on populated row")
+        row["HEADING"] = marker
     units = [{h: _key(v) for h, v in r.items()} for r in records if r.get("HEADING") == "UNIT"]
     if not units:
         raise AGS4CPTError(f"group {name} has no UNIT row")

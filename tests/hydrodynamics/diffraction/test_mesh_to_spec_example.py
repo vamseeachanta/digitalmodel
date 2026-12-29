@@ -33,6 +33,7 @@ def documented_example(tmp_path, monkeypatch):
     monkeypatch.setattr(socket, "create_connection", forbidden)
     monkeypatch.setattr(socket.socket, "connect", forbidden)
     monkeypatch.setattr(subprocess, "Popen", forbidden)
+    original_which = shutil.which
     monkeypatch.setattr(shutil, "which", forbidden)
     output_dir = tmp_path / "caller output"
     text = EXAMPLE.read_text(encoding="utf-8")
@@ -47,7 +48,13 @@ def documented_example(tmp_path, monkeypatch):
     arguments = [arg.replace("$OUTPUT_DIR", str(output_dir)) for arg in arguments]
     result = CliRunner().invoke(cli, arguments)
     assert result.exit_code == 0, result.output
-    return output_dir, result, arguments
+    yield output_dir, result, arguments
+
+    # A first import during the example caches shutil.which in trimesh.util.
+    # Restore that alias too so later mesh tests can import Blender support.
+    util = sys.modules.get("trimesh.util")
+    if getattr(util, "which", None) is forbidden:
+        util.which = original_which
 
 
 def test_documented_mesh_to_spec_example_runs_offline(documented_example):

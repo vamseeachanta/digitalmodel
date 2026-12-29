@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.validate import finite
 from digitalmodel.fatigue.sn_library_api import calculate_endurance, get_curve
 
 
@@ -61,15 +62,15 @@ def _stress_ranges(settings: dict[str, Any]) -> list[float]:
         settings.get("stress_range_grid", settings.get("stress_grid")),
     )
     if isinstance(grid, dict):
-        start = float(grid["start"])
-        stop = float(grid["stop"])
+        start = finite("start", grid["start"])
+        stop = finite("stop", grid["stop"])
         num = int(grid["num"])
         if num < 2:
             raise ValueError("sn_curve stress range grid num must be at least 2")
         step = (stop - start) / (num - 1)
         stress_ranges = [start + index * step for index in range(num)]
     elif isinstance(grid, list):
-        stress_ranges = [float(value) for value in grid]
+        stress_ranges = [finite("stress_ranges", value) for value in grid]
     else:
         raise ValueError("sn_curve requires stress_ranges as a list or mapping")
 

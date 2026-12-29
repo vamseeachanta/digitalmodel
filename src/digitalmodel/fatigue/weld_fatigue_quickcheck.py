@@ -20,8 +20,8 @@ A self-contained, unit-testable quick-check for welded-joint fatigue:
 This module is a thin orchestration layer over the already-validated
 ``digitalmodel.fatigue`` engine and does NOT re-implement the S-N math:
 
-    * S-N class parameters  -> ``get_sn_curve`` (DNV-RP-C203 Table 2-1 /
-      Table 2-2), checked for the class and environment.
+    * S-N class parameters  -> ``get_sn_curve`` (DNV-RP-C203 (2011)
+      Tables 2-1 to 2-3), checked for the class and environment.
     * allowable cycles      -> the shared curve of ``fatigue.sn_library``
       (log a1 at and above the knee stress, the tabulated log a2 below it), so
       both segments give the table value (#5433). The one-knee pyLife curve
@@ -51,6 +51,7 @@ References
 DNV-RP-C203 "Fatigue design of offshore steel structures":
   - Table 2-1  S-N curves in air.
   - Table 2-2  S-N curves in seawater with cathodic protection.
+  - Table 2-3  Free corrosion.
   - Sec. 2.4   thickness effect  S = S0 * (t/t_ref)^k, t_ref = 25 mm.
 BS 7608 uses the same N = a * S^(-m) form (different class names /
 constants); the weld-class letters used here follow DNV-RP-C203.
@@ -61,12 +62,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Sequence
 
+import numpy as np
 import pandas as pd
 
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from . import c203_sn_tables as _c203
+from .c203_editions import DNV_RP_C203_RESULT_EDITION, c203_label, c203_sn_table
 from .sn_curves import get_sn_curve
 from .sn_library import get_library_curve
 from .damage import miner_damage, thickness_correction
@@ -142,26 +145,28 @@ def weld_fatigue_quickcheck(
     Parameters
     ----------
     histogram : sequence of StressBin or DataFrame
-        Stress-range histogram.  A DataFrame must have columns
-        ``stress_range`` (MPa) and ``cycles``.
+        Nonempty histogram with one positive stress_range (MPa) and one
+        nonnegative cycle count per bin. Each cell is a finite real scalar
+        or its decimal/scientific text representation. DataFrames must have
+        exactly one column for each measurement.
     weld_class : str
         DNV-RP-C203 detail category, e.g. 'D', 'E', 'F', 'F1', 'F3', 'G'.
     environment : str
         'air', 'seawater_cp', or 'free_corrosion'.
     thickness_mm : float, optional
-        Actual plate thickness.  If given and > ``t_ref_mm`` the
+        Positive finite plate thickness.  If given and > ``t_ref_mm`` the
         DNV-RP-C203 thickness correction is applied to every stress
         range; otherwise no correction (factor capped at 1.0).
     t_ref_mm : float
-        Reference thickness (default 25 mm, DNV-RP-C203 Sec. 2.4).
+        Positive finite reference thickness (default 25 mm, DNV-RP-C203 Sec. 2.4).
     thickness_exponent : float, optional
-        Override the per-class thickness exponent k.
+        Finite nonnegative override for the per-class thickness exponent k.
     design_life_years : float
-        Required fatigue design life (default 25 yr).
+        Positive finite fatigue design life (default 25 yr).
     block_years : float
-        Calendar period represented by the histogram (default 1 yr).
+        Positive finite calendar period represented by the histogram (default 1 yr).
     allowable_damage : float
-        Miner damage limit for PASS (default 1.0).
+        Positive finite Miner damage limit for PASS (default 1.0).
 
     Returns
     -------
@@ -178,37 +183,37 @@ def weld_fatigue_quickcheck(
     # NaN or inf here made the thickness test (t > t_ref) False and so dropped
     # the thickness penalty, or drove the extrapolated damage to 0 or the
     # allowable damage to inf; each gave a false PASS.
-    positive("block_years", block_years)
-    positive("design_life_years", design_life_years)
-    positive("allowable_damage", allowable_damage)
-    positive("t_ref_mm", t_ref_mm)
+    block_years = positive("block_years", block_years)
+    design_life_years = positive("design_life_years", design_life_years)
+    allowable_damage = positive("allowable_damage", allowable_damage)
+    t_ref_mm = positive("t_ref_mm", t_ref_mm)
     if thickness_mm is not None:
-        positive("thickness_mm", thickness_mm)
+        thickness_mm = positive("thickness_mm", thickness_mm)
     if thickness_exponent is not None:
-        non_negative("thickness_exponent", thickness_exponent)
+        thickness_exponent = non_negative("thickness_exponent", thickness_exponent)
+    if not isinstance(weld_class, str) or not isinstance(environment, str):
+        raise ValueError("weld_class and environment must be strings")
 
-    # Normalise the histogram to a DataFrame with float dtypes.
+    # Validate each cell before pandas can coerce types or drop nested values.
     if isinstance(histogram, pd.DataFrame):
-        hist = histogram.copy()
-        if not {"stress_range", "cycles"} <= set(hist.columns):
-            raise ValueError(
-                "histogram DataFrame needs 'stress_range' and 'cycles' columns"
-            )
+        if any(list(histogram.columns).count(name) != 1 for name in BIN_KEYS):
+            raise ValueError("histogram needs one 'stress_range' and one 'cycles' column")
+        rows = histogram[["stress_range", "cycles"]].itertuples(index=False)
     else:
-        if not histogram:
-            raise ValueError("histogram is empty")
-        hist = pd.DataFrame(
-            {
-                "stress_range": [b.stress_range for b in histogram],
-                "cycles": [b.cycles for b in histogram],
-            }
-        )
-    hist["stress_range"] = hist["stress_range"].astype(float)
-    hist["cycles"] = hist["cycles"].astype(float)
-    if (hist["stress_range"] <= 0).any():
-        raise ValueError("all stress ranges must be > 0 MPa")
-    if (hist["cycles"] < 0).any():
-        raise ValueError("cycle counts must be >= 0")
+        rows = histogram
+    measurements = {"stress_range": [], "cycles": []}
+    for row in rows:
+        for name, check in (("stress_range", positive), ("cycles", non_negative)):
+            value = getattr(row, name, None)
+            try:
+                # YAML can supply scientific notation such as 1.0e5 as text.
+                if isinstance(value, str) and "_" not in value:
+                    value = float(value)
+                measurements[name].append(check(name, value))
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Invalid histogram {name}: {exc}") from exc
+    if not measurements["cycles"]:
+        raise ValueError("histogram is empty")
 
     notes: list[str] = []
 
@@ -217,7 +222,7 @@ def weld_fatigue_quickcheck(
     if k is None:
         k = _THICKNESS_EXPONENT.get(weld_class.upper(), _DEFAULT_K)
 
-    nominal = hist["stress_range"].to_numpy()
+    nominal = np.asarray(measurements["stress_range"])
     if thickness_mm is not None and thickness_mm > t_ref_mm:
         corrected = thickness_correction(nominal, thickness_mm, t_ref_mm, k)
         notes.append(
@@ -236,7 +241,7 @@ def weld_fatigue_quickcheck(
     get_sn_curve(weld_class, environment)  # refuses an unknown class or environment
     sn_curve = get_library_curve(f"DNV-RP-C203:{weld_class.upper()}:{environment}")
     block = pd.DataFrame(
-        {"stress_range": corrected, "cycles": hist["cycles"].to_numpy()}
+        {"stress_range": corrected, "cycles": measurements["cycles"]}
     )
     block = miner_damage(block, sn_curve)
     # MCP sn_fatigue_life validity floor on the thickness-corrected C203 curve.
@@ -310,18 +315,25 @@ def run_from_config(config: dict) -> WeldFatigueResult:
             - {stress_range: 90.0, cycles: 1.0e6}
             - {stress_range: 60.0, cycles: 3.0e6}
 
+    Each row must supply both scalar measurements accepted by
+    weld_fatigue_quickcheck. The same domains apply to its optional settings.
+
     A key outside ``CONFIG_KEYS`` in the block, or outside ``BIN_KEYS`` in a
     histogram row, raises ``ValueError`` naming it (#7048): a misspelled key
     such as ``design_life_yeras`` used to run on the default and PASS.
     """
+    if not isinstance(config, dict):
+        raise ValueError("weld_fatigue config must be a dictionary")
     cfg = config.get("weld_fatigue", config)
+    if not isinstance(cfg, dict) or "histogram" not in cfg or "weld_class" not in cfg:
+        raise ValueError("weld_fatigue requires a histogram and weld_class")
     refuse_unknown_keys("weld_fatigue", cfg, CONFIG_KEYS)
+    bins = []
     for i, row in enumerate(cfg["histogram"]):
         refuse_unknown_keys(f"weld_fatigue.histogram[{i}]", row, BIN_KEYS)
-    bins = [
-        StressBin(float(row["stress_range"]), float(row["cycles"]))
-        for row in cfg["histogram"]
-    ]
+        if not isinstance(row, dict) or not BIN_KEYS.issubset(row):
+            raise ValueError(f"histogram[{i}] requires stress_range and cycles")
+        bins.append(StressBin(row["stress_range"], row["cycles"]))
     return weld_fatigue_quickcheck(
         bins,
         weld_class=cfg["weld_class"],
@@ -396,8 +408,7 @@ def result_to_html(result: WeldFatigueResult) -> str:
 {rows}
 <h2>Notes</h2><ul>{notes}</ul>
 <p style="color:#57606a;font-size:.85rem">
- S-N class parameters: DNV-RP-C203 Table 2-1 (air) / Table 2-2
- (seawater with cathodic protection). N = a·S<sup>-m</sup>.</p>
+ S-N class parameters: {c203_label(DNV_RP_C203_RESULT_EDITION)} {c203_sn_table(result.environment, DNV_RP_C203_RESULT_EDITION)}. N = a·S<sup>-m</sup>.</p>
 </body></html>"""
 
 

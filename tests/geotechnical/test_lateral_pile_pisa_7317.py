@@ -100,7 +100,7 @@ def test_clay_springs_are_the_pisa_curves_of_each_layer():
     spec = clay_case()
     depths = (0.0, 6.0, 12.0, 20.0, L)
     curves = _curves(spec, depths, DEFAULT_NUMERICS)
-    # Interfaces belong to the upper layer, as in the api_sand builder.
+    # Interfaces belong to the upper layer for PISA.
     for depth, su in zip(depths, (80.0, 80.0, 80.0, 120.0, 120.0)):
         assert curves[depths.index(depth)] == pisa_cowden_clay_py(
             depth_m=depth, su_kpa=su, g0_kpa=G0, diameter_m=D)
@@ -108,7 +108,7 @@ def test_clay_springs_are_the_pisa_curves_of_each_layer():
 
 def test_pisa_sampling_is_recorded_in_generated_specs():
     case = expand_case_matrix(clay_case(), {"geometry.diameter_m": [8.0]})[0]
-    assert case["numerics"]["pisa_normalized_displacements"][0] == 0.0001
+    assert case["numerics"]["pisa_normalized_displacements"][0] == 1e-8
     assert case["numerics"]["pisa_normalized_displacements"][-1] == 1.0
 
 
@@ -162,3 +162,17 @@ def test_worked_pisa_clay_matrix_count():
     # Larger head shear gives larger head displacement for each diameter.
     for i in range(0, 6, 2):
         assert results[i + 1]["head_displacement_m"] > results[i]["head_displacement_m"]
+
+
+def test_dunkirk_case_preserves_benchmark_grid_unless_overridden():
+    # The four-component Table 7 comparison uses the original 16 fractions.
+    spec = sand_case()
+    direct = run_lateral_pile_case(spec)
+    expanded, = expand_case_matrix(spec, {})
+    for case in (direct, expanded):
+        grid = case["numerics"]["pisa_normalized_displacements"]
+        assert (len(grid), grid[0], grid[-1]) == (16, 0.0001, 1.0)
+    custom = [0.001, 0.1, 1.0]
+    spec["numerics"]["pisa_normalized_displacements"] = custom
+    expanded, = expand_case_matrix(spec, {})
+    assert expanded["numerics"]["pisa_normalized_displacements"] == custom

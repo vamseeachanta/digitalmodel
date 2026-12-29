@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from numbers import Real
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
 # (N1)60cs at/above which clean sand is treated as non-liquefiable.
 _N_NON_LIQUEFIABLE = 30.0
@@ -144,6 +145,7 @@ def assess_liquefaction(
     for index, layer in enumerate(layers):
         if not isinstance(layer, Mapping):
             raise ValueError(f"layer {index} must be a mapping, got {layer!r}")
+        refuse_unknown_keys(f"layer {index}", layer, _LAYER_KEYS)
         missing = [key for key in _LAYER_KEYS if key not in layer]
         if missing:
             raise ValueError(f"layer {index} is missing {', '.join(missing)}")

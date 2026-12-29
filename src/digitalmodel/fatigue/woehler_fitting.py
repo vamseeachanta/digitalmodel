@@ -14,6 +14,8 @@ import numpy as np
 import pandas as pd
 import scipy.stats as stats
 
+from digitalmodel.common import validate
+
 
 def generate_test_data(
     k_1: float,
@@ -91,7 +93,7 @@ def generate_test_data(
 
 def _validate_input(test_data: pd.DataFrame) -> None:
     """Validate input DataFrame has required columns and data."""
-    if test_data is None or test_data.empty:
+    if not isinstance(test_data, pd.DataFrame) or test_data.empty:
         raise ValueError("test_data must be a non-empty DataFrame.")
 
     # Accept either 'stress_range' or 'load' for the stress column
@@ -107,20 +109,24 @@ def _validate_input(test_data: pd.DataFrame) -> None:
 def _to_pylife_format(test_data: pd.DataFrame) -> pd.DataFrame:
     """Convert user-friendly DataFrame to pyLife's expected format.
 
+    Require positive finite loads and cycles, with optional boolean flags.
     pyLife fatigue_data accessor expects columns:
         - 'load': float (stress amplitude or range)
         - 'cycles': float
         - 'fracture': bool (True = fractured, False = runout)
     """
-    df = pd.DataFrame()
+    _validate_input(test_data)
+    df = pd.DataFrame(index=test_data.index)
+    stress = "stress_range" if "stress_range" in test_data else "load"
+    for name in (stress, "cycles"):
+        values = validate.finite_values(name, test_data[name])
+        if values.ndim != 1 or (values <= 0).any():
+            raise ValueError(f"{name} must be a single column of positive measurements")
+        df["load" if name == stress else name] = values
 
-    # Map stress column
-    if "stress_range" in test_data.columns:
-        df["load"] = test_data["stress_range"].astype(float)
-    else:
-        df["load"] = test_data["load"].astype(float)
-
-    df["cycles"] = test_data["cycles"].astype(float)
+    for flag in ("runout", "fracture"):
+        if flag in test_data and not all(isinstance(v, (bool, np.bool_)) for v in test_data[flag]):
+            raise ValueError(f"{flag} entries must be boolean")
 
     # Map fracture/runout column
     if "runout" in test_data.columns:
@@ -137,8 +143,9 @@ def _to_pylife_format(test_data: pd.DataFrame) -> pd.DataFrame:
 def _fallback_log_regression(test_data: pd.DataFrame) -> pd.Series:
     """Simple log-log linear regression fallback.
 
-    Used when pyLife's fitting requirements are not met (too few load
-    levels, insufficient mixed zones, etc.).
+    Require positive finite loads and cycles and at least two fractures
+    at distinct loads with a decreasing fitted log life. With no runouts,
+    SD is only a reference point on a single slope, not an endurance limit.
     """
     df = _to_pylife_format(test_data)
     fractures = df[df["fracture"]]
@@ -150,7 +157,7 @@ def _fallback_log_regression(test_data: pd.DataFrame) -> pd.Series:
     log_n = np.log10(fractures["cycles"].values)
 
     slope, intercept, _, _, _ = stats.linregress(log_s, log_n)
-    k_1 = -slope
+    k_1 = validate.positive("fitted k_1", -slope)
     log_a = intercept
 
     # Estimate scatter
@@ -160,9 +167,9 @@ def _fallback_log_regression(test_data: pd.DataFrame) -> pd.Series:
 
     from pylife.utils.functions import std_to_scattering_range
     TN = std_to_scattering_range(std_log_n)
-    TS = TN ** (1.0 / k_1) if k_1 > 0 else np.nan
+    TS = TN ** (1.0 / k_1)
 
-    # Estimate SD from the lowest fractured load level
+    # Without runouts this reference only anchors the log line for pyLife.
     runouts = df[~df["fracture"]]
     if len(runouts) > 0:
         SD = (fractures["load"].min() + runouts["load"].max()) / 2.0
@@ -172,6 +179,7 @@ def _fallback_log_regression(test_data: pd.DataFrame) -> pd.Series:
     ND = 10 ** (log_a - k_1 * np.log10(SD))
 
     return pd.Series({
+        **({"k_2": k_1} if runouts.empty else {}),
         "k_1": k_1,
         "SD": SD,
         "ND": ND,
@@ -191,26 +199,32 @@ def fit_woehler_curve(
     Parameters
     ----------
     test_data : pd.DataFrame
-        Must contain columns:
+        Must contain positive, finite load and cycle measurements:
         - 'stress_range' (or 'load'): stress amplitude/range in MPa
         - 'cycles': cycles to failure or runout
-        - 'runout' (bool, True = did not fail) OR 'fracture' (bool, True = failed)
+        - optional 'runout' (bool, True = did not fail) OR 'fracture' (bool, True = failed)
     method : str
         'elementary' for fast estimation, 'maxlike' for maximum likelihood.
     fixed_params : dict or None
         Parameters to hold fixed during fitting (e.g. {'k_1': 3.0}).
-        Only used with 'maxlike' method.
+        Positive finite values for the 'maxlike' method only.
 
     Returns
     -------
     pd.Series
         Keys: k_1, SD, ND, TN, TS, failure_probability.
-        Compatible with pyLife WoehlerCurve.
+        Without runouts the log regression continues below SD with k_2 = k_1.
+        This extrapolation assumes the same slope beyond the observations.
     """
-    _validate_input(test_data)
-
-    if method not in ("elementary", "maxlike"):
+    if not isinstance(method, str) or method not in ("elementary", "maxlike"):
         raise ValueError(f"method must be 'elementary' or 'maxlike', got '{method}'")
+
+    if fixed_params is not None:
+        if not isinstance(fixed_params, dict):
+            raise TypeError("fixed_params must be a dictionary")
+        if fixed_params and method != "maxlike":
+            raise ValueError("fixed parameters require maxlike")
+        fixed_params = {key: validate.positive(key, value) for key, value in fixed_params.items()}
 
     pylife_df = _to_pylife_format(test_data)
 
@@ -220,6 +234,11 @@ def fit_woehler_curve(
         raise ValueError(
             f"Need at least 2 fracture data points, got {n_fractures}."
         )
+
+    if n_fractures == len(pylife_df):
+        if fixed_params:
+            raise ValueError("cannot fit with the requested fixed parameters without runouts")
+        return _fallback_log_regression(test_data)
 
     try:
         if method == "elementary":
@@ -235,9 +254,15 @@ def fit_woehler_curve(
                 fixed_parameters=fixed_params if fixed_params else {}
             )
 
+        if result["SD"] == 0:
+            if method == "maxlike" and fixed_params:
+                raise ValueError("zero knee stress")
+            return _fallback_log_regression(test_data)
         return result
 
     except (ValueError, KeyError) as exc:
+        if method == "maxlike" and fixed_params:
+            raise ValueError("cannot fit with the requested fixed parameters") from exc
         warnings.warn(
             f"pyLife {method} fitting failed ({exc}); "
             "falling back to log-log regression.",
@@ -281,7 +306,7 @@ def design_curve(
     result = fitted_params.copy()
     TN = result.get("TN", np.nan)
 
-    if np.isnan(TN) or TN <= 1.0:
+    if np.isnan(TN) or TN < 1.0:
         warnings.warn(
             "TN scatter not available or invalid; returning unshifted curve.",
             RuntimeWarning,

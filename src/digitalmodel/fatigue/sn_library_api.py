@@ -24,6 +24,7 @@ References
 - API RP 2A-WSD (2014), Section 5
 """
 
+import math
 from typing import List, Optional, Union
 
 import numpy as np
@@ -276,7 +277,8 @@ def calculate_endurance(
         If ``curve.unconfirmed`` is set or ``curve.curve_id`` is a withdrawn
         library curve (#5886 review).
     ValueError
-        If ``stress_range`` contains NaN (#6489).
+        If a curve parameter is nonfinite, a slope or knee is nonpositive,
+        or the stress range contains NaN (#6489).
     TypeError
         If ``stress_range`` is None, boolean, text, a date or timedelta
         (including ``np.timedelta64`` and NaT) or another non-numeric type.
@@ -289,6 +291,15 @@ def calculate_endurance(
     >>> calculate_endurance(c, 100.0)  # ≈ 1.46e6
     """
     require_confirmed_curve(curve.curve_id, curve.unconfirmed)
+    for name in ("m1", "m2", "log_a1", "log_a2", "knee_point", "endurance_limit",
+                 "thickness_ref", "thickness_exponent"):
+        value = getattr(curve, name)
+        if value is None and name in ("m2", "log_a2", "knee_point", "endurance_limit"):
+            continue
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite")
+        if name in ("m1", "m2", "knee_point") and value <= 0:
+            raise ValueError(f"{name} must be positive")
     s_switch = _switch_stress(
         curve.standard,
         curve.log_a1,
@@ -337,12 +348,11 @@ def compare_curves(
     >>> len(data.endurance_cycles)  # one array per curve
     2
     """
-    stress_ranges = np.asarray(stress_ranges, dtype=float)
     curves = [get_curve(name) for name in names]
     endurance_arrays = [calculate_endurance(c, stress_ranges) for c in curves]
 
     return ComparisonData(
         curve_names=list(names),
-        stress_ranges=stress_ranges.tolist(),
+        stress_ranges=np.asarray(stress_ranges, dtype=float).tolist(),
         endurance_cycles=endurance_arrays,
     )

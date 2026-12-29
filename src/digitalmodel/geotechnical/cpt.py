@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
-from math import hypot, isfinite, log10, sqrt
+from math import hypot, isfinite, log10, sqrt, ulp
 from numbers import Real
 from typing import Iterable, Sequence
 
@@ -171,6 +171,9 @@ def correct_cpt(
         if u2 is not None:
             qt = _number("qt", qc + u2 * (1 - data.area_ratio))
             qn = _number("qn", qt - total)
+            # Resolve cancellation only to the precision of the converted pressures.
+            if abs(qn) <= 4 * ulp(max(qc, abs(u2), total)):
+                qn = 0.0
             rf = _number("Rf", 100 * (fs / qt)) if qt > 0 else None
             bq = _number("Bq", (u2 - water) / qn) if qn > 0 else None
             reason = "" if qt > 0 and qn > 0 else "qt or qn is nonpositive"
@@ -595,6 +598,8 @@ def sand_state(point: NormalisedCPT, *, conditions: SandConditions) -> SandState
 
     if point.status != EVALUATED or point.qtn is None or point.ic is None:
         return unavailable("normalised interpretation unavailable")
+    if point.method != "2009":
+        return unavailable("sand correlations require variable-exponent Qtn (2009)")
     missing = [name for name, value in vars(conditions).items() if not value]
     if missing:
         return unavailable("sand applicability not confirmed: " + ", ".join(missing))

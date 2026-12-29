@@ -6,7 +6,7 @@ Given a textual description of a weld geometry, return the appropriate
 fatigue detail class (S-N curve) per:
 
 - DNV-RP-C203 (2021), Appendix A (Tables A-1 to A-10)
-- AWS D1.1 (2020), Table 2.5
+- AWS D1.1 (2020), Table 4.5
 - BS 7608:2014, Table 2
 
 The classification is rule-based with keyword matching and provides
@@ -16,14 +16,16 @@ References
 ----------
 - DNV-RP-C203 (2021), Appendix A (Tables A-1 to A-10) — detail classification;
   Table 2-3 — tubular joints (T-curve)
-- AWS D1.1/D1.1M:2020, Table 2.5
+- AWS D1.1/D1.1M:2020, Table 4.5
 - BS 7608:2014+A1:2015, Table 2
 """
 
 import re
 from typing import Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from digitalmodel.common import validate
 
 from .c203_editions import DNV_RP_C203_DETAIL_CLASSIFICATION, c203_sn_table
 from .c203_sn_tables import BILINEAR
@@ -56,7 +58,7 @@ class WeldDetail(BaseModel):
     transverse_load : bool
         Whether the weld is loaded transversely. Default True.
     attachment_length_mm : float, optional
-        Length L of a longitudinal attachment (gusset) along the stress
+        Positive finite length L of a longitudinal attachment (gusset) along the stress
         direction. Sets the C203 class when ``transverse_load`` is False.
     """
     description: str = ""
@@ -68,6 +70,12 @@ class WeldDetail(BaseModel):
     attachment_length_mm: Optional[float] = Field(
         default=None, gt=0, allow_inf_nan=False
     )
+
+    @field_validator("attachment_length_mm", mode="before")
+    @classmethod
+    def check_length(cls, value: object) -> Optional[float]:
+        """Accept an omitted length or a positive finite real length in mm."""
+        return None if value is None else validate.positive("attachment_length_mm", value)
 
 
 class ClassificationResult(BaseModel):
@@ -99,11 +107,12 @@ class ClassificationResult(BaseModel):
 
 # ---------------------------------------------------------------------------
 # Classification rules — DNV-RP-C203 Appendix A (Tables A-1 to A-10).
-# The per-detail Appendix A table is not assigned here; each rule cites the
+# Cut edges cite the verified 2011 details. Other plated rules cite the
 # appendix. Tubular joints cite the T-curve table of the implemented edition.
 # ---------------------------------------------------------------------------
 
 _NON_LOAD_CARRYING_NOTE = "Non-load-carrying attachment fillet weld"
+_BACKING_KEYWORDS = ("backing strip", "backing bar", "permanent backing")
 
 # Words that show the detail is not plain base material.
 _JOINT_WORDS = (
@@ -122,6 +131,9 @@ def _has(text: str, keyword: str) -> bool:
 
 
 def _is_base_material(d: "WeldDetail") -> bool:
+    """Only a WeldDetail with no specified joint can describe plain stock."""
+    if d.joint_type.strip():
+        return False
     text = _NO_WELD.sub(" ", d.description.lower())
     return not any(word in text for word in _JOINT_WORDS)
 
@@ -133,7 +145,6 @@ def _is_plated_joint(d: "WeldDetail") -> bool:
     )
 
 
-# Each rule: (keywords, joint_types, conditions) -> (dnv, aws, bs, table, note).
 # Keywords are lower case. "requires_keyword" rules never match on joint type
 # alone; an "overrides" rule wins whenever one of its keywords is present.
 _RULES: List[dict] = [
@@ -183,7 +194,7 @@ _RULES: List[dict] = [
     },
     # Transverse butt weld with backing strip
     {
-        "keywords": ["backing strip", "backing bar", "permanent backing"],
+        "keywords": _BACKING_KEYWORDS,
         "joint_types": ["butt"],
         "requires_keyword": True,
         "overrides": True,
@@ -222,11 +233,11 @@ _RULES: List[dict] = [
         "table": _APPENDIX_A, "note": "Fillet weld, toe failure",
     },
     {
-        "keywords": ["fillet weld root", "root failure", "partial penetration"],
+        "keywords": ["partial penetration"],
         "joint_types": ["fillet"],
         "conditions": lambda d: not d.full_penetration,
         "dnv": "W3", "aws": "E'", "bs": "W1",
-        "table": _APPENDIX_A, "note": "Fillet weld, root failure (partial pen)",
+        "table": _APPENDIX_A, "note": "Partial penetration, weld root failure",
     },
     # Cruciform joints
     {
@@ -265,11 +276,11 @@ _RULES: List[dict] = [
 def c203_class_for_gusset_length(length_mm: float) -> str:
     """C203 Appendix A class of a longitudinal fillet-welded attachment.
 
-    Class by attachment length L (mm): E (L <= 50), F (50 < L <= 120),
+    L must be a positive finite real scalar in mm.
+    Class by attachment length L: E (L <= 50), F (50 < L <= 120),
     F1 (120 < L <= 300), G (L > 300).
     """
-    if not length_mm > 0:
-        raise ValueError("attachment length must be positive")
+    length_mm = validate.positive("length_mm", length_mm)
     if length_mm <= 50.0:
         return "E"
     if length_mm <= 120.0:
@@ -310,8 +321,20 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     Keywords in the description and the joint type select the rules whose
     geometry conditions hold. The rule with the most evidence wins; on a tie
     the class with the lower S-N curve is returned. A permanent backing strip
-    in the description always governs, and "partial penetration" in the
-    description overrides ``full_penetration``.
+    in the description always governs. "Partial penetration" overrides
+    ``full_penetration``. For partial penetration, a root assessment takes
+    precedence over attachment keywords (DNV-RP-C203 2011, Table A-8,
+    detail 2). AWS and BS root classes are unconfirmed and left empty.
+    Assess the toe separately. A partial-penetration attachment cannot be
+    classified from attachment keywords alone and raises ``ValueError``
+    for manual review.
+
+    A specified joint takes precedence over stock preparation. For unwelded
+    cut edges use DNV-RP-C203 (2011), Table A-1, details 3 and 4. Check the
+    stated assumptions about finish and other standards before using the class.
+    Only complete, recognized stock descriptions qualify. A bare machine cut
+    or sheared edge assumes a sound finish. Unrecognized qualifiers, including
+    defects and ambiguous descriptions of drag marks, require manual review.
 
     Without any keyword or joint-type match the result is class D with
     ``confidence="low"`` and an empty ``dnv_table``: a placeholder that needs
@@ -320,6 +343,8 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     Parameters
     ----------
     detail : WeldDetail
+        A weld description with optional joint hint, Boolean geometry flags
+        and an optional positive finite real attachment length in mm.
 
     Returns
     -------
@@ -337,10 +362,58 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     >>> result.dnv_class
     'C'
     """
-    desc_lower = _NO_BACKING.sub(" ", detail.description.lower())
-    jt = detail.joint_type.lower()
+    if not isinstance(detail, WeldDetail):
+        raise TypeError("detail must be a WeldDetail")
+    # Recheck mutable fields, including the optional length, before any early return.
+    detail = WeldDetail.model_validate(vars(detail), strict=True)
+    description = " ".join(detail.description.lower().split())
+    desc_lower = _NO_BACKING.sub(" ", description)
+    desc_lower = re.sub(r"\b(?:no|without)\s+(?:machine\s+)?(?:gas[- ]cut|sheared) edges?\b",
+                        " ", desc_lower)
+    desc_lower = re.sub(r"\bpartial[-\s]+pen", "partial pen", desc_lower)
+    jt = detail.joint_type.strip().lower()
+    if _is_base_material(detail) and re.search(r"\b(?:gas[- ]cut|sheared) edges?\b", desc_lower):
+        # Match the entire stock description. An unmatched qualifier can
+        # contradict the finish, even when the process itself is known.
+        edge = description.removeprefix("rolled plate with ").rstrip(".")
+        edge = re.sub(r",\s*| with ", " ", edge)
+        if re.fullmatch(
+            r"(?:(?:manual(?:ly)?|hand)[- ]gas[- ]cut edges?"
+            r"|machine[- ]gas[- ]cut edges? shallow(?: and)? regular drag[- ]?lines?)"
+            r" dressed(?: smooth)?", edge,
+        ):
+            return ClassificationResult(
+                dnv_class="C", dnv_table="DNV-RP-C203 (2011), Table A-1, detail 4",
+                notes="Dressing assumed to remove edge discontinuities. AWS and BS not established.",
+            )
+        if re.fullmatch(
+            r"(?:machine[- ]gas[- ]cut|sheared) edges?(?: (?:no|without) drag[- ]?lines?)?",
+            edge,
+        ):
+            return ClassificationResult(
+                dnv_class="B2", aws_category="A", bs_class="B",
+                dnv_table="DNV-RP-C203 (2011), Table A-1, detail 3",
+                notes="No drag lines or visible edge discontinuities assumed. AWS A and BS B assumed.",
+            )
+        return ClassificationResult(
+            dnv_class="D", confidence="low",
+            notes="Cutting process or edge finish unresolved. Manual review required.",
+        )
     if _has(desc_lower, "partial pen") and detail.full_penetration:
         detail = detail.model_copy(update={"full_penetration": False})
+
+    # Identify the assessment location independently of word order and inflection.
+    if not detail.full_penetration and not any(_has(desc_lower, kw) for kw in _BACKING_KEYWORDS):
+        if (
+            re.search(r"\broot\b", desc_lower)
+            and not re.search(r"\btoes?\b", desc_lower)
+            and re.search(r"\b(?:crack|fail|fatigue|assess|check)", desc_lower)
+        ):
+            return ClassificationResult(
+                dnv_class="W3",
+                dnv_table="DNV-RP-C203 (2011), Table A-8, detail 2",
+                notes="Partial penetration, weld root check. AWS and BS classes not established.",
+            )
 
     best_match = None
     best_rank = None
@@ -368,6 +441,9 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
             dnv_table="",
             notes="Could not classify — defaulting to DNV Class D. Manual review required.",
         )
+
+    if not detail.full_penetration and "attachment" in best_match["joint_types"]:
+        raise ValueError("Manual review required. Assess weld root and toe separately.")
 
     confidence = "high" if best_score >= 5 else "medium" if best_score >= 2 else "low"
 
@@ -398,8 +474,8 @@ def list_dnv_detail_categories() -> Dict[str, str]:
     """
     return {
         "B1": "Rolled/extruded base material with no flame-cut edges",
-        "B2": "Base material with machine gas-cut or sheared edges",
-        "C":  "Full penetration butt weld, ground flush, NDE inspected",
+        "B2": "Machine gas-cut or sheared edges without drag lines",
+        "C":  "Ground flush inspected butt weld or qualifying dressed gas-cut edge",
         "C1": "Full penetration butt weld, ground flush, not inspected",
         "C2": "Full penetration butt weld, as-welded on backing",
         "D":  "As-welded butt weld, full penetration",

@@ -66,7 +66,7 @@ def _split(row: ParameterRow) -> tuple[tuple[str, str, str], ...]:
     return ((name, value, units),)
 
 
-def _printed_value(value: str, units: str) -> tuple[UnitValue | None, str]:
+def _printed_value(value: str, units: str, *, grouped: bool = False) -> tuple[UnitValue | None, str]:
     """Read simple numbers/bounds; retain qualifications and leave formulas opaque."""
     text, qualifier = value, ""
     prefix = PREFIX.match(text)
@@ -79,12 +79,16 @@ def _printed_value(value: str, units: str) -> tuple[UnitValue | None, str]:
     match = PLAIN.fullmatch(text)
     if not match:
         return None, value
+    if "," in text and not grouped:
+        raise ValueError(f"ambiguous comma in measurement {text!r}")
     first = float(match[1].replace(",", ""))
     second = float(match[2].replace(",", "")) if match[2] else None
     if second is not None:
+        if second < first:
+            raise ValueError(f"descending bounds in measurement {text!r}")
         return UnitValue(units, minimum=first, maximum=second), qualifier
-    if qualifier in ("<", ">"):
-        bounds = {"maximum" if qualifier == "<" else "minimum": first}
+    if prefix and prefix[1] in ("<", ">"):
+        bounds = {"maximum" if prefix[1] == "<" else "minimum": first}
         return UnitValue(units, **bounds), qualifier
     return UnitValue(units, value=first), qualifier
 
@@ -105,7 +109,9 @@ def _convert(value: UnitValue, printed_unit: str) -> UnitValue:
 
 
 def _quantity(row: ParameterRow, name: str, value: str, units: str) -> Quantity:
-    printed, qualifier = _printed_value(value, units)
+    # S04 Table 3 prints the elastic modulus ranges with grouped thousands.
+    grouped = (row.source_id, row.locator, name) == ("S04", "Table 3", "Equivalent elastic modulus")
+    printed, qualifier = _printed_value(value, units, grouped=grouped)
     si, reason = None, ""
     if printed is None:
         reason = "printed value is a formula, alternatives or compound text"

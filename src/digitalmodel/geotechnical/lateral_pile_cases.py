@@ -99,6 +99,31 @@ DEFAULT_NUMERICS: dict[str, Any] = {
 }
 
 
+_GRID_KEYS = {"grid_first_m", "grid_ratio", "grid_points"}
+
+# The Dunkirk pile benchmark uses this sampling for its four coupled springs.
+# The refined Cowden conic grid changes the small-load response in sand.
+_DUNKIRK_FRACTIONS = (
+    0.0001, 0.001, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5,
+    0.6, 0.7, 0.8, 0.9, 1.0,
+)
+
+
+def _numerics_defaults(soil: Mapping[str, Any], supplied: Mapping[str, Any]) -> dict[str, Any]:
+    """Select defaults by method and explicit grid keys in the checked case mappings.
+
+    The three geometric grid controls form a set. A partial specification
+    retains the original companion values. Only an omitted Matlock grid
+    selects the refined range, even when other solver settings are supplied.
+    """
+    if soil["method"] == "pisa_dunkirk_sand_py":
+        return DEFAULT_NUMERICS | {"pisa_normalized_displacements": list(_DUNKIRK_FRACTIONS)}
+    if soil["method"] == "matlock_1970_soft_clay" and _GRID_KEYS.isdisjoint(supplied):
+        # Add four decades below the old first knot, keeping the upper range.
+        return DEFAULT_NUMERICS | {"grid_first_m": 1e-9, "grid_points": 166}
+    return DEFAULT_NUMERICS
+
+
 def load_py_methods(directory: Path | str | None = None) -> dict[str, dict[str, Any]]:
     """Load and validate the p-y method catalogue; key rows by method id."""
     folder = Path(directory) if directory is not None else _DATA
@@ -232,6 +257,8 @@ def expand_case_matrix(base: Mapping[str, Any],
     ``soil.layers.0.su_kpa``. List indices start at zero and contain no sign or
     leading zeros. An axis cannot replace another axis's parent. Generated
     metadata replaces any earlier case ID, schema and matrix in the copy.
+    Each expanded case must meet the input domains of run_lateral_pile_case.
+    Grid defaults apply after expansion, including axes on grid controls.
 
     Input domain: ``base`` and ``axes`` are mappings; each axis is a non-empty
     list, tuple or one-dimensional array with no masked entry; each value
@@ -245,13 +272,19 @@ def expand_case_matrix(base: Mapping[str, Any],
     template = copy.deepcopy(dict(base))
     for key in ("schema", "case_id", "matrix"):
         template.pop(key, None)
-    template["numerics"] = DEFAULT_NUMERICS | dict(template.get("numerics", {}))
+    # Only insert defaults addressed by axes. The method for each row
+    # determines the other controls after expansion.
+    raw = _block(template, "numerics") if "numerics" in template else {}
+    template["numerics"] = dict(raw)
     paths = list(axes)
     columns = []
     for path in paths:
         if not isinstance(path, str):
             raise TypeError(f"axis path must be a string, got {path!r}")
         keys = path.split(".")
+        if keys[0] == "numerics" and len(keys) > 1 and keys[1] in DEFAULT_NUMERICS:
+            controls = _numerics_defaults(template["soil"], raw)
+            template["numerics"].setdefault(keys[1], controls[keys[1]])
         if any(".".join(keys[:i]) in axes for i in range(1, len(keys))):
             raise ValueError(f"overlapping matrix axes at {path}")
         current = _get_path(template, path)
@@ -262,6 +295,7 @@ def expand_case_matrix(base: Mapping[str, Any],
         spec = copy.deepcopy(template)
         for path, value in zip(paths, combination):
             _set_path(spec, path, copy.deepcopy(value))
+        spec, _ = _checked_case(spec)
         pairs = list(zip(paths, combination))
         cases.append({"schema": CASE_SCHEMA, "case_id": _case_id(pairs),
                       "matrix": {p: copy.deepcopy(v) for p, v in pairs}} | spec)
@@ -306,6 +340,8 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
         raise ValueError(f"unknown p-y method {method}")
     if row["status"] != "implemented":
         raise ValueError(f"{method}: {row['gap']}")
+    if (method in _PISA_INPUTS or method == "reese_1997_weak_rock") and spec["load_case"].get("cyclic"):
+        raise ValueError(f"{method} has no cyclic curve")
     if method == "linear_winkler":
         k = float(soil["modulus_kn_m2"])
         if not math.isfinite(k) or k <= 0:
@@ -610,39 +646,30 @@ def _sand_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
         weight = float(layer["effective_unit_weight_kn_m3"])
         if not math.isfinite(weight) or weight <= 0:
             raise ValueError("api_sand effective_unit_weight_kn_m3 must be positive and finite")
-    ordered = sorted(layers, key=lambda layer: float(layer["top_m"]))
-    if float(ordered[0]["top_m"]) != 0.0:
-        raise ValueError("api_sand layers must be contiguous from the mudline (top_m = 0)")
-    for upper, lower in zip(ordered, ordered[1:]):
-        if float(lower["top_m"]) != float(upper["bottom_m"]):
-            raise ValueError("api_sand layers must be contiguous: top_m of each layer "
-                             "equals bottom_m of the layer above (no gaps or overlaps)")
-
-    def stress_kpa(depth: float) -> float:
-        total = 0.0
-        for item in ordered:
-            top, bottom = float(item["top_m"]), float(item["bottom_m"])
-            if depth > top:
-                total += float(item["effective_unit_weight_kn_m3"]) * (min(depth, bottom) - top)
-        return total
-
+    ordered = _ordered_layers(layers, "api_sand")
     grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
                           for i in range(int(numerics["grid_points"])))
     curves = []
-    for depth in depths:
-        layer = next((item for item in ordered
-                      if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
-        if layer is None:
-            raise ValueError(f"api_sand layers do not cover depth {depth:g} m")
-        # SandPoint forms gamma' z; an equivalent unit weight sigma'_v / z
-        # reproduces sigma'_v exactly (at the mudline both are zero).
-        gamma = (stress_kpa(depth) / depth if depth > 0
+    for i, depth in enumerate(depths):
+        layer = _layer_at(ordered, depth, "api_sand")
+        # Use the integrated stress at the node for each material in its tributary.
+        gamma = (_effective_stress_kpa(ordered, depth) / depth if depth > 0
                  else float(layer["effective_unit_weight_kn_m3"]))
-        point = SandPoint(depth, diameter_m, gamma * 1e3,
-                          float(layer["c1"]), float(layer["c2"]), float(layer["c3"]),
-                          float(layer["subgrade_modulus_kn_m3"]) * 1e3)
-        resistances = tuple(sand_resistance_n_per_m(point, y, cyclic=cyclic) / 1e3
-                            for y in grid)
+        top = (depths[i - 1] + depth) / 2 if i else depth
+        bottom = (depth + depths[i + 1]) / 2 if i + 1 < len(depths) else depth
+        points = []
+        for item in ordered:
+            width = min(bottom, float(item["bottom_m"])) - max(top, float(item["top_m"]))
+            if width <= 0 and not (top == bottom and item is layer):
+                continue
+            fraction = width / (bottom - top) if bottom > top else 1.0
+            point = SandPoint(depth, diameter_m, gamma * 1e3,
+                              float(item["c1"]), float(item["c2"]), float(item["c3"]),
+                              float(item["subgrade_modulus_kn_m3"]) * 1e3)
+            points.append((fraction, point))
+        resistances = tuple(
+            sum(f * sand_resistance_n_per_m(point, y, cyclic=cyclic) for f, point in points) / 1e3
+            for y in grid)
         curves.append(Curve(grid, resistances, "kN/m", True))
     return tuple(curves)
 
@@ -858,6 +885,8 @@ def _block(spec: Mapping[str, Any], key: str) -> Mapping[str, Any]:
 def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """Check a case spec's input domain; return the spec and numerics as plain values.
 
+    An explicit Matlock grid control keeps the original defaults for the other two.
+    Dunkirk cases retain the benchmark sampling unless a grid is supplied.
     Numbers go through ``digitalmodel.common.validate``, which refuses booleans
     (also ``np.bool_``), masked entries, NaN, infinities, None, complex,
     ``timedelta``/``datetime`` (also ``np.timedelta64``, a NumPy integer) and
@@ -911,7 +940,7 @@ def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, An
     raw = spec.get("numerics", {})
     if not isinstance(raw, Mapping):
         raise TypeError(f"numerics must be a mapping, got {raw!r}")
-    numerics = DEFAULT_NUMERICS | dict(raw)
+    numerics = _numerics_defaults(soil, raw) | dict(raw)
     numerics["nodes"] = _whole("numerics.nodes", numerics["nodes"], 5)
     numerics["max_iterations"] = _whole("numerics.max_iterations", numerics["max_iterations"], 1)
     numerics["grid_points"] = _whole("numerics.grid_points", numerics["grid_points"], 1)
@@ -974,7 +1003,7 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     length, ei = geometry["embedded_length_m"], geometry["ei_kn_m2"]
     shear, head_moment = load["head_shear_kn"], load["head_moment_kn_m"]
     nodes = numerics["nodes"]
-    depths = tuple(length * i / (nodes - 1) for i in range(nodes))
+    depths = tuple(length * i / (nodes - 1) for i in range(nodes - 1)) + (length,)
     curves = _curves(spec, depths, numerics)
     method = spec["soil"]["method"]
     pisa = method in _PISA_INPUTS

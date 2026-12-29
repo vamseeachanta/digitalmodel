@@ -1,7 +1,6 @@
 """Keys read by the geotechnical cfg workflows; any other key is refused (#5415).
 
-Called by the engine route before each router of cfg_workflows.py, which is
-pinned by the scour implementation-map family and left unchanged. Each entry
+Called by the engine route before each router of cfg_workflows.py. Each entry
 maps a block to the keys its router reads; a nested mapping declares a nested
 block, and a ``list`` holds the keys of each entry of a list block. ``case``
 holds names and notes and is not checked.
@@ -12,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
+from .liquefaction import _LAYER_KEYS
 
 _FREE = None  # names and notes: any field accepted
 _OUTPUTS = {"directory": (), "summary_json": ()}
@@ -59,7 +59,7 @@ BLOCK_KEYS: dict[str, dict[str, Any]] = {
         "case": _FREE,
         "seismic": {"pga_g": (), "magnitude": ()},
         "design": {"required_factor_of_safety": (), "k_sigma": ()},
-        "layers": (),
+        "layers": [{key: () for key in _LAYER_KEYS}],
         "outputs": _OUTPUTS,
     },
 }

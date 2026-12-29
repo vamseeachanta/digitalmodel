@@ -229,3 +229,65 @@ class TestDesignCurve:
         expected = WoehlerCurve(reference).transform_to_failure_probability(0.023)
         assert dc["SD"] == pytest.approx(float(expected.SD), rel=1e-12)
         assert dc["ND"] == pytest.approx(float(expected.ND), rel=1e-12)
+
+
+def test_independent_stress_scatter_with_unit_life_scatter():
+    median = pd.Series(dict(k_1=3., k_2=np.inf, SD=100., ND=1e6, TN=1., TS=1.44,
+                            failure_probability=.5))
+    design = design_curve(median, .1)
+    assert design.SD == pytest.approx(100 / np.sqrt(1.44))
+    assert WoehlerCurve(design).cycles(90.) == pytest.approx(1e6 * (100 / 90)**3)
+
+
+def test_fractures_only_finite_life():
+    data = pd.DataFrame(dict(load=[200, 125, 100], cycles=[125000, 500000, 1000000]))
+    # Least squares in log10 coordinates, log N = 11.979944 - 2.992206 log S.
+    assert WoehlerCurve(fit_woehler_curve(data)).cycles(100.) == pytest.approx(989767, rel=1e-5)
+
+
+def test_failed_fixed_fit_is_not_relaxed():
+    data = pd.DataFrame(dict(load=[200, 100], cycles=[125000, 1000000]))
+    with pytest.raises(ValueError, match="fixed"):
+        fit_woehler_curve(data, method="maxlike", fixed_params={"k_1": 4})
+
+
+@pytest.mark.parametrize("column,bad", [("fracture", "False"), ("runout", np.nan)])
+def test_flag_type(column, bad):
+    data = pd.DataFrame(dict(load=[200, 125, 100, 50], cycles=[125000, 512000, 1000000, 80000000]))
+    data[column] = [column == "fracture"] * 3 + [bad]
+    with pytest.raises(ValueError, match=column):
+        fit_woehler_curve(data)
+
+
+@pytest.mark.parametrize("method", ["elementary", "maxlike"])
+def test_fracture_only_extrapolation(method):
+    data = pd.DataFrame(dict(load=[200, 125, 100], cycles=[125000, 500000, 1000000]),
+                        dtype=np.int32)
+    fit = fit_woehler_curve(data, method=method)
+    # Least squares on the three log10 pairs, evaluated below the reference stress.
+    expected = 10**11.979944252 / 75**2.992205728
+    assert WoehlerCurve(fit).cycles(75.) == pytest.approx(expected, rel=1e-8)
+    assert fit.k_2 == fit.k_1
+
+
+@pytest.mark.parametrize("column", ["load", "stress_range", "cycles"])
+def test_fit_requires_positive_measurements(column):
+    data = pd.DataFrame(dict(load=[200, 125, 100], cycles=[125000, 500000, 1000000]))
+    if column == "stress_range":
+        data = data.rename(columns={"load": column})
+    for bad in (True, np.bool_(False), None, np.nan, np.inf, np.ma.masked, 0, -1,
+                np.timedelta64(1, "s"), np.datetime64("2021-01-01"), 1+0j, "100", "bad"):
+        changed = data.copy()
+        changed[column] = pd.Series([bad, *data[column][1:]], dtype=object)
+        with pytest.raises((TypeError, ValueError), match=column):
+            fit_woehler_curve(changed)
+    data[column] = np.nan
+    with pytest.raises(ValueError, match=column):
+        fit_woehler_curve(data)
+
+
+def test_invalid_fixed_parameters_refused_before_fit():
+    data = generate_test_data(k_1=3, log_a=11.855, n_samples=30, seed=42)
+    for bad in (True, np.bool_(True), np.nan, None, 0, np.timedelta64(1, "D"), "3", 3j):
+        with pytest.raises((TypeError, ValueError), match="k_1"):
+            fit_woehler_curve(data, "maxlike", {"k_1": bad})
