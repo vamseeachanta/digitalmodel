@@ -28,6 +28,8 @@ from digitalmodel.marine_ops.installation.lift_structure_cases import (
     airy_surface_elevation,
     airy_surface_slope,
     assembly_lumped_hydrodynamics,
+    assembly_wave_drag,
+    assembly_wave_kinematics,
 )
 from digitalmodel.wave_loads.theory import AiryWave
 
@@ -125,10 +127,6 @@ def test_wave_kinematics_accept_the_sloped_snapshot():
     # Codex review on #9238: the load point moves off the vertical through the
     # centre, while eta is held at the centre. The snapshot check reads eta at
     # the centre; the kinematics are evaluated at the load point.
-    from digitalmodel.marine_ops.installation.lift_structure_cases import (
-        assembly_wave_kinematics,
-    )
-
     wave = AiryWave(height=2.0, period=8.0, depth=100.0, stretching="none")
     eta = airy_surface_elevation(wave, time_s=1.5)
     slope = airy_surface_slope(wave, time_s=1.5)
@@ -142,3 +140,28 @@ def test_wave_kinematics_accept_the_sloped_snapshot():
     assert kin["point_m"] == pytest.approx([x, y, z_local + 0.5], abs=1e-12)
     assert kin["surface_elevation_m"] == pytest.approx(eta(x, y), abs=1e-12)
     assert kin["snapshot_surface_elevation_m"] == pytest.approx(eta(1.7, -1.8), abs=1e-12)
+
+
+@pytest.mark.parametrize("heading, axis", [(0, 0), (90, 1)])
+def test_equal_elevation_opposite_slope_is_refused(heading, axis):
+    # F01 cone at the origin. At 1.5 s and 6.5 s cos(theta) agrees but
+    # sin(theta) changes sign, reversing the horizontal load point offset.
+    wave = AiryWave(height=2, period=8, depth=100, stretching="none")
+    cone = MANIFOLD.with_name("F01 Lowered cone")
+
+    def snapshot(t):
+        return assembly_lumped_hydrodynamics(
+            cone, "Lumped Cone", parent_depth_m=0,
+            surface_elevation_m=airy_surface_elevation(wave, heading_deg=heading, time_s=t),
+            surface_slope=airy_surface_slope(wave, heading_deg=heading, time_s=t),
+        )
+
+    hydro = snapshot(1.5)
+    kin = assembly_wave_kinematics(hydro, wave, heading_deg=heading, time_s=1.5)
+    # F01 drag along the wave = rho * Cd * wet area * speed * u / 2.
+    # 1025 * 0.85 * (52.5 * 0.28193625) * hypot(u, w) * u / 2
+    # with u = 0.29082453 and w = -0.67688453 m/s at the displaced point.
+    force = assembly_wave_drag(hydro, kin)["force_n"]
+    assert force[axis] == pytest.approx(1381.512, abs=0.001)
+    with pytest.raises(ValueError, match="surface slope"):
+        assembly_wave_kinematics(snapshot(6.5), wave, heading_deg=heading, time_s=1.5)

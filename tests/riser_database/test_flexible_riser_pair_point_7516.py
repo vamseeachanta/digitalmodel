@@ -1,4 +1,4 @@
-"""An upper line and its lower line must meet the buoy at one point (#7516 after-merge read).
+"""Catalogue pairs must share buoy-frame x and y (#7516 after-merge read).
 
 Source: the converted public OrcaFlex examples held in
 docs/domains/orcaflex/examples/modular/: A02 Steep S and A02 Pliant S
@@ -33,7 +33,7 @@ PLIANT = EXAMPLES / "A02/A02 Pliant S"
     ('10" upper East', 'Umb lower'),        # (0, -2) against (0, 0)
 ])
 def test_lower_line_from_another_point_on_the_buoy_is_refused(source, upper, lower):
-    with pytest.raises(ValueError, match="different risers"):
+    with pytest.raises(ValueError, match="unsupported connection geometry"):
         extract_row(source, upper, lower_line_name=lower)
 
 
@@ -57,9 +57,9 @@ def test_true_pairs_meet_at_one_buoy_frame_x_y(source, upper, lower, z_gap):
 
 
 def test_lazy_s_detailed_gutter_pair_is_refused():
-    # Up and down lines meet the arch 1 m apart in x (-0.5, +0.5): refused,
-    # as the extract_row docstring states; no such row is catalogued.
-    with pytest.raises(ValueError, match="different risers"):
+    # 01_general.yml groups both lines in 10" N set. Their arch connections
+    # are 1 m apart along the gutter, outside the catalogue geometry.
+    with pytest.raises(ValueError, match="unsupported connection geometry"):
         extract_row(EXAMPLES / "A02/A02 Lazy S detailed", '10" up N',
                     lower_line_name='10" down N')
 
@@ -94,6 +94,27 @@ def test_empty_names_are_refused(name):
         extract_row(STEEP, '10" upper East', lower_line_name=name)
     with pytest.raises(ValueError, match="must not be empty"):
         extract_row(STEEP, name)
+
+
+@pytest.mark.parametrize("move_first", [False, True])
+def test_unrelated_unnamed_line_does_not_hide_east_pair(monkeypatch, move_first):
+    original = cases._include
+
+    def patched(source_dir, name):
+        data = original(source_dir, name)
+        if name == "07_lines.yml":
+            lines = data["Lines"]
+            removed = lines[-1].pop("Name")
+            assert removed == '10" lower West'
+            if move_first:
+                lines.insert(0, lines.pop())
+        return data
+
+    monkeypatch.setattr(cases, "_include", patched)
+    row = extract_row(STEEP, '10" upper East', lower_line_name='10" lower East')
+    assert row["lower_line"]["line_name"] == '10" lower East'
+    with pytest.raises(ValueError, match="no line named"):
+        extract_row(STEEP, '10" upper East', lower_line_name='10" lower West')
 
 
 def test_unknown_lower_line_is_a_value_error():
