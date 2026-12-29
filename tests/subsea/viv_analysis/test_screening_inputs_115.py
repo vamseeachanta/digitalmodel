@@ -228,3 +228,22 @@ def test_profile_numpy_integer_count(count):
     member = TubularMember("m", 100, .5, .02, MaterialProperties(207000, 7850))
     results = VortexSheddingAnalyzer().analyze_with_profile(member, custom([0, 100], [1, 1]), count, strouhal_number=.2)
     assert len(results) == int(count)
+
+
+@pytest.mark.parametrize("column", ["depths", "velocities"])
+@pytest.mark.parametrize("bad", [
+    np.array(["2026-12-27", "2026-12-28"], dtype="datetime64[ns]"),
+    np.array([1, 2], dtype="timedelta64[s]"),
+    [0, True], [0, np.bool_(True)], [0, np.nan], [0, None], None,
+    np.array([0, 1 + 1j]), ["0", "1"], [0, "bad"],
+    np.ma.array([0, 1], mask=[False, True]),
+])
+@pytest.mark.parametrize("route", ["rms", "shedding"])
+def test_invalid_custom_column(tube, column, bad, route):
+    profile = custom(np.array([0, 30], dtype=np.int32), [.1, 1.2])
+    setattr(profile, column, bad)
+    with pytest.raises(ValueError, match=column):
+        if route == "rms":
+            VIVScreening().screen_with_current_profile(tube, profile, use_max_current=False)
+        else:
+            profile_results(tube, profile)

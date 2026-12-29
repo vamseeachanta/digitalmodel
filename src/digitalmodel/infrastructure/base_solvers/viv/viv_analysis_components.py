@@ -313,10 +313,11 @@ class VIVAnalysisComponents():
     def plot_wave_exceedance(self):
         """Plot and export the inclusive exceedance probability P(Hs >= h).
 
-        Accepted input per wave dataset: an ``Hs`` column of real, finite,
-        non-negative heights and a ``probability`` column of real, finite
+        Each wave dataset must have at least one row, with real, finite,
+        non-negative ``Hs`` heights and a ``probability`` column of real, finite
         probabilities in [0, 1] whose total is at most one. A dataset whose
-        probabilities are all or partly missing is skipped, as before.
+        probabilities are all or partly missing is skipped. If all datasets
+        are skipped, no output is written.
         Missing heights, missing columns, booleans, time values, complex
         values and text are refused. Every dataset is checked before any
         CSV or plot is written.
@@ -332,6 +333,8 @@ class VIVAnalysisComponents():
         curves = []
         for index, dataset in enumerate(self.cfg.wave_data["from_xlsx"]):
             df = self.wave_data[index]
+            if df.empty:
+                raise ValueError(f"Wave data {index} must contain at least one row")
             missing = {"Hs", "probability"}.difference(df.columns)
             if missing:
                 raise ValueError(f"Wave data {index} lacks column(s) {sorted(missing)}")
@@ -354,6 +357,8 @@ class VIVAnalysisComponents():
             df["exceedance"] = df.Hs.map(exceedance)
             curves.append((index, dataset["label"], df))
 
+        if not curves:
+            return
         for index, _, df in curves:
             df.to_csv(f"{base}exceedance_{index}.csv")
         for plot in self.cfg.wave_data["plot"]["exceedance"]:

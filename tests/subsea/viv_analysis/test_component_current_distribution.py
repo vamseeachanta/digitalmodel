@@ -358,3 +358,31 @@ def test_wave_numpy_integer_heights(wave_case):
     frame, _ = wave_case.plotted[0]
     assert frame["exceedance"].tolist() == pytest.approx([.4, .4, 1])
     assert frame["exceedance"].max() <= 1
+
+
+@pytest.mark.parametrize("empty_index", [0, 1])
+def test_empty_wave_filter_preserves_export(wave_case, empty_index):
+    component = wave_case.component
+    component.plot_wave_exceedance()
+    path = wave_case.output / "current_wave_exceedance_0.csv"
+    before = path.read_bytes()
+    assert pd.read_csv(path).exceedance.tolist() == pytest.approx([.4, .4, 1])
+
+    df = component.wave_data[0]
+    if empty_index:
+        component.cfg.wave_data["from_xlsx"].append({"label": "second"})
+        component.wave_data = [df.assign(Hs=df.Hs + 1), df]
+    component.wave_data[empty_index] = df[df.Hs > 3]
+    with pytest.raises(ValueError, match=f"Wave data {empty_index}"):
+        component.plot_wave_exceedance()
+    assert path.read_bytes() == before
+    assert not (wave_case.output / "current_wave_exceedance_1.csv").exists()
+    assert len(wave_case.plotted) == len(wave_case.saved) == 1
+
+
+@pytest.mark.parametrize("missing", [[None, None, None], [.6, float("nan"), .3]])
+def test_missing_probabilities_skip_wave_output(wave_case, missing):
+    wave_case.component.wave_data[0]["probability"] = missing
+    wave_case.component.plot_wave_exceedance()
+    assert not list(wave_case.output.glob("*.csv"))
+    assert not wave_case.plotted and not wave_case.saved

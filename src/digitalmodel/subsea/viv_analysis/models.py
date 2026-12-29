@@ -161,18 +161,18 @@ class CurrentProfile:
         return float(z_ref) if z_ref > 0 else 1.0
 
     def custom_points(self) -> Tuple[np.ndarray, np.ndarray]:
-        """Return validated knots before interpolation can hide missing data."""
-        if np.ma.is_masked(self.depths) or np.ma.is_masked(self.velocities):
-            raise ValueError("Custom profile depths and velocities cannot be masked")
-        if self.depths is None or self.velocities is None:
-            raise ValueError("Custom profile requires depths and velocities")
-        depths = np.asarray(self.depths, dtype=float)
-        speeds = np.asarray(self.velocities, dtype=float)
+        """Return nonempty, equal-length 1-D arrays of finite real knots.
+
+        Depths in metres must increase strictly. Speeds in m/s must be nonnegative.
+        """
+        from digitalmodel.common.validate import finite_values, non_negative_values
+
+        depths = finite_values("Custom profile depths", self.depths)
+        speeds = non_negative_values("Custom profile velocities", self.velocities)
         if depths.ndim != 1 or depths.shape != speeds.shape or depths.size == 0:
             raise ValueError("Custom profile depths and velocities must be equal-length 1-D lists")
-        if not np.all(np.isfinite(depths)) or np.any(np.diff(depths) <= 0):
-            raise ValueError("Custom profile depths must be finite and strictly increasing")
-        _require_valid_speeds(speeds)
+        if np.any(np.diff(depths) <= 0):
+            raise ValueError("Custom profile depths must be strictly increasing")
         return depths, speeds
 
     def velocity_at_depth(self, depth: float) -> float:
