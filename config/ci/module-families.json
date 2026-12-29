@@ -8506,6 +8506,7 @@
   "tests/structural/fatigue_apps/test_batch_stress_table_6749.py": "structural",
   "tests/structural/fatigue_apps/test_cycle_and_load_records.py": "structural",
   "tests/structural/fatigue_apps/test_doc_code_fences.py": "structural",
+  "tests/structural/fatigue_apps/test_fatigue_audit_039.py": "structural",
   "tests/structural/fatigue_apps/test_fatigue_damage_calculator.py": "structural",
   "tests/structural/fatigue_apps/test_legacy_dnv_presets.py": "structural",
   "tests/structural/fatigue_apps/test_load_scaling.py": "structural",
