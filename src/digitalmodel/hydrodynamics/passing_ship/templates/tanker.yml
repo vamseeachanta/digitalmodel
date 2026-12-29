@@ -11,6 +11,7 @@ moored_vessel:
   beam: !eval "var:vlcc_length / 5.5"   # L/B ratio of 5.5
   draft: !eval "var:vlcc_length / 15.0"  # L/T ratio of 15
   block_coefficient: 0.85      # High for tankers
+  midship_coefficient: 0.85  # Independent example area assumption
   name: "VLCC - Moored"
 
 passing_vessel:
@@ -18,6 +19,7 @@ passing_vessel:
   beam: !eval "var:aframax_length / 6.0"   # L/B ratio of 6.0
   draft: !eval "var:aframax_length / 16.0"  # L/T ratio of 16
   block_coefficient: 0.82       # Slightly lower for shuttle tanker
+  midship_coefficient: 0.82  # Independent example area assumption
   name: "Aframax Shuttle Tanker"
 
 environment:

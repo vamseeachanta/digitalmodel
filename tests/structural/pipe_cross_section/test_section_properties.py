@@ -101,3 +101,23 @@ def test_from_dict_without_geometry_raises():
 def test_unused_layer_density_is_not_checked():
     pipe = PipeCrossSection(steel_od_mm=100.0, steel_wt_mm=5.0, concrete_density=0.0)
     assert len(pipe.layers) == 1
+
+
+def test_geometry_is_immutable():
+    from dataclasses import FrozenInstanceError, replace
+
+    pipe = PipeCrossSection(200, 10, steel_density=7800)
+    with pytest.raises(FrozenInstanceError):
+        pipe.steel_wt_mm = 5
+    thinner = replace(pipe, steel_wt_mm=5)
+    assert thinner.inner_diameter_mm == 190
+    assert thinner.total_weight_in_air_kg_m == pytest.approx(7800 * math.pi * (0.2**2 - 0.19**2) / 4)
+
+
+def test_solid_bar_figure():
+    from digitalmodel.structural.pipe_cross_section.visualization import PipeCrossSectionVisualizer
+
+    bar = PipeCrossSection(200, 100)
+    fig = PipeCrossSectionVisualizer(bar).create_cross_section_figure()
+    assert [trace.name for trace in fig.data] == ["Steel Pipe"]
+    assert max(fig.data[0].x) == pytest.approx(100)

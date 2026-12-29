@@ -288,6 +288,11 @@ def test_history_is_fetched_for_the_provenance_retention_tests(tmp_path):
     assert fast_gate.needs_history([real], ROOT) is True
 
 
+def test_history_is_fetched_for_pinned_newsletter_replay():
+    # The replay subprocess reads original hull and sloshing inputs by blob ID.
+    assert fast_gate.needs_history(["tests/report_evals/test_report_evals.py"], ROOT)
+
+
 def test_history_is_fetched_for_the_module_report_revision_check():
     # #5933: the fatigue module report test reads its reviewed revision, an older
     # commit of main, through module_report_kit.check_reviewed_revision.
