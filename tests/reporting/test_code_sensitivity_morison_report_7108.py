@@ -110,3 +110,18 @@ def test_wrong_morison_value_fails_oracle():
 def test_report_shows_revision_g():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "5.6 Morison base shear" in text and "Table 18." in text
+
+
+def test_morison_report_precision_matches_integrated_forces():
+    case = builder().calculate_morison()
+    rows = {row["code"]: row for row in case["codes"]}
+    for code, cd, cm, fk, b in ((DNV, CD_DNV, CM_DNV, 1, 1),
+                                (API, 1.05, 1.2, 0.95, 0.8),
+                                (ISO, 1.05, 1.2, 0.95, 0.8)):
+        drag = RHO * cd * D / 2 * (fk**2 * S2 + 2 * fk * b * U * S1 + (b * U)**2 * DEPTH)
+        inertia = RHO * cm * math.pi * D**2 / 4 * fk * SI
+        assert rows[code]["drag_only_n"] == float(f"{drag:.13g}")
+        assert rows[code]["inertia_only_n"] == float(f"{inertia:.13g}")
+        assert rows[code]["value"] == float(f"{peak(cd, cm, fk, b):.13g}")
+    assert case["highest"]["value"] == rows[DNV]["value"]
+    assert case["lowest"]["value"] == rows[API]["value"]

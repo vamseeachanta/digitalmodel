@@ -305,3 +305,28 @@ def test_heel_flags_follow_the_volume_conserving_surface(fill, heel, top, bottom
         solid_gm_m=1.0, heel_deg=heel)
     at = out["tanks"][0]["at_heel"]
     assert (at["touches_top"], at["uncovers_bottom"]) == (top, bottom)
+
+
+def test_screen_accepts_numpy_integer_compartments():
+    out = slack_tank_free_surface_screen(
+        tanks=[dict(TANK, compartments=np.int32(2))], **SHIP)
+    assert out["total_gm_loss_m"] == pytest.approx(LOSS_ONE / 4)
+    assert type(out["tanks"][0]["compartments"]) is int
+
+
+def test_screen_checks_tank_fields_before_conversion():
+    for field in HEELED:
+        for bad in (True, np.bool_(True), np.ma.masked, math.nan, None,
+                    np.timedelta64(1, "D"), np.datetime64("NaT"), 1j, " "):
+            with pytest.raises((TypeError, ValueError), match=field):
+                slack_tank_free_surface_screen(
+                    tanks=[{**HEELED, field: bad}], heel_deg=10, **SHIP)
+
+
+def test_screen_checks_ship_inputs_before_conversion():
+    for ship in (SHIP, dict(displacement_t=DELTA_T, km_m=9, kg_m=8, heel_deg=10)):
+        for field in ship:
+            for bad in (True, np.bool_(True), np.ma.masked, math.nan, np.timedelta64(1, "D"),
+                        np.datetime64("NaT"), 1j, "1"):
+                with pytest.raises((TypeError, ValueError), match=field):
+                    slack_tank_free_surface_screen(tanks=[HEELED], **{**ship, field: bad})

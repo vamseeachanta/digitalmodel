@@ -86,3 +86,9 @@ def test_report_shows_revision_p():
     (rev_p,) = [c for c in json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
                 if c["revision"] == "P"]
     assert "workflow" in rev_p["change"]
+
+
+def test_resonance_report_precision_matches_closed_form():
+    rao = builder().calculate_workflow()["generic_rao_at_resonance"]
+    for dof, expected in (("heave", HEAVE), ("pitch", PITCH), ("roll", ROLL)):
+        assert rao[dof]["amplitude"] == float(f"{expected:.13g}")

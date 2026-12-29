@@ -450,7 +450,7 @@ def calculate_workflow():
     w, rao = WORKFLOW, generic_vessel_rao()
 
     def amp_phase(h):
-        return {"amplitude": abs(h), "phase_deg": math.degrees(math.atan2(h.imag, h.real))}
+        return {"amplitude": float(f"{abs(h):.13g}"), "phase_deg": math.degrees(math.atan2(h.imag, h.real))}
 
     at_res = {d: amp_phase(rao.H(d, 2.0 * math.pi / t, 0.0)) for d, t in w["resonance_periods_s"].items()}
     cfg = {"motion_forecast": {k: dict(w[k]) for k in ("sea", "rao", "asset")}}
@@ -1021,7 +1021,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4. Wave-amplitude sweep at the 55 m crane tip, caution 0.35 m/s, limit 0.50 m/s, 60 s horizon. The hand amplitude of the velocity is 0.785118 x a m/s.</p>
 <table><thead><tr><th>Counted as operable</th><th>Operable fraction [-]</th><th>Waiting on weather [-]</th><th>Longest operable run [samples]</th><th>States</th></tr></thead><tbody>{loop_rows}</tbody></table>
 <p class="caption">Table 5. Operability of the eight synthetic go/no-go states of section 5.2. Waiting on weather counts motion-driven downtime only.</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<p>The tables show rounded values. For reproducible builds across math libraries, <a href="results.json">results.json</a> records the resonance amplitudes of the generic vessel to 13 significant digits.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>GridRAO.H</code> held the edge value outside the RAO grid (agent pack items S17 and S18): frequency by <code>np.interp</code> end values, heading by clipping. A 180 deg component on a 0-90 deg grid read the 90 deg transfer. It now checks finite coordinates against each endpoint with 1e-9 relative tolerance and tries a one-turn shift for headings before raising ValueError [S, T].</li>
@@ -1064,8 +1064,10 @@ nav a {{ margin-right: 1em; }}
 <li>[W] <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">Motion forecast knowledge pack</a>.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
-<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<p>Delivery files: <a href="results.json">calculation results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare directional responses with measured motions over a range of wave headings.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>'''
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -1157,6 +1159,10 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_motion_forecast_module_report.py` checks the hand
 calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+## Continual improvement
+
+Compare directional responses with measured motions over a range of wave headings.
 """
 
 

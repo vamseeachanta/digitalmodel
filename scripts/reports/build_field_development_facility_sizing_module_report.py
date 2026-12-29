@@ -8,6 +8,7 @@ import ast
 import hashlib
 import html
 import json
+import os
 from pathlib import Path
 import re
 
@@ -193,6 +194,8 @@ nav a {{ margin-right: 1em; }}
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
+<h3>Continual improvement</h3>
+<p>Compare the synthetic duty with a documented pump curve when one is available.</p>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>
 <script id="changes" type="application/json">{embedded_json(CHANGES)}</script></body></html>"""
     return "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
@@ -218,7 +221,26 @@ The builder uses the standard library and the public package only. It writes
 `index.html`, `results.json`, `changes.json`, `README.md` and `manifest.json`.
 `tests/reporting/test_field_development_facility_sizing_module_report.py` checks
 the hand calculation against `results.json`, a byte-identical rebuild and the manifest.
+
+Use a nonblank directory path. If any target exists, all five files must form
+an intact earlier report. The builder checks the exact manifest bytes against
+the four files and the source hashes recorded in the HTML before writing.
+Keep review notes separately. To preserve edits, rebuild in a new directory.
+
+## Continual improvement
+
+Compare the synthetic duty with a documented pump curve when one is available.
 """
+
+
+def _manifest_text(directory, outputs, sources):
+    """Serialize the four report file digests and the source path-to-hash map."""
+    return json_text({
+        "schema_version": 1,
+        "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+        "sources": sources,
+        "artifacts": {n: hashlib.sha256((directory / n).read_bytes()).hexdigest() for n in outputs},
+    })
 
 
 def _check_destination(directory, outputs):
@@ -230,20 +252,27 @@ def _check_destination(directory, outputs):
     conflict = FileExistsError(f"Unrelated or modified report files in {directory}")
     if any(p.is_symlink() or not p.is_file() or p.stat().st_nlink != 1 for p in targets):
         raise conflict
+    # An intact older report can predate changes to the source files. Its
+    # HTML records their hashes independently of the manifest being checked.
     try:
-        previous = json.loads(manifest.read_text(encoding="utf-8"))
-    except ValueError as exc:
+        page = (directory / "index.html").read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
         raise conflict from exc
-    digests = {n: hashlib.sha256((directory / n).read_bytes()).hexdigest() for n in outputs}
-    if (not isinstance(previous, dict) or previous.get("artifacts") != digests
-            or not isinstance(previous.get("sources"), dict)
-            or Path(__file__).resolve().relative_to(ROOT).as_posix() not in previous["sources"]):
+    sources = dict(re.findall(
+        r"<li><code>([^<]+)</code>; SHA-256: <code>([0-9a-f]{64})</code></li>", page))
+    if sources.keys() != set(SOURCES):
+        raise conflict
+    expected = _manifest_text(directory, outputs, sources).encode("utf-8")
+    if manifest.read_bytes() != expected:
         raise conflict
 
 
 def build(output_dir):
-    """Write deterministic artifacts and bind their bytes in a manifest."""
-    if isinstance(output_dir, str) and not output_dir.strip():
+    """Write to a nonblank text path or a path-like object returning one."""
+    output_dir = os.fspath(output_dir)
+    if not isinstance(output_dir, str):
+        raise TypeError("output directory must be a text path")
+    if not output_dir.strip():
         raise ValueError("output directory cannot be empty")
     data = calculate()
     output_dir = Path(output_dir)
@@ -253,13 +282,9 @@ def build(output_dir):
     _check_destination(output_dir, outputs)
     for name, text in outputs.items():
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
-    manifest = {
-        "schema_version": 1,
-        "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
-        "sources": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES},
-        "artifacts": {n: hashlib.sha256((output_dir / n).read_bytes()).hexdigest() for n in outputs},
-    }
-    (output_dir / "manifest.json").write_text(json_text(manifest), encoding="utf-8", newline="\n")
+    sources = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in SOURCES}
+    (output_dir / "manifest.json").write_text(
+        _manifest_text(output_dir, outputs, sources), encoding="utf-8", newline="\n")
 
 
 def main():

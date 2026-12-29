@@ -35,7 +35,6 @@ from numbers import Integral
 from typing import Any, Mapping, Optional, Sequence
 
 from digitalmodel.common import validate
-from digitalmodel.naval_architecture._checks import finite, positive
 from digitalmodel.naval_architecture.compartment_flooding import box_body
 from digitalmodel.naval_architecture.tank_capacity import free_surface_moment_at_heel
 from digitalmodel.naval_architecture.tank_gauging.free_surface import (
@@ -78,31 +77,31 @@ def _exactly_one(label: str, **options: Any) -> str:
 
 
 def _displacement_t(displacement_t, displaced_volume_m3, water_density_t_m3) -> float:
+    """Positive mass, or positive volume and density, all finite real scalars."""
     route = _exactly_one(
         "displacement_t or displaced_volume_m3 (with water_density_t_m3)",
         displacement_t=displacement_t, displaced_volume_m3=displaced_volume_m3)
     if route == "displacement_t":
         if water_density_t_m3 is not None:
             raise ValueError("water_density_t_m3 is used only with displaced_volume_m3")
-        positive(displacement_t=displacement_t)
-        return float(displacement_t)
+        return validate.positive("displacement_t", displacement_t)
     if water_density_t_m3 is None:
         raise ValueError("displaced_volume_m3 needs water_density_t_m3 (no default)")
-    positive(displaced_volume_m3=displaced_volume_m3,
-             water_density_t_m3=water_density_t_m3)
-    return float(displaced_volume_m3) * float(water_density_t_m3)
+    volume = validate.positive("displaced_volume_m3", displaced_volume_m3)
+    density = validate.positive("water_density_t_m3", water_density_t_m3)
+    return validate.positive("displacement_t", volume * density)
 
 
 def _solid_gm(solid_gm_m, km_m, kg_m) -> float:
+    """Finite real GM or a pair of finite real heights KM and KG."""
     if solid_gm_m is not None:
         if km_m is not None or kg_m is not None:
             raise ValueError("give solid_gm_m or km_m with kg_m, not both")
-        finite(solid_gm_m=solid_gm_m)
-        return float(solid_gm_m)
+        return validate.finite("solid_gm_m", solid_gm_m)
     if km_m is None or kg_m is None:
         raise ValueError("give solid_gm_m, or both km_m and kg_m (no default)")
-    finite(km_m=km_m, kg_m=kg_m)
-    return float(km_m) - float(kg_m)
+    gm = validate.finite("km_m", km_m) - validate.finite("kg_m", kg_m)
+    return validate.finite("solid_gm_m", gm)
 
 
 def _loss(length, breadth, density_t_m3, fill_state, compartments, displacement_kg) -> float:
@@ -143,12 +142,8 @@ def _loss_one_more_bulkhead(length, breadth, density_t_m3, fill_state, compartme
 
 
 def _check_heel(heel_deg) -> float:
-    if isinstance(heel_deg, bool):
-        raise ValueError("heel_deg must be a number")
-    finite(heel_deg=heel_deg)
-    if not 0.0 < float(heel_deg) < 90.0:
-        raise ValueError("heel_deg must lie strictly between 0 and 90 degrees")
-    return float(heel_deg)
+    """Finite real heel strictly between zero and ninety degrees."""
+    return validate.in_range("heel_deg", heel_deg, 0, 90, low_inclusive=False, high_inclusive=False)
 
 
 def _surface_centre_height(breadth: float, height: float, fill: float,
@@ -195,8 +190,7 @@ def _at_heel(t: Mapping[str, Any], heel_deg: float, displacement_t: float) -> di
     for key in ("height_m", "fill_height_m"):
         if t.get(key) is None:
             raise ValueError(f"{name}: {key} is required with heel_deg (no default)")
-    height, fill = float(t["height_m"]), float(t["fill_height_m"])
-    positive(height_m=height, fill_height_m=fill)
+    height, fill = t["height_m"], validate.positive("fill_height_m", t["fill_height_m"])
     if not fill < height:
         raise ValueError(f"{name}: fill_height_m must be below height_m for a slack tank")
     n = t["compartments"]
@@ -214,24 +208,31 @@ def _at_heel(t: Mapping[str, Any], heel_deg: float, displacement_t: float) -> di
 
 
 def _tank(index: int, raw: Mapping[str, Any]) -> dict:
-    name = str(raw.get("name") or f"tank {index + 1}")
+    """Read one tank mapping at its zero-based position using the screen's input domain."""
+    if not isinstance(raw, Mapping):
+        raise TypeError(f"tanks[{index}] must be a mapping")
+    name = raw.get("name", f"tank {index + 1}")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("tank name must be nonblank text")
     for key in ("length_m", "breadth_m", "liquid_density_t_m3", "fill_state", "compartments"):
         if raw.get(key) is None:
             raise ValueError(f"{name}: {key} is required (no default)")
-    length, breadth = float(raw["length_m"]), float(raw["breadth_m"])
-    density = float(raw["liquid_density_t_m3"])
-    positive(length_m=length, breadth_m=breadth, liquid_density_t_m3=density)
+    length = validate.positive("length_m", raw["length_m"])
+    breadth = validate.positive("breadth_m", raw["breadth_m"])
+    density = validate.positive("liquid_density_t_m3", raw["liquid_density_t_m3"])
     state = raw["fill_state"]
-    if state not in _FILL_STATES:
+    if not isinstance(state, str) or state not in _FILL_STATES:
         raise ValueError(f"{name}: fill_state must be one of {_FILL_STATES}")
     n = raw["compartments"]
-    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+    validate.positive("compartments", n)
+    if not isinstance(n, Integral):
         raise ValueError(f"{name}: compartments must be a whole number >= 1")
     out = {"name": name, "length_m": length, "breadth_m": breadth,
-           "liquid_density_t_m3": density, "fill_state": state, "compartments": n}
-    for key in ("height_m", "fill_height_m"):
-        if raw.get(key) is not None:
-            out[key] = raw[key]
+           "liquid_density_t_m3": density, "fill_state": state, "compartments": int(n)}
+    if "height_m" in raw:
+        out["height_m"] = validate.positive("height_m", raw["height_m"])
+    if "fill_height_m" in raw:
+        out["fill_height_m"] = validate.non_negative("fill_height_m", raw["fill_height_m"])
     return out
 
 
@@ -248,11 +249,16 @@ def slack_tank_free_surface_screen(
 ) -> dict:
     """GM lost to slack tanks, effective GM and changes in free-surface correction.
 
+    All numeric inputs must be finite real scalars. Dimensions, densities,
+    displacement and volume must be positive. A supplied fill height must be
+    non-negative and, for a slack tank at heel, strictly inside the tank.
+
     Args:
         tanks: 1 to 20 mappings with ``length_m`` (along the ship),
             ``breadth_m`` (across), ``liquid_density_t_m3``, ``fill_state``
             (``slack``, ``empty`` or ``pressed_full``) and ``compartments`` (equal
-            lengthwise parts, 1 if undivided). The ``name`` is optional.
+            lengthwise parts, a positive integer, 1 if undivided). An optional
+            ``name`` must be nonblank text.
         displacement_t: displacement mass, or give ``displaced_volume_m3``
             with ``water_density_t_m3``.
         solid_gm_m: solid GM, or give ``km_m`` and ``kg_m``.
