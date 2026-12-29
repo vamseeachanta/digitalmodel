@@ -42,6 +42,7 @@ from digitalmodel.asset_integrity.composite_repair import (
     recommend_composite_repair,
 )
 from digitalmodel.codes import API_579
+from digitalmodel.common import validate
 from .ffs_decision import FFSDecision
 from .ffs_router import FFSRouter
 from .grid_parser import GridParser
@@ -209,6 +210,7 @@ def assess_component(
             f"cylindrical-shell FFS chain; choose from {sorted(SUPPORTED_COMPONENT_TYPES)}."
         )
     fca = finite_number({"fca_in": component.fca_in}, "fca_in", positive=False)
+    _check_repair_context(repair_context)
     df = _to_grid_df(grid, input_units)
     if row_spacing_in is not None:
         row_spacing_in = finite_number({"row_spacing_in": row_spacing_in}, "row_spacing_in")
@@ -381,6 +383,58 @@ def assess_component(
 
 #: Verdicts that keep a component in service; a breached wall overrides them.
 _IN_SERVICE_VERDICTS = ("ACCEPT", "MONITOR", "RE_RATE", "DERATE")
+
+
+#: Leak and wall states of ``repair_context``: Python ``True`` or ``False`` only.
+_REPAIR_CONTEXT_FLAGS = ("active_leak", "through_wall_now",
+                         "through_wall_within_repair_life", "axial_load")
+#: Services accepted by :class:`RepairContext`.
+_REPAIR_CONTEXT_SERVICES = ("water", "oil", "gas", "steam")
+
+
+def _check_repair_context(repair_context: Any) -> None:
+    """Refuse a ``repair_context`` value outside its domain (#5415, #8589).
+
+    Accepted: ``None`` (no context) or a mapping. A key that is absent is not
+    stated. A stated value must be in its domain: the four flags
+    (``_REPAIR_CONTEXT_FLAGS``) are Python ``bool``; ``pressure_psi`` is a
+    finite real >= 0; ``repair_life_yr`` and ``temperature_f`` are finite
+    reals > 0 (the :class:`RepairContext` limits); ``service`` is one of
+    ``_REPAIR_CONTEXT_SERVICES`` (any case); ``defect_type`` is non-empty
+    text. Refused: null, NaN, NumPy and Python booleans in a number, 1 or
+    ``"yes"`` or ``np.True_`` for a flag, timedelta, datetime, complex and
+    masked values. ``_repair_when_breached`` reads the flags with ``is True``,
+    so before this check ``active_leak: "yes"`` kept an ACCEPT verdict.
+    """
+    if repair_context is None:
+        return
+    if not isinstance(repair_context, Mapping):
+        raise TypeError(
+            f"repair_context must be a mapping, got {type(repair_context).__name__}"
+        )
+    for name in _REPAIR_CONTEXT_FLAGS:
+        if name in repair_context and type(repair_context[name]) is not bool:
+            raise TypeError(
+                f"repair_context.{name} must be true or false, got {repair_context[name]!r}"
+            )
+    if "pressure_psi" in repair_context:
+        validate.non_negative("repair_context.pressure_psi", repair_context["pressure_psi"])
+    for name in ("repair_life_yr", "temperature_f"):
+        if name in repair_context:
+            validate.positive(f"repair_context.{name}", repair_context[name])
+    if "service" in repair_context:
+        service = repair_context["service"]
+        if not isinstance(service, str) or service.lower() not in _REPAIR_CONTEXT_SERVICES:
+            raise ValueError(
+                f"repair_context.service must be one of {list(_REPAIR_CONTEXT_SERVICES)}, "
+                f"got {service!r}"
+            )
+    if "defect_type" in repair_context:
+        defect_type = repair_context["defect_type"]
+        if not isinstance(defect_type, str) or not defect_type.strip():
+            raise ValueError(
+                f"repair_context.defect_type must be non-empty text, got {defect_type!r}"
+            )
 
 
 def _repair_when_breached(

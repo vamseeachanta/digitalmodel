@@ -39,6 +39,8 @@ import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import splu
 
+from digitalmodel.common.validate import finite, positive
+
 
 @dataclass(frozen=True)
 class Strip:
@@ -49,6 +51,8 @@ class Strip:
     fz: float
 
     def __post_init__(self) -> None:
+        for name in ("x_start", "x_end", "fz"):
+            object.__setattr__(self, name, finite(name, getattr(self, name)))
         if not self.x_end > self.x_start:
             raise ValueError(f"strip needs x_end > x_start, got {self.x_start}, {self.x_end}")
 
@@ -61,6 +65,12 @@ class Support:
     k: float | None = None
     settlement: float = 0.0
     name: str = ""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "x", finite("x", self.x))
+        object.__setattr__(self, "settlement", finite("settlement", self.settlement))
+        if self.k is not None:
+            object.__setattr__(self, "k", positive("k", self.k))
 
 
 @dataclass
@@ -80,7 +90,17 @@ class BeamResult:
 
     @property
     def max_abs_moment(self) -> float:
-        return float(np.max(np.abs(self.moment)))
+        # V varies linearly within each strip element. Integrate its triangle
+        # from the left end to any interior zero of V, where M is stationary.
+        peak = float(np.max(np.abs(self.moment)))
+        left, right = self.shear.T
+        crossing = ((left > 0) & (right < 0)) | ((left < 0) & (right > 0))
+        if not crossing.any():
+            return peak
+        v = left[crossing]
+        distance = np.diff(self.x)[crossing] * v / (v - right[crossing])
+        interior = self.moment[crossing, 0] + 0.5 * v * distance
+        return max(peak, float(np.max(np.abs(interior))))
 
 
 def _mesh(x_min: float, x_max: float, n: int, must_have: Sequence[float]) -> np.ndarray:
@@ -121,13 +141,19 @@ def solve_beam_on_supports(
     Mesh nodes are placed at every strip boundary and support so loads and supports
     land exactly; strip load intensity is integrated per element by overlap length.
     """
-    if len(supports) < 2 and all(s.k is None for s in supports):
-        raise ValueError("need at least two supports (or springs) for a stable beam")
-    lo = min(min(s.x_start for s in strips), min(s.x for s in supports))
-    hi = max(max(s.x_end for s in strips), max(s.x for s in supports))
-    if x_range:
-        lo, hi = x_range
+    if len(supports) < 2:
+        raise ValueError("need at least two supports for a stable beam")
+    if not len(strips):
+        raise ValueError("strips must contain at least one load strip")
+    if isinstance(n_elements, bool) or not isinstance(n_elements, (int, np.integer)) or n_elements < 1:
+        raise ValueError("n_elements must be a positive integer")
     pts = [s.x for s in supports] + [s.x_start for s in strips] + [s.x_end for s in strips]
+    lo, hi = min(pts), max(pts)
+    if x_range is not None:
+        start, end = x_range
+        lo, hi = finite("x_range start", start), finite("x_range end", end)
+        if lo > min(pts) or hi < max(pts):
+            raise ValueError("x_range must contain all supports and strips")
     x = _mesh(lo, hi, n_elements, pts)
     ne, nn = len(x) - 1, len(x)
     ndof = 2 * nn
@@ -135,7 +161,8 @@ def solve_beam_on_supports(
     cols: list[int] = []
     vals: list[float] = []
     F = np.zeros(ndof)
-    ei_of = ei if callable(ei) else (lambda _x, _v=float(ei): _v)
+    if not callable(ei):
+        ei = positive("ei", ei)
 
     # strip intensities: element load from overlap of each strip with each element
     s_a = np.array([s.x_start for s in strips])
@@ -147,7 +174,8 @@ def solve_beam_on_supports(
     for e in range(ne):
         le = x[e + 1] - x[e]
         idx = [2 * e, 2 * e + 1, 2 * e + 2, 2 * e + 3]
-        ke = _element_stiffness(ei_of(0.5 * (x[e] + x[e + 1])), le)
+        stiffness = positive("ei", ei(0.5 * (x[e] + x[e + 1]))) if callable(ei) else ei
+        ke = _element_stiffness(stiffness, le)
         for a_i, ga in enumerate(idx):
             rows.extend([ga] * 4)
             cols.extend(idx)
@@ -223,10 +251,10 @@ def solve_beam_on_supports(
     u[1::2] += beta
 
     # shear and bending moment from statics (sagging positive): forces left of each section
-    eps = 1e-9 * np.diff(x)
-    xs = np.stack([x[:-1] + eps, x[1:] - eps], axis=1).ravel()          # just inside each element end
+    xs = np.column_stack((x[:-1], x[1:])).ravel()
     xp = np.array([x[n] for n in node_of])
-    left = xp[None, :] < xs[:, None]
+    # Include the reaction at the left node, exclude the one at the right.
+    left = np.repeat(xp[None, :] <= x[:-1, None], 2, axis=0)
     v = (left * R[None, :]).sum(axis=1)
     m = (left * R[None, :] * (xs[:, None] - xp[None, :])).sum(axis=1)
     b_cl = np.minimum(s_b[None, :], xs[:, None])
@@ -242,6 +270,9 @@ def solve_beam_on_supports(
 
 def two_support_reactions(strips: Sequence[Strip], x1: float, x2: float) -> tuple[float, float]:
     """Statically determinate reactions for two supports (closed form; check for the FE above)."""
+    x1, x2 = finite("x1", x1), finite("x2", x2)
+    if x1 == x2:
+        raise ValueError("x1 and x2 must be distinct")
     w = sum(s.fz for s in strips)
     m = sum(s.fz * 0.5 * (s.x_start + s.x_end) for s in strips)
     r2 = -(m - w * x1) / (x2 - x1)

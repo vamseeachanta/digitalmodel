@@ -933,3 +933,15 @@ class TestAuxiliaryMeshPreflight:
         runner = OrcaWaveRunner(config)
         result = runner.prepare(spec, spec_path=ship_raos_spec_path)
         assert result.error_message is None
+
+
+def test_unfamiliar_result_fails_before_validation(ship_raos_spec_path, tmp_path):
+    runner = OrcaWaveRunner(RunConfig(output_dir=tmp_path, use_api=True))
+    runner.prepare(_load_spec(ship_raos_spec_path))
+    native = _make_fake_diffraction(n_freq=1, n_head=1)
+    native.damping = np.zeros((2, 6, 6), dtype=np.int32)
+    result = _run_api(runner, native)
+    assert result.status == RunStatus.FAILED
+    assert "damping" in result.error_message
+    assert result.diffraction_results is None
+    assert result.validation_verdict == "SKIPPED"
