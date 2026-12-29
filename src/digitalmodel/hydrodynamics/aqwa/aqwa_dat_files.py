@@ -529,7 +529,10 @@ class AqwaDATFiles:
     # ---------------------------------------------------------------------
 
     def inspect_dat_file(self, dat_path: str, *, deck7_structure: int = 1) -> DATInspectionResult:
-        """Inspect a DAT path, selecting Deck 7 matrices for one positive integer structure."""
+        """Inspect a DAT file (text or path-like path) for one positive integer structure.
+
+        Deck 7 validates the structure and its finite real matrix coefficients.
+        """
         if not isinstance(dat_path, (str, os.PathLike)):
             raise TypeError("Expected a DAT file path")
 
@@ -545,9 +548,10 @@ class AqwaDATFiles:
         restoring_map = self._parse_deck5(decks.get(5, []))
         stiffness = self._parse_deck7(decks.get(7, []), "LSTF", deck7_structure)
         if stiffness is not None:
+            # AQWA 2025 R1 §11.3.1 resets omitted rows of a supplied LSTF
+            # matrix to zero. They cannot inherit configured stiffness.
             for index in (2, 3, 4):
-                if f"LSTF_{index + 1}" in stiffness.row_labels:
-                    restoring_map[f"C{index + 1}{index + 1}"] = stiffness.matrix[index, index]
+                restoring_map[f"C{index + 1}{index + 1}"] = stiffness.matrix[index, index]
 
         return DATInspectionResult(
             dat_path=dat_path,

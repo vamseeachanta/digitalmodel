@@ -51,8 +51,14 @@ CHANGES = [
      "LIS velocity and acceleration retain small responses. Deck 6 and damping "
      "checks reject inconsistent grids. Complex harmonic responses use their magnitudes."},
     {"revision": "D", "date": "2026-12-28", "change":
-     "Deck 7 stiffness, added mass and damping are selected by LIS structure. "
-     "A different structure can no longer supply missing restoring coefficients."},
+     "Deck 7 stiffness, added mass and damping are selected by LIS structure "
+     "for headers with a blank identifier or 07."},
+    {"revision": "E", "date": "2026-12-29", "change":
+     "Deck 7 now reads the structure keyword independently of the optional "
+     "two-character identifier. A final data row marked END belongs to the "
+     "block it closes. AQ-03 rejects missing restoring coefficients even "
+     "when another structure supplies stiffness. Omitted LSTF rows default "
+     "to zero and cannot inherit configured stiffness."},
 ]
 SOURCES = {
     "A": (f"{PACKAGE}/dat_frequency.py",

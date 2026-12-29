@@ -1,6 +1,6 @@
 {
   "basename": "spectral_fatigue",
-  "atlas_id": "f9c1a294f2eb",
+  "atlas_id": "33dc42ad3964",
   "physics": "log_log",
   "response": "annual_damage",
   "axes": [

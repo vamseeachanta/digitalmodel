@@ -251,3 +251,18 @@ def test_deck7_matches_lis_structure(tmp_path, structure, blocks, identifier):
     assert record["inspection"].drag_matrix.matrix[2, 2] == damping
     roll = record["critical"]["infinite_frequency"]["roll"]
     assert roll["zeta_at_natural_frequency"] == pytest.approx(1e7 / (2 * np.sqrt(1.2e9 * stiffness)))
+
+
+def test_partial_lstf_does_not_inherit_configured_pitch(tmp_path):
+    # AQWA 2025 R1 §11.3.1 resets omitted LSTF rows to zero.
+    module, dataset, config = case(tmp_path)
+    module.lis_parser.extract_restoring_coefficients = lambda path: {}
+    config["hydrostatics"]["restoring"] = {"C55": 2e8}
+    with dataset["manifest"][0]["dat"].open("a") as stream:
+        stream.write("\nDECK 7\n    AB    WFS1\n")
+        for row in (3, 4):
+            fields = "".join(f"{2e8 if col == row else 0:10.3E}" for col in range(1, 7))
+            stream.write(f"      LSTF{row:10d}{fields}\n")
+        stream.write(" END\n")
+    with pytest.raises(ValueError, match="pitch restoring"):
+        module._process_case(dataset, config)

@@ -1,4 +1,4 @@
-atlas_id: f9c1a294f2eb
+atlas_id: 33dc42ad3964
 basename: spectral_fatigue
 physics: log_log
 response: annual_damage
@@ -32,18 +32,19 @@ validation:
   passes: true
 provenance:
   basename: spectral_fatigue
-  code_version: cbdc4c6c93
+  code_version: 525aaf3f71
   standards:
   - id: DNV-RP-C203
     edition: 2011-10
   - id: DNV-RP-C205
-    edition: 2021-09
+    edition: 2019-09
+    amendment: 2021-09
   response_kwargs:
     gamma: 3.3
     stress_gain_MPa_per_m: 20.0
     sn_slope: 3.0
     sn_intercept: 12.164
   workflow_id: spectral-fatigue
-  content_fingerprint: f9c1a294f2eb131cfebdd30db5a32838df886491c86dc9ec78bb61393f4eec5a
+  content_fingerprint: 33dc42ad396453789e6d4be01241c44fbdf5ebbd389c801ed3954dbf317403c3
   input_template_sha256: 21dc2b6fb560c05baa6809b93902a195e8d8664af2d7f34a8c9e1300637b8960
   content_fingerprint_scheme: ast-v2
