@@ -184,3 +184,27 @@ def test_peak_fit_rejects_inconsistent_cycle_periods(times):
 def test_peak_fit_accepts_small_period_variation():
     fit = fit_decay_peaks([0, 8, 17.5, 25.5], [0.2, 0.15, 0.11, 0.08], 30)
     assert [c.period_s for c in fit.cycles] == [8, 9.5, 8]
+
+
+def test_large_integer_inertia_linear_decay():
+    fit = fit_decay_peaks([0, 10, 20], [.2, .1, .05], np.int32(1_500_000_000))
+    assert fit.b1 == pytest.approx(2 * 1_500_000_000 * math.log(2) / 10)
+
+
+def test_crest_window_includes_boundary_at_any_origin():
+    t = np.arange(0, 40, .4)
+    x = .15 * np.exp(-.01 * t) * np.sin(math.tau * t / 10)
+    for origin in (0, 1000):
+        fit = fit_roll_decay(t + origin, x, 100)
+        assert fit.b1 == pytest.approx(2 * 100 * .01)
+        assert fit.b2 == pytest.approx(0, abs=1e-9)
+
+
+@pytest.mark.parametrize("peaks,inertia", [
+    (np.ma.array([.2, .12, .05], mask=[0, 1, 0]), 30),
+    ([10, 8, 6.6, 5.5], 100),
+    ([.2, .1, .05], True),
+])
+def test_missing_or_impossible_decay_data(peaks, inertia):
+    with pytest.raises(ValueError):
+        fit_decay_peaks(np.arange(len(peaks)) * 10, peaks, inertia)

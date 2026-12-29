@@ -31,11 +31,11 @@ def test_lifting_lug_example_workflow(tmp_path):
 
 
 def test_lifting_lug_hand_calculation():
-    p = design_load_kn(420, 2, 1.1)
+    p = design_load_kn(420, 2, 1.1, 1.0)
     checks = {c.name: c for c in lug_checks(p, 40, 75, 80, 110, 355)}
     assert p == pytest.approx(924)
     assert checks["pin_bearing"].demand_mpa == pytest.approx(924000 / (75 * 40))
-    assert checks["net_tension"].demand_mpa == pytest.approx(924000 / (2 * 40 * 70))
+    assert checks["net_tension"].demand_mpa == pytest.approx(924000 / (2 * 40 * 64))
     assert checks["shear_tearout"].utilization == pytest.approx(165 / (0.4 * 355))
 
 
@@ -122,8 +122,8 @@ def test_router_counts_cheek_plates_over_their_own_radius_6865(tmp_path):
     assert result["design_load_kN"] == pytest.approx(924.0)
     assert checks["shear_tearout"]["demand_mpa"] == pytest.approx(105.0, rel=1e-12)
     assert checks["shear_tearout"]["utilization"] == pytest.approx(105.0 / (0.4 * 355.0), rel=1e-12)
-    # Net section across a circular padeye: sum((2 R_i - D_h) t_i), the same 8800 mm2.
-    assert checks["net_tension"]["demand_mpa"] == pytest.approx(105.0, rel=1e-12)
+    # D3 caps the main ligament at 64 mm. Each cheek has 40 mm.
+    assert checks["net_tension"]["demand_mpa"] == pytest.approx(924000 / 8320, rel=1e-12)
     assert checks["pin_bearing"]["demand_mpa"] == pytest.approx(924000.0 / (75.0 * 80.0), rel=1e-12)
 
 
@@ -184,3 +184,47 @@ def test_lug_checks_refuses_non_real_inputs_6865(name):
 def test_lug_checks_refuses_impossible_cheek_geometry_6865(change, match):
     with pytest.raises(ValueError, match=f"^{match} must"):
         lug_checks(**{**_LUG_ARGS, **_CHEEK_ARGS, **change})
+
+
+def test_aisc_1989_d3_effective_net_section():
+    net = lug_checks(286, 20, 50, 52, 90, 355)[1]
+    assert net.demand_mpa == pytest.approx(286000 / (2 * 20 * 41.6))
+    assert net.allowable_mpa == pytest.approx(159.75)
+    assert not net.passes
+
+
+def test_consequence_factor_required_by_direct_call():
+    with pytest.raises(TypeError):
+        design_load_kn(200, 1.2, 1.1)
+    assert design_load_kn(200, 1.2, 1.1, 1.3) == pytest.approx(343.2)
+
+
+@pytest.mark.parametrize("daf", [.8, 0, False, "", float("nan")])
+def test_invalid_amplification_does_not_default(tmp_path, daf):
+    cfg = _example_config(tmp_path)
+    cfg["lifting_lug"]["load"]["dynamic_amplification_factor"] = daf
+    with pytest.raises((TypeError, ValueError)):
+        router(cfg)
+
+
+def test_lug_rejects_boolean_static_load(tmp_path):
+    cfg = _example_config(tmp_path)
+    cfg["lifting_lug"]["load"]["static_load_kN"] = True
+    with pytest.raises((TypeError, ValueError)):
+        router(cfg)
+
+
+def test_nonfinite_design_factor():
+    with pytest.raises(ValueError):
+        design_load_kn(100, float("nan"), 1, 1.3)
+
+
+def test_summary_preserves_lug_input(tmp_path):
+    cfg = _example_config(tmp_path)
+    source = tmp_path / "input.json"
+    cfg["_config_file_path"] = str(source)
+    cfg["lifting_lug"]["outputs"]["summary_json"] = source.name
+    source.write_text("original")
+    with pytest.raises(ValueError):
+        router(cfg)
+    assert source.read_text() == "original"
