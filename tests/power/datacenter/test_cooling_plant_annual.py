@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.power.datacenter import cooling_plant_annual
@@ -241,6 +242,26 @@ def test_zero_hour_bins_do_not_set_the_peak():
     r = run("air_cooled", bins)
     assert r["peak"]["dry_bulb_c"] == 30.0
     assert r["peak"] == run("air_cooled", HOT)["peak"]
+
+
+def test_hourly_weather_accepts_integer_arrays_and_rejects_hidden_values():
+    dry = np.array([20, 20], dtype=np.int32)
+    wet = np.array([8, 10], dtype=np.int32)
+    assert bin_hourly_weather(dry, wet, np.int32(1)) == [
+        {"hours": 2, "dry_bulb_c": 20, "wet_bulb_c": 9}
+    ]
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1),
+                np.datetime64("2025"), 1 + 0j, "invalid"):
+        with pytest.raises(ValueError, match="dry_bulb_c"):
+            bin_hourly_weather([20, bad], wet, 1)
+        with pytest.raises(ValueError, match="wet_bulb_c"):
+            bin_hourly_weather(dry, [bad, 10], 1)
+        with pytest.raises(ValueError, match="bin_width_k"):
+            bin_hourly_weather(dry, wet, bad)
+        with pytest.raises(ValueError, match="tower_approach_k"):
+            run("water_cooled", HOT, tower_approach_k=bad)
+    with pytest.raises(ValueError, match="wet_bulb_c"):
+        bin_hourly_weather(dry, np.ma.masked_all(2), 1)
 
 
 def test_decimal_bin_edges_keep_water_economizer_loads_separate():

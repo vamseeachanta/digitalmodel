@@ -52,7 +52,10 @@ from __future__ import annotations
 
 import math
 from decimal import Decimal
+from itertools import groupby
 from typing import Any, Sequence
+
+from digitalmodel.common import validate
 
 __all__ = [
     "microgrid_load_step_screen",
@@ -315,17 +318,20 @@ def microgrid_load_step_screen(
 
 
 def _check_units(unit_ratings_mw: Sequence[float], forced_outage_rates: Sequence[float]):
-    ratings = list(unit_ratings_mw)
-    fors = list(forced_outage_rates)
-    if not ratings:
+    """Check paired vectors of positive MW ratings and probabilities in [0, 1]."""
+    ratings = validate.non_negative_values("unit_ratings_mw", unit_ratings_mw)
+    fors = validate.non_negative_values("forced_outage_rates", forced_outage_rates)
+    if ratings.ndim != 1 or fors.ndim != 1:
+        raise ValueError("unit_ratings_mw and forced_outage_rates must be one-dimensional")
+    if not ratings.size:
         raise ValueError("give at least one unit")
     if len(ratings) != len(fors):
         raise ValueError("unit_ratings_mw and forced_outage_rates differ in length")
-    ratings = [_finite(f"unit_ratings_mw[{i}]", v) for i, v in enumerate(ratings)]
-    fors = [_finite(f"forced_outage_rates[{i}]", v, allow_zero=True) for i, v in enumerate(fors)]
-    if any(q > 1.0 for q in fors):
-        raise ValueError("forced outage rates must be in [0, 1]")
-    return ratings, fors
+    if (ratings == 0).any():
+        raise ValueError("unit_ratings_mw must be positive")
+    if (fors > 1).any():
+        raise ValueError("forced_outage_rates must be in [0, 1]")
+    return ratings.tolist(), fors.tolist()
 
 
 def capacity_outage_table(
@@ -333,7 +339,11 @@ def capacity_outage_table(
 ) -> list[dict[str, float]]:
     """Exact capacity outage probability table of independent two-state units.
 
-    Rows in increasing capacity out: ``capacity_out_mw``,
+    Supply equal-length, nonempty vectors of finite positive ratings in MW
+    and finite outage probabilities in [0, 1]. Each distinct pair of reported
+    outage and available capacities has one row, in increasing capacity out.
+
+    Fields are ``capacity_out_mw``,
     ``capacity_available_mw``, ``probability`` (exactly this capacity out) and
     ``cumulative_probability`` (this capacity out or more).
     """
@@ -352,13 +362,20 @@ def capacity_outage_table(
     installed = sum(capacities)
     rows = []
     cum = 0.0
-    for out in sorted(table, reverse=True):
-        cum += table[out]
+    # Distinct decimal sums can report the same float pair (10/3 + 20/3
+    # and 10). Combine their probability before adding it to the tail.
+    # Subtract in decimal first to preserve small remaining capacities.
+    states = sorted(table, reverse=True)
+    for (out, available), group in groupby(
+        states, key=lambda mw: (float(mw), float(installed - mw))
+    ):
+        probability = math.fsum(table[mw] for mw in group)
+        cum += probability
         rows.append(
             {
-                "capacity_out_mw": float(out),
-                "capacity_available_mw": float(installed - out),
-                "probability": table[out],
+                "capacity_out_mw": out,
+                "capacity_available_mw": available,
+                "probability": probability,
                 "cumulative_probability": cum,
             }
         )
@@ -379,17 +396,23 @@ def generation_capacity_reliability(
 ) -> dict[str, Any]:
     """Capacity outage table, loss-of-load probability and an N+k check.
 
-    ``load_mw`` is a constant load [MW]. ``n_plus_k`` is the number of the
+    Ratings and rates follow ``capacity_outage_table``. The constant load
+    must be finite and positive in MW. ``n_plus_k`` is a nonnegative integer
+    smaller than the unit count. It specifies the number of the
     largest units that may be out while the rest carry the load (deterministic
     check). With unchanged availability, using the peak load all year gives
     an upper bound on expected shortfall hours for a load duration curve.
     Equality is possible. Using the mean load gives no such bound.
     """
     ratings, fors = _check_units(unit_ratings_mw, forced_outage_rates)
-    load = _finite("load_mw", load_mw)
-    if isinstance(n_plus_k, bool) or int(n_plus_k) != n_plus_k or n_plus_k < 0:
+    try:
+        load = validate.positive("load_mw", load_mw)
+        count = validate.non_negative("n_plus_k", n_plus_k)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+    if not count.is_integer():
         raise ValueError("n_plus_k must be an integer >= 0")
-    k = int(n_plus_k)
+    k = int(count)
     if k >= len(ratings):
         raise ValueError("n_plus_k must be smaller than the number of units")
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.power import generation_screens
@@ -326,6 +327,39 @@ def test_added_load_example_uses_signed_per_unit_response():
     assert "p = 10/100 = 0.1 pu" in __doc__
     assert "-60p / (2 * 5) = -0.6 Hz/s" in __doc__
     assert "-60p / (0 + 1/0.05) = -0.3 Hz" in __doc__
+
+
+def test_fractional_outages_share_one_row_before_accumulating():
+    table = capacity_outage_table([10 / 3, 20 / 3, 10], [0.1] * 3)
+    # Either the large unit alone or both smaller units lose exactly 10 MW.
+    exact = 0.1 * 0.9**2 + 0.1**2 * 0.9
+    # Larger outages require the large unit and at least one smaller unit.
+    tail = exact + 0.1 * (1 - 0.9**2)
+    assert len(table) == 7
+    row, = [r for r in table if r["capacity_out_mw"] == 10]
+    assert row["capacity_available_mw"] == 10
+    assert row["probability"] == pytest.approx(exact)
+    assert row["cumulative_probability"] == pytest.approx(tail)
+
+
+def test_reliability_accepts_numpy_integers_and_checks_all_inputs():
+    ratings = np.array([10, 20], dtype=np.int32)
+    rates = np.array([1, 0], dtype=np.int32)
+    result = generation_capacity_reliability(ratings, rates, np.int32(20), np.int32(1))
+    assert result["loss_of_load_probability"] == 0
+    assert result["n_plus_k"]["passes"] is False
+    for bad in (True, np.bool_(True), np.ma.masked, np.nan, None, np.timedelta64(1),
+                np.datetime64("2025"), 1 + 0j, "invalid"):
+        with pytest.raises(ValueError, match="unit_ratings_mw"):
+            capacity_outage_table([10, bad], rates)
+        with pytest.raises(ValueError, match="forced_outage_rates"):
+            capacity_outage_table(ratings, [bad, 0])
+        with pytest.raises(ValueError, match="load_mw"):
+            generation_capacity_reliability(ratings, rates, bad)
+        with pytest.raises(ValueError, match="n_plus_k"):
+            generation_capacity_reliability(ratings, rates, 20, bad)
+    with pytest.raises(ValueError, match="forced_outage_rates"):
+        capacity_outage_table(ratings, np.ma.masked_all(2))
 
 
 def test_equal_decimal_outages_still_share_one_probability_row():

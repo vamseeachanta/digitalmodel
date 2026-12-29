@@ -38,6 +38,7 @@ from os import PathLike
 from pathlib import Path
 from typing import Union
 
+from digitalmodel.common import validate
 from digitalmodel.power.datacenter.cooling_plant_annual import bin_hourly_weather
 
 __all__ = [
@@ -58,21 +59,23 @@ _MISSING = {6: 99.9, 7: 99.9, 8: 999.0, 9: 999999.0}
 _HEADER_LINES = 8
 
 
-def _finite(name: str, v: float) -> float:
+def _finite(name: str, v: str) -> float:
+    """Parse a finite EPW number without Python digit separators."""
     try:
+        if "_" in v:
+            raise ValueError
         x = float(v)
-    except (TypeError, ValueError):
+    except ValueError:
         raise ValueError(f"{name} must be a number, got {v!r}") from None
-    if not math.isfinite(x):
-        raise ValueError(f"{name} must be finite, got {v!r}")
-    return x
+    return validate.finite(name, x)
 
 
 def saturation_vapour_pressure_pa(t_c: float) -> float:
-    """Saturation vapour pressure [Pa], ASHRAE (2017) ch. 1 eqn 5 (ice) and 6 (water)."""
-    t = _finite("t_c", t_c)
-    if t < -100.0 or t > 200.0:
-        raise ValueError(f"t_c must be within -100 to 200 degC, got {t}")
+    """Saturation pressure [Pa] for finite temperatures in [-100, 200] degC.
+
+    ASHRAE (2017) ch. 1 eqn 5 (ice) and 6 (water).
+    """
+    t = validate.in_range("t_c", t_c, -100, 200)
     tk = t + KELVIN_OFFSET
     if t <= TRIPLE_POINT_C:
         ln_p = (
@@ -103,6 +106,10 @@ def _humidity_ratio(pw: float, p: float) -> float:
 
 
 def _w_from_wet_bulb(db: float, wb: float, p: float) -> float:
+    """Use finite dry and wet bulbs in degC and pressure above saturation in Pa."""
+    db = validate.finite("dry_bulb_c", db)
+    wb = validate.finite("wet_bulb_c", wb)
+    p = validate.positive("pressure_pa", p)
     ws = _humidity_ratio(saturation_vapour_pressure_pa(wb), p)
     if wb >= 0.0:  # eqn 33
         return ((2501.0 - 2.326 * wb) * ws - 1.006 * (db - wb)) / (
@@ -119,14 +126,14 @@ def wet_bulb_from_dew_point_c(
 ) -> float:
     """Thermodynamic wet bulb [degC] from dry bulb, dew point and total pressure.
 
+    Temperatures must be finite with dew point no higher than dry bulb.
+    Total pressure must be finite and exceed the vapour pressure in Pa.
     Bisection on ASHRAE (2017) ch. 1 eqn 33/35 between the dew point and the dry
     bulb, to 1e-7 K. Saturated air (dew point equal to dry bulb) returns the dry bulb.
     """
-    db = _finite("dry_bulb_c", dry_bulb_c)
-    dp = _finite("dew_point_c", dew_point_c)
-    p = _finite("pressure_pa", pressure_pa)
-    if p <= 0.0:
-        raise ValueError(f"pressure_pa must be positive, got {p}")
+    db = validate.finite("dry_bulb_c", dry_bulb_c)
+    dp = validate.finite("dew_point_c", dew_point_c)
+    p = validate.positive("pressure_pa", pressure_pa)
     if dp > db:
         raise ValueError(f"dew point ({dp} degC) exceeds dry bulb ({db} degC)")
     w = _humidity_ratio(saturation_vapour_pressure_pa(dp), p)
@@ -154,6 +161,12 @@ def _text(source: Union[str, PathLike]) -> str:
 
 def read_epw(source: Union[str, PathLike]) -> dict:
     """Read an EPW file (path or text) into location and hourly lists.
+
+    Supply hourly EPW text or a path with finite numerical fields, a valid
+    month and day, hour 1-24 and relative humidity in [0, 110] percent.
+    Station pressure must satisfy 31000 < p <= 120000 Pa, following the
+    EnergyPlus 26.2 reader (WeatherManager.cc, lines 2728-2731). The EPW
+    data dictionary specifies a stricter upper limit of p < 120000 Pa.
 
     Returns ``{"location": {...}, "month", "day", "hour", "dry_bulb_c",
     "dew_point_c", "relative_humidity_pct", "pressure_pa", "wet_bulb_c"}``,
@@ -217,21 +230,15 @@ def read_epw(source: Union[str, PathLike]) -> dict:
         db, dp, rh, p = vals[6], vals[7], vals[8], vals[9]
         if dp > db:
             raise ValueError(f"EPW line {n}: dew point {dp} exceeds dry bulb {db}")
-        # EnergyPlus EPW data dictionary, hourly fields 2-4 and 9-10.
-        if not 31_000 <= p <= 120_000:
-            raise ValueError(
-                f"EPW line {n}: station pressure {p:g} Pa outside 31000-120000 Pa"
-            )
-        if not 0 <= rh <= 110:
-            raise ValueError(f"EPW line {n}: relative humidity {rh:g}% outside 0-110%")
+        validate.in_range(
+            f"EPW line {n} station pressure (Pa)", p, 31_000, 120_000, low_inclusive=False
+        )
+        validate.in_range(f"EPW line {n} relative humidity (%)", rh, 0, 110)
         month, day, hour = map(int, f[1:4])
-        if not 1 <= month <= 12:
-            raise ValueError(f"EPW line {n}: invalid month {month}")
+        validate.in_range(f"EPW line {n} month", month, 1, 12)
         # Typical-year records can mix source years. Allow February 29.
-        if not 1 <= day <= monthrange(2000, month)[1]:
-            raise ValueError(f"EPW line {n}: invalid day {day} for month {month}")
-        if not 1 <= hour <= 24:
-            raise ValueError(f"EPW line {n}: invalid hour {hour}")
+        validate.in_range(f"EPW line {n} day", day, 1, monthrange(2000, month)[1])
+        validate.in_range(f"EPW line {n} hour", hour, 1, 24)
         out["month"].append(month)
         out["day"].append(day)
         out["hour"].append(hour)
