@@ -1,16 +1,16 @@
 {
   "artifacts": {
-    "README.md": "417ab9a1dd415a6f8ca6983abe4fdec0aec7ea47576560f8a89ed4af2f095c2b",
-    "changes.json": "b6c867742d97982bd355e6f434ad28dbc04e6abdb7d4abae2b6473c14372ac4f",
-    "index.html": "aa8fd19ab61ab4618f2331af668efbce72fd76f4852307b9218f9d8ea5eaed6f",
-    "results.json": "fcb256c57967b75363914a12f10888e425e98c91a58eca8ce2b701a29f2bbbaa"
+    "README.md": "95cf1e575337c42a6a388245ed460b31c4190c8122bdcc248f9b56a2328e93e5",
+    "changes.json": "0300ddabe5e46a537d0d96b465676759cd4714a5e746841d3c6b90a235ca0b70",
+    "index.html": "b42005b1bb7e0a6151b4aec82a93bfa93c2ee33418f157caef0992a0f713611a",
+    "results.json": "aef23af0653df3e2938b9df2e21802d51284d3ee4f6d141ac01ba98973e046e3"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": "f16438b61e8a3b63a7a32644ff03d6e21bffb73c69fecccd2d7c69985cb5435b",
+    "scripts/reports/build_alt_fuel_ship_sizing_module_report.py": "b90e8eea34594f319b394b677069d7d2353572991825e3b574e6e2ac27f6f458",
     "src/digitalmodel/alt_fuel_ship_sizing/__init__.py": "9460eee9cca796c692a2ef5353cc9b7cd95b6a044d8a2f441ac42dd1af539912",
     "src/digitalmodel/alt_fuel_ship_sizing/constants.py": "40aaa1ceaa1d1de11689cd8ac2c0cf6bdd083b3422098575a9b8fe6ec0ba5495",
     "src/digitalmodel/alt_fuel_ship_sizing/docs/agent-pack.md": "29dd3ea1eb776f65568763ea74de18f9c6741e2e41dc1175f33bbef0004b375c",
@@ -19,7 +19,7 @@
     "src/digitalmodel/alt_fuel_ship_sizing/tonnage.py": "7a85acd119c7969125b3ae6cc337ffddd87a46ef9750922407cfa6100a1b8eb2",
     "src/digitalmodel/alt_fuel_ship_sizing/trade_study.py": "00c743fc6a4a4e672c10e8b03b4d917e3d27fcd882472e310b270d534ff28395",
     "src/digitalmodel/alt_fuel_ship_sizing/wind_assist.py": "15a18db5449860c67e166c5999c68e31a5efbadc5f499870604f2815bd3480c3",
-    "src/digitalmodel/alt_fuel_ship_sizing/workflow.py": "3a25bfaf5e8e8bf748367458487917eb065224c2d69a98ab557e57ffa32dc5ca",
+    "src/digitalmodel/alt_fuel_ship_sizing/workflow.py": "28ce7646cd1a24c7d0795d64cdf5bdeee978130b5fd6b159eb0d073aa8c670f2",
     "src/digitalmodel/naval_architecture/tonnage.py": "ec1b236a0f786df211fd792988ff0c03b7974a67fe37b6cb39e64e92a5d82820",
     "tests/naval_architecture/test_alt_fuel_fuel_chain_review_7115.py": "db22e5276a550a5ac7ae0aa8d95e90f7fea00d0d9b8e6d07ee45775c4d47d82c",
     "tests/naval_architecture/test_alt_fuel_review_7115.py": "a4fa068da1e5c30656aba7bf14fd58b6cf91dc7f641c918b0d6b279deec8d32f",
@@ -28,8 +28,9 @@
     "tests/naval_architecture/test_alt_fuel_tonnage_inputs_7115.py": "a7392bd5ad89dbf19d9432daa6a6e3d0e488002d2d2f2040eb23e0a1b39a9505",
     "tests/naval_architecture/test_alt_fuel_trade_study_review_7115.py": "28f2e0781b2bb409ae4d8bf1d0c25f28cc5188a3afb73d9e837de7e327730830",
     "tests/naval_architecture/test_alt_fuel_wind_assist_review_7115.py": "9530fd4af6fa8d4a0363805caf5ce68cca51b21652545360a4222e26459f85d7",
+    "tests/naval_architecture/test_alt_fuel_workflow_review_7115.py": "146553cc87401e0d48a26ef7d433580777d9c90f7778edf78c83ced6dfb631b6",
     "tests/naval_architecture/test_tonnage.py": "564a79c1cab12cdbe80eeea3e0197ba1536b0b04b0fda9afd999b0bd2cb7b82f",
-    "tests/reporting/test_alt_fuel_ship_sizing_module_report.py": "6359bbc8fa3e945d2e970db344ff812b615af414602959ea61fc045258307812"
+    "tests/reporting/test_alt_fuel_ship_sizing_module_report.py": "91817111b47426f135b1468866a5c6ecda3a1a94395c345ecd879d853f552ffa"
   },
   "wind_assist": {
     "interpolation_check": "SciPy 1.15.3, RegularGridInterpolator, Examples, first 3-D grid",
