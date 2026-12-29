@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Top-tensioned riser static response, revision 1",
+  "description": "One typed row of results.csv.gz (UTF-8, comma header). First six numeric inputs form the key. Tensions are effective. Signed rotations are positive toward the offset with increasing elevation. Outside the model, angles are diagnostics only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "water_depth_m", "od_mm", "wall_mm", "contents_kg_m3", "tension_factor",
+    "current_m_s", "top_tension_n", "base_tension_n", "lower_deg", "upper_deg",
+    "factor_margin", "rotation_margin_deg", "status", "source_id"
+  ],
+  "properties": {
+    "water_depth_m": {"type": "integer", "enum": [1000, 1500, 2000]},
+    "od_mm": {"type": "number", "enum": [244.475, 298.45, 339.725]},
+    "wall_mm": {"type": "number", "enum": [16, 18, 20, 22, 24, 26, 28]},
+    "contents_kg_m3": {"type": "integer", "enum": [600, 850, 1050]},
+    "tension_factor": {"type": "number", "enum": [1.1, 1.2, 1.24, 1.25, 1.26, 1.4, 1.6]},
+    "current_m_s": {"type": "number", "minimum": 0, "maximum": 1.5},
+    "top_tension_n": {"type": "number", "exclusiveMinimum": 0},
+    "base_tension_n": {"type": "number", "exclusiveMinimum": 0},
+    "lower_deg": {"type": "number"},
+    "upper_deg": {"type": "number"},
+    "factor_margin": {"type": "number", "description": "Top tension / submerged weight minus 1.25."},
+    "rotation_margin_deg": {"type": "number", "description": "5 degrees minus the larger absolute end rotation."},
+    "status": {
+      "type": "string",
+      "description": "Outside model takes precedence above 10 degrees. Otherwise negative margins identify the exceeded criteria.",
+      "enum": ["within", "low_tension", "rotation", "both", "outside_model"]
+    },
+    "source_id": {"type": "string", "enum": ["ttr-1000m", "ttr-1500m", "ttr-2000m"]}
+  }
+}
