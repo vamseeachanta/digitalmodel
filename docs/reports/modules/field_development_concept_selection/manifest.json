@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "8aadcd217e24633aad387aa82822715f0c452532ee305301dceef357dac05b19",
     "changes.json": "ceabd8f34860906adaaf235cec8198648bc37604b67b0c19a3910aef55286287",
-    "index.html": "bfd5e43eaae0734a6a0cde10c8b26432449911e77e2f2f6659e650e6ef447d0a",
+    "index.html": "9b25fb33c395053644e190ac77a1e18d633c9435ffac2c88dd002a533c1e255c",
     "results.json": "1ae33d200983da2d5e0fb85cd7d524521c66cccbb2c317c22c7e0c30e5d8331f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -15,6 +15,6 @@
     "src/digitalmodel/field_development/capex_estimator.py": "ed0bff55177e0a5e6d33ac629384f9f1af125a0e7a1e913bbc81e1f0bcf35ff5",
     "src/digitalmodel/field_development/concept_selection.py": "230949e3fcf01001411b9c12471a0c2227aeb199891e6e295ab094ea7365e884",
     "tests/field_development/test_concept_selection.py": "5c4b22e2f45c6253a3d214934e1d163c9db209e57d54abf69cee206b1f50efae",
-    "tests/reporting/test_field_development_concept_selection_module_report.py": "4965671019809a94092932e3a37f24a9ad502597089ad9e8cb4f4d7cf3b31f9c"
+    "tests/reporting/test_field_development_concept_selection_module_report.py": "604ac00ca84483ca585c6554b62b9c32aa598a6bfb91080ba810501a60f8c22f"
   }
 }

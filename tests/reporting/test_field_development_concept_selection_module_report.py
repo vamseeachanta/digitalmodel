@@ -110,6 +110,18 @@ def test_rebuild_is_byte_identical(tmp_path):
 
 def test_manifest_binds_artifacts_and_sources():
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    # An independent inventory catches omissions even after regenerating the manifest.
+    assert set(manifest["artifacts"]) == set(ARTIFACTS) - {"manifest.json"}
+    assert set(manifest["sources"]) == {
+        "docs/api/_assets/brand.css",
+        "docs/api/cfd/turbulent-flat-plate-verification.html",
+        "src/digitalmodel/field_development/benchmarks.py",
+        "src/digitalmodel/field_development/capex_estimator.py",
+        "src/digitalmodel/field_development/concept_selection.py",
+        "tests/field_development/test_concept_selection.py",
+        SCRIPT.relative_to(ROOT).as_posix(),
+        Path(__file__).resolve().relative_to(ROOT).as_posix(),
+    }
     for name, digest in manifest["artifacts"].items():
         assert hashlib.sha256((REPORT / name).read_bytes()).hexdigest() == digest, name
     for path, digest in manifest["sources"].items():
