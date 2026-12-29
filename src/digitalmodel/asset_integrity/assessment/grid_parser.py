@@ -54,16 +54,20 @@ def is_default_unit_range(index: pd.Index) -> bool:
 
 
 def _grid_csv(source: Union[str, IO], skip_rows: int, skip_footer: int) -> StringIO:
-    """Keep blank lines only between CSV records, before pandas infers the header."""
-    grid = StringIO()
+    """Read a UTF-8 path or stream using the nonnegative counts checked by from_csv."""
+    grid = StringIO(newline="")
     pending = 0
     with get_handle(source, "r", compression="infer", encoding="utf-8-sig") as handles:
-        lines = handles.handle
+        # Text streams can retain a BOM and treat bare CR as part of a line.
+        # Recognize all three line endings before skipping rows or counting gaps.
+        lines = StringIO(handles.handle.read(), newline="")
         if skip_footer:
             lines = lines.readlines()[:-int(skip_footer)]
         for number, line in enumerate(lines):
             if number < skip_rows:
                 continue
+            if not grid.tell():
+                line = line.removeprefix("\ufeff")
             # An explicit empty station (e.g. ",") is a record even at an edge.
             if not line.strip():
                 pending += 1
@@ -181,8 +185,8 @@ class GridParser:
         Accepted domain: a nonempty DataFrame whose columns are integer,
         unsigned, float (NumPy or pandas nullable) or object dtype.  A cell
         is unmeasured when it is None, a float NaN or ``pd.NA``.  Every other
-        cell must be a finite real number or a complete numeric string
-        without NUL characters. Boolean, complex, datetime, timedelta
+        cell must be a finite real number or complete ASCII decimal text
+        without underscores or NULs. Boolean, complex, datetime, timedelta
         (including ``NaT``), period and masked cells are refused.
         """
         if not isinstance(df, pd.DataFrame) or df.empty:
@@ -202,11 +206,14 @@ class GridParser:
         readings = cells[~missing]
         for i, cell in enumerate(readings):
             if isinstance(cell, str):  # np.str_ subclasses str.
-                # pandas can parse only the prefix before a NUL as a number.
                 if "\x00" in cell:
                     raise ValueError("Thickness grid readings must not contain NUL characters")
+                # float also accepts grouped and non-ASCII digits that pandas refused.
+                if "_" in cell or not cell.isascii():
+                    raise ValueError("Thickness grid readings must use plain ASCII digits")
                 try:
-                    readings[i] = pd.to_numeric(cell)
+                    # pandas can drop fractional digits after many leading zeros.
+                    readings[i] = float(cell)
                 except (TypeError, ValueError) as exc:
                     raise ValueError(
                         f"Thickness grid readings must be real numbers, got {cell!r}"
@@ -258,6 +265,7 @@ class GridParser:
     ) -> pd.DataFrame:
         """Parse a CSV file or file-like object into a wall-thickness DataFrame.
 
+        A leading UTF-8 BOM is optional. CR, LF and CRLF delimit lines.
         Blank lines surrounding the CSV are padding. Interior blank lines
         represent unmeasured stations, as do explicit empty fields anywhere.
         Retained CSV records must be free of NUL characters and yield a
@@ -336,7 +344,9 @@ class GridParser:
 
         # With a multirow header, read_csv(index_col=...) can consume an
         # unmeasured first station as an index-name row. Read all fields first.
-        df = pd.read_csv(stream, header=headers or None, skip_blank_lines=False)
+        df = pd.read_csv(
+            stream, header=headers or None, skip_blank_lines=False, float_precision="round_trip"
+        )
         # pandas can silently consume the first reading as an implicit index.
         if not is_default_unit_range(df.index):
             raise ValueError("CSV header does not match the number of readings")

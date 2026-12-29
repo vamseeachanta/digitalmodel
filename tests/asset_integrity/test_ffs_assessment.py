@@ -147,6 +147,51 @@ class TestGridParserFromCSV:
         result = GridParser.from_csv(f, header=0)
         assert result.shape == (2, 3)
 
+    def test_bom_quoted_header_rejects_extra_reading(self):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        text = '\ufeff"UT, wall",UT\n.40,.25,.45\n.40,.25,.45\n'
+        with pytest.raises(ValueError, match="more fields than the header"):
+            GridParser.from_csv(io.StringIO(text), header=0)
+
+    def test_bom_quoted_header_keeps_two_columns(self):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        text = '\ufeff"UT, wall",UT\n.40,.40\n.40,.40\n'
+        grid = GridParser.from_csv(io.StringIO(text), header=np.int32(0))
+
+        assert grid.columns.tolist() == ["UT, wall", "UT"]
+        np.testing.assert_array_equal(grid, np.full((2, 2), 0.4))
+
+    @pytest.mark.parametrize("source", ["path", "bytes", "text"])
+    def test_carriage_return_stations(self, source, tmp_path):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        text = "x,A,B\r0,.4,.4\r1,.4,.4\r"
+        if source == "path":
+            path = tmp_path / "grid.csv"
+            path.write_bytes(text.encode())
+            data = str(path)
+        elif source == "bytes":
+            data = io.BytesIO(text.encode())
+        else:
+            data = io.StringIO(text)
+        grid = GridParser.from_csv(data, header=0, index_col=np.int32(0))
+
+        assert grid.index.tolist() == [0, 1]
+        np.testing.assert_array_equal(grid, np.full((2, 2), 0.4))
+
+    def test_skipped_cr_lines_preserve_quoted_header_line_break(self):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        text = 'scan\r\ufeff"UT,\r\nwall",UT\r.3,\r.4,NaN\rend\r'
+        grid = GridParser.from_csv(
+            io.StringIO(text), skip_rows=np.int32(1), skip_footer=np.int32(1), header=0
+        )
+
+        assert grid.columns.tolist() == ["UT,\r\nwall", "UT"]
+        np.testing.assert_allclose(grid, [[0.3, np.nan], [0.4, np.nan]])
+
     @pytest.mark.parametrize("header", [(0, 1), (np.int32(0), np.int32(1))])
     def test_tuple_header_preserves_columns_and_readings(self, header):
         from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
@@ -1189,6 +1234,38 @@ class TestInspectionInputBoundaries:
 
         with pytest.raises(ValueError, match="readings"):
             GridParser.from_dataframe(pd.DataFrame(grid))
+
+    @pytest.mark.parametrize("source", ["dataframe", "numpy", "csv"])
+    @pytest.mark.parametrize("negative", [False, True], ids=["positive", "negative"])
+    def test_fixed_width_decimal_readings(self, source, negative):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+        from digitalmodel.asset_integrity.assessment.level2_engine import Level2Engine
+
+        row = [f"{-0.05:021.3f}", 0.5, 0.5, 0.5] if negative else [f"{0.375:020.3f}"]
+        if source == "dataframe":
+            parse, data = GridParser.from_dataframe, pd.DataFrame([row])
+        elif source == "numpy":
+            parse, data = GridParser.from_numpy, np.array([row], dtype=object)
+        else:
+            parse, data = GridParser.from_csv, io.StringIO(",".join(map(str, row)))
+
+        if negative:
+            with pytest.raises(ValueError, match="non-negative"):
+                parse(data)
+            return
+
+        grid = parse(data)
+        assert grid.iat[0, 0] == 0.375
+        result = Level2Engine("GML", 12, 0.5, 0.4).evaluate(grid)
+        assert result["rsf"] == pytest.approx(0.375 / 0.4)
+        assert result["verdict"] == "ACCEPT"
+
+    @pytest.mark.parametrize("reading", ["0_5", "\uff10.\uff15"])
+    def test_decimal_text_requires_plain_ascii_digits(self, reading):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        with pytest.raises(ValueError, match="readings"):
+            GridParser.from_dataframe(pd.DataFrame([[reading]]))
 
     def test_numeric_extrema_ignore_spelling(self):
         from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
