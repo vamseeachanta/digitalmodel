@@ -4,12 +4,12 @@ Added mass, radiation damping, and excitation force storage with frequency-depen
 interpolation.  Format conversion helpers for WAMIT, AQWA, and Nemoh outputs.
 """
 
-import io
-import re
-from typing import Dict, List, Optional, Tuple
+from typing import Annotated, Dict, List, Optional, Tuple
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+
+from digitalmodel.common import validate
 
 
 # ---------------------------------------------------------------------------
@@ -17,16 +17,18 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 # ---------------------------------------------------------------------------
 
 
+_Frequency = Annotated[float, BeforeValidator(lambda v: validate.non_negative("frequency_rad_s", v))]
+
+
 class HydroMatrix6x6(BaseModel):
     """A single 6x6 hydrodynamic matrix at a specific frequency."""
 
-    frequency_rad_s: float = Field(..., description="Wave frequency in rad/s", ge=0)
-    values: List[List[float]] = Field(
-        ...,
-        description="6x6 matrix values (row-major)",
-    )
+    frequency_rad_s: _Frequency = Field(..., description="Wave frequency in rad/s", ge=0)
+    values: Annotated[
+        List[List[float]], BeforeValidator(lambda v: validate.finite_values("values", v).tolist())
+    ] = Field(..., description="Finite real 6x6 matrix values (row-major)")
 
-    model_config = ConfigDict(allow_inf_nan=False)
+    model_config = ConfigDict(allow_inf_nan=False, revalidate_instances="always")
 
     @model_validator(mode="after")
     def finite_matrix(self):
@@ -42,12 +44,19 @@ class HydroMatrix6x6(BaseModel):
 
 
 class ExcitationForceVector(BaseModel):
-    """Excitation force/moment vector at one frequency and heading."""
+    """Finite real loads at nonnegative rad/s with signed heading and phase in degrees.
+    Surge, sway, heave (N), roll, pitch, yaw (N m) use nonnegative amplitude × exp(+i phase_deg π / 180).
+    """
 
-    frequency_rad_s: float = Field(..., ge=0)
-    heading_deg: float
-    amplitudes: List[float] = Field(..., description="6 DOF amplitudes")
-    phases_deg: List[float] = Field(..., description="6 DOF phases in degrees")
+    model_config = ConfigDict(revalidate_instances="always")
+    frequency_rad_s: _Frequency = Field(..., ge=0)
+    heading_deg: Annotated[float, BeforeValidator(lambda v: validate.finite("heading_deg", v))]
+    amplitudes: Annotated[
+        List[float], BeforeValidator(lambda v: validate.non_negative_values("amplitudes", v).tolist())
+    ] = Field(min_length=6, max_length=6)
+    phases_deg: Annotated[
+        List[float], BeforeValidator(lambda v: validate.finite_values("phases_deg", v).tolist())
+    ] = Field(min_length=6, max_length=6)
 
 
 class HydroCoefficients(BaseModel):
@@ -172,36 +181,85 @@ def interpolate_excitation_at_frequency(
 # ---------------------------------------------------------------------------
 
 
+_LOAD_HEADER = (
+    "omega_rad_s heading_deg surge_N sway_N heave_N roll_Nm pitch_Nm yaw_Nm "
+    "surge_deg sway_deg heave_deg roll_deg pitch_deg yaw_deg"
+)
+
+
+def to_native_excitation(coeffs: HydroCoefficients) -> str:
+    """Write the supplied HydroCoefficients excitation vectors only, in input order."""
+    if not isinstance(coeffs, HydroCoefficients) or not isinstance(coeffs.excitation_forces, list):
+        raise TypeError("expected HydroCoefficients with an excitation list")
+    lines = [_LOAD_HEADER]
+    for force in coeffs.excitation_forces:
+        f = ExcitationForceVector.model_validate(force)
+        row = [f.frequency_rad_s, f.heading_deg, *f.amplitudes, *f.phases_deg]
+        lines.append(" ".join(map(str, row)))
+    return "\n".join(lines) + "\n"
+
+
+def from_native_excitation(text: str) -> List[ExcitationForceVector]:
+    """Read native text with the exact axis and unit header and one complete load per row."""
+    if not isinstance(text, str):
+        raise TypeError("expected native excitation text")
+    lines = text.splitlines()
+    if not lines or lines[0].split() != _LOAD_HEADER.split():
+        raise ValueError("expected native excitation header: " + _LOAD_HEADER)
+    forces = []
+    for number, line in enumerate(lines[1:], 2):
+        try:
+            if "_" in line or not line.isascii():
+                raise ValueError("expected ASCII decimal numbers")
+            omega, heading, *values = map(float, line.split())
+            forces.append(ExcitationForceVector(
+                frequency_rad_s=omega, heading_deg=heading,
+                amplitudes=values[:6], phases_deg=values[6:],
+            ))
+        except ValueError as exc:
+            raise ValueError(f"Native excitation line {number}: {exc}") from exc
+    return forces
+
+
+def _native_matrix_rows(matrices: List[HydroMatrix6x6]) -> str:
+    """Write finite SI matrices on distinct nonnegative frequencies, including zero matrices."""
+    if not isinstance(matrices, list):
+        raise TypeError("expected a list of matrices")
+    lines = []
+    seen = set()
+    for matrix in matrices:
+        mat = HydroMatrix6x6.model_validate(matrix)
+        omega = mat.frequency_rad_s
+        if omega in seen:
+            raise ValueError(f"duplicate matrix frequency {omega} rad/s")
+        seen.add(omega)
+        arr = mat.to_numpy()
+        # A single explicit zero distinguishes a zero matrix from a missing one.
+        for i, j in np.argwhere(arr != 0).tolist() or [(0, 0)]:
+            lines.append(f" {omega:.16E}  {i + 1}  {j + 1}  {arr[i, j]:.16E}")
+    return "\n".join(lines) + "\n"
+
+
 def to_native_added_mass(coeffs: HydroCoefficients) -> str:
     """Export native dimensional rows: omega(rad/s), i, j, A(SI).
+    Requires HydroCoefficients with finite matrices at distinct nonnegative frequencies.
 
     This is not WAMIT .1. See WAMIT 7.5 manual sections 3.2 and 5.2.
     """
-    lines = []
-    for mat in coeffs.added_mass:
-        omega = mat.frequency_rad_s
-        arr = mat.to_numpy()
-        for i in range(6):
-            for j in range(6):
-                if abs(arr[i, j]) > 1e-30:
-                    lines.append(f" {omega:12.6E}  {i + 1}  {j + 1}  {arr[i, j]:14.6E}")
-    return "\n".join(lines) + "\n"
+    if not isinstance(coeffs, HydroCoefficients):
+        raise TypeError("expected HydroCoefficients")
+    return _native_matrix_rows(coeffs.added_mass)
 
 
 def to_native_damping(coeffs: HydroCoefficients) -> str:
     """Export native dimensional rows: omega(rad/s), i, j, B(SI).
+    Requires HydroCoefficients with finite matrices at distinct nonnegative frequencies.
 
     WAMIT .3 is exciting force output, not damping (manual section 5.2).
     """
-    lines = []
-    for mat in coeffs.radiation_damping:
-        omega = mat.frequency_rad_s
-        arr = mat.to_numpy()
-        for i in range(6):
-            for j in range(6):
-                if abs(arr[i, j]) > 1e-30:
-                    lines.append(f" {omega:12.6E}  {i + 1}  {j + 1}  {arr[i, j]:14.6E}")
-    return "\n".join(lines) + "\n"
+    if not isinstance(coeffs, HydroCoefficients):
+        raise TypeError("expected HydroCoefficients")
+    return _native_matrix_rows(coeffs.radiation_damping)
 
 
 def from_native_added_mass(text: str) -> List[HydroMatrix6x6]:

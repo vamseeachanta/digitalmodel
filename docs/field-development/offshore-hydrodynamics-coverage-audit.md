@@ -26,7 +26,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 |---|---|---|---|---|---|---|---|---|
 | CSV and complex RAO interpolation | `orcawave/rao_processing.py` | None | 1/14 | 8/10 (80.0%) | 26 | 130/131 (99.2%) | 35/36 (97.2%) | STRONG |
 | Response moments and extremes | `orcawave/motion_statistics.py` | ISO 2631-1, ISO 8041 for MSI | 1/17 | 7/12 (58.3%) | 60 | 128/137 (93.4%) | 34/43 (79.1%) | PARTIAL |
-| Added mass, damping and excitation | `orcawave/hydro_coefficients.py` | None | 1/14 | 9/12 (75.0%) | 51 | 122/129 (94.6%) | 49/54 (90.7%) | PARTIAL |
+| Added mass, damping and excitation | `orcawave/hydro_coefficients.py` | None | 1/18 | 11/14 (78.6%) | 61 | 150/165 (90.9%) | 61/74 (82.4%) | PARTIAL |
 | Angular spectra and moments | `orcawave/wave_spectrum.py` | DNV-RP-C205 (2014) §3.5.5 | 1/26 | 11/14 (78.6%) | 69 | 150/157 (95.5%) | 38/45 (84.4%) | PARTIAL |
 | Vessel lookup and synthetic response | `orcawave/vessel_database.py` | None | 1/14 | 5/8 (62.5%) | 62 | 130/132 (98.5%) | 23/24 (95.8%) | PARTIAL |
 | Natural periods and encounter frequency | `naval_architecture/seakeeping.py` | None | 1/15 | 7/10 (70.0%) | 52 | 64/64 (100.0%) | 21/22 (95.5%) | PARTIAL |
@@ -75,7 +75,7 @@ The public names below are defined in the modules. Package exports are narrower,
 
 - `HydroMatrix6x6.finite_matrix` enforces shape and finiteness. `to_numpy`, `ExcitationForceVector` and `HydroCoefficients` support `interpolate_matrix_at_frequency` (sorted matrices) and `interpolate_excitation_at_frequency` (complex forces within 0.5° of a heading). The latter filters and sorts for every query.
 - `to_native_added_mass`, `from_native_added_mass` and `to_native_damping` handle dimensional rows. `to_wamit_added_mass`, `from_wamit_added_mass` and `to_wamit_damping` raise. The docstrings explain WAMIT 7.5 conventions and the principal-axis assumptions in `create_hydrostatic_restoring`. Only heave, roll and pitch diagonal restoring entries are populated.
-- The [worked interpolation example](../examples/hydro-coefficient-interpolation.md), parser tests and `test_pack_gates.py` check affine matrices, bad rows, reciprocity and damping. Empty matrices and missing/outlying excitation data need tests. R2 H3/H23/H24 concern generating coefficients. This module handles supplied values.
+- The [worked interpolation example](../examples/hydro-coefficient-interpolation.md), parser tests and `test_pack_gates.py` check affine matrices, bad rows, reciprocity and damping. `to_native_excitation` and `from_native_excitation` preserve the supplied rows, force and moment axes, units and signed phases. Tests cover sparse loads, incomplete rows, zero matrices and close frequencies. R2 H3/H23/H24 concern generating coefficients. This module handles supplied values.
 
 ### `orcawave/wave_spectrum.py`
 
