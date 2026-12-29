@@ -268,7 +268,7 @@ functions:
       ring_main: "{inner_diameter_m m, roughness_m m, density_kg_m3 kg/m3, kinematic_viscosity_m2_s m2/s, path_a_length_m m, path_b_length_m m, minor_loss_k_a, minor_loss_k_b, elevation_change_m m}"
       remote_pressure_required_kpa: kPa gauge at the remote node, user basis
       pump_systems: list of {name, flow_m3_h m3/h, head_m m, common_mode, basis {standard, edition, clause} for each duty point}
-      redundancy: "{required_independent_systems, capacity_fraction, standard, edition, clause}"
+      redundancy: "{required_independent_systems, capacity_fraction, standard, edition, clause, optional status}. Only project is accepted. Omit unused options instead of passing null."
       output: demand_m3_h m3/h; path_a_flow_m3_h m3/h; head_loss_m m; pump_discharge_pressure_kpa kPa
     limits:
       refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); zero or negative area, rate or path length; a positive hydrant count without positive flow per hydrant; a rate, positive hydrant flow or pump duty without a basis naming standard, edition and clause; an unresolved ring head balance; a pump check without the ring main and remote pressure

@@ -6,9 +6,13 @@ plain p = rho g h for the pump discharge.
 """
 
 import json
+from dataclasses import asdict
+from datetime import datetime, timedelta
 
+import numpy as np
 import pytest
 
+from digitalmodel.foam_system.pump_redundancy import get_pump_criteria
 from digitalmodel.process_piping.floater_screen import fire_water_demand, line_pressure_drop
 
 G = 9.80665
@@ -73,6 +77,82 @@ def _pump_case(head=120.0):
     criteria = dict(BASIS, required_independent_systems=2, capacity_fraction=1.0)
     return dict(deluge_zones=ZONES, rate_basis=BASIS, ring_main=RING, pump_systems=pumps,
                 remote_pressure_required_kpa=700, redundancy=criteria)
+
+
+def test_bundled_superseded_criteria_cannot_pass_as_project():
+    case = _pump_case()
+    record = asdict(get_pump_criteria("s_dp_001_1996_rev2"))
+    record.update(record.pop("citation"))
+    assert record["status"] == "superseded"
+    case["redundancy"] = record
+    with pytest.raises(ValueError, match="redundancy.status"):
+        fire_water_demand(**case)
+
+
+@pytest.mark.parametrize("status", [
+    "", " project ", "PROJECT", "unknown", None, True, np.bool_(False),
+    np.ma.masked, np.nan, np.int64(1), np.timedelta64(1, "D"), np.datetime64("NaT"),
+    timedelta(days=1), datetime.min, 1j, np.array(["project"]),
+])
+def test_only_project_is_an_explicit_status(status):
+    case = _pump_case()
+    case["redundancy"]["status"] = status
+    with pytest.raises(ValueError, match="redundancy.status"):
+        fire_water_demand(**case)
+
+
+def test_project_and_numpy_integer_duties_match_implicit_project():
+    case = _pump_case()
+    case.update(hydrant_count=2, hydrant_flow_m3_h=60, hydrant_basis=BASIS)
+    expected = fire_water_demand(**case)
+    case.update(hydrant_count=np.uint32(2), hydrant_flow_m3_h=np.int64(60))
+    case["redundancy"].update(status="project", required_independent_systems=np.int64(2),
+                              capacity_fraction=np.uint8(1))
+    for pump in case["pump_systems"]:
+        pump.update(flow_m3_h=np.int32(pump["flow_m3_h"]), head_m=np.uint16(pump["head_m"]))
+    assert fire_water_demand(**case) == expected
+
+
+def test_missing_pump_flow_column_names_first_missing_duty():
+    case = _pump_case()
+    for pump in case["pump_systems"]:
+        del pump["flow_m3_h"]
+    with pytest.raises(ValueError, match=r"pump_systems\[0\].flow_m3_h"):
+        fire_water_demand(**case)
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(True), np.ma.masked, np.ma.array(1, mask=True), np.nan, None,
+    timedelta(days=1), datetime.min, np.timedelta64(1, "D"), np.datetime64("NaT"),
+    1 + 0j, "1x",
+])
+def test_pump_duty_and_count_refuse_non_numeric_inputs(value):
+    case = _pump_case()
+    for record, field in [(case["pump_systems"][0], "head_m"),
+                          (case["pump_systems"][0], "flow_m3_h"),
+                          (case["redundancy"], "capacity_fraction"),
+                          (case["redundancy"], "required_independent_systems"),
+                          (case, "hydrant_count")]:
+        original = record[field] if field in record else 0
+        record[field] = value
+        with pytest.raises(ValueError, match=field):
+            fire_water_demand(**case)
+        record[field] = original
+
+
+@pytest.mark.parametrize("field", [
+    "ring_main", "remote_pressure_required_kpa", "pump_systems", "redundancy", "hydrant_basis",
+])
+def test_optional_fields_can_be_omitted_but_not_null(field):
+    with pytest.raises(ValueError, match=field):
+        fire_water_demand(deluge_zones=ZONES, rate_basis=BASIS, **{field: None})
+
+
+def test_no_implicit_conversion_of_invalid_labels_to_text():
+    with pytest.raises(ValueError, match="name"):
+        fire_water_demand(deluge_zones=[dict(ZONES[0], name=np.nan)], rate_basis=BASIS)
+    with pytest.raises(ValueError, match="note"):
+        fire_water_demand(deluge_zones=ZONES, rate_basis=dict(BASIS, note=None))
 
 
 def test_pump_redundancy_through_foam_system_criteria():
