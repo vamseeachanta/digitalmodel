@@ -7215,6 +7215,7 @@
   "tests/reporting/test_code_sensitivity_corroded_pipe_report_7108.py": "ENGINE",
   "tests/reporting/test_code_sensitivity_lift_point_report_7108.py": "ENGINE",
   "tests/reporting/test_code_sensitivity_module_report.py": "ENGINE",
+  "tests/reporting/test_code_sensitivity_mooring_fatigue_report_7108.py": "ENGINE",
   "tests/reporting/test_code_sensitivity_morison_report_7108.py": "ENGINE",
   "tests/reporting/test_code_sensitivity_viv_report_7108.py": "ENGINE",
   "tests/reporting/test_contract_reader.py": "ENGINE",
