@@ -11,6 +11,7 @@ import json
 import re
 import subprocess
 import sys
+from numbers import Integral
 from pathlib import Path
 
 import yaml
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT / "src"))
 
+from digitalmodel.common.validate import non_negative  # noqa: E402
 from digitalmodel.reporting.public_incidents import (  # noqa: E402
     BSEE,
     PHMSA,
@@ -30,11 +32,52 @@ from digitalmodel.reporting.public_incidents import (  # noqa: E402
 REPORTS = ROOT / "docs/reports"
 RELEVANCE = REPORTS / "hse-relevance.yml"
 
+# Reviewed gaps in the offshore extract. A snapshot entry takes precedence
+# when a source for one of these modes becomes available.
+MODES_WITHOUT_DATA = {
+    "berthing_impact",
+    "blackout",
+    "cable_parting",
+    "cavitation",
+    "cooling_loss",
+    "crack_growth",
+    "fatigue_fracture",
+    "flange_leak",
+    "flowline_erosion",
+    "frame_overload",
+    "gangway_disconnect",
+    "hookload_overload",
+    "hull_corrosion",
+    "member_buckling",
+    "motion_exceedance",
+    "mudmat_failure",
+    "pile_failure",
+    "pipe_collapse",
+    "pipelay_overbend",
+    "plate_buckling",
+    "rov_loss",
+    "subsea_control_loss",
+    "tank_shell_failure",
+    "towline_parting",
+    "umbilical_leak",
+    "vortex_fatigue",
+    "weather_exceedance",
+}
+
 
 def check_coverage(reports=REPORTS, table=RELEVANCE, snapshot=SNAPSHOT):
-    """Count pages, including non-index pages and separate runtime builds."""
+    """Check Paths to the report tree, YAML relevance rows and JSON snapshot.
+
+    Each page needs a one-line reason, a known mode if relevant (null otherwise),
+    its source list and a non-negative integer count matching the snapshot.
+    """
+    if not all(isinstance(path, Path) for path in (reports, table, snapshot)):
+        raise TypeError("reports, table and snapshot must be Paths")
     data = Snapshot.model_validate_json(snapshot.read_bytes())
+    known_modes = data.modes.keys() | MODES_WITHOUT_DATA
     rows = yaml.safe_load(table.read_text(encoding="utf-8"))
+    if not isinstance(rows, list):
+        raise ValueError("expected a list of relevance rows")
     pages = {
         p.relative_to(reports / "modules").as_posix()
         for p in (reports / "modules").rglob("*.html")
@@ -47,24 +90,34 @@ def check_coverage(reports=REPORTS, table=RELEVANCE, snapshot=SNAPSHOT):
         if page in seen:
             raise ValueError(f"duplicate report: {page}")
         seen.add(page)
-        reason = row["reason"]
-        if not reason.strip() or len(reason.splitlines()) != 1:
+        reason = row.get("reason")
+        if (
+            not isinstance(reason, str)
+            or not reason.strip()
+            or len(reason.splitlines()) != 1
+        ):
             raise ValueError(f"{page}: give one line of reasoning")
+        if "failure_mode" not in row:
+            raise ValueError(f"{row['module']}: missing failure_mode")
         mode = row["failure_mode"]
-        if type(row["relevant"]) is not bool or row["relevant"] != bool(mode):
+        if type(row["relevant"]) is not bool or row["relevant"] != (mode is not None):
             raise ValueError(f"{page}: only relevant reports need a failure mode")
+        if mode is not None and (not isinstance(mode, str) or mode not in known_modes):
+            raise ValueError(f"{page}: unknown failure mode {mode!r}")
         if module in PILOTS and mode != PILOTS[module].mode:
             raise ValueError(f"{page}: pilot mode disagrees with its section")
         counts = data.modes[mode].matched if mode in data.modes else {}
-        if (
-            row["sources_held"] != list(counts)
-            or type(row["records_matched"]) is not int
-            or row["records_matched"] != sum(counts.values())
-        ):
+        if "records_matched" not in row:
+            raise ValueError(f"{page}: missing records_matched")
+        count = row["records_matched"]
+        non_negative(f"{page}: records_matched", count)
+        if not isinstance(count, Integral):
+            raise ValueError(f"{page}: records_matched must be an integer")
+        if row.get("sources_held") != list(counts) or count != sum(counts.values()):
             raise ValueError(f"{page}: sources or matches disagree with snapshot")
         if row["relevant"]:
             relevant += 1
-            without_data += not row["records_matched"]
+            without_data += not count
     if pages != seen:
         raise ValueError(
             f"missing rows: {sorted(pages - seen)}, stale rows: {sorted(seen - pages)}"
@@ -73,12 +126,22 @@ def check_coverage(reports=REPORTS, table=RELEVANCE, snapshot=SNAPSHOT):
 
 
 def refresh_counts(text, data):
-    """Update the two derived fields, preserving reviewed prose and comments."""
+    """Update known modes in relevance YAML text from a validated Snapshot."""
+    if not isinstance(text, str) or not isinstance(data, Snapshot):
+        raise TypeError("expected YAML text and a Snapshot")
+    known_modes = data.modes.keys() | MODES_WITHOUT_DATA
     rows = yaml.safe_load(text)
+    if not isinstance(rows, list):
+        raise ValueError("expected a list of relevance rows")
     lines = text.splitlines(keepends=True)
     # Use the YAML nodes' line numbers so that only the reviewed fields change.
     for row, node in zip(rows, yaml.compose(text).value, strict=True):
-        group = data.modes.get(row["failure_mode"])
+        if "failure_mode" not in row:
+            raise ValueError(f"{row['module']}: missing failure_mode")
+        mode = row["failure_mode"]
+        if mode is not None and (not isinstance(mode, str) or mode not in known_modes):
+            raise ValueError(f"{row['module']}: unknown failure mode {mode!r}")
+        group = data.modes.get(mode)
         counts = group.matched if group else {}
         fields = {k.value: v.start_mark.line for k, v in node.value}
         lines[fields["sources_held"]] = f"  sources_held: [{', '.join(counts)}]\n"

@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "e26097c9fd07aa6896920bc6cf954f1de8fed7b37ede79d8327cae8486790c69",
     "changes.json": "0495270bfba13471d859cb4b04e6b64ec0fa3cb4c3b69fa3930321ea665b40a7",
-    "index.html": "8bbf967c8adfde2a979207b16496707611f5f79c16b6c4114402ee98d749306e",
+    "index.html": "897c6bc1b2223aabac4666610672f530937d3a16771d2557d382e9349e9b2dfd",
     "results.json": "dd2e2d8b4e3a0b088d28b310d772b00363914625e9b6d370155ea65711ddd2fd"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -32,7 +32,7 @@
     "src/digitalmodel/drilling_riser/section.py": "784ff212158306e766ce006327b0571568148b8fa993605e65942fbeb53f0c86",
     "src/digitalmodel/drilling_riser/stackup.py": "1846acc1957a876755ae3bc302be2646346f27d8a70f463322616da75bfe9482",
     "src/digitalmodel/drilling_riser/tool_passage.py": "b0d3a100400f77afda458c6d20f43e1a6b7657a21c8ee86b3517e174db45e5f4",
-    "src/digitalmodel/reporting/public_incidents.py": "08489a8bc191ef67fe0f114768b515db54fc0e24e0684aa2be284f303f1d02f6",
+    "src/digitalmodel/reporting/public_incidents.py": "1ead5b03f41dd3d0d02ea447edfa1dbc2ceb59877624213364bd4b39ffe06eba",
     "src/digitalmodel/residual/model.py": "72a90edff0105970c359b4dac9f7ce3813c25a412aa12d91e1a1af4fa7e3ddd2",
     "src/digitalmodel/subsea/mooring_analysis/designer.py": "67fe3e1c2bb0841b450320bee553c5573049ea888a9c075758567b15c1762ff4",
     "tests/drilling_riser/test_conductor_capacity_report_7102.py": "1c375d3f0015a8e75107f524943a14b310592b74068421e17eb91edba04ef767",

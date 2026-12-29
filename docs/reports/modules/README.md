@@ -50,7 +50,8 @@ table.
 Give each HTML page one row in [the relevance table](../hse-relevance.yml).
 Use the module folder name and, for a page other than `index.html`, its path
 within that folder. Include the failure mode only when an incident could
-inform a check on the page. A relevant check can have no matching data.
+inform a check on the page. Both the check and refresh require a mode from
+the snapshot or the reviewed `MODES_WITHOUT_DATA` set in the script.
 The five pilot builders call `public_incident_record` in their results
 section. Their manifests bind the renderer and [the snapshot](../hse-incidents.json).
 Run the offline check from the repository root.
@@ -73,12 +74,15 @@ counts cover all rows in the source files. Each check counts a source record
 ID once across all equipment classes. The same record may inform several
 checks. Never sum counts across modules.
 
-- Drilling riser uses unplanned disconnects, including drift-offs. A production
-  riser classification on any row excludes the whole record from this check.
+- Drilling riser uses events mentioning “disconnect” or the code “EDS”,
+  including drift-offs. The source does not always state whether a disconnect
+  was planned. A production riser classification on any row excludes the
+  whole record from this check.
 - Mooring and well control use the loss of station and loss of well control
   codes. Anchor contact alone gives no evidence of station loss.
-- Pipeline uses offshore PHMSA pipeline records and BSEE events that mention
-  pipelines or subsea leaks. The latter can lack equipment details.
+- Pipeline uses offshore PHMSA records from the curated Kaggle copy and BSEE
+  events that mention pipelines or subsea leaks. The latter can lack equipment
+  details.
 - Lifting uses lifting and dropped-object codes. The fluid spill and the deck
   opening matched words in the classifier without identifying a lifting event.
 

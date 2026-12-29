@@ -1,10 +1,13 @@
 """Public case boundaries and coverage for all module pages, offline."""
 
 import json
+from datetime import datetime, timedelta
 from html import escape
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.reporting.public_incidents import SNAPSHOT, public_incident_record
 from scripts.reusable import hse_incidents
@@ -61,6 +64,13 @@ def test_published_records_match_snapshot(module):
             assert f'#L{r["line"]}"' in section
     for phrase in (
         "Public incident record",
+        "fatality, then capsize, blowout or explosion, then fire",
+        "lost time or required evacuation",
+        "pollution, spill, H2S or gas release",
+        "injury or RW/JT",
+        "damage over $25,000",
+        "other events last",
+        "Newer events break ties",
         "distinct source records",
         "Sources not held",
         "Check in this module",
@@ -68,6 +78,9 @@ def test_published_records_match_snapshot(module):
     ):
         assert phrase in section
     if module == "subsea_pipeline":
+        assert "curated Kaggle copy" in section
+        assert "uniform wall thickness" in section
+        assert "local defects" in section
         assert (
             "<td>External corrosion</td><td>5</td>" in section
             and "Incorrect operation / incorrect valve position" in section
@@ -128,6 +141,9 @@ def test_production_riser_exclusion_applies_to_the_whole_record():
     ]
     assert hse_incidents.select_pilots(rows)["riser_disconnect"] == [rows[2]]
     section = public_incident_record("drilling_riser")
+    assert "records matched</strong> for riser disconnect events" in section
+    assert "does not always state whether a disconnect was planned" in section
+    assert "unplanned" not in section
     assert "excludes production risers" in section
     assert "2025-03-28</td><td>MC 300" in section
     assert "2013-04-03</td><td>GC 683" in section
@@ -187,3 +203,82 @@ def test_refresh_updates_the_reviewed_table_without_changing_reasons():
     stale = table.replace("records_matched: 10\n", "records_matched: 999\n")
     assert stale != table
     assert hse_incidents.refresh_counts(stale, data) == table
+
+
+def test_single_record_uses_singular(tmp_path):
+    data = json.loads(SNAPSHOT.read_bytes())
+    group = data["modes"]["well_control"]
+    group["matched"][BSEE] = 1
+    group["newest"] = group["newest"][:1]
+    group["most_severe"] = []
+    group["first_date"] = group["last_date"]
+    path = tmp_path / "one.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert "1 record matched</strong>" in public_incident_record("well_barriers", path)
+
+
+@pytest.mark.parametrize("action", ["check", "refresh"])
+@pytest.mark.parametrize("missing", [False, True], ids=["typo", "missing-column"])
+def test_bad_mode_cannot_turn_pipeline_data_into_a_gap(tmp_path, action, missing):
+    rows = yaml.safe_load(hse_incidents.RELEVANCE.read_bytes())
+    if missing:
+        for row in rows:
+            del row["failure_mode"]
+        error = "missing failure_mode"
+    else:
+        row = next(r for r in rows if r["module"] == "pipe_capacity")
+        row.update(failure_mode="pipeline_damge", sources_held=[], records_matched=0)
+        error = "unknown failure mode.*pipeline_damge"
+    text = yaml.safe_dump(rows)
+    path = tmp_path / "relevance.yml"
+    path.write_text(text, encoding="utf-8")
+    data = hse_incidents.Snapshot.model_validate_json(SNAPSHOT.read_bytes())
+    with pytest.raises(ValueError, match=error):
+        if action == "check":
+            check_coverage(table=path)
+        else:
+            hse_incidents.refresh_counts(text, data)
+
+
+def test_coverage_requires_a_reason_and_count_column(monkeypatch):
+    rows = yaml.safe_load(hse_incidents.RELEVANCE.read_bytes())
+    monkeypatch.setattr(yaml, "safe_load", lambda _: rows)
+    reason = rows[0]["reason"]
+    rows[0]["reason"] = None
+    with pytest.raises(ValueError, match="one line of reasoning"):
+        check_coverage()
+    rows[0]["reason"] = reason
+    for row in rows:
+        del row["records_matched"]
+    with pytest.raises(ValueError, match="records_matched"):
+        check_coverage()
+
+
+def test_coverage_accepts_integer_counts_only(monkeypatch):
+    rows = yaml.safe_load(hse_incidents.RELEVANCE.read_bytes())
+    monkeypatch.setattr(yaml, "safe_load", lambda _: rows)
+    row = next(r for r in rows if r["module"] == "pipe_capacity")
+    expected = check_coverage()
+    row["records_matched"] = np.int32(row["records_matched"])
+    assert check_coverage() == expected
+    for value in (
+        False,
+        np.bool_(False),
+        None,
+        np.ma.masked,
+        np.ma.array(0, mask=True),
+        np.nan,
+        np.inf,
+        -1,
+        0.0,
+        0j,
+        "0",
+        "bad",
+        timedelta(0),
+        datetime(2020, 1, 1),
+        np.timedelta64(0, "D"),
+        np.datetime64("NaT"),
+    ):
+        rows[0]["records_matched"] = value
+        with pytest.raises((TypeError, ValueError), match="records_matched"):
+            check_coverage()

@@ -30,7 +30,7 @@ SOURCES = {
         "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
     ),
     PHMSA: (
-        "PHMSA hazardous liquids",
+        "PHMSA hazardous liquids (curated Kaggle copy)",
         "https://www.kaggle.com/datasets/usdot/pipeline-accidents",
     ),
 }
@@ -92,7 +92,8 @@ PILOTS = {
     ),
     "drilling_riser": Pilot(
         "riser_disconnect",
-        "unplanned disconnects",
+        "riser disconnect events",
+        "The source does not always state whether a disconnect was planned. "
         "The selection excludes production risers and includes disconnects where the riser type is unknown. "
         "The drift-off check subtracts elapsed time and the emergency disconnect duration "
         "from the time to the watch circle. A negative margin leaves too little time to "
@@ -104,8 +105,8 @@ PILOTS = {
         "offshore pipeline incidents and subsea leaks",
         "A subsea leak entry alone does not identify the leaking equipment. "
         "The pressure containment check uses wall thickness to calculate burst capacity. "
-        "For corrosion, repeat the check with measured remaining wall. The calculation "
-        "cannot detect a leak or verify valve position.",
+        "Using measured remaining wall for corrosion assumes uniform wall thickness. "
+        "This screen cannot assess local defects, detect a leak or verify valve position.",
         "PHMSA offshore gas records and more recent hazardous liquid reports could add causes and equipment details.",
     ),
     "well_barriers": Pilot(
@@ -222,17 +223,22 @@ class Snapshot(_Record):
 
 
 def public_incident_record(module: str, snapshot: Path = SNAPSHOT) -> str:
-    """Render a subsection of the results from a reviewed, offline snapshot."""
+    """Render a registered pilot name and a Path to a reviewed JSON snapshot."""
+    if not isinstance(module, str) or module not in PILOTS:
+        raise ValueError("module must name a public incident pilot")
+    if not isinstance(snapshot, Path):
+        raise TypeError("snapshot must be a Path")
     pilot = PILOTS[module]
     data = Snapshot.model_validate_json(snapshot.read_bytes())
     group = data.modes[pilot.mode]
     total = sum(group.matched.values())
     base = f"https://github.com/vamseeachanta/worldenergydata/blob/{data.worldenergydata_commit}"
     csv = f"{base}/data/modules/hse/equipment_failures/offshore_equipment_failures.csv?plain=1"
+    noun = "record" if total == 1 else "records"
     parts = [
         '<section id="public-incident-record">',
         "<h3>Public incident record</h3>",
-        f"<p><strong>{total} records matched</strong> for {pilot.scope} "
+        f"<p><strong>{total} {noun} matched</strong> for {pilot.scope} "
         f"from {group.first_date} to {group.last_date}.</p>"
         if total
         else f"<p>No records matched for {pilot.scope}. The incident history is not established.</p>",
@@ -282,8 +288,10 @@ def public_incident_record(module: str, snapshot: Path = SNAPSHOT) -> str:
                 )
         parts.append(
             '</tbody></table><p class="caption">The severity selection excludes the two newest records. '
-            "Recorded fatalities rank first, followed by capsizes, blowouts or explosions, then fires. "
-            "Newer events break ties.</p>"
+            "Each event takes its highest matching rank. The order starts with fatality, "
+            "then capsize, blowout or explosion, then fire. Next come lost time or required "
+            "evacuation, followed by pollution, spill, H2S or gas release, then injury or RW/JT, "
+            "then damage over $25,000, with other events last. Newer events break ties.</p>"
         )
     parts.append(
         "<p><strong>Recorded cause.</strong> BSEE lists event types without a cause field. "
