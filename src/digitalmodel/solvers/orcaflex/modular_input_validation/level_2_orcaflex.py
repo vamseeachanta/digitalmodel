@@ -264,9 +264,11 @@ class Level2OrcaFlexValidator:
                 f"{state or stage}"
             )
 
-        if hasattr(model, 'WarningMessages'):
-            for warning in model.WarningMessages:
-                outcome['warnings'].append(str(warning))
+        warnings = getattr(model, "warnings", None)
+        if warnings is None:
+            warnings = getattr(model, "WarningMessages", ())
+        for warning in warnings:
+            outcome["warnings"].append(str(warning))
 
         return outcome
 

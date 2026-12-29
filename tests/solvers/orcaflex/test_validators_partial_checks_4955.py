@@ -311,3 +311,17 @@ def test_cli_does_not_exit_zero_when_levels_were_not_checked(tmp_path, monkeypat
         "--reports-dir", str(tmp_path / "reports"), "--data-dir", str(tmp_path / "data"),
     ])
     assert rc == 2
+
+
+def test_model_warnings(monkeypatch, tmp_path):
+    from digitalmodel.solvers.orcaflex.modular_input_validation.level_2_orcaflex import (
+        Level2OrcaFlexValidator,
+    )
+
+    model = _stand_in_orcfxapi(monkeypatch, lambda: None, _ModelState.InStaticState)
+    model.warnings = ("Line compression",)
+    path = tmp_path / "model.yml"
+    path.write_text("General: {}")
+    result = Level2OrcaFlexValidator().validate(path)
+    assert result.status == ValidationStatus.WARN
+    assert result.warnings == ["Line compression"]

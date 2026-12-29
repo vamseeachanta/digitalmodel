@@ -91,7 +91,9 @@ def test_parse_refuses_nan_difference(tmp_path, sample_pretension_dataframe):
 
 def test_parse_keeps_edge_verdict(tmp_path, sample_pretension_dataframe):
     frame = sample_pretension_dataframe.copy()
-    frame["tension_diff_percent"] = [29.0, -29.0, 29.1, -29.1][: len(frame)]
+    frame["target_tension"] = 100.0
+    frame["current_tension"] = [129.0, 71.0, 129.1, 70.9][: len(frame)]
+    frame["tension_diff_percent"] = 0.0  # stale exporter values
     path = tmp_path / "pretension.csv"
     frame.to_csv(path, index=False)
     data = PretensionAnalyzer(tolerance=0.29).parse_pretension_csv(path)

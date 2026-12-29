@@ -8,6 +8,37 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 import yaml
 
+from digitalmodel.common.validate import finite, non_negative, real
+
+
+def is_include(key):
+    """Only a text key spelling IncludeFile, in any case, is a directive."""
+    return isinstance(key, str) and key.casefold() == "includefile"
+
+
+class _ModelMapping(dict):
+    """Keep normal key lookup and the original instructions, including repeats."""
+
+    def __init__(self, pairs):
+        super().__init__(pairs)
+        self.assignments = pairs
+
+
+class _ModelLoader(yaml.SafeLoader):
+    def construct_model_mapping(self, node):
+        """Read safe YAML pairs in order. Include paths must be nonempty text."""
+        self.flatten_mapping(node)
+        pairs = self.construct_pairs(node)
+        for key, value in pairs:
+            if is_include(key) and (not isinstance(value, str) or not value.strip()):
+                raise ValueError("IncludeFile requires a nonempty path")
+        return _ModelMapping(pairs)
+
+
+_ModelLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _ModelLoader.construct_model_mapping
+)
+
 
 def load_yaml_file(file_path: Path) -> Tuple[bool, Optional[Dict], Optional[str]]:
     """
@@ -21,7 +52,7 @@ def load_yaml_file(file_path: Path) -> Tuple[bool, Optional[Dict], Optional[str]
     """
     try:
         with open(file_path, 'r', encoding='utf-8') as f:
-            content = yaml.safe_load(f)
+            content = yaml.load(f, Loader=_ModelLoader)
         return True, content, None
     except yaml.YAMLError as e:
         return False, None, f"YAML syntax error: {str(e)}"
@@ -33,7 +64,7 @@ def load_yaml_file(file_path: Path) -> Tuple[bool, Optional[Dict], Optional[str]
 
 def extract_includefiles(content: Dict) -> List[str]:
     """
-    Recursively extract all includefile references from YAML content.
+    Extract all include paths in assignment order from YAML mappings or lists.
 
     Args:
         content: Parsed YAML content
@@ -45,8 +76,8 @@ def extract_includefiles(content: Dict) -> List[str]:
 
     def traverse(obj):
         if isinstance(obj, dict):
-            for key, value in obj.items():
-                if key == 'includefile' and isinstance(value, str):
+            for key, value in getattr(obj, "assignments", obj.items()):
+                if is_include(key) and isinstance(value, str):
                     includefiles.append(value)
                 else:
                     traverse(value)
@@ -61,63 +92,43 @@ def extract_includefiles(content: Dict) -> List[str]:
 
 
 def calculate_percentage_difference(actual: float, expected: float) -> float:
-    """
-    Calculate percentage difference between actual and expected values.
+    """Signed percentage difference between finite real readings.
 
-    Args:
-        actual: Actual value
-        expected: Expected value
-
-    Returns:
-        Percentage difference (positive if actual > expected)
+    A nonzero reading against zero has unbounded relative difference.
     """
+    actual = finite("actual", actual)
+    expected = finite("expected", expected)
     if expected == 0:
-        return 100.0 if actual != 0 else 0.0
+        return math.copysign(math.inf, actual) if actual != 0 else 0.0
 
     return ((actual - expected) / abs(expected)) * 100.0
 
 
 def is_within_tolerance(actual: float, expected: float, tolerance_percent: float) -> bool:
-    """
-    Check if actual value is within tolerance of expected value.
-
-    Args:
-        actual: Actual value
-        expected: Expected value
-        tolerance_percent: Tolerance percentage (e.g., 10 for ±10%)
-
-    Returns:
-        True if within tolerance
-    """
-    diff_percent = abs(calculate_percentage_difference(actual, expected))
+    """Compare finite reals with a finite nonnegative percentage tolerance."""
+    try:
+        tolerance_percent = non_negative("tolerance_percent", tolerance_percent)
+        diff_percent = abs(calculate_percentage_difference(actual, expected))
+    except (TypeError, ValueError):
+        return False
     return diff_percent <= tolerance_percent
 
 
 def is_within_range(value: float, min_value: Optional[float], max_value: Optional[float]) -> bool:
+    """Test a finite real measurement against inclusive real limits.
+
+    None and outward infinity mean an open end. Invalid readings return
+    False. NaN, inward infinity and non-numeric bounds are errors.
     """
-    Check if value is within specified range.
-
-    Args:
-        value: Value to check
-        min_value: Minimum acceptable value (None for no minimum)
-        max_value: Maximum acceptable value (None for no maximum)
-
-    Returns:
-        True if within range. NaN is never within range.
-
-    Raises:
-        ValueError: if a bound is NaN, so a missing limit cannot pass every value.
-    """
-    for name, bound in (("min_value", min_value), ("max_value", max_value)):
-        if bound is not None and math.isnan(bound):
-            raise ValueError(f"{name} must be a number or None, got NaN")
-    if math.isnan(value):
+    low = -math.inf if min_value is None else real("min_value", min_value)
+    high = math.inf if max_value is None else real("max_value", max_value)
+    if math.isnan(low) or math.isnan(high) or low == math.inf or high == -math.inf:
+        raise ValueError("NaN or inward infinity in reference bounds")
+    try:
+        reading = finite("value", value)
+    except (TypeError, ValueError):
         return False
-    if min_value is not None and value < min_value:
-        return False
-    if max_value is not None and value > max_value:
-        return False
-    return True
+    return low <= reading <= high
 
 
 def resolve_include_path(base_file: Path, include_file: str) -> Path:

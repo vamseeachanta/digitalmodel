@@ -920,3 +920,89 @@ class TestGenerateComprehensiveSummary:
         summary = service._generate_comprehensive_summary(results)
         assert summary["total_anomalies"] == 1
         assert summary["critical_anomalies"] == 1
+
+
+def test_spike_against_preceding_samples(service):
+    df = pd.DataFrame({"time": range(30), "signal": [99, 101] * 15})
+    df.loc[15, "signal"] = 200
+    result = service.detect_time_series_anomalies(df, "time", ["signal"])
+    spike, = result["time_series_anomalies"]["signal"]["anomalies"]
+    assert spike.index == 15
+    # Ten samples with mean 100 and sample variance 10 / 9.
+    assert spike.score == pytest.approx(100 / math.sqrt(10 / 9))
+
+
+def test_invalid_engineering_limit(service):
+    with pytest.raises(ValueError, match="tension"):
+        service.detect_engineering_limit_violations(
+            pd.DataFrame({"tension": [1e6]}),
+            {"tension": EngineeringLimits("tension", max_value=math.nan)},
+        )
+
+
+def test_unchecked_tension(service):
+    result = service.detect_engineering_limit_violations(
+        pd.DataFrame({"tension": [math.nan]}),
+        {"tension": EngineeringLimits("tension", max_value=100)},
+    )
+    assert "tension" not in result["limits_checked"]
+    assert "tension" in result["limits_unchecked"]
+
+
+def test_breached_threshold(service):
+    limits = EngineeringLimits("tension", min_value=50, max_value=100, warning_max=80)
+    result = service.detect_engineering_limit_violations(
+        pd.DataFrame({"tension": [40, 90]}), {"tension": limits},
+    )
+    assert [v.threshold for v in result["violations"]] == [50, 80]
+
+
+@pytest.mark.parametrize("readings", [
+    [60, math.inf], [60, -math.inf], [60, True], [60, "120"], [60, 1 + 1j],
+    pd.to_timedelta([60, 120], unit="s"),
+])
+def test_invalid_tension_reading(service, readings):
+    with pytest.raises((TypeError, ValueError)):
+        service.detect_engineering_limit_violations(
+            pd.DataFrame({"tension": readings}),
+            {"tension": EngineeringLimits("tension", max_value=100)},
+        )
+
+
+@pytest.mark.parametrize("readings, count", [
+    (pd.Series([None]), None),
+    (pd.Series([60, 120, None], dtype=object), 1),
+    (pd.Series([60, 120], dtype=np.int32), 1),
+])
+def test_object_tension_column(service, readings, count):
+    result = service.detect_engineering_limit_violations(
+        pd.DataFrame({"tension": readings}),
+        {"tension": EngineeringLimits("tension", max_value=100)},
+    )
+    if count is None:
+        assert result["limits_unchecked"] == ["tension"]
+    else:
+        assert result["limits_checked"] == ["tension"]
+        assert result["total_violations"] == count
+
+
+@pytest.mark.parametrize("bound", [True, np.int32(100)])
+def test_limit_bound_types(service, bound):
+    limits = {"tension": EngineeringLimits("tension", max_value=bound)}
+    frame = pd.DataFrame({"tension": [60, 120]})
+    if bound is True:
+        with pytest.raises(TypeError):
+            service.detect_engineering_limit_violations(frame, limits)
+    else:
+        assert service.detect_engineering_limit_violations(frame, limits)["total_violations"] == 1
+
+
+def test_spike_with_repeated_index_labels(service):
+    # Concatenated batches repeat labels 0..14; the spike sits at position 15.
+    df = pd.DataFrame({"time": range(30), "signal": [99, 101] * 15})
+    df.loc[15, "signal"] = 200
+    df.index = list(range(15)) * 2
+    result = service.detect_time_series_anomalies(df, "time", ["signal"])
+    spike, = result["time_series_anomalies"]["signal"]["anomalies"]
+    assert spike.index == 0 and spike.value == 200
+    assert spike.score == pytest.approx(100 / math.sqrt(10 / 9))

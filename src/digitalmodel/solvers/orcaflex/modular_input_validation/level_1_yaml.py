@@ -6,7 +6,7 @@ ABOUTME: Validates YAML files, includefile references, and module dependencies
 from pathlib import Path
 from typing import Set
 from .models import Level1Result, ValidationStatus, ValidationIssue, ValidationLevel, Severity
-from .utils import load_yaml_file, extract_includefiles, resolve_include_path
+from .utils import load_yaml_file, extract_includefiles, is_include, resolve_include_path
 
 
 class Level1YAMLValidator:
@@ -68,7 +68,7 @@ class Level1YAMLValidator:
 
         # Extract sections
         if isinstance(content, dict):
-            result.sections = list(content.keys())
+            result.sections = [key for key in content if not is_include(key)]
 
         # Follow every includefile, including nested ones, and parse each
         # (#4955: only the base file used to be parsed).

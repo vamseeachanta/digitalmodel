@@ -69,7 +69,9 @@ class PretensionAnalyzer:
         )
     
     def parse_pretension_csv(self, file: Path) -> PretensionData:
-        """Parse pretension CSV file.
+        """Parse finite current tensions and positive targets in kN.
+
+        Validate any reported percentages before replacing them with measured errors.
         
         Args:
             file: Path to CSV file
@@ -81,13 +83,13 @@ class PretensionAnalyzer:
             DataParsingError: If CSV cannot be parsed
         """
         try:
-            df = pd.read_csv(file)
+            df = pd.read_csv(file, dtype={"ObjectName": str})
             
             # Validate required columns
             required_columns = [
                 'ObjectName', 'target_tension', 'current_tension',
                 'line_length', 'calculated_length', 'new_line_length',
-                'tension_diff_percent', 'end_Gx_force', 'end_Gy_force', 
+                'end_Gx_force', 'end_Gy_force',
                 'end_Gz_force'
             ]
             
@@ -98,6 +100,12 @@ class PretensionAnalyzer:
                     f"Missing required columns: {missing_columns}"
                 )
             
+            if df["ObjectName"].isna().any() or df["ObjectName"].str.strip().eq("").any():
+                raise ValueError("Missing ObjectName")
+            if _DIFF in df:
+                finite_values(_DIFF, df[_DIFF])
+            df[_DIFF] = self._deviation(df)
+
             # Parse line data
             lines = []
             for _, row in df.iterrows():
@@ -140,9 +148,23 @@ class PretensionAnalyzer:
                 return float(value) if value else 0.0
         return float(value) if value else 0.0
     
+    @staticmethod
+    def _deviation(df):
+        """Signed percent error relative to the positive target in kN."""
+        for field in ("target_tension", "current_tension"):
+            if field not in df:
+                raise ValueError(f"Missing {field}")
+        target = finite_values("target_tension", df["target_tension"])
+        current = finite_values("current_tension", df["current_tension"])
+        if (target <= 0).any():
+            raise ValueError("target_tension must be positive")
+        return pd.Series((current - target) / target * 100, index=df.index)
+
     def calculate_metrics(self, data: PretensionData) -> PretensionMetrics:
         """Calculate pretension metrics.
 
+        Use finite current tensions (kN) and positive targets when available.
+        For tables without targets use the reported differences.
         Each line's verdict comes from ``line_converged``. The
         ``tension_diff_percent`` column must be present and every entry a
         finite real number; a missing column, NaN, infinity, booleans, None
@@ -157,8 +179,12 @@ class PretensionAnalyzer:
         df = data.raw_dataframe
         if _DIFF not in df.columns:
             raise ValueError(f"{_DIFF} column is missing")
-        column = df[_DIFF]
-        finite_values(_DIFF, column.to_numpy())
+        finite_values(_DIFF, df[_DIFF])
+        if "target_tension" in df:
+            column = self._deviation(df)
+        else:
+            finite_values("current_tension", df["current_tension"])
+            column = df[_DIFF]
 
         # Calculate convergence metrics
         convergence_rates = column.astype(float).abs()

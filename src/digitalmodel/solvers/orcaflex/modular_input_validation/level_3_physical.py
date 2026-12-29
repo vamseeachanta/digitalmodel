@@ -3,11 +3,13 @@ ABOUTME: Level 3 physical consistency validation
 ABOUTME: Validates YAML parameters against CALM buoy reference data and project-specific values
 """
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 
-from ..model_merge import merge_include
+from digitalmodel.common.validate import finite, in_range
+
 from .models import (
     Level3Result,
     ValidationStatus,
@@ -39,7 +41,7 @@ from .utils import (
     is_within_tolerance,
     calculate_percentage_difference,
     resolve_include_path,
-    extract_includefiles
+    is_include
 )
 from .config import ValidationConfig
 import re
@@ -81,6 +83,11 @@ def _extract_first(content: Any, paths: List[str], default: Any = None) -> Any:
         if value is not None:
             return value
     return default
+
+
+def _measurement(value):
+    """A finite real number from the model (bool, NaN, inf and text are refused)."""
+    return finite("measurement", value)
 
 
 class Level3PhysicalValidator:
@@ -131,7 +138,15 @@ class Level3PhysicalValidator:
         # Load and merge YAML content (base + includefiles)
         merged_content = self._load_and_merge_yaml(file_path)
         if not merged_content:
+            result.not_checked = list(self.last_not_checked)
             result.status = ValidationStatus.FAIL
+            return result
+
+        units = _extract_path(merged_content, "General.UnitsSystem",
+                              merged_content.get("UnitsSystem", "SI"))
+        if units != "SI":
+            result.status = ValidationStatus.INCOMPLETE
+            result.not_checked = [f"UnitsSystem {units!r} cannot be checked against SI ranges"]
             return result
 
         # Load reference data
@@ -202,51 +217,104 @@ class Level3PhysicalValidator:
         return result
 
     def _load_and_merge_yaml(self, file_path: Path) -> Optional[Dict]:
-        """
-        Load YAML file and merge all includefiles.
+        """Read a YAML path containing named sections or an ordered list of them.
 
-        Args:
-            file_path: Path to base YAML file
-
-        Returns:
-            Merged YAML content dictionary
+        Includes apply in place. Mappings update the section and sequences
+        replace it. Match data names below without regard to case, preserving
+        train names and paths. Wind speed, Hs, Tp and Tz must be finite reals.
+        Edit one train by exact nonempty name or numeric index 1. Counts and
+        indexed fields are unsupported even inside a train, as are named mappings.
         """
-        # Load base file
-        valid, base_content, error = load_yaml_file(file_path)
-        if not valid or not base_content:
+        active = set()
+        wave_errors = []
+        wave_fields = ("WaveHs", "WaveTp", "WaveTz")
+        selectors = ("SelectedWave", "SelectedWaveIndex")
+        edits = ("WindSpeed", *selectors, *wave_fields)
+        data_names = {
+            "model": {"environment": "Environment"},
+            "Environment": {name.casefold(): name for name in ("WaveTrains", *edits)},
+            "WaveTrains": {name.casefold(): name for name in ("Name", *wave_fields)},
+        }
+
+        def load(path, target, section):
+            path = path.resolve()
+            if path in active:
+                raise ValueError(f"Circular include {path.name}")
+            valid, content, error = load_yaml_file(path)
+            if not valid or not content:
+                raise ValueError(f"{path.name}: {error or 'no sections'}")
+            active.add(path)
+            for part in content if isinstance(content, list) else [content]:
+                if not isinstance(part, dict):
+                    raise ValueError(f"{path.name}: expected named sections")
+                expand(part, path, target, section)
+            active.remove(path)
+            return target
+
+        def expand(value, path, previous, section):
+            if isinstance(value, list):
+                return [expand(item, path, None, section) for item in value]
+            if not isinstance(value, dict):
+                return value
+            result = previous if isinstance(previous, dict) else {}
+            names = data_names.get(section, {})
+            for original, item in value.assignments:
+                if is_include(original):
+                    load(resolve_include_path(path, item), result, section)
+                    continue
+                folded = original.casefold() if isinstance(original, str) else ""
+                key = names.get(folded)
+                # Adding a train changes selection. A count or indexed edit
+                # within a train item also leaves the target uncertain.
+                if section in ("Environment", "WaveTrains") and (
+                    folded == "numberofwavetrains"
+                    or (folded.startswith(("wave", "selectedwave")) and "[" in folded)
+                    or (key == "WaveTrains" and not isinstance(item, list))
+                ):
+                    wave_errors.append(f"{path.name}: {original}: unresolved wave train edit")
+                if key == "WaveTrains":
+                    for field in wave_fields:
+                        result.pop(field, None)
+                if key not in edits:
+                    field = key or original
+                    result[field] = expand(item, path, result.get(field), key)
+                    continue
+                try:
+                    target = result
+                    if key in selectors or (key in wave_fields and "WaveTrains" in result):
+                        if wave_errors:
+                            continue
+                        trains = result.get("WaveTrains")
+                        if not isinstance(trains, list) or len(trains) != 1 or not isinstance(trains[0], dict):
+                            raise ValueError("expected one wave train")
+                        target = trains[0]
+                    if key == "SelectedWaveIndex":
+                        in_range(key, item, 1, 1)
+                    elif key == "SelectedWave":
+                        if not isinstance(item, str) or not item.strip() or item != target.get("Name"):
+                            raise ValueError("unknown wave name")
+                    else:
+                        target[key] = finite(key, item)
+                except (TypeError, ValueError) as exc:
+                    errors = self.last_not_checked if key == "WindSpeed" else wave_errors
+                    errors.append(f"{path.name}: {original}: {exc}")
+                    result.pop(key, None)
+            return result
+
+        try:
+            model = load(file_path, {}, "model")
+        except (OSError, ValueError) as exc:
+            self.last_not_checked.append(str(exc))
             return None
 
-        # Get includefiles
-        includefiles = extract_includefiles(base_content)
-
-        # Merge included files
-        merged = base_content.copy()
-
-        for include_file in includefiles:
-            include_path = resolve_include_path(file_path, include_file)
-
-            if not include_path.exists():
-                self.last_not_checked.append(
-                    f"include {include_file} not found; its parameters were not checked"
-                )
-                continue
-
-            valid, include_content, include_error = load_yaml_file(include_path)
-            if not valid:
-                self.last_not_checked.append(
-                    f"include {include_file} could not be read ({include_error}); "
-                    "its parameters were not checked"
-                )
-                continue
-            if include_content and not isinstance(include_content, dict):
-                self.last_not_checked.append(
-                    f"include {include_file} is not a set of named sections; "
-                    "its parameters were not checked"
-                )
-            elif include_content:
-                merged = merge_include(merged, include_content)
-
-        return merged
+        # Omit unresolved wave values from both range and project comparisons.
+        # Independent evidence (including critical safety factors) still counts.
+        environment = model.get("Environment")
+        self.last_not_checked.extend(wave_errors)
+        if wave_errors and isinstance(environment, dict):
+            for field in ("WaveTrains", *wave_fields):
+                environment.pop(field, None)
+        return model
 
     def _validate_hull_geometry(
         self,
@@ -290,9 +358,8 @@ class Level3PhysicalValidator:
             if actual_value is None:
                 continue
 
-            # Convert to float if string
             try:
-                actual_value = float(actual_value)
+                actual_value = _measurement(actual_value)
             except (ValueError, TypeError):
                 checks.append(PhysicalConsistencyCheck(
                     parameter=param_name,
@@ -306,11 +373,13 @@ class Level3PhysicalValidator:
                 continue
 
             # Check if within range
-            within_range = is_within_range(
-                actual_value,
-                param_range.min_value,
-                param_range.max_value
-            )
+            try:
+                within_range = is_within_range(
+                    actual_value, param_range.min_value, param_range.max_value
+                )
+            except (TypeError, ValueError) as exc:
+                self.last_not_checked.append(f"{param_name}: invalid reference limits: {exc}")
+                continue
 
             # Determine severity
             if within_range:
@@ -339,7 +408,7 @@ class Level3PhysicalValidator:
         ranges: Dict[str, ParameterRange]
     ) -> List[PhysicalConsistencyCheck]:
         """
-        Validate metocean design parameters.
+        Compare finite real metocean measurements with inclusive reference bounds.
 
         Args:
             content: Merged YAML content
@@ -390,18 +459,21 @@ class Level3PhysicalValidator:
                 continue
 
             try:
-                actual_value = float(actual_value)
+                actual_value = _measurement(actual_value)
             except (ValueError, TypeError):
+                self.last_not_checked.append(f"{param_name}: invalid measurement")
                 continue
 
             # Use first matching range
             param_range = ranges[matching_ranges[0]]
 
-            within_range = is_within_range(
-                actual_value,
-                param_range.min_value,
-                param_range.max_value
-            )
+            try:
+                within_range = is_within_range(
+                    actual_value, param_range.min_value, param_range.max_value
+                )
+            except (TypeError, ValueError) as exc:
+                self.last_not_checked.append(f"{param_name}: invalid reference limits: {exc}")
+                continue
 
             if within_range:
                 severity = Severity.INFO
@@ -441,7 +513,7 @@ class Level3PhysicalValidator:
         ranges: Dict[str, ParameterRange]
     ) -> List[PhysicalConsistencyCheck]:
         """
-        Validate mooring component capacities and safety factors.
+        Check finite capacities and safety factors against at least one finite limit.
 
         Args:
             content: Merged YAML content
@@ -467,25 +539,30 @@ class Level3PhysicalValidator:
         ranges_by_key = {key.lower(): value for key, value in ranges.items()}
 
         for param_name, (range_key, yaml_paths) in mooring_params.items():
-            param_range = ranges_by_key.get(range_key)
-            if param_range is None:
+            missing = object()
+            actual_value = _extract_path(content, yaml_paths[0], missing)
+            if actual_value is missing:
                 continue
-
-            actual_value = _extract_first(content, yaml_paths)
-
-            if actual_value is None:
+            param_range = ranges_by_key.get(range_key)
+            if param_range is None or (
+                param_range.min_value in (None, -math.inf) and param_range.max_value in (None, math.inf)
+            ):
+                self.last_not_checked.append(f"{param_name}: no reference limits")
                 continue
 
             try:
-                actual_value = float(actual_value)
+                actual_value = _measurement(actual_value)
             except (ValueError, TypeError):
+                self.last_not_checked.append(f"{param_name}: invalid measurement")
                 continue
 
-            within_range = is_within_range(
-                actual_value,
-                param_range.min_value,
-                param_range.max_value
-            )
+            try:
+                within_range = is_within_range(
+                    actual_value, param_range.min_value, param_range.max_value
+                )
+            except (TypeError, ValueError) as exc:
+                self.last_not_checked.append(f"{param_name}: invalid reference limits: {exc}")
+                continue
 
             # Safety factors outside range are critical
             if 'safety_factor' in param_name and not within_range:
@@ -578,24 +655,37 @@ class Level3PhysicalValidator:
             return checks
 
         try:
-            actual_hs = float(actual_hs)
-            actual_tp = float(actual_tp)
+            actual_hs = _measurement(actual_hs)
+            actual_tp = _measurement(actual_tp)
         except (ValueError, TypeError):
+            self.last_not_checked.append("Invalid project wave measurement")
             return checks
 
-        # Find matching sea state
+        mismatches = []
+        invalid = []
         for sea_state_id, conditions in env_conditions.items():
             expected_hs = conditions.get('hs')
             expected_tp = conditions.get('tp')
 
             if expected_hs is None or expected_tp is None:
                 continue
+            try:
+                expected_hs = finite(f"project hs {sea_state_id}", expected_hs)
+                expected_tp = finite(f"project tp {sea_state_id}", expected_tp)
+            except (TypeError, ValueError):
+                invalid.append(f"Invalid project wave reference {sea_state_id}")
+                continue
 
             # Check if within tolerance
             hs_within = is_within_tolerance(actual_hs, expected_hs, self.config.tolerance_percent)
             tp_within = is_within_tolerance(actual_tp, expected_tp, self.config.tolerance_percent)
 
-            if hs_within and tp_within:
+            if not (hs_within and tp_within):
+                if not hs_within:
+                    mismatches.append(self._mismatch(f"wave_hs_{sea_state_id}", actual_hs, expected_hs))
+                if not tp_within:
+                    mismatches.append(self._mismatch(f"wave_tp_{sea_state_id}", actual_tp, expected_tp))
+            else:
                 # Found matching sea state
                 hs_diff = calculate_percentage_difference(actual_hs, expected_hs)
                 tp_diff = calculate_percentage_difference(actual_tp, expected_tp)
@@ -624,7 +714,18 @@ class Level3PhysicalValidator:
 
                 break
 
-        return checks
+        if not checks:
+            self.last_not_checked.extend(invalid)
+        return checks or mismatches
+
+    def _mismatch(self, parameter, actual, expected):
+        return PhysicalConsistencyCheck(
+            parameter=parameter, actual_value=f"{actual:.2f}", expected_value=f"{expected:.2f}",
+            within_range=False, severity=Severity.WARNING,
+            difference_percent=abs(calculate_percentage_difference(actual, expected)) if expected else None,
+            message=f"{parameter} outside {self.config.tolerance_percent}% project tolerance",
+            reference_basis="Project-specific data",
+        )
 
     def _compare_line_properties(
         self,
@@ -645,28 +746,34 @@ class Level3PhysicalValidator:
 
         # Extract line parameters
         actual_mbl = extract_parameter_from_yaml(content, 'Line.MBL')
-        actual_length = extract_parameter_from_yaml(content, 'Line.Length')
 
         if actual_mbl is None:
             return checks
 
         try:
-            actual_mbl = float(actual_mbl)
-            if actual_length is not None:
-                actual_length = float(actual_length)
+            actual_mbl = _measurement(actual_mbl)
         except (ValueError, TypeError):
+            self.last_not_checked.append("Invalid project line MBL")
             return checks
 
-        # Compare to project-specific line properties
+        mismatches = []
+        invalid = []
         for line_id, properties in line_properties.items():
             expected_mbl = properties.get('mbl')
 
             if expected_mbl is None:
                 continue
+            try:
+                expected_mbl = finite(f"project mbl {line_id}", expected_mbl)
+            except (TypeError, ValueError):
+                invalid.append(f"Invalid project line reference {line_id}")
+                continue
 
             mbl_within = is_within_tolerance(actual_mbl, expected_mbl, self.config.tolerance_percent)
 
-            if mbl_within:
+            if not mbl_within:
+                mismatches.append(self._mismatch(f"line_mbl_{line_id}", actual_mbl, expected_mbl))
+            else:
                 mbl_diff = calculate_percentage_difference(actual_mbl, expected_mbl)
 
                 severity = Severity.INFO if abs(mbl_diff) < 5.0 else Severity.WARNING
@@ -682,4 +789,6 @@ class Level3PhysicalValidator:
                     reference_basis="Project-specific mooring data"
                 ))
 
-        return checks
+        if not checks:
+            self.last_not_checked.extend(invalid)
+        return checks or mismatches

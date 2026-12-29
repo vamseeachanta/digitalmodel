@@ -38,7 +38,7 @@ class MarkdownReporter:
         Args:
             results: List of validation results
         """
-        with open(self.output_path, 'w', encoding='utf-8') as f:
+        with open(self.output_path, 'x', encoding='utf-8') as f:
             f.write(self._generate_header())
             f.write(self._generate_summary(results))
             f.write(self._generate_detailed_results(results))

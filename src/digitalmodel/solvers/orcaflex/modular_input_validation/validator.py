@@ -6,6 +6,7 @@ ABOUTME: Coordinates Level 1/2/3 validation and report generation
 from pathlib import Path
 from typing import List, Optional, Union
 from datetime import datetime
+from uuid import uuid4
 import time
 
 from .models import ValidationResult, ValidationStatus, ValidationIssue, Severity, ValidationLevel
@@ -154,6 +155,10 @@ class ModularInputValidator:
 
         # Generate timestamp for filenames
         ts = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S")
+
+        if any((self.config.reports_dir / f"validation_{ts}.{ext}").exists()
+               for ext in ("csv", "md", "html")):
+            ts = f"{ts}_{uuid4().hex}"
 
         # Console report (always generated)
         if "console" in self.config.report_formats:
