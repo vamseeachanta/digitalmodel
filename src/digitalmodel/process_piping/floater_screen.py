@@ -782,12 +782,16 @@ def ballast_list_trim(
 
 
 def _basis(name: str, value: object) -> Citation:
+    """Read nonblank standard, edition and clause strings and an optional text note."""
     if not isinstance(value, dict) or not all(
             isinstance(value.get(k), str) and value[k].strip()
             for k in ("standard", "edition", "clause")):
         raise ValueError(f"{name} needs non-empty standard, edition and clause")
+    note = value.get("note", "")
+    if not isinstance(note, str):
+        raise ValueError(f"{name}.note must be text")
     return Citation(standard=value["standard"], edition=value["edition"],
-                    clause=value["clause"], note=str(value.get("note", "")))
+                    clause=value["clause"], note=note)
 
 
 _RING_KEYS = {"inner_diameter_m", "roughness_m", "density_kg_m3", "kinematic_viscosity_m2_s",
@@ -1402,13 +1406,17 @@ def ring_main_mesh(
     return result
 
 
+# An explicit null must not silently disable a requested check.
+_OMITTED: Any = object()
+
+
 def fire_water_demand(
     *, deluge_zones: list[dict[str, Any]], rate_basis: dict[str, str],
     hydrant_count: int = 0, hydrant_flow_m3_h: float = 0.0,
-    hydrant_basis: dict[str, str] | None = None, ring_main: dict[str, Any] | None = None,
-    remote_pressure_required_kpa: float | None = None,
-    pump_systems: list[dict[str, Any]] | None = None,
-    redundancy: dict[str, Any] | None = None,
+    hydrant_basis: dict[str, str] = _OMITTED, ring_main: dict[str, Any] = _OMITTED,
+    remote_pressure_required_kpa: float = _OMITTED,
+    pump_systems: list[dict[str, Any]] = _OMITTED,
+    redundancy: dict[str, Any] = _OMITTED,
 ) -> dict[str, Any]:
     """Fire-water demand of one design fire area, ring-main head and pump check.
 
@@ -1430,9 +1438,16 @@ def fire_water_demand(
     (``supply_flows_m3_h`` or ``supply_heads_m``), since its head assumes they run.
     Each pump in ``pump_systems`` gives name, flow_m3_h, head_m, common_mode and
     its own duty-point basis (standard, edition, clause).
-    A positive hydrant count requires positive flow per hydrant.
-    ``redundancy`` is ``{"required_independent_systems", "capacity_fraction",
-    "standard", "edition", "clause"}``.
+    Omit unused options. Explicit nulls are invalid. Names, citation fields
+    and common-mode identifiers are nonblank text. All quantities are finite
+    real scalars, positive except for signed elevation and nonnegative
+    roughness, loss coefficients and hydrant allowance. Hydrant count is a
+    nonnegative integer and requires positive flow per hydrant when nonzero.
+    Counts accept Python and NumPy integers. Supply a nonempty list of zones.
+    The pump check needs a nonempty list of pumps and cited ``redundancy``
+    with positive integer ``required_independent_systems`` and positive
+    ``capacity_fraction``. Only ``status="project"`` is accepted and it
+    defaults to that value only when the key is absent.
     """
     rate_cite = _basis("rate_basis", rate_basis)
     if not isinstance(deluge_zones, list) or not deluge_zones:
@@ -1444,27 +1459,33 @@ def fire_water_demand(
         area = _number(f"deluge_zones[{i}].area_m2", zone.get("area_m2"))
         rate = _number(f"deluge_zones[{i}].application_rate_lpm_m2",
                        zone.get("application_rate_lpm_m2"))
-        zones.append({"name": str(zone.get("name", f"zone {i + 1}")), "area_m2": area,
+        name = zone.get("name", f"zone {i + 1}")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"deluge_zones[{i}].name must be nonblank text")
+        zones.append({"name": name, "area_m2": area,
                       "application_rate_lpm_m2": rate,
                       "flow_m3_h": area * rate * 60.0 / 1000.0})
     deluge = sum(z["flow_m3_h"] for z in zones)
-    if isinstance(hydrant_count, bool) or not isinstance(hydrant_count, int) \
-            or hydrant_count < 0:
+    _number("hydrant_count", hydrant_count, allow_zero=True)
+    if not isinstance(hydrant_count, Integral):
         raise ValueError(f"hydrant_count must be a non-negative integer, got {hydrant_count!r}")
+    hydrant_count = int(hydrant_count)
     per_hydrant = _number("hydrant_flow_m3_h", hydrant_flow_m3_h, allow_zero=hydrant_count == 0)
     hydrant = hydrant_count * per_hydrant
     references = [rate_cite.label()]
-    if per_hydrant > 0:
-        references.append(_basis("hydrant_basis", hydrant_basis).label())
+    if per_hydrant > 0 or hydrant_basis is not _OMITTED:
+        hydrant_cite = _basis("hydrant_basis", hydrant_basis)
+        if per_hydrant > 0:
+            references.append(hydrant_cite.label())
     demand = deluge + hydrant
     result: dict[str, Any] = {
         "tool": "fire_water_demand", "zones": zones, "deluge_flow_m3_h": deluge,
         "hydrant_flow_m3_h": hydrant, "demand_m3_h": demand,
         "ring_main": {"status": "not established", "gap": "ring_main not supplied"},
     }
-    if remote_pressure_required_kpa is not None:
+    if remote_pressure_required_kpa is not _OMITTED:
         p_remote = _number("remote_pressure_required_kpa", remote_pressure_required_kpa)
-    if ring_main is not None:
+    if ring_main is not _OMITTED:
         if not isinstance(ring_main, dict):
             raise ValueError("ring_main must be a mapping")
         if "pipes" in ring_main or "segments" in ring_main:
@@ -1477,13 +1498,18 @@ def fire_water_demand(
             ring = _ring_split(ring_main, demand)
         result["ring_main"] = ring
         result["warnings"] = ring["warnings"]
-        if remote_pressure_required_kpa is not None:
-            rho = float(ring_main["density_kg_m3"])
+        if remote_pressure_required_kpa is not _OMITTED:
+            rho = _number("ring_main.density_kg_m3", ring_main["density_kg_m3"])
             p_pump = p_remote + rho * GRAVITY_M_S2 * (
                 ring["head_loss_m"] + ring["elevation_change_m"]) / 1000.0
             result["pump_discharge_pressure_kpa"] = p_pump
             result["pump_head_m"] = p_pump * 1000.0 / (rho * GRAVITY_M_S2)
-    if pump_systems is not None or redundancy is not None:
+    if pump_systems is not _OMITTED or redundancy is not _OMITTED:
+        if not isinstance(pump_systems, list) or not isinstance(redundancy, dict):
+            raise ValueError("pump check needs a pump_systems list and a redundancy mapping")
+        status = redundancy.get("status", "project")
+        if not isinstance(status, str) or status != "project":
+            raise ValueError("redundancy.status must be 'project'. Superseded criteria are test-only.")
         if "pump_head_m" not in result:
             raise ValueError("pump check needs ring_main and remote_pressure_required_kpa "
                              "to set the pump head")
@@ -1502,19 +1528,27 @@ def fire_water_demand(
                 "pump check with ring_main supply_flows_m3_h is not established: the head is "
                 "found with the further supplies running, not the duty each pump system "
                 "must meet on its own")
-        if not isinstance(redundancy, dict):
-            raise ValueError("redundancy must be a mapping")
+        required = redundancy.get("required_independent_systems")
+        _number("redundancy.required_independent_systems", required)
+        if not isinstance(required, Integral):
+            raise ValueError("redundancy.required_independent_systems must be an integer")
+        cite = _basis("redundancy", redundancy)
         criteria = PumpRedundancyCriteria(
-            standard=redundancy.get("standard", ""), edition=redundancy.get("edition", ""),
-            status="project",
-            required_independent_systems=redundancy.get("required_independent_systems"),
-            capacity_fraction=redundancy.get("capacity_fraction"),
-            citation=_basis("redundancy", redundancy))
-        systems = [FireWaterPumpSystem.from_units(
-            name=p.get("name"), flow=p.get("flow_m3_h"), flow_unit="m3/h", head=p.get("head_m"),
-            head_unit="m", common_mode=p.get("common_mode"),
-            citation=_basis(f"pump_systems[{i}].basis", p.get("basis")))
-            for i, p in enumerate(pump_systems or [])]
+            standard=cite.standard, edition=cite.edition, status=status,
+            required_independent_systems=int(required),
+            capacity_fraction=_number("redundancy.capacity_fraction",
+                                      redundancy.get("capacity_fraction")),
+            citation=cite)
+        systems = []
+        for i, p in enumerate(pump_systems):
+            key = f"pump_systems[{i}]"
+            if not isinstance(p, dict):
+                raise ValueError(f"{key} must be a mapping")
+            systems.append(FireWaterPumpSystem.from_units(
+                name=p.get("name"), flow=_number(f"{key}.flow_m3_h", p.get("flow_m3_h")),
+                flow_unit="m3/h", head=_number(f"{key}.head_m", p.get("head_m")),
+                head_unit="m", common_mode=p.get("common_mode"),
+                citation=_basis(f"{key}.basis", p.get("basis"))))
         references.extend(f"{p.name}: {p.citation.label()}" for p in systems)
         check = screen_pump_redundancy(
             FireWaterDemand.from_units(flow=demand, flow_unit="m3/h", head=result["pump_head_m"],

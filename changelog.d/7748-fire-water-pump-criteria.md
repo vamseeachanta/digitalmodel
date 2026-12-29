@@ -1,0 +1,1 @@
+- Fire-water pump checks reject superseded criteria and any other explicit status except `project`. Omit unused options to skip checks. Explicit nulls now raise an error.
