@@ -77,14 +77,30 @@ def test_lateral_anchor_offset_fails_tension_criterion(tmp_path):
     assert top["within_criterion"] is False
 
 
-@pytest.mark.parametrize("lines", [{}, {"Catenary Hose": None}])
-def test_missing_line_readback_is_not_established(tmp_path, lines):
+@pytest.mark.parametrize("readback", [
+    pytest.param({}, id="missing-lines"),
+    pytest.param({"lines": None}, id="null-lines"),
+    pytest.param({"lines": {}}, id="missing-hose"),
+    pytest.param({"lines": {"Catenary Hose": None}}, id="null-hose"),
+])
+def test_missing_line_readback_is_not_established(tmp_path, readback):
     path = tmp_path / "results.json"
-    path.write_text(json.dumps({"lines": lines}))
+    path.write_text(json.dumps(readback))
     quantities = a01.a01_statics_comparison(1.025, readback_path=path)["quantities"]
-    assert len(quantities) == 3
+    assert set(quantities) == {
+        "top_effective_tension_kN", "touchdown_horizontal_from_top_m", "touchdown_arc_length_m",
+    }
     for row in quantities.values():
+        assert math.isfinite(row["open_source"])
         assert row["readback"] == row["difference_pct"] == row["within_criterion"] == a01.NOT_ESTABLISHED
+
+
+@pytest.mark.parametrize("readback", [[], {"lines": []}, {"lines": {"Catenary Hose": False}}])
+def test_malformed_readback_objects_are_refused(tmp_path, readback):
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps(readback))
+    with pytest.raises(ValueError, match="object"):
+        a01.a01_statics_comparison(1.025, readback_path=path)
 
 
 def test_missing_readback_quantity_is_not_established(tmp_path):

@@ -148,17 +148,27 @@ def a01_statics_comparison(seawater_density: float, gravity: float = 9.80665,
                            readback_path: Path | str = A01_READBACK) -> dict:
     """Top effective tension and touchdown of A01: open-source catenary against the readback.
 
-    ``seawater_density`` [te/m^3] is an explicit, assumed input (> 0);
-    ``gravity`` [m/s^2] defaults to standard gravity, also assumed. A
-    quantity the readback lacks is ``"not established"``, never filled.
+    ``seawater_density`` [te/m^3] and ``gravity`` [m/s^2] are assumed positive
+    finite real scalars. The line must have positive submerged weight.
+    Supply paths to the A01 example directory and a JSON readback object.
+    A missing or null ``lines`` object, hose record or individual quantity
+    leaves the affected comparisons ``"not established"``. Percentage differences
+    require finite, nonzero real readback values.
     """
     rho = validate.positive("seawater_density", seawater_density)
     g = validate.positive("gravity", gravity)
     inputs = extract_a01_inputs(example_dir)
     raw = Path(readback_path).read_bytes()
-    record = json.loads(raw)["lines"].get(inputs["line_name"])
-    if record is None:
-        record = {}
+    record = json.loads(raw)
+    if not isinstance(record, dict):
+        raise ValueError("A01 readback must be a JSON object")
+    for key in ("lines", inputs["line_name"]):
+        record = record.get(key)
+        if record is None:
+            record = {}
+            break
+        if not isinstance(record, dict):
+            raise ValueError(f"A01 readback {key} must be an object or null")
     area = math.pi / 4.0
     mass = (inputs["mass_per_length_te_m"] + area * inputs["inner_diameter_m"] ** 2 * inputs["contents_density_te_m3"]
             - area * inputs["outer_diameter_m"] ** 2 * rho)
