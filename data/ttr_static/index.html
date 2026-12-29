@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top-tensioned risers | Static current limits</title>
+<style>
+  body {max-width: 850px; margin: 2rem auto; padding: 0 1rem; color: #17354a; font: 16px/1.42 system-ui, sans-serif}
+  header {border-top: 4px solid #007369; padding-top: .6em; font-size: .86em}
+  h1 {font: bold 2em/1.13 Georgia, serif; margin: .5em 0}
+  h2 {font-size: 1.05em; margin: 1em 0 .3em}
+  p, figure {margin: .45em 0}
+  img {width: 100%; display: block}
+  figcaption {font-size: .9em; color: #475b68}
+  a {color: #006660}
+  pre {padding: .7em; background: #edf5f4; font-size: .86em; white-space: pre-wrap; overflow-wrap: anywhere}
+  @page {size: A4; margin: 13mm}
+  @media print {body {margin: 0; padding: 0; font-size: 10pt} img {width: 94%; margin: auto}}
+</style>
+</head>
+<body>
+<header>digitalmodel &nbsp; / &nbsp; Top-tensioned risers &nbsp; / &nbsp; Static study 1 &nbsp; / &nbsp; 27 December 2026</header>
+<h1>The example crosses 5° between 0.666 and 0.667 m/s</h1>
+<p>At 1,500 m and a tension factor of 1.40, the lower end rotates from 4.9933° to 5.0015°.
+The margin against the assumed 5° limit falls from +0.0067° to −0.0015°.
+Top tension is 2.910 MN and base tension is 0.831 MN. The assumed minimum factor is 1.25.</p>
+<figure>
+<img src="limits.svg" alt="Increasing the tension factor from 1.25 to 1.60 raises the last sampled speed within 5 degrees from 0.494 to 0.838 metres per second.">
+<figcaption>Last sampled current within each angle limit at 1,500 m depth, 298.450 mm OD, 22.000 mm wall,
+850 kg/m³ contents and 30 m offset. Dots are samples. Lines guide the eye. Shading marks low tension.</figcaption>
+</figure>
+<h2>Where the model applies</h2>
+<p>The pinned beam uses a top offset of 2% of water depth and uniform current toward the offset.
+Drag per metre is ½ρDU² with seawater at 1,025 kg/m³ and assumed drag coefficient 1.
+Effective tension rises linearly from the base. The larger absolute end rotation governs.
+Above 10° the small-angle model is invalid. In the example at factor 1.40 this occurs between 1.120 and 1.121 m/s.</p>
+<p>The <a href="results.csv.gz">compressed table</a> has 6,215 rows across 567 sweeps, including 2,119
+outside-model diagnostics. Three depths (1,000–2,000 m), three diameters, three walls per diameter,
+three contents densities and seven factors span currents of 0–1.5 m/s. End slopes vary with speed squared.
+Extra samples bracket 567 crossings of 5° and 560 of 10° to 0.001 m/s. Seven sweeps stay below 10°.</p>
+<h2>Checks and limits of use</h2>
+<p>At seven points, hand balances matched effective tensions within 0.001 N.
+Separate beam collocation matched both end slopes within 0.000004° against a 0.0001° tolerance.
+These assumed cases support static comparisons only. Physical validation, independent review,
+stress, stroke, dynamics, fatigue and code compliance are not established.</p>
+<h2>Rebuild and look up a row</h2>
+<p>The measured rebuild took 7.68 s for 0.133968 MB. Use the <a href="schema.json">schema</a>
+and <a href="sources.yml">inputs and sources</a> for units. The lookup below returns <code>within</code>.
+It rejects 0.6665 m/s as unsampled and 1.121 m/s as outside the model.</p>
+<pre>python scripts/reusable/build_ttr_static.py
+python scripts/reusable/build_ttr_static.py --check
+python scripts/reusable/build_ttr_static.py --lookup 1500 298.450 22.000 850 1.40 0.666</pre>
+<h2>Continual improvement</h2>
+<p>Compare against measured end rotations and extend the study to depth-varying current and joint stiffness.</p>
+</body>
+</html>
