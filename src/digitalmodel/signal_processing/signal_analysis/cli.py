@@ -4,41 +4,60 @@ ABOUTME: Command-line interface for signal analysis providing rainflow counting,
 FFT/spectral analysis, and signal processing utilities.
 """
 
-import click
 import csv
 import json
 import sys
+from pathlib import Path
+
+import click
 import numpy as np
 import pandas as pd
-from pathlib import Path
+
+from digitalmodel.common.validate import finite_values, in_range
 
 from . import __version__, RainflowCounter, SpectralAnalyzer, TimeSeriesProcessor
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 
-def _csv_signal(input_file, column):
-    """Require a nonnumeric header and one matching record per sample."""
-    with open(input_file, encoding="utf-8-sig", newline="") as stream:
+def _csv_signal(input_file: str | Path, column: str) -> np.ndarray:
+    """Read finite real samples from a UTF-8 CSV path with nonblank, nonnumeric labels.
+
+    Select by exact name or zero-based decimal index supplied as text.
+    Each record must match the header width and supply one selected sample.
+    """
+    if not isinstance(column, str) or not column.strip():
+        raise ValueError("CSV column must be a name or index in text form")
+    with Path(input_file).open(encoding="utf-8-sig", newline="") as stream:
         rows = csv.reader(stream, strict=True)
         header = next(rows, None)
-        if not header:
-            raise ValueError("CSV requires a header")
+        if not header or any(not name.strip() for name in header):
+            raise ValueError("CSV requires a nonblank header for each column")
         for name in header:
             try:
                 float(name)
             except ValueError:
                 continue
             raise ValueError("CSV requires a nonnumeric header")
-        # Pandas can silently turn an extra leading field into the row index.
+        if column.isdecimal():
+            index = int(in_range("column", int(column), 0, len(header) - 1))
+        elif column in header:
+            index = header.index(column)
+        else:
+            raise ValueError(f"CSV column {column!r} not found")
+
+        # Consume the validated records directly. A second parser can skip blank lines.
+        samples = []
         for row in rows:
             if len(row) != len(header):
                 raise ValueError(
                     f"CSV line {rows.line_num} has {len(row)} fields, expected {len(header)}"
                 )
-        stream.seek(0)
-        df = pd.read_csv(stream)
-    return df.iloc[:, int(column)].values if column.isdigit() else df[column].values
+            try:
+                samples.append(float(row[index]))
+            except ValueError as exc:
+                raise ValueError(f"CSV line {rows.line_num} requires a numeric signal") from exc
+    return finite_values("signal", samples)
 
 
 @click.group()

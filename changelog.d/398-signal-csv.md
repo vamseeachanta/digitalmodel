@@ -1,1 +1,1 @@
-- Signal analysis commands reject numeric CSV headers and rows with the wrong field count so the first sample cannot be lost or shifted into an index.
+- Rainflow, FFT, PSD and filter read CSV records once. They reject blank or numeric column labels, uneven rows and missing, nonnumeric or nonfinite signal samples before analysis.
