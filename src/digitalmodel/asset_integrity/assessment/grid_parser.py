@@ -17,7 +17,9 @@ All unit conversion is performed here so downstream modules stay unit-agnostic.
 
 from __future__ import annotations
 
+import csv
 from io import StringIO
+from itertools import pairwise
 from numbers import Integral
 from typing import IO, Optional, Union
 
@@ -261,11 +263,13 @@ class GridParser:
         Retained CSV records must be free of NUL characters and yield a
         nonempty grid of finite, nonnegative readings or missing cells.
         Counts and positions must be nonnegative Python or NumPy integers.
+        Selected header rows must exist and have the same width. Short
+        stations have unmeasured trailing fields. Extra fields are rejected.
 
         Args:
             source: File path string or file-like object.
-            header: A row position, a nonempty list or tuple of positions,
-                or None for a grid without column names.
+            header: A row position, a nonempty list or tuple of strictly
+                increasing positions, or None for a grid without column names.
             data_correction_factor: Finite, positive multiplier.
             input_units: Inch or millimeter unit name as in :meth:`from_dataframe`.
             skip_rows: Number of leading data rows to skip.
@@ -277,13 +281,15 @@ class GridParser:
         Returns:
             Normalised DataFrame in inches.
         """
-        for key, value in (("skip_rows", skip_rows), ("skip_footer", skip_footer),
-                           ("index_col", index_col), ("header", header)):
-            if value is None and key in ("index_col", "header"):
-                continue
-            positions = value if key == "header" and isinstance(value, (list, tuple)) else (value,)
-            if not positions:
+        headers = []
+        if header is not None:
+            headers = list(header) if isinstance(header, (list, tuple)) else [header]
+            if not headers:
                 raise ValueError("header must contain at least one row position")
+        for key, positions in (
+            ("skip_rows", [skip_rows]), ("skip_footer", [skip_footer]),
+            ("index_col", [] if index_col is None else [index_col]), ("header", headers),
+        ):
             for position in positions:
                 if not isinstance(position, Integral):
                     raise ValueError(f"{key} must be a nonnegative integer")
@@ -291,16 +297,46 @@ class GridParser:
                     non_negative(key, position)
                 except TypeError as exc:
                     raise ValueError(str(exc)) from exc
-        # The pandas C reader expects a list for multiple header rows.
-        if isinstance(header, tuple):
-            header = list(header)
-        csv = _grid_csv(source, skip_rows, skip_footer)
+        headers = [int(position) for position in headers]
+        if any(left >= right for left, right in pairwise(headers)):
+            raise ValueError("header positions must be strictly increasing")
+
+        stream = _grid_csv(source, skip_rows, skip_footer)
         # The CSV reader can discard a suffix before _values sees the cell.
-        if "\x00" in csv.getvalue():
+        if "\x00" in stream.getvalue():
             raise ValueError("Thickness grid readings must not contain NUL characters")
+        # Pass only the selected labels and full-width stations to pandas.
+        # A short first station can otherwise truncate every later station.
+        if headers:
+            rectangular = StringIO()
+            writer = csv.writer(rectangular)
+            records = csv.reader(stream, strict=True)
+            try:
+                for number, row in enumerate(records):
+                    if number not in headers:
+                        continue
+                    if number == headers[0]:
+                        width = len(row)
+                    if not width or len(row) != width:
+                        raise ValueError("CSV header rows must have the same nonzero width")
+                    writer.writerow(row)
+                    if number == headers[-1]:
+                        break
+                else:
+                    raise ValueError("header is outside the CSV records")
+                for row in records:
+                    if len(row) > width:
+                        raise ValueError("CSV station has more fields than the header")
+                    writer.writerow(row + [""] * (width - len(row)))
+            except csv.Error as exc:
+                raise ValueError(f"Invalid CSV record: {exc}") from exc
+            rectangular.seek(0)
+            stream = rectangular
+            headers = list(range(len(headers)))
+
         # With a multirow header, read_csv(index_col=...) can consume an
         # unmeasured first station as an index-name row. Read all fields first.
-        df = pd.read_csv(csv, header=header, skip_blank_lines=False)
+        df = pd.read_csv(stream, header=headers or None, skip_blank_lines=False)
         # pandas can silently consume the first reading as an implicit index.
         if not is_default_unit_range(df.index):
             raise ValueError("CSV header does not match the number of readings")

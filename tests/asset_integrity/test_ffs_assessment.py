@@ -177,6 +177,56 @@ class TestGridParserFromCSV:
         assert result["rsf"] == pytest.approx(1.0)
         assert result["verdict"] == "NOT_EVALUATED"
 
+    @pytest.mark.parametrize("header", [(1, 0), [1, 0], (np.int32(0), np.int32(0))])
+    def test_numeric_header_positions_must_increase(self, header):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        text = "0,1,2\n0,90,180\n1,.30,.30\n2,.30,.30\n"
+        with pytest.raises(ValueError, match="header.*strictly increasing"):
+            GridParser.from_csv(io.StringIO(text), header=header, index_col=0)
+
+    @pytest.mark.parametrize("header", [(0, 1), [np.int32(0), np.int32(1)]])
+    @pytest.mark.parametrize("first, label, reading, mean, rsf", [
+        # (3 x 0.400 + 2 x 0.050) / 5 = 0.260 in, divided by 0.400.
+        ("0,0.40", 0, 0.40, 0.260, 0.650),
+        # (2 x 0.400 + 2 x 0.050) / 4 = 0.225 in, divided by 0.400.
+        ("0", 0, np.nan, 0.225, 0.5625),
+        ("", np.nan, np.nan, 0.225, 0.5625),
+    ], ids=["short", "label-only", "blank"])
+    def test_short_first_station_keeps_later_readings(
+        self, header, first, label, reading, mean, rsf,
+    ):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+        from digitalmodel.asset_integrity.assessment.level2_engine import Level2Engine
+
+        text = f"x,UT,UT\nx,A,B\n{first}\n1,0.40,0.05\n2,0.40,0.05\n"
+        grid = GridParser.from_csv(io.StringIO(text), header=header, index_col=np.int32(0))
+
+        np.testing.assert_allclose(grid.index, [label, 1, 2])
+        np.testing.assert_allclose(grid, [[reading, np.nan], [0.40, 0.05], [0.40, 0.05]])
+        result = Level2Engine("GML", 12, 0.5, 0.4).evaluate(grid)
+        assert result["t_am_in"] == pytest.approx(mean)
+        assert result["rsf"] == pytest.approx(rsf)
+        assert result["verdict"] == "FAIL_LEVEL_2"
+
+    def test_header_width_preserves_fully_missing_last_column(self):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        text = '"UT, wall",UT,UT\nnotes\nA,B,C\n.30\n.40,.05,NaN\n'
+        grid = GridParser.from_csv(io.StringIO(text), header=(0, 2))
+
+        assert grid.columns.tolist() == [("UT, wall", "A"), ("UT", "B"), ("UT", "C")]
+        np.testing.assert_allclose(grid, [[0.30, np.nan, np.nan], [0.40, 0.05, np.nan]])
+
+    @pytest.mark.parametrize("header", [(0, 1), [0, 1]])
+    @pytest.mark.parametrize("extra", [".05", "0", ""])
+    def test_surplus_station_field_is_rejected(self, header, extra):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        text = f"x,UT,UT\nx,A,B\n0,.4,.4\n1,.4,.4,{extra}\n"
+        with pytest.raises(ValueError, match="header"):
+            GridParser.from_csv(io.StringIO(text), header=header, index_col=0)
+
 
 class TestGridParserFromNumpy:
     """GridParser.from_numpy — 2-D array input."""
@@ -1333,6 +1383,7 @@ class TestInspectionInputBoundaries:
         {"skip_rows": -1}, {"skip_rows": "1"}, {"header": True},
         {"skip_rows": np.timedelta64(1, "ns")}, {"skip_footer": np.timedelta64(1, "ns")},
         {"index_col": np.timedelta64(1, "ns")}, {"header": []},
+        {"header": np.uint64(2**63)},
     ])
     def test_invalid_csv_selector(self, option):
         from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
