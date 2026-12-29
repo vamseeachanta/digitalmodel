@@ -38,6 +38,18 @@ def test_corroded_collapse():
         model.calculate_load_utilization([{"ExternalPressure": 2000}])
 
 
+def test_geometry_corrosion_applies_unless_case_overrides_it():
+    model = analyzer(2000)
+    model.config["geometry"]["CorrosionAllowance"] = 0.1
+    case = model.config["nominalWTAPISTD2RDMethod1"]["data"][0]
+    # Explicit zero selects the intact wall. Omitting the override uses 0.400 in.
+    assert model.run_collapse_analysis()["combined_collapse"] == pytest.approx(3451.17, abs=0.01)
+    del case["CorrosionAllowance"]
+    assert model.run_collapse_analysis()["combined_collapse"] == pytest.approx(2084.28, abs=0.01)
+    with pytest.raises(ValueError, match="pressure"):
+        model.run_nominal_wt_method1_analysis()
+
+
 def test_corroded_pressure_alone_exceeds_limit():
     # 2000 / (0.8 x 2084.2823) = 1.19945 before any mechanical load.
     with pytest.raises(ValueError, match="pressure"):
