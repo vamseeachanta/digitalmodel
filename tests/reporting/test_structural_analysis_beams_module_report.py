@@ -198,6 +198,20 @@ def test_report_revision_matches_reviewed_sources():
         pytest.skip(str(exc))  # The pinned commit is absent in a shallow checkout.
 
 
+def test_reviewed_revision_survives_squash_merge():
+    """A commit available only on the report branch disappears after squash."""
+    module = builder()
+    git = module.kit._git
+    main = "refs/remotes/origin/main"
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+        pytest.skip("shallow checkout cannot prove ancestry")
+    if git("rev-parse", "--verify", "--quiet", main).returncode:
+        pytest.skip("origin/main is unavailable")
+    revision = module.SPEC.reviewed_revision
+    ancestor = git("merge-base", "--is-ancestor", revision, main)
+    assert ancestor.returncode == 0, f"reviewed revision {revision} is not on origin/main"
+
+
 @pytest.mark.parametrize("bad", [math.nan, math.inf, None, True, "1", 0, -1])
 def test_sections_refuse_invalid_worked_results(bad):
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
