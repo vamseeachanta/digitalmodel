@@ -111,11 +111,20 @@ def test_opposing_transverses():
         bs.estimate(bs.BargeInput(40, 12, 2, 1.5, n_long_bulkheads=0))
 
 
-def test_class_iv_sheer_strake_over_15_mm():
-    # ABS Steel Barges 2021, 3-1-2/3 Table 2: class IV, 15 < t <= 20 mm needs grade B.
-    est = bs.estimate(bs.BargeInput(110, 24, 7, 5))  # L = 0.96 x 110 = 105.6 m
-    assert 15 < est.plates_mm["side"] <= 20
+@pytest.mark.parametrize("dims, side_mm", [
+    ((110, 24, 7, 5), 16.0),
+    ((110, 28, 7, 5), 16.5),
+    ((121.92, 30.48, 7.62, 5.97), 20.0),
+])
+def test_class_iv_sheer_strake_over_15_mm(dims, side_mm):
+    # ABS Steel Barges 2021, 3-1-2/3 Tables 1-2: class IV, 15 < t <= 20 mm needs grade B.
+    est = bs.estimate(bs.BargeInput(*dims))
+    assert est.plates_mm["side"] == side_mm
     assert any("sheer strake" in w and "class IV" in w and "grade B" in w for w in est.warnings)
+    assert not any("class III" in w and "deck" in w for w in est.warnings)
+
+
+def test_thin_ah36_sheer_strake():
     # Higher strength: the AH36 sides are 14.5 mm, at or below the 15 mm band edge.
     assert bs.estimate(bs.BargeInput(110, 24, 7, 5, grade="AH36")).warnings == []
 
