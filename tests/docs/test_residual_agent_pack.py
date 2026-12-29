@@ -105,6 +105,13 @@ def test_documented_example_matches_independent_calculation():
     assert len(result["significant"]) == 3
     for actual, expected in zip(result["significant"], (False, True, False)):
         assert actual is expected
+    # Only the first column supplies pairs. Its exact line gives 1.5 * 4 + 0.5.
+    pooled = result["pooled"]
+    assert pooled.active and pooled.n_pairs == 8
+    assert pooled.apply(4).value == pytest.approx(6.5)
+    missing_only = result["missing_only"]
+    assert missing_only.status == "escalate:insufficient_pairs(0<8)"
+    assert missing_only.apply(4).value == 4
 
 
 def test_empty_and_constant_series_limits():

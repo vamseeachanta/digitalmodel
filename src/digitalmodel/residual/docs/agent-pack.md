@@ -18,6 +18,7 @@ are NOT_EVALUATED. The empirical fit is not a standards-derived value.
 | 2 | 2026-12-26 | Record paired masks, shape checks, fit limits and boolean input handling. |
 | 3 | 2026-12-28 | Document how nullable observations affect fits and standalone metrics. |
 | 4 | 2026-12-28 | Record validation of nested array dtypes and preservation of row masks. |
+| 5 | 2026-12-29 | Clarify how the fit counts pairs when an entire column is missing. |
 
 | Header       | Value                                                                                       |
 | ------------ | ------------------------------------------------------------------------------------------- |
@@ -91,13 +92,18 @@ bounds, RMSE, gain and noise sigma use the channel unit. The generic arrays carr
 no unit, clock, frame or phase metadata. Fit and metrics exclude pairs with a masked
 or boolean entry before float conversion. Fit also filters nonfinite pairs.
 Unmasked missing values, including pandas `NA` and Python `None`, become NaN.
-Standalone RMSE and correlation return NaN if any such value remains. The fit
-uses complete pairs only. A fully missing column therefore triggers an
-insufficient-pairs escalation. Observations must be finite real numbers in
-equal-shaped rectangular arrays. Text, complex numbers, dates and durations
-are invalid. Each row in a nested list or tuple is checked before stacking,
-so nanosecond arrays retain their time dtype for validation and masked
-entries stay excluded.
+Standalone RMSE and correlation return NaN if any such value remains.
+
+`ResidualModel.fit` counts complete pairs across the entire array. There is no
+per-column coverage check. A fully missing column contributes zero pairs. The fit
+escalates for insufficient pairs only when the total falls below `min_pairs`
+(eight by default).
+
+Both input arrays must be rectangular and have the same shape. Only finite
+real observations form complete pairs. Text, complex numbers, dates and
+durations are invalid. Each row in a nested list or tuple is checked before
+stacking, so nanosecond arrays retain their time dtype for validation and
+masked entries stay excluded.
 [src/digitalmodel/residual/model.py:L114-L136]
 [src/digitalmodel/residual/skill.py:L16-L96]
 
@@ -142,8 +148,16 @@ For separate synthetic before/after errors, hand subtraction gives `5 - 3 = 2`,
 respectively, `False`, `True`, `False`: equality does not clear a strict threshold.
 All literals in this example come from these synthetic hand calculations.
 
+In the two-column fit below, the first column supplies eight pairs on the line
+`measured = 1.5 * predicted + 0.5`. The second supplies none. Together they meet
+the default minimum, and the active fit returns `1.5 * 4 + 0.5 = 6.5`. Fitting
+the missing column alone leaves zero pairs, so the model escalates and returns
+the raw prediction of 4.
+
 ```python
-from digitalmodel.residual import is_significant, rmse, skill_gain
+import numpy as np
+
+from digitalmodel.residual import ResidualModel, is_significant, rmse, skill_gain
 
 observed = [0, 0]
 predicted = [3, 4]
@@ -154,6 +168,12 @@ gain = skill_gain(before, after)
 boundary_cases = [(5, 3, 2), (5, 2, 2), (5, 4, 2)]
 boundary_gains = [skill_gain(pre, post) for pre, post, noise in boundary_cases]
 significant = [is_significant(pre, post, noise) for pre, post, noise in boundary_cases]
+
+x = np.arange(8, dtype=np.int32)
+predicted_matrix = np.column_stack((x, x))
+measured_matrix = np.column_stack((1.5 * x + 0.5, np.full(x.shape, np.nan)))
+pooled = ResidualModel.fit(measured_matrix, predicted_matrix)
+missing_only = ResidualModel.fit(measured_matrix[:, 1], predicted_matrix[:, 1])
 ```
 
 The executable check uses relative tolerance 1e-12 and zero absolute tolerance
@@ -230,7 +250,7 @@ rg -n --glob '*.py' 'except|continue|return None|return \[\]|return \{\}|= 0(\.0
 | Invalid noise | Boolean, negative or nonfinite sigma returns `False` for valid RMSEs | [src/digitalmodel/residual/skill.py:L84-L96] | B and `test_boolean_noise_cannot_establish_significance` |
 | Empty/short fit | Returns inactive identity with an insufficient-pairs reason | [src/digitalmodel/residual/model.py:L127-L128] | E, S |
 | Constant predicted training series | Returns inactive identity rather than a fitted slope | [src/digitalmodel/residual/model.py:L129-L130] | E |
-| Discarded nonfinite training pairs | Finite filtering drops pairs; retained count does not establish representativeness | [src/digitalmodel/residual/model.py:L124-L126] | `test_nullable_observations_fit_only_complete_pairs` |
+| Discarded nonfinite training pairs | The total can meet the minimum even when a column has no complete pairs | [src/digitalmodel/residual/skill.py:L48-L54] [src/digitalmodel/residual/model.py:L124-L128] | B and `test_nullable_observations_fit_only_complete_pairs` |
 | Coefficient bounds exceeded | Stores a rejected fit, escalates and returns raw predictions on application | [src/digitalmodel/residual/model.py:L137-L146] [src/digitalmodel/residual/model.py:L165-L166] | F |
 | Out-of-domain query | Returns an escalated raw input rather than a clipped correction | [src/digitalmodel/residual/model.py:L169-L171] | O |
 | Nonfinite active query | Returns an escalated raw input which may itself be nonfinite | [src/digitalmodel/residual/model.py:L167-L168] | no detection check exists; issue pending (1) |
