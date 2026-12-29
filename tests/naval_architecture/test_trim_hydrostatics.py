@@ -589,3 +589,11 @@ def test_hydrostatics_checks_measurements_before_arithmetic():
                 hydrostatics_at(hull, **{"draft_m": 5, key: value})
     with pytest.raises((TypeError, ValueError), match="x_aft"):
         hydrostatics_at(hull, draft_m=5, frame=HullFrame(0, False, 100))
+
+
+def test_nested_masked_vertex_cannot_supply_a_hidden_coordinate():
+    hull = _box(0, 100, -10, 10, 0, 10)
+    a, b, c = hull[0]
+    hull[0] = (np.ma.array(a, mask=[False, True, False]), b, c)
+    with pytest.raises(ValueError, match="tris"):
+        hydrostatics_at(hull, draft_m=5)

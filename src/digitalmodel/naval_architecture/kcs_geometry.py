@@ -61,6 +61,8 @@ from operator import index
 from pathlib import Path
 from typing import Dict, Iterable, List, Sequence, Tuple
 
+import numpy as np
+
 from digitalmodel.common.validate import finite, finite_values
 
 # --------------------------------------------------------------------------- #
@@ -315,11 +317,20 @@ def orient_consistently(
     """
     finite("quantise", quantise)
     quantise = index(quantise)
-    coords = finite_values("tris", tris)
+    try:
+        coords = finite_values("tris", tris)
+    except np.ma.MaskError as exc:
+        raise ValueError("tris must contain no masked coordinates") from exc
     if coords.shape == (0,):
         return []
     if coords.ndim != 3 or coords.shape[1:] != (3, 3):
         raise ValueError("tris must have shape (n, 3, 3)")
+    # NumPy can discard a vertex mask nested two levels below the mesh.
+    if not isinstance(tris, np.ndarray):
+        for tri in tris:
+            for point in tri:
+                if np.ma.isMaskedArray(point):
+                    finite_values("tris", point)
     oriented = [(tuple(a), tuple(b), tuple(c)) for a, b, c in coords.tolist()]
 
     verts: Dict[Tuple[float, ...], int] = {}
