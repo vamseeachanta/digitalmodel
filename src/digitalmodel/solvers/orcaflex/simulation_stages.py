@@ -13,17 +13,32 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-from typing import Any, List
+from typing import Any, Iterator, List
 
 from ruamel.yaml import YAML
-from ruamel.yaml.nodes import MappingNode
+from ruamel.yaml.error import YAMLError
+from ruamel.yaml.nodes import MappingNode, SequenceNode
+from ruamel.yaml.parser import Parser
 
 from digitalmodel.common import validate
+
+
+class _ModelParser(Parser):
+    def process_directives(self):
+        """Use the legacy default at each unversioned document boundary."""
+        try:
+            version, tags = super().process_directives()
+        except AssertionError as exc:
+            # ruamel reports an unsupported YAML minor version as an assertion.
+            raise ValueError("Unsupported OrcaFlex YAML directive") from exc
+        self.scanner.yaml_version = version or (1, 1)
+        return version, tags
 
 
 def model_yaml_reader() -> YAML:
     """Use the model's YAML directive, with the legacy 1.1 default if absent."""
     reader = YAML(typ="safe", pure=True)
+    reader.Parser = _ModelParser
     reader.version = (1, 1)
     return reader
 
@@ -43,34 +58,88 @@ def stage_durations(general: Any) -> List[float]:
     return stages.tolist()
 
 
+def model_entries(path: Path, *, restart_only: bool = False) -> Iterator[tuple[str, Any]]:
+    """Read a local YAML model in order, retaining duplicate General assignments.
+
+    Includes must resolve below the model directory. A General include supplies
+    properties directly, whereas a top-level include supplies model sections.
+    The restart guard need not construct unrelated object tables.
+    """
+    path = path.resolve()
+    root = path.parent
+
+    def documents(source: Path, parents: tuple[Path, ...], in_general: bool):
+        if source in parents or not source.is_relative_to(root):
+            raise ValueError("Cyclic or external IncludeFile")
+        reader = model_yaml_reader()
+
+        def entries(mapping: MappingNode, general: bool, sequence: bool = False):
+            if not isinstance(mapping, MappingNode):
+                raise ValueError("Expected an OrcaFlex mapping")
+            reader.constructor.flatten_mapping(mapping)
+            if sequence and len(mapping.value) != 1:
+                raise ValueError("Expected one IncludeFile per sequence entry")
+            for key, node in mapping.value:
+                name = key.value
+                if not isinstance(name, str):
+                    raise ValueError("Expected an OrcaFlex property name")
+                if name.casefold() == "includefile":
+                    target = reader.constructor.construct_object(node, deep=True)
+                    if not isinstance(target, str) or not target.strip():
+                        raise ValueError("IncludeFile requires a relative YAML path")
+                    relative = Path(target.replace("\\", "/"))
+                    if relative.is_absolute() or relative.suffix.lower() not in (".yml", ".yaml"):
+                        raise ValueError("IncludeFile requires a relative YAML path")
+                    child = (source.parent / relative).resolve()
+                    yield from documents(child, (*parents, source), general)
+                elif sequence:
+                    raise ValueError("Expected an IncludeFile sequence")
+                elif not general and name == "General":
+                    yield name, list(entries(node, True))
+                elif general or not restart_only or name == "RestartingFrom":
+                    yield name, reader.constructor.construct_object(node, deep=True)
+
+        with source.open(encoding="utf-8-sig") as stream:
+            found = False
+            for document in reader.compose_all(stream):
+                found = True
+                if isinstance(document, SequenceNode):
+                    if not document.value:
+                        raise ValueError("Expected a non-empty include sequence")
+                    for item in document.value:
+                        yield from entries(item, in_general, sequence=True)
+                else:
+                    yield from entries(document, in_general)
+            if not found:
+                raise ValueError("Expected an OrcaFlex document")
+
+    yield from documents(path, (), False)
+
+
 def _check_restart(path: Path | None, first_stage: float) -> None:
-    """For YAML restarts require finite times and a positive first stage in seconds."""
+    """For a YAML path require finite restart times and positive first-stage seconds."""
     first_stage = validate.positive("first stage", first_stage)
     if path is None or path.suffix.lower() not in {".yml", ".yaml"}:
         return
-    reader = model_yaml_reader()
-    with path.open(encoding="utf-8-sig") as stream:
-        for document in reader.compose_all(stream):
-            if not isinstance(document, MappingNode):
-                continue
-            # Read only the top level and General. Other sections can repeat keys.
-            reader.constructor.flatten_mapping(document)
-            if not any(key.value == "RestartingFrom" for key, _ in document.value):
-                continue
-            general = {}
-            for key, section in document.value:
-                if key.value == "General" and isinstance(section, MappingNode):
-                    general.update(reader.constructor.construct_pairs(section, deep=True))
-            try:
-                start, ramp_start, ramp_end = (
-                    validate.finite(key, general.get(key))
-                    for key in ("StartTime", "RampStartTime", "RampFinishTime")
-                )
-            except (ValueError, TypeError) as exc:
-                raise ValueError("restart override requires explicit start and ramp times") from exc
-            boundary = validate.finite("first stage end", start + first_stage)
-            if not max(start, ramp_start) < ramp_end <= boundary:
-                raise ValueError("restart override requires a build-up within the first stage")
+    restart = False
+    general = {}
+    try:
+        for section, value in model_entries(path, restart_only=True):
+            if section == "RestartingFrom":
+                restart = True
+            elif section == "General":
+                general.update(value)
+        if not restart:
+            return
+        start, ramp_start, ramp_end = (
+            validate.finite(key, general.get(key))
+            for key in ("StartTime", "RampStartTime", "RampFinishTime")
+        )
+    except (OSError, YAMLError, ValueError, TypeError) as exc:
+        raise ValueError("restart override requires explicit start and ramp times") from exc
+    boundary = validate.finite("first stage end", start + first_stage)
+    if not max(start, ramp_start) < ramp_end <= boundary:
+        raise ValueError("restart override requires a build-up within the first stage")
 
 
 def set_main_stage_duration(

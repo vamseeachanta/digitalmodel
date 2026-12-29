@@ -326,3 +326,44 @@ def test_numpy_integer_seconds_apply_to_main_stage():
 
     general = SimpleNamespace(StageDuration=[np.int32(10), np.int32(100)])
     assert set_main_stage_duration(general, np.int32(50)) == [10, 50]
+
+
+@pytest.mark.parametrize("route", ["wrapper", "batch"])
+@pytest.mark.parametrize("override", [
+    "---\nGeneral: {RampFinishTime: 1000}\n",
+    "IncludeFile: update.yml\n",
+    "  IncludeFile: timing.yml\n",
+    "  IncludeFile: missing.yml\n",
+    "---\nGeneral: {StartTime: .nan}\n",
+    "---\nGeneral: {RampStartTime: null}\n",
+])
+def test_later_restart_timing_is_checked_before_writing(api, tmp_path, route, override):
+    path = tmp_path / "child.yml"
+    path.write_text(
+        "RestartingFrom: parent.yml\nGeneral:\n  StageDuration: [10, 100]\n"
+        "  StartTime: 900\n  RampStartTime: 900\n  RampFinishTime: 910\n" + override
+    )
+    (tmp_path / "update.yml").write_text("General: {RampFinishTime: 1000}\n")
+    (tmp_path / "timing.yml").write_text("RampFinishTime: 1000\n")
+    if route == "wrapper":
+        wrapper = OrcaFlexModelWrapper()
+        wrapper.load_file(path)
+        with pytest.raises(ModelError, match="restart"):
+            wrapper.run_dynamic_simulation(duration=50)
+    else:
+        result = solve_model(path, tmp_path, "dynamic", simulation_time=50)
+        assert not result["success"] and "restart" in result["error"]
+    assert api.made[-1].general.StageDuration == [10, 100]
+    assert "dynamics" not in api.made[-1].calls
+
+
+def test_last_included_finish_can_complete_the_restart_ramp(api, tmp_path):
+    path = tmp_path / "child.yml"
+    path.write_text(
+        "RestartingFrom: parent.yml\nGeneral:\n  StartTime: 900\n"
+        "  RampStartTime: 900\n  RampFinishTime: 1000\n"
+        "---\nGeneral:\n  IncludeFile: timing.yml\n"
+    )
+    (tmp_path / "timing.yml").write_text("RampFinishTime: 910\n")
+    result = solve_model(path, tmp_path, "dynamic", simulation_time=50)
+    assert result["success"] and result["stage_durations"] == [10, 50]

@@ -274,3 +274,106 @@ def test_stage_total_must_fit_in_finite_seconds(tmp_path):
     assert not YamlConverter(use_mock=True).validate_yaml(path)
     with pytest.raises(ValueError, match="StageDuration"):
         FeatureAnalyzer().analyze_file(path)
+
+
+@pytest.mark.parametrize("edits, expected", [
+    ("StageCount: 1", 10),
+    ("StageCount: 1\n  StageCount: 3\n  StageDuration[3]: 2\n  StageDuration[2]: 16", 10 + 16 + 2),
+    ("StageCount: 3\n  StageDuration[3]: 12", 10 + 100 + 12),
+    ("StageCount: 1\n  StageDuration: [8, 16]", 8 + 16),
+])
+def test_stage_count_changes_the_active_rows(tmp_path, edits, expected):
+    from digitalmodel.solvers.orcaflex.examples_integration.analyzer import load_example
+
+    path = tmp_path / "model.yml"
+    path.write_text(f"General:\n  StageDuration: [10, 100]\n  {edits}\n")
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    general = load_example(path)["General"]
+    assert len(general["StageDuration"]) == general["StageCount"]
+    assert sum(general["StageDuration"]) == expected
+
+
+@pytest.mark.parametrize("count", [
+    ".nan", ".inf", "true", "null", "0", "-1", "1.5", "bad", "'1'", "2026-01-01",
+    "3", "1\n  StageDuration[2]: 50", "1\n  StageCount: 2",
+])
+def test_unresolved_stage_count_is_refused(tmp_path, count):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text(f"General:\n  StageDuration: [10, 100]\n  StageCount: {count}\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+    with pytest.raises(ValueError, match="Stage"):
+        FeatureAnalyzer().analyze_file(path)
+
+
+def test_stage_count_without_any_durations_is_unresolved(tmp_path):
+    path = tmp_path / "model.yml"
+    path.write_text("General: {StageCount: 2}\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+
+
+def test_general_includes_apply_in_place(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text("General:\n  StageDuration: [10, 100]\n  IncludeFile: timing.yml\n")
+    (tmp_path / "timing.yml").write_text("StageDuration[2]: 50\n")
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    analyzer = FeatureAnalyzer()
+    assert analyzer.analyze_file(path)["analysis"]["time_domain_duration"] == 10 + 50
+    with path.open("a") as stream:
+        stream.write("  IncludeFile: later.yml\n  StageDuration[1]: 8\n")
+    (tmp_path / "later.yml").write_text("IncludeFile: nested.yml\n")
+    (tmp_path / "nested.yml").write_text("StageDuration[2]: 16\n")
+    assert analyzer.analyze_file(path)["analysis"]["time_domain_duration"] == 8 + 16
+
+
+@pytest.mark.parametrize("target", ["missing.yml", "model.yml", "../external.yml", "bad.yml"])
+def test_unresolved_general_include_is_refused(tmp_path, target):
+    models = tmp_path / "models"
+    models.mkdir()
+    (tmp_path / "external.yml").write_text("StageDuration[2]: 50\n")
+    (models / "bad.yml").write_text("StageDuration[2]: .nan\n")
+    path = models / "model.yml"
+    path.write_text(f"General:\n  StageDuration: [10, 100]\n  IncludeFile: {target}\n")
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+
+
+@pytest.mark.parametrize("lines", [
+    "[{Name: Line1, Length: 20}, {Name: Line2}]",
+    "{Line1: {Length: 20}, Line2: {}}",
+])
+def test_included_named_edit_preserves_other_objects(tmp_path, lines):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+    from digitalmodel.solvers.orcaflex.examples_integration.analyzer import load_example
+
+    path = tmp_path / "model.yml"
+    path.write_text(f"Lines: {lines}\nIncludeFile: update.yml\n")
+    (tmp_path / "update.yml").write_text("Lines: {Line1: {IncludeTorsion: Yes}}\n")
+    assert YamlConverter(use_mock=True).validate_yaml(path)
+    assert FeatureAnalyzer().analyze_file(path)["components"]["lines"]["count"] == 2
+    objects = load_example(path)["Lines"]
+    first = objects[0] if isinstance(objects, list) else objects["Line1"]
+    assert first["Length"] == 20 and first["IncludeTorsion"] is True
+
+
+def test_unversioned_followup_uses_legacy_stage_seconds(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "model.yml"
+    path.write_text(
+        "%YAML 1.2\n---\nGeneral: {StageDuration: [010, 060]}\n"
+        "---\nGeneral:\n  StageDuration[2]: 060\n"
+    )
+    assert FeatureAnalyzer().analyze_file(path)["analysis"]["time_domain_duration"] == 10 + 48
+
+
+def test_unsupported_include_version_does_not_abort_directory(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    (tmp_path / "bad.yml").write_text("%YAML 1.3\n---\nStageDuration: [10]\n")
+    (tmp_path / "model.yml").write_text("General: {IncludeFile: bad.yml}\n")
+    (tmp_path / "valid.yml").write_text("General: {StageDuration: [10]}\n")
+    results = FeatureAnalyzer().analyze_directory(tmp_path)
+    assert [row["metadata"]["name"] for row in results] == ["valid"]

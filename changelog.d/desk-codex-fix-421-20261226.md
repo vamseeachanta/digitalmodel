@@ -1,1 +1,1 @@
-- OrcaFlex restart overrides require the ramp to finish within the first stage. Example analysis respects YAML versions, ordered stage edits and local includes, and keeps nested sources and legacy records distinct.
+- OrcaFlex checks the final restart ramp across YAML documents and local includes before changing the main stage. Example analysis applies stage counts, indexed edits and General includes in order, preserves other objects during named edits and keeps nested sources and legacy records distinct.

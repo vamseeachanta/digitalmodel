@@ -9,69 +9,52 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, Iterator, List
+from typing import Any, Dict, List
 
 from ruamel.yaml.error import YAMLError
-from ruamel.yaml.nodes import MappingNode, SequenceNode
 
 from digitalmodel.common import validate
-from digitalmodel.solvers.orcaflex.simulation_stages import model_yaml_reader
+from digitalmodel.solvers.orcaflex.simulation_stages import model_entries
 
 logger = logging.getLogger(__name__)
 
 
-def _model_entries(
-    path: Path, root: Path, parents: tuple[Path, ...] = (),
-) -> Iterator[tuple[str, Any]]:
-    """Yield top-level assignments in order, expanding local YAML includes only."""
-    if path in parents or not path.is_relative_to(root):
-        raise ValueError("Cyclic or external IncludeFile")
-    reader = model_yaml_reader()
-    with path.open(encoding="utf-8-sig") as stream:
-        document = reader.compose(stream)
-    sequence = isinstance(document, SequenceNode)
-    sections = document.value if sequence else [document]
-    if not sections:
-        raise ValueError("Expected a non-empty include sequence")
-    for section in sections:
-        if not isinstance(section, MappingNode):
-            raise ValueError("Expected an OrcaFlex mapping")
-        reader.constructor.flatten_mapping(section)
-        if sequence and len(section.value) != 1:
-            raise ValueError("Expected one IncludeFile per sequence entry")
-        for key, node in section.value:
-            name = key.value
-            if not isinstance(name, str):
-                raise ValueError("Expected an OrcaFlex property name")
-            if name in ("IncludeFile", "includefile"):
-                target = reader.constructor.construct_object(node, deep=True)
-                if not isinstance(target, str) or not target.strip():
-                    raise ValueError("IncludeFile requires a relative YAML path")
-                relative = Path(target.replace("\\", "/"))
-                if relative.is_absolute():
-                    raise ValueError("IncludeFile requires a relative YAML path")
-                child = (path.parent / relative).resolve()
-                if child.suffix.lower() not in (".yml", ".yaml"):
-                    raise ValueError("IncludeFile requires a YAML file")
-                yield from _model_entries(child, root, (*parents, path))
-            elif sequence:
-                raise ValueError("Expected an IncludeFile sequence")
-            elif name == "General":
-                if not isinstance(node, MappingNode):
-                    raise ValueError("General must be a mapping")
-                reader.constructor.flatten_mapping(node)
-                yield name, reader.constructor.construct_pairs(node, deep=True)
-            else:
-                yield name, reader.constructor.construct_object(node, deep=True)
+def _apply_objects(objects: list | dict, edits: list | dict) -> None:
+    """Append object definitions or update named objects without losing siblings."""
+    if isinstance(objects, list) and isinstance(edits, list):
+        objects.extend(edits)
+        return
+    if not isinstance(objects, (dict, list)) or not isinstance(edits, dict):
+        raise ValueError("Expected named object edits")
+    if isinstance(objects, list):
+        named = {obj["Name"]: obj for obj in objects if isinstance(obj, dict) and "Name" in obj}
+    else:
+        named = objects
+    for name, properties in edits.items():
+        if name not in named and isinstance(objects, list):
+            raise ValueError(f"Unknown object: {name}")
+        current = named.setdefault(name, {})
+        if not isinstance(properties, dict) or not isinstance(current, dict):
+            raise ValueError(f"Expected properties for {name}")
+        current.update(properties)
 
 
 def load_example(path: Path) -> Dict:
-    """Read a model with positive finite stage seconds and one-based row edits."""
-    path = path.resolve()
+    """Read a local YAML model with positive finite stage seconds.
+
+    StageCount and one-based indices must be positive integers. An expanded
+    table needs an explicit duration for every new row still present at EOF.
+    """
     data = {}
-    for section, value in _model_entries(path, path.parent):
+    # Keep only assigned rows. A large count alone must not allocate a table.
+    rows: dict[int, float] = {}
+    count = 0
+    for section, value in model_entries(path):
         if section != "General":
-            data[section] = value
+            if section in data and section.lower() in {"vessels", "lines", "buoys"}:
+                _apply_objects(data[section], value)
+            else:
+                data[section] = value
             continue
         general = data.setdefault("General", {})
         for name, setting in value:
@@ -81,22 +64,37 @@ def load_example(path: Path) -> Dict:
                 stages = validate.finite_values("General.StageDuration", setting)
                 if stages.ndim != 1 or (stages <= 0).any():
                     raise ValueError("General.StageDuration requires positive seconds")
-                general[name] = stages.tolist()
-            elif isinstance(name, str) and name.startswith("StageDuration["):
+                rows = dict(enumerate(stages.tolist(), 1))
+                count = len(rows)
+            elif name == "StageCount":
+                try:
+                    size = validate.positive("General.StageCount", setting)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+                if not size.is_integer():
+                    raise ValueError("General.StageCount must be a positive integer")
+                count = int(size)
+                rows = {index: seconds for index, seconds in rows.items() if index <= count}
+                general[name] = count
+            elif name.startswith("StageDuration["):
                 match = re.fullmatch(r"StageDuration\[([1-9][0-9]*)\]", name)
-                stages = general.get("StageDuration", [])
                 index = int(match[1]) if match else 0
-                if not 1 <= index <= len(stages):
+                if not 1 <= index <= count:
                     raise ValueError(f"Unresolved General.StageDuration edit: {name}")
                 try:
-                    stages[index - 1] = validate.positive(f"General.{name}", setting)
+                    rows[index] = validate.positive(f"General.{name}", setting)
                 except TypeError as exc:
                     raise ValueError(str(exc)) from exc
             else:
                 general[name] = setting
-    stages = data.get("General", {}).get("StageDuration")
-    if stages:
-        validate.finite("General.StageDuration total", sum(stages))
+    if len(rows) != count:
+        raise ValueError("Unresolved General.StageDuration rows after StageCount")
+    if count:
+        general = data["General"]
+        if "StageCount" in general:
+            general["StageCount"] = count
+        general["StageDuration"] = [rows[i] for i in range(1, count + 1)]
+        validate.finite("General.StageDuration total", sum(general["StageDuration"]))
     return data
 
 
