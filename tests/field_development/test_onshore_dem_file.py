@@ -127,14 +127,47 @@ def test_single_post_axis_refused(tmp_path):
 
 @pytest.mark.parametrize("nodata", [-3.4e38, -99999.9])
 def test_geotiff_nodata_not_exact_in_float32_refused(tmp_path, nodata):
-    # GDAL writes the tag as "%.17g" of the double and masks a Float32 band
-    # where pixel == float32(nodata); neither value is exact in float32.
+    # The GDAL tag holds the double, but neither value is exact in Float32.
     assert float(np.float32(nodata)) != nodata
     rows = np.full((2, 3), 500.0, dtype=np.float32)
     rows[0, 1] = np.float32(nodata)
     _write_tif(tmp_path / "d.tif", rows, nodata="%.17g" % nodata)
     with pytest.raises(ValueError, match="1 cell\\(s\\) hold NODATA"):
         build_terrain(_spec("d.tif"), tmp_path)
+
+
+def test_geotiff_float32_nodata_tolerance(tmp_path):
+    # GDAL 3.10 ARE_REAL_EQUAL has a tolerance of 0.047684 here.
+    # These synthetic posts differ from the rounded tag by 0.0234375 and 0.0625.
+    rows = [[-99999.875, 110], [120, 130]]
+    _write_tif(tmp_path / "d.tif", rows, nodata="-99999.9")
+    with pytest.raises(ValueError, match=r"1 cell\(s\) hold NODATA"):
+        build_terrain(_spec("d.tif"), tmp_path)
+
+    rows[0][0] = -99999.8359375
+    _write_tif(tmp_path / "d.tif", rows, nodata="-99999.9")
+    terrain = build_terrain(_spec("d.tif"), tmp_path)
+    assert terrain.elevation_at(0, 100) == rows[0][0]
+
+
+@pytest.mark.parametrize("explicit_format", [True, False])
+def test_geotiff_uint32_nodata_refused(tmp_path, explicit_format):
+    # Pillow writes mode I as signed. Write a single unsigned strip directly.
+    rows = np.array([[4294967295, 110], [120, 130]], dtype="<u4")
+    info = TiffImagePlugin.ImageFileDirectory_v2()
+    info[TiffImagePlugin.IMAGEWIDTH] = info[TiffImagePlugin.IMAGELENGTH] = 2
+    info[TiffImagePlugin.BITSPERSAMPLE] = 32
+    info[TiffImagePlugin.PHOTOMETRIC_INTERPRETATION] = 1
+    info[TiffImagePlugin.STRIPOFFSETS] = 0
+    info[TiffImagePlugin.STRIPBYTECOUNTS] = rows.nbytes
+    if explicit_format:
+        info[TiffImagePlugin.SAMPLEFORMAT] = 1  # TIFF default is unsigned
+    info[42113] = "4294967295"
+    with (tmp_path / "u.tif").open("wb") as stream:
+        info.save(stream)
+        stream.write(rows.tobytes())
+    with pytest.raises(ValueError, match=r"1 cell\(s\) hold NODATA"):
+        build_terrain(_spec("u.tif"), tmp_path)
 
 
 def test_geotiff_inexact_nodata_tag_keeps_clean_band(tmp_path):
