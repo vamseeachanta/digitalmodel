@@ -1,0 +1,1 @@
+- KCS Holtrop inputs (#7715) now include the immersed section at a flat first station, report the waterline midpoint for LCB and cite the afterbody table on p. 166.

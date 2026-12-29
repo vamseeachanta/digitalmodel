@@ -129,7 +129,7 @@ def test_sand_case_solves_with_equilibrium_and_names_its_scope():
     assert result["head_displacement_m"] > 0
     assert abs(result["force_balance_kn"]) < 1e-2
     assert result["pisa_components"] == "all"
-    assert "OpenPile 1.0.3" in result["not_established"]
+    assert "Burd et al. (2020) Table 6" in result["not_established"]
 
 
 @pytest.mark.parametrize("change, message", [

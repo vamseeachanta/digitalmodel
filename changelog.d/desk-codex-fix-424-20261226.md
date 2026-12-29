@@ -1,0 +1,1 @@
+- The offshore hydrodynamics checklist now cites Pinkster (1979) for slow drift and removes the unsupported attribution of the Newman approximation.

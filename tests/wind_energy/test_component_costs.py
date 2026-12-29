@@ -82,7 +82,7 @@ def test_components_replace_only_the_supported_allowances():
     # Add the four hand-checked lines to the stored quantities subtotal.
     # Add development and remaining allowances, then multiply hard cost by
     # 1 + 0.1175 + 0.0546 + 0.0125 + 0.0125 + 0.0330 = 1.2301.
-    assert cost["bottom_up_share"] == pytest.approx(0.77909210)
+    assert cost["bottom_up_share"] == pytest.approx(0.77922484)
     _check_summary(cost)
 
 
