@@ -16,8 +16,13 @@ Basis and limits (stated in every answer):
 - the whole free surface is exposed: a tank whose liquid touches the top or
   uncovers the bottom when heeled needs the heel-dependent moment
   (``tank_capacity.free_surface_moment_at_heel``), not this formula;
-- 2008 IS Code (IMO Res. MSC.267(85)), Part B, 3.3 "Free surface effects":
-  paragraph assumed, not opened or checked here.
+- 2008 IS Code (IMO Res. MSC.267(85)), Part B, 3.1 "Effect of free surfaces
+  of liquids in tanks" (resolution annex pp. 38-39), opened in the IMO copy:
+  3.1.1 corrects GM and the GZ curve; 3.1.2 takes a tank filled to 98 % or
+  more as nominally full; 3.1.8 bases the GM correction on the inertia at
+  0 deg heel, as here. Part A, 2.1.2 applies 3.1 to every loading condition.
+  Tank selection (3.1.3 to 3.1.6) and the small-tank exemption (3.1.12) are
+  not applied; the fill state of each tank is the caller's.
 
 Densities are in t/m³; the hand check of the issue uses relative densities,
 which have the same numbers.
@@ -49,8 +54,14 @@ LIMITS = (
     "top or uncovers the bottom when heeled, the simple formula is not right: "
     "give heel_deg with each tank's height_m and fill_height_m for the "
     "heel-dependent moment with the actual filling.",
-    "2008 IS Code (IMO Res. MSC.267(85)) Part B, 3.3 free surface effects: "
-    "paragraph assumed, not opened or checked.",
+    "2008 IS Code (IMO Res. MSC.267(85)) Part B, 3.1 \"Effect of free "
+    "surfaces of liquids in tanks\" (resolution annex pp. 38-39; Part A, "
+    "2.1.2 applies it to every loading condition): 3.1.1 corrects GM and the "
+    "GZ curve; 3.1.2 takes a tank filled to 98 % or more as nominally full "
+    "(cargo tanks are still corrected at 98 %); 3.1.8 bases the GM correction "
+    "on the transverse inertia at 0 deg heel, as this tool does. The tool does "
+    "not choose the tanks to include (3.1.3 to 3.1.6) or apply the small-tank "
+    "exemption of 3.1.12; the fill state is the caller's.",
     "The loss of GM is not a stability verdict; check the GZ curve against "
     "the applicable criteria.",
 )

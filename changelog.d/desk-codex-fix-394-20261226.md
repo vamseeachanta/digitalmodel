@@ -1,0 +1,1 @@
+- The spectral fatigue atlas now cites the September 2019 edition of DNV-RP-C205 and records September 2021 as its amendment. The fatigue damage grid is unchanged.
