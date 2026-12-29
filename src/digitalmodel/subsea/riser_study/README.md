@@ -133,7 +133,7 @@ This strength change neither produces fatigue outputs nor changes their basis.
 CSV and manifest rows retain full precision. Each SVG numeric mark records its
 row index and unrounded coordinates; metadata embeds the same rows. Hover text
 shows case, measure, value and units. Direction panels use separate ratio axes.
-Labels and Markdown table values use one decimal place. Source labels are
+Ratio tooltips and Markdown utilisations show at least three decimals and retain exceedances above unity. Source labels are
 portable paths rooted at `results/`; every response row carries the input and
 result digests. Paired ratios carry both sources and both digests. The manifest
 preserves every source record and its byte digest. Hashes remain in provenance,

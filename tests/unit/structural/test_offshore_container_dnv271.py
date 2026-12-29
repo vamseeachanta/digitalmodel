@@ -1,7 +1,9 @@
 """Invariant + citation tests for the DNV 2.7-1 offshore-container model."""
 
 import math
+from datetime import datetime, timedelta
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.offshore_container.dnv_2_7_1 import (
@@ -70,6 +72,38 @@ def test_floor_is_angle_independent():
     a = utilization(6.0, 2.5, half_diag / math.tan(math.radians(50)), 25_000, sec)
     b = utilization(6.0, 2.5, half_diag / math.tan(math.radians(30)), 25_000, sec)
     assert a.floor == pytest.approx(b.floor)
+
+
+@pytest.mark.parametrize("field", DesignFactors.__dataclass_fields__)
+def test_factors_require_finite_real_scalars(field):
+    for invalid in (
+        True, np.bool_(True), np.ma.masked, np.ma.masked_all((2, 1)), math.nan,
+        math.inf, None, timedelta(days=1), datetime(2026, 1, 1), np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"), 1j, np.complex128(1), "", "bad",
+    ):
+        with pytest.raises((TypeError, ValueError), match=field):
+            DesignFactors(**{field: invalid})
+    factors = DesignFactors(**{field: np.int32(1)})
+    assert type(getattr(factors, field)) is float
+
+
+@pytest.mark.parametrize("load_factor,tare", [(2.5, 25), (0.5, 0.75)])
+def test_negative_internal_load_is_refused(load_factor, tare):
+    # Fi = (load factor - T/R) R g. Even a valid T/R can exceed a custom factor.
+    with pytest.raises(ValueError, match="tare_fraction"):
+        DesignFactors(structure_load_factor=load_factor, tare_fraction=tare)
+
+
+def test_floor_load_boundary_and_report_overload():
+    section = SHS.from_mm(200, 10)
+    zero = DesignFactors(structure_load_factor=1, tare_fraction=1)
+    assert utilization(6, 2.5, BASE_LIFT, 20_000, section, factors=zero).floor == 0
+    # Report rating sweep, M = Fi L / 16 and W = (b^4 - bi^4) / (6b).
+    moment = (2.5 - 0.25) * 20_000 * 9.80665 * 6 / 16
+    modulus = (0.2**4 - 0.18**4) / 1.2
+    result = utilization(6, 2.5, BASE_LIFT, 20_000, section)
+    assert result.floor == pytest.approx(moment / (modulus * 301_750_000))
+    assert result.governing == result.floor > 1
 
 
 def test_bigger_section_reduces_utilization():

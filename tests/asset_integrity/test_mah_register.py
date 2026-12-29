@@ -218,3 +218,15 @@ def test_overflow_is_rejected():
                 fatalities_per_event=1e300,
             )
         )
+
+
+def test_register_rechecks_copied_hazard():
+    hazard = MajorAccidentHazard(**hazard_data())
+    # A negative event rate would give -1 * 0.5 = -0.5 fatalities/year.
+    with pytest.raises(ValueError, match="frequency_per_year"):
+        MAHRegister(hazards=(hazard.model_copy(update={"frequency_per_year": -1}),))
+
+
+def test_missing_csv_stream():
+    with pytest.raises(ValueError, match="source"):
+        MAHRegister.from_csv(None)
