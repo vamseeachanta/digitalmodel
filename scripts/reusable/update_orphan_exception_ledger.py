@@ -66,6 +66,7 @@ def insert_sibling(text: str, paths: list[str], name: str) -> str:
 
 def update(root: Path, source: Path, dry: bool) -> list[str]:
     from scripts.ci import orphan_tests as audit
+    from scripts.ci.orphan_measure import measurement_lock
 
     requested = approvals(source)
     ledger = root / "scripts/ci/orphan_exceptions.toml"
@@ -130,12 +131,14 @@ def update(root: Path, source: Path, dry: bool) -> list[str]:
         if findings:
             raise ValueError(audit.selection_failure_message(findings))
         if additions and not dry:
-            if ledger.read_bytes() != original:
-                raise ValueError(
-                    "ledger changed during inventory, retry with the latest file"
-                )
-            candidate.chmod(ledger.stat().st_mode)
-            candidate.replace(ledger)
+            # Lock a stable sibling since replacement changes the ledger inode.
+            with measurement_lock(ledger.with_suffix(".toml.lock")):
+                if ledger.read_bytes() != original:
+                    raise ValueError(
+                        "ledger changed during inventory, retry with the latest file"
+                    )
+                candidate.chmod(ledger.stat().st_mode)
+                candidate.replace(ledger)
     finally:
         candidate.unlink(missing_ok=True)
     return additions

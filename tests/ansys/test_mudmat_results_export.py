@@ -82,6 +82,25 @@ def _export(tmp_path, deck, support):
     return rx.parse_results(tmp_path)
 
 
+@pytest.mark.parametrize("moment, expected", [(400.0, 887_500), (0.0, 800_000)])
+def test_same_face_replacement_resultant(tmp_path, moment, expected):
+    geom = MudmatGeometry(moment_kNm=moment)
+    deck = generate_mudmat_apdl(geom).replace("SFE,ALL,2,", "SFE,ALL,1,")
+    assert deck.count("SFE,ALL,1,") == 2
+    assert "SFCUM," not in deck
+    # SFCUM defaults to replacement. Integrate the retained linear field
+    # to the patch edge, then the uniform patch alone (printed pressures).
+    p0, q = [float(line.split(",")[-1]) for line in deck.splitlines() if line.startswith("SFE,")]
+    slope = float(deck.split("SFGRAD,PRES,0,X,0,")[1].splitlines()[0])
+    edge = float(deck.split("ESEL,S,CENT,X,")[1].split(",")[0])
+    reaction = ((p0 + slope * edge / 2) * edge + q * (4000 - edge)) * 3000
+    assert reaction == pytest.approx(expected, abs=0.1)
+    assert f"{reaction:,.0f} N" in mudmat_distributed_loads.__doc__
+    result = _export(tmp_path / "replacement", deck, [(1, 0.0, 0.0, reaction)])
+    with pytest.raises(rx.EquilibriumError, match="fz"):
+        rx.equilibrium_gate(result, distributed_loads=mudmat_distributed_loads(geom))
+
+
 def test_gate_on_synthetic_mudmat_export(tmp_path):
     """Synthetic CSV only: the restraints carry no load when both pressures act as intended."""
     geom = MudmatGeometry()
@@ -91,10 +110,9 @@ def test_gate_on_synthetic_mudmat_export(tmp_path):
                                                (3, 0.0, 0.0, 0.3)])
     out = rx.equilibrium_gate(balanced, distributed_loads=loads)
     assert out["distributed_loads"] == loads
-    # A soil patch acting on the wrong face leaves 2V on the restraints; the
-    # gate stops the run as a model error.
-    wrong_face = _export(tmp_path / "bad", deck, [(1, 0.0, 0.0, 800000.0),
-                                                  (2, 0.0, 0.0, 400000.0),
-                                                  (3, 0.0, 0.0, 400000.0)])
+    # Two additive, same-direction resultants of V each give a synthetic 2V reaction.
+    additive = _export(tmp_path / "bad", deck, [(1, 0.0, 0.0, 800000.0),
+                                                (2, 0.0, 0.0, 400000.0),
+                                                (3, 0.0, 0.0, 400000.0)])
     with pytest.raises(rx.EquilibriumError):
-        rx.equilibrium_gate(wrong_face, distributed_loads=loads)
+        rx.equilibrium_gate(additive, distributed_loads=loads)

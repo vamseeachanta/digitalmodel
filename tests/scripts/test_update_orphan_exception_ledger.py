@@ -1,7 +1,9 @@
 """Exercise the ledger updater with the real inventory and selection guard."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import pytest
 
@@ -125,6 +127,39 @@ def test_ambiguous_siblings_do_not_pick_the_first_group(repo, tmp_path):
     with pytest.raises(ValueError, match="found 2"):
         updater.update(tmp_path, source, False)
     assert ledger.read_bytes() == before
+
+
+def test_conflicting_approval_during_replace_fails(repo, tmp_path, monkeypatch):
+    ledger, source = repo
+    (tmp_path / "tests/a/test_other.py").touch()
+    with ledger.open("a", encoding="utf-8") as stream:
+        stream.write(
+            '[[unselected]]\nissue = 13\nreason = "another group"\n'
+            'paths = [\n    "tests/a/test_other.py",\n]\n'
+        )
+    other = tmp_path / "other.yaml"
+    other.write_text("tests/a/test_last.py: 13\n", encoding="utf-8")
+    replacing, resume = Event(), Event()
+    replace = Path.replace
+
+    def pause_first_writer(path, target):
+        if target == ledger and not replacing.is_set():
+            replacing.set()
+            assert resume.wait(10)
+        return replace(path, target)
+
+    monkeypatch.setattr(Path, "replace", pause_first_writer)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(updater.update, tmp_path, source, False)
+        try:
+            assert replacing.wait(10)
+            with pytest.raises((BlockingIOError, PermissionError)):
+                updater.update(tmp_path, other, False)
+        finally:
+            resume.set()
+        assert first.result() == ["tests/a/test_last.py"]
+    with pytest.raises(ValueError, match="already belongs"):
+        updater.update(tmp_path, other, False)
 
 
 def test_missing_approval_file(repo, tmp_path):

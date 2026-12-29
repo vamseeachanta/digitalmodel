@@ -10,15 +10,18 @@ Comparators:
 - cited figure: the Sep_Freq column and densities of the held excerpt of
   ``44008.data_spec``, read back value by value;
 - cited figure, negative: NDBC's SwH and WWH in the held excerpt of
-  ``44008.spec`` for the paired hour. Splitting the printed (0.001 m2/Hz)
-  densities at the reported Sep_Freq does not reproduce them in every hour;
+  ``44008.spec`` for the paired observation. Splitting the printed (0.001 m2/Hz)
+  densities at the reported Sep_Freq does not reproduce them in every observation;
   the counts below record that outcome, they do not hide it.
 """
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
 import pytest
 
+from digitalmodel.data_systems import spectral_partition
 from digitalmodel.data_systems.spectral_partition import (
     NDBC_44008_DATA_SPEC_20261227,
     NDBC_44008_SPEC_20261227,
@@ -53,6 +56,14 @@ def test_missing_separation_frequency_is_none():
     assert [r["time_utc"] for r in missing] == ["2026-12-27T13:20:00Z"]
 
 
+def test_refuses_nan_printed_frequency(tmp_path):
+    header, first = NDBC_44008_DATA_SPEC_20261227.read_text().splitlines()[:2]
+    path = tmp_path / "missing.data_spec"
+    path.write_text(header + "\n" + first.replace("(0.120)", "(NaN)"), encoding="utf-8")
+    with pytest.raises(ValueError, match="printed frequency"):
+        read_ndbc_data_spec(path, centres_hz=_centres())
+
+
 def test_refuses_centres_that_do_not_match_the_printed_frequencies():
     centres = _centres()
     centres[3] += 0.002
@@ -65,7 +76,12 @@ def test_split_at_reported_frequency_against_reported_swh_wwh():
     result = compare_reported_split(spectra, NDBC_44008_SPEC_20261227,
                                     spec_lag_minutes=10)
     # 24 spectral rows; the 13:20 row has no Sep_Freq; 23 pair with a 10 min earlier summary row
+    times = [datetime.fromisoformat(r["time_utc"]) for r in spectra["records"]]
+    assert all(a - b == timedelta(minutes=30) for a, b in zip(times, times[1:]))
+    assert times[0] - times[-1] == timedelta(hours=11, minutes=30)
     assert result["paired"] == 23
+    assert f"{result['paired']} paired half-hourly observations" in " ".join(
+        spectral_partition.__doc__.split())
     assert result["unpaired_times_utc"] == ["2026-12-27T13:20:00Z"]
     assert result["matched_at_print_step"] == {"WVHT": MATCH_WVHT, "SwH": MATCH_SWH,
                                                "WWH": MATCH_WWH}
@@ -86,7 +102,7 @@ def test_swell_and_wind_sea_conserve_total_at_reported_frequency():
         assert c["SwH"] ** 2 + c["WWH"] ** 2 == pytest.approx(c["WVHT"] ** 2, rel=1e-12)
 
 
-# Hours (of 23) whose computed value equals NDBC's at the 0.1 m print step
+# Paired observations (of 23) whose computed value equals NDBC's at the 0.1 m print step
 MATCH_WVHT = 17
 MATCH_SWH = 18
 MATCH_WWH = 14

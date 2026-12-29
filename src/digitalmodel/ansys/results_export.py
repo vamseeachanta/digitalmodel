@@ -31,9 +31,9 @@ cover ``F`` commands only; pressure and inertia totals are not in that table.
 The caller passes them to :func:`equilibrium_gate` as ``distributed_loads``:
 a mapping of name to a global (fx, fy, fz) resultant in N, added to the
 applied sum. :func:`inertia_load_n` gives the inertia resultant of an
-``ACEL`` command as ``-mass * ACEL``: the PyMAPDL 0.74.1 ``acel`` notes state
-that the structure accelerates opposite in sign to ``ACEL``, so gravity is
-simulated by an ``ACEL`` opposite to it. The block does not export these
+``ACEL`` command as ``-mass * ACEL`` (PyMAPDL 0.74.1 ``acel``). This equivalent
+load acts opposite to the reference-frame acceleration. In static equilibrium
+the supports can balance it. The block does not export these
 totals; a pressure resultant (``SFE``/``SFA``) is computed by the caller from
 the loaded area, and its direction is the caller's, because the pressure sign
 convention is not established from the held command reference.
@@ -595,8 +595,8 @@ def inertia_load_n(mass_t, acel_mm_s2) -> tuple:
     """Global inertia resultant (N) of an ``ACEL`` command: ``-mass * ACEL``.
 
     ``mass_t`` in tonnes and ``acel_mm_s2`` in mm/s², the mm, N, t unit set.
-    Sign from the PyMAPDL 0.74.1 ``acel`` notes (the structure accelerates
-    opposite in sign to ``ACEL``; gravity is an ``ACEL`` opposite to it).
+    The equivalent inertia load acts opposite to the reference-frame acceleration
+    (PyMAPDL 0.74.1 ``acel``). For downward gravity, specify upward ``ACEL``.
     """
     mass = _real(mass_t, "mass_t")
     if not mass > 0:
